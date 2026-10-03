@@ -1,0 +1,297 @@
+// How `apply_color` draws the text: `.NORMAL`, `.BOLD` or `.UNDERLINE`.
+// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@alourencodev/logssaurus, module.jai:144]
+Console_Style :: enum {
+    NORMAL :: 0;
+    BOLD :: 1;
+    UNDERLINE :: 4;
+}
+
+// A text color, or with a `BG_` prefix a background color; `HI_` ones are the bright shades. They are the ANSI color codes.
+// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21]
+Console_Color :: enum_flags u16 {
+    BLACK :: 30;
+    RED :: 31;
+    GREEN :: 32;
+    BLUE :: 34;
+    CYAN :: 36;
+    MAGENTA :: 35;
+    YELLOW :: 33;
+    WHITE :: 37;
+    HI_BLACK :: 90;
+    HI_RED :: 91;
+    HI_GREEN :: 92;
+    HI_BLUE :: 94;
+    HI_CYAN :: 96;
+    HI_MAGENTA :: 95;
+    HI_YELLOW :: 93;
+    HI_WHITE :: 97;
+    BG_BLACK :: 40;
+    BG_RED :: 41;
+    BG_GREEN :: 42;
+    BG_BLUE :: 44;
+    BG_CYAN :: 46;
+    BG_MAGENTA :: 45;
+    BG_YELLOW :: 43;
+    BG_WHITE :: 47;
+    BG_HI_BLACK :: 100;
+    BG_HI_RED :: 101;
+    BG_HI_GREEN :: 102;
+    BG_HI_BLUE :: 104;
+    BG_HI_CYAN :: 106;
+    BG_HI_MAGENTA :: 105;
+    BG_HI_YELLOW :: 103;
+    BG_HI_WHITE :: 107;
+}
+
+#scope_module
+Hooks :: #import "internal/console-attributes";
+#scope_export
+
+#scope_module
+// Uses `backend` instead of the system console, and forgets any colors already pushed.
+install_backend :: (backend: Hooks.Console_Hooks) {
+    native_lock();
+    defer native_unlock();
+    native_backend = backend;
+    native_backend_chosen = true;
+    native_streams = .[.{}, .{}];
+}
+
+// How many colors are active on a standard stream: pushed and not yet popped.
+color_depth :: (to_standard_error := false) -> s64 {
+    native_lock();
+    defer native_unlock();
+    return native_streams[ifx to_standard_error then 1 else 0].depth;
+}
+
+// The Windows console attribute word that shows `color` and `style` on top of `current`. A foreground color changes only the
+// foreground and a background color only the background.
+attributes_with_color :: (current: u16, color: Console_Color, style: Console_Style = .NORMAL) -> u16 {
+    result := current;
+    code := cast(s64) color;
+    foreground := code >= ANSI_FOREGROUND_FIRST && code <= ANSI_FOREGROUND_LAST || code >= ANSI_BRIGHT_FOREGROUND_FIRST && code <= ANSI_BRIGHT_FOREGROUND_LAST;
+    background := code >= ANSI_BACKGROUND_FIRST && code <= ANSI_BACKGROUND_LAST || code >= ANSI_BRIGHT_BACKGROUND_FIRST && code <= ANSI_BRIGHT_BACKGROUND_LAST;
+
+    if foreground || background {
+        index := (code - ANSI_FOREGROUND_FIRST) % 10;
+        bits: u16;
+
+        if index & 1 bits |= 0x4;
+        if index & 2 bits |= 0x2;
+        if index & 4 bits |= 0x1;
+
+        if foreground {
+            if code >= ANSI_BRIGHT_FOREGROUND_FIRST bits |= Hooks.FOREGROUND_INTENSE_BIT;
+            result = (result & ~cast(u16) Hooks.FOREGROUND_COLOR_BITS) | bits;
+        } else {
+            bits <<= 4;
+            if code >= 100 bits |= Hooks.BACKGROUND_INTENSE_BIT;
+            result = (result & ~cast(u16) Hooks.BACKGROUND_COLOR_BITS) | bits;
+        }
+    }
+
+    result &= ~cast(u16) Hooks.UNDERLINE_BIT;
+    if style == .BOLD result |= Hooks.FOREGROUND_INTENSE_BIT;
+    if style == .UNDERLINE result |= Hooks.UNDERLINE_BIT;
+
+    return result;
+}
+
+// Shows `color` on a standard stream and remembers what was there. Every push needs a pop; they nest, and each pop restores
+// the enclosing color. A stream that is not a console is not touched, but the push still counts so the pops stay balanced.
+push_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+    native_lock();
+    defer native_unlock();
+
+    stream := *native_streams[ifx to_standard_error then 1 else 0];
+    level := stream.depth;
+
+    stream.depth += 1;
+
+    backend := current_backend();
+    attributes: u16;
+    console := false;
+
+    if backend.query attributes, console = backend.query(to_standard_error);
+
+    if level < NATIVE_MAX_DEPTH {
+        stream.enclosing[level] = attributes;
+        stream.touched[level] = console;
+    }
+
+    if !console || !backend.apply return;
+
+    if !stream.has_baseline {
+        stream.baseline = attributes;
+        stream.has_baseline = true;
+    }
+
+    backend.apply(to_standard_error, attributes_with_color(attributes, color, style));
+}
+
+// Undoes the latest `push_color` on a stream.
+pop_color :: (to_standard_error := false) {
+    native_lock();
+    defer native_unlock();
+
+    backend := current_backend();
+    stream := *native_streams[ifx to_standard_error then 1 else 0];
+
+    if stream.depth == 0 {
+        if stream.has_baseline && backend.query && backend.apply {
+            _, console := backend.query(to_standard_error);
+            if console backend.apply(to_standard_error, stream.baseline);
+        }
+
+        return;
+    }
+
+    stream.depth -= 1;
+    level := stream.depth;
+
+    // Levels beyond the table were never recorded; the ones below them restore as usual.
+    if level >= NATIVE_MAX_DEPTH || !stream.touched[level] || !backend.apply return;
+
+    restore := stream.enclosing[level];
+    if level == 0 && !SAVE_RESTORE_ON_WINDOWS && stream.has_baseline restore = stream.baseline;
+
+    backend.apply(to_standard_error, restore);
+}
+
+#if OS != .WINDOWS || USE_ANSI_CODES_ON_WINDOWS {
+    // Switches the text color on standard output, or on standard error with `to_standard_error`. Everything printed afterwards
+    // has it until `restore_color`.
+    apply_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+        write_string("\e[", to_standard_error);
+        write_number(cast(s64) style, to_standard_error = to_standard_error);
+        write_string(";", to_standard_error);
+        write_number(cast(s64) color, to_standard_error = to_standard_error);
+        write_string("m", to_standard_error);
+    }
+
+    // Puts the console back to its normal colors after `apply_color`.
+    restore_color :: (to_standard_error := false) {
+        write_string("\e[0m", to_standard_error);
+    }
+} else {
+    // Switches the console text color on standard output, or on standard error with
+    // `to_standard_error`, until `restore_color`. Does nothing when the stream isn't a
+    // console.
+    apply_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+        push_color(color, style, to_standard_error);
+    }
+
+    // Puts the console back to the colors it had before the matching `apply_color`.
+    restore_color :: (to_standard_error := false) {
+        pop_color(to_standard_error);
+    }
+}
+
+#scope_export
+
+// Runs `code` with the console set to `color`, and resets it afterwards.
+//
+// ```jai
+// with_console_color(.RED, #code print("warning\n"), .BOLD);
+// ```
+// Sources: [@orangelightning219/jai-format, main.jai:277], [@zexyp/ruckus, src/utils.jai:13], [@4iwen/voxerra, engine/core/logging.jai:170]
+with_console_color :: (color: Console_Color, code: Code, style: Console_Style = .NORMAL, to_standard_error := false) #expand {
+    apply_color(color, style, to_standard_error);
+    defer restore_color(to_standard_error);
+    #insert code;
+}
+
+// Like `print`, with the text in `color`.
+//
+// ```jai
+// print_color("done: %\n", 3, color = .CYAN);
+// print_color("careful\n", color = .YELLOW, style = .BOLD, to_standard_error = true);
+// ```
+// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21]
+print_color :: (format_string: string, args: ..Any, color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+    apply_color(color, style, to_standard_error);
+    defer restore_color(to_standard_error);
+    B.print(format_string, ..args, to_standard_error = to_standard_error);
+} @PrintLike
+
+#scope_file
+
+ANSI_FOREGROUND_FIRST :: 30;
+
+ANSI_FOREGROUND_LAST :: 37;
+ANSI_BRIGHT_FOREGROUND_FIRST :: 90;
+ANSI_BRIGHT_FOREGROUND_LAST :: 97;
+ANSI_BACKGROUND_FIRST :: 40;
+ANSI_BACKGROUND_LAST :: 47;
+ANSI_BRIGHT_BACKGROUND_FIRST :: 100;
+ANSI_BRIGHT_BACKGROUND_LAST :: 107;
+
+B :: #import "Basic";
+
+NATIVE_MAX_DEPTH :: 32;
+
+Native_Stream :: struct {
+    depth: s64;
+    // The attributes before each active level, and whether that level changed the console.
+    enclosing: [NATIVE_MAX_DEPTH] u16;
+    touched: [NATIVE_MAX_DEPTH] bool;
+    // The attributes before the first color ever pushed.
+    baseline: u16;
+    has_baseline: bool;
+}
+
+native_streams: [2] Native_Stream;
+native_backend: Hooks.Console_Hooks;
+native_backend_chosen: bool;
+native_lock_state: s32;
+
+current_backend :: () -> Hooks.Console_Hooks {
+    if !native_backend_chosen {
+        native_backend = default_console_backend();
+        native_backend_chosen = true;
+    }
+
+    return native_backend;
+}
+
+native_lock :: () {
+    acquired := compare_and_swap(*native_lock_state, cast(s32) 0, cast(s32) 1);
+    while !acquired acquired = compare_and_swap(*native_lock_state, cast(s32) 0, cast(s32) 1);
+}
+
+native_unlock :: () {
+    compare_and_swap(*native_lock_state, cast(s32) 1, cast(s32) 0);
+}
+
+#if OS == .WINDOWS {
+    Windows_Api :: #import "internal/bindings/windows-api";
+
+    default_console_backend :: () -> Hooks.Console_Hooks {
+        return .{ windows_query, windows_apply };
+    }
+
+    windows_handle :: (to_standard_error: bool) -> Windows_Api.HANDLE {
+        handle := Windows_Api.GetStdHandle(ifx to_standard_error then Windows_Api.STD_ERROR_HANDLE else Windows_Api.STD_OUTPUT_HANDLE);
+        if !handle || handle == Windows_Api.INVALID_HANDLE_VALUE return null;
+        return handle;
+    }
+
+    windows_query :: (to_standard_error: bool) -> (u16, bool) {
+        handle := windows_handle(to_standard_error);
+        if !handle return 0, false;
+
+        info: Windows_Api.CONSOLE_SCREEN_BUFFER_INFO;
+        if Windows_Api.GetConsoleScreenBufferInfo(handle, *info) == 0 return 0, false;
+
+        return info.wAttributes, true;
+    }
+
+    windows_apply :: (to_standard_error: bool, attributes: u16) {
+        handle := windows_handle(to_standard_error);
+        if handle Windows_Api.SetConsoleTextAttribute(handle, attributes);
+    }
+} else {
+    default_console_backend :: () -> Hooks.Console_Hooks {
+        return .{};
+    }
+}

@@ -1,0 +1,160 @@
+// Public data contract of the Bindings_Generator model.
+
+// Describes the headers to bind and how the bindings are written. Pass it to [generate_bindings],
+// `generate_bridge` or `run_generator`.
+//
+// The declarations give the default of each field; the generator reads the collections and does not free
+// them. `source_files` lists the headers. Options without source files produce output with no declarations,
+// which is not an error. `normalize_options` fills in the defaults that depend on the target, such as the
+// system include directories.
+// Sources: [@gabrielmfern/forbear, build.jai:342], [@orangelightning219/jai-modules, assimp/generate.jai:31], [@lainlayer/xchatger, first.jai:26]
+Generate_Bindings_Options :: struct #type_info_none {
+    os := TARGET_OS;
+    cpu := CPU;
+    library_search_paths: [..] string;
+    libraries: [..] Library;
+    system_library_search_paths: [..] string;
+    system_libraries: [..] Library;
+    libnames: [..] string; // Deprecated: use `libraries`.
+    libpaths: [..] string; // Deprecated: use `library_search_paths`.
+    system_library_names: [..] string; // Deprecated: use `system_libraries`.
+    system_library_paths: [..] string; // Deprecated: use `system_library_search_paths`.
+    static_library_suffix: string;
+    shared_library_suffix: string;
+    system_include_paths: [..] string;
+    include_paths: [..] string;
+    source_files: [..] string;
+    extra_clang_arguments: [..] string;
+    path_fragments_to_treat_as_non_system_paths: [..] string;
+    system_types_to_include: [..] string;
+    log_ignored_system_declarations := false;
+    flatten_namespaces: [..] string;
+    default_namespace_flags: Declaration_Flags;
+    strip_prefixes: [..] string;
+    generate_enums_from_macros_with_prefixes: [..] string;
+    convert_macro_value_to_enum_callback: #type (decl: *Declaration) -> enum_name : string;
+    strip_enum_prefixes := true;
+    auto_detect_enum_prefixes := true;
+    enum_prefix_delimiter := "_";
+    alias_original_enum_names := true;
+    strip_enum_values_with_suffix: string;
+    strip_enum_value_prefixes: [..][2] string;
+    typedef_prefixes_to_unwrap: [..] string;
+    macro_prefixes_to_unwrap: [..] string;
+    // Headers whose path holds one of these have their related integer macros written as enums as well. Macros are
+    // related when their names share the part up to the first `_` (`AI_PASSIVE`, `AI_CANONNAME`) and at least three
+    // of them have known values. The group is an `enum_flags` when its values are bits to combine, and an `enum`
+    // otherwise; each macro also stays a constant under its C name.
+    infer_macro_enums: [..] string;
+    // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
+    // that is not a combination of them.
+    bit_enums_are_flags := false;
+    move_struct_functions_to_global_scope := false;
+    omit_global_declarations := false;
+    strip_flags := Strip_Flags.FUNCTIONS_WITH_VALIST | .SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
+    log_stripped_declarations := true;
+    try_to_preserve_comments := true;
+    generate_library_declarations := true;
+    generated_library_path_prefix := "";
+    add_generator_command := true;
+    header := "";
+    footer := "";
+    c_enum_emulation := false;
+    // With `c_enum_emulation`, an enum is its integer type and each member an untyped integer constant, as C treats them.
+    c_enum_integers := false;
+    // Writes the system types that a written declaration names: their records and typedefs, down to builtin types.
+    bind_referenced_system_types := false;
+    prepare_all_structs_for_inheritance := false;
+    generate_compile_time_struct_checks := true;
+    generate_printf_wrappers := true;
+    generate_c_style_api_for_vtable := true;
+    generate_vtable_helpers := true;
+    generate_bitfield_helpers := true;
+    add_overloaded_const_and_ref_comments := true;
+    add_placeholders_for_unresolved_types := true;
+    mimic_spacing_flags := Mimic_Spacing_Flags.ALL;
+    get_func_args_for_printing: Get_Function_Arguments_For_Printing_Func = _default_get_func_args_for_printing;
+    will_print_bindings: #type ();
+    visitor: Declaration_Visitor;
+    visitor_with_data: Declaration_Visitor_With_Data;
+    visitor_data: *void;
+    // Says whether the caller may leave out `argument` of `function`, as a header's annotation or other metadata
+    // records. A pointer argument that is optional, with every argument after it optional too, is written with the
+    // default `null`, so a call can end before them. Visitors run after it and can change the result.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // is_optional :: (function: *Declaration, argument: *Declaration, data: *void) -> bool {
+    //     return argument.name == "overlapped"; // `read :: (handle: *void, overlapped: *Overlapped = null)`
+    // }
+    // options.optional_argument = is_optional;
+    // ```
+    optional_argument: Optional_Argument_Func;
+    optional_argument_data: *void;
+    log_unsupported := false;
+    // Binds a macro whose value is written through a function-like macro, such as `#define V1 MAKE_VERSION(1, 0)`, as the
+    // value the compiler reads for it. Off by default, so a program that writes such a constant itself does not get it twice.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.bind_function_like_macro_uses = true; // `CENTER :: 805240832;` for `#define CENTER CENTER_DISPLAY(0)`
+    // ```
+    bind_function_like_macro_uses := false;
+}
+
+// A library for the bindings to link against, as it is given in the options.
+//
+// `filename` is the path or name that `os_load_library` searches for. `identifier` is the name of the
+// `#library` constant in the output; when empty it is derived from the file name.
+// Sources: [@gabrielmfern/forbear, build.jai:359], [@irvingwash/metal, modules/Mini_Audio/generate.jai:45], [@kevinw/peel, modules/CMake_Module/module.jai:286]
+Library :: struct {
+    filename: string;
+    identifier: string;
+}
+
+// A library found by `os_load_library`.
+//
+// `handle` is set for a shared library and is null for a static one, whose `symbol_names` were read from the
+// file instead. Symbols of a shared library are looked up through its handle. `full_path` is the path without
+// suffix, or the bare name for a system library.
+// Sources: [@kujukuju/playdatejai, generate.jai:9]
+Library_Info :: struct {
+    identifier: string; // Name of the `#library` constant in the output.
+    full_path: string;
+    #if OS == .WINDOWS {
+        handle: W.HMODULE;
+    } else {
+        handle: *void;
+    }
+    is_shared_library: bool;
+    is_system_library: bool;
+    symbol_names: [] string; // Exported names of a static library; empty for a shared one.
+    flags: Flags;
+    Flags :: enum_flags {
+        LINK_ALWAYS // Writes `link_always` on the `#library` directive.
+    }
+}
+
+#scope_module
+
+// The functions that `generate_bridge` writes wrappers for, collected while walking the output declarations.
+//
+// `needs_placement_new` is set when a wrapper is a constructor or returns a struct by value, and makes the
+// file include `<new>`.
+Bridge_Data :: struct {
+    functions: [..] *Function;
+    needs_placement_new: bool;
+}
+
+// The visitors that [omit_cpp_functions_visitor] calls for declarations other than C++ functions.
+//
+// A pointer to it is the `user_data` of [omit_cpp_functions_visitor]. `visitor_data` is passed to
+// `visitor_with_data`.
+Cpp_Functions_Visitor_Data :: struct {
+    visitor: Declaration_Visitor;
+    visitor_with_data: Declaration_Visitor_With_Data;
+    visitor_data: *void;
+}
+
+#scope_file
+#if OS == .WINDOWS W :: #import "Windows";

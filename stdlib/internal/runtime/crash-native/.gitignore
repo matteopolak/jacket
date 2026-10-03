@@ -1,0 +1,6 @@
+*.dylib
+*.so
+*.dll
+*.a
+*.lib
+*.exp

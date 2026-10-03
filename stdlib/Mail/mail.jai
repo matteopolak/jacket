@@ -1,0 +1,229 @@
+#import "Basic";
+
+// The SMTP server `mail_send` talks to, and how it logs in.
+//
+// `host` is a name or address and `port` is the TCP port; 0 uses the SMTP default (25). With `enable_ssl` the connection
+// must be upgraded to TLS (STARTTLS) before anything else is sent, and the send fails when the server cannot; without it
+// the whole exchange, credentials included, travels in clear text. `ssl_ca_bundle_path` names a file of trusted
+// certificates, or is empty for libcurl's default. Login is attempted when `username` or `password` is set. Strings are
+// borrowed for the call and never freed. `verbose_logging` makes libcurl print the protocol exchange to standard error.
+// `timeout_milliseconds` limits the whole send, connecting and the transfer included, and `mail_send` fails when it runs out;
+// 0 (the default) sets no limit. There is no option for a connection that starts as TLS (the `smtps` port 465 style): only
+// STARTTLS is offered, which is what ports 25 and 587 use.
+// Sources: [@kolin63/the_way_to_jai, examples/34/34.7_mailing.jai:27], [@ivo-balbaert/the_way_to_jai, examples/34/34.7_mailing.jai:27], [@mintoya/open-jai, test/examples/modules/mail_module_import_value.jai:6]
+Mail_Server :: struct {
+    host: string;
+    port: int;
+    enable_ssl: bool;
+    ssl_ca_bundle_path: string;
+    username: string;
+    password: string;
+    verbose_logging := false;
+    timeout_milliseconds := 0;
+}
+
+// One email for `mail_send`.
+//
+// `from` and each address in `to`, `cc` and `bcc` are the envelope addresses, usually written in angle brackets such as
+// `<me@example.com>`. At least one recipient across the three lists is needed, and `bcc` recipients get the message without
+// being named in its headers. `body` is sent as UTF-8 text, or as HTML when `html` is set. Each entry of `attachments`
+// is the path of a file that is read when the message is sent and added as a base64 attachment. Headers (`from`,
+// `reply_to`, `subject`, the recipients) may not contain NUL, CR or LF. The strings are borrowed and never freed.
+// Sources: [@kolin63/the_way_to_jai, examples/34/34.7_mailing.jai:35], [@ivo-balbaert/the_way_to_jai, examples/34/34.7_mailing.jai:35], [@mintoya/open-jai, test/examples/modules/mail_module_import_value.jai:13]
+Mail_Message :: struct {
+    from: string;
+    reply_to: string;
+    to: [] string;
+    cc: [] string;
+    bcc: [] string;
+    subject: string;
+    body: string;
+    attachments: [] string;
+    html: bool;
+}
+
+// Sends `msg` through the SMTP server `smtp` and returns whether the server accepted it.
+//
+// The call blocks until the exchange is over, or until `smtp.timeout_milliseconds` has passed when that is set; with the
+// default of 0 a stalled server is waited on for as long as libcurl allows. It does not retry and does not queue. Every failure returns false and logs one line through
+// `context.logger` with the `.ERROR` flag: a header or host with a NUL, CR or LF (which would allow header injection), an
+// empty recipient list, a port outside 0 to 65535, an attachment path that cannot be read, and anything libcurl or the
+// server reports, in libcurl's wording. Environment proxies and `.netrc` files are ignored. The first call loads libcurl,
+// so the `Curl` native library must be installed. Memory used during the call comes from temporary storage and is released
+// before the call returns; the caller keeps ownership of everything it passed in.
+//
+// ```jai,no_run
+// smtp: Mail_Server;
+// smtp.host = "smtp.example.com";
+// smtp.port = 587;
+// smtp.enable_ssl = true;
+// smtp.username = "robot";
+// smtp.password = "secret";
+//
+// message: Mail_Message;
+// message.from = "<robot@example.com>";
+// message.to = .["<team@example.com>"];
+// message.subject = "Nightly build";
+// message.body = "The build finished.\r\n";
+//
+// if !mail_send(smtp, message) print("could not send the report\n");
+// ```
+// Sources: [@kolin63/the_way_to_jai, examples/34/34.7_mailing.jai:46], [@ivo-balbaert/the_way_to_jai, examples/34/34.7_mailing.jai:46], [@mintoya/open-jai, test/examples/modules/mail_module_import_value.jai:20]
+mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
+    mark := get_temporary_storage_mark();
+
+    defer set_temporary_storage_mark(mark);
+    if !header_value(smtp.host) || !header_value(msg.from) || !header_value(msg.reply_to) || !header_value(msg.subject)
+        return failure("Mail header or host contains an unsupported byte\n");
+    if has_nul(smtp.username) || has_nul(smtp.password) || has_nul(smtp.ssl_ca_bundle_path)
+        return failure("Mail C-string input contains NUL\n");
+    if smtp.timeout_milliseconds < 0 return failure("invalid Mail timeout\n");
+    if smtp.port < 0 || smtp.port > 65535 || msg.body.count < 0 || msg.to.count + msg.cc.count + msg.bcc.count == 0
+        return failure("invalid Mail port, body or recipient list\n");
+
+    R.one_time_init(*global_guard, #code {
+        global_status = Curl_Api.curl_global_init(cast(Native_Long) Curl_Api.CURL_GLOBAL_DEFAULT);
+    });
+    if !check(global_status) return false;
+
+    easy := Curl_Api.curl_easy_init();
+    if !easy return failure("curl_easy_init failed\n");
+
+    mime: *Curl_Api.curl_mime;
+    headers: *Curl_Api.curl_slist;
+    recipients: *Curl_Api.curl_slist;
+
+    defer {
+        Curl_Api.curl_easy_cleanup(easy);
+        if mime Curl_Api.curl_mime_free(mime);
+        Curl_Api.curl_slist_free_all(headers);
+        Curl_Api.curl_slist_free_all(recipients);
+    }
+
+    url := sprint("smtp://%", smtp.host);
+
+    defer free(url);
+    if !check(Curl_Api.curl_easy_setopt(easy, .URL, temp_c_string(url))) return false;
+    if smtp.port > 0 && !check(Curl_Api.curl_easy_setopt(easy, .PORT, cast(Native_Long) smtp.port)) return false;
+    // Only caller-provided connection/auth fields are used. The library does not
+    // load netrc credentials or inherit proxy configuration.
+    if !check(Curl_Api.curl_easy_setopt(easy, .PROXY, temp_c_string(""))) return false;
+    if !check(Curl_Api.curl_easy_setopt(easy, .NETRC, cast(Native_Long) 0)) return false;
+    if !check(Curl_Api.curl_easy_setopt(easy, .NOSIGNAL, cast(Native_Long) 1)) return false;
+    if !check(Curl_Api.curl_easy_setopt(easy, .VERBOSE, cast(Native_Long) smtp.verbose_logging)) return false;
+    if smtp.timeout_milliseconds > 0 && !check(Curl_Api.curl_easy_setopt(easy, .TIMEOUT_MS, cast(Native_Long) smtp.timeout_milliseconds)) return false;
+
+    ssl := Curl_Api.CURLUSESSL_NONE;
+    if smtp.enable_ssl ssl = Curl_Api.CURLUSESSL_ALL;
+    if !check(Curl_Api.curl_easy_setopt(easy, .USE_SSL, cast(Native_Long) ssl)) return false;
+    if smtp.ssl_ca_bundle_path.count > 0 && !check(Curl_Api.curl_easy_setopt(easy, .CAINFO, temp_c_string(smtp.ssl_ca_bundle_path))) return false;
+
+    if smtp.username.count > 0 || smtp.password.count > 0 {
+        if !check(Curl_Api.curl_easy_setopt(easy, .USERNAME, temp_c_string(smtp.username))) return false;
+        if !check(Curl_Api.curl_easy_setopt(easy, .PASSWORD, temp_c_string(smtp.password))) return false;
+    }
+
+    if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_FROM, temp_c_string(msg.from))) return false;
+    if !add_recipients(*recipients, msg.to) || !add_recipients(*recipients, msg.cc) || !add_recipients(*recipients, msg.bcc) return false;
+    if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_RCPT, recipients)) return false;
+    if !add_header(*headers, "From", .[msg.from]) || !add_header(*headers, "Subject", .[msg.subject]) return false;
+    if msg.reply_to.count > 0 && !add_header(*headers, "Reply-To", .[msg.reply_to]) return false;
+    if msg.to.count > 0 && !add_header(*headers, "To", msg.to) return false;
+    if msg.cc.count > 0 && !add_header(*headers, "Cc", msg.cc) return false;
+    if !check(Curl_Api.curl_easy_setopt(easy, .HTTPHEADER, headers)) return false;
+
+    mime = Curl_Api.curl_mime_init(easy);
+    if !mime return failure("curl MIME allocation failed\n");
+
+    body := Curl_Api.curl_mime_addpart(mime);
+    if !body return failure("curl MIME body allocation failed\n");
+    if !check(Curl_Api.curl_mime_data(body, msg.body.data, cast(u64) msg.body.count)) return false;
+
+    content_type := "text/plain; charset=utf-8";
+    if msg.html content_type = "text/html; charset=utf-8";
+    if !check(Curl_Api.curl_mime_type(body, temp_c_string(content_type))) return false;
+    if !check(Curl_Api.curl_mime_encoder(body, temp_c_string("quoted-printable"))) return false;
+
+    for path: msg.attachments {
+        if has_nul(path) return failure("Mail attachment path contains NUL\n");
+
+        part := Curl_Api.curl_mime_addpart(mime);
+        if !part return failure("curl MIME attachment allocation failed\n");
+        if !check(Curl_Api.curl_mime_filedata(part, temp_c_string(path))) return false;
+        if !check(Curl_Api.curl_mime_type(part, temp_c_string("application/octet-stream"))) return false;
+        if !check(Curl_Api.curl_mime_encoder(part, temp_c_string("base64"))) return false;
+    }
+
+    if !check(Curl_Api.curl_easy_setopt(easy, .MIMEPOST, mime)) return false;
+
+    return check(Curl_Api.curl_easy_perform(easy));
+}
+
+#scope_file
+Curl_Api :: #import "internal/bindings/curl-api";
+R :: #import "Runtime_Support";
+
+#if OS == .WINDOWS Native_Long :: s32;
+else Native_Long :: s64;
+global_guard: s32;
+global_status: Curl_Api.CURLcode = .FAILED_INIT;
+
+failure :: (message: string) -> bool {
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
+    return false;
+}
+
+check :: (code: Curl_Api.CURLcode) -> bool {
+    if code == .OK return true;
+    description := Curl_Api.curl_easy_strerror(code);
+    if description return failure(to_string(description));
+    return failure("libcurl operation failed\n");
+}
+
+has_nul :: (value: string) -> bool {
+    for byte: value if byte == 0 return true;
+    return false;
+}
+
+header_value :: (value: string) -> bool {
+    for byte: value if byte == 0 || byte == 10 || byte == #char "\r" return false;
+    return true;
+}
+
+append_list :: (list: **Curl_Api.curl_slist, value: string) -> bool {
+    next := Curl_Api.curl_slist_append(list.*, temp_c_string(value));
+    if !next return failure("curl string-list allocation failed\n");
+    list.* = next;
+    return true;
+}
+
+add_recipients :: (list: **Curl_Api.curl_slist, values: [] string) -> bool {
+    for value: values {
+        if !header_value(value) return failure("Mail recipient contains an unsupported byte\n");
+        if !append_list(list, value) return false;
+    }
+
+    return true;
+}
+
+add_header :: (list: **Curl_Api.curl_slist, name: string, values: [] string) -> bool {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    append(*builder, name);
+    append(*builder, ": ");
+
+    for value, index: values {
+        if !header_value(value) return failure("Mail header contains an unsupported byte\n");
+        if index > 0 append(*builder, ", ");
+        append(*builder, value);
+    }
+
+    if builder.failed return failure("Mail header allocation failed\n");
+
+    line := builder_to_string(*builder);
+
+    defer free(line);
+
+    return append_list(list, line);
+}
