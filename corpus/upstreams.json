@@ -20,14 +20,224 @@
           "sha256": "9de2ff5452b28ee180d93af0c4653e6658d79c91a0460fd6d8259dd053e5fcbc"
         },
         {
+          "path": "config/default.focus-config",
+          "bytes": 22402,
+          "sha256": "692ad2502488573160acfedf7c7642200b1dc21fa4e355948553bd046ba62440"
+        },
+        {
+          "path": "config/default_macos.focus-config",
+          "bytes": 22513,
+          "sha256": "c189468ae8a1d82ab955a635f766ef5090372a9c07ff26bd822c5713329d8feb"
+        },
+        {
+          "path": "config/example-project.focus-config",
+          "bytes": 2940,
+          "sha256": "13971ad4b121b9f586c7d074d6982171c0d1af01d83fbf9c096fafecd48ff34c"
+        },
+        {
+          "path": "config/themes/basic-light.focus-theme",
+          "bytes": 4964,
+          "sha256": "861cd4fed1a6cd30df9e46656548c77cb1e4cf8a50716b1c9cbd1d51be205279"
+        },
+        {
+          "path": "config/themes/catppuccin-frappe.focus-theme",
+          "bytes": 5013,
+          "sha256": "a3eef307a748e4fee08499343f9164e652c6fdd0eb4970e4d1583f0c7d46b1f0"
+        },
+        {
+          "path": "config/themes/catppuccin-latte.focus-theme",
+          "bytes": 5013,
+          "sha256": "3a74b886a6a0c3f329c530a5caae89104a09c6a9584f5474f3c499e5a201b7c1"
+        },
+        {
+          "path": "config/themes/catppuccin-macchiato.focus-theme",
+          "bytes": 5013,
+          "sha256": "b432ff96a713dfedc4ba081514945ba5dc80067e4542dffd542469ecf7cf7566"
+        },
+        {
+          "path": "config/themes/catppuccin-mocha.focus-theme",
+          "bytes": 5014,
+          "sha256": "eaed6b32ae69f604178aa0df985a16ea7603956f54474a92a75a1660f40ddd6d"
+        },
+        {
+          "path": "config/themes/everforest-hard.focus-theme",
+          "bytes": 5042,
+          "sha256": "aff800a7a4f17a9dd4edfd2bd400cb13f2ae1009747af4524042cf690c30475c"
+        },
+        {
+          "path": "config/themes/gruber-darker.focus-theme",
+          "bytes": 5052,
+          "sha256": "175d0dac45b655ab1a553bd9665b715495a9852e8ec6df7420777c71741c1223"
+        },
+        {
+          "path": "config/themes/gruvbox-flat.focus-theme",
+          "bytes": 4954,
+          "sha256": "9fb351425d35e4bfe5b2a781941c1bc251882327ec651c6beb2c3629f9c574ec"
+        },
+        {
+          "path": "config/themes/halogen.focus-theme",
+          "bytes": 4954,
+          "sha256": "d533dbb60838c4737e8d88084e724fbcc98efcdd894b634d69d12ebb1cb4c3dd"
+        },
+        {
+          "path": "config/themes/handmade-hero.focus-theme",
+          "bytes": 5168,
+          "sha256": "9fcb63a6137c82fc2d7de0c598d00bbb668c253660c82debdb6538af43513d92"
+        },
+        {
+          "path": "config/themes/jblow-nostalgia.focus-theme",
+          "bytes": 4954,
+          "sha256": "6617d2958d509919cc7bd941b34dc00be458251c362337a96cd947f8ee0776a6"
+        },
+        {
+          "path": "config/themes/jblowtorch.focus-theme",
+          "bytes": 4953,
+          "sha256": "3d15e1054b278915e5b9dfd6fe67701a6eac191883a405b7d6b0b83644a1beaa"
+        },
+        {
+          "path": "config/themes/jellybeans.focus-theme",
+          "bytes": 5015,
+          "sha256": "3f7c3bf8c8c72f5c1c3909f4677f6b4e282b2f84882ea14f2e5ca4e77da381a6"
+        },
+        {
+          "path": "config/themes/kanagawa.focus-theme",
+          "bytes": 5013,
+          "sha256": "c7346df06b8a6da89e2bafb63e1d06e2c1a7b80bfa3c9def6de10ad2f6d653c3"
+        },
+        {
+          "path": "config/themes/kujukuju.focus-theme",
+          "bytes": 5032,
+          "sha256": "2047edef921cc96f20c57da30ad9ee040e8bc64d50805163151ab4dc127a432d"
+        },
+        {
+          "path": "config/themes/nord-midnight.focus-theme",
+          "bytes": 4953,
+          "sha256": "93606bf7c38343bcfe28c34f4dbd4e3c56c3980e7166ddbfb4ec2a6220534a65"
+        },
+        {
+          "path": "config/themes/nord.focus-theme",
+          "bytes": 4953,
+          "sha256": "246e684c3471a68d5052ffda73ff47c88740c809df1ac34312b203708bf84911"
+        },
+        {
+          "path": "config/themes/redshift.focus-theme",
+          "bytes": 4954,
+          "sha256": "a1b4449fbac00796570abd9e8193b522c6ceb629490b529dd3e11b6175edfa46"
+        },
+        {
+          "path": "config/themes/rose-pine-dawn.focus-theme",
+          "bytes": 4971,
+          "sha256": "361ce88d167eeb7b360305dc8ccd30d2ee26d709e750673b409b3df72fb1e8a7"
+        },
+        {
+          "path": "config/themes/rose-pine-moon.focus-theme",
+          "bytes": 4999,
+          "sha256": "e28a66db626fafefa03111c698a1d74b49bddd7f27beffa65d92a14684d0bfe1"
+        },
+        {
+          "path": "config/themes/rose-pine.focus-theme",
+          "bytes": 4999,
+          "sha256": "8babde94e73b236d9de19d0343fb4446e80145fd60f5bb8d662a7b8a22497eee"
+        },
+        {
+          "path": "config/themes/solarized-dark.focus-theme",
+          "bytes": 4953,
+          "sha256": "e029bd92a6a5bf8210c3f8252a9418cf68f63831742e286c3f45bc4565e71b80"
+        },
+        {
+          "path": "config/themes/spacemacs-light.focus-theme",
+          "bytes": 5085,
+          "sha256": "1df6b96bc8ef69a59bf843b608e914e27d4e6f262c9ad23c81644d8b7a2f3833"
+        },
+        {
+          "path": "config/themes/steel-breeze.focus-theme",
+          "bytes": 5824,
+          "sha256": "6820193c637c194b1ff237376943b66beba46f72d23d469599a418dff5b2d4fe"
+        },
+        {
+          "path": "config/themes/tokyo-night-light.focus-theme",
+          "bytes": 5002,
+          "sha256": "c173e1e5c2242c56d17ea93a44f3fefc069078b7bcf719487b4e416dae8acb26"
+        },
+        {
+          "path": "config/themes/tokyo-night.focus-theme",
+          "bytes": 5002,
+          "sha256": "a350ee936994a6b114539dda558396ddb36982bab3012f14337b45de8d10ea25"
+        },
+        {
+          "path": "config/themes/vscode-dark.focus-theme",
+          "bytes": 4997,
+          "sha256": "ed5120ce237356daaa44c7613ae8b4f15d7d171878132dbe01a4d5feb64b2b26"
+        },
+        {
+          "path": "config/themes/zenburn.focus-theme",
+          "bytes": 5065,
+          "sha256": "4ddeb58f03ef3f4fafc75ec9602362e937fdb594b95d23b7b2b50f36b35c2166"
+        },
+        {
           "path": "first.jai",
           "bytes": 19271,
           "sha256": "e1d2c3e97ae016a2c5c77261f90402035002933d78d733f523947db8bd8820d2"
         },
         {
+          "path": "fonts/FiraCode-LICENSE.txt",
+          "bytes": 4389,
+          "sha256": "1d41e10031ab125302780a05ec4c91d218e47db0c7e37cf315cce5e608cdc25c"
+        },
+        {
+          "path": "fonts/FiraCode-Retina.ttf",
+          "bytes": 295252,
+          "sha256": "e8aad8140dd254b73bac71205ec4e0cc3f1c3914aa73f514e2cc4b3cf937d35d"
+        },
+        {
+          "path": "fonts/OFL.txt",
+          "bytes": 4390,
+          "sha256": "c4be6ba9d030c3339a91881884f90b82f80b0671a20c248ed6ce694fd3937f22"
+        },
+        {
+          "path": "fonts/OpenSans-Regular.ttf",
+          "bytes": 122120,
+          "sha256": "325f509becc84d3f07bcc20775bee09691bdb24c236381f1508f3fb7cce00496"
+        },
+        {
+          "path": "fonts/OpenSans-SemiBold.ttf",
+          "bytes": 122064,
+          "sha256": "0ea1ffaea1f2177f2e66c3aae6e2120f2ca427237d796bfd052b5e507b7bc11b"
+        },
+        {
+          "path": "fonts/OpenSans-SemiBoldItalic.ttf",
+          "bytes": 127600,
+          "sha256": "9554199e6f0a110b8a28bf6db1770024c7b8451fc2df40dc83a352e8ad414e3c"
+        },
+        {
+          "path": "fonts/font-awesome/Font Awesome 6 Brands-Regular-400.otf",
+          "bytes": 515644,
+          "sha256": "f9cacc94082dd4efe4c89ad1cf4c803fac22b4a35367d83b783385be3bc2675c"
+        },
+        {
+          "path": "fonts/font-awesome/Font Awesome 6 Free-Regular-400.otf",
+          "bytes": 173956,
+          "sha256": "ee80f7707493e0fcb38f86bebc067ff569bfa57099a87b35526c83d6cd288b4f"
+        },
+        {
+          "path": "fonts/font-awesome/Font Awesome 6 Free-Solid-900.otf",
+          "bytes": 999396,
+          "sha256": "ca3ad79717f000ebba39f9206a7feeb1e1a5124831d2bd32da2b6ab60383edd0"
+        },
+        {
           "path": "fonts/font-awesome/LICENSE.txt",
           "bytes": 7427,
           "sha256": "de784a808496d49f5f80dd9d1d6e9a51cff712cfbc339e7c25155631ae3cdb5d"
+        },
+        {
+          "path": "images/focus.png",
+          "bytes": 72333,
+          "sha256": "3f9a1ae0ff10cedaa5542e91ebff162ad4a859b3cac495edb576a883ab7f3f49"
+        },
+        {
+          "path": "images/mac.png",
+          "bytes": 1862365,
+          "sha256": "10052bad8b43718e663f8b6d285b9dd5b1ece99fa79b3d6782c95ee3022b35f5"
         },
         {
           "path": "modules/Clipboard/Clipboard.jai",
@@ -228,6 +438,16 @@
           "path": "modules/Objective_C/GameController.jai",
           "bytes": 30598,
           "sha256": "4f3b414e275e088a41eba61a2c5d7fbb80d9ae55f9bbd0e87b83a2d377905383"
+        },
+        {
+          "path": "modules/Objective_C/LightweightRenderingView/LightweightRenderingView.h",
+          "bytes": 344,
+          "sha256": "fc76f7dfeeaa5df73f39fb934a6872d0eea1d8c77a309d7da48b54158c5abf1e"
+        },
+        {
+          "path": "modules/Objective_C/LightweightRenderingView/LightweightRenderingView.m",
+          "bytes": 811,
+          "sha256": "52b0777fc72f805026fe88ca2fa43f5a7293949d6348a5bbffcf53e05a462557"
         },
         {
           "path": "modules/Objective_C/LightweightRenderingView/build.jai",
@@ -2269,6 +2489,11 @@
           "sha256": "aae2b093b4d3f640cebd6c729aa3c850f4c7dd7e5a7f1f8ac3687293fa6f8483"
         },
         {
+          "path": "examples/29/mylib/my.c",
+          "bytes": 108,
+          "sha256": "a5cd296228877f826ed2002a73b61683b2daf216880cf80431d95c584b4717d2"
+        },
+        {
           "path": "examples/30/30.10_generate_llvm_bitcode.jai",
           "bytes": 849,
           "sha256": "d411d08e026cfce88cf58e873d2a361b402ce4e5e864c09eac16bc523faa56c5"
@@ -2354,6 +2579,16 @@
           "sha256": "93949ea11af9b9654b507614e885475f624151edfd170f63d51a7f2f002613ea"
         },
         {
+          "path": "examples/30/cpp_library/cpp_library.cpp",
+          "bytes": 1417,
+          "sha256": "bd31d524ad82c930b13c91bc12d2d47bc02fb68d8b2f81dfd107c9599307f3e2"
+        },
+        {
+          "path": "examples/30/cpp_library/cpp_library.h",
+          "bytes": 1098,
+          "sha256": "0b095fd905f1e6d96c634881efd03f40ea91373c864279ba85781649f0790265"
+        },
+        {
           "path": "examples/30/cpp_library/first.jai",
           "bytes": 2672,
           "sha256": "8816dbffef2fd313eedfde535afa26ac14e9135f0e4fc1d51b211ab3e675846e"
@@ -2407,6 +2642,21 @@
           "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/README.md",
           "bytes": 70,
           "sha256": "146cb8846d804c3ba33b8354da4f1afc3f59e912e9754b0823b51d84544644d1"
+        },
+        {
+          "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/include/raylib.h",
+          "bytes": 115591,
+          "sha256": "ca2f6d7bcdf139a70561d7ef998566ffc6b773bb0780297e431a3d1683bb14dc"
+        },
+        {
+          "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/include/raymath.h",
+          "bytes": 60715,
+          "sha256": "51c8f8eeb7c968079e66a8799767622f0af661cb4a3075d34222112a6e8baa69"
+        },
+        {
+          "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/include/rlgl.h",
+          "bytes": 216336,
+          "sha256": "d0f9b3bd2365a25c1ba1628661fc8f9054be955462f6701b59009613c9ffebce"
         },
         {
           "path": "examples/30/main.jai",
@@ -4306,6 +4556,11 @@
           "sha256": "aae2b093b4d3f640cebd6c729aa3c850f4c7dd7e5a7f1f8ac3687293fa6f8483"
         },
         {
+          "path": "examples/29/mylib/my.c",
+          "bytes": 108,
+          "sha256": "a5cd296228877f826ed2002a73b61683b2daf216880cf80431d95c584b4717d2"
+        },
+        {
           "path": "examples/30/30.10_generate_llvm_bitcode.jai",
           "bytes": 849,
           "sha256": "d411d08e026cfce88cf58e873d2a361b402ce4e5e864c09eac16bc523faa56c5"
@@ -4391,6 +4646,16 @@
           "sha256": "93949ea11af9b9654b507614e885475f624151edfd170f63d51a7f2f002613ea"
         },
         {
+          "path": "examples/30/cpp_library/cpp_library.cpp",
+          "bytes": 1417,
+          "sha256": "bd31d524ad82c930b13c91bc12d2d47bc02fb68d8b2f81dfd107c9599307f3e2"
+        },
+        {
+          "path": "examples/30/cpp_library/cpp_library.h",
+          "bytes": 1098,
+          "sha256": "0b095fd905f1e6d96c634881efd03f40ea91373c864279ba85781649f0790265"
+        },
+        {
           "path": "examples/30/cpp_library/first.jai",
           "bytes": 2672,
           "sha256": "8816dbffef2fd313eedfde535afa26ac14e9135f0e4fc1d51b211ab3e675846e"
@@ -4444,6 +4709,21 @@
           "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/README.md",
           "bytes": 70,
           "sha256": "146cb8846d804c3ba33b8354da4f1afc3f59e912e9754b0823b51d84544644d1"
+        },
+        {
+          "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/include/raylib.h",
+          "bytes": 115591,
+          "sha256": "ca2f6d7bcdf139a70561d7ef998566ffc6b773bb0780297e431a3d1683bb14dc"
+        },
+        {
+          "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/include/raymath.h",
+          "bytes": 60715,
+          "sha256": "51c8f8eeb7c968079e66a8799767622f0af661cb4a3075d34222112a6e8baa69"
+        },
+        {
+          "path": "examples/30/jai_raylib/vendor/raylib_4.2.0_win64_msvc16/include/rlgl.h",
+          "bytes": 216336,
+          "sha256": "d0f9b3bd2365a25c1ba1628661fc8f9054be955462f6701b59009613c9ffebce"
         },
         {
           "path": "examples/30/main.jai",
@@ -6440,14 +6720,104 @@
           "sha256": "ba3761d39294c9b2ebc289abdf3874b488793b00cedb32885a2390539037cf5f"
         },
         {
+          "path": "Modules/ImGui/Source/imconfig.h",
+          "bytes": 11426,
+          "sha256": "d45f0b86b02f14b2e079609a866707d090742c2d35072eae4d4b8c78fbdcdeab"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui.cpp",
+          "bytes": 1109097,
+          "sha256": "f9f4795e82cedbfe9dd42b91d32bf59da3b76196263a351ee9475da0d049473d"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui.h",
+          "bytes": 361255,
+          "sha256": "23266bcc23f307e7015e05cefb590230e57f388785a6d15e98e2e34ed59403b4"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui_demo.cpp",
+          "bytes": 458877,
+          "sha256": "3dea81b2bf011a37f9a5629b4af4444d1e07d8ab8b3bb9140d0e0d747b534715"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui_draw.cpp",
+          "bytes": 222958,
+          "sha256": "384d48618ef74fc41ea987570cd978e2958cd1df49ed55277d13a2ee15b3a685"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui_internal.h",
+          "bytes": 289840,
+          "sha256": "0a8de5f5cac9e363283758d1adcd9abe2d9b1582cf16174ff7f6870745b06b0e"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui_tables.cpp",
+          "bytes": 237948,
+          "sha256": "f2ed29a8eb6ef19883a80bf1727120ed2962c0a28e584d4cf70f34f8d061f567"
+        },
+        {
+          "path": "Modules/ImGui/Source/imgui_widgets.cpp",
+          "bytes": 450767,
+          "sha256": "0f28d49020a302f6710f27576d264eab5ea03fd2341ac6c5c3e9d1a3acb7cb68"
+        },
+        {
+          "path": "Modules/ImGui/Source/imstb_rectpack.h",
+          "bytes": 20344,
+          "sha256": "2efa3d5f7d003c19743b15155dad9f46d9f9fc783a18893d703b431d3c990972"
+        },
+        {
+          "path": "Modules/ImGui/Source/imstb_textedit.h",
+          "bytes": 55207,
+          "sha256": "6cb9de88e714f42bdbdc25ba190f01e346a2b6eba727c2044acccc7e70966c70"
+        },
+        {
+          "path": "Modules/ImGui/Source/imstb_truetype.h",
+          "bytes": 199484,
+          "sha256": "5b7693f174b0458c7bec5522c8d6be4fe606d3f5da5082351959c14e59269b53"
+        },
+        {
+          "path": "Modules/ImGui/Source/misc/cpp/imgui_stdlib.cpp",
+          "bytes": 3357,
+          "sha256": "42a0d3681b4b36f90319781e270d3d929bf6e7a4910e0fcf7e909ab1d1a3b81f"
+        },
+        {
+          "path": "Modules/ImGui/Source/misc/cpp/imgui_stdlib.h",
+          "bytes": 1172,
+          "sha256": "0fbdaacb828e8bf8e061bde0f4eb6c81e1fea128eb405ba866113f38bf1fe3f5"
+        },
+        {
+          "path": "Modules/ImGui/Source/misc/fonts/binary_to_compressed_c.cpp",
+          "bytes": 13792,
+          "sha256": "7bcd5f00dfb4b30724881e91d7a1e613cd3be1f4b0329bb0d574992c29a0cf52"
+        },
+        {
           "path": "Modules/ImGui/Source/misc/freetype/README.md",
           "bytes": 2502,
           "sha256": "8afc3cab3fb3f0a285cb48108be41adb98362173721a185bda3142d09b954c2e"
         },
         {
+          "path": "Modules/ImGui/Source/misc/freetype/imgui_freetype.cpp",
+          "bytes": 46376,
+          "sha256": "f6bd843e7337f7c5b5e8129919f2c2257dc60b1676c31791ef8579083ac853f3"
+        },
+        {
+          "path": "Modules/ImGui/Source/misc/freetype/imgui_freetype.h",
+          "bytes": 3599,
+          "sha256": "3ffa4d9197822fb2c040633206c1a8340794ed13f8832ec5f561c927ec6d650d"
+        },
+        {
+          "path": "Modules/ImGui/Source/misc/single_file/imgui_single_file.h",
+          "bytes": 994,
+          "sha256": "a42f63e51656ee69a9dcc47aec31c0ddb518b593e3455dfe3e9a1b8cf4c71197"
+        },
+        {
           "path": "Modules/ImGui/generate.jai",
           "bytes": 11643,
           "sha256": "9d888e11faabcadb9cd95b7d082d6665f0b70b07bbeb26cb46ab510ab053e5ba"
+        },
+        {
+          "path": "Modules/ImGui/imconfig.h",
+          "bytes": 11426,
+          "sha256": "d45f0b86b02f14b2e079609a866707d090742c2d35072eae4d4b8c78fbdcdeab"
         },
         {
           "path": "Modules/ImGui/imgui_linux.jai",
@@ -6613,6 +6983,66 @@
           "path": "Modules/Vulkan/README.md",
           "bytes": 2740,
           "sha256": "e414b74afd33bdb5ced3c463fa4a46e511933722d2469285943e46519ab0d2f4"
+        },
+        {
+          "path": "Modules/Vulkan/Source/VulkanMemoryAllocator/vk_mem_alloc.cpp",
+          "bytes": 53,
+          "sha256": "c5784cb2d475291fc68735ab32357a7a739d4257f7956b7edc5ba265ab1fc3c5"
+        },
+        {
+          "path": "Modules/Vulkan/Source/VulkanMemoryAllocator/vk_mem_alloc.h",
+          "bytes": 771977,
+          "sha256": "8487b7995ad3b263eb73bc5b9a77d71aa69b6bef5d58a715c02d2663afd81f1a"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_platform.h",
+          "bytes": 2828,
+          "sha256": "c2aa81456e5d24f5931f9b2052aaeb85d1a6362abac9ee5fb2029a57579e03a7"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codec_h264std.h",
+          "bytes": 13700,
+          "sha256": "5725db044ee674d308e2647cb6d56f21564d53a58411ecc61e3492729fa734fd"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codec_h264std_decode.h",
+          "bytes": 2591,
+          "sha256": "a3697b4e76eb974fcd441d68c1e7fc5dc2613bd7165e85a859744d3952f8344f"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codec_h264std_encode.h",
+          "bytes": 6563,
+          "sha256": "aa8bc568831090917b0985d5ae0f317b530aed62a1d5ccad27556faea5032dbb"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codec_h265std.h",
+          "bytes": 23243,
+          "sha256": "95d87a19ff10f24fd2d040b4cd57b178c8f6eb92cae8fb8baa2a3db5205c76b5"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codec_h265std_decode.h",
+          "bytes": 2297,
+          "sha256": "66bdaae65aeb18af3451e8f3e0608dac57437285008c7e26d1e0ad519e774769"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codec_h265std_encode.h",
+          "bytes": 7311,
+          "sha256": "e71726a811ec651cd3de03ae99e3db9a056b6b423db5112f5ee291153185bae2"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vk_video/vulkan_video_codecs_common.h",
+          "bytes": 515,
+          "sha256": "5aedcf62bd0c68036e58fee76654261c54a10b3cbc1de4ac215b837685098a55"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vulkan.h",
+          "bytes": 1555,
+          "sha256": "74d7a953a9e02b0f8c6edb8dd3304428ad9cfb14697e50bd5da46c7666717787"
+        },
+        {
+          "path": "Modules/Vulkan/Source/vulkan/vulkan_core.h",
+          "bytes": 865861,
+          "sha256": "ce0a0c0212956816bbad9cdc69ffde35ec348bd2bdf592c18e39050ec7f83944"
         },
         {
           "path": "Modules/Vulkan/generate.jai",
@@ -7249,6 +7679,61 @@
           "sha256": "c70758835280fd09696e7f6d78c846af6913ad3c9dd45dfad2b911442c166c55"
         },
         {
+          "path": "examples/sample.png",
+          "bytes": 59277,
+          "sha256": "5dc155999348fd0bdf8add6ffee11feb853dd2fcf556a97804a38301bd0bdb13"
+        },
+        {
+          "path": "examples/shaders/bindless.slang",
+          "bytes": 2511,
+          "sha256": "ef71b5a1f2bc96d5a62f21fcc06b4ec21343b54d139b113bd3c6a4a224d74a08"
+        },
+        {
+          "path": "examples/shaders/common.slang",
+          "bytes": 411,
+          "sha256": "ac5cb3be22d9e6583e0e079e3f3f064eed5e3b09cb52517f8fe03bb12e1a89ec"
+        },
+        {
+          "path": "examples/shaders/compute.slang",
+          "bytes": 273,
+          "sha256": "52a487fc473fb1a4281f846bee29faab179d698f6f8feb337733ba16e9bd0e09"
+        },
+        {
+          "path": "examples/shaders/hello_square_ps.slang",
+          "bytes": 332,
+          "sha256": "6cab2f767e82aeae39c60c76e6e1dd72cd6c50062c57f01f5fc8fccabebfa430"
+        },
+        {
+          "path": "examples/shaders/hello_square_vs.slang",
+          "bytes": 458,
+          "sha256": "31d0b67f3682868b42a5eeee98cbc33a4e518cd6e56509f807b8492a140a3645"
+        },
+        {
+          "path": "examples/shaders/indirect_verify.slang",
+          "bytes": 208,
+          "sha256": "dbae80a9a9e0cd5e7fff08dba2a4c1da50cb13f923357f441f4a72d65c20dcb6"
+        },
+        {
+          "path": "examples/shaders/meshlets_ms.slang",
+          "bytes": 1018,
+          "sha256": "062b721cac91bfeda05003e44a2c0e89c2f53083e35ee3a3b5dc0d3b8b0e27f4"
+        },
+        {
+          "path": "examples/shaders/meshlets_ps.slang",
+          "bytes": 250,
+          "sha256": "2bbbaf1065530749ec78299b3bb8bf3afd921e39be91debce363399b8d7cc36c"
+        },
+        {
+          "path": "examples/shaders/textured_ps.slang",
+          "bytes": 364,
+          "sha256": "66237fba3cf181a7c4717e00a324a4a40b5e0114beef6916322c21a306930005"
+        },
+        {
+          "path": "examples/shaders/textured_vs.slang",
+          "bytes": 441,
+          "sha256": "5878b845fa6a82b2bce9381b7a561e2244f2eb9940cd9e2cbd981a48618c6d30"
+        },
+        {
           "path": "examples/textures.jai",
           "bytes": 5870,
           "sha256": "82b1739b47a2b8f14b1fd944018a1f8a304960d0820c9e9a68b27377a0cb13a6"
@@ -7314,6 +7799,101 @@
           "sha256": "e00f6b683fa0561fd2aa67a1d8eb6121d1456fbd14995bdcca7808c1621bda9a"
         },
         {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_platform.h",
+          "bytes": 2828,
+          "sha256": "2fa47dd60cd94eb6fd8d7615953878f5664eb57fdff3b1b9b856c1d8f1496737"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_av1std.h",
+          "bytes": 16687,
+          "sha256": "3443226503a8bcd6b828dabacb8ebe40ece32d6d37274ffd2d855a504629c968"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_av1std_decode.h",
+          "bytes": 4250,
+          "sha256": "2b912389d39d6627ee8af01e052e9557d213b27c0b79a0e25f5366cfe1942f1a"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_av1std_encode.h",
+          "bytes": 5979,
+          "sha256": "93ad363de123988cd7b27acc7930f7f93497bc2e5d74f8420ee8ba18e8746e0a"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_h264std.h",
+          "bytes": 13861,
+          "sha256": "0b715c26af3eecc950ebedcf6831fd8b8a7d6c662780fd8b8a37d9082ac07fae"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_h264std_decode.h",
+          "bytes": 2723,
+          "sha256": "9667ecc76eaba22e311e5d2d48b38af47ca307865ae35477897790343ba3ad14"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_h264std_encode.h",
+          "bytes": 6878,
+          "sha256": "c68a1fa4ebadd1b50992a61fb93310a6686d5ea932b91b850d3ad9bc8dec488e"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_h265std.h",
+          "bytes": 23439,
+          "sha256": "42a2daf1b396f1071f1855262bcadedd544b90da67e2c90d24885720177adf83"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_h265std_decode.h",
+          "bytes": 2429,
+          "sha256": "38a7c0d6688280795efe00f9ce8506795afbbe558300c9f7eacd764daa42f7e2"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_h265std_encode.h",
+          "bytes": 7462,
+          "sha256": "aa8c75beac0962abf752a5ec741a42b1a108ee28fb6b3abcdc995e57e20c6c14"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_vp9std.h",
+          "bytes": 5384,
+          "sha256": "80df697fad03a9acddadb8ae4944bb25b5df4b1a427157ad7fbdeb77112a3c89"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codec_vp9std_decode.h",
+          "bytes": 2371,
+          "sha256": "318a21532405f31a7b977c340effbf5bff30790734153c29ed6ad9a8230efbaf"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vk_video/vulkan_video_codecs_common.h",
+          "bytes": 660,
+          "sha256": "7afc98e84d3bea72e40a65161463abbd4be2ff1e1853eca3f8c331afb7329a8b"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vulkan.h",
+          "bytes": 1616,
+          "sha256": "20c7e1ac42fe62b3ed526612c52ddfc21e2265f5c69ca9a5e9dd182cc4c8625b"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vulkan_core.h",
+          "bytes": 1238668,
+          "sha256": "b8b28ddcc5c7d86165e919b75f8473766f8611bd148190ee892c622c6df6c242"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vulkan_macos.h",
+          "bytes": 1384,
+          "sha256": "45b7c4d4b4cd414fc39e41280e30904b9c5fbd2144a2a03ff7067f8d38f3b365"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan/vulkan_metal.h",
+          "bytes": 8066,
+          "sha256": "afa55b54122a392523867f1816894af6a631de3ea88dca4b3d1cbb1042519575"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan_memory_allocator/vk_mem_alloc.cpp",
+          "bytes": 623695,
+          "sha256": "7e810883655bd8fc0b1463da4a5873f953d2637aa130b686861015d7ecfe75f3"
+        },
+        {
+          "path": "modules/Vulkan_With_VMA/source/vulkan_memory_allocator/vk_mem_alloc.h",
+          "bytes": 129136,
+          "sha256": "037faa56bc0efde4d60f0e24657d9a801001dffd6a7bc52672e6af6b6cd2300d"
+        },
+        {
           "path": "modules/Vulkan_With_VMA/windows_extras.jai",
           "bytes": 6007,
           "sha256": "676646b3df117fb1e4917b37619a52f4e442a6b10ab0d5418baa078d0c4869de"
@@ -7329,6 +7909,11 @@
           "sha256": "30f9e8e4e66519e491e9a41f2a76557508b036bb9352ce0b31aa89f1f614870c"
         },
         {
+          "path": "modules/renderdoc/renderdoc_app.h",
+          "bytes": 31692,
+          "sha256": "e090464ca63e63a1a087e30875a0447aad30eadae4d5bff75b6731cd1643c310"
+        },
+        {
           "path": "modules/slang/generate.jai",
           "bytes": 3833,
           "sha256": "a2ee688aa8060e517fe59fe66d3280dac368408bb3928e8cf009116ec2e7a73c"
@@ -7337,6 +7922,86 @@
           "path": "modules/slang/lib/LICENSE",
           "bytes": 1128,
           "sha256": "82d04e80c7b7ba0f524851a62abd2fa63770349f37773152de0ac1e4965a91a3"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-com-helper.h",
+          "bytes": 8538,
+          "sha256": "3ee0330120b31ecf926fbdb1abefa1b3b678bfa5ce7906362d1d114fb560175a"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-com-ptr.h",
+          "bytes": 5776,
+          "sha256": "0349ac574becdb76406fcc944ff084c0ed5c5180d08abc7b047fbfb0372610b7"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-cpp-host-prelude.h",
+          "bytes": 1589,
+          "sha256": "c35720012479357aee70914c6c8cf86af1c934007275f753c8c6101cfa53b465"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-cpp-prelude.h",
+          "bytes": 8862,
+          "sha256": "9d37f2811125877a5fc7ef763632fa1ab27fda83b2bce1379a829bc1760f1868"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-cpp-scalar-intrinsics.h",
+          "bytes": 21291,
+          "sha256": "4505bb0d8c4c3365f0c804e3244a614de1d910f36091cc95c129ed0fbb2ff282"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-cpp-types-core.h",
+          "bytes": 24361,
+          "sha256": "9f94149f7b218d0df9842ef1b90a68d599445930104ed552ceb998c01023d76f"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-cpp-types.h",
+          "bytes": 39223,
+          "sha256": "1de53b1426834f8a01dfa674a5031f07750e94fd5e9563a5cdb73e84b8be4a57"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-cuda-prelude.h",
+          "bytes": 230991,
+          "sha256": "e144f078ac0e05a07cc94a43e81c50639fb5aac5802a8cecc6dfd970e491b7db"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-deprecated.h",
+          "bytes": 71276,
+          "sha256": "d5928c1adf63159cb3c35d0e73937b41abe86304ade540893457336acf49fc2e"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-gfx.h",
+          "bytes": 97385,
+          "sha256": "12020780e2320c9adf8423a162971d35bfefec2310d0bd2c8321cdc88d8f8924"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-hlsl-prelude.h",
+          "bytes": 214,
+          "sha256": "410b08865422c9e5ecccdfde70a8e461ad66f1a0ba8c8ae678d808e7f6e4891d"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-image-format-defs.h",
+          "bytes": 2471,
+          "sha256": "184948d16aaf606399748273e329b0b4715145b5e1475cb7f9b0b3eaee37ad3d"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-llvm.h",
+          "bytes": 12457,
+          "sha256": "f3b43240c90ce7471299cc8601950386834740b09f35abf891ac977bc9bb35e2"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-tag-version.h",
+          "bytes": 82,
+          "sha256": "f9b7c4da77fcd1dbd492a6a9f13af72970171207033ca283a2bd1f680324aa05"
+        },
+        {
+          "path": "modules/slang/lib/include/slang-torch-prelude.h",
+          "bytes": 5305,
+          "sha256": "a19c113cfd092063af24159ad0f25bbdd71217ea997c9d23b3623921ed53b7be"
+        },
+        {
+          "path": "modules/slang/lib/include/slang.h",
+          "bytes": 183886,
+          "sha256": "78a6a4e36cb73a6426252786ea918b67d10f3564e4cc4fc24747e7ee8a9d7307"
         },
         {
           "path": "modules/slang/linux.jai",
@@ -7402,6 +8067,437 @@
           "path": "textures.jai",
           "bytes": 10801,
           "sha256": "b34de08d7a2d5f92e320eace4cd3e26a409cc27c09a9bfa4c288aa0f13504e7d"
+        }
+      ]
+    },
+    {
+      "repository": "SogoCZE/jai_parser",
+      "revision": "a06033e0f2a2e8f26c9129a58a7d67cbf28ff98a",
+      "latest_jai_change": "2026-10-04T04:16:49+02:00",
+      "source_of_truth": "https://github.com/SogoCZE/jai_parser/tree/a06033e0f2a2e8f26c9129a58a7d67cbf28ff98a",
+      "selection": "recent-source",
+      "files": [
+        {
+          "path": "LICENSE",
+          "bytes": 1070,
+          "sha256": "8888194504ea1fa66803505375f27e0f3912ba989b8282a1ba8b8f4e6e1101dc"
+        },
+        {
+          "path": "ast_print.jai",
+          "bytes": 12075,
+          "sha256": "ad239fd732d0d9f001b9cda0d77d3464b61ca8e082dd65ea9dad440af966bbbb"
+        },
+        {
+          "path": "cmd/build.jai",
+          "bytes": 2171,
+          "sha256": "8eda76707d8e549c3c3c2be86cc1b960f24b5231c2f6897202af4675e15f8a40"
+        },
+        {
+          "path": "cmd/src/json_export.jai",
+          "bytes": 8021,
+          "sha256": "95aad720a3c83842368e6cf6a642156e940b34b047f12b75a2f154c9f627ecb8"
+        },
+        {
+          "path": "cmd/src/main.jai",
+          "bytes": 4378,
+          "sha256": "360303ef9d5e86f5571c29d845bccbcdb50890302be4c69f19cc1bdc1638a200"
+        },
+        {
+          "path": "lexer.jai",
+          "bytes": 35594,
+          "sha256": "70d9acebcf9a2fc54169c22d50a9f555cc7e23fac9bab9092d12ae57c3e7195e"
+        },
+        {
+          "path": "module.jai",
+          "bytes": 161,
+          "sha256": "d06c3f30152d9ebcfe43e9cb1a425b6f7553eaa673c98e8cb0f3be7d2aded146"
+        },
+        {
+          "path": "parser.jai",
+          "bytes": 121870,
+          "sha256": "bf53a6cbefaf50aa26081f5c15735aa470bbcb937bdca14fbc08edf8c4c33e49"
+        },
+        {
+          "path": "readme.md",
+          "bytes": 12663,
+          "sha256": "0ebefc4e524b9e56aa3d99422456506da14b0b93803d694edeadb47b49baf0a9"
+        },
+        {
+          "path": "tests/basic.jai",
+          "bytes": 289,
+          "sha256": "79cfe3cdda7e4e5e69054e4fde42c155207159b6c21d2e51975dc80183366f1a"
+        },
+        {
+          "path": "tests/comma_seperated.jai",
+          "bytes": 115,
+          "sha256": "e4976043f17107f24ee6003a74a55713f034a39f56ec5620e4af77f70e3791fd"
+        },
+        {
+          "path": "tests/directive_context.jai",
+          "bytes": 52,
+          "sha256": "5c3299b6bae49ee99a683b3f28db19634a7f6b838b48afbf9b10dd292376f1b7"
+        },
+        {
+          "path": "tests/discard.jai",
+          "bytes": 109,
+          "sha256": "301620c47c08d7cdc6c2f767b96882d291c95c486a41c993a992aeef12756539"
+        },
+        {
+          "path": "tests/dot.jai",
+          "bytes": 347,
+          "sha256": "a0c2687704d1348f5ff140f4f527efa449638ceb2fe3e62297459584007cff5a"
+        },
+        {
+          "path": "tests/dotless_struct_literal.jai",
+          "bytes": 542,
+          "sha256": "f4a7e97cd494b17a16b311cf06000d1a30017976f32b3900f3e7c8509cf2d98d"
+        },
+        {
+          "path": "tests/example.jai",
+          "bytes": 370,
+          "sha256": "db34be60804b7f888997e4917cb88ec732a1702360c8320332c5c13874f434c4"
+        },
+        {
+          "path": "tests/exists_directive.jai",
+          "bytes": 89,
+          "sha256": "5a5f10573575ba21b59726e5410bb424007e809c77bab1a0b3b7b7b0cb1b1982"
+        },
+        {
+          "path": "tests/hang.jai",
+          "bytes": 503,
+          "sha256": "580322b7b4500ce5cd1c5f3514335bae6c9c8342538baa15c9177e666eff2332"
+        },
+        {
+          "path": "tests/here_string.jai",
+          "bytes": 1663,
+          "sha256": "18d2914f5248064c91c495cb081829308fc8bcbaf452ea15415015a1ef6d9e5e"
+        },
+        {
+          "path": "tests/ifx.jai",
+          "bytes": 89,
+          "sha256": "9017ca448fbe467e7928d0dba7d8faad15a118049e8b383da2d65b3a2e5ed1b8"
+        },
+        {
+          "path": "tests/import_with_arguments.jai",
+          "bytes": 78,
+          "sha256": "240ef36ed5dbac4728fa16f2eeec0e038b20bea0fa8b17ffb1dea78d12742705"
+        },
+        {
+          "path": "tests/inline_asm.jai",
+          "bytes": 546,
+          "sha256": "9f0fa1ebd5203d12c3332c2e519b0aecc9dff1c864c9bb09aadd1d89827ad1bd"
+        },
+        {
+          "path": "tests/issue_10.jai",
+          "bytes": 10,
+          "sha256": "2c7f141613a1c9d5688bff52f15b505f75328d53b9102ff7449511f9ec1a8df5"
+        },
+        {
+          "path": "tests/issue_7.jai",
+          "bytes": 133,
+          "sha256": "fcbb862313e696551f9e5a0e7cba78481ca629b5a3c06a1b79fca34123d2ceb5"
+        },
+        {
+          "path": "tests/issue_8.jai",
+          "bytes": 48,
+          "sha256": "d04d9c39e4816786ad0afa5c1c2c28501c332bc872c626fdd274188b681ca938"
+        },
+        {
+          "path": "tests/issue_9.jai",
+          "bytes": 58,
+          "sha256": "98d0085ec49d92c24793517fe3d53d74cc642bd43d9a3221f99011bd8fcb0ed5"
+        },
+        {
+          "path": "tests/issue_jails_24.jai",
+          "bytes": 40,
+          "sha256": "43e4ff4c4317796a6270230336b565a42d469b41274e782d05c02057dafe89a0"
+        },
+        {
+          "path": "tests/issue_jails_25.jai",
+          "bytes": 207,
+          "sha256": "b969b1aed158e63dcc7f35e2cc8b14a1f90255660f39d355e4927ba3426c9d41"
+        },
+        {
+          "path": "tests/library_directive.jai",
+          "bytes": 69,
+          "sha256": "120ac703fb9c123f760f2cb7396d28b5dce3c5e6a130a496f06e6a342632ae03"
+        },
+        {
+          "path": "tests/multiple_array_subscript.jai",
+          "bytes": 30,
+          "sha256": "2d23942f5f418b60c58cfdc62d38a28c805797488d263dd2b7713fc5223ac72a"
+        },
+        {
+          "path": "tests/named_returns.jai",
+          "bytes": 77,
+          "sha256": "421f8ecafe8d78383773bb9095aa3799651ee6677c1420bdf025c56888205830"
+        },
+        {
+          "path": "tests/named_returns_two.jai",
+          "bytes": 133,
+          "sha256": "e5d49008b15755b9534af0c6d3354f35d0336ecf57ec1cf75f357ee4921487f6"
+        },
+        {
+          "path": "tests/new_cast.jai",
+          "bytes": 46,
+          "sha256": "596d7a5b6f1ac563e6c2a99c7336706e16cc3fad20b46f138b1580bafaa422ac"
+        },
+        {
+          "path": "tests/performance_test.jai",
+          "bytes": 1960,
+          "sha256": "2c4bc7fdf8e977e6bdc6c477d91ab2ea76f7aad3fd9f898b03519514402cbfed"
+        },
+        {
+          "path": "tests/playground.jai",
+          "bytes": 107,
+          "sha256": "5c63d821d76b46071cf2dbb66ce3e964c0a091f24a7f9d21fe133675d8775b28"
+        },
+        {
+          "path": "tests/prefix_deref.jai",
+          "bytes": 308,
+          "sha256": "3ffaa32ec008737dc9d5f244e7fc4196dd6b37ff91d4f2a7bda12f3e19e6c5a0"
+        },
+        {
+          "path": "tests/push_context_on_procedure_call.jai",
+          "bytes": 83,
+          "sha256": "45e7f9660f3d958824e0fa4e4a23c7affbaebf133cd82871cb957d261b3f7351"
+        },
+        {
+          "path": "tests/tagged_union.jai",
+          "bytes": 288,
+          "sha256": "556ffad35997f207344fe15bc618f5b2bec68c3a4ee7ac307d95ae6f0af3a42c"
+        },
+        {
+          "path": "tests/test.jai",
+          "bytes": 565,
+          "sha256": "9f607c23e0ad2f7c682e655d66d197f6eee71cc4372280edc71b967be499cd16"
+        },
+        {
+          "path": "tests/type_inst.jai",
+          "bytes": 476,
+          "sha256": "4c046c35437ec47c8a7ce024ee70bba3aeddec3a84d533038f5e0aa3b75647f3"
+        },
+        {
+          "path": "tests/v2_for.jai",
+          "bytes": 21,
+          "sha256": "73839f7975a97a804c4c6515d6df92a014142c7d771ec9da48abe599a2a05c13"
+        }
+      ]
+    },
+    {
+      "repository": "ostef/Linalg",
+      "revision": "5f60c11f057787a804ce9582c5daeccc0e8de89a",
+      "latest_jai_change": "2026-08-05T13:53:07+02:00",
+      "source_of_truth": "https://github.com/ostef/Linalg/tree/5f60c11f057787a804ce9582c5daeccc0e8de89a",
+      "selection": "recent-source",
+      "files": [
+        {
+          "path": "LICENSE",
+          "bytes": 1063,
+          "sha256": "70dc98b66cb89b6c33af937cf6221a5f5abd93006f87d5263eb5561f013ffbf2"
+        },
+        {
+          "path": "README.md",
+          "bytes": 59,
+          "sha256": "c12f6d269f40936b56cdc6c2bef74cf49a99e5ff81d06feb32f3a14c737556bd"
+        },
+        {
+          "path": "euler_angles.jai",
+          "bytes": 3976,
+          "sha256": "78409f935e6726d89d0eafd2442a7859ff25c38b84440fc7797a300a1d1fb7d7"
+        },
+        {
+          "path": "matrix.jai",
+          "bytes": 27830,
+          "sha256": "3c4639fd0044f5602c070853664dac0bd8a73c2ea8dd59ccb18fc0b3e2a3ebb9"
+        },
+        {
+          "path": "module.jai",
+          "bytes": 5054,
+          "sha256": "d951e4bb38135ff99d91d40bde3dcf8ea3dd09ba01da7df1d10469019c5e527c"
+        },
+        {
+          "path": "quaternion.jai",
+          "bytes": 12807,
+          "sha256": "2153b5aba1688320ccb25f6c8d2a2fda66eff9ded36046cd32dde8fda9fae628"
+        },
+        {
+          "path": "utils.jai",
+          "bytes": 4624,
+          "sha256": "6da30257554d4b6d490d707318baa4e403b3a6cec8115a4fefe053fa0ea69b8a"
+        },
+        {
+          "path": "vector.jai",
+          "bytes": 15755,
+          "sha256": "a2c9a5aee1c9281582ffd2d6960b8de1cb31028e7ef6fa861be2f07c73f02658"
+        }
+      ]
+    },
+    {
+      "repository": "ostef/Jolt-Jai",
+      "revision": "56d1cd47b92d6c08ecdab5b9057addce35dab41a",
+      "latest_jai_change": "2026-08-10T23:13:56+02:00",
+      "source_of_truth": "https://github.com/ostef/Jolt-Jai/tree/56d1cd47b92d6c08ecdab5b9057addce35dab41a",
+      "selection": "recent-source",
+      "files": [
+        {
+          "path": "Examples/hello_world.jai",
+          "bytes": 5976,
+          "sha256": "dfa38847ec1583de149278a1a993a66315c648ac7d680c5cca195732073e7b84"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 1074,
+          "sha256": "299d655e83913c5f8fd1a20d8bf1285041211501d147db3bfb707079aa23eae9"
+        },
+        {
+          "path": "README.md",
+          "bytes": 298,
+          "sha256": "1b2504ad2d456e53bba965ac4671c3c339388605525c2085457edf74e4db96d1"
+        },
+        {
+          "path": "generate.jai",
+          "bytes": 12632,
+          "sha256": "55aad4da47c9ca56e9a35edfec5bb0618ed29756ab1c6950f78a076fc62ff660"
+        },
+        {
+          "path": "jolt.jai",
+          "bytes": 159889,
+          "sha256": "cc990fc4baf70c8456abb8ee362b5b05d660b81ad2e1ca1fe57ce237030b9e8b"
+        },
+        {
+          "path": "module.jai",
+          "bytes": 2929,
+          "sha256": "b49def9d0e30e9329081b3b623a0eec91f60b62c7d6d111e02d1e69910381430"
+        }
+      ]
+    },
+    {
+      "repository": "ostef/JoltC",
+      "revision": "d395f4138e1d29dfd46884f6ba00ff865248af08",
+      "latest_jai_change": "2026-09-08T12:40:39+02:00",
+      "source_of_truth": "https://github.com/ostef/JoltC/tree/d395f4138e1d29dfd46884f6ba00ff865248af08",
+      "selection": "recent-source",
+      "files": [
+        {
+          "path": "CMakeLists.txt",
+          "bytes": 7536,
+          "sha256": "c73615d115c7233906fdd1ddde2296d50d870a1ce37c51c8b710954fe6b97176"
+        },
+        {
+          "path": "Examples/HelloWorld.c",
+          "bytes": 7052,
+          "sha256": "af50c8994f6cd5f03ad71e417405c72e2c8d0ad864f7356e8f789cbf9a247777"
+        },
+        {
+          "path": "Examples/HelloWorld.cmake",
+          "bytes": 295,
+          "sha256": "532ae7975e1eb93cc5247b6836f33b47cf48fd74742c15253a5775f76d88929b"
+        },
+        {
+          "path": "JoltC.h",
+          "bytes": 372,
+          "sha256": "a0a21a683f895d9586d8627abab87d6f39ddc975ae59b875d444ff7e95c41274"
+        },
+        {
+          "path": "JoltC.hpp",
+          "bytes": 17156,
+          "sha256": "4c856ee88637ab049abcc878a74762169a1bbf8a7a0ea86218e4fd099a7552af"
+        },
+        {
+          "path": "JoltC_ABITests.cpp",
+          "bytes": 11862,
+          "sha256": "1fbbfee0c60dcb83479dcf6940ed65386053e261eacf3c999b510c0dad50f791"
+        },
+        {
+          "path": "JoltC_Body.cpp",
+          "bytes": 38223,
+          "sha256": "bc7fd7c0203c68706fadd2a15aacc0b75ee20cacee3f08f09cf334d8617c3d63"
+        },
+        {
+          "path": "JoltC_Body.h",
+          "bytes": 26800,
+          "sha256": "92b1691bd4d46f676ba1d38a7764a85f1b5a08652be73af24c66b248ca04c41a"
+        },
+        {
+          "path": "JoltC_Character.cpp",
+          "bytes": 29849,
+          "sha256": "b38e0f928fa78aaadc9febc31d029ed94240426ccc66ed5fa11e3b4fec1f5d04"
+        },
+        {
+          "path": "JoltC_Character.h",
+          "bytes": 18058,
+          "sha256": "5abc0e5db92beb69c909f99426884b1835552e10d4befaac8d3c06197af5f5ab"
+        },
+        {
+          "path": "JoltC_Collision.cpp",
+          "bytes": 31745,
+          "sha256": "6ba1c3556e3929aa81a25d86232c7f8d1f2748352c1cedf7e273a6f9c9ae4ad8"
+        },
+        {
+          "path": "JoltC_Collision.h",
+          "bytes": 23052,
+          "sha256": "21de7f03dafd806630eb59d6067265d3846a149e6ee67346d1530dc3bc4dd76a"
+        },
+        {
+          "path": "JoltC_Constraints.cpp",
+          "bytes": 46317,
+          "sha256": "2d662252532238c2a0274288c1edafa2b4103c3908ff4df2c86d71ffe0a46873"
+        },
+        {
+          "path": "JoltC_Constraints.h",
+          "bytes": 30571,
+          "sha256": "2ba4a6245ece2dd386dbb7718133ceeb4c38642b8b55523fdb7a6c5ba271d2e7"
+        },
+        {
+          "path": "JoltC_Core.cpp",
+          "bytes": 7237,
+          "sha256": "ac4d44a4a7931646cf54efffb0052add88d0a107410c2155b1abb6c140209811"
+        },
+        {
+          "path": "JoltC_Core.h",
+          "bytes": 13778,
+          "sha256": "8503094a14fbfb1f43bab2aaf2488bc9ae0b2965b5c26fbc3728c77c5bd4c52e"
+        },
+        {
+          "path": "JoltC_DebugRenderer.cpp",
+          "bytes": 2177,
+          "sha256": "f07bdf5c59139b9fcfb907b58447cc42fca63710acede377cb0b898bccf2407a"
+        },
+        {
+          "path": "JoltC_DebugRenderer.h",
+          "bytes": 3673,
+          "sha256": "713cbccd4983bbfb30ecec7d1da06d7f06269420536619494385636208db35ab"
+        },
+        {
+          "path": "JoltC_Shapes.cpp",
+          "bytes": 39675,
+          "sha256": "89f65524f9485ff45cc96e9354f814959a2a56dc0ea74ffa82aa9a3adfa18e2e"
+        },
+        {
+          "path": "JoltC_Shapes.h",
+          "bytes": 26419,
+          "sha256": "e0445d1c7e7afbecc35afb207de6c7172ad04eb225344b21f25a782d0a6c1f01"
+        },
+        {
+          "path": "JoltC_System.cpp",
+          "bytes": 9635,
+          "sha256": "f0fd02df07a0fe9b0580979d581002b425ba8ad5e9947c73896ba64e692d05e5"
+        },
+        {
+          "path": "JoltC_System.h",
+          "bytes": 7528,
+          "sha256": "6dc669a9214708d5c05920a99e06149f9d0cb397d8cd9a65d90037e0176de79b"
+        },
+        {
+          "path": "LICENSE",
+          "bytes": 1074,
+          "sha256": "299d655e83913c5f8fd1a20d8bf1285041211501d147db3bfb707079aa23eae9"
+        },
+        {
+          "path": "README.md",
+          "bytes": 1078,
+          "sha256": "d789f21ebc222241c8afd6a5278b9a6df51b59af5e30335f49e3a239dd6f5330"
         }
       ]
     }
