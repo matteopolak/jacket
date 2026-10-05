@@ -8,6 +8,7 @@
 use crate::debuginfo::{DebugFormat, DebugInfo, FnDebug};
 use inkwell::AddressSpace;
 use inkwell::AtomicOrdering;
+use inkwell::DLLStorageClass;
 use inkwell::FloatPredicate;
 use inkwell::GlobalVisibility;
 use inkwell::IntPredicate;
@@ -370,6 +371,10 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                 .add_function(&name, lowered.fn_ty, Some(Linkage::External));
             if func.linkage == IrLinkage::Internal {
                 self.internal_linkage(f.as_global_value());
+            } else if self.arch == Arch::Win64 && self.owns_func(i) {
+                // `#program_export`: in a DLL's export table (harmless in an executable).
+                f.as_global_value()
+                    .set_dll_storage_class(DLLStorageClass::Export);
             }
             self.apply_attrs(&lowered, |loc, attr| f.add_attribute(loc, attr));
             self.funcs.push(Some(f));
@@ -1451,7 +1456,13 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                     ],
                     false,
                 );
-                let f = self.libc("write", ty);
+                // The Windows C runtime spells POSIX `write` with an underscore.
+                let name = if self.arch == Arch::Win64 {
+                    "_write"
+                } else {
+                    "write"
+                };
+                let f = self.libc(name, ty);
                 b.build_call(f, &[fd.into(), ptr_arg(0)?.into(), size_arg(1)?.into()], "")?;
                 Ok(vec![])
             }
@@ -1487,14 +1498,16 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                     Arch::Aarch64 => {
                         self.inline_asm("mrs $0, cntvct_el0", "=r", Some(i64t.into()))?
                     }
-                    Arch::X86_64 => self.call_intrinsic("llvm.readcyclecounter", &[], &[])?,
+                    Arch::X86_64 | Arch::Win64 => {
+                        self.call_intrinsic("llvm.readcyclecounter", &[], &[])?
+                    }
                 };
                 Ok(vec![v.ok_or("cycle counter produced no value")?])
             }
             Intrinsic::Pause => {
                 let asm = match self.arch {
                     Arch::Aarch64 => "yield",
-                    Arch::X86_64 => "pause",
+                    Arch::X86_64 | Arch::Win64 => "pause",
                 };
                 self.inline_asm(asm, "", None)?;
                 Ok(vec![])
