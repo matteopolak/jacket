@@ -20,7 +20,7 @@ It type-checks, interprets and natively builds real Jai projects, including the 
 | Compile-time execution (`#run`) | ✅ | Runs in the IR interpreter, including foreign calls |
 | Metaprograms (`Compiler` module: workspaces, message loop, build options) | ✅ | |
 | Arithmetic overflow and bounds checks | ✅ | |
-| `#asm` and SIMD | ⚠️ | Common instructions; string ops, division, x87 and mask registers are rejected |
+| `#asm` and SIMD | ✅ | Scalar, string, division, SSE–AVX2, FMA, AES and common AVX-512 with mask registers, run on any CPU; Jai has no x87 `#asm`, and a few extensions (F16C, SHA, GFNI) are rejected |
 | Reference `how_to` programs | ✅ | 56 of 56 run |
 
 ### Targets and tooling
@@ -32,10 +32,10 @@ It type-checks, interprets and natively builds real Jai projects, including the 
 | Native executables on Linux (arm64, x86-64) | ✅ | LLVM backend |
 | Checking for Windows (`-os windows`) | ✅ | |
 | Native executables for Windows | ❌ | No Win64 calling convention yet |
-| Native debug information | ❌ | |
+| Native debug information | ✅ | DWARF on macOS (`.dSYM`) and Linux: lines, backtraces, typed locals and globals; Windows CodeView not yet |
 | Browser playground (WebAssembly) | ✅ | 168 of 186 stdlib tests run; the rest need native processes or libraries |
 | Language server (`jai-lsp`) | ✅ | Diagnostics, type-checked hover and completion, go to definition |
-| `Bindings_Generator` | ⚠️ | C, C++ and Objective-C; no virtual bases, `objc_msgSend_fpret` or block literals |
+| `Bindings_Generator` | ✅ | C, C++ (incl. virtual bases) and Objective-C (incl. block literals); the public Jai modules's generators run unchanged. 16-byte `long double` functions are stripped |
 
 ### Projects
 
