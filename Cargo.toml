@@ -15,7 +15,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 jai-language-server = { path = "crates/jai-language-server" }
-inkwell = { version = "0.10.0", default-features = false, features = ["llvm22-1-prefer-dynamic"] }
+inkwell = { version = "0.10.0", default-features = false, features = ["llvm22-1"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -30,6 +30,12 @@ incremental = false
 [profile.test]
 debug = 0
 incremental = false
+
+# Release speed with line tables, for profilers (`samply`); see docs/tools/benchmarks.md.
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+split-debuginfo = "packed"
 
 [profile.rust-debug]
 inherits = "dev"

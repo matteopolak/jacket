@@ -8,10 +8,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 fn stdlib_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("JAIC_STDLIB") {
-        return PathBuf::from(dir);
-    }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../stdlib")
+    jaic::stdlib_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"))
 }
 
 /// Where `tools/build_native_libs.py` puts third-party libraries for this host, or the
@@ -137,7 +134,16 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(mut cli: Cli) -> ExitCode {
+fn run(cli: Cli) -> ExitCode {
+    let code = compile_and_run(cli);
+    // Interpreters flush their `JAIC_PROFILE` counts when dropped, which has happened by now.
+    if let Some(report) = jaic::interp::profile::report(40) {
+        eprint!("{report}");
+    }
+    code
+}
+
+fn compile_and_run(mut cli: Cli) -> ExitCode {
     let stdlib = stdlib_dir();
     jaic::interp::set_library_dirs(native_lib_dirs(&stdlib));
     let path = std::fs::canonicalize(&cli.file).unwrap_or_else(|_| PathBuf::from(&cli.file));

@@ -269,9 +269,11 @@ struct FI(f64, u64);
 struct FF(f64, f64);
 #[repr(C)]
 #[derive(Clone, Copy)]
+#[allow(clippy::upper_case_acronyms)] // register classes, like `II` and `FF`
 struct FFF(f64, f64, f64);
 #[repr(C)]
 #[derive(Clone, Copy)]
+#[allow(clippy::upper_case_acronyms)]
 struct FFFF(f64, f64, f64, f64);
 /// Large aggregates come back through a hidden pointer the callee fills.
 const SRET_WORDS: usize = 64;
@@ -442,7 +444,7 @@ pub mod main_thread {
     fn needs_main_thread(addr: u64) -> bool {
         use std::collections::HashMap;
         thread_local! {
-            static CACHE: std::cell::RefCell<HashMap<u64, bool>> = std::cell::RefCell::new(HashMap::new());
+            static CACHE: std::cell::RefCell<HashMap<u64, bool>> = std::cell::RefCell::new(HashMap::default());
         }
         if let Some(known) = CACHE.with(|c| c.borrow().get(&addr).copied()) {
             return known;
