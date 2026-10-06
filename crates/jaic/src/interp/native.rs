@@ -17,7 +17,9 @@ use crate::ir::{Sig, Ty};
 
 mod callbacks;
 pub use callbacks::{Reenter, callback_addr};
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+mod wide;
+#[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod windows;
 
 #[derive(Clone)]
@@ -114,14 +116,17 @@ impl Library {
     }
 
     /// Windows: `LoadLibraryW` of `name.dll` (see `windows::open`).
-    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
     pub fn open(name: &str, system: bool, base_dir: &str) -> Option<Library> {
         windows::open(name, system, base_dir).map(|handle| Library {
             handle,
         })
     }
 
-    #[cfg(not(any(unix, all(windows, target_arch = "x86_64"))))]
+    #[cfg(not(any(
+        unix,
+        all(windows, any(target_arch = "x86_64", target_arch = "aarch64"))
+    )))]
     pub fn open(_name: &str, _system: bool, _base_dir: &str) -> Option<Library> {
         None
     }
@@ -139,12 +144,15 @@ pub fn lookup(lib: Option<&Library>, symbol: &str) -> Option<u64> {
     (!p.is_null()).then_some(p as u64)
 }
 
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
 pub fn lookup(lib: Option<&Library>, symbol: &str) -> Option<u64> {
     windows::lookup(lib.map(|l| l.handle), symbol)
 }
 
-#[cfg(not(any(unix, all(windows, target_arch = "x86_64"))))]
+#[cfg(not(any(
+    unix,
+    all(windows, any(target_arch = "x86_64", target_arch = "aarch64"))
+)))]
 pub fn lookup(_lib: Option<&Library>, _symbol: &str) -> Option<u64> {
     None
 }
@@ -167,7 +175,11 @@ const PACKED_STACK: bool = VARARGS_ON_STACK;
 /// in argument order.
 struct Regs {
     ints: [u64; 8],
-    floats: [u64; 8],
+    /// Vector registers: an `f64` (or `f32`) uses the low bits, a binary128 `long double`
+    /// all of them.
+    floats: [u128; 8],
+    /// Whether any vector register holds a 128-bit value (which `call_as` cannot pass).
+    quads: bool,
     stack: [u64; STACK_SLOTS + 8],
     ni: usize,
     nf: usize,
@@ -182,6 +194,7 @@ impl Regs {
         Regs {
             ints: [0; 8],
             floats: [0; 8],
+            quads: false,
             stack: [0; STACK_SLOTS + 8],
             ni: 0,
             nf: 0,
@@ -206,8 +219,27 @@ impl Regs {
         if self.nf == 8 {
             return self.stack(bits);
         }
-        self.floats[self.nf] = bits;
+        self.floats[self.nf] = bits as u128;
         self.nf += 1;
+        Ok(())
+    }
+    /// A binary128 value: a whole vector register, or a 16-byte aligned stack slot.
+    fn quad(&mut self, bits: u128) -> Result<(), String> {
+        if self.nf == 8 {
+            self.align_stack()?;
+            self.stack(bits as u64)?;
+            return self.stack((bits >> 64) as u64);
+        }
+        self.floats[self.nf] = bits;
+        self.quads = true;
+        self.nf += 1;
+        Ok(())
+    }
+    /// Pad the stack arguments so the next one is 16-byte aligned (slot `k` is at `sp + 8k`).
+    fn align_stack(&mut self) -> Result<(), String> {
+        if self.ns % 2 == 1 {
+            self.stack(0)?;
+        }
         Ok(())
     }
     fn stack(&mut self, v: u64) -> Result<(), String> {
@@ -246,7 +278,7 @@ impl Regs {
         ints[self.int_regs..].copy_from_slice(&self.stack[..spill]);
         let mut stack = [0; STACK_SLOTS];
         stack.copy_from_slice(&self.stack[spill..spill + STACK_SLOTS]);
-        (ints, self.floats.map(f64::from_bits), stack)
+        (ints, self.floats.map(|f| f64::from_bits(f as u64)), stack)
     }
 }
 
@@ -538,7 +570,8 @@ pub mod main_thread {
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
     let arch = Arch::host().ok_or("native foreign calls are not available on this CPU")?;
-    // The register model below is System V / AAPCS64; Windows has its own (`windows.rs`).
+    // The register model below is System V / AAPCS64 (Windows on arm64 included); the
+    // Microsoft x64 convention has its own (`windows.rs`).
     if arch == Arch::Win64 {
         #[cfg(all(windows, target_arch = "x86_64"))]
         return windows::call(addr, args, sig);
@@ -558,6 +591,14 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
     // Copies of large aggregates passed by address; alive until the call returns.
     let mut copies: Vec<Vec<u64>> = Vec::new();
     let mut out_ptr = 0;
+    // Windows on arm64: a variadic procedure takes every argument, fixed ones included, in
+    // x0-x7 and then on the stack (floats as their bits); an aggregate may straddle the two.
+    let general_only = arch == Arch::Win64Arm && sig.c_varargs;
+    // MSVC on arm64 passes a non-POD C++ result's address in x0 (Clang's `inreg sret`), not x8.
+    let result_in_x0 = arch == Arch::Win64Arm && forced_sret && ret_layout.is_some();
+    if result_in_x0 && let Some(&out) = args.get(sig.params.len().wrapping_sub(1)) {
+        regs.int(out)?;
+    }
     for (i, &a) in args.iter().enumerate() {
         if ret_layout.is_some() && i + 1 == sig.params.len() {
             out_ptr = a;
@@ -568,6 +609,19 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
             continue;
         }
         let layout = cabi.and_then(|c| c.params.get(i)).and_then(Option::as_ref);
+        if general_only {
+            match layout.map(|l| (l, abi::classify_vararg(arch, l))) {
+                None => regs.int(a)?,
+                Some((l, Passing::Registers(pieces))) => {
+                    for p in pieces {
+                        // SAFETY: `a` points at the aggregate, `l.size` bytes long.
+                        regs.int(unsafe { read_bytes(a + p.offset, l.size - p.offset) })?;
+                    }
+                }
+                Some((l, _)) => regs.int(indirect_copy(a, l.size, &mut copies))?,
+            }
+            continue;
+        }
         let Some(layout) = layout else {
             let ty = sig.params.get(i).copied().unwrap_or(Ty::I64);
             let full = if ty.is_float() {
@@ -589,8 +643,18 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
             continue;
         };
         match abi::classify_arg(arch, layout) {
+            // An x87 `long double` is memory class: a 16-byte aligned stack slot.
+            Passing::Registers(pieces) if pieces.iter().any(|p| p.ty == PieceTy::X87) => {
+                regs.align_stack()?;
+                // SAFETY: `a` points at the 16-byte value.
+                regs.stack(unsafe { read_bytes(a, 8) })?;
+                regs.stack(unsafe { read_bytes(a + 8, 8) })?;
+            }
             Passing::Registers(pieces) if !regs.fits(&pieces) => {
                 regs.exhaust(&pieces);
+                if layout.align >= 16 {
+                    regs.align_stack()?;
+                }
                 // SAFETY: as below.
                 for k in 0..layout.size.div_ceil(8) {
                     regs.stack(unsafe { read_bytes(a + k * 8, layout.size - k * 8) })?;
@@ -600,33 +664,27 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
                 for p in pieces {
                     // SAFETY: `a` points at the aggregate, `layout.size` bytes long.
                     let v = unsafe { read_bytes(a + p.offset, layout.size - p.offset) };
-                    if p.ty == PieceTy::I64 {
+                    if p.ty == PieceTy::F128 {
+                        let high = unsafe { read_bytes(a + p.offset + 8, 8) };
+                        regs.quad(v as u128 | (high as u128) << 64)?;
+                    } else if p.ty == PieceTy::I64 {
                         regs.int(v)?;
                     } else {
                         regs.float(v)?;
                     }
                 }
             }
-            Passing::Indirect => {
-                let mut copy = vec![0u64; layout.size.div_ceil(8) as usize];
-                // SAFETY: as above; the copy is at least `layout.size` bytes.
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        a as *const u8,
-                        copy.as_mut_ptr() as *mut u8,
-                        layout.size as usize,
-                    )
-                };
-                regs.int(copy.as_ptr() as u64)?;
-                copies.push(copy);
-            }
+            Passing::Indirect => regs.int(indirect_copy(a, layout.size, &mut copies))?,
             // x86-64 `byval`: the aggregate's bytes are copied into the stack argument area.
             Passing::ByVal => {
-                if layout.align > 8 {
+                if layout.align > 16 {
                     return Err(format!(
                         "the interpreter cannot pass a {}-byte aligned struct by value",
                         layout.align
                     ));
+                }
+                if layout.align == 16 {
+                    regs.align_stack()?;
                 }
                 for k in 0..layout.size.div_ceil(8) {
                     // SAFETY: `a` points at the aggregate, `layout.size` bytes long.
@@ -635,9 +693,27 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
             }
         }
     }
+    // `long double` results in `st(0)` and binary128 values in vector registers need the
+    // assembly call of `wide.rs`.
+    let wide_ret = ret_pieces.as_ref().is_some_and(|p| {
+        p.iter()
+            .any(|p| matches!(p.ty, PieceTy::X87 | PieceTy::F128))
+    });
+    if regs.quads || wide_ret {
+        let ret = ret_layout.map(|l| (l.size, ret_pieces.as_deref()));
+        // SAFETY: the callee's declared C signature matches these registers.
+        let result = unsafe { wide::call(addr, &regs, sig, ret, out_ptr) };
+        drop(copies);
+        return result;
+    }
     let Some(layout) = ret_layout else {
         return Ok(scalar_call(addr, &regs, sig.returns.first().copied()));
     };
+    if result_in_x0 {
+        // SAFETY: as below; the callee writes the result through the pointer in x0.
+        unsafe { call_as::<u64>(addr, &regs) };
+        return Ok(Vec::new());
+    }
     // SAFETY (all calls below): the callee's declared C signature matches these registers.
     match ret_pieces {
         None => {
@@ -707,6 +783,19 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
     Ok(Vec::new())
 }
 
+/// A copy of the `size`-byte aggregate at `a`, kept in `copies` until the call returns, for
+/// passing by reference; returns its address.
+fn indirect_copy(a: u64, size: u64, copies: &mut Vec<Vec<u64>>) -> u64 {
+    let mut copy = vec![0u64; size.div_ceil(8) as usize];
+    // SAFETY: `a` points at the aggregate, `size` bytes long; the copy is at least as long.
+    unsafe {
+        std::ptr::copy_nonoverlapping(a as *const u8, copy.as_mut_ptr() as *mut u8, size as usize)
+    };
+    let addr = copy.as_ptr() as u64;
+    copies.push(copy);
+    addr
+}
+
 /// A call whose result is a scalar (or nothing).
 fn scalar_call(addr: u64, regs: &Regs, ret: Option<Ty>) -> Vec<u64> {
     // SAFETY: the address comes from the dynamic linker for a declared foreign procedure.
@@ -719,19 +808,21 @@ fn scalar_call(addr: u64, regs: &Regs, ret: Option<Ty>) -> Vec<u64> {
                 bits
             }]
         }
-        Some(t) => {
-            let r = unsafe { call_as::<u64>(addr, regs) };
-            vec![match t {
-                Ty::I8 => r & 0xff,
-                Ty::I16 => r & 0xffff,
-                Ty::I32 => r & 0xffff_ffff,
-                _ => r,
-            }]
-        }
+        Some(t) => vec![mask_int(t, unsafe { call_as::<u64>(addr, regs) })],
         None => {
             unsafe { call_as::<u64>(addr, regs) };
             Vec::new()
         }
+    }
+}
+
+/// An integer result register narrowed to its type.
+fn mask_int(t: Ty, r: u64) -> u64 {
+    match t {
+        Ty::I8 => r & 0xff,
+        Ty::I16 => r & 0xffff,
+        Ty::I32 => r & 0xffff_ffff,
+        _ => r,
     }
 }
 

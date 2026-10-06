@@ -34,7 +34,8 @@ impl Compiler {
             } => "Type_Info_Integer",
             TypeKind::Float {
                 ..
-            } => "Type_Info_Float",
+            }
+            | TypeKind::WideFloat(_) => "Type_Info_Float",
             TypeKind::String => "Type_Info_String",
             TypeKind::Pointer(_) | TypeKind::Null => "Type_Info_Pointer",
             TypeKind::Proc(_) => "Type_Info_Procedure",
@@ -56,18 +57,32 @@ impl Compiler {
         let desc = self.type_info_struct_type(ty, span)?;
         let size = self.size_of(desc, span)?;
         let align = self.align_of(desc, span)?;
-        let g = self.program.add_global(ir::Global {
-            name: format!("type_info.{}", self.types.name(ty)),
-            size,
-            align,
-            init: Vec::new(),
-            relocs: Vec::new(),
-            read_only: true,
-            export: None,
-        });
+        // A descriptor whose build failed before keeps its global, so code lowered since
+        // (a self-reference) points at the one that is filled in now.
+        let g = match self.failed_type_infos.remove(&ty) {
+            Some(g) => g,
+            None => self.program.add_global(ir::Global {
+                name: format!("type_info.{}", self.types.name(ty)),
+                size,
+                align,
+                init: Vec::new(),
+                relocs: Vec::new(),
+                read_only: true,
+                export: None,
+            }),
+        };
         // Register first: descriptors may refer to themselves.
         self.type_infos.insert(ty, g);
-        let agg = self.build_type_info(ty, desc, size, span)?;
+        let agg = match self.build_type_info(ty, desc, size, span) {
+            Ok(agg) => agg,
+            Err(e) => {
+                // Unregister it: a later request (a retried body) must build it again and
+                // report the error, not get an empty descriptor from the cache.
+                self.type_infos.remove(&ty);
+                self.failed_type_infos.insert(ty, g);
+                return Err(e);
+            }
+        };
         let global = &mut self.program.globals[g.0 as usize];
         global.init = agg.bytes;
         global.relocs = agg.relocs;
@@ -234,7 +249,8 @@ impl Compiler {
             } => tag::INTEGER,
             TypeKind::Float {
                 ..
-            } => tag::FLOAT,
+            }
+            | TypeKind::WideFloat(_) => tag::FLOAT,
             TypeKind::Bool => tag::BOOL,
             TypeKind::String => tag::STRING,
             TypeKind::Pointer(_) | TypeKind::Null => tag::POINTER,
