@@ -1,6 +1,4 @@
 #import "Basic";
-#import "System";
-#import "File";
 
 main :: () -> s64 {
     original := copy_string(get_working_directory());
