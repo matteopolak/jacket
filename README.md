@@ -19,7 +19,7 @@ The compiler, language server and formatter also run in the browser through WebA
 - [Usage](#usage)
 - [Language server](docs/compiler/language-server.md) · [Formatter (jaifmt)](docs/tools/jaifmt.md) · [Linter (jailint)](docs/tools/jailint.md) · [Browser build](docs/browser/playground.md)
 - [Compatibility with real projects](docs/tools/upstream-corpus.md#project-status)
-- [Contributing](#contributing) · [Developer docs](docs/README.md)
+- [Contributing](#contributing) · [Development](#development) · [Developer docs](docs/README.md)
 - [License](#license)
 
 ## What works
@@ -66,7 +66,7 @@ nix run github:matteopolak/jai -- run hello.jai
 nix profile install github:matteopolak/jai
 ```
 
-To build from source you need [Rustup](https://rustup.rs/) (it picks up the pinned toolchain) and, for native builds, LLVM 22 with Clang ([setup guide](docs/tools/llvm-setup.md)):
+To build from source you need [Rustup](https://rustup.rs/) (it picks up the pinned toolchain) and, for native builds, LLVM 23 with Clang ([setup guide](docs/tools/llvm-setup.md)):
 
 ```sh
 git clone https://github.com/matteopolak/jai.git
@@ -101,6 +101,10 @@ jailint src/ --fix                                 # apply the safe fixes
 ```
 
 ## Contributing
+
+Pull requests are not accepted; they are closed without review. Bug reports and feature requests are welcome as [issues](https://github.com/matteopolak/jai/issues/new/choose). See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Development
 
 ```sh
 cargo test --workspace --locked --no-fail-fast
