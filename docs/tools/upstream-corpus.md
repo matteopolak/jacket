@@ -28,11 +28,11 @@ Dependencies are pinned like projects: jai_parser for Jails; Linalg, Jolt-Jai an
 | [jai-tracy](https://github.com/rluba/jai-tracy) | ✅ | `-plug tracy` instruments and builds a profiled program |
 | [sgpu](https://github.com/roeyb1/sgpu) | ✅ | All examples build on macOS; mesh shaders need a driver MoltenVK lacks |
 | [The Way to Jai](https://github.com/Ivo-Balbaert/The_Way_to_Jai) | ✅ | 316 of 343 programs run; the rest check (windowed, interactive, Windows-only or deliberately failing) |
-| [Vk-Engine](https://github.com/ostef/Vk-Engine) | ⚠️ | Checks for Linux; its Vulkan, ImGui and Jolt modules have no macOS support |
+| [Vk-Engine](https://github.com/ostef/Vk-Engine) | ⚠️ | All four modules check for Linux; its Vulkan, ImGui and Jolt modules have no macOS support, and its Vulkan generator targets an older Bindings_Generator API |
 | [chess-jai](https://github.com/danieltan1517/chess-jai) | ✅ | UI and engine build natively; the engine plays and passes its perft suite |
 | [forbear](https://github.com/gabrielmfern/forbear) | ✅ | Builds natively; the playground app runs |
 | [rexim.github.io](https://github.com/rexim/rexim.github.io) | ✅ | `rss.jai` runs |
-| [ui_builder](https://github.com/kooparse/ui_builder) | ❌ | Stops on `cast(float) (x) & 0xFF` (cast vs `&` precedence) |
+| [ui_builder](https://github.com/kooparse/ui_builder) | ⚠️ | Demo checks (`ui-builder-demo-check`); a native build needs the prebuilt `libslang`, which is not pinned |
 | [Photon](https://github.com/DavidColson/Photon) | ⚠️ | Windows-only |
 | [KodaJai](https://github.com/kujukuju/KodaJai) | ⚠️ | Needs the author's other modules, which are not pinned |
 | [no_api](https://github.com/UnNabbo/no_api) | ⚠️ | Entry point imports a file missing from the repository; Windows/Linux only |
@@ -44,7 +44,13 @@ The exact revisions are pinned in `corpus/upstreams.json`. Notes per project:
   `modules/Objective_C/LightweightRenderingView/build.jai` run once (`jaic build build.jai` there). Debug builds
   need `~/Library/Application Support/dev.focus-editor` to exist (upstream creates `.../debug` non-recursively).
 - **Vk-Engine** (+ Linalg, Jolt-Jai): `jaic check Build.jai -I Modules -I Source -os linux - Core|Renderer|Game|Editor`
-  passes (the ImGui and Vulkan generators run on the real headers). Native macOS stops in about 3 s: the upstream
+  passes, as sweep cases `vk-engine-{core,renderer,game,editor}-check`. They run on a scratch copy with empty
+  `Libs/Linux` placeholders, as on a Linux machine whose libraries are built, so `Build.jai` does not regenerate
+  bindings and nothing in the corpus changes. Without the placeholders `Build.jai` runs the three generators: ImGui's
+  works, Jolt's needs `cmake`, and Vulkan's stops with "expected *Declaration, found Enumerate" at
+  `Modules/Vulkan/generate.jai:240`. That file (like sgpu's `Vulkan_With_VMA/generate.jai`) is written for an older
+  Bindings_Generator where `Enum.enumerates` held declarations; the current API (`enumerates: [..] Enumerate`, values,
+  and `Literal.enum_value: *Enum.Enumerate`, which no_api's generator uses) rejects it in real Jai too. Native macOS stops in about 3 s: the upstream
   `Vulkan`, `ImGui` and `JoltPhysics` modules and their `generate.jai` have no macOS branch (editing the upstream
   project is out of scope). `python3 tools/build_vk_engine_libs.py` builds `libImGui`, `libVkMemAlloc` and `libJoltC`
   for macOS. See [Vk-Engine](../native/vk-engine.md).
@@ -123,11 +129,17 @@ The exact revisions are pinned in `corpus/upstreams.json`. Notes per project:
     `vendor/freetype.a` with clang first, because otherwise `build.jai` regenerates `bindings-MACOS.jai` inside
     the corpus.
   - rexim.github.io: `rss.jai` runs (`rexim-rss`); it writes `event/<id>.json`, so the case creates `event/`.
-  - ui_builder: gets past `#add_context` in a plain `#if OS == { case }` and spaced `#library` flags, then stops
-    at `src/module.jai:3110`, `(cast(float) (hex >> 16) & 0xFF) / 255.0` ("operator BitAnd is not defined for
-    float32"). jaic binds `cast` tighter than `&`, which other code relies on (`cast(u64) p & MASK`); real Jai
-    apparently reads this line as `cast(float) ((hex >> 16) & 0xFF)`. Minimal repro:
-    `hex: u32 = 0x427b58; r := cast(float) (hex >> 16) & 0xFF;`. Open question, not fixed.
+  - ui_builder: gets past `#add_context` in a plain `#if OS == { case }` and spaced `#library` flags. The
+    `cast` reach (`(cast(float) (hex >> 16) & 0xFF) / 255.0` at `src/module.jai:3110`) is fixed: a prefix cast takes
+    bitwise and shift operators (see [casts-and-conversions.md](../language/casts-and-conversions.md)). Two later
+    stops are fixed too: `.{ 300, -1 } * dpi_scale` as a `Vector2` argument (demo.jai:415) and the redundant
+    `vertex_shader:` marker in `success, vertex_shader:, compile_time := ...` (Pixel_Maker `shader.jai:151`).
+    The last stop was Pixel_Maker `metal.jai:72`: `CAMetalLayer.setMaximumDrawableCount(swapchain,
+    MAX_FRAME_IN_FLIGHT)` passes the module parameter `MAX_FRAME_IN_FLIGHT := 3` (set to the demo's `:: 2`) to an
+    `NSUInteger`. A parameter without a written type now stays an untyped constant when given an untyped number
+    (see [module parameters](../language/module-parameters.md)), and `jaic check demo.jai` passes (sweep case
+    `ui-builder-demo-check`). `jaic build` stops at the link step: Pixel_Maker's
+    prebuilt `bindings/Slang/lib/macos/libslang` is not in the pinned corpus.
   - Photon: Windows-only (`Ico_File` and `Windows_Resources` are imported only for Windows; `-os windows` calls
     `MultiByteToWideChar` at compile time, which needs a Windows host).
   - KodaJai: imports FixedStringJai, JaiGLFW, ContiguousJsonJai, JaiBoundingTree, KodaSerializer,
@@ -136,9 +148,16 @@ The exact revisions are pinned in `corpus/upstreams.json`. Notes per project:
   - no_api: `first.jai` loads `examples/sponza/sponza.jai`, which is not in the repository; the build copies
     DLLs and launches `wt` (Windows/Linux only).
   - Excluded: jaithon (its own language in `.jai` files), rluba/jai-tracy (listed above).
-  - Vk-Engine (October 2026): `check Build.jai ... -os linux` now stops with "expected *Declaration, found
-    Enumerate" in `Modules/Vulkan/generate.jai:240`, also on `main` before the smoke-test fixes; the bindings
-    generator changed since the row above was written.
+  - Vk-Engine (October 2026): `check Build.jai ... -os linux` had two problems. The Vulkan generator error (see the
+    Vk-Engine note above) is an upstream API mismatch, so the sweep cases keep the generators from running. Behind it,
+    Core failed with `unknown identifier 'CSprint'`: since 13c74c8c jaic lowered every uncalled noted procedure for
+    metaprograms, including `Common`'s `@PrintLike` `FormatToCString`, whose body is stale. Only procedures in the
+    program's own files are lowered that way now (`tests/stdlib/compiler-noted-module-procs.jai`). After main
+    started checking every declared struct (cf802e06), Editor failed on `'EntityTypeId' is a #placeholder that was
+    never defined` in the unused `GameModule` struct: the `#insert` that builds `EntityTypeId` from the generated
+    `Entity_Types` had been dropped after one failed retry, and lookups through `#import "Game"` returned the
+    `Entity_Categories` placeholder before its definition. Both are fixed
+    (`tests/stdlib/compiler-module-placeholder-insert.jai`).
 
 Vk-Engine needs a `--release` build (about 45 s per module):
 `cd corpus/upstream/ostef--Vk-Engine && jaic check Build.jai -I Modules -I Source -os linux - Core|Renderer|Game|Editor`.
