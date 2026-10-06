@@ -648,7 +648,7 @@ impl Compiler {
             }
         } else {
             let display = self.proc_display_name(id);
-            let func = self.program.reserve_func(display);
+            let func = self.program.reserve_func_with_sig(display, ir_sig);
             self.procs[id.0 as usize].body_state = BodyState::Queued;
             self.body_queue.push(id);
             ProcTarget::Func(func)
@@ -1177,9 +1177,7 @@ impl Compiler {
             return Ok(());
         }
         // Missing return: trap at runtime (Jai reports this only for reachable ends).
-        self.note_check_handler(span);
-        let reason = f.b.iconst(Ty::I64, ir::TRAP_MISSING_RETURN);
-        f.b.intrinsic(ir::Intrinsic::Trap, vec![reason], &[]);
+        self.emit_trap(f, ir::TRAP_MISSING_RETURN, span);
         f.b.terminate(ir::Term::Unreachable);
         Ok(())
     }

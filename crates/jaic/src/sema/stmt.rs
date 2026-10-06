@@ -616,7 +616,6 @@ impl Compiler {
         Ok(())
     }
 
-    /// Whether `scope` itself already holds a runtime local called `name`.
     /// Where the local `name` in `scope` was declared.
     fn local_declaration(&self, scope: ScopeId, name: Sym) -> Option<Span> {
         let ids = self.scope(scope).names.get(&name)?;
@@ -668,6 +667,7 @@ impl Compiler {
         e
     }
 
+    /// Whether `scope` itself already holds a runtime local called `name`.
     fn declares_local(&self, scope: ScopeId, name: Sym) -> bool {
         self.scope(scope).names.get(&name).is_some_and(|ids| {
             ids.iter()
@@ -997,15 +997,18 @@ impl Compiler {
                 },
                 false,
             );
+            // The hidden pointer gets an empty span at the target's start, so what is recorded
+            // for the target's own span (its type, the names it resolves to) stays the user's.
+            let at = lhs[0].span;
             let target = ast::Expr {
                 kind: E::Unary(
                     ast::UnOp::Deref,
                     Box::new(ast::Expr {
                         kind: E::Ident(tmp),
-                        span: lhs[0].span,
+                        span: Span::new(at.file, at.start as usize, at.start as usize),
                     }),
                 ),
-                span: lhs[0].span,
+                span: at,
             };
             let value = ast::Expr {
                 kind: E::Binary(bin, Box::new(target), Box::new(rhs[0].clone())),

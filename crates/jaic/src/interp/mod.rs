@@ -142,16 +142,30 @@ pub struct Trap {
     /// message is the program's own, shown without the compile-time-execution prefix, at the
     /// location it named (path, line, column; an empty path names none).
     pub reported: Option<Box<(String, u32, u32)>>,
+    /// Which kind of failure this is, for the report's notes and help (the message is for
+    /// people; nothing parses it).
+    pub kind: Option<TrapKind>,
 }
 
-/// The message for a load or store at an address in the never-mapped first page.
+/// What failed, for failures the report treats specially.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrapKind {
+    /// A runtime check: an `ir::TRAP_*` reason and its details (`ir::check_message`).
+    Check { reason: u64, a: u64, b: u64 },
+    /// A load, store, copy or call through a null (or nearly null) pointer.
+    NullPointer,
+    /// Recursion deeper than the interpreter allows.
+    StackOverflow,
+    /// A failed `assert` without a message of its own.
+    BareAssertion,
+}
+
+/// What a load or store at an address in the never-mapped first page did (`Interp::null_trap`).
 fn null_access(kind: &str, addr: u64) -> String {
     if addr == 0 {
-        format!("null pointer dereference: {kind} through a null pointer")
+        format!("{kind} through a null pointer")
     } else {
-        format!(
-            "null pointer dereference: {kind} at address {addr:#x}, just past null (a member of a null struct pointer?)"
-        )
+        format!("{kind} at address {addr:#x}, just past null (a member of a null struct pointer?)")
     }
 }
 
@@ -313,9 +327,13 @@ pub struct Interp {
     /// Stack trace node data per procedure (`Stack_Trace_Procedure_Info`), built on first call.
     /// `Stack_Trace_Procedure_Info` addresses by `FuncId` (0 = not made yet).
     trace_infos: Vec<u64>,
-    /// Threads of the running program (created by the first `pthread_*` call).
+    /// Threads of the running program and the gate C callbacks enter through: made by the
+    /// first thread, lock or thunk (`threads::Shared`).
     #[cfg(not(target_arch = "wasm32"))]
-    sched: Option<Box<threads::Sched>>,
+    shared: Option<std::sync::Arc<threads::Shared>>,
+    /// Basic blocks run since the last preemption check (`threads::preempt`).
+    #[cfg(not(target_arch = "wasm32"))]
+    ticks: u64,
     /// Threads of the running program when the host schedules them cooperatively.
     isched: Option<Box<threads_inline::InlineSched>>,
     /// More than one thread exists: `run` offers the baton to the others now and then.
@@ -328,29 +346,26 @@ pub struct Interp {
     frame_blocks: u64,
     frame_insts: u64,
     profile: Option<Box<profile::Counts>>,
-    /// Serializes this interpreter with C calling its `#c_call` procedures back, possibly
-    /// from other threads; made with the first thunk (see `call_native`).
-    gate: Option<std::sync::Arc<native::Gate>>,
     /// The value of each procedure in interpreted code, by `FuncId` (0 = not decided yet):
     /// see `proc_value`.
     proc_values: Vec<u64>,
     /// Thunk address -> procedure, for every thunk this interpreter made.
     thunk_funcs: HashMap<u64, FuncId>,
     /// Value stacks for procedures C calls back, reused.
+    #[cfg(not(target_arch = "wasm32"))]
     callback_stacks: Vec<Box<[u64]>>,
-    /// Running a procedure C called on a thread the interpreter did not start, which must
-    /// not wait for interpreted threads.
-    foreign_callback: bool,
 }
 
-/// What a thread running interpreted code keeps of `Interp` while another thread has it.
+/// What a thread running interpreted code keeps of `Interp` while another thread has it, or
+/// while it is inside a native call.
+#[derive(Default)]
 struct ExecState {
     stack: Box<[u64]>,
     sp: u64,
     depth: usize,
+    calls: Vec<Call>,
     loc: Option<(u32, u32, u32)>,
     trace_loc: Option<Option<(u32, u32, u32)>>,
-    foreign_callback: bool,
 }
 
 
@@ -393,7 +408,9 @@ impl Interp {
             forked_child: false,
             trace_infos: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
-            sched: None,
+            shared: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            ticks: 0,
             isched: None,
             multi: false,
             block_budget: None,
@@ -401,11 +418,10 @@ impl Interp {
             frame_blocks: 0,
             frame_insts: 0,
             profile: profile::enabled().then(Default::default),
-            gate: None,
             proc_values: Vec::new(),
             thunk_funcs: HashMap::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             callback_stacks: Vec::new(),
-            foreign_callback: false,
         }
     }
 
@@ -416,6 +432,35 @@ impl Interp {
             loc: self.loc,
             ..Trap::default()
         })
+    }
+
+    fn trap_of<T>(&self, kind: TrapKind, message: impl Into<String>) -> Res<T> {
+        Err(Trap {
+            message: message.into(),
+            loc: self.loc,
+            kind: Some(kind),
+            ..Trap::default()
+        })
+    }
+
+    /// A failed runtime check (`ir::TRAP_*`), worded by `ir::check_message`.
+    fn check_trap<T>(&self, reason: u64, a: u64, b: u64) -> Res<T> {
+        self.trap_of(
+            TrapKind::Check {
+                reason,
+                a,
+                b,
+            },
+            ir::check_message(reason, a, b),
+        )
+    }
+
+    /// An access through a null pointer: `detail` says what was done.
+    fn null_trap<T>(&self, detail: impl std::fmt::Display) -> Res<T> {
+        self.trap_of(
+            TrapKind::NullPointer,
+            format!("null pointer dereference: {detail}"),
+        )
     }
 
     // -----------------------------------------------------------------------
@@ -561,7 +606,7 @@ impl Interp {
     #[inline]
     fn load(&self, ty: Ty, addr: u64) -> Res<u64> {
         if addr < 4096 {
-            return self.trap(null_access("read", addr));
+            return self.null_trap(null_access("read", addr));
         }
         if addr & TAG_MASK == FUNC_TAG || addr & TAG_MASK == FOREIGN_TAG {
             return self.trap("read through a procedure address");
@@ -581,7 +626,7 @@ impl Interp {
     #[inline]
     fn store(&self, ty: Ty, addr: u64, v: u64) -> Res<()> {
         if addr < 4096 {
-            return self.trap(null_access("write", addr));
+            return self.null_trap(null_access("write", addr));
         }
         let p = addr as *mut u8;
         unsafe {
@@ -730,18 +775,20 @@ impl Interp {
                 "foreign procedure `{symbol}` is not available here"
             ));
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        let _crash_report = crash::ForeignCall::enter(&symbol, self, program);
         #[cfg(target_os = "macos")]
         native::main_thread::note_symbol(&symbol);
+        // The child of a fork has only the forking thread: it must not wait for the others.
+        let forks = matches!(&*symbol, "fork" | "vfork");
         #[cfg(target_os = "macos")]
-        let result = if matches!(&*symbol, "fork" | "vfork") {
-            native::main_thread::direct(|| self.call_native(program, addr, args, sig))?
+        let result = if forks {
+            native::main_thread::direct(|| {
+                self.call_native(program, addr, args, sig, Some(&symbol), false)
+            })?
         } else {
-            self.call_native(program, addr, args, sig)?
+            self.call_native(program, addr, args, sig, Some(&symbol), true)?
         };
         #[cfg(not(target_os = "macos"))]
-        let result = self.call_native(program, addr, args, sig)?;
+        let result = self.call_native(program, addr, args, sig, Some(&symbol), !forks)?;
         if &*symbol == "fork" && result.first() == Some(&0) {
             self.forked_child = true;
             #[cfg(target_os = "macos")]
@@ -750,55 +797,81 @@ impl Interp {
         Ok(result)
     }
 
+    /// Call C function `addr` (foreign procedure `symbol`, when it is one). Unless `release` is
+    /// false, other threads may run interpreted code until it returns.
     fn call_native(
         &mut self,
         program: &Program,
         addr: u64,
         args: &[u64],
         sig: &ir::Sig,
+        symbol: Option<&str>,
+        release: bool,
     ) -> Res<Vec<u64>> {
-        // `#c_call` procedures handed to C become native thunks that call back in here.
-        // Most already are (`proc_value`); this catches values made before their body was.
+        // A `#c_call` procedure handed to C is a native thunk already (`proc_value`), unless C
+        // cannot call it: that stayed tagged, and asking for its thunk again says why.
         let mut argv = args.to_vec();
         for v in &mut argv {
             if *v & TAG_MASK != FUNC_TAG {
                 continue;
             }
             let id = FuncId((*v & !TAG_MASK) as u32);
-            let Some(func) = program.funcs.get(id.0 as usize).and_then(Option::as_ref) else {
+            let Some(sig) = program.func_sig(id).filter(|s| s.conv == ir::Conv::C) else {
                 continue;
             };
-            if func.sig.conv == ir::Conv::C {
-                *v = self.thunk(program, id, &func.sig).map_err(|m| Trap {
-                    message: m,
-                    loc: self.loc,
-                    ..Trap::default()
-                })?;
-            }
+            let sig = sig.clone();
+            *v = self.thunk(program, id, &sig).map_err(|m| Trap {
+                message: m,
+                loc: self.loc,
+                ..Trap::default()
+            })?;
         }
-        let trap = |m: String, loc| Trap {
+        let mine = self.take_exec_state();
+        let loc = mine.loc;
+        // A crash in C names `symbol` and this thread's interpreted call stack.
+        #[cfg(not(target_arch = "wasm32"))]
+        let crash_report = symbol.map(|symbol| crash::ForeignCall::enter(symbol, &mine, program));
+        #[cfg(target_arch = "wasm32")]
+        let _ = symbol;
+        let result = self.call_unlocked(addr, &argv, sig, release);
+        #[cfg(not(target_arch = "wasm32"))]
+        drop(crash_report);
+        self.put_exec_state(mine);
+        result.map_err(|m| Trap {
             message: m,
             loc,
             ..Trap::default()
+        })
+    }
+
+    /// `native::call`, during which other threads may take the baton (unless `release` is
+    /// false) and C may call interpreted procedures back, on this thread or on others.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn call_unlocked(
+        &mut self,
+        addr: u64,
+        argv: &[u64],
+        sig: &ir::Sig,
+        release: bool,
+    ) -> Result<Vec<u64>, String> {
+        let Some(shared) = self.shared.clone().filter(|_| release) else {
+            return native::call(addr, argv, sig);
         };
-        let Some(gate) = self.gate.clone() else {
-            // No thunks exist, so nothing can call back.
-            return native::call(addr, &argv, sig).map_err(|m| trap(m, self.loc));
-        };
-        let me: *mut Interp = self;
-        let mut reenter = |func: FuncId, args: &[u64]| {
-            // SAFETY: the thread calling this holds the gate, which this frame released for
-            // the native call below and takes back before `reenter` goes out of scope.
-            let interp = unsafe { &mut *me };
-            interp.run_callback(program, func, args)
-        };
-        let mine = self.take_exec_state();
-        let loc = mine.loc;
-        gate.leave(&mut reenter);
-        let result = native::call(addr, &argv, sig);
-        gate.enter();
-        self.put_exec_state(mine);
-        result.map_err(|m| trap(m, loc))
+        let me = shared.enter_native(self as *mut Interp as usize);
+        let result = native::calling_out((shared.key(), me), || native::call(addr, argv, sig));
+        shared.leave_native(me);
+        result
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn call_unlocked(
+        &mut self,
+        addr: u64,
+        argv: &[u64],
+        sig: &ir::Sig,
+        _release: bool,
+    ) -> Result<Vec<u64>, String> {
+        native::call(addr, argv, sig)
     }
 
     /// The value of procedure `id` in interpreted code (`FuncAddr`, relocations). A `#c_call`
@@ -814,16 +887,16 @@ impl Interp {
             return v;
         }
         let tagged = FUNC_TAG | id.0 as u64;
-        let Some(func) = program.funcs.get(i).and_then(Option::as_ref) else {
-            // Not lowered yet: decide when it is.
-            return tagged;
-        };
-        let value = if func.sig.conv == ir::Conv::C && self.host.native_linking() {
-            // A procedure C cannot call (variadic, `long double`, out of thunks) stays tagged;
-            // passing it to C directly reports why.
-            self.thunk(program, id, &func.sig).unwrap_or(tagged)
-        } else {
-            tagged
+        // The signature is known from the moment the procedure is reserved, so the value is
+        // the same whether it is taken before or after the body is lowered.
+        let value = match program.func_sig(id) {
+            Some(sig) if sig.conv == ir::Conv::C && self.host.native_linking() => {
+                // A procedure C cannot call (variadic, `long double`, out of thunks) stays
+                // tagged; passing it to C directly reports why.
+                let sig = sig.clone();
+                self.thunk(program, id, &sig).unwrap_or(tagged)
+            }
+            _ => tagged,
         };
         if self.proc_values.len() <= i {
             self.proc_values.resize(i + 1, 0);
@@ -833,11 +906,19 @@ impl Interp {
     }
 
     /// A C-callable thunk for `#c_call` procedure `id`.
+    #[cfg(not(target_arch = "wasm32"))]
     fn thunk(&mut self, program: &Program, id: FuncId, sig: &ir::Sig) -> Result<u64, String> {
-        let gate = self.gate.get_or_insert_with(native::Gate::new).clone();
+        let shared = self.shared();
+        shared.callbacks_possible();
+        let gate: std::sync::Arc<dyn native::Gate> = shared;
         let addr = native::callback_addr(&gate, program as *const Program as u64, id, sig)?;
         self.thunk_funcs.insert(addr, id);
         Ok(addr)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn thunk(&mut self, _program: &Program, _id: FuncId, _sig: &ir::Sig) -> Result<u64, String> {
+        Err("C cannot call interpreted procedures here".into())
     }
 
     /// The interpreted procedure a procedure value names: a tagged id, or a thunk this
@@ -854,9 +935,9 @@ impl Interp {
             stack: std::mem::take(&mut self.stack),
             sp: self.sp,
             depth: self.depth,
+            calls: std::mem::take(&mut self.calls),
             loc: self.loc,
             trace_loc: self.trace_loc,
-            foreign_callback: self.foreign_callback,
         }
     }
 
@@ -864,13 +945,14 @@ impl Interp {
         self.stack = state.stack;
         self.sp = state.sp;
         self.depth = state.depth;
+        self.calls = state.calls;
         self.loc = state.loc;
         self.trace_loc = state.trace_loc;
-        self.foreign_callback = state.foreign_callback;
     }
 
-    /// Run `func` for C, on whichever thread now holds the gate: on a value stack of its own,
-    /// since the thread that released the gate keeps its frames.
+    /// Run `func` for C, on whichever thread now holds the baton: on a value stack of its own,
+    /// since a thread inside a native call keeps its frames.
+    #[cfg(not(target_arch = "wasm32"))]
     fn run_callback(
         &mut self,
         program: &Program,
@@ -884,11 +966,7 @@ impl Interp {
         let outer = self.take_exec_state();
         self.put_exec_state(ExecState {
             stack,
-            sp: 0,
-            depth: 0,
-            loc: None,
-            trace_loc: None,
-            foreign_callback: outer.foreign_callback || native::on_foreign_thread(),
+            ..ExecState::default()
         });
         let result = self.exec(program, func, args);
         let mine = self.take_exec_state();
@@ -945,7 +1023,10 @@ impl Interp {
             ));
         };
         if self.depth >= MAX_DEPTH {
-            return self.trap("stack overflow (recursion too deep)");
+            return self.trap_of(
+                TrapKind::StackOverflow,
+                "stack overflow (recursion too deep)",
+            );
         }
         let frame = self.frame(program, id);
         let base = self.sp;
@@ -958,7 +1039,7 @@ impl Interp {
             0
         };
         if start + frame.size + node_size > (self.stack.len() * 8) as u64 {
-            return self.trap("interpreter stack overflow");
+            return self.trap_of(TrapKind::StackOverflow, "interpreter stack overflow");
         }
         self.sp = start + frame.size + node_size;
         self.depth += 1;
@@ -1125,6 +1206,9 @@ impl Interp {
                     })
                     .unwrap_err();
                 trap.assertion = Some(Box::new((path, line, col)));
+                if message.is_empty() {
+                    trap.kind = Some(TrapKind::BareAssertion);
+                }
                 return Err(trap);
             }
             Hook::Meta(op, has_context) => {
@@ -1271,8 +1355,7 @@ impl Interp {
             } => {
                 let (d, s) = (vals[dst.0 as usize], vals[src.0 as usize]);
                 if d < 4096 || s < 4096 {
-                    return self
-                        .trap("null pointer dereference: memory copy through a null pointer");
+                    return self.null_trap("memory copy through a null pointer");
                 }
                 unsafe { std::ptr::copy(s as *const u8, d as *mut u8, *size as usize) };
             }
@@ -1282,8 +1365,7 @@ impl Interp {
             } => {
                 let d = vals[dst.0 as usize];
                 if d < 4096 {
-                    return self
-                        .trap("null pointer dereference: memory fill through a null pointer");
+                    return self.null_trap("memory fill through a null pointer");
                 }
                 unsafe { std::ptr::write_bytes(d as *mut u8, 0, *size as usize) };
             }
@@ -1316,12 +1398,14 @@ impl Interp {
                                 )?
                                 .into(),
                             _ if addr < 4096 => {
-                                return self.trap("null pointer dereference: call through a null procedure pointer");
+                                return self.null_trap("call through a null procedure pointer");
                             }
                             _ => match self.thunk_funcs.get(&addr) {
                                 // A thunk this interpreter made: no need to go through C.
                                 Some(&f) => self.exec(program, f, argv)?,
-                                None => self.call_native(program, addr, argv, sig)?.into(),
+                                None => self
+                                    .call_native(program, addr, argv, sig, None, true)?
+                                    .into(),
                             },
                         }
                     }
@@ -1365,7 +1449,7 @@ impl Interp {
             BinOp::SDiv | BinOp::SRem => {
                 let (a, b) = (sext(ty, x), sext(ty, y));
                 if b == 0 {
-                    return self.trap(ir::check_message(ir::TRAP_DIVIDE_BY_ZERO, 0, 0));
+                    return self.check_trap(ir::TRAP_DIVIDE_BY_ZERO, 0, 0);
                 }
                 let r = if op == BinOp::SDiv {
                     a.wrapping_div(b)
@@ -1376,7 +1460,7 @@ impl Interp {
             }
             BinOp::UDiv | BinOp::URem => {
                 if y == 0 {
-                    return self.trap(ir::check_message(ir::TRAP_DIVIDE_BY_ZERO, 0, 0));
+                    return self.check_trap(ir::TRAP_DIVIDE_BY_ZERO, 0, 0);
                 }
                 if op == BinOp::UDiv {
                     x / y
@@ -1442,10 +1526,10 @@ impl Interp {
     /// `Intrinsic::CheckFailed` (reason, a, b, fatal): a trap, or a warning with the location
     /// on stderr when the check is not fatal.
     fn check_failed(&mut self, program: &Program, a: &[u64]) -> Res<()> {
-        let message = ir::check_message(a[0], a[1], a[2]);
         if a[3] & 0xff != 0 {
-            return self.trap(message);
+            return self.check_trap(a[0], a[1], a[2]);
         }
+        let message = ir::check_message(a[0], a[1], a[2]);
         let at = self
             .loc
             .and_then(|(file, line, _)| {
@@ -1469,8 +1553,7 @@ impl Interp {
             I::Memcpy => {
                 if a[2] > 0 {
                     if a[0] < 4096 || a[1] < 4096 {
-                        return self
-                            .trap("null pointer dereference: memcpy through a null pointer");
+                        return self.null_trap("memcpy through a null pointer");
                     }
                     unsafe { std::ptr::copy(a[1] as *const u8, a[0] as *mut u8, a[2] as usize) };
                 }
@@ -1479,8 +1562,7 @@ impl Interp {
             I::Memset => {
                 if a[2] > 0 {
                     if a[0] < 4096 {
-                        return self
-                            .trap("null pointer dereference: memset through a null pointer");
+                        return self.null_trap("memset through a null pointer");
                     }
                     unsafe { std::ptr::write_bytes(a[0] as *mut u8, a[1] as u8, a[2] as usize) };
                 }
@@ -1489,7 +1571,7 @@ impl Interp {
             I::Memcmp => {
                 let n = a[2] as usize;
                 if n > 0 && (a[0] < 4096 || a[1] < 4096) {
-                    return self.trap("null pointer dereference: memcmp through a null pointer");
+                    return self.null_trap("memcmp through a null pointer");
                 }
                 let (x, y) = (self.read(a[0], n), self.read(a[1], n));
                 let r: i16 = match x.cmp(&y) {
@@ -1512,12 +1594,12 @@ impl Interp {
             }
             I::DebugBreak => return self.trap("debug_break() was called"),
             I::Trap => {
-                return self.trap(ir::check_message(a.first().copied().unwrap_or(0), 0, 0));
+                return self.check_trap(a.first().copied().unwrap_or(0), 0, 0);
             }
             I::BoundsCheck => {
                 let (index, count) = (a[0] as i64, a[1] as i64);
                 if index < 0 || index >= count {
-                    return self.trap(ir::check_message(ir::TRAP_BOUNDS, a[0], a[1]));
+                    return self.check_trap(ir::TRAP_BOUNDS, a[0], a[1]);
                 }
                 vec![]
             }
@@ -1591,7 +1673,7 @@ impl Interp {
         use ir::WideOp as W;
         let value = |s: &Self, addr: u64| -> Res<w::Bytes> {
             if addr < 4096 {
-                return s.trap(null_access("read", addr));
+                return s.null_trap(null_access("read", addr));
             }
             let mut out = [0u8; 16];
             out.copy_from_slice(&s.read(addr, 16));
@@ -1599,7 +1681,7 @@ impl Interp {
         };
         let put = |s: &mut Self, addr: u64, v: w::Bytes| -> Res<Vec<u64>> {
             if addr < 4096 {
-                return s.trap(null_access("write", addr));
+                return s.null_trap(null_access("write", addr));
             }
             s.write(addr, &v);
             Ok(Vec::new())
@@ -1859,8 +1941,10 @@ impl Drop for Interp {
     fn drop(&mut self) {
         self.flush_profile();
         // Thunks C may still hold now fail with a message instead of running a dead interpreter.
-        if let Some(gate) = self.gate.take() {
-            gate.close();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(shared) = self.shared.take() {
+            shared.close();
+            let gate: std::sync::Arc<dyn native::Gate> = shared;
             native::release_callbacks(&gate);
         }
     }

@@ -516,6 +516,8 @@ fn c_call_procedures_stored_in_memory() {
         ])
     };
     if built.is_none() {
+        // CI hosts always have one; a missing compiler there must not pass silently.
+        assert!(std::env::var_os("CI").is_none(), "no C compiler");
         eprintln!("skipping: no C compiler");
         return;
     }
@@ -533,6 +535,139 @@ fn c_call_procedures_stored_in_memory() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
     let output = build_and_run(&dir.join("stored.jai"), &dir, "stored").unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+}
+
+/// A `#c_call` procedure that a thread C started calls may block on Jai threads under `jaic run`
+/// (a mutex, a condition variable, a join, a sleep), callbacks nest in C calls on every kind of
+/// thread, and a Jai thread keeps running while another one waits in a long C call; the output
+/// matches the native build (docs/compiler/interpreter-threads.md). Deadlocks among Jai threads,
+/// and between a C thread's callback and a Jai thread, are reported. Skipped when no C compiler
+/// is installed.
+#[test]
+fn c_thread_callbacks_block_on_jai_threads() {
+    let fixture = repo_root().join("tests/native/c-callback-threads");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-c-callback-threads");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["blocking.c", "blocking.jai", "deadlock.jai"] {
+        std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
+    }
+    let compile = |args: &[&str]| {
+        let mut cc = Command::new(if cfg!(windows) {
+            "clang"
+        } else {
+            "cc"
+        });
+        cc.args(args).current_dir(&dir);
+        cc.output().ok().map(|output| {
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        })
+    };
+    let built = if cfg!(target_os = "macos") {
+        compile(&[
+            "-shared",
+            "-o",
+            "libblocking.dylib",
+            "blocking.c",
+            "-Wl,-install_name,@rpath/libblocking.dylib",
+        ])
+    } else if cfg!(windows) {
+        compile(&["-shared", "blocking.c", "-o", "libblocking.dll"])
+    } else {
+        compile(&[
+            "-shared",
+            "-fPIC",
+            "-pthread",
+            "-o",
+            "libblocking.so",
+            "blocking.c",
+        ])
+    };
+    if built.is_none() {
+        eprintln!("skipping: no C compiler");
+        return;
+    }
+    let expected = "mutex: 42\ncondition: 42\njoin: 42\nsleep: 10\nnested: 61\n\
+                    nested on a thread of C: 61\nnested on a Jai thread: 31\n\
+                    progress while a thread waits in C: 5000050000 1\n";
+    let output = Command::new(JAIC)
+        .args(["run", "blocking.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+        expected
+    );
+    let output = build_and_run(&dir.join("blocking.jai"), &dir, "blocking").unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+        expected
+    );
+    for args in [
+        &["run", "deadlock.jai"][..],
+        &["run", "deadlock.jai", "--", "callback"],
+    ] {
+        let output = Command::new(JAIC)
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{args:?} did not fail");
+        assert!(
+            stderr.contains("deadlock: every thread is blocked"),
+            "{args:?}: {stderr}"
+        );
+        assert!(output.stdout.is_empty(), "{args:?}");
+    }
+}
+
+/// The interpreter's crash report on Windows (its vectored exception handler; see
+/// `crash_in_native_code_names_the_foreign_call` in diagnostics.rs for Unix). It is here because
+/// this suite is the one that runs on native Windows hosts. A crash on a thread C started is
+/// not blamed on the foreign call the interpreter is making meanwhile.
+#[cfg(windows)]
+#[test]
+fn crash_in_native_code_is_reported_on_windows() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-crash-windows");
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |name: &str, source: &str| {
+        std::fs::write(dir.join(name), source).unwrap();
+        Command::new(JAIC)
+            .args(["run", name])
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    let output = run(
+        "crash.jai",
+        "crt :: #system_library \"msvcrt\";\nstrlen :: (s: *u8) -> u64 #foreign crt;\nmeasure :: (p: *u8) -> u64 {\n    return strlen(p);\n}\nmain :: () {\n    n := measure(cast(*u8) 16);\n}\n",
+    );
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(121), "{err}");
+    assert!(
+        err.contains("crash.jai:4:5: error: native code crashed (access violation at address 0x10) while calling foreign procedure `strlen`"),
+        "{err}"
+    );
+    assert!(err.contains("    `measure` at crash.jai:4"), "{err}");
+
+    let output = run(
+        "thread.jai",
+        "kernel32 :: #system_library \"kernel32\";\nCreateThread :: (attributes: *void, stack: u64, start: *void, parameter: *void, flags: u32, id: *u32) -> *void #foreign kernel32;\nWaitForSingleObject :: (handle: *void, milliseconds: u32) -> u32 #foreign kernel32;\nmain :: () {\n    thread := CreateThread(null, 0, cast(*void) 16, null, 0, null);\n    WaitForSingleObject(thread, 0xffff_ffff);\n}\n",
+    );
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{err}");
+    assert_ne!(output.status.code(), Some(121), "{err}");
+    assert!(!err.contains("native code crashed"), "{err}");
 }
 
 /// `-sanitize address` reports a use after free with the Jai source line, `-sanitize undefined`
@@ -1110,6 +1245,25 @@ fn failed_checks_say_what_and_where() {
         );
         assert_eq!(String::from_utf8_lossy(&output.stdout), "", "{name}");
     }
+
+    // An `#asm` divide fault is reported even when nothing else in the program has a check
+    // (no Basic, no indexing), so it is the only code that needs the reporting procedure.
+    let source = dir.join("asm_divide.jai");
+    std::fs::write(
+        &source,
+        "divisor: u64;\nmain :: () {\n    hi: u64 = 0;\n    lo: u64 = 7;\n    d := divisor;\n    #asm { div hi, lo, d; }\n}\n",
+    )
+    .unwrap();
+    let output = build_and_run(&source, &dir, "asm_divide").unwrap();
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "asm_divide: ran to the end\n{err}"
+    );
+    assert!(
+        err.contains("asm_divide.jai:6: error: #asm division fault: the divisor is zero or the quotient does not fit\n"),
+        "asm_divide: stderr was {err:?}"
+    );
 
     // .NONFATAL reports a warning and goes on with the low bits.
     let meta = dir.join("nonfatal.jai");
