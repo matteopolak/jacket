@@ -661,6 +661,9 @@ impl Compiler {
                     "write_string" => Some(crate::interp::Hook::WriteString),
                     "write_strings" => Some(crate::interp::Hook::WriteStrings),
                     "compile_time_debug_break" => Some(crate::interp::Hook::DebugBreak),
+                    "runtime_support_report_assertion" => Some(
+                        crate::interp::Hook::AssertionFailed(!header.flags.no_context),
+                    ),
                     other => crate::build::MetaOp::from_name(other)
                         .map(|op| crate::interp::Hook::Meta(op, !header.flags.no_context)),
                 };
@@ -1163,7 +1166,8 @@ impl Compiler {
             return Ok(());
         }
         // Missing return: trap at runtime (Jai reports this only for reachable ends).
-        f.b.intrinsic(ir::Intrinsic::Trap, Vec::new(), &[]);
+        let reason = f.b.iconst(Ty::I64, ir::TRAP_MISSING_RETURN);
+        f.b.intrinsic(ir::Intrinsic::Trap, vec![reason], &[]);
         f.b.terminate(ir::Term::Unreachable);
         Ok(())
     }
