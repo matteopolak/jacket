@@ -37,7 +37,7 @@ A bundle (`tools/build_scripting_wasm.py --output <dir>`) holds:
    Diagnostics with a `path:line:col:` message prefix (runtime traps) are split apart; others use the span.
 3. `src/play_exports.rs` is the pointer-free scalar ABI (same style as the other exports):
    `jai_play_reset`, `jai_play_push(channel, byte)` (0 = path, 1 = contents, 2 = main path),
-   `jai_play_finish_file`, `jai_play_set_budget(thousands)` (0 = unbounded, kept across resets), `jai_play_run`, then `jai_play_output_len/byte` (JSON) and `jai_play_error_len/byte`.
+   `jai_play_finish_file`, `jai_play_set_budget(thousands)` (0 = unbounded, kept across resets), `jai_play_set_styled(1)` (errors in `rendered` with ANSI colour and box drawing, as a terminal shows them, for an output pane that draws SGR codes; 0, the default, gives plain text; kept across resets), `jai_play_run`, then `jai_play_output_len/byte` (JSON) and `jai_play_error_len/byte`.
 4. `crates/jai-wasm/js/engine.mjs::createEngine(wasmBytes)` instantiates the module (rejecting any host import) and returns `play(files, main, { budget })` and, when the module exports it, `lsp(message)`. Both exchange bounded scalar bytes with the module; no pointers cross the boundary.
 
 ### Embedding
@@ -81,7 +81,7 @@ To try a local build in the hosted UI, run the portfolio's sync with `JAI_WEB_LO
 - No real clock on wasm32 (`std::time::SystemTime::now` panics): `#cycle_counter` counts calls, and `SandboxHost`
   implements `clock_gettime`/`gettimeofday`/`time` (virtual, deterministic, +1 microsecond per call), `nanosleep`/`usleep`
   (advance the virtual clock, never block) and `wasm_debug_break` (runtime error), so `current_time_monotonic`,
-  `random_seed` and friends work. Other native `#foreign` symbols fail with `foreign procedure 'x' is not available here`
+  `random_seed` and friends work. Other native `#foreign` symbols fail with ``foreign procedure `x` is not available here``
   or `unknown library`.
 - **POSIX on WASM**: `OS == .WASM` is treated like Linux by `stdlib/POSIX` (Linux x86-64 bindings and struct layouts),
   `File`, `File_Utilities`, `Thread`, `Basic` time, so those modules compile and call into `SandboxHost`. Windowing

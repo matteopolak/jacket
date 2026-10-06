@@ -34,7 +34,7 @@ ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "wasm-native"]
 
 # The wasm engine says so when a program needs a host service the sandbox lacks: these mean
 # "cannot run here", never "ran differently". Source: SandboxHost in crates/jaic/src/interp.
-WASM_UNSUPPORTED = re.compile(r"foreign procedure '[^']*' is not available here|unknown library|"
+WASM_UNSUPPORTED = re.compile(r"foreign procedure [`'][^`']*[`'] is not available here|unknown library|"
                               r"is not supported on wasm|no browser backend")
 
 
@@ -212,7 +212,7 @@ class Runner:
                 return Result("timeout" if berr == "timeout" else "memory", note=berr)
             if "runtime error" in berr:
                 return Result("runtime error", bout, berr, note="during compile-time execution")
-            if "no exported 'main'" in berr:
+            if "has no `main` procedure" in berr:
                 return Result("unsupported", note="no main: the program only runs at compile time")
             return Result("compile error", note=berr.strip()[:300])
         if not exe.exists():
