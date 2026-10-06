@@ -1196,3 +1196,75 @@ fn unnamed_link_always_library_is_linked() {
         .unwrap();
     assert!(String::from_utf8_lossy(&libs.stdout).contains("libc++"));
 }
+
+/// A C++ function marked `#cpp_return_type_is_non_pod` returns even a small class (one `int`)
+/// through the hidden result pointer, as C++ does for types with constructors. Found by
+/// tools/jaic-diff.py: the native build expected it in registers while the callee wrote through x8.
+#[test]
+fn bindings_generator_cpp_classes() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-bindings-generator-cpp-classes");
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = repo_root().join("tests/stdlib/bindings-generator-cpp-classes.jai");
+    let output = build_and_run(&source, &dir, "bindings-generator-cpp-classes").unwrap();
+    assert!(
+        output.status.success() && String::from_utf8_lossy(&output.stdout).ends_with("ok\n"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A `#compiler` primitive called from compiled code says why the program stops.
+#[test]
+fn compiler_primitive_at_run_time_explains_the_trap() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-compiler-primitive");
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = dir.join("primitive.jai");
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n#import \"Compiler\";\nmain :: () {\n    print(\"before\\n\");\n    compiler_create_workspace(\"late\");\n    print(\"after\\n\");\n}\n",
+    )
+    .unwrap();
+    let output = build_and_run(&source, &dir, "primitive").unwrap();
+    assert!(!output.status.success());
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "before\n");
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("is a compiler primitive; it runs only at compile time"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// `a -= b` in a loop of run-time length survives `-O2`: LLVM 22's runtime unroller recombined
+/// the per-copy accumulators of a `sub` recurrence wrongly until jaic turned that transformation
+/// off (`configure_llvm` in jaic-llvm). Reduced from a tools/jaigen.py program.
+#[test]
+fn optimized_sub_recurrence_matches_the_interpreter() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-sub-recurrence");
+    std::fs::create_dir_all(&dir).unwrap();
+    let case = corpus_cases()
+        .into_iter()
+        .find(|c| c.id == "unrolled-sub-reduction")
+        .unwrap();
+    let exe = exe_path(&dir, "unrolled-sub-reduction");
+    let build = Command::new(JAIC)
+        .arg("build")
+        .arg(&case.source)
+        .args(["-O2", "-o"])
+        .arg(&exe)
+        .current_dir(case.source.parent().unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let output = Command::new(&exe).output().unwrap();
+    assert!(
+        matches(&case, &output),
+        "stdout {:?}, expected {:?}",
+        String::from_utf8_lossy(&output.stdout),
+        case.stdout
+    );
+}
