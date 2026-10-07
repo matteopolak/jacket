@@ -597,8 +597,13 @@ impl Compiler {
                             addr,
                         });
                     }
-                    self.note_unknown_name(span, scope);
-                    return err(span, format!("unknown identifier `{name}`"));
+                    return Err(Box::new(
+                        Diagnostic::error(span, format!("unknown identifier `{name}`")).with_kind(
+                            DiagnosticKind::UnknownIdentifier {
+                                scope: Some(scope.0),
+                            },
+                        ),
+                    ));
                 }
                 let op = self.entities_operand(f, scope, &ids, span);
                 if let Some(ide) = self.ide.as_mut() {
@@ -795,7 +800,7 @@ impl Compiler {
     fn names_field(&mut self, ty: TypeId, name: Sym) -> Result<bool> {
         Ok(self.types.as_struct(ty).is_some()
             && self.struct_constant(ty, name)?.is_none()
-            && self.find_member(ty, name, Span::default())?.is_some())
+            && self.find_member(ty, name, Span::NONE)?.is_some())
     }
 
     /// `local.CONSTANT` where `local` belongs to an enclosing procedure: compile-time code
