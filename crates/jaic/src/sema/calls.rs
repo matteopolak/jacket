@@ -392,6 +392,13 @@ impl Compiler {
             }];
         }
         let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
+        // A candidate's own declaration is wrong, whichever overload the call picks.
+        if let Some(i) = errors
+            .iter()
+            .position(|e| matches!(e.kind, DiagnosticKind::ModifyWithoutPolymorphs))
+        {
+            return Err(Box::new(errors.swap_remove(i)));
+        }
         if best.is_empty()
             && let Some(spread) = spread_args
         {
@@ -638,7 +645,7 @@ impl Compiler {
             p.bindings.unwrap_or(p.scope)
         };
         let file = self.scope_file(scope);
-        let mut f = self.thunk_ctx("#const", file);
+        let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, file);
         let scope = self.thunk_scope(scope);
         matches!(self.check_expr(&mut f, scope, default, None), Ok(op) if op.is_const())
     }
@@ -2101,7 +2108,16 @@ impl Compiler {
                 }
                 let d = param.default.clone().unwrap();
                 let op = match &d.kind {
-                    E::CallerLocation => self.location_operand(f, span)?,
+                    E::CallerLocation => {
+                        if let Some(first) = args.first()
+                            && (span.file.0 as usize) < self.sources.len()
+                        {
+                            let (line, col) = self.sources.get(span.file).line_col(span.start);
+                            self.first_arguments
+                                .insert((span.file.0, line, col), first.span);
+                        }
+                        self.location_operand(f, span)?
+                    }
                     _ => self.check_expr(f, sig.scope, &d, Some(param.ty))?,
                 };
                 self.convert(f, op, param.ty, d.span)?

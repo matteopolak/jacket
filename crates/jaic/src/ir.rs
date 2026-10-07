@@ -152,15 +152,20 @@ pub enum Conv {
 
 /// `Intrinsic::Trap` reason: a procedure with results fell off the end of its body.
 pub const TRAP_MISSING_RETURN: u64 = 1;
+
 /// `Intrinsic::Trap` reason: an `#asm` divide faulted (`#DE`: divisor zero or quotient too big).
 pub const TRAP_ASM_DIVIDE: u64 = 2;
+
 /// Check failure reason: an array index out of range (a: the index, b: the count).
 pub const TRAP_BOUNDS: u64 = 3;
+
 /// Check failure reason: an integer cast whose value does not fit the target (a: the value's
 /// bits, b: `cast_check_code`).
 pub const TRAP_CAST_OVERFLOW: u64 = 4;
+
 /// Check failure reason: a `#complete` switch without a default matched no case (a: the value).
 pub const TRAP_SWITCH_UNMATCHED: u64 = 5;
+
 /// Check failure reason: an integer division or remainder by zero.
 pub const TRAP_DIVIDE_BY_ZERO: u64 = 6;
 
@@ -504,6 +509,9 @@ pub enum Linkage {
 #[derive(Clone, Debug)]
 pub struct Func {
     pub name: String,
+    /// What the function was made for: a procedure, or compile-time code the compiler wraps
+    /// in one.
+    pub origin: FuncOrigin,
     pub sig: Sig,
     pub linkage: Linkage,
     pub slots: Vec<Slot>,
@@ -517,6 +525,29 @@ pub struct Func {
     /// Native debug information (named variables, lexical scopes), recorded only when the
     /// program is built with debug info. Boxed so the interpreter's hot data stays small.
     pub debug: Option<Box<FuncDebug>>,
+}
+
+/// What a function was made for. Compile-time code outside a procedure runs in a function of
+/// its own, which reports name by what it is rather than by its `name`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FuncOrigin {
+    #[default]
+    Procedure,
+    /// A `#run` directive's code.
+    Run,
+    /// A constant's initializer evaluated at compile time.
+    ConstInit,
+}
+
+impl FuncOrigin {
+    /// The function name for compile-time code (IR dumps, stack trace nodes).
+    pub fn thunk_name(self) -> &'static str {
+        match self {
+            FuncOrigin::Procedure => "",
+            FuncOrigin::Run => "#run",
+            FuncOrigin::ConstInit => "#const",
+        }
+    }
 }
 
 /// Debug information of one procedure, for the native backend (`docs/native/debug-info.md`).
@@ -692,6 +723,41 @@ pub struct Library {
     pub base_dir: String,
 }
 
+/// `context.stack_trace` and the Preload types it links, as byte offsets read from their
+/// declarations (`Compiler::enable_stack_traces`). The interpreter and the stack trace pass
+/// (`stack_trace.rs`) write nodes with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TraceLayout {
+    /// `stack_trace` in the Context.
+    pub context: u64,
+    pub node: TraceNodeLayout,
+    pub info: TraceInfoLayout,
+}
+
+/// `Stack_Trace_Node`: `next` and `info` are pointers, `hash` a `u64`, `call_depth` and
+/// `line_number` `u32`s.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TraceNodeLayout {
+    pub size: u64,
+    pub next: u64,
+    pub info: u64,
+    pub hash: u64,
+    pub call_depth: u64,
+    pub line_number: u64,
+}
+
+/// `Stack_Trace_Procedure_Info`: `name` and the location's path are strings, its line and
+/// column `s64`s, `procedure_address` a pointer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TraceInfoLayout {
+    pub size: u64,
+    pub name: u64,
+    pub path: u64,
+    pub line: u64,
+    pub column: u64,
+    pub procedure_address: u64,
+}
+
 /// All lowered code. Functions are lowered on demand, so slots may be empty.
 #[derive(Default)]
 pub struct Program {
@@ -708,8 +774,9 @@ pub struct Program {
     pub reset_globals: Vec<GlobalId>,
     /// Path of each source file by `FileId`, for stack trace nodes.
     pub file_paths: Vec<String>,
-    /// Byte offset of `stack_trace` in the Context (`None`: stack traces are off).
-    pub stack_trace_offset: Option<u64>,
+    /// Where `context.stack_trace` is and how its nodes are laid out (`None`: stack traces
+    /// are off).
+    pub stack_trace: Option<TraceLayout>,
     /// Types named by debug information (`FuncDebug`, `debug_globals`), by key.
     pub debug_types: crate::fxhash::HashMap<u32, DebugType>,
     pub debug_globals: Vec<DebugGlobal>,
@@ -775,6 +842,7 @@ impl Builder {
         let vals = sig.params.clone();
         let func = Func {
             name,
+            origin: FuncOrigin::Procedure,
             sig,
             linkage: Linkage::Internal,
             slots: Vec::new(),

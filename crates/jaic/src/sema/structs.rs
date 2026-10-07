@@ -786,6 +786,7 @@ impl Compiler {
                 ast::StmtKind::Expr(e) => match &e.kind {
                     E::Struct(lit) => {
                         // Anonymous nested struct/union: its members are reachable directly.
+                        self.check_struct_modify(Sym::intern("anonymous"), lit)?;
                         let t = self.new_struct_type(
                             Sym::intern("anonymous"),
                             lit.clone(),
@@ -1011,6 +1012,46 @@ impl Compiler {
         self.find_member_in(ty, name, span, &mut Vec::new())
     }
 
+    /// The byte offset and type of field `name` of `ty`, when it sits inline (not behind a
+    /// `using` pointer).
+    pub fn member_offset(
+        &mut self,
+        ty: TypeId,
+        name: &str,
+        span: Span,
+    ) -> Result<Option<(u64, TypeId)>> {
+        let Some((path, fty)) = self.find_member(ty, Sym::intern(name), span)? else {
+            return Ok(None);
+        };
+        let mut offset = 0;
+        for step in &path {
+            match step {
+                PathStep::Offset(o) => offset += o,
+                PathStep::Deref => return Ok(None),
+            }
+        }
+        Ok(Some((offset, fty)))
+    }
+
+    /// Where `Source_Code_Location`'s path, line and column sit in it.
+    pub fn location_layout(&mut self, span: Span) -> Result<crate::interp::LocationLayout> {
+        let ty = self.preload_type("Source_Code_Location", span)?;
+        let mut at = |name: &str| -> Result<u64> {
+            match self.member_offset(ty, name, span)? {
+                Some((offset, _)) => Ok(offset),
+                None => err(
+                    span,
+                    format!("Preload's `Source_Code_Location` has no `{name}`"),
+                ),
+            }
+        };
+        Ok(crate::interp::LocationLayout {
+            path: at("fully_pathed_filename")?,
+            line: at("line_number")?,
+            column: at("character_number")?,
+        })
+    }
+
     /// `find_member`, skipping structs already searched: `using` pointers can form a cycle
     /// (`S :: struct { using next: *S; }`), which would otherwise recurse forever.
     fn find_member_in(
@@ -1153,14 +1194,20 @@ impl Compiler {
             return Ok(true);
         }
         // A name looked up while this struct is being laid out, through a `using g;` of a
-        // global of its type (no_api's `using gpu_context;`): only the fields it declares by
-        // name can match, and laying it out again would be a false cycle.
+        // global of its type (no_api's `using gpu_context;`), from its own body. Layout goes
+        // through the body in order, so the struct's members are what it has so far: its tag
+        // and the fields above (`field_types`); later fields do not exist yet, and laying it
+        // out again would be a false cycle.
         if let Some(s) = self.types.as_struct(self.types.repr_struct(target))
             && self.types.struct_info(s).layout == LayoutState::InProgress
             && let Some(src) = self.struct_asts.get(&s)
         {
             let tag = src.lit.tag.as_ref().map(|t| t.name.name);
-            return Ok(tag == Some(name) || declares_field(&src.lit.body, name));
+            let above = self
+                .field_types
+                .get(&src.scope)
+                .is_some_and(|fields| fields.iter().any(|&(n, _)| n == name));
+            return Ok(tag == Some(name) || above);
         }
         Ok(self.find_member(target, name, Span::NONE)?.is_some())
     }
@@ -2127,24 +2174,4 @@ fn const_operand(value: Value, ty: TypeId) -> Operand {
             untyped: false,
         },
     }
-}
-
-/// Whether a struct body declares a field called `name`, read from the source alone: both
-/// branches of an `#if`, and the members of anonymous nested structs and unions.
-fn declares_field(stmts: &[ast::Stmt], name: Sym) -> bool {
-    stmts.iter().any(|stmt| match &stmt.kind {
-        ast::StmtKind::Decl(decl) if decl.kind == ast::DeclKind::Var => {
-            decl.names.iter().any(|n| n.name == name)
-        }
-        ast::StmtKind::StaticIf {
-            then_branch,
-            else_branch,
-            ..
-        } => declares_field(then_branch, name) || declares_field(else_branch, name),
-        ast::StmtKind::Expr(e) => match &e.kind {
-            E::Struct(lit) => declares_field(&lit.body, name),
-            _ => false,
-        },
-        _ => false,
-    })
 }

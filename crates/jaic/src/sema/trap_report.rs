@@ -7,13 +7,6 @@ use crate::ir;
 use crate::source::{Diagnostic, DiagnosticKind, FileId, Span};
 use std::path::{Path, PathBuf};
 
-/// The procedures between a failed `assert` and its report: left out of the call stack.
-const ASSERTION_FRAMES: &[&str] = &[
-    "runtime_support_report_assertion",
-    "runtime_support_assertion_failed",
-    "assert_helper",
-];
-
 /// Call stack lines shown before the rest are summarized.
 const MAX_STACK_LINES: usize = 12;
 
@@ -30,21 +23,25 @@ impl Compiler {
         site: Option<Span>,
     ) -> Diagnostic {
         let assertion = trap.assertion.is_some();
-        let frames: Vec<&TrapFrame> = trap
-            .frames
-            .iter()
-            .skip_while(|f| assertion && ASSERTION_FRAMES.contains(&f.name.as_str()))
-            .collect();
+        // A failed `assert`: the frames inside the assertion machinery (`assert_helper`, the
+        // context's handler, Runtime_Support's report) are left out, down to the frame running
+        // the line the assertion names.
+        let asserting = trap.assertion.as_deref().and_then(|(path, line, _)| {
+            let file = self.file_by_path(path)?;
+            trap.frames
+                .iter()
+                .position(|f| f.loc.is_some_and(|(id, l, _)| id == file.0 && l == *line))
+        });
+        let frames: Vec<&TrapFrame> = trap.frames.iter().skip(asserting.unwrap_or(0)).collect();
         let library_roots = self.library_roots();
         let is_library = |loc: Option<(u32, u32, u32)>| {
             loc.is_some_and(|(file, ..)| self.is_library_file(FileId(file), &library_roots))
         };
-        // The asserted condition, read from the `assert(...)` call.
-        let condition = frames
-            .first()
-            .filter(|_| assertion)
-            .and_then(|f| f.loc)
-            .and_then(|loc| self.assert_condition(loc));
+        // The asserted condition: the first argument of the `assert(...)` call.
+        let condition = trap
+            .assertion
+            .as_deref()
+            .and_then(|(path, line, col)| self.assert_condition(path, *line, *col));
         let bare_assertion = trap.kind == Some(TrapKind::BareAssertion);
         let message = if bare_assertion && let Some(condition) = &condition {
             format!("assertion failed: `{condition}` is false")
@@ -59,7 +56,7 @@ impl Compiler {
         {
             format!(
                 "{} reached the end of its body without returning a value",
-                display_name(&frame.name)
+                display_name(frame)
             )
         } else {
             trap.message.clone()
@@ -123,7 +120,7 @@ impl Compiler {
             let within = if std::ptr::eq(called, innermost) || is_internal_name(&innermost.name) {
                 String::new()
             } else {
-                format!(" in {}", display_name(&innermost.name))
+                format!(" in {}", display_name(innermost))
             };
             d = d.with_note(
                 Span::NONE,
@@ -134,7 +131,7 @@ impl Compiler {
                     } else {
                         "this call failed"
                     },
-                    display_name(&called.name),
+                    display_name(called),
                     self.loc_suffix(innermost.loc),
                 ),
             );
@@ -180,7 +177,7 @@ impl Compiler {
                 .count();
             text += &format!(
                 "\n    {}{}",
-                display_name(&frame.name),
+                display_name(frame),
                 self.loc_suffix(frame.loc)
             );
             if repeats > 0 {
@@ -202,36 +199,17 @@ impl Compiler {
         text
     }
 
-    /// The condition of the `assert(...)` call at `loc`, when that is what the line holds.
-    fn assert_condition(&self, (file, line, col): (u32, u32, u32)) -> Option<String> {
-        if file as usize >= self.sources.len() {
-            return None;
-        }
-        let text = self.sources.get(FileId(file)).line_text(line);
-        let call = text.get(col.saturating_sub(1) as usize..)?.trim_start();
-        let args = call
-            .strip_prefix("assert")?
-            .trim_start()
-            .strip_prefix('(')?;
-        // Up to the first comma or closing parenthesis outside brackets and strings.
-        let mut depth = 0i32;
-        let mut quoted = false;
-        let mut previous = ' ';
-        for (i, c) in args.char_indices() {
-            match c {
-                '"' if previous != '\\' => quoted = !quoted,
-                _ if quoted => {}
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' if depth > 0 => depth -= 1,
-                ')' | ',' if depth == 0 => {
-                    let condition = args[..i].trim();
-                    return (!condition.is_empty()).then(|| condition.to_string());
-                }
-                _ => {}
-            }
-            previous = c;
-        }
-        None
+    /// The condition of the `assert(...)` call at `path:line:col` (its `#caller_location`), as
+    /// written, when it fits on one line.
+    fn assert_condition(&self, path: &str, line: u32, col: u32) -> Option<String> {
+        let file = self.file_by_path(path)?;
+        let span = *self.first_arguments.get(&(file.0, line, col))?;
+        let tokens = crate::lexer::lex(file, &self.sources.get(file).text).ok()?;
+        let text = self
+            .sources
+            .snippet_or_empty(crate::lexer::balanced(&tokens, span))
+            .trim();
+        (!text.is_empty() && !text.contains('\n')).then(|| text.to_string())
     }
 
     /// ` at path:line` for a frame location, or nothing.
@@ -299,17 +277,18 @@ fn is_internal_name(name: &str) -> bool {
     name.is_empty() || name.starts_with("__")
 }
 
-fn display_name(name: &str) -> String {
+fn display_name(frame: &TrapFrame) -> String {
+    match frame.origin {
+        ir::FuncOrigin::Run => return "the `#run` code".to_string(),
+        ir::FuncOrigin::ConstInit => return "a constant's compile-time initializer".to_string(),
+        ir::FuncOrigin::Procedure => {}
+    }
     // A polymorphic instance is `name#N`; the user knows it as `name`.
-    let name = match name.rsplit_once('#') {
+    let name = match frame.name.rsplit_once('#') {
         Some((base, n)) if !base.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => base,
-        _ => name,
+        _ => &frame.name,
     };
-    if name == "#run" {
-        "the `#run` code".to_string()
-    } else if name == "#const" {
-        "a constant's compile-time initializer".to_string()
-    } else if name.is_empty() {
+    if name.is_empty() {
         "an anonymous procedure".to_string()
     } else if let Some(ty) = name.strip_prefix("__init_") {
         format!("the initializer of `{ty}`")
@@ -345,7 +324,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
             "check the pointer against null before using it, or make sure it is set"
         }
         TrapKind::StackOverflow => "check that the recursion has a base case it reaches",
-        TrapKind::BareAssertion | TrapKind::Unavailable => return None,
+        TrapKind::BareAssertion | TrapKind::Unavailable | TrapKind::Abandoned => return None,
     };
     Some(fixed.to_string())
 }

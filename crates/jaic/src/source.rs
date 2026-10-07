@@ -153,6 +153,9 @@ pub enum DiagnosticKind {
     /// The program called a foreign procedure this host cannot provide (the browser's sandbox
     /// has no native libraries).
     Unavailable,
+    /// A `#modify` block on a procedure or struct with no polymorph variables, which would
+    /// never run. Reported at the declaration, not as a call's mismatch.
+    ModifyWithoutPolymorphs,
 }
 
 impl DiagnosticKind {
@@ -161,12 +164,15 @@ impl DiagnosticKind {
     pub fn code(self) -> Option<&'static str> {
         match self {
             DiagnosticKind::Other => None,
-            DiagnosticKind::UnknownIdentifier { .. } => Some("unknown-identifier"),
+            DiagnosticKind::UnknownIdentifier {
+                ..
+            } => Some("unknown-identifier"),
             DiagnosticKind::TypeMismatch => Some("type-mismatch"),
             DiagnosticKind::StaticAssert => Some("static-assert"),
             DiagnosticKind::UnknownLibrary => Some("unknown-library"),
             DiagnosticKind::MissingFile => Some("missing-file"),
             DiagnosticKind::Unavailable => Some("unavailable"),
+            DiagnosticKind::ModifyWithoutPolymorphs => Some("modify-without-polymorphs"),
         }
     }
 }
@@ -177,8 +183,9 @@ pub struct Diagnostic {
     pub span: Span,
     pub message: String,
     pub kind: DiagnosticKind,
-    /// Text under the primary span's carets (outside the plain layout).
-    pub label: Option<String>,
+    /// Text under the primary span's carets (outside the plain layout). Boxed, as `fix` is,
+    /// to keep `Result<_, Diagnostic>` small.
+    pub label: Option<Box<str>>,
     /// Related locations; a note whose span has no file (`Span::NONE`) prints as text only.
     /// Outside the plain layout, a located note is a label in the snippet.
     pub notes: Vec<(Span, String)>,
@@ -217,7 +224,7 @@ impl Diagnostic {
     }
 
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
+        self.label = Some(label.into().into_boxed_str());
         self
     }
 
@@ -271,7 +278,7 @@ impl Diagnostic {
             },
             self.message.clone(),
         );
-        report.primary = label(self.span, self.label.clone());
+        report.primary = label(self.span, self.label.as_deref().map(String::from));
         for (span, note) in &self.notes {
             match label(*span, Some(note.clone())) {
                 Some(l) => report.secondary.push(l),

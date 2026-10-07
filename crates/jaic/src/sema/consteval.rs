@@ -9,7 +9,7 @@ use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
     /// A fresh compile-time function context. Thunks take the context pointer.
-    pub fn thunk_ctx(&self, name: &str, file: FileId) -> FnCtx {
+    pub fn thunk_ctx(&self, origin: ir::FuncOrigin, file: FileId) -> FnCtx {
         let sig = ir::Sig {
             params: vec![Ty::Ptr],
             returns: vec![],
@@ -18,7 +18,8 @@ impl Compiler {
             c_fixed: 0,
             c_abi: None,
         };
-        let mut f = FnCtx::new(name.into(), sig, file);
+        let mut f = FnCtx::new(origin.thunk_name().into(), sig, file);
+        f.b.func.origin = origin;
         f.compile_time = true;
         f.context = Some(f.b.param(0));
         f
@@ -115,6 +116,7 @@ impl Compiler {
         let outer_exports = (
             std::mem::take(&mut self.interp.code_exports),
             std::mem::take(&mut self.interp.code_export_cursor),
+            std::mem::take(&mut self.interp.run_codes),
         );
         let mut result = self.interp.call(&self.program, id, &[ctx]);
         // Run again from the start while nothing observable happened, when the run
@@ -152,9 +154,14 @@ impl Compiler {
             }
             self.interp.run_effects = Some(self.interp.effects);
             self.interp.code_export_cursor.clear();
+            self.interp.run_codes.1 = 0;
             result = self.interp.call(&self.program, id, &[ctx]);
         }
-        (self.interp.code_exports, self.interp.code_export_cursor) = outer_exports;
+        (
+            self.interp.code_exports,
+            self.interp.code_export_cursor,
+            self.interp.run_codes,
+        ) = outer_exports;
         self.interp.export_request = None;
         self.interp.missing_func = None;
         self.interp.run_effects = outer;
@@ -339,7 +346,7 @@ impl Compiler {
         let file = self.scope_file(scope);
         match body {
             ast::RunBody::Expr(e) => {
-                let mut f = self.thunk_ctx("#run", file);
+                let mut f = self.thunk_ctx(ir::FuncOrigin::Run, file);
                 let op = self.check_expr(&mut f, tscope, e, expected)?;
                 match op {
                     Operand::Const {
@@ -351,7 +358,7 @@ impl Compiler {
                 }
             }
             ast::RunBody::Block(block) => {
-                let mut f = self.thunk_ctx("#run", file);
+                let mut f = self.thunk_ctx(ir::FuncOrigin::Run, file);
                 let module = self.scope(tscope).module;
                 let inner = self.new_scope(scope::ScopeKind::Block, Some(tscope), module, None);
                 self.check_block_stmts(&mut f, inner, &block.stmts)?;
@@ -586,27 +593,15 @@ impl Compiler {
             bytes: vec![0; size as usize],
             relocs: Vec::new(),
         };
-        for (name, value, vty) in [
+        for (name, value) in [
             (
                 "fully_pathed_filename",
                 Value::String(path.as_bytes().into()),
-                TypeId::STRING,
             ),
-            ("line_number", Value::Int(line as i128), TypeId::S64),
-            ("character_number", Value::Int(col as i128), TypeId::S64),
+            ("line_number", Value::Int(line as i128)),
+            ("character_number", Value::Int(col as i128)),
         ] {
-            if let Some((p, fty)) = self.find_member(ty, Sym::intern(name), span)? {
-                let off: u64 = p
-                    .iter()
-                    .map(|s| {
-                        if let structs::PathStep::Offset(o) = s {
-                            *o
-                        } else {
-                            0
-                        }
-                    })
-                    .sum();
-                let _ = vty;
+            if let Some((off, fty)) = self.member_offset(ty, name, span)? {
                 self.write_value(&mut agg, off, &value, fty, span)?;
             }
         }

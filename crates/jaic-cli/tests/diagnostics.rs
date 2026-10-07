@@ -150,6 +150,24 @@ fn crash_in_native_code_names_the_foreign_call() {
     );
 }
 
+/// A failed check in a procedure C called ends the run (it cannot unwind through C), saying
+/// where it failed and which procedures it was in.
+#[cfg(unix)]
+#[test]
+fn failure_in_a_procedure_called_from_c_says_where() {
+    let dir = scratch("callback-trap");
+    let source = "libc :: #system_library \"libc\";\nqsort :: (base: *void, n: u64, size: u64, compare: (*void, *void) -> s32 #c_call) #foreign libc;\ncompare :: (a: *void, b: *void) -> s32 #c_call {\n    x: [2] s32;\n    i := 5;\n    return x[i];\n}\nmain :: () {\n    a := int.[3, 1, 2];\n    qsort(a.data, 3, 8, compare);\n}\n";
+    let run = jaic_on(&dir, "callback.jai", source, "run", &[]);
+    assert_eq!(run.status.code(), Some(1), "{}", stderr(&run));
+    assert_in_order(
+        &stderr(&run),
+        &[
+            "error: in a procedure called from C: array bounds check failed: index 5 is outside an array of 2 elements (at callback.jai:6:5)",
+            "    in `compare` at callback.jai:6:5",
+        ],
+    );
+}
+
 /// A crash on a thread C started itself is not blamed on the foreign call the interpreter is
 /// making meanwhile (`pthread_join` here): no foreign call is in progress on that thread, so
 /// the fault takes its default course.
@@ -335,6 +353,20 @@ fn failed_assert_reports_the_users_line_not_debug_break() {
             "`load` at ",
             "`init` at ",
             "`main` at ",
+        ],
+    );
+    // The condition as written, commas in strings and grouping parentheses included.
+    let output = jaic_on(
+        &dir,
+        "d.jai",
+        "#import \"Basic\";\nf :: (s: string) -> int { return s.count; }\nmain :: () {\n    if true assert(f(\"a,b\") == 1 && (2 > 1));\n}\n",
+        "run",
+        &[],
+    );
+    assert_in_order(
+        &stderr(&output),
+        &[
+            "d.jai:4:13: error: runtime error: assertion failed: `f(\"a,b\") == 1 && (2 > 1)` is false",
         ],
     );
     // An assert inside the stdlib: the user's call is the primary location.
@@ -536,6 +568,45 @@ fn mismatches_point_at_the_value_and_say_what_was_expected() {
         let output = jaic_on(&dir, "m.jai", source, "check", &[]);
         assert_eq!(output.status.code(), Some(1), "{source}");
         assert_in_order(&stderr(&output), expected);
+    }
+}
+
+#[test]
+fn modify_without_polymorph_variables_is_reported_at_the_block() {
+    let dir = scratch("modify-without-polymorphs");
+    let cases: &[(&str, &[&str])] = &[
+        (
+            // Called: the error is the declaration's, not the call's.
+            "main :: () {\n    foo(5);\n}\nfoo :: (x: int) -> int #modify {\n    print(\"%\", x);\n    return x > 5;\n} {\n    return x + 1;\n}\n",
+            &[
+                "m.jai:4:24: error: `#modify` needs polymorph variables to modify, but `foo` has none",
+                "help: if `x` should be known at compile time, bake it: `$x: int`",
+                "help: `#modify` runs at compile time, once per polymorph, over the `$` parameters",
+                "`x: int` is a runtime value",
+            ],
+        ),
+        (
+            // Never called.
+            "main :: () {}\nbar :: () #modify { return true; } {}\n",
+            &[
+                "m.jai:2:11: error: `#modify` needs polymorph variables to modify, but `bar` has none",
+                "add one for it to work on, or remove the block",
+            ],
+        ),
+        (
+            "main :: () {}\nFoo :: struct #modify { return true; } { a: int; }\n",
+            &[
+                "m.jai:2:15: error: `#modify` needs polymorph variables to modify, but `Foo` has none",
+                "help: a struct's `#modify` runs at compile time over the struct's parameters",
+            ],
+        ),
+    ];
+    for (source, expected) in cases {
+        let output = jaic_on(&dir, "m.jai", source, "check", &[]);
+        assert_eq!(output.status.code(), Some(1), "{source}");
+        let text = stderr(&output);
+        assert_in_order(&text, expected);
+        assert!(!text.contains("in call to"), "{text}");
     }
 }
 

@@ -174,9 +174,7 @@ impl Compiler {
             Value::String(_) => TypeId::STRING,
             Value::Type(_) => TypeId::TYPE,
             Value::Null => TypeId::NULL,
-            Value::Proc(p) => self
-                .proc_type(*p, Span::NONE)
-                .unwrap_or(TypeId::VOID_PTR),
+            Value::Proc(p) => self.proc_type(*p, Span::NONE).unwrap_or(TypeId::VOID_PTR),
             Value::Code(_) => TypeId::CODE,
             Value::Bytes(_) | Value::Void => TypeId::VOID,
         }
@@ -232,6 +230,7 @@ impl Compiler {
                         scope,
                     )));
                 }
+                self.check_struct_modify(name, lit)?;
                 let ty = self.new_struct_type(name, lit.clone(), scope, Vec::new(), None);
                 return Ok(Resolved::Const {
                     value: Value::Type(ty),
@@ -674,7 +673,7 @@ impl Compiler {
         expected: Option<TypeId>,
     ) -> Result<Operand> {
         let file = self.scope_file(scope);
-        let mut f = self.thunk_ctx("#const", file);
+        let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, file);
         // Runtime locals of the enclosing procedure are not visible to constants.
         let scope = self.thunk_scope(scope);
         let op = self.check_expr(&mut f, scope, expr, expected)?;
@@ -710,7 +709,7 @@ impl Compiler {
             _ => expr,
         };
         let file = self.scope_file(scope);
-        let mut f = self.thunk_ctx("#const", file);
+        let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, file);
         let scope = self.thunk_scope(scope);
         let op = self.check_expr(&mut f, scope, expr, None)?;
         match op {
