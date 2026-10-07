@@ -1,10 +1,12 @@
 //! Bounded source analysis shared by native LSP and the actual WebAssembly bridge.
 mod analysis;
+mod asm;
 mod document;
 pub(crate) mod features;
 pub(crate) mod format;
 pub mod framing;
 pub(crate) mod hover;
+mod imports;
 mod links;
 pub mod lints;
 mod model;
