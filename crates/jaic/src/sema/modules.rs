@@ -1,1297 +1,28 @@
 //! Source loading: files, `#load`, `#import`, module instances and the
 //! declaration pass that enters top-level statements into scopes.
-use super::scope::{EntityKind, ImportEntry, Pending, PendingState, ScopeKind};
-use super::*;
+mod declare;
+mod filesystem;
+mod imports;
+mod loading;
+mod not_found;
+mod parameters;
 use std::path::Path;
 
-/// Source access. Native builds read the filesystem; the browser supplies a
-/// virtual file system containing the workspace, prelude and stdlib.
-pub trait FileSystem {
-    fn read(&self, path: &Path) -> Option<Vec<u8>>;
-    fn is_file(&self, path: &Path) -> bool;
-    fn is_dir(&self, path: &Path) -> bool;
-
-    fn canonical(&self, path: &Path) -> PathBuf {
-        normalize(path)
-    }
-
-    /// Names (and whether each is a directory) directly inside `path`; used by the sandbox host.
-    fn list_dir(&self, _path: &Path) -> Vec<(String, bool)> {
-        Vec::new()
-    }
-}
-
-pub struct NativeFs;
-
-impl FileSystem for NativeFs {
-    fn read(&self, path: &Path) -> Option<Vec<u8>> {
-        std::fs::read(path).ok()
-    }
-
-    fn is_file(&self, path: &Path) -> bool {
-        path.is_file()
-    }
-
-    fn is_dir(&self, path: &Path) -> bool {
-        path.is_dir()
-    }
-
-    fn canonical(&self, path: &Path) -> PathBuf {
-        crate::canonicalize(path).unwrap_or_else(|_| normalize(path))
-    }
-
-    fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
-        let Ok(entries) = std::fs::read_dir(path) else {
-            return Vec::new();
-        };
-        entries
-            .filter_map(|e| e.ok())
-            .map(|e| {
-                (
-                    e.file_name().to_string_lossy().into_owned(),
-                    e.path().is_dir(),
-                )
-            })
-            .collect()
-    }
-}
-
-#[derive(Default)]
-pub struct VirtualFs {
-    pub files: HashMap<PathBuf, Rc<[u8]>>,
-}
-
-impl VirtualFs {
-    pub fn insert(&mut self, path: impl Into<PathBuf>, bytes: impl Into<Rc<[u8]>>) {
-        self.files.insert(normalize(&path.into()), bytes.into());
-    }
-}
-
-impl FileSystem for VirtualFs {
-    fn read(&self, path: &Path) -> Option<Vec<u8>> {
-        self.files.get(&normalize(path)).map(|b| b.to_vec())
-    }
-
-    fn is_file(&self, path: &Path) -> bool {
-        self.files.contains_key(&normalize(path))
-    }
-
-    fn is_dir(&self, path: &Path) -> bool {
-        let p = normalize(path);
-        self.files.keys().any(|k| k.starts_with(&p) && k != &p)
-    }
-
-    fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
-        let p = normalize(path);
-        let mut out: std::collections::BTreeMap<String, bool> = Default::default();
-        for key in self.files.keys() {
-            let Ok(rest) = key.strip_prefix(&p) else {
-                continue;
-            };
-            let mut parts = rest.components();
-            let Some(first) = parts.next() else {
-                continue;
-            };
-            let nested = parts.next().is_some();
-            let name = first.as_os_str().to_string_lossy().into_owned();
-            let entry = out.entry(name).or_insert(false);
-            *entry |= nested;
-        }
-        out.into_iter().collect()
-    }
-}
-
-/// Lexically normalize `a/./b/../c` without touching the filesystem.
-pub fn normalize(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                // `/..` is `/`, as on a real filesystem; a relative path keeps leading `..`.
-                if out.has_root() && out.parent().is_none() {
-                } else if !out.pop() {
-                    out.push("..");
-                }
-            }
-            c => out.push(c.as_os_str()),
-        }
-    }
-    out
-}
-
-/// Find `Name.jai` or `Name/module.jai` in `from_dir/modules`, then on `import_paths`.
-pub fn find_module_in(
-    fs: &dyn FileSystem,
-    import_paths: &[PathBuf],
-    name: &str,
-    from_dir: &Path,
-) -> Option<PathBuf> {
-    let mut dirs: Vec<PathBuf> = vec![from_dir.join("modules")];
-    dirs.extend(import_paths.iter().cloned());
-    for dir in dirs {
-        let file = dir.join(format!("{name}.jai"));
-        if fs.is_file(&file) {
-            return Some(file);
-        }
-        let entry = dir.join(name).join("module.jai");
-        if fs.is_file(&entry) {
-            return Some(entry);
-        }
-    }
-    None
-}
-
-/// The entry file an `#import` written in a file of `dir` loads: a module found on the import
-/// path, `#import,file` relative to `dir`, or `#import,dir`'s `module.jai`. `None` for an
-/// unknown module or `#import,string`. (The file itself may not exist for `,file`/`,dir`.)
-pub fn import_entry(
-    fs: &dyn FileSystem,
-    import_paths: &[PathBuf],
-    source: &ast::ImportSource,
-    dir: &Path,
-) -> Option<PathBuf> {
-    match source {
-        ast::ImportSource::Module(name) => find_module_in(fs, import_paths, name, dir),
-        ast::ImportSource::File(path) => Some(dir.join(&**path)),
-        ast::ImportSource::Dir(path) => Some(dir.join(&**path).join("module.jai")),
-        ast::ImportSource::String(_) => None,
-    }
-}
-
-/// The module names a directory offers: `Name.jai` files and `Name/module.jai` folders.
-fn modules_in(fs: &dyn FileSystem, dir: &Path) -> Vec<String> {
-    fs.list_dir(dir)
-        .into_iter()
-        .filter_map(|(name, is_dir)| {
-            if is_dir {
-                fs.is_file(&dir.join(&name).join("module.jai"))
-                    .then_some(name)
-            } else {
-                name.strip_suffix(".jai").map(str::to_string)
-            }
-        })
-        .collect()
-}
-
-/// Marks an import argument `.Member` whose type comes from the module parameter.
-const INFERRED_PARAM: &str = "\0inferred.";
+pub(super) use self::declare::file_scope_for_eval;
+pub(super) use self::filesystem::module_listed;
+pub use self::filesystem::{
+    BootstrapModule, FileSystem, NativeFs, PackageImports, VirtualFs, content_stamp,
+    find_module_in, import_entry,
+};
+pub(super) use self::loading::FileLoadState;
+pub(super) use self::parameters::INFERRED_PARAM;
+pub(super) use self::parameters::ParameterContract;
+use super::scope::{EntityKind, EntityState, ScopeKind};
+use super::{Compiler, EntityId, ModuleId, PathBuf, Result, ScopeId, Span, ast};
+use crate::paths::normalize;
+use crate::sema::SourceState;
 
 impl Compiler {
-    /// `module `X` not found`, with where jaic looked and the closest module name there.
-    fn module_not_found(&self, name: &str, from_dir: &Path, span: Span) -> Diagnostic {
-        let mut dirs = vec![from_dir.join("modules")];
-        dirs.extend(self.options.import_paths.iter().cloned());
-        dirs.dedup();
-        let mut available: Vec<String> =
-            dirs.iter().flat_map(|d| modules_in(&*self.fs, d)).collect();
-        available.sort();
-        available.dedup();
-        let mut d = Diagnostic::error(span, format!("module `{name}` not found"))
-            .with_label("no module of this name");
-        let near =
-            crate::suggest::closest(name, available.iter().map(String::as_str)).map(str::to_string);
-        let near_found = near.is_some();
-        if let Some(near) = near {
-            let quoted = self.sources.snippet(span).find(&format!("\"{name}\""));
-            d = match quoted {
-                Some(at) => {
-                    let start = span.start as usize + at + 1;
-                    let at = Span::new(span.file, start, start + name.len());
-                    d.with_fix(
-                        format!("a module with a similar name exists: `{near}`"),
-                        at,
-                        near,
-                    )
-                }
-                None => d.with_help(format!("a module with a similar name exists: `{near}`")),
-            };
-        }
-        let searched: Vec<String> = dirs
-            .iter()
-            .map(|d| format!("    {}", self.fs.canonical(d).display()))
-            .collect();
-        d = d.with_note(
-            Span::NONE,
-            format!(
-                "looked for `{name}.jai` and `{name}/module.jai` in:\n{}",
-                searched.join("\n")
-            ),
-        );
-        if near_found {
-            return d;
-        }
-        // The module may be nearby, in a folder jaic does not search.
-        if let Some(found) = self.module_nearby(name, from_dir) {
-            let shown = crate::display_path(&found);
-            let shown = if shown.is_empty() {
-                ".".to_string()
-            } else {
-                shown
-            };
-            return d.with_help(format!(
-                "a module `{name}` exists in `{shown}`, which is not searched: pass `-import_dir {shown}`, or move it into a `modules` folder next to the main file"
-            ));
-        }
-        d.with_help(
-            "a module of your own goes in a `modules` folder next to the main file, or in a directory passed with `-import_dir`",
-        )
-    }
-
-    /// A directory near `from_dir` (it, its parents up to three levels, and their immediate
-    /// subdirectories) that holds the module `name`.
-    fn module_nearby(&self, name: &str, from_dir: &Path) -> Option<PathBuf> {
-        let holds = |dir: &Path| {
-            self.fs.is_file(&dir.join(format!("{name}.jai")))
-                || self.fs.is_file(&dir.join(name).join("module.jai"))
-        };
-        let start = self.fs.canonical(from_dir);
-        for ancestor in start.ancestors().take(4) {
-            if holds(ancestor) {
-                return Some(ancestor.to_path_buf());
-            }
-            let mut subdirs: Vec<String> = self
-                .fs
-                .list_dir(ancestor)
-                .into_iter()
-                .filter(|(n, is_dir)| *is_dir && !n.starts_with('.'))
-                .map(|(n, _)| n)
-                .collect();
-            subdirs.sort();
-            for sub in subdirs {
-                let dir = ancestor.join(sub);
-                if holds(&dir) {
-                    return Some(dir);
-                }
-            }
-        }
-        None
-    }
-
-    /// `#load` (or another read) of a file that is not there, with a close name if one is.
-    fn unreadable_file(&self, path: &Path, span: Span) -> Diagnostic {
-        let shown = self.sources.snippet(span).trim_matches('"').to_string();
-        let shown = if shown.is_empty() || shown.contains('\n') {
-            path.display().to_string()
-        } else {
-            shown
-        };
-        if self.fs.is_dir(path) {
-            return Diagnostic::error(span, format!("`{shown}` is a directory, not a file"))
-                .with_help(
-                    "`#load` takes a .jai file; `#import,dir` imports a directory's module.jai",
-                );
-        }
-        let mut d = Diagnostic::error(span, format!("file `{shown}` does not exist"))
-            .with_kind(DiagnosticKind::MissingFile);
-        let dir = path.parent().unwrap_or(Path::new("."));
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let files: Vec<String> = self
-            .fs
-            .list_dir(dir)
-            .into_iter()
-            .filter(|(n, is_dir)| !is_dir && n.ends_with(".jai"))
-            .map(|(n, _)| n)
-            .collect();
-        if let Some(near) = crate::suggest::similar_entry(&name, files.iter().map(String::as_str)) {
-            d = d.with_help(format!("a file with a similar name exists: `{near}`"));
-        }
-        d.with_note(Span::NONE, format!("looked for {}", path.display()))
-            .with_help("`#load` paths are relative to the file that loads them")
-    }
-
-    fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
-        let Some(bytes) = self.fs.read(path) else {
-            return Err(Box::new(self.unreadable_file(path, span)));
-        };
-        let text: Rc<str> = String::from_utf8_lossy(&bytes).into();
-        Ok(self.sources.add(path.display().to_string(), text))
-    }
-
-    /// Load a file into `module`, declaring its top-level statements.
-    pub fn load_file(&mut self, path: &Path, module: ModuleId, span: Span) -> Result<()> {
-        let path = self.fs.canonical(path);
-        if self.file_by_path.contains_key(&(path.clone(), module)) {
-            return Ok(()); // `#load` of an already-loaded file is a no-op.
-        }
-        let file = self.read_source(&path, span)?;
-        self.file_by_path
-            .insert((path.clone(), module), self.files.len());
-        let text = self.sources.get(file).text.clone();
-        let ast = crate::parser::parse_file(file, &text).map_err(Box::new)?;
-        let module_scope = self.modules[module.0 as usize].scope;
-        let file_scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
-        self.files.push(FileInfo {
-            id: file,
-            path,
-            module,
-            scope: file_scope,
-        });
-        self.modules[module.0 as usize].files.push(file);
-        self.declare_stmts(module_scope, file_scope, &ast.stmts, ast::ScopeKind::Export)?;
-        Ok(())
-    }
-
-    pub fn file_dir(&self, file: FileId) -> PathBuf {
-        let path = PathBuf::from(&self.sources.get(file).path);
-        path.parent().map(Path::to_path_buf).unwrap_or_default()
-    }
-
-    /// Create a module and load its entry file.
-    pub fn load_module(
-        &mut self,
-        name: &str,
-        entry: &Path,
-        params: Vec<(Sym, Value, TypeId)>,
-        span: Span,
-    ) -> Result<ModuleId> {
-        // Named arguments in any order pick the same instance; positional ones (`$0`, ...)
-        // keep their own names, so sorting never mixes the two.
-        let mut key_params = params.clone();
-        key_params.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
-        let key = (self.fs.canonical(entry), key_params);
-        if let Some(&id) = self.module_cache.get(&key) {
-            return Ok(id);
-        }
-        // Program parameters (`#import "Basic"()(MEMORY_DEBUGGER=true)`) configure the
-        // one instance every importer shares.
-        if !params.is_empty()
-            && let Some(id) = self.program_instance(&key.0, &params, span)?
-        {
-            return Ok(id);
-        }
-        // A plain `#import "M"` joins an instance already configured elsewhere
-        // (`#import "Basic"()(MEMORY_DEBUGGER=true)` in the program applies to all).
-        if params.is_empty()
-            && let Some(id) = self
-                .module_cache
-                .iter()
-                .filter(|((path, _), _)| *path == key.0)
-                .map(|(_, &id)| id)
-                .min_by_key(|id| id.0)
-        {
-            return Ok(id);
-        }
-        let id = ModuleId(self.modules.len() as u32);
-        let scope = self.new_scope(ScopeKind::Module, Some(self.root_scope), id, None);
-        self.modules.push(Module {
-            name: name.to_string(),
-            path: Some(entry.to_path_buf()),
-            scope,
-            params,
-            param_entities: Vec::new(),
-            program_params: Vec::new(),
-            exported_usings: Vec::new(),
-            exported_using_imports: Vec::new(),
-            files: Vec::new(),
-        });
-        self.module_cache.insert(key, id);
-        self.load_file(entry, id, span)?;
-        self.apply_program_params(id);
-        Ok(id)
-    }
-
-    /// Record the named parameters of an import so a program parameter among them reaches
-    /// the module's shared instance before the import itself is resolved.
-    fn note_program_params(&mut self, file_scope: ScopeId, import: &ast::Import) {
-        let ast::ImportSource::Module(name) = &import.source else {
-            return;
-        };
-        if import.params.iter().all(|a| a.name.is_none()) {
-            return;
-        }
-        let file = self.scope(file_scope).file.unwrap_or_default();
-        let Some(entry) = self.find_module(name, &self.file_dir(file)) else {
-            return;
-        };
-        let path = self.fs.canonical(&entry);
-        for arg in &import.params {
-            if let Some(n) = arg.name {
-                self.program_param_settings.push((
-                    path.clone(),
-                    n.name,
-                    arg.value.clone(),
-                    file_scope,
-                ));
-            }
-        }
-        let loaded: Vec<ModuleId> = self
-            .module_cache
-            .iter()
-            .filter(|((p, _), _)| *p == path)
-            .map(|(_, &id)| id)
-            .collect();
-        for id in loaded {
-            self.apply_program_params(id);
-        }
-    }
-
-    /// Give a module instance's not-yet-used program parameters the values imports set.
-    fn apply_program_params(&mut self, module: ModuleId) {
-        let Some(path) = self.modules[module.0 as usize].path.clone() else {
-            return;
-        };
-        let path = self.fs.canonical(&path);
-        for (p, name, value, scope) in self.program_param_settings.clone() {
-            if p != path
-                || !self.modules[module.0 as usize]
-                    .program_params
-                    .contains(&name)
-            {
-                continue;
-            }
-            let entity = self.modules[module.0 as usize]
-                .param_entities
-                .iter()
-                .copied()
-                .find(|&e| self.entity(e).name == name);
-            let Some(entity) = entity else {
-                continue;
-            };
-            if !matches!(self.entity(entity).state, scope::EntityState::Unresolved) {
-                continue;
-            }
-            // The value is evaluated where the import wrote it; a written parameter type
-            // would not resolve there, so typed parameters wait for the import itself.
-            if let EntityKind::Decl {
-                decl, ..
-            } = &mut self.entity_mut(entity).kind
-                && decl.ty.is_none()
-            {
-                Rc::make_mut(decl).value = Some(value);
-                self.entity_mut(entity).home = scope;
-            }
-        }
-    }
-
-    /// The loaded instance of the module at `path` when `params` only set its program
-    /// parameters; their values are applied to it. A parameter the module already used
-    /// with a different value is an error.
-    fn program_instance(
-        &mut self,
-        path: &Path,
-        params: &[(Sym, Value, TypeId)],
-        span: Span,
-    ) -> Result<Option<ModuleId>> {
-        let Some(id) = self
-            .module_cache
-            .iter()
-            .filter(|((p, _), _)| p == path)
-            .map(|(_, &id)| id)
-            .min_by_key(|id| id.0)
-        else {
-            return Ok(None);
-        };
-        let module = &self.modules[id.0 as usize];
-        if !params
-            .iter()
-            .all(|(n, ..)| module.program_params.contains(n))
-        {
-            return Ok(None);
-        }
-        for (name, value, ty) in params {
-            let entity = self.modules[id.0 as usize]
-                .param_entities
-                .iter()
-                .copied()
-                .find(|&e| self.entity(e).name == *name);
-            let Some(entity) = entity else {
-                continue;
-            };
-            if let scope::EntityState::Done(resolved) = &self.entity(entity).state {
-                let same =
-                    matches!(resolved, scope::Resolved::Const { value: v, .. } if v == value);
-                if !same {
-                    return err(
-                        span,
-                        format!(
-                            "module parameter `{name}` is set here after the module already used another value"
-                        ),
-                    );
-                }
-                continue;
-            }
-            self.entity_mut(entity).kind = EntityKind::Const {
-                value: value.clone(),
-                ty: *ty,
-            };
-        }
-        Ok(Some(id))
-    }
-
-    /// Find `Name.jai` or `Name/module.jai` on the import path (and next to `from_dir`).
-    pub fn find_module(&self, name: &str, from_dir: &Path) -> Option<PathBuf> {
-        find_module_in(&*self.fs, &self.options.import_paths, name, from_dir)
-    }
-
-    /// Declare top-level statements. Returns the visibility state at the end.
-    pub fn declare_stmts(
-        &mut self,
-        scope: ScopeId,
-        file_scope: ScopeId,
-        stmts: &[ast::Stmt],
-        mut vis: ast::ScopeKind,
-    ) -> Result<ast::ScopeKind> {
-        for stmt in stmts {
-            vis = self.declare_stmt(scope, file_scope, stmt, vis)?;
-        }
-        Ok(vis)
-    }
-
-    fn target_scope(&self, scope: ScopeId, file_scope: ScopeId, vis: ast::ScopeKind) -> ScopeId {
-        if vis == ast::ScopeKind::File && self.scope(scope).kind == ScopeKind::Module {
-            file_scope
-        } else {
-            scope
-        }
-    }
-
-    pub fn declare_stmt(
-        &mut self,
-        scope: ScopeId,
-        file_scope: ScopeId,
-        stmt: &ast::Stmt,
-        vis: ast::ScopeKind,
-    ) -> Result<ast::ScopeKind> {
-        let target = self.target_scope(scope, file_scope, vis);
-        let exported = vis == ast::ScopeKind::Export;
-        let file = self.scope(file_scope).file.unwrap_or_default();
-        if matches!(self.scope(scope).kind, ScopeKind::Struct(_)) {
-            // Struct bodies: only constants are entities; fields are laid out separately.
-            match &stmt.kind {
-                ast::StmtKind::Decl(decl) if decl.kind == ast::DeclKind::Const => {
-                    for (index, name) in decl.names.iter().enumerate() {
-                        self.add_entity(
-                            scope,
-                            name.name,
-                            name.span,
-                            EntityKind::Decl {
-                                decl: decl.clone(),
-                                index,
-                            },
-                            true,
-                        );
-                    }
-                }
-                ast::StmtKind::StaticIf {
-                    ..
-                } => {
-                    self.push_pending(
-                        scope,
-                        Pending {
-                            stmt: stmt.clone(),
-                            exported,
-                            file_scope,
-                            state: PendingState::Waiting,
-                        },
-                    );
-                }
-                _ => {}
-            }
-            return Ok(vis);
-        }
-        match &stmt.kind {
-            ast::StmtKind::Scope(kind) => return Ok(*kind),
-            ast::StmtKind::Decl(decl) => {
-                // `using _ :: struct {...}` may appear many times: each gets its own name.
-                let entity_name = |c: &Self, name: Sym| {
-                    if decl.using && name.as_str() == "_" {
-                        Sym::intern(&format!("__using_{}", c.entities.len()))
-                    } else {
-                        name
-                    }
-                };
-                let mut using_name = None;
-                for (index, name) in decl.names.iter().enumerate() {
-                    let named = entity_name(self, name.name);
-                    using_name.get_or_insert(named);
-                    let id = self.add_entity(
-                        target,
-                        named,
-                        name.span,
-                        EntityKind::Decl {
-                            decl: decl.clone(),
-                            index,
-                        },
-                        exported,
-                    );
-                    self.entity_mut(id).file_private = vis == ast::ScopeKind::File;
-                    self.entity_mut(id).home = file_scope;
-                    if let Some(ast::Expr {
-                        kind: ast::ExprKind::Proc(lit),
-                        ..
-                    }) = &decl.value
-                        && lit.header.flags.program_export.is_some()
-                    {
-                        self.export_entities.push(id);
-                    }
-                    // `L :: #library,link_always "x"` is linked even if nothing names it.
-                    if let Some(ast::Expr {
-                        kind:
-                            ast::ExprKind::UnknownDirective {
-                                flags, ..
-                            },
-                        ..
-                    }) = &decl.value
-                        && flags.iter().any(|f| f.name.as_str() == "link_always")
-                    {
-                        self.export_entities.push(id);
-                    }
-                    if !decl.notes.is_empty() || decl.kind == ast::DeclKind::Const {
-                        self.note_declaration(id, decl);
-                    }
-                }
-                // A procedure's body `#import`s are visible to the whole file (`#if`-guarded
-                // ones once their branch is checked).
-                if let Some(ast::Expr {
-                    kind: ast::ExprKind::Proc(lit),
-                    ..
-                }) = &decl.value
-                    && let Some(body) = &lit.body
-                {
-                    self.hoist_body_imports(file_scope, &body.stmts, true);
-                }
-                if decl.using
-                    && decl.kind == ast::DeclKind::Const
-                    && let [name] = decl.names.as_slice()
-                    && let Some(ast::Expr {
-                        kind: ast::ExprKind::Enum(lit),
-                        ..
-                    }) = &decl.value
-                    && lit
-                        .items
-                        .iter()
-                        .all(|i| matches!(i, ast::EnumItem::Member(_)))
-                {
-                    // `using E :: enum { A; B; }`: the member names are known now, so declare
-                    // `A :: E.A;` aliases at once; other declarations (even other enums'
-                    // values) may refer to them before the enum itself is checked.
-                    for item in &lit.items {
-                        let ast::EnumItem::Member(member) = item else {
-                            continue;
-                        };
-                        let span = member.name.span;
-                        let alias = const_alias(
-                            member.name,
-                            ast::Expr {
-                                kind: ast::ExprKind::Member(
-                                    Box::new(ast::Expr {
-                                        kind: ast::ExprKind::Ident(name.name),
-                                        span,
-                                    }),
-                                    member.name,
-                                ),
-                                span,
-                            },
-                        );
-                        let id = self.add_entity(
-                            target,
-                            member.name.name,
-                            span,
-                            EntityKind::Decl {
-                                decl: alias,
-                                index: 0,
-                            },
-                            exported,
-                        );
-                        self.entity_mut(id).file_private = vis == ast::ScopeKind::File;
-                        self.entity_mut(id).home = file_scope;
-                    }
-                } else if decl.using
-                    && let [name] = decl.names.as_slice()
-                {
-                    // `using E :: enum {...}`: also bring the type's members into scope.
-                    self.push_pending(
-                        target,
-                        Pending {
-                            stmt: ast::Stmt {
-                                kind: ast::StmtKind::Using {
-                                    value: ast::Expr {
-                                        kind: ast::ExprKind::Ident(using_name.unwrap_or(name.name)),
-                                        span: name.span,
-                                    },
-                                    filter: ast::UsingFilter::None,
-                                },
-                                span: stmt.span,
-                                notes: Vec::new(),
-                            },
-                            exported,
-                            file_scope,
-                            state: PendingState::Waiting,
-                        },
-                    );
-                }
-            }
-            ast::StmtKind::Import(import) => {
-                self.note_program_params(file_scope, import);
-                if let Some(name) = import.name {
-                    let id = self.add_entity(
-                        target,
-                        name.name,
-                        name.span,
-                        EntityKind::Import(import.clone()),
-                        exported,
-                    );
-                    self.entity_mut(id).home = file_scope;
-                    if let Some(filter) = &import.using {
-                        // `using Name :: #import "M"` also brings the module's names into scope;
-                        // at module level (exported) they become the module's members too.
-                        if exported && self.scope(target).kind == ScopeKind::Module {
-                            let index = self.scope(target).imports.len();
-                            let module = self.scope(target).module;
-                            self.modules[module.0 as usize]
-                                .exported_using_imports
-                                .push(index);
-                        }
-                        self.push_import(
-                            target,
-                            ImportEntry {
-                                import: import.clone(),
-                                module: None,
-                                loading: false,
-                                from_scope: file_scope,
-                                filter: filter.clone(),
-                            },
-                        );
-                    }
-                } else {
-                    self.push_import(
-                        target,
-                        ImportEntry {
-                            import: import.clone(),
-                            module: None,
-                            loading: false,
-                            from_scope: file_scope,
-                            filter: import.using.clone().unwrap_or(ast::UsingFilter::None),
-                        },
-                    );
-                }
-            }
-            ast::StmtKind::Load {
-                path,
-                span,
-            } => {
-                let module = self.scope(scope).module;
-                let full = self.file_dir(file).join(&**path);
-                self.load_file(&full, module, *span)?;
-            }
-            ast::StmtKind::StaticIf {
-                ..
-            }
-            | ast::StmtKind::StaticSwitch {
-                ..
-            }
-            | ast::StmtKind::Insert {
-                ..
-            } => {
-                self.push_pending(
-                    target,
-                    Pending {
-                        stmt: stmt.clone(),
-                        exported,
-                        file_scope,
-                        state: PendingState::Waiting,
-                    },
-                );
-            }
-            ast::StmtKind::Run(expr) => self.top_level_runs.push((expr.clone(), file_scope)),
-            ast::StmtKind::Assert {
-                cond,
-                message,
-                args,
-            } => self
-                .asserts
-                .push((cond.clone(), message.clone(), args.clone(), file_scope)),
-            ast::StmtKind::AddContext(decl) => {
-                self.add_contexts.push((decl.clone(), file_scope));
-                // Context already made (a `#run` needed it): extend it while its layout
-                // is still open.
-                if let Some(ty) = self.context_type {
-                    let s = self.types.as_struct(ty).unwrap();
-                    if self.types.struct_info(s).layout != crate::types::LayoutState::Pending {
-                        return err(
-                            stmt.span,
-                            "#add_context after the Context type was laid out (by compile-time code that ran earlier)",
-                        );
-                    }
-                    if let Some(src) = self.struct_asts.get_mut(&s) {
-                        src.extra.push((decl.clone(), file_scope));
-                    }
-                }
-            }
-            ast::StmtKind::ModuleParameters {
-                params,
-                runtime_params,
-                body,
-            } => {
-                let module = self.scope(scope).module;
-                for (position, param) in params.iter().chain(runtime_params).enumerate() {
-                    self.declare_module_parameter(scope, module, position, param)?;
-                }
-                let program = runtime_params.iter().filter_map(|p| p.name.map(|n| n.name));
-                self.modules[module.0 as usize]
-                    .program_params
-                    .extend(program);
-                // The trailing block declares names the parameter defaults may use.
-                if let Some(body) = body {
-                    self.declare_stmts(scope, file_scope, &body.stmts, vis)?;
-                }
-            }
-            ast::StmtKind::Placeholder(names) => {
-                for name in names {
-                    self.add_entity(
-                        target,
-                        name.name,
-                        name.span,
-                        EntityKind::Placeholder,
-                        exported,
-                    );
-                }
-            }
-            ast::StmtKind::Directive {
-                name,
-                args,
-                ..
-            } if name.name.as_str() == "poke_name" => {
-                let [
-                    module,
-                    ast::Expr {
-                        kind: ast::ExprKind::Ident(poked),
-                        ..
-                    },
-                ] = &args[..]
-                else {
-                    return err(stmt.span, "#poke_name takes a module and a name");
-                };
-                self.pokes.push((module.clone(), *poked, file_scope));
-            }
-            // An unnamed `#library,link_always "c++";` is linked although nothing refers to it.
-            ast::StmtKind::Directive {
-                name,
-                flags,
-                args,
-            } if decls::is_library_directive(name.name.as_str())
-                && flags.iter().any(|f| f.name.as_str() == "link_always") =>
-            {
-                self.declare_library(
-                    file_scope,
-                    name.name.as_str(),
-                    flags,
-                    args.first(),
-                    stmt.span,
-                )?;
-            }
-            ast::StmtKind::Directive {
-                ..
-            }
-            | ast::StmtKind::Empty => {}
-            ast::StmtKind::Using {
-                value,
-                filter,
-            } => {
-                // `using Module;` / `using SomeStruct;` at file scope: resolved lazily.
-                self.push_pending(
-                    target,
-                    Pending {
-                        stmt: ast::Stmt {
-                            kind: ast::StmtKind::Using {
-                                value: value.clone(),
-                                filter: filter.clone(),
-                            },
-                            span: stmt.span,
-                            notes: Vec::new(),
-                        },
-                        exported,
-                        file_scope,
-                        state: PendingState::Waiting,
-                    },
-                );
-            }
-            _ => return err(stmt.span, "this statement is not allowed at file scope"),
-        }
-        Ok(vis)
-    }
-
-    /// Apply `#poke_name Module name;`: the declarations called `name` visible at the directive
-    /// also become declarations of `Module`, joining its overload set.
-    pub fn apply_pokes(&mut self) -> Result<()> {
-        while let Some((module_expr, name, file_scope)) = self.pokes.pop() {
-            let lower::Operand::Module(module) = self.eval_const(file_scope, &module_expr, None)?
-            else {
-                return err(module_expr.span, "#poke_name needs a module");
-            };
-            let module_scope = self.modules[module.0 as usize].scope;
-            // The module sees the same entity (a copy would resolve to a second,
-            // distinct type).
-            for id in self.lookup(file_scope, name)? {
-                let names = self.scope_mut(module_scope).names.entry(name).or_default();
-                if !names.contains(&id) {
-                    names.push(id);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn declare_module_parameter(
-        &mut self,
-        scope: ScopeId,
-        module: ModuleId,
-        position: usize,
-        param: &ast::Param,
-    ) -> Result<()> {
-        let Some(name) = param.name else {
-            return err(param.span, "module parameter needs a name");
-        };
-        let provided = self.modules[module.0 as usize]
-            .params
-            .iter()
-            .find(|(n, ..)| *n == name.name || n.as_str() == format!("${position}"))
-            .map(|(_, v, ty)| (v.clone(), *ty));
-        let decl = Rc::new(ast::Decl {
-            id: ast::AstId::fresh(),
-            names: vec![name],
-            kind: ast::DeclKind::Const,
-            // `X: $I/interface T = v` takes its type from the value.
-            ty: param.ty.clone().filter(|t| !procs::has_poly(t)),
-            value: param.default.clone(),
-            extra_values: Vec::new(),
-            existing: Vec::new(),
-            targets: Vec::new(),
-            using_filter: None,
-            foreign: None,
-            union_tag: None,
-            using: false,
-            as_: false,
-            backtick: false,
-            backtick_names: Vec::new(),
-            align: None,
-            flags: Vec::new(),
-            notes: Vec::new(),
-            span: param.span,
-        });
-        let id = self.add_entity(
-            scope,
-            name.name,
-            name.span,
-            EntityKind::Decl {
-                decl,
-                index: 0,
-            },
-            false,
-        );
-        self.modules[module.0 as usize].param_entities.push(id);
-        if let Some((Value::String(text), _)) = &provided
-            && let Some(member) = std::str::from_utf8(text)
-                .ok()
-                .and_then(|t| t.strip_prefix(INFERRED_PARAM))
-        {
-            // Typecheck `.Member` against the parameter's declared type.
-            let EntityKind::Decl {
-                decl, ..
-            } = &mut self.entity_mut(id).kind
-            else {
-                unreachable!()
-            };
-            let decl = Rc::make_mut(decl);
-            // `P := Kind.A` has no written type: use the default's (`type_of(Kind.A)`).
-            if decl.ty.is_none()
-                && let Some(default) = decl.value.take()
-            {
-                let span = default.span;
-                decl.ty = Some(ast::Expr {
-                    kind: ast::ExprKind::Call {
-                        callee: Box::new(ast::Expr {
-                            kind: ast::ExprKind::Ident(Sym::intern("type_of")),
-                            span,
-                        }),
-                        args: vec![ast::Arg {
-                            name: None,
-                            target: None,
-                            context: false,
-                            spread: false,
-                            value: default,
-                        }],
-                        hint: ast::CallHint::None,
-                    },
-                    span,
-                });
-            }
-            decl.value = Some(ast::Expr {
-                kind: ast::ExprKind::InferredMember(ast::Ident {
-                    name: Sym::intern(member),
-                    span: param.span,
-                }),
-                span: param.span,
-            });
-            return Ok(());
-        }
-        if let Some((value, ty)) = provided {
-            // A scalar for a parameter with a written type (`DEFAULT_MSAA: s32 = 4`) takes
-            // that type: it becomes the declaration's value instead of an untyped constant.
-            let literal = match &value {
-                Value::Int(i) if *i >= 0 => Some(ast::ExprKind::Int(*i as u128)),
-                Value::Bool(b) => Some(ast::ExprKind::Bool(*b)),
-                Value::Float(x) => Some(ast::ExprKind::Float(*x)),
-                Value::String(s) => Some(ast::ExprKind::Str(s.clone())),
-                _ => None,
-            };
-            let scalar_type = ty == TypeId::VOID
-                || (!matches!(self.types.kind(ty), crate::types::TypeKind::Enum(_))
-                    && (self.types.is_integer(ty) || self.types.is_float(ty)));
-            if scalar_type
-                && let Some(kind) = literal
-                && let EntityKind::Decl {
-                    decl, ..
-                } = &mut self.entity_mut(id).kind
-                && decl.ty.is_some()
-            {
-                Rc::make_mut(decl).value = Some(ast::Expr {
-                    kind,
-                    span: param.span,
-                });
-                return Ok(());
-            }
-            // A parameter without a written type is a constant like `NAME :: value`: given an
-            // untyped number it stays untyped, so `MAX_FRAMES := 3` passes to a `u64`.
-            let untyped = ty == TypeId::VOID
-                && param.ty.is_none()
-                && matches!(value, Value::Int(_) | Value::Float(_));
-            let entity = self.entity_mut(id);
-            entity.kind = EntityKind::Const {
-                value,
-                ty,
-            };
-            entity.untyped_const = untyped;
-        }
-        Ok(())
-    }
-
-    /// Hook for declaration notes (e.g. `@Something` on procedures); currently informational.
-    fn note_declaration(&mut self, _id: EntityId, _decl: &ast::Decl) {
-    }
-
-    /// Expand one pending item (`#if`, top-level `#insert`, file-scope `using`).
-    pub(super) fn expand_pending_item(
-        &mut self,
-        scope: ScopeId,
-        file_scope: ScopeId,
-        stmt: &ast::Stmt,
-        exported: bool,
-    ) -> Result<()> {
-        let vis = if exported {
-            ast::ScopeKind::Export
-        } else if scope == file_scope {
-            ast::ScopeKind::File
-        } else {
-            ast::ScopeKind::Module
-        };
-        match &stmt.kind {
-            ast::StmtKind::StaticIf {
-                cond,
-                then_branch,
-                else_branch,
-            } => {
-                let taken =
-                    self.eval_static_condition(file_scope_for_eval(self, scope, file_scope), cond)?;
-                let branch = if taken {
-                    then_branch
-                } else {
-                    else_branch
-                };
-                self.declare_stmts(scope, file_scope, branch, vis)?;
-            }
-            ast::StmtKind::StaticSwitch {
-                value,
-                cases,
-            } => {
-                let eval_scope = file_scope_for_eval(self, scope, file_scope);
-                if let Some(case) = self.static_switch_case(eval_scope, value, cases)? {
-                    self.declare_stmts(scope, file_scope, &case.body, vis)?;
-                }
-            }
-            ast::StmtKind::Insert {
-                value, ..
-            } => {
-                let stmts =
-                    self.eval_insert_stmts(file_scope_for_eval(self, scope, file_scope), value)?;
-                self.declare_stmts(scope, file_scope, &stmts, vis)?;
-            }
-            ast::StmtKind::Using {
-                value,
-                filter,
-            } => {
-                let eval_scope = file_scope_for_eval(self, scope, file_scope);
-                let mut entry = self.using_target(eval_scope, value)?;
-                if let super::scope::UsingEntry::Module(_, slot) = &mut entry
-                    && matches!(
-                        filter,
-                        ast::UsingFilter::Only(_) | ast::UsingFilter::Except(_)
-                    )
-                {
-                    *slot = Some(Rc::new(filter.clone()));
-                }
-                if exported
-                    && let super::scope::UsingEntry::Type(ty) = &entry
-                    && let crate::types::TypeKind::Enum(e) = *self.types.kind(*ty)
-                {
-                    // An exported `using Enum :: enum {...}` exports the members as constants.
-                    let members = self.types.enum_info(e).members.clone();
-                    for (name, v) in members {
-                        self.add_entity(
-                            scope,
-                            name,
-                            stmt.span,
-                            EntityKind::Const {
-                                value: Value::Int(v),
-                                ty: *ty,
-                            },
-                            true,
-                        );
-                    }
-                }
-                if exported
-                    && matches!(entry, super::scope::UsingEntry::Place { .. })
-                    && self.scope(scope).kind == ScopeKind::Module
-                {
-                    let module = self.scope(scope).module;
-                    self.modules[module.0 as usize]
-                        .exported_usings
-                        .push(entry.clone());
-                }
-                self.scope_mut(scope).usings.push(entry);
-            }
-            _ => unreachable!("only conditional items are pending"),
-        }
-        Ok(())
-    }
-
-    /// Resolve the module behind import entry `index` of `scope`, loading it on first use.
-    pub fn import_module(&mut self, scope: ScopeId, index: usize) -> Result<Option<ModuleId>> {
-        let entry = self.scope(scope).imports[index].clone();
-        if let Some(module) = entry.module {
-            return Ok(Some(module));
-        }
-        if entry.loading {
-            return Ok(None);
-        }
-        self.scope_mut(scope).imports[index].loading = true;
-        let module = self.resolve_import(entry.from_scope, &entry.import)?;
-        self.scope_mut(scope).imports[index].module = Some(module);
-        Ok(Some(module))
-    }
-
-    pub fn resolve_import(
-        &mut self,
-        from_scope: ScopeId,
-        import: &ast::Import,
-    ) -> Result<ModuleId> {
-        let file = self.scope(from_scope).file.unwrap_or_default();
-        let dir = self.file_dir(file);
-        let mut params = Vec::new();
-        for (position, arg) in import.params.iter().enumerate() {
-            // `.Member` needs the parameter's type, known only once the module is read.
-            let (value, ty) = match &arg.value.kind {
-                ast::ExprKind::InferredMember(member) => (
-                    Value::String(format!("{INFERRED_PARAM}{}", member.name).as_bytes().into()),
-                    TypeId::VOID,
-                ),
-                _ => {
-                    // Aggregates (`.[...]`), enums and typed numbers (`cast(u8) 3`) carry
-                    // their type along. Untyped numbers (`3`, `N` for `N :: 3`) and other
-                    // scalars get `VOID` and take their type from the value.
-                    let (value, ty, untyped) = self.eval_const_literal(from_scope, &arg.value)?;
-                    let typed = matches!(value, Value::Bytes(_))
-                        || matches!(self.types.kind(ty), crate::types::TypeKind::Enum(_))
-                        || (!untyped && matches!(value, Value::Int(_) | Value::Float(_)));
-                    (
-                        value,
-                        if typed {
-                            ty
-                        } else {
-                            TypeId::VOID
-                        },
-                    )
-                }
-            };
-            let name = arg
-                .name
-                .map_or_else(|| Sym::intern(&format!("${position}")), |n| n.name);
-            params.push((name, value, ty));
-        }
-        match &import.source {
-            ast::ImportSource::Module(name)
-                if &**name == "Runtime_Support" && self.runtime_support.is_some() =>
-            {
-                // One runtime per program, whatever parameters the importer asks for.
-                Ok(self.runtime_support.unwrap())
-            }
-            ast::ImportSource::Module(name) => {
-                let Some(entry) = self.find_module(name, &dir) else {
-                    return Err(Box::new(self.module_not_found(name, &dir, import.span)));
-                };
-                self.load_module(name, &entry, params, import.span)
-            }
-            ast::ImportSource::File(path) | ast::ImportSource::Dir(path) => {
-                let entry =
-                    import_entry(&*self.fs, &self.options.import_paths, &import.source, &dir)
-                        .unwrap_or_default();
-                self.load_module(path, &entry, params, import.span)
-            }
-            ast::ImportSource::String(source) => {
-                let id = self.new_module("string", None, params);
-                let label = format!("<import string {}>", self.sources.len());
-                self.load_string(&label, source, id)?;
-                Ok(id)
-            }
-        }
-    }
-
-    /// A fresh module with no files yet.
-    pub fn new_module(
-        &mut self,
-        name: &str,
-        path: Option<PathBuf>,
-        params: Vec<(Sym, Value, TypeId)>,
-    ) -> ModuleId {
-        let id = ModuleId(self.modules.len() as u32);
-        let scope = self.new_scope(ScopeKind::Module, Some(self.root_scope), id, None);
-        self.modules.push(Module {
-            name: name.into(),
-            path,
-            scope,
-            params,
-            param_entities: Vec::new(),
-            program_params: Vec::new(),
-            exported_usings: Vec::new(),
-            exported_using_imports: Vec::new(),
-            files: Vec::new(),
-        });
-        id
-    }
-
-    /// Add source text (an `#import,string` or a workspace build string) as a
-    /// file of `module`. `label` names it in diagnostics.
-    pub fn load_string(&mut self, label: &str, source: &str, module: ModuleId) -> Result<()> {
-        let path = PathBuf::from(label);
-        let file = self.sources.add(label.to_string(), source.into());
-        let ast = crate::parser::parse_file(file, source).map_err(Box::new)?;
-        let module_scope = self.modules[module.0 as usize].scope;
-        let file_scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
-        self.files.push(FileInfo {
-            id: file,
-            path,
-            module,
-            scope: file_scope,
-        });
-        self.modules[module.0 as usize].files.push(file);
-        self.declare_stmts(module_scope, file_scope, &ast.stmts, ast::ScopeKind::Export)?;
-        Ok(())
-    }
-
     /// Load every module reachable through imports and expand all pending
     /// top-level items, until nothing changes.
     pub fn expand_all(&mut self) -> Result<()> {
@@ -1300,34 +31,74 @@ impl Compiler {
         // Only unsettled module and file scopes are visited, in scope order (scopes made on the
         // way are visited too); a scope whose items and imports are all done has nothing to do.
         let mut next = 0;
-        while let Some(sid) = self.unsettled.range(ScopeId(next)..).next().copied() {
+
+        while let Some(sid) = self.ns.unsettled.range(ScopeId(next)..).next().copied() {
             next = sid.0 + 1;
+            self.check_not_stopped(crate::sema::Span::NONE)?;
+            self.validate_parameter_contracts(self.scope(sid).module)?;
             self.expand_plain_ifs(sid)?;
+
             for i in 0..self.scope(sid).imports.len() {
                 self.import_module(sid, i)?;
             }
         }
+
         let mut next = 0;
+
         loop {
-            while let Some(sid) = self.unsettled.range(ScopeId(next)..).next().copied() {
+            while let Some(sid) = self.ns.unsettled.range(ScopeId(next)..).next().copied() {
                 next = sid.0 + 1;
+                self.check_not_stopped(crate::sema::Span::NONE)?;
+                self.validate_parameter_contracts(self.scope(sid).module)?;
                 self.expand_pending(sid)?;
+
                 for i in 0..self.scope(sid).imports.len() {
                     self.import_module(sid, i)?;
                 }
+
                 if self.settled(sid) {
-                    self.unsettled.remove(&sid);
+                    self.ns.unsettled.remove(&sid);
                 }
             }
+
             // Named imports (`X :: #import`) load eagerly too, so every module's
             // `#add_context` is known before the Context type is laid out. The mark moves past
             // an import only once it resolved: one that failed (in a nested call whose caller
             // went on) is tried, and reports its error, again.
-            let mut index = self.named_imports_done;
-            while index < self.entities.len() {
+            let mut index = self.ns.named_imports_done;
+            // An import whose own arguments are being evaluated (`W :: #import "M"(DIR = #run
+            // f())`, where `f` needs Context) is skipped like an unnamed import that is loading,
+            // and the mark stays before it so a later pass loads it.
+            let mut skipped = None;
+
+            while index < self.ns.entities.len() {
                 let id = EntityId(index as u32);
                 let e = self.entity(id);
-                if matches!(e.kind, EntityKind::Import(_))
+
+                if matches!(e.state, EntityState::Resolving) {
+                    skipped.get_or_insert(index);
+                    index += 1;
+
+                    continue;
+                }
+
+                // A value the parser left for later is never a library.
+                let required_library = match &e.kind {
+                    EntityKind::Decl {
+                        decl, ..
+                    } => matches!(
+                        decl.value.get_parsed().map(|value| &value.kind),
+                        Some(ast::ExprKind::UnknownDirective(directive))
+                            if directive.kind.is_library()
+                                && directive.flags.iter().any(|flag| flag.name.as_str() == "link_always")
+                    ),
+                    _ => false,
+                };
+
+                // Required library metadata must exist before a #run native
+                // lookup, just like unnamed link_always declarations. Resolving
+                // a literal library name does not lower exports or freeze Context.
+                if (matches!(e.kind, EntityKind::Import(_)) || required_library)
                     && matches!(
                         self.scope(e.scope).kind,
                         ScopeKind::Module | ScopeKind::File
@@ -1335,64 +106,102 @@ impl Compiler {
                 {
                     self.resolve_entity(id)?;
                 }
+
                 index += 1;
-                self.named_imports_done = self.named_imports_done.max(index);
+                self.ns.named_imports_done =
+                    self.ns.named_imports_done.max(skipped.unwrap_or(index));
             }
+
             // Deferred items wait until no body is mid-lowering (an outer `expand_all`).
             let lowering = self
+                .pr
                 .procs
                 .iter()
                 .any(|p| p.body_state == super::procs::BodyState::Lowering);
-            if !self.deferred_pending.is_empty() && !lowering {
-                let deferred = std::mem::take(&mut self.deferred_pending);
-                self.deferred_errors.clear();
-                let retrying = std::mem::replace(&mut self.retrying_pending, true);
+
+            if !self.ns.deferred_pending.is_empty() && !lowering {
+                let deferred = std::mem::take(&mut self.ns.deferred_pending);
+
+                self.diag.deferred_errors.clear();
+                let retrying = std::mem::replace(&mut self.epochs.retrying_pending, true);
                 let result = deferred
                     .into_iter()
                     .try_for_each(|sid| self.expand_pending(sid));
-                self.retrying_pending = retrying;
+
+                self.epochs.retrying_pending = retrying;
                 result?;
+
                 continue;
             }
+
             // Resolving a named import may have loaded a module: its scopes come next.
-            if self.unsettled.range(ScopeId(next)..).next().is_none() {
+            if self.ns.unsettled.range(ScopeId(next)..).next().is_none() {
+                let mut index = 0;
+
+                while index < self.ns.modules.len() {
+                    if !self.ns.modules[index].loading {
+                        self.validate_module_arguments(ModuleId(index as u32), Span::NONE)?;
+                        self.validate_parameter_contracts(ModuleId(index as u32))?;
+                    }
+
+                    index += 1;
+                }
+
+                // A contract may import its declaring interface or a hook type.
+                // Newly registered scopes must participate in normal expansion.
+                if self.ns.unsettled.range(ScopeId(next)..).next().is_some() {
+                    continue;
+                }
+
                 return Ok(());
             }
         }
     }
 }
 
-/// Conditions inside a module-level pending item are evaluated from the file scope
-/// that wrote them, so file-private names are visible.
-pub(super) fn file_scope_for_eval(c: &Compiler, scope: ScopeId, file_scope: ScopeId) -> ScopeId {
-    if c.scope(scope).kind == ScopeKind::Module {
-        file_scope
-    } else {
-        scope
-    }
-}
+impl SourceState {
+    /// `self.fs.canonical(path)`, remembered for the rest of the run: the standard library's
+    /// modules are named over and over, and every uncached answer is a `realpath` walk. A
+    /// regular file is resolved from its folder's real path and the folder's listing, so a
+    /// folder is walked once however many files it holds.
+    pub(super) fn canon(&self, path: &Path) -> PathBuf {
+        if let Some(real) = self.canon_cache.get(path) {
+            return real;
+        }
 
-/// `name :: value;`, a synthesized constant declaration.
-fn const_alias(name: ast::Ident, value: ast::Expr) -> Rc<ast::Decl> {
-    Rc::new(ast::Decl {
-        id: ast::AstId::fresh(),
-        names: vec![name],
-        kind: ast::DeclKind::Const,
-        ty: None,
-        span: value.span,
-        value: Some(value),
-        extra_values: Vec::new(),
-        existing: Vec::new(),
-        targets: Vec::new(),
-        using_filter: None,
-        foreign: None,
-        union_tag: None,
-        using: false,
-        as_: false,
-        backtick: false,
-        backtick_names: Vec::new(),
-        align: None,
-        flags: Vec::new(),
-        notes: Vec::new(),
-    })
+        if let Some(real) = self.canon_in_listed_dir(path) {
+            self.canon_cache.remember(path, real.clone());
+            return real;
+        }
+
+        self.canon_walked(path).unwrap_or_else(|| normalize(path))
+    }
+
+    /// The remembered real path of `path`, else what the file system works out by walking it.
+    fn canon_walked(&self, path: &Path) -> Option<PathBuf> {
+        if let Some(real) = self.canon_cache.get(path) {
+            return Some(real);
+        }
+
+        let real = self.fs.canonical_exact(path)?;
+
+        self.canon_cache.remember(path, real.clone());
+        Some(real)
+    }
+
+    /// The real path of `path` when it is a regular file the file system lists in its folder,
+    /// spelled as listed.
+    fn canon_in_listed_dir(&self, path: &Path) -> Option<PathBuf> {
+        let name = path.file_name()?;
+        let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty())?;
+        let dir = self.canon_walked(dir)?;
+        let mut listings = self.dir_files.borrow_mut();
+        let listing = listings.entry(dir.clone()).or_insert_with(|| {
+            self.fs
+                .plain_files(&dir)
+                .map(|names| names.into_iter().collect())
+        });
+
+        listing.as_ref()?.contains(name).then(|| dir.join(name))
+    }
 }
