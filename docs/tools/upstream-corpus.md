@@ -97,14 +97,16 @@ on a variant of a float, `null` in a struct literal over a union member's defaul
 struct and string parameters changed through their address (`advance(*s, 1)` in
 `string_to_int_checked`), which changed the caller's variable (`proc.12`).
 
-`union_and_overlay`, `validation` and `formatting_control` run and pass (`toml-jai-*` cases);
-`file_examples` checks (its `data/` files are not pinned). Two still fail:
+`first`, `custom_handlers`, `union_and_overlay`, `validation` and `formatting_control` run and pass
+(`toml-jai-*` cases); `file_examples` checks (its `data/` files are not pinned). The last two were jaic bugs:
 
-- `first.jai` stops at `andies[1]` (line 387): toml-jai's `find_or_insert_key` returns `*it.value`
-  from a by-value `for table.table`, and jaic's `it` is a copy, so the second `[[andy]]` header adds
-  to the copy. Whether Jai's `it` aliases the element there is not established.
+- `first.jai` stopped at `andies[1]` (line 387): toml-jai's `find_or_insert_key` returns `*it.value`
+  from a by-value `for table.table`, and jaic's `it` was a copy, so the second `[[andy]]` header added
+  to the copy. A by-value `it` over an array is now the element itself (rule `flow.28`); toml-jai's
+  `tests.jai` expects `first` to pass, and Photon relies on the same (`reset(*it)` in a by-value loop).
 - `custom_handlers.jai` reads `Hash_Table.Table`'s type info by member index (`members[5]` is
-  `entries`), which depends on the official module's private layout.
+  `entries`). jaic left a struct's constants out of `members`; they are now listed in declaration
+  order with the `CONSTANT` flag (rule `decl.23`), which puts `entries` at index 5.
 
 ### Project status
 
@@ -129,10 +131,10 @@ struct and string parameters changed through their address (`advance(*s, 1)` in
 | [ui_builder](https://github.com/kooparse/ui_builder) | partial | Demo checks; linking needs an unpinned prebuilt `libslang` |
 | [Photon](https://github.com/DavidColson/Photon) | partial | Windows-only |
 | [KodaJai](https://github.com/kujukuju/KodaJai) | partial | Needs the author's unpinned modules |
-| [no_api](https://github.com/UnNabbo/no_api) | partial | Entry point loads a file missing upstream; Windows/Linux only |
+| [no_api](https://github.com/UnNabbo/no_api) | partial | `module.jai` checks for Windows; the entry point loads a file missing upstream |
 | [reflector](https://github.com/n00bmind/reflector) | works | Its unotest suite builds natively and passes (`reflector-tests`) |
 | [jai-format](https://github.com/OrangeLightning219/jai-format) | partial | Builds a `File` from the C `stdin` (`*FILE`); jaic's `File.handle` is an `s64` descriptor |
-| [toml-jai](https://github.com/sjorsdonkers/toml-jai) | partial | 4 of 6 examples pass; `first` and `custom_handlers` stop (see above) |
+| [toml-jai](https://github.com/sjorsdonkers/toml-jai) | works | 5 examples run and pass; `file_examples` checks (see above) |
 | [jai-xml](https://github.com/smari/jai-xml) | works | `test.jai` passes its 6 cases and `continue_iter` runs; the other examples check (their `traverse.xml` is not in the repository) |
 | [jai-protobuf](https://github.com/segcore/jai-protobuf) | partial | Pinned with its `.proto` inputs; its tests write generated code into the tree and do not pass yet |
 
@@ -167,7 +169,7 @@ on a scratch copy with empty `Libs/Linux` placeholders, as on a Linux machine wh
 
 - AST_Utils `examples/build.jai` sets `FormatStruct.recursive_long_form_depth`, which current Basic does not have, in a procedure of its own files, so it fails to check.
 - epic-fail is a `-plug` plugin ([metaprogram plugins](../metaprogramming/metaprogram-plugins.md)); its `assert` works when imported directly.
-- MetaThreadSafe's examples fail on purpose. The diagnostics match, except that jaic still checks the untaken `#if` branch of a baked instance.
+- MetaThreadSafe's examples fail on purpose, with the same diagnostics; `compile_time_example` passes. It used to report the untaken `#if` branch of a baked instance: a call to a polymorphic procedure resolved to the generic header, and a static `#if` carried no evaluated flag. The call now resolves to the instance, whose body is reported with `EVALUATED_AS_TRUE` and `static_if_accepted_case` set (rules `records.30`, `records.31`). MetaThreadSafe is not pinned.
 - jai-control-flow uses `%%` as an escaped percent, which current Jai reads as two arguments; a corrected copy passes all its tests.
 
 **rluba's libraries.** All compile; what runs depends on the services they talk to.
@@ -202,7 +204,7 @@ on a scratch copy with empty `Libs/Linux` placeholders, as on a Linux machine wh
 
 **KodaJai.** Imports FixedStringJai, JaiGLFW, ContiguousJsonJai, JaiBoundingTree, KodaSerializer, BlockAllocatorJai, JaiMath, lz4_static and JaiParallel, none pinned.
 
-**no_api.** `first.jai` loads `examples/sponza/sponza.jai`, which is not in the repository; the build copies DLLs and launches `wt`. Its code uses dotless struct literals (`f({1})`) and `A : :5` enum members, which jaic now accepts; "struct `Rendering_Context` contains itself" was a jaic bug: its file-scope `using gpu_context;` (a `*Rendering_Context`) made every name in the struct's field types ask whether `Rendering_Context` has such a member, which laid the struct out again (rule `using.17`). Checked with `-os linux`, `module.jai` now stops at `VkDeviceMemory` in `modules/vulkan_memory_allocator/linux.jai`, which imports a `jai-vulkan` module the repository doesn't contain; with `-os windows` it stops at `vkGetPhysicalDeviceFeatures2(physical_device, ...)`, which passes a `*Physical_Device` where its `#as` member `VkPhysicalDevice` is expected (jaic doesn't dereference and convert there). Its bindings generators use the older `Bindings_Generator` API (`*Enum.Enumerate`; a library renamed through `Library_Info.name`) and `Hash_Table`'s old `table_find_new`, and do not type-check.
+**no_api.** `first.jai` loads `examples/sponza/sponza.jai`, which is not in the repository; the build copies DLLs and launches `wt`. Its code uses dotless struct literals (`f({1})`) and `A : :5` enum members, which jaic now accepts; "struct `Rendering_Context` contains itself" was a jaic bug: its file-scope `using gpu_context;` (a `*Rendering_Context`) made every name in the struct's field types ask whether `Rendering_Context` has such a member, which laid the struct out again (rule `using.17`). Checked with `-os linux`, `module.jai` now stops at `VkDeviceMemory` in `modules/vulkan_memory_allocator/linux.jai`, which imports a `jai-vulkan` module the repository doesn't contain; with `-os windows` it checks (`no-api-module-windows-check`). It used to stop at `vkGetPhysicalDeviceFeatures2(physical_device, ...)`, which passes a `*Physical_Device` where its `#as` member `VkPhysicalDevice` (a pointer type) is expected; jaic only dereferenced a pointer for an `#as` member of non-pointer type. Now a pointer to a struct passes as its `#as` member's value whatever that type is (rule `using.18`). Its bindings generators use the older `Bindings_Generator` API (`*Enum.Enumerate`; a library renamed through `Library_Info.name`) and `Hash_Table`'s old `table_find_new`, and do not type-check.
 
 Excluded: jaithon, which is its own language in `.jai` files.
 

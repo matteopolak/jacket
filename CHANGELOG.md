@@ -8,6 +8,15 @@
 - CI opens real windows for WebGPU: a new test presents frames to a `Window_Creation` window's surface and checks each frame's status, the error scopes and a readback of the last frame, interpreted and built, on Linux under Xvfb (X11 surface, Mesa's lavapipe), macOS (Metal) and Windows x64 and arm64 (HWND surface, WARP). See [WebGPU tests](docs/stdlib/webgpu.md#tests).
 - `WEBGPU_SURFACE_OCCLUDED` in `Extensions/WebGPU`: wgpu-native's status for a hidden window on macOS (the first frame after `create_window` included), which the triangle example now waits out instead of reconfiguring the surface every frame.
 
+### Fixed
+
+- A pointer to a struct passes where its `#as` member's type is expected even when that member is itself a pointer (`#as handle: VkPhysicalDevice` given a `*Physical_Device`), as it already did for other member types; no_api's `module.jai` now checks for Windows.
+- `push_context, defer_pop;` and `push_context { ... }` without a context are accepted again: they push a copy of the current context (a default one in a `#c_call` procedure), so the block's changes don't leak out. 0.4.0 made the first an error, which broke Vk-Engine.
+- A by-value `it` in a `for` over an array is the element itself, so `*it` points into the array and a change through it stays, as toml-jai's `first` example and Photon expect; it was a copy.
+- A struct's `type_info` lists its constants (types, values, and procedures whose signature is already known) among `members`, in declaration order with the `CONSTANT` flag, so member indexes match the official layout (toml-jai's `custom_handlers` reads `Hash_Table.Table`'s `members[5]`).
+- Metaprograms: a call to a polymorphic procedure in a `TYPECHECKED` body resolves to the instance it made, whose body is reported too, and a static `#if` or `#if x == {` says which branch the compiler took (`EVALUATED_AS_TRUE`, `static_if_accepted_case`). MetaThreadSafe no longer flags the untaken branch of a baked instance.
+- A `#!` line at the start of a file (`#!/usr/bin/env jai`) is skipped by jaic and kept by jaifmt, so jai-protobuf's `build.jai` compiles.
+
 ## [0.4.1] - 2026-10-07
 
 WebGPU graphics on every platform and in the playground, threads in WASI builds, and a round of fuzzer-found crash fixes. The jaic-only modules move to `stdlib/Extensions/`, and the VS Code extension reaches the Marketplace as **Jai Toolchain**.
