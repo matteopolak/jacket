@@ -8,3 +8,5 @@ Issues are welcome: [open one](https://github.com/matteopolak/jai/issues/new/cho
 - **Feature requests.** Missing language behaviour, stdlib modules, tool features or lints, with the project that needs them.
 - **Anything else.** Questions, docs that are wrong or unclear, projects that fail to build. Use a blank issue.
 
+
+Maintainers: `git config core.hooksPath .githooks` enables a [pre-commit hook](docs/tools/pre-commit-hook.md) that checks the staged Jai and Rust files.
