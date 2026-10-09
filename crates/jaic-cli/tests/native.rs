@@ -991,8 +991,8 @@ fn cpp_non_pod_results_use_the_hidden_pointer() {
 /// members through `#foreign` in the interpreter and natively. On Apple arm64 hosts that can run
 /// x86-64 code (Rosetta), the fixture is also built for x86_64-apple-darwin, where long double is
 /// the 80-bit x87 format, and the interpreter's soft-float arithmetic is compared bit for bit with
-/// the hardware's. Skipped when no C compiler is installed; not run on Windows.
-// rules: ext.2 ext.16
+/// the hardware's. Variadic `long double` arguments (`ld_vsum`, `ld_vmix`) ride the same checks. Skipped when no C compiler is installed; not run on Windows.
+// rules: ext.2 ext.16 ext.17
 #[test]
 fn c_long_double() {
     if cfg!(windows) {
@@ -1034,7 +1034,7 @@ fn c_long_double() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let calls = "third 0.333333 wide true\nadd true mix 10.5\nto_double true\nbox 6 tagged 6 true pair true 1\nspill 46.25\n";
+    let calls = "third 0.333333 wide true\nadd true mix 10.5\nto_double true\nbox 6 tagged 6 true pair true 1\nspill 46.25\nvsum true true\nvmix true 4\n";
     let callbacks = "apply 7.5 true\nbox_apply 4.5\n";
     let jaic = |args: &[&str]| {
         let output = Command::new(JAIC)
@@ -2343,5 +2343,133 @@ fn backtrace_on_crash_and_minimum_os_version() {
             let load = String::from_utf8_lossy(&load.stdout);
             assert!(load.contains("minos 12.0"), "{load}");
         }
+    }
+}
+
+/// `compiler_add_library_search_directory` makes a `#library` in an unlisted directory load, for
+/// compile-time calls and in `jaic run`. Unix only: the fixture is a shared library built with `cc`.
+// rules: compiler.28
+#[cfg(unix)]
+#[test]
+fn library_search_directory_added_by_a_metaprogram() {
+    let fixture = repo_root().join("tests/native/library-search-dir");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-library-search-dir");
+    std::fs::create_dir_all(dir.join("lib")).unwrap();
+    for name in ["probe.c", "probe.jai"] {
+        std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
+    }
+    let lib = if cfg!(target_os = "macos") {
+        "lib/libsearchprobe.dylib"
+    } else {
+        "lib/libsearchprobe.so"
+    };
+    let Ok(built) = Command::new("cc")
+        .args(["-shared", "-fPIC", "-o", lib, "probe.c"])
+        .current_dir(&dir)
+        .output()
+    else {
+        eprintln!("skipping: no C compiler");
+        return;
+    };
+    assert!(built.status.success());
+    let output = Command::new(JAIC)
+        .args(["run", "probe.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "4242 4242\n");
+}
+
+/// Every struct shape a C function can return (integer, float and mixed eightbytes, homogeneous
+/// float aggregates, arrays, nested structs, unions, memory-class results), returned by C to Jai
+/// and by `#c_call` Jai procedures to C, in the interpreter and in native builds. The fixture is
+/// generated; see docs/native/c-abi.md. Skipped when no C compiler is installed.
+#[test]
+fn c_struct_return_shapes() {
+    let fixture = repo_root().join("tests/native/c-struct-returns");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("native-c-struct-returns");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["returns.c", "returns.jai"] {
+        std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
+    }
+    let lib = if cfg!(target_os = "macos") {
+        "libreturns.dylib"
+    } else {
+        "libreturns.so"
+    };
+    let mut steps = vec![Command::new(if cfg!(windows) {
+        "clang"
+    } else {
+        "cc"
+    })];
+    if cfg!(windows) {
+        steps[0].args(["-c", "returns.c", "-o", "returns.o"]);
+        let mut archive = Command::new("llvm-ar");
+        archive.args(["rcs", "libreturns.lib", "returns.o"]);
+        steps.push(archive);
+    } else {
+        steps[0].args(["-shared", "-fPIC", "-o", lib, "returns.c"]);
+    }
+    if cfg!(target_os = "macos") {
+        steps[0].arg("-Wl,-install_name,@rpath/libreturns.dylib");
+    }
+    for step in &mut steps {
+        let Ok(output) = step.current_dir(&dir).output() else {
+            eprintln!("skipping: no C compiler");
+            return;
+        };
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let run_interp = || {
+        let output = Command::new(JAIC)
+            .args(["run", "returns.jai"])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    if !cfg!(windows) {
+        assert_eq!(run_interp(), "ok\n");
+    }
+    let output = build_and_run(&dir.join("returns.jai"), &dir, "returns").unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n");
+    // Windows: the interpreter loads a DLL that exports every function the fixture defines.
+    if cfg!(windows) {
+        let source = std::fs::read_to_string(dir.join("returns.c")).unwrap();
+        let mut link = Command::new("clang");
+        link.args(["-shared", "returns.c", "-o", "libreturns.dll"]);
+        for line in source.lines() {
+            let starts_definition = line.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
+            if !starts_definition || line.starts_with("typedef") {
+                continue;
+            }
+            let Some(head) = line.split('(').next() else {
+                continue;
+            };
+            if let Some(name) = head.split_whitespace().last() {
+                link.arg(format!("-Wl,/EXPORT:{}", name.trim_start_matches('*')));
+            }
+        }
+        let output = link.current_dir(&dir).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(run_interp(), "ok\n");
     }
 }

@@ -37,8 +37,32 @@ pub fn set_library_dirs(dirs: Vec<std::path::PathBuf>) {
     let _ = LIBRARY_DIRS.set(dirs);
 }
 
-pub fn library_dirs() -> &'static [std::path::PathBuf] {
-    LIBRARY_DIRS.get().map_or(&[], Vec::as_slice)
+/// Directories a metaprogram added with `compiler_add_library_search_directory`; searched
+/// before the driver's.
+static EXTRA_LIBRARY_DIRS: std::sync::Mutex<Vec<std::path::PathBuf>> =
+    std::sync::Mutex::new(Vec::new());
+
+pub fn add_library_dir(dir: std::path::PathBuf) {
+    let mut dirs = EXTRA_LIBRARY_DIRS.lock().unwrap_or_else(|e| e.into_inner());
+    if !dirs.contains(&dir) {
+        dirs.push(dir);
+    }
+}
+
+/// The directories added by [`add_library_dir`], in the order they were added.
+pub fn extra_library_dirs() -> Vec<std::path::PathBuf> {
+    EXTRA_LIBRARY_DIRS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+/// Every directory libraries are looked up in by name: those a metaprogram added, then the
+/// driver's.
+pub fn library_dirs() -> Vec<std::path::PathBuf> {
+    let mut dirs = extra_library_dirs();
+    dirs.extend(LIBRARY_DIRS.get().into_iter().flatten().cloned());
+    dirs
 }
 
 /// Homebrew's library directory on this Mac: `/opt/homebrew/lib` on Apple silicon,
@@ -660,11 +684,11 @@ fn call_with(addr: u64, args: &[u64], sig: &Sig) -> Result<Vec<u64>, String> {
     let general_only = arch == Arch::Win64Arm && sig.c_varargs;
     // MSVC on arm64 passes a non-POD C++ result's address in x0 (Clang's `inreg sret`), not x8.
     let result_in_x0 = arch == Arch::Win64Arm && forced_sret && ret_layout.is_some();
-    if result_in_x0 && let Some(&out) = args.get(sig.params.len().wrapping_sub(1)) {
+    if result_in_x0 && let Some(&out) = args.get(sig.out_index()) {
         regs.int(out)?;
     }
     for (i, &a) in args.iter().enumerate() {
-        if ret_layout.is_some() && i + 1 == sig.params.len() {
+        if ret_layout.is_some() && i == sig.out_index() {
             out_ptr = a;
             continue;
         }

@@ -47,6 +47,19 @@ Refactorings, call hierarchy and expand selection in the language server.
 - `textDocument/diagnostic` and `workspace/diagnostic` for clients that support pull diagnostics.
 - A document is checked from its project's entry file when no open file loads it, so references and rename reach unopened project files.
 
+### Compiler gaps closed
+
+- `offset_of(T, "member")` / `offset_of(T.member)` and `is_value_type(T)` are implemented (they were "not supported"). See [structs](docs/language/structs.md).
+- `#overlay` outside a struct body now says so (it said "not supported"); inside struct bodies it already worked and is now tested in `#if`, `#insert`, union and nested forms.
+
+- The `Compiler` module procedures that stopped with "not supported yet" now work or say why they do nothing: `remap_import`, `provide_import` (a `FAILED_IMPORT` answered with a module name, file, directory or source text makes the workspace load again), `compiler_make_procedure_live`, `get_root_type`, `compiler_get_base_path`, `compiler_add_library_search_directory`, `add_data_segment` (a handle that reports `actual_segment_will_be_created = false`; `add_global_data` accepts it). `compiler_report_errors_for_unresolved_identifiers`, `compiler_report_errors_for_untyped_declarations_with_these_notes` and `compiler_set_memory_breakpoint` are accepted and ignored. See [the Compiler module](docs/metaprogramming/compiler-module.md).
+- `Default_Metaprogram` reads `-os`, `-cpu`, `-exe`, `-no_dce`, `-no_color`, `-msvc_format`, `-natvis`, `-quiet` and `-version`; an unknown option is named in the error.
+
+- `jaic run`: a `#c_call` procedure returning a struct through a hidden result pointer (any struct over 16 bytes that is not a float aggregate) can now be handed to C on AArch64 (macOS, Linux). It was an error. A fixture of 58 struct return shapes now runs through foreign calls and callbacks in the interpreter and native builds. See [C ABI](docs/native/c-abi.md).
+- `Code_Node` export models `#caller_code`, `$T`/`$$x`/`$T/Restriction`, `#add_context`, `#module_parameters`, and (with the compiler's sources) `#file`, `#filepath` and `#line`; `Program_Print` prints them. They were `.PLACEHOLDER`. New jaic fields: `Code_Ident.polymorph_restriction`, the `BAKED_POLYMORPH_VARIABLE`/`INTERFACE_RESTRICTED` flags and `Code_Directive_Location.is_caller_code`. See [build options](docs/metaprogramming/build-options.md).
+- A wide `Long_Double` (x87, binary128) can be passed to a C variadic procedure such as `printf("%Lf", x)` in both backends; it was a compile error. A C variadic procedure that returns a struct or `Long_Double` now gets its result pointer before the variadic arguments, as the backends expected. See [long double](docs/language/long-double.md).
+- `#asm`: `pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm`, `mpsadbw` and `pmadd52luq`/`pmadd52huq` are implemented (the string compares match x86-64 hardware for 1908 control-byte and input combinations); `movd`/`movq` accept a float variable; integer instructions given a float variable or a `.x/.y/.z` size say what to use instead. The remaining unsupported instructions (`syscall`, stack and branch instructions, AVX-512 `getexp`/`getmant`/`scalef`/`fpclass`/`range`/`reduce`, BF16/FP16, SHA-512/SM3/SM4, AMX) are explained in [jaic `#asm` blocks](docs/compiler/asm.md).
+
 ### Refactorings
 
 The light-bulb menu offers *Extract into variable*, *Extract into procedure* (parameters and results worked out; declined when the selection returns, breaks out, or changes a variable declared outside it), *Inline variable*, *Add missing cases* for an `if x == {` on an enum, *Add missing fields* for a `Type.{...}` literal, and *Convert ifx to if/else* and back. Every edit is already in [jaifmt](docs/tools/jaifmt.md) style. See [refactorings](docs/compiler/language-server-refactorings.md).

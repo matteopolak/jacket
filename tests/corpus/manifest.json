@@ -1290,6 +1290,71 @@
       }
     },
     {
+      "id": "offset-of-missing-member",
+      "source": "negative/offset-of-missing-member.jai",
+      "sha256": "b83d81df79db636f89d97145f3912a813a8eb5a364f07075300a634b1da86ce2",
+      "suite": "negative",
+      "feature": "offset_of",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "has no member `nope` at a fixed offset"
+      }
+    },
+    {
+      "id": "offset-of-non-constant-name",
+      "source": "negative/offset-of-non-constant-name.jai",
+      "sha256": "318fed2c7c6473f2ce699611353232e41096a20cd3f55377cf65729b65e90655",
+      "suite": "negative",
+      "feature": "offset_of",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "must be a constant string"
+      }
+    },
+    {
+      "id": "overlay-outside-struct",
+      "source": "negative/overlay-outside-struct.jai",
+      "sha256": "1ee6746c114f4585334dcc4266ea59fbfe2aea55a8f412cc024d723ab911b515",
+      "suite": "negative",
+      "feature": "#overlay outside a struct",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "is only allowed in a struct body"
+      }
+    },
+    {
+      "id": "asm-float-in-integer-instruction",
+      "source": "negative/asm-float-in-integer-instruction.jai",
+      "sha256": "68f602fa0315b3e0979f58ec443d7955e48df1ce26d7bc486469cb81511e073e",
+      "suite": "negative",
+      "feature": "asm",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a floating-point variable is a vector register in #asm"
+      }
+    },
+    {
+      "id": "asm-vector-size-on-integer-instruction",
+      "source": "negative/asm-vector-size-on-integer-instruction.jai",
+      "sha256": "d5be77adbea84bee672a6b105f93bc7d323f726252ce714fbce5b3585738582b",
+      "suite": "negative",
+      "feature": "asm",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "(`.x/.y/.z` are vector sizes)"
+      }
+    },
+    {
       "id": "align-out-of-range",
       "source": "negative/align-out-of-range.jai",
       "sha256": "1ee6c7cd211b1433e786747b4ebc8bbae0eb59f68798be830a25690d78ec8bd7",
@@ -1989,14 +2054,14 @@
     {
       "id": "rule-compiler-17",
       "source": "negative/rule-compiler-17.jai",
-      "sha256": "9830617b3cf0ea8df794e1eef1a8b0a2c498f0d35c9fc1aafa6749973cdd38a7",
+      "sha256": "557609c32ed9f0d6b39cd438e6b02d27987fddad75a4016a32cc97b532a3dba0",
       "suite": "negative",
-      "feature": "calling an unsupported Compiler API is a fatal error",
+      "feature": "an API call jaic cannot carry out is a fatal error",
       "kind": "negative",
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "compiler_get_base_path is not supported by jaic yet"
+        "check": "add_build_string: jaic cannot add a string in the scope of a Code value"
       }
     },
     {
