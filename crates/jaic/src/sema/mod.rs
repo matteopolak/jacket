@@ -120,6 +120,8 @@ pub struct Options {
     pub temporary_storage_size: i64,
     /// Emit array bounds checks (`Build_Options.array_bounds_check != .OFF`).
     pub array_bounds_check: bool,
+    /// `Build_Options.null_pointer_check`: native code checks pointers before loads and stores.
+    pub null_pointer_check: bool,
     /// `Build_Options.arithmetic_overflow_check`: 0 = off, 1 = nonfatal, 2 = fatal.
     pub arithmetic_overflow_check: u8,
     /// `Build_Options.cast_bounds_check`: integer casts whose value does not fit the target.
@@ -217,6 +219,7 @@ impl Options {
             runtime_support: true,
             temporary_storage_size: 32768,
             array_bounds_check: true,
+            null_pointer_check: true,
             arithmetic_overflow_check: 0,
             cast_bounds_check: 2,
             stack_trace: true,
@@ -382,6 +385,8 @@ pub struct Compiler {
     pub packs: HashMap<PackKey, ir::GlobalId>,
     pub output: Vec<u8>,
     pub warnings: Vec<Diagnostic>,
+    /// Overload sets already checked for identical parameter lists.
+    pub overload_sets_checked: std::collections::HashSet<Vec<EntityId>>,
     /// Struct declaration AST per struct (for layout).
     pub struct_asts: HashMap<crate::types::StructId, structs::StructSource>,
     pub entry_point: Option<ProcId>,
@@ -422,6 +427,8 @@ pub struct Compiler {
     pub first_arguments: HashMap<(u32, u32, u32), Span>,
     /// `using,only(...) field.path;` aliases declared in struct bodies.
     pub member_aliases: HashMap<crate::types::StructId, Vec<structs::MemberAlias>>,
+    /// `using,only(..)`/`using,except(..)` on struct members: field index and filter.
+    pub using_filters: HashMap<crate::types::StructId, Vec<(usize, ast::UsingFilter)>>,
     pub default_images: HashMap<TypeId, Option<Rc<value::Aggregate>>>,
     pub default_globals: HashMap<TypeId, ir::GlobalId>,
     pub initializers: HashMap<TypeId, ir::FuncId>,
@@ -558,6 +565,7 @@ impl Compiler {
             packs: HashMap::default(),
             output: Vec::new(),
             warnings: Vec::new(),
+            overload_sets_checked: Default::default(),
             struct_asts: HashMap::default(),
             entry_point: None,
             exports: Vec::new(),
@@ -575,6 +583,7 @@ impl Compiler {
             proc_decl_notes: HashMap::default(),
             first_arguments: HashMap::default(),
             member_aliases: HashMap::default(),
+            using_filters: HashMap::default(),
             default_images: HashMap::default(),
             default_globals: HashMap::default(),
             initializers: HashMap::default(),
@@ -682,6 +691,18 @@ impl Compiler {
                 scope
             }
             None => self.code_scopes[code.0 as usize],
+        }
+    }
+
+    /// Record a warning, once per place and message (polymorphic instances check the same
+    /// source again).
+    pub fn warn(&mut self, d: Diagnostic) {
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.span == d.span && w.message == d.message)
+        {
+            self.warnings.push(d);
         }
     }
 
