@@ -9,4 +9,4 @@ Issues are welcome: [open one](https://github.com/matteopolak/jai/issues/new/cho
 - **Anything else.** Questions, docs that are wrong or unclear, projects that fail to build. Use a blank issue.
 
 
-Maintainers: the dev commands are [`just` recipes](docs/tools/justfile.md): `just fmt`, `just lint`, `just test`, and `just check` (what CI's format and lint steps run). `just hooks` enables a [pre-commit hook](docs/tools/pre-commit-hook.md) that checks the staged Jai and Rust files.
+Maintainers: the dev commands are [`just` recipes](docs/tools/justfile.md): `just fmt`, `just lint`, `just test`, and `just check` (what CI's format and lint steps run, plus the VS Code generated-file checks). `just hooks` enables a [pre-commit hook](docs/tools/pre-commit-hook.md) that checks the staged Jai and Rust files.
