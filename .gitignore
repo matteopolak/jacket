@@ -1,15 +1,37 @@
+# Build output
 /target/
+/.work/
 .build/
 /artifacts/
-/corpus/upstream
-**/__pycache__/
-*.jai-output
-/rustc-ice-*.txt
 /result
 /result-*
-/tests/stdlib/.scratch/
+/rustc-ice-*.txt
+/benchmarks/regex/target/
+/tools/corpus/regex_rust/target/
 
-# npm and pnpm (editors/vscode and any stray installs)
+# Files builds and tests write inside the source tree
+/stdlib/internal/developer-tools/libgenerator_platform.dylib
+/stdlib/internal/developer-tools/libgenerator_platform.so
+/stdlib/internal/developer-tools/libgenerator_platform.dll
+/stdlib/internal/developer-tools/generator-platform-nm.txt
+/stdlib/internal/watching/native/libportable_watch.dylib
+/stdlib/**/tests/.scratch/
+# Snapshots a test run left to be reviewed (jacket test --review).
+*.snap.new
+
+# Downloaded upstream projects
+/corpus/upstream
+
+# Package managers and the OS
 node_modules/
+**/__pycache__/
+.DS_Store
+
+# Local notes, settings and scratch, never committed
+.claude/
+/AGENTS.md
 /TODO.md
-/HANDOFF.md
+/BUGS.md
+/bugs/
+/CLEANROOM.md
+/playground/
