@@ -63,7 +63,7 @@ Json_Index_Stats :: struct {
 json_index_stats: Json_Index_Stats;
 
 // `message at line 3, column 5 (tags[2])`
-json_error_text :: (error: Json_Error) -> string {
+error_text :: (error: Json_Error) -> string {
     if error.kind == .NONE return "no error";
 
     if error.path.count return tprint("% at line %, column % (%)", error.message, error.line, error.column, error.path);
@@ -206,6 +206,8 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
     return result, .{};
 }
 
+#scope_module
+
 decode_document :: (r: *Json_Reader, out: *$T) -> bool {
     if !json_decode(r, out) return false;
 
@@ -219,6 +221,8 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
 
     return true;
 }
+
+#scope_export
 
 // The one way to release what the decoders allocated, for a decoded value of any type, a
 // `Json_Value` or a `Json_Error`. For a typed value: its strings, arrays, pointers (and what they
@@ -250,6 +254,8 @@ json_decode :: (r: *Json_Reader, out: *$T) -> bool {
 
 #load "value.jai";
 #load "number.jai";
+#load "pow5.jai";
+#load "pow10.jai";
 #load "writer.jai";
 #load "reader.jai";
 #load "index.jai";

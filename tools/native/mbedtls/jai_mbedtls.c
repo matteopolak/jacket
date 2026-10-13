@@ -13,7 +13,15 @@
 #include <string.h>
 
 #if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
+/* The library's entropy source is BCryptGenRandom: name its import library so that the DLL and
+ * any executable that links the archive need no extra flags (MinGW links -lbcrypt from the module). */
+#if defined(_MSC_VER)
+#pragma comment(lib, "bcrypt")
+#endif
 #else
 #include <pthread.h>
 #endif
@@ -89,6 +97,15 @@ void *jai_tls_ssl_new(void) {
     mbedtls_ssl_context *ssl = calloc(1, sizeof *ssl);
     if (ssl) mbedtls_ssl_init(ssl);
     return ssl;
+}
+
+/* Each connection's own pointer (the Jai side's stream), which the library's callbacks hand back. */
+void jai_tls_ssl_set_user(void *ssl, void *user) {
+    mbedtls_ssl_set_user_data_p(ssl, user);
+}
+
+void *jai_tls_ssl_user(void *ssl) {
+    return mbedtls_ssl_get_user_data_p(ssl);
 }
 
 void jai_tls_ssl_free(void *ssl) {
