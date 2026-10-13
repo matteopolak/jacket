@@ -1,5 +1,5 @@
 // Wasi_Runtime: what a wasm64 program needs to run as a WASI command (node, wasmtime and the
-// like). jaic adds it to `jaic build -os wasm` programs and to workspaces whose LLVM triple
+// like). jaic adds it to `jaic -os wasm` programs and to workspaces whose LLVM triple
 // names WASI; a program that brings its own host bindings leaves it out. This module is a jaic
 //
 // It supplies, in Jai, the C library entry points the stdlib reaches for under `OS == .WASM`
@@ -14,7 +14,7 @@
 // the linker drops the ones a program never calls and the module imports nothing but the
 // `wasi_snapshot_preview1` calls it uses.
 //
-// Under the interpreter (compile-time code, `jaic run -os wasm`) none of this runs: the
+// Under the interpreter (compile-time code, `jaic -interp -os wasm`) none of this runs: the
 // sandbox host answers those `#foreign` calls itself.
 
 #assert OS == .WASM "Wasi_Runtime is only for wasm targets";
