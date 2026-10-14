@@ -1,0 +1,401 @@
+{
+  "lz4": {
+    "repository": "lz4/lz4",
+    "revision": "v1.10.0",
+    "files": {
+      "lib/lz4.c": "9396f7de527bc8435de9c7569fb7998e56545a84b4f3c2d808c0235c01774539",
+      "lib/lz4.h": "26b82efc53d1570f3b54eef02e9c4764c1ad374ff03cac04e2ced5ea4d4c552f",
+      "lib/lz4hc.c": "126cafafdb91767e6e55238298a910903851b35b2cee27ce80ae2280469ee232",
+      "lib/lz4hc.h": "e43824e8a9ba16f54100c4ccbccfa5782a858ca9ab83c48aac303fea3e76e21e",
+      "lib/LICENSE": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c"
+    }
+  },
+  "xxhash": {
+    "repository": "Cyan4973/xxHash",
+    "revision": "v0.7.0",
+    "files": {
+      "xxhash.c": "276a80f25635bac48bc84826afd0f76af14ed910b89b55396c78fb0fbb2b64f5",
+      "xxhash.h": "b053e67b672e8e66e3d51be6fb7b9c0c71d350220ca0a3dc8df0a59acf008a41",
+      "LICENSE": "86ec6953794503942b70fcd4f35b565d44f63f703b7037ce44dad965c4aaae91",
+      "xxh3.h": "519171910e5842acf0bdc3b561be23233b6b8ef11f1c4a6a8356b3d98374d62a"
+    }
+  },
+  "stb": {
+    "repository": "nothings/stb",
+    "revision": "2c980bb59875b0d32144a71867fbdebb2f77cd20",
+    "files": {
+      "stb_image.h": "594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3",
+      "stb_image_write.h": "cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05",
+      "deprecated/stb_image_resize.h": "6a0e75adbabb48df9031c2e39ccd97437bb226fe31e7d4a01c7bf70a18d32ec6",
+      "stb_vorbis.c": "4c7cb2ff1f7011e9d67950446b7eb9ca044f2e464d76bfbb0b84dd2e23e65636",
+      "LICENSE": "bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63"
+    },
+    "license": [
+      "LICENSE"
+    ]
+  },
+  "meshoptimizer": {
+    "repository": "zeux/meshoptimizer",
+    "revision": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4",
+    "archive": {
+      "url": "https://github.com/zeux/meshoptimizer/archive/9e1f07b159d3cb777f1c67ed31fc11fd117986f4.tar.gz",
+      "sha256": "e753b45fbc410031bd69cb278180ae31fa0d5430d0c3e662e3a3b100467ce0b3",
+      "root": "meshoptimizer-9e1f07b159d3cb777f1c67ed31fc11fd117986f4"
+    },
+    "files": {
+      "src/meshoptimizer.h": "e3688ef553f603391747895a5c221ef1528574cc7f8173782417a96cb531f61b",
+      "src/allocator.cpp": "d2cc48691fe2f4c6d097bf7a766389cfb7f83ca14a5f747e3944332656d02254",
+      "src/clusterizer.cpp": "a2775edf77d86a9a5f0ca82f4635ce6ce741bbda79fd9a652ffc8c5dd61d3b0e",
+      "src/indexanalyzer.cpp": "bff37aecb10cefa33f3f6a217413c6ac98899c23e6de5282420c60e6baf786ec",
+      "src/indexcodec.cpp": "2b98ede67ab4731e8ab54da794c46b735d659ea360666fe66bc5725c027fff6e",
+      "src/indexgenerator.cpp": "f362cdcd8af10016333bf699347a9364335987f413f061e5b7e8cafe3b498948",
+      "src/meshletcodec.cpp": "f7bad517cb77a646ba0beef916ac42715c2fe18002f29e12c6cd4ccd5835e678",
+      "src/meshletutils.cpp": "4813a0c9e8648c6de53f317322fa17c9486ff024f186aa9d631e7c60ba96c33e",
+      "src/opacitymap.cpp": "81037b530d10aaac80a43197294aef5b27b3ccf8d1e323c5ccdc0945fc4c5d69",
+      "src/overdrawoptimizer.cpp": "a70412562f991133ce52b2833adee9de0a9029dc45312ada1eb5c2452dc4f3ee",
+      "src/partition.cpp": "cf34f00dd7a550c7b18b31c35d683ac2efb9e1d711bcec411649d311477d4b2d",
+      "src/quantization.cpp": "28282f555d42a118a6735f161b1ba78fcbe0d1810a6a337a399bd8471f79105e",
+      "src/rasterizer.cpp": "2172e0ac82359a19f2880763e2088f51b7ec361b23fb54f743b618691967dbe5",
+      "src/remesher.cpp": "51a06f9d348709b99e2f750710cc607793c8a08c5486193d8622ca2a06f67fb2",
+      "src/simplifier.cpp": "719303b6970398631e30724e8eebc6cd2e7e08b67fe8ab7cbf7eecafdaa08616",
+      "src/spatialorder.cpp": "9005ee0069ed8c56797606de80c0cd951ab55ffb608bc3af83c4e5b2517371b1",
+      "src/stripifier.cpp": "e653e6be3a9b821016a1f6a90b756b971422f1246ebd03e60b478251a288bfd4",
+      "src/tangentspace.cpp": "1ba72a59793887e870e5cc2c31b9b3d38296b436ee2fcdfb2c9e409b480e4079",
+      "src/vcacheoptimizer.cpp": "618429ef4db8ab9b16fde4e73dcf425d89452acbf103085478bc8b1761fa6689",
+      "src/vertexcodec.cpp": "6af26a85ed38daffb97d988e9704ffc257c690af05048304044bfc786699550f",
+      "src/vertexfilter.cpp": "780e7f95024b577b8adcb8ee2a2e442294ebd62a1b6aaf37627fc1ff3cac4ff3",
+      "src/vfetchoptimizer.cpp": "aa534bb8150ca27ae229c58a0dc51f85f9acccbc5d4214f4c82edd91fc08e478",
+      "LICENSE.md": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26"
+    }
+  },
+  "mojoshader": {
+    "repository": "icculus/mojoshader",
+    "revision": "cf2661bcb55d9a8732e86f79922592d7efdf5383",
+    "files": {
+      "mojoshader.h": "f4f658f0aa37c9ffebf777952d4b17a47da56a91eb00d228deb568e6835dd253",
+      "LICENSE.txt": "5ed333fa2c0bcfa3e593b69545998426cdf5ba3d100892b1387206e0565dae27"
+    },
+    "archive": {
+      "url": "https://codeload.github.com/icculus/mojoshader/tar.gz/cf2661bcb55d9a8732e86f79922592d7efdf5383",
+      "sha256": "a8ae7c9a7ec09e855b46b80f6dcddd65a94bb09188a53a1500fbd0381423c729",
+      "root": "mojoshader-cf2661bcb55d9a8732e86f79922592d7efdf5383"
+    }
+  },
+  "windows-sdk": {
+    "repository": "microsoft/win32metadata",
+    "revision": "76c04c2021ef4a831a6f1e06d9566002d746139b",
+    "files": {
+      "generation/WinSDK/RecompiledIdlHeaders/um/d3d11.h": "ff082b8df5a18dab59939df3b5d041b5abe9206a0d1c8e2e75dc1be1cbe22135",
+      "generation/WinSDK/RecompiledIdlHeaders/shared/hidclass.h": "6ad68a5d2bfc2c50d59c3dbfc9325d8ac1d7b47e335e0118ccc3743936ee0f7b",
+      "generation/WinSDK/RecompiledIdlHeaders/um/d3d12.h": "f5c5a1325f94bf70fd1e1a607b7ff36f5559fae032101d0afef1275598e4738f"
+    }
+  },
+  "imgui": {
+    "repository": "ocornut/imgui",
+    "revision": "5319d1cffafd5045c4742892c38c9e5cfa23d195",
+    "archive": {
+      "url": "https://github.com/ocornut/imgui/archive/5319d1cffafd5045c4742892c38c9e5cfa23d195.tar.gz",
+      "sha256": "b649193495892e199ab6e8a04d281832c96f50afceade461f966ef9bcf20bde2",
+      "root": "imgui-5319d1cffafd5045c4742892c38c9e5cfa23d195"
+    },
+    "files": {
+      "imgui.h": "27ce505daa602cc7cb69345606b14cccd8d4bc8b248c30765093416dead73ec8"
+    }
+  },
+  "nvtt": {
+    "repository": "castano/nvidia-texture-tools",
+    "revision": "fa6ebda53f1be0bb40513057d13b154771344528",
+    "files": {
+      "src/nvtt/nvtt.h": "06bdfde6d3b4b71564c070d3ed47d86cdd40ad54d3279f7b11210cffc755c898",
+      "src/nvtt/nvtt.cpp": "e32a64345c78e4ec79ab00b543bf630edb341e2ffb6764ed534f1e771212dd9f",
+      "LICENSE": "e7de3e03a8ce91832f9fa1edf97e4e4b84b55ff0c30a4676814a11c75a5d6e89"
+    }
+  },
+  "x11": {
+    "repository": "mirror/libX11",
+    "revision": "libX11-1.8.12",
+    "files": {
+      "include/X11/Xlib.h": "7430c535c4e2b0a31d002d5f9d8f21c6b9f7232e9aad2e297662b90c2591f64d"
+    },
+    "archive": {
+      "url": "https://www.x.org/releases/individual/lib/libX11-1.8.12.tar.xz",
+      "sha256": "fa026f9bb0124f4d6c808f9aef4057aad65e7b35d8ff43951cef0abe06bb9a9a",
+      "root": "libX11-1.8.12"
+    }
+  },
+  "libevdev": {
+    "repository": "Official freedesktop.org release archive",
+    "revision": "libevdev-1.13.4",
+    "files": {
+      "libevdev/libevdev.h": "afb637077d8b7636e7d9d31d96614c2cd99567a74a09e99a310bb8cae54f2789",
+      "libevdev/libevdev-uinput.h": "dffa904ffdde4cc09a8275720ccc3c2899cc9b1ab3742cbd9b2f3a0e15110d5a"
+    },
+    "archive": {
+      "url": "https://www.freedesktop.org/software/libevdev/libevdev-1.13.4.tar.xz",
+      "sha256": "f00ab8d42ad8b905296fab67e13b871f1a424839331516642100f82ad88127cd",
+      "root": "libevdev-1.13.4"
+    }
+  },
+  "rpmalloc": {
+    "repository": "mjansson/rpmalloc",
+    "revision": "e4393ff85585d91400bcbad2e7266c011075b673",
+    "files": {
+      "rpmalloc/rpmalloc.c": "f9005d0e75ab052063ed8f574661557df56c161dba75277e700f1aee445a222a",
+      "rpmalloc/rpmalloc.h": "a45bfebb3122146c23b564f510d8605d32e201789e4668ea1a054da1b36f8ab1",
+      "LICENSE": "992dc09524f6c215f1ae0ff7d26e8ce548b7212df65a09919dbafc98e2323b41"
+    }
+  },
+  "sdl2-headers": {
+    "repository": "libsdl-org/SDL",
+    "revision": "release-2.0.1",
+    "files": {
+      "include/SDL.h": "285d8e35b8380d2dddbbe3094e988cf12e8cba4725e11877706f5ad268cfe95f",
+      "include/SDL_version.h": "97fe54106d411f49af2bdb79d942533cd0151e7afe9b0c1693273f4f1dfbb8bd",
+      "include/SDL_rwops.h": "049a08f59b0acf8d49684adda6bd1f4878d2007b64cff01f6ad9f43fac49aa6f",
+      "include/SDL_rect.h": "236500556eb28305382eb142d7c0520ac1a94e7810c34db5d19e35fed43d194f",
+      "include/SDL_events.h": "178d2382155b74bd2594706dc2ff93ba2911d22e8dc911e35eb5e949ba67d4e0",
+      "include/SDL_pixels.h": "2d060297f616fa2a3eae36ad06af7b5f5616674d91c569f212073d87114ad8d5",
+      "COPYING.txt": "222d3c20d95f7e0f6874c7908bbac8e931e829161108eefae1feae61560d761f"
+    },
+    "archive": {
+      "url": "https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/release-2.0.1",
+      "sha256": "90f1d0159f4cd9599ac86725a9b5ee3cc9eb3697ca0d3790f33fac66c9ed539a",
+      "root": "SDL-release-2.0.1"
+    }
+  },
+  "sdl2-runtime-headers": {
+    "repository": "libsdl-org/sdl2-compat",
+    "revision": "release-2.32.70",
+    "files": {},
+    "archive": {
+      "url": "https://codeload.github.com/libsdl-org/sdl2-compat/tar.gz/refs/tags/release-2.32.70",
+      "sha256": "e4a8bd5a7052418b8f9cb031e31927389051c22b81d9069806d70b047d856d12",
+      "root": "sdl2-compat-release-2.32.70"
+    }
+  },
+  "libglvnd": {
+    "repository": "NVIDIA/libglvnd",
+    "revision": "v1.7.0",
+    "files": {
+      "include/GL/glx.h": "bfdd02a03fcc60e04a902107277bf42711cf325b4aeca6b9491a754923ad544f",
+      "include/GL/gl.h": "1989b51365b6d7d0c48ff6e8b181ef75e2cdf71bfb1626b1cc4362e2f54854a3",
+      "include/GL/glxext.h": "1649a24997d9bd448f52e3d59c67fc3985b04433251efb584b62ae2d4294ef36"
+    }
+  },
+  "bionic": {
+    "repository": "aosp-mirror/platform_bionic",
+    "revision": "android-16.0.0_r1",
+    "files": {},
+    "archive": {
+      "url": "https://codeload.github.com/aosp-mirror/platform_bionic/tar.gz/refs/tags/android-16.0.0_r1",
+      "sha256": "460f484a244bdf3bfd5a683e6ee8dbde1c15b0489dbb65608969b6ece7c9751d",
+      "root": "platform_bionic-android-16.0.0_r1"
+    },
+    "usage": "Complete official native C headers for explicit Android LP64 POSIX record delegates; no runtime library is built"
+  },
+  "xorgproto": {
+    "repository": "Official X.Org release archive",
+    "revision": "xorgproto-2024.1",
+    "files": {},
+    "archive": {
+      "url": "https://www.x.org/releases/individual/proto/xorgproto-2024.1.tar.xz",
+      "sha256": "372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59",
+      "root": "xorgproto-2024.1"
+    },
+    "usage": "Official native X11 protocol constants for real-server regression; no new Jai exports"
+  },
+  "dxc-sdk": {
+    "repository": "microsoft/DirectXShaderCompiler",
+    "revision": "v1.8.2505",
+    "files": {
+      "include/dxc/dxcapi.h": "1855295d3e9ed604a8f2b9dbd415a9d8f39f9e78b386f2f46fd00615da2cdfee",
+      "tools/clang/tools/dxcompiler/dxclibrary.cpp": "6fbfa9a82ba43962d5c042ef48d727ec7adba48529a05994d69601384caeace3",
+      "include/dxc/WinAdapter.h": "645600f7d2c5496a2ea187d218568f202f8661dc5150b1da665302196940267f",
+      "docs/SPIR-V.rst": "09cf683be5c02395deb42fb8b0b6db1ad19786ccf69854abacb0f252582d1d8a",
+      "include/dxc/Support/HLSLOptions.td": "6f99e52ff20b95f48860c70e82da37b3dfe50295b07cc3267bcb30289d818f2f"
+    },
+    "usage": "Official native SDK header and native implementation only, for COM reflection ABI and accepted buffer/ownership contracts; not a Jai compatibility check"
+  },
+  "mingw_w64": {
+    "repository": "mingw-w64/mingw-w64",
+    "revision": "v14.0.0",
+    "archive": {
+      "url": "https://github.com/mingw-w64/mingw-w64/archive/refs/tags/v14.0.0.tar.gz",
+      "sha256": "d71cc644cd5a37c337f2719f3e0c79d89e8d8d5fb9e2952a62d3fa23623dc137",
+      "root": "mingw-w64-14.0.0"
+    },
+    "license": [
+      "COPYING"
+    ]
+  },
+  "opengl_registry": {
+    "repository": "KhronosGroup/OpenGL-Registry",
+    "revision": "6af574a14089ccfee87efe230ebcdd8742859813",
+    "files": {
+      "api/GL/glcorearb.h": "65fae555a8b3b5709099837001e0c14228b3e45651e2d0fa2ad22649833921e1",
+      "api/GL/glext.h": "d7b6f15b1bb209e08bd6ada36983f8bb40429e66c24083aa2474d55205d97047",
+      "api/GL/glxext.h": "1bf92ab24793a640dd4f4072fddeb64da8730bde34fe42d2c7cf16a8bbe579a3",
+      "api/GL/wglext.h": "f6830dd670574c46dd58b119a21d857edc1dd161cba23e8644dffb6920999f68"
+    }
+  },
+  "egl_registry": {
+    "repository": "KhronosGroup/EGL-Registry",
+    "revision": "aa39a34729e6d20b0b982e279c351976a5c91075",
+    "files": {
+      "api/EGL/egl.h": "a7c24c828bf2e1a4dfe6511b4f4812b948a285eb54787074015896976d4da076",
+      "api/EGL/eglext.h": "210064270c19924a15452287a005d59a8af8b4414d22957c04b80649c1466d33",
+      "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441",
+      "api/KHR/khrplatform.h": "7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83"
+    }
+  },
+  "vulkan_headers": {
+    "repository": "KhronosGroup/Vulkan-Headers",
+    "revision": "v1.4.363",
+    "archive": {
+      "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/v1.4.363",
+      "sha256": "cbaf687d3c59b9666fe080e7f8396b6b4f4d344a768ee6b337c59852f4526b68",
+      "root": "Vulkan-Headers-1.4.363"
+    }
+  },
+  "curl": {
+    "repository": "curl/curl",
+    "revision": "curl-8_23_0",
+    "archive": {
+      "url": "https://codeload.github.com/curl/curl/tar.gz/curl-8_23_0",
+      "sha256": "d0605d5883124ef5ae64c6d2b307e1417c482b362583b57491fdf37d9a99a792",
+      "root": "curl-curl-8_23_0"
+    }
+  },
+  "nsight_aftermath": {
+    "repository": "NVIDIA Nsight Aftermath SDK",
+    "revision": "2026.3.0.26197 (Windows), 2026.3.1.26217 (Linux)",
+    "login_required": true,
+    "archives": {
+      "windows_x64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_x64/NVIDIA_Nsight_Aftermath_SDK_2026.3.0.26197-windows_x64.zip",
+        "sha256": "e38136a60110199559b7365d3ea4ec0cb5588dc2b0f593877d864e0299659a3f"
+      },
+      "windows_arm64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_arm64/nvidia_nsight_aftermath_sdk_2026.3.0.26197-windows_arm64.zip",
+        "sha256": "5fbaac04f653d397947fb4819c548c252724606a2718c540d0e68716872f9088"
+      },
+      "linux_x64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_x64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_x64.tgz",
+        "sha256": "07b86063c680b7a2ef9b1b29d04162a9b0d50c146bd16d4d5e5abf008ca9bb99"
+      },
+      "linux_arm64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_arm64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_arm64.tgz",
+        "sha256": "d3e60643cb2fc1e4c0dd5c207e138ce65967791bc33a2999b63c0f551183370c"
+      }
+    }
+  },
+  "debian_sysroot": {
+    "repository": "debian/bookworm",
+    "revision": "libc6-dev 2.36-9+deb12u14, linux-libc-dev 6.1.176-1",
+    "sysroots": {
+      "x64": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_amd64.deb",
+            "sha256": "0218fc2befcd784c1b0c6292c0a137ce89fad054efaa579ad083bee0f2c01aae"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_amd64.deb",
+            "sha256": "8bb258735b9dffbb111da778ebdd024750878e435ffd9dfcadcb6762ede6b4cf"
+          }
+        ]
+      },
+      "x86": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_i386.deb",
+            "sha256": "c02c0adacabf53b8f34364940c7c4fe5aedaf921765e915742cc31ffc7a9d1ad"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_i386.deb",
+            "sha256": "94b68e46c4df2da33b443c0f1f3ec74691e71ff54b053f0a6198d7b62d159c5e"
+          }
+        ]
+      },
+      "arm": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_armhf.deb",
+            "sha256": "ca9486dc7f2dfb25c61c0c93d561c01f8abdf9866bd4c157f0ccd518295bbbb7"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_armhf.deb",
+            "sha256": "5641c2f8c252bacc210abb9456deb4344357ccf32ca5821cb8ffe3a9a193a1fb"
+          }
+        ]
+      },
+      "arm64": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_arm64.deb",
+            "sha256": "8bc395bf2ee9939f1a6ae395f974cffdcf541d98f99adfe89ce7e4bef36d159e"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_arm64.deb",
+            "sha256": "eeca5ec13bed7206f8171fab9a48e84119dcc20cc79557f104628447a524ad10"
+          }
+        ]
+      },
+      "powerpc64": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_ppc64el.deb",
+            "sha256": "b3d02b91ed9548cd527c3e56d05e25ef8593a77342f5e8c4969f79e12d7146be"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_ppc64el.deb",
+            "sha256": "922e8933bd4a86ac0ecb3ee191a176ba7a312eca7778f294d66fbefc331a7f25"
+          }
+        ]
+      },
+      "s390x": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_s390x.deb",
+            "sha256": "6f128e522bcd58281fcdb1c57952549ef818ebf22375ca2608126c01b3313607"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_s390x.deb",
+            "sha256": "9c45d132e8c476ba50bfd5a34e17464ded3aa9b002fd873c1be1e3428a1c6bce"
+          }
+        ]
+      }
+    },
+    "usage": "The C library and kernel headers of a glibc system, one folder per CPU; the headers the Linux POSIX bindings are generated from",
+    "license": [
+      "usr/share/doc/libc6-dev/copyright",
+      "usr/share/doc/linux-libc-dev/copyright"
+    ]
+  },
+  "android_ndk": {
+    "repository": "https://developer.android.com/ndk/downloads",
+    "revision": "r27c",
+    "archive": {
+      "url": "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip",
+      "sha256": "59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc",
+      "root": "android-ndk-r27c"
+    },
+    "sysroot": "toolchains/llvm/prebuilt/linux-x86_64/sysroot",
+    "native_app_glue": "sources/android/native_app_glue",
+    "usage": "The Bionic and kernel headers of the NDK sysroot, with the native app glue; the headers the Android bindings are generated from. Only the sysroot's usr/include and the glue are read",
+    "license": [
+      "NOTICE",
+      "NOTICE.toolchain"
+    ]
+  },
+  "win32metadata": {
+    "repository": "microsoft/win32metadata",
+    "revision": "v71.0.45-preview",
+    "archive": {
+      "url": "https://github.com/microsoft/win32metadata/releases/download/v71.0.45-preview/Microsoft.Windows.SDK.Win32Metadata.71.0.45-preview.nupkg",
+      "sha256": "a41c366df498425d7e0eb0a49f26817f905fc920a81263775375da2dd099e0ca"
+    },
+    "winmd": "Windows.Win32.winmd",
+    "usage": "Which parameters of each Windows function the metadata marks optional; the Windows bindings default the trailing ones to null. The file is read, never bound"
+  }
+}
