@@ -19,8 +19,6 @@ Start with [compiler architecture](compiler/architecture.md). Real projects that
   feature regressions, real font-atlas/text rendering and texture color-space transitions,
   textures, depth/stencil and asynchronous readback evidence;
   [remaining deviations](status/window-render-deviations.md).
-- [Window/render clean-room incident](status/window-render-cleanroom-incident-2026-10-14.md):
-  reviewed metadata-only exposure, clearance and implementation resumption.
 
 - [FSEvents context adapter](native/fsevents-context.md): exact public order,
   private SDK marshalling, callback lifetime and native canary/event checks
@@ -28,15 +26,16 @@ Start with [compiler architecture](compiler/architecture.md). Real projects that
 - [Private rpmalloc SDK backend](native/rpmalloc-native-backend.md): complete
   native forwarding, checked alignment boundary and remaining public work
 - [Public rpmalloc adapter progress](native/rpmalloc-public-adapter.md): actual
-  lifecycle/allocation/statistics and callback/configuration/lifetime tests,
-  generated contextual layouts and remaining profile/heap work
+  raw/rewrite allocation, callback/config lifetimes, real statistics profiles
+  and remaining public implementation
+- [Canonical rpmalloc heap adapter design](native/rpmalloc-heap-adapter-design.md):
+  typed ownership, live field/graph marshalling and required safety work
 - [rpmalloc heap ABI evidence](native/rpmalloc-heap-abi.md): complete pinned
   native storage probes and required separation from canonical public records
 - [License](license.md): AGPL-3.0-or-later with a runtime library exception for compiled programs
 - [SDL native ABI and prefix safety](native/sdl-native-abi.md): exact public layouts, complete private C records, native pointers, field probes and canaries
 - [Portable MPEG](portable-mpeg.md): MPEG-1 streams/video/CRC-checked audio, independent fixtures and remaining gaps
-- [File watcher execution and ABI blocker](portable-file-watcher.md): real macOS event queues, sanitizer coverage and preserved FSEvents binding regression
-- [File watcher and ABI dependency](portable-file-watcher.md): real native events and preserved FSEvents binding regression
+- [File watcher and ABI dependency](portable-file-watcher.md): real native events, retryable close ownership and preserved FSEvents binding regression
 - [macOS bundles and plist helpers](portable-macos-bundler.md): native bundle/icon tools, validated XML and new formatting dependency
 - [Portable sound](portable-sound-player.md): canonical audio records, real sample arithmetic and shared mutable topology
 - [Executable containers](portable-executable-formats.md): bounded ar parsing, symbol indexes, ownership and native format inputs
@@ -209,6 +208,7 @@ The LLVM backend, C ABI and linking.
 - [Windows startup CI regressions and native verification](platform-io-startup-regressions.md)
 - [Interpreter/native Windows section queries and 0100a1f CI](platform-io-section-query-regression.md)
 - [e8c312d native crash/thread follow-up and SDK regressions](platform-io-e8c312d-follow-up.md)
+- [Windows Thread assertion side effects and configuration coverage](platform-io-windows-thread-assertions.md)
 - [Private ARM64 exception backend design and checks](platform-io-arm64-crash-plan.md)
 - [Native WGL investigation](native/window-render-wgl-investigation.md): filtered CI
   failure evidence, production diagnostics, actual driver probe and explicit real-driver CI deployment.
@@ -295,7 +295,7 @@ The WebAssembly compiler bundle and its releases. The hosted playground UI lives
 
 ## Tools and workflow
 
-- [Developer tooling](developer-tools.md): reflected C headers, libclang builds/callbacks/location helpers, debug bit sets and staged native MSF parsing; [test provenance and commands](developer-tools-testing.md), [progress](status/developer-tools-progress.md) and [deviations](status/developer-tools-deviations.md).
+- [Developer tooling](developer-tools.md): reflected C headers, native ABI probes, DWARF line/frame decoding and staged MSF parsing; [test provenance](developer-tools-testing.md), [native integration plan](developer-tools-native-integration.md), [remaining functions](status/developer-tools-remaining.md), [progress](status/developer-tools-progress.md) and [deviations](status/developer-tools-deviations.md).
 
 Scripts, CI and project policies.
 
@@ -363,3 +363,7 @@ Agreed designs that are not built yet.
 
 - Sound_Player [per-public-API inventory](status/audio-api-inventory.md) and
   [minimal dependency requests](status/audio-dependency-requests.md)
+
+- [Integration target/context lint plan](plans/2026-10-15-quality-contexts.md): actual-source coverage, incomplete contexts and remaining gates.
+
+- [Partial-edit probe boundary verification](tools/cleanroom-integration.md#partial-edit-probe-boundary-correction): original edit coverage and two reproduced directive cases.
