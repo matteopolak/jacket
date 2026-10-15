@@ -1,5 +1,7 @@
 # Developer documentation
 
+Current frozen native ARM64 measurement: [machine-readable current baseline](status/mac-current-baseline.json), with exact candidate path/ref/snapshot and separate coordinator gates.
+
 - [Required native library initialization](compiler/native-required-libraries.md):
   real constructor effects in interpreted/linked programs, precise load failures
   and compile-time/SandboxHost capability boundaries.
@@ -7,6 +9,12 @@
 - [Combined Mac integration commands and corpus boundaries](tools/cleanroom-integration.md):
   exact frozen workspace/catalogue counts, production helper checks, and permitted
   application staging with manifest provenance and exclusions before access.
+- [Basic shared print context and public arithmetic](features/basic-public-context.md):
+  one field across configurations, preserved builder layouts, supported free/hash and Vector2 APIs;
+  [measured results and remaining dependencies](status/basic-core-public.md).
+
+- [Rejected-overload lint defect](compiler/rejected-overload-lint-request.md):
+  independent reduction and compiler-owner request for the required Http client context.
 
 - [Mac Extensions dependency repairs](extensions/mac-dependency-repairs.md):
   Json ownership/numerics, Http time/atomics, and test-only dependency migrations;
@@ -61,6 +69,8 @@ operations, shared producer staging and the precise remaining archive contracts.
 
 - [Generator platform helpers](generator-platform.md): owned native-library/object
   APIs, reviewed cache/context/path contracts, official LLVM delegation and canonical model integration.
+  [Copy-contract revalidation](generator-platform.md#copy-contract-revalidation)
+  identifies the existing f6909c62 repair and fresh filesystem/native evidence.
 - [String-macro diagnostic reduction](generator-platform-macro-cause.md): original
   SDK/FFI evidence and the exact callback-model cause of the combined test failure.
 - [Module-root context ordering](compiler/module-root-context-ordering.md): the
@@ -69,12 +79,14 @@ operations, shared producer staging and the precise remaining archive contracts.
 Start with [compiler architecture](compiler/architecture.md). Real projects that compile are listed in [upstream corpus](tools/upstream-corpus.md#project-status).
 
 - [Features](features.md): what works, performance and what is missing
-- [Generator model helpers](generator-model.md): canonical model operations, ownership, verification and integration dependencies
+- [Generator model helpers](generator-model.md): canonical model operations, type parameters, aggregate defaults, ownership, verification and integration dependencies
 - [Generator configured-SDK path check](status/generator-sdk-path.md): native test repair for symlinked T7 build storage
 - [Private generator protocol](generator-session.md): the single active slot, ownership and nested callback restoration
 - [Module Context lint repair](status/generator-lint-context.md): independent reduction and general finalization fix
 - [Generator Mac integration repairs](status/generator-integration-repairs.md): real macro failure diagnostics and framework metadata hygiene
 - [Generator modifier helpers](generator-modifiers.md): all eight integrated public helpers, canonical shared context protocol, and measured public-import host/target verification
+- [Generator Mac integration repairs](status/generator-integration-repairs.md): real macro failure diagnostics, framework metadata hygiene and timestamp fixture storage
+- [Generator lint file identity reduction](status/generator-lint-path-alias.md): canonical path aliases in compile-time sandbox file overlays
 - [Window/render progress](status/window-render-progress.md): scoped native window,
   native input, Windows pointer tracking and keyboard layouts, Keymap, window lifecycle, original native-font
   feature regressions, real font-atlas/text rendering and texture color-space transitions,
@@ -119,6 +131,7 @@ Start with [compiler architecture](compiler/architecture.md). Real projects that
 - [macOS bundles and plist helpers](portable-macos-bundler.md): native bundle/icon tools, validated XML and new formatting dependency
 - [Portable sound](portable-sound-player.md): canonical audio records, real sample arithmetic and shared mutable topology
 - [Executable objects and containers](portable-executable-formats.md): canonical ABI, bounded Mach-O/ELF/COFF/PE/universal/ar workflows, ownership, native checks and [exact remaining rows](implementation-scope.json)
+- [Executable lexer and TBD](executable-text-formats.md): real token workflows, owned Apple text-stub parsing, SDK tapi symbol equality and error/allocation regressions
 - [Portable SIMD](portable-simd.md): reviewed scalar kernels, byte gathers/scatters and complete reductions
 - [Portable Meow](portable-meow.md): canonical register macros, real calico hashing and native C vector provenance
   ([isolated implementation checkpoint](status/debug-info-impl.md))
