@@ -1165,11 +1165,15 @@ impl Compiler {
 
     /// Lower one procedure body to IR.
     pub fn lower_body(&mut self, id: ProcId) -> Result<()> {
+        self.export.expression_types.remove(&id);
         self.procs[id.0 as usize].body_state = BodyState::Lowering;
         let outermost = (self.lowering_depth == 0).then(|| self.perf.start_lowering());
         self.lowering_depth += 1;
         let result = self.lower_body_inner(id);
         self.lowering_depth -= 1;
+        if result.is_err() {
+            self.export.expression_types.remove(&id);
+        }
         if let Some(mark) = outermost {
             self.perf.finish_lowering(mark);
         }
@@ -1211,7 +1215,7 @@ impl Compiler {
         };
         if func_id.is_some() && self.options.null_pointer_check && !header.flags.no_abc {
             f.b.func.null_checks = true;
-            self.note_check_handler(span);
+            self.note_check_handler(span)?;
         }
         if let Some(name) = &self.proc(id).export {
             f.b.func.linkage = ir::Linkage::Export(name.clone());
@@ -1401,7 +1405,7 @@ impl Compiler {
             return Ok(());
         }
         // Missing return: trap at runtime (Jai reports this only for reachable ends).
-        self.emit_trap(f, ir::TRAP_MISSING_RETURN, span);
+        self.emit_trap(f, ir::TRAP_MISSING_RETURN, span)?;
         f.b.terminate(ir::Term::Unreachable);
         Ok(())
     }

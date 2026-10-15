@@ -43,6 +43,25 @@ impl Compiler {
         {
             result = Ok(op);
         }
+        if !f.type_only
+            && !self.sketching()
+            && let Some(procedure) = f.proc
+            && let Ok(op) = &result
+            && op.ty() != TypeId::COMPILE_TIME
+        {
+            let ty = op.ty();
+            self.export
+                .expression_types
+                .entry(procedure)
+                .or_default()
+                .entry(expr.span)
+                .and_modify(|known| {
+                    if *known != Some(ty) {
+                        *known = None;
+                    }
+                })
+                .or_insert(Some(ty));
+        }
         if self.ide.is_some()
             && let Ok(op) = &result
         {
@@ -600,6 +619,15 @@ impl Compiler {
         name: Sym,
         span: Span,
     ) -> Result<Operand> {
+        if f.type_only
+            && let Some(ty) = self.struct_field_type(scope, name, span)?
+        {
+            let addr = f.b.iconst(Ty::Ptr, 0);
+            return Ok(Operand::Place {
+                ty,
+                addr,
+            });
+        }
         match self.lookup_full(scope, name)? {
             Found::Using(entry, member) => {
                 let place = match &entry {
@@ -625,7 +653,7 @@ impl Compiler {
             Found::Entities(ids) => {
                 if ids.is_empty() {
                     if f.type_only
-                        && let Some(ty) = self.struct_field_type(scope, name)
+                        && let Some(ty) = self.struct_field_type(scope, name, span)?
                     {
                         // Only the type is wanted, so the address is never used.
                         let addr = f.b.iconst(Ty::Ptr, 0);
@@ -654,18 +682,35 @@ impl Compiler {
         }
     }
 
-    /// The type of field `name` of a struct whose body encloses `scope`, if already laid out.
-    fn struct_field_type(&self, scope: ScopeId, name: Sym) -> Option<TypeId> {
+    /// Resolve a lexical field type without requesting the containing struct's offsets.
+    pub(super) fn struct_field_type(
+        &mut self,
+        scope: ScopeId,
+        name: Sym,
+        use_span: Span,
+    ) -> Result<Option<TypeId>> {
         let mut s = Some(scope);
         while let Some(sid) = s {
-            if let Some(fields) = self.field_types.get(&sid)
-                && let Some(&(_, ty)) = fields.iter().find(|(n, _)| *n == name)
+            if self.scope(sid).names.contains_key(&name) {
+                return Ok(None);
+            }
+            if let Some(decl) = self
+                .field_declarations
+                .get(&sid)
+                .and_then(|fields| fields.get(&name))
+                .cloned()
             {
-                return Some(ty);
+                let ty = self.resolve_field_decl_type(sid, &decl)?;
+                let declared = decl.names.iter().find(|n| n.name == name).unwrap().span;
+                self.ide_note_named_field(use_span, name, declared, ty);
+                return Ok(Some(ty));
+            }
+            if let Some(ty) = self.declared_promoted_field_type(sid, name, use_span)? {
+                return Ok(Some(ty));
             }
             s = self.scope(sid).parent;
         }
-        None
+        Ok(None)
     }
 
     pub fn entities_operand(
@@ -1773,7 +1818,7 @@ impl Compiler {
         }
         if matches!(op, BinOp::Div | BinOp::Rem) && !t.is_float() && !f.type_only {
             // Native code reports a division by zero through Runtime_Support.
-            self.note_check_handler(span);
+            self.note_check_handler(span)?;
         }
         let ir_op = arith_op(op, t.is_float(), signed).ok_or_else(|| {
             Box::new(Diagnostic::error(
@@ -1913,39 +1958,87 @@ impl Compiler {
         Ok(())
     }
 
-    /// Runtime_Support's `runtime_support_check_failed`, which native code calls to report a
-    /// failed check (`ir::Program::check_failed`). Resolved once, when the first check is
-    /// emitted; without it native code traps without a message.
-    pub(crate) fn note_check_handler(&mut self, span: Span) {
+    /// Resolve the compiler-private native error reporter from the runtime's own
+    /// file scopes. This transport hook is not a public library export.
+    pub(crate) fn note_check_handler(&mut self, span: Span) -> Result<()> {
         if self.check_handler_resolved {
-            return;
+            return Ok(());
         }
         self.check_handler_resolved = true;
-        let Some(runtime) = self.runtime_support else {
-            return;
-        };
-        let Ok(found) =
-            self.module_declarations(runtime, Sym::intern("runtime_support_check_failed"))
-        else {
-            return;
-        };
-        let Some(&entity) = found.first() else {
-            return;
-        };
-        if let Ok(Resolved::Proc(proc)) = self.resolve_entity(entity)
-            && let Ok(super::procs::ProcTarget::Func(func)) = self.proc_func(proc, span)
-        {
+        let result = (|| {
+            let Some(runtime) = self.runtime_support else {
+                return Ok(());
+            };
+            let name = Sym::intern("__jaic_check_failed");
+            let mut found = Vec::new();
+            for file in &self.files {
+                if file.module == runtime
+                    && let Some(ids) = self.scope(file.scope).names.get(&name)
+                {
+                    found.extend(ids.iter().copied());
+                }
+            }
+            let entity = match found.as_slice() {
+                [entity] => *entity,
+                // Custom/minimal runtimes implement only the public contract.
+                // Their checks retain the backend's explicit trap fallback.
+                [] => return Ok(()),
+                _ => {
+                    return err(
+                        span,
+                        "runtime defines multiple private native check reporters",
+                    );
+                }
+            };
+            self.ide_note_use(entity);
+            let Resolved::Proc(proc) = self.resolve_entity(entity)? else {
+                return err(span, "private native check reporter must be a procedure");
+            };
+            let signature = self.signature(proc, span)?;
+            let expected = [
+                TypeId::S64,
+                TypeId::S64,
+                TypeId::S64,
+                TypeId::BOOL,
+                TypeId::S64,
+            ];
+            if signature.has_context
+                || signature.c_call
+                || signature.c_varargs
+                || !signature.returns.is_empty()
+                || signature.params.len() != 6
+                || signature.params.iter().any(|p| p.variadic || p.discard)
+                || signature.params[..5]
+                    .iter()
+                    .zip(expected)
+                    .any(|(p, ty)| p.ty != ty)
+                || !matches!(self.types.kind(signature.params[5].ty), TypeKind::Pointer(ty) if *ty == TypeId::U8)
+            {
+                return err(
+                    span,
+                    "private native check reporter must take (s64, s64, s64, bool, s64, *u8), return nothing, and have no context",
+                );
+            }
+            let super::procs::ProcTarget::Func(func) = self.proc_func(proc, span)? else {
+                return err(span, "private native check reporter must be defined in Jai");
+            };
             self.program.check_failed = Some(func);
+            Ok(())
+        })();
+        if result.is_err() {
+            self.check_handler_resolved = false;
         }
+        result
     }
 
     /// Stop the program at a failed check that has no details (`ir::Intrinsic::Trap` with an
     /// `ir::TRAP_*` reason). Every trap with a reason goes through here or `emit_check_failed`,
     /// so native code always has the reporting procedure.
-    pub(crate) fn emit_trap(&mut self, f: &mut FnCtx, reason: u64, span: Span) {
-        self.note_check_handler(span);
+    pub(crate) fn emit_trap(&mut self, f: &mut FnCtx, reason: u64, span: Span) -> Result<()> {
+        self.note_check_handler(span)?;
         let reason = f.b.iconst(Ty::I64, reason);
         f.b.intrinsic(ir::Intrinsic::Trap, vec![reason], &[]);
+        Ok(())
     }
 
     /// Report a failed check (`ir::Intrinsic::CheckFailed`): `reason` is an `ir::TRAP_*`, `a`
@@ -1958,12 +2051,13 @@ impl Compiler {
         b: ir::Val,
         fatal: bool,
         span: Span,
-    ) {
-        self.note_check_handler(span);
+    ) -> Result<()> {
+        self.note_check_handler(span)?;
         f.b.repeat_loc();
         let reason = f.b.iconst(Ty::I64, reason);
         let fatal = f.b.iconst(Ty::I8, u64::from(fatal));
         f.b.intrinsic(ir::Intrinsic::CheckFailed, vec![reason, a, b, fatal], &[]);
+        Ok(())
     }
 
     /// The type an untyped literal takes next to a typed operand: the operand's
@@ -2795,7 +2889,7 @@ impl Compiler {
         // Views, dynamic arrays and strings start with their count.
         let check = !f.no_abc && !f.type_only;
         if check {
-            self.note_check_handler(span);
+            self.note_check_handler(span)?;
         }
         let (elem, data) = match self.types.kind(self.types.repr(bty)).clone() {
             TypeKind::Array {
