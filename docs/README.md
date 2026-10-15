@@ -50,6 +50,11 @@ Current replacement integration: [commands and results](tools/cleanroom-integrat
 
 [macOS resolver candidate](portable-socket-resolver.md) records native C ABI
 evidence and the genuine forward-enum compiler gate, without a Jai success claim.
+[Deep_Copy timer operations](portable-deep-copy-timing.md) records the real
+disabled-assertion defect, explicit clock/error fix and Mac regression evidence.
+
+[macOS resolver and network database bindings](portable-socket-resolver.md) record
+active C/Jai ABI and native behavior evidence, with the remaining full-lint compiler gate.
 
 Android host [ADB operations](portable-adb.md) now include app lifecycle status,
 force-stop, installation queries and reviewed SDK discovery/cache/startup, with
@@ -354,6 +359,9 @@ The LLVM backend, C ABI and linking.
 - [APK file views and iteration](portable-apk.md): real ZIP32 inputs, ownership, local payload offsets and malformed-boundary regressions
 - [Project generator workflow](portable-project-generator.md): real target builds and deterministic Visual Studio artifacts; precise linter-host/resource gaps
 - [Memory visualizer protocol comparison](portable-memory-protocol.md): opaque pointer-pair equality, packet layouts and genuine compile-time/native regressions
+- [Portable owned implementation inventory](status/implementation-remaining.json): reviewed API denominator, conservative complete/partial/missing source counts, exact names, draft state and transfer estimates
+- [Runtime pending-output discard handoff](portable-runtime-output-discard.md): canonical private hook, exact binding patch and real byte-I/O tests
+- [Canonical signing model handoff](portable-signing-model-handoff.md): shared record/enum defaults, union storage and generator ownership boundary
 - [Android SDK ADB command subsystem](portable-adb.md): native host CLI protocol tests, canonical records and live configuration
 - [ASN.1 primitive parsing and byte cursors](portable-asn1.md): canonical tags, signed integers, full-width OIDs and unresolved value/printer contracts
 - [Exact missing owned public declarations](portable-missing-surface.md)
@@ -376,6 +384,16 @@ The LLVM backend, C ABI and linking.
 - [Bindings generator naming helpers](generator-names.md): eight reviewed helpers, integrated public imports, canonical options and native/source verification
 - [WAV parser design and validation](portable-wav.md)
 - [SMTP/MIME transport and loopback validation](portable-mail.md)
+- [Mail scramble numeric-alphabet review question](portable-mail-questions.md)
+- [Default allocator heaps, ownership and performance tradeoffs](portable-default-allocator.md)
+- [Real direct Android signing keys and crypto-tool dependency](portable-direct-signing-key.md)
+- [Java SDK JKS generation source and honest verification limits](portable-jks-generation.md)
+- [Canonical Android hexadecimal formatter aliases](portable-android-format-helpers.md)
+- [Relocated native crash-helper package lookup and override audit](portable-native-package-lookup.md)
+- [Remaining exact portable contract requests and owned scope](portable-remaining-contract-requests.md)
+- [Reviewed S128/Apollo arithmetic foundation handoff](portable-wide-arithmetic-handoff.md)
+- [Metaprogram plugin public-contract/compiler handoff](metaprogram-plugins-dependency-request.md)
+- [Real compile-time plugin parser/initializer and required compiler capability](portable-metaprogram-plugins.md)
 - [POSIX crash diagnostics and native startup verification](portable-crash-handler.md)
 - [Classic ZIP directory parsing and ownership](portable-zip-directory.md)
 - [Atomics and verified bootstrap aliases](portable-atomics.md)
@@ -437,7 +455,8 @@ The WebAssembly compiler bundle and its releases. The hosted playground UI lives
 
 ## Tools and workflow
 
-- [Iprof/Codex workflow progress](profiler-codex-workflows.md): real frame/history/report collection and Codex v2 plugin/reader/writer, verification and active gaps.
+- [Profiler/Codex reduced compiler requests](profiler-codex-compiler-handoff.md): passing9b3d4932 dependency replay, owned startup/zone-entry fixes, and actual native/interpreted instrumentation.
+- [Iprof/Codex workflow progress](profiler-codex-workflows.md): complete reviewed owned APIs, real frame/history/report and Codex v2 workflows, passing Mac verification and platform limits.
 - [Iprof/Codex owned implementation and per-API audit](profiler-codex.md): canonical records, helper lifetime, real profiling traversal, focused verification and exact remaining gaps.
 
 - [Developer tooling](developer-tools.md): reflected C headers, configured-SDK C/C++ bindings, measured manual profiler, typed Codex metrics, native ABI probes, DWARF/CodeView queries, staged DWARF byte decoding and canonical MSF readers/page bits; [test provenance](developer-tools-testing.md), [native integration plan](developer-tools-native-integration.md), [remaining functions](status/developer-tools-remaining.md), [progress](status/developer-tools-progress.md) and [deviations](status/developer-tools-deviations.md).
@@ -592,3 +611,35 @@ the earlier120-second timeout is retained. Full aggregate replay remains require
 - [Android binary manifests](android-manifest.md): valid AXML writer, UTF-8/UTF-16 reader, canonical APK parsing and system-zlib decompression.
 
 - [Basic LSP resolution verification](tools/lsp-basic-resolution-verification.md): reported Basic.temp and exit(1) checks on the merged server
+
+- [Shared stdlib worktree](tools/shared-stdlib-worktree.md): source ownership, shared commits and independent build/test outputs
+- [Shared portable verification](tools/shared-portable-verification.md): combined ASN.1, Socket, JKS and APK source checks and native baseline limits
+- [Generator model shared audit](status/generator-model-shared-audit.json), [tools shared audit](status/stdlib-tools-shared-audit.json), and [bindings shared audit](status/bindings-shared-audit.json): pre-adoption producer inventories; these are not combined passing results
+
+
+ASN1/Socket shared-tree verification now uses current production dependencies and
+a fresh source-built compiler, with separate worker outputs and no old overlays.
+[The scoped handoff](portable-asn1-socket-handoff.md) records 54 actual host
+executions, 34 supported-platform source/lint gates, and the blocked Android
+compiler gate. [The API inventory](status/asn1-socket-remaining.json) keeps six
+Android rows partial and other native platforms unverified.
+
+- [Retained portable shared audit](status/stdlib-shared-audit.json): per-API current audit distinct from 929 historical bookkeeping rows
+- [Current shared integration baseline](status/shared-integration-baseline.json): exact candidate, commands, measured counts and unresolved failures
+- [Shared IDE verification](tools/shared-ide-verification.md): strict scanner, independent definition regressions and separate actual-server protocol gate
+- [Shared generator checkpoint](tools/shared-generator-checkpoint.md): canonical lifecycle, dependent arrays, native macro evaluation and honest remaining emission domains
+- [Generator macro helpers](generator-macro-shared.md): seven reviewed public helpers and guarded native evidence
+- [C variadic header validation](compiler/c-variadic-header-validation.md): ordinary diagnostics replace invalid-header pack-lowering panic while valid native ABI calls remain checked
+
+
+[Essential operations inside optional assertions](optional-assert-side-effects.md)
+records a finite read-only handwritten stdlib audit, independent disabled-default
+text/keymap reproductions, precise owner routing, and explicit pure/diagnostic
+non-defect classifications. [Its scoped findings](status/optional-assert-side-effects.json)
+include exact file/line/source hashes and required platform limits.
+
+- [Stdlib completion backlog](tools/stdlib-completion-backlog.md): exact owner/API gaps, dependencies and acceptance evidence
+
+- [Shared rpmalloc verification](tools/shared-rpmalloc-verification.md): mandatory diagnostic domains, real SDK instrumentation and explicit remaining configurations.
+
+- [Shared MPEG macro verification](status/shared-mpeg-macros-verification.json): three reviewed public macros, real caller effects and enabled/disabled assertion-default controls; Walk_Table remains compiler-dependent.
