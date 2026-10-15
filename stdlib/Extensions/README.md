@@ -1,5 +1,7 @@
 # jaic extensions
 
+> [!NOTE]
+
 their path, so the import says the code is jaic-only:
 
 | Import | What it is for |

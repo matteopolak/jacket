@@ -1,5 +1,7 @@
 # `jai{c,lsp,fmt,lint}`
 
+> [!NOTE]
+
 [![Compiler checks](https://github.com/matteopolak/jai/actions/workflows/ci.yml/badge.svg)](https://github.com/matteopolak/jai/actions/workflows/ci.yml)
 
 An independent toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language:

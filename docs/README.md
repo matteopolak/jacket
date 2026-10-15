@@ -114,9 +114,12 @@ Start with [compiler architecture](compiler/architecture.md). Real projects that
 - [File watcher and ABI dependency](portable-file-watcher.md): real native events, retryable close ownership and preserved FSEvents binding regression
 - [macOS bundles and plist helpers](portable-macos-bundler.md): native bundle/icon tools, validated XML and new formatting dependency
 - [Portable sound](portable-sound-player.md): canonical audio records, real sample arithmetic and shared mutable topology
-- [Executable containers](portable-executable-formats.md): bounded ar parsing, symbol indexes, ownership and native format inputs
+- [Executable objects and containers](portable-executable-formats.md): canonical ABI, bounded Mach-O/ELF/COFF/PE/universal/ar workflows, ownership, native checks and [exact remaining rows](implementation-scope.json)
 - [Portable SIMD](portable-simd.md): reviewed scalar kernels, byte gathers/scatters and complete reductions
 - [Portable Meow](portable-meow.md): canonical register macros, real calico hashing and native C vector provenance
+  ([isolated implementation checkpoint](status/debug-info-impl.md))
+- [Debug public runtime](debug-public-runtime.md): final conditional APIs, assertion/dialog/attachment/minidump workflows and platform evidence limits
+  ([integration handoff](status/debug-integration-handoff.md), [combined local evidence](native/debug-public-evidence.json))
 
 ## Language
 
@@ -335,6 +338,15 @@ The LLVM backend, C ABI and linking.
 - [ASN.1 primitive parsing and byte cursors](portable-asn1.md): canonical tags, signed integers, full-width OIDs and unresolved value/printer contracts
 - [Exact missing owned public declarations](portable-missing-surface.md)
 - [Windows UTF-8 helpers](portable-windows-utf8.md): real Kernel32 conversion code, ABI checks and outstanding native execution
+- [Assigned implementation remainder](status/implementation-remaining.json): fresh exact owned names, committed/draft status, effort and verification gaps
+- [Canonical generator model dependency](generator-model.md): staged NEW producer records/helpers and explicit ownership policies
+- [Public generator value-emission workflow](../tools/check_developer_value_emission.py): typed integer/float/string/enum values, expressions and native default calls
+- [Public generator type-emission workflow](../tools/check_developer_type_emission.py): C++ declarators, generated Jai callbacks, borrowed type identity and diagnosed failures
+- [Shared generator context protocol](developer-tools-context-protocol.md): internal canonical-owner handoff, supplied options and lifetime requirements
+- [Check factory workflow](../tools/check_developer_check_plugin.py): persistent plugin storage and real configured compiler-message effects
+- [Check mangled-signature workflow](../tools/check_developer_check.py): official LLVM AST parsing, staged Mac effects and real pool statistics
+- [Debug signal/assertion lifecycle tests](../tools/check_developer_debug_lifecycle.py): actual handler restoration and native fatal callback evidence
+- [Customized C++ binding workflow](../tools/check_developer_cpp_custom.py): visitors, overloads, argument callbacks and native POD/reference effects
 - [Owned source format/lint runner](../tools/format_portable_stdlib.py): explicit scope and source-built jaifmt/jailint
 - [Bindings generator naming helpers](generator-names.md): eight reviewed helpers, integrated public imports, canonical options and native/source verification
 - [WAV parser design and validation](portable-wav.md)
@@ -536,3 +548,8 @@ Shared candidate7467b49d combines the new committed producer snapshots. All19
 CLI tests and original SDL WM now pass after general Mac foreign-call affinity
 repair. Json's unchanged interpreter numbers suite completes in149.449 seconds;
 the earlier120-second timeout is retained. Full aggregate replay remains required.
+- [Android project generation](android-project.md): canonical project models, escaped Gradle/manifest generation and explicit build dependencies.
+- [Android host orchestration](android-orchestration.md): SDK/NDK discovery, launcher/device helpers, integrated verification and exact signing-dependent drafts.
+- [Android APK build orchestration](android-build.md): Gradle and SDK command orchestration, ZIP packaging, signing dependencies and verification limits.
+
+- [Android binary manifests](android-manifest.md): valid AXML writer, UTF-8/UTF-16 reader, canonical APK parsing and system-zlib decompression.

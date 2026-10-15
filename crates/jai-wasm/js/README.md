@@ -1,5 +1,7 @@
 # jaic browser compiler
 
+> [!NOTE]
+
 The jaic Jai compiler and interpreter, built for `wasm32-unknown-unknown`. The standard library is embedded in the module, so it needs no network or file access. A hosted playground built on it is at https://matteopolak.com/playground/jai.
 
 | File | Contents |
