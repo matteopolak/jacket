@@ -295,6 +295,8 @@ pub struct Module {
     /// Names of the second `#module_parameters` list: one value for the whole program,
     /// so an import that only sets these joins the existing instance.
     pub program_params: Vec<Sym>,
+    /// Header constraints wait for declaration registration and program bindings.
+    pub parameter_contracts: Vec<modules::ParameterContract>,
     /// Exported top-level `using global;`: the global's members are visible to importers.
     pub exported_usings: Vec<scope::UsingEntry>,
     /// Import entries (indexes into the module scope's `imports`) of exported
@@ -438,6 +440,7 @@ pub struct Compiler {
     /// `__runtime_info`, when the program references it.
     runtime_info: Option<ir::GlobalId>,
     runtime_storage_global: Option<ir::GlobalId>,
+    runtime_storage_dependencies: runtime_config::RuntimeStorageDependencies,
     /// Id of the workspace this compiler builds (1: the top-level program).
     pub workspace: i64,
     /// Sources added so far (labels of added strings).
@@ -706,6 +709,7 @@ impl Compiler {
             workspace: crate::build::TOP_LEVEL_WORKSPACE,
             runtime_info: None,
             runtime_storage_global: None,
+            runtime_storage_dependencies: Default::default(),
             added_sources: 0,
             lenient_failures: HashMap::default(),
             default_scopes: HashMap::default(),
