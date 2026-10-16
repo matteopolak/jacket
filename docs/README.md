@@ -868,3 +868,7 @@ Current ready [30901830 candidate](status/shared-candidate-30901830.json) combin
 
 - [Formatter fixture inputs](tools/formatter-fixture-inputs.md): strict source metadata handling and required CI readonly acceptance.
 
+
+- [Interpreter pthread names](compiler/interpreter-pthread-names.md): checked scheduler identity translation and explicit unsupported execution modes.
+
+- [Required WASM tour providers](compiler/wasm-tour-providers.md): real private canvas/filesystem protocols and unchanged required tour assertions.
