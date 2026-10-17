@@ -995,3 +995,7 @@ Current ready [30901830 candidate](status/shared-candidate-30901830.json) combin
 
 ## Integrated implementation controls
 
+
+## Integrated implementation controls
+
+- [Architectural XGETBV](compiler/xgetbv.md): real index/result lowering, guarded interpreter dispatch, ISA-derived controls and outstanding Intel execution proof.
