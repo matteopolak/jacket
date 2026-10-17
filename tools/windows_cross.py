@@ -45,8 +45,10 @@ WINDOWS_PROGRAMS = [
 # calls to the build host. They remain required in native Windows build jobs.
 WINDOWS_BUILD_HOST_CASES = frozenset(
     {
+        "Basic/tests/corpus-api/file-compile-time-qualified",
         "Program_Print/tests/plugin-file-output",
         "compiler/rules-compile-time-execution",
+        "Minimal_Metaprogram/tests/minimal-build",
     }
 )
 
@@ -64,8 +66,41 @@ WINDOWS_HOST_LIBRARY_CASES = frozenset(
         "Bindings_Generator/tests/generator-macro-shared-state",
         "Bindings_Generator/tests/generator-run-macro-print",
         "Bindings_Generator/tests/generator-run-toplevel",
+        "Android/Toolchain/tests/device",
+        "Android/Toolchain/tests/manifest",
+        "Extensions/SDL3/tests/callbacks",
+        "Extensions/SDL3/tests/entry",
+        "Extensions/SDL3/tests/headless",
+        "Extensions/WebGPU/tests/headless",
+        "Extensions/WebGPU/tests/window",
+        "Runtime_Support_Crash_Handler/tests/windows-native-sections",
+        "Runtime_Support_Crash_Handler/tests/windows-records",
+        "Sound_Player/tests/assertion-independent",
+        "Sound_Player/tests/compressed-stream",
+        "Sound_Player/tests/concurrent-factories",
+        "Sound_Player/tests/concurrent-render-stop",
+        "Sound_Player/tests/controlled-output",
+        "Sound_Player/tests/decode-queue",
+        "Sound_Player/tests/device-lifecycle",
+        "Sound_Player/tests/entity-lifecycle",
+        "Sound_Player/tests/entity-phase",
+        "Sound_Player/tests/failed-init",
+        "Sound_Player/tests/queue-retirement",
+        "Sound_Player/tests/region-lifetime",
+        "Sound_Player/tests/signatures",
+        "Sound_Player/tests/streams",
+        "Sound_Player/tests/verbose-config",
+        "Unmapping_Allocator/tests/unmapping-protection-retention",
     }
 )
+
+
+def expects_rejection(case):
+    """A compile-time rejection (`-check`, or an error met while interpreting). A `fault` case
+    builds and ends with a checked runtime failure, so it is an executable like the others."""
+    return case.get("mode") == "check-fail" or (
+        "error_contains" in case and case.get("mode") != "fault"
+    )
 
 
 def fixture_stale_contract_reason(case):
@@ -141,13 +176,13 @@ def cases(stdlib, platform=None):
         return
     # Expected compile-time failures are validated separately; they are not executables.
     for case in stdlib_runtime.validated_entries():
-        if case.get("mode") == "check-fail" or "error_contains" in case:
+        if expects_rejection(case):
             continue
         if case["path"] not in listed:
             yield (
                 "stdlib-" + case["id"].replace("/", "-"),
                 case["path"],
-                case.get("exit_code", 0),
+                case["error_contains"] if case.get("mode") == "fault" else case.get("exit_code", 0),
                 case.get("stdout"),
                 True,
             )
@@ -472,7 +507,7 @@ def build(args):
         catalogue = stdlib_runtime.validated_entries()
         target = [] if args.host else ["-os", "windows", "-cpu", args.cpu]
         for case in catalogue:
-            if case.get("mode") != "check-fail" and "error_contains" not in case:
+            if not expects_rejection(case):
                 continue
             reason = fixture_unavailable_reason(case, platform, build_host)
             if reason:
@@ -503,7 +538,7 @@ def build(args):
             )
             valid = stdlib_runtime.contract_result(case, code, stdout, stderr)
             output = stdout + stderr
-            if case.get("positive_baseline"):
+            if case.get("positive_baseline_id"):
                 baseline = next(
                     c
                     for c in catalogue
@@ -638,7 +673,7 @@ def build(args):
             case = metadata[source]
             expected[case_id]["contract"] = {
                 key: case[key]
-                for key in ("stdout", "stderr", "error_contains", "exit_code")
+                for key in ("mode", "stdout", "stderr", "error_contains", "exit_code")
                 if key in case
             }
             expected[case_id]["fixture"] = {
@@ -766,7 +801,7 @@ def run(args):
         stderr = result.stderr.decode("utf-8", "replace").replace("\r\n", "\n")
         stdout_ok = want["stdout"] is None or stdout == want["stdout"]
         contract_ok = "contract" not in want or stdlib_runtime.contract_result(
-            want["contract"], result.returncode, stdout, stderr
+            want["contract"], result.returncode, stdout, stderr, native=True
         )
         if "error" in want:
             # A runtime error: any failing status, with the check's message on stderr.

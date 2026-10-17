@@ -1,32 +1,26 @@
 [
   {
-    "name": "bridge",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native-only stdlib test: not part of the browser engine's catalogue"
-    ]
-  },
-  {
     "name": "headless",
     "unsupported_modes": [
+      "interp",
+      "native",
       "wasm-interp",
       "wasm-native"
     ],
     "required_capabilities": [
-      "native-only stdlib test: not part of the browser engine's catalogue"
+      "wgpu-native, run by tools/test_webgpu_native.py"
     ]
   },
   {
     "name": "window",
     "unsupported_modes": [
+      "interp",
+      "native",
       "wasm-interp",
       "wasm-native"
     ],
     "required_capabilities": [
-      "native-only stdlib test: not part of the browser engine's catalogue"
+      "wgpu-native and a window, run by tools/test_webgpu_native.py"
     ]
   }
 ]
