@@ -8,8 +8,10 @@ packages=(
   libasound2-dev
   libc++-dev
   libc++abi-dev
+  libcurl4-openssl-dev
   libdecor-0-dev
   libdrm-dev
+  libevdev-dev
   libegl-dev
   libfontconfig1-dev
   libffi-dev
