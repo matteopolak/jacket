@@ -1,6 +1,7 @@
 # jaic extensions
 
 > [!NOTE]
+> This project is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project.
 
 their path, so the import says the code is jaic-only:
 
