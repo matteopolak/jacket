@@ -1,5 +1,5 @@
 // Byte_Search: fast searches for bytes and substrings, with vector instructions. A jaic
-// between jaic releases. See docs/stdlib/byte-search.md.
+// between jaic releases. See docs/extensions/byte-search.md.
 //
 //     Byte_Search :: #import "Extensions/Byte_Search";
 //

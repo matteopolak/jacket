@@ -1,5 +1,5 @@
 // Tls: TLS 1.2 and 1.3 over Io readers and writers, on a vendored mbedTLS (tools/native-libs.json).
-// between jaic releases. See docs/stdlib/tls.md.
+// between jaic releases. See docs/extensions/tls.md.
 //
 //     Tls :: #import "Extensions/Tls";
 //

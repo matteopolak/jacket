@@ -1,5 +1,5 @@
 // Http: HTTP/1.0 and HTTP/1.1 message codecs with no IO of their own. A jaic extension, not
-// releases. See docs/stdlib/http-codec.md.
+// releases. See docs/extensions/http-codec.md.
 //
 //     #import "Extensions/Http";
 //

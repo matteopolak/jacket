@@ -1,4 +1,4 @@
-// no such module, and it may change between jaic releases. See docs/stdlib/simd.md.
+// no such module, and it may change between jaic releases. See docs/extensions/simd.md.
 //
 //     SIMD :: #import "Extensions/SIMD";
 //     using SIMD;

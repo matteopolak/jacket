@@ -1,4 +1,4 @@
-// have no such module, and it may change between jaic releases. See docs/stdlib/io-fibers.md.
+// have no such module, and it may change between jaic releases. See docs/extensions/io-fibers.md.
 //
 //     Io :: #import "Extensions/Io";
 //

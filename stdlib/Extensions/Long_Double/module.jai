@@ -1,5 +1,5 @@
 // compilers have no such module, and it may change between jaic releases.
-// See docs/stdlib/extensions.md.
+// See docs/extensions/extensions.md.
 
 // The C compiler's `long double` on the target. Where C makes it the same as `double`
 // (Apple arm64, Windows with MSVC) this is float64 itself. Elsewhere it is a 16-byte float in
