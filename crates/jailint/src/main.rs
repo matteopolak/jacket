@@ -231,7 +231,7 @@ fn run() -> Result<ExitCode, String> {
     let config_path = match &args.config {
         Some(p) => Some(p.clone()),
         None => {
-            let first = args.paths[0].canonicalize().unwrap_or(cwd.clone());
+            let first = jaic::canonicalize(&args.paths[0]).unwrap_or(cwd.clone());
             let start = if first.is_dir() {
                 first
             } else {
@@ -267,11 +267,11 @@ fn run() -> Result<ExitCode, String> {
             return Err(format!("unknown rule `{rule}`\nhelp: {help}"));
         }
     }
-    let stdlib = jaic::stdlib_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"));
+    let stdlib = jaic::default_stdlib_dir();
     if let Some(message) = jaic::missing_stdlib(&stdlib) {
         return Err(message);
     }
-    let stdlib = stdlib.canonicalize().unwrap_or(stdlib);
+    let stdlib = jaic::canonicalize(&stdlib).unwrap_or(stdlib);
     let mut compiler_options = jaic::sema::Options::host();
     args.target.apply(&mut compiler_options)?;
     let options = jailint::driver::Options {
@@ -309,10 +309,14 @@ fn run() -> Result<ExitCode, String> {
     // One write per report instead of one per line: a file with thousands of findings spent
     // most of its time in the line-buffered stdout's system calls.
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    let mut indexes: std::collections::HashMap<&str, jaic::source::LineIndex> = Default::default();
     for lint in &outcome.lints {
         let Some(text) = outcome.texts.get(&lint.path) else {
             continue;
         };
+        let lines = indexes
+            .entry(lint.path.as_str())
+            .or_insert_with(|| jaic::source::LineIndex::new(text));
         let default = RULES
             .iter()
             .find(|r| r.name == lint.rule)
@@ -320,7 +324,7 @@ fn run() -> Result<ExitCode, String> {
         let _ = writeln!(
             out,
             "{}",
-            render(lint, text, &shown(&lint.path), default, &style)
+            render(lint, text, lines, &shown(&lint.path), default, &style)
         );
         match lint.level {
             Level::Deny => errors += 1,
