@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Narrow display-free native clock failure proof; no shared compiler rebuild."""
 
-import hashlib
+import sys as _sys
+from pathlib import Path as _Path
+
+# tools/, for folder-qualified imports
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+
 import json
 import os
 from pathlib import Path
 import platform
 import subprocess
 import tempfile
-
-ROOT = Path(__file__).resolve().parents[2]
+from toolkit.hashing import sha256_file
+from toolkit.repo import ROOT
 
 
 def main():
@@ -22,7 +27,7 @@ def main():
 
     def hashes():
         return {
-            name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+            name: sha256_file((ROOT / name))
             for name in sorted(names)
         }
 
