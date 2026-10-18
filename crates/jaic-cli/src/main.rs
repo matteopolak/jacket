@@ -221,6 +221,30 @@ impl Plugin {
     }
 }
 
+impl Cli {
+    /// The metaprogram `+Plugin` stands for, compiling `path`.
+    fn plugin_metaprogram(&self, path: &Path, wasi: bool) -> String {
+        let plugins: Vec<jaic::build::PluginImport> = self
+            .plugins
+            .iter()
+            .map(|p| jaic::build::PluginImport {
+                module: p.module.clone(),
+                import_parameters: p.import_parameters(),
+                options: p.options.clone(),
+            })
+            .collect();
+        let added: Vec<String> = self.added.iter().map(Added::source).collect();
+        jaic::build::plugin_metaprogram(&jaic::build::PluginProgram {
+            plugins: &plugins,
+            main_file: path,
+            exe: self.exe.as_deref(),
+            output_path: self.output_path.as_deref(),
+            added_sources: &added,
+            wasi,
+        })
+    }
+}
+
 /// Parsed command line.
 #[derive(Default)]
 struct Cli {
@@ -1357,14 +1381,6 @@ fn install_panic_hook() {
     }));
 }
 
-/// Whether a reported line is a warning or an informational note, which `-quiet` leaves out.
-fn is_chatter(text: &str) -> bool {
-    let first = text.lines().next().unwrap_or_default();
-    ["warning: ", "info: "]
-        .iter()
-        .any(|kind| first.starts_with(kind) || first.contains(&format!(": {kind}")))
-}
-
 /// Whether `exe` names a place (`build/app`, `/tmp/app`), not just a file name.
 fn has_directory(exe: &str) -> bool {
     Path::new(exe).components().count() > 1 || Path::new(exe).is_absolute()
@@ -1397,85 +1413,15 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         print_cli_error(error);
         return ExitCode::from(1);
     }
-    let path = jaic::canonicalize(&cli.file).unwrap_or_else(|_| PathBuf::from(&cli.file));
-    // Like `jai`, run from the main file's directory (so the program's meaning does not
-    // depend on where the compiler was started); paths given on the command line stay
-    // relative to the original directory.
-    let absolute = |p: &PathBuf| std::path::absolute(p).unwrap_or_else(|_| p.clone());
-    cli.imports = cli.imports.iter().map(absolute).collect();
-    cli.output_path = cli.output_path.as_ref().map(absolute);
-    // `-exe` with a directory is taken from where jaic was started, like the paths above, and
-    // splits into the output path and the executable's name; a bare name goes beside the main
-    // file (or into `-output_path`).
-    if let Some(exe) = cli.exe.clone()
-        && cli.output_path.is_none()
-        && has_directory(&exe)
-    {
-        let full = absolute(&PathBuf::from(&exe));
-        if let (Some(dir), Some(name)) = (full.parent(), full.file_name()) {
-            cli.output_path = Some(dir.to_path_buf());
-            cli.exe = Some(name.to_string_lossy().into_owned());
-        }
-    }
-    cli.emit_ir = cli.emit_ir.as_ref().map(absolute);
-    let main_dir = path.parent().map(PathBuf::from).unwrap_or_default();
-    let started_in = std::env::current_dir().unwrap_or_default();
-    jaic::set_display_base(started_in.clone());
-    if !main_dir.as_os_str().is_empty() && std::env::set_current_dir(&main_dir).is_err() {
-        eprintln!("error: cannot change directory to {}", main_dir.display());
-        return ExitCode::from(1);
-    }
-    let mut options = Options::host();
-    if cli.no_dce {
-        options.dead_code = DeadCode::None;
-    }
-    // Only native output has a use for variable and type descriptions.
-    options.debug_info = cli.mode == Mode::Build && !cli.no_debug_info;
-    if cli.no_backtrace_on_crash {
-        options.backtrace_on_crash = false;
-    }
-    if cli.flavor == Some(Flavor::Optimized) {
-        // What `set_optimization(*o, .OPTIMIZED)` does besides the LLVM levels, and no stack trace.
-        options.stack_trace = false;
-        options.array_bounds_check = false;
-        options.null_pointer_check = false;
-        options.arithmetic_overflow_check = 0;
-        options.cast_bounds_check = 0;
-    }
-    match cli.build_target() {
-        // The interpreter models wasm32 (the browser engine's target); LLVM output cannot.
-        Ok(Some(target)) if target.is_wasm() && target.memory32 && cli.mode == Mode::Build => {
-            eprintln!(
-                "error: jaic builds wasm64 (Memory64) only; Jai needs 8-byte pointers (use -target wasm64-unknown-wasi)"
-            );
-            return ExitCode::from(2);
-        }
-        Ok(Some(target)) => target.apply(&mut options),
-        // `-os`/`-cpu` for checking only.
-        Ok(None) => jaic::target::select_os_cpu(&mut options, cli.os, cli.cpu),
-        Err(message) => {
-            print_error(&message);
-            return ExitCode::from(2);
-        }
-    }
-    // The local `modules` folder is searched first, then `-import_dir`s, then the stdlib.
-    options.import_paths = vec![main_dir.join("modules")];
-    options.import_paths.extend(cli.imports.iter().cloned());
-    options.import_paths.push(stdlib.clone());
-    options.preload = Some(
-        jaic::find_preload(&NativeFs, &stdlib).unwrap_or_else(|| stdlib.join(jaic::PRELOAD_ENTRY)),
-    );
-    let fs: Rc<dyn FileSystem> = Rc::new(NativeFs);
-    // What workspaces created by metaprograms ask for is written by a build and `-interp` alike:
-    // `-interp` differs only in interpreting the top-level program instead of compiling it.
-    // `-check` only checks.
-    let writes_workspaces = match cli.mode {
-        Mode::Build => true,
-        Mode::Interp => !cli.no_workspace_output,
-        Mode::Check => false,
+    let (path, main_dir) = match enter_main_directory(&mut cli) {
+        Ok(located) => located,
+        Err(code) => return code,
     };
-    let backend: Option<Box<dyn OutputBackend>> =
-        writes_workspaces.then(|| Box::new(native_backend(&cli)) as Box<dyn OutputBackend>);
+    let options = match compiler_options(&cli, &stdlib, &main_dir) {
+        Ok(options) => options,
+        Err(code) => return code,
+    };
+    let fs: Rc<dyn FileSystem> = Rc::new(NativeFs);
     // `OS == .WASM` code is written for the interpreter's sandbox host (virtual clock and files,
     // cooperative threads), so compile-time code of a wasm target runs there whatever the
     // command. `jaic -interp -os wasm` runs the program there too, the way the browser does, with
@@ -1486,46 +1432,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         &cwd.to_string_lossy(),
     )));
     let sandbox = (options.os == TargetOs::Wasm).then(|| shared_sandbox.clone());
-    let workspace_sandbox = shared_sandbox.clone();
-    let quiet = cli.quiet;
-    let workspaces = Workspaces::new(BuildEnv {
-        fs: fs.clone(),
-        options: options.clone(),
-        backend,
-        unwritten_output_hint: (cli.mode == Mode::Check && !cli.quiet).then(|| {
-            jaic::build::UnwrittenOutputHint {
-                main_file: cli.file.clone(),
-            }
-        }),
-        command_line: cli.command_line.clone(),
-        make_host: Box::new(move |os| {
-            if os == TargetOs::Wasm {
-                Box::new(SharedHost(workspace_sandbox.clone()))
-            } else {
-                Box::new(NativeHost)
-            }
-        }),
-        report: Box::new(move |text| {
-            if !(quiet && is_chatter(text)) {
-                eprintln!("{text}");
-            }
-        }),
-        observer: None,
-    });
-    {
-        let mut registry = workspaces.borrow_mut();
-        registry.main_file = path.display().to_string();
-        // What the target program's `get_build_options` reports before a metaprogram changes it.
-        registry.main_overrides = MainOverrides {
-            exe: cli.exe.clone().unwrap_or_default(),
-            output_path: cli
-                .output_path
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_default(),
-            no_backtrace_on_crash: cli.no_backtrace_on_crash,
-        };
-    }
+    let workspaces = create_workspaces(&cli, &path, &options, &fs, &shared_sandbox);
     // `-check` and builds exit right after: tearing down the syntax trees and the program takes
     // about a tenth of a large check, and nothing observes it.
     let mut compiler = LeakOnExit::new(Compiler::new(options, fs), cli.mode != Mode::Interp, |c| {
@@ -1539,48 +1446,9 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     let wasi = cli.mode == Mode::Build
         && jaic::build::wants_wasi_runtime(cli.build_target().ok().flatten());
     if cli.verbose {
-        let what = match cli.mode {
-            Mode::Build => "building",
-            Mode::Check => "checking",
-            Mode::Interp => "interpreting",
-        };
-        eprintln!("jaic: {what} {}", shown(&path));
-        if !cli.plugins.is_empty() {
-            let names: Vec<&str> = cli.plugins.iter().map(|p| p.module.as_str()).collect();
-            eprintln!("jaic: plugins: {}", names.join(", "));
-        }
+        announce(&cli, &path);
     }
-    let added: Vec<ProgramSource> = cli
-        .added
-        .iter()
-        .map(|a| ProgramSource::String(a.source()))
-        .collect();
-    let compiled = if cli.plugins.is_empty() {
-        let mut sources = vec![ProgramSource::File(path.clone())];
-        sources.extend(added);
-        if wasi {
-            sources.push(ProgramSource::String(
-                jaic::build::WASI_RUNTIME_IMPORT.into(),
-            ));
-        }
-        timings::time("front end", || compiler.compile_sources(&sources))
-    } else {
-        let source = plugin_metaprogram(&cli, &path, wasi);
-        timings::time("front end", || {
-            compiler.compile_sources(&[ProgramSource::String(source)])
-        })
-    };
-    if cli.mode == Mode::Build {
-        // What compile-time code of a wasm target printed (it runs in the sandbox).
-        flush_sandbox(&shared_sandbox);
-    }
-    if !cli.quiet {
-        for warning in &compiler.warnings {
-            eprintln!("{}", compiler.render(warning));
-        }
-    }
-    if let Err(d) = compiled {
-        eprintln!("{}", compiler.render(&d));
+    if !compile_front_end(&mut compiler, &cli, &path, wasi, &shared_sandbox) {
         return ExitCode::from(1);
     }
     let finished = timings::time("workspaces", || {
@@ -1609,62 +1477,272 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     }
     match cli.mode {
         Mode::Check => ExitCode::SUCCESS,
-        Mode::Interp => {
-            // The program sees itself as the executable a build would write next to its
-            // main file (not `jaic`), so data found relative to the executable is found.
-            if sandbox.is_none() {
-                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-                let name = if cfg!(windows) {
-                    format!("{stem}.exe")
-                } else {
-                    stem.into_owned()
-                };
-                compiler.interp.run_executable = Some(main_dir.join(name).display().to_string());
-            }
-            // The sandbox's memory is virtual; host-allocated argv strings are not visible there.
-            let outcome = timings::time("run", || {
-                if sandbox.is_some() {
-                    compiler.run_program()
-                } else {
-                    compiler.run_program_with_args(&cli.program_args)
-                }
-            });
-            if let Some(host) = &sandbox {
-                use std::io::Write;
-                let host = host.borrow();
-                let _ = std::io::stdout().write_all(&host.stdout);
-                let _ = std::io::stderr().write_all(&host.stderr);
-            }
-            match outcome {
-                Ok(code) => ExitCode::from(code as u8),
-                Err(d) => {
-                    eprintln!("{}", compiler.render(&d));
-                    ExitCode::from(1)
-                }
-            }
+        Mode::Interp => interpret(&mut compiler, &cli, &path, &main_dir, sandbox.as_ref()),
+        Mode::Build => write_program(&mut compiler, &cli, &path, settings),
+    }
+}
+
+/// Resolve the main file and move into its directory. Like `jai`, the program runs from the
+/// main file's directory (so its meaning does not depend on where the compiler was started);
+/// paths given on the command line stay relative to the original directory, so they are made
+/// absolute first. Returns the main file and its directory.
+fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
+    let path = jaic::canonicalize(&cli.file).unwrap_or_else(|_| PathBuf::from(&cli.file));
+    let absolute = |p: &PathBuf| std::path::absolute(p).unwrap_or_else(|_| p.clone());
+    cli.imports = cli.imports.iter().map(absolute).collect();
+    cli.output_path = cli.output_path.as_ref().map(absolute);
+    // `-exe` with a directory is taken from where jaic was started, like the paths above, and
+    // splits into the output path and the executable's name; a bare name goes beside the main
+    // file (or into `-output_path`).
+    if let Some(exe) = cli.exe.clone()
+        && cli.output_path.is_none()
+        && has_directory(&exe)
+    {
+        let full = absolute(&PathBuf::from(&exe));
+        if let (Some(dir), Some(name)) = (full.parent(), full.file_name()) {
+            cli.output_path = Some(dir.to_path_buf());
+            cli.exe = Some(name.to_string_lossy().into_owned());
         }
-        // A metaprogram that turned its own output off has nothing to write.
-        Mode::Build if !settings.do_output || settings.output_type == OutputType::NoOutput => {
-            ExitCode::SUCCESS
+    }
+    cli.emit_ir = cli.emit_ir.as_ref().map(absolute);
+    let main_dir = path.parent().map(PathBuf::from).unwrap_or_default();
+    let started_in = std::env::current_dir().unwrap_or_default();
+    jaic::set_display_base(started_in);
+    if !main_dir.as_os_str().is_empty() && std::env::set_current_dir(&main_dir).is_err() {
+        eprintln!("error: cannot change directory to {}", main_dir.display());
+        return Err(ExitCode::from(1));
+    }
+    Ok((path, main_dir))
+}
+
+/// The compiler options the command line asks for: checks, target and where imports are found.
+fn compiler_options(cli: &Cli, stdlib: &Path, main_dir: &Path) -> Result<Options, ExitCode> {
+    let mut options = Options::host();
+    if cli.no_dce {
+        options.dead_code = DeadCode::None;
+    }
+    // Only native output has a use for variable and type descriptions.
+    options.debug_info = cli.mode == Mode::Build && !cli.no_debug_info;
+    if cli.no_backtrace_on_crash {
+        options.backtrace_on_crash = false;
+    }
+    if cli.flavor == Some(Flavor::Optimized) {
+        // What `set_optimization(*o, .OPTIMIZED)` does besides the LLVM levels, and no stack trace.
+        options.stack_trace = false;
+        options.array_bounds_check = false;
+        options.null_pointer_check = false;
+        options.arithmetic_overflow_check = 0;
+        options.cast_bounds_check = 0;
+    }
+    match cli.build_target() {
+        // The interpreter models wasm32 (the browser engine's target); LLVM output cannot.
+        Ok(Some(target)) if target.is_wasm() && target.memory32 && cli.mode == Mode::Build => {
+            eprintln!(
+                "error: jaic builds wasm64 (Memory64) only; Jai needs 8-byte pointers (use -target wasm64-unknown-wasi)"
+            );
+            return Err(ExitCode::from(2));
         }
-        Mode::Build
-            if settings.output_type == OutputType::Executable
-                && compiler.exported_func("main").is_none() =>
-        {
-            let file = shown(&path);
-            print_error(&format!(
-                "`{file}` has no `main` procedure, so there is no program to write\n\
-                 help: add `main :: () {{ ... }}` as the program's starting point, or use `jaic {file} -check` to only check the code"
+        Ok(Some(target)) => target.apply(&mut options),
+        // `-os`/`-cpu` for checking only.
+        Ok(None) => jaic::target::select_os_cpu(&mut options, cli.os, cli.cpu),
+        Err(message) => {
+            print_error(&message);
+            return Err(ExitCode::from(2));
+        }
+    }
+    // The local `modules` folder is searched first, then `-import_dir`s, then the stdlib.
+    options.import_paths = vec![main_dir.join("modules")];
+    options.import_paths.extend(cli.imports.iter().cloned());
+    options.import_paths.push(stdlib.to_path_buf());
+    options.preload = Some(
+        jaic::find_preload(&NativeFs, stdlib).unwrap_or_else(|| stdlib.join(jaic::PRELOAD_ENTRY)),
+    );
+    Ok(options)
+}
+
+/// The registry of workspaces a metaprogram creates, with the command line's choices recorded
+/// for the target program's `get_build_options`.
+fn create_workspaces(
+    cli: &Cli,
+    path: &Path,
+    options: &Options,
+    fs: &Rc<dyn FileSystem>,
+    shared_sandbox: &Rc<RefCell<SandboxHost>>,
+) -> jaic::build::SharedWorkspaces {
+    // What workspaces created by metaprograms ask for is written by a build and `-interp` alike:
+    // `-interp` differs only in interpreting the top-level program instead of compiling it.
+    // `-check` only checks.
+    let writes_workspaces = match cli.mode {
+        Mode::Build => true,
+        Mode::Interp => !cli.no_workspace_output,
+        Mode::Check => false,
+    };
+    let backend: Option<Box<dyn OutputBackend>> =
+        writes_workspaces.then(|| Box::new(native_backend(cli)) as Box<dyn OutputBackend>);
+    let workspace_sandbox = shared_sandbox.clone();
+    let quiet = cli.quiet;
+    let workspaces = Workspaces::new(BuildEnv {
+        fs: fs.clone(),
+        options: options.clone(),
+        backend,
+        unwritten_output_hint: (cli.mode == Mode::Check && !cli.quiet).then(|| {
+            jaic::build::UnwrittenOutputHint {
+                main_file: cli.file.clone(),
+            }
+        }),
+        command_line: cli.command_line.clone(),
+        make_host: Box::new(move |os| {
+            if os == TargetOs::Wasm {
+                Box::new(SharedHost(workspace_sandbox.clone()))
+            } else {
+                Box::new(NativeHost)
+            }
+        }),
+        report: Box::new(move |severity, text| {
+            if !(quiet && severity.is_chatter()) {
+                eprintln!("{text}");
+            }
+        }),
+        observer: None,
+    });
+    {
+        let mut registry = workspaces.borrow_mut();
+        registry.main_file = path.display().to_string();
+        // What the target program's `get_build_options` reports before a metaprogram changes it.
+        registry.main_overrides = MainOverrides {
+            exe: cli.exe.clone().unwrap_or_default(),
+            output_path: cli
+                .output_path
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+            no_backtrace_on_crash: cli.no_backtrace_on_crash,
+        };
+    }
+    workspaces
+}
+
+/// `-verbose`: what is about to be done.
+fn announce(cli: &Cli, path: &Path) {
+    let what = match cli.mode {
+        Mode::Build => "building",
+        Mode::Check => "checking",
+        Mode::Interp => "interpreting",
+    };
+    eprintln!("jaic: {what} {}", shown(path));
+    if !cli.plugins.is_empty() {
+        let names: Vec<&str> = cli.plugins.iter().map(|p| p.module.as_str()).collect();
+        eprintln!("jaic: plugins: {}", names.join(", "));
+    }
+}
+
+/// Parse and check the program (or the plugin metaprogram that compiles it), printing warnings
+/// and the error that stops it. Returns whether it compiled.
+fn compile_front_end(
+    compiler: &mut Compiler,
+    cli: &Cli,
+    path: &Path,
+    wasi: bool,
+    shared_sandbox: &Rc<RefCell<SandboxHost>>,
+) -> bool {
+    let compiled = if cli.plugins.is_empty() {
+        let mut sources = vec![ProgramSource::File(path.to_path_buf())];
+        sources.extend(cli.added.iter().map(|a| ProgramSource::String(a.source())));
+        if wasi {
+            sources.push(ProgramSource::String(
+                jaic::build::WASI_RUNTIME_IMPORT.into(),
             ));
-            ExitCode::from(NO_MAIN_STATUS)
         }
-        Mode::Build => match build(&mut compiler, &cli, &path, settings) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(message) => {
-                print_error(&message);
-                ExitCode::from(1)
-            }
-        },
+        timings::time("front end", || compiler.compile_sources(&sources))
+    } else {
+        let source = cli.plugin_metaprogram(path, wasi);
+        timings::time("front end", || {
+            compiler.compile_sources(&[ProgramSource::String(source)])
+        })
+    };
+    if cli.mode == Mode::Build {
+        // What compile-time code of a wasm target printed (it runs in the sandbox).
+        flush_sandbox(shared_sandbox);
+    }
+    if !cli.quiet {
+        for warning in &compiler.warnings {
+            eprintln!("{}", compiler.render(warning));
+        }
+    }
+    if let Err(d) = compiled {
+        eprintln!("{}", compiler.render(&d));
+        return false;
+    }
+    true
+}
+
+/// `-interp`: run the program in the interpreter and return its exit status.
+fn interpret(
+    compiler: &mut Compiler,
+    cli: &Cli,
+    path: &Path,
+    main_dir: &Path,
+    sandbox: Option<&Rc<RefCell<SandboxHost>>>,
+) -> ExitCode {
+    // The program sees itself as the executable a build would write next to its
+    // main file (not `jaic`), so data found relative to the executable is found.
+    if sandbox.is_none() {
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let name = if cfg!(windows) {
+            format!("{stem}.exe")
+        } else {
+            stem.into_owned()
+        };
+        compiler.interp.run_executable = Some(main_dir.join(name).display().to_string());
+    }
+    // The sandbox's memory is virtual; host-allocated argv strings are not visible there.
+    let outcome = timings::time("run", || {
+        if sandbox.is_some() {
+            compiler.run_program()
+        } else {
+            compiler.run_program_with_args(&cli.program_args)
+        }
+    });
+    if let Some(host) = sandbox {
+        use std::io::Write;
+        let host = host.borrow();
+        let _ = std::io::stdout().write_all(&host.stdout);
+        let _ = std::io::stderr().write_all(&host.stderr);
+    }
+    match outcome {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(d) => {
+            eprintln!("{}", compiler.render(&d));
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// A build: write the top-level program unless the metaprogram turned its output off.
+fn write_program(
+    compiler: &mut Compiler,
+    cli: &Cli,
+    path: &Path,
+    settings: BuildSettings,
+) -> ExitCode {
+    // A metaprogram that turned its own output off has nothing to write.
+    if !settings.do_output || settings.output_type == OutputType::NoOutput {
+        return ExitCode::SUCCESS;
+    }
+    if settings.output_type == OutputType::Executable && compiler.exported_func("main").is_none() {
+        let file = shown(path);
+        print_error(&format!(
+            "`{file}` has no `main` procedure, so there is no program to write\n\
+             help: add `main :: () {{ ... }}` as the program's starting point, or use `jaic {file} -check` to only check the code"
+        ));
+        return ExitCode::from(NO_MAIN_STATUS);
+    }
+    match build(compiler, cli, path, settings) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            print_error(&message);
+            ExitCode::from(1)
+        }
     }
 }
 
@@ -1718,97 +1796,6 @@ fn flush_sandbox(host: &Rc<RefCell<SandboxHost>>) {
     let mut host = host.borrow_mut();
     let _ = std::io::stdout().write_all(&std::mem::take(&mut host.stdout));
     let _ = std::io::stderr().write_all(&std::mem::take(&mut host.stderr));
-}
-
-/// The metaprogram `+Plugin` stands for: import each plugin module, then compile `path` in a
-/// workspace using the public Compiler lifecycle procedures.
-fn plugin_metaprogram(cli: &Cli, path: &Path, wasi: bool) -> String {
-    let quote = |s: &str| {
-        let escaped = s
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n")
-            .replace('\r', "\\r");
-        format!("\"{escaped}\"")
-    };
-    // `-exe` and `-output_path` name the executable; otherwise it is named after the file, next
-    // to it.
-    let lossy = |p: Option<&std::ffi::OsStr>| p.map(|n| n.to_string_lossy().into_owned());
-    let target = match (&cli.exe, &cli.output_path) {
-        (Some(exe), Some(dir)) => Some(dir.join(exe)),
-        (Some(exe), None) => Some(PathBuf::from(exe)),
-        (None, Some(dir)) => Some(dir.join(path.file_stem().unwrap_or_default())),
-        (None, None) => None,
-    };
-    let (name, dir) = match &target {
-        Some(out) => (
-            lossy(out.file_name()),
-            lossy(out.parent().map(|d| d.as_os_str())),
-        ),
-        None => (lossy(path.file_stem()), None),
-    };
-    let mut text = String::from("Compiler :: #import \"Compiler\";\n");
-    for (i, plugin) in cli.plugins.iter().enumerate() {
-        text += &format!(
-            "__plugin_{i} :: #import {}{};\n",
-            quote(&plugin.module),
-            plugin.import_parameters()
-        );
-    }
-    text += "#scope_file\n__jaic_plugin_failure :: (plugins: [] *Compiler.Metaprogram_Plugin, initialized: s64, w: Workspace, message: string) {\n    for p: plugins {\n        if it_index >= initialized break;\n        if p.shutdown p.shutdown(p);\n    }\n    Compiler.compiler_set_workspace_status(.FAILED, w);\n    Compiler.compiler_report(\"\", 0, 0, message);\n}\n";
-    text += &format!(
-        "#run,stallable {{\n    w := Compiler.compiler_create_workspace(\"Target Program\");\n    plugins: [{}] *Compiler.Metaprogram_Plugin;\n",
-        cli.plugins.len()
-    );
-    text += &format!(
-        "    build := Compiler.get_build_options();\n    metaprogram := build;\n    metaprogram.output_type = .NO_OUTPUT;\n    Compiler.set_build_options(metaprogram);\n    build.output_executable_name = {};\n    build.output_path = {};\n    Compiler.set_build_options(build, w);\n",
-        quote(&name.unwrap_or_default()),
-        quote(&dir.unwrap_or_default()),
-    );
-    for (i, plugin) in cli.plugins.iter().enumerate() {
-        text += &format!(
-            "    plugins[{i}] = __plugin_{i}.get_plugin();\n    if plugins[{i}] == null __jaic_plugin_failure(plugins, {i}, w, \"plugin get_plugin returned null\");\n    plugins[{i}].workspace = w;\n"
-        );
-        let options = plugin
-            .options
-            .iter()
-            .map(|s| quote(s))
-            .collect::<Vec<_>>()
-            .join(", ");
-        text += &format!(
-            "    options_{i}: [{}] string = .[{options}];\n",
-            plugin.options.len()
-        );
-        if !plugin.options.is_empty() {
-            text += &format!(
-                "    if !plugins[{i}].init __jaic_plugin_failure(plugins, {}, w, \"plugin has options but no init hook\");\n",
-                i + 1
-            );
-        }
-        text += &format!(
-            "    if plugins[{i}].init && !plugins[{i}].init(plugins[{i}], options_{i}) __jaic_plugin_failure(plugins, {}, w, \"plugin initialization failed\");\n",
-            i + 1
-        );
-    }
-    text += "    flags: Compiler.Intercept_Flags;\n    for p: plugins if p.before_intercept p.before_intercept(p, *flags);\n    Compiler.compiler_begin_intercept(w, flags);\n    for p: plugins if p.add_source p.add_source(p);\n";
-    text += &format!(
-        "    Compiler.add_build_file({}, w);\n",
-        quote(&path.to_string_lossy())
-    );
-    for added in &cli.added {
-        text += &format!(
-            "    Compiler.add_build_string({}, w);\n",
-            quote(&added.source())
-        );
-    }
-    if wasi {
-        text += &format!(
-            "    Compiler.add_build_string({}, w);\n",
-            quote(jaic::build::WASI_RUNTIME_IMPORT)
-        );
-    }
-    text += "    failed := false;\n    while true {\n        message := Compiler.compiler_wait_for_message();\n        if message == null Compiler.compiler_report(\"\", 0, 0, \"plugin workspace ended without COMPLETE\");\n        for p: plugins if p.message p.message(p, message);\n        if message.workspace == w && message.kind == .COMPLETE {\n            complete := cast(*Compiler.Message_Complete) message;\n            failed = complete.error_code != .NONE;\n            break;\n        }\n    }\n    Compiler.compiler_end_intercept(w);\n    for p: plugins if p.finish p.finish(p);\n    for p: plugins if p.shutdown p.shutdown(p);\n    if failed Compiler.compiler_set_workspace_status(.FAILED, w);\n}\n";
-    text
 }
 
 /// Write the top-level program. `-exe`, `-output_path` and the optimization options override
