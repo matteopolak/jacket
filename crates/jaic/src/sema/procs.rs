@@ -705,7 +705,7 @@ impl Compiler {
             TypeKind::Struct(s) => {
                 self.layout_struct(s, span)?;
                 let fields = self.types.struct_info(s).fields.clone();
-                for field in fields {
+                for field in fields.iter() {
                     self.flatten_fields(field.ty, base + field.offset, out, span)?;
                 }
             }
@@ -1562,7 +1562,7 @@ impl Compiler {
             return Ok(());
         }
         // Missing return: trap at runtime (Jai reports this only for reachable ends).
-        self.emit_trap(f, ir::TRAP_MISSING_RETURN, span)?;
+        self.emit_trap(f, ir::CheckReason::MissingReturn, span)?;
         f.b.terminate(ir::Term::Unreachable);
         Ok(())
     }

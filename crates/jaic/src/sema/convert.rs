@@ -200,7 +200,7 @@ impl Compiler {
             return None;
         }
         let fields = self.types.struct_info(s).fields.clone();
-        for field in fields {
+        for field in fields.iter() {
             if field.as_ {
                 if field.ty == to {
                     return Some(field.offset);
@@ -785,7 +785,14 @@ impl Compiler {
             };
             let code = ir::cast_check_code(u64::from(tbits / 8), tsigned, ssigned);
             let code = f.b.iconst(Ty::I64, code);
-            self.emit_check_failed(f, ir::TRAP_CAST_OVERFLOW, value, code, mode == 2, span)?;
+            self.emit_check_failed(
+                f,
+                ir::CheckReason::CastOverflow,
+                value,
+                code,
+                mode == 2,
+                span,
+            )?;
             f.b.jump(cont);
             f.b.switch_to(cont);
         }
