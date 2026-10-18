@@ -12,4 +12,4 @@ How the platform-specific parts of `Socket`, `rpmalloc` and the shared C-library
 - rpmalloc profiles: edit `SUPPORTED` in `tools/native_bindings/rpmalloc_profiles.py` and regenerate.
 - Modules cannot re-export names, so public module folders `#load` internal files into their own scope.
 
-`rpmalloc` options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...). Depends on `tools/generate_socket_abi.py` and `tools/native_bindings/*`.
+`rpmalloc` options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...). Depends on `tools/generators/generate_socket_abi.py` and `tools/native_bindings/*`.

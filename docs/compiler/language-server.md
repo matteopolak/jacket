@@ -89,7 +89,7 @@ Unknown keys make the file invalid (treated as empty, reported once with `window
 - **Lint rules** live in `crates/jailint`; the server picks them up unchanged.
 - **Typed results** live in `model.rs`; extend them and the wire mapping in `protocol.rs` together.
 
-Tests are in `crates/jai-language-server/tests/` (`semantic.rs`, `features.rs`, `auto_import.rs`, `links.rs`, `protocol.rs`, `resilience.rs`, plus refactor and hierarchy tests) and in `crates/jai-wasm/src/language_server.rs`. `node tools/check_scripting_wasm.mjs <jai_wasm.wasm>` runs the same against the real wasm module.
+Tests are in `crates/jai-language-server/tests/` (`semantic.rs`, `features.rs`, `auto_import.rs`, `links.rs`, `protocol.rs`, `resilience.rs`, plus refactor and hierarchy tests) and in `crates/jai-wasm/src/language_server.rs`. `node tools/browser/check_scripting_wasm.mjs <jai_wasm.wasm>` runs the same against the real wasm module.
 
 ## Configuration
 
@@ -97,7 +97,7 @@ Tests are in `crates/jai-language-server/tests/` (`semantic.rs`, `features.rs`, 
 cargo run -p jai-language-server --bin jailsp
 cargo test -p jai-language-server
 cargo build --release -p jai-wasm --target wasm32-unknown-unknown
-node tools/check_scripting_wasm.mjs target/wasm32-unknown-unknown/release/jai_wasm.wasm
+node tools/browser/check_scripting_wasm.mjs target/wasm32-unknown-unknown/release/jai_wasm.wasm
 ```
 
 - `JAIC_STDLIB` overrides the native stdlib directory.
@@ -105,7 +105,7 @@ node tools/check_scripting_wasm.mjs target/wasm32-unknown-unknown/release/jai_wa
 - `initializationOptions` / `workspace/didChangeConfiguration` (`jai` section): `completion.autoImport` (default `true`), `trusted` (default `true`; `false` runs no compile-time code, see [workspace trust](../tools/workspace-trust.md)). `jailsp --untrusted` starts untrusted; the `jai/setTrusted` notification switches at runtime.
 - Constants: `semantic.rs` (`BLOCK_BUDGET`, `CACHED`, `ALTERNATES`, `PARSES_KEPT`), `auto_import.rs` (`MAX_ITEMS`, `MIN_PREFIX`, `MAX_PROJECT_FILES`), `ide_meta.rs` (`MAX_EXPANSIONS`, `MAX_CALLS`, `MAX_VARIANTS`, `MAX_TEXT`), `features.rs` (`HINT_CHARS`).
 - `Limits` are safety caps (512 documents, 32 MiB per document, 64 MiB per message); `Limits::browser()` is smaller. A document over a cap is not opened and the client gets a `window/showMessage`.
-- Benchmark: `python3 tools/lsp_bench.py` ([benchmarks](../tools/benchmarks.md)).
+- Benchmark: `python3 tools/bench/main.py lsp` ([benchmarks](../tools/benchmarks.md)).
 
 ## Dependencies
 

@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""Build the third-party C libraries the stdlib binds (stb_image, ...) from pinned sources.
+
+Output: target/native-libs/<os>-<arch>/ (see tools/repo_output.py), which `jaic` searches for `#system_library` /
+`#library` names (see docs/tools/native-libs.md): lib<name>.a and lib<name>.<dylib|so> on macOS
+and Linux, <name>.lib and <name>.dll on Windows (built with Clang for the MSVC toolchain).
+`--platform windows-<cpu>-mingw` cross-builds lib<name>.a for `jaic -os windows` (MinGW-w64
+or llvm-mingw on the build host; the directory goes in JAIC_CROSS_LIBS).
+"""
+from __future__ import annotations
+
+import sys as _sys
+from pathlib import Path as _Path
+
+_TOOLS = _Path(__file__).resolve().parents[1]
+_sys.path[:0] = [str(d) for d in (_TOOLS, _TOOLS / "bindings",)]  # modules from other tools/ folders
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from fetch_url import fetch as fetch_pinned
+import zipfile
+from pathlib import Path
+
+from repo_output import host_platform, output_dir as repo_output_dir, shared_output_dir
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+MANIFEST = ROOT / 'tools' / 'native' / 'native-libs.json'
+
+# The Clang target of each Windows platform directory.
+WINDOWS_TRIPLES = {'windows-x64': 'x86_64-pc-windows-msvc', 'windows-arm64': 'aarch64-pc-windows-msvc'}
+# The tool prefix of each MinGW cross platform (`windows-<cpu>-mingw`, built on Linux or macOS).
+MINGW_PREFIXES = {'windows-x64-mingw': 'x86_64-w64-mingw32', 'windows-arm64-mingw': 'aarch64-w64-mingw32'}
+
+
+def output_dir(plat: str | None = None) -> Path:
+    return shared_output_dir('native-libs', plat or host_platform())
+
+
+def static_name(name: str, plat: str) -> str:
+    return f'{name}.lib' if plat.startswith('windows') and plat not in MINGW_PREFIXES else f'lib{name}.a'
+
+
+def wanted(lib: dict, plat: str) -> bool:
+    """Whether `lib` is built (or, for a `prebuilt` one, installed) for `plat`. A manifest entry
+    may name the OSes it is for (`platforms`), exact platform directories it is not for
+    (`except`) and, when it ships official binaries, the platforms it has them for."""
+    if plat in lib.get('except', []):
+        return False
+    if 'prebuilt' in lib and plat not in lib['prebuilt']:
+        return False
+    return plat.split('-')[0] in lib.get('platforms', [plat.split('-')[0]])
+
+
+def missing(plat: str | None = None) -> list[str]:
+    """Libraries whose complete shipped package has not been built for `plat`."""
+    plat = plat or host_platform()
+    libraries = json.loads(MANIFEST.read_text())['libraries']
+    out = output_dir(plat)
+    manifest = json.loads(MANIFEST.read_text())
+    return sorted(name for name, lib in libraries.items()
+                  if wanted(lib, plat) and any(not (out / file).is_file() for file in
+                      shipped_files({'libraries': {name: lib}, 'sources': manifest['sources']}, plat)))
+
+
+def download(url: str, digest: str) -> bytes:
+    data = fetch_pinned(url)
+    actual = hashlib.sha256(data).hexdigest()
+    if actual != digest:
+        sys.exit(f'{url}: sha256 {actual}, expected {digest}')
+    return data
+
+
+def fetch(source: dict, cache: Path) -> Path:
+    """Download one pinned source into the cache, verifying its hashes: single files from a
+    GitHub revision (`files`), or a release archive (`archive`) unpacked whole."""
+    base = cache / source['revision']
+    archive = source.get('archive')
+    if archive:
+        done = base / '.sha256'
+        if done.exists() and done.read_text() == archive['sha256']:
+            return base
+        data = download(archive['url'], archive['sha256'])
+        if base.exists():
+            shutil.rmtree(base)
+        base.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            packed = Path(tmp) / 'source.pack'
+            packed.write_bytes(data)
+            if archive['url'].endswith('.zip'):
+                with zipfile.ZipFile(packed) as unzip:
+                    unzip.extractall(tmp)
+            else:
+                with tarfile.open(packed) as tar:
+                    # Python before 3.12 (macOS's own) has no extraction filters.
+                    tar.extractall(tmp, **({'filter': 'data'} if hasattr(tarfile, 'data_filter') else {}))
+            top = Path(tmp) / archive['root']
+            # Relocate the directory as a unit. Per-file moves can remove
+            # AppleDouble companions while iterating on macOS/exFAT volumes.
+            shutil.move(str(top), base)
+        done.write_text(archive['sha256'])
+        return base
+    for rel, digest in source['files'].items():
+        path = base / rel
+        if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+            continue
+        url = f"https://raw.githubusercontent.com/{source['repository']}/{source['revision']}/{rel}"
+        data = download(url, digest)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return base
+
+
+def generate_parser(lib: dict, src: Path, tmp: Path, plat: str) -> Path:
+    """Run the Lemon parser generator (`lemon` in the manifest: its C source, the parser template
+    and the grammar, all inside the library's source) for a library that includes the parser it
+    writes. Lemon is built for the machine running this script (also when cross-building) and
+    writes beside the grammar, so the grammar is copied into a directory of its own, which the
+    library's units then get as an include directory."""
+    spec = lib['lemon']
+    generated = tmp / 'generated'
+    generated.mkdir()
+    program = tmp / ('lemon.exe' if sys.platform == 'win32' else 'lemon')
+    subprocess.run(['clang' if sys.platform == 'win32' else 'cc', '-O1', '-w', str(src / spec['program']),
+                    '-o', str(program)], check=True)
+    grammar = generated / Path(spec['grammar']).name
+    shutil.copy(src / spec['grammar'], grammar)
+    subprocess.run([str(program), '-q', f"-T{src / spec['template']}", str(grammar)], check=True)
+    return generated
+
+
+def prepare_xxhash_arm64_source(src: Path, tmp: Path) -> Path:
+    """Audit-patched v0.7.0 build copy; __emulu is an x86/x64-only intrinsic.
+
+    Keep upstream's portable multiplication on ARM64, without changing the pin,
+    cached files, hash algorithm, CRT flags, or any other platform's build.
+    """
+    spec = json.loads(MANIFEST.read_text())['sources']['xxhash070']
+    if spec['revision'] != 'v0.7.0':
+        raise RuntimeError('xxhash070: source revision changed; review the ARM64 intrinsic guard patch')
+    contents = {}
+    for name, expected in spec['files'].items():
+        data = (src / name).read_bytes()
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != expected:
+            raise RuntimeError(f'xxhash070/{name}: sha256 {actual}, expected {expected}')
+        contents[name] = data
+    original = (b'#ifdef _MSC_VER\n#   include <intrin.h>\n'
+                b"    /* MSVC doesn't do a good job with the mull detection. */\n"
+                b'#   define XXH_mult32to64 __emulu\n')
+    replacement = original.replace(b'#ifdef _MSC_VER',
+                                  b'#if defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))')
+    if contents['xxh3.h'].count(original) != 1:
+        raise RuntimeError('xxhash070: unrecognized intrinsic guard; review the ARM64 source patch')
+    contents['xxh3.h'] = contents['xxh3.h'].replace(original, replacement)
+    staged = tmp / 'xxhash070-arm64'
+    staged.mkdir()
+    for name, data in contents.items():
+        (staged / name).write_bytes(data)
+    return staged
+
+
+def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list[Path]:
+    """Object files of one library: its one-line `code` unit, or the `units` of its source."""
+    if name == 'xxhash070' and plat == 'windows-arm64':
+        src = prepare_xxhash_arm64_source(src, tmp)
+    if 'code' in lib:
+        unit = tmp / f'jai_{name}_unit.c'
+        unit.write_text(lib['code'])
+        units = [unit]
+    else:
+        units = [src / rel for rel in lib['units']]
+        # Files of this repository that belong to the library (a configuration header, glue code).
+        units += [ROOT / lib['local'] / rel for rel in lib.get('local_units', [])]
+    if 'support' in lib:
+        # Glue the library's own sources lack (see tools/native/native-libs.json), as one more unit.
+        support = tmp / f'jai_{name}_support.{lib.get("support_suffix", "cpp")}'
+        support.write_text(lib['support'])
+        units.append(support)
+    flags = ['-O2', '-w', '-I', str(src)]
+    cxx_flags = ['-std=c++11', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
+    flags += [f'-I{src / d}' for d in lib.get('include', [])]
+    if 'local' in lib:
+        flags.append(f'-I{ROOT / lib["local"]}')
+    if 'lemon' in lib:
+        flags.append(f'-I{generate_parser(lib, src, tmp, plat)}')
+    flags += [f'-D{d}' for d in lib.get('defines', [])]
+    flags += lib.get('cflags', [])
+    if plat in MINGW_PREFIXES:
+        # Static archives for a MinGW-w64 link (`-l<name>`), built by the cross toolchain; the
+        # executable runs on Windows with no DLL beside it.
+        compiler = [f'{MINGW_PREFIXES[plat]}-gcc', '-D_CRT_SECURE_NO_WARNINGS']
+        cxx = [f'{MINGW_PREFIXES[plat]}-g++', '-D_CRT_SECURE_NO_WARNINGS']
+        suffix = 'o'
+    elif plat.startswith('windows'):
+        # Code for the static C runtime (`/MT`: plain `fopen`, no `__imp_fopen`) that names no
+        # runtime library (`/Zl`). The archives then link into executables with either runtime:
+        # Clang's driver links `libcmt` when it only links, Visual Studio's link.exe gets
+        # `/DEFAULTLIB:msvcrt` from jaic, and MSVC's link.exe cannot resolve the `__imp_`
+        # references of `/MD` code against `libcmt`.
+        compiler = ['clang', f'--target={WINDOWS_TRIPLES[plat]}', '-fms-runtime-lib=static',
+                    '-fms-omit-default-lib', '-D_CRT_SECURE_NO_WARNINGS']
+        cxx = compiler  # Clang's driver compiles `.cpp` as C++
+        suffix = 'obj'
+    else:
+        compiler = ['cc', '-fPIC']
+        cxx = ['c++', '-fPIC']
+        suffix = 'o'
+    objects = []
+    for unit in units:
+        obj = tmp / f'{unit.stem}.{suffix}'
+        # C++ units (meshoptimizer) need no exceptions or RTTI, so no C++ runtime library links in.
+        command = [*cxx, *cxx_flags] if unit.suffix == '.cpp' else compiler
+        subprocess.run([*command, *flags, '-c', str(unit), '-o', str(obj)], check=True)
+        objects.append(obj)
+    return objects
+
+
+def windows_exports(objects: list[Path], tmp: Path, name: str, cxx: bool = False) -> Path:
+    """A module-definition file exporting every external symbol the objects define, so the DLL
+    serves `GetProcAddress` the way a shared library's symbol table does elsewhere."""
+    listing = subprocess.run(['llvm-nm', '--extern-only', '--defined-only', *map(str, objects)],
+                             check=True, capture_output=True, text=True).stdout
+    exports = set()
+    for line in listing.splitlines():
+        parts = line.split()
+        # Compiler-generated names (`__real@...` constants, C++ decorations) are not API. A C++
+        # library (`cxx_exports`) is: its MSVC-decorated names (`?Begin@ImGui@@YA...`, `??0...`
+        # constructors) are what the bindings name, but not vtables, string constants and the like.
+        if len(parts) != 3 or parts[1] not in 'TDBR':
+            continue
+        symbol = parts[2]
+        if cxx and symbol.startswith('?'):
+            keep = re.search(r'^\?\?[_$]|[$.]', symbol) is None
+        else:
+            keep = re.search(r'^__|[@?$.]', symbol) is None
+        if keep:
+            exports.add(symbol + ('' if parts[1] == 'T' else ' DATA'))
+    definitions = tmp / f'{name}.def'
+    definitions.write_text(f'LIBRARY {name}\nEXPORTS\n' + ''.join(f'  {e}\n' for e in sorted(exports)))
+    return definitions
+
+
+def install_prebuilt(lib: dict, src: Path, out: Path, plat: str) -> None:
+    """Copy the files of an official binary release into `out` (the manifest's `prebuilt` entry
+    for `plat` maps files of the release to their names there)."""
+    for rel, target in lib['prebuilt'][plat]['files'].items():
+        shutil.copy(src / rel, out / target)
+
+
+# Symbols a build for macOS or Linux must not leave undefined: the C++ runtime library is not
+# linked into executables that use the archives (see "C++ libraries" in docs/tools/native-libs.md).
+CXX_RUNTIME = re.compile(r'^_?(_Z(nw|na|dl|da|St|NSt|NKSt|TV|TI|TS)|__cxa_(?!atexit|finalize|thread_atexit)|__gxx_|_ZGV)')
+
+
+def check_no_cxx_runtime(name: str, objects: list[Path]) -> None:
+    # Undefined in one object but defined in another (meshoptimizer's `operator new` unit) is fine.
+    listing = subprocess.run(['nm', *map(str, objects)], check=True, capture_output=True, text=True).stdout
+    defined, undefined = set(), set()
+    for line in listing.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == 'U':
+            undefined.add(parts[1])
+        elif len(parts) == 3 and parts[1] not in 'uUwv':
+            defined.add(parts[2])
+    needed = sorted(n for n in undefined - defined if CXX_RUNTIME.match(n))
+    if needed:
+        sys.exit(f'{name}: needs the C++ runtime library ({", ".join(needed[:8])}); '
+                 'compile without exceptions, RTTI and thread-safe statics, or supply the symbols')
+
+
+def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
+    if 'prebuilt' in lib:
+        install_prebuilt(lib, src, out, plat)
+        return
+    if lib.get('builder') == 'sdl3':
+        import sdl3_native
+        sdl3_native.build(out, plat)
+        return
+    with tempfile.TemporaryDirectory() as tmp_name:
+        tmp = Path(tmp_name)
+        objects = compile_units(name, lib, src, tmp, plat)
+        static = out / static_name(name, plat)
+        static.unlink(missing_ok=True)
+        if plat in MINGW_PREFIXES:
+            subprocess.run([f'{MINGW_PREFIXES[plat]}-ar', 'rcs', str(static), *map(str, objects)], check=True)
+            return
+        if plat.startswith('windows'):
+            subprocess.run(['llvm-lib', '/nologo', f'/out:{static}', *map(str, objects)], check=True)
+            definitions = windows_exports(objects, tmp, name, lib.get('cxx_exports', False))
+            # Retain the real matching import archive separately from the static
+            # archive. The interpreter requires DLL provider metadata, not .obj bodies.
+            imports = out / 'dynamic-imports'
+            imports.mkdir(parents=True, exist_ok=True)
+            import_library = imports / f'{name}.lib'
+            import_library.unlink(missing_ok=True)
+            # The DLL carries its own copy of the static runtime (what `jaic -interp` loads).
+            subprocess.run(['clang', f'--target={WINDOWS_TRIPLES[plat]}', '-fms-runtime-lib=static', '-shared',
+                            '-o', str(out / f'{name}.dll'), *map(str, objects), f'-Wl,/DEF:{definitions}',
+                            '-Wl,/DEFAULTLIB:libcmt', f'-Wl,/IMPLIB:{import_library}'], check=True)
+            return
+        check_no_cxx_runtime(name, objects)
+        subprocess.run(['ar', 'rcs', str(static), *map(str, objects)], check=True)
+        shared_ext = 'dylib' if plat.startswith('macos') else 'so'
+        shared = out / f'lib{name}.{shared_ext}'
+        args = ['cc', '-shared', '-o', str(shared), *map(str, objects), '-lm']
+        if shared_ext == 'dylib':
+            # Executables find it through their rpath, not the working directory. The header
+            # padding lets Homebrew rewrite the install name when it installs a release archive.
+            args += [f'-Wl,-install_name,@rpath/lib{name}.dylib', '-Wl,-headerpad_max_install_names']
+        subprocess.run(args, check=True)
+
+
+def shipped_files(manifest: dict, plat: str) -> list[str]:
+    """Every file a complete build for `plat` leaves in its output directory: for each library its
+    static archive and (outside MinGW, whose archives are all there is) its shared library, or the
+    files of its official binaries, and the licence files of each source."""
+    files, sources = [], set()
+    for name, lib in sorted(manifest['libraries'].items()):
+        if not wanted(lib, plat):
+            continue
+        if 'prebuilt' in lib:
+            files += lib['prebuilt'][plat]['files'].values()
+            sources.add(lib['prebuilt'][plat]['source'])
+            continue
+        files.append(static_name(name, plat))
+        if plat.startswith('windows') and plat not in MINGW_PREFIXES:
+            files.append(f'{name}.dll')
+            if lib.get('builder') != 'sdl3':
+                files.append(f'dynamic-imports/{name}.lib')
+        elif plat not in MINGW_PREFIXES:
+            files.append(f'lib{name}.{"dylib" if plat.startswith("macos") else "so"}')
+        if lib.get('builder') == 'sdl3':
+            files += ['sdl3/build.json', 'sdl3/static-link-libraries.txt', 'sdl3/SDL_build_config.h', 'sdl3/installed-headers.json', 'sdl3/sdk/include/SDL3/SDL.h', 'licenses/sdl3/THIRD-PARTY-NOTICES.txt']
+            if plat.startswith('windows'):
+                files.append('SDL3-import.lib')
+        sources.add(lib['source'])
+    for source in sorted(sources):
+        for entry in manifest['sources'][source].get('license', []):
+            named = entry if isinstance(entry, str) else entry.get('as') or entry['file']
+            files.append(f'licenses/{source}/{named.split("/")[-1]}')
+    return files
+
+
+def copy_licenses(name: str, source: dict, src: Path, out: Path) -> None:
+    """Put the licence files of a source (`license` in the manifest) into `<out>/licenses/<name>/`,
+    so a package that ships the libraries ships their licences. An entry is a path inside the
+    source, or `{"file": path, "head": N, "as": name}` for a licence that is only a file's first N
+    lines (saved under `name`)."""
+    target = out / 'licenses' / name
+    target.mkdir(parents=True, exist_ok=True)
+    for entry in source.get('license', []):
+        rel, head, as_name = (entry, None, None) if isinstance(entry, str) else (
+            entry['file'], entry.get('head'), entry.get('as'))
+        text = (src / rel).read_bytes()
+        if head:
+            text = b''.join(text.splitlines(keepends=True)[:head])
+        (target / (as_name or Path(rel).name)).write_bytes(text)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('names', nargs='*', help='libraries to build (default: all for the platform)')
+    parser.add_argument('--platform', default=None,
+                        help='output directory name, e.g. windows-arm64 (default: the host\'s)')
+    parser.add_argument('--out', type=Path, default=None,
+                        help='directory to write the libraries to (default: the main checkout\'s '
+                             'target/native-libs/<platform>); release.yml builds into the package')
+    parser.add_argument('--missing', action='store_true',
+                        help='build only the libraries missing from the default output directory '
+                             '(CI restores it from a cache keyed on this manifest)')
+    args = parser.parse_args()
+    plat = args.platform or host_platform()
+    if plat not in MINGW_PREFIXES and plat.split('-')[0] != host_platform().split('-')[0]:
+        sys.exit(f'{plat}: libraries are built on the platform they are for '
+                 f'(or cross-built for MinGW: {", ".join(MINGW_PREFIXES)})')
+    if plat.startswith('windows') and plat not in WINDOWS_TRIPLES and plat not in MINGW_PREFIXES:
+        sys.exit(f'{plat}: not one of {", ".join([*WINDOWS_TRIPLES, *MINGW_PREFIXES])}')
+    manifest = json.loads(MANIFEST.read_text())
+    names = args.names or sorted(n for n, lib in manifest['libraries'].items() if wanted(lib, plat))
+    if args.missing:
+        if args.out:
+            sys.exit('--missing looks in the default output directory; it cannot be used with --out')
+        names = [name for name in names if name in missing(plat)]
+    # SDL3's clean-room cache and default output stay in this worktree.
+    sdl3_only = args.names == ['SDL3']
+    out = (args.out or (repo_output_dir('native-libs', plat) if sdl3_only else output_dir(plat))).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    # Downloaded sources stay in the shared cache, never in --out (which may be a package).
+    cache = repo_output_dir('sdl3') if sdl3_only else output_dir(plat).parent / 'sources'
+    licensed = set()
+    for name in names:
+        lib = manifest['libraries'].get(name)
+        if lib is None:
+            sys.exit(f'unknown library {name!r}')
+        if lib.get('builder') == 'sdl3':
+            build(name, lib, ROOT, out, plat)
+            print(f'built {name} -> {out}')
+            continue
+        # A library with official binaries (`prebuilt`) names its source per platform.
+        source_name = lib['prebuilt'][plat]['source'] if 'prebuilt' in lib else lib['source']
+        src = fetch(manifest['sources'][source_name], cache / source_name)
+        build(name, lib, src, out, plat)
+        if source_name not in licensed:
+            licensed.add(source_name)
+            copy_licenses(source_name, manifest['sources'][source_name], src, out)
+        print(f'built {name} -> {out}')
+    if not args.names:
+        absent = [f for f in shipped_files(manifest, plat) if not (out / f).exists()]
+        if absent:
+            sys.exit(f'{out}: missing after the build: {", ".join(absent)}')
+        print(f'checked: all {len(shipped_files(manifest, plat))} files of {plat} are in {out}')
+
+
+if __name__ == '__main__':
+    main()
