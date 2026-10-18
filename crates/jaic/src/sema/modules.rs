@@ -6,23 +6,32 @@ mod imports;
 mod loading;
 mod not_found;
 mod parameters;
-use std::path::Path;
 
 pub(super) use self::declare::file_scope_for_eval;
-pub(super) use self::filesystem::module_listed;
-pub use self::filesystem::{
-    BootstrapModule, FileSystem, NativeFs, PackageImports, VirtualFs, content_stamp,
-    find_module_in, import_entry,
-};
+pub use self::filesystem::{FileSystem, NativeFs, VirtualFs, find_module_in, import_entry};
 pub(super) use self::loading::FileLoadState;
-pub(super) use self::parameters::INFERRED_PARAM;
-pub(super) use self::parameters::ParameterContract;
-use super::scope::{EntityKind, EntityState, ScopeKind};
-use super::{Compiler, EntityId, ModuleId, PathBuf, Result, ScopeId, Span, ast};
+pub use self::parameters::ParameterContract;
+use super::scope::{EntityKind, ScopeKind};
+use super::*;
 use crate::paths::normalize;
-use crate::sema::SourceState;
+use std::path::Path;
 
 impl Compiler {
+    /// `self.fs.canonical(path)`, remembered for the rest of the run: the standard library's
+    /// modules are named over and over, and every uncached answer is a `realpath` walk.
+    pub(super) fn canon(&self, path: &Path) -> PathBuf {
+        if let Some(real) = self.canon_cache.get(path) {
+            return real;
+        }
+        match self.fs.canonical_exact(path) {
+            Some(real) => {
+                self.canon_cache.remember(path, real.clone());
+                real
+            }
+            None => normalize(path),
+        }
+    }
+
     /// Load every module reachable through imports and expand all pending
     /// top-level items, until nothing changes.
     pub fn expand_all(&mut self) -> Result<()> {
@@ -31,70 +40,46 @@ impl Compiler {
         // Only unsettled module and file scopes are visited, in scope order (scopes made on the
         // way are visited too); a scope whose items and imports are all done has nothing to do.
         let mut next = 0;
-
-        while let Some(sid) = self.ns.unsettled.range(ScopeId(next)..).next().copied() {
+        while let Some(sid) = self.unsettled.range(ScopeId(next)..).next().copied() {
             next = sid.0 + 1;
-            self.check_not_stopped(crate::sema::Span::NONE)?;
             self.validate_parameter_contracts(self.scope(sid).module)?;
             self.expand_plain_ifs(sid)?;
-
             for i in 0..self.scope(sid).imports.len() {
                 self.import_module(sid, i)?;
             }
         }
-
         let mut next = 0;
-
         loop {
-            while let Some(sid) = self.ns.unsettled.range(ScopeId(next)..).next().copied() {
+            while let Some(sid) = self.unsettled.range(ScopeId(next)..).next().copied() {
                 next = sid.0 + 1;
-                self.check_not_stopped(crate::sema::Span::NONE)?;
                 self.validate_parameter_contracts(self.scope(sid).module)?;
                 self.expand_pending(sid)?;
-
                 for i in 0..self.scope(sid).imports.len() {
                     self.import_module(sid, i)?;
                 }
-
                 if self.settled(sid) {
-                    self.ns.unsettled.remove(&sid);
+                    self.unsettled.remove(&sid);
                 }
             }
-
             // Named imports (`X :: #import`) load eagerly too, so every module's
             // `#add_context` is known before the Context type is laid out. The mark moves past
             // an import only once it resolved: one that failed (in a nested call whose caller
             // went on) is tried, and reports its error, again.
-            let mut index = self.ns.named_imports_done;
-            // An import whose own arguments are being evaluated (`W :: #import "M"(DIR = #run
-            // f())`, where `f` needs Context) is skipped like an unnamed import that is loading,
-            // and the mark stays before it so a later pass loads it.
-            let mut skipped = None;
-
-            while index < self.ns.entities.len() {
+            let mut index = self.named_imports_done;
+            while index < self.entities.len() {
                 let id = EntityId(index as u32);
                 let e = self.entity(id);
-
-                if matches!(e.state, EntityState::Resolving) {
-                    skipped.get_or_insert(index);
-                    index += 1;
-
-                    continue;
-                }
-
-                // A value the parser left for later is never a library.
                 let required_library = match &e.kind {
                     EntityKind::Decl {
                         decl, ..
                     } => matches!(
-                        decl.value.get_parsed().map(|value| &value.kind),
+                        decl.value.as_ref().map(|value| &value.kind),
                         Some(ast::ExprKind::UnknownDirective(directive))
-                            if directive.kind.is_library()
+                            if decls::is_library_directive(directive.name.name.as_str())
                                 && directive.flags.iter().any(|flag| flag.name.as_str() == "link_always")
                     ),
                     _ => false,
                 };
-
                 // Required library metadata must exist before a #run native
                 // lookup, just like unnamed link_always declarations. Resolving
                 // a literal library name does not lower exports or freeze Context.
@@ -106,102 +91,42 @@ impl Compiler {
                 {
                     self.resolve_entity(id)?;
                 }
-
                 index += 1;
-                self.ns.named_imports_done =
-                    self.ns.named_imports_done.max(skipped.unwrap_or(index));
+                self.named_imports_done = self.named_imports_done.max(index);
             }
-
             // Deferred items wait until no body is mid-lowering (an outer `expand_all`).
             let lowering = self
-                .pr
                 .procs
                 .iter()
                 .any(|p| p.body_state == super::procs::BodyState::Lowering);
-
-            if !self.ns.deferred_pending.is_empty() && !lowering {
-                let deferred = std::mem::take(&mut self.ns.deferred_pending);
-
-                self.diag.deferred_errors.clear();
-                let retrying = std::mem::replace(&mut self.epochs.retrying_pending, true);
+            if !self.deferred_pending.is_empty() && !lowering {
+                let deferred = std::mem::take(&mut self.deferred_pending);
+                self.deferred_errors.clear();
+                let retrying = std::mem::replace(&mut self.retrying_pending, true);
                 let result = deferred
                     .into_iter()
                     .try_for_each(|sid| self.expand_pending(sid));
-
-                self.epochs.retrying_pending = retrying;
+                self.retrying_pending = retrying;
                 result?;
-
                 continue;
             }
-
             // Resolving a named import may have loaded a module: its scopes come next.
-            if self.ns.unsettled.range(ScopeId(next)..).next().is_none() {
+            if self.unsettled.range(ScopeId(next)..).next().is_none() {
                 let mut index = 0;
-
-                while index < self.ns.modules.len() {
-                    if !self.ns.modules[index].loading {
+                while index < self.modules.len() {
+                    if !self.modules[index].loading {
                         self.validate_module_arguments(ModuleId(index as u32), Span::NONE)?;
                         self.validate_parameter_contracts(ModuleId(index as u32))?;
                     }
-
                     index += 1;
                 }
-
                 // A contract may import its declaring interface or a hook type.
                 // Newly registered scopes must participate in normal expansion.
-                if self.ns.unsettled.range(ScopeId(next)..).next().is_some() {
+                if self.unsettled.range(ScopeId(next)..).next().is_some() {
                     continue;
                 }
-
                 return Ok(());
             }
         }
-    }
-}
-
-impl SourceState {
-    /// `self.fs.canonical(path)`, remembered for the rest of the run: the standard library's
-    /// modules are named over and over, and every uncached answer is a `realpath` walk. A
-    /// regular file is resolved from its folder's real path and the folder's listing, so a
-    /// folder is walked once however many files it holds.
-    pub(super) fn canon(&self, path: &Path) -> PathBuf {
-        if let Some(real) = self.canon_cache.get(path) {
-            return real;
-        }
-
-        if let Some(real) = self.canon_in_listed_dir(path) {
-            self.canon_cache.remember(path, real.clone());
-            return real;
-        }
-
-        self.canon_walked(path).unwrap_or_else(|| normalize(path))
-    }
-
-    /// The remembered real path of `path`, else what the file system works out by walking it.
-    fn canon_walked(&self, path: &Path) -> Option<PathBuf> {
-        if let Some(real) = self.canon_cache.get(path) {
-            return Some(real);
-        }
-
-        let real = self.fs.canonical_exact(path)?;
-
-        self.canon_cache.remember(path, real.clone());
-        Some(real)
-    }
-
-    /// The real path of `path` when it is a regular file the file system lists in its folder,
-    /// spelled as listed.
-    fn canon_in_listed_dir(&self, path: &Path) -> Option<PathBuf> {
-        let name = path.file_name()?;
-        let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty())?;
-        let dir = self.canon_walked(dir)?;
-        let mut listings = self.dir_files.borrow_mut();
-        let listing = listings.entry(dir.clone()).or_insert_with(|| {
-            self.fs
-                .plain_files(&dir)
-                .map(|names| names.into_iter().collect())
-        });
-
-        listing.as_ref()?.contains(name).then(|| dir.join(name))
     }
 }
