@@ -9,7 +9,9 @@ instead of storing megabytes in git. Minimize afterwards with `cargo fuzz cmin <
     python3 fuzz/seed_corpus.py --matrix   # the target list (fuzz/targets.json) as workflow matrix JSON
 """
 import hashlib
+import itertools
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -85,6 +87,39 @@ def config_seeds(out):
     return len(inputs)
 
 
+def workspace_seeds(out):
+    """NUL-separated `main.jai`, `a.jai` and `b.jai` (the `lsp_workspace` target's input): the
+    hand-written bundles in fuzz/seeds_workspace plus the loading pairs under tests/lsp and small single-file programs."""
+    inputs = [p.read_bytes() for p in sorted((FUZZ / "seeds_workspace").glob("*.bundle"))]
+    for main in sorted((ROOT / "tests" / "lsp").rglob("main.jai")):
+        others = sorted(p for p in main.parent.glob("*.jai") if p != main)[:2]
+        inputs.append(b"\0".join(p.read_bytes() for p in [main, *others]))
+    # Single-file programs: most compile cleanly, which is what a rename needs.
+    inputs += [p.read_bytes() for p in itertools.islice(jai_files(PROGRAMS, 3000), 400)]
+    for data in inputs:
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+    return len(inputs)
+
+
+def trim_corpus(directory, limit):
+    """Delete random files from `directory` until `limit` are left (no limit: keep all).
+
+    libFuzzer's fork mode first runs the whole corpus in one process, outside `-max_total_time`,
+    and `cargo fuzz cmin` runs it again. On the slow targets (a language-server session or a
+    format-and-recompile per input, a few executions per second) the seed corpus alone took 13
+    minutes each, so a nightly job passed its timeout. The seeds are added again every night and
+    the sample differs each time, so the whole set is still covered over several nights.
+    """
+    if not limit or not directory.is_dir():
+        return
+    files = sorted(p for p in directory.iterdir() if p.is_file())
+    if len(files) <= limit:
+        return
+    for path in random.sample(files, len(files) - limit):
+        path.unlink()
+    print(f"{directory.name}: kept {limit} of {len(files)} corpus files")
+
+
 def main():
     manifest = load_targets()
     args = sys.argv[1:]
@@ -99,6 +134,13 @@ def main():
             raise SystemExit(f"unknown target {args[1]}")
         print(entry["max_len"], entry["timeout"])
         return
+    if args[:1] == ["--trim"]:
+        # Keep a random `corpus_max` files of a slow target's corpus (see trim_corpus).
+        entry = manifest.get(args[1])
+        if entry is None:
+            raise SystemExit(f"unknown target {args[1]}")
+        trim_corpus(FUZZ / "corpus" / args[1], entry.get("corpus_max"))
+        return
     for target in args or list(manifest):
         if target not in manifest:
             raise SystemExit(f"unknown target {target}")
@@ -106,8 +148,8 @@ def main():
             continue
         out = FUZZ / "corpus" / target
         out.mkdir(parents=True, exist_ok=True)
-        if manifest[target]["seeds"] == "configs":
-            count = config_seeds(out)
+        if manifest[target]["seeds"] in ("configs", "workspaces"):
+            count = (config_seeds if manifest[target]["seeds"] == "configs" else workspace_seeds)(out)
             print(f"{target}: {count} seeds in {out.relative_to(ROOT)}")
             continue
         trees, limit = TREES[manifest[target]["seeds"]], manifest[target]["seed_limit"]
