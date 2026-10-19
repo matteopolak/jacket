@@ -7,7 +7,7 @@
 ## How it works
 
 - `lsp/jailsp.lua` sets `cmd` to a function so the binary is looked up when a Jai buffer needs it. `plugin/jai.lua` adds `:Jai` and calls `vim.lsp.enable('jailsp')` unless `lsp.enable = false`. `ftdetect/` and `ftplugin/` handle `*.jai` and format on save; `syntax/jai.vim` is the fallback under semantic tokens.
-- `lua/jai/`: `config.lua` (defaults < `vim.g.jai` < `setup()`; `JAIC_STDLIB` comes from `stdlib.path`), `toolchain.lua` (find tools: setting, `PATH`, next to `jaic`, `stdpath('data')/jai/<version>`), `install.lua` (archive per platform, SHA-256, `curl` download, `tar` unpack, rename into place, older versions removed; nothing left behind on failure; Windows uses `System32\tar.exe`), `format.lua` (`jaifmt --stdin` in the file's folder, `jaifmt --is-ignored` for the ignore list, line-wise edits via `vim.text.diff`), `commands.lua` (`:Jai` subcommands), `health.lua`, and `version.lua` / `checksums.lua` (stamped by the release, so checksums come from the tag, not the download site).
+- `lua/jai/`: `config.lua` (defaults < `vim.g.jai` < `setup()`; `JAIC_STDLIB` comes from `stdlib.path`), `toolchain.lua` (find tools: setting, `PATH`, next to `jaic`, `stdpath('data')/jai/<version>`), `install.lua` (archive per platform, SHA-256, `curl` download, `tar` unpack, rename into place, older versions removed; nothing left behind on failure; Windows uses `System32\tar.exe`), `format.lua` (`jaifmt --stdin` in the file's folder, `jaifmt --is-ignored` for the ignore list, line-wise edits via `vim.text.diff`), `commands.lua` (`:Jai` subcommands), `health.lua`, `version.lua` (stamped by the release) and `toolchain-manifest.json` at the plugin root (the release's [toolchain manifest](releases.md#toolchain-manifest), stamped in by the release, so checksums come from the tag; absent in a development checkout, which fetches the release's own).
 - Subcommands: `fix` asks for `source.fixAll.jailint`; `lint` runs `jailint --color never` and fills quickfix; `expand` sends `jai/expansion`; `polymorphs` runs `jai.showPolymorphs` with a `{uri, position}` argument.
 
 ## How to change it
@@ -18,7 +18,7 @@
 - **Syntax words** in `syntax/jai.vim` copy `editors/vscode/scripts/build-grammar.ts`; nothing checks them against each other.
 - Gotchas: `vim.lsp.enable()` does not attach to already open buffers after startup, so `restart` re-triggers `FileType`; use `vim.uv`, never `vim.loop`.
 
-Tests are plain-Lua specs in `editors/nvim/tests/` (`filetype`, `toolchain`, `install`, `format`, `server`):
+Tests are [mini.test](https://github.com/echasnovski/mini.test) specs in `editors/nvim/tests/*_spec.lua` (each builds `local T = h.set()`, adds cases as `T['name'] = function() ... end` and returns `T`; `h.skipped(T, why)` skips a whole file; helpers are in `tests/harness.lua`). `tools/dev/fetch_mini_test.py` fetches mini.test at the commit pinned as `mini_test_commit` in `.github/pins.json` into `target/nvim-deps/` (override with `MINI_TEST_DIR`); nothing is installed globally. Bump the pin by changing `mini_test_commit` (the tag it came from is v0.18.0).
 
 ```sh
 just nvim-test            # builds a debug jailsp, runs everything
