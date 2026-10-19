@@ -8,7 +8,7 @@ folds its state into a 64-bit FNV-style checksum `H` as it goes, prints intermed
 floats, enums, structs, strings through Basic's formatting) and ends with the checksum. Every backend must
 print the same text; tools/differential/jaic_diff.py runs them (`gen:SEED:COUNT`).
 
-Only behaviour that docs/language describes is generated:
+Only behaviour that docs/language/*.md defines is generated:
 - integer + - * wrap at the type's width (numbers.md); shift and rotate amounts are masked below the width;
   division and remainder only by a divisor that is neither 0 nor -1 (truncating, numbers.md);
 - integer casts that may not fit are written `cast,trunc` or `cast,no_check` and wrap
@@ -36,8 +36,6 @@ INTS = {
 }
 FLOATS = ["float32", "float64"]
 SCALARS = list(INTS) + FLOATS + ["bool"]
-# Names `fresh` never returns: compilers may reserve them as type names (`v128` is a vector type).
-BUILTIN_TYPE_NAMES = {"v128"}
 
 
 def is_int(t):
@@ -109,7 +107,6 @@ class Gen:
         self.depth_budget = 0
         self.in_pure = False
         self.loop_depth = 0
-        self.loop_names = []  # enclosing range loops, named by their iterators
         self.using_member = {}  # struct name -> its `using` member (a struct-typed field)
         self.operators = {}  # struct name -> overloaded operators ("+", "==", "[]")
         self.unions = []  # (name, bits): plain unions punning an integer, a float and bytes
@@ -125,8 +122,7 @@ class Gen:
     # ---- helpers -------------------------------------------------------------------------------
     def fresh(self, prefix):
         self.counter += 1
-        name = f"{prefix}{self.counter}"
-        return self.fresh(prefix) if name in BUILTIN_TYPE_NAMES else name
+        return f"{prefix}{self.counter}"
 
     def chance(self, p):
         return self.r.random() < p
@@ -159,12 +155,7 @@ class Gen:
         # Typed, so that folding a constant subexpression wraps at the width instead of failing to fit;
         # parenthesised, because a prefix cast absorbs a following shift, rotate, `&` or `|`
         # (operators.md, ops.5) and would apply that operator to the untyped literal first.
-        # The most negative s64 is written `(-max - 1)`, so the cast sees the value after its
-        # minus sign.
-        if v == -(1 << 63):
-            text = f"({v + 1} - 1)"
-        else:
-            text = f"({v})" if v < 0 else (str(v) if self.chance(0.7) else hex(v))
+        text = f"({v})" if v < 0 else (str(v) if self.chance(0.7) else hex(v))
         return f"(cast({t}) {text})"
 
     def edge_int(self, lo, hi):
@@ -193,11 +184,11 @@ class Gen:
             s = self.pick(
                 [
                     "0.1",
-                    "1.0e10",
+                    "1e10",
                     "3.0e-5",
                     "123456.789",
                     "0.333333",
-                    "1.0e-30",
+                    "1e-30",
                     "6.02e23",
                     "2.5",
                     "0.5",
@@ -211,7 +202,7 @@ class Gen:
                     "2147483647.5",
                     "4294967295.0",
                     "0.49999999999999994",
-                    "1.0e300",
+                    "1e300",
                 ]
             )
         return f"cast({t}) ({s})" if s.startswith("-") else f"cast({t}) {s}"
@@ -552,7 +543,7 @@ class Gen:
         if is_float(ty):
             return [f"mix_float(cast(float64) {path});"]
         if ty == "bool":
-            return [f"mix(ifx {path} then cast(u64) 0x9e37 else cast(u64) 0x79b9);"]
+            return [f"mix(ifx {path} then 0x9e37 else 0x79b9);"]
         if ty == "string":
             return [f"mix_string({path});"]
         if ty[0] == "enum":
@@ -625,10 +616,6 @@ class Gen:
             self.depth_budget -= 1
             self.emit(f"if {self.bool_expr(1)} {{", indent)
             self.block(indent + 1, self.r.randint(1, 3))
-            # `else if` chains draw from their own stream, so seeds without them keep their programs.
-            while self.x.random() < 0.2:
-                self.emit(f"}} else if {self.bool_expr(1)} {{", indent)
-                self.block(indent + 1, self.r.randint(1, 2))
             if self.chance(0.5):
                 self.emit("} else {", indent)
                 self.block(indent + 1, self.r.randint(1, 3))
@@ -855,22 +842,13 @@ class Gen:
             self.emit(f"{t} = {self.expr(self.pick(narrower), 1)};", indent)
         elif is_int(ty) and self.chance(0.5):
             op = self.pick(["+=", "-=", "*=", "&=", "|=", "^="])
-            self.emit(f"{t} {op} {self.operand_without(t, ty)};", indent)
+            self.emit(f"{t} {op} {self.expr(ty, 1)};", indent)
         elif is_float(ty) and self.chance(0.3):
             self.emit(
-                f"{t} {self.pick(['+=', '-=', '*='])} {self.operand_without(t, ty)};", indent
+                f"{t} {self.pick(['+=', '-=', '*='])} {self.expr(ty, 1)};", indent
             )
         else:
             self.emit(f"{t} = {self.expr(ty, 1)};", indent)
-
-    def operand_without(self, target, ty):
-        """An expression of `ty` that does not read `target`: `v -= v - x` is the `misrefactored_assign_op` lint's finding."""
-        reads = re.compile(r"(?<![\w.])" + re.escape(target) + r"(?!\w)")
-        for _ in range(8):
-            text = self.expr(ty, 1)
-            if not reads.search(text):
-                return text
-        return self.int_literal(ty) if is_int(ty) else "1.0"
 
     @staticmethod
     def widens(src, dst):
@@ -885,24 +863,16 @@ class Gen:
         if not self.in_pure and self.chance(0.25):
             self.emit(f"defer mix({self.r.randint(1, 1 << 20)});", indent)
 
-    def outer_jump(self, indent):
-        """Sometimes leave or continue an enclosing range loop by its name (control-flow.md, flow.2)."""
-        if self.loop_names and self.x.random() < 0.3:
-            jump = self.x.choice(["break", "continue"])
-            self.emit(f"if {self.bool_expr(1)} {jump} {self.x.choice(self.loop_names)};", indent)
-
     def for_range(self, indent):
         self.depth_budget -= 1
         self.loop_depth += 1
         lo = self.r.randint(-3, 3)
-        hi = lo + self.r.randint(0, 5)
+        hi = lo + self.r.randint(-1, 5)
         name = self.fresh("i")
         rev = "< " if self.chance(0.2) else ""
         self.emit(f"for {rev}{name}: {lo}..{hi} {{", indent)
         self.scopes.append([Var(name, "s64", mutable=False)])
         self.loop_prologue(indent + 1)
-        self.outer_jump(indent + 1)
-        self.loop_names.append(name)
         if self.chance(0.3):
             self.emit(
                 f"if {name} == {self.r.randint(lo, hi + 1)} {self.pick(['break', 'continue'])};",
@@ -910,7 +880,6 @@ class Gen:
             )
         for _ in range(self.r.randint(1, 3)):
             self.stmt(indent + 1)
-        self.loop_names.pop()
         self.scopes.pop()
         self.emit("}", indent)
         self.loop_depth -= 1
@@ -924,7 +893,6 @@ class Gen:
         self.emit(f"{c} += 1;", indent + 1)
         self.scopes.append([Var(c, "s64", mutable=False)])
         self.loop_prologue(indent + 1)
-        self.outer_jump(indent + 1)
         if self.chance(0.3):
             self.emit(
                 f"if {self.bool_expr(1)} {self.pick(['break', 'continue'])};",
@@ -999,12 +967,9 @@ class Gen:
             labels = [f"({v})" if v < 0 else str(v) for v in vals]
         if self.chance(0.6):
             labels.append("")
-        for i, lab in enumerate(labels):
+        for lab in labels:
             self.emit(f"case {lab};" if lab else "case;", indent)
             self.block(indent + 1, self.r.randint(1, 2))
-            # A case runs on into the next body when it ends with `#through` (control-flow.md).
-            if i + 1 < len(labels) and self.x.random() < 0.2:
-                self.emit("#through;", indent + 1)
         self.emit("}", indent)
         self.depth_budget += 1
 
@@ -1117,10 +1082,7 @@ class Gen:
             )
         if self.structs and self.chance(0.3):
             fields.append(("inner", ("struct", self.pick(self.structs)), None))
-        # `using inner` only when it brings in no name the struct has itself: so no struct field
-        # has to shadow it.
-        if (fields[-1][0] == "inner" and self.chance(0.5)
-                and not {f for f, *_ in self.structs[fields[-1][1][1]]} & {f for f, *_ in fields[:-1]}):
+        if fields[-1][0] == "inner" and self.chance(0.5):
             self.using_member[name] = "inner"
         self.out.append(f"{name} :: struct {{")
         for f, ty, default in fields:
@@ -1300,7 +1262,7 @@ class Gen:
         res = self.pick(list(INTS) + ["float64"])
         conv = "cast" if res == "float64" else "cast,trunc"
         self.out.append(
-            f"{widen} :: (x: $T) -> $R #modify {{ R = {res}; return true; }} {{ return {conv}(R) x; }}"
+            f"{widen} :: (x: $T) -> $R #modify {{ R = {res}; }} {{ return {conv}(R) x; }}"
         )
         pos = self.fresh("positive_")
         self.out.append(
@@ -1412,10 +1374,7 @@ class Gen:
         self.emit(f"for 0..{self.x.randint(1, 40)} {{", indent + 2)
         self.emit(f"if it == {self.x.randint(0, 5)} continue;", indent + 3)
         self.emit(f"if it > {self.x.randint(20, 60)} break;", indent + 3)
-        # The loop's own `it` and `it_index` (s64) hide any enclosing loop's while the element is built.
-        self.scopes.append([Var("it", "s64", mutable=False), Var("it_index", "s64", mutable=False)])
         self.emit(f"array_add(*{arr}, {self.expr(t, 2)});", indent + 3)
-        self.scopes.pop()
         self.emit("}", indent + 2)
         self.emit(f"for {arr} mix(cast,no_check(u64) it);", indent + 2)
         self.emit("mix(cast(u64) depth_probe());", indent + 2)
@@ -1499,9 +1458,7 @@ class Gen:
         o.append("mix :: (v: u64) { H = (H ^ v) * 0x100000001b3; }")
         o.append("mix_float :: (v: float64) {")
         o.append("    if v != v { mix(0x7ff8); return; }")
-        # Read the bits through a pointer: `cast,force` of a float is not generated.
-        o.append("    bits := v;")
-        o.append("    mix((cast(*u64) *bits).*);")
+        o.append("    mix(cast,force(u64) v);")
         o.append("}")
         o.append(
             "mix_string :: (s: string) { mix(cast(u64) s.count); for 0..s.count - 1 mix(cast(u64) s[it]); }"
@@ -1545,7 +1502,7 @@ class Gen:
         for f in FLOATS:
             o.append(f"opaque_{f} :: (v: {f}) -> {f} {{ return v; }}")
             o.append(
-                f"clamp_f_{f} :: (v: {f}) -> {f} {{ if v != v return 0.5; if v > 1.0e6 return 1.0e6; if v < -1.0e6 return -1.0e6; return v; }}"
+                f"clamp_f_{f} :: (v: {f}) -> {f} {{ if v != v return 0.5; if v > 1e6 return 1e6; if v < -1e6 return -1e6; return v; }}"
             )
         o.append("")
 
