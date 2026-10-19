@@ -47,6 +47,7 @@ The input is a document, then optionally a NUL and the bytes that choose the edi
 - A new query is a `Query` variant (every request goes through it so a failing run can be replayed) and a field of `Snapshot`.
 - Where the choices come from is the `Choices` trait: `Seeded` for the example and test, the fuzzer's bytes for libFuzzer.
 - A fixed failure becomes a test in `crates/jai-language-server/tests/fuzz_regressions.rs` or a fixture under `tests/lsp/typing/`.
+- A use of a name an analysis never checked (a call inside a body that cannot be checked on this host) is answered by checking its callee on demand, like semantic tokens do (`ide_note_callee_at`), so hover and definition do not depend on which request came first. Test `typing_regressions.rs`.
 
 ## Configuration
 
