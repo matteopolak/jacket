@@ -1,6 +1,6 @@
 //! The rules. Each lives in its own module, documented with why it exists; [`RULES`] lists
 //! them with their default levels.
-use crate::syntax::{Cx, Node, squash};
+use crate::syntax::{Cx, Node};
 use crate::{Edit, Finding, Fix, Level};
 use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::sema::ProcId;
@@ -339,7 +339,7 @@ pub(crate) fn pure(e: &Expr) -> bool {
 
 /// `a` and `b` are the same pure expression, written the same way.
 pub(crate) fn same_pure(cx: &Cx, a: &Expr, b: &Expr) -> bool {
-    pure(a) && pure(b) && squash(cx.whole_src(a.span)) == squash(cx.whole_src(b.span))
+    pure(a) && pure(b) && cx.same_tokens(a.span, b.span)
 }
 
 /// An integer literal, possibly negated: its value.
@@ -370,18 +370,7 @@ pub(crate) fn callee_procs<'c>(cx: &'c Cx, callee: &Expr) -> &'c [ProcId] {
 
 /// The procedure is declared with the note `@name`, on its header or after its body.
 pub(crate) fn has_note(cx: &Cx, proc: ProcId, name: &str) -> bool {
-    let is_name = |note: &jaic::ast::Note| &*note.text == name;
-    cx.compiler.procs[proc.0 as usize]
-        .lit
-        .header
-        .notes
-        .iter()
-        .any(is_name)
-        || cx
-            .compiler
-            .proc_decl_notes
-            .get(&proc)
-            .is_some_and(|notes| notes.iter().any(is_name))
+    cx.compiler.proc_has_note(proc, name)
 }
 
 /// Every procedure the callee named carries the note `@name`: the declaration, not the
