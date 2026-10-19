@@ -91,7 +91,7 @@ Every action is pinned by full commit SHA with a version comment. `.github/depen
 
 Shared setup lives in composite actions: `.github/actions/setup-unix` (pinned nightly Rust, Python, LLVM 23, Linux native libraries), `setup-windows`, `windows-provider`, `rust-cache` and `native-libs-cache` (see [Caches and shards](#caches-and-shards)). `tools/native/ci_native_deps.sh {developer|clipboard|full}` builds the native helper libraries the jobs link.
 
-`ci.yml` starts with a `changes` job that runs `tools/ci/ci_changes.py`, which diffs the pushed range (or PR base; anything undiffable runs everything) and sets `<area>=true|false` outputs for the path-gated jobs: `sdl3`, `clipboard-linux`, `nix`, `shell` (`shellcheck`: every `*.sh` and `.githooks/`), packaging (`install-sh`, `install-ps1`, `homebrew`) and the `windows-*` jobs, plus `code`, which is false when only prose changed (see [Caches and shards](#caches-and-shards)). To gate a job on more paths, add a pattern to `AREAS` in that script (tests: `tools/ci/test_ci_changes.py`). Editing `ci.yml` or `.github/actions/` runs every area except `sdl3`, which runs only for `stdlib/Extensions/SDL3/` and its own tooling (`tools/bindings/*sdl*.py`, `tools/native/sdl3/`); the release workflow still builds and tests SDL3.
+`ci.yml` starts with a `changes` job that runs `tools/ci/ci_changes.py`, which diffs the pushed range (or PR base; anything undiffable runs everything) and emits one `jobs` output, a JSON list of the job ids that should run (`JOBS` in the script maps each id to its path area; `ci.yml` gates every job on `contains(fromJSON(needs.changes.outputs.jobs), '<id>')`, and a test keeps the two in step). The areas are: `sdl3`, `clipboard-linux`, `nix`, `shell` (`shellcheck`: every `*.sh` and `.githooks/`), packaging (`install-sh`, `install-ps1`, `homebrew`) and the `windows-*` jobs, plus `code`, which is false when only prose changed (see [Caches and shards](#caches-and-shards)). To gate a job on more paths, add a pattern to `AREAS` in that script (tests: `tools/ci/test_ci_changes.py`). Editing `ci.yml` or `.github/actions/` runs every area except `sdl3`, which runs only for `stdlib/Extensions/SDL3/` and its own tooling (`tools/bindings/*sdl*.py`, `tools/native/sdl3/`); the release workflow still builds and tests SDL3.
 
 Jobs that run for every code change (`code=true`):
 
@@ -100,7 +100,7 @@ Jobs that run for every code change (`code=true`):
 - `vscode-extension`, `neovim-plugin`: see [VS Code extension](vscode-extension.md), [Neovim plugin](neovim-plugin.md).
 - `stdlib-runtime` (macOS arm64, Linux x86-64/arm64; macOS Intel as in `test`; two shards each): every [stdlib runtime test](testing.md#stdlib-runtime-tests) in all modes (`--strict`, Xvfb and Mesa on Linux); the first shard also runs the producer suites and the headless and window WebGPU tests. `stdlib-coverage` then reports the interpreter reachability of all shards together (informational).
 - `upstream-smoke`: builds and runs pinned third-party projects ([upstream corpus](upstream-corpus.md#smoke-tests)).
-- `sanitizers` (Linux x86-64 in two shards, macOS arm64): `tools/differential/jaic-sweep.py --sanitize address,undefined corpus modules regressions` at `-O0` and `-O2` ([sanitizers](../native/sanitizers.md)).
+- `sanitizers` (Linux x86-64 in two shards, macOS arm64): `tools/differential/jaic_sweep.py --sanitize address,undefined corpus modules regressions` at `-O0` and `-O2` ([sanitizers](../native/sanitizers.md)).
 
 `docs` (rule coverage, `tools/dev/check_rule_coverage.py`) runs for every change, docs-only ones included.
 
@@ -116,7 +116,7 @@ The full corpus sweep with the `upstream` set is not in CI (the corpus is fetche
 
 ### Caches and shards
 
-The time goes into running tests, not into building the tools: a job's own `cargo build` of `jaic` takes under a minute, so each job builds what it uses rather than downloading it from a build job it would have to wait for (`tools/differential/jaic-sweep.py` also refuses a `jaic` older than the checkout's sources). What is cached:
+The time goes into running tests, not into building the tools: a job's own `cargo build` of `jaic` takes under a minute, so each job builds what it uses rather than downloading it from a build job it would have to wait for (`tools/differential/jaic_sweep.py` also refuses a `jaic` older than the checkout's sources). What is cached:
 
 | Cache | Where | Key | Saved |
 | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ rust-cache treats every directory under `target/` as cargo's: it saves them trim
 
 The native libraries are the cache that matters (SDL3 alone takes about three minutes to build). The jobs build them with `tools/native/build_native_libs.py --missing`, which builds only the libraries absent from `target/native-libs/<platform>`, so a restored directory costs nothing and a new key (any change to the manifest or the scripts) rebuilds from scratch. There are no `restore-keys` for that reason: an older set would be kept as it is. A build input outside the key (a new script the build imports) must be added to the `hashFiles` list in the action. Linux and macOS arm64 install LLVM from apt and Homebrew, which are fast and not cached; the `sdl3` job builds SDL3 itself on purpose and has no cache.
 
-Long sweeps are split with `--shard K/N` (`tools/stdlib/stdlib_runtime.py` and `tools/differential/jaic-sweep.py`): shard K runs every N-th selected case from the K-th, so a module's neighbouring tests land in different shards and the split is the same on every run. To change the count, edit the `shard` list of the job's matrix. The matrix `shard` values are passed to `--shard` as written (`'1/2'`).
+Long sweeps are split with `--shard K/N` (`tools/stdlib/stdlib_runtime.py` and `tools/differential/jaic_sweep.py`): shard K runs every N-th selected case from the K-th, so a module's neighbouring tests land in different shards and the split is the same on every run. To change the count, edit the `shard` list of the job's matrix. The matrix `shard` values are passed to `--shard` as written (`'1/2'`).
 
 
 `release.yml` has one concurrency group per tag (a tag push and a dispatch for that tag share it) that never cancels: a second run waits for the first instead of publishing alongside it. GitHub keeps one waiting run per group, so a third replaces the waiting one.
@@ -136,3 +136,14 @@ Long sweeps are split with `--shard K/N` (`tools/stdlib/stdlib_runtime.py` and `
 ## Dependencies
 
 [just](https://github.com/casey/just) 1.58+, `python3`, the pinned Rust toolchain, `pnpm` (for `just vscode`), `git`, and the repo-built `jaifmt` and `jailint`.
+
+## CI plumbing scripts
+
+Workflow YAML calls scripts under `tools/ci/` instead of carrying shell logic, so each piece is testable and shared:
+
+- `.github/pins.json` is the one place for tool versions the workflows download (node, python, just, ruff, LLVM, llvm-mingw, mesa, nvim, with SHA-256s). `python3 tools/ci/pins.py check` fails when a workflow disagrees; `pins.py sync` rewrites them.
+- `published_release.py` is the "is this version published yet" check used by `install-sh`, `install-ps1` and `homebrew` (`--formula` for the formula).
+- `enter_vs_dev_shell.ps1` (dot-source it) loads the Visual Studio developer environment on Windows jobs.
+- `install_rust_toolchain.sh` installs the channel from `rust-toolchain.toml` (`--component`, `--target`).
+- `install_llvm_release.sh` downloads, caches and unpacks the pinned LLVM and exports `LLVM_SYS_231_PREFIX`.
+- `apt_lib.sh` / `apt_install.sh` are the retrying apt helpers; `check_formula.sh <formula> <tap> audit|install` runs the brew checks.

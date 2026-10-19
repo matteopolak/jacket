@@ -1,12 +1,20 @@
 """Exercise .githooks/pre-commit on a throwaway repository, with stand-in jaifmt and jailint."""
+
+import sys as _sys
+from pathlib import Path as _Path
+
+# tools/, for folder-qualified imports
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+
 import os
 import shutil
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from toolkit.repo import ROOT
+REPO = ROOT
 
-REPO = Path(__file__).resolve().parents[2]
 
 # Stand-ins: fail when a file mentions BAD. jaifmt reads the staged copy it is handed (the cwd is
 # an export of the index), jailint reads the working tree.
@@ -38,6 +46,8 @@ class PreCommitHookTests(unittest.TestCase):
         (self.repo / "tools/dev").mkdir(parents=True)
         for script in ("rust_item_spacing.py", "staged-files.sh"):
             shutil.copy(REPO / "tools/dev" / script, self.repo / "tools/dev" / script)
+        shutil.copytree(REPO / "tools/toolkit", self.repo / "tools/toolkit",
+                        ignore=shutil.ignore_patterns("__pycache__", "test_*"))
         (self.repo / "target").mkdir()
         self.env = dict(os.environ, JAI_HOOK_NO_BUILD="1", JAI_HOOK_SKIP="rustfmt")
         # Keep any real jaifmt/jailint on the developer's PATH out of the tests.
