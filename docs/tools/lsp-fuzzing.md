@@ -9,7 +9,7 @@ A seeded checker that types into documents the way an editor does and asks the l
 | a | no request panics or runs past the time budget; a watchdog ends a hung process (exit 112) |
 | b | with the edited region balanced, definition, hover, tokens and diagnostics outside it equal the baseline mapped through the edits |
 | c | back at the original text, everything equals the baseline |
-| d | every Nth version equals a fresh `Session` on the same text |
+| d | every Nth version equals a fresh `Session` on the same text, unless some open document reports an incomplete lexical edit (the session leaves an edited comment or literal out of its analysis, and so does what loads it; a fresh session lexes the text as it is) |
 | e | diagnostic ranges are ordered, inside the document, on character boundaries, without duplicates |
 | f | the server's text equals the checker's copy after each change |
 | g | text that lexes has no literal left out of the analysis |

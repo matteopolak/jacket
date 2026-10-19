@@ -224,3 +224,115 @@ fn a_called_name_in_a_body_that_cannot_be_checked_is_answered_without_a_token_re
     assert_eq!(definition.len(), 1);
     assert_eq!(definition[0].range.start.line, 0);
 }
+
+#[test]
+fn a_struct_parameter_is_a_type_whether_or_not_the_struct_is_instantiated() {
+    // Removing the only `Node(int)` must not turn the `T`s of the struct into variables, drop
+    // their definition or degrade the field hovers.
+    let declaration = "Node :: struct(T: Type) {\n    next: *Node(T);\n    value: T = 19;\n}\n\n";
+    let used = format!(
+        "{declaration}main :: () -> int {{\n    node: Node(int);\n    return node.value;\n}}\n"
+    );
+    let unused = format!("{declaration}main :: () -> int {{\n    return 1;\n}}\n");
+    for source in [used, unused] {
+        let session = open(&source);
+        for (line, character) in [(0, 15), (1, 16), (2, 11)] {
+            assert_eq!(
+                kind_at(&session, line, character),
+                Some(SemanticTokenKind::Type),
+                "{line}:{character} in {source}"
+            );
+        }
+        for (line, character) in [(1, 16), (2, 11)] {
+            let at = Position {
+                line,
+                character,
+            };
+            let definition = session.definition(&uri(), at).unwrap();
+            assert_eq!(definition.len(), 1, "{line}:{character} in {source}");
+            assert_eq!(
+                (
+                    definition[0].range.start.line,
+                    definition[0].range.start.character
+                ),
+                (0, 15),
+                "{line}:{character} in {source}"
+            );
+            assert!(session.hover(&uri(), at).unwrap().is_some());
+        }
+        let field = session
+            .hover(
+                &uri(),
+                Position {
+                    line: 2,
+                    character: 4,
+                },
+            )
+            .unwrap()
+            .expect("a hover");
+        assert!(
+            !field.contents.value.contains("Source syntax declaration"),
+            "{}",
+            field.contents.value
+        );
+    }
+}
+
+#[test]
+fn a_loader_follows_the_recovered_view_of_a_loaded_file_that_says_so() {
+    // Deleting the end of a block comment would make it swallow the rest of the loaded file,
+    // and a fresh session opened on that text sees `Q` gone. While the comment is being edited
+    // the session leaves it out instead, so what the loader uses of the file stays known, and
+    // the loaded file reports the omission, since the loader has no diagnostic that could.
+    let lib = "/* note */\nQ :: struct { value: int; }\n";
+    let main = "#load \"lib.jai\";\nmain :: () { q: Q; q.value = 1; }\n";
+    let mut session =
+        common::virtual_session(&[("/p/main.jai", main), ("/p/lib.jai", lib)], &[], None);
+    let (main_uri, lib_uri) = (
+        common::file_uri("/p/main.jai"),
+        common::file_uri("/p/lib.jai"),
+    );
+    session.open(main_uri.clone(), 1, main.into()).unwrap();
+    session.open(lib_uri.clone(), 1, lib.into()).unwrap();
+    let start = Position {
+        line: 0,
+        character: 7,
+    };
+    let end = Position {
+        line: 0,
+        character: 10,
+    };
+    session
+        .change(
+            &lib_uri,
+            2,
+            &[TextChange {
+                range: Some(Range {
+                    start,
+                    end,
+                }),
+                range_length: None,
+                text: String::new(),
+            }],
+        )
+        .unwrap();
+    let omitted: Vec<_> = session
+        .diagnostics(&lib_uri)
+        .unwrap()
+        .into_iter()
+        .map(|d| d.message)
+        .collect();
+    assert!(
+        omitted
+            .iter()
+            .any(|m| m.starts_with("Incomplete lexical edit")),
+        "{omitted:?}"
+    );
+    let loader: Vec<_> = session
+        .diagnostics(&main_uri)
+        .unwrap()
+        .into_iter()
+        .map(|d| d.message)
+        .collect();
+    assert!(loader.is_empty(), "{loader:?}");
+}
