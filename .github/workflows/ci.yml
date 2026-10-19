@@ -181,6 +181,7 @@ jobs:
           python3 tools/ci/check_ci_sources.py
           python3 tools/ci/check_repo_paths.py
           python3 tools/ci/check_source_style.py
+          python3 tools/ci/check_diagnostics_covered.py
       - name: Verify native host and LLVM
         run: |
           uname -sm
@@ -320,6 +321,7 @@ jobs:
         with:
           node-version: '24'
       - name: Install the pinned toolchain
+        working-directory: .
         run: bash tools/ci/install_rust_toolchain.sh
       - name: Validate dependency ages before installing or building
         env:
@@ -883,6 +885,10 @@ jobs:
       # whether or not a release exists.
       - name: Install from a locally built archive
         shell: powershell
+        run: .\tools\ci\test_install_ps1.ps1
+      # The same checks under PowerShell 7, which install.ps1 also supports.
+      - name: Install from a locally built archive (PowerShell 7)
+        shell: pwsh
         run: .\tools\ci\test_install_ps1.ps1
       # Windows PowerShell 5.1, the way `irm ... | iex` runs it on a stock machine.
       - name: Install the latest release twice (the second run is an upgrade in place)
