@@ -98,6 +98,16 @@
           "default": "warn",
           "markdownDescription": "a `defer` in a loop body that cleans up something from outside the loop (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#defer_in_loop)"
         },
+        "double_free": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "warn",
+          "markdownDescription": "two `@FreesArgument` calls on the same variable with nothing in between (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#double_free)"
+        },
         "dropped_result": {
           "type": "string",
           "enum": [
@@ -116,7 +126,7 @@
             "deny"
           ],
           "default": "warn",
-          "markdownDescription": "an `else if` or `case` that repeats an earlier one (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#duplicate_condition)"
+          "markdownDescription": "an `else if` that repeats an earlier condition (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#duplicate_condition)"
         },
         "erasing_op": {
           "type": "string",
@@ -207,6 +217,16 @@
           ],
           "default": "warn",
           "markdownDescription": "an integer division whose result is used as a float (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#integer_division_in_float)"
+        },
+        "leaked_allocation": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "allow",
+          "markdownDescription": "a local holding memory from an `@Allocates` call that is never freed, returned or handed on (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#leaked_allocation)"
         },
         "lossy_xx": {
           "type": "string",
@@ -348,6 +368,16 @@
           "default": "warn",
           "markdownDescription": "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#string_literal_write)"
         },
+        "unpaired_lock": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "warn",
+          "markdownDescription": "a `@Locks` call with a path that returns or ends without a matching `@Unlocks` (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unpaired_lock)"
+        },
         "unused_import": {
           "type": "string",
           "enum": [
@@ -387,6 +417,16 @@
           ],
           "default": "warn",
           "markdownDescription": "a local variable that is never used (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unused_variable)"
+        },
+        "use_after_free": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "warn",
+          "markdownDescription": "a variable read after a `@FreesArgument` call freed it (`free(p); use(p);`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#use_after_free)"
         },
         "wrapping_constant": {
           "type": "string",

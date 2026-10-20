@@ -14,17 +14,20 @@ mod bool_comparison;
 pub(crate) mod broken_doc_link;
 mod constant_condition;
 mod defer_in_loop;
+mod double_free;
 mod dropped_result;
 mod duplicate_condition;
 mod erasing_op;
 mod excessive_nesting;
 mod float_equality;
+mod frees;
 mod identical_branches;
 mod identical_operands;
 mod identity_op;
 mod index_only_loop;
 mod infinite_loop;
 mod integer_division_in_float;
+mod leaked_allocation;
 mod lossy_xx;
 mod manual_assign_op;
 mod manual_index_counter;
@@ -39,11 +42,13 @@ mod reversed_range;
 mod self_assignment;
 mod shadowed_it;
 mod string_literal_write;
+mod unpaired_lock;
 pub(crate) mod unused_import;
 mod unused_parameter;
 pub(crate) use unused_parameter::RunState;
 mod unused_result;
 mod unused_variable;
+mod use_after_free;
 mod wrapping_constant;
 
 pub struct RuleInfo {
@@ -104,6 +109,12 @@ pub static RULES: &[RuleInfo] = &[
         check: defer_in_loop::check,
     },
     RuleInfo {
+        name: "double_free",
+        default: Level::Warn,
+        summary: "two `@FreesArgument` calls on the same variable with nothing in between",
+        check: double_free::check,
+    },
+    RuleInfo {
         name: "dropped_result",
         default: Level::Warn,
         summary: "a call drops the `bool` that follows the values it keeps (`n := to_integer(s);`)",
@@ -112,7 +123,7 @@ pub static RULES: &[RuleInfo] = &[
     RuleInfo {
         name: "duplicate_condition",
         default: Level::Warn,
-        summary: "an `else if` or `case` that repeats an earlier one",
+        summary: "an `else if` that repeats an earlier condition",
         check: duplicate_condition::check,
     },
     RuleInfo {
@@ -168,6 +179,12 @@ pub static RULES: &[RuleInfo] = &[
         default: Level::Warn,
         summary: "an integer division whose result is used as a float",
         check: integer_division_in_float::check,
+    },
+    RuleInfo {
+        name: "leaked_allocation",
+        default: Level::Allow,
+        summary: "a local holding memory from an `@Allocates` call that is never freed, returned or handed on",
+        check: leaked_allocation::check,
     },
     RuleInfo {
         name: "lossy_xx",
@@ -254,6 +271,12 @@ pub static RULES: &[RuleInfo] = &[
         check: string_literal_write::check,
     },
     RuleInfo {
+        name: "unpaired_lock",
+        default: Level::Warn,
+        summary: "a `@Locks` call with a path that returns or ends without a matching `@Unlocks`",
+        check: unpaired_lock::check,
+    },
+    RuleInfo {
         name: "unused_import",
         default: Level::Warn,
         summary: "an `#import` nothing in its scope uses",
@@ -276,6 +299,12 @@ pub static RULES: &[RuleInfo] = &[
         default: Level::Warn,
         summary: "a local variable that is never used",
         check: unused_variable::check,
+    },
+    RuleInfo {
+        name: "use_after_free",
+        default: Level::Warn,
+        summary: "a variable read after a `@FreesArgument` call freed it (`free(p); use(p);`)",
+        check: use_after_free::check,
     },
     RuleInfo {
         name: "wrapping_constant",
