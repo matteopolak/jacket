@@ -551,3 +551,71 @@ fn a_member_in_an_uncalled_polymorph_with_a_baked_polymorphic_parameter_is_a_fie
         assert_eq!(kind_at(&session, 3, 8), Some(SemanticTokenKind::Property));
     });
 }
+
+#[test]
+fn an_operand_after_a_failed_one_has_the_same_color_whether_or_not_a_declaration_failed() {
+    on_big_stack(|| {
+        let line = "    assert(s.eof == MISSING && !s.eof);\n";
+        let source =
+            format!("Pipe :: struct {{ eof: bool; }}\nmain :: () {{\n    s: Pipe;\n{line}}}\n");
+        let session = open(&source);
+        assert_eq!(kind_at(&session, 3, 34), Some(SemanticTokenKind::Property));
+        let source = format!(
+            "Pipe :: struct {{ eof: bool; }}\nmain :: () {{\n    s: Pipe;\n{line}    x := missing;\n}}\n"
+        );
+        let session = open(&source);
+        assert_eq!(kind_at(&session, 3, 34), Some(SemanticTokenKind::Property));
+    });
+}
+
+#[test]
+fn a_type_in_a_rejected_overload_header_hovers_with_its_layout_whether_or_not_it_is_called() {
+    on_big_stack(|| {
+        let head = "Client :: struct { marker: int; }\nApp :: struct { marker: int; }\npost :: (client: *Client, payload: $V) {\n    #assert V == int \"rejected\";\n    client.marker = payload;\n}\npost :: (app: *App, $handler: $H) {\n    handler();\n    app.marker = 1;\n}\nhandler :: () {}\n";
+        for call in ["    post(*app, handler);\n", ""] {
+            let source = format!("{head}main :: () {{\n    app: App;\n{call}}}\n");
+            let session = open(&source);
+            let at = Position {
+                line: 2,
+                character: 19,
+            };
+            let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+            assert_eq!(
+                hover.contents.value,
+                "Client :: struct { marker: s64; }\nsize 8, align 8"
+            );
+        }
+    });
+}
+
+#[test]
+fn code_the_target_skips_is_described_by_the_same_other_target_whatever_was_asked_before() {
+    on_big_stack(|| {
+        // The other targets in the order they are asked, and the type each gives `T`.
+        let own = if cfg!(target_os = "macos") {
+            "MACOS"
+        } else if cfg!(windows) {
+            "WINDOWS"
+        } else {
+            "LINUX"
+        };
+        let others: Vec<(&str, &str)> = [("LINUX", "u8"), ("WINDOWS", "u16"), ("MACOS", "u32")]
+            .into_iter()
+            .filter(|(os, _)| *os != own)
+            .collect();
+        let (first, second) = (others[0], others[1]);
+        let source = format!(
+            "#if OS == .LINUX {{ T :: u8; }} else #if OS == .WINDOWS {{ T :: u16; }} else {{ T :: u32; }}\nmain :: () {{\n    x: T;\n    #if OS == .{own} {{ }} else {{ a := x; }}\n    #if OS == .{} {{ b := x; }}\n}}\n",
+            second.0
+        );
+        let session = open(&source);
+        let hover = |name: &str| {
+            let at = position(&source, source.find(name).unwrap() + name.len() - 1);
+            session.hover(&uri(), at).unwrap().map(|h| h.contents.value)
+        };
+        let shared = hover("a := x");
+        assert_eq!(shared, Some(format!("x: {}", first.1)));
+        assert_eq!(hover("b := x"), Some(format!("x: {}", second.1)));
+        assert_eq!(hover("a := x"), shared);
+    });
+}
