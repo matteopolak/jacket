@@ -27,7 +27,7 @@ Compiles on demand and caches by source text:
 
 1. Open documents overlay the file system (`OverlayFs`; disk plus repo stdlib natively, the bundled `VirtualFs` in the browser).
 2. The root is the open document that `#load`s the requested one, else the project entry (`jacket.toml` `[project] entry`, or an inferred `build.jai`/`first.jai`/`main.jai`/`src/main.jai`).
-3. `Compiler::ide` is set to `IdeFacts`. Sema records what each identifier names, scopes, expansions and calls. Every hook is a no-op when `ide` is `None`.
+3. `compiler.ed.record(IdeFacts)` starts recording. Sema records what each identifier names, scopes, expansions and calls. Every hook is a no-op while the `Editor` is idle (a batch compile).
 4. `ide_check_all` lowers every non-polymorphic body, not only what `main` reaches, and keeps each declaration's error separately (so several errors per file show). It also evaluates the field defaults of structs no value is made of, for their facts only: compilation never evaluates them, so their errors are dropped.
 5. `ide_sketch_polymorphs` checks each uninstantiated polymorphic procedure and unexpanded macro, and each polymorphic struct with no instance, once with stand-in types so hover and completion work inside them. The sketch is then discarded; jailint ignores its facts.
 6. Compile-time code runs in `SandboxHost` with a block budget, so a looping `#run` traps instead of hanging and never writes to protocol stdout.
@@ -89,7 +89,8 @@ Configs are read through the open buffers over the disk and cached per directory
 
 ## How to change it
 
-- **Record more facts**: add a sema hook calling an `ide_*` method guarded by `self.ide.is_some()`; keep it cheap. Name facts go in `sema/ide.rs`, call and metaprogramming facts in `ide_meta.rs`. Extend `ide_hover`/`ide_entity_hover` to show them.
+- **Check differently in an editor**: the checker never tests `ed.is_live()` to decide what to do. It asks a policy method on `Editor` (`ide/editor.rs`), which gives the build's answer when not recording: `stmt_failed` (go on past a failed statement, declare or salvage its names), `recovers_exprs`/`sketching` (stand-in values), `keep_going`/`keep_going_once` (declaration and import errors), `allows_parse_ahead`, `checks_every_body`, `trusts_reachability`, `counts_scope_changes`, and `Compiler::failure_reusable` for retried bodies. Add a named method for a new decision, so the batch behaviour stays readable at the call site.
+- **Record more facts**: add a sema hook calling an `ide_*` method guarded by `self.ed.is_live()`, or an event method on `Editor` (`ide/editor.rs`) when sema only reports something happened; keep it cheap. Name facts go in `ide/facts.rs`, call and metaprogramming facts in `ide/meta.rs` (module `jaic::ide`). Extend `ide_hover`/`ide_entity_hover` to show them.
 - **New hover content**: add a `hover::Block` kind with cases in `HoverText::plain` and `HoverText::markdown`.
 - **New block scope**: call `ide_scope_span`, or completion inside it sees only the enclosing scope.
 - **New expansion kind**: add an `IdeExpansionKind`, record it where the compiler evaluates it, handle it in `kind_name`, `describe`, `expansion` and `code_actions` (`features.rs`).
@@ -114,7 +115,7 @@ node tools/browser/check_scripting_wasm.mjs target/wasm32-unknown-unknown/releas
 - `JAIC_STDLIB` overrides the native stdlib directory.
 - `jacket.toml` (else the legacy `jailint.toml`, `jai.toml`): nearest above the document.
 - `initializationOptions` / `workspace/didChangeConfiguration` (`jai` section): `completion.autoImport` (default `true`), `completion.callSnippets` (`addParentheses` default, `fillArguments`, `none`), `inlayHints.closingBraceMinLines` (default 25, 0 is off), `trusted` (default `true`; `false` runs no compile-time code, see [workspace trust](../tools/workspace-trust.md)). `jailsp --untrusted` starts untrusted; the `jai/setTrusted` notification switches at runtime.
-- Constants: `semantic.rs` (`BLOCK_BUDGET`, `CACHED`, `ALTERNATES`, `PARSES_KEPT`), `auto_import.rs` (`MAX_ITEMS`, `MIN_PREFIX`, `MAX_PROJECT_FILES`), `ide_meta.rs` (`MAX_EXPANSIONS`, `MAX_CALLS`, `MAX_VARIANTS`, `MAX_TEXT`), `features.rs` (`HINT_CHARS`).
+- Constants: `semantic.rs` (`BLOCK_BUDGET`, `CACHED`, `ALTERNATES`, `PARSES_KEPT`), `auto_import.rs` (`MAX_ITEMS`, `MIN_PREFIX`; the project tree walk limits are `jaic::project::MAX_TREE_FILES` and `MAX_TREE_DEPTH`), `ide/meta.rs` (`MAX_EXPANSIONS`, `MAX_CALLS`, `MAX_VARIANTS`, `MAX_TEXT`), `features.rs` (`HINT_CHARS`).
 - `Limits` are safety caps (512 documents, 32 MiB per document, 64 MiB per message); `Limits::browser()` is smaller. A document over a cap is not opened and the client gets a `window/showMessage`.
 - Benchmark: `python3 tools/bench/main.py lsp` ([benchmarks](../tools/benchmarks.md)).
 

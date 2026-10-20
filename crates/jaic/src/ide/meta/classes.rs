@@ -1,14 +1,17 @@
 //! Declared types, token classes and reference targets.
 use super::{IdeClass, Target};
-use crate::sema::ide::{IdeRef, IdeWhat};
+use crate::ast;
+use crate::ide::{IdeRef, IdeWhat};
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
-use crate::sema::{Compiler, FileId, Span, Value, ast, scope};
+use crate::sema::{Compiler, Value, scope};
+use crate::source::FileId;
+use crate::source::Span;
 use crate::types::TypeKind;
 
 impl Compiler {
     /// Inferred types of declarations `x := value` in `file`: (name span, type).
     pub fn ide_declared_types(&self, file: FileId) -> Vec<(Span, String)> {
-        let Some(ide) = self.ide.as_ref() else {
+        let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
         let mut out: Vec<(Span, String)> = Vec::new();
@@ -89,7 +92,7 @@ impl Compiler {
                 }) => IdeClass::Constant,
                 EntityState::Done(Resolved::Module(_) | Resolved::Library(_)) => IdeClass::Module,
                 _ => {
-                    use ast::ExprKind as E;
+                    use crate::ast::ExprKind as E;
                     match (decl.kind, decl.value.as_ref().map(|v| &v.kind)) {
                         (_, Some(E::Proc(lit))) if lit.header.flags.expand() => IdeClass::Macro,
                         (_, Some(E::Proc(_))) => IdeClass::Function,
@@ -106,7 +109,7 @@ impl Compiler {
     /// yet are resolved first: an alias such as `Mod :: #import "Module";` is a module only once
     /// it is, so the color would otherwise depend on which requests were made before.
     pub fn ide_classes(&mut self, file: FileId) -> Vec<(Span, IdeClass)> {
-        let pending: Vec<EntityId> = match self.ide.as_ref() {
+        let pending: Vec<EntityId> = match self.ed.facts() {
             Some(ide) => ide
                 .refs
                 .iter()
@@ -125,7 +128,7 @@ impl Compiler {
         for id in pending {
             let _ = self.resolve_entity(id);
         }
-        let Some(ide) = self.ide.as_ref() else {
+        let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -164,8 +167,8 @@ impl Compiler {
     }
 
     pub(super) fn ide_ref_at(&self, file: FileId, offset: u32) -> Option<IdeRef> {
-        self.ide
-            .as_ref()?
+        self.ed
+            .facts()?
             .refs
             .iter()
             .filter(|r| r.span.file == file && r.span.start <= offset && offset <= r.span.end)
@@ -178,7 +181,7 @@ impl Compiler {
             // A type written by a name: what the name declares (`T` bound to `int` is not every
             // `int`).
             IdeWhat::Type(_)
-                if let Some(&e) = self.ide.as_ref().and_then(|i| i.type_names.get(&r.span)) =>
+                if let Some(&e) = self.ed.facts().and_then(|i| i.type_names.get(&r.span)) =>
             {
                 self.ide_entity_targets(e)
             }
@@ -192,12 +195,12 @@ impl Compiler {
 
     /// Whether constant `e` holding type `t` is the declaration of a struct or enum
     /// (`Item :: struct`), rather than another name for a type (`T` bound to it, an alias).
-    fn ide_declares_type(&self, e: EntityId, t: crate::sema::TypeId) -> bool {
+    fn ide_declares_type(&self, e: EntityId, t: crate::types::TypeId) -> bool {
         // A built-in name (`int`) is declared nowhere: its uses are the type's.
         if self.ide_entity_name_span(e).is_none() {
             return true;
         }
-        if self.ide.as_ref().is_some_and(|i| i.stand_ins.contains(&t)) {
+        if self.ed.facts().is_some_and(|i| i.stand_ins.contains(&t)) {
             return false;
         }
         let name = self.entity(e).name;

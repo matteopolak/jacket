@@ -1,16 +1,22 @@
 //! Noting calls, macros and keyword calls for editors.
 use super::text::{dedent, substitute};
 use super::{IdeArg, IdeCall, IdeExpansionKind, MAX_CALLS};
+use crate::ast;
+use crate::fxhash::HashMap;
+use crate::ide::{IdeRef, IdeWhat};
+use crate::intern::Sym;
 use crate::sema::calls::{CallArg, Slot};
-use crate::sema::ide::{IdeRef, IdeWhat};
 use crate::sema::lower::Operand;
 use crate::sema::value::ProcId;
-use crate::sema::{Compiler, FileId, HashMap, Span, Sym, TypeId, Value, ast};
+use crate::sema::{Compiler, Value};
+use crate::source::FileId;
+use crate::source::Span;
+use crate::types::TypeId;
 
 impl Compiler {
     /// A call at `span` expanded the macro `proc`: record its body with the arguments
     /// substituted for the parameters.
-    pub(in crate::sema) fn ide_note_macro(
+    pub(crate) fn ide_note_macro(
         &mut self,
         proc: ProcId,
         slots: &[Slot],
@@ -86,7 +92,7 @@ impl Compiler {
     }
 
     /// A call at `span` resolved to `chosen` among `candidates`.
-    pub(in crate::sema) fn ide_note_call(
+    pub(crate) fn ide_note_call(
         &mut self,
         span: Span,
         candidates: &[ProcId],
@@ -116,13 +122,13 @@ impl Compiler {
                     named: arg.name.is_some(),
                     variadic,
                     spread: arg.spread,
-                    ty: arg.op.as_ref().map(super::super::lower::Operand::ty),
+                    ty: arg.op.as_ref().map(crate::sema::lower::Operand::ty),
                 });
             }
         }
         out.sort_by_key(|a| a.span.start);
         self.ide_note_named_args(chosen, slots, args);
-        let Some(ide) = self.ide.as_mut() else {
+        let Some(ide) = self.ed.facts_mut() else {
             return;
         };
         if ide.calls.len() >= MAX_CALLS || !ide.call_spans.insert(span) {
@@ -139,10 +145,10 @@ impl Compiler {
 
     /// Remember which procedure the call at `span` named, whatever file it is in.
     fn ide_note_callee(&mut self, span: Span, chosen: ProcId) {
-        if self.sketching() {
+        if self.ed.sketching() {
             return;
         }
-        let Some(ide) = self.ide.as_mut() else {
+        let Some(ide) = self.ed.facts_mut() else {
             return;
         };
         ide.callees
@@ -158,20 +164,15 @@ impl Compiler {
     /// Associate only the custom-loop keyword with the actual overload selection,
     /// before expansion can fail. Call-summary deduplication and its display budget
     /// must not discard selections from other real instantiations of this loop.
-    pub(in crate::sema) fn ide_note_for_keyword(
-        &mut self,
-        span: Span,
-        chosen: ProcId,
-        ambiguous: bool,
-    ) {
-        if self.sketching() || !self.ide_wants_file(span.file) {
+    pub(crate) fn ide_note_for_keyword(&mut self, span: Span, chosen: ProcId, ambiguous: bool) {
+        if self.ed.sketching() || !self.ide_wants_file(span.file) {
             return;
         }
         let keyword = Span {
             end: span.start + 3,
             ..span
         };
-        let Some(ide) = self.ide.as_mut() else {
+        let Some(ide) = self.ed.facts_mut() else {
             return;
         };
         let selections = ide
@@ -192,13 +193,13 @@ impl Compiler {
 
     /// A `for` that does not name its value or index declares `it` and `it_index` anyway:
     /// remember their types for an inlay hint at the start of the iterated expression `at`.
-    pub(in crate::sema) fn ide_note_implicit_loop_names(
+    pub(crate) fn ide_note_implicit_loop_names(
         &mut self,
         for_: &ast::For,
         at: Span,
         types: [TypeId; 2],
     ) {
-        if self.sketching() || !self.ide_wants_file(at.file) {
+        if self.ed.sketching() || !self.ide_wants_file(at.file) {
             return;
         }
         let mut names = Vec::new();
@@ -215,7 +216,7 @@ impl Compiler {
             end: at.start,
             ..at
         };
-        let Some(ide) = self.ide.as_mut() else {
+        let Some(ide) = self.ed.facts_mut() else {
             return;
         };
         match ide.implicit_loop_names.entry(key) {
@@ -256,7 +257,7 @@ impl Compiler {
                 .and_then(|p| p.name)
                 .filter(|n| n.span.end > n.span.start)
                 .map(|n| n.span);
-            let Some(ide) = self.ide.as_mut() else {
+            let Some(ide) = self.ed.facts_mut() else {
                 return;
             };
             ide.refs.push(IdeRef {
@@ -296,6 +297,6 @@ impl Compiler {
     }
 
     pub(super) fn ide_wants_file(&mut self, file: FileId) -> bool {
-        self.ide.is_some() && self.ide_wants_pub(file)
+        self.ed.is_live() && self.ide_wants_pub(file)
     }
 }

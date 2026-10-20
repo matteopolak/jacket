@@ -2,14 +2,19 @@
 use super::facts::{
     IdeCast, IdeExprFact, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeRoot, IdeWhat,
 };
+use crate::ast;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityId, EntityKind, ScopeId};
 use crate::sema::value::ProcId;
-use crate::sema::{
-    Compiler, Diagnostic, FileId, ModuleId, Rc, Result, SourcePath, Span, TypeId, ast,
-};
+use crate::sema::{Compiler, ModuleId, Result};
+use crate::source::Diagnostic;
+use crate::source::FileId;
+use crate::source::SourcePath;
+use crate::source::Span;
+use crate::types::TypeId;
 use crate::types::TypeKind;
 use std::path::Path;
+use std::rc::Rc;
 
 impl Compiler {
     fn ide_missing_module_epoch(&self) -> IdeMissingModuleEpoch {
@@ -24,7 +29,7 @@ impl Compiler {
 
     /// Only filesystem discovery misses are reused. Import operands, remaps and
     /// supplied-import rules still use their ordinary resolver paths.
-    pub(in crate::sema) fn ide_missing_module(
+    pub(crate) fn ide_missing_module(
         &self,
         scope: ScopeId,
         span: Span,
@@ -35,7 +40,7 @@ impl Compiler {
         if self.interp.run_effects.is_some() {
             return None;
         }
-        let cached = self.ide.as_ref()?.missing_modules.get(&(scope, span))?;
+        let cached = self.ed.facts()?.missing_modules.get(&(scope, span))?;
         (cached.epoch == self.ide_missing_module_epoch()
             && cached.wanted == wanted
             && cached.dir == dir
@@ -44,7 +49,7 @@ impl Compiler {
             .then(|| cached.error.clone())
     }
 
-    pub(in crate::sema) fn ide_record_missing_module(
+    pub(crate) fn ide_record_missing_module(
         &mut self,
         scope: ScopeId,
         span: Span,
@@ -52,7 +57,7 @@ impl Compiler {
         dir: &Path,
         error: &Diagnostic,
     ) {
-        if self.ide.is_none() || self.interp.run_effects.is_some() {
+        if !self.ed.is_live() || self.interp.run_effects.is_some() {
             return;
         }
         let cached = IdeMissingModule {
@@ -63,19 +68,26 @@ impl Compiler {
             preload: self.options.preload.clone(),
             error: Box::new(error.clone()),
         };
-        self.ide
-            .as_mut()
+        self.ed
+            .facts_mut()
             .unwrap()
             .missing_modules
             .insert((scope, span), cached);
     }
 
-    pub(in crate::sema) fn ide_cached_body_failure(
+    /// The failure `id` had at `epoch` still stands, so lowering it again is not worth it.
+    /// A build trusts the epoch; an editor also needs the body's text unchanged (and no
+    /// sketch running).
+    pub(crate) fn failure_reusable(&self, id: ProcId, epoch: u64) -> bool {
+        !self.ed.is_live() || self.ide_cached_body_failure(id, epoch).is_some()
+    }
+
+    pub(crate) fn ide_cached_body_failure(
         &self,
         id: ProcId,
         epoch: u64,
     ) -> Option<Box<Diagnostic>> {
-        let ide = self.ide.as_ref()?;
+        let ide = self.ed.facts()?;
         if !self.placeholders_final || ide.sketching {
             return None;
         }
@@ -84,36 +96,40 @@ impl Compiler {
             .then(|| error.clone())
     }
 
-    pub(in crate::sema) fn ide_record_body_result(
+    pub(crate) fn ide_record_body_result(
         &mut self,
         id: ProcId,
         epoch: u64,
         misses: (u64, u64),
         result: &Result<()>,
     ) {
-        if !self.placeholders_final || self.ide.as_ref().is_none_or(|ide| ide.sketching) {
+        if !self.placeholders_final || self.ed.facts().is_none_or(|ide| ide.sketching) {
             return;
         }
         match result {
             Ok(()) => {
                 self.lenient_failures.remove(&id);
-                self.ide.as_mut().unwrap().failed_body_lits.remove(&id);
+                self.ed.facts_mut().unwrap().failed_body_lits.remove(&id);
             }
             Err(error) if (self.placeholder_misses, self.in_progress_misses) == misses => {
                 let lit = self.proc(id).lit.clone();
                 self.lenient_failures.insert(id, (epoch, error.clone()));
-                self.ide.as_mut().unwrap().failed_body_lits.insert(id, lit);
+                self.ed
+                    .facts_mut()
+                    .unwrap()
+                    .failed_body_lits
+                    .insert(id, lit);
             }
             Err(_) => {}
         }
     }
 
-    pub(in crate::sema) fn ide_wants_pub(&mut self, file: FileId) -> bool {
+    pub(crate) fn ide_wants_pub(&mut self, file: FileId) -> bool {
         self.ide_wants(file)
     }
 
     pub(super) fn ide_wants(&mut self, file: FileId) -> bool {
-        let Some(ide) = self.ide.as_mut() else {
+        let Some(ide) = self.ed.facts_mut() else {
             return false;
         };
         if let Some(&w) = ide.wanted.get(&file) {
@@ -135,11 +151,11 @@ impl Compiler {
         w
     }
 
-    pub(in crate::sema) fn ide_note_expr(&mut self, expr: &ast::Expr, op: &Operand) {
-        if self.ide.as_ref().is_some_and(|i| i.lint) && self.ide_wants(expr.span.file) {
+    pub(crate) fn ide_note_expr(&mut self, expr: &ast::Expr, op: &Operand) {
+        if self.ed.facts().is_some_and(|i| i.lint) && self.ide_wants(expr.span.file) {
             let ty = op.ty();
             let constant = matches!(op, Operand::Const { .. });
-            if let Some(ide) = self.ide.as_mut() {
+            if let Some(ide) = self.ed.facts_mut() {
                 ide.exprs
                     .entry(expr.span)
                     .and_modify(|f| f.conflicting |= f.ty != ty || f.constant != constant)
@@ -150,7 +166,7 @@ impl Compiler {
                     });
             }
         }
-        if self.ide.is_some() {
+        if self.ed.is_live() {
             self.ide_note_ainfo(expr, op);
         }
         if let ast::ExprKind::Call {
@@ -180,16 +196,16 @@ impl Compiler {
                 // Failed expressions can leave scratch state behind. Only consume
                 // the association made for this exact source expression.
                 let entity = self
-                    .ide
-                    .as_mut()
+                    .ed
+                    .facts_mut()
                     .and_then(|i| i.last_entity.take())
                     .and_then(|(at, id)| (at == span).then_some(id));
-                let using_member = self.ide.as_mut().and_then(|i| i.last_using_member.take());
+                let using_member = self.ed.facts_mut().and_then(|i| i.last_using_member.take());
                 let member = qualified_member.or(using_member);
                 let what = match op {
                     Operand::Type(t) => {
                         if let Some(e) = entity
-                            && let Some(ide) = self.ide.as_mut()
+                            && let Some(ide) = self.ed.facts_mut()
                         {
                             ide.type_names.insert(span, e);
                         }
@@ -212,7 +228,7 @@ impl Compiler {
             return;
         }
         let ty = op.ty();
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.refs.push(IdeRef {
                 span,
                 what,
@@ -224,11 +240,11 @@ impl Compiler {
 
     /// The name after `for :` names the `for_expansion` procedures the loop expands through,
     /// like any other use of a procedure name.
-    pub(in crate::sema) fn ide_note_for_iterator(&mut self, name: &ast::Ident, procs: &[ProcId]) {
-        if self.sketching() || !self.ide_wants(name.span.file) {
+    pub(crate) fn ide_note_for_iterator(&mut self, name: &ast::Ident, procs: &[ProcId]) {
+        if self.ed.sketching() || !self.ide_wants(name.span.file) {
             return;
         }
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.refs.push(IdeRef {
                 span: name.span,
                 what: IdeWhat::Procs(procs.to_vec()),
@@ -239,13 +255,13 @@ impl Compiler {
     }
 
     /// Lint mode: `cast` at `span` converted a `from` operand to `target`.
-    pub(in crate::sema) fn ide_note_cast(&mut self, span: Span, target: TypeId, op: &Operand) {
-        if !self.ide.as_ref().is_some_and(|i| i.lint) || !self.ide_wants(span.file) {
+    pub(crate) fn ide_note_cast(&mut self, span: Span, target: TypeId, op: &Operand) {
+        if !self.ed.facts().is_some_and(|i| i.lint) || !self.ide_wants(span.file) {
             return;
         }
         let from = op.ty();
         let from_constant = matches!(op, Operand::Const { .. });
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.casts
                 .entry(span)
                 .and_modify(|c| {
@@ -262,8 +278,8 @@ impl Compiler {
     }
 
     /// Lint mode: a lookup found a name through import `index` of `scope`.
-    pub(in crate::sema) fn ide_note_import_use(&mut self, scope: ScopeId, index: usize) {
-        if let Some(ide) = self.ide.as_mut()
+    pub(crate) fn ide_note_import_use(&mut self, scope: ScopeId, index: usize) {
+        if let Some(ide) = self.ed.facts_mut()
             && ide.lint
         {
             ide.used_imports.insert((scope, index));
@@ -271,8 +287,8 @@ impl Compiler {
     }
 
     /// Lint mode: a name resolved to `id`.
-    pub(in crate::sema) fn ide_note_use(&mut self, id: EntityId) {
-        if let Some(ide) = self.ide.as_mut()
+    pub(crate) fn ide_note_use(&mut self, id: EntityId) {
+        if let Some(ide) = self.ed.facts_mut()
             && ide.lint
         {
             ide.used.insert(id);
@@ -281,7 +297,7 @@ impl Compiler {
 
     /// Where entity `id` names itself: its span narrowed to the name (an entity's span may cover
     /// the whole declaration). `None` for an entity written nowhere.
-    pub(in crate::sema) fn ide_entity_name_span(&self, id: EntityId) -> Option<Span> {
+    pub(crate) fn ide_entity_name_span(&self, id: EntityId) -> Option<Span> {
         let e = self.entity(id);
         let (span, name) = (e.span, e.name);
         if span.end <= span.start || (span.file.0 as usize) >= self.sources.len() {
@@ -298,7 +314,7 @@ impl Compiler {
     }
 
     /// A declaration: hovering its name shows it.
-    pub(in crate::sema) fn ide_note_entity(&mut self, id: EntityId) {
+    pub(crate) fn ide_note_entity(&mut self, id: EntityId) {
         let Some(span) = self.ide_entity_name_span(id) else {
             return;
         };
@@ -314,7 +330,7 @@ impl Compiler {
             } => *ty,
             _ => TypeId::COMPILE_TIME,
         };
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.refs.push(IdeRef {
                 span,
                 what: IdeWhat::Entity(id),
@@ -326,7 +342,7 @@ impl Compiler {
 
     /// A declaration whose name is written at `name`: hovering it shows the entity. A name the
     /// source does not write (a loop's `it`) has no declaration to show.
-    pub(in crate::sema) fn ide_note_entity_at(&mut self, id: EntityId, name: Option<Span>) {
+    pub(crate) fn ide_note_entity_at(&mut self, id: EntityId, name: Option<Span>) {
         let Some(span) = name else {
             return;
         };
@@ -342,7 +358,7 @@ impl Compiler {
             } => *ty,
             _ => TypeId::COMPILE_TIME,
         };
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.refs.push(IdeRef {
                 span,
                 what: IdeWhat::Entity(id),
@@ -354,11 +370,11 @@ impl Compiler {
 
     /// A semantic identifier resolved through a binding path that does not lower
     /// an ordinary expression (for example a using target or module argument label).
-    pub(in crate::sema) fn ide_note_entity_use(&mut self, span: Span, id: EntityId, ty: TypeId) {
+    pub(crate) fn ide_note_entity_use(&mut self, span: Span, id: EntityId, ty: TypeId) {
         if !self.ide_wants(span.file) {
             return;
         }
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.refs.push(IdeRef {
                 span,
                 what: IdeWhat::Entity(id),
@@ -368,12 +384,8 @@ impl Compiler {
         }
     }
 
-    pub(in crate::sema) fn ide_note_module_arguments(
-        &mut self,
-        module: ModuleId,
-        import: &ast::Import,
-    ) {
-        if self.ide.is_none() {
+    pub(crate) fn ide_note_module_arguments(&mut self, module: ModuleId, import: &ast::Import) {
+        if !self.ed.is_live() {
             return;
         }
         let parameters = self.modules[module.0 as usize].param_entities.clone();
@@ -401,18 +413,18 @@ impl Compiler {
     }
 
     /// `scope` covers `span` of the source (a block, a procedure body).
-    pub(in crate::sema) fn ide_scope_span(&mut self, scope: ScopeId, span: Span) {
+    pub(crate) fn ide_scope_span(&mut self, scope: ScopeId, span: Span) {
         if span.end > span.start
             && self.ide_wants(span.file)
-            && let Some(ide) = self.ide.as_mut()
+            && let Some(ide) = self.ed.facts_mut()
         {
             ide.scopes.push((span, scope));
         }
     }
 
     /// Recovered bodies supply facts but cannot be executed as valid procedures or code.
-    pub(in crate::sema) fn ide_require_parsed_body(&self, span: Span) -> Result<()> {
-        if let Some(error) = self.ide.as_ref().and_then(|ide| {
+    pub(crate) fn ide_require_parsed_body(&self, span: Span) -> Result<()> {
+        if let Some(error) = self.ed.facts().and_then(|ide| {
             ide.parse_errors.iter().find(|e| {
                 e.span.file == span.file && span.start <= e.span.start && e.span.start < span.end
             })

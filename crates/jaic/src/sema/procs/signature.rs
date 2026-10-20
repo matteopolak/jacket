@@ -162,7 +162,7 @@ impl Compiler {
     /// Whether `param` of `proc` is declared with the type `Code`: the type itself or a name
     /// for it, resolved where the procedure is defined. Only a bare name can denote it, so any
     /// other spelling (`*T`, `[] T`, `$T`) is answered without resolving.
-    pub(in crate::sema) fn param_is_code(&mut self, proc: ProcId, param: &ast::Param) -> bool {
+    pub(crate) fn param_is_code(&mut self, proc: ProcId, param: &ast::Param) -> bool {
         let Some(ty) = &param.ty else {
             return false;
         };
@@ -387,7 +387,7 @@ impl Compiler {
                 (None, None) => return err(r.span, "result needs a type"),
             };
             if let Some(n) = r.name
-                && self.ide.is_some()
+                && self.ed.is_live()
             {
                 self.ide_note_param_name(n.span, n.name, ty);
             }

@@ -244,7 +244,8 @@ fn missing_close_brace_keeps_procedure_locals_and_next_global_separate() {
 
 #[test]
 fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
-    use jaic::sema::{Compiler, Options, VirtualFs, ide::IdeFacts};
+    use jaic::ide::IdeFacts;
+    use jaic::sema::{Compiler, Options, VirtualFs};
     use std::{path::Path, rc::Rc};
     for broken in [
         "bad := (",
@@ -263,9 +264,11 @@ fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
             options.stack_trace = false;
             let mut compiler = Compiler::new(options, Rc::new(fs));
             if editor {
-                compiler.ide = Some(Box::new(IdeFacts::new(vec![
-                    jaic::sema::ide::IdeRoot::under("/partial-edits/"),
-                ])));
+                compiler
+                    .ed
+                    .record(IdeFacts::new(vec![jaic::ide::IdeRoot::under(
+                        "/partial-edits/",
+                    )]));
             }
             assert!(
                 compiler
@@ -282,9 +285,11 @@ fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
     options.runtime_support = false;
     options.stack_trace = false;
     let mut compiler = Compiler::new(options, Rc::new(fs));
-    compiler.ide = Some(Box::new(IdeFacts::new(vec![
-        jaic::sema::ide::IdeRoot::under("/partial-edits/"),
-    ])));
+    compiler
+        .ed
+        .record(IdeFacts::new(vec![jaic::ide::IdeRoot::under(
+            "/partial-edits/",
+        )]));
     assert!(
         compiler
             .compile_program(Path::new("/partial-edits/main.jai"))
@@ -703,4 +708,27 @@ fn missing_semicolon_keeps_the_statement_and_blames_its_line() {
     );
     let defs = s.definition(&uri(), at(text, "player)")).unwrap();
     assert_eq!(defs[0].range.start, at(text, "player:"));
+}
+
+#[test]
+fn statements_before_the_first_case_are_each_reported_where_they_are() {
+    let text = "main :: () {\n    if which == {\n        x := 1;\n        x += 2;\n        case 0;\n            f();\n    }\n    g();\n}\n";
+    let parsed = jaic::parser::parse_file_ide(jaic::source::FileId(0), text);
+    let errors: Vec<_> = parsed
+        .diagnostics
+        .iter()
+        .map(|d| {
+            (
+                &text[d.span.start as usize..d.span.end as usize],
+                d.message.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            ("x := 1;", "expected `case` in switch body, found `x`"),
+            ("x += 2;", "expected `case` in switch body, found `x`"),
+        ]
+    );
 }

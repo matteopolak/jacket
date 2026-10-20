@@ -1,7 +1,13 @@
 //! Names visible at a position, and the members of a receiver.
 use super::facts::{IdeKind, IdeName, IdeReceiver, IdeRef, IdeWhat};
+use crate::ast;
+use crate::fxhash::HashSet;
+use crate::intern::Sym;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Found, Resolved, ScopeId, ScopeKind};
-use crate::sema::{Compiler, FileId, HashSet, ModuleId, Span, Sym, TypeId, ast, scope, value};
+use crate::sema::{Compiler, ModuleId, scope, value};
+use crate::source::FileId;
+use crate::source::Span;
+use crate::types::TypeId;
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -197,8 +203,8 @@ impl Compiler {
         file: FileId,
         offset: u32,
     ) -> Option<(Span, Vec<EntityId>)> {
-        self.ide
-            .as_ref()?
+        self.ed
+            .facts()?
             .filter_targets
             .iter()
             .filter(|(span, _)| span.file == file && span.start <= offset && offset <= span.end)
@@ -209,12 +215,12 @@ impl Compiler {
     /// Static filters contain selector names, not ordinary expressions. Record an
     /// existing visible target without turning nonexistent selectors into errors
     /// (the language permits them) or inventing source declarations for builtins.
-    pub(in crate::sema) fn ide_note_filter_names(
+    pub(crate) fn ide_note_filter_names(
         &mut self,
         entry: &scope::UsingEntry,
         filter: &ast::UsingFilter,
     ) {
-        if self.ide.is_none() {
+        if !self.ed.is_live() {
             return;
         }
         let (ast::UsingFilter::Only(names) | ast::UsingFilter::Except(names)) = filter else {
@@ -247,7 +253,7 @@ impl Compiler {
                 }
                 match self.module_member_lookup(*module, target) {
                     Ok(Found::Entities(ids)) if !ids.is_empty() => {
-                        if let Some(ide) = self.ide.as_mut() {
+                        if let Some(ide) = self.ed.facts_mut() {
                             if ids.len() > 1 {
                                 ide.filter_targets.insert(name.span, ids);
                             } else {
@@ -462,8 +468,8 @@ impl Compiler {
                             kind: IdeKind::EnumMember,
                             detail: format!("{} = {v}", info.name),
                             decl: self
-                                .ide
-                                .as_ref()
+                                .ed
+                                .facts()
                                 .and_then(|ide| ide.enum_decls.get(&(strict, *n)).copied())
                                 .unwrap_or(Span::NONE),
                             call: None,

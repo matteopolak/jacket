@@ -1,9 +1,13 @@
 //! Checking every body for an editor analysis, and noting branches that did or did not run.
 use super::facts::{IdeRef, IdeWhat};
 use super::member_notes::names_target;
+use crate::ast;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeKind};
 use crate::sema::value::ProcId;
-use crate::sema::{Compiler, Diagnostic, Span, TypeId, Value, ast};
+use crate::sema::{Compiler, Value};
+use crate::source::Diagnostic;
+use crate::source::Span;
+use crate::types::TypeId;
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -13,7 +17,7 @@ impl Compiler {
     /// a declaration another one depends on reports its own error once, at its own span).
     pub fn ide_check_all(&mut self) -> Vec<Diagnostic> {
         let mut errors: Vec<Diagnostic> = Vec::new();
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             errors.append(&mut ide.errors);
         } else {
             return errors;
@@ -50,7 +54,7 @@ impl Compiler {
         // A struct with a member of an unknown type fails when it is laid out. Each struct is
         // tried once: a layout that fails re-evaluates its member types, and what that
         // creates (instances, bound constants) would otherwise be laid out in turn without end.
-        let mut laid_out = crate::sema::HashSet::default();
+        let mut laid_out = crate::fxhash::HashSet::default();
         let mut unused_defaults = Vec::new();
         let mut i = 0;
         while i < self.entities.len() {
@@ -82,14 +86,14 @@ impl Compiler {
         // type either way), keeping quiet about their errors as compilation does.
         unused_defaults.retain(|(t, _)| !self.default_images.contains_key(t));
         let quiet = (
-            self.ide.as_ref().map_or(0, |ide| ide.errors.len()),
+            self.ed.facts().map_or(0, |ide| ide.errors.len()),
             self.warnings.len(),
             self.deferred_errors.len(),
         );
         for (t, span) in unused_defaults {
             let _ = self.default_initializer(t, span);
         }
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.errors.truncate(quiet.0);
         }
         self.warnings.truncate(quiet.1);
@@ -135,7 +139,7 @@ impl Compiler {
             .collect();
         failed.sort_by_key(|e| (e.span.file.0, e.span.start));
         errors.extend(failed);
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             errors.append(&mut ide.errors);
         }
         self.ide_note_never_returns();
@@ -170,7 +174,7 @@ impl Compiler {
             if let Some(lib) = header.foreign.as_ref().and_then(|f| f.library)
                 && let Ok(ids) = self.lookup(scope, lib.name)
                 && let [lib_id] = ids[..]
-                && let Some(ide) = self.ide.as_mut()
+                && let Some(ide) = self.ed.facts_mut()
             {
                 ide.refs.push(IdeRef {
                     span: lib.span,
@@ -184,7 +188,7 @@ impl Compiler {
 
     /// An `#if` took `taken` and skipped `skipped`: note whether each branch body ran, for the
     /// editor to fade the ones no evaluation took, then `ide_note_skipped`.
-    pub(in crate::sema) fn ide_note_branches(
+    pub(crate) fn ide_note_branches(
         &mut self,
         cond: &ast::Expr,
         taken: &[ast::Stmt],
@@ -201,11 +205,11 @@ impl Compiler {
     /// The code at `span`, a branch of an `#if`, `if`, `ifx` or the body of a `while`, was
     /// checked as running (`ran`) or as skipped by a constant condition. Evaluations merge: a
     /// branch is faded only when none of them ran it.
-    pub(in crate::sema) fn ide_note_ran(&mut self, span: Span, ran: bool) {
-        if self.ide.is_some()
-            && !self.sketching()
+    pub(crate) fn ide_note_ran(&mut self, span: Span, ran: bool) {
+        if self.ed.is_live()
+            && !self.ed.sketching()
             && self.ide_wants(span.file)
-            && let Some(ide) = self.ide.as_mut()
+            && let Some(ide) = self.ed.facts_mut()
         {
             *ide.static_branches.entry(span).or_insert(false) |= ran;
         }
@@ -213,15 +217,15 @@ impl Compiler {
 
     /// `#if cond` skipped `branch`: when `cond` asks about the target, record where, so the
     /// language server can ask a compile for another target about that code.
-    pub(in crate::sema) fn ide_note_skipped(&mut self, cond: &ast::Expr, branch: &[ast::Stmt]) {
+    pub(crate) fn ide_note_skipped(&mut self, cond: &ast::Expr, branch: &[ast::Stmt]) {
         let (Some(first), Some(last)) = (branch.first(), branch.last()) else {
             return;
         };
-        if self.ide.is_none() || !self.ide_wants(first.span.file) || !names_target(cond) {
+        if !self.ed.is_live() || !self.ide_wants(first.span.file) || !names_target(cond) {
             return;
         }
         let span = first.span.to(last.span);
-        if let Some(ide) = self.ide.as_mut() {
+        if let Some(ide) = self.ed.facts_mut() {
             ide.skipped.push(span);
         }
     }

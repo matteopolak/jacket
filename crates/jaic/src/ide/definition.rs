@@ -1,11 +1,16 @@
 //! Go to definition, path resolution and struct layout notes.
 use super::facts::{IdeFieldSite, IdeReceiver, IdeWhat};
+use crate::ast;
+use crate::intern::Sym;
 use crate::sema::scope::{self, EntityId, EntityKind, Found, Resolved, ScopeId, ScopeKind};
-use crate::sema::{Compiler, FileId, ModuleId, Span, Sym, TypeId, ast};
+use crate::sema::{Compiler, ModuleId};
+use crate::source::FileId;
+use crate::source::Span;
+use crate::types::TypeId;
 use crate::types::{StructId, TypeKind};
 
 /// What [`Compiler::ide_module_name_at`] found.
-pub(in crate::sema) enum IdeModuleName {
+pub(crate) enum IdeModuleName {
     /// A module alias, with the module it names.
     Alias(Span, ModuleId),
     /// A member of a module reached through an alias: the entities it names.
@@ -17,7 +22,7 @@ impl Compiler {
     /// anonymous `struct { ... }` / `union { ... }` members into it. The fields of a
     /// polymorphic struct's instance are recorded as having no one layout: their source is the
     /// polymorphic definition.
-    pub(in crate::sema) fn ide_note_layout(&mut self, s: StructId) {
+    pub(crate) fn ide_note_layout(&mut self, s: StructId) {
         let info = self.types.struct_info(s);
         let instance = !info.poly_args.is_empty();
         let mut sites = Vec::new();
@@ -49,7 +54,7 @@ impl Compiler {
                 Some(self.ide_name_span(*span, name))
             })
             .collect();
-        let Some(ide) = self.ide.as_mut() else {
+        let Some(ide) = self.ed.facts_mut() else {
             return;
         };
         for name in names {
@@ -93,7 +98,7 @@ impl Compiler {
                     .collect(),
             );
         }
-        if let Some(selection) = self.ide.as_ref().and_then(|ide| {
+        if let Some(selection) = self.ed.facts().and_then(|ide| {
             (0..3).find_map(|delta| {
                 let start = offset.checked_sub(delta)?;
                 let end = start.checked_add(3)?;
@@ -116,13 +121,13 @@ impl Compiler {
             return definitions;
         }
         // A struct field or enum member: the declaration its use was matched to.
-        if let Some(ide) = self.ide.as_ref()
+        if let Some(ide) = self.ed.facts()
             && let Some((_, decl)) = ide.member_use_at(file, offset)
             && decl.end > decl.start
         {
             return vec![decl];
         }
-        let Some(r) = self.ide.as_ref().and_then(|ide| {
+        let Some(r) = self.ed.facts().and_then(|ide| {
             ide.refs_at(file, offset)
                 .into_iter()
                 .min_by_key(|r| r.span.end - r.span.start)
@@ -194,7 +199,7 @@ impl Compiler {
             IdeWhat::Type(t) => match self.types.kind(*t) {
                 TypeKind::Struct(s) => vec![(self.types.struct_info(*s).span, name)],
                 TypeKind::Enum(e) => vec![(self.types.enum_info(*e).span, name)],
-                _ => match self.ide.as_ref().and_then(|i| i.type_names.get(&r.span)) {
+                _ => match self.ed.facts().and_then(|i| i.type_names.get(&r.span)) {
                     Some(&e) => vec![(self.entity(e).span, name)],
                     None => Vec::new(),
                 },
@@ -207,7 +212,7 @@ impl Compiler {
     /// The module the identifier at `offset` names through an alias in scope (`W :: #import
     /// "Windows"`) or, after one (`W.name`), the member of that module it names: for a use no
     /// checked expression recorded (a body that failed before reaching it).
-    pub(in crate::sema) fn ide_module_name_at(
+    pub(crate) fn ide_module_name_at(
         &mut self,
         file: FileId,
         offset: u32,

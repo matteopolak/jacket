@@ -1,8 +1,12 @@
 //! Call, signature and callee queries.
 use super::{IdeArgInfo, IdeCall, IdeCallInfo, IdeExpansion, IdeSignature};
+use crate::intern::Sym;
 use crate::sema::scope::{Found, Resolved, ScopeId};
 use crate::sema::value::ProcId;
-use crate::sema::{Compiler, FileId, Span, Sym, TypeId, Value};
+use crate::sema::{Compiler, Value};
+use crate::source::FileId;
+use crate::source::Span;
+use crate::types::TypeId;
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -10,8 +14,8 @@ impl Compiler {
 
     /// Expansions recorded in `file`.
     pub fn ide_expansions(&self, file: FileId) -> Vec<IdeExpansion> {
-        self.ide
-            .as_ref()
+        self.ed
+            .facts()
             .map(|ide| {
                 ide.expansions
                     .iter()
@@ -25,7 +29,7 @@ impl Compiler {
     /// The `it` and `it_index` that loops of `file` declare without naming them, as (start of
     /// the iterated expression, `it: T, it_index: s64`).
     pub fn ide_implicit_loop_names(&self, file: FileId) -> Vec<(u32, String)> {
-        let Some(ide) = self.ide.as_ref() else {
+        let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
         ide.implicit_loop_names
@@ -46,8 +50,8 @@ impl Compiler {
     /// Calls recorded in `file`, described.
     pub fn ide_calls(&mut self, file: FileId) -> Vec<IdeCallInfo> {
         let calls: Vec<IdeCall> = self
-            .ide
-            .as_ref()
+            .ed
+            .facts()
             .map(|ide| {
                 ide.calls
                     .iter()
@@ -62,15 +66,11 @@ impl Compiler {
     /// The overload the call whose callee name is at `name` resolved to, out of the set `ps`
     /// that name stands for. `None` when no call was recorded there, or when several
     /// candidates fitted equally well.
-    pub(in crate::sema) fn ide_resolved_overload(
-        &self,
-        name: Span,
-        ps: &[ProcId],
-    ) -> Option<ProcId> {
+    pub(crate) fn ide_resolved_overload(&self, name: Span, ps: &[ProcId]) -> Option<ProcId> {
         if ps.len() < 2 {
             return None;
         }
-        let ide = self.ide.as_ref()?;
+        let ide = self.ed.facts()?;
         let call = ide
             .calls
             .iter()
@@ -171,8 +171,7 @@ impl Compiler {
     /// `s.callback`) names from `scope`. A procedure type carries no parameter names, so the
     /// parameters are shown by type.
     pub fn ide_callee_value(&mut self, scope: ScopeId, chain: &[Sym]) -> Option<IdeSignature> {
-        let Some(crate::sema::ide::IdeReceiver::Value(mut ty)) = self.ide_receiver(scope, chain)
-        else {
+        let Some(crate::ide::IdeReceiver::Value(mut ty)) = self.ide_receiver(scope, chain) else {
             return None;
         };
         while let Some(inner) = self.types.pointee(ty) {
@@ -219,7 +218,7 @@ impl Compiler {
             }
         } else {
             match self.ide_receiver(scope, first) {
-                Some(crate::sema::ide::IdeReceiver::Module(m)) => {
+                Some(crate::ide::IdeReceiver::Module(m)) => {
                     match self.module_member_lookup(m, *last) {
                         Ok(Found::Entities(ids)) => ids,
                         _ => return Vec::new(),

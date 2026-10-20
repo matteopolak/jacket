@@ -15,9 +15,11 @@ pub mod value;
 mod asm;
 mod bake;
 mod binary;
+#[cfg(test)]
+mod body_failure_tests;
 pub mod body_probe;
 mod callable;
-mod calls;
+pub(crate) mod calls;
 pub mod code_export;
 mod consteval;
 mod convert;
@@ -30,13 +32,11 @@ mod expr;
 mod flow;
 mod format_check;
 mod host_run;
-pub mod ide;
-pub mod ide_meta;
 mod ide_sketch;
 mod interfaces;
 pub mod interval;
 mod lambda;
-mod lower;
+pub(crate) mod lower;
 mod modify;
 mod module_rank;
 mod modules;
@@ -44,7 +44,7 @@ mod never_returns;
 pub mod perf;
 mod private_names;
 pub mod procs;
-mod reachability;
+pub(crate) mod reachability;
 mod runtime_config;
 mod runtime_info;
 pub mod scope;
@@ -53,7 +53,7 @@ mod structs;
 mod suggestions;
 mod trap_report;
 mod typeinfo;
-mod using;
+pub(crate) mod using;
 mod wide;
 
 use crate::ast;
@@ -416,8 +416,6 @@ pub struct Compiler {
     /// Lexical provenance of scoped/generated sources, for relative source loads
     /// and the distribution boundary around library-owned internals.
     source_origins: HashMap<FileId, FileId>,
-    /// Explicit editor entry, admitted for inspection without authorizing imports.
-    ide_selected_entry: Option<PathBuf>,
     file_by_path: HashMap<(PathBuf, ModuleId), modules::FileLoadState>,
     /// Whether each source file is the stdlib's, for trap reports (a `#run` can trap often).
     library_files: std::cell::RefCell<HashMap<u32, bool>>,
@@ -453,7 +451,7 @@ pub struct Compiler {
     pub top_level_runs: Vec<(ast::Expr, ScopeId)>,
     pub asserts: Vec<(ast::Expr, Option<ast::Expr>, Vec<ast::Expr>, ScopeId)>,
     /// How many of `top_level_runs`/`asserts` already executed.
-    runs_done: usize,
+    pub(crate) runs_done: usize,
     asserts_done: usize,
     /// `__runtime_info`, when the program references it.
     runtime_info: Option<ir::GlobalId>,
@@ -462,9 +460,9 @@ pub struct Compiler {
     /// Id of the workspace this compiler builds (1: the top-level program).
     pub workspace: i64,
     /// Sources added so far (labels of added strings).
-    added_sources: usize,
+    pub(crate) added_sources: usize,
     /// Bodies the lenient drain failed to lower, with the `lower_epoch` of the failure.
-    lenient_failures: HashMap<ProcId, (u64, Box<Diagnostic>)>,
+    pub(crate) lenient_failures: HashMap<ProcId, (u64, Box<Diagnostic>)>,
     /// Scopes holding the bindings that a polymorphic parameter's default is evaluated in.
     default_scopes: HashMap<(ScopeId, Vec<Value>), ScopeId>,
     /// `$$x` variants: (procedure, which auto-bake params are baked) -> procedure.
@@ -632,7 +630,7 @@ pub struct Compiler {
     /// Lookups that reached an undefined `#placeholder`: a pending top-level item whose
     /// expansion did so waits (a metaprogram may define it later) until `finish_program`.
     pub placeholder_misses: u64,
-    ct_executions: u64,
+    pub(crate) ct_executions: u64,
     dependencies: dependencies::Dependencies,
     /// Lookups that reached something still being computed (a signature, entity or layout in
     /// progress): a failure that did so may succeed once that finishes, so it is not memoized.
@@ -646,11 +644,8 @@ pub struct Compiler {
     /// Interpreter blocks already copied into globals while freezing one compile-time value,
     /// by `(address, bytes)`: pointer cycles (`n.next = n`) refer back instead of recursing.
     frozen: HashMap<(u64, u64), ir::GlobalId>,
-    /// Editor facts recorded while checking (`ide.rs`); `None` outside the language server.
-    pub ide: Option<Box<ide::IdeFacts>>,
-    /// Editor parses shared with other compiles, and this compile's number in it (see
-    /// `ParseReuse::begin`). Only read while `ide` is set.
-    pub parse_reuse: Option<(Rc<std::cell::RefCell<crate::parser::ParseReuse>>, u64)>,
+    /// The editor analysis this compile records for, if any (`crate::ide`).
+    pub ed: crate::ide::Editor,
     /// Set by `finish_program`: pending items no longer wait for placeholders.
     pub placeholders_final: bool,
     /// Set while the plain `#if` pass expands an item: lookups then leave other pending items
@@ -728,7 +723,6 @@ impl Compiler {
             registered_data_segments: HashMap::default(),
             files: Vec::new(),
             source_origins: HashMap::default(),
-            ide_selected_entry: None,
             file_by_path: HashMap::default(),
             modules: Vec::new(),
             module_cache: HashMap::default(),
@@ -775,7 +769,7 @@ impl Compiler {
             parked_epoch: 0,
             namespace_generation: 0,
             func_targets: HashMap::default(),
-            parse_reuse: None,
+            ed: crate::ide::Editor::default(),
             module_names: HashMap::default(),
             module_names_unsettled: false,
             module_misses: HashMap::default(),
@@ -849,7 +843,6 @@ impl Compiler {
             resolving_depth: 0,
             insert_depth: HashMap::default(),
             frozen: HashMap::default(),
-            ide: None,
             placeholders_final: false,
             lookup_without_expansion: false,
             no_reset_globals: Vec::new(),
