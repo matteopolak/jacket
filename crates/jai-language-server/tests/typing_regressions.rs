@@ -478,3 +478,56 @@ fn an_instance_nothing_else_uses_hovers_with_its_fields_the_first_time() {
         assert_eq!(first.contents.value, second.contents.value);
     });
 }
+
+#[test]
+fn a_binder_keeps_its_layout_while_its_instance_body_is_half_typed() {
+    on_big_stack(|| {
+        let source = "Set :: struct { count: u32; items: [4] u64; }\nadd :: (fd: u64, set: *$T) {\n    x := 1;\n    _\n}\nmain :: () { s: Set; add(1, *s); }\n";
+        let session = open(source);
+        let at = Position {
+            line: 1,
+            character: 25,
+        };
+        let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+        assert!(
+            hover.contents.value.contains("size 40, align 8"),
+            "{}",
+            hover.contents.value
+        );
+    });
+}
+
+#[test]
+fn a_field_of_a_constant_whose_run_fails_keeps_its_layout_and_members() {
+    on_big_stack(|| {
+        let source = "Point :: struct { n: int; tags: [] string; }\nf :: () -> Point { assert(false); return .{}; }\nbaked :: #run f();\nmain :: () { x := baked.tags.count; }\n";
+        let session = open(source);
+        assert_eq!(kind_at(&session, 3, 29), Some(SemanticTokenKind::Property));
+        let at = Position {
+            line: 3,
+            character: 24,
+        };
+        let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+        assert!(
+            hover.contents.value.contains("offset 8, size 16"),
+            "{}",
+            hover.contents.value
+        );
+    });
+}
+
+#[test]
+fn a_polymorph_parameter_hovers_with_every_instance_type_in_a_fixed_order() {
+    on_big_stack(|| {
+        for calls in ["f(cast(s8) 1); f(null);", "f(null); f(cast(s8) 1);"] {
+            let source = format!("f :: (value: $T) {{ x := value; }}\nmain :: () {{ {calls} }}\n");
+            let session = open(&source);
+            let at = Position {
+                line: 0,
+                character: 7,
+            };
+            let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+            assert_eq!(hover.contents.value, "value: *void\nvalue: s8", "{source}");
+        }
+    });
+}
