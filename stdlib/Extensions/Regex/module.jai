@@ -76,7 +76,7 @@ free_regex :: (re: *Regex) {
     onepass_free(*re.engine.onepass);
     free(re.engine);
     re.engine = null;
-} @Releases
+} @FreesArgument
 
 // Whether captures for this pattern are found in a single scan (see docs/extensions/regex.md).
 is_one_pass :: (re: *Regex) -> bool {
@@ -383,7 +383,7 @@ cached_engine :: (pattern: string, full: bool) -> *Engine {
     if found return engine;
 
     key = copy_string(key);
-    engine = build_engine(key, .{});
+    engine, _, _ = build_engine(key, .{});
     table_add(*engine_cache, key, engine);
 
     return engine;
