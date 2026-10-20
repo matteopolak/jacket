@@ -1,37 +1,46 @@
 """`compile`: time one or more compilers on the same workloads, interleaved and gated on correctness."""
 from __future__ import annotations
 
+import sys as _sys
+from pathlib import Path as _Path
+
+# tools/, for folder-qualified imports
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+
 import argparse
 import os
-import re
 import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from bench import common
-from bench.common import Defaults
-from bench.compile_report import render
-from bench.dialects import Compiler, Invocation, Mode, Request, parse_compiler
-from bench.measure import Run, run_measured, warm_file_cache
-from bench.provenance import binary_facts
-from repo_output import shared_output_dir
-from bench.results import ROOT, Report, Result
-from bench.sandbox import Sandbox, environment, scratch_folder
-from bench.sizes import facts_of
-from bench.stages import Bucket, Stages
-from bench.stats import Stat
-from toolkit.process import output
-from bench.workloads import Source, Workload, all_workloads
+import common
+from common import Defaults
+from compile_report import render
+from dialects import Compiler, Invocation, Mode, Request, parse_compiler
+from measure import Run, run_measured, warm_file_cache
+from provenance import binary_facts
+from results import ROOT, Report, Result, sh
+from bench.sandbox import Sandbox, environment
+from sizes import facts_of
+from stages import Bucket, Stages, with_total
+from stats import Stat
+from workloads import Workload, all_workloads
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.10, min_seconds=0.10, timeout=900)
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--compiler', action='append', metavar='NAME=PATH', default=[],
-                        help='a jaic binary to time (repeatable; default jaic=target/release/jaic)')
+                        help='a compiler binary to time (repeatable; default jaic=target/release/jaic). All take '
+                             'jaic\'s command line; one whose -help lists -timings also gets jaic\'s extra '
+                             'reporting flags, a plain one is timed from outside only.')
     parser.add_argument('--modes', default=','.join(m.value for m in Mode),
                         help='comma-separated subset of ' + ', '.join(m.value for m in Mode))
+    parser.add_argument('--phase-repeat', type=int, default=3, metavar='N',
+                        help='runs per compiler of the phase-timing metaprogram that fills the stage table '
+                             '(default 3, 0 for none)')
     parser.add_argument('--categories', default='', help='comma-separated substrings of category names to run')
     parser.add_argument('--sandbox-read', action='append', metavar='PATH', default=[],
                         help='another path the sandboxed compilers may read (repeatable)')
@@ -56,10 +65,9 @@ def plan_jobs(args: argparse.Namespace) -> list[Job]:
     modes = {Mode(name) for name in args.modes.split(',') if name}
     categories = [c for c in args.categories.split(',') if c]
     jobs = []
-    chosen = [w for w in all_workloads()
-              if not categories or any(c in w.category.value for c in categories)]
-    common.check_only(args.only, [f'{w.name}/{m.value}' for w in chosen for m in w.modes])
-    for workload in chosen:
+    for workload in all_workloads():
+        if categories and not any(c in workload.category.value for c in categories):
+            continue
         jobs += [Job(workload, mode) for mode in workload.modes
                  if mode in modes and common.selected(args.only, f'{workload.name}/{mode.value}')]
     return jobs
@@ -69,14 +77,8 @@ def default_compilers() -> list[Compiler]:
     return [parse_compiler(f'jaic={common.default_binary("jaic")}')]
 
 
-# link.exe prints this when an executable exports symbols; toolchain noise, not compiler output.
-LINKER_NOISE = re.compile(r'^\s*Creating library .+ and object .+$')
-
-
 def normalized(text: str) -> list[str]:
-    """Output lines to compare, without blank lines and linker chatter."""
-    return [line.rstrip() for line in text.splitlines()
-            if line.strip() and not LINKER_NOISE.match(line.rstrip())]
+    return [line.rstrip() for line in text.splitlines() if line.strip()]
 
 
 # ----------------------------------------------------------------------------------- one workload
@@ -94,32 +96,16 @@ class JobRunner:
         self.compilers = compilers
         self.scratch = scratch
         self.args = args
-        self.sandbox = self.program_sandbox = None
-        if not args.no_sandbox:
-            extra = [Path(p).resolve() for p in args.sandbox_read]
-            # A compiler reads its own install (its modules); a program it built gets only the extra paths.
-            self.sandbox = Sandbox(reads=[*(r for c in compilers for r in install_reads(c)), *extra], writes=[scratch])
-            self.program_sandbox = Sandbox(reads=extra, writes=[scratch])
+        self.sandbox = None if args.no_sandbox else Sandbox(
+            reads=[*(r for c in compilers for r in install_reads(c)), *(Path(p).resolve() for p in args.sandbox_read)],
+            writes=[scratch])
         self.env = environment(scratch) if self.sandbox else None
-        # The source of the job being run, which adds what its compiles need (built native libraries).
-        self.source: Source | None = None
 
-    def close(self) -> None:
-        """Release what the sandbox set up outside the process (Windows: the container and its grants)."""
-        for sandbox in (self.sandbox, self.program_sandbox):
-            if sandbox:
-                sandbox.close()
-
-    def measure(self, command: list[str], cwd: Path | None, env: dict[str, str] | None = None,
-                program: bool = False) -> Run:
-        """Run a compiler, or with `program` a program a compiler built, inside its sandbox unless
-        `--no-sandbox`."""
-        sandbox = self.program_sandbox if program else self.sandbox
-        if sandbox:
-            command = sandbox.wrap(command)
-        env = {**(self.env if self.sandbox else os.environ), **(env or {})}
-        if self.source:
-            env = self.source.environment(env)
+    def measure(self, command: list[str], cwd: Path | None, env: dict[str, str] | None = None) -> Run:
+        """Run a compiler or a built program, inside the sandbox unless `--no-sandbox`."""
+        if self.sandbox:
+            command = self.sandbox.wrap(command)
+            env = {**self.env, **(env or {})}
         return run_measured(command, cwd=cwd, env=env, timeout=self.args.timeout)
 
     def request(self, job: Job, compiler: Compiler, workdir: Path) -> Request:
@@ -130,6 +116,21 @@ class JobRunner:
         return Request(workdir / plan.entry, workdir, job.mode, plan.metaprogram_args, where, plan.redirect_output,
                        import_dirs)
 
+    @staticmethod
+    def has_own_build(request: Request) -> bool:
+        """The project's own metaprogram decides where the output goes (`redirect_output` off) or takes
+        arguments. It builds relative to its own folder with its own options, so the phase-timing wrapper
+        (another folder, default options inherited by the nested workspace) would break it."""
+        return bool(request.metaprogram_args) or not request.redirect_output
+
+    def driver(self, job: Job, compiler: Compiler, request: Request) -> Invocation:
+        """How a compiler is run for the timed runs. Comparing compilers, an executable is built through the
+        phase-timing metaprogram for all of them, so they all link with the same system linker. A job with its own build metaprogram, or
+        a single compiler, uses the compiler's native command line."""
+        if len(self.compilers) > 1 and request.mode.writes_executable and not self.has_own_build(request):
+            return compiler.dialect.phase_invocation(compiler.path, request)
+        return compiler.dialect.invocation(compiler.path, request)
+
     def compile(self, compiler: Compiler, invocation: Invocation) -> Run:
         if invocation.executable:
             invocation.executable.unlink(missing_ok=True)
@@ -138,7 +139,7 @@ class JobRunner:
     def execute(self, invocation: Invocation) -> Run | None:
         """Run the executable a build wrote (None when there is none)."""
         if invocation.executable and invocation.executable.exists():
-            return self.measure([str(invocation.executable)], invocation.cwd, program=True)
+            return self.measure([str(invocation.executable)], invocation.cwd)
         return None
 
     def attempt(self, job: Job, compiler: Compiler, invocation: Invocation) -> Attempt:
@@ -173,7 +174,6 @@ class JobRunner:
         """Results keyed `<workload>/<mode>/<compiler>` (and `<workload>/run-<mode>/<compiler>` for the
         generated program's own runtime)."""
         workload = job.workload
-        self.source = workload.source
         missing = workload.source.available()
         if missing:
             return {f'{job.key}/{c.name}': Result.skipped(missing) for c in self.compilers}
@@ -182,7 +182,7 @@ class JobRunner:
         facts = facts_of(workload.source.measured(workdir, entry)).to_json()
         info = {'category': workload.category.value, 'source': facts}
         requests = {c.name: self.request(job, c, workdir) for c in self.compilers}
-        invocations = {c.name: c.dialect.invocation(c.path, requests[c.name]) for c in self.compilers}
+        invocations = {c.name: self.driver(job, c, requests[c.name]) for c in self.compilers}
         warm_file_cache(workdir)
         attempts = {c.name: self.attempt(job, c, invocations[c.name]) for c in self.compilers}
         reason = self.gate(job, attempts)
@@ -194,9 +194,29 @@ class JobRunner:
                 self.compile(c, invocations[c.name])
         samples = self.rounds(job, invocations)
         results = self.summarize(job, samples, invocations, info)
+        self.add_stages(job, requests, results)
         if job.mode is Mode.INTERP:
             self.count_instructions(job, invocations, results)
         return results
+
+    def add_stages(self, job: Job, requests: dict[str, Request], results: dict[str, Result]) -> None:
+        """Stage seconds from `--phase-repeat` runs per compiler of the phase-timing metaprogram, the same
+        for every compiler. A job with its own build metaprogram is not covered: the wrapper would build
+        the entry with the default options instead."""
+        if self.args.phase_repeat < 1 or self.has_own_build(requests[self.compilers[0].name]):
+            return
+        invocations = {c.name: c.dialect.phase_invocation(c.path, requests[c.name]) for c in self.compilers}
+        rounds: dict[str, list[Stages]] = {c.name: [] for c in self.compilers}
+        for _ in range(self.args.phase_repeat):
+            for c in self.compilers:
+                run = self.compile(c, invocations[c.name])
+                stages = c.dialect.phase_parser.parse(run.stdout) if run.ok else {}
+                if stages:
+                    rounds[c.name].append(with_total(stages, run.wall))
+        for c in self.compilers:
+            result = results.get(f'{job.key}/{c.name}')
+            if result and rounds[c.name]:
+                result.stages = stage_stats(rounds[c.name])
 
     def count_instructions(self, job: Job, invocations: dict[str, Invocation], results: dict[str, Result]) -> None:
         """One more run per compiler that can count interpreted instructions (not timed)."""
@@ -267,17 +287,14 @@ def first_difference(a: list[str], b: list[str]) -> str:
     for index, (x, y) in enumerate(zip(a, b)):
         if x != y:
             return f'line {index + 1}: {x[:60]!r} vs {y[:60]!r}'
-    extra = (a if len(a) > len(b) else b)[min(len(a), len(b))]
-    return f'{len(a)} lines vs {len(b)} lines, the first extra one {extra[:60]!r}'
+    return f'{len(a)} lines vs {len(b)} lines'
 
 
 def install_reads(compiler: Compiler) -> list[Path]:
     """What a compiler reads besides the workload: its own install. A build reads the stdlib and
     native libraries of the checkout it was built in (or `JAIC_STDLIB` / `JAIC_NATIVE_LIBS`), or the ones
-    unpacked next to it in a release. A binary in a `bin/` folder reads the whole install around it,
-    where compilers keep their modules."""
-    folder = compiler.path.parent
-    reads = [folder.parent if folder.name == 'bin' else folder, ROOT / 'stdlib', shared_output_dir('native-libs'), *library_folders(compiler.path)]
+    unpacked next to it in a release."""
+    reads = [compiler.path.parent, ROOT / 'stdlib', ROOT / 'target' / 'native-libs', *library_folders(compiler.path)]
     reads += [Path(os.environ[v]).resolve() for v in ('JAIC_STDLIB', 'JAIC_NATIVE_LIBS') if os.environ.get(v)]
     return [r for r in reads if r.exists()]
 
@@ -302,9 +319,9 @@ def library_folders(binary: Path) -> list[Path]:
 
 def linked_libraries(binary: Path) -> list[str]:
     if sys.platform == 'darwin':
-        return [line.split(' (')[0].strip() for line in output('otool', '-L', str(binary)).splitlines()[1:]]
+        return [line.split(' (')[0].strip() for line in sh('otool', '-L', str(binary)).splitlines()[1:]]
     if sys.platform.startswith('linux'):
-        return [line.split('=>')[-1].split(' (')[0].strip() for line in output('ldd', str(binary)).splitlines()]
+        return [line.split('=>')[-1].split(' (')[0].strip() for line in sh('ldd', str(binary)).splitlines()]
     return []
 
 
@@ -339,15 +356,14 @@ def run(args: argparse.Namespace) -> int:
         warm_file_cache(compiler.path)
     report = Report('compile', {'repeat': args.repeat, 'warmup': args.warmup, 'modes': args.modes},
                     {c.name: compiler_info(c) for c in compilers})
-    scratch = scratch_folder('bench-compile-')
-    runner = JobRunner(compilers, scratch, args)
+    scratch = Path(tempfile.mkdtemp(prefix='bench-compile-'))
     try:
+        runner = JobRunner(compilers, scratch, args)
         for job in jobs:
             results = runner.run(job)
             report.results.update(results)
             common.print_progress(job.key, progress_text(results))
     finally:
-        runner.close()
         shutil.rmtree(scratch, ignore_errors=True)
     return common.finish(report, render(report), args)
 
