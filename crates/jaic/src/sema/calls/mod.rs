@@ -10,6 +10,7 @@
 //! - `builtins`      built-in procedures (`size_of`, `type_of`, ...)
 //! - `macro_expand`  `#expand` macro calls
 //! - `operators`     operator overloading
+use super::expr::takes_context_type;
 use super::lower::{FnCtx, MacroFrame, Operand};
 use super::procs::{ProcTarget, Signature};
 use super::scope::{BuiltinProc, EntityKind, ScopeKind};
@@ -80,27 +81,36 @@ struct Candidate {
     cost: u32,
     /// How much type structure a polymorphic header pins down (`*$T` beats `$T`).
     specificity: u32,
+    /// How many members the literal arguments leave to their defaults: fewer fits better.
+    fit: u32,
+}
+
+/// An argument that names no type of its own: one still waiting for its parameter's type
+/// (`.{...}`, `.[...]`, `.NAME`) or `null`. Equal candidates for one of these leave the call
+/// without a meaning; an untyped number is not one, as every integer type takes it.
+fn is_untyped_argument(arg: &CallArg) -> bool {
+    match &arg.op {
+        None => true,
+        Some(Operand::Const {
+            value: Value::Null,
+            untyped: true,
+            ..
+        }) => true,
+        Some(_) => false,
+    }
 }
 
 fn is_deferred(expr: &ast::Expr) -> bool {
-    matches!(
-        &expr.kind,
-        E::InferredMember(_)
-            | E::StructLit {
+    takes_context_type(expr)
+        || matches!(
+            &expr.kind,
+            E::Cast {
                 ty: None,
                 ..
-            }
-            | E::ArrayLit {
-                ty: None,
-                ..
-            }
-            | E::Cast {
-                ty: None,
-                ..
-            }
-            | E::Ifx { .. }
-            | E::Lambda { .. }
-    ) || inferred_flags(expr)
+            } | E::Ifx { .. }
+                | E::Lambda { .. }
+        )
+        || inferred_flags(expr)
         || autocast_arithmetic(expr)
         || literal_arithmetic(expr)
 }
@@ -269,21 +279,46 @@ impl Compiler {
         }
     }
 
-    /// Sort equally cheap candidates so the preferred one is first (non-polymorphic and more
-    /// specific candidates win), and say whether the first two are still equally good.
+    /// What still separates equally cheap candidates: a non-polymorphic one beats a polymorphic
+    /// one, one that takes every argument as itself beats one that gathers some into a variadic
+    /// parameter, and a more specific header beats a looser one.
+    fn candidate_rank(&self, c: &Candidate) -> (bool, bool, std::cmp::Reverse<u32>) {
+        let gathers = c
+            .slots
+            .iter()
+            .any(|slot| matches!(slot, Slot::Variadic(list) if !list.is_empty()));
+        (
+            self.proc(c.proc).bindings.is_some(),
+            gathers,
+            std::cmp::Reverse(c.specificity),
+        )
+    }
+
+    /// Sort equally cheap candidates so the preferred one is first, and say whether the first
+    /// two are still equally good. Only the candidates tied with the first stay in `best`'s
+    /// leading run.
     fn order_candidates(&self, best: &mut [Candidate]) -> bool {
         if best.len() > 1 {
-            best.sort_by_key(|c| {
-                (
-                    self.proc(c.proc).bindings.is_some() as u32,
-                    std::cmp::Reverse(c.specificity),
-                )
-            });
+            best.sort_by_key(|c| self.candidate_rank(c));
         }
-        best.len() > 1 && {
-            let key = |c: &Candidate| (self.proc(c.proc).bindings.is_some(), c.specificity);
-            key(&best[0]) == key(&best[1])
+        best.len() > 1 && self.candidate_rank(&best[0]) == self.candidate_rank(&best[1])
+    }
+
+    /// Two or more candidates that take the arguments equally well, and none better: the call
+    /// does not say which one it means.
+    fn ambiguous_overloads(&self, best: &[Candidate], span: Span) -> Box<Diagnostic> {
+        let name = self.proc(best[0].proc).name.to_string();
+        let mut d = Diagnostic::error(
+            span,
+            format!(
+                "Procedure call matches {} possible overloads: `{name}` is ambiguous for these arguments.",
+                best.len()
+            ),
+        );
+        for c in best {
+            d = d.with_note(self.proc(c.proc).span, "this overload matches");
         }
+        Box::new(d)
     }
 
     /// Resolve and emit a call to one of `procs`.
@@ -360,6 +395,24 @@ impl Compiler {
         }
         // Several equally good candidates: the editor keeps the whole overload set.
         let ambiguous = self.order_candidates(&mut best);
+        if ambiguous && args.iter().any(is_untyped_argument) {
+            // Only overloads declared together are rivals: one in an inner scope is nearer, as
+            // an inner declaration is to a name of an outer one. Overloads with the same
+            // procedure type are copies of one declaration, not different readings.
+            let scope_of = |c: &Candidate| self.proc(c.proc).scope;
+            let rank = self.candidate_rank(&best[0]);
+            let tied = best
+                .iter()
+                .take_while(|c| self.candidate_rank(c) == rank && scope_of(c) == scope_of(&best[0]))
+                .count();
+            let first = self.proc(best[0].proc).sig.as_ref().map(|sig| sig.ty);
+            if best[..tied]
+                .iter()
+                .any(|c| self.proc(c.proc).sig.as_ref().map(|sig| sig.ty) != first)
+            {
+                return Err(self.ambiguous_overloads(&best[..tied], span));
+            }
+        }
         let chosen = best.swap_remove(0);
         self.check_format_call(span, chosen.proc, &chosen.slots, &args)?;
         if self.ed.is_live() {
