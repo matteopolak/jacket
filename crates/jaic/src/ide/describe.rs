@@ -49,10 +49,13 @@ impl Compiler {
         )
     }
 
-    pub(super) fn ide_type_hover(&self, name: &str, t: TypeId) -> String {
+    pub(super) fn ide_type_hover(&mut self, name: &str, t: TypeId) -> String {
         match self.types.kind(t) {
             TypeKind::Struct(s) => {
-                let info = self.types.struct_info(*s);
+                // A polymorphic instance may not have its fields yet when nothing has used it.
+                let s = *s;
+                self.ide_laid_out(t);
+                let info = self.types.struct_info(s);
                 let fields: Vec<String> = info
                     .fields
                     .iter()
@@ -164,6 +167,17 @@ impl Compiler {
             }
             Some(Resolved::Library(_)) => format!("{name} :: #library"),
             Some(Resolved::PolyStruct(_)) => format!("{name} :: struct (polymorphic)"),
+            // A constant whose `#run` failed still has the type the run returns.
+            None if let EntityKind::Decl {
+                decl, ..
+            } = &self.entity(id).kind
+                && decl.kind == ast::DeclKind::Const
+                && let Some(value) = decl.value.clone()
+                && let home = self.entity(id).home
+                && let Some(t) = self.failed_run_type(home, &value, 8) =>
+            {
+                format!("{name} :: {}", self.types.name(t))
+            }
             None => format!(
                 "{name}: {}",
                 self.types.name(ty.unwrap_or(TypeId::COMPILE_TIME))

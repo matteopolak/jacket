@@ -428,5 +428,53 @@ fn a_member_of_a_constant_whose_run_fails_is_still_a_field() {
             .find(|t| t.position.line == 5 && t.position.character == 30)
             .expect("a token for `data`");
         assert_eq!(token.kind, SemanticTokenKind::Property);
+        for line in [3, 4] {
+            let at = Position {
+                line,
+                character: 0,
+            };
+            let hover = session.hover(&uri(), at).unwrap().expect("a hover");
+            assert!(
+                hover.contents.value.contains(":: Pair"),
+                "{}",
+                hover.contents.value
+            );
+        }
+    });
+}
+
+#[test]
+fn the_branches_of_an_if_whose_condition_fails_keep_their_tokens() {
+    on_big_stack(|| {
+        let source = "Pair :: struct { tag: int; }\nmain :: () {\n    p: Pair;\n    if missing == 1 {\n        p.tag = 2;\n    } else {\n        p.tag = 3;\n    }\n}\n";
+        let session = open(source);
+        let tokens = session.semantic_tokens(&uri()).unwrap();
+        for line in [4, 6] {
+            let token = tokens
+                .iter()
+                .find(|t| t.position.line == line && t.position.character == 10)
+                .expect("a token for `tag`");
+            assert_eq!(token.kind, SemanticTokenKind::Property, "line {line}");
+        }
+    });
+}
+
+#[test]
+fn an_instance_nothing_else_uses_hovers_with_its_fields_the_first_time() {
+    on_big_stack(|| {
+        let source = "Box :: struct (T: Type) { item: T; extra: int; }\n#assert Box(u8) != Box(s8);\nmain :: () {}\n";
+        let session = open(source);
+        let at = Position {
+            line: 1,
+            character: 9,
+        };
+        let first = session.hover(&uri(), at).unwrap().expect("a hover");
+        let second = session.hover(&uri(), at).unwrap().expect("a hover");
+        assert!(
+            first.contents.value.contains("item: u8;"),
+            "{}",
+            first.contents.value
+        );
+        assert_eq!(first.contents.value, second.contents.value);
     });
 }
