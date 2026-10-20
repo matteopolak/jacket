@@ -138,6 +138,7 @@ fn source_reconstruction_executes_original_semantics_and_retains_rejections() {
         "aliases",
         "enum-members",
         "array-flags",
+        "directives",
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
             .env("JAIC_STDLIB", root.join("stdlib"))
@@ -183,6 +184,7 @@ fn retained_member_and_real_library_bodies_are_modifiable() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     for path in [
         "tests/compiler/semantics/code-modify-members.jai",
+        "tests/compiler/semantics/code-modify-from-nodes.jai",
         "tests/compiler/metaprograms/profiler-member-modify.jai",
         "tests/compiler/metaprograms/profiler-stdlib-modify.jai",
         "tests/compiler/metaprograms/profiler-array-local-modify.jai",
