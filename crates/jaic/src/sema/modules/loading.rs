@@ -1,5 +1,7 @@
 //! Reading source files, loading modules and strings, and creating modules.
 use super::filesystem::find_module_in;
+use crate::sema::Namespaces;
+use crate::sema::SourceState;
 use crate::sema::scope::{PendingState, ScopeKind};
 use crate::sema::{
     BootstrapModule, Compiler, Diagnostic, FileId, FileInfo, HashSet, Module, ModuleId, PathBuf,
@@ -17,32 +19,34 @@ pub(in crate::sema) enum FileLoadState {
 
 impl Compiler {
     fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
-        let Some(bytes) = self.fs.read(path) else {
-            return Err(Box::new(self.unreadable_file(path, span)));
+        let Some(bytes) = self.src.fs.read(path) else {
+            return Err(Box::new(self.src.unreadable_file(path, span)));
         };
         let text: Rc<str> = String::from_utf8_lossy(&bytes).into();
-        Ok(self.sources.add(path, text))
+        Ok(self.src.sources.add(path, text))
     }
 
     /// Distribution boundary for library-owned helpers, checked before cache hits.
     /// Canonical paths cover relative traversal and native filesystem aliases alike.
     fn check_source_access(&self, path: &Path, span: Span) -> Result<()> {
-        if span == Span::NONE && self.ed.is_selected_entry(&self.canon(path)) {
+        if span == Span::NONE && self.ed.is_selected_entry(&self.src.canon(path)) {
             return Ok(());
         }
         let Some(stdlib) = self.options.stdlib_root() else {
             return Ok(());
         };
-        let internal = self.canon(&stdlib.join("internal"));
-        if !self.canon(path).starts_with(&internal) {
+        let internal = self.src.canon(&stdlib.join("internal"));
+        if !self.src.canon(path).starts_with(&internal) {
             return Ok(());
         }
         let from_library = self
+            .src
             .sources
-            .try_get(self.source_origin(span.file))
+            .try_get(self.src.source_origin(span.file))
             .is_some_and(|source| {
-                self.canon(&source.path.to_path())
-                    .starts_with(self.canon(stdlib))
+                self.src
+                    .canon(&source.path.to_path())
+                    .starts_with(self.src.canon(stdlib))
             });
         if from_library {
             return Ok(());
@@ -56,43 +60,47 @@ impl Compiler {
     /// Load a file into `module`, declaring its top-level statements.
     pub fn load_file(&mut self, path: &Path, module: ModuleId, span: Span) -> Result<()> {
         self.check_source_access(path, span)?;
-        let path = self.canon(path);
+        let path = self.src.canon(path);
         let key = (path.clone(), module);
-        if let Some(state) = self.file_by_path.get(&key) {
+        if let Some(state) = self.src.file_by_path.get(&key) {
             return match state {
                 FileLoadState::Loading | FileLoadState::Ready => Ok(()),
                 FileLoadState::Failed(error) => Err(error.clone()),
             };
         }
-        self.file_by_path
+        self.src
+            .file_by_path
             .insert(key.clone(), FileLoadState::Loading);
         let result = self.load_file_inner(&path, module, span);
         let state = match &result {
             Ok(()) => FileLoadState::Ready,
             Err(error) => FileLoadState::Failed(error.clone()),
         };
-        self.file_by_path.insert(key, state);
+        self.src.file_by_path.insert(key, state);
         result
     }
 
     fn load_file_inner(&mut self, path: &Path, module: ModuleId, span: Span) -> Result<()> {
         let parsing = crate::progress::enter(crate::progress::Phase::Parsing);
         if self.ed.allows_parse_ahead()
-            && let Some(prepared) = self.ahead.as_ref().and_then(|a| a.claim(path))
+            && let Some(prepared) = self.src.ahead.as_ref().and_then(|a| a.claim(path))
         {
             let (text, line_starts, tree) = prepared.into_parts();
-            let file = self.sources.add_file(crate::source::SourceFile::with_lines(
-                path.into(),
-                text,
-                line_starts,
-            ));
+            let file = self
+                .src
+                .sources
+                .add_file(crate::source::SourceFile::with_lines(
+                    path.into(),
+                    text,
+                    line_starts,
+                ));
             let ast = tree.finish(file);
             drop(parsing);
             crate::progress::file_loaded();
             return self.declare_loaded(path, module, file, &ast);
         }
         let file = self.read_source(path, span)?;
-        let text = self.sources.get(file).text.clone();
+        let text = self.src.sources.get(file).text.clone();
         let shared;
         let own;
         let ast = if let Some(parsed) = self.ed.parse(path, file, &text) {
@@ -104,7 +112,7 @@ impl Compiler {
                 None => crate::parser::parse_file(file, &text),
             }
             .map_err(Box::new)?;
-            if let Some(ahead) = &self.ahead {
+            if let Some(ahead) = &self.src.ahead {
                 ahead.discover(&own, path);
             }
             &own
@@ -122,15 +130,15 @@ impl Compiler {
         file: FileId,
         ast: &ast::File,
     ) -> Result<()> {
-        let module_scope = self.modules[module.0 as usize].scope;
+        let module_scope = self.ns.modules[module.0 as usize].scope;
         let file_scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
-        self.files.push(FileInfo {
+        self.src.files.push(FileInfo {
             id: file,
             path: SourcePath::File(path.to_path_buf()),
             module,
             scope: file_scope,
         });
-        self.modules[module.0 as usize].files.push(file);
+        self.ns.modules[module.0 as usize].files.push(file);
         self.declare_stmts(module_scope, file_scope, &ast.stmts, ast::ScopeKind::Export)?;
         Ok(())
     }
@@ -140,7 +148,7 @@ impl Compiler {
     /// a syntax error in code the target does not build is still reported.
     fn library_platform(&mut self, path: &Path) -> Option<crate::parser::PlatformTarget> {
         let stdlib = self.options.stdlib_root()?.to_path_buf();
-        if !path.starts_with(self.canon(&stdlib)) {
+        if !path.starts_with(self.src.canon(&stdlib)) {
             return None;
         }
         Some(crate::parser::PlatformTarget {
@@ -150,7 +158,12 @@ impl Compiler {
     }
 
     pub fn file_dir(&self, file: FileId) -> PathBuf {
-        let path = self.sources.get(self.source_origin(file)).path.to_path();
+        let path = self
+            .src
+            .sources
+            .get(self.src.source_origin(file))
+            .path
+            .to_path();
         path.parent().map(Path::to_path_buf).unwrap_or_default()
     }
 
@@ -177,41 +190,42 @@ impl Compiler {
         // Jai identifies an instance by the argument list as written. Reordering
         // named arguments creates another instance, even when the effective values match.
         // Keep positional names and explicit/default argument differences in the key too.
-        let key = (self.canon(entry), params.clone());
-        if let Some(&id) = self.module_cache.get(&key) {
+        let key = (self.src.canon(entry), params.clone());
+        if let Some(&id) = self.ns.module_cache.get(&key) {
             if let Some(import) = import {
                 self.validate_or_queue_import_groups(id, import)?;
             }
-            return self.module_load_result(id);
+            return self.ns.module_load_result(id);
         }
         // Program parameters (`#import "Basic"()(MEMORY_DEBUGGER=true)`) configure the
         // one instance every importer shares.
         if !params.is_empty()
             && let Some(id) = self.program_instance(&key.0, &params, span, import)?
         {
-            return self.module_load_result(id);
+            return self.ns.module_load_result(id);
         }
         // A plain `#import "M"` joins an instance already configured elsewhere
         // (`#import "Basic"()(MEMORY_DEBUGGER=true)` in the program applies to all), but not
         // one whose ordinary parameters were set: that is another instance of the module.
         if params.is_empty()
             && let Some(id) = self
+                .ns
                 .module_cache
                 .iter()
                 .filter(|((path, _), _)| *path == key.0)
                 .map(|(_, &id)| id)
                 .filter(|id| {
-                    let m = &self.modules[id.0 as usize];
+                    let m = &self.ns.modules[id.0 as usize];
                     m.params.iter().all(|(n, ..)| m.program_params.contains(n))
                 })
                 .min_by_key(|id| id.0)
         {
-            return self.module_load_result(id);
+            return self.ns.module_load_result(id);
         }
-        let id = ModuleId(self.modules.len() as u32);
-        let scope = self.new_scope(ScopeKind::Module, Some(self.root_scope), id, None);
+        let id = ModuleId(self.ns.modules.len() as u32);
+        let scope = self.new_scope(ScopeKind::Module, Some(self.ns.root_scope), id, None);
         crate::progress::module_created();
-        self.modules.push(Module {
+        self.ns.modules.push(Module {
             loading: true,
             argument_span: span,
             argument_imports: import.cloned().map(Rc::new).into_iter().collect(),
@@ -228,11 +242,11 @@ impl Compiler {
             using_modules: Vec::new(),
             files: Vec::new(),
         });
-        self.module_cache.insert(key, id);
+        self.ns.module_cache.insert(key, id);
         let loaded = self.load_file(entry, id, span);
-        self.modules[id.0 as usize].loading = false;
+        self.ns.modules[id.0 as usize].loading = false;
         if let Err(error) = loaded {
-            self.module_failures.insert(id, error.clone());
+            self.ns.module_failures.insert(id, error.clone());
             return Err(error);
         }
         self.apply_program_params(id);
@@ -243,7 +257,7 @@ impl Compiler {
             .all(|p| p.state == PendingState::Done)
             && let Err(error) = self.validate_module_arguments(id, span)
         {
-            self.module_failures.insert(id, error.clone());
+            self.ns.module_failures.insert(id, error.clone());
             return Err(error);
         }
         Ok(id)
@@ -256,7 +270,7 @@ impl Compiler {
         id: ModuleId,
         span: Span,
     ) -> Result<()> {
-        let module = &self.modules[id.0 as usize];
+        let module = &self.ns.modules[id.0 as usize];
         if module.arguments_validated {
             return Ok(());
         }
@@ -294,15 +308,8 @@ impl Compiler {
                 );
             }
         }
-        self.modules[id.0 as usize].arguments_validated = true;
+        self.ns.modules[id.0 as usize].arguments_validated = true;
         Ok(())
-    }
-
-    pub(super) fn module_load_result(&self, id: ModuleId) -> Result<ModuleId> {
-        match self.module_failures.get(&id) {
-            Some(error) => Err(error.clone()),
-            None => Ok(id),
-        }
     }
 
     /// Find `Name.jai` or `Name/module.jai` on the import path (and next to `from_dir`).
@@ -314,7 +321,7 @@ impl Compiler {
         {
             return Some(preload.clone());
         }
-        find_module_in(&*self.fs, &self.options.import_paths, name, from_dir)
+        find_module_in(&*self.src.fs, &self.options.import_paths, name, from_dir)
     }
 
     /// Where the runtime's entry file is, on the import path.
@@ -329,9 +336,9 @@ impl Compiler {
         path: Option<PathBuf>,
         params: Vec<(Sym, Value, TypeId)>,
     ) -> ModuleId {
-        let id = ModuleId(self.modules.len() as u32);
-        let scope = self.new_scope(ScopeKind::Module, Some(self.root_scope), id, None);
-        self.modules.push(Module {
+        let id = ModuleId(self.ns.modules.len() as u32);
+        let scope = self.new_scope(ScopeKind::Module, Some(self.ns.root_scope), id, None);
+        self.ns.modules.push(Module {
             loading: false,
             argument_span: Span::NONE,
             argument_imports: Vec::new(),
@@ -354,7 +361,7 @@ impl Compiler {
     /// Add source text (an `#import,string` or a workspace build string) as a
     /// file of `module`. `label` names it in diagnostics, written inside angle brackets.
     pub fn load_string(&mut self, label: &str, source: &str, module: ModuleId) -> Result<()> {
-        let scope = self.modules[module.0 as usize].scope;
+        let scope = self.ns.modules[module.0 as usize].scope;
         self.load_string_in_scope(label, source, scope)
     }
 
@@ -367,11 +374,13 @@ impl Compiler {
         self.ct.interp.invalidate_callable_inspections();
         let module = self.scope(target).module;
         let name = SourcePath::virtual_source(label);
-        let file = self.sources.add(name.clone(), source.into());
+        let file = self.src.sources.add(name.clone(), source.into());
         let mut origin_scope = Some(target);
         while let Some(scope) = origin_scope {
             if let Some(origin) = self.scope(scope).file {
-                self.source_origins.insert(file, self.source_origin(origin));
+                self.src
+                    .origins
+                    .insert(file, self.src.source_origin(origin));
                 break;
             }
             origin_scope = self.scope(scope).parent;
@@ -379,18 +388,29 @@ impl Compiler {
         let ast = crate::parser::parse_file(file, source).map_err(Box::new)?;
         self.diag.dependencies.source_scopes.insert(file, target);
         let file_scope = self.new_scope(ScopeKind::File, Some(target), module, Some(file));
-        self.files.push(FileInfo {
+        self.src.files.push(FileInfo {
             id: file,
             path: name,
             module,
             scope: file_scope,
         });
-        self.modules[module.0 as usize].files.push(file);
+        self.ns.modules[module.0 as usize].files.push(file);
         self.declare_stmts(target, file_scope, &ast.stmts, ast::ScopeKind::Export)?;
         Ok(())
     }
+}
 
+impl Namespaces {
+    pub(super) fn module_load_result(&self, id: ModuleId) -> Result<ModuleId> {
+        match self.module_failures.get(&id) {
+            Some(error) => Err(error.clone()),
+            None => Ok(id),
+        }
+    }
+}
+
+impl SourceState {
     fn source_origin(&self, file: FileId) -> FileId {
-        self.source_origins.get(&file).copied().unwrap_or(file)
+        self.origins.get(&file).copied().unwrap_or(file)
     }
 }

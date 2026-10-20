@@ -85,7 +85,7 @@ impl Compiler {
             }
             if self.scope(sid).kind == ScopeKind::Module {
                 modules.extend(
-                    [self.preload, self.runtime_support]
+                    [self.ns.preload, self.ns.runtime_support]
                         .into_iter()
                         .flatten()
                         .map(|m| (m, None)),
@@ -118,7 +118,7 @@ impl Compiler {
         if !visiting.insert(m) {
             return Vec::new();
         }
-        let scope = self.modules[m.0 as usize].scope;
+        let scope = self.ns.modules[m.0 as usize].scope;
         let _ = self.expand_pending(scope);
         let mut ids: Vec<EntityId> = self
             .scope(scope)
@@ -155,21 +155,21 @@ impl Compiler {
                 names.push(name);
             }
         }
-        for index in self.modules[m.0 as usize].exported_using_imports.clone() {
+        for index in self.ns.modules[m.0 as usize].exported_using_imports.clone() {
             if let Ok(Some(inner)) = self.import_module(scope, index) {
                 let mut inherited = self.ide_module_exports(inner, visiting);
                 Self::ide_filter_names(&mut inherited, &self.scope(scope).imports[index].filter);
                 names.extend(inherited);
             }
         }
-        for used in self.modules[m.0 as usize].using_modules.clone() {
+        for used in self.ns.modules[m.0 as usize].using_modules.clone() {
             let mut inherited = self.ide_module_exports(used.module, visiting);
             if let Some(filter) = &used.filter {
                 Self::ide_filter_names(&mut inherited, filter);
             }
             names.extend(inherited);
         }
-        for entry in self.modules[m.0 as usize].exported_usings.clone() {
+        for entry in self.ns.modules[m.0 as usize].exported_usings.clone() {
             names.extend(self.ide_using_members_inner(&entry, visiting));
         }
         visiting.remove(&m);
@@ -397,9 +397,9 @@ impl Compiler {
     /// Strip pointers and distinct wrappers: what `.` reaches.
     pub(super) fn ide_deref(&self, mut t: TypeId) -> TypeId {
         for _ in 0..8 {
-            t = match self.types.kind(t) {
+            t = match self.ty.types.kind(t) {
                 TypeKind::Pointer(inner) => *inner,
-                TypeKind::Distinct(d) => self.types.distincts[d.0 as usize].base,
+                TypeKind::Distinct(d) => self.ty.types.distincts[d.0 as usize].base,
                 _ => return t,
             };
         }
@@ -415,9 +415,9 @@ impl Compiler {
 
     fn ide_member_type(&mut self, t: TypeId, name: Sym) -> Option<TypeId> {
         let t = self.ide_deref(t);
-        match self.types.kind(t) {
+        match self.ty.types.kind(t) {
             TypeKind::Struct(s) => {
-                for f in self.types.struct_info(*s).fields.clone().iter() {
+                for f in self.ty.types.struct_info(*s).fields.clone().iter() {
                     if f.name == Some(name) {
                         return Some(f.ty);
                     }
@@ -434,10 +434,10 @@ impl Compiler {
                 ..
             } => match name.as_str() {
                 "count" | "allocated" => Some(TypeId::S64),
-                "data" => Some(match self.types.kind(t).clone() {
+                "data" => Some(match self.ty.types.kind(t).clone() {
                     TypeKind::Array {
                         elem, ..
-                    } => self.types.pointer(elem),
+                    } => self.ty.types.pointer(elem),
                     _ => TypeId::U8_PTR,
                 }),
                 _ => None,
@@ -456,9 +456,9 @@ impl Compiler {
         match recv {
             IdeReceiver::Module(m) => return self.ide_module_exports(m, &mut HashSet::default()),
             IdeReceiver::Type(t) => {
-                if let TypeKind::Enum(e) = self.types.kind(t) {
-                    let info = self.types.enum_info(*e);
-                    let strict = info.loose_of.map_or(*e, |t| match self.types.kind(t) {
+                if let TypeKind::Enum(e) = self.ty.types.kind(t) {
+                    let info = self.ty.types.enum_info(*e);
+                    let strict = info.loose_of.map_or(*e, |t| match self.ty.types.kind(t) {
                         TypeKind::Enum(strict) => *strict,
                         _ => *e,
                     });
@@ -477,7 +477,7 @@ impl Compiler {
                     }
                 }
                 // Struct constants live in the struct's scope.
-                let scopes: Vec<ScopeId> = (0..self.scopes.len())
+                let scopes: Vec<ScopeId> = (0..self.ns.scopes.len())
                     .map(|i| ScopeId(i as u32))
                     .filter(|&s| self.scope(s).kind == ScopeKind::Struct(t))
                     .collect();
@@ -502,15 +502,15 @@ impl Compiler {
             }
             IdeReceiver::Value(t) => {
                 let t = self.ide_deref(t);
-                match self.types.kind(t).clone() {
+                match self.ty.types.kind(t).clone() {
                     TypeKind::Struct(s) => {
-                        let fields = self.types.struct_info(s).fields.clone();
+                        let fields = self.ty.types.struct_info(s).fields.clone();
                         for f in fields.iter() {
                             if let Some(n) = f.name {
                                 out.push(IdeName {
                                     name: n.to_string(),
                                     kind: IdeKind::Field,
-                                    detail: self.types.name(f.ty),
+                                    detail: self.ty.types.name(f.ty),
                                     decl: f.span,
                                     call: None,
                                 });
@@ -529,7 +529,7 @@ impl Compiler {
                         elem,
                         kind,
                     } => {
-                        let elem = self.types.name(elem);
+                        let elem = self.ty.types.name(elem);
                         out.push(field("count", "s64"));
                         out.push(field("data", &format!("*{elem}")));
                         if kind == ArrayKind::Resizable {

@@ -18,9 +18,9 @@ pub struct LibraryInfo {
 impl Compiler {
     /// Resolve an entity to its value/storage, checking it on first use.
     pub fn resolve_entity(&mut self, id: EntityId) -> Result<Resolved> {
-        self.begin_runtime_storage_dependencies();
+        self.out.begin_runtime_storage_dependencies();
         let result = self.resolve_entity_with_runtime_dependencies(id);
-        let values = self.end_runtime_storage_dependencies()?;
+        let values = self.out.end_runtime_storage_dependencies()?;
         if result.is_ok() {
             self.finish_runtime_storage_entity(id, &values);
         }
@@ -163,7 +163,8 @@ impl Compiler {
             "CPU" => ("CPU_Tag", crate::target::cpu_member(self.options.cpu)),
             "BUILD_CPU" => ("CPU_Tag", crate::target::cpu_member(host_cpu)),
             "TEMPORARY_STORAGE_SIZE" => {
-                self.note_runtime_storage_dependencies(&[self.options.temporary_storage_size]);
+                self.out
+                    .note_runtime_storage_dependencies(&[self.options.temporary_storage_size]);
                 return Ok(Resolved::Const {
                     value: Value::Int(self.options.temporary_storage_size as i128),
                     ty: TypeId::S64,
@@ -183,7 +184,7 @@ impl Compiler {
             }
             _ => unreachable!(),
         };
-        let Some(preload) = self.preload else {
+        let Some(preload) = self.ns.preload else {
             return err(span, format!("`{sym}` requires Preload"));
         };
         let ids = self.module_declarations(preload, Sym::intern(enum_name))?;
@@ -197,10 +198,10 @@ impl Compiler {
         else {
             return err(span, format!("{enum_name} is not a type"));
         };
-        let TypeKind::Enum(e) = self.types.kind(ty).clone() else {
+        let TypeKind::Enum(e) = self.ty.types.kind(ty).clone() else {
             return err(span, format!("{enum_name} is not an enum"));
         };
-        let info = self.types.enum_info(e);
+        let info = self.ty.types.enum_info(e);
         let Some(&(_, value)) = info.members.iter().find(|(n, _)| n.as_str() == member) else {
             return err(span, format!("{enum_name} has no member {member}"));
         };
@@ -263,7 +264,7 @@ impl Compiler {
             ast::ExprKind::Proc(lit) => {
                 let proc = self.new_proc(name, lit.clone(), scope, value.span);
                 if !decl.notes.is_empty() {
-                    self.proc_decl_notes.insert(proc, decl.notes.to_vec());
+                    self.pr.proc_decl_notes.insert(proc, decl.notes.to_vec());
                 }
                 return Ok(Resolved::Proc(proc));
             }
@@ -289,7 +290,7 @@ impl Compiler {
             }
             ast::ExprKind::Struct(lit) => {
                 if !lit.params.is_empty() {
-                    return Ok(Resolved::PolyStruct(self.new_poly_struct(
+                    return Ok(Resolved::PolyStruct(self.ty.new_poly_struct(
                         name,
                         lit.clone(),
                         scope,
@@ -315,7 +316,7 @@ impl Compiler {
             } if *modifier != ast::TypeModifier::Plain => {
                 let base = self.eval_type(scope, ty)?;
                 let isa = *modifier == ast::TypeModifier::Isa;
-                let ty = self.types.new_distinct(DistinctInfo {
+                let ty = self.ty.types.new_distinct(DistinctInfo {
                     name,
                     base,
                     isa,
@@ -350,11 +351,13 @@ impl Compiler {
         let op = if multiple {
             // Evaluated once for all the names.
             // Per scope: a macro body's declaration is evaluated per expansion.
-            let values = if let Some(values) = self.multi_consts.get(&(decl.id, scope)) {
+            let values = if let Some(values) = self.pr.multi_consts.get(&(decl.id, scope)) {
                 values.clone()
             } else {
                 let values = self.eval_const_all(scope, value)?;
-                self.multi_consts.insert((decl.id, scope), values.clone());
+                self.pr
+                    .multi_consts
+                    .insert((decl.id, scope), values.clone());
                 values
             };
             match values.get(index) {
@@ -384,11 +387,11 @@ impl Compiler {
                     Some(t) => t,
                     None if untyped => {
                         self.entity_mut(id).untyped_const = true;
-                        self.default_untyped(ty, &value)
+                        self.ty.default_untyped(ty, &value)
                     }
                     None => ty,
                 };
-                let value = if self.types.is_float(ty) {
+                let value = if self.ty.types.is_float(ty) {
                     match value {
                         Value::Int(i) => Value::float(i as f64),
                         v => v,
@@ -460,7 +463,7 @@ impl Compiler {
                         untyped,
                     } => {
                         if *untyped {
-                            self.default_untyped(*ty, value)
+                            self.ty.default_untyped(*ty, value)
                         } else {
                             evaluated = Some(value.clone());
                             *ty
@@ -594,7 +597,7 @@ impl Compiler {
                 self.proc_type(p[0], span)
             }
             // A polymorphic struct whose parameters all have defaults is a type already.
-            Operand::PolyStruct(ps) if self.poly_struct_has_defaults(ps) => {
+            Operand::PolyStruct(ps) if self.ty.poly_struct_has_defaults(ps) => {
                 self.instantiate_struct(ps, Vec::new(), span)
             }
             other => err(
@@ -614,17 +617,17 @@ impl Compiler {
             }
             | Operand::Place {
                 ty, ..
-            } => format!("a value of type {}", self.types.name(*ty)),
+            } => format!("a value of type {}", self.ty.types.name(*ty)),
             Operand::Const {
                 ty,
                 value,
                 ..
             } => format!(
                 "constant {} of type {}",
-                value.render(&self.types),
-                self.types.name(*ty)
+                value.render(&self.ty.types),
+                self.ty.types.name(*ty)
             ),
-            Operand::Type(t) => format!("type {}", self.types.name(*t)),
+            Operand::Type(t) => format!("type {}", self.ty.types.name(*t)),
             Operand::Procs(_) => "a procedure".into(),
             Operand::PolyStruct(_) => "a polymorphic struct".into(),
             Operand::Module(_) => "a module".into(),
@@ -744,7 +747,9 @@ impl Compiler {
                 value: Value::Bytes(agg),
                 ty,
                 ..
-            } if self.types.is_pointer(ty) || matches!(self.types.kind(ty), TypeKind::Proc(_)) => {
+            } if self.ty.types.is_pointer(ty)
+                || matches!(self.ty.types.kind(ty), TypeKind::Proc(_)) =>
+            {
                 Ok(!agg.relocs.is_empty() || agg.bytes.iter().any(|&b| b != 0))
             }
             other => err(
@@ -896,11 +901,11 @@ impl Compiler {
             link_always,
             base_dir,
         });
-        self.libraries.push(LibraryInfo {
+        self.ns.libraries.push(LibraryInfo {
             name: lib_name,
             system,
             ir,
         });
-        Ok(LibraryId(self.libraries.len() as u32 - 1))
+        Ok(LibraryId(self.ns.libraries.len() as u32 - 1))
     }
 }

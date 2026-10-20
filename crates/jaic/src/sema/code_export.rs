@@ -119,13 +119,13 @@ impl Exporter<'_> {
         let ast::ExprKind::Ident(name) = &expr.kind else {
             return c.eval_type(scope, expr).ok();
         };
-        c.meta.export.refresh_name_caches(c.entities.len());
+        c.meta.export.refresh_name_caches(c.ns.entities.len());
         if let Some(&cached) = c.meta.export.type_names.get(&(scope, *name)) {
             return cached;
         }
         let found = c.eval_type(scope, expr).ok();
         // Evaluating may have added entities, which drops the caches; the result is still good.
-        c.meta.export.refresh_name_caches(c.entities.len());
+        c.meta.export.refresh_name_caches(c.ns.entities.len());
         c.meta.export.type_names.insert((scope, *name), found);
         found
     }
@@ -139,11 +139,11 @@ impl Exporter<'_> {
         let Some(c) = self.c.as_deref_mut() else {
             return rec;
         };
-        if (span.file.0 as usize) < c.sources.len() {
+        if (span.file.0 as usize) < c.src.sources.len() {
             // Nodes come in runs from one file: remember the last file's module.
             let module = match c.meta.export.last_file_module {
                 Some((file, module)) if file == span.file => module,
-                _ => match c.files.iter().find(|f| f.id == span.file) {
+                _ => match c.src.files.iter().find(|f| f.id == span.file) {
                     Some(f) => {
                         c.meta.export.last_file_module = Some((span.file, f.module));
                         f.module
@@ -152,7 +152,7 @@ impl Exporter<'_> {
                 },
             };
             let file = c.file_record_in(self.r, span.file, module);
-            let source = c.sources.get(span.file);
+            let source = c.src.sources.get(span.file);
             let (l0, c0) = source.line_col(span.start);
             let (l1, c1) = source.line_col(span.end);
             rec.ptr("enclosing_load", file)

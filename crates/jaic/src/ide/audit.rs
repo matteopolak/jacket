@@ -27,7 +27,7 @@ impl Compiler {
         // placeholders. Use the compiler's existing finalization rule so a failed
         // generator cannot stay speculative and recreate nested procedures forever.
         self.epochs.placeholders_final = true;
-        for i in 0..self.entities.len() {
+        for i in 0..self.ns.entities.len() {
             let id = EntityId(i as u32);
             let e = self.entity(id);
             let (scope, span) = (e.scope, e.span);
@@ -39,7 +39,7 @@ impl Compiler {
                 // Match ordinary unreferenced checking: establish the containing
                 // record's fields before resolving its member constants.
                 let result = if let ScopeKind::Struct(t) = self.scope(scope).kind
-                    && let TypeKind::Struct(s) = self.types.kind(t).clone()
+                    && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
                 {
                     self.layout_struct(s, span)
                         .and_then(|()| self.resolve_entity(id))
@@ -57,7 +57,7 @@ impl Compiler {
         let mut laid_out = crate::fxhash::HashSet::default();
         let mut unused_defaults = Vec::new();
         let mut i = 0;
-        while i < self.entities.len() {
+        while i < self.ns.entities.len() {
             let id = EntityId(i as u32);
             i += 1;
             let e = self.entity(id);
@@ -70,8 +70,8 @@ impl Compiler {
                 _ => None,
             };
             if let Some(t) = ty
-                && let TypeKind::Struct(s) = *self.types.kind(t)
-                && self.types.struct_info(s).poly_args.is_empty()
+                && let TypeKind::Struct(s) = *self.ty.types.kind(t)
+                && self.ty.types.struct_info(s).poly_args.is_empty()
                 && self.ide_wants(span.file)
                 && laid_out.insert(s)
             {
@@ -84,7 +84,7 @@ impl Compiler {
         // Field defaults are evaluated when a value of the struct is first made, so a struct
         // nothing uses has none: evaluate them for their facts (`void` in `t: Type = void` is a
         // type either way), keeping quiet about their errors as compilation does.
-        unused_defaults.retain(|(t, _)| !self.default_images.contains_key(t));
+        unused_defaults.retain(|(t, _)| !self.ty.default_images.contains_key(t));
         let quiet = (
             self.ed.facts().map_or(0, |ide| ide.errors.len()),
             self.diag.warnings.len(),
@@ -99,7 +99,7 @@ impl Compiler {
         self.diag.warnings.truncate(quiet.1);
         self.diag.deferred_errors.truncate(quiet.2);
         let mut i = 0;
-        while i < self.procs.len() {
+        while i < self.pr.procs.len() {
             let id = ProcId(i as u32);
             i += 1;
             // Header classification resolves names and can run compile-time code. Apply
@@ -133,6 +133,7 @@ impl Compiler {
         errors.extend(self.drain_bodies_lenient().map(|e| *e));
         self.ide_note_bodiless();
         let mut failed: Vec<_> = self
+            .pr
             .lenient_failures_list()
             .into_iter()
             .filter(|e| self.ide_wants(e.span.file))
@@ -150,7 +151,7 @@ impl Compiler {
     /// their parameters, so their names are recorded from the signature, as is the library
     /// `#foreign` names.
     fn ide_note_bodiless(&mut self) {
-        for i in 0..self.procs.len() {
+        for i in 0..self.pr.procs.len() {
             let id = ProcId(i as u32);
             if !self.ide_wants(self.proc(id).span.file) {
                 continue;

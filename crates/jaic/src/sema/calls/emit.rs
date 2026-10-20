@@ -5,6 +5,8 @@ use super::{
     ProcTypeParams, Rc, Result, ScopeId, Signature, Slot, Span, Ty, TypeId, TypeKind, Value, ast,
     c_vararg_promote, err, ir, procs,
 };
+use crate::sema::ProcState;
+use crate::sema::TypeState;
 
 impl Compiler {
     /// Emit a resolved call, recording which of its results are `#must`.
@@ -24,9 +26,9 @@ impl Compiler {
         // of exactly the base type is cast back up to the variant.
         let variant = args.iter().find_map(|a| {
             let ty = a.op.as_ref()?.ty();
-            match self.types.kind(ty) {
-                TypeKind::Distinct(d) if self.types.distincts[d.0 as usize].isa => {
-                    Some((ty, self.types.distincts[d.0 as usize].base))
+            match self.ty.types.kind(ty) {
+                TypeKind::Distinct(d) if self.ty.types.distincts[d.0 as usize].isa => {
+                    Some((ty, self.ty.types.distincts[d.0 as usize].base))
                 }
                 _ => None,
             }
@@ -46,27 +48,8 @@ impl Compiler {
             }),
             (result, _) => result,
         };
-        self.last_call_must = must.iter().any(|&m| m).then_some((span, name, must));
+        self.pr.last_call_must = must.iter().any(|&m| m).then_some((span, name, must));
         result
-    }
-
-    /// Error when a call at `call_span` leaves one of its `#must` results unused; only the
-    /// first `used` results are taken (0 for a call statement). Checked when the call's code
-    /// is generated, so a violation inside never-expanded macro code is harmless.
-    pub(in crate::sema) fn check_must_used(&mut self, call_span: Span, used: usize) -> Result<()> {
-        let Some((span, name, must)) = self.last_call_must.take() else {
-            return Ok(());
-        };
-        if span != call_span {
-            return Ok(());
-        }
-        if must.iter().skip(used).any(|&m| m) {
-            return err(
-                call_span,
-                format!("the result of `{name}` is marked #must and cannot be discarded"),
-            );
-        }
-        Ok(())
     }
 
     pub(super) fn emit_call_inner(
@@ -121,8 +104,8 @@ impl Compiler {
                         let op = self.settle_untyped(op, None);
                         let op = c_vararg_promote(self, f, op, span)?;
                         // A wide `Long_Double` or a struct travels by value, as its layout.
-                        let by_value = self.wide_float(op.ty()).is_some()
-                            || (matches!(self.types.kind(op.ty()), TypeKind::Struct(_))
+                        let by_value = self.ty.types.wide_float(op.ty()).is_some()
+                            || (matches!(self.ty.types.kind(op.ty()), TypeKind::Struct(_))
                                 && self.size_of(op.ty(), span)? > 0);
                         let layout = if by_value {
                             Some(self.agg_layout(op.ty(), span)?)
@@ -230,17 +213,6 @@ impl Compiler {
         }
     }
 
-    /// The checked representation of a Jai runtime pack, distinct from C ellipses.
-    pub(super) fn jai_variadic_element(&self, ty: TypeId, span: Span) -> Result<TypeId> {
-        match *self.types.kind(ty) {
-            TypeKind::Array {
-                elem,
-                kind: ArrayKind::View,
-            } => Ok(elem),
-            _ => err(span, "a Jai variadic pack requires an array-view parameter"),
-        }
-    }
-
     /// Join scalar and spread segments in their original argument order. The
     /// resulting storage belongs to the caller's frame, just as a fixed pack.
     pub(super) fn mixed_variadic_value(
@@ -251,7 +223,7 @@ impl Compiler {
         list: &[usize],
         span: Span,
     ) -> Result<ir::Val> {
-        let elem = self.jai_variadic_element(param.ty, span)?;
+        let elem = self.ty.jai_variadic_element(param.ty, span)?;
         let size = self.size_of(elem, span)?;
         let align = self.align_of(elem, span)?;
         let limit = f.b.iconst(Ty::I64, crate::types::MAX_SIZE / size.max(1));
@@ -345,7 +317,7 @@ impl Compiler {
             }
             Slot::Arg(a) | Slot::Spread(a) => {
                 let op = self.arg_operand(f, &args[*a], Some(param.ty))?;
-                if self.auto_deref_arg(op.ty(), param.ty) {
+                if self.ty.auto_deref_arg(op.ty(), param.ty) {
                     let (_, p) = self.rvalue(f, op, args[*a].span)?;
                     Operand::Place {
                         ty: param.ty,
@@ -366,10 +338,11 @@ impl Compiler {
                 let op = match &d.kind {
                     E::CallerLocation => {
                         if let Some(first) = args.first()
-                            && (span.file.0 as usize) < self.sources.len()
+                            && (span.file.0 as usize) < self.src.sources.len()
                         {
-                            let (line, col) = self.sources.get(span.file).line_col(span.start);
-                            self.first_arguments
+                            let (line, col) = self.src.sources.get(span.file).line_col(span.start);
+                            self.pr
+                                .first_arguments
                                 .insert((span.file.0, line, col), first.span);
                         }
                         self.location_operand(f, span)?
@@ -382,7 +355,7 @@ impl Compiler {
                 if list.iter().any(|&a| args[a].spread) {
                     return self.mixed_variadic_value(f, param, args, list, span);
                 }
-                let elem = self.jai_variadic_element(param.ty, span)?;
+                let elem = self.ty.jai_variadic_element(param.ty, span)?;
                 let size = self.size_of(elem, span)?;
                 let align = self.align_of(elem, span)?;
                 let n = list.len() as u64;
@@ -510,10 +483,10 @@ impl Compiler {
         mut args: Vec<CallArg>,
         span: Span,
     ) -> Result<Operand> {
-        let TypeKind::Proc(pt) = self.types.kind(ty).clone() else {
+        let TypeKind::Proc(pt) = self.ty.types.kind(ty).clone() else {
             return err(
                 span,
-                format!("cannot call a value of type {}", self.types.name(ty)),
+                format!("cannot call a value of type {}", self.ty.types.name(ty)),
             );
         };
         let result_parameters = parameters
@@ -585,5 +558,39 @@ impl Compiler {
             &returns,
         );
         Ok(self.call_results(&pt.returns, results, outs, &result_parameters))
+    }
+}
+
+impl TypeState {
+    /// The checked representation of a Jai runtime pack, distinct from C ellipses.
+    pub(super) fn jai_variadic_element(&self, ty: TypeId, span: Span) -> Result<TypeId> {
+        match *self.types.kind(ty) {
+            TypeKind::Array {
+                elem,
+                kind: ArrayKind::View,
+            } => Ok(elem),
+            _ => err(span, "a Jai variadic pack requires an array-view parameter"),
+        }
+    }
+}
+
+impl ProcState {
+    /// Error when a call at `call_span` leaves one of its `#must` results unused; only the
+    /// first `used` results are taken (0 for a call statement). Checked when the call's code
+    /// is generated, so a violation inside never-expanded macro code is harmless.
+    pub(in crate::sema) fn check_must_used(&mut self, call_span: Span, used: usize) -> Result<()> {
+        let Some((span, name, must)) = self.last_call_must.take() else {
+            return Ok(());
+        };
+        if span != call_span {
+            return Ok(());
+        }
+        if must.iter().skip(used).any(|&m| m) {
+            return err(
+                call_span,
+                format!("the result of `{name}` is marked #must and cannot be discarded"),
+            );
+        }
+        Ok(())
     }
 }

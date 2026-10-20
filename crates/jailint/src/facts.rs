@@ -52,8 +52,8 @@ impl Facts {
         // Sketches of polymorphic procedures nothing calls check them with stand-in types.
         let mark = ide.sketch_from.unwrap_or(jaic::ide::SketchMark {
             refs: ide.refs.len(),
-            entities: compiler.entities.len(),
-            procs: compiler.procs.len(),
+            entities: compiler.ns.entities.len(),
+            procs: compiler.pr.procs.len(),
         });
         let refs = &ide.refs[..mark.refs];
         let mut idents: HashMap<Span, Vec<EntityId>> = HashMap::default();
@@ -69,14 +69,14 @@ impl Facts {
             }
         }
         let mut locals: HashMap<Span, Vec<EntityId>> = HashMap::default();
-        for (i, e) in compiler.entities[..mark.entities].iter().enumerate() {
+        for (i, e) in compiler.ns.entities[..mark.entities].iter().enumerate() {
             if wanted.contains(&e.span.file) && matches!(e.kind, EntityKind::Local { .. }) {
                 locals.entry(e.span).or_default().push(EntityId(i as u32));
             }
         }
         let mut done: HashSet<Span> = HashSet::default();
         let mut failed: HashSet<Span> = HashSet::default();
-        for p in &compiler.procs[..mark.procs] {
+        for p in &compiler.pr.procs[..mark.procs] {
             let Some(body) = &p.lit.body else {
                 continue;
             };
@@ -95,7 +95,7 @@ impl Facts {
         }
         let clean = done.difference(&failed).copied().collect();
         let mut procs_by_header: HashMap<Span, Vec<ProcId>> = HashMap::default();
-        for (i, p) in compiler.procs[..mark.procs].iter().enumerate() {
+        for (i, p) in compiler.pr.procs[..mark.procs].iter().enumerate() {
             if wanted.contains(&p.lit.header.span.file) {
                 procs_by_header
                     .entry(p.lit.header.span)

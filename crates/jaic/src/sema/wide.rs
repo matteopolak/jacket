@@ -10,21 +10,11 @@ use super::value::Aggregate;
 use super::{Compiler, Rc, Result, Span, TypeId, Value, convert, err};
 use crate::ast::BinOp;
 use crate::ir::{CmpOp, ConvOp, Intrinsic, Ty, Val, WideArith, WideFloat, WideOp};
+use crate::sema::TypeState;
 use crate::types::TypeKind;
 use crate::wide_float;
 
 impl Compiler {
-    /// The format of `ty` when it is a wide `long double`.
-    pub(super) fn wide_float(&self, ty: TypeId) -> Option<WideFloat> {
-        self.types.wide_float(ty)
-    }
-
-    /// Numbers (integer or float types) that convert to and from a wide float.
-    fn wide_peer(&self, ty: TypeId) -> bool {
-        let r = self.types.repr(ty);
-        self.types.is_integer(r) || self.types.is_float(r)
-    }
-
     /// An integer or float constant as a wide constant, when it is one.
     pub(super) fn wide_const(fmt: WideFloat, value: &Value) -> Option<Value> {
         let bytes = match value {
@@ -65,7 +55,7 @@ impl Compiler {
         span: Span,
     ) -> Result<Option<Operand>> {
         let from = op.ty();
-        let (from_wide, to_wide) = (self.wide_float(from), self.wide_float(to));
+        let (from_wide, to_wide) = (self.ty.types.wide_float(from), self.ty.types.wide_float(to));
         if from_wide.is_none() && to_wide.is_none() {
             return Ok(None);
         }
@@ -76,14 +66,15 @@ impl Compiler {
             let folded = match (from_wide, to_wide) {
                 (None, Some(fmt)) => Self::wide_const(fmt, value),
                 (Some(a), Some(b)) if a == b => Some(value.clone()),
-                (Some(fmt), None) if self.types.is_float(to) => Self::wide_const_value(fmt, value)
-                    .map(|x| {
-                        Value::float(if self.types.repr(to) == TypeId::F32 {
+                (Some(fmt), None) if self.ty.types.is_float(to) => {
+                    Self::wide_const_value(fmt, value).map(|x| {
+                        Value::float(if self.ty.types.repr(to) == TypeId::F32 {
                             x as f32 as f64
                         } else {
                             x
                         })
-                    }),
+                    })
+                }
                 _ => None,
             };
             if let Some(value) = folded {
@@ -102,21 +93,21 @@ impl Compiler {
                     val: addr,
                 }))
             }
-            (None, Some(fmt)) if self.wide_peer(from) => {
+            (None, Some(fmt)) if self.ty.wide_peer(from) => {
                 let op = self.settle_untyped(op, None);
                 let from = op.ty();
                 let (_, v) = self.rvalue(f, op, span)?;
                 let dst = Self::wide_slot(f);
-                let (wop, v) = self.wide_source(f, from, v);
+                let (wop, v) = self.ty.wide_source(f, from, v);
                 f.b.intrinsic(Intrinsic::Wide(wop, fmt), vec![dst, v], &[]);
                 Ok(Some(Operand::Value {
                     ty: to,
                     val: dst,
                 }))
             }
-            (Some(fmt), None) if self.wide_peer(to) => {
+            (Some(fmt), None) if self.ty.wide_peer(to) => {
                 let (_, addr) = self.rvalue(f, op, span)?;
-                let val = self.wide_to_scalar(f, fmt, addr, to);
+                let val = self.ty.wide_to_scalar(f, fmt, addr, to);
                 Ok(Some(Operand::Value {
                     ty: to,
                     val,
@@ -125,6 +116,174 @@ impl Compiler {
             // Anything else (`cast,force` to bytes...) is the general cast's business.
             _ => Ok(None),
         }
+    }
+
+    /// Implicit conversion cost into a wide float: literals, `float32`/`float64`, and integers
+    /// of up to 32 bits. These are `float64`'s rules, so code written for one target still
+    /// compiles where `Long_Double` is `float64`.
+    pub(super) fn wide_implicit_cost(
+        &self,
+        from: TypeId,
+        untyped: bool,
+        to: TypeId,
+    ) -> Option<u32> {
+        let (from_wide, to_wide) = (self.ty.types.wide_float(from), self.ty.types.wide_float(to));
+        match (from_wide, to_wide) {
+            (Some(a), Some(b)) if a == b && self.ty.types.repr(from) == self.ty.types.repr(to) => {
+                Some(convert::EXACT)
+            }
+            (None, Some(_)) if untyped && self.ty.wide_peer(from) => Some(convert::LITERAL + 1),
+            (None, Some(_)) if self.ty.types.is_float(from) => Some(convert::WIDEN),
+            (None, Some(_))
+                if self
+                    .ty
+                    .types
+                    .int_info(from)
+                    .is_some_and(|(bits, _)| bits <= 32) =>
+            {
+                Some(convert::INT_TO_FLOAT)
+            }
+            _ => None,
+        }
+    }
+
+    /// `a op b` on two wide operands (already converted to the wide type `ty`).
+    pub(super) fn wide_binary(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        op: BinOp,
+        x: Val,
+        y: Val,
+        span: Span,
+    ) -> Result<Operand> {
+        let fmt = self.ty.types.wide_float(ty).expect("a wide float type");
+        let cmp = match op {
+            BinOp::Eq => Some(CmpOp::FEq),
+            BinOp::Ne => Some(CmpOp::FNe),
+            BinOp::Lt => Some(CmpOp::FLt),
+            BinOp::Le => Some(CmpOp::FLe),
+            BinOp::Gt => Some(CmpOp::FGt),
+            BinOp::Ge => Some(CmpOp::FGe),
+            _ => None,
+        };
+        if let Some(cmp) = cmp {
+            let r = f.b.intrinsic(
+                Intrinsic::Wide(WideOp::Cmp(cmp), fmt),
+                vec![x, y],
+                &[Ty::I8],
+            );
+            return Ok(Operand::Value {
+                ty: TypeId::BOOL,
+                val: r[0],
+            });
+        }
+        let kind = match op {
+            BinOp::Add => WideArith::Add,
+            BinOp::Sub => WideArith::Sub,
+            BinOp::Mul => WideArith::Mul,
+            BinOp::Div => WideArith::Div,
+            _ => {
+                return err(
+                    span,
+                    format!(
+                        "operator {} is not defined for {}",
+                        super::calls::binop_text(op),
+                        self.ty.types.name(ty)
+                    ),
+                );
+            }
+        };
+        let dst = Self::wide_slot(f);
+        f.b.intrinsic(
+            Intrinsic::Wide(WideOp::Arith(kind), fmt),
+            vec![dst, x, y],
+            &[],
+        );
+        Ok(Operand::Value {
+            ty,
+            val: dst,
+        })
+    }
+
+    pub(super) fn wide_negate(
+        &mut self,
+        f: &mut FnCtx,
+        fmt: WideFloat,
+        ty: TypeId,
+        x: Val,
+    ) -> Operand {
+        let dst = Self::wide_slot(f);
+        f.b.intrinsic(Intrinsic::Wide(WideOp::Neg, fmt), vec![dst, x], &[]);
+        Operand::Value {
+            ty,
+            val: dst,
+        }
+    }
+}
+
+impl Compiler {
+    /// Fold `a op b` when both are constants and one is wide: exactly, in the wide format.
+    pub(super) fn wide_fold(
+        &self,
+        op: BinOp,
+        (lt, lv): (TypeId, &Value),
+        (rt, rv): (TypeId, &Value),
+    ) -> Option<Operand> {
+        let ty = if self.ty.types.wide_float(lt).is_some() {
+            lt
+        } else {
+            rt
+        };
+        let fmt = self.ty.types.wide_float(ty)?;
+        let bytes = |v: &Value| -> Option<wide_float::Bytes> {
+            let v = match v {
+                Value::Bytes(_) => v.clone(),
+                other => Self::wide_const(fmt, other)?,
+            };
+            let Value::Bytes(agg) = v else {
+                return None;
+            };
+            agg.bytes.as_slice().try_into().ok()
+        };
+        let (a, b) = (bytes(lv)?, bytes(rv)?);
+        let arith = |kind| wide_float::arith(fmt, kind, &a, &b);
+        let result = match op {
+            BinOp::Add => arith(WideArith::Add),
+            BinOp::Sub => arith(WideArith::Sub),
+            BinOp::Mul => arith(WideArith::Mul),
+            BinOp::Div => arith(WideArith::Div),
+            _ => {
+                use std::cmp::Ordering::{Equal, Greater, Less};
+                let order = wide_float::compare(fmt, &a, &b);
+                let yes = match op {
+                    BinOp::Eq => order == Some(Equal),
+                    BinOp::Ne => order != Some(Equal),
+                    BinOp::Lt => order == Some(Less),
+                    BinOp::Le => matches!(order, Some(Less | Equal)),
+                    BinOp::Gt => order == Some(Greater),
+                    BinOp::Ge => matches!(order, Some(Greater | Equal)),
+                    _ => return None,
+                };
+                return Some(Operand::bool(yes));
+            }
+        };
+        Some(Operand::Const {
+            ty,
+            value: Value::Bytes(Rc::new(Aggregate {
+                bytes: result.to_vec(),
+                relocs: Vec::new(),
+            })),
+            untyped: false,
+        })
+    }
+}
+
+impl TypeState {
+    /// Numbers (integer or float types) that convert to and from a wide float.
+    fn wide_peer(&self, ty: TypeId) -> bool {
+        let r = self.types.repr(ty);
+        self.types.is_integer(r) || self.types.is_float(r)
     }
 
     /// The conversion that brings scalar `v` of type `from` into a wide float, and its operand
@@ -186,170 +345,11 @@ impl Compiler {
         }
     }
 
-    /// Implicit conversion cost into a wide float: literals, `float32`/`float64`, and integers
-    /// of up to 32 bits. These are `float64`'s rules, so code written for one target still
-    /// compiles where `Long_Double` is `float64`.
-    pub(super) fn wide_implicit_cost(
-        &self,
-        from: TypeId,
-        untyped: bool,
-        to: TypeId,
-    ) -> Option<u32> {
-        let (from_wide, to_wide) = (self.wide_float(from), self.wide_float(to));
-        match (from_wide, to_wide) {
-            (Some(a), Some(b)) if a == b && self.types.repr(from) == self.types.repr(to) => {
-                Some(convert::EXACT)
-            }
-            (None, Some(_)) if untyped && self.wide_peer(from) => Some(convert::LITERAL + 1),
-            (None, Some(_)) if self.types.is_float(from) => Some(convert::WIDEN),
-            (None, Some(_))
-                if self
-                    .types
-                    .int_info(from)
-                    .is_some_and(|(bits, _)| bits <= 32) =>
-            {
-                Some(convert::INT_TO_FLOAT)
-            }
-            _ => None,
-        }
-    }
-
-    /// `a op b` on two wide operands (already converted to the wide type `ty`).
-    pub(super) fn wide_binary(
-        &mut self,
-        f: &mut FnCtx,
-        ty: TypeId,
-        op: BinOp,
-        x: Val,
-        y: Val,
-        span: Span,
-    ) -> Result<Operand> {
-        let fmt = self.wide_float(ty).expect("a wide float type");
-        let cmp = match op {
-            BinOp::Eq => Some(CmpOp::FEq),
-            BinOp::Ne => Some(CmpOp::FNe),
-            BinOp::Lt => Some(CmpOp::FLt),
-            BinOp::Le => Some(CmpOp::FLe),
-            BinOp::Gt => Some(CmpOp::FGt),
-            BinOp::Ge => Some(CmpOp::FGe),
-            _ => None,
-        };
-        if let Some(cmp) = cmp {
-            let r = f.b.intrinsic(
-                Intrinsic::Wide(WideOp::Cmp(cmp), fmt),
-                vec![x, y],
-                &[Ty::I8],
-            );
-            return Ok(Operand::Value {
-                ty: TypeId::BOOL,
-                val: r[0],
-            });
-        }
-        let kind = match op {
-            BinOp::Add => WideArith::Add,
-            BinOp::Sub => WideArith::Sub,
-            BinOp::Mul => WideArith::Mul,
-            BinOp::Div => WideArith::Div,
-            _ => {
-                return err(
-                    span,
-                    format!(
-                        "operator {} is not defined for {}",
-                        super::calls::binop_text(op),
-                        self.types.name(ty)
-                    ),
-                );
-            }
-        };
-        let dst = Self::wide_slot(f);
-        f.b.intrinsic(
-            Intrinsic::Wide(WideOp::Arith(kind), fmt),
-            vec![dst, x, y],
-            &[],
-        );
-        Ok(Operand::Value {
-            ty,
-            val: dst,
-        })
-    }
-
-    pub(super) fn wide_negate(
-        &mut self,
-        f: &mut FnCtx,
-        fmt: WideFloat,
-        ty: TypeId,
-        x: Val,
-    ) -> Operand {
-        let dst = Self::wide_slot(f);
-        f.b.intrinsic(Intrinsic::Wide(WideOp::Neg, fmt), vec![dst, x], &[]);
-        Operand::Value {
-            ty,
-            val: dst,
-        }
-    }
-
     /// The memory-only ABI class of a wide float, for `AggLayout`s.
     pub(super) fn wide_abi_class(&self, ty: TypeId) -> Option<Ty> {
         match self.types.kind(self.types.repr(ty)) {
             TypeKind::WideFloat(fmt) => Some(Ty::wide(*fmt)),
             _ => None,
         }
-    }
-}
-
-impl Compiler {
-    /// Fold `a op b` when both are constants and one is wide: exactly, in the wide format.
-    pub(super) fn wide_fold(
-        &self,
-        op: BinOp,
-        (lt, lv): (TypeId, &Value),
-        (rt, rv): (TypeId, &Value),
-    ) -> Option<Operand> {
-        let ty = if self.wide_float(lt).is_some() {
-            lt
-        } else {
-            rt
-        };
-        let fmt = self.wide_float(ty)?;
-        let bytes = |v: &Value| -> Option<wide_float::Bytes> {
-            let v = match v {
-                Value::Bytes(_) => v.clone(),
-                other => Self::wide_const(fmt, other)?,
-            };
-            let Value::Bytes(agg) = v else {
-                return None;
-            };
-            agg.bytes.as_slice().try_into().ok()
-        };
-        let (a, b) = (bytes(lv)?, bytes(rv)?);
-        let arith = |kind| wide_float::arith(fmt, kind, &a, &b);
-        let result = match op {
-            BinOp::Add => arith(WideArith::Add),
-            BinOp::Sub => arith(WideArith::Sub),
-            BinOp::Mul => arith(WideArith::Mul),
-            BinOp::Div => arith(WideArith::Div),
-            _ => {
-                use std::cmp::Ordering::{Equal, Greater, Less};
-                let order = wide_float::compare(fmt, &a, &b);
-                let yes = match op {
-                    BinOp::Eq => order == Some(Equal),
-                    BinOp::Ne => order != Some(Equal),
-                    BinOp::Lt => order == Some(Less),
-                    BinOp::Le => matches!(order, Some(Less | Equal)),
-                    BinOp::Gt => order == Some(Greater),
-                    BinOp::Ge => matches!(order, Some(Greater | Equal)),
-                    _ => return None,
-                };
-                return Some(Operand::bool(yes));
-            }
-        };
-        Some(Operand::Const {
-            ty,
-            value: Value::Bytes(Rc::new(Aggregate {
-                bytes: result.to_vec(),
-                relocs: Vec::new(),
-            })),
-            untyped: false,
-        })
     }
 }

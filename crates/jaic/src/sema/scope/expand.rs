@@ -1,5 +1,6 @@
 //! Expanding pending declarations and plain static ifs.
 use super::model::{EntityState, PendingState, ScopeId};
+use crate::sema::Epochs;
 use crate::sema::{Compiler, Result, ast};
 
 /// A procedure-valued declaration can join an overload set.
@@ -72,6 +73,7 @@ impl Compiler {
                 let reentrant = !self.epochs.retrying_pending
                     && (self.epochs.resolving_depth > 0
                         || self
+                            .pr
                             .procs
                             .iter()
                             .any(|p| p.body_state == crate::sema::procs::BodyState::Lowering));
@@ -86,7 +88,7 @@ impl Compiler {
                 if result.is_err()
                     && !spent
                     && self.ct.executions == executions
-                    && self.waits_for_placeholder(misses)
+                    && self.epochs.waits_for_placeholder(misses)
                 {
                     self.scope_mut(scope).pending[i].state = PendingState::Waiting;
                     return Ok(());
@@ -100,6 +102,7 @@ impl Compiler {
                     && self.epochs.in_progress_misses != in_progress
                     && e.message.starts_with("circular dependency while resolving")
                     && self
+                        .ns
                         .entities
                         .iter()
                         .any(|e| matches!(e.state, EntityState::Resolving))
@@ -114,7 +117,7 @@ impl Compiler {
                     && let Err(e) = result
                 {
                     self.scope_mut(scope).pending[i].state = PendingState::Waiting;
-                    self.deferred_pending.push(scope);
+                    self.ns.deferred_pending.push(scope);
                     self.diag.deferred_errors.push(e);
                     return Ok(());
                 }
@@ -188,7 +191,7 @@ impl Compiler {
             } else {
                 Ok(())
             };
-            if !ready || (result.is_err() && self.waits_for_placeholder(misses)) {
+            if !ready || (result.is_err() && self.epochs.waits_for_placeholder(misses)) {
                 self.scope_mut(scope).pending[i].state = PendingState::Waiting;
                 continue;
             }
@@ -238,9 +241,11 @@ impl Compiler {
             _ => None,
         }
     }
+}
 
+impl Epochs {
     /// Did an item's failed expansion reach an undefined `#placeholder` (since `before`)?
     fn waits_for_placeholder(&self, before: u64) -> bool {
-        !self.epochs.placeholders_final && self.epochs.placeholder_misses != before
+        !self.placeholders_final && self.placeholder_misses != before
     }
 }

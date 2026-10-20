@@ -6,6 +6,8 @@ use super::{
     Span, Sym, TypeId, Value, ast, err, ir, procs,
 };
 use crate::ir::{Builder, Ty, Val};
+use crate::sema::Output;
+use crate::sema::TypeState;
 use crate::types::{ArrayKind, TypeKind};
 
 /// Result of checking an expression.
@@ -400,7 +402,7 @@ impl FnCtx {
 impl Compiler {
     /// Scalar register class of a type, or `None` for memory-class types.
     pub fn ir_ty(&self, ty: TypeId) -> Option<Ty> {
-        match self.types.kind(ty) {
+        match self.ty.types.kind(ty) {
             TypeKind::Bool => Some(Ty::I8),
             TypeKind::Int {
                 bits, ..
@@ -417,10 +419,10 @@ impl Compiler {
             | TypeKind::Type
             | TypeKind::Code => Some(Ty::Ptr),
             TypeKind::Enum(e) => {
-                let base = self.types.enum_info(*e).base;
+                let base = self.ty.types.enum_info(*e).base;
                 self.ir_ty(base)
             }
-            TypeKind::Distinct(d) => self.ir_ty(self.types.distincts[d.0 as usize].base),
+            TypeKind::Distinct(d) => self.ir_ty(self.ty.types.distincts[d.0 as usize].base),
             TypeKind::Void
             | TypeKind::CompileTimeOnly
             | TypeKind::PolyParam
@@ -444,30 +446,30 @@ impl Compiler {
     /// Size/alignment, laying out structs on demand.
     pub fn size_of(&mut self, ty: TypeId, span: Span) -> Result<u64> {
         self.ensure_complete(ty, span)?;
-        Ok(self.types.size_of(ty))
+        Ok(self.ty.types.size_of(ty))
     }
 
     pub fn align_of(&mut self, ty: TypeId, span: Span) -> Result<u64> {
         self.ensure_complete(ty, span)?;
-        Ok(self.types.align_of(ty))
+        Ok(self.ty.types.align_of(ty))
     }
 
     /// Make sure every struct contained by value in `ty` is laid out.
     pub fn ensure_complete(&mut self, ty: TypeId, span: Span) -> Result<()> {
-        match self.types.kind(ty).clone() {
+        match self.ty.types.kind(ty).clone() {
             TypeKind::Struct(s) => self.layout_struct(s, span),
             TypeKind::Array {
                 elem,
                 kind: ArrayKind::Fixed(n),
             } => {
                 self.ensure_complete(elem, span)?;
-                let size = self.types.size_of(elem).checked_mul(n);
+                let size = self.ty.types.size_of(elem).checked_mul(n);
                 if size.is_none_or(|size| size > crate::types::MAX_SIZE) {
                     return err(
                         span,
                         format!(
                             "array type {} is too large (the limit is {} bytes)",
-                            self.types.name(ty),
+                            self.ty.types.name(ty),
                             crate::types::MAX_SIZE
                         ),
                     );
@@ -475,7 +477,7 @@ impl Compiler {
                 Ok(())
             }
             TypeKind::Distinct(d) => {
-                let base = self.types.distincts[d.0 as usize].base;
+                let base = self.ty.types.distincts[d.0 as usize].base;
                 self.ensure_complete(base, span)
             }
             _ => Ok(()),
@@ -512,7 +514,7 @@ impl Compiler {
                 untyped,
             } => {
                 let ty = if untyped {
-                    self.default_untyped(ty, &value)
+                    self.ty.default_untyped(ty, &value)
                 } else {
                     ty
                 };
@@ -536,25 +538,12 @@ impl Compiler {
             Operand::Void => err(span, "expression has no value"),
             Operand::Module(_) => err(span, "a module is not a value"),
             Operand::PolyStruct(ps) => {
-                let t = self.poly_struct_type(ps);
+                let t = self.ty.poly_struct_type(ps);
                 let val = self.materialize(f, &Value::Type(t), TypeId::TYPE, span)?;
                 Ok((TypeId::TYPE, val))
             }
             Operand::Builtin(_) => err(span, "builtin procedure is not a value"),
             Operand::Library(_) => err(span, "a library is not a value"),
-        }
-    }
-
-    /// The natural type of an untyped literal.
-    pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
-        match value {
-            Value::Float(_, p) if p.defaults_to_float64 || p.requires_float64 => TypeId::F64,
-            // `float64` only for literals too precise for `float32` (`float_literal_type`).
-            Value::Float(_, _) if ty == TypeId::F64 => ty,
-            Value::Float(_, _) => TypeId::F32,
-            Value::Int(_) if self.types.is_float(ty) => ty,
-            Value::Int(_) => TypeId::S64,
-            _ => ty,
         }
     }
 
@@ -566,7 +555,7 @@ impl Compiler {
         ty: TypeId,
         span: Span,
     ) -> Result<Val> {
-        if let Some(fmt) = self.wide_float(ty)
+        if let Some(fmt) = self.ty.types.wide_float(ty)
             && let Some(bytes) = Self::wide_const(fmt, value)
         {
             return self.materialize(f, &bytes, ty, span);
@@ -581,14 +570,17 @@ impl Compiler {
                 }
                 err(
                     span,
-                    format!("integer constant cannot have type {}", self.types.name(ty)),
+                    format!(
+                        "integer constant cannot have type {}",
+                        self.ty.types.name(ty)
+                    ),
                 )
             }
             Value::Float(v, _) => {
                 let Some(t) = self.ir_ty(ty).filter(|t| t.is_float()) else {
                     return err(
                         span,
-                        format!("float constant cannot have type {}", self.types.name(ty)),
+                        format!("float constant cannot have type {}", self.ty.types.name(ty)),
                     );
                 };
                 Ok(f.b.fconst(t, *v))
@@ -603,7 +595,7 @@ impl Compiler {
                 let ptr = if bytes.is_empty() {
                     f.b.iconst(Ty::Ptr, 0)
                 } else {
-                    let data = self.string_global(bytes);
+                    let data = self.out.string_global(bytes);
                     f.b.global_addr(data)
                 };
                 let field = f.b.ptr_offset(addr, 8);
@@ -642,26 +634,6 @@ impl Compiler {
             Value::Code(c) => Ok(f.b.iconst(Ty::Ptr, c.0 as u64)),
             Value::Void => err(span, "void value used"),
         }
-    }
-
-    /// Read-only global holding the bytes of a string literal.
-    pub fn string_global(&mut self, bytes: &Rc<[u8]>) -> ir::GlobalId {
-        if let Some(&g) = self.out.strings.get(bytes) {
-            return g;
-        }
-        let mut init = bytes.to_vec();
-        init.push(0); // keep literals C-compatible
-        let g = self.out.program.add_global(ir::Global {
-            name: format!("str.{}", self.out.strings.len()),
-            size: init.len() as u64,
-            align: 1,
-            init,
-            relocs: Vec::new(),
-            read_only: true,
-            export: None,
-        });
-        self.out.strings.insert(bytes.clone(), g);
-        g
     }
 
     /// Store a runtime value of `ty` into memory at `addr`.
@@ -714,5 +686,42 @@ impl Compiler {
                 }
             }
         }
+    }
+}
+
+impl TypeState {
+    /// The natural type of an untyped literal.
+    pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
+        match value {
+            Value::Float(_, p) if p.defaults_to_float64 || p.requires_float64 => TypeId::F64,
+            // `float64` only for literals too precise for `float32` (`float_literal_type`).
+            Value::Float(_, _) if ty == TypeId::F64 => ty,
+            Value::Float(_, _) => TypeId::F32,
+            Value::Int(_) if self.types.is_float(ty) => ty,
+            Value::Int(_) => TypeId::S64,
+            _ => ty,
+        }
+    }
+}
+
+impl Output {
+    /// Read-only global holding the bytes of a string literal.
+    pub fn string_global(&mut self, bytes: &Rc<[u8]>) -> ir::GlobalId {
+        if let Some(&g) = self.strings.get(bytes) {
+            return g;
+        }
+        let mut init = bytes.to_vec();
+        init.push(0); // keep literals C-compatible
+        let g = self.program.add_global(ir::Global {
+            name: format!("str.{}", self.strings.len()),
+            size: init.len() as u64,
+            align: 1,
+            init,
+            relocs: Vec::new(),
+            read_only: true,
+            export: None,
+        });
+        self.strings.insert(bytes.clone(), g);
+        g
     }
 }

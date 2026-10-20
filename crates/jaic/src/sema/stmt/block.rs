@@ -204,7 +204,7 @@ impl Compiler {
         };
         let op = match op.ty() {
             t if t == ctx_ty => op,
-            t if self.types.pointee(t) == Some(ctx_ty) => {
+            t if self.ty.types.pointee(t) == Some(ctx_ty) => {
                 let (_, p) = self.rvalue(f, op, span)?;
                 Operand::Place {
                     ty: ctx_ty,
@@ -214,7 +214,10 @@ impl Compiler {
             t => {
                 return err(
                     context.span,
-                    format!("push_context needs a Context, found {}", self.types.name(t)),
+                    format!(
+                        "push_context needs a Context, found {}",
+                        self.ty.types.name(t)
+                    ),
                 );
             }
         };
@@ -308,7 +311,7 @@ impl Compiler {
     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
         let span = stmt.span;
         if span.file == f.file && !f.b.is_terminated() {
-            let (line, col) = self.sources.get(span.file).line_col(span.start);
+            let (line, col) = self.src.sources.get(span.file).line_col(span.start);
             let debug_scope = self.debug_scope(f, scope, line, col);
             f.b.loc(span.file.0, line, col, debug_scope);
         }
@@ -316,10 +319,10 @@ impl Compiler {
             S::Decl(decl) => self.check_local_decl(f, scope, decl),
             S::Case(_) => err(span, "`case` outside of a switch"),
             S::Expr(e) => {
-                self.last_call_must = None;
+                self.pr.last_call_must = None;
                 self.check_expr(f, scope, e, None)?;
                 if matches!(e.kind, E::Call { .. }) {
-                    self.check_must_used(e.span, 0)?;
+                    self.pr.check_must_used(e.span, 0)?;
                 }
                 Ok(())
             }
@@ -635,13 +638,13 @@ impl Compiler {
             match &stmt.kind {
                 // `using Name :: #import` brings the names in like an unnamed import.
                 S::Import(import) if import.name.is_none() || import.using.is_some() => {
-                    if self.hoisted_imports.insert(import.span) {
+                    if self.src.hoisted_imports.insert(import.span) {
                         // An anonymous import belongs to the module's import environment,
                         // wherever it is written (as a top-level one does), so the module's
                         // other files see it too. Paths and parameters still resolve from
                         // the file that wrote it.
                         let module = self.scope(file_scope).module;
-                        let target = self.modules[module.0 as usize].scope;
+                        let target = self.ns.modules[module.0 as usize].scope;
                         self.push_import(
                             target,
                             scope::ImportEntry {

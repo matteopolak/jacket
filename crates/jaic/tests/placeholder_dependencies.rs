@@ -43,7 +43,7 @@ fn typed_procedure_value_is_available_while_its_body_waits() {
     let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
     let source = "#placeholder Body; Callback :: #type () -> int; delayed :: () -> int { #insert Body; } available :: #run () -> bool { callback: Callback = delayed; return callback != null; }(); #assert available; main :: () {}";
     if let Err(error) = compiler.begin_sources(&[ProgramSource::String(source.into())]) {
-        panic!("{}", error.render(&compiler.sources));
+        panic!("{}", error.render(&compiler.src.sources));
     }
     let error = compiler
         .finish_program()
@@ -51,7 +51,7 @@ fn typed_procedure_value_is_available_while_its_body_waits() {
     assert!(
         error.message.contains("#placeholder"),
         "{}",
-        error.render(&compiler.sources)
+        error.render(&compiler.src.sources)
     );
 }
 
@@ -67,6 +67,7 @@ fn editor_diagnostics_from_deferred_attempts_do_not_survive_successful_binding()
         "#placeholder Body; delayed :: () -> int { #insert Body; } main :: () -> int { return delayed(); }".into()
     )]).unwrap();
     let entity = compiler
+        .ns
         .entities
         .iter()
         .position(|entity| entity.name.as_str() == "delayed")
@@ -107,6 +108,7 @@ fn scoped_placeholder_definitions_preserve_overload_sets_for_other_files() {
         .begin_sources(&[ProgramSource::File("/main.jai".into())])
         .unwrap();
     let entity = compiler
+        .ns
         .entities
         .iter()
         .position(|entity| entity.name.as_str() == "anchor")
@@ -127,7 +129,7 @@ fn scoped_placeholder_definitions_preserve_overload_sets_for_other_files() {
         ))
         .unwrap();
     if let Err(error) = compiler.finish_program() {
-        panic!("{}", error.render(&compiler.sources));
+        panic!("{}", error.render(&compiler.src.sources));
     }
 }
 
@@ -139,7 +141,7 @@ fn an_unstarted_insertion_generator_waits_for_later_source_without_execution() {
     let source =
         "#placeholder Body; #insert -> string { return Body; } main :: () { #assert Ready; }";
     if let Err(error) = compiler.begin_sources(&[ProgramSource::String(source.into())]) {
-        panic!("{}", error.render(&compiler.sources));
+        panic!("{}", error.render(&compiler.src.sources));
     }
     assert!(
         compiler.meta.perf.runs.is_empty(),
@@ -149,7 +151,7 @@ fn an_unstarted_insertion_generator_waits_for_later_source_without_execution() {
         .add_source(&ProgramSource::String("Body :: \"Ready :: true;\";".into()))
         .unwrap();
     if let Err(error) = compiler.finish_program() {
-        panic!("{}", error.render(&compiler.sources));
+        panic!("{}", error.render(&compiler.src.sources));
     }
 }
 
@@ -169,10 +171,11 @@ fn module_insertion_generator_waits_in_its_canonical_module_scope() {
     options.import_paths = vec!["/lib".into()];
     let mut compiler = Compiler::new(options, Rc::new(fs));
     if let Err(error) = compiler.begin_sources(&[ProgramSource::File("/main.jai".into())]) {
-        panic!("{}", error.render(&compiler.sources));
+        panic!("{}", error.render(&compiler.src.sources));
     }
     assert!(compiler.meta.perf.runs.is_empty());
     let module = compiler
+        .ns
         .modules
         .iter()
         .position(|m| m.name.as_str() == "Deferred")
@@ -184,7 +187,7 @@ fn module_insertion_generator_waits_in_its_canonical_module_scope() {
         ))
         .unwrap();
     if let Err(error) = compiler.finish_program() {
-        panic!("{}", error.render(&compiler.sources));
+        panic!("{}", error.render(&compiler.src.sources));
     }
 }
 
@@ -200,6 +203,7 @@ fn a_parameter_naming_an_undefined_placeholder_is_decided_again_once_it_is_defin
         .unwrap();
     let procedure = |compiler: &mut Compiler| {
         let entity = compiler
+            .ns
             .entities
             .iter()
             .position(|entity| entity.name.as_str() == "takes")
@@ -241,6 +245,7 @@ fn an_overload_set_with_an_unresolved_member_is_compared_again_once_it_resolves(
         )])
         .unwrap();
     let set: Vec<_> = compiler
+        .ns
         .entities
         .iter()
         .enumerate()

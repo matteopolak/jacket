@@ -71,7 +71,7 @@ impl Compiler {
                 };
                 return self.insert_for_body(f, frame_index, replacements, span);
             }
-            let body = self.codes[code.0 as usize].clone();
+            let body = self.pr.codes[code.0 as usize].clone();
             // Inserted code resolves names where it was written, unless `,scope()` names
             // the insertion site or `,scope(other_code)` another code's scope.
             let code_scope = match target {
@@ -80,8 +80,8 @@ impl Compiler {
                         value: Value::Code(other),
                         ..
                     } => {
-                        let target = self.code_scopes[other.0 as usize];
-                        if self.unscoped_codes.contains_key(&(code.0 as usize)) {
+                        let target = self.pr.code_scopes[other.0 as usize];
+                        if self.pr.unscoped_codes.contains_key(&(code.0 as usize)) {
                             self.code_scope_at(code, target)
                         } else {
                             target
@@ -94,15 +94,15 @@ impl Compiler {
             };
             // `Top :: #code()` is evaluated in its file's constant-thunk scope: that file.
             let code_scope = match self.scope(code_scope).parent {
-                Some(parent) if self.thunk_scopes.get(&parent) == Some(&code_scope) => parent,
+                Some(parent) if self.ns.thunk_scopes.get(&parent) == Some(&code_scope) => parent,
                 _ => code_scope,
             };
             let inner = self.new_block_scope(code_scope);
             let unbraced = string_payload || !matches!(&*body, ast::CodeBody::Block(_));
             if unbraced {
-                self.scopes[inner.0 as usize].inserted_into = Some(scope);
+                self.ns.scopes[inner.0 as usize].inserted_into = Some(scope);
             }
-            self.scopes[inner.0 as usize].proc_depth = self.scope(scope).proc_depth;
+            self.ns.scopes[inner.0 as usize].proc_depth = self.scope(scope).proc_depth;
             // Constants inserted into a file or module scope are declared there (and
             // reported to the metaprogram like any top-level declaration).
             if target.is_some()
@@ -178,7 +178,7 @@ impl Compiler {
                 .get(&name)
                 .map_or(&[][..], Vec::as_slice);
             let mut already_bound = false;
-            for old in self.bound_entities(existing) {
+            for old in self.diag.bound_entities(existing) {
                 let new = self.entity(id);
                 let previous = self.entity(old);
                 let same_binding = id == old

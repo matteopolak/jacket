@@ -52,7 +52,7 @@ impl Compiler {
     pub fn proc_has_note(&self, p: ProcId, name: &str) -> bool {
         let noted = |notes: &[ast::Note]| notes.iter().any(|n| n.is(name));
         noted(&self.proc(p).lit.header.notes)
-            || self.proc_decl_notes.get(&p).is_some_and(|n| noted(n))
+            || self.pr.proc_decl_notes.get(&p).is_some_and(|n| noted(n))
     }
 
     /// Where `proc` takes a format string: the `string` parameter right before a variadic
@@ -63,7 +63,7 @@ impl Compiler {
             w[0].ty == TypeId::STRING
                 && w[1].variadic
                 && matches!(
-                    self.types.kind(w[1].ty),
+                    self.ty.types.kind(w[1].ty),
                     TypeKind::Array {
                         elem: TypeId::ANY,
                         kind: ArrayKind::View,
@@ -115,7 +115,7 @@ impl Compiler {
             else {
                 return Ok(());
             };
-            if !forwards_format(self.sources.snippet(body.span), f.name, v.name) {
+            if !forwards_format(self.src.sources.snippet(body.span), f.name, v.name) {
                 return Ok(());
             }
         }

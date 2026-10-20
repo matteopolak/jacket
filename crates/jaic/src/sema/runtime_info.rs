@@ -11,6 +11,8 @@
 use super::{
     Compiler, Diagnostic, EntityId, HashSet, Rc, Result, Span, TypeId, Value, ast, ir, scope,
 };
+use crate::sema::Output;
+use crate::sema::TypeState;
 use crate::types::{LayoutState, TypeKind};
 use scope::{EntityKind, Resolved, ScopeKind};
 
@@ -26,27 +28,11 @@ impl Compiler {
         if let Some(g) = self.out.runtime_info {
             return Ok(g);
         }
-        let g = self.data_global(RUNTIME_INFO, 24, Vec::new(), Vec::new());
+        let g = self
+            .out
+            .data_global(RUNTIME_INFO, 24, Vec::new(), Vec::new());
         self.out.runtime_info = Some(g);
         Ok(g)
-    }
-
-    fn data_global(
-        &mut self,
-        name: &str,
-        size: u64,
-        init: Vec<u8>,
-        relocs: Vec<ir::Reloc>,
-    ) -> ir::GlobalId {
-        self.out.program.add_global(ir::Global {
-            name: name.into(),
-            size,
-            align: 8,
-            init,
-            relocs,
-            read_only: false,
-            export: None,
-        })
     }
 
     /// `__jaic_build_directory: string #elsewhere;` in `Runtime_Support`: the directory the
@@ -60,7 +46,7 @@ impl Compiler {
             text.push(std::path::MAIN_SEPARATOR);
         }
         let bytes: Rc<[u8]> = Rc::from(text.as_bytes());
-        let data = self.string_global(&bytes);
+        let data = self.out.string_global(&bytes);
         let mut init = (text.len() as u64).to_le_bytes().to_vec();
         init.extend_from_slice(&[0; 8]);
         let reloc = ir::Reloc {
@@ -68,7 +54,8 @@ impl Compiler {
             target: ir::RelocTarget::Global(data),
             addend: 0,
         };
-        self.data_global(super::private_names::BUILD_DIRECTORY, 16, init, vec![reloc])
+        self.out
+            .data_global(super::private_names::BUILD_DIRECTORY, 16, init, vec![reloc])
     }
 
     /// Fill `__runtime_info` (if the program uses it) from the final program.
@@ -92,16 +79,17 @@ impl Compiler {
             .collect();
 
         let mut types: Vec<(TypeId, ir::GlobalId)> = self
-            .type_infos
+            .ty
+            .infos
             .iter()
-            .filter(|(t, _)| !self.snapshot_infos.contains(t))
+            .filter(|(t, _)| !self.ty.snapshot_infos.contains(t))
             .map(|(&t, &g)| (t, g))
             .collect();
         types.sort_by_key(|&(t, _)| t);
         let table_relocs = (0..types.len())
             .map(|i| reloc(i as u64 * 8, types[i].1))
             .collect();
-        let table = self.data_global(
+        let table = self.out.data_global(
             "__runtime_info.type_table",
             types.len() as u64 * 8,
             vec![0; types.len() * 8],
@@ -126,7 +114,7 @@ impl Compiler {
             segments[at + 8..at + 16].copy_from_slice(&size.to_le_bytes());
             segment_relocs.push(reloc(at as u64 + 16, global));
         }
-        let segments = self.data_global(
+        let segments = self.out.data_global(
             "__runtime_info.segments",
             segments.len() as u64,
             segments,
@@ -135,7 +123,7 @@ impl Compiler {
 
         let mut gdi = vec![0u8; 24];
         gdi[8..16].copy_from_slice(&(data_globals.len() as u64).to_le_bytes());
-        let gdi = self.data_global(
+        let gdi = self.out.data_global(
             "__runtime_info.global_data_info",
             24,
             gdi,
@@ -156,7 +144,7 @@ impl Compiler {
     /// Whether the compile-time function `root` can reach the `get_type_table` primitive
     /// through direct calls (bodies not lowered yet count as not reaching).
     pub(super) fn reaches_type_table(&self, root: ir::FuncId) -> bool {
-        let Some(target) = self.type_table_func else {
+        let Some(target) = self.ty.table_func else {
             return false;
         };
         let mut seen = HashSet::default();
@@ -189,35 +177,35 @@ impl Compiler {
     /// for as long as it lives. Cheap when nothing changed since the last call.
     pub fn refresh_type_table(&mut self) {
         let key = (
-            self.entities.len(),
-            self.types.count(),
-            self.type_infos.len(),
+            self.ns.entities.len(),
+            self.ty.types.count(),
+            self.ty.infos.len(),
         );
-        if key == self.snapshot_key {
+        if key == self.ty.snapshot_key {
             return;
         }
         let span = Span::NONE;
         self.resolve_declared_types();
-        let before: HashSet<TypeId> = self.type_infos.keys().copied().collect();
-        self.in_snapshot = true;
+        let before: HashSet<TypeId> = self.ty.infos.keys().copied().collect();
+        self.ty.in_snapshot = true;
         let mut index = 0;
-        while index < self.types.count() {
+        while index < self.ty.types.count() {
             let ty = TypeId(index as u32);
             index += 1;
-            if !self.describable_now(ty) {
+            if !self.ty.describable_now(ty) {
                 continue;
             }
             // A descriptor that cannot be built yet is left out.
             let _ = self.type_info_global(ty, span);
         }
-        self.in_snapshot = false;
-        for &ty in self.type_infos.keys() {
+        self.ty.in_snapshot = false;
+        for &ty in self.ty.infos.keys() {
             if !before.contains(&ty) {
-                self.snapshot_infos.insert(ty);
+                self.ty.snapshot_infos.insert(ty);
             }
         }
         let mut entries: Vec<(TypeId, ir::GlobalId)> =
-            self.type_infos.iter().map(|(&t, &g)| (t, g)).collect();
+            self.ty.infos.iter().map(|(&t, &g)| (t, g)).collect();
         entries.sort_by_key(|&(t, _)| t);
         let mut table = Vec::with_capacity(entries.len());
         for (_, g) in entries {
@@ -228,10 +216,10 @@ impl Compiler {
         self.ct.interp.ct_type_tables.push(table);
         let table = self.ct.interp.ct_type_tables.last().unwrap();
         self.ct.interp.ct_type_table = (table.as_ptr() as u64, table.len() as u64);
-        self.snapshot_key = (
-            self.entities.len(),
-            self.types.count(),
-            self.type_infos.len(),
+        self.ty.snapshot_key = (
+            self.ns.entities.len(),
+            self.ty.types.count(),
+            self.ty.infos.len(),
         );
     }
 
@@ -239,7 +227,7 @@ impl Compiler {
     /// types exist even when nothing named them yet.
     fn resolve_declared_types(&mut self) {
         let mut index = 0;
-        while index < self.entities.len() {
+        while index < self.ns.entities.len() {
             let id = EntityId(index as u32);
             index += 1;
             let e = self.entity(id);
@@ -269,13 +257,15 @@ impl Compiler {
                 value: Value::Type(t),
                 ..
             }) = self.resolve_entity(id)
-                && let TypeKind::Struct(s) = self.types.kind(t).clone()
+                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
             {
                 let _ = self.layout_struct(s, span);
             }
         }
     }
+}
 
+impl TypeState {
     /// A type the table can describe without resolving anything further: not a template or
     /// compile-time-only entity, and a struct only once it is laid out.
     fn describable_now(&self, ty: TypeId) -> bool {
@@ -292,5 +282,25 @@ impl Compiler {
             | TypeKind::Code => false,
             _ => true,
         }
+    }
+}
+
+impl Output {
+    fn data_global(
+        &mut self,
+        name: &str,
+        size: u64,
+        init: Vec<u8>,
+        relocs: Vec<ir::Reloc>,
+    ) -> ir::GlobalId {
+        self.program.add_global(ir::Global {
+            name: name.into(),
+            size,
+            align: 8,
+            init,
+            relocs,
+            read_only: false,
+            export: None,
+        })
     }
 }

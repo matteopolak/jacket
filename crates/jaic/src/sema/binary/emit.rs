@@ -43,18 +43,22 @@ impl Compiler {
                     untyped: true,
                     ..
                 }
-            ) && s.types.is_integer(o.ty())
-                && !matches!(s.types.kind(o.ty()), TypeKind::Enum(_))
+            ) && s.ty.types.is_integer(o.ty())
+                && !matches!(s.ty.types.kind(o.ty()), TypeKind::Enum(_))
         };
         if !is_shift && is_float_lit(&rhs) && is_int_value(self, &lhs) {
-            let ty = self.default_untyped(rhs.ty(), &rhs.const_value().unwrap());
+            let ty = self
+                .ty
+                .default_untyped(rhs.ty(), &rhs.const_value().unwrap());
             lhs = self.explicit_cast(f, lhs, ty, ast::CastFlags::default(), span)?;
         } else if !is_shift && is_float_lit(&lhs) && is_int_value(self, &rhs) {
-            let ty = self.default_untyped(lhs.ty(), &lhs.const_value().unwrap());
+            let ty = self
+                .ty
+                .default_untyped(lhs.ty(), &lhs.const_value().unwrap());
             rhs = self.explicit_cast(f, rhs, ty, ast::CastFlags::default(), span)?;
         }
         // Unify operand types.
-        let patterns = (self.bit_pattern(a.span), self.bit_pattern(b.span));
+        let patterns = (self.src.bit_pattern(a.span), self.src.bit_pattern(b.span));
         let ty = self.binary_operand_type(&lhs, &rhs, expected, is_shift, patterns, span)?;
         // A negative constant cannot meet a `u64`: nothing wider takes its place.
         if !is_shift {
@@ -72,20 +76,20 @@ impl Compiler {
                             ..
                         }
                     )
-                    && self.types.int_info(other.ty()) == Some((64, false))
-                    && !matches!(self.types.kind(other.ty()), TypeKind::Enum(_))
+                    && self.ty.types.int_info(other.ty()) == Some((64, false))
+                    && !matches!(self.ty.types.kind(other.ty()), TypeKind::Enum(_))
                 {
                     return err(
                         span,
                         format!(
                             "signedness mismatch: the constant {v} does not fit in `{}`",
-                            self.types.name(other.ty())
+                            self.ty.types.name(other.ty())
                         ),
                     );
                 }
             }
         }
-        if self.types.repr(ty) == TypeId::BOOL
+        if self.ty.types.repr(ty) == TypeId::BOOL
             && matches!(
                 op,
                 BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem
@@ -97,27 +101,28 @@ impl Compiler {
         // A literal that met the other operand's type takes it as a bit pattern
         // (`mask & ~0x7` with a `u32` mask).
         if !is_shift {
-            lhs = self.literal_as_bits(lhs, ty);
-            rhs = self.literal_as_bits(rhs, ty);
+            lhs = self.ty.literal_as_bits(lhs, ty);
+            rhs = self.ty.literal_as_bits(rhs, ty);
         }
         let rhs_ty = if is_shift {
-            self.shift_amount_type(&rhs, ty)
+            self.ty.shift_amount_type(&rhs, ty)
         } else {
             ty
         };
         // An integer value meeting a float converts like `cast(float) x`.
-        let int_to_float =
-            |s: &Self, o: &Operand| !is_shift && s.types.is_float(ty) && s.types.is_integer(o.ty());
+        let int_to_float = |s: &Self, o: &Operand| {
+            !is_shift && s.ty.types.is_float(ty) && s.ty.types.is_integer(o.ty())
+        };
         if int_to_float(self, &lhs) {
             lhs = self.explicit_cast(f, lhs, ty, ast::CastFlags::default(), span)?;
         }
         if int_to_float(self, &rhs) {
             rhs = self.explicit_cast(f, rhs, ty, ast::CastFlags::default(), span)?;
         }
-        if ty == TypeId::VOID_PTR && matches!(self.types.kind(lhs.ty()), TypeKind::Proc(_)) {
+        if ty == TypeId::VOID_PTR && matches!(self.ty.types.kind(lhs.ty()), TypeKind::Proc(_)) {
             lhs = self.explicit_cast(f, lhs, ty, ast::CastFlags::default(), span)?;
         }
-        if ty == TypeId::VOID_PTR && matches!(self.types.kind(rhs.ty()), TypeKind::Proc(_)) {
+        if ty == TypeId::VOID_PTR && matches!(self.ty.types.kind(rhs.ty()), TypeKind::Proc(_)) {
             rhs = self.explicit_cast(f, rhs, ty, ast::CastFlags::default(), span)?;
         }
         let lhs = self.convert(f, lhs, ty, span)?;
@@ -150,7 +155,7 @@ impl Compiler {
         if ty == TypeId::STRING && is_cmp {
             return self.string_compare(f, op, x, y, span);
         }
-        if self.wide_float(ty).is_some() && !is_shift {
+        if self.ty.types.wide_float(ty).is_some() && !is_shift {
             return self.wide_binary(f, ty, op, x, y, span);
         }
         let Some(t) = self.ir_ty(ty) else {
@@ -176,11 +181,11 @@ impl Compiler {
                 format!(
                     "operator {:?} is not defined for {}",
                     op,
-                    self.types.name(ty)
+                    self.ty.types.name(ty)
                 ),
             );
         };
-        let signed = self.types.int_info(ty).is_some_and(|(_, s)| s);
+        let signed = self.ty.types.int_info(ty).is_some_and(|(_, s)| s);
         if is_cmp {
             let cmp = cmp_op(op, t.is_float(), signed);
             return Ok(Operand::Value {
@@ -198,7 +203,7 @@ impl Compiler {
                 format!(
                     "operator {:?} is not defined for {}",
                     op,
-                    self.types.name(ty)
+                    self.ty.types.name(ty)
                 ),
             ))
         })?;
@@ -208,7 +213,7 @@ impl Compiler {
                 format!(
                     "arithmetic operator {:?} is not defined for {}",
                     op,
-                    self.types.name(ty)
+                    self.ty.types.name(ty)
                 ),
             );
         }
@@ -232,8 +237,8 @@ impl Compiler {
             && !f.checks_off.no_aoc()
             && !f.type_only
             && matches!(ir_op, ir::BinOp::Add | ir::BinOp::Sub | ir::BinOp::Mul)
-            && self.types.is_integer(ty)
-            && !matches!(self.types.kind(ty), TypeKind::Enum(_))
+            && self.ty.types.is_integer(ty)
+            && !matches!(self.ty.types.kind(ty), TypeKind::Enum(_))
         {
             self.emit_overflow_check(f, (ir_op, signed, t), (x, y), span)?;
         }
@@ -261,7 +266,7 @@ impl Compiler {
             (ir::BinOp::Mul, true) => (I::SMulOverflow, 3),
             _ => (I::UMulOverflow, 3),
         };
-        let Some(runtime) = self.runtime_support else {
+        let Some(runtime) = self.ns.runtime_support else {
             return Ok(());
         };
         let handler = self.module_declarations(runtime, Sym::intern("__arithmetic_overflow"))?;
@@ -310,11 +315,11 @@ impl Compiler {
             | (operator << 7)
             | t.size();
         let code = f.b.iconst(Ty::I16, code);
-        let file = self.sources.get(span.file);
+        let file = self.src.sources.get(span.file);
         let (line, _) = file.line_col(span.start);
         let path: Rc<[u8]> = Rc::from(file.path.to_string().as_bytes());
         let line = f.b.iconst(Ty::I64, line as u64);
-        let global = self.string_global(&path);
+        let global = self.out.string_global(&path);
         let filename = f.b.global_addr(global);
         f.b.call(
             ir::Callee::Func(func),

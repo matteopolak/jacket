@@ -3,6 +3,7 @@ use super::helpers::{bin, bits, konst, ptr_of, resize};
 use super::model::{AsmCtx, AsmReg, Imm, Opd, REG_CLASSES, RegPlace, Rmw};
 use crate::ast::{AsmDecl, AsmMem, AsmOperand, AsmPin, CodeBody, Expr, ExprKind as E};
 use crate::ir::{BinOp, ConvOp, Intrinsic, Ty, UnOp, Val};
+use crate::sema::ProcState;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Found};
 use crate::sema::{
@@ -13,10 +14,10 @@ use crate::sema::{
 impl Compiler {
     /// Canonical bootstrap operand marker, retaining its distinct source type.
     pub(in crate::sema) fn register_operand_type(&mut self, span: Span) -> Result<TypeId> {
-        if self.preload.is_some() {
+        if self.ns.preload.is_some() {
             return self.preload_type(PreludeType::Reg, span);
         }
-        let id = self.scope(self.root_scope).names[&Sym::intern("__reg")][0];
+        let id = self.scope(self.ns.root_scope).names[&Sym::intern("__reg")][0];
         match self.resolve_entity(id)? {
             scope::Resolved::Const {
                 value: Value::Type(ty),
@@ -27,7 +28,7 @@ impl Compiler {
     }
 
     pub(in crate::sema) fn is_register_operand_type(&mut self, ty: TypeId, span: Span) -> bool {
-        matches!(self.types.kind(ty), crate::types::TypeKind::Distinct(_))
+        matches!(self.ty.types.kind(ty), crate::types::TypeKind::Distinct(_))
             && self.register_operand_type(span).ok() == Some(ty)
     }
 
@@ -39,12 +40,12 @@ impl Compiler {
                 "a SIMD register operand has no standalone storage or runtime ABI; use #asm and expanded parameters",
             );
         }
-        match self.types.kind(ty).clone() {
+        match self.ty.types.kind(ty).clone() {
             crate::types::TypeKind::Array {
                 elem, ..
             } => self.ensure_storage_type(elem, span),
             crate::types::TypeKind::Distinct(d) => {
-                self.ensure_storage_type(self.types.distincts[d.0 as usize].base, span)
+                self.ensure_storage_type(self.ty.types.distincts[d.0 as usize].base, span)
             }
             _ => Ok(()),
         }
@@ -65,12 +66,12 @@ impl Compiler {
         match self.lookup_full(cx.scope, decl.name.name)? {
             Found::Entities(ids) if !ids.is_empty() => {
                 if let Some(&id) = ids.last()
-                    && self.asm_regs.get(&id) == Some(&AsmReg::Gpr)
+                    && self.pr.asm_regs.get(&id) == Some(&AsmReg::Gpr)
                     && let EntityKind::Local {
                         addr, ..
                     } = self.entity(id).kind
                 {
-                    self.asm_record_pin(decl, addr);
+                    self.pr.asm_record_pin(decl, addr);
                 }
                 Ok(())
             }
@@ -84,35 +85,6 @@ impl Compiler {
                 }),
             )),
         }
-    }
-
-    /// Remember that the general-purpose register at `addr` is pinned as `decl` says.
-    fn asm_record_pin(&mut self, decl: &AsmDecl, addr: Val) {
-        let Some(pin) = decl.pin else {
-            return;
-        };
-        let reg = match pin {
-            AsmPin::Index(i) if i < 16 => i as u8,
-            AsmPin::Index(_) => return,
-            AsmPin::Name(name) => {
-                let name = name.name.as_str();
-                match name.strip_prefix('r').unwrap_or(name) {
-                    "a" | "ax" => 0,
-                    "c" | "cx" => 1,
-                    "d" | "dx" => 2,
-                    "b" | "bx" => 3,
-                    "sp" => 4,
-                    "bp" => 5,
-                    "si" => 6,
-                    "di" => 7,
-                    other => match other.parse::<u8>() {
-                        Ok(n) if (8..16).contains(&n) && name.starts_with('r') => n,
-                        _ => return,
-                    },
-                }
-            }
-        };
-        self.asm_pins.push((reg, addr));
     }
 
     /// Declare the register named by `decl` in the enclosing scope (reusing an earlier
@@ -135,20 +107,20 @@ impl Compiler {
         let name = decl.name.name;
         if let Some(ids) = self.scope(cx.scope).names.get(&name)
             && let Some(&existing) = ids.last()
-            && self.asm_regs.get(&existing) == Some(&kind)
+            && self.pr.asm_regs.get(&existing) == Some(&kind)
             && let EntityKind::Local {
                 addr, ..
             } = self.entity(existing).kind
         {
             if kind == AsmReg::Gpr {
-                self.asm_record_pin(decl, addr);
+                self.pr.asm_record_pin(decl, addr);
             }
             return Ok((kind, addr));
         }
         let addr = f.b.alloca(size, 8);
         f.b.zero(addr, size);
         if kind == AsmReg::Gpr {
-            self.asm_record_pin(decl, addr);
+            self.pr.asm_record_pin(decl, addr);
         }
         let depth = self.scope(cx.scope).proc_depth;
         let ty = if kind == AsmReg::Vec {
@@ -167,7 +139,7 @@ impl Compiler {
             },
             false,
         );
-        self.asm_regs.insert(id, kind);
+        self.pr.asm_regs.insert(id, kind);
         Ok((kind, addr))
     }
 
@@ -228,7 +200,7 @@ impl Compiler {
         if let E::Ident(name) = &e.kind
             && let Found::Entities(ids) = self.lookup_full(scope, *name)?
             && let Some(&id) = ids.last()
-            && let Some(&kind) = self.asm_regs.get(&id)
+            && let Some(&kind) = self.pr.asm_regs.get(&id)
         {
             is_gpr = true;
             Self::asm_require_gpr(kind, e.span)?;
@@ -247,8 +219,8 @@ impl Compiler {
                 if depth > 8 {
                     return err(e.span, "#asm register argument is nested too deeply");
                 }
-                let body = self.codes[code.0 as usize].clone();
-                let code_scope = self.code_scopes[code.0 as usize];
+                let body = self.pr.codes[code.0 as usize].clone();
+                let code_scope = self.pr.code_scopes[code.0 as usize];
                 match &*body {
                     CodeBody::Expr(inner) => self.asm_value(f, code_scope, inner, depth + 1),
                     CodeBody::Block(_) | CodeBody::Stmt(_) => {
@@ -299,12 +271,12 @@ impl Compiler {
                     span,
                     format!(
                         "#asm operand of type `{}` is not a scalar",
-                        self.types.name(ty)
+                        self.ty.types.name(ty)
                     ),
                 );
             }
         };
-        let signed = self.types.int_info(ty).is_some_and(|(_, s)| s);
+        let signed = self.ty.types.int_info(ty).is_some_and(|(_, s)| s);
         Ok(Opd::Reg(RegPlace {
             addr,
             storage,
@@ -541,5 +513,36 @@ impl Compiler {
             }
             None => self.asm_write(f, rmw.dst, rmw.sz, new, span),
         }
+    }
+}
+
+impl ProcState {
+    /// Remember that the general-purpose register at `addr` is pinned as `decl` says.
+    fn asm_record_pin(&mut self, decl: &AsmDecl, addr: Val) {
+        let Some(pin) = decl.pin else {
+            return;
+        };
+        let reg = match pin {
+            AsmPin::Index(i) if i < 16 => i as u8,
+            AsmPin::Index(_) => return,
+            AsmPin::Name(name) => {
+                let name = name.name.as_str();
+                match name.strip_prefix('r').unwrap_or(name) {
+                    "a" | "ax" => 0,
+                    "c" | "cx" => 1,
+                    "d" | "dx" => 2,
+                    "b" | "bx" => 3,
+                    "sp" => 4,
+                    "bp" => 5,
+                    "si" => 6,
+                    "di" => 7,
+                    other => match other.parse::<u8>() {
+                        Ok(n) if (8..16).contains(&n) && name.starts_with('r') => n,
+                        _ => return,
+                    },
+                }
+            }
+        };
+        self.asm_pins.push((reg, addr));
     }
 }

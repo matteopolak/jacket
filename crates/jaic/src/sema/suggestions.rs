@@ -7,6 +7,8 @@ use super::{Compiler, Sym};
 use crate::ast::{Expr, ExprKind, ScopeKind, StmtKind};
 use crate::fxhash::HashMap;
 use crate::lexer::{P, Tok};
+use crate::sema::SourceState;
+use crate::sema::TypeState;
 use crate::source::{Diagnostic, DiagnosticKind, FileId, ImportSuggestion, Span};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -143,14 +145,14 @@ impl Compiler {
             return None;
         };
         let span = d.span;
-        let wanted = self.sources.snippet(span);
+        let wanted = self.src.sources.snippet(span);
         if wanted.is_empty() {
             return None;
         }
         let names = self.names_visible_from(ScopeId(scope));
         let mut d = d.clone().with_label("not found in this scope");
         // An exact declaration elsewhere is a better lead than a similar name in scope.
-        if let Some(builder) = self.metaprogram_defining(wanted, span) {
+        if let Some(builder) = self.src.metaprogram_defining(wanted, span) {
             return Some(d.with_help(format!(
                 "`{wanted}` is added by `{builder}` (with `add_build_string`) when it builds this file: build through it, as in `jaic {builder}`"
             )));
@@ -183,33 +185,6 @@ impl Compiler {
         Some(d)
     }
 
-    /// The metaprogram next to the file of `span` (in its directory or the one above) that
-    /// adds a declaration of `name` with `add_build_string`, as a path shown to the user.
-    fn metaprogram_defining(&self, name: &str, span: Span) -> Option<String> {
-        if span.file.0 as usize >= self.sources.len() {
-            return None;
-        }
-        let file = self.sources.get(span.file).path.as_file()?;
-        let dir = file.parent()?;
-        for candidate_dir in [Some(dir), dir.parent()].into_iter().flatten() {
-            let mut entries = self.fs.list_dir(candidate_dir);
-            entries.sort();
-            for (entry, is_dir) in entries {
-                let path = candidate_dir.join(&entry);
-                if is_dir || !entry.ends_with(".jai") || path == file {
-                    continue;
-                }
-                let Some(bytes) = self.fs.read(&path) else {
-                    continue;
-                };
-                if adds_declaration(&String::from_utf8_lossy(&bytes), name) {
-                    return Some(crate::display_path(&path));
-                }
-            }
-        }
-        None
-    }
-
     /// The `#import`s that would declare `name`, best first: the standard-library module of
     /// that name (bound to it, for `Name.member`), then the modules that declare it at their top
     /// level (outside `#scope_file`), best ranked first (`ModuleRanking`) and jaic's `Extensions/` modules
@@ -223,9 +198,13 @@ impl Compiler {
             return found;
         };
         let mut modules: Vec<(String, bool)> = self
+            .src
             .stdlib_modules_under(stdlib, "")
             .into_iter()
-            .chain(self.stdlib_modules_under(stdlib, crate::STDLIB_EXTENSIONS_DIR))
+            .chain(
+                self.src
+                    .stdlib_modules_under(stdlib, crate::STDLIB_EXTENSIONS_DIR),
+            )
             .filter(|(m, _)| !COMPILER_INTERNAL_MODULES.contains(&m.as_str()))
             .collect();
         let ranking = ModuleRanking::clone(&self.stdlib_importers(stdlib, &modules))
@@ -249,7 +228,8 @@ impl Compiler {
                 files.push(stdlib.join(format!("{module}.jai")));
             }
             let declares = files.iter().any(|path| {
-                self.fs
+                self.src
+                    .fs
                     .read(path)
                     .is_some_and(|bytes| exports_name(&String::from_utf8_lossy(&bytes), name))
             });
@@ -288,7 +268,7 @@ impl Compiler {
                 }
                 let paths = files
                     .iter()
-                    .filter_map(|path| self.fs.read(path))
+                    .filter_map(|path| self.src.fs.read(path))
                     .flat_map(|bytes| imported_modules(&String::from_utf8_lossy(&bytes)))
                     .collect();
                 (module.as_str(), paths)
@@ -309,14 +289,14 @@ impl Compiler {
     /// How often the program's own files import each module.
     fn project_import_counts(&self) -> HashMap<String, u32> {
         let mut counts: HashMap<String, u32> = HashMap::default();
-        let Some(main) = self.main_module else {
+        let Some(main) = self.ns.main_module else {
             return counts;
         };
-        for file in self.files.iter().filter(|f| f.module == main) {
+        for file in self.src.files.iter().filter(|f| f.module == main) {
             for import in &self.scope(file.scope).imports {
                 if let Some(module) = import.module {
                     *counts
-                        .entry(self.modules[module.0 as usize].name.clone())
+                        .entry(self.ns.modules[module.0 as usize].name.clone())
                         .or_insert(0) += 1;
                 }
             }
@@ -324,38 +304,12 @@ impl Compiler {
         counts
     }
 
-    /// The modules in `stdlib/folder` as (import name, is a folder): `Name` for the stdlib
-    /// itself (`folder` empty), `folder/Name` below it.
-    pub(crate) fn stdlib_modules_under(&self, stdlib: &Path, folder: &str) -> Vec<(String, bool)> {
-        let dir = stdlib.join(folder);
-        let prefix = if folder.is_empty() {
-            String::new()
-        } else {
-            format!("{folder}/")
-        };
-        self.fs
-            .list_dir(&dir)
-            .into_iter()
-            .filter_map(|(entry, is_dir)| {
-                if is_dir {
-                    self.fs
-                        .is_file(&dir.join(&entry).join("module.jai"))
-                        .then(|| (format!("{prefix}{entry}"), true))
-                } else {
-                    entry
-                        .strip_suffix(".jai")
-                        .map(|m| (format!("{prefix}{m}"), false))
-                }
-            })
-            .collect()
-    }
-
     /// The `.jai` files of a module directory, leaving out tests and examples.
     fn module_files(&self, dir: &Path, files: &mut Vec<PathBuf>, depth: usize) {
         if depth > 3 {
             return;
         }
-        for (entry, is_dir) in self.fs.list_dir(dir) {
+        for (entry, is_dir) in self.src.fs.list_dir(dir) {
             let path = dir.join(&entry);
             if is_dir {
                 if !matches!(entry.as_str(), "tests" | "examples" | "modules") {
@@ -378,18 +332,21 @@ impl Compiler {
             names.extend(s.names.keys().map(|n| n.as_str()));
             for entry in &s.usings {
                 if let UsingEntry::Module(m, _) = entry {
-                    module_scopes.push(self.modules[m.0 as usize].scope);
+                    module_scopes.push(self.ns.modules[m.0 as usize].scope);
                 }
             }
             for import in &s.imports {
                 if let Some(m) = import.module {
-                    module_scopes.push(self.modules[m.0 as usize].scope);
+                    module_scopes.push(self.ns.modules[m.0 as usize].scope);
                 }
             }
             current = s.parent;
         }
-        for m in [self.preload, self.runtime_support].into_iter().flatten() {
-            module_scopes.push(self.modules[m.0 as usize].scope);
+        for m in [self.ns.preload, self.ns.runtime_support]
+            .into_iter()
+            .flatten()
+        {
+            module_scopes.push(self.ns.modules[m.0 as usize].scope);
         }
         for sid in module_scopes {
             names.extend(self.scope(sid).names.keys().map(|n| n.as_str()));
@@ -407,7 +364,7 @@ impl Compiler {
         span: Span,
         message: String,
     ) -> Diagnostic {
-        let text = self.sources.snippet(cond.span).trim();
+        let text = self.src.sources.snippet(cond.span).trim();
         let shown = (!text.is_empty() && !text.contains('\n') && text.len() <= 80).then_some(text);
         let literal_false = matches!(cond.kind, ExprKind::Bool(false));
         let mut d = match (message.is_empty(), shown) {
@@ -443,7 +400,9 @@ impl Compiler {
         }
         d
     }
+}
 
+impl TypeState {
     /// "type `T` has no member `x`", with the closest member name or the members there are.
     pub(super) fn no_member(&self, ty: crate::types::TypeId, name: Sym, span: Span) -> Diagnostic {
         use crate::types::TypeKind;
@@ -506,5 +465,60 @@ impl Compiler {
             );
         }
         d
+    }
+}
+
+impl SourceState {
+    /// The metaprogram next to the file of `span` (in its directory or the one above) that
+    /// adds a declaration of `name` with `add_build_string`, as a path shown to the user.
+    fn metaprogram_defining(&self, name: &str, span: Span) -> Option<String> {
+        if span.file.0 as usize >= self.sources.len() {
+            return None;
+        }
+        let file = self.sources.get(span.file).path.as_file()?;
+        let dir = file.parent()?;
+        for candidate_dir in [Some(dir), dir.parent()].into_iter().flatten() {
+            let mut entries = self.fs.list_dir(candidate_dir);
+            entries.sort();
+            for (entry, is_dir) in entries {
+                let path = candidate_dir.join(&entry);
+                if is_dir || !entry.ends_with(".jai") || path == file {
+                    continue;
+                }
+                let Some(bytes) = self.fs.read(&path) else {
+                    continue;
+                };
+                if adds_declaration(&String::from_utf8_lossy(&bytes), name) {
+                    return Some(crate::display_path(&path));
+                }
+            }
+        }
+        None
+    }
+
+    /// The modules in `stdlib/folder` as (import name, is a folder): `Name` for the stdlib
+    /// itself (`folder` empty), `folder/Name` below it.
+    pub(crate) fn stdlib_modules_under(&self, stdlib: &Path, folder: &str) -> Vec<(String, bool)> {
+        let dir = stdlib.join(folder);
+        let prefix = if folder.is_empty() {
+            String::new()
+        } else {
+            format!("{folder}/")
+        };
+        self.fs
+            .list_dir(&dir)
+            .into_iter()
+            .filter_map(|(entry, is_dir)| {
+                if is_dir {
+                    self.fs
+                        .is_file(&dir.join(&entry).join("module.jai"))
+                        .then(|| (format!("{prefix}{entry}"), true))
+                } else {
+                    entry
+                        .strip_suffix(".jai")
+                        .map(|m| (format!("{prefix}{m}"), false))
+                }
+            })
+            .collect()
     }
 }

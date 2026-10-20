@@ -42,18 +42,23 @@ mod meta_state;
 mod modify;
 mod module_rank;
 mod modules;
+mod name_caches;
+mod namespaces;
 mod output;
 pub mod perf;
 mod private_names;
+mod proc_state;
 pub mod procs;
 pub(crate) mod reachability;
 mod runtime_config;
 mod runtime_info;
 pub mod scope;
+mod source_state;
 mod stmt;
 mod structs;
 mod suggestions;
 mod trap_report;
+mod type_state;
 mod typeinfo;
 pub(crate) mod using;
 mod wide;
@@ -62,7 +67,7 @@ use crate::ast;
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
 use crate::ir;
-use crate::source::{Diagnostic, DiagnosticKind, FileId, SourceMap, SourcePath, Span};
+use crate::source::{Diagnostic, DiagnosticKind, FileId, SourcePath, Span};
 use crate::types::{TypeId, Types};
 /// The `#asm` instruction table, for editors (`jailsp`).
 pub use asm::catalog as asm_catalog;
@@ -75,11 +80,16 @@ pub use expr::PreludeType;
 pub use meta_state::MetaState;
 pub use module_rank::{ModuleRanking, Rank, count_importers};
 pub use modules::{BootstrapModule, FileSystem, NativeFs, VirtualFs, find_module_in, import_entry};
+pub use name_caches::NameCaches;
+pub use namespaces::Namespaces;
 pub use output::Output;
+pub use proc_state::ProcState;
 pub use scope::{EntityId, ScopeId};
+pub use source_state::SourceState;
 use std::path::PathBuf;
 use std::rc::Rc;
 pub use suggestions::COMPILER_INTERNAL_MODULES;
+pub use type_state::TypeState;
 pub use value::{ModuleId, ProcId, Value};
 
 pub type Result<T> = std::result::Result<T, Box<Diagnostic>>;
@@ -402,202 +412,21 @@ pub enum ProvidedKind {
     FullText,
 }
 
-/// A cached `module_declarations` answer and the `namespace_generation` it holds for.
-type ModuleNames = (u64, Rc<[EntityId]>);
-
 pub struct Compiler {
     pub ct: CompileTime,
     pub options: Options,
-    pub fs: Rc<dyn FileSystem>,
-    /// Real paths already worked out (see [`Compiler::canon`]).
-    canon_cache: crate::paths::CanonCache,
-    /// Worker threads lexing and parsing the files this compile will load (`parse_ahead`).
-    ahead: Option<crate::parse_ahead::ParseAhead>,
-    pub sources: SourceMap,
-    pub types: Types,
+    pub src: SourceState,
+    pub ty: TypeState,
     pub out: Output,
-    pub files: Vec<FileInfo>,
-    /// Lexical provenance of scoped/generated sources, for relative source loads
-    /// and the distribution boundary around library-owned internals.
-    source_origins: HashMap<FileId, FileId>,
-    file_by_path: HashMap<(PathBuf, ModuleId), modules::FileLoadState>,
-    /// Whether each source file is the stdlib's, for trap reports (a `#run` can trap often).
-    library_files: std::cell::RefCell<HashMap<u32, bool>>,
-    pub modules: Vec<Module>,
-    module_cache: HashMap<(PathBuf, Vec<ConstArg>), ModuleId>,
-    module_failures: HashMap<ModuleId, Box<Diagnostic>>,
-    pub scopes: Vec<scope::Scope>,
-    pub entities: Vec<scope::Entity>,
-    pub procs: Vec<procs::ProcInfo>,
-    pub poly_structs: Vec<structs::PolyStruct>,
-    pub codes: Vec<Rc<ast::CodeBody>>,
-    pub libraries: Vec<decls::LibraryInfo>,
-    pub root_scope: ScopeId,
-    pub preload: Option<ModuleId>,
-    pub runtime_support: Option<ModuleId>,
-    /// Runtime opt-in to compiler-host assertion faults, keyed by actual procedure identity.
-    pub runtime_interpreter_assertion: Option<ProcId>,
-    /// `__jaic_check_failed` was looked up (`note_check_handler`).
-    pub check_handler_resolved: bool,
-    pub main_module: Option<ModuleId>,
-    /// `#add_context` declarations with their declaring scope, in load order.
-    pub add_contexts: Vec<(Rc<ast::Decl>, ScopeId)>,
-    /// `#poke_name Module name;` directives: (module expression, name, declaring file scope).
-    pub pokes: Vec<(ast::Expr, Sym, ScopeId)>,
-    /// Field type queries do not require storage layout or declaration reordering.
-    pub field_types: HashMap<ScopeId, HashMap<Sym, TypeId>>,
-    field_declarations: HashMap<ScopeId, HashMap<Sym, Rc<ast::Decl>>>,
-    field_type_pending: HashSet<(ScopeId, ast::AstId)>,
-    field_filter_cache: HashMap<(ScopeId, ast::AstId), ast::UsingFilter>,
-    field_filter_pending: HashSet<(ScopeId, ast::AstId)>,
-    field_using_order: HashMap<ScopeId, Vec<structs::FieldUsing>>,
-    pub context_type: Option<TypeId>,
+    pub ns: Namespaces,
+    pub pr: ProcState,
     pub meta: MetaState,
-    /// Sources added so far (labels of added strings).
-    pub(crate) added_sources: usize,
-    /// Bodies the lenient drain failed to lower, with the `lower_epoch` of the failure.
-    pub(crate) lenient_failures: HashMap<ProcId, (u64, Box<Diagnostic>)>,
-    /// Scopes holding the bindings that a polymorphic parameter's default is evaluated in.
-    default_scopes: HashMap<(ScopeId, Vec<Value>), ScopeId>,
-    /// `$$x` variants: (procedure, which auto-bake params are baked) -> procedure.
-    auto_bake_variants: HashMap<(ProcId, Vec<calls::AutoBake>), ProcId>,
-    /// Body `#import`s already added to their file scope (by statement span).
-    hoisted_imports: HashSet<Span>,
-    /// Procedures that need their bodies lowered.
-    pub body_queue: Vec<ProcId>,
-    /// Queued bodies whose last lenient attempt failed at `parked_epoch`: skipped as a group by
-    /// `drain_bodies_lenient` until the epoch moves, instead of being looked at on every call.
-    pub(crate) parked_bodies: Vec<ProcId>,
-    /// Bodies being lowered right now (nested through compile-time runs).
-    pub(super) lowering_depth: u32,
-    /// Values of `a, b :: expr;` declarations, by declaration and scope.
-    multi_consts: HashMap<(ast::AstId, ScopeId), Vec<lower::Operand>>,
-    /// Codes made by `code_of(procedure)`: their procedure, lowered before a typed export
-    /// so its locals have types.
-    pub(super) code_procs: HashMap<usize, ProcId>,
-    parked_epoch: u64,
-    /// The procedures targeting each IR function (`procs_of_func`).
-    func_targets: HashMap<ir::FuncId, Vec<ProcId>>,
     pub epochs: Epochs,
-    /// `module_declarations` answers (before `bound_entities`) and the `namespace_generation`
-    /// they hold for. Only answers that no later expansion or import can change are kept.
-    module_names: HashMap<(ModuleId, Sym), ModuleNames>,
-    /// Set while computing a `module_declarations` answer that may still change.
-    module_names_unsettled: bool,
-    /// Names `module_lookup` found nothing for, with the `namespace_generation` that holds
-    /// for. Only names whose `module_names` entry is settled are kept.
-    module_misses: HashMap<(ModuleId, Sym), u64>,
-    /// Scopes whose `using`s, imports and implicit modules hold nothing under a name, with
-    /// the `namespace_generation` that holds for.
-    scope_misses: HashMap<(ScopeId, Sym), u64>,
-    /// Modules without any exported `using` member (here or re-exported), and the
-    /// `namespace_generation` that holds for.
-    using_member_free: HashMap<ModuleId, u64>,
+    pub caches: NameCaches,
     /// Debug builds check `namespace_generation` against a full count of scope contents.
     #[cfg(debug_assertions)]
     namespace_check: std::cell::Cell<(usize, u64)>,
-    /// `Type_Info` globals per type.
-    pub type_infos: HashMap<TypeId, ir::GlobalId>,
-    /// `Type_Info` globals whose descriptor could not be built yet (`type_info_global`).
-    failed_type_infos: HashMap<TypeId, ir::GlobalId>,
-    /// Descriptors only a compile-time `get_type_table()` made (kept out of the runtime table
-    /// until real code asks for them), the table's state when it was last built, and the
-    /// `__jaic_type_table` primitive once the program references it.
-    snapshot_infos: HashSet<TypeId>,
-    in_snapshot: bool,
-    snapshot_key: (usize, usize, usize),
-    type_table_func: Option<ir::FuncId>,
-    /// `compiler_set_type_info_flags` bits per struct (`Type_Info_Flags`).
-    pub type_info_flags: HashMap<TypeId, u32>,
     pub diag: Diagnostics,
-    /// Overload sets already checked for identical parameter lists.
-    pub overload_sets_checked: crate::fxhash::HashSet<Vec<EntityId>>,
-    /// Imports that found no module: (importing module, wanted module). Metaprograms that
-    /// intercept the workspace get a `FAILED_IMPORT` message for each.
-    pub failed_imports: Vec<(String, String)>,
-    /// Procedures `compiler_make_procedure_live` asked to keep in the program though nothing
-    /// calls them.
-    pub live_procs: Vec<ProcId>,
-    /// Modules made from `provide_import` texts, by text.
-    pub provided_texts: HashMap<String, ModuleId>,
-    /// Struct declaration AST per struct (for layout).
-    pub struct_asts: HashMap<crate::types::StructId, structs::StructSource>,
-    pub entry_point: Option<ProcId>,
-    pub exports: Vec<ProcId>,
-    /// Procedure literals and anonymous types, per (AST node, scope).
-    pub anonymous_procs: HashMap<(ast::AstId, ScopeId), ProcId>,
-    /// Macro parameters whose argument was a compile-time constant: compile-time code in
-    /// the macro (`#insert -> string { ... }`) reads them even though they are locals.
-    /// User-written calls being emitted, innermost last: `#caller_code` evaluates to the
-    /// innermost one. Only calls to procedures that use `#caller_code` are recorded.
-    pub calls_in_flight: Vec<(Rc<ast::Expr>, ScopeId)>,
-    pub local_consts: HashMap<EntityId, (Value, TypeId)>,
-    /// `#discard` parameters: naming one in the body is an error.
-    pub discard_params: HashSet<EntityId>,
-    /// The most recently emitted call that has `#must` results: call span, procedure name, and
-    /// which results are `#must`.
-    pub last_call_must: Option<(Span, Sym, Vec<bool>)>,
-    /// Macro parameters bound to a constant argument the macro never writes: reading them
-    /// gives the constant (`#if n <= 1` in a recursive macro; `message.count` of a constant
-    /// string fits a `u64` parameter).
-    pub const_macro_params: HashMap<EntityId, (Value, TypeId)>,
-    /// Modules whose re-exports a `module_declarations` call is searching.
-    pub reexport_visiting: Vec<ModuleId>,
-    /// Types of local variable declarations, by declaration (first name), once lowered.
-    /// Types of local declarations, by declaration and name index (`a, b := f()`).
-    pub local_decl_types: HashMap<(ast::AstId, usize), TypeId>,
-    pub anonymous_types: HashMap<(ast::AstId, ScopeId), TypeId>,
-    enum_member_scopes: HashMap<TypeId, ScopeId>,
-    /// Scope each `Code` value was written in (parallel to `codes`).
-    pub code_scopes: Vec<ScopeId>,
-    /// Codes `compiler_get_code` made without a scope to copy: their names resolve where
-    /// they are inserted.
-    pub unscoped_codes: HashMap<usize, Vec<ScopeId>>,
-    /// Notes after a procedure declaration's body (`f :: () { ... } @thread`).
-    pub proc_decl_notes: HashMap<ProcId, Vec<ast::Note>>,
-    /// Calls that received their `#caller_location` by default, by that location (file,
-    /// line, column): the span of their first argument. A failed `assert` names its call's
-    /// location, so the report shows this as the condition.
-    pub first_arguments: HashMap<(u32, u32, u32), Span>,
-    /// `using,only(...) field.path;` aliases declared in struct bodies.
-    pub member_aliases: HashMap<crate::types::StructId, Vec<structs::MemberAlias>>,
-    /// `using,only(..)`/`using,except(..)` on struct members: field index and filter.
-    using_filters: HashMap<crate::types::StructId, structs::UsingFilters>,
-    pub default_images: HashMap<TypeId, Option<Rc<value::Aggregate>>>,
-    pub default_globals: HashMap<TypeId, ir::GlobalId>,
-    pub initializers: HashMap<TypeId, ir::FuncId>,
-    /// Interpreted function -> source procedure (reading back procedure values).
-    pub func_procs: HashMap<ir::FuncId, ProcId>,
-    pub thunk_scopes: HashMap<ScopeId, ScopeId>,
-    /// The stand-in `Type_Info_Struct` of each polymorphic struct, by its literal.
-    pub generic_struct_infos: HashMap<ast::AstId, ir::GlobalId>,
-    /// Declarations the driver resolves even when unreferenced: `#program_export`
-    /// procedures and `link_always` libraries.
-    pub export_entities: Vec<EntityId>,
-    /// Locals declared by `#asm` register declarations (`x: gpr`).
-    pub asm_regs: HashMap<EntityId, asm::AsmReg>,
-    /// Pinned general-purpose registers of the `#asm` block being lowered: (register number in
-    /// x86 encoding order, address of its slot). Later pins of a register win.
-    pub asm_pins: Vec<(u8, ir::Val)>,
-    /// Scopes with top-level items put back to waiting because they failed while
-    /// procedure bodies were mid-lowering (retried by `expand_all`).
-    pub deferred_pending: Vec<ScopeId>,
-    /// Module and file scopes that may still have top-level items to expand or imports to load.
-    /// `expand_all` visits only these (in scope order) and drops the ones it finishes, so each
-    /// round a metaprogram drives costs what is new rather than everything declared so far.
-    pub unsettled: std::collections::BTreeSet<ScopeId>,
-    /// Entities below this index have had their named imports (`X :: #import`) resolved.
-    pub named_imports_done: usize,
-    /// Callable metadata belongs to declarations, never structural `TypeIds`.
-    pub(super) callable_entities: HashMap<EntityId, Rc<ProcTypeParams>>,
-    pub(super) callable_fields: HashMap<(crate::types::StructId, usize), Rc<ProcTypeParams>>,
-    /// Program parameters set by imports (`#import "Basic"()(MEMORY_DEBUGGER = DEBUG)`), by
-    /// module entry path: (name, value expression, scope it is evaluated in). Applied to
-    /// the module's instance as soon as both exist, before anything reads the parameter.
-    pub program_param_settings: Vec<(PathBuf, Sym, ast::Expr, ScopeId)>,
-    /// How deeply each `#insert`ed string file is nested in other inserted strings (absent: a
-    /// real file). Bounds code that inserts itself (`X :: "#insert X;"`).
-    insert_depth: HashMap<FileId, u32>,
     /// The editor analysis this compile records for, if any (`crate::ide`).
     pub ed: crate::ide::Editor,
 }
@@ -640,113 +469,22 @@ impl Compiler {
     pub fn new(options: Options, fs: Rc<dyn FileSystem>) -> Self {
         let cross_target = (options.os, options.cpu) != compiler_host();
         let mut c = Compiler {
+            pr: ProcState::default(),
+            caches: NameCaches::default(),
+            ns: Namespaces::default(),
+            ty: TypeState::default(),
+            src: SourceState::new(fs),
             out: Output::new(cross_target),
             meta: MetaState::default(),
             epochs: Epochs::default(),
             diag: Diagnostics::default(),
-            library_files: std::cell::RefCell::default(),
             options,
-            fs,
-            canon_cache: crate::paths::CanonCache::new(),
-            ahead: None,
-            sources: SourceMap::default(),
-            types: Types::new(),
-            files: Vec::new(),
-            source_origins: HashMap::default(),
-            file_by_path: HashMap::default(),
-            modules: Vec::new(),
-            module_cache: HashMap::default(),
-            module_failures: HashMap::default(),
-            scopes: Vec::new(),
-            entities: Vec::new(),
-            procs: Vec::new(),
-            poly_structs: Vec::new(),
-            codes: Vec::new(),
-            libraries: Vec::new(),
-            root_scope: ScopeId(0),
-            preload: None,
-            runtime_support: None,
-            check_handler_resolved: false,
-            runtime_interpreter_assertion: None,
-            main_module: None,
-            add_contexts: Vec::new(),
-            pokes: Vec::new(),
-            field_types: HashMap::default(),
-            field_declarations: HashMap::default(),
-            field_type_pending: HashSet::default(),
-            field_filter_cache: HashMap::default(),
-            field_filter_pending: HashSet::default(),
-            field_using_order: HashMap::default(),
-            context_type: None,
-            added_sources: 0,
-            lenient_failures: HashMap::default(),
-            default_scopes: HashMap::default(),
-            auto_bake_variants: HashMap::default(),
-            hoisted_imports: HashSet::default(),
-            body_queue: Vec::new(),
-            parked_bodies: Vec::new(),
-            lowering_depth: 0,
-            multi_consts: HashMap::default(),
-            code_procs: HashMap::default(),
-            parked_epoch: 0,
-            func_targets: HashMap::default(),
             ed: crate::ide::Editor::default(),
-            module_names: HashMap::default(),
-            module_names_unsettled: false,
-            module_misses: HashMap::default(),
-            scope_misses: HashMap::default(),
-            using_member_free: HashMap::default(),
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0)),
             ct: CompileTime::default(),
-            type_infos: HashMap::default(),
-            failed_type_infos: HashMap::default(),
-            snapshot_infos: HashSet::default(),
-            in_snapshot: false,
-            snapshot_key: (usize::MAX, 0, 0),
-            type_table_func: None,
-            type_info_flags: HashMap::default(),
-            overload_sets_checked: HashSet::default(),
-            failed_imports: Vec::new(),
-            live_procs: Vec::new(),
-            provided_texts: HashMap::default(),
-            struct_asts: HashMap::default(),
-            entry_point: None,
-            exports: Vec::new(),
-            anonymous_procs: HashMap::default(),
-            calls_in_flight: Vec::new(),
-            local_consts: HashMap::default(),
-            discard_params: HashSet::default(),
-            last_call_must: None,
-            const_macro_params: HashMap::default(),
-            reexport_visiting: Vec::new(),
-            local_decl_types: HashMap::default(),
-            anonymous_types: HashMap::default(),
-            enum_member_scopes: HashMap::default(),
-            code_scopes: Vec::new(),
-            unscoped_codes: HashMap::default(),
-            proc_decl_notes: HashMap::default(),
-            first_arguments: HashMap::default(),
-            member_aliases: HashMap::default(),
-            using_filters: HashMap::default(),
-            default_images: HashMap::default(),
-            default_globals: HashMap::default(),
-            initializers: HashMap::default(),
-            func_procs: HashMap::default(),
-            thunk_scopes: HashMap::default(),
-            generic_struct_infos: HashMap::default(),
-            export_entities: Vec::new(),
-            asm_regs: HashMap::default(),
-            asm_pins: Vec::new(),
-            deferred_pending: Vec::new(),
-            unsettled: std::collections::BTreeSet::new(),
-            named_imports_done: 0,
-            callable_entities: HashMap::default(),
-            callable_fields: HashMap::default(),
-            program_param_settings: Vec::new(),
-            insert_depth: HashMap::default(),
         };
-        c.root_scope = c.new_scope(scope::ScopeKind::Root, None, ModuleId(u32::MAX), None);
+        c.ns.root_scope = c.new_scope(scope::ScopeKind::Root, None, ModuleId(u32::MAX), None);
         c.declare_builtins();
         c
     }
@@ -760,33 +498,33 @@ impl Compiler {
         // so generated declarations can bind that scope's placeholders.
         let mut scope = scope;
         while let Some(parent) = self.scope(scope).parent {
-            if self.thunk_scopes.get(&parent) != Some(&scope) {
+            if self.ns.thunk_scopes.get(&parent) != Some(&scope) {
                 break;
             }
             scope = parent;
         }
-        let id = value::CodeId(self.codes.len() as u32);
+        let id = value::CodeId(self.pr.codes.len() as u32);
         let span = match &*body {
             ast::CodeBody::Expr(e) => e.span,
             ast::CodeBody::Stmt(s) => s.span,
             ast::CodeBody::Block(b) => b.span,
         };
-        let text: Rc<str> = if (span.file.0 as usize) < self.sources.len() {
-            self.sources.snippet(span).into()
+        let text: Rc<str> = if (span.file.0 as usize) < self.src.sources.len() {
+            self.src.sources.snippet(span).into()
         } else {
             "".into()
         };
         self.ct.interp.codes.push((body.clone(), text));
-        self.codes.push(body);
-        self.code_scopes.push(scope);
+        self.pr.codes.push(body);
+        self.pr.code_scopes.push(scope);
         id
     }
 
     /// Take over the codes compile-time code made (`compiler_get_code`), parsing their
     /// text again as a registered source so diagnostics can point into it.
     pub fn adopt_made_codes(&mut self) {
-        while self.codes.len() < self.ct.interp.codes.len() {
-            let id = self.codes.len();
+        while self.pr.codes.len() < self.ct.interp.codes.len() {
+            let id = self.pr.codes.len();
             let text = self.ct.interp.codes[id].1.clone();
             let from = self
                 .ct
@@ -796,28 +534,28 @@ impl Compiler {
                 .find(|(made, _)| *made == id)
                 .map(|&(_, from)| from);
             let unscoped = from.is_none_or(|f| {
-                matches!(&*self.codes[f], ast::CodeBody::Expr(e) if matches!(e.kind, ast::ExprKind::Null))
+                matches!(&*self.pr.codes[f], ast::CodeBody::Expr(e) if matches!(e.kind, ast::ExprKind::Null))
             });
             if unscoped {
                 // Names the insertion site lacks come from where the nodes were written.
                 let fallbacks = (self.ct.interp.nodes_codes.iter().rev())
-                    .filter_map(|&c| self.code_scopes.get(c).copied())
+                    .filter_map(|&c| self.pr.code_scopes.get(c).copied())
                     .take(32)
                     .collect();
-                self.unscoped_codes.insert(id, fallbacks);
+                self.pr.unscoped_codes.insert(id, fallbacks);
             }
             let scope = from
-                .and_then(|f| self.code_scopes.get(f).copied())
-                .unwrap_or(self.root_scope);
-            let file = self.sources.add(
+                .and_then(|f| self.pr.code_scopes.get(f).copied())
+                .unwrap_or(self.ns.root_scope);
+            let file = self.src.sources.add(
                 SourcePath::virtual_source(format!("compiler_get_code {id}")),
                 format!("__jaic_code :: #code {text};\n").into(),
             );
             let body = crate::build::parse_code_text(file, &text)
                 .unwrap_or_else(|_| self.ct.interp.codes[id].0.clone());
             self.ct.interp.codes[id].0 = body.clone();
-            self.codes.push(body);
-            self.code_scopes.push(scope);
+            self.pr.codes.push(body);
+            self.pr.code_scopes.push(scope);
         }
     }
 
@@ -825,16 +563,16 @@ impl Compiler {
     /// for code `compiler_get_code` made without one, the site (falling back on the
     /// scopes its nodes came from).
     pub fn code_scope_at(&mut self, code: value::CodeId, site: ScopeId) -> ScopeId {
-        match self.unscoped_codes.get(&(code.0 as usize)) {
+        match self.pr.unscoped_codes.get(&(code.0 as usize)) {
             Some(fallbacks) if fallbacks.is_empty() => site,
             Some(fallbacks) => {
                 let fallbacks = fallbacks.clone();
                 let module = self.scope(site).module;
                 let scope = self.new_scope(scope::ScopeKind::Block, Some(site), module, None);
-                self.scopes[scope.0 as usize].fallbacks = fallbacks;
+                self.ns.scopes[scope.0 as usize].fallbacks = fallbacks;
                 scope
             }
-            None => self.code_scopes[code.0 as usize],
+            None => self.pr.code_scopes[code.0 as usize],
         }
     }
 
@@ -854,8 +592,87 @@ impl Compiler {
     /// `d` as text for the user, with a "did you mean" help line where one applies.
     pub fn render(&self, d: &Diagnostic) -> String {
         match self.with_name_suggestion(d) {
-            Some(d) => d.render(&self.sources),
-            None => d.render(&self.sources),
+            Some(d) => d.render(&self.src.sources),
+            None => d.render(&self.src.sources),
         }
+    }
+}
+
+#[cfg(test)]
+mod state_groups {
+    use std::path::Path;
+
+    /// The groups of `Compiler` state and the file each is declared in.
+    const GROUPS: [(&str, &str); 10] = [
+        ("CompileTime", "compile_time.rs"),
+        ("SourceState", "source_state.rs"),
+        ("TypeState", "type_state.rs"),
+        ("Namespaces", "namespaces.rs"),
+        ("NameCaches", "name_caches.rs"),
+        ("ProcState", "proc_state.rs"),
+        ("Output", "output.rs"),
+        ("MetaState", "meta_state.rs"),
+        ("Diagnostics", "diagnostics.rs"),
+        ("Epochs", "epochs.rs"),
+    ];
+
+    /// Whether `line` contains `pat` not preceded by an identifier character.
+    fn names(line: &str, pat: &str) -> bool {
+        line.match_indices(pat).any(|(i, _)| {
+            !line[..i]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
+    }
+
+    fn visit(dir: &Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                visit(&path, found);
+                continue;
+            }
+            if path.extension().is_none_or(|e| e != "rs") {
+                continue;
+            }
+            let rel = path.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            for (group, own) in GROUPS {
+                if rel.ends_with("src/sema/mod.rs")
+                    || rel.ends_with(Path::new("src/sema").join(own))
+                {
+                    continue;
+                }
+                for (n, line) in text.lines().enumerate() {
+                    let line = line.trim_start();
+                    let builds = names(line, &format!("{group}::new("))
+                        || names(line, &format!("{group}::default()"))
+                        || (names(line, &format!("{group} {{"))
+                            && !line.starts_with("impl")
+                            && !line.contains("struct ")
+                            && !line.contains("enum "));
+                    if builds {
+                        found.push(format!("{}:{}: {line}", rel.display(), n + 1));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Only `Compiler::new` builds the state groups, so each starts in one known state and a
+    /// reset is a method on its group rather than a fresh value made somewhere else.
+    #[test]
+    fn only_compiler_new_builds_state_groups() {
+        let mut found = Vec::new();
+        visit(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut found,
+        );
+        assert!(
+            found.is_empty(),
+            "state groups built outside sema/mod.rs:\n{}",
+            found.join("\n")
+        );
     }
 }

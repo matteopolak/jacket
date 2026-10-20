@@ -4,6 +4,7 @@ use super::model::{
     Entity, EntityId, EntityKind, EntityState, ImportEntry, Pending, PendingState, Resolved, Scope,
     ScopeId, ScopeKind, UsingEntry,
 };
+use crate::sema::Diagnostics;
 use crate::sema::{
     Compiler, Diagnostic, FileId, HashMap, ModuleId, Rc, Result, Span, Sym, Value, ast,
 };
@@ -17,9 +18,9 @@ impl Compiler {
         module: ModuleId,
         file: Option<FileId>,
     ) -> ScopeId {
-        let proc_depth = parent.map_or(0, |p| self.scopes[p.0 as usize].proc_depth)
+        let proc_depth = parent.map_or(0, |p| self.ns.scopes[p.0 as usize].proc_depth)
             + u32::from(kind == ScopeKind::Proc);
-        self.scopes.push(Scope {
+        self.ns.scopes.push(Scope {
             kind,
             parent,
             inserted_into: None,
@@ -34,9 +35,9 @@ impl Compiler {
             proc: None,
             fallbacks: Vec::new(),
         });
-        let id = ScopeId(self.scopes.len() as u32 - 1);
+        let id = ScopeId(self.ns.scopes.len() as u32 - 1);
         if matches!(kind, ScopeKind::Module | ScopeKind::File) {
-            self.unsettled.insert(id);
+            self.ns.unsettled.insert(id);
         }
         id
     }
@@ -85,7 +86,7 @@ impl Compiler {
 
     fn unsettle(&mut self, scope: ScopeId) {
         if matches!(self.scope(scope).kind, ScopeKind::Module | ScopeKind::File) {
-            self.unsettled.insert(scope);
+            self.ns.unsettled.insert(scope);
         }
     }
 
@@ -100,11 +101,11 @@ impl Compiler {
     }
 
     pub fn scope(&self, id: ScopeId) -> &Scope {
-        &self.scopes[id.0 as usize]
+        &self.ns.scopes[id.0 as usize]
     }
 
     pub fn scope_mut(&mut self, id: ScopeId) -> &mut Scope {
-        &mut self.scopes[id.0 as usize]
+        &mut self.ns.scopes[id.0 as usize]
     }
 
     /// The declaration namespace, excluding synthetic Code lookup wrappers.
@@ -116,11 +117,11 @@ impl Compiler {
     }
 
     pub fn entity(&self, id: EntityId) -> &Entity {
-        &self.entities[id.0 as usize]
+        &self.ns.entities[id.0 as usize]
     }
 
     pub fn entity_mut(&mut self, id: EntityId) -> &mut Entity {
-        &mut self.entities[id.0 as usize]
+        &mut self.ns.entities[id.0 as usize]
     }
 
     pub fn add_entity(
@@ -154,8 +155,8 @@ impl Compiler {
         )
         .then(|| self.generated_placeholder(scope, name, span))
         .flatten();
-        let id = EntityId(self.entities.len() as u32);
-        self.entities.push(Entity {
+        let id = EntityId(self.ns.entities.len() as u32);
+        self.ns.entities.push(Entity {
             name,
             span,
             scope,
@@ -223,24 +224,6 @@ impl Compiler {
         None
     }
 
-    pub(in crate::sema) fn bound_entities(&self, entities: &[EntityId]) -> Vec<EntityId> {
-        let mut result = Vec::with_capacity(entities.len());
-        for &entity in entities {
-            for &definition in self
-                .diag
-                .dependencies
-                .bindings
-                .get(&entity)
-                .map_or(std::slice::from_ref(&entity), Vec::as_slice)
-            {
-                if !result.contains(&definition) {
-                    result.push(definition);
-                }
-            }
-        }
-        result
-    }
-
     /// A declaration may not reuse a name declared in the same scope, except for procedures,
     /// which form an overload set (identical signatures are caught when the set is used).
     pub(in crate::sema) fn check_redeclared(
@@ -266,7 +249,7 @@ impl Compiler {
         }
         // A placeholder permits its definition, not additional definitions after it.
         // Real declarations retain the ordinary duplicate/overload rules.
-        for id in self.bound_entities(&ids) {
+        for id in self.diag.bound_entities(&ids) {
             match (&self.entity(id).kind, decl) {
                 (
                     EntityKind::Decl {
@@ -336,5 +319,24 @@ impl Compiler {
             ty,
         });
         id
+    }
+}
+
+impl Diagnostics {
+    pub(in crate::sema) fn bound_entities(&self, entities: &[EntityId]) -> Vec<EntityId> {
+        let mut result = Vec::with_capacity(entities.len());
+        for &entity in entities {
+            for &definition in self
+                .dependencies
+                .bindings
+                .get(&entity)
+                .map_or(std::slice::from_ref(&entity), Vec::as_slice)
+            {
+                if !result.contains(&definition) {
+                    result.push(definition);
+                }
+            }
+        }
+        result
     }
 }

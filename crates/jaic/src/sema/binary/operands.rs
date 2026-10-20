@@ -1,6 +1,7 @@
 //! Checking the operands of a binary expression.
 use super::{is_comparison, is_complement_literal, is_number_literal, is_shift};
 use crate::ast::{BinOp, ExprKind as E};
+use crate::sema::TypeState;
 use crate::sema::calls::binop_text;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast};
@@ -23,7 +24,7 @@ impl Compiler {
             None
         } else if is_shift {
             // `cast(float) (1 << n)` shifts an integer.
-            expected.filter(|&t| self.types.is_integer(self.types.repr(t)))
+            expected.filter(|&t| self.ty.types.is_integer(self.ty.types.repr(t)))
         } else {
             expected
         };
@@ -44,7 +45,7 @@ impl Compiler {
         let bitwise = matches!(op, BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor)
             && !lhs_expected.is_some_and(|t| {
                 matches!(
-                    self.types.kind(self.types.repr_struct(t)),
+                    self.ty.types.kind(self.ty.types.repr_struct(t)),
                     TypeKind::Enum(_)
                 )
             });
@@ -78,10 +79,10 @@ impl Compiler {
             )?
         };
         if let Operand::PolyStruct(ps) = lhs {
-            lhs = Operand::Type(self.poly_struct_type(ps));
+            lhs = Operand::Type(self.ty.poly_struct_type(ps));
         }
         // Inferred enum members on the right take the left operand's type.
-        let pointer_lhs = self.types.is_pointer(self.types.repr(lhs.ty()));
+        let pointer_lhs = self.ty.types.is_pointer(self.ty.types.repr(lhs.ty()));
         let pointer_offset = matches!(op, BinOp::Add | BinOp::Sub) && pointer_lhs;
         let pointer_bits =
             matches!(op, BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor) && pointer_lhs;
@@ -118,7 +119,7 @@ impl Compiler {
             )?,
         };
         if let Operand::PolyStruct(ps) = rhs {
-            rhs = Operand::Type(self.poly_struct_type(ps));
+            rhs = Operand::Type(self.ty.poly_struct_type(ps));
         }
         // `s[0] == "-"`, `c - "0"`: a one-byte string constant next to a `u8` compares and
         // offsets as that byte. Wider integers do not take the conversion.
@@ -127,7 +128,7 @@ impl Compiler {
                 Operand::Const {
                     value: Value::String(bytes),
                     ..
-                } if bytes.len() == 1 && c.types.repr(other.ty()) == TypeId::U8 => {
+                } if bytes.len() == 1 && c.ty.types.repr(other.ty()) == TypeId::U8 => {
                     Some(Operand::untyped_int(bytes[0] as i128))
                 }
                 _ => None,
@@ -205,7 +206,9 @@ impl Compiler {
             val,
         })
     }
+}
 
+impl TypeState {
     /// Arrays (`[]T`, `[N]T`, `[..]T`) have no `==`; strings do.
     pub(super) fn reject_array_comparison(
         &self,

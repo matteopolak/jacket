@@ -1,6 +1,7 @@
 //! Making procedures live and applying modifications to them.
 use super::state::ModifiedStmt;
 use crate::records::{Item, Records};
+use crate::sema::SourceState;
 use crate::sema::{Compiler, Rc, Result, SourcePath, Span, ast, err, procs};
 
 impl Compiler {
@@ -29,8 +30,8 @@ impl Compiler {
             });
         match found {
             Some(p) => {
-                if !self.live_procs.contains(&p) {
-                    self.live_procs.push(p);
+                if !self.pr.live_procs.contains(&p) {
+                    self.pr.live_procs.push(p);
                 }
                 true
             }
@@ -70,7 +71,7 @@ impl Compiler {
             let id = match stmt {
                 ModifiedStmt::Record(id) => *id,
                 ModifiedStmt::Source(text) => {
-                    new_stmts.extend(self.parse_inserted_code(text)?);
+                    new_stmts.extend(self.src.parse_inserted_code(text)?);
                     continue;
                 }
             };
@@ -84,7 +85,10 @@ impl Compiler {
                     "compiler_modify_procedure: a statement is neither from this procedure nor from compiler_get_nodes",
                 );
             };
-            new_stmts.extend(self.parse_inserted_code(&String::from_utf8_lossy(&text))?);
+            new_stmts.extend(
+                self.src
+                    .parse_inserted_code(&String::from_utf8_lossy(&text))?,
+            );
         }
         let lit = ast::ProcLit {
             header: old.header.clone(),
@@ -94,7 +98,7 @@ impl Compiler {
                 checks_off: old_body.checks_off,
             }),
         };
-        self.procs[p.0 as usize].lit = Rc::new(lit);
+        self.pr.procs[p.0 as usize].lit = Rc::new(lit);
         if self.proc(p).body_state == procs::BodyState::Done {
             self.meta.export.relower.push(p);
         }
@@ -110,7 +114,9 @@ impl Compiler {
         }
         Ok(())
     }
+}
 
+impl SourceState {
     /// Statements of the text of a `#code` value, as source of this compiler.
     fn parse_inserted_code(&mut self, text: &str) -> Result<Vec<ast::Stmt>> {
         let source = format!("__jaic_inserted :: () {{\n{text};\n}}\n");

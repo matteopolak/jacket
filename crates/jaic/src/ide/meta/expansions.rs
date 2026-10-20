@@ -84,7 +84,7 @@ impl Compiler {
     /// `span` widened back to the directive (`#insert`, `#if`...) written before it, when one
     /// of `names` is: the operand's span is what the compiler has.
     fn ide_widen(&self, span: Span, names: &[&str]) -> Option<Span> {
-        let text = &self.sources.try_get(span.file)?.text;
+        let text = &self.src.sources.try_get(span.file)?.text;
         let start = span.start as usize;
         if start > text.len() {
             return None;
@@ -114,7 +114,7 @@ impl Compiler {
 
     /// Source text of a `Code` value: an expression, or a block's statements without braces.
     pub(crate) fn ide_code_text(&self, code: CodeId) -> String {
-        match &*self.codes[code.0 as usize] {
+        match &*self.pr.codes[code.0 as usize] {
             ast::CodeBody::Expr(e) => self.ide_snippet(e.span).trim().to_string(),
             ast::CodeBody::Stmt(s) => self.ide_snippet(s.span).trim().to_string(),
             ast::CodeBody::Block(b) => {
@@ -128,7 +128,7 @@ impl Compiler {
     }
 
     pub(crate) fn ide_snippet(&self, span: Span) -> &str {
-        let Some(file) = self.sources.try_get(span.file) else {
+        let Some(file) = self.src.sources.try_get(span.file) else {
             return "";
         };
         let text = &file.text;
@@ -183,13 +183,13 @@ impl Compiler {
                 let text = literal.clone().unwrap_or_else(|| match value {
                     Value::Proc(p) => self.proc(*p).name.to_string(),
                     Value::Code(c) => format!("#code {}", self.ide_code_text(*c)),
-                    Value::Bytes(_) => format!("{}.{{…}}", self.types.name(*ty)),
-                    other => other.render(&self.types),
+                    Value::Bytes(_) => format!("{}.{{…}}", self.ty.types.name(*ty)),
+                    other => other.render(&self.ty.types),
                 });
-                (text, self.types.name(*ty), literal)
+                (text, self.ty.types.name(*ty), literal)
             }
             Operand::Type(t) => {
-                let name = self.types.name(*t);
+                let name = self.ty.types.name(*t);
                 (name.clone(), "Type".into(), Some(name))
             }
             Operand::Procs(ps) => (
@@ -220,7 +220,7 @@ impl Compiler {
             Value::Bool(b) => b.to_string(),
             Value::Null => "null".into(),
             Value::String(s) => quote(&String::from_utf8_lossy(s)),
-            Value::Type(t) => self.types.name(*t),
+            Value::Type(t) => self.ty.types.name(*t),
             _ => return None,
         })
     }

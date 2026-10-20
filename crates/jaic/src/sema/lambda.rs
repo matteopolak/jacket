@@ -72,12 +72,12 @@ impl Compiler {
         body: &ast::Expr,
         span: Span,
     ) -> ProcId {
-        if let Some(&p) = self.anonymous_procs.get(&(header.id, scope)) {
+        if let Some(&p) = self.pr.anonymous_procs.get(&(header.id, scope)) {
             return p;
         }
         let name = Sym::intern("lambda");
         let p = self.new_proc(name, lambda_lit(header, body), scope, span);
-        self.anonymous_procs.insert((header.id, scope), p);
+        self.pr.anonymous_procs.insert((header.id, scope), p);
         p
     }
 
@@ -95,7 +95,7 @@ impl Compiler {
         let Some(expected) = expected else {
             return Ok(Operand::Procs(vec![proc]));
         };
-        let TypeKind::Proc(pt) = self.types.kind(expected).clone() else {
+        let TypeKind::Proc(pt) = self.ty.types.kind(expected).clone() else {
             return Ok(Operand::Procs(vec![proc]));
         };
         if pt.params.len() != header.params.len() {
@@ -104,7 +104,7 @@ impl Compiler {
                 format!(
                     "lambda takes {} parameters, but {} expects {}",
                     header.params.len(),
-                    self.types.name(expected),
+                    self.ty.types.name(expected),
                     pt.params.len()
                 ),
             );
@@ -219,7 +219,7 @@ impl Compiler {
                 ty,
                 value,
                 untyped: true,
-            } => self.default_untyped(ty, &value),
+            } => self.ty.default_untyped(ty, &value),
             Operand::Procs(p) if p.len() == 1 && !self.proc(p[0]).is_poly => {
                 self.proc_type(p[0], value.span)?
             }

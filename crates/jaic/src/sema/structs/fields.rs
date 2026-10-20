@@ -1,6 +1,7 @@
 //! Collecting a struct's fields and the implicit context type.
 use super::model::{FieldDecl, FieldItem, MemberAlias, member_path};
 use crate::ast::ExprKind as E;
+use crate::sema::TypeState;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved};
 use crate::sema::{Compiler, Rc, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
@@ -15,7 +16,7 @@ impl Compiler {
         for stmt in stmts {
             match &stmt.kind {
                 ast::StmtKind::Decl(decl) if decl.kind == ast::DeclKind::Var => {
-                    self.collect_decl_fields(scope, decl, out)?;
+                    self.ty.collect_decl_fields(scope, decl, out)?;
                 }
                 ast::StmtKind::StaticIf(boxed) => {
                     let crate::ast::StaticIfStmt {
@@ -146,22 +147,6 @@ impl Compiler {
         Ok(())
     }
 
-    pub(super) fn collect_decl_fields(
-        &mut self,
-        scope: ScopeId,
-        decl: &Rc<ast::Decl>,
-        out: &mut Vec<FieldItem>,
-    ) -> Result<()> {
-        for name in &decl.names {
-            self.field_declarations
-                .entry(scope)
-                .or_default()
-                .insert(name.name, decl.clone());
-        }
-        out.push(FieldItem::Declaration(scope, decl.clone()));
-        Ok(())
-    }
-
     pub(in crate::sema) fn resolve_field_decl_type(
         &mut self,
         scope: ScopeId,
@@ -170,19 +155,20 @@ impl Compiler {
         if let Some(ty) = decl
             .names
             .first()
-            .and_then(|n| self.field_types.get(&scope)?.get(&n.name))
+            .and_then(|n| self.ty.field_types.get(&scope)?.get(&n.name))
         {
             return Ok(*ty);
         }
         let key = (scope, decl.id);
-        if !self.field_type_pending.insert(key) {
+        if !self.ty.field_type_pending.insert(key) {
             return err(decl.span, "cycle in struct field types");
         }
         let result = self.field_decl_type_inner(scope, decl);
-        self.field_type_pending.remove(&key);
+        self.ty.field_type_pending.remove(&key);
         if let Ok(ty) = result {
             for name in &decl.names {
-                self.field_types
+                self.ty
+                    .field_types
                     .entry(scope)
                     .or_default()
                     .insert(name.name, ty);
@@ -201,7 +187,7 @@ impl Compiler {
                         ty,
                         value,
                         untyped: true,
-                    } => self.default_untyped(ty, &value),
+                    } => self.ty.default_untyped(ty, &value),
                     Operand::Type(_) => TypeId::TYPE,
                     Operand::Procs(p) if p.len() == 1 => self.proc_type(p[0], v.span)?,
                     other => other.ty(),
@@ -245,12 +231,12 @@ impl Compiler {
     /// The synthesized `#Context` type: Preload's `FIRST_ADD_CONTEXT` followed by
     /// every `#add_context` in load order.
     pub fn context_type(&mut self, span: Span) -> Result<TypeId> {
-        if let Some(t) = self.context_type {
+        if let Some(t) = self.ty.context_type {
             return Ok(t);
         }
         self.expand_all()?;
         let mut extra: Vec<(Rc<ast::Decl>, ScopeId)> = Vec::new();
-        if let Some(preload) = self.preload {
+        if let Some(preload) = self.ns.preload {
             let ids = self.module_declarations(preload, Sym::intern("FIRST_ADD_CONTEXT"))?;
             if let Some(&id) = ids.first()
                 && let Resolved::Const {
@@ -258,11 +244,11 @@ impl Compiler {
                     ..
                 } = self.resolve_entity(id)?
             {
-                let body = self.codes[code.0 as usize].clone();
+                let body = self.pr.codes[code.0 as usize].clone();
                 // The base context struct lives in Runtime_Support.
-                let scope = match self.runtime_support {
-                    Some(m) => self.modules[m.0 as usize].scope,
-                    None => self.code_scopes[code.0 as usize],
+                let scope = match self.ns.runtime_support {
+                    Some(m) => self.ns.modules[m.0 as usize].scope,
+                    None => self.pr.code_scopes[code.0 as usize],
                 };
                 let statements = match &*body {
                     ast::CodeBody::Block(block) => block.stmts.as_slice(),
@@ -276,7 +262,7 @@ impl Compiler {
                 }
             }
         }
-        extra.extend(self.add_contexts.iter().cloned());
+        extra.extend(self.ns.add_contexts.iter().cloned());
         let lit = Rc::new(ast::StructLit {
             id: ast::AstId::fresh(),
             kind: ast::StructKind::Struct,
@@ -288,15 +274,15 @@ impl Compiler {
             notes: Vec::new(),
             span,
         });
-        let root = self.root_scope;
+        let root = self.ns.root_scope;
         let ty = self.new_struct_type(Sym::intern("Context"), lit, root, Vec::new(), None);
-        let s = self.types.as_struct(ty).unwrap();
+        let s = self.ty.types.as_struct(ty).unwrap();
         // `#add_context name :: value;` adds a constant member (`#Context._Iprof.Zone()`), not a
         // field. It is resolved where it was declared.
         let (consts, extra): (Vec<_>, Vec<_>) = extra
             .into_iter()
             .partition(|(decl, _)| decl.kind == ast::DeclKind::Const);
-        let struct_scope = self.struct_asts[&s].scope;
+        let struct_scope = self.ty.struct_asts[&s].scope;
         for (decl, home) in consts {
             for (index, n) in decl.names.iter().enumerate() {
                 let kind = EntityKind::Decl {
@@ -307,9 +293,27 @@ impl Compiler {
                 self.entity_mut(id).home = home;
             }
         }
-        self.struct_asts.get_mut(&s).unwrap().extra = extra;
-        self.context_type = Some(ty);
+        self.ty.struct_asts.get_mut(&s).unwrap().extra = extra;
+        self.ty.context_type = Some(ty);
         self.layout_struct(s, span)?;
         Ok(ty)
+    }
+}
+
+impl TypeState {
+    pub(super) fn collect_decl_fields(
+        &mut self,
+        scope: ScopeId,
+        decl: &Rc<ast::Decl>,
+        out: &mut Vec<FieldItem>,
+    ) -> Result<()> {
+        for name in &decl.names {
+            self.field_declarations
+                .entry(scope)
+                .or_default()
+                .insert(name.name, decl.clone());
+        }
+        out.push(FieldItem::Declaration(scope, decl.clone()));
+        Ok(())
     }
 }

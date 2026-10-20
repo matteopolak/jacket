@@ -2,6 +2,7 @@
 use super::model::{
     BodyState, ParamInfo, ProcInfo, Signature, has_poly, validate_c_variadic_header,
 };
+use crate::sema::SourceState;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind};
 use crate::sema::{
@@ -35,8 +36,8 @@ impl Compiler {
                 Some(bytes) => String::from_utf8_lossy(bytes).into_owned(),
                 None => name.to_string(),
             });
-        let id = ProcId(self.procs.len() as u32);
-        self.procs.push(ProcInfo {
+        let id = ProcId(self.pr.procs.len() as u32);
+        self.pr.procs.push(ProcInfo {
             name,
             lit,
             scope,
@@ -52,8 +53,8 @@ impl Compiler {
             bindings: None,
             export,
         });
-        if self.procs[id.0 as usize].export.is_some() {
-            self.exports.push(id);
+        if self.pr.procs[id.0 as usize].export.is_some() {
+            self.pr.exports.push(id);
         }
         id
     }
@@ -69,7 +70,7 @@ impl Compiler {
             return Ok(());
         }
         // Set while resolving, so the names it resolves cannot start the same decision again.
-        self.procs[id.0 as usize].poly_checked = true;
+        self.pr.procs[id.0 as usize].poly_checked = true;
         let header = self.proc(id).lit.header.clone();
         let scope = self.proc(id).scope;
         for p in &header.params {
@@ -78,12 +79,12 @@ impl Compiler {
             };
             match self.mentions_poly_struct_resolved(scope, t) {
                 Ok(true) => {
-                    self.procs[id.0 as usize].is_poly = true;
+                    self.pr.procs[id.0 as usize].is_poly = true;
                     break;
                 }
                 Ok(false) => {}
                 Err(_) => {
-                    self.procs[id.0 as usize].poly_checked = false;
+                    self.pr.procs[id.0 as usize].poly_checked = false;
                     return Ok(());
                 }
             }
@@ -155,7 +156,7 @@ impl Compiler {
     }
 
     pub fn proc(&self, id: ProcId) -> &ProcInfo {
-        &self.procs[id.0 as usize]
+        &self.pr.procs[id.0 as usize]
     }
 
     /// Resolve the signature of a non-polymorphic procedure (or instance).
@@ -211,26 +212,12 @@ impl Compiler {
                 seen.push(name.name);
             }
         }
-        self.procs[id.0 as usize].sig_resolving = true;
+        self.pr.procs[id.0 as usize].sig_resolving = true;
         let result = self.build_signature(id);
-        self.procs[id.0 as usize].sig_resolving = false;
+        self.pr.procs[id.0 as usize].sig_resolving = false;
         let sig = Rc::new(result?);
-        self.procs[id.0 as usize].sig = Some(sig.clone());
+        self.pr.procs[id.0 as usize].sig = Some(sig.clone());
         Ok(sig)
-    }
-
-    /// Does type `t` name one of the parameters (`-> type_of(asset)`, `p: cache.Proc`)?
-    fn mentions_param(&self, t: &ast::Expr, params: &[ParamInfo]) -> bool {
-        if (t.span.file.0 as usize) >= self.sources.len() {
-            return false;
-        }
-        let text = self.sources.snippet(t.span);
-        let word = |c: char| c.is_alphanumeric() || c == '_';
-        text.split(|c: char| !word(c)).any(|w| {
-            params
-                .iter()
-                .any(|p| p.name.is_some_and(|n| n.as_str() == w))
-        })
     }
 
     /// A parameter or result type naming parameters: checked with the parameters in scope
@@ -278,8 +265,8 @@ impl Compiler {
         // such types are resolved after the others.
         let names_later = |c: &Compiler, i: usize| {
             runtime[i].ty.as_ref().is_some_and(|t| {
-                (t.span.file.0 as usize) < c.sources.len() && {
-                    let text = c.sources.snippet(t.span);
+                (t.span.file.0 as usize) < c.src.sources.len() && {
+                    let text = c.src.sources.snippet(t.span);
                     let word = |ch: char| ch.is_alphanumeric() || ch == '_';
                     text.split(|ch: char| !word(ch)).any(|w| {
                         runtime[i + 1..]
@@ -313,7 +300,7 @@ impl Compiler {
     ) -> Result<ParamInfo> {
         {
             let ty = match (&param.ty, &param.default) {
-                (Some(t), _) if self.mentions_param(t, params) => {
+                (Some(t), _) if self.src.mentions_param(t, params) => {
                     self.type_from_params(scope, t, params)?
                 }
                 (Some(t), _) => self.eval_type(scope, t)?,
@@ -326,7 +313,7 @@ impl Compiler {
                             ty,
                             value,
                             untyped: true,
-                        } => self.default_untyped(ty, &value),
+                        } => self.ty.default_untyped(ty, &value),
                         Operand::Procs(p) if p.len() == 1 => self.proc_type(p[0], param.span)?,
                         Operand::Type(_) => TypeId::TYPE,
                         other => other.ty(),
@@ -335,7 +322,7 @@ impl Compiler {
                 (None, None) => return err(param.span, "parameter needs a type"),
             };
             let ty = if param.variadic && !header.uses_c_abi() {
-                self.types.array(ty, ArrayKind::View)
+                self.ty.types.array(ty, ArrayKind::View)
             } else {
                 ty
             };
@@ -343,7 +330,7 @@ impl Compiler {
                 name: param.name.map(|n| n.name),
                 ty,
                 default: param.default.clone(),
-                callable: if matches!(self.types.kind(ty), TypeKind::Proc(_)) {
+                callable: if matches!(self.ty.types.kind(ty), TypeKind::Proc(_)) {
                     self.callable_expression_parameters(
                         scope,
                         param.ty.as_ref().or(param.default.as_ref()),
@@ -372,7 +359,7 @@ impl Compiler {
         let mut return_names = Vec::new();
         for r in &header.returns {
             let ty = match (&r.ty, &r.default) {
-                (Some(t), _) if self.mentions_param(t, &params) => {
+                (Some(t), _) if self.src.mentions_param(t, &params) => {
                     self.type_from_params(scope, t, &params)?
                 }
                 (Some(t), _) => self.eval_type(scope, t)?,
@@ -381,7 +368,7 @@ impl Compiler {
                         ty,
                         value,
                         untyped: true,
-                    } => self.default_untyped(ty, &value),
+                    } => self.ty.default_untyped(ty, &value),
                     other => other.ty(),
                 },
                 (None, None) => return err(r.span, "result needs a type"),
@@ -393,7 +380,7 @@ impl Compiler {
             }
             if ty != TypeId::VOID {
                 returns.push(ty);
-                return_callables.push(if matches!(self.types.kind(ty), TypeKind::Proc(_)) {
+                return_callables.push(if matches!(self.ty.types.kind(ty), TypeKind::Proc(_)) {
                     self.callable_expression_parameters(
                         scope,
                         r.ty.as_ref().or(r.default.as_ref()),
@@ -435,7 +422,7 @@ impl Compiler {
             no_context: !has_context,
             non_pod_return: header.flags.cpp_return_type_is_non_pod(),
         };
-        let ty = self.types.intern(TypeKind::Proc(Rc::new(proc_type)));
+        let ty = self.ty.types.intern(TypeKind::Proc(Rc::new(proc_type)));
         Ok(Signature {
             params,
             returns,
@@ -457,7 +444,7 @@ impl Compiler {
     /// (polymorphic ones are told apart when a call picks between them). Checked when the
     /// overload set is first used.
     pub fn check_identical_overloads(&mut self, ids: &[EntityId]) -> Result<()> {
-        if self.overload_sets_checked.contains(ids) {
+        if self.ns.overload_sets_checked.contains(ids) {
             return Ok(());
         }
         let mut seen: Vec<(EntityId, ProcId, Rc<[TypeId]>, bool)> = Vec::new();
@@ -484,7 +471,7 @@ impl Compiler {
                 complete = false;
                 continue;
             };
-            let TypeKind::Proc(ty) = self.types.kind(sig.ty).clone() else {
+            let TypeKind::Proc(ty) = self.ty.types.kind(sig.ty).clone() else {
                 continue;
             };
             // Two aliases of one procedure are the same overload, not a clash.
@@ -514,8 +501,24 @@ impl Compiler {
         // Only a clean, fully compared set is remembered: a caller that swallows the error (a
         // speculative lookup) must not hide it from the next check.
         if complete {
-            self.overload_sets_checked.insert(ids.to_vec());
+            self.ns.overload_sets_checked.insert(ids.to_vec());
         }
         Ok(())
+    }
+}
+
+impl SourceState {
+    /// Does type `t` name one of the parameters (`-> type_of(asset)`, `p: cache.Proc`)?
+    fn mentions_param(&self, t: &ast::Expr, params: &[ParamInfo]) -> bool {
+        if (t.span.file.0 as usize) >= self.sources.len() {
+            return false;
+        }
+        let text = self.sources.snippet(t.span);
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        text.split(|c: char| !word(c)).any(|w| {
+            params
+                .iter()
+                .any(|p| p.name.is_some_and(|n| n.as_str() == w))
+        })
     }
 }

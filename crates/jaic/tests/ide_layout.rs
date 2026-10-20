@@ -23,6 +23,7 @@ fn member_constants_see_field_types_before_unused_checking() {
     // Signatures and pointer types can introduce a record before its layout is
     // demanded. Resolve just that type, leaving its member constants unvisited.
     let index = compiler
+        .ns
         .entities
         .iter()
         .position(|entity| entity.name == Sym::intern("Record"))
@@ -110,6 +111,6 @@ fn field_type_queries_infer_values_select_branches_and_reject_real_cycles() {
     assert!(
         error.message.contains("cycle in struct field types"),
         "{}",
-        error.render(&compiler.sources)
+        error.render(&compiler.src.sources)
     );
 }

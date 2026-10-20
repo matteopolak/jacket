@@ -30,7 +30,7 @@ impl Compiler {
         if lit_is_entry_point(&header) && self.proc(id).lit.body.is_none() {
             let func = self.entry_point_wrapper(id, span)?;
             let target = ProcTarget::Func(func);
-            self.set_proc_target(id, target);
+            self.pr.set_proc_target(id, target);
             return Ok(target);
         }
         let target = if let Some(foreign) = &header.foreign {
@@ -64,9 +64,9 @@ impl Compiler {
             if header.flags.intrinsic() || header.flags.compiler() {
                 // Intrinsics are expanded at call sites; a reference as a value gets a wrapper later.
                 let func = self.out.program.reserve_func(name.to_string());
-                self.procs[id.0 as usize].body_state = BodyState::Queued;
+                self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
                 crate::sema::body_probe::enqueued(id.0);
-                self.body_queue.push(id);
+                self.pr.body_queue.push(id);
                 ProcTarget::Func(func)
             } else {
                 // `#elsewhere` or a declaration without body: resolve as a process symbol.
@@ -80,13 +80,13 @@ impl Compiler {
         } else {
             let display = self.proc_display_name(id);
             let func = self.out.program.reserve_func_with_sig(display, ir_sig);
-            self.procs[id.0 as usize].body_state = BodyState::Queued;
+            self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
             crate::sema::body_probe::enqueued(id.0);
-            self.body_queue.push(id);
+            self.pr.body_queue.push(id);
             ProcTarget::Func(func)
         };
-        self.set_proc_target(id, target);
-        if self.runtime_interpreter_assertion == Some(id) {
+        self.pr.set_proc_target(id, target);
+        if self.pr.runtime_interpreter_assertion == Some(id) {
             let ProcTarget::Func(func) = target else {
                 return err(
                     span,
@@ -104,7 +104,7 @@ impl Compiler {
             self.ct.interp.hooks[func.0 as usize] = Some(hook);
         }
         if let ProcTarget::Func(func) = target {
-            self.func_procs.insert(func, id);
+            self.pr.func_procs.insert(func, id);
             if header.flags.compiler() {
                 let hook = crate::interp::Hook::for_compiler_proc(
                     name.as_str(),
@@ -115,7 +115,7 @@ impl Compiler {
                         hook,
                         crate::interp::Hook::Meta(crate::build::MetaOp::TypeTable, _)
                     ) {
-                        self.type_table_func = Some(func);
+                        self.ty.table_func = Some(func);
                         if let Some(workspaces) = &self.ct.interp.workspaces {
                             crate::build::Workspaces::note_type_table_used(workspaces);
                         }
@@ -137,7 +137,7 @@ impl Compiler {
         let sig = self.signature(id, span)?;
         let ir_sig = self.ir_sig(sig.ty, span)?;
         let func = self.out.program.reserve_func("__entry_point".into());
-        self.set_proc_target(id, ProcTarget::Func(func));
+        self.pr.set_proc_target(id, ProcTarget::Func(func));
         let main = match self.program_main(span) {
             Ok(main) => main,
             // The editor checks every body in the project's files, also a vendored
@@ -183,12 +183,12 @@ impl Compiler {
         if let Some(&rt) = sig.returns.first() {
             let want = self.ir_ty(rt).unwrap_or(Ty::I32);
             let v = match (results.first(), main_sig.returns.first()) {
-                (Some(&r), Some(&mt)) if self.types.is_integer(mt) => {
+                (Some(&r), Some(&mt)) if self.ty.types.is_integer(mt) => {
                     let have = f.b.val_ty(r);
                     match have.size().cmp(&want.size()) {
                         std::cmp::Ordering::Greater => f.b.conv(ir::ConvOp::Trunc, have, want, r),
                         std::cmp::Ordering::Less => {
-                            let signed = self.types.int_info(mt).is_some_and(|i| i.1);
+                            let signed = self.ty.types.int_info(mt).is_some_and(|i| i.1);
                             let op = if signed {
                                 ir::ConvOp::SExt
                             } else {
@@ -235,7 +235,7 @@ impl Compiler {
             ));
         };
         match self.resolve_entity(e)? {
-            scope::Resolved::Library(l) => Ok(Some(self.libraries[l.0 as usize].ir)),
+            scope::Resolved::Library(l) => Ok(Some(self.ns.libraries[l.0 as usize].ir)),
             _ => Err(Box::new(
                 Diagnostic::error(ident.span, format!("`{}` is not a library", ident.name))
                     .with_help(

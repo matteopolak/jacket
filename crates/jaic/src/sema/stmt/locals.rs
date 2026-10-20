@@ -1,5 +1,6 @@
 //! Local declarations and `using` statements.
 use crate::ast::ExprKind as E;
+use crate::sema::TypeState;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
 use crate::sema::{
@@ -85,7 +86,7 @@ impl Compiler {
                         Operand::Type(_) | Operand::PolyStruct(_) => TypeId::TYPE,
                         Operand::Void => {
                             let value = decl.value.as_ref().map_or(span, |v| v.span);
-                            let text = self.sources.snippet(value).trim();
+                            let text = self.src.sources.snippet(value).trim();
                             let shown = if text.is_empty() || text.contains('\n') || text.len() > 60
                             {
                                 "this expression".to_string()
@@ -107,7 +108,7 @@ impl Compiler {
                             ));
                         }
                         // `p := null;` declares a `*void`.
-                        ref o if o.ty() == TypeId::NULL => self.types.pointer(TypeId::VOID),
+                        ref o if o.ty() == TypeId::NULL => self.ty.types.pointer(TypeId::VOID),
                         other => other.ty(),
                     }
                 }
@@ -115,14 +116,14 @@ impl Compiler {
             };
             self.ensure_storage_type(ty, span)?;
             // Metaprograms read local declaration types from the exported syntax tree.
-            self.local_decl_types.entry((decl.id, i)).or_insert(ty);
+            self.pr.local_decl_types.entry((decl.id, i)).or_insert(ty);
             let size = self.size_of(ty, span)?;
             let mut align = self.align_of(ty, span)?;
             if let Some(a) = &decl.align() {
                 align = align.max(self.eval_int(scope, a)? as u64);
             }
             let addr = f.b.alloca(size.max(1), align);
-            let callable = if matches!(self.types.kind(ty), TypeKind::Proc(_)) {
+            let callable = if matches!(self.ty.types.kind(ty), TypeKind::Proc(_)) {
                 match &decl.ty {
                     Some(source) => self.callable_expression_parameters(scope, Some(source))?,
                     None => match &value {
@@ -180,14 +181,14 @@ impl Compiler {
             };
             let e = self.add_entity(target, name.name, name.span, kind.clone(), false);
             if let Some(info) = callable {
-                self.callable_entities.insert(e, info);
+                self.pr.callable_entities.insert(e, info);
             }
             self.debug_var(f, target, name.name, name.span, (ty, addr), 0);
             if target != scope {
                 // A backtick name is visible to the rest of the macro body too.
                 let alias = self.add_entity(scope, name.name, name.span, kind, false);
-                if let Some(info) = self.callable_entities.get(&e).cloned() {
-                    self.callable_entities.insert(alias, info);
+                if let Some(info) = self.pr.callable_entities.get(&e).cloned() {
+                    self.pr.callable_entities.insert(alias, info);
                 }
             }
             if decl.using {
@@ -337,10 +338,10 @@ impl Compiler {
             }
             return Ok(ops.into_iter().take(names).map(Some).collect());
         }
-        self.last_call_must = None;
+        self.pr.last_call_must = None;
         let first_op = self.check_expr(f, scope, first, declared)?;
         if matches!(first.kind, E::Call { .. }) {
-            self.check_must_used(first.span, names)?;
+            self.pr.check_must_used(first.span, names)?;
             // `a, b := f(1);` with one result: the call has too few values to split.
             let count = match &first_op {
                 Operand::Multi(vals) => vals.len(),
@@ -368,26 +369,6 @@ impl Compiler {
         })
     }
 
-    /// `using x;` on a variable needs a struct (or union) or enum, or a pointer to one.
-    fn check_using_target(&self, ty: TypeId, span: Span) -> Result<()> {
-        let target = self.types.pointee(ty).unwrap_or(ty);
-        if self
-            .types
-            .as_struct(self.types.repr_struct(target))
-            .is_some()
-            || matches!(self.types.kind(self.types.repr(target)), TypeKind::Enum(_))
-        {
-            return Ok(());
-        }
-        err(
-            span,
-            format!(
-                "`using` needs a struct, an enum or a pointer to one; this is `{}`",
-                self.types.name(ty)
-            ),
-        )
-    }
-
     pub(super) fn check_using(
         &mut self,
         f: &mut FnCtx,
@@ -402,7 +383,7 @@ impl Compiler {
                     EntityKind::Local {
                         ty, ..
                     } => {
-                        self.check_using_target(ty, value.span)?;
+                        self.ty.check_using_target(ty, value.span)?;
                         let entry = self.filter_using_entry(
                             scope,
                             UsingEntry::Place {
@@ -443,7 +424,7 @@ impl Compiler {
             Operand::Module(m) => UsingEntry::Module(m, None),
             Operand::Type(t) => UsingEntry::Type(t),
             // `using fruit.tag;` on an enum value brings in the enum's names (match-jai).
-            op if matches!(self.types.kind(op.ty()), TypeKind::Enum(_)) => {
+            op if matches!(self.ty.types.kind(op.ty()), TypeKind::Enum(_)) => {
                 UsingEntry::Type(op.ty())
             }
             op @ (Operand::Place {
@@ -454,13 +435,13 @@ impl Compiler {
             }) => {
                 // `using a.b;`: bind a hidden local pointing at the place (or holding the
                 // pointer itself when `a.b` is one).
-                self.check_using_target(op.ty(), value.span)?;
-                let (ptr, ptr_value) = if self.types.pointee(op.ty()).is_some() {
+                self.ty.check_using_target(op.ty(), value.span)?;
+                let (ptr, ptr_value) = if self.ty.types.pointee(op.ty()).is_some() {
                     let ty = op.ty();
                     let (_, v) = self.rvalue(f, op, value.span)?;
                     (ty, v)
                 } else {
-                    let ty = self.types.pointer(op.ty());
+                    let ty = self.ty.types.pointer(op.ty());
                     let (_, a) = self.address_of(f, op, value.span)?;
                     (ty, a)
                 };
@@ -484,14 +465,14 @@ impl Compiler {
             }
             Operand::Const {
                 ty, ..
-            } if self.types.as_struct(ty).is_some() => {
+            } if self.ty.types.as_struct(ty).is_some() => {
                 // `using Ice_Cream.{...};`: the literal lives in an anonymous local.
                 let (ty, v) = self.rvalue(f, op, value.span)?;
                 let size = self.size_of(ty, value.span)?;
                 let align = self.align_of(ty, value.span)?;
                 let addr = f.b.alloca(size.max(1), align);
                 self.store_value(f, ty, addr, v, value.span)?;
-                let ptr = self.types.pointer(ty);
+                let ptr = self.ty.types.pointer(ty);
                 let slot = self.spill(f, ptr, addr, value.span)?;
                 let depth = self.scope(scope).proc_depth;
                 let e = self.add_entity(
@@ -520,5 +501,27 @@ impl Compiler {
         let entry = self.filter_using_entry(scope, entry, filter, value.span)?;
         self.push_using(scope, entry);
         Ok(())
+    }
+}
+
+impl TypeState {
+    /// `using x;` on a variable needs a struct (or union) or enum, or a pointer to one.
+    fn check_using_target(&self, ty: TypeId, span: Span) -> Result<()> {
+        let target = self.types.pointee(ty).unwrap_or(ty);
+        if self
+            .types
+            .as_struct(self.types.repr_struct(target))
+            .is_some()
+            || matches!(self.types.kind(self.types.repr(target)), TypeKind::Enum(_))
+        {
+            return Ok(());
+        }
+        err(
+            span,
+            format!(
+                "`using` needs a struct, an enum or a pointer to one; this is `{}`",
+                self.types.name(ty)
+            ),
+        )
     }
 }

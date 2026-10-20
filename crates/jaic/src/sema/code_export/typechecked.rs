@@ -10,7 +10,7 @@ impl Compiler {
     /// A TYPECHECKED message for eligible declarations and ready bodies, or `None`.
     pub fn export_typechecked(&mut self, r: &mut Records) -> Option<i64> {
         let mut decls = Vec::new();
-        while self.meta.export.next_entity < self.entities.len() {
+        while self.meta.export.next_entity < self.ns.entities.len() {
             let id = EntityId(self.meta.export.next_entity as u32);
             self.meta.export.next_entity += 1;
             let entity = self.entity(id);
@@ -163,7 +163,7 @@ impl Compiler {
                 for (instance, span) in &stat.instances {
                     let polymorphed = self.header_record(r, *instance);
                     let mut location = Record::new(RecordTag::SourceCodeLocation);
-                    if let Some(file) = self.sources.try_get(span.file) {
+                    if let Some(file) = self.src.sources.try_get(span.file) {
                         let (line, column) = file.line_col(span.start);
                         location
                             .str("fully_pathed_filename", file.path.to_string().as_bytes())
@@ -191,7 +191,7 @@ impl Compiler {
         }
         let poly_report = r.add(poly_report);
 
-        let (calls, instructions) = self.instruction_counts();
+        let (calls, instructions) = self.out.instruction_counts();
         let mut bytecode = Record::new(RecordTag::BytecodeReport);
         bytecode
             .int("num_calls_inlined", 0)
@@ -236,6 +236,7 @@ impl Compiler {
         // without the syntax exporter's call lookup finding it. Lowering is the
         // authority for these events, not whether its source has a global name.
         let completed: Vec<_> = self
+            .pr
             .procs
             .iter()
             .enumerate()
@@ -280,7 +281,7 @@ impl Compiler {
             let lit = self.proc(p).lit.clone();
             let span = self.proc(p).span;
             let sig = self.signature(p, span).ok();
-            let notes = self.proc_decl_notes.get(&p).cloned().unwrap_or_default();
+            let notes = self.pr.proc_decl_notes.get(&p).cloned().unwrap_or_default();
             let mut ex = Exporter {
                 c: Some(self),
                 r,
@@ -303,7 +304,7 @@ impl Compiler {
     pub fn export_code_typed(&mut self, code: usize) {
         self.adopt_made_codes();
         // `code_of(f)`: f's locals have types once its body is lowered.
-        if let Some(&p) = self.code_procs.get(&code)
+        if let Some(&p) = self.pr.code_procs.get(&code)
             && !self.proc(p).is_poly
             && !self.proc(p).is_macro
             && self.proc_func(p, self.proc(p).span).is_ok()
@@ -315,8 +316,8 @@ impl Compiler {
             return;
         };
         let (Some(body), Some(&scope), Some((_, text))) = (
-            self.codes.get(code).cloned(),
-            self.code_scopes.get(code),
+            self.pr.codes.get(code).cloned(),
+            self.pr.code_scopes.get(code),
             self.ct.interp.codes.get(code).cloned(),
         ) else {
             return;

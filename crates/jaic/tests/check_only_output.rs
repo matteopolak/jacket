@@ -51,7 +51,7 @@ fn checked_child(backend: Option<Box<dyn OutputBackend>>) -> Rc<RefCell<Vec<Comp
     "#
             .into(),
         )])
-        .unwrap_or_else(|error| panic!("{}", error.render(&compiler.sources)));
+        .unwrap_or_else(|error| panic!("{}", error.render(&compiler.src.sources)));
     jaic::build::finish_all(&workspaces, &mut compiler.ct.interp.block_budget).unwrap();
     captured
 }
@@ -63,6 +63,7 @@ fn check_only_child_keeps_unreferenced_checked_bodies_for_later_analysis() {
     assert_eq!(children.len(), 1);
     let child = &children[0];
     let procedure = child
+        .pr
         .procs
         .iter()
         .find(|p| p.name.as_str() == "predicate")

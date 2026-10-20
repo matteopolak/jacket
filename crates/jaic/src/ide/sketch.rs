@@ -26,7 +26,7 @@ impl Compiler {
     /// instance. Call after `ide_check_all`, only for an editor: the facts name stand-in types,
     /// which a linter should not see.
     pub fn ide_sketch_polymorphs(&mut self) {
-        let (entities, procs) = (self.entities.len(), self.procs.len());
+        let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
@@ -39,7 +39,7 @@ impl Compiler {
         let lint = std::mem::replace(&mut ide.lint, false);
         ide.sketching = true;
         let mut i = 0;
-        let count = self.procs.len();
+        let count = self.pr.procs.len();
         while i < count {
             let id = ProcId(i as u32);
             i += 1;
@@ -77,7 +77,7 @@ impl Compiler {
     /// The body of instance `id` was checked to its end. Overload resolution makes instances
     /// whose bodies are never needed, and a body may have failed.
     fn ide_body_checked(&self, id: ProcId) -> bool {
-        self.proc(id).body_state == BodyState::Done && !self.lenient_failures.contains_key(&id)
+        self.proc(id).body_state == BodyState::Done && !self.pr.lenient_failures.contains_key(&id)
     }
 
     /// Check a sketch of `id`; false when checking it panicked, which may have left the
@@ -85,7 +85,7 @@ impl Compiler {
     fn ide_sketch(&mut self, id: ProcId) -> bool {
         let errors = self.ed.facts().map_or(0, |ide| ide.errors.len());
         let (warnings, deferred) = (self.diag.warnings.len(), self.diag.deferred_errors.len());
-        let first_new = self.procs.len();
+        let first_new = self.pr.procs.len();
         let asserts = self.ct.asserts.len();
         let refs = self.ed.facts().map_or(0, |ide| ide.refs.len());
         // A sketch is ordinary checking, but with types nothing was written for: should it
@@ -103,12 +103,12 @@ impl Compiler {
                 ide.sketch_root = false;
             }
             if let Ok(inst) = inst {
-                self.procs[id.0 as usize]
+                self.pr.procs[id.0 as usize]
                     .instances
                     .retain(|_, &mut i| i != inst);
                 // A macro is sketched as a procedure: what it reaches in its caller (`x`) is
                 // missing, and those statements are skipped.
-                self.procs[inst.0 as usize].is_macro = false;
+                self.pr.procs[inst.0 as usize].is_macro = false;
                 if let Ok(ProcTarget::Func(root)) = self.proc_func(inst, span) {
                     // A sketch owns only its reachable work. Draining the global queue
                     // retries independent failed bodies after source/compile-time progress,
@@ -119,10 +119,10 @@ impl Compiler {
         }));
         // Forget the sketch: what it queued, its errors, and the bodies that failed.
         let sketch = |p: &ProcId| (p.0 as usize) >= first_new;
-        self.body_queue.retain(|p| !sketch(p));
-        self.parked_bodies.retain(|p| !sketch(p));
-        self.lenient_failures.retain(|p, _| !sketch(p));
-        for p in &mut self.procs[first_new..] {
+        self.pr.body_queue.retain(|p| !sketch(p));
+        self.pr.parked_bodies.retain(|p| !sketch(p));
+        self.pr.lenient_failures.retain(|p, _| !sketch(p));
+        for p in &mut self.pr.procs[first_new..] {
             if p.body_state == BodyState::Queued {
                 p.body_state = BodyState::NotNeeded;
             }
@@ -213,7 +213,7 @@ impl Compiler {
             let typed = typed
                 .iter()
                 .find(|(n, _)| *n == name)
-                .map(|&(_, t)| (t, self.types.kind(self.types.repr(t)).clone()));
+                .map(|&(_, t)| (t, self.ty.types.kind(self.ty.types.repr(t)).clone()));
             if sizes.contains(&name) {
                 out.push((name, Value::Int(1), TypeId::S64));
             } else if let Some((
@@ -278,7 +278,7 @@ impl Compiler {
                 continue;
             }
             let ty = self.eval_type(scope, param.ty.as_ref()?).ok()?;
-            let value = match self.types.kind(self.types.repr(ty)) {
+            let value = match self.ty.types.kind(self.ty.types.repr(ty)) {
                 TypeKind::Type => Value::Type(self.ide_stand_in(name.name, name.span, scope)),
                 TypeKind::Int {
                     ..
@@ -318,7 +318,7 @@ impl Compiler {
         scope: ScopeId,
         span: Span,
     ) -> Option<TypeId> {
-        let lit = self.poly_structs[ps.0 as usize].lit.clone();
+        let lit = self.ty.poly_structs[ps.0 as usize].lit.clone();
         let mut args: Vec<(Option<Sym>, Operand)> = Vec::new();
         for (i, param) in lit.params.iter().enumerate() {
             let name = param.name?;
@@ -326,7 +326,7 @@ impl Compiler {
                 continue;
             }
             let ty = self.poly_struct_param_type(ps, i, None)?;
-            let op = match self.types.kind(self.types.repr(ty)) {
+            let op = match self.ty.types.kind(self.ty.types.repr(ty)) {
                 TypeKind::Type => Operand::Type(self.ide_stand_in(name.name, name.span, scope)),
                 TypeKind::Int {
                     ..
@@ -348,9 +348,9 @@ impl Compiler {
     /// Check a sketch of every polymorphic struct of the recorded files that has no instance,
     /// so its parameters and the uses of them in its body have the facts an instance gives.
     fn ide_sketch_structs(&mut self) {
-        for i in 0..self.poly_structs.len() {
+        for i in 0..self.ty.poly_structs.len() {
             let ps = PolyStructId(i as u32);
-            let p = &self.poly_structs[i];
+            let p = &self.ty.poly_structs[i];
             let (file, scope) = (p.lit.span.file, p.scope);
             if p.origin.is_some()
                 || !p.instances.is_empty()
@@ -360,7 +360,7 @@ impl Compiler {
             {
                 continue;
             }
-            let span = self.poly_structs[i].lit.span;
+            let span = self.ty.poly_structs[i].lit.span;
             let errors = self.ed.facts().map_or(0, |ide| ide.errors.len());
             let (warnings, deferred) = (self.diag.warnings.len(), self.diag.deferred_errors.len());
             let refs = self.ed.facts().map_or(0, |ide| ide.refs.len());
@@ -423,7 +423,7 @@ impl Compiler {
             if self.is_stand_in(t) {
                 return true;
             }
-            t = match self.types.kind(t) {
+            t = match self.ty.types.kind(t) {
                 TypeKind::Array {
                     elem, ..
                 } => *elem,
@@ -444,7 +444,7 @@ impl Compiler {
             if ide.stand_ins.contains(&t) {
                 return true;
             }
-            match self.types.pointee(t) {
+            match self.ty.types.pointee(t) {
                 Some(p) => t = p,
                 None => return false,
             }
@@ -617,6 +617,7 @@ impl Compiler {
     /// The stand-in for member `name` of stand-in `base`, named `T.name`.
     pub(crate) fn ide_stand_in_member(&mut self, base: TypeId, name: Sym, span: Span) -> TypeId {
         let base = self
+            .ty
             .types
             .pointee(base)
             .filter(|_| !self.ide_is_own_stand_in(base))
@@ -629,11 +630,11 @@ impl Compiler {
             return t;
         }
         let full = if name.as_str() == "[]" || name.as_str() == "()" {
-            format!("{}{}", self.types.name(base), name.as_str())
+            format!("{}{}", self.ty.types.name(base), name.as_str())
         } else {
-            format!("{}.{}", self.types.name(base), name.as_str())
+            format!("{}.{}", self.ty.types.name(base), name.as_str())
         };
-        let scope = self.root_scope;
+        let scope = self.ns.root_scope;
         let t = self.ide_stand_in(Sym::intern(&full), span, scope);
         if let Some(ide) = self.ed.facts_mut() {
             ide.stand_in_members.insert((base, name), t);
@@ -658,7 +659,7 @@ impl Compiler {
         let ty = if let Some(Ok(ty)) = decl.ty.as_ref().map(|t| self.eval_type(scope, t)) {
             ty
         } else {
-            let root = self.root_scope;
+            let root = self.ns.root_scope;
             self.ide_stand_in(Sym::intern("?"), decl.span, root)
         };
         let depth = self.scope(scope).proc_depth;

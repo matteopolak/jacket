@@ -36,7 +36,7 @@ impl Compiler {
             // (`$compare := (a, b) => a == b`) is the same procedure on every
             // call and the instance is found again.
             let key = (def_scope, bindings.iter().map(|b| b.1.clone()).collect());
-            scope = if let Some(&s) = self.default_scopes.get(&key) {
+            scope = if let Some(&s) = self.ns.default_scopes.get(&key) {
                 s
             } else {
                 let module = self.scope(def_scope).module;
@@ -44,7 +44,7 @@ impl Compiler {
                 for (n, v, t) in bindings {
                     self.add_const(s, *n, span, v.clone(), *t);
                 }
-                self.default_scopes.insert(key, s);
+                self.ns.default_scopes.insert(key, s);
                 s
             };
         }
@@ -105,7 +105,7 @@ impl Compiler {
             Some(t) if !procs::has_poly(t) => self.eval_type(def_scope, t)?,
             _ => TypeId::TYPE,
         };
-        let ty = self.types.array(elem, ArrayKind::View);
+        let ty = self.ty.types.array(elem, ArrayKind::View);
         let op = match (&arg.op, &arg.expr) {
             (Some(op), _) => op.clone(),
             (None, Some(e)) => self.eval_const(arg.scope, e, Some(ty))?,
@@ -163,7 +163,7 @@ impl Compiler {
             count += 1;
         }
         let view = self.const_pack(elem, array, count, span)?;
-        Ok((view, self.types.array(elem, ArrayKind::View)))
+        Ok((view, self.ty.types.array(elem, ArrayKind::View)))
     }
 
     /// Snapshot a constant view through interpreter memory so changed compile-time
@@ -176,7 +176,7 @@ impl Compiler {
         view: Value,
         span: Span,
     ) -> Result<()> {
-        let ty = self.types.array(elem, ArrayKind::View);
+        let ty = self.ty.types.array(elem, ArrayKind::View);
         let mut image = value::Aggregate::zeroed(16, span)?;
         self.write_value(&mut image, 0, &view, ty, span)?;
         let g = self.out.program.add_global(ir::Global {
@@ -193,8 +193,8 @@ impl Compiler {
             .interp
             .global_addr(&self.out.program, g)
             .map_err(|t| Box::new(Diagnostic::error(span, t.into_message())))?;
-        let n = self.program_u64(addr, span)?;
-        let data = self.program_u64(addr + 8, span)?;
+        let n = self.ct.program_u64(addr, span)?;
+        let data = self.ct.program_u64(addr + 8, span)?;
         let esize = self.size_of(elem, span)?;
         let total = count
             .checked_add(n)

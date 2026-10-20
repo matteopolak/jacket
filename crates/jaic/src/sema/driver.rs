@@ -6,6 +6,8 @@ use super::{
     BootstrapModule, Compiler, DeadCode, Diagnostic, DiagnosticKind, FileId, ModuleId, PathBuf,
     PreludeType, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir, procs, value,
 };
+use crate::sema::Diagnostics;
+use crate::sema::Output;
 use crate::types::TypeKind;
 use std::path::Path;
 
@@ -36,7 +38,7 @@ impl Compiler {
         let span = Span::NONE;
         if let Some(preload) = self.options.preload.clone() {
             let m = self.load_module("prelude", &preload, Vec::new(), span)?;
-            self.preload = Some(m);
+            self.ns.preload = Some(m);
         }
         if self.options.runtime_support {
             let Some(entry) = self.runtime_support_entry() else {
@@ -61,7 +63,7 @@ impl Compiler {
             ];
             let m =
                 self.load_module(BootstrapModule::RuntimeSupport.name(), &entry, params, span)?;
-            self.runtime_support = Some(m);
+            self.ns.runtime_support = Some(m);
             self.prepare_interpreter_assertion(span)?;
         }
         Ok(())
@@ -69,7 +71,7 @@ impl Compiler {
 
     /// Starts the parse workers on the files this compile loads first.
     fn start_parse_ahead(&mut self, sources: &[ProgramSource]) {
-        if !self.ed.allows_parse_ahead() || self.ahead.is_some() || !self.fs.is_native() {
+        if !self.ed.allows_parse_ahead() || self.src.ahead.is_some() || !self.src.fs.is_native() {
             return;
         }
         let mut roots: Vec<PathBuf> = Vec::new();
@@ -82,7 +84,7 @@ impl Compiler {
                 roots.push(path.clone());
             }
         }
-        self.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots);
+        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots);
     }
 
     /// Compile a program whose main file is `path`.
@@ -101,22 +103,7 @@ impl Compiler {
     /// directive: the program is parsed and its compile-time code has run.
     pub fn begin_sources(&mut self, sources: &[ProgramSource]) -> Result<()> {
         let result = self.prepare_sources(sources).and_then(|()| self.settle());
-        self.with_deferred_errors(result)
-    }
-
-    /// A failure while top-level items still wait for a retry may be a consequence of
-    /// one of them (a missing import leaves a name undefined): show why they failed.
-    fn with_deferred_errors<T>(&mut self, result: Result<T>) -> Result<T> {
-        result.map_err(|mut e| {
-            for d in std::mem::take(&mut self.diag.deferred_errors) {
-                e.notes.push((
-                    d.span,
-                    format!("a top-level item failed earlier: {}", d.message),
-                ));
-                e.notes.extend(d.notes);
-            }
-            e
-        })
+        self.diag.with_deferred_errors(result)
     }
 
     /// Load bootstrap and program declarations without settling top-level code or
@@ -126,7 +113,7 @@ impl Compiler {
     pub fn prepare_sources(&mut self, sources: &[ProgramSource]) -> Result<()> {
         self.ed.selected_entry = if self.ed.is_live() {
             sources.iter().find_map(|source| match source {
-                ProgramSource::File(path) => Some(self.canon(path)),
+                ProgramSource::File(path) => Some(self.src.canon(path)),
                 _ => None,
             })
         } else {
@@ -135,7 +122,7 @@ impl Compiler {
         self.start_parse_ahead(sources);
         self.load_bootstrap()?;
         let m = self.new_module("main", None, Vec::new());
-        self.main_module = Some(m);
+        self.ns.main_module = Some(m);
         for source in sources {
             self.add_source(source)?;
         }
@@ -144,39 +131,45 @@ impl Compiler {
 
     /// Load one more file or string into the main module; `settle` runs it.
     pub fn add_source(&mut self, source: &ProgramSource) -> Result<()> {
-        let Some(m) = self.main_module else {
+        let Some(m) = self.ns.main_module else {
             return err(Span::NONE, "no main module to add sources to");
         };
-        self.added_sources += 1;
+        self.src.added += 1;
         match source {
             ProgramSource::File(path) => self.load_file(path, m, Span::NONE),
             ProgramSource::String(text) => {
-                let label = format!("added string {}", self.added_sources);
+                let label = format!("added string {}", self.src.added);
                 self.load_string(&label, text, m)
             }
             ProgramSource::ModuleString(text, module) => {
-                let label = format!("added string {}", self.added_sources);
+                let label = format!("added string {}", self.src.added);
                 self.load_string(&label, text, ModuleId(*module))
             }
             ProgramSource::FileString(text, file) => {
-                let Some(scope) = self.files.iter().find(|f| f.id == *file).map(|f| f.scope) else {
+                let Some(scope) = self
+                    .src
+                    .files
+                    .iter()
+                    .find(|f| f.id == *file)
+                    .map(|f| f.scope)
+                else {
                     return err(
                         Span::NONE,
                         "add_build_string: file scope does not belong to this workspace",
                     );
                 };
-                let label = format!("added file string {}", self.added_sources);
+                let label = format!("added file string {}", self.src.added);
                 self.load_string_in_scope(&label, text, scope)
             }
             ProgramSource::CodeString(text, code) => {
                 self.adopt_made_codes();
-                let Some(&scope) = self.code_scopes.get(code.0 as usize) else {
+                let Some(&scope) = self.pr.code_scopes.get(code.0 as usize) else {
                     return err(
                         Span::NONE,
                         "add_build_string: Code scope does not belong to this workspace",
                     );
                 };
-                let label = format!("added code string {}", self.added_sources);
+                let label = format!("added code string {}", self.src.added);
                 self.load_string_in_scope(&label, text, scope)
             }
         }
@@ -210,7 +203,7 @@ impl Compiler {
     pub fn finish_program(&mut self) -> Result<()> {
         let result = self.finish_program_inner();
         super::body_probe::report();
-        self.with_deferred_errors(result)
+        self.diag.with_deferred_errors(result)
     }
 
     /// Lower the procedures reachable from the program's exports, without generating
@@ -225,10 +218,10 @@ impl Compiler {
     /// False when there is no program to lower.
     fn lower_reachable_inner(&mut self, lenient: bool) -> Result<bool> {
         // A program made only of `#run`/`#assert` directives has nothing to lower.
-        let Some(m) = self.main_module else {
+        let Some(m) = self.ns.main_module else {
             return Ok(false);
         };
-        let scope = self.modules[m.0 as usize].scope;
+        let scope = self.ns.modules[m.0 as usize].scope;
         if self
             .lookup(scope, Sym::intern(&self.options.entry_point))?
             .is_empty()
@@ -236,14 +229,14 @@ impl Compiler {
             return Ok(false);
         }
         let mut i = 0;
-        while i < self.export_entities.len() {
-            let e = self.export_entities[i];
+        while i < self.ns.export_entities.len() {
+            let e = self.ns.export_entities[i];
             self.resolve_entity(e)?;
             i += 1;
         }
         let mut i = 0;
-        while i < self.exports.len() {
-            let p = self.exports[i];
+        while i < self.pr.exports.len() {
+            let p = self.pr.exports[i];
             self.proc_func(p, self.proc(p).span)?;
             i += 1;
         }
@@ -253,8 +246,8 @@ impl Compiler {
             }
         }
         let mut i = 0;
-        while i < self.live_procs.len() {
-            let p = self.live_procs[i];
+        while i < self.pr.live_procs.len() {
+            let p = self.pr.live_procs[i];
             i += 1;
             if self.proc(p).is_poly || self.proc(p).is_macro {
                 continue;
@@ -270,9 +263,9 @@ impl Compiler {
             let noted: Vec<ProcId> = (self.meta.export.pending_procs())
                 .filter(|&p| {
                     let proc = self.proc(p);
-                    Some(self.scope(proc.scope).module) == self.main_module
+                    Some(self.scope(proc.scope).module) == self.ns.main_module
                         && (!proc.lit.header.notes.is_empty()
-                            || self.proc_decl_notes.contains_key(&p))
+                            || self.pr.proc_decl_notes.contains_key(&p))
                 })
                 .collect();
             for p in noted {
@@ -287,11 +280,11 @@ impl Compiler {
 
     /// Overload sets of the program's own files are checked even when nothing calls them.
     fn check_declared_overloads(&mut self) -> Result<()> {
-        let Some(m) = self.main_module else {
+        let Some(m) = self.ns.main_module else {
             return Ok(());
         };
         let mut sets: Vec<Vec<EntityId>> = Vec::new();
-        for scope in &self.scopes {
+        for scope in &self.ns.scopes {
             if scope.module != m {
                 continue;
             }
@@ -324,7 +317,7 @@ impl Compiler {
         loop {
             self.settle()?;
             self.check_unreferenced()?;
-            if self.unsettled.is_empty() {
+            if self.ns.unsettled.is_empty() {
                 break;
             }
         }
@@ -358,8 +351,8 @@ impl Compiler {
         // Checking creates more of both (a body's nested procedures, the declarations of an
         // `#insert`): go on until a round finds nothing new.
         let (mut entity_index, mut proc_index) = (0, 0);
-        while entity_index < self.entities.len() || proc_index < self.procs.len() {
-            while entity_index < self.entities.len() {
+        while entity_index < self.ns.entities.len() || proc_index < self.pr.procs.len() {
+            while entity_index < self.ns.entities.len() {
                 let id = EntityId(entity_index as u32);
                 entity_index += 1;
                 if self.unreferenced_entity_wanted(id) {
@@ -368,7 +361,7 @@ impl Compiler {
                     // struct lays it out first, so do the same here.
                     let scope = self.entity(id).scope;
                     if let ScopeKind::Struct(t) = self.scope(scope).kind
-                        && let TypeKind::Struct(s) = self.types.kind(t).clone()
+                        && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
                     {
                         let span = self.entity(id).span;
                         self.layout_struct(s, span)?;
@@ -376,7 +369,7 @@ impl Compiler {
                     self.resolve_entity(id)?;
                 }
             }
-            while proc_index < self.procs.len() {
+            while proc_index < self.pr.procs.len() {
                 let id = ProcId(proc_index as u32);
                 proc_index += 1;
                 self.check_unreferenced_proc(id)?;
@@ -389,7 +382,7 @@ impl Compiler {
     fn checks_unreferenced_in(&self, module: ModuleId) -> bool {
         match self.options.dead_code {
             DeadCode::None => true,
-            DeadCode::ModulesOnly => Some(module) == self.main_module,
+            DeadCode::ModulesOnly => Some(module) == self.ns.main_module,
             DeadCode::All => false,
         }
     }
@@ -435,8 +428,8 @@ impl Compiler {
             match s.kind {
                 ScopeKind::Macro | ScopeKind::StructParams => return true,
                 ScopeKind::Struct(t) => {
-                    if let TypeKind::Struct(st) = self.types.kind(t)
-                        && self.types.struct_info(*st).poly_parent.is_some()
+                    if let TypeKind::Struct(st) = self.ty.types.kind(t)
+                        && self.ty.types.struct_info(*st).poly_parent.is_some()
                     {
                         return true;
                     }
@@ -496,6 +489,273 @@ impl Compiler {
         self.drain_bodies()
     }
 
+    /// Lay out every top-level struct and union declaration, also those nothing uses.
+    /// Jai type-checks all declarations (dead-code elimination only skips procedure
+    /// bodies), so a member typed by an undefined name is an error even in a struct the
+    /// program never touches; demand-driven checking alone would miss it.
+    /// Polymorphic structs are checked per instance, when one is made.
+    fn check_declared_structs(&mut self) -> Result<()> {
+        let mut index = 0;
+        while index < self.ns.entities.len() {
+            let id = EntityId(index as u32);
+            index += 1;
+            let e = self.entity(id);
+            if !matches!(
+                self.scope(e.scope).kind,
+                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+            ) {
+                continue;
+            }
+            let EntityKind::Decl {
+                decl, ..
+            } = &e.kind
+            else {
+                continue;
+            };
+            let is_plain_struct = decl.kind == ast::DeclKind::Const
+                && matches!(
+                    decl.value.as_ref().map(|v| &v.kind),
+                    Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
+                );
+            if !is_plain_struct {
+                continue;
+            }
+            let span = e.span;
+            if let Resolved::Const {
+                value: Value::Type(t),
+                ..
+            } = self.resolve_entity(id)?
+                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
+            {
+                self.layout_struct(s, span)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The `main` procedure of the main module (or the one `entry_point_name` names).
+    pub fn program_main(&mut self, span: Span) -> Result<ProcId> {
+        let Some(m) = self.ns.main_module else {
+            return err(span, "no main module");
+        };
+        let scope = self.ns.modules[m.0 as usize].scope;
+        let name = self.options.entry_point.clone();
+        let ids = self.lookup(scope, Sym::intern(&name))?;
+        for id in ids {
+            match self.resolve_entity(id)? {
+                Resolved::Proc(p) => return Ok(p),
+                Resolved::Const {
+                    value: Value::Proc(p),
+                    ..
+                } => return Ok(p),
+                _ => {}
+            }
+        }
+        err(
+            span,
+            format!("the program has no '{name} :: () {{ ... }}' procedure"),
+        )
+    }
+
+    /// The exported IR function named `name` (e.g. `"main"`).
+    pub fn exported_func(&self, name: &str) -> Option<ir::FuncId> {
+        self.pr
+            .exports
+            .iter()
+            .find(|&&p| self.proc(p).export.as_deref() == Some(name))
+            .and_then(|&p| match self.proc(p).target {
+                Some(procs::ProcTarget::Func(f)) => Some(f),
+                _ => None,
+            })
+    }
+
+    /// Tell the interpreter where `context.stack_trace` is and how to name source files.
+    pub(super) fn enable_stack_traces(&mut self, span: Span) {
+        if !self.options.stack_trace {
+            return;
+        }
+        if self.out.program.stack_trace.is_some()
+            && self.out.program.file_paths.len() == self.src.sources.len()
+        {
+            return;
+        }
+        let Some(layout) = self.trace_layout(span) else {
+            return;
+        };
+        self.out.program.file_paths = (0..self.src.sources.len())
+            .map(|i| self.src.sources.get(FileId(i as u32)).path.to_string())
+            .collect();
+        self.out.program.stack_trace = Some(layout);
+    }
+
+    /// `context.stack_trace`'s place and its node types' layout, from their declarations;
+    /// `None` when they are missing or their fields are not the sizes the nodes are written
+    /// with.
+    fn trace_layout(&mut self, span: Span) -> Option<ir::TraceLayout> {
+        let context = self.context_type(span).ok()?;
+        let node = self.preload_type(PreludeType::StackTraceNode, span).ok()?;
+        let info = self
+            .preload_type(PreludeType::StackTraceProcedureInfo, span)
+            .ok()?;
+        let location = self.location_layout(span).ok()?;
+        let field = |s: &mut Self, ty: TypeId, name: &str, size: u64| -> Option<u64> {
+            let (offset, fty) = s.member_offset(ty, name, span).ok()??;
+            (s.size_of(fty, span).ok()? == size).then_some(offset)
+        };
+        let location_ty = self
+            .preload_type(PreludeType::SourceCodeLocation, span)
+            .ok()?;
+        let (location_at, ty) = self.member_offset(info, "location", span).ok()??;
+        if ty != location_ty {
+            return None;
+        }
+        Some(ir::TraceLayout {
+            context: field(self, context, "stack_trace", 8)?,
+            node: ir::TraceNodeLayout {
+                size: self.size_of(node, span).ok()?,
+                next: field(self, node, "next", 8)?,
+                info: field(self, node, "info", 8)?,
+                hash: field(self, node, "hash", 8)?,
+                call_depth: field(self, node, "call_depth", 4)?,
+                line_number: field(self, node, "line_number", 4)?,
+            },
+            info: ir::TraceInfoLayout {
+                size: self.size_of(info, span).ok()?,
+                name: field(self, info, "name", 16)?,
+                path: location_at + location.path,
+                line: location_at + location.line,
+                column: location_at + location.column,
+                procedure_address: field(self, info, "procedure_address", 8)?,
+            },
+        })
+    }
+
+    /// Before a backend writes the program: compiled code keeps `context.stack_trace` itself
+    /// (`stack_trace::instrument`; the interpreter does it at run time). Idempotent.
+    pub fn prepare_compiled_output(&mut self) -> Result<()> {
+        self.finalize_runtime_configuration()?;
+        self.bake_no_reset_globals();
+        self.out.drop_unreferenced_code();
+        self.enable_stack_traces(Span::NONE);
+        if let Some(layout) = self.out.program.stack_trace {
+            crate::stack_trace::instrument(&mut self.out.program, &layout);
+        }
+        if self.options.debug_info {
+            self.collect_debug_types();
+        }
+        Ok(())
+    }
+
+    /// A `#no_reset` global keeps what compile-time code stored in it: its initializer becomes
+    /// the interpreter's current bytes, with pointers frozen into relocations the way `#run`
+    /// results are. Globals no compile-time code touched keep their declared initializer.
+    fn bake_no_reset_globals(&mut self) {
+        for (global, ty) in std::mem::take(&mut self.out.no_reset_globals) {
+            let Some(addr) = self.ct.interp.materialized_global(global) else {
+                continue;
+            };
+            let Ok(Value::Bytes(agg)) = self.read_aggregate(addr, ty, Span::NONE) else {
+                continue;
+            };
+            let g = &mut self.out.program.globals[global.0 as usize];
+            g.init.clone_from(&agg.bytes);
+            g.relocs.clone_from(&agg.relocs);
+        }
+    }
+
+    /// Run the compiled program in the interpreter; returns its exit code.
+    pub fn run_program(&mut self) -> Result<i32> {
+        self.run_program_with_args(&[])
+    }
+
+    /// Run the compiled program with a C-style `argc`/`argv` (what
+    /// `get_command_line_arguments` returns). `args[0]` is conventionally the program name;
+    /// an empty slice passes `argc = 0, argv = null`. The strings live for the whole process.
+    pub fn run_program_with_args(&mut self, args: &[String]) -> Result<i32> {
+        self.finalize_runtime_configuration()?;
+        self.ct.interp.run_arguments = args.to_vec();
+        let (argc, argv) = if args.is_empty() {
+            (0, 0)
+        } else {
+            let pointers: Vec<u64> = args
+                .iter()
+                .map(|arg| {
+                    let mut bytes = arg.as_bytes().to_vec();
+                    bytes.push(0);
+                    Box::leak(bytes.into_boxed_slice()).as_ptr() as u64
+                })
+                .chain(std::iter::once(0))
+                .collect();
+            let argv = Box::leak(pointers.into_boxed_slice()).as_ptr() as u64;
+            (args.len() as u64, argv)
+        };
+        let Some(main) = self.exported_func("main") else {
+            // Compile-time-only program: everything already ran. (`#program_export` procedures
+            // alone do not make it a program to run.)
+            let declares_main = match self.ns.main_module {
+                Some(m) => {
+                    let scope = self.ns.modules[m.0 as usize].scope;
+                    !self
+                        .lookup(scope, Sym::intern(&self.options.entry_point))?
+                        .is_empty()
+                }
+                None => false,
+            };
+            if self.pr.exports.is_empty() || !declares_main {
+                return Ok(0);
+            }
+            return err(
+                Span::NONE,
+                "`main` is declared, but no entry point calls it (is Runtime_Support loaded?)",
+            );
+        };
+        self.ct.interp.compile_time = false;
+        self.enable_stack_traces(Span::NONE);
+        if let Err(trap) = self.ct.interp.reset_globals(&self.out.program) {
+            return Err(Box::new(self.runtime_error(&trap)));
+        }
+        let result = self.ct.interp.call(&self.out.program, main, &[argc, argv]);
+        match result {
+            Ok(values) => Ok(values.first().map_or(0, |&v| v as u32 as i32)),
+            // `exit` in a sandbox host (the browser playground) ends the program as returning
+            // from `main` does.
+            Err(trap) => match trap.kind {
+                Some(crate::interp::TrapKind::Exit(code)) => Ok(code),
+                _ => Err(Box::new(self.runtime_error(&trap))),
+            },
+        }
+    }
+
+    /// A trap that stopped the running program, as a diagnostic of kind `Runtime` (unless the
+    /// trap has a more specific kind, such as a foreign procedure the host cannot provide).
+    fn runtime_error(&self, trap: &crate::interp::Trap) -> Diagnostic {
+        let d = self.trap_diagnostic(trap, "runtime error", None);
+        if d.kind == DiagnosticKind::Other {
+            d.with_kind(DiagnosticKind::Runtime)
+        } else {
+            d
+        }
+    }
+}
+
+impl Diagnostics {
+    /// A failure while top-level items still wait for a retry may be a consequence of
+    /// one of them (a missing import leaves a name undefined): show why they failed.
+    fn with_deferred_errors<T>(&mut self, result: Result<T>) -> Result<T> {
+        result.map_err(|mut e| {
+            for d in std::mem::take(&mut self.deferred_errors) {
+                e.notes.push((
+                    d.span,
+                    format!("a top-level item failed earlier: {}", d.message),
+                ));
+                e.notes.extend(d.notes);
+            }
+            e
+        })
+    }
+}
+
+impl Output {
     /// Before writing output: what `check_unreferenced` lowered is not part of the program unless
     /// code from before it reaches it. Such functions are dropped, such globals keep only their
     /// size (they are zero-filled and point at nothing), and such foreign symbols no longer pull
@@ -503,10 +763,10 @@ impl Compiler {
     /// globals, which compile-time code may have written since (`#no_reset`), so the walk
     /// starts from all older functions and globals.
     fn drop_unreferenced_code(&mut self) {
-        let Some(mark) = self.out.unreferenced_from.take() else {
+        let Some(mark) = self.unreferenced_from.take() else {
             return;
         };
-        let program = &mut self.out.program;
+        let program = &mut self.program;
         let mut funcs: Vec<bool> = (0..program.funcs.len()).map(|i| i < mark.funcs).collect();
         let mut globals: Vec<bool> = (0..program.globals.len())
             .map(|i| i < mark.globals)
@@ -592,253 +852,6 @@ impl Compiler {
             if !live {
                 x.library = None;
             }
-        }
-    }
-
-    /// Lay out every top-level struct and union declaration, also those nothing uses.
-    /// Jai type-checks all declarations (dead-code elimination only skips procedure
-    /// bodies), so a member typed by an undefined name is an error even in a struct the
-    /// program never touches; demand-driven checking alone would miss it.
-    /// Polymorphic structs are checked per instance, when one is made.
-    fn check_declared_structs(&mut self) -> Result<()> {
-        let mut index = 0;
-        while index < self.entities.len() {
-            let id = EntityId(index as u32);
-            index += 1;
-            let e = self.entity(id);
-            if !matches!(
-                self.scope(e.scope).kind,
-                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
-            ) {
-                continue;
-            }
-            let EntityKind::Decl {
-                decl, ..
-            } = &e.kind
-            else {
-                continue;
-            };
-            let is_plain_struct = decl.kind == ast::DeclKind::Const
-                && matches!(
-                    decl.value.as_ref().map(|v| &v.kind),
-                    Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
-                );
-            if !is_plain_struct {
-                continue;
-            }
-            let span = e.span;
-            if let Resolved::Const {
-                value: Value::Type(t),
-                ..
-            } = self.resolve_entity(id)?
-                && let TypeKind::Struct(s) = self.types.kind(t).clone()
-            {
-                self.layout_struct(s, span)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// The `main` procedure of the main module (or the one `entry_point_name` names).
-    pub fn program_main(&mut self, span: Span) -> Result<ProcId> {
-        let Some(m) = self.main_module else {
-            return err(span, "no main module");
-        };
-        let scope = self.modules[m.0 as usize].scope;
-        let name = self.options.entry_point.clone();
-        let ids = self.lookup(scope, Sym::intern(&name))?;
-        for id in ids {
-            match self.resolve_entity(id)? {
-                Resolved::Proc(p) => return Ok(p),
-                Resolved::Const {
-                    value: Value::Proc(p),
-                    ..
-                } => return Ok(p),
-                _ => {}
-            }
-        }
-        err(
-            span,
-            format!("the program has no '{name} :: () {{ ... }}' procedure"),
-        )
-    }
-
-    /// The exported IR function named `name` (e.g. `"main"`).
-    pub fn exported_func(&self, name: &str) -> Option<ir::FuncId> {
-        self.exports
-            .iter()
-            .find(|&&p| self.proc(p).export.as_deref() == Some(name))
-            .and_then(|&p| match self.proc(p).target {
-                Some(procs::ProcTarget::Func(f)) => Some(f),
-                _ => None,
-            })
-    }
-
-    /// Tell the interpreter where `context.stack_trace` is and how to name source files.
-    pub(super) fn enable_stack_traces(&mut self, span: Span) {
-        if !self.options.stack_trace {
-            return;
-        }
-        if self.out.program.stack_trace.is_some()
-            && self.out.program.file_paths.len() == self.sources.len()
-        {
-            return;
-        }
-        let Some(layout) = self.trace_layout(span) else {
-            return;
-        };
-        self.out.program.file_paths = (0..self.sources.len())
-            .map(|i| self.sources.get(FileId(i as u32)).path.to_string())
-            .collect();
-        self.out.program.stack_trace = Some(layout);
-    }
-
-    /// `context.stack_trace`'s place and its node types' layout, from their declarations;
-    /// `None` when they are missing or their fields are not the sizes the nodes are written
-    /// with.
-    fn trace_layout(&mut self, span: Span) -> Option<ir::TraceLayout> {
-        let context = self.context_type(span).ok()?;
-        let node = self.preload_type(PreludeType::StackTraceNode, span).ok()?;
-        let info = self
-            .preload_type(PreludeType::StackTraceProcedureInfo, span)
-            .ok()?;
-        let location = self.location_layout(span).ok()?;
-        let field = |s: &mut Self, ty: TypeId, name: &str, size: u64| -> Option<u64> {
-            let (offset, fty) = s.member_offset(ty, name, span).ok()??;
-            (s.size_of(fty, span).ok()? == size).then_some(offset)
-        };
-        let location_ty = self
-            .preload_type(PreludeType::SourceCodeLocation, span)
-            .ok()?;
-        let (location_at, ty) = self.member_offset(info, "location", span).ok()??;
-        if ty != location_ty {
-            return None;
-        }
-        Some(ir::TraceLayout {
-            context: field(self, context, "stack_trace", 8)?,
-            node: ir::TraceNodeLayout {
-                size: self.size_of(node, span).ok()?,
-                next: field(self, node, "next", 8)?,
-                info: field(self, node, "info", 8)?,
-                hash: field(self, node, "hash", 8)?,
-                call_depth: field(self, node, "call_depth", 4)?,
-                line_number: field(self, node, "line_number", 4)?,
-            },
-            info: ir::TraceInfoLayout {
-                size: self.size_of(info, span).ok()?,
-                name: field(self, info, "name", 16)?,
-                path: location_at + location.path,
-                line: location_at + location.line,
-                column: location_at + location.column,
-                procedure_address: field(self, info, "procedure_address", 8)?,
-            },
-        })
-    }
-
-    /// Before a backend writes the program: compiled code keeps `context.stack_trace` itself
-    /// (`stack_trace::instrument`; the interpreter does it at run time). Idempotent.
-    pub fn prepare_compiled_output(&mut self) -> Result<()> {
-        self.finalize_runtime_configuration()?;
-        self.bake_no_reset_globals();
-        self.drop_unreferenced_code();
-        self.enable_stack_traces(Span::NONE);
-        if let Some(layout) = self.out.program.stack_trace {
-            crate::stack_trace::instrument(&mut self.out.program, &layout);
-        }
-        if self.options.debug_info {
-            self.collect_debug_types();
-        }
-        Ok(())
-    }
-
-    /// A `#no_reset` global keeps what compile-time code stored in it: its initializer becomes
-    /// the interpreter's current bytes, with pointers frozen into relocations the way `#run`
-    /// results are. Globals no compile-time code touched keep their declared initializer.
-    fn bake_no_reset_globals(&mut self) {
-        for (global, ty) in std::mem::take(&mut self.out.no_reset_globals) {
-            let Some(addr) = self.ct.interp.materialized_global(global) else {
-                continue;
-            };
-            let Ok(Value::Bytes(agg)) = self.read_aggregate(addr, ty, Span::NONE) else {
-                continue;
-            };
-            let g = &mut self.out.program.globals[global.0 as usize];
-            g.init.clone_from(&agg.bytes);
-            g.relocs.clone_from(&agg.relocs);
-        }
-    }
-
-    /// Run the compiled program in the interpreter; returns its exit code.
-    pub fn run_program(&mut self) -> Result<i32> {
-        self.run_program_with_args(&[])
-    }
-
-    /// Run the compiled program with a C-style `argc`/`argv` (what
-    /// `get_command_line_arguments` returns). `args[0]` is conventionally the program name;
-    /// an empty slice passes `argc = 0, argv = null`. The strings live for the whole process.
-    pub fn run_program_with_args(&mut self, args: &[String]) -> Result<i32> {
-        self.finalize_runtime_configuration()?;
-        self.ct.interp.run_arguments = args.to_vec();
-        let (argc, argv) = if args.is_empty() {
-            (0, 0)
-        } else {
-            let pointers: Vec<u64> = args
-                .iter()
-                .map(|arg| {
-                    let mut bytes = arg.as_bytes().to_vec();
-                    bytes.push(0);
-                    Box::leak(bytes.into_boxed_slice()).as_ptr() as u64
-                })
-                .chain(std::iter::once(0))
-                .collect();
-            let argv = Box::leak(pointers.into_boxed_slice()).as_ptr() as u64;
-            (args.len() as u64, argv)
-        };
-        let Some(main) = self.exported_func("main") else {
-            // Compile-time-only program: everything already ran. (`#program_export` procedures
-            // alone do not make it a program to run.)
-            let declares_main = match self.main_module {
-                Some(m) => {
-                    let scope = self.modules[m.0 as usize].scope;
-                    !self
-                        .lookup(scope, Sym::intern(&self.options.entry_point))?
-                        .is_empty()
-                }
-                None => false,
-            };
-            if self.exports.is_empty() || !declares_main {
-                return Ok(0);
-            }
-            return err(
-                Span::NONE,
-                "`main` is declared, but no entry point calls it (is Runtime_Support loaded?)",
-            );
-        };
-        self.ct.interp.compile_time = false;
-        self.enable_stack_traces(Span::NONE);
-        if let Err(trap) = self.ct.interp.reset_globals(&self.out.program) {
-            return Err(Box::new(self.runtime_error(&trap)));
-        }
-        let result = self.ct.interp.call(&self.out.program, main, &[argc, argv]);
-        match result {
-            Ok(values) => Ok(values.first().map_or(0, |&v| v as u32 as i32)),
-            // `exit` in a sandbox host (the browser playground) ends the program as returning
-            // from `main` does.
-            Err(trap) => match trap.kind {
-                Some(crate::interp::TrapKind::Exit(code)) => Ok(code),
-                _ => Err(Box::new(self.runtime_error(&trap))),
-            },
-        }
-    }
-
-    /// A trap that stopped the running program, as a diagnostic of kind `Runtime` (unless the
-    /// trap has a more specific kind, such as a foreign procedure the host cannot provide).
-    fn runtime_error(&self, trap: &crate::interp::Trap) -> Diagnostic {
-        let d = self.trap_diagnostic(trap, "runtime error", None);
-        if d.kind == DiagnosticKind::Other {
-            d.with_kind(DiagnosticKind::Runtime)
-        } else {
-            d
         }
     }
 }
