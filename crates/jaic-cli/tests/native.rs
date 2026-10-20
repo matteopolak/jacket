@@ -363,6 +363,22 @@ fn compiler_and_abi_regressions_run_natively() {
         "poly-inference-forms",
         "run-result-frozen-values",
         "hash-table-remove-while-iterating",
+        "signed-bit-pattern-constants",
+        "for-iterator-value-semantics",
+        "case-constant-forms",
+        "ifx-target-type",
+        "struct-literal-positional-values",
+        "using-local-members",
+        "struct-body-own-member-default",
+        "array-size-constant-index",
+        "loop-forms",
+        "if-case-forms",
+        "procedure-forms",
+        "struct-and-using-forms",
+        "string-and-array-forms",
+        "hash-table-operations",
+        "context-forms",
+        "type-and-constant-forms",
     ] {
         // This tests the POSIX process sentinel ABI; Windows has its own SDK regressions.
         if cfg!(windows) && name == "proc-sentinel-constant" {
