@@ -15,12 +15,14 @@ import time
 from pathlib import Path
 
 # Process names (basename of the command) that compete for CPU, memory or disk with a compiler: other
-# compilers and build tools, the indexer and the backup.
+# compilers and build tools count whenever they run.
 NOISY_NAMES = {
     'cargo', 'rustc', 'rustdoc', 'sccache', 'rust-analyzer', 'clang', 'clang++', 'cc', 'gcc', 'g++', 'cc1',
-    'ld', 'lld', 'ld64', 'swiftc', 'swift-frontend', 'jaic', 'jailsp', 'mds', 'mds_stores', 'mdworker',
-    'mdworker_shared', 'backupd', 'backupd-helper', 'tmutil',
+    'ld', 'lld', 'ld64', 'swiftc', 'swift-frontend', 'jaic', 'jailsp', 'tmutil',
 }
+# The indexer and the backup: macOS keeps these alive, so they count only while busy.
+BUSY_NAMES = {'mds', 'mds_stores', 'mdworker', 'mdworker_shared', 'backupd', 'backupd-helper'}
+BUSY_CPU_PERCENT = 5.0
 
 # A free-memory drop that counts as a state change: at least this fraction and this many MiB.
 MEMORY_DROP_FRACTION = 0.2
@@ -72,14 +74,20 @@ def parse_meminfo(text: str) -> float | None:
 
 
 def noisy_processes(ps_output: str, ignore_pids: set[int] | None = None) -> list[str]:
-    """Names of the known noisy processes in `ps -axo pid=,comm=` output (each name once, sorted)."""
+    """Names of the noisy processes in `ps -axo pid=,pcpu=,comm=` output (each name once, sorted)."""
     found = set()
     for line in ps_output.splitlines():
-        parts = line.strip().split(None, 1)
-        if len(parts) != 2 or not parts[0].isdigit() or int(parts[0]) in (ignore_pids or ()):
+        parts = line.strip().split(None, 2)
+        if len(parts) != 3 or not parts[0].isdigit() or int(parts[0]) in (ignore_pids or ()):
             continue
-        name = parts[1].rsplit('/', 1)[-1].strip()
-        if name in NOISY_NAMES or name.startswith(('rustc', 'mdworker')):
+        try:
+            cpu = float(parts[1])
+        except ValueError:
+            continue
+        name = parts[2].rsplit('/', 1)[-1].strip()
+        if name in NOISY_NAMES or name.startswith('rustc'):
+            found.add(name)
+        elif (name in BUSY_NAMES or name.startswith('mdworker')) and cpu >= BUSY_CPU_PERCENT:
             found.add(name)
     return sorted(found)
 
@@ -125,7 +133,7 @@ def snapshot() -> dict:
     load = os.getloadavg()
     return {'time': time.time(), 'cpus': os.cpu_count(), 'load': [round(v, 2) for v in load],
             'thermal': thermal_state(), 'power': power_source(), 'free_mib': free_memory_mib(),
-            'noisy': noisy_processes(sh('ps', '-axo', 'pid=,comm='), {os.getpid(), os.getppid()})}
+            'noisy': noisy_processes(sh('ps', '-axo', 'pid=,pcpu=,comm='), {os.getpid(), os.getppid()})}
 
 
 # --------------------------------------------------------------------------------------------- rules
@@ -175,13 +183,21 @@ def block_flags(before: dict, after: dict, max_load: float) -> list[str]:
 
 
 def purge_caches() -> tuple[bool, str]:
-    """Drop the OS file cache (`purge` on macOS). (done, note): the note says why not when it could not."""
+    """Drop the OS file cache (`purge` on macOS). (done, note): the note says why not when it could not.
+
+    `purge` needs root. Without it, `sudo -n` is tried, which works when a sudoers rule allows
+    `/usr/sbin/purge` without a password (see docs/tools/benchmarks.md); it never prompts.
+    """
     if sys.platform != 'darwin':
         return False, 'no purge command on this platform'
-    try:
-        done = subprocess.run(['purge'], capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return False, f'purge unavailable: {error}'
-    if done.returncode != 0:
-        return False, f'purge failed (exit {done.returncode}; it usually needs root): {done.stderr.strip()[:100]}'
-    return True, ''
+    failure = ''
+    for command in (['/usr/sbin/purge'], ['sudo', '-n', '/usr/sbin/purge']):
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            failure = f'purge unavailable: {error}'
+            continue
+        if done.returncode == 0:
+            return True, ''
+        failure = f'purge failed (exit {done.returncode}; it needs root or a sudoers rule): {done.stderr.strip()[:100]}'
+    return False, failure
