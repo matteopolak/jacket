@@ -4,6 +4,10 @@
 
 ### New
 
+- Support Windows x64/arm64 C/C++ builds through BuildCpp.
+
+- Support Autorun workspace execution on Windows.
+
 - Expose `IS_CROSS_COMPILING` and `MACHINE_OPTIONS_SIZE` as compiler-defined constants.
 
 ### Fixed
