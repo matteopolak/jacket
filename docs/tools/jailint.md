@@ -50,6 +50,7 @@ Several rules decide what a call means from a note on the procedure's declaratio
 | `@RemovesFromArray` | `remove_in_for` | removes elements from the array its first argument points to |
 | `@FreesArgument` | `defer_in_loop`, `use_after_free`, `double_free` | after the call the *first* argument's memory or resource is gone: freed, closed or destroyed (`free`, `array_free`, `array_reset`, closers and `deinit`s). Not for a procedure whose first argument is only an allocator, heap or owner |
 | `@Allocates` | `leaked_allocation` | the result is newly allocated and the caller owns it (`alloc`, `New`, `copy_string`, `sprint`, `join`, ...) |
+| `@TakesByteCount` | `element_count_as_bytes` | the last argument is a number of bytes in the memory the pointer arguments point at (`memcpy`, `memset`, `memcmp`) |
 | `@Locks` | `unpaired_lock` | takes the lock its first argument names (`lock(*mutex)`); a procedure with this note is a wrapper and is not checked itself |
 | `@Unlocks` | `unpaired_lock` | gives back the lock its first argument names |
 
@@ -85,6 +86,7 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | --- | --- | --- | --- | --- |
 | `absurd_comparison` | correctness | deny | editor | `u >= 0`, `u < 0` with an unsigned `u`: always true or false |
 | `almost_swapped` | correctness | deny | no | `a = b; b = a;`, a swap that sets both to `b` |
+| `approx_constant` | style | warn | no | `3.14159`, `6.2832`, `1.4142`: a hand-typed approximation of a constant `Math` has (`PI`, `TAU`, `SQRT2`, ...) |
 | `banner_comment` | style | warn | no | a comment that is only a line of `-`, `=` or `*` fencing off a section |
 | `bitwise_precedence` | suspicious | warn | yes | `1 << n - 1`, `flags \| 1 << 3`: bitwise operators that group unlike C |
 | `bool_comparison` | complexity | warn | yes | `x == true`, `x != false`, `false == x` |
@@ -96,6 +98,7 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `double_free` | correctness | deny | no | `free(p); free(p);`: a variable freed twice by the same procedure with nothing in between |
 | `dropped_result` | suspicious | warn | no | `n := to_integer(s);`: a call that keeps fewer values than it returns and whose next value is a `bool`, usually "did it work" |
 | `duplicate_condition` | suspicious | warn | no | an `else if` that repeats an earlier condition and can never run |
+| `element_count_as_bytes` | correctness | deny | yes | `memcpy(d, xs.data, xs.count)` with `xs: [] s32`: an element count passed where a `@TakesByteCount` procedure wants bytes |
 | `erasing_op` | suspicious | warn | no | `x * 0`, `x & 0`, `x % 1`: always `0` |
 | `excessive_nesting` | pedantic | allow | no | blocks nested deeper than `max_nesting` (default 6) |
 | `float_equality` | pedantic | allow | no | `==` or `!=` between two computed floats |
@@ -112,6 +115,7 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `manual_assign_op` | complexity | warn | yes | `a = a + b` to `a += b` |
 | `manual_index_counter` | complexity | warn | yes | a counter kept next to a `for` loop that always equals `it_index` |
 | `min_max` | correctness | deny | no | `min(0, max(100, x))`: a clamp with swapped bounds |
+| `modified_range_bound` | suspicious | warn | no | `for 0..n-1 { ...; n -= 1; }`: the range was fixed before the first iteration, so the change does not reach the loop |
 | `needless_bool` | complexity | warn | yes | `ifx c then true else false`, `if c return true; else return false;` |
 | `no_effect` | suspicious | warn | no | `x == 5;`, `count + 1;`, `flush;`: a statement that does nothing |
 | `range_past_count` | correctness | deny | editor | `for i: 0..xs.count` indexing `xs[i]`: one past the end |
@@ -123,6 +127,7 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `self_assignment` | suspicious | warn | editor | `x = x;` |
 | `shadowed_it` | suspicious | warn | no | a nested `for` hides an `it` the enclosing loop still uses |
 | `string_literal_write` | correctness | deny | no | `s := "abc"; s[0] = x;`: a write into a string literal, which is read-only |
+| `uninit_read` | correctness | deny | no | `total: int = ---; for xs total += it;`: a variable read before anything is written to it |
 | `unpaired_lock` | suspicious | warn | no | `lock(*m);` with a `return`, or the end of the procedure, reached before the matching unlock |
 | `unused_import` | style | warn | yes | an `#import` nothing in its scope uses |
 | `unused_parameter` | style | warn | no | a parameter the procedure never uses |
@@ -135,6 +140,8 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 An unsigned value is never below zero, so counting down an unsigned `i` with `while i >= 0` never stops. Only the bottom of a type is checked: aliases like `c_ulong` change width per platform.
 ### almost_swapped
 Two consecutive statements with side-effect-free sides of the same type. A real swap is `a, b = b, a;`.
+### approx_constant
+Needs at least four significant digits (`3.14` is a rough value on purpose) and a match where the literal stops, rounded or cut off. Knows π, 2π, π/2, π/4, √2 and √½. Constant declarations are left alone. A test that checks a value on purpose takes `// jailint: allow(approx_constant)`.
 ### banner_comment
 A comment of three or more of `-=*#~_` and nothing else, line or block (`// ------`). Name the section in one plain `// Names` line instead, or split the file. Rust and Python files are held to the same rule by `tools/ci/check_source_style.py`. Generated files are skipped.
 ### bitwise_precedence
@@ -157,6 +164,8 @@ The same walk as `use_after_free`: a statement-level `@FreesArgument` call on a 
 A declaration or assignment whose right side is one call that returns more values than the left side names, where the first dropped value, the one right after the last kept, is a `bool`: `value := parse(text);` quietly turns a failed parse into `0`. Receive the flag (`value, ok := parse(text);`) or write `value, _ := parse(text);` to say it is ignored on purpose. A success or found flag sits right after the value it describes, so a `bool` that comes later, after other results (status extras of a wide API such as `pressed, state, released := button(...)`), and dropped values of other types (counts, remainders) are fine, as are `_ := f();`, calls used as statements, compound assignments and calls whose procedure type is not known. Calls through procedure values count. To make dropping a result a hard compile error, mark it `#must` where the procedure is declared (see [directives and notes](../language/directives-and-notes.md)).
 ### duplicate_condition
 Conditions must be side-effect-free; a call in between restarts the comparison. A repeated `case` value is not checked here: the compiler rejects it.
+### element_count_as_bytes
+Only when `xs.data` is another argument of the same call, so the count clearly describes that array. Elements of one byte (`u8`, `s8`, `bool`) and strings are left alone. The fix appends `* size_of(Elem)`; it is not applied by `--fix`, since the element type may need its module's name.
 ### erasing_op
 Left alone inside an index or array literal, where a `0 *` lines up with other rows.
 ### excessive_nesting
@@ -201,6 +210,8 @@ Target must be side-effect-free and the operation must keep its type.
 `n := 0` right before a forward `for`, `n += 1` at the end of the body (or `defer n += 1`), `n` unused after the loop.
 ### min_max
 Literal bounds only, with `@ReturnsSmaller`/`@ReturnsLarger` procedures (the library's `min`/`max`). Use `clamp`.
+### modified_range_bound
+Only locals named directly in a range end (`n` in `0..n-1`); `xs.count` bounds are left alone. Quiet when a `break` or `return` follows the assignment, or the statement holding it, in the same block (`n = it; break;` records a result).
 ### needless_bool
 A trailing `if c return true; return false;` is left alone when an earlier guard in the block also returns a literal. Comments inside the `if` withhold the fix.
 ### no_effect
@@ -223,6 +234,8 @@ Not auto-fixed: the slip may be on the other side. After `using info;`, `width =
 `row := it;` before the inner loop is the usual idiom and is not reported.
 ### string_literal_write
 Literals are read-only and equal literals share storage, so the write is a runtime error (interpreter) or a crash (native). Fires on `s[i] = x`, `s[i] += x`, `s.data[i] = x` and `s.data.* = x` when `s` was declared from a literal (`s := "abc";`, `s: string = "abc";`) in the same statement list and nothing since could have changed it: any assignment to `s`, taking `*s`, or redeclaring the name (in any nested scope) ends the check, so `s = copy_string(s);` silences later writes. Writes in nested blocks and in macros are not reported.
+### uninit_read
+The first mention after the declaration, in the same block, decides; a write anywhere (even inside an `if`) ends the check, so only straight-line reads are reported. Taking the address (`init(*x)`, `for *x`), `.data`/`.count` of a fixed-size array and compiler built-ins (`type_of(x)`) are not reads. Procedures with `using` are skipped.
 ### unpaired_lock
 A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mutex);`) at the top level of a procedure body, followed by a path that reaches a `return`, or the end of the body, without a call of an `@Unlocks` procedure on the same first argument (compared as written, ignoring whitespace) or a `defer` of one. A `defer` earlier in the body counts. Paths made of statements in sequence, `if`/`else` and blocks are followed; anything else is silent: a loop or `switch` that mentions the unlock (one with a `return` and no unlock is reported at the `return`), `break`/`continue`, an `if` whose branches disagree about unlocking, `#insert`, `using`, macro calls. A procedure that is itself `@Locks` is a wrapper and is not checked, and a lock taken inside a nested block is not followed. A lock whose result reports failure (`err := lock(...)`) is not a statement-level call and is left alone.
 ### unused_import

@@ -108,6 +108,16 @@
           "default": "deny",
           "markdownDescription": "`a = b; b = a;`, a swap that sets both to `b` (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#almost_swapped)"
         },
+        "approx_constant": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "warn",
+          "markdownDescription": "a hand-typed `3.14159` or `1.4142` where `Math` has the constant (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#approx_constant)"
+        },
         "banner_comment": {
           "type": "string",
           "enum": [
@@ -217,6 +227,16 @@
           ],
           "default": "warn",
           "markdownDescription": "an `else if` that repeats an earlier condition (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#duplicate_condition)"
+        },
+        "element_count_as_bytes": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "deny",
+          "markdownDescription": "`memcpy(d, xs.data, xs.count)` with elements wider than a byte (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#element_count_as_bytes)"
         },
         "erasing_op": {
           "type": "string",
@@ -378,6 +398,16 @@
           "default": "deny",
           "markdownDescription": "`min(0, max(100, x))`, a clamp that is always one bound (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#min_max)"
         },
+        "modified_range_bound": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "warn",
+          "markdownDescription": "a variable bounding a `for` range assigned in the loop, which does not change it (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#modified_range_bound)"
+        },
         "needless_bool": {
           "type": "string",
           "enum": [
@@ -487,6 +517,16 @@
           ],
           "default": "deny",
           "markdownDescription": "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`) (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#string_literal_write)"
+        },
+        "uninit_read": {
+          "type": "string",
+          "enum": [
+            "allow",
+            "warn",
+            "deny"
+          ],
+          "default": "deny",
+          "markdownDescription": "a variable declared `= ---` read before anything is written to it (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#uninit_read)"
         },
         "unpaired_lock": {
           "type": "string",

@@ -9,6 +9,7 @@ use jaic::source::Span;
 
 mod absurd_comparison;
 mod almost_swapped;
+mod approx_constant;
 mod banner_comment;
 mod bitwise_precedence;
 mod bool_comparison;
@@ -20,6 +21,7 @@ mod defer_in_loop;
 mod double_free;
 mod dropped_result;
 mod duplicate_condition;
+mod element_count_as_bytes;
 mod erasing_op;
 mod excessive_nesting;
 mod float_equality;
@@ -37,6 +39,7 @@ mod magic_number;
 mod manual_assign_op;
 mod manual_index_counter;
 mod min_max;
+mod modified_range_bound;
 mod needless_bool;
 mod no_effect;
 mod range_past_count;
@@ -48,6 +51,7 @@ mod reversed_range;
 mod self_assignment;
 mod shadowed_it;
 mod string_literal_write;
+mod uninit_read;
 mod unpaired_lock;
 pub(crate) mod unused_import;
 mod unused_parameter;
@@ -85,6 +89,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Correctness,
         summary: "`a = b; b = a;`, a swap that sets both to `b`",
         check: almost_swapped::check,
+    },
+    RuleInfo {
+        name: "approx_constant",
+        category: Category::Style,
+        summary: "a hand-typed `3.14159` or `1.4142` where `Math` has the constant",
+        check: approx_constant::check,
     },
     RuleInfo {
         name: "banner_comment",
@@ -151,6 +161,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Suspicious,
         summary: "an `else if` that repeats an earlier condition",
         check: duplicate_condition::check,
+    },
+    RuleInfo {
+        name: "element_count_as_bytes",
+        category: Category::Correctness,
+        summary: "`memcpy(d, xs.data, xs.count)` with elements wider than a byte",
+        check: element_count_as_bytes::check,
     },
     RuleInfo {
         name: "erasing_op",
@@ -249,6 +265,12 @@ pub static RULES: &[RuleInfo] = &[
         check: min_max::check,
     },
     RuleInfo {
+        name: "modified_range_bound",
+        category: Category::Suspicious,
+        summary: "a variable bounding a `for` range assigned in the loop, which does not change it",
+        check: modified_range_bound::check,
+    },
+    RuleInfo {
         name: "needless_bool",
         category: Category::Complexity,
         summary: "`ifx c then true else false` and `if c return true; else return false;`",
@@ -313,6 +335,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Correctness,
         summary: "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`)",
         check: string_literal_write::check,
+    },
+    RuleInfo {
+        name: "uninit_read",
+        category: Category::Correctness,
+        summary: "a variable declared `= ---` read before anything is written to it",
+        check: uninit_read::check,
     },
     RuleInfo {
         name: "unpaired_lock",
