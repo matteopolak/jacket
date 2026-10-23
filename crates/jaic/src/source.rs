@@ -500,6 +500,9 @@ pub enum DiagnosticKind {
     /// A name no scope in reach declares. `scope` is the index of the sema scope the lookup
     /// started from, for the "did you mean" help worked out when the error is rendered.
     UnknownIdentifier { scope: Option<u32> },
+    /// `Module.name` where the module (the index of the sema module) exports no `name`, for the
+    /// help worked out when the error is rendered: the modules that declare the name.
+    UnknownModuleMember { module: u32 },
     /// A value whose type does not convert to the type expected there.
     TypeMismatch,
     /// A concrete generic argument fails a structural interface restriction.
@@ -529,6 +532,9 @@ pub enum DiagnosticKind {
     /// The parser gave up past `MAX_NESTING` levels. Error recovery stops at it rather than
     /// rebuilding the enclosing blocks; it has no code of its own.
     NestingLimit,
+    /// An operator overload that is not in scope, accepted because the operand type's own
+    /// module declares it.
+    OperatorOutOfScope,
     /// Compile-time code was not run because the workspace is untrusted (editor trust mode):
     /// the value is unknown, not wrong, so editors do not report it.
     Untrusted,
@@ -543,6 +549,9 @@ impl DiagnosticKind {
             DiagnosticKind::UnknownIdentifier {
                 ..
             } => Some("unknown-identifier"),
+            DiagnosticKind::UnknownModuleMember {
+                ..
+            } => Some("unknown-module-member"),
             DiagnosticKind::TypeMismatch => Some("type-mismatch"),
             DiagnosticKind::IncompleteSwitch => Some("incomplete-switch"),
             DiagnosticKind::InterfaceConstraint => Some("interface-constraint"),
@@ -553,6 +562,7 @@ impl DiagnosticKind {
             DiagnosticKind::UnboundGenericParameter => Some("unbound-generic-parameter"),
             DiagnosticKind::ModifyWithoutPolymorphs => Some("modify-without-polymorphs"),
             DiagnosticKind::Runtime => Some("runtime-error"),
+            DiagnosticKind::OperatorOutOfScope => Some("operator-out-of-scope"),
             DiagnosticKind::Untrusted => Some("untrusted"),
         }
     }
