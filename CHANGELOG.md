@@ -18,6 +18,8 @@
 
 - The `Compiler` module's operations run inside the compiler, so they work with any standard library folder.
 - Settings in `jacket.toml`, `jaifmt.toml` and `jailint.toml` apply when the file is saved.
+- Typing in one program no longer makes the language server recheck other open programs that don't use the file.
+- Polymorphic procedure lenses update without waiting for unrelated programs to be rechecked.
 
 ### Changed
 
@@ -33,6 +35,7 @@
 - Completion suggests struct fields inside generic call arguments, such as `array_add(*a, .{})`.
 - Code after an empty `case` is no longer shown as unreachable.
 - Changing VS Code settings while the language server restarts no longer logs errors.
+- Restarting the language server no longer logs "document is not open" errors.
 - Compile-time code that runs before the context is set up no longer breaks later compile-time code.
 - Unsupported target options set by a build program are reported as errors.
 - A `jacket.toml` key written outside its section, such as `import_path` or `build_files`, now says where it belongs.
