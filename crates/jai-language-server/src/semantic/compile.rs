@@ -100,8 +100,9 @@ fn check_rest(
     errors
 }
 
-/// Without the errors that only say compile-time code was not run (an untrusted workspace):
-/// what it would have produced is unknown, not wrong. Code a `#insert` would have generated
+/// Without the errors that only say compile-time code was not run (an untrusted workspace,
+/// or a foreign procedure the editor's sandbox does not provide, which a build runs for
+/// real): what it would have produced is unknown, not wrong. Code a `#insert` would have generated
 /// may declare any name, so a file that has one refused cannot report names as unknown.
 fn known(
     compiler: &Compiler,
@@ -115,9 +116,12 @@ fn known(
             .is_some_and(|ide| ide.refused.iter().any(|s| s.file == file))
             && compiler.src.sources.get(file).text.contains("#insert")
     };
-    errors.retain(|e| {
-        e.kind != DiagnosticKind::Untrusted
-            && !(matches!(e.kind, DiagnosticKind::UnknownIdentifier { .. }) && refused(e.span.file))
+    errors.retain(|e| match e.kind {
+        DiagnosticKind::Untrusted | DiagnosticKind::Unavailable => false,
+        DiagnosticKind::UnknownIdentifier {
+            ..
+        } => !refused(e.span.file),
+        _ => true,
     });
     errors
 }
@@ -162,6 +166,17 @@ fn module_entry(
     })?
 }
 
+/// Whether `text` uses the directive `#module_parameters` (a mention in a comment or string
+/// does not make a file a module).
+fn writes_module_parameters(text: &str) -> bool {
+    if !text.contains("#module_parameters") {
+        return false;
+    }
+    jaic::lexer::Lexed::new(FileId(0), text).tokens.iter().any(
+        |t| matches!(&t.tok, jaic::lexer::Tok::Directive(d) if d.as_str() == "module_parameters"),
+    )
+}
+
 /// What one compile produced.
 pub(super) struct Compiled {
     pub(super) compiler: Compiler,
@@ -199,7 +214,7 @@ pub(super) fn compile(
     let declares_parameters = files
         .iter()
         .find(|(path, _)| path.as_path() == crate::document::file_key(&*env.fs, root))
-        .is_some_and(|(_, text)| String::from_utf8_lossy(text).contains("#module_parameters"));
+        .is_some_and(|(_, text)| writes_module_parameters(&String::from_utf8_lossy(text)));
     let stub = module_entry(&*env.fs, root, &options().import_paths, declares_parameters).map(
         |(import, folder)| {
             let stub = folder.join(".jailsp-module-root.jai");
@@ -277,6 +292,10 @@ pub(super) fn compile(
         && let Some(workspaces) = compiler.ct.interp.workspaces.clone()
     {
         let _ = jaic::build::finish_all(&workspaces, &mut compiler.ct.interp.block_budget);
+    }
+    // Workspaces kept for `get_type_table` after they completed go to the observer now.
+    if let Some(workspaces) = compiler.ct.interp.workspaces.clone() {
+        jaic::build::hand_over_kept(&workspaces);
     }
     let errors = check_rest(&mut compiler, errors);
     let errors = known(&compiler, errors);
