@@ -1,14 +1,15 @@
 //! Public option records are decoded by their resolved field schema.
-use super::abi::{bytes, string, view, write};
-use super::operations::{Call, put_strings, temporary_string};
+use super::abi::{Need, bytes, string, view, write};
+use super::operations::{Call, put_strings};
 use super::{Kind, Operation};
 use crate::{
-    build::MetaOp,
+    build::{Snapshot, engine},
     builtin_keys::{
         WorkspaceFlag as Flag, WorkspaceList as List, WorkspaceNumber as Number,
         WorkspaceText as Text,
     },
     interp::{Interp, Rets, Trap},
+    ir,
     types::TypeId,
 };
 
@@ -100,33 +101,83 @@ const TEXTS: &[(Text, &str)] = &[
     ),
 ];
 
+/// Scalars `set_build_options_dc` copies from its argument into the workspace's options.
+const COPIED: &[&str] = &[
+    "write_added_strings",
+    "append_executable_filename_extension",
+    "interactive_bytecode_debugger",
+];
+
+/// Texts `set_build_options_dc` sets when its argument has them.
+const RENAMED: &[(Text, &str)] = &[
+    (Text::OutputExecutableName, "output_executable_name"),
+    (Text::OutputPath, "output_path"),
+];
+
+/// The fields an options record must have, checked when an operation is bound.
+pub(super) fn fields(operation: Operation) -> Vec<(&'static str, Need)> {
+    let renamed = RENAMED.iter().map(|&(_, name)| (name, Need::Text));
+    let copied = COPIED.iter().map(|&name| (name, Need::Scalar));
+    match operation {
+        Operation::GetOptions => vec![("compile_time_command_line", Need::Texts)],
+        Operation::SetOptions => NUMBERS
+            .iter()
+            .map(|&(_, name)| (name, Need::Scalar))
+            .chain(FLAGS.iter().map(|&(_, name)| (name, Need::Scalar)))
+            .chain(TEXTS.iter().map(|&(_, name)| (name, Need::Text)))
+            .chain([
+                ("interactive_bytecode_debugger", Need::Scalar),
+                ("llvm_options.command_line", Need::Texts),
+                ("minimum_os_version.major", Need::Scalar),
+                ("minimum_os_version.minor", Need::Scalar),
+                ("import_path", Need::Texts),
+                ("additional_linker_arguments", Need::Texts),
+            ])
+            .collect(),
+        // The workspace's options this operation updates.
+        Operation::SetOptionsDuringCompile => copied
+            .chain(renamed)
+            .chain([("additional_linker_arguments", Need::Texts)])
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The fields `set_build_options_dc` reads from its argument.
+pub(super) fn during_compile() -> Vec<(&'static str, Need)> {
+    COPIED
+        .iter()
+        .map(|&name| (name, Need::Scalar))
+        .chain(RENAMED.iter().map(|&(_, name)| (name, Need::Text)))
+        .chain([
+            ("append_linker_arguments", Need::Texts),
+            ("do_output", Need::Scalar),
+        ])
+        .collect()
+}
+
 pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
     let ws = cx.workspace(usize::from(cx.binding.operation != Operation::GetOptions))?;
     match cx.binding.operation {
         Operation::GetOptions => {
-            let (at, ty) = cx.result(0)?;
-            get(cx, interp, ws, at, ty)?;
+            get(cx, interp, ws, cx.result(0)?.0)?;
         }
         Operation::SetOptions => set(cx, interp, ws, cx.arg(0), cx.binding.parameters[0])?,
         Operation::SetOptionsDuringCompile => {
-            let ty = cx.schema().named("Build_Options")?;
+            let layout = cx.schema().get(options_record(cx)?.0)?;
             let options = interp.register_data_global(
-                &vec![0; cx.schema().get(ty).size as usize],
-                cx.schema().get(ty).align,
+                &vec![0; layout.size as usize],
+                layout.align,
                 false,
                 1,
             )?;
-            get(cx, interp, ws, options, ty)?;
+            let ty = get(cx, interp, ws, options)?;
             let dc = cx.binding.parameters[0];
             let input = cx.arg(0);
             if cx.number(interp, dc, input, "interactive_bytecode_debugger")? != 0 {
                 return Err(Trap::new("interactive bytecode debugging is unavailable"));
             }
-            for name in [
-                "write_added_strings",
-                "append_executable_filename_extension",
-                "interactive_bytecode_debugger",
-            ] {
+            for &name in COPIED {
                 cx.set_number(
                     interp,
                     ty,
@@ -135,10 +186,7 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
                     cx.number(interp, dc, input, name)?,
                 )?;
             }
-            for (key, name) in [
-                (Text::OutputExecutableName, "output_executable_name"),
-                (Text::OutputPath, "output_path"),
-            ] {
+            for &(key, name) in RENAMED {
                 let value = cx.text(interp, dc, input, name)?;
                 if !value.is_empty() {
                     super::abi::put_string(
@@ -147,22 +195,20 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
                         value.as_bytes(),
                     )?;
                 }
-                cx.invoke(
-                    interp,
-                    MetaOp::SetText,
-                    &[ws as u64, key as u64, cx.field(ty, options, name)?.0],
-                )?;
+                let value = cx.text(interp, ty, options, name)?;
+                cx.registry().set_text(ws, key, &value).map_err(Trap::new)?;
             }
             let added = read_strings(interp, cx.field(dc, input, "append_linker_arguments")?.0)?;
             if !added.is_empty() {
                 let destination = cx.field(ty, options, "additional_linker_arguments")?.0;
                 let mut all = read_strings(interp, destination)?;
                 for value in &added {
-                    let slot = temporary_string(interp, value.as_bytes())?;
-                    cx.invoke(
+                    append(
+                        cx,
                         interp,
-                        MetaOp::AppendList,
-                        &[ws as u64, List::AdditionalLinkerArgument as u64, slot],
+                        ws,
+                        List::AdditionalLinkerArgument,
+                        value.clone(),
                     )?;
                 }
                 all.extend(added);
@@ -175,11 +221,8 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
                     "append_executable_filename_extension",
                 ),
             ] {
-                cx.invoke(
-                    interp,
-                    MetaOp::SetFlag,
-                    &[ws as u64, flag as u64, cx.number(interp, dc, input, name)?],
-                )?;
+                let value = cx.number(interp, dc, input, name)? & 1 != 0;
+                cx.registry().set_flag(ws, flag, value).map_err(Trap::new)?;
             }
             snapshot(cx, interp, ws, options, ty, true)?;
         }
@@ -188,14 +231,17 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
     Ok(Rets::default())
 }
 
-fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(), Trap> {
-    let layout = cx.schema().get(ty);
-    let initial = if let Some(global) = layout.default {
-        let address = interp.global_addr(cx.program, global)?;
-        bytes(interp, address, layout.size as usize)?
-    } else {
-        vec![0; layout.size as usize]
-    };
+fn options_record(cx: &Call) -> Result<(TypeId, ir::GlobalId), Trap> {
+    cx.binding
+        .options
+        .ok_or_else(|| Trap::new("compiler operation has no build options record"))
+}
+
+/// Fill the options record at `at` with the workspace's options, returning its type.
+fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap> {
+    let (ty, defaults) = options_record(cx)?;
+    let address = interp.global_addr(cx.program, defaults)?;
+    let initial = bytes(interp, address, cx.schema().get(ty)?.size as usize)?;
     write(interp, at, &initial)?;
     if !snapshot(cx, interp, ws, at, ty, false)? && ws == cx.shared.borrow().current_id() {
         let arguments = cx.shared.borrow().env.command_line.clone();
@@ -205,7 +251,7 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
             &arguments,
         )?;
     }
-    Ok(())
+    Ok(ty)
 }
 
 fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(), Trap> {
@@ -251,25 +297,21 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
                 }
             };
         }
-        cx.invoke(
-            interp,
-            MetaOp::SetNumber,
-            &[ws as u64, option as u64, value],
-        )?;
+        cx.registry()
+            .set_number(ws, option, value)
+            .map_err(Trap::new)?;
     }
     for &(option, name) in FLAGS {
-        cx.invoke(
-            interp,
-            MetaOp::SetFlag,
-            &[ws as u64, option as u64, cx.number(interp, ty, at, name)?],
-        )?;
+        let value = cx.number(interp, ty, at, name)? & 1 != 0;
+        cx.registry()
+            .set_flag(ws, option, value)
+            .map_err(Trap::new)?;
     }
     for &(option, name) in TEXTS {
-        cx.invoke(
-            interp,
-            MetaOp::SetText,
-            &[ws as u64, option as u64, cx.field(ty, at, name)?.0],
-        )?;
+        let value = cx.text(interp, ty, at, name)?;
+        cx.registry()
+            .set_text(ws, option, &value)
+            .map_err(Trap::new)?;
     }
     let major = cx.number(interp, ty, at, "minimum_os_version.major")?;
     let minor = cx.number(interp, ty, at, "minimum_os_version.minor")?;
@@ -278,12 +320,9 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
     } else {
         format!("{major}.{minor}")
     };
-    let slot = temporary_string(interp, version.as_bytes())?;
-    cx.invoke(
-        interp,
-        MetaOp::SetText,
-        &[ws as u64, Text::MinimumOsVersion as u64, slot],
-    )?;
+    cx.registry()
+        .set_text(ws, Text::MinimumOsVersion, &version)
+        .map_err(Trap::new)?;
     for (list, name) in [
         (List::ImportPath, "import_path"),
         (
@@ -291,19 +330,29 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
             "additional_linker_arguments",
         ),
     ] {
-        cx.invoke(interp, MetaOp::ClearList, &[ws as u64, list as u64])?;
+        cx.registry().clear_list(ws, list).map_err(Trap::new)?;
         for value in read_strings(interp, cx.field(ty, at, name)?.0)? {
             let value = if list == List::ImportPath {
                 cx.location_path(interp, 2, value)?
             } else {
                 value
             };
-            let slot = temporary_string(interp, value.as_bytes())?;
-            cx.invoke(interp, MetaOp::AppendList, &[ws as u64, list as u64, slot])?;
+            append(cx, interp, ws, list, value)?;
         }
     }
     snapshot(cx, interp, ws, at, ty, true)?;
     Ok(())
+}
+
+fn append(cx: &Call, interp: &Interp, ws: i64, list: List, value: String) -> Result<(), Trap> {
+    let value = if list == List::ImportPath {
+        engine::import_folder(interp, value)
+    } else {
+        value
+    };
+    cx.registry()
+        .append_list(ws, list, &value)
+        .map_err(Trap::new)
 }
 
 pub(super) fn read_strings(interp: &Interp, at: u64) -> Result<Vec<String>, Trap> {
@@ -329,7 +378,7 @@ fn snapshot(
         strings: &mut Vec<u64>,
         arrays: &mut Vec<u64>,
     ) -> Result<(), Trap> {
-        match &cx.schema().get(ty).kind {
+        match &cx.schema().get(ty)?.kind {
             Kind::String => strings.push(base),
             Kind::Record(fields) => {
                 for field in fields {
@@ -345,7 +394,7 @@ fn snapshot(
                     offsets(
                         cx,
                         *element,
-                        base + i * cx.schema().get(*element).size,
+                        base + i * cx.schema().get(*element)?.size,
                         strings,
                         arrays,
                     )?;
@@ -355,7 +404,7 @@ fn snapshot(
                 element,
                 count: None,
                 resizable: false,
-            } if matches!(cx.schema().get(*element).kind, Kind::String) => arrays.push(base),
+            } if matches!(cx.schema().get(*element)?.kind, Kind::String) => arrays.push(base),
             Kind::Array {
                 count: None, ..
             } => return Err(Trap::new("unsupported build option view schema")),
@@ -363,31 +412,17 @@ fn snapshot(
         }
         Ok(())
     }
-    fn list(interp: &mut Interp, values: &[u64]) -> Result<u64, Trap> {
-        let bytes: Vec<u8> = values
-            .iter()
-            .flat_map(|value| value.to_le_bytes())
-            .collect();
-        let data = interp.register_data_global(&bytes, 8, false, 1)?;
-        let slot = interp.register_data_global(&[0; 16], 8, false, 1)?;
-        super::abi::put_view(interp, slot, values.len() as u64, data)?;
-        Ok(slot)
-    }
     let (mut strings, mut arrays) = (Vec::new(), Vec::new());
     offsets(cx, ty, 0, &mut strings, &mut arrays)?;
-    let strings = list(interp, &strings)?;
-    let arrays = list(interp, &arrays)?;
-    Ok(cx.invoke(
-        interp,
-        MetaOp::OptionsSnapshot,
-        &[
-            ws as u64,
-            at,
-            cx.schema().get(ty).size,
-            strings,
-            arrays,
-            u64::from(save),
-        ],
-    )?[0]
-        != 0)
+    let size = cx.schema().get(ty)?.size as usize;
+    if save {
+        let snapshot = Snapshot::capture(interp, at, size, &strings, &arrays)?;
+        cx.registry().save_options(ws, snapshot)?;
+        return Ok(true);
+    }
+    let Some(snapshot) = cx.registry().options_snapshot(ws)? else {
+        return Ok(false);
+    };
+    snapshot.restore(interp, at, size)?;
+    Ok(true)
 }

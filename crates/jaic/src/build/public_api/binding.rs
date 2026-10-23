@@ -1,12 +1,22 @@
 //! Bind an operation to the actual declaration and its aggregate layouts.
-use super::{Binding, Field, Kind, Layout, Operation, Schema};
+use super::{Binding, Field, Kind, Layout, Operation, Schema, abi::Need, options};
 use crate::{
+    intern::Sym,
     ir,
-    sema::{Compiler, ProcId, Result, Value, err, scope::Resolved},
+    sema::{Compiler, ModuleId, ProcId, Result, Value, err, scope::Resolved},
     source::Span,
     types::{ArrayKind, TypeId, TypeKind},
 };
 use std::rc::Rc;
+
+/// A schema shared by every declaration that reads the same modules' records. `entities`
+/// counts the declarations the modules held when it was built, so a module that grew since
+/// gets a fresh one.
+pub(crate) struct Shared {
+    modules: Option<Vec<ModuleId>>,
+    entities: usize,
+    schema: Rc<Schema>,
+}
 
 pub(crate) fn bind(
     compiler: &mut Compiler,
@@ -26,14 +36,16 @@ pub(crate) fn bind(
         .iter()
         .map(|&ty| (ty, compiler.is_memory_type(ty)))
         .collect();
-    let mut roots: Vec<_> = parameters
-        .iter()
-        .chain(signature.returns.iter())
-        .copied()
-        .collect();
-    let mut modules = Vec::new();
-    for &ty in &roots {
-        let ty = compiler.ty.types.pointee(ty).unwrap_or(ty);
+    let mut owners = Vec::new();
+    for &ty in parameters.iter().chain(&signature.returns) {
+        let mut ty = ty;
+        while let TypeKind::Pointer(inner)
+        | TypeKind::Array {
+            elem: inner, ..
+        } = compiler.ty.types.kind(ty)
+        {
+            ty = *inner;
+        }
         if let Some(record) = compiler
             .ty
             .types
@@ -41,15 +53,100 @@ pub(crate) fn bind(
         {
             let scope = compiler.ty.struct_asts[&record].scope;
             let module = compiler.scope(scope).module;
-            if !modules.contains(&module) {
-                modules.push(module);
+            if !owners.contains(&module) {
+                owners.push(module);
             }
         }
     }
-    if operation.records() {
+    let options = match operation {
+        Operation::GetOptions => Some(signature.returns[0]),
+        Operation::SetOptionsDuringCompile => {
+            Some(owned(compiler, &owners, "Build_Options", span)?)
+        }
+        _ => None,
+    };
+    let modules = operation.records().then(|| {
+        owners.sort_unstable();
+        owners.extend(
+            compiler
+                .ns
+                .preload
+                .filter(|prelude| !owners.contains(prelude)),
+        );
+        owners
+    });
+    let mut schema = shared(compiler, modules.as_deref(), span)?;
+    let missing: Vec<_> = parameters
+        .iter()
+        .chain(&signature.returns)
+        .chain(&options)
+        .copied()
+        .filter(|ty| !schema.types.contains_key(ty))
+        .collect();
+    if !missing.is_empty() {
+        let extended = Rc::make_mut(&mut schema);
+        for ty in missing {
+            collect(compiler, extended, ty, modules.is_some(), span)?;
+        }
+        let entry = compiler
+            .ct
+            .interp
+            .public_api_state
+            .schemas
+            .iter_mut()
+            .find(|entry| entry.modules == modules)
+            .unwrap();
+        entry.schema = schema.clone();
+    }
+    require(
+        &schema,
+        operation,
+        &parameters,
+        &signature.returns,
+        options,
+        span,
+    )?;
+    let options = options
+        .map(|ty| defaults(compiler, ty, span).map(|global| (ty, global)))
+        .transpose()?;
+    Ok(Binding {
+        operation,
+        parameters,
+        returns,
+        context: signature.has_context,
+        schema,
+        options,
+    })
+}
+
+/// The schema for declarations reading `modules`' records, or for those that read none.
+fn shared(compiler: &mut Compiler, modules: Option<&[ModuleId]>, span: Span) -> Result<Rc<Schema>> {
+    let entities = modules.map_or(0, |modules| {
+        modules
+            .iter()
+            .map(|module| {
+                let scope = compiler.ns.modules[module.0 as usize].scope;
+                compiler
+                    .scope(scope)
+                    .names
+                    .values()
+                    .map(Vec::len)
+                    .sum::<usize>()
+            })
+            .sum()
+    });
+    let schemas = &compiler.ct.interp.public_api_state.schemas;
+    if let Some(entry) = schemas
+        .iter()
+        .find(|entry| entry.modules.as_deref() == modules && entry.entities == entities)
+    {
+        return Ok(entry.schema.clone());
+    }
+    let mut schema = Schema::default();
+    if let Some(modules) = modules {
         // Primitive descriptors preserve identity across workspace record graphs even
         // when no public record happens to contain a field of that primitive type.
-        roots.extend([
+        let mut roots = vec![
             TypeId::VOID,
             TypeId::BOOL,
             TypeId::S8,
@@ -66,74 +163,93 @@ pub(crate) fn bind(
             TypeId::TYPE,
             TypeId::ANY,
             TypeId::CODE,
-        ]);
-        if let Some(prelude) = compiler.ns.preload {
-            modules.push(prelude);
-        }
-        for module in modules.clone() {
+        ];
+        for &module in modules {
             let scope = compiler.ns.modules[module.0 as usize].scope;
-            let entities: Vec<_> = compiler
+            let names: Vec<_> = compiler
                 .scope(scope)
                 .names
-                .values()
-                .flatten()
-                .copied()
+                .iter()
+                .map(|(name, entities)| (*name, entities.clone()))
                 .collect();
-            for entity in entities {
-                if let Ok(Resolved::Const {
-                    value: Value::Type(ty),
-                    ..
-                }) = compiler.resolve_entity(entity)
-                {
-                    roots.push(ty);
+            for (name, entities) in names {
+                for entity in entities {
+                    let Ok(Resolved::Const {
+                        value: Value::Type(ty),
+                        ..
+                    }) = compiler.resolve_entity(entity)
+                    else {
+                        continue;
+                    };
+                    match schema.names.insert(name.to_string(), ty) {
+                        Some(other) if other != ty => return ambiguous(span, name.as_str()),
+                        _ => roots.push(ty),
+                    }
                 }
             }
         }
+        for ty in roots {
+            collect(compiler, &mut schema, ty, true, span)?;
+        }
     }
-    if operation == Operation::SetOptionsDuringCompile {
-        for module in modules {
-            if let Ok(ty) = compiler.module_type(module, "Build_Options", span) {
-                roots.push(ty);
-                break;
+    let schema = Rc::new(schema);
+    let schemas = &mut compiler.ct.interp.public_api_state.schemas;
+    schemas.retain(|entry| entry.modules.as_deref() != modules);
+    schemas.push(Shared {
+        modules: modules.map(<[_]>::to_vec),
+        entities,
+        schema: schema.clone(),
+    });
+    Ok(schema)
+}
+
+/// The type `name` declares in the modules that own the declaration's records.
+fn owned(compiler: &mut Compiler, owners: &[ModuleId], name: &str, span: Span) -> Result<TypeId> {
+    let mut found = None;
+    for &module in owners {
+        for entity in compiler.module_declarations(module, Sym::intern(name))? {
+            if let Resolved::Const {
+                value: Value::Type(ty),
+                ..
+            } = compiler.resolve_entity(entity)?
+            {
+                if found.is_some_and(|other| other != ty) {
+                    return ambiguous(span, name);
+                }
+                found = Some(ty);
             }
         }
     }
-    let mut schema = Schema::default();
-    for ty in roots {
-        collect(compiler, &mut schema, ty, operation.records(), span)?;
-    }
-    if matches!(
-        operation,
-        Operation::GetOptions | Operation::SetOptionsDuringCompile
-    ) && let Some((&ty, _)) = schema
-        .types
-        .iter()
-        .find(|(_, layout)| layout.name == "Build_Options")
-    {
-        let image = compiler.default_initializer(ty, span)?;
-        let layout = schema.types.get_mut(&ty).unwrap();
-        let (init, relocs) = image.map_or_else(
-            || (Vec::new(), Vec::new()),
-            |image| (image.bytes.clone(), image.relocs.clone()),
-        );
-        let global = compiler.out.program.add_global(ir::Global {
-            name: "compiler.options.defaults".into(),
-            size: layout.size,
-            align: layout.align,
-            init,
-            relocs,
-            read_only: true,
-            export: None,
-        });
-        layout.default = Some(global);
-    }
-    Ok(Binding {
-        operation,
-        parameters,
-        returns,
-        context: signature.has_context,
-        schema: Rc::new(schema),
-    })
+    found.map_or_else(
+        || err(span, format!("compiler operation needs a `{name}` record")),
+        Ok,
+    )
+}
+
+fn ambiguous<T>(span: Span, name: &str) -> Result<T> {
+    err(
+        span,
+        format!("compiler operation finds more than one `{name}` record"),
+    )
+}
+
+/// A read-only copy of `ty`'s default value, where options start before a workspace's are read.
+fn defaults(compiler: &mut Compiler, ty: TypeId, span: Span) -> Result<ir::GlobalId> {
+    let (size, align) = (compiler.size_of(ty, span)?, compiler.align_of(ty, span)?);
+    let image = compiler.default_initializer(ty, span)?;
+    let (init, relocs) = image.map_or_else(
+        || (Vec::new(), Vec::new()),
+        |image| (image.bytes.clone(), image.relocs.clone()),
+    );
+    Ok(compiler.out.program.add_global(ir::Global {
+        name: "compiler.options.defaults".into(),
+        size,
+        align,
+        init,
+        relocs,
+        read_only: true,
+        export: None,
+    }))
 }
 
 fn collect(
@@ -171,7 +287,6 @@ fn collect(
             name,
             kind: Kind::Scalar,
             descriptor: None,
-            default: None,
         },
     );
     if let TypeKind::Enum(id) = kind {
@@ -230,28 +345,43 @@ fn collect(
     Ok(())
 }
 
-/// Validate the calling convention before a host handler can inspect its slots.
-/// Aggregate fields are resolved separately; their offsets are never part of this signature.
-fn validate(
-    compiler: &Compiler,
-    operation: Operation,
-    params: &[TypeId],
-    returns: &[TypeId],
-    span: Span,
-) -> Result<()> {
-    #[derive(Clone, Copy)]
-    enum Shape {
-        Number,
-        Boolean,
-        Text,
-        Code,
-        Type,
-        Pointer,
-        Record,
-        Bytes,
-        Texts,
-        Pointers,
-    }
+/// What one parameter or result slot of an operation must be.
+#[derive(Clone, Copy)]
+enum Slot {
+    /// An integer or enum.
+    Number,
+    Boolean,
+    Text,
+    Code,
+    Type,
+    /// Any pointer.
+    Address,
+    /// A pointer to a record with these fields.
+    To(&'static [(&'static str, Need)]),
+    /// A record with these fields.
+    Record(&'static [(&'static str, Need)]),
+    /// A build options record (`options::fields`).
+    Options,
+    /// The record `set_build_options_dc` reads (`options::during_compile`).
+    DuringCompile,
+    /// `[] u8`.
+    Bytes,
+    /// `[] string`.
+    Texts,
+    /// A view of pointers to records.
+    Records,
+}
+
+const LOCATION: &[(&str, Need)] = &[
+    ("fully_pathed_filename", Need::Text),
+    ("line_number", Need::Scalar),
+    ("character_number", Need::Scalar),
+];
+
+const FILE: &[(&str, Need)] = &[("fully_pathed_filename", Need::Text)];
+
+/// The slots each operation reads and writes.
+fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static [Slot]) {
     use Operation::{
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
         BasePath, BeginIntercept, CommandLine, CreateWorkspace, CurrentWorkspace,
@@ -260,86 +390,118 @@ fn validate(
         RemapImport, Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile,
         SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
     };
-    use Shape::{Boolean, Bytes, Code, Number, Pointer, Pointers, Record, Text, Texts, Type};
-    let (inputs, outputs): (&[Shape], &[Shape]) = match operation {
+    use Slot::{
+        Address, Boolean, Bytes, Code, DuringCompile, Number, Options, Record, Records, Text,
+        Texts, To, Type,
+    };
+    match operation {
         CreateWorkspace => (&[Text], &[Number]),
         DestroyWorkspace | EndIntercept | CustomLinkComplete => (&[Number], &[]),
         CurrentWorkspace => (&[], &[Number]),
         Name => (&[Number], &[Text]),
-        GetOptions => (&[Number], &[Record]),
-        SetOptions => (&[Record, Number, Record], &[]),
-        SetOptionsDuringCompile => (&[Record, Number], &[]),
-        AddFile => (&[Text, Number, Record], &[]),
-        AddString => (&[Text, Number, Code, Record], &[]),
-        AddStringToModule => (&[Text, Number, Pointer, Record], &[]),
-        Report if params.len() == 3 => (&[Text, Record, Number], &[]),
+        GetOptions => (&[Number], &[Options]),
+        SetOptions => (&[Options, Number, Record(FILE)], &[]),
+        SetOptionsDuringCompile => (&[DuringCompile, Number], &[]),
+        AddFile => (&[Text, Number, Record(FILE)], &[]),
+        AddString => (&[Text, Number, Code, Record(&[])], &[]),
+        AddStringToModule => (&[Text, Number, To(&[]), Record(&[])], &[]),
+        Report if parameters == 3 => (&[Text, Record(LOCATION), Number], &[]),
         Report => (&[Text, Number, Number, Text, Number], &[]),
-        Version => (&[Pointer], &[Text]),
+        Version => (
+            &[To(&[
+                ("major", Need::Scalar),
+                ("minor", Need::Scalar),
+                ("micro", Need::Scalar),
+            ])],
+            &[Text],
+        ),
         CommandLine => (&[], &[Texts]),
         BasePath => (&[], &[Text]),
         AddLibraryDirectory => (&[Text], &[]),
         SetTypeInfoFlags => (&[Type, Number], &[]),
-        StructLocation => (&[Number, Pointer], &[Record]),
+        StructLocation => (&[Number, Address], &[Record(LOCATION)]),
         RemapImport => (&[Number, Text, Text, Text], &[]),
-        ProvideImport => (&[Number, Pointer, Number, Text], &[]),
-        GetNodes => (&[Code], &[Pointer, Pointers]),
-        GetCode => (&[Pointer, Code], &[Code]),
+        ProvideImport => (&[Number, To(&[]), Number, Text], &[]),
+        GetNodes => (&[Code], &[To(&[]), Records]),
+        GetCode => (&[To(&[]), Code], &[Code]),
         RootType => (&[Code], &[Number, Type]),
-        GetType => (&[Pointer], &[Type]),
-        TypeTable => (&[Number], &[Pointers]),
-        MakeLive | ModifyProcedure => (&[Number, Pointer], &[]),
+        GetType => (&[Address], &[Type]),
+        TypeTable => (&[Number], &[Records]),
+        MakeLive | ModifyProcedure => (&[Number, To(&[])], &[]),
         BeginIntercept => (&[Number, Number], &[]),
-        WaitForMessage => (&[], &[Pointer]),
+        WaitForMessage => (
+            &[],
+            &[To(&[("kind", Need::Scalar), ("workspace", Need::Scalar)])],
+        ),
         SetWorkspaceStatus => (&[Number, Number], &[]),
-        AddDataSegment => (&[Text, Number, Number, Number], &[Pointer, Boolean]),
-        AddGlobalData => (&[Bytes, Number, Pointer, Number], &[Bytes]),
-        RuntimeInfo => (&[Number], &[Record]),
-        MemoryBreakpoint | DeveloperDebug => (&[Pointer], &[]),
-    };
-    fn accepts(compiler: &Compiler, ty: TypeId, shape: Shape) -> bool {
-        let kind = compiler.ty.types.kind(compiler.ty.types.repr_struct(ty));
-        match (shape, kind) {
-            (
-                Number,
-                TypeKind::Int {
-                    ..
-                }
-                | TypeKind::Enum(_),
-            )
-            | (Boolean, TypeKind::Bool)
-            | (Text, TypeKind::String)
-            | (Code, TypeKind::Code)
-            | (Type, TypeKind::Type)
-            | (Pointer, TypeKind::Pointer(_))
-            | (Record, TypeKind::Struct(_)) => true,
-            (
-                Bytes | Texts | Pointers,
-                TypeKind::Array {
-                    elem,
-                    kind: ArrayKind::View,
-                },
-            ) => match shape {
-                Bytes => matches!(
-                    compiler.ty.types.kind(*elem),
-                    TypeKind::Int {
-                        bits: 8,
-                        signed: false
-                    }
-                ),
-                Texts => matches!(compiler.ty.types.kind(*elem), TypeKind::String),
-                Pointers => matches!(compiler.ty.types.kind(*elem), TypeKind::Pointer(_)),
-                _ => false,
-            },
-            _ => false,
-        }
+        AddDataSegment => (&[Text, Number, Number, Number], &[Address, Boolean]),
+        AddGlobalData => (&[Bytes, Number, Address, Number], &[Bytes]),
+        RuntimeInfo => (
+            &[Number],
+            &[Record(&[
+                ("type_table", Need::View),
+                ("global_data_info", Need::Scalar),
+            ])],
+        ),
+        MemoryBreakpoint | DeveloperDebug => (&[Address], &[]),
     }
+}
+
+/// Check the kinds of the declaration's slots before anything reads them; their records'
+/// fields are checked once the schema is bound (`require`).
+fn validate(
+    compiler: &Compiler,
+    operation: Operation,
+    params: &[TypeId],
+    returns: &[TypeId],
+    span: Span,
+) -> Result<()> {
+    let types = &compiler.ty.types;
+    let kind = |ty: TypeId| types.kind(types.repr_struct(ty));
+    let record = |ty: TypeId| matches!(kind(ty), TypeKind::Struct(_));
+    let accepts = |ty: TypeId, slot: Slot| match (slot, kind(ty)) {
+        (
+            Slot::Number,
+            TypeKind::Int {
+                ..
+            }
+            | TypeKind::Enum(_),
+        )
+        | (Slot::Boolean, TypeKind::Bool)
+        | (Slot::Text, TypeKind::String)
+        | (Slot::Code, TypeKind::Code)
+        | (Slot::Type, TypeKind::Type)
+        | (Slot::Address, TypeKind::Pointer(_))
+        | (Slot::Record(_) | Slot::Options | Slot::DuringCompile, TypeKind::Struct(_)) => true,
+        (Slot::To(_), TypeKind::Pointer(inner)) => record(*inner),
+        (
+            Slot::Bytes | Slot::Texts | Slot::Records,
+            TypeKind::Array {
+                elem,
+                kind: ArrayKind::View,
+            },
+        ) => match (slot, kind(*elem)) {
+            (
+                Slot::Bytes,
+                TypeKind::Int {
+                    bits: 8,
+                    signed: false,
+                },
+            )
+            | (Slot::Texts, TypeKind::String) => true,
+            (Slot::Records, TypeKind::Pointer(inner)) => record(*inner),
+            _ => false,
+        },
+        _ => false,
+    };
+    let (inputs, outputs) = slots(operation, params.len());
     if params.len() != inputs.len()
         || returns.len() != outputs.len()
         || params
             .iter()
             .zip(inputs)
             .chain(returns.iter().zip(outputs))
-            .any(|(&ty, &shape)| !accepts(compiler, ty, shape))
+            .any(|(&ty, &slot)| !accepts(ty, slot))
     {
         return err(
             span,
@@ -350,4 +512,49 @@ fn validate(
         );
     }
     Ok(())
+}
+
+/// Check that the records the handler reads and writes have the fields it uses.
+fn require(
+    schema: &Schema,
+    operation: Operation,
+    params: &[TypeId],
+    returns: &[TypeId],
+    options: Option<TypeId>,
+    span: Span,
+) -> Result<()> {
+    let (inputs, outputs) = slots(operation, params.len());
+    let check = |ty: TypeId, fields: &[(&str, Need)]| {
+        fields
+            .iter()
+            .try_for_each(|&(path, need)| schema.require(ty, path, need))
+    };
+    let checked = params
+        .iter()
+        .zip(inputs)
+        .chain(returns.iter().zip(outputs))
+        .try_for_each(|(&ty, &slot)| match slot {
+            Slot::Record(fields) => check(ty, fields),
+            Slot::To(fields) => check(schema.pointed(ty)?, fields),
+            Slot::Options => check(ty, &options::fields(operation)),
+            Slot::DuringCompile => check(ty, &options::during_compile()),
+            _ => Ok(()),
+        })
+        .and_then(|()| match (operation, options) {
+            // The workspace's options, which the argument updates.
+            (Operation::SetOptionsDuringCompile, Some(ty)) => {
+                check(ty, &options::fields(operation))
+            }
+            _ => Ok(()),
+        });
+    checked.or_else(|trap| {
+        err(
+            span,
+            format!(
+                "incompatible records for compiler operation {}: {}",
+                operation.name(),
+                trap.message
+            ),
+        )
+    })
 }

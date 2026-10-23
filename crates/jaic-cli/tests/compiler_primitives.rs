@@ -207,3 +207,93 @@ main :: () {}
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("unsupported compiler operation"));
 }
+
+#[test]
+fn build_option_defaults_come_from_the_declared_return_record() {
+    let (_, source) = fixture(
+        "renamed-options",
+        r#"
+#import "Basic";
+C :: #import "Compiler";
+My_Options :: struct {
+    using base: C.Build_Options;
+    sentinel: s64 = 41;
+}
+get_options :: (w: Workspace = -1) -> My_Options #compiler "get_build_options";
+#run,stallable {
+    workspace := C.compiler_create_workspace("renamed options");
+    options := get_options(workspace);
+    expected := C.get_build_options(workspace);
+    assert(options.sentinel == 41);
+    assert(options.output_type == expected.output_type);
+    assert(options.output_executable_name == expected.output_executable_name);
+    C.compiler_destroy_workspace(workspace);
+}
+main :: () {}
+"#,
+    );
+    success(
+        Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(source)
+            .arg("-interp"),
+    );
+}
+
+#[test]
+fn records_with_one_name_in_two_modules_are_rejected_when_bound() {
+    let (_, source) = fixture(
+        "duplicate-record",
+        r#"
+C :: #import "Compiler";
+Code_Node :: struct { kind: s64; }
+get_nodes :: (code: Code) -> *C.Code_Node, [] *Code_Node #compiler "compiler_get_nodes";
+#run { value := get_nodes; }
+main :: () {}
+"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .arg(source)
+        .arg("-interp")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let diagnostic = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        diagnostic.contains("more than one `Code_Node`"),
+        "{diagnostic}"
+    );
+}
+
+#[test]
+fn records_missing_what_an_operation_uses_are_rejected_when_bound() {
+    for (index, (fields, expected)) in [
+        ("major: s64; minor: s64;", "has no field `micro`"),
+        (
+            "major: s64; minor: s64; micro: string;",
+            "field `micro` of Version must be a number",
+        ),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let (_, source) = fixture(
+            &format!("missing-field-{index}"),
+            &format!(
+                "Version :: struct {{ {fields} }}\nversion :: (result: *Version) -> string #compiler \"compiler_get_version_info\";\n#run {{ value := version; }}\nmain :: () {{}}"
+            ),
+        );
+        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(source)
+            .arg("-interp")
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let diagnostic = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            diagnostic
+                .contains("incompatible records for compiler operation compiler_get_version_info")
+                && diagnostic.contains(expected),
+            "{diagnostic}"
+        );
+    }
+}
