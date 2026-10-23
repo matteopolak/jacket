@@ -4,6 +4,7 @@
 
 ### New
 
+- `Objective_C/AppKit` adds `NSWindow.close`, `NSCursor`, `NSSavePanel`, `NSOpenPanel` and `NSPasteboardTypeFileURL`.
 - The `Codex` module takes the `USAGE_MODE` parameter, `#import "Codex"(USAGE_MODE = .READ)`.
 - `jailint` rule levels can be set per path with `[[lint.overrides]]` in `jacket.toml`.
 - `jailint` has an opt-in `cognitive_complexity` lint for procedures with too much nested branching, with the limit set by `[lint] max_complexity`.
@@ -58,6 +59,11 @@
 - `jailint --fix` keeps a trailing comment when it removes an unused variable or import.
 - `jailint`'s `manual_assign_op` no longer turns `a = f() + a` into `a += f()`, which reads `a` before the call instead of after.
 - `jailint`'s `needless_bool` no longer rewrites `!(a == b)` to `a != b` for a type that only defines `operator ==`.
+- `get_hash` gives `-0.0` and `0.0` the same hash, so either finds the other in a `Table`.
+- `Regex` searches given a negative start find nothing, instead of reading before the text.
+- `Color_Interpolation` holds the end colors outside the key range instead of extrapolating to NaN or out-of-range values.
+- Reverse `utf8_iter` no longer skips stray continuation bytes; it gives the same elements as a forward pass, last first.
+- `Subtitles.serialize` writes an event without a parameter or times so it loads back with the same time.
 - `llvm_options.function_sections` in `Build_Options` is accepted: on Linux targets every function gets its own `.text.<name>` section.
 - A module parameter of an `enum_flags` type takes a combination such as `#import "Mod"(MODES = .READ | .WRITE)`.
 - Indexing a constant or a returned struct through an `operator *[]` that takes a pointer, as `Enumerated_Array` does, is accepted.
