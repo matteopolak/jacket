@@ -1,4 +1,5 @@
 //! The conversion cost of an argument against a parameter.
+use super::poly_hints::CANNOT_INFER;
 use super::{CallArg, inferred_flags, is_deferred};
 use crate::ast::ExprKind as E;
 use crate::sema::convert;
@@ -218,16 +219,8 @@ impl Compiler {
             {
                 match self.ty.types.kind(param) {
                     TypeKind::Proc(pt) if pt.params.len() == header.params.len() => {}
-                    TypeKind::Proc(pt) => {
-                        return err(
-                            arg.span,
-                            format!(
-                                "lambda takes {} parameters, but {} expects {}",
-                                header.params.len(),
-                                self.ty.types.name(param),
-                                pt.params.len()
-                            ),
-                        );
+                    TypeKind::Proc(_) => {
+                        return Err(self.lambda_arity_error(header.params.len(), param, arg.span));
                     }
                     _ => {
                         return err(
@@ -303,10 +296,7 @@ impl Compiler {
             if !fits {
                 return err(
                     arg.span,
-                    format!(
-                        "argument cannot be inferred as parameter type {}",
-                        self.ty.types.name(param)
-                    ),
+                    format!("{CANNOT_INFER} {}", self.ty.types.name(param)),
                 );
             }
             return Ok(convert::LITERAL);
@@ -435,7 +425,7 @@ impl Compiler {
             return Ok(convert::LITERAL);
         }
         self.implicit_cost(from, untyped, param).ok_or_else(|| {
-            let mut d = Diagnostic::error(
+            let d = Diagnostic::error(
                 arg.span,
                 format!(
                     "argument of type `{}` does not match parameter type `{}`",
@@ -443,10 +433,8 @@ impl Compiler {
                     self.ty.types.name(param)
                 ),
             );
-            if let Some(help) = self.ty.conversion_help(from, param) {
-                d = d.with_help(help);
-            }
-            Box::new(d)
+            let at = arg.expr.as_ref().map_or(arg.span, |e| e.span);
+            Box::new(self.with_conversion_hint(d, from, param, at))
         })
     }
 }

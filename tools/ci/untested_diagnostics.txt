@@ -96,7 +96,6 @@ an interface restriction must name a struct contract
 an isolated #run,host procedure must take no arguments
 argument `{}` conflicts with the configured runtime instance
 argument `{}` is not a parameter of this module
-argument cannot be inferred as parameter type {}
 argument for `${}` must be a compile-time constant
 argument {} supplied more than once
 array type {} is too large (the limit is {} bytes)
@@ -106,8 +105,6 @@ bootstrap __reg must be a type
 builtin needs an argument
 builtin procedure is not a value
 cannot bake an unnamed parameter
-cannot call type {}
-cannot cast {} to {}
 cannot convert {} to {}
 cannot infer `.{}` for type {}
 cannot use `using` on {}
@@ -146,8 +143,6 @@ internal: signature/parameter mismatch
 invalid operand sizes in `{}`
 invalid unicode escape
 invalid using target
-lambda has the wrong number of parameters
-lambda takes {} parameters, but {} expects {}
 library directive needs a name
 library name must be a string literal
 macro `{}` cannot be used as a procedure value
@@ -158,7 +153,6 @@ missing value
 multiple placeholder definitions must form a procedure overload set
 named return values need a procedure
 no #asm instruction form with a {}-bit operand
-no `{}` is visible for iterating over {}
 no field named `{}` in this struct
 no main module
 no main module to add sources to
@@ -183,6 +177,7 @@ retained runtime configuration dependency has no target image
 return value has no name to assign
 runtime defines multiple private extensions `{}`
 signature of `{}` depends on itself
+signedness mismatch: the constant {} does not fit in `{}`
 strings can only be compared with == and !=
 struct `{}` contains itself (use a pointer)
 target TEMPORARY_STORAGE_SIZE was bound to {}, but the final workspace temporary_storage_size is {}
@@ -194,9 +189,6 @@ the scale of a memory operand must be a constant
 the size after `?` must be a type or a number of bits
 this expression has no value, so it cannot be a constant's value
 this field target cannot be assigned
-too many return values
-too many return values (procedure returns {})
-too many values for {}
 two procedures with this name have identical parameter types
 type {} has no constant member `{}`
 types can only be compared with == and !=
@@ -229,4 +221,5 @@ xgetbv requires an x86-64 target
 {} outputs must be 32- or 64-bit integer registers
 {} requires a 16-, 32- or 64-bit integer register destination
 {} requires no arguments and one 64-bit integer result
+{} {}
 {}: {}
