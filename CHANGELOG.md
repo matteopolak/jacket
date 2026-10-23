@@ -45,6 +45,13 @@
 - An enum value with no name prints as `(enum out of range: N)`, not with the enum's own name.
 - `GetRect` and `GetRect_LeftHanded` take `Type_Indicator` as a program parameter, `#import "GetRect"()(Type_Indicator = T)`, shared by every import in the program.
 - The `macOS` module declares `OSStatus` and `OSType`.
+- `cast(float).5` parses the `.5` as the operand.
+- `#overlay(a) b: s64;` works as the single statement of an `#if ... then` in a struct.
+- `(#import "Basic").print(...)` works: `#import` can be used inside an expression.
+- `#code a.b."c"` accepts a string literal as a member name.
+- `#code` ends at a trailing comma, so `.[ #code 2 + 4, ]` parses, and `#code return 5` ends at the call's `)`.
+- `using Other;` inside an enum body makes the other enum's names reachable through it, keeping their values, without making them members or shifting the numbering.
+- A `return` in code passed to a macro now returns from the function that wrote the code, not from the macro.
 - Debug builds check integer casts that change sign, such as `cast(u64)` of a negative number, not only narrowing ones.
 - Opening a module file on its own (such as `Extensions/SIMD/module.jai`) no longer reports `#module_parameters` as misplaced.
 - `BuildCpp` on Windows accepts `/bigobj` objects and finds Visual Studio's `clang-cl` for the host when targeting another CPU.
@@ -61,6 +68,15 @@
 - Unsupported target options set by a build program are reported as errors.
 - A `jacket.toml` key written outside its section, such as `import_path` or `build_files`, now says where it belongs.
 - The build status line no longer shares a line with output from compile-time code that runs a shell or other native code.
+- `#type` aliases can use type variables, as in `#type (value: *$T, body: Code)`.
+- `#bake_arguments` keeps `$T` of a baked parameter, including a procedure passed for a parameter that names `T`.
+- `#if` accepts float and `Code` constants, including an omitted `$children := #code,null`.
+- `for a..b` accepts ends of different integer types.
+- `a, b += 3, 4` works on lists of targets.
+- Parameters written as a bare polymorphic struct, such as `(a: Table, b: Table)`, each take their own instance.
+- `x, y = xx a, xx b` converts each value to its own target's type.
+- `a, b:, _ = f()` discards the value of `_`.
+- A `#modify` block can assign a `$x := value` parameter.
 
 ## [0.25.0] - 2026-10-21
 
