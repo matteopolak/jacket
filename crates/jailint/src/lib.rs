@@ -89,7 +89,7 @@ pub fn lint_files(
         };
         let wanted: Vec<&RuleInfo> = RULES
             .iter()
-            .filter(|r| config.level(r.name, r.default) != Level::Allow)
+            .filter(|r| config.level(r) != Level::Allow)
             .collect();
         if wanted.is_empty() {
             continue;
@@ -110,17 +110,21 @@ pub fn lint_files(
         );
         cx.complete = complete;
         cx.max_nesting = config.max_nesting();
+        cx.magic_numbers = config.magic_numbers();
+        cx.max_complexity = config
+            .max_complexity
+            .unwrap_or(config::DEFAULT_MAX_COMPLEXITY);
         cx.doc_links = doc_links;
         for rule in wanted {
             let mut found = Vec::new();
             (rule.check)(&cx, &mut found);
             for f in found {
-                if suppressions.allows(rule.name, f.start) {
+                if suppressions.allows_rule(rule, f.start) {
                     continue;
                 }
                 out.push(Lint {
                     rule: rule.name,
-                    level: config.level(rule.name, rule.default),
+                    level: config.level(rule),
                     path: path.clone(),
                     start: f.start,
                     end: f.end,

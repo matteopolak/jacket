@@ -23,10 +23,20 @@ fn repo() -> PathBuf {
 
 /// Lint `file` with `levels` on top of every rule allowed.
 fn lint(file: &Path, levels: &[(&str, Level)]) -> (Vec<Lint>, String) {
-    let mut config = Config {
-        root: repo(),
-        ..Config::default()
-    };
+    lint_with(
+        file,
+        levels,
+        Config {
+            // The cases live in `tests/lint`, which `magic_number` skips by default.
+            magic_number_in_tests: Some(true),
+            ..Config::default()
+        },
+    )
+}
+
+/// [`lint`] with other settings in `config`.
+fn lint_with(file: &Path, levels: &[(&str, Level)], mut config: Config) -> (Vec<Lint>, String) {
+    config.root = repo();
     for r in RULES {
         config.levels.insert(r.name.to_string(), Level::Allow);
     }
@@ -67,7 +77,7 @@ fn rendered(lints: &[Lint], text: &str, file: &Path) -> String {
         let default = RULES
             .iter()
             .find(|r| r.name == l.rule)
-            .map_or(Level::Warn, |r| r.default);
+            .map_or(Level::Warn, jailint::RuleInfo::default);
         out.push_str(&render(l, text, &lines, &shown, default, &Style::PLAIN));
         out.push('\n');
     }
@@ -106,8 +116,13 @@ fn every_rule_is_documented() {
         .expect("docs/tools/jailint.md is readable");
     for r in RULES {
         assert!(
-            doc.contains(&format!("\n| `{}` | {} |", r.name, r.default.as_str())),
-            "docs/tools/jailint.md: the rules table needs a row for `{}` with its default",
+            doc.contains(&format!(
+                "\n| `{}` | {} | {} |",
+                r.name,
+                r.category.as_str(),
+                r.default().as_str()
+            )),
+            "docs/tools/jailint.md: the rules table needs a row for `{}` with its category and default",
             r.name
         );
         assert!(
@@ -122,7 +137,7 @@ fn every_rule_is_documented() {
 fn rules_match_their_cases() {
     let dir = repo().join("tests/lint");
     for r in RULES {
-        let level = match r.default {
+        let level = match r.default() {
             Level::Allow => Level::Warn,
             other => other,
         };
@@ -255,4 +270,54 @@ fn runs_in_one_process_share_no_state() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(second.len(), 1, "{second:?}");
     assert!(second[0].message.contains("title"));
+}
+
+#[test]
+fn magic_number_settings() {
+    let file = repo().join("tests/lint/magic_number/bad.jai");
+    let levels = [("magic_number", Level::Warn)];
+    let found = |config: Config| -> Vec<String> {
+        let (lints, text) = lint_with(&file, &levels, config);
+        lints
+            .iter()
+            .map(|l| text[l.start..l.end].to_string())
+            .collect()
+    };
+    // Files in a `tests` folder are skipped unless asked for.
+    assert!(found(Config::default()).is_empty());
+    let all = found(Config {
+        magic_number_in_tests: Some(true),
+        ..Config::default()
+    });
+    assert_eq!(
+        all,
+        ["37", "8640", "45", "1.37", "-13", "3600", "0.3", "47"]
+    );
+    // An allowed number is allowed negated too; whole numbers below the minimum pass.
+    let tuned = found(Config {
+        magic_number_in_tests: Some(true),
+        magic_number_allow: vec![13.0, 1.37, 3600.0],
+        magic_number_min: Some(50.0),
+        ..Config::default()
+    });
+    assert_eq!(tuned, ["8640", "0.3"]);
+}
+
+#[test]
+fn cognitive_complexity_limit_comes_from_the_settings() {
+    let file = repo().join("tests/lint/cognitive_complexity/good.jai");
+    let levels = [("cognitive_complexity", Level::Warn)];
+    let config = |limit| Config {
+        max_complexity: Some(limit),
+        ..Config::default()
+    };
+    let (lints, _) = lint_with(&file, &levels, config(20));
+    assert_eq!(lints.len(), 1, "{lints:?}");
+    assert!(
+        lints[0]
+            .message
+            .contains("complexity of 21, past the limit of 20")
+    );
+    let (lints, _) = lint_with(&file, &levels, config(21));
+    assert!(lints.is_empty(), "{lints:?}");
 }
