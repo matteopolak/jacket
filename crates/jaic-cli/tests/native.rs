@@ -397,6 +397,12 @@ fn compiler_and_abi_regressions_run_natively() {
         "bare-poly-struct-parameters",
         "multiple-assignment-targets",
         "modify-assigns-baked-value",
+        "operator-procedure-of-call",
+        "placeholder-struct-members",
+        "global-procedure-variable",
+        "insert-load-in-body",
+        "anonymous-aggregate-statement",
+        "bake-arguments-context",
     ] {
         // This tests the POSIX process sentinel ABI; Windows has its own SDK regressions.
         if cfg!(windows) && name == "proc-sentinel-constant" {

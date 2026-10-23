@@ -17,6 +17,16 @@ impl Compiler {
         // `#import` in a body is visible to the whole module, also before the statement.
         let file_scope = self.file_scope_of(scope);
         self.hoist_body_imports(file_scope, stmts, false);
+        // So is a `#load`: the code before it can use what the file declares.
+        for stmt in stmts {
+            if let S::Load {
+                path,
+                span,
+            } = &stmt.kind
+            {
+                self.load_from_body(scope, path, *span)?;
+            }
+        }
         // Constants are visible throughout their block, also before their declaration.
         let mut failed = None;
         for stmt in stmts {
@@ -319,6 +329,10 @@ impl Compiler {
         match &stmt.kind {
             S::Decl(decl) => self.check_local_decl(f, scope, decl),
             S::Case(_) => err(span, "`case` outside of a switch"),
+            S::Expr(ast::Expr {
+                kind: E::Struct(lit),
+                span: lit_span,
+            }) => self.declare_anonymous_aggregate(f, scope, lit, *lit_span),
             S::Expr(e) => {
                 self.pr.last_call_must = None;
                 self.check_expr(f, scope, e, None)?;
@@ -443,8 +457,9 @@ impl Compiler {
                 Ok(())
             }
             S::Load {
-                ..
-            } => err(span, "#load is only allowed at file scope"),
+                path,
+                span: load_span,
+            } => self.load_from_body(scope, path, *load_span),
             S::AddContext(_) => err(span, "#add_context is only allowed at file scope"),
             S::ModuleParameters(_) => err(span, "#module_parameters is only allowed at file scope"),
             S::Placeholder(_)

@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.26.0] - 2026-10-23
+## [Unreleased]
 
 ### New
 
@@ -43,7 +43,13 @@
 
 ### Fixed
 
-- A constant `#ifx` of untyped numbers can be assigned to an unsigned type (#35).
+- `*Node.[first, last]` is an array literal of `*Node`.
+- A procedure with a bare polymorphic struct parameter such as `pairs: Table` can still write `Table(string, s64)` in its body.
+- A build program with `do_output = false` that reaches `init_plugins` on a branch that does not run no longer fails for the initialization that was never generated.
+- A struct with a scalar `#as` member compares as that member when no `operator` takes it, so `a.socket == b.socket` works on a wrapped handle.
+- A module's procedures and the same-named procedures of a module it re-exports with `using` form one overload set for its importers.
+- Overloads that take constant parameters of different distinct types, such as `($c: Position)` and `($c: Velocity)`, are told apart by the argument's type.
+- A global initializer can hold the `data` of a global fixed array, as in `view : [] T = .{0, buffer.data}`.
 - The language server and `jailint --fix` no longer run out of memory on a polymorphic procedure that instantiates itself with ever deeper pointer types.
 - An enum value with no name prints as `(enum out of range: N)`, not with the enum's own name.
 - `GetRect` and `GetRect_LeftHanded` take `Type_Indicator` as a program parameter, `#import "GetRect"()(Type_Indicator = T)`, shared by every import in the program.
@@ -80,6 +86,14 @@
 - `x, y = xx a, xx b` converts each value to its own target's type.
 - `a, b:, _ = f()` discards the value of `_`.
 - A `#modify` block can assign a `$x := value` parameter.
+- `operator* :: #procedure_of_call f(...)` can sit next to ordinary `operator*` overloads.
+- A struct can have several `_` members.
+- A global declared as `f := (x: int) -> int { ... };` can be called.
+- `#load` works in code that a procedure body inserts.
+- An anonymous `union { ... }` or `struct { ... }` statement in a procedure brings its members into scope.
+- `#bake_arguments f(,, allocator = a)` bakes a context field into the procedure.
+- Using a polymorphic `#type` alias such as `#type (value: *$T)` as a value is a compile error, not a crash when the program runs.
+- Compile-time code can use a declaration from an `#if` in a file added later with `add_build_file`.
 
 ## [0.25.0] - 2026-10-21
 
