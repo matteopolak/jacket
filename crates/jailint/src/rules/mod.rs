@@ -11,6 +11,9 @@ mod absurd_comparison;
 mod almost_swapped;
 mod approx_constant;
 mod assert_constant;
+mod autocast_in_arg;
+mod autocast_used;
+mod bad_bit_mask;
 mod banner_comment;
 mod bitwise_precedence;
 mod bool_comparison;
@@ -29,7 +32,10 @@ mod erasing_op;
 mod excessive_bools;
 mod excessive_nesting;
 mod exit_in_module;
+mod field_reassign_with_default;
 mod float_equality;
+mod float_loop_counter;
+mod format_push_string;
 mod frees;
 mod identical_branches;
 mod identical_case_bodies;
@@ -37,17 +43,22 @@ mod identical_operands;
 mod identity_op;
 mod if_not_else;
 mod impossible_comparison;
+mod incomplete_enum_switch;
 mod index_only_loop;
 mod infinite_loop;
 mod int_plus_one;
 mod integer_division_in_float;
+mod large_stack_array;
 mod leaked_allocation;
 mod loop_with_break_condition;
+mod lossy_float_literal;
 mod lossy_xx;
 mod magic_number;
+mod manual_array_find;
 mod manual_assign_op;
 mod manual_clamp;
 mod manual_index_counter;
+mod manual_memcpy;
 mod min_max;
 mod misrefactored_assign_op;
 mod missing_doc;
@@ -55,17 +66,20 @@ mod mixed_case_hex_literals;
 mod modified_range_bound;
 mod needless_bool;
 mod needless_continue;
+mod neg_cmp_float;
 mod neg_multiply;
 mod no_effect;
 mod print_in_module;
 mod range_past_count;
 mod redundant_alias;
 mod redundant_cast;
+mod redundant_deref;
 mod remove_in_for;
 mod returned_local_address;
 mod reversed_range;
 mod self_assignment;
 mod shadowed_it;
+mod shift_overflow;
 mod single_case_switch;
 mod string_literal_write;
 mod todo_marker;
@@ -73,15 +87,19 @@ mod too_many_arguments;
 mod unchecked_directive;
 mod uninit_read;
 mod unknown_allow;
+mod unnecessary_force_cast;
 mod unnecessary_semicolon;
 mod unpaired_lock;
 mod unreadable_literal;
+mod unsigned_range_end_minus_one;
 pub(crate) mod unused_import;
 mod unused_parameter;
 pub(crate) use unused_parameter::RunState;
 mod unused_result;
 mod unused_variable;
 mod use_after_free;
+mod useless_format;
+mod useless_resizable;
 mod wrapping_constant;
 mod zero_ptr;
 
@@ -109,16 +127,34 @@ pub static RULES: &[RuleInfo] = &[
         check: absurd_comparison::check,
     },
     RuleInfo {
+        name: "autocast_in_arg",
+        category: Category::Restriction,
+        summary: "`xx`, the automatic cast, written as an argument of a call",
+        check: autocast_in_arg::check,
+    },
+    RuleInfo {
         name: "almost_swapped",
         category: Category::Correctness,
         summary: "`a = b; b = a;`, a swap that sets both to `b`",
         check: almost_swapped::check,
     },
     RuleInfo {
+        name: "autocast_used",
+        category: Category::Restriction,
+        summary: "`xx`, the automatic cast, outside a call's arguments",
+        check: autocast_used::check,
+    },
+    RuleInfo {
         name: "approx_constant",
         category: Category::Style,
         summary: "a hand-typed `3.14159` or `1.4142` where `Math` has the constant",
         check: approx_constant::check,
+    },
+    RuleInfo {
+        name: "bad_bit_mask",
+        category: Category::Correctness,
+        summary: "a mask test that can never match (`(x & 4) == 1`, `(x | 2) == 0`)",
+        check: bad_bit_mask::check,
     },
     RuleInfo {
         name: "assert_constant",
@@ -229,10 +265,28 @@ pub static RULES: &[RuleInfo] = &[
         check: excessive_nesting::check,
     },
     RuleInfo {
+        name: "field_reassign_with_default",
+        category: Category::Pedantic,
+        summary: "`x: T; x.a = 1; x.b = 2;` where a struct literal `x := T.{ a = 1, b = 2 }` sets the fields at the declaration",
+        check: field_reassign_with_default::check,
+    },
+    RuleInfo {
+        name: "float_loop_counter",
+        category: Category::Pedantic,
+        summary: "a `while` loop counted in floats (`while t < 1.0 { t += 0.1; }`)",
+        check: float_loop_counter::check,
+    },
+    RuleInfo {
         name: "exit_in_module",
         category: Category::Restriction,
         summary: "a module ends the process",
         check: exit_in_module::check,
+    },
+    RuleInfo {
+        name: "format_push_string",
+        category: Category::Perf,
+        summary: "`append(*b, tprint(...))`, which formats into a new string to add it to a builder",
+        check: format_push_string::check,
     },
     RuleInfo {
         name: "float_equality",
@@ -271,6 +325,12 @@ pub static RULES: &[RuleInfo] = &[
         check: if_not_else::check,
     },
     RuleInfo {
+        name: "incomplete_enum_switch",
+        category: Category::Pedantic,
+        summary: "a `switch` on an enum that neither covers every member nor has a default case",
+        check: incomplete_enum_switch::check,
+    },
+    RuleInfo {
         name: "impossible_comparison",
         category: Category::Correctness,
         summary: "comparisons of one integer that never pass together (`x > 5 && x < 3`)",
@@ -295,6 +355,12 @@ pub static RULES: &[RuleInfo] = &[
         check: int_plus_one::check,
     },
     RuleInfo {
+        name: "large_stack_array",
+        category: Category::Pedantic,
+        summary: "a local fixed array bigger than `max_stack_array_bytes` (default 64 KiB)",
+        check: large_stack_array::check,
+    },
+    RuleInfo {
         name: "integer_division_in_float",
         category: Category::Suspicious,
         summary: "an integer division whose result is used as a float",
@@ -307,6 +373,12 @@ pub static RULES: &[RuleInfo] = &[
         check: leaked_allocation::check,
     },
     RuleInfo {
+        name: "lossy_float_literal",
+        category: Category::Style,
+        summary: "a `float32` literal with more digits than a `float32` keeps (`31415.92653`)",
+        check: lossy_float_literal::check,
+    },
+    RuleInfo {
         name: "loop_with_break_condition",
         category: Category::Complexity,
         summary: "`while true { if !c break; ... }`, a loop whose condition is its first statement",
@@ -317,6 +389,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Pedantic,
         summary: "`xx` that narrows a number to a smaller type",
         check: lossy_xx::check,
+    },
+    RuleInfo {
+        name: "manual_array_find",
+        category: Category::Complexity,
+        summary: "a loop that searches an array and breaks with a found flag or index, which `array_find` does",
+        check: manual_array_find::check,
     },
     RuleInfo {
         name: "magic_number",
@@ -335,6 +413,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Complexity,
         summary: "a value kept between two constant bounds by hand instead of with `clamp`",
         check: manual_clamp::check,
+    },
+    RuleInfo {
+        name: "manual_memcpy",
+        category: Category::Perf,
+        summary: "`for i: 0..n-1 { dst[i] = src[i]; }`, an element-by-element copy `memcpy` does at once",
+        check: manual_memcpy::check,
     },
     RuleInfo {
         name: "manual_index_counter",
@@ -379,6 +463,12 @@ pub static RULES: &[RuleInfo] = &[
         check: needless_bool::check,
     },
     RuleInfo {
+        name: "neg_cmp_float",
+        category: Category::Pedantic,
+        summary: "`!(a < b)` on floats, which differs from `a >= b` when a value is NaN",
+        check: neg_cmp_float::check,
+    },
+    RuleInfo {
         name: "needless_continue",
         category: Category::Style,
         summary: "a `continue` as the last thing a loop body does",
@@ -415,6 +505,12 @@ pub static RULES: &[RuleInfo] = &[
         check: redundant_alias::check,
     },
     RuleInfo {
+        name: "redundant_deref",
+        category: Category::Complexity,
+        summary: "`p.*.field` where `p.field` means the same",
+        check: redundant_deref::check,
+    },
+    RuleInfo {
         name: "redundant_cast",
         category: Category::Complexity,
         summary: "a cast to the type the value already has",
@@ -443,6 +539,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Suspicious,
         summary: "a value assigned to itself (`x = x;`)",
         check: self_assignment::check,
+    },
+    RuleInfo {
+        name: "shift_overflow",
+        category: Category::Suspicious,
+        summary: "a shift by at least the bit width of its operand (`x << 40` with `x: s32`)",
+        check: shift_overflow::check,
     },
     RuleInfo {
         name: "shadowed_it",
@@ -487,6 +589,12 @@ pub static RULES: &[RuleInfo] = &[
         check: uninit_read::check,
     },
     RuleInfo {
+        name: "unnecessary_force_cast",
+        category: Category::Complexity,
+        summary: "`cast,force` where the value already has the type or the conversion widens",
+        check: unnecessary_force_cast::check,
+    },
+    RuleInfo {
         name: "unknown_allow",
         category: Category::Suspicious,
         summary: "a `// jailint: allow(...)` comment naming a rule that does not exist",
@@ -503,6 +611,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Suspicious,
         summary: "a `@Locks` call with a path that returns or ends without a matching `@Unlocks`",
         check: unpaired_lock::check,
+    },
+    RuleInfo {
+        name: "unsigned_range_end_minus_one",
+        category: Category::Suspicious,
+        summary: "`for 0..n-1` with an unsigned `n`, which wraps around when `n` is 0",
+        check: unsigned_range_end_minus_one::check,
     },
     RuleInfo {
         name: "unreadable_literal",
@@ -533,6 +647,18 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Style,
         summary: "a local variable that is never used",
         check: unused_variable::check,
+    },
+    RuleInfo {
+        name: "useless_format",
+        category: Category::Complexity,
+        summary: "`tprint(\"%\", s)` or `sprint(\"%\", s)` with a string `s`, which only copies it",
+        check: useless_format::check,
+    },
+    RuleInfo {
+        name: "useless_resizable",
+        category: Category::Perf,
+        summary: "a local `[..] T` that is only filled with a known number of `array_add` calls and never resized",
+        check: useless_resizable::check,
     },
     RuleInfo {
         name: "use_after_free",

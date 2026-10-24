@@ -135,6 +135,16 @@
               "default": "deny",
               "markdownDescription": "a comparison an unsigned value always passes or fails (`u >= 0`) (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#absurd_comparison)"
             },
+            "autocast_in_arg": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`xx`, the automatic cast, written as an argument of a call (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#autocast_in_arg)"
+            },
             "almost_swapped": {
               "type": "string",
               "enum": [
@@ -145,6 +155,16 @@
               "default": "deny",
               "markdownDescription": "`a = b; b = a;`, a swap that sets both to `b` (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#almost_swapped)"
             },
+            "autocast_used": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`xx`, the automatic cast, outside a call's arguments (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#autocast_used)"
+            },
             "approx_constant": {
               "type": "string",
               "enum": [
@@ -154,6 +174,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a hand-typed `3.14159` or `1.4142` where `Math` has the constant (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#approx_constant)"
+            },
+            "bad_bit_mask": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "deny",
+              "markdownDescription": "a mask test that can never match (`(x & 4) == 1`, `(x | 2) == 0`) (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#bad_bit_mask)"
             },
             "assert_constant": {
               "type": "string",
@@ -335,6 +365,26 @@
               "default": "allow",
               "markdownDescription": "blocks nested deeper than `max_nesting` (default 6) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#excessive_nesting)"
             },
+            "field_reassign_with_default": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`x: T; x.a = 1; x.b = 2;` where a struct literal `x := T.{ a = 1, b = 2 }` sets the fields at the declaration (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#field_reassign_with_default)"
+            },
+            "float_loop_counter": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a `while` loop counted in floats (`while t < 1.0 { t += 0.1; }`) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_loop_counter)"
+            },
             "exit_in_module": {
               "type": "string",
               "enum": [
@@ -344,6 +394,16 @@
               ],
               "default": "allow",
               "markdownDescription": "a module ends the process (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#exit_in_module)"
+            },
+            "format_push_string": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`append(*b, tprint(...))`, which formats into a new string to add it to a builder (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#format_push_string)"
             },
             "float_equality": {
               "type": "string",
@@ -405,6 +465,16 @@
               "default": "allow",
               "markdownDescription": "an `if` or `ifx` with a negated condition and an `else` (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#if_not_else)"
             },
+            "incomplete_enum_switch": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a `switch` on an enum that neither covers every member nor has a default case (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#incomplete_enum_switch)"
+            },
             "impossible_comparison": {
               "type": "string",
               "enum": [
@@ -445,6 +515,16 @@
               "default": "warn",
               "markdownDescription": "`x >= y + 1`, which is `x > y` (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#int_plus_one)"
             },
+            "large_stack_array": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a local fixed array bigger than `max_stack_array_bytes` (default 64 KiB) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#large_stack_array)"
+            },
             "integer_division_in_float": {
               "type": "string",
               "enum": [
@@ -465,6 +545,16 @@
               "default": "allow",
               "markdownDescription": "a local holding memory from an `@Allocates` call that is never freed, returned or handed on (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#leaked_allocation)"
             },
+            "lossy_float_literal": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a `float32` literal with more digits than a `float32` keeps (`31415.92653`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#lossy_float_literal)"
+            },
             "loop_with_break_condition": {
               "type": "string",
               "enum": [
@@ -484,6 +574,16 @@
               ],
               "default": "allow",
               "markdownDescription": "`xx` that narrows a number to a smaller type (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#lossy_xx)"
+            },
+            "manual_array_find": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a loop that searches an array and breaks with a found flag or index, which `array_find` does (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#manual_array_find)"
             },
             "magic_number": {
               "type": "string",
@@ -514,6 +614,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a value kept between two constant bounds by hand instead of with `clamp` (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#manual_clamp)"
+            },
+            "manual_memcpy": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`for i: 0..n-1 { dst[i] = src[i]; }`, an element-by-element copy `memcpy` does at once (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#manual_memcpy)"
             },
             "manual_index_counter": {
               "type": "string",
@@ -585,6 +695,16 @@
               "default": "warn",
               "markdownDescription": "`ifx c then true else false` and `if c return true; else return false;` (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#needless_bool)"
             },
+            "neg_cmp_float": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`!(a < b)` on floats, which differs from `a >= b` when a value is NaN (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#neg_cmp_float)"
+            },
             "needless_continue": {
               "type": "string",
               "enum": [
@@ -645,6 +765,16 @@
               "default": "warn",
               "markdownDescription": "a local that only exists to be copied into another local or returned (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#redundant_alias)"
             },
+            "redundant_deref": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`p.*.field` where `p.field` means the same (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#redundant_deref)"
+            },
             "redundant_cast": {
               "type": "string",
               "enum": [
@@ -694,6 +824,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a value assigned to itself (`x = x;`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#self_assignment)"
+            },
+            "shift_overflow": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a shift by at least the bit width of its operand (`x << 40` with `x: s32`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#shift_overflow)"
             },
             "shadowed_it": {
               "type": "string",
@@ -765,6 +905,16 @@
               "default": "deny",
               "markdownDescription": "a variable declared `= ---` read before anything is written to it (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#uninit_read)"
             },
+            "unnecessary_force_cast": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`cast,force` where the value already has the type or the conversion widens (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unnecessary_force_cast)"
+            },
             "unknown_allow": {
               "type": "string",
               "enum": [
@@ -794,6 +944,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a `@Locks` call with a path that returns or ends without a matching `@Unlocks` (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unpaired_lock)"
+            },
+            "unsigned_range_end_minus_one": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`for 0..n-1` with an unsigned `n`, which wraps around when `n` is 0 (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unsigned_range_end_minus_one)"
             },
             "unreadable_literal": {
               "type": "string",
@@ -844,6 +1004,26 @@
               ],
               "default": "warn",
               "markdownDescription": "a local variable that is never used (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unused_variable)"
+            },
+            "useless_format": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`tprint(\"%\", s)` or `sprint(\"%\", s)` with a string `s`, which only copies it (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#useless_format)"
+            },
+            "useless_resizable": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a local `[..] T` that is only filled with a known number of `array_add` calls and never resized (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#useless_resizable)"
             },
             "use_after_free": {
               "type": "string",
@@ -899,6 +1079,12 @@
           "minimum": 0,
           "default": 3,
           "markdownDescription": "The number of `bool` parameters above which `excessive_bools` reports a procedure."
+        },
+        "max_stack_array_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 65536,
+          "markdownDescription": "The size in bytes above which `large_stack_array` reports a local fixed array."
         },
         "magic_number_allow": {
           "type": "array",

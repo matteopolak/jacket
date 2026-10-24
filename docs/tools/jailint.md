@@ -48,6 +48,7 @@ Several rules decide what a call means from a note on the procedure's declaratio
 | `@ReturnsSmaller` | `min_max` | returns the smaller of its two arguments (the library's `min`) |
 | `@ReturnsLarger` | `min_max` | returns the larger of its two arguments (the library's `max`) |
 | `@RemovesFromArray` | `remove_in_for` | removes elements from the array its first argument points to |
+| `@AddsToArray` | `useless_resizable` | adds one element to the end of the resizable array its first argument points to (`array_add(*xs, item)`) |
 | `@FreesArgument` | `defer_in_loop`, `use_after_free`, `double_free` | after the call the *first* argument's memory or resource is gone: freed, closed or destroyed (`free`, `array_free`, `array_reset`, closers and `deinit`s). Not for a procedure whose first argument is only an allocator, heap or owner |
 | `@Allocates` | `leaked_allocation` | the result is newly allocated and the caller owns it (`alloc`, `New`, `copy_string`, `sprint`, `join`, ...) |
 | `@TakesByteCount` | `element_count_as_bytes` | the last argument is a number of bytes in the memory the pointer arguments point at (`memcpy`, `memset`, `memcmp`) |
@@ -56,6 +57,8 @@ Several rules decide what a call means from a note on the procedure's declaratio
 | `@AssertsArgument` | `assert_constant` | stops the program unless its first argument is true (the library's `assert`) |
 | `@WritesOutput` | `print_in_module` | writes to the program's standard output or error (`print`, `write_string`, `write_strings`, `write_builder`) |
 | `@Exits` | `exit_in_module` | ends the process (`exit`) |
+| `@FormatsToString` | `useless_format`, `format_push_string` | its first argument is a format string and the rest are the values; it returns the formatted text as a new string (`sprint`, `tprint`) |
+| `@AppendsString` | `format_push_string` | adds the string in its second argument to the builder in its first (`append(*builder, s)`) |
 
 ```jai
 shout :: (s: string) -> string {
@@ -91,6 +94,9 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `almost_swapped` | correctness | deny | editor | `a = b; b = a;`, a swap that sets both to `b` |
 | `approx_constant` | style | warn | editor | `3.14159`, `6.2832`, `1.4142`: a hand-typed approximation of a constant `Math` has (`PI`, `TAU`, `SQRT2`, ...) |
 | `assert_constant` | style | warn | yes | `assert(true, "...")`, `#assert true;`: an assertion whose condition is the literal `true`. `assert(false, ...)` is a deliberate failure and is not reported |
+| `autocast_in_arg` | restriction | allow | editor | `draw(xx width, xx height)`: the callee's parameter types decide the conversions |
+| `autocast_used` | restriction | allow | editor | `small: u8 = xx big;`, `return xx count;`: a conversion whose target type is left to the context |
+| `bad_bit_mask` | correctness | deny | editor | `(x & 4) == 1`, `(x | 2) == 0`: a comparison of a masked value with a constant the mask makes unreachable |
 | `banner_comment` | style | warn | yes | a comment that is only a line of `-`, `=` or `*` fencing off a section |
 | `bitwise_precedence` | suspicious | warn | yes | `1 << n - 1`, `flags \| 1 << 3`: bitwise operators that group unlike C |
 | `bool_comparison` | complexity | warn | yes | `x == true`, `x != false`, `false == x` |
@@ -109,24 +115,32 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `excessive_bools` | restriction | allow | no | `open :: (path: string, read: bool, write: bool, create: bool, truncate: bool)` |
 | `excessive_nesting` | pedantic | allow | no | blocks nested deeper than `max_nesting` (default 6) |
 | `exit_in_module` | restriction | allow | no | `exit(1)` in a file that belongs to a module |
+| `field_reassign_with_default` | pedantic | allow | editor | `config: Config; config.width = 80; config.height = 24;` |
 | `float_equality` | pedantic | allow | no | `==` or `!=` between two computed floats |
+| `float_loop_counter` | pedantic | allow | no | `while t < 1.0 { ...; t += 0.1; }`: rounding error decides how many times it runs |
+| `format_push_string` | perf | warn | editor | `append(*builder, tprint("%: %\n", name, value))`: `print_to_builder` writes into the builder directly |
 | `identical_branches` | suspicious | warn | editor | `if c { A } else { A }`, `ifx c then a else a` |
 | `identical_case_bodies` | pedantic | allow | editor | `case .PNG; return "image"; case .JPEG; return "image";`: cases that do the same thing and could be `case .PNG, .JPEG;` |
 | `identical_operands` | suspicious | warn | no | `a == a`, `x - x`, `ok && ok` |
 | `identity_op` | complexity | warn | yes | `x + 0`, `x * 1`, `x / 1` |
 | `if_not_else` | pedantic | allow | editor | `if !ready { ... } else { ... }`, `if a != b { ... } else { ... }`, `ifx !c then x else y`: a negation the swapped branches would not need |
 | `impossible_comparison` | correctness | deny | editor | `x > 5 && x < 3`, `x != 1 \|\| x != 2`: comparisons of one integer that never pass together, or always pass between them |
+| `incomplete_enum_switch` | pedantic | allow | no | `if kind == { case .CIRCLE; ...; case .SQUARE; ...; }` with `TRIANGLE` left out and no `#complete` or `case;` |
 | `index_only_loop` | complexity | warn | yes | `for i: 0..xs.count-1` where `i` only indexes the array or string `xs` |
 | `infinite_loop` | suspicious | warn | no | a `while` whose condition nothing in the loop changes |
 | `int_plus_one` | complexity | warn | editor | `x >= y + 1`, `x - 1 >= y`, `x + 1 <= y`, `x <= y - 1`: an integer comparison with `1` added or taken off, which is a strict comparison |
 | `integer_division_in_float` | suspicious | warn | editor | `cast(float)(a / b)`, `1 / 2 * w`: an integer quotient used as a float |
+| `large_stack_array` | pedantic | allow | no | `scratch: [1 << 20] u8;` as a local: a megabyte of stack |
 | `leaked_allocation` | pedantic | allow | editor | `p := New(T);` that is never freed, returned or handed on |
 | `loop_with_break_condition` | complexity | warn | yes | `while true { if i >= n break; ... }`: a loop that opens by leaving when a test fails, which is the `while` condition |
+| `lossy_float_literal` | style | warn | yes | `pi: float32 = 31415.92653;`: digits a `float32` cannot hold |
 | `lossy_xx` | pedantic | allow | yes | `xx` that narrows a number to a smaller type |
 | `magic_number` | pedantic | allow | no | `if x > 37`, `y * 1.0472`, `timeout = 8640`: an unexplained number where a named constant would read better |
+| `manual_array_find` | complexity | warn | no | `for xs { if it == wanted { found = true; break; } }` |
 | `manual_assign_op` | complexity | warn | yes | `a = a + b` to `a += b` |
 | `manual_clamp` | complexity | warn | editor | `max(0, min(100, x))`, `if x < 0 { x = 0; } else if x > 100 { x = 100; }`, `ifx v < lo then lo else ifx v > hi then hi else v`: a hand-written `clamp` |
 | `manual_index_counter` | complexity | warn | yes | a counter kept next to a `for` loop that always equals `it_index` |
+| `manual_memcpy` | perf | warn | no | `for i: 0..count-1 { dst[i] = src[i]; }` |
 | `min_max` | correctness | deny | editor | `min(0, max(100, x))`: a clamp with swapped bounds |
 | `misrefactored_assign_op` | correctness | deny | editor | `total += total + x;`: a compound assignment whose right side repeats the target and the operator, which was probably `total = total + x;` rewritten halfway |
 | `missing_doc` | restriction | allow | no | `parse :: (text: string) -> Tree { ... }` with no comment above it |
@@ -134,17 +148,20 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `modified_range_bound` | suspicious | warn | no | `for 0..n-1 { ...; n -= 1; }`: the range was fixed before the first iteration, so the change does not reach the loop |
 | `needless_bool` | complexity | warn | yes | `ifx c then true else false`, `if c return true; else return false;` |
 | `needless_continue` | style | warn | yes | `for xs { work(it); continue; }`, `if c { work(); continue; }` ending a loop: a `continue` the loop would have done anyway |
+| `neg_cmp_float` | pedantic | allow | editor | `!(x < limit)` with floats: not the same as `x >= limit` for NaN |
 | `neg_multiply` | style | warn | yes | `x * -1`, `-1 * x`, `f * -1.0`: a multiplication by minus one, which is a negation |
 | `no_effect` | suspicious | warn | editor | `x == 5;`, `count + 1;`, `flush;`: a statement that does nothing |
 | `print_in_module` | restriction | allow | no | `print(...)` or `write_string(...)` in a file that belongs to a module |
 | `range_past_count` | correctness | deny | editor | `for i: 0..xs.count` indexing `xs[i]`: one past the end |
 | `redundant_alias` | complexity | warn | yes | a local only copied into another local (`a := f(); b := a;`) or returned right away |
 | `redundant_cast` | complexity | warn | yes | a cast to the type the value already has |
+| `redundant_deref` | complexity | warn | yes | `p.*.field` with `p: *Point`: member access already looks through a pointer to a struct |
 | `remove_in_for` | correctness | deny | editor | `array_*_remove_*` on the array a `for` is walking |
 | `returned_local_address` | correctness | deny | no | `return *x;`, `return *x.field;`, `return buffer.data;` with `x` or `buffer` a local: a pointer into a stack frame that is gone |
 | `reversed_range` | correctness | deny | editor | `for i: 10..0`: a range that never runs |
 | `self_assignment` | suspicious | warn | editor | `x = x;` |
 | `shadowed_it` | suspicious | warn | no | a nested `for` hides an `it` the enclosing loop still uses |
+| `shift_overflow` | suspicious | warn | no | `x << 40` with `x: s32`, `small << 8` with `small: u8`: a shift that moves every bit out |
 | `single_case_switch` | style | warn | editor | `if mode == { case .VERBOSE; ...; }`, with at most a default case: an `if` written as a `switch` |
 | `string_literal_write` | correctness | deny | editor | `s := "abc"; s[0] = x;`: a write into a string literal, which is read-only |
 | `todo_marker` | restriction | allow | no | `// TODO: handle the empty list` |
@@ -152,14 +169,18 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `unchecked_directive` | restriction | allow | no | `f :: () #no_abc { ... }` or `#asm { ... }` with no `//` comment on the line or the line above |
 | `uninit_read` | correctness | deny | editor | `total: int = ---; for xs total += it;`: a variable read before anything is written to it |
 | `unknown_allow` | suspicious | warn | editor | a `// jailint: allow(...)` comment naming a rule that does not exist |
+| `unnecessary_force_cast` | complexity | warn | yes | `cast,force(s64) a` with `a: s32`: nothing is reinterpreted and there is no range to check |
 | `unnecessary_semicolon` | style | warn | yes | `x = 1;;`, `if ready { ... };`: an empty statement |
 | `unpaired_lock` | suspicious | warn | editor | `lock(*m);` with a `return`, or the end of the procedure, reached before the matching unlock |
 | `unreadable_literal` | pedantic | allow | yes | `1000000`, `0xdeadbeef`, `1234567.5`: a long literal with no `_` between its digits |
+| `unsigned_range_end_minus_one` | suspicious | warn | no | `for i: 0..n-1` with `n: u32`: when `n` is `0`, `n - 1` wraps to the largest value |
 | `unused_import` | style | warn | yes | an `#import` nothing in its scope uses |
 | `unused_parameter` | style | warn | editor | a parameter the procedure never uses |
 | `unused_result` | suspicious | warn | editor | `trim(line);`: a call to a `@UseResult` procedure, as a statement |
 | `unused_variable` | style | warn | yes | a local variable that is never used |
 | `use_after_free` | correctness | deny | no | `free(p); print("%", p.x);`: a variable read after a `@FreesArgument` call freed it |
+| `useless_format` | complexity | warn | editor | `tprint("%", name)`, `sprint("%", name)` with `name: string`: a copy made through a string builder |
+| `useless_resizable` | perf | warn | no | `parts: [..] string;` followed by `array_add(*parts, "a"); array_add(*parts, "b");` and only reads |
 | `wrapping_constant` | correctness | deny | editor | `(0xffff_ffff - 40) / h`, `h < 0x8000_0000` with `h: s32`: a constant that wraps |
 | `zero_ptr` | style | warn | editor | `cast(*u8) 0`: a null pointer written as a cast of zero |
 
@@ -171,6 +192,12 @@ Two consecutive statements with side-effect-free sides of the same type. A real 
 Needs at least four significant digits (`3.14` is a rough value on purpose) and a match where the literal stops, rounded or cut off. Knows π, 2π, π/2, π/4, √2 and √½. Constant declarations are left alone. A test that checks a value on purpose takes `// jailint: allow(approx_constant)`. The editor offers the replacement (`PI64` family for a `float64` literal, a quotient in parentheses); the `Math` import is yours to add.
 ### assert_constant
 The call must be to a procedure with the `@AssertsArgument` note (the library's `assert`). Macros are skipped. The fix removes the statement when it stands in a block and its other arguments have no side effects.
+### autocast_in_arg
+The call site then depends on the parameter types: changing `draw` to take a `float` instead of an `s32` changes what `xx` does at every call, and nothing there says so. Fires on an `xx` that is directly an argument of a call (other uses are `autocast_used`). When the compiler resolved the cast the message names both types and the editor offers `cast(T)` for plain `xx`; `--fix` does not apply it. Off by default: `xx` in arguments is idiomatic Jai, especially for C APIs.
+### autocast_used
+`xx` takes its target type from the context, so the line does not say what the value becomes, and changing the type on the left silently changes the conversion on the right. `cast(u8) big` says it where it happens. Fires on every `xx` that is not directly an argument of a call (those are `autocast_in_arg`). When the compiler resolved the cast the message names both types and the editor offers `cast(T)` for plain `xx`; `--fix` does not apply it. Off by default: `xx` is idiomatic Jai.
+### bad_bit_mask
+`x & m` has only bits of `m`, so a constant with a bit outside `m` is never equal to it; `x | m` always has the bits of `m`, so a constant missing one never equals it. `!=` is then always true. Needs an integer literal on each side of the comparison and of the mask, non-negative, and a non-constant `x`. Usually the constant is wrong (`== 4` or `!= 0` was meant). The editor offers to write `false` or `true`.
 ### banner_comment
 A comment of three or more of `-=*#~_` and nothing else, line or block (`// ------`). Name the section in one plain `// Names` line instead, or split the file. Rust and Python files are held to the same rule by `tools/ci/check_source_style.py`. Generated files are skipped. `--fix` removes the line; a section name on a line of its own stays.
 ### bitwise_precedence
@@ -207,8 +234,14 @@ A parameter counts when its type is written `bool`, or it has no type and defaul
 Off by default. A level is a braced block or a `switch`; `else if` chains and `#if` add none. A procedure written inside a block starts counting from that block's depth, so a nested procedure cannot hide the nesting. Reports the first block past the limit on each path, on its `{` (or the `switch` header). The limit is `[lint] max_nesting` in `jacket.toml` or `--max-nesting <n>`, default 6; enable it with `-W excessive_nesting` or `[lint.rules]`. On the standard library, a limit of 6 finds nothing and 5 finds five blocks. Fix by returning or `continue`ing early, or by moving the inner part into a procedure. Generated files are skipped.
 ### exit_in_module
 A file belongs to a module when it or a directory above it holds a `module.jai`, with no `tests` or `test` folder in between (those hold programs that use the module). A call is reported when the procedure it calls has the `@Exits` note (the library's `exit`). A library that exits skips the program's cleanup and cannot be tested: return an error. Programs, macros and generated files are not checked. No fix.
+### field_reassign_with_default
+The fields not named in the literal keep their defaults, as in the declaration, and the values are set where the variable is made instead of in statements a later edit can separate from it. Fires on a local `name: T;` of a struct type with no value, directly followed by one or more plain assignments `name.field = value;` to distinct fields, whose values do not mention `name`. Unions, `+=` and nested members are left alone. The editor offers the literal when no comment sits among the statements; `--fix` does not apply it. Off by default: declaring and then assigning is common, readable Jai (over 500 places in this repository).
 ### float_equality
 Off by default: exact comparison is often deliberate. Constants, `x != x` and `operator ==` bodies are not reported.
+### float_loop_counter
+Adding `0.1` ten times does not give `1.0`, so whether the loop runs ten or eleven times depends on rounding error, which grows with the iteration count. Count with an integer and compute the float from it (`for i: 0..9 { t := i * 0.1; }`). `for` loops cannot count in floats (the compiler rejects a float range), so this looks at `while`: the condition compares a float variable with an expression that does not mention it, and the body adds a step to it or takes one from it (`t += dt`, `t = t - dt`) that does not mention it either. Convergence loops and doubling loops are left alone. Off by default: a loop that drains a float budget reads fine this way. No fix.
+### format_push_string
+Fires on a call of a procedure noted `@AppendsString` (the library's `append` of a string) whose string is a call of one noted `@FormatsToString` (`tprint`, `sprint`). `print_to_builder(*builder, ...)` takes the same format and values and writes into the builder without building a second string first; a `sprint` result is also never freed by this form. The editor offers the rewritten call; `--fix` leaves it alone because a formatting failure leaves the builder with the part that was written instead of nothing.
 ### identical_branches
 Compared by tokens. Empty branches, `#if`, and the last link of an `else if` chain are left alone. When the condition is side-effect-free, the editor offers to keep one copy of the block (or the value of an `ifx`) and drop the test.
 ### identical_case_bodies
@@ -221,6 +254,8 @@ Float `==`, `!=` and `-` are left alone (NaN tests), as are operator procedures.
 Off by default, since putting the exceptional or shorter branch first is often right. A condition `!c`, or `a != b` of numbers, pointers, enums or strings, with a plain `else` (an `else if` chain is skipped). The editor swaps the branches when both are blocks, or for an `ifx`; `--fix` leaves it.
 ### impossible_comparison
 Only integer expressions compared with integer literals, within one run of `&&` or `||`. Floats are left alone (`x > 1 && x < 2` holds for `1.5`). Redundant pairs such as `x < 3 && x < 5` are not reported. For a lone pair of comparisons the editor offers to swap `&&` and `||`, when the swapped test is not impossible too.
+### incomplete_enum_switch
+Lists the members no case mentions. Mark the switch `#complete` so the compiler keeps the list current, or add `case;` to name the fallback. Plain enums only (not `enum_flags`); a case value that is not a plain member name (`case Color.RED + 1;`) hides the coverage, so such switches are skipped. Members with the same value as a listed one count as covered. Off by default: handling two members of ten is often deliberate. No fix.
 ### index_only_loop
 Becomes `for xs` (or `for *xs` when elements are written), other uses of `i` become `it_index`. Quiet when the loop may change `xs`, walks a grid, indexes other arrays or `xs[i + 1]`, or when `xs` is a constant. When the rewrite would make `it` name an inner loop's element, the fix is withheld and a named iterator is suggested.
 ### infinite_loop
@@ -229,10 +264,14 @@ Condition reads only locals, parameters and literals; skipped for bodies with `b
 Integers only, and only the literal `1`. The editor offers the strict comparison; `--fix` leaves it, since where `y + 1` wraps (the top of the type) the two forms differ.
 ### integer_division_in_float
 Operands are typed before the cast, so the integers divide first. A variable divided by a power-of-two literal is taken as deliberate. The editor offers to convert the dividend to a float (`cast(float) done / total`); `--fix` does not, since it changes the value.
+### large_stack_array
+Locals live on the stack, which is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it with no message beyond a crash. Fires on a local variable (not a parameter) whose type is a fixed array larger than `[lint] max_stack_array_bytes` (64 KiB by default); arrays of structs count by total size. Locals of polymorphic procedures and macros, and generated files, are skipped. Allocate large buffers with `NewArray` or `alloc`, use a resizable array, or keep them in a global. No fix. Off by default.
 ### leaked_allocation
 Off by default: ownership conventions differ, and a program that allocates once for its whole run may leak on purpose. A local declared from a call of an `@Allocates` procedure (the library's `alloc`, `New`, `NewArray`, `copy_string`, `sprint`, `join`, `array_copy`, `to_upper_copy`, `read_entire_file`, ...; a cast around the call is fine) whose every later mention is harmless: reading or writing a number, bool or enum through it (`p.count`, `p.depth = 1`), comparing it, testing it in an `if`/`while`, or a bare statement. Passing it (or anything reached through it) to any call, freeing it (also by `defer`), returning it, assigning it elsewhere, taking its address, putting it in a literal or reassigning it all count as handling the memory and keep the rule silent. It also stays silent when it cannot tell which allocator is in force: a procedure that uses `push_context`, assigns `context`, calls a macro (`push_allocator` is one) or has `#insert`/`using`, an allocating call with `,, allocator = temp`, or a name mentioned where the walk cannot follow. For a pointer, the editor offers `defer free(x);` on the next line.
 ### loop_with_break_condition
 A `while true` (macros aside) whose body starts with an `if` without an `else` that only does an unlabelled `break`, with or without braces. The fix puts the opposite test in the header (`!c` becomes `c`, `a >= b` on numbers becomes `a < b`) and removes the `if`; a comment inside the `if`, or before it in the loop, withholds it.
+### lossy_float_literal
+A `float32` keeps about seven decimal digits. Digits past the shortest spelling that reads back as the same `float32` change nothing and suggest a precision the program does not have. Fires on a float literal that becomes a `float32` where it stands (the value of a declaration of type `float32`, the right side of an assignment to a `float32`, the operand beside a `float32` value) and whose significant digits (trailing zeros not counted) outnumber those of the shortest spelling of the same value. `--fix` writes that spelling, which stores the same `float32`. The compiler already rejects a `float32` literal with more than 8 digits after the point, and types one with exactly 8 as `float64` (so it is not seen here); this finds what is left, such as `123456.789012`, where the digits before the point use up the precision. Literals passed as arguments or cast, `float64` literals and hexadecimal floats are not looked at.
 ### lossy_xx
 Off by default: narrowing with `xx` is common Jai style. The fix spells out `cast(T)`.
 ### magic_number
@@ -249,12 +288,16 @@ magic_number = "warn"
 ```
 
 Files in a `tests` or `test` folder are skipped unless `magic_number_in_tests` is set, since test data is full of expected values. A printable character, tab, newline or carriage-return code compared with a byte of a `string` (`text[i]`, a local set from one, or `it` in `for text`) gets a `--fix` to `#char "a"`. In `<`, `<=`, `>` and `>=` only range ends are rewritten (digits, `a z A Z f F`, space, `~`), so `header[2] > 88` in a binary buffer stays a number. Other bytes may be table entries, so in their `==` and `!=` the help only suggests `#char`. Generated files are skipped. On the standard library outside its tests, the defaults report about 1,400 numbers: mostly character codes, calendar arithmetic and file-format offsets. Fix by naming the number: `RETRY_AFTER :: 8640;`.
+### manual_array_find
+Fires on a `for` over an array whose body is one `if` without an `else`: it compares the loop's value (`it`, or the name given to it) with a side-effect-free expression of the same type that does not mention the loop's names, and its body is assignments of `true`/`false` or the index to variables outside the loop, then `break`. `array_find(xs, wanted)` returns the flag and the index (and searches long integer arrays a vector at a time). Loops over a pointer, in reverse or with a custom iterator, and searches that compare a member (`it.id == key`), are left alone. No fix.
 ### manual_assign_op
 Target must be side-effect-free and the operation must keep its type.
 ### manual_clamp
 Numbers with constant bounds, the lower not above the upper (a swapped pair is `min_max`'s). Three shapes: nested `@ReturnsLarger`/`@ReturnsSmaller` calls (the library's `max` and `min`), an `if` and `else if` that assign a side-effect-free target its bounds, and a nested `ifx`. The editor offers `clamp(x, lo, hi)`; `--fix` leaves it, since a statement inside an `else if` chain would need braces.
 ### manual_index_counter
 `n := 0` right before a forward `for` (in a block, a `case` body or a `#if` branch), `n += 1` at the end of the body (or `defer n += 1`), `n` unused after the loop.
+### manual_memcpy
+Fires on a `for` over a range starting at `0` whose only statement is `dst[i] = src[i];` with `i` the loop's variable, `dst` and `src` different names or member paths, both arrays or pointers, and the same element type on both sides. The suggestion is `memcpy(dst.data, src.data, count * size_of(T))`, or assigning a fixed array whole. `memcpy` assumes the ranges do not overlap, which pointers and slices can break, so there is no fix.
 ### min_max
 Literal bounds only, with `@ReturnsSmaller`/`@ReturnsLarger` procedures (the library's `min`/`max`). Use `clamp`. The editor offers `clamp(value, lo, hi)` with the two bounds in order.
 ### misrefactored_assign_op
@@ -269,6 +312,8 @@ Only locals named directly in a range end (`n` in `0..n-1`); `xs.count` bounds a
 A trailing `if c return true; return false;` is left alone when an earlier guard in the block also returns a literal. Comments inside the `if` withhold the fix.
 ### needless_continue
 An unlabelled `continue` that ends a `for` or `while` body, or ends a branch of an `if` that is the body's last statement. The fix removes the statement when other statements share its block; an `if c continue;` that closes the loop does nothing at all, so it is reported without a fix.
+### neg_cmp_float
+Every comparison with a NaN is false, so `!(a < b)` is true for NaN where `a >= b` is false. Fires on a negated `<`, `<=`, `>` or `>=` with a float operand; `!(a == b)` is exactly `a != b` and is left alone. The editor offers the inverted comparison, which changes the result for NaN, so `--fix` does not apply it. Off by default: `!(x < limit)` is often written to stay on the safe side of NaN on purpose.
 ### neg_multiply
 Signed integers and floats only, and only the literals `-1` and `-1.0`. The fix writes `-x`, and `-(a + b)` when the other side is not a single term.
 ### no_effect
@@ -281,6 +326,8 @@ Ranges include their end. Quiet when the body mentions `xs.count` (it may guard 
 Style rule, deliberately narrow so the fix never changes behaviour: the two statements are adjacent with nothing (not even a comment) between, the first name appears exactly twice in the body, the types are identical, and no `#insert`, `using`, notes or flags are involved. Parameters, loop variables, globals, macros and generated files are skipped.
 ### redundant_cast
 Aliases like `c_long` differ per platform, so the value must be declared with the same type spelling. Polymorphic bodies and macros are skipped.
+### redundant_deref
+Fires when a member is taken from the dereference of an expression whose type is a pointer to a struct or union. A pointer to a pointer or to an array is left alone, where the `.*` changes the meaning. `--fix` removes the `.*` written after the pointer; the prefix form `(<<p).field` is reported without a fix.
 ### remove_in_for
 The loop steps past the element moved into the removed slot. Use `remove it;`. Fires on `@RemovesFromArray` procedures (`Basic`'s `array_*_remove_*`). Quiet for backwards loops and when `break`/`return` follows. When the call is a statement removing the element being visited (`array_unordered_remove_by_index(*xs, it_index);`), the editor offers `remove it;`. It is not applied by `--fix`, since the call may keep the order and `remove` does not.
 ### returned_local_address
@@ -291,6 +338,8 @@ Counting down is `for < i: 0..10`. The fix changes behaviour, so it is editor-on
 Not auto-fixed: the slip may be on the other side. After `using info;`, `width = width;` assigns a field to itself; names found only through `using` that also exist as earlier locals are not reported.
 ### shadowed_it
 `row := it;` before the inner loop is the usual idiom and is not reported.
+### shift_overflow
+The result is `0` (or `-1` for `>>` on a negative signed value) whatever the operand holds, and the compiler accepts it. Fires on `<<`, `>>` and `<<=`, `>>=` when the count is an integer literal no less than the bit width of the left operand's integer type. Constant left operands (`1 << 40`, typed by where they are used) and rotates are skipped. The usual cause is an operand narrower than meant: widen it first in parentheses, `(cast(u64) x) << 40` (`cast(u64) x << 40` shifts before it casts). No fix.
 ### single_case_switch
 One case of one value, plus at most a default case. `#complete` switches, `#through` cases, cases listing several values and `#if` switches are skipped. The editor offers `if x == v { ... }` (with the default as the `else`); the bodies keep their text, so `jaifmt` fixes the indentation, and `--fix` leaves it.
 ### string_literal_write
@@ -305,12 +354,16 @@ Each `#no_abc`, `#no_aoc` and `#asm` needs a comment on its own line or the line
 The first mention after the declaration, in the same block, decides; a write anywhere (even inside an `if`) ends the check, so only straight-line reads are reported. Taking the address (`init(*x)`, `for *x`), `.data`/`.count` of a fixed-size array and compiler built-ins (`type_of(x)`) are not reads. Procedures with `using` are skipped. The editor offers to drop the `= ---` so the variable starts out zeroed.
 ### unknown_allow
 A name in a line comment's `allow(...)` or `allow-file(...)` list that is not a rule, a category or `all`. The comment allows nothing, so a typo leaves the finding in place, and a rule that was renamed leaves a comment that covers nothing. Suggests the closest rule name. `@jailint_allow(...)` notes are not checked. The editor offers to swap in the suggested name.
+### unnecessary_force_cast
+`,force` reinterprets the bits of a number as a float (or back) or of an aggregate as another of the same size, and also skips the range check a plain cast makes when it narrows an integer. When the value already has the target type or the conversion widens (`s32` to `s64`, `u8` to `u32`, `float32` to `float64`) neither applies, so the flag only warns the reader of something that is not there. Fires on a `cast,force` with no other modifier and a non-constant operand. `--fix` removes `,force`; the result is the same value, since the plain cast has nothing to check.
 ### unnecessary_semicolon
 An empty statement in a block, a `case`, a procedure body or at the top level of a file. A `;` that is the whole body of a loop or `if` (`while poll() ;`) is how an empty body is written and is not reported. Macros and generated files are skipped. The fix removes the `;`, and its line when it stands alone.
 ### unpaired_lock
 A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mutex);`) at the top level of a procedure body, followed by a path that reaches a `return`, or the end of the body, without a call of an `@Unlocks` procedure on the same first argument (compared as written, ignoring whitespace) or a `defer` of one. A `defer` earlier in the body counts. Paths made of statements in sequence, `if`/`else` and blocks are followed; anything else is silent: a loop or `switch` that mentions the unlock (one with a `return` and no unlock is reported at the `return`), `break`/`continue`, an `if` whose branches disagree about unlocking, `#insert`, `using`, macro calls. A procedure that is itself `@Locks` is a wrapper and is not checked, and a lock taken inside a nested block is not followed. A lock whose result reports failure (`err := lock(...)`) is not a statement-level call and is left alone. When nothing below unlocks by hand and the call is spelled `lock(...)`, the editor offers `defer unlock(...);` right after it (it assumes the paired procedure is called `unlock`).
 ### unreadable_literal
 Off by default: the standard library alone has thousands of such constants. Six or more decimal digits (groups of three), eight or more hex digits and nine or more binary digits (groups of four), or six or more digits before the point of a float. A literal that has any `_` is taken as grouped on purpose; octal literals and floats with an exponent are skipped, and so are macros and generated files. The fix adds the separators.
+### unsigned_range_end_minus_one
+Ranges include their end, so `0..n-1` visits the `n` indices below `n`, but with an unsigned `n` of `0` the end wraps around (or stops the program with overflow checks on) instead of giving an empty loop. Fires on a `for` over a range ending in `n - 1`, where `n` is a non-constant unsigned integer. Check for `0` first or count with a signed integer. No fix.
 ### unused_import
 Unnamed imports count as used when any lookup went through them, or (guard for unchecked code) when the module's files mention a name it exports. Not reported: imports with module parameters, modules with `#program_export`, programs that did not compile fully, generated files. Files whose first 10 lines say a tool generated them (`Automatically generated`, `DO NOT EDIT`, ...) are skipped by every `unused_*` rule.
 ### unused_parameter
@@ -321,6 +374,10 @@ Procedures declared with `@UseResult` (many in `Basic`/`String`/`Math`), so a pr
 A name that appears anywhere else in its block is never reported (covers `#if`-excluded code and `#asm`). Skipped: backtick declarations, `using`, `_` names, blocks with `#insert`, macros. Fix removes the declaration, drops trailing call results, or renames to `_`.
 ### use_after_free
 A local or parameter that is the first argument of a statement-level `@FreesArgument` call (`free(p);`, not `free(p.data)` or `array_free(*xs)`) and is read by a later statement of the same block before anything gives it a new value. Deliberately narrow: the first mention after the free decides, so `p = null;`, `p == null`, a `return`/`break`/`continue`, a second free (see `double_free`), `#insert`, `using`, a macro call or a taken address all end the check silently. A `defer`red free and a free nested in a branch are not followed. What counts as a read follows the callee's first parameter: for a raw pointer, string, array or handle (`free(p)`, `close(fd)`) any read does; for a pointer to a struct (`deinit(*table)`) only reaching into it (`t.field`, `t.*`) does, since the struct itself may be started over (`t.* = .{}`) or handed to the allocator. So a `@FreesArgument` note must be on a procedure whose *first* argument is what it releases.
+### useless_format
+Fires on a call of a procedure noted `@FormatsToString` (the library's `tprint` and `sprint`) whose format is exactly `"%"` and whose single value is a `string`. The editor offers the string itself for `tprint` and `copy_string(s)` for `sprint`. They are not applied by `--fix`: a `tprint` result lives in temporary storage and a `sprint` result belongs to the caller, so replacing either changes who may free what.
+### useless_resizable
+A resizable array allocates and has to be freed; a handful of elements known up front fit in a fixed array on the stack (`parts: [2] string`). The rule is deliberately narrow. It fires on a local `name: [..] T;` without a value when every later use in the procedure is a statement of the same block that is just `array_add(*name, item)` (a procedure noted `@AddsToArray`), an index, `.count` or `.data`, the collection of a `for`, or a call that frees it (`@FreesArgument`). Passing the array anywhere else may need the `[..]` type, so those locals are left alone, as are adds made in loops, branches or several at once. No fix.
 ### wrapping_constant
 A constant takes the other operand's type, so the first divides `-41` by `h`. Only `/ % < <= > >=` next to a non-constant integer; `+ - *`, `==`, bitwise operators, named constants and casts are not reported. Suggested fix is computing in `s64`.
 
@@ -355,6 +412,7 @@ max_nesting = 6                                          # blocks `excessive_nes
 max_complexity = 25                                      # score `cognitive_complexity` allows
 max_arguments = 7                                        # parameters `too_many_arguments` allows
 max_bools = 3                                            # `bool` parameters `excessive_bools` allows
+max_stack_array_bytes = 65536                            # bytes a local array may take for `large_stack_array`
 magic_number_allow = [60, 24]                            # numbers `magic_number` accepts
 magic_number_min = 3                                     # whole numbers below this are fine
 
@@ -370,7 +428,7 @@ rules = { float_equality = "allow", magic_number = "allow" }
 
 Both tools match globs the same way: `*` and `?` stay within one path component, `**` crosses components (`**/x` also matches `x` at the top), a trailing `/` is dropped, an empty pattern matches nothing, and a pattern that matches a directory covers everything in it. The definition is `glob` in `crates/jailint/src/config.rs` and `glob_path_match` in `stdlib/Extensions/Jai_Format/config.jai`; both run every case in `tests/glob/cases.txt` (`pattern<TAB>path<TAB>match|nomatch`), so add a case there when changing either.
 
-`[[lint.overrides]]` entries set rule or category levels for the files their `paths` globs match. For a file, the last matching entry that names the rule (or, failing that, its category) wins over `[lint.rules]`; `-A`/`-W`/`-D` win over both. `Config::level_at` resolves it, and the editor schema reuses the `[lint.rules]` schema for each entry's `rules`. The other `[lint]` settings (`max_complexity`, `max_arguments`, `max_bools`, `magic_number_*`) are not per path.
+`[[lint.overrides]]` entries set rule or category levels for the files their `paths` globs match. For a file, the last matching entry that names the rule (or, failing that, its category) wins over `[lint.rules]`; `-A`/`-W`/`-D` win over both. `Config::level_at` resolves it, and the editor schema reuses the `[lint.rules]` schema for each entry's `rules`. The other `[lint]` settings (`max_complexity`, `max_arguments`, `max_bools`, `max_stack_array_bytes`, `magic_number_*`) are not per path.
 
 The formatter is written in Jai and reads the `[format]` table itself; both tables live in one file. The repository's `jacket.toml` excludes negative compiler cases, `tests/lint` bad cases, formatter golden inputs and fuzzer seeds. CI runs `just lint` (`jailint -D warnings -j <cores> --allow-incomplete stdlib examples tools jaifmt tests benchmarks`); deliberate findings in tests carry an `allow` with the reason. It also holds the repository to `magic_number` (time units allowed) and, under `stdlib/`, to `float_equality`; `[[lint.overrides]]` turn `magic_number` off for benchmarks, examples and binary-format, numeric and OS-binding code, and `float_equality` off in stdlib tests.
 

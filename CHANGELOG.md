@@ -31,6 +31,24 @@
 - `jailint` has an opt-in lint for `TODO`, `FIXME`, `XXX` and `HACK` comments (`todo_marker`).
 - `jailint` has an opt-in lint for procedures with too many parameters, with the limit set by `max_arguments` (`too_many_arguments`).
 - `jailint` has an opt-in lint for procedures with too many `bool` parameters, with the limit set by `max_bools` (`excessive_bools`).
+- `jailint` has an opt-in lint for a `switch` on an enum that leaves members out without `#complete` or a default case (`incomplete_enum_switch`).
+- `jailint` reports comparisons of a masked value that can never hold, such as `(flags & 4) == 1` (`bad_bit_mask`).
+- `jailint` reports a shift by at least the bit width of the shifted integer, such as `x << 40` for an `s32` (`shift_overflow`).
+- `jailint` reports `for i: 0..n-1` with an unsigned `n`, which runs wild when `n` is zero (`unsigned_range_end_minus_one`).
+- `jailint` reports `float32` literals with more digits than a `float32` keeps, such as `31415.92653`, and fixes them (`lossy_float_literal`).
+- `jailint` has an opt-in lint for `!(a < b)` on floats, which differs from `a >= b` for NaN (`neg_cmp_float`).
+- `jailint` reports `p.*.field` where `p.field` means the same, and fixes it (`redundant_deref`).
+- `jailint` reports `cast,force` where the value already has the type or the cast only widens, and fixes it (`unnecessary_force_cast`).
+- `jailint` reports `tprint("%", s)` and `sprint("%", s)` with a string `s`, which only copy it (`useless_format`).
+- `jailint` suggests `print_to_builder` for `append(*builder, tprint(...))` (`format_push_string`).
+- `jailint` suggests `memcpy` for a loop that only copies one array into another (`manual_memcpy`).
+- `jailint` suggests `array_find` for a loop that searches an array and breaks on the first match (`manual_array_find`).
+- `jailint` suggests a fixed array for a local resizable array that only gets a known number of `array_add` calls (`useless_resizable`).
+- `jailint` has an opt-in lint for large fixed arrays in local variables, with the size limit set by `max_stack_array_bytes` (`large_stack_array`).
+- `jailint` suggests a struct literal for a struct that is declared and then has its fields set one by one (`field_reassign_with_default`).
+- `jailint` has an opt-in lint for `while` loops counted in floats (`float_loop_counter`).
+- `jailint` has an opt-in lint for `xx` outside call arguments (`autocast_used`).
+- `jailint` has an opt-in lint for `xx` written as a call argument (`autocast_in_arg`).
 
 ### Improved
 
