@@ -18,8 +18,8 @@ AUTH_SASL_FINAL :: 12;
 
 open :: (c: *Connection, config: Config) -> Pg_Error {
     user := config.user;
-    if !user user = environment("USER");
-    if !user user = environment("USERNAME");
+    if !user user = environment_variable("USER");
+    if !user user = environment_variable("USERNAME");
     if !user return make_error(.CONFIG, "no user name: set Config.user");
 
     database := ifx config.database then config.database else user;
@@ -33,7 +33,15 @@ open :: (c: *Connection, config: Config) -> Pg_Error {
         }
     }
 
-    c.host = copy_string(config.host);
+    _, policy_error := parse_require_auth(config.require_auth);
+    if policy_error.kind != .NONE return policy_error;
+
+    versions_error := set_protocol_versions(c, config);
+    if versions_error.kind != .NONE return versions_error;
+
+    // A hostaddr is connected to in place of the host name, which TLS then checks the
+    // certificate against as well.
+    c.host = copy_string(ifx config.hostaddr then config.hostaddr else config.host);
     c.port = config.port;
     c.ssl_direct = config.ssl_direct;
     c.cancel_timeout = config.cancel_timeout;
@@ -44,7 +52,7 @@ open :: (c: *Connection, config: Config) -> Pg_Error {
     if error.kind != .NONE return error;
 
     begin_message(c, 0);
-    put_u32(*c.out, PROTOCOL_3_2);
+    put_u32(*c.out, PROTOCOL_3_0 + c.protocol_requested);
     put_cstring(*c.out, "user");
     put_cstring(*c.out, user);
     put_cstring(*c.out, "database");
@@ -83,11 +91,17 @@ open :: (c: *Connection, config: Config) -> Pg_Error {
 
     put_u8(*c.out, 0);
     end_message(c);
-    c.protocol_minor = 2;
+    c.protocol_minor = c.protocol_requested;
     error = send(c);
     if error.kind != .NONE return error;
 
-    return authenticate(c, config, user);
+    effective := config;
+
+    if !effective.password {
+        effective.password = passfile_password(config, config.host, config.port, database, user);
+    }
+
+    return authenticate(c, effective, user);
 }
 
 open_transport :: (c: *Connection) -> Pg_Error {
@@ -248,6 +262,8 @@ send_cancel_request :: (c: *Connection) -> Pg_Error {
 
 authenticate :: (c: *Connection, config: Config, user: string) -> Pg_Error {
     scram: Scram;
+    policy, _ := parse_require_auth(config.require_auth);
+    responded := false;
 
     defer free_scram(*scram);
     authenticated := false;
@@ -265,6 +281,13 @@ authenticate :: (c: *Connection, config: Config, user: string) -> Pg_Error {
 
                 if r.bad return protocol_error(c, "a short authentication request");
 
+                // Once the client has answered with a password or SCRAM, the server's OK is the
+                // end of that exchange, which was checked when it began.
+                if code != AUTH_OK || !responded {
+                    error = check_auth_method(c, config, policy, code);
+                    if error.kind != .NONE return error;
+                }
+
                 if code == AUTH_OK {
                     if scram.started && !scram.verified {
                         return auth_error(c, "the server accepted the login without proving it knows the password");
@@ -281,20 +304,16 @@ authenticate :: (c: *Connection, config: Config, user: string) -> Pg_Error {
                 error = answer_authentication(c, config, user, code, *r, *scram);
                 if error.kind != .NONE return error;
 
-            case #char "v";
-                // NegotiateProtocolVersion: the newest protocol version the server speaks for
-                // major version 3, then the protocol options it did not recognize.
-                version := get_u32(*r);
-                if r.bad || version >> 16 != 3 || (version & 0xffff) > 2 {
-                    return protocol_error(c, "an unexpected protocol version answer");
-                }
+                if code == AUTH_CLEARTEXT || code == AUTH_MD5 || code == AUTH_SASL responded = true;
 
-                c.protocol_minor = version & 0xffff;
+            case #char "v";
+                error = negotiate_protocol_version(c, *r);
+                if error.kind != .NONE return error;
 
             case #char "K";
                 c.backend_pid = get_s32(*r);
                 key := rest(*r);
-                if r.bad || key.count < 4 || key.count > 256 return protocol_error(c, "bad BackendKeyData");
+                if r.bad || !valid_cancel_key(c, key) return protocol_error(c, "bad BackendKeyData");
 
                 free(c.cancel_key.data);
                 c.cancel_key = array_copy(key);
@@ -410,23 +429,12 @@ contains_zero :: (text: string) -> bool {
     return false;
 }
 
-#if OS == .WINDOWS {
-    kernel32_pg :: #system_library "kernel32";
-    GetEnvironmentVariableA :: (name: *u8, buffer: *u8, size: u32) -> u32 #foreign kernel32_pg;
+#scope_export
 
-    environment :: (name: string) -> string {
-        buffer: [512] u8;
-        count := GetEnvironmentVariableA(temp_c_string(name), buffer.data, buffer.count);
-        if count == 0 || count >= buffer.count return "";
-        return copy_string(string.{ count, buffer.data },, temp);
-    }
-} else {
-    libc_pg :: #system_library "libc";
-    getenv_pg :: (name: *u8) -> *u8 #foreign libc_pg "getenv";
-
-    environment :: (name: string) -> string {
-        value := getenv_pg(temp_c_string(name));
-        if !value return "";
-        return copy_string(to_string(value),, temp);
-    }
+// Asks the server to cancel the statement `c` is running, as libpq's PQcancel does. Meant for
+// another fiber than the one waiting for the statement (a signal handler's, say): the waiting
+// call then returns the server's "canceling statement due to user request". Does nothing useful
+// when no statement is running.
+cancel_query :: (c: *Connection) -> Pg_Error {
+    return send_cancel_request(c);
 }

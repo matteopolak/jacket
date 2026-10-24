@@ -30,16 +30,22 @@ Oid :: enum u32 {
 
     BOOL_ARRAY :: 1000;
     BYTEA_ARRAY :: 1001;
+    CHAR_ARRAY :: 1002;
+    NAME_ARRAY :: 1003;
     INT2_ARRAY :: 1005;
     INT4_ARRAY :: 1007;
     TEXT_ARRAY :: 1009;
+    BPCHAR_ARRAY :: 1014;
     VARCHAR_ARRAY :: 1015;
     INT8_ARRAY :: 1016;
+    OID_ARRAY :: 1028;
     FLOAT4_ARRAY :: 1021;
     FLOAT8_ARRAY :: 1022;
     TIMESTAMP_ARRAY :: 1115;
     DATE_ARRAY :: 1182;
+    TIME_ARRAY :: 1183;
     TIMESTAMPTZ_ARRAY :: 1185;
+    INTERVAL_ARRAY :: 1187;
     NUMERIC_ARRAY :: 1231;
     UUID_ARRAY :: 2951;
     JSONB_ARRAY :: 3807;
@@ -68,6 +74,18 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Options
         }
 
         return "";
+    } else #if type_info(T).type == .ENUM {
+        // A Postgres enum is its label in both formats; a generated enum spells it with
+        // `enum_member_name`.
+        member := enum_member_name(text);
+        info := cast(*Type_Info_Enum) type_info(T);
+
+        for info.names if it == member {
+            out.* = cast,no_check(T) info.values[it_index];
+            return "";
+        }
+
+        return tprint("\"%\" is not a label of %", text, T);
     } else #if type_info(T).type == .INTEGER {
         value: s64;
 
@@ -130,6 +148,11 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Options
         document, why := json_document(bytes, format, oid);
         if why return why;
 
+        #if type_of(out.value) == Json_Raw {
+            out.value.text = document;
+            return "";
+        }
+
         options: Json_Options;
         if json options = json.*;
 
@@ -159,6 +182,9 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Options
                 return tprint("binary % is not text; read it as [] u8, or use text results", type_name(oid));
             }
         }
+
+        // The text form of the "char" byte 0 is an empty string.
+        if binary && oid == xx Oid.CHAR && bytes.count == 1 && bytes[0] == 0 text = "";
 
         out.* = text;
 
@@ -233,6 +259,17 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Options
             return "";
         }
 
+        // Servers from 17 have interval infinities: every field at its limit.
+        if text == "infinity" {
+            out.* = .{ S32_MAX, S32_MAX, S64_MAX };
+            return "";
+        }
+
+        if text == "-infinity" {
+            out.* = .{ S32_MIN, S32_MIN, S64_MIN };
+            return "";
+        }
+
         if !parse_interval_text(text, out) return tprint("\"%\" is not an interval in IntervalStyle postgres", text);
 
         return "";
@@ -264,6 +301,8 @@ ARRAY_TYPES :: struct {
 .{ .FLOAT4_ARRAY, .FLOAT4 }, .{ .FLOAT8_ARRAY, .FLOAT8 }, .{ .TIMESTAMP_ARRAY, .TIMESTAMP },
 .{ .TIMESTAMPTZ_ARRAY, .TIMESTAMPTZ }, .{ .DATE_ARRAY, .DATE }, .{ .NUMERIC_ARRAY, .NUMERIC },
 .{ .UUID_ARRAY, .UUID }, .{ .JSON_ARRAY, .JSON }, .{ .JSONB_ARRAY, .JSONB },
+.{ .CHAR_ARRAY, .CHAR }, .{ .NAME_ARRAY, .NAME }, .{ .BPCHAR_ARRAY, .BPCHAR }, .{ .OID_ARRAY, .OID },
+.{ .TIME_ARRAY, .TIME }, .{ .INTERVAL_ARRAY, .INTERVAL },
 ];
 
 element_oid :: (array_oid: u32) -> u32 {
@@ -517,6 +556,90 @@ decode_numeric_binary :: (bytes: [] u8, out: *Numeric) -> string {
     return "";
 }
 
+// The binary form of a numeric given as text: "-12.50", "0", "NaN", "Infinity", "-Infinity".
+// Digits are base 10000, so both parts are padded to whole groups of four decimal digits.
+numeric_binary :: (text: string) -> string, string {
+    out: [..] u8;
+    out.allocator = temp;
+
+    if text == "NaN" || text == "Infinity" || text == "-Infinity" {
+        sign: u16 = 0xc000;
+        if text == "Infinity" sign = 0xd000;
+        else if text == "-Infinity" sign = 0xf000;
+
+        put_u16(*out, 0);
+        put_u16(*out, 0);
+        put_u16(*out, sign);
+        put_u16(*out, 0);
+
+        return cast(string) out, "";
+    }
+
+    r := text;
+    negative := begins_with(r, "-");
+
+    if negative || begins_with(r, "+") r = advance(r, 1);
+
+    dot := find_index_from_left(r, #char ".");
+    whole := ifx dot < 0 then r else slice(r, 0, dot);
+    fraction := ifx dot < 0 then "" else advance(r, dot + 1);
+
+    if !whole && !fraction return "", tprint("\"%\" is not a numeric", text);
+
+    for whole if it < #char "0" || it > #char "9" return "", tprint("\"%\" is not a numeric", text);
+    for fraction if it < #char "0" || it > #char "9" return "", tprint("\"%\" is not a numeric", text);
+
+    // Every group of four digits, the whole part right-aligned and the fraction left-aligned.
+    groups: [..] s64;
+    groups.allocator = temp;
+    lead := (4 - whole.count % 4) % 4;
+    weight := (whole.count + lead) / 4 - 1;
+
+    for 0..(whole.count + lead) / 4 - 1 {
+        value := 0;
+
+        for k: 0..3 {
+            at := it * 4 + k - lead;
+            value = value * 10 + ifx at >= 0 then whole[at] - #char "0" else 0;
+        }
+
+        array_add(*groups, value);
+    }
+
+    for 0..(fraction.count + 3) / 4 - 1 {
+        value := 0;
+
+        for k: 0..3 {
+            at := it * 4 + k;
+            value = value * 10 + ifx at < fraction.count then fraction[at] - #char "0" else 0;
+        }
+
+        array_add(*groups, value);
+    }
+
+    first := 0;
+
+    while first < groups.count && groups[first] == 0 {
+        first += 1;
+        weight -= 1;
+    }
+
+    last := groups.count;
+    while last > first && groups[last - 1] == 0 last -= 1;
+
+    count := last - first;
+    if !count weight = 0;
+
+    put_u16(*out, cast(u16) count);
+    put_u16(*out, cast,no_check(u16) weight);
+    put_u16(*out, ifx negative && count > 0 then cast(u16) 0x4000 else 0);
+    put_u16(*out, cast(u16) fraction.count);
+
+    for first..last - 1 put_u16(*out, cast(u16) groups[it]);
+
+    return cast(string) out, "";
+}
+
 // "2024-01-31" or "2024-01-31 BC", "infinity", "-infinity".
 parse_date_text :: (text: string) -> s32, bool {
     if text == "infinity" return DATE_INFINITY, true;
@@ -742,6 +865,8 @@ encode_param :: (value: Any) -> Param, string {
             return .{ oid = xx Oid.BYTEA, format = .BINARY, data = cast(string) any_array_view(value) }, "";
         }
 
+        if array.element_type.type == .ENUM return encode_enum_array(value);
+
         return encode_array(value);
     }
 
@@ -754,7 +879,16 @@ encode_param :: (value: Any) -> Param, string {
     if info.type == .INTEGER && info.runtime_size == 8 && !(cast(*Type_Info_Integer) info).signed {
         return .{ data = tprint("%", (cast(*u64) data).*) }, "";
     }
-    if info.type == .INTEGER || info.type == .ENUM {
+
+    if info.type == .ENUM {
+        // Sent as text with no type, so the server reads it as the enum the statement wants.
+        label, found := enum_value_label(value);
+        if !found return .{}, tprint("% holds a value that is none of its members", type_to_string(info,, temp));
+
+        return .{ data = label }, "";
+    }
+
+    if info.type == .INTEGER {
         return .{ data = tprint("%", any_integer(value)) }, "";
     }
     if info.type == .BOOL {
@@ -777,7 +911,7 @@ encode_binary :: (value: Any) -> Param, string {
     if info.type == .BOOL {
         oid = .BOOL;
         put_u8(*out, xx (cast(*bool) data).*);
-    } else if info.type == .INTEGER || info.type == .ENUM {
+    } else if info.type == .INTEGER {
         v := any_integer(value);
 
         if info.runtime_size <= 1 {
@@ -890,6 +1024,12 @@ encode_array :: (value: Any) -> Param, string {
 
         if inner_info.type == .ARRAY {
             param = .{ oid = xx Oid.BYTEA, format = .BINARY, data = cast(string) any_array_view(Any.{ inner_info, at + inner_offset }) };
+        } else if inner_info == type_info(Numeric) {
+            // An array element is binary, so the numeric's text is turned into binary form.
+            param.data, why = numeric_binary((cast(*Numeric) (at + inner_offset)).text);
+            if why return .{}, why;
+
+            param.oid = xx Oid.NUMERIC;
         } else {
             param, why = encode_binary(Any.{ inner_info, at + inner_offset });
             if why return .{}, why;
@@ -997,6 +1137,48 @@ any_array_view :: (value: Any) -> [] u8 {
     view := cast(*[] u8) value.value_pointer;
 
     return .{ view.count * element, view.data };
+}
+
+// An array of Jai enums as an array literal in text form, with no type, so the server reads it as
+// the enum array the statement wants (binary arrays need the enum's OID, which only it knows).
+encode_enum_array :: (value: Any) -> Param, string {
+    array := cast(*Type_Info_Array) value.type;
+    view := any_array_view(value);
+    size := array.element_type.runtime_size;
+
+    builder: String_Builder;
+    builder.allocator = temp;
+    append(*builder, "{");
+
+    for 0..view.count / size - 1 {
+        label, found := enum_value_label(Any.{ array.element_type, view.data + it * size });
+        if !found return .{}, tprint("element % holds a value that is none of its enum's members", it + 1);
+
+        if it append(*builder, ",");
+
+        append(*builder, "\"");
+
+        for label {
+            if it == #char "\"" || it == #char "\\" append(*builder, "\\");
+            print_to_builder(*builder, "%", slice(label, it_index, 1));
+        }
+
+        append(*builder, "\"");
+    }
+
+    append(*builder, "}");
+
+    return .{ data = builder_to_string(*builder) }, "";
+}
+
+// The label of a Jai enum value, as a Postgres enum spells it.
+enum_value_label :: (value: Any) -> string, bool {
+    info := cast(*Type_Info_Enum) value.type;
+    number := any_integer(value);
+
+    for info.values if it == number return enum_label(info.names[it_index]), true;
+
+    return "", false;
 }
 
 any_integer :: (value: Any) -> s64 {

@@ -11,6 +11,17 @@
     ]
   },
   {
+    "name": "typed_scan",
+    "stdout": "ok\n",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Io fibers"
+    ]
+  },
+  {
     "name": "server",
     "unsupported_modes": [
       "wasm-interp",
@@ -21,11 +32,54 @@
     ]
   },
   {
+    "name": "migrate",
+    "stdout": "ok\n",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Io fibers; a PostgreSQL server from tests/start_server.sh for the database part"
+    ]
+  },
+  {
+    "name": "schema",
+    "stdout": "ok\n",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Io fibers; a PostgreSQL server from tests/start_server.sh for the database part"
+    ]
+  },
+  {
+    "name": "managed",
+    "stdout": "ok\n",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Io fibers; JAI_PG_TEST_MANAGED=1 also downloads PostgreSQL (curl and tar) and starts a server"
+    ]
+  },
+  {
     "name": "conformance/print_test",
     "stdout": "ok\n"
   },
   {
     "name": "conformance/scan_test",
     "stdout": "ok\n"
+  },
+  {
+    "name": "conformance/pipeline_traces",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Io fibers; a PostgreSQL server and libpq_pipeline's traces (tools/pg_conformance/run.py --pipeline-traces), else skipped"
+    ]
   }
 ]

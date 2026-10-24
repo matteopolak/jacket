@@ -30,11 +30,19 @@
 
 #load "error.jai";
 #load "config.jai";
+#load "conninfo.jai";
+#load "saslprep.jai";
+#load "auth.jai";
 #load "connection.jai";
 #load "query.jai";
 #load "codecs.jai";
 #load "types.jai";
 #load "pool.jai";
+#load "pipeline.jai";
+#load "notify.jai";
+#load "trace.jai";
+#load "migrate.jai";
+#load "managed.jai";
 
 #scope_module
 
@@ -55,8 +63,23 @@ Sha :: #import "internal/crypto/sha";
 Hmac :: #import "internal/crypto/hmac";
 Random :: #import "internal/crypto/random";
 Md5 :: #import "md5";
+
+#if OS != .WINDOWS {
+    POSIX :: #import "POSIX";
+}
+
 Base64 :: #import "Base64";
+#import "Extensions/Environment";
 
 #load "wire.jai";
 #load "startup.jai";
 #load "scram.jai";
+#load "sql_scan.jai";
+#load "entry.jai";
+#load "describe.jai";
+#load "schema_databases.jai";
+#load "resolve.jai";
+#load "shape.jai";
+#load "typed.jai";
+#load "schema.jai";
+#load "generate.jai";
