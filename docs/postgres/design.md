@@ -125,8 +125,9 @@ Typed queries know every column's OID at compile time. They therefore request **
 | `timestamptz`, `timestamp` | binary (int64 µs since 2000-01-01; integer datetimes are always on in supported servers) | `Pg.Timestamp`, `Pg.Local_Timestamp` |
 | `date`, `time`, `interval` | binary | `Pg.Date` (days), `Pg.Time` (µs), `Pg.Interval` (months, days, µs) |
 | `numeric` | binary (base-10000 digits, weight, sign, dscale) | `Pg.Numeric`: exact decimal, with conversions to string, `s64` and `float64` |
-| `json` | text | `string`, or [Json](../extensions/json.md) value |
+| `json` | text | `Pg.Json(T)`, or `Pg.Json_Raw` when no `T` is mapping ([JSON and jsonb](#json-and-jsonb)) |
 | `jsonb` | binary (version byte `1`, then text) | as `json` |
+| `json[]`, `jsonb[]` | binary array of the above | `[] Pg.Json(T)` |
 | arrays of the above | binary (ndim, has-null, element OID, dims, elements) | `[] T`, or `[] Nullable(T)` when elements may be null |
 | enums | text | generated Jai `enum` from `pg_enum` |
 | composites, ranges, `inet`, `money`, ... | text at first | `string`, plus later codecs |
@@ -148,13 +149,12 @@ A connection goes back to the pool only at `ReadyForQuery` status `I`. If the st
 **Transactions:**
 
 ```jai
-Pg.transaction(pool) {
-    `tx` is a connection pinned for the block
-    rollback via `defer` unless the block finishes
-}
+error := Pg.transaction(pool, data, (tx: *Pg.Connection, data: T) -> Pg.Pg_Error {
+    // `tx` is a connection pinned for the call; an error return rolls back
+}, .SERIALIZABLE, retries = 3);
 ```
 
-`Pg.transaction(pool, .SERIALIZABLE, retries = 3)` retries on `40001`/`40P01`. Statement caches are per connection, so pinning matters (see [Statement and plan caching](#statement-and-plan-caching)).
+It takes a procedure rather than a `#code` block. A macro would declare `tx` in the caller's scope, so two transactions in one scope would collide, and a `#code` body cannot `return` its error. `retries` reruns the body on `40001`/`40P01`. Statement caches are per connection, so pinning matters (see [Statement and plan caching](#statement-and-plan-caching)).
 
 **Multiplexing.** Several fibers may share one connection, with requests serialised in pipeline order. This gives higher throughput with fewer server connections. Later; v1 is one borrower per connection.
 
@@ -272,6 +272,51 @@ Nullable values are `Nullable(T) :: struct { value: T; null: bool; }`, with `or_
 - `Pg.fetch_all(rows, temp)` puts them in temporary storage.
 - `Execute` with a row limit (`Pg.query(db, sql, ..; batch = 1000)`) uses a portal, so a huge result never sits in memory.
 
+#### JSON and jsonb
+
+A JSON column is typed by the Jai type its documents hold, and decoded with the [Json](../extensions/json.md) module's generated decoders.
+
+```jai
+Settings :: struct @json(rename_all=camelCase) {
+    theme: string;
+    font_size := 14;            @json(default)
+}
+
+row := Pg.query_one(db, "select id, settings as \"settings: Json(Settings)\" from users where id = %id");
+print("%\n", row.settings.value.theme);
+```
+
+- **`Pg.Json(T) :: struct { value: T; }`.** It marks a value as a JSON document. As a parameter, it encodes with `to_json`: `json` gets text, and `jsonb` gets binary (version byte `1`, then the same text). As a column, it decodes with `from_json(T)`. A `jsonb` value whose version byte is not `1` is a decode error naming the version.
+- **`Pg.Json_Raw :: struct { text: string; }`.** This is the untyped fallback, and the type of any JSON column without a mapping. It is zero copy: a slice of the receive buffer, valid for one iteration like any other string. `Pg.decode_json(T, raw)` decodes it later, and `Pg.json_value(raw)` gives a `Json_Value` tree. A plain `string` argument still binds to `json`/`jsonb` as raw text.
+- **Which `T` a column holds:**
+  - **Per query:** the column alias override, `as "settings: Json(Settings)"`, the same mechanism as the other [overrides](#nullability). It applies to `json[]` too: `as "events: [] Json(Event)"`. `Pg.query_as(Row, ...)` reads it from the struct field instead: a `Json(T)` field means that column holds `T`.
+  - **In the ORM:** `db/schema.jai` is generated, so the mapping lives in a hand-written `db/json_columns.jai` that it imports:
+
+    ```jai
+    Json_Columns :: Pg.Json_Column.[
+        .{ "users.settings", Settings },
+        .{ "events.payload", Event_Payload },
+    ];
+    ```
+
+    The generator emits `settings: Pg.Json(Pg.json_column_type("users.settings"));`. That is a compile-time lookup in `Json_Columns`, falling back to `Json_Raw`, so changing a mapping does not regenerate the schema. A mapping naming a column that is not JSON is a compile error.
+- **Strictness.** `Pg.Json_Options` is a `Json_Options` with Postgres defaults, set per query (`json = .{ unknown_fields = .DENY }`), per `Json_Columns` entry, or per connection in `Config`:
+  - `unknown_fields`: `.IGNORE` (the default) or `.DENY`;
+  - `missing_fields`: `.ERROR` (the default) or `.DEFAULT`, which keeps each field's initializer;
+  - `duplicate_keys`: `.LAST` (the default; what `jsonb` keeps, and what `json` text may contain) or `.ERROR`.
+
+  A struct's own `@json(deny_unknown_fields)` and `@json(default)` notes still win.
+- **Errors name the column and the path.** A failed decode is a `Pg_Error` of kind `.DECODE`, whose message reads `column "settings" (users.settings), row 3, at $.theme.colors[2]: expected string, found number`. The path uses jsonpath syntax, so it can be pasted into `jsonb_path_query`. The Json error's offset and line are kept as fields.
+- **Null, missing and SQL NULL are three different things:**
+  - SQL NULL is the column's nullability: `Nullable(Json(T))`, like any other column.
+  - A JSON `null` document, or a field holding `null`, decodes into `Json_Maybe(T)` as `.NULL`.
+  - A missing key decodes into `Json_Maybe(T)` as `.MISSING`.
+
+  `Json_Maybe(T) :: struct { state: enum u8 { MISSING; NULL; SET; }; value: T; }` belongs to the Json module, not Postgres, since HTTP bodies need the same thing. Encoding omits a `.MISSING` field and writes `null` for `.NULL`, so a decoded document re-encodes to the same keys. A plain `T` field that receives `null` is an error unless it is a pointer or a `Json_Value`.
+- **Zero copy.** In a `for rows` loop, decoded strings without escapes point into the receive buffer, like the row's other strings. Strings with escapes are unescaped into `temp`. This uses a borrowing mode, `Json_Options.borrow`, which the Json module gains for this purpose. `Pg.fetch_all` deep-copies through `free_json`'s generated walker, which gains a matching `clone_json`.
+- **Numbers.** `jsonb` numbers are `numeric`: arbitrary precision. A `Pg.Numeric` field decodes from the number's exact text, and `s64`/`float64` fields use the Json module's range checks. A `Json_Value` keeps the original number text next to its `float64`, so the round trip is exact.
+- **Typed operators** in the ORM: see [Layer 4](#layer-4-the-orm).
+
 ### How types are learned at compile time
 
 The typing step needs a server that has the project's schema. Four ways to get one:
@@ -316,13 +361,21 @@ Steps 1 and 2 run inside the Postgres describe service ([Editor feedback](#edito
 
 **Migrated-schema cache.** Neither a dev database nor the managed server is trusted to have the right schema. The compile-time path:
 
-1. **Clone a template database.**
-   1. Hash the migration files: sorted names plus contents, SHA-256. This is the **schema hash**.
-   2. Look for a template database `jacket_<hash12>` on the compile-time server.
-   3. If it is missing, create it from `template0`, apply all migrations and mark it a template.
-2. **Describe queries in a clone of it.** A clone is cheap, because `CREATE DATABASE ... TEMPLATE` is a file copy; one clone per build is enough, since describes don't write. The user's dev database is never touched.
+1. **Find a schema database.**
+   1. Hash the migration files in order: each one's name and contents, chained with SHA-256. The hash after the last file is the **schema hash**; the hash after each file names that prefix.
+   2. Look for a database `jacket_<hash12>` for the longest prefix that has one.
+   3. If none matches the whole set, the missing migrations are applied on top of the prefix database **inside a transaction that is rolled back** (see below). A new database for the whole set is built in the background, from `template0`, and used once it is ready.
+2. **Describe queries in that transaction.** Describes don't write, so no clone is needed: the worker connects to the schema database, `BEGIN`s, applies any missing migrations, describes, and `ROLLBACK`s. The user's dev database is never touched.
 
-Old `jacket_*` templates beyond the newest N are dropped. This is the "cache the migrated schema by a hash of the migration files" idea from the TODO, and it works the same against any server.
+Old `jacket_*` databases beyond the newest N are dropped. The **benchmark** behind this (Postgres 17, local, `fsync=off`, generated migrations with tables, foreign keys, indexes, checks, enums, views and triggers; medians, in ms, each including a ~12 ms client round trip):
+
+| Migrations (lines) | Build from `template0` | Clone (`TEMPLATE`) | Clone (`FILE_COPY`) | Drop | Last migration in a rolled-back transaction | All migrations in a rolled-back transaction |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 (273) | 170-240 | 120-160 | 200 | 310-520 | 13 | 41 |
+| 100 (910) | 290-340 | 180-520 | 230 | 400-690 | 12 | 179 |
+| 300 (2730) | 730-1420 | 690-860 | 550 | 980-1070 | 13 | 338 |
+
+Clones and drops are not cheap: since Postgres 15, `CREATE DATABASE` copies through the WAL, and drops checkpoint. Applying the edited migration in a transaction costs about a millisecond. DDL is transactional in Postgres, so a rollback leaves nothing behind. This is the "cache the migrated schema by a hash of the migration files" idea from the TODO, and it works the same against any server.
 
 ### Editor feedback (phase 0)
 
@@ -386,7 +439,7 @@ This is more than "allow sockets":
   #run Compiler.serve(handle);      // the worker's loop: framed requests on stdin, responses on stdout
   ```
 
-- **The worker.** The host runs the service as a child process, `jaic -interp <service_file>`, using the normal native interpreter host. So the service gets real fibers, sockets, TLS, environment variables and a real clock, which is everything the build already has, and the Jai client runs unchanged. The worker stays alive and keeps its connections and template databases warm. Its lifecycle:
+- **The worker.** The host runs the service as a child process, `jaic -interp <service_file>`, using the normal native interpreter host. So the service gets real fibers, sockets, TLS, environment variables and a real clock, which is everything the build already has, and the Jai client runs unchanged. The worker stays alive and keeps its connections and schema databases warm. Its lifecycle:
 
   - **One worker per service file.** It is restarted when that file or anything it loads changes. It is killed when the workspace closes or after 10 minutes idle.
   - **Each request has a timeout:** 30 s in builds, with the editor's shorter wait described next.
@@ -395,11 +448,11 @@ This is more than "allow sockets":
 
   It is a separate process, not a thread in `jailsp` with the native host, so a crash or hang in a service can never take the language server down.
 - **Generic.** `jaic` and `jailsp` know nothing about Postgres. They move opaque request and response strings for whatever service file a call names. GraphQL or OpenAPI schema typing, or a protobuf registry, can use the same mechanism later.
-- **Finding `jaic`.** `jailsp` looks next to its own executable first (release archives ship both), then on `PATH`, then at a path set in `jacket.toml`. If none is found, calls return `.UNAVAILABLE` and the workspace gets one clear diagnostic, once.
+- **Finding `jaic`.** `jailsp` looks next to its own executable first (release archives ship both), then on `PATH`. A path set in `jacket.toml` is planned. If none is found, calls return `.UNAVAILABLE`, and the caller decides whether that is worth a note.
 - **Pending results in the editor.** `jailsp` memoises responses by `(service, request bytes)`. On a miss it sends the request and waits a short time (default 50 ms); a warm describe of a local database is about 2-5 ms, so most answers arrive in that window. If the reply is late, the call returns `.PENDING`. The macro then reports the result as unknown, which suppresses follow-on errors the same way a refused `#run` does today ([workspace trust](../tools/workspace-trust.md): `semantic::known`). When the response lands, `jailsp` invalidates the compiles that asked and republishes, so typing never blocks on the database.
 - **In the build.** `jaic` uses the same worker for the length of a build, so a build keeps one connection, not one per query. Builds always run services, in any workspace, as they run `#run` today. Running the handler in-process is a later optimisation.
 - **Same answers, different persistence.** The build and the editor send identical requests to the identical service, so they get the same answers. Only the build writes results to disk, as the committed offline cache (`db/queries/`). The editor keeps answers in memory, keyed by request bytes, and never writes the cache.
-- **Scoped policy.** Ordinary `#run` code keeps the sandbox in every workspace. Only code that goes through a declared service file gets host access, in a separate process, and the contract that a request may be memoised makes repetition safe. In untrusted workspaces the call returns `.UNAVAILABLE` ("services are not run in untrusted workspaces"). The caller turns that into an unknown type plus at most one diagnostic, never a cascade of errors. Unlike a refused `#run`, the macro itself still runs, so cache hits from the committed files still give types.
+- **Scoped policy.** Ordinary `#run` code keeps the sandbox in every workspace. Only code that goes through a declared service file gets host access, in a separate process, and the contract that a request may be memoised makes repetition safe. Untrusted workspaces run no compile-time code at all, so no service is ever asked there; query results are unknown, as for any refused `#run`.
 - **One general thing in the sandbox:** in trusted workspaces, `getenv` reads the real environment. It is read-only and idempotent, and it lets the macro hash `DATABASE_URL` into its request so a changed URL re-describes. `.env` files need no compiler support: the Postgres module reads them through the overlay file system like any other file.
 
 | | A. capabilities in the sandbox | B. Rust service in `jailsp` | **C. compile-time service worker** |
@@ -418,8 +471,9 @@ C keeps the Jai client as the one source of truth, gives the editor exactly what
 #### Schema changes while editing
 
 - The macro reads the migration files through the overlay file system. They therefore land in the compile's `Reads`, and editing one, even unsaved, re-runs the queries that depend on it. The schema hash is part of every describe request.
-- The worker builds a template database per schema hash. It builds at most one at a time and debounces them (500 ms after the last migration change). Older pending builds are dropped, and the newest 3 templates are kept.
-- While a template is building, a describe answers from the previous template, marked `stale_schema`, and the editor shows a hint: "checked against the schema before migration 0007; updating".
+- **Unsaved edits count.** The migrations are read through the overlay, so an edited migration takes effect on the next analysis. Editing the newest migration (the usual case) costs about 1 ms per describe batch: it is applied in the rolled-back transaction on top of the database for the migrations before it. Editing an older one applies every later migration in that transaction too, which is 40-340 ms for 30-300 migrations, still within the pending-answer path.
+- The worker builds a schema database for a new prefix in the background, at most one at a time, debounced 2 s after the last migration change, so a migration being typed never builds one. The newest 3 are kept.
+- **Statements that cannot run in a transaction** (`CREATE INDEX CONCURRENTLY`, `ALTER TYPE ... ADD VALUE` followed by its use, `VACUUM`) cannot be overlaid. A migration that has them is applied only by a background build, and until that is ready, describes answer from the previous schema, marked `stale_schema`, and the editor shows a hint: "checked against the schema before migration 0007; updating".
 - **A migration that fails to apply** is reported on the `load_migrations` call and on the queries that need that schema: "migration 0007_add_teams.sql failed at line 3: relation "team" does not exist". `jailsp` can also publish that diagnostic on the `.sql` file's own URI, so it shows in the migration file when it is open.
 
 #### What the feedback looks like
@@ -430,9 +484,9 @@ C keeps the Jai client as the one source of truth, gives the editor exactly what
   3. through the literal's escapes, which are trivial for `#string` blocks;
   4. to a file, line and column, reported with `compiler_report`.
 
-  The message includes the SQLSTATE, `M`, `D` and `H`. Undefined columns (`42703`) and relations (`42P01`) also suggest the nearest name from the catalog. Step 3 needs a small Compiler API: the source location of byte `n` of a string-literal node. That is phase 0 work.
+  The message includes the SQLSTATE, `M`, `D` and `H`. Undefined columns (`42703`) and relations (`42P01`) also suggest the nearest name from the catalog. Step 3 is userspace: `Extensions/String_Literal` re-reads the literal through the compiler's file system and maps byte `n` of its value to a line and column ([String_Literal](../extensions/string-literal.md)).
 - **Argument errors** (`parameter 2 is int8 (users.id) but the argument is string`) are reported on the argument, from the typed caller nodes.
-- **Completions** on `it.` come from the generated row struct. Phase 0 must verify that `jailsp` completes fields of a polymorphic struct whose members come from `#insert #run`.
+- **Completions** on `it.` come from the generated row struct. `jailsp` completes and hovers fields of a polymorphic struct whose members come from `#insert #run` (`crates/jai-language-server/tests/generated_fields.rs`).
 - **Hover.** Generated fields carry doc comments (`/// users.email: text, not null`), so hover on `it.email` shows the column, its Postgres type and its nullability. Hover on the query call shows the parameter list.
 
 #### Offline and degraded behaviour
@@ -463,12 +517,11 @@ db/queries/<statement-id>.json        (committed)
 - **Statement id** = SHA-256 of the rewritten SQL plus the override aliases, truncated to 64 bits for the file name; the full hash is checked inside. sqlx uses the full SHA-256 of the query text and writes `.sqlx/query-<hash>.json`.
 - **Coarse validity:** `schema_hash` equals the current one. This is always correct, but every migration invalidates every query.
 - **Fine validity:** when `schema_hash` differs, the entry is still valid if every relation and type it depends on has the same fingerprint. A fingerprint is SHA-256 over that relation's catalog rows: columns, types, `attnotnull`, enum labels, domain bases. After a migration, the compile-time path computes all fingerprints in one catalog query and re-describes only the queries whose dependencies changed. So adding a column to `posts` leaves queries that don't touch `posts` alone. Column-level granularity is not worth it: `select *` and views make "which columns" fragile, and a re-describe costs a millisecond.
-- **Finding dependencies:**
-  - Table OIDs from `RowDescription` cover the selected columns but not tables used only in `where`, functions or types.
-  - The plan's relation list from `EXPLAIN (VERBOSE)` covers all scanned relations, for `SELECT` and DML alike.
-  - Types come from parameter and column OIDs, followed through domains, arrays and composites.
-
-  An option to test in a spike: for `SELECT`s, `CREATE TEMP VIEW ... AS <sql>` and read `pg_depend`. That is the server's own dependency list, functions included.
+- **Finding dependencies:** the server's own dependency list, read inside the describe transaction and rolled back with it.
+  - A `SELECT` becomes `CREATE TEMP VIEW pg_temp.q AS <sql>`. DML (and anything with parameters) becomes `CREATE FUNCTION pg_temp.q(<param types>) RETURNS TABLE (<columns>) LANGUAGE sql BEGIN ATOMIC <sql>; END`, with the types from the describe that came first.
+  - `pg_depend` rows of the view's rewrite rule, or of the function, list every table and column used anywhere in the statement (`where` clauses included), every function and every type.
+  - Views in that list are followed through their own rewrite rules, so a query on a view depends on the view's tables.
+  - The spike measured 0.3 ms for the view and 0.5 ms for the function on a local server. Table OIDs from `RowDescription` alone miss tables used only in `where`, functions and types, so they are not used.
 - **`search_path`** and the server major version are part of the key. A query described on 17 may describe differently on 18.
 
 #### Staleness check
@@ -519,12 +572,12 @@ User :: struct @pg_table("users") {
 
 **C. Hybrid: SQL is the truth, and generated structs are committed.**
 
-- The `generate` command writes `db/schema.jai`, a committed and formatted file. It is generated from the migrated template database, like `diesel print-schema` or `sqlc generate`, and contains:
+- The `generate` command writes `db/schema.jai`, a committed and formatted file. It is generated from the migrated schema database, like `diesel print-schema` or `sqlc generate`, and contains:
   - a struct per table and view;
   - an enum per Postgres enum;
   - the notes the ORM needs (`@pg_table`, `@pg_primary_key`, foreign keys).
 - A compile-time check (`#run Pg.check_schema(#file)`) compares the file's hash with the schema hash recorded in it. A stale file is a compile error saying "run the pg tool's `generate`". Like the query cache, this check needs no server.
-- Optionally, **struct-first authoring as scaffolding only.** A `diff` command compares hand-edited structs in `db/schema.jai` with the template database and *writes a proposed migration file* for you to review and edit. It never applies anything. This gives B's authoring feel for the easy 80% (add a table or a column) without making the diff engine a source of truth. It is a later phase and can stay simple, because it is only a starting point.
+- Optionally, **struct-first authoring as scaffolding only.** A `diff` command compares hand-edited structs in `db/schema.jai` with the schema database and *writes a proposed migration file* for you to review and edit. It never applies anything. This gives B's authoring feel for the easy 80% (add a table or a column) without making the diff engine a source of truth. It is a later phase and can stay simple, because it is only a starting point.
 
 #### The "disconnected" concern
 
@@ -596,6 +649,11 @@ How it compiles:
   - `Pg.insert(db, user)` and `Pg.insert_many(db, users)` use `insert ... returning *`, or COPY above a threshold.
   - `Pg.update(db, User, set = #code it.display_name = name, where = #code it.id == id)` and `Pg.delete(...)` are compiled the same way as `select`.
   - No dirty tracking or unit of work, and no lazy loading.
+- **JSON fields.** A `Pg.Json(T)` column can be navigated inside filters and loop bodies, with keys taken from `T`'s `@json` names and renames:
+  - `it.settings.theme == "dark"` becomes `settings->>'theme' = $1`. A non-string leaf is cast from its text: `(settings->>'font_size')::int8`. Comparisons are typed against the field: `it.settings.font_size > "x"` is a compile error.
+  - Nested objects and arrays chain `->`: `it.settings.layout.columns[0]` becomes `settings->'layout'->'columns'->>0`.
+  - Column pruning extends into documents: a loop that reads only `it.settings.theme` selects `settings->'theme'`, not the whole document.
+  - `Json_Raw` columns have no typed navigation; use `Pg.sql` fragments for them.
 - **Dynamic filters.** Everything above is static SQL, which is what makes it typed and cacheable. Optional filters use `Pg.if_some(x, #code it.team_id == x)`, which compiles to `($n::int8 is null or team_id = $n)`. That is one statement, but it may get a generic plan. Large dynamic search screens should use several static queries or a raw query. A runtime builder is deliberately left out of v1 (see [Open questions](#open-questions)).
 
 #### Statement and plan caching
@@ -623,10 +681,10 @@ The intended layout, so this section also guides the first implementation:
 - `stdlib/Extensions/Io`: Unix-domain sockets.
 - `Extensions/Postgres/describe_service.jai`: the compile-time service; the only code that talks to the compile-time server.
 - Compiler and language server (phase 0):
-  - `compile_time_service` and `serve` in the `Compiler` module;
-  - the worker manager in `jaic` and `jailsp`;
-  - pending results treated as unknown;
-  - string-literal sub-span locations;
+  - `call`, `unknown` and `serve` in `Extensions/Service` ([compile-time services](../extensions/service.md));
+  - the worker manager (`crates/jaic/src/service.rs`) and the editor's memo (`crates/jai-language-server/src/services.rs`);
+  - pending results treated as unknown (`DiagnosticKind::Unknown`);
+  - string-literal sub-span locations in `Extensions/String_Literal`;
   - real `getenv` in trusted sandboxes.
 - **The pg tool is userspace.** `Extensions/Postgres/Tool` provides `run_tool(args)`, with `prepare`, `check`, `generate`, `diff`, `migrate`, `new` and `status`. A project adds a three-line `pg_tool.jai` that loads its `db/postgres.jai` (below) and calls it, and runs it with `jaic -interp pg_tool.jai -- prepare`. Nothing in the jacket CLI knows about Postgres. A general `[commands]` table in `jacket.toml` (`pg = "jaic -interp pg_tool.jai --"`, giving `jacket pg prepare`) would be a separate, Postgres-agnostic jacket feature.
 - Adding a type: one row in `codecs.jai`, with the binary and text codecs and the Jai type, plus round-trip cases in the conformance suite. If it has no stable binary form, register it text-only.
@@ -645,14 +703,15 @@ What "up to spec" means here: the [protocol chapter](https://www.postgresql.org/
 | **Recorded traces**: capture real client↔server byte streams once, commit them, and replay them against a scripted fake server. go-pgvcr does TCP-level record and replay; pgproto3 has a trace test. libpq_pipeline's `traces/` files are reference message sequences for pipelines. | the protocol state machine, deterministically, on every OS without Postgres, including fault injection (truncation, errors mid-pipeline, unsolicited notices and notifications, a cancel racing completion) | **secondary**: fast and runs on Windows/macOS on every push |
 | **Fuzzing** the server-to-client decoder with `Extensions/Fuzz` (seed corpus: pgproto3's `testdata/fuzz`) | that hostile or garbled input never crashes or over-reads | **secondary**, in the nightly fuzz job |
 | pgproto3 (Go) / rust-postgres / node-postgres test suites | written for their own APIs; not runnable against ours | mine their value lists (edge values per type) and scenario lists as checklists, nothing more |
-| `pg_regress` | server behaviour (SQL), not a client | not useful |
+| PostgreSQL's own suites: `pg_regress` through a Jai psql, the auth/SSL/libpq/psql TAP tests, `libpq_pipeline` traces | every built-in type's text I/O, error and notice layout, COPY, auth, TLS, URI parsing, pipeline message sequences | **primary**: fetched at pinned versions, run unchanged against the shims ([Conformance](conformance.md)) |
 | `pgbench` | drives libpq itself; cannot drive our client | not useful for conformance; a Jai port of its TPC-B script is the **benchmark** against libpq/pgx |
-| `src/test/modules/libpq_pipeline` | libpq's own pipeline cases | port its scenarios (errors mid-pipeline, sync handling) as test cases |
 | RFC 4231 / 7914 / 7677 vectors | HMAC, PBKDF2, SCRAM | unit tests |
 
 No reusable cross-language protocol conformance suite exists. Drivers test against real servers: pgx runs PostgreSQL 14-18 with md5, SCRAM, Unix-socket and client-certificate users (and OAuth on 18); node-postgres runs 13-18.
 
-**Pick:** real servers plus libpq differential as the conformance suite, recorded traces and fuzzing as the fast and robustness layers. A new `pg_conformance.py` harness, next to `http_conformance.py` in tools/stdlib, runs them from a path-filtered workflow, `pg-conformance.yml` on the same model as `http-conformance.yml`.
+**Pick:** PostgreSQL's own suites on real servers plus libpq differential as the conformance suite, recorded traces and fuzzing as the fast and robustness layers.
+
+**JSON** is checked from the `json`, `jsonb`, `jsonpath`, `jsonb_jsonpath`, `json_encoding` and `sqljson*` regression files. Their text output already runs through the shim. On top of that, every `json`/`jsonb` literal they use is decoded into `Json_Value`, re-encoded as a parameter (text for `json`, binary for `jsonb`), and compared with the original on the server (`=` for `jsonb`, `::text` for `json`). Typed decoding is covered by fixtures that hold their expected values and error paths. A new `pg_conformance.py` harness, next to `http_conformance.py` in tools/stdlib, runs them from a path-filtered workflow, `pg-conformance.yml` on the same model as `http-conformance.yml`.
 
 - **macOS and Windows (manual dispatch and nightly):** no service containers. `ikalnytskyi/action-setup-postgres` (Linux, macOS, Windows; 15-18) installs a server, as pgx's Windows job does. Once managed mode exists, also run it from the downloaded binaries (`theseus-rs/postgresql-binaries`: x64 and arm64 for Linux, macOS and Windows, with Windows arm64 from PostgreSQL 16), so that path is tested too. Unix sockets are covered on macOS/Linux; Windows uses TCP.
 - **Every push, all OSes:** trace replay, codec unit tests and SCRAM vectors, inside the normal stdlib runtime tests (natively and under `-interp`, since the client must also work at compile time).
@@ -661,7 +720,7 @@ No reusable cross-language protocol conformance suite exists. Drivers test again
 
 | Setting | Where | Meaning |
 | --- | --- | --- |
-| `JACKET_DATABASE_URL`, then `DATABASE_URL` (also read from `.env`) | environment | compile-time server for describing queries (`postgres://user:pass@host:port/db?sslmode=…`); also the pg tool's default. Needs `CREATEDB` for template databases |
+| `JACKET_DATABASE_URL`, then `DATABASE_URL` (also read from `.env`) | environment | compile-time server for describing queries (`postgres://user:pass@host:port/db?sslmode=…`); also the pg tool's default. Needs `CREATEDB` for schema databases |
 | `JACKET_PG_OFFLINE=1` | environment | never connect at compile time; cache misses are errors (CI) |
 | service limits | Compiler module constants | editor wait before `.PENDING` (50 ms), build request timeout (30 s), worker idle exit (10 min), memory cap (1 GiB), crash backoff (1-60 s), database reconnect backoff (1-30 s) |
 | `jaic` location for `jailsp` | `jacket.toml` | used only when `jaic` is neither next to `jailsp` nor on `PATH` |
@@ -678,7 +737,7 @@ Put that import in one file (`db/postgres.jai`) that both the program and `pg_to
   - Tls (with peer certificate DER for channel binding);
   - `internal/crypto` (SHA-256, plus the new HMAC/PBKDF2/random);
   - `md5`, Base64, [Json](../extensions/json.md) (for `json`/`jsonb` values and cache files);
-  - the `Compiler` module (`compiler_get_nodes`, `#caller_code`, typed nodes, and `compile_time_service` once phase 0 lands).
+  - the `Compiler` module (`compiler_get_nodes`, `#caller_code`, typed nodes, ), plus `Extensions/Service` and `Extensions/String_Literal`.
 - External at runtime: none (no libpq).
 - External at compile time: a Postgres server only on cache misses.
 - CI: Postgres server images and binaries, and `psql`.
@@ -690,7 +749,7 @@ Put that import in one file (`db/postgres.jai`) that both the program and `pg_to
 | **sqlx** (Rust) | Raw SQL typed by asking the server (`Describe`). `query_as!` checking user structs. Column-alias overrides (`"col!"`, `"col?"`, `"col: T"`). Committed offline cache and `prepare --check`. Nullability from `attnotnull` plus `EXPLAIN` join analysis. Migrations as SQL files with checksums. | A live database on every fresh build unless offline mode is set up. Coarse invalidation, where any change means re-prepare everything. Nullability inference that is sometimes wrong for outer joins and expressions, which overrides exist to patch. No answer for dynamic queries. A separate CLI needed to keep the cache fresh. |
 | **Diesel** (Rust) | `diesel print-schema`: Rust schema generated from the migrated database and committed, which is option C. SQL-file migrations. Compile-time-checked query DSL with joins. | Trait-heavy types whose errors are famously unreadable. The DSL rewrites SQL, so anything unusual becomes `sql_query` with no typing. Long compile times. |
 | **SeaORM** (Rust) | Entities generated from a live schema (`sea-orm-cli generate entity`). Relation definitions and a loader that batches `IN (...)` to avoid N+1. | Queries typed only at runtime (string columns, runtime errors). ActiveModel boilerplate. A migration DSL that duplicates SQL. |
-| **jOOQ** (Java) | Code generation from the schema *after running migrations in a throwaway database* (Flyway plus Testcontainers), which is exactly the template-database step. A DSL that is SQL, not an object model. Every Postgres feature reachable. Typed records per table. | Codegen as a separate build step that is easy to forget. Verbose DSL. Dynamic SQL everywhere by default, so nothing is checked until runtime unless you use the generated types. |
+| **jOOQ** (Java) | Code generation from the schema *after running migrations in a throwaway database* (Flyway plus Testcontainers), which is exactly the schema-database step. A DSL that is SQL, not an object model. Every Postgres feature reachable. Typed records per table. | Codegen as a separate build step that is easy to forget. Verbose DSL. Dynamic SQL everywhere by default, so nothing is checked until runtime unless you use the generated types. |
 | **Prisma** (TS) | `migrate dev`: edit a schema, get a *proposed* SQL migration you can edit, which is the scaffolding in option C. TypedSQL (6.12+): `.sql` files in `prisma/sql` typed by asking a live database at `generate --sql`, with `-- @param` comments for parameter names and nullability. Relation loading without N+1 in its client. | Its own schema language (PSL), a second DDL language that lags Postgres. The struct/schema-to-query disconnect B suffers from (raw SQL results were untyped until TypedSQL). Historically, a separate query-engine binary. |
 | **sqlc** (Go and others) | SQL-first: annotated `.sql` queries become generated, committed typed code. Nullable parameters marked explicitly (`sqlc.narg`). Generated code you can read and grep. | Typing by its own analysis over a schema parsed with libpg_query (the real Postgres parser, but not its type checker), which misses or mistypes some SQL. It later added a database-backed analyzer (`analyzer.database`, `database.managed`) to fix this. Asking the server avoids that class of bug. |
 | **Ecto** (Elixir) | Queries are macros compiled at compile time, with `^pinned` caller values as parameters; this is the model for `where = #code ...`. `preload` via join or a separate query. Changesets for validation. `Repo.transaction` with rollback. | Schemas declared in code *and* migrations in a DSL, maintained separately. They can disagree, which is the exact "disconnected" problem (Ecto relies on discipline). |
@@ -716,27 +775,28 @@ Common lessons:
 
 Phases (each lands on this branch, then goes to `main` when it is useful on its own; none blocks a release):
 
-0. **Editor feedback groundwork** (compiler and language server), tested with a toy service, such as one that upper-cases its request or sleeps:
+0. **Editor feedback groundwork** (compiler and language server), tested with a toy service that upper-cases its request or sleeps. Done; the spikes all worked:
    1. `compile_time_service`/`serve`, with the worker in `jaic` builds and in `jailsp` (trusted only): framed pipe protocol, restart on source change, idle exit, memoised responses.
    2. Pending results: the call returns `.PENDING` after the editor's wait, the result counts as unknown (no cascading errors), and the arrival invalidates and republishes.
-   3. `.UNAVAILABLE` (untrusted workspace, no `jaic`, worker down) handled the same way, with one diagnostic; worker memory cap, request timeout and crash backoff.
-   4. A Compiler API for the source location of byte `n` of a string literal, for exact error spans.
+   3. `.UNAVAILABLE` (no `jaic`, a sandbox, or the service says so) handled the same way; worker memory cap, request timeout and crash backoff.
+   4. The source location of byte `n` of a string literal, for exact error spans (userspace, `Extensions/String_Literal`).
    5. Real `getenv` in trusted sandboxes.
    6. Spikes:
       1. a `Row($id)` struct with `#insert #run` fields, plus `#caller_code` argument types read in a macro;
       2. `jailsp` completion and hover on those generated fields;
       3. `for_expansion` body `Code` walking that finds `it.<field>`.
-1. **Spike on the client side:** the temp-view and `pg_depend` dependency trick.
+1. **Spike on the client side:** the temp-view and `pg_depend` dependency trick. Done; it works, and DML works through `BEGIN ATOMIC` functions ([Cache keys](#cache-keys-and-invalidation)).
 2. **Client:**
-   1. Unix sockets in Io; HMAC, PBKDF2 and random in `internal/crypto`.
-   2. Startup with TLS, MD5 and SCRAM (including `-PLUS`), simple and extended protocols, errors, core binary codecs.
-   3. Pool, transactions, cancellation.
-   4. The `pg-conformance` workflow.
+   1. Unix sockets in Io; HMAC, PBKDF2 and random in `internal/crypto`. Done.
+   2. Startup with TLS, MD5 and SCRAM (including `-PLUS`), simple and extended protocols, errors, core binary codecs. Done: [Postgres](../extensions/postgres.md). The runtime calls are `query_dynamic`, `query_binary` and `execute_script`, which leaves `query`/`execute` for the typed macros.
+   3. Pool, transactions, cancellation. Done. Io gained `with_grace` (cleanup past a deadline or cancel) and `Condition` (a wait that honours deadlines) for it.
+   4. The `pg-conformance` workflow, with PostgreSQL's regression suite through a Jai psql. Done; the TAP, URI, trace and driver-vector suites follow ([Conformance](conformance.md)).
+   5. JSON: `Json(T)`, `Json_Raw`, `Json_Maybe`, binary `jsonb`, `json[]`, strictness options, error paths, borrowing decode.
 
    Then pipelining, COPY, LISTEN/NOTIFY and protocol 3.2.
-3. **Typed raw queries:** `query`/`query_one`/`execute`/`query_as`, the describe service (template databases, nullability, overrides), the offline cache, the pg tool's `prepare`/`check`. Editor feedback lands here: error spans, completions, hover, offline notes.
-4. **Migrations and schema:** the runner, embedded migrations, the template-database cache, `generate`, the `db/schema.jai` staleness check, row type identity.
-5. **ORM:** `select` with `Code` filters, column pruning, to-one joins, to-many batched loading, insert/update/delete.
+3. **Typed raw queries:** `query`/`query_one`/`execute`/`query_as`, JSON column overrides, the describe service (schema databases, nullability, overrides), the offline cache, the pg tool's `prepare`/`check`. Editor feedback lands here: error spans, completions, hover, offline notes.
+4. **Migrations and schema:** the runner, embedded migrations, the schema-database cache, `generate` (with `db/json_columns.jai`), the `db/schema.jai` staleness check, row type identity.
+5. **ORM:** `select` with `Code` filters, typed JSON navigation, column pruning, to-one joins, to-many batched loading, insert/update/delete.
 6. **Zero setup:** managed per-platform Postgres for compile-time typing; `diff` migration proposals.
 
 ## Decisions
@@ -750,9 +810,13 @@ Phases (each lands on this branch, then goes to `main` when it is useful on its 
 7. **Oldest server:** PostgreSQL 15.
 8. **Tooling:** all userspace (`Extensions/Postgres/Tool`, run with `jaic -interp`); nothing Postgres-specific in jacket. Generic `[commands]` in `jacket.toml` is a possible separate jacket feature.
 9. **Placement:** `stdlib/Extensions/Postgres`.
-10. **Template databases** on the `DATABASE_URL` server; requiring `CREATEDB` is fine.
+10. **Schema databases** on the `DATABASE_URL` server; requiring `CREATEDB` is fine.
 11. **Editor feedback through compile-time services** (option C in [Editor feedback](#editor-feedback-phase-0)), not networking inside the sandbox. C gives instant feedback in trusted workspaces without letting every trusted metaprogram reach the network on every keystroke. It keeps one protocol implementation, and isolates crashes in a separate process. The mechanism is generic, with no Postgres knowledge in `jaic` or `jailsp`.
+
+12. **Live migration edits:** unsaved migration buffers are used. The changed suffix is applied in a rolled-back transaction on the database for the unchanged prefix, about 1 ms for the newest migration ([benchmark](#how-types-are-learned-at-compile-time)). No clones.
+
+13. **JSON:** columns are typed by the document's Jai type (`Json(T)`), mapped per query by alias override and per column in `db/json_columns.jai`, with `Json_Raw` as the untyped fallback. JSON null, a missing key and SQL NULL stay distinct (`Json_Maybe`, `Nullable`).
 
 ## Open questions
 
-1. **Live migration edits:** build templates from unsaved migration buffers, or only from saved files? Decide after benchmarking template builds on a realistic migration set.
+None open.
