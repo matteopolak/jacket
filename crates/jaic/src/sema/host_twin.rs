@@ -4,9 +4,8 @@ use super::lower::Operand;
 use super::scope::ScopeKind;
 use super::{
     Compiler, Diagnostic, FileInfo, HashSet, ModuleId, Options, ProgramSource, Result, ScopeId,
-    Span, TypeId, ast, compiler_host, ir,
+    Span, TypeId, ast, ir,
 };
-use crate::source::SourcePath;
 
 /// Where a cross build keeps its twin.
 #[derive(Default)]
@@ -110,7 +109,7 @@ impl Compiler {
     }
 
     fn is_cross_build(&self) -> bool {
-        (self.options.os, self.options.cpu) != compiler_host()
+        self.options.is_cross_build()
     }
 
     /// Remember a source the program was given, and hand it to the twin if one exists. Only a
@@ -148,11 +147,12 @@ impl Compiler {
     /// Make the twin: bootstrap modules and the program's declarations in a compiler with the
     /// host `OS` and `CPU`. Top-level code is not settled and no body is lowered.
     fn build_twin(&mut self) -> Result<Box<Compiler>> {
-        let (os, cpu) = compiler_host();
+        let host = self.options.host;
+        let (os, cpu) = (host.os, host.cpu);
         let mut options: Options = self.options.clone();
         options.os = os;
         options.cpu = cpu;
-        options.long_double = Options::host().long_double;
+        options.long_double = host.long_double;
         let mut twin = Box::new(Compiler::new(options, self.src.fs.clone()));
         twin.meta.twin = true;
         twin.meta.workspace = self.meta.workspace;
@@ -389,21 +389,14 @@ impl Compiler {
             (info.path.clone(), info.module)
         };
         let twin_module = self.map_module_to_twin(twin, module)?;
-        let find = |twin: &Compiler| {
-            twin.src
-                .files
-                .iter()
-                .find(|file: &&FileInfo| file.module == twin_module && file.path == path)
-                .map(|file| file.scope)
-        };
-        if let Some(found) = find(twin) {
-            return Some(found);
-        }
-        let SourcePath::File(file) = &path else {
-            return None;
-        };
-        twin.load_file(file, twin_module, Span::NONE).ok()?;
-        find(twin)
+        // A file the twin did not load itself is one the host program does not have: an OS- or
+        // CPU-specific file the `#if` chain left out. Loading it would hand the twin the target's
+        // libraries and declarations, so the run stays on the target compiler.
+        twin.src
+            .files
+            .iter()
+            .find(|file: &&FileInfo| file.module == twin_module && file.path == path)
+            .map(|file| file.scope)
     }
 
     /// The twin's instance of `module`: the same entry file with the same arguments.
