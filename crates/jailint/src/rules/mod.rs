@@ -50,6 +50,7 @@ mod int_plus_one;
 mod integer_division_in_float;
 mod large_stack_array;
 mod leaked_allocation;
+mod leaked_temporary;
 mod loop_with_break_condition;
 mod lossy_float_literal;
 mod lossy_xx;
@@ -69,6 +70,7 @@ mod needless_continue;
 mod neg_cmp_float;
 mod neg_multiply;
 mod no_effect;
+mod pointer_into_resizable;
 mod print_in_module;
 mod range_past_count;
 mod redundant_alias;
@@ -373,6 +375,12 @@ pub static RULES: &[RuleInfo] = &[
         check: leaked_allocation::check,
     },
     RuleInfo {
+        name: "leaked_temporary",
+        category: Category::Suspicious,
+        summary: "an `@Allocates` result that is only compared, measured, indexed or printed, so nothing can free it",
+        check: leaked_temporary::check,
+    },
+    RuleInfo {
         name: "lossy_float_literal",
         category: Category::Style,
         summary: "a `float32` literal with more digits than a `float32` keeps (`31415.92653`)",
@@ -485,6 +493,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Suspicious,
         summary: "a statement that computes a value and drops it (`x == 5;`)",
         check: no_effect::check,
+    },
+    RuleInfo {
+        name: "pointer_into_resizable",
+        category: Category::Suspicious,
+        summary: "a pointer into a resizable array used after a `@GrowsArray` call may have moved the array (`p := *xs[i]; array_add(*xs, v); use(p);`)",
+        check: pointer_into_resizable::check,
     },
     RuleInfo {
         name: "print_in_module",
