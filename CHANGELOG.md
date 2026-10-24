@@ -8,6 +8,29 @@
 - The `Codex` module takes the `USAGE_MODE` parameter, `#import "Codex"(USAGE_MODE = .READ)`.
 - `jailint` warns about a `// jailint: allow(...)` comment that names a rule that does not exist (`unknown_allow`), and suggests the closest rule name.
 - In a cross build (`-os`, `-cpu`), `#run` code runs against the machine doing the compiling: `OS` and `CPU` there name that machine, the standard library takes its host branches, and the results come back to the program as constants.
+- `jailint` reports `total += total + x;`, a compound assignment that applies the operator to its target twice (`misrefactored_assign_op`).
+- `jailint` suggests `x > y` for `x >= y + 1` and the other integer comparisons with `1` added or taken off (`int_plus_one`).
+- `jailint` suggests `-x` for `x * -1` (`neg_multiply`).
+- `jailint` suggests `clamp` for a number kept between two constants with `max` and `min`, `if` and `else if`, or `ifx` (`manual_clamp`).
+- `jailint` suggests moving the test of a `while true` loop that begins with `if c break;` into the `while` (`loop_with_break_condition`).
+- `jailint` reports `assert(true)` and `#assert true`, which can never fail (`assert_constant`).
+- `jailint` suggests `null` for `cast(*T) 0` (`zero_ptr`).
+- `jailint` has an opt-in `identical_case_bodies` lint for `switch` cases that do the same thing and could list their values together.
+- `jailint` suggests an `if` for a `switch` with a single case (`single_case_switch`).
+- `jailint` reports a `continue` that is the last thing a loop does (`needless_continue`).
+- `jailint` has an opt-in `bool_to_int_with_if` lint for `ifx c then 1 else 0`, which `cast(int) c` writes without a branch.
+- `jailint` has an opt-in `if_not_else` lint for an `if` or `ifx` with a negated condition and an `else`.
+- `jailint` reports hex literals with letters in both cases, such as `0xDeadbeef` (`mixed_case_hex_literals`).
+- `jailint` has an opt-in `unreadable_literal` lint for long numbers without `_` separators, with a fix that adds them.
+- `jailint` reports a stray `;` that ends nothing, such as `x = 1;;` or `if c { ... };` (`unnecessary_semicolon`).
+- `jailint` reports an enum whose members all repeat the enum's name as a prefix (`enum_member_prefix`).
+- `jailint` has an opt-in lint for `#no_abc`, `#no_aoc` and `#asm` without an explanatory comment (`unchecked_directive`).
+- `jailint` has an opt-in lint for exported procedures, structs and enums without a doc comment (`missing_doc`).
+- `jailint` has an opt-in lint for modules that write to the program's output (`print_in_module`).
+- `jailint` has an opt-in lint for modules that end the process (`exit_in_module`).
+- `jailint` has an opt-in lint for `TODO`, `FIXME`, `XXX` and `HACK` comments (`todo_marker`).
+- `jailint` has an opt-in lint for procedures with too many parameters, with the limit set by `max_arguments` (`too_many_arguments`).
+- `jailint` has an opt-in lint for procedures with too many `bool` parameters, with the limit set by `max_bools` (`excessive_bools`).
 
 ### Improved
 

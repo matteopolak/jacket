@@ -10,9 +10,11 @@ use jaic::source::Span;
 mod absurd_comparison;
 mod almost_swapped;
 mod approx_constant;
+mod assert_constant;
 mod banner_comment;
 mod bitwise_precedence;
 mod bool_comparison;
+mod bool_to_int_with_if;
 pub(crate) mod broken_doc_link;
 mod cognitive_complexity;
 mod constant_condition;
@@ -22,26 +24,40 @@ mod double_free;
 mod dropped_result;
 mod duplicate_condition;
 mod element_count_as_bytes;
+mod enum_member_prefix;
 mod erasing_op;
+mod excessive_bools;
 mod excessive_nesting;
+mod exit_in_module;
 mod float_equality;
 mod frees;
 mod identical_branches;
+mod identical_case_bodies;
 mod identical_operands;
 mod identity_op;
+mod if_not_else;
 mod impossible_comparison;
 mod index_only_loop;
 mod infinite_loop;
+mod int_plus_one;
 mod integer_division_in_float;
 mod leaked_allocation;
+mod loop_with_break_condition;
 mod lossy_xx;
 mod magic_number;
 mod manual_assign_op;
+mod manual_clamp;
 mod manual_index_counter;
 mod min_max;
+mod misrefactored_assign_op;
+mod missing_doc;
+mod mixed_case_hex_literals;
 mod modified_range_bound;
 mod needless_bool;
+mod needless_continue;
+mod neg_multiply;
 mod no_effect;
+mod print_in_module;
 mod range_past_count;
 mod redundant_alias;
 mod redundant_cast;
@@ -50,10 +66,16 @@ mod returned_local_address;
 mod reversed_range;
 mod self_assignment;
 mod shadowed_it;
+mod single_case_switch;
 mod string_literal_write;
+mod todo_marker;
+mod too_many_arguments;
+mod unchecked_directive;
 mod uninit_read;
 mod unknown_allow;
+mod unnecessary_semicolon;
 mod unpaired_lock;
+mod unreadable_literal;
 pub(crate) mod unused_import;
 mod unused_parameter;
 pub(crate) use unused_parameter::RunState;
@@ -61,6 +83,7 @@ mod unused_result;
 mod unused_variable;
 mod use_after_free;
 mod wrapping_constant;
+mod zero_ptr;
 
 pub struct RuleInfo {
     pub name: &'static str,
@@ -98,6 +121,12 @@ pub static RULES: &[RuleInfo] = &[
         check: approx_constant::check,
     },
     RuleInfo {
+        name: "assert_constant",
+        category: Category::Style,
+        summary: "`assert(true)` or `#assert true`, which can never fail",
+        check: assert_constant::check,
+    },
+    RuleInfo {
         name: "banner_comment",
         category: Category::Style,
         summary: "a comment that is only a line of `-`, `=` or `*` fencing off a section",
@@ -114,6 +143,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Complexity,
         summary: "comparing a bool with `true` or `false`",
         check: bool_comparison::check,
+    },
+    RuleInfo {
+        name: "bool_to_int_with_if",
+        category: Category::Pedantic,
+        summary: "`ifx c then 1 else 0`, a `bool` turned into an integer with a branch",
+        check: bool_to_int_with_if::check,
     },
     RuleInfo {
         name: "broken_doc_link",
@@ -170,16 +205,34 @@ pub static RULES: &[RuleInfo] = &[
         check: element_count_as_bytes::check,
     },
     RuleInfo {
+        name: "enum_member_prefix",
+        category: Category::Style,
+        summary: "every member of an enum starts with the enum's name",
+        check: enum_member_prefix::check,
+    },
+    RuleInfo {
         name: "erasing_op",
         category: Category::Suspicious,
         summary: "an operation that is always `0` (`x * 0`, `x & 0`)",
         check: erasing_op::check,
     },
     RuleInfo {
+        name: "excessive_bools",
+        category: Category::Restriction,
+        summary: "a procedure with more `bool` parameters than `max_bools` (default 3)",
+        check: excessive_bools::check,
+    },
+    RuleInfo {
         name: "excessive_nesting",
         category: Category::Pedantic,
         summary: "blocks nested deeper than `max_nesting` (default 6)",
         check: excessive_nesting::check,
+    },
+    RuleInfo {
+        name: "exit_in_module",
+        category: Category::Restriction,
+        summary: "a module ends the process",
+        check: exit_in_module::check,
     },
     RuleInfo {
         name: "float_equality",
@@ -194,6 +247,12 @@ pub static RULES: &[RuleInfo] = &[
         check: identical_branches::check,
     },
     RuleInfo {
+        name: "identical_case_bodies",
+        category: Category::Pedantic,
+        summary: "two cases of a `switch` with the same body, which could list their values together",
+        check: identical_case_bodies::check,
+    },
+    RuleInfo {
         name: "identical_operands",
         category: Category::Suspicious,
         summary: "an operator with the same expression on both sides (`a == a`)",
@@ -204,6 +263,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Complexity,
         summary: "an operation that changes nothing (`x + 0`, `x * 1`)",
         check: identity_op::check,
+    },
+    RuleInfo {
+        name: "if_not_else",
+        category: Category::Pedantic,
+        summary: "an `if` or `ifx` with a negated condition and an `else`",
+        check: if_not_else::check,
     },
     RuleInfo {
         name: "impossible_comparison",
@@ -224,6 +289,12 @@ pub static RULES: &[RuleInfo] = &[
         check: infinite_loop::check,
     },
     RuleInfo {
+        name: "int_plus_one",
+        category: Category::Complexity,
+        summary: "`x >= y + 1`, which is `x > y`",
+        check: int_plus_one::check,
+    },
+    RuleInfo {
         name: "integer_division_in_float",
         category: Category::Suspicious,
         summary: "an integer division whose result is used as a float",
@@ -234,6 +305,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Pedantic,
         summary: "a local holding memory from an `@Allocates` call that is never freed, returned or handed on",
         check: leaked_allocation::check,
+    },
+    RuleInfo {
+        name: "loop_with_break_condition",
+        category: Category::Complexity,
+        summary: "`while true { if !c break; ... }`, a loop whose condition is its first statement",
+        check: loop_with_break_condition::check,
     },
     RuleInfo {
         name: "lossy_xx",
@@ -254,6 +331,12 @@ pub static RULES: &[RuleInfo] = &[
         check: manual_assign_op::check,
     },
     RuleInfo {
+        name: "manual_clamp",
+        category: Category::Complexity,
+        summary: "a value kept between two constant bounds by hand instead of with `clamp`",
+        check: manual_clamp::check,
+    },
+    RuleInfo {
         name: "manual_index_counter",
         category: Category::Complexity,
         summary: "a counter incremented in a `for` loop that always equals `it_index`",
@@ -264,6 +347,24 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Correctness,
         summary: "`min(0, max(100, x))`, a clamp that is always one bound",
         check: min_max::check,
+    },
+    RuleInfo {
+        name: "misrefactored_assign_op",
+        category: Category::Correctness,
+        summary: "`a += a + b`, an update that applies the operator to `a` twice",
+        check: misrefactored_assign_op::check,
+    },
+    RuleInfo {
+        name: "missing_doc",
+        category: Category::Restriction,
+        summary: "an exported procedure, struct or enum with no doc comment",
+        check: missing_doc::check,
+    },
+    RuleInfo {
+        name: "mixed_case_hex_literals",
+        category: Category::Style,
+        summary: "a hex literal with both upper and lower case digits (`0xDeadbeef`)",
+        check: mixed_case_hex_literals::check,
     },
     RuleInfo {
         name: "modified_range_bound",
@@ -278,10 +379,28 @@ pub static RULES: &[RuleInfo] = &[
         check: needless_bool::check,
     },
     RuleInfo {
+        name: "needless_continue",
+        category: Category::Style,
+        summary: "a `continue` as the last thing a loop body does",
+        check: needless_continue::check,
+    },
+    RuleInfo {
+        name: "neg_multiply",
+        category: Category::Style,
+        summary: "`x * -1`, which is `-x`",
+        check: neg_multiply::check,
+    },
+    RuleInfo {
         name: "no_effect",
         category: Category::Suspicious,
         summary: "a statement that computes a value and drops it (`x == 5;`)",
         check: no_effect::check,
+    },
+    RuleInfo {
+        name: "print_in_module",
+        category: Category::Restriction,
+        summary: "a module writes to the program's output",
+        check: print_in_module::check,
     },
     RuleInfo {
         name: "range_past_count",
@@ -332,10 +451,34 @@ pub static RULES: &[RuleInfo] = &[
         check: shadowed_it::check,
     },
     RuleInfo {
+        name: "single_case_switch",
+        category: Category::Style,
+        summary: "a `switch` with a single case, which is an `if`",
+        check: single_case_switch::check,
+    },
+    RuleInfo {
         name: "string_literal_write",
         category: Category::Correctness,
         summary: "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`)",
         check: string_literal_write::check,
+    },
+    RuleInfo {
+        name: "todo_marker",
+        category: Category::Restriction,
+        summary: "a comment with a `TODO`, `FIXME`, `XXX` or `HACK` marker",
+        check: todo_marker::check,
+    },
+    RuleInfo {
+        name: "too_many_arguments",
+        category: Category::Restriction,
+        summary: "a procedure with more parameters than `max_arguments` (default 7)",
+        check: too_many_arguments::check,
+    },
+    RuleInfo {
+        name: "unchecked_directive",
+        category: Category::Restriction,
+        summary: "`#no_abc`, `#no_aoc` or `#asm` with no comment saying why",
+        check: unchecked_directive::check,
     },
     RuleInfo {
         name: "uninit_read",
@@ -350,10 +493,22 @@ pub static RULES: &[RuleInfo] = &[
         check: unknown_allow::check,
     },
     RuleInfo {
+        name: "unnecessary_semicolon",
+        category: Category::Style,
+        summary: "a `;` that ends nothing (`x = 1;;`, `if c { ... };`)",
+        check: unnecessary_semicolon::check,
+    },
+    RuleInfo {
         name: "unpaired_lock",
         category: Category::Suspicious,
         summary: "a `@Locks` call with a path that returns or ends without a matching `@Unlocks`",
         check: unpaired_lock::check,
+    },
+    RuleInfo {
+        name: "unreadable_literal",
+        category: Category::Pedantic,
+        summary: "a long number without `_` separators (`1000000`, `0xdeadbeef`)",
+        check: unreadable_literal::check,
     },
     RuleInfo {
         name: "unused_import",
@@ -390,6 +545,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Correctness,
         summary: "a constant that wraps to the type the other operand gives it (`(0xffff_ffff - 40) / h`)",
         check: wrapping_constant::check,
+    },
+    RuleInfo {
+        name: "zero_ptr",
+        category: Category::Style,
+        summary: "`cast(*T) 0`, which is `null`",
+        check: zero_ptr::check,
     },
 ];
 
@@ -506,6 +667,14 @@ pub(crate) fn has_note(cx: &Cx, proc: ProcId, name: &str) -> bool {
 /// spelling of the name, says what the call means.
 pub(crate) fn calls_noted(cx: &Cx, callee: &Expr, name: &str) -> bool {
     let procs = callee_procs(cx, callee);
+    let span = match &callee.kind {
+        E::Member(_, name) => name.span,
+        _ => callee.span,
+    };
+    // Of an overload set, the one this call chose says what the call means.
+    if let Some(chosen) = cx.compiler.ide_resolved_overload(span, procs) {
+        return has_note(cx, chosen, name);
+    }
     !procs.is_empty() && procs.iter().all(|&p| has_note(cx, p, name))
 }
 
@@ -555,6 +724,66 @@ pub(crate) fn statement_lists<'a>(body: &'a [Stmt], f: &mut dyn FnMut(&'a [Stmt]
         }
         true
     });
+}
+
+/// Visit every statement and expression the file's own code holds: its top-level statements
+/// and the bodies of its procedures, macros and generated files left out. For rules that read
+/// only syntax, which a macro's expansion site or a generator may write differently.
+pub(crate) fn walk_code<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node<'a>])) {
+    if cx.generated() {
+        return;
+    }
+    crate::syntax::walk(cx.stmts, &mut |n, up| {
+        visit(n, up);
+        true
+    });
+    for p in cx.procs.iter().filter(|p| !p.is_macro) {
+        crate::syntax::walk(&p.body.stmts, &mut |n, up| {
+            visit(n, up);
+            true
+        });
+    }
+}
+
+/// Report each call, in a file that belongs to a module, to a procedure with the note `note`.
+/// For rules about what a library should leave to the program that uses it.
+pub(crate) fn calls_in_module(
+    cx: &Cx,
+    out: &mut Vec<Finding>,
+    note: &str,
+    message: &str,
+    help: &str,
+) {
+    if cx.generated() || !cx.in_module() {
+        return;
+    }
+    walk_code(cx, &mut |n, _| {
+        let Node::Expr(e) = n else {
+            return;
+        };
+        if let E::Call {
+            callee, ..
+        } = &e.kind
+            && calls_noted(cx, callee, note)
+        {
+            out.push(finding(e.span, message.into(), Some(help.into())));
+        }
+    });
+}
+
+/// Where a finding about a procedure goes, and how its message names it: the declared name,
+/// else the start of the header.
+pub(crate) fn proc_label(p: &crate::syntax::ProcSite) -> (Span, String) {
+    match p.decl.and_then(|d| d.names.first()) {
+        Some(name) => (name.span, format!("`{}`", name.name.as_str())),
+        None => (
+            Span {
+                end: p.header.span.start + 1,
+                ..p.header.span
+            },
+            "this procedure".to_string(),
+        ),
+    }
 }
 
 /// A finding without a fix.
