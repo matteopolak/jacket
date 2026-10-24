@@ -425,7 +425,7 @@ start_managed_locked :: (settings: Managed_Settings) -> Managed_Server, error: s
         return .{}, sprint("cannot write %/jacket.conf", data);
     }
 
-    start_ok, text := managed_run(managed_tool(bin, "pg_ctl"), "start", "-D", data, "-l", sprint("%/server.log", data), "-w", "-t", sprint("%", settings.timeout_seconds));
+    start_ok, text := managed_run_start(managed_tool(bin, "pg_ctl"), "start", "-D", data, "-l", sprint("%/server.log", data), "-w", "-t", sprint("%", settings.timeout_seconds));
     if !start_ok return .{}, sprint("pg_ctl start failed: % (see %/server.log)", text, data);
 
     server.started_here = true;
@@ -591,6 +591,24 @@ managed_run :: (args: ..string) -> bool, string {
     }
 
     return true, output;
+}
+
+// Runs `pg_ctl start`. On Windows the server it launches inherits pg_ctl's output handles and
+// keeps them open while it runs, so captured output would never end: the output is not captured
+// there, and the server log says what went wrong. The launch also leaves out the job object that
+// ends a child with its parent, which would take the server down as soon as pg_ctl returned.
+managed_run_start :: (args: ..string) -> bool, string {
+    #if OS != .WINDOWS return managed_run(..args);
+
+    process: Proc.Process;
+    if !Proc.create_process(*process, ..args, kill_process_if_parent_exits = false) return false, sprint("cannot run %", args[0]);
+
+    defer Proc.deinit(*process);
+
+    waited, result := Proc.get_process_result(*process);
+    if !waited || result.type != .EXITED || result.exit_code != 0 return false, sprint("% exited with %", args[0], result.exit_code);
+
+    return true, "";
 }
 
 managed_remove_tree :: (path: string) {
