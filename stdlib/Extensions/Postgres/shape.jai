@@ -164,12 +164,45 @@ rewritten_sql :: (sql: string, call: Code, sql_index: s64) -> string {
     return prepare_query(sql, call, sql_index).rewrite.sql;
 }
 
-binary_results :: (sql: string, call: Code, sql_index: s64) -> bool {
+// How a statement's results are asked for and described: binary when every column has a binary
+// decoder, and where each column comes from (`users.settings`, one per line) for decode errors.
+Statement_Meta :: struct {
+    binary: bool;
+    origins: string;
+}
+
+binary_results :: (sql: string, call: Code, sql_index: s64) -> Statement_Meta {
+    prepared := prepare_query(sql, call, sql_index);
+    meta := Statement_Meta.{ binary = true };
+
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    for prepared.entry.columns {
+        if !binary_decodable(it.base) meta.binary = false;
+
+        origin := ifx begins_with(it.origin, "public.") then slice(it.origin, 7, it.origin.count - 7) else it.origin;
+        if it_index append(*builder, "\n");
+        append(*builder, origin);
+    }
+
+    meta.origins = builder_to_string(*builder,, temp);
+
+    return meta;
+}
+
+// The columns the query was compiled against, for `Config.verify_statements`: their count, then
+// each name, one per line.
+expected_columns :: (sql: string, call: Code, sql_index: s64) -> string {
     prepared := prepare_query(sql, call, sql_index);
 
-    for prepared.entry.columns if !binary_decodable(it.base) return false;
+    builder: String_Builder;
+    builder.allocator = temp;
 
-    return true;
+    print_to_builder(*builder, "%", prepared.entry.columns.count);
+    for prepared.entry.columns print_to_builder(*builder, "\n%", it.name);
+
+    return builder_to_string(*builder);
 }
 
 // Argument and shape checks for `query`-like (`returns_rows`) and `execute` calls.
@@ -184,9 +217,30 @@ check_statement :: (sql: string, call: Code, sql_index: s64, returns_rows: bool)
     check_arguments(prepared, sql_index + 1);
 }
 
+// The arguments from `first` on that fill placeholders: not the named `plan = `, `json = ` and
+// `batch = ` options.
+value_arguments :: (call_node: *Code_Procedure_Call, first: s64) -> [] *Code_Node {
+    nodes: [..] *Code_Node;
+    nodes.allocator = temp;
+
+    for first..call_node.arguments_sorted.count - 1 {
+        node := call_node.arguments_sorted[it];
+        option := false;
+
+        for call_node.arguments_unsorted {
+            if it.name && (it.name.name == "plan" || it.name.name == "json" || it.name.name == "batch") && it.expression == node option = true;
+        }
+
+        if !option array_add(*nodes, node);
+    }
+
+    return nodes;
+}
+
 check_arguments :: (prepared: *Prepared, first: s64) {
     call_node := prepared.call_node;
-    count := call_node.arguments_sorted.count - first;
+    values := value_arguments(call_node, first);
+    count := values.count;
 
     if has_spread(call_node, first) return;
 
@@ -198,7 +252,7 @@ check_arguments :: (prepared: *Prepared, first: s64) {
     }
 
     for 0..count - 1 {
-        node := call_node.arguments_sorted[first + it];
+        node := values[it];
         if !node.type continue;
 
         if !parameter_accepts(params[it].base, node.type, node.kind == .LITERAL) {
@@ -426,7 +480,7 @@ row_table_struct :: (prepared: *Prepared) -> string {
     }
 
     location := node_location(cast(*Code_Node) prepared.call_node);
-    path := join(find_project_root(location.fully_pathed_filename), "/db/schema.jai",, temp);
+    path := schema_path(find_project_root(location.fully_pathed_filename));
     text, ok := read_entire_file(path, log_errors = false,, temp);
 
     if !ok return "";

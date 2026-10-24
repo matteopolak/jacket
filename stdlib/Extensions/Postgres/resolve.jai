@@ -4,7 +4,7 @@
 //
 // The pipeline, per statement (docs/postgres/typed-queries.md):
 //   1. rewrite `%` to `$n`, and hash the result into the statement id;
-//   2. use `db/queries/<id>.json` when it is still good: the migrations' hash matches, or every
+//   2. use `<QUERY_CACHE>/<id>.json` when it is still good: the migrations' hash matches, or every
 //      dependency fingerprint still matches the database;
 //   3. otherwise ask the describe service, and write the answer back to the cache;
 //   4. with no database, a cache hit is all there is: a miss is an error (or "unknown", in the
@@ -31,14 +31,19 @@ Prepared :: struct {
 
 prepared_memo: [..] *Prepared;
 
+// The managed server's binaries and cluster are ready (see `prepare_managed`).
+managed_prepared: bool;
+
 // Where to look, from the environment and the project: see `typed_settings`.
 Typed_Settings :: struct {
-    url: string; // JACKET_DATABASE_URL, else DATABASE_URL
+    url: string; // JACKET_DATABASE_URL, else DATABASE_URL, from the environment or the project's .env
+    managed: bool; // JACKET_PG_MANAGED (or jacket.toml), no URL, not offline: describe in the managed server
+    managed_version: string; // the managed server's release (JACKET_PG_MANAGED_VERSION, or jacket.toml)
     search_path: string; // JACKET_PG_SEARCH_PATH
     offline: bool; // JACKET_PG_OFFLINE: never connect
     recording: bool; // JACKET_PG_CHECK: note every statement compiled
-    root: string; // the project folder, which holds db/
-    migrations: string; // the db/migrations folder, or empty when there is none
+    root: string; // the project folder, which holds the migrations, schema and query cache
+    migrations: string; // the migrations folder (MIGRATIONS), or empty when there is none
     schema_hash: string; // of the migrations, or empty
 }
 
@@ -78,9 +83,28 @@ call_of :: (call: Code) -> *Code_Procedure_Call {
 
 #scope_export
 
-// The folder that holds `db/`: from the file with the query, the nearest folder up the tree with a
-// `jacket.toml` or a `db` folder; if there is none, that file's own folder. JACKET_PG_ROOT
-// overrides it.
+// The project's migrations folder, schema file and query cache, from the module parameters
+// MIGRATIONS, SCHEMA and QUERY_CACHE (paths relative to the project root).
+migrations_path :: (root: string) -> string {
+    return join(root, "/", MIGRATIONS,, temp);
+}
+
+schema_path :: (root: string) -> string {
+    return join(root, "/", SCHEMA,, temp);
+}
+
+query_cache_path :: (root: string) -> string {
+    return join(root, "/", QUERY_CACHE,, temp);
+}
+
+// MIN_SERVER_VERSION: the oldest server major version the project supports; 0 accepts any.
+min_server_version :: () -> s64 {
+    return MIN_SERVER_VERSION;
+}
+
+// The folder that holds the project's files: from the file with the query, the nearest folder up
+// the tree with a `jacket.toml` or the first folder of MIGRATIONS (`db`, by default); if there is
+// none, that file's own folder. JACKET_PG_ROOT overrides it.
 find_project_root :: (file: string) -> string {
     forced := environment_variable("JACKET_PG_ROOT");
     if forced return forced;
@@ -93,7 +117,7 @@ find_project_root :: (file: string) -> string {
     while dir.count {
         if Typed_Files.file_exists(join(dir, "/jacket.toml",, temp)) return copy_string(dir,, temp);
 
-        is_dir, ok := Typed_Files.is_directory(join(dir, "/db",, temp));
+        is_dir, ok := Typed_Files.is_directory(join(dir, "/", first_folder(MIGRATIONS),, temp));
         if ok && is_dir return copy_string(dir,, temp);
 
         slash := find_index_from_right(dir, #char "/");
@@ -105,19 +129,49 @@ find_project_root :: (file: string) -> string {
     return copy_string(start,, temp);
 }
 
+// The compile-time database's URL: JACKET_DATABASE_URL, else DATABASE_URL, from the environment;
+// when it has neither, the same two names in the project's `.env` file. Empty when there is none.
+database_url :: (root: string) -> string {
+    url := environment_variable("JACKET_DATABASE_URL");
+    if !url url = environment_variable("DATABASE_URL");
+    if !url url = dotenv_database_url(root);
+
+    return url;
+}
+
 #scope_module
+
+// `db` for "db/migrations".
+first_folder :: (path: string) -> string {
+    slash := find_index_from_left(path, #char "/");
+
+    return ifx slash > 0 then slice(path, 0, slash) else path;
+}
 
 typed_settings :: (file: string) -> Typed_Settings {
     settings: Typed_Settings;
-    settings.url = environment_variable("JACKET_DATABASE_URL");
-    if !settings.url settings.url = environment_variable("DATABASE_URL");
+    settings.root = find_project_root(file);
+    settings.url = database_url(settings.root);
 
     settings.search_path = environment_variable("JACKET_PG_SEARCH_PATH");
     offline := environment_variable("JACKET_PG_OFFLINE");
 
     settings.offline = offline != "" && offline != "0";
+
     settings.recording = environment_variable("JACKET_PG_CHECK") != "";
-    settings.root = find_project_root(file);
+
+    // JACKET_PG_MANAGED, else `[postgres] managed` in jacket.toml.
+    managed := environment_variable("JACKET_PG_MANAGED");
+    on := managed != "" && managed != "0";
+
+    if !managed {
+        from_project := project_managed_settings(settings.root);
+        on = from_project == 1;
+    }
+
+    settings.managed = !settings.url && !settings.offline && on;
+    if settings.managed settings.managed_version = managed_settings_for(settings.root).version;
+
     settings.migrations, settings.schema_hash = migrations_of(settings.root);
 
     return settings;
@@ -128,7 +182,7 @@ typed_settings :: (file: string) -> Typed_Settings {
 // The project's migrations folder and their schema hash (see `schema_hash`), or empty strings when
 // there are none.
 migrations_of :: (root: string) -> folder: string, hash: string {
-    folder := join(root, "/db/migrations",, temp);
+    folder := migrations_path(root);
     is_dir, ok := Typed_Files.is_directory(folder);
 
     if !ok || !is_dir return "", "";
@@ -164,7 +218,7 @@ statement_id_of_hex :: (text: string) -> u64 {
 }
 
 cache_file :: (root: string, id: u64) -> string {
-    return join(root, "/db/queries/", id_hex(id), ".json",, temp);
+    return join(query_cache_path(root), "/", id_hex(id), ".json",, temp);
 }
 
 read_cache_entry :: (path: string, sql: string) -> Query_Entry, bool {
@@ -178,15 +232,15 @@ read_cache_entry :: (path: string, sql: string) -> Query_Entry, bool {
 
     entry, ok := entry_from_json(*document);
 
-    // The file name holds 64 bits of the hash: the statement itself must match too.
-    if !ok || entry.sql != sql return .{}, false;
+    // The file name holds 64 bits of the hash: the statement itself must match too. An entry of
+    // another format may mean something else by the same words: it is a miss.
+    if !ok || entry.sql != sql || entry.format != ENTRY_FORMAT return .{}, false;
 
     return entry, true;
 }
 
 write_cache_entry :: (root: string, id: u64, entry: Query_Entry) {
-    make_directory_if_it_does_not_exist(join(root, "/db",, temp));
-    make_directory_if_it_does_not_exist(join(root, "/db/queries",, temp));
+    make_cache_folder(root);
 
     document := entry_to_json(entry);
     text := Json_Module.to_json(document, pretty = true,, temp);
@@ -201,9 +255,21 @@ write_cache_entry :: (root: string, id: u64, entry: Query_Entry) {
 
 #scope_module
 
+// The query cache folder and every folder above it that is missing.
+make_cache_folder :: (root: string) {
+    path := root;
+
+    for part: split(QUERY_CACHE, "/",, temp) {
+        if !part continue;
+
+        path = join(path, "/", part,, temp);
+        make_directory_if_it_does_not_exist(path);
+    }
+}
+
 // Remembers that this build compiled the statement (JACKET_PG_CHECK), for the tool's `check`.
 note_used :: (root: string, id: u64) {
-    path := join(root, "/db/queries/used.txt",, temp);
+    path := join(query_cache_path(root), "/used.txt",, temp);
     line := id_hex(id);
     existing, read := read_if_exists(path);
 
@@ -221,8 +287,7 @@ note_used :: (root: string, id: u64) {
         }
     }
 
-    make_directory_if_it_does_not_exist(join(root, "/db",, temp));
-    make_directory_if_it_does_not_exist(join(root, "/db/queries",, temp));
+    make_cache_folder(root);
     write_entire_file(path, tprint("%%\n", ifx read then existing else "", line));
 }
 
@@ -238,50 +303,68 @@ ask_service :: (request: Describe_Request) -> Service.Status, string {
 
 // Describes the statement from scratch, trusting nothing cached. The answer is an entry, or has
 // reported an error.
-describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: string) -> Query_Entry, ok: bool, unavailable: string {
-    request := Describe_Request.{ op = "describe", url = settings.url, search_path = settings.search_path, sql = prepared.rewrite.sql, schema_hash = settings.schema_hash, migrations = settings.migrations };
+describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: string) -> Query_Entry, ok: bool, unavailable: string, stale: bool {
+    request := Describe_Request.{ op = "describe", url = settings.url, managed = settings.managed, managed_version = settings.managed_version, search_path = settings.search_path, sql = prepared.rewrite.sql, schema_hash = settings.schema_hash, migrations = settings.migrations, min_server_version = MIN_SERVER_VERSION };
     status, reply := ask_service(request);
 
-    if status == .UNAVAILABLE return .{}, false, reply;
+    if status == .UNAVAILABLE return .{}, false, reply, false;
 
     if status == .FAILED {
         report_at(prepared.sql_node, tprint("the describe service failed: %", reply));
-        return .{}, false, "";
+        return .{}, false, "", false;
     }
 
     document, error := Json_Module.from_json(Json_Value, reply,, temp);
 
     if error.kind != .NONE {
         report_at(prepared.sql_node, tprint("the describe service sent an answer that is not JSON: %", error.message));
-        return .{}, false, "";
+        return .{}, false, "", false;
     }
 
     kind := string_member(*document, "kind");
+    stale := json_get(*document, "stale_schema");
+
+    if kind == "migration_error" {
+        failure, _ := report_migration_failure(json_get(*document, "migration"));
+        report_at(prepared.sql_node, tprint("the migrations do not build, so this query cannot be checked: %", failure));
+
+        return .{}, false, "", false;
+    }
 
     if kind == "sql_error" {
-        report_sql_error(prepared, sql, json_get(*document, "error"));
-        return .{}, false, "";
+        report_sql_error(prepared, sql, json_get(*document, "error"), stale);
+        return .{}, false, "", false;
     }
 
     answer := json_get(*document, "entry");
 
     if kind != "ok" || !answer {
         report_at(prepared.sql_node, tprint("the describe service could not describe the query: %", string_member(*document, "message")));
-        return .{}, false, "";
+        return .{}, false, "", false;
     }
 
     entry, ok := entry_from_json(answer);
 
     if !ok {
         report_at(prepared.sql_node, "the describe service sent a description this compiler cannot read");
-        return .{}, false, "";
+        return .{}, false, "", false;
     }
 
-    return entry, true, "";
+    // A migration failed: the description comes from the schema before it, which the cache must
+    // never hold as the project's.
+    if stale {
+        _, first := report_migration_failure(stale);
+
+        if first {
+            compiler_report(tprint("this query and the ones after it are checked against the schema before the failed migration %.sql", string_member(stale, "name")), node_location(prepared.sql_node), .INFO);
+        }
+    }
+
+    return entry, true, "", stale != null;
 }
 
 // The server's complaint, at the character it points to inside the SQL string.
-report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value) {
+report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value, stale: *Json_Value) {
     if !details {
         report_at(prepared.sql_node, "the database rejected the query");
         return;
@@ -300,6 +383,11 @@ report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value) {
     if hint print_to_builder(*builder, "\n  hint: %", hint);
     if suggestion && !hint print_to_builder(*builder, "\n  hint: did you mean \"%\"?", suggestion);
 
+    if stale {
+        failure, _ := report_migration_failure(stale);
+        print_to_builder(*builder, "\n  note: checked against the schema before the failed migration; %", failure);
+    }
+
     byte_node := json_get(details, "byte");
     position := json_get(details, "position");
 
@@ -310,6 +398,39 @@ report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value) {
     } else {
         report_at(prepared.sql_node, builder_to_string(*builder));
     }
+}
+
+// Failures already reported in this compile, so many queries do not repeat one error.
+reported_failures: [..] string;
+
+// Reports a failed migration at its line in the migration file, once per compile, and returns the
+// text ("migration 0007_add_teams.sql failed at line 3: ...") and whether this call reported it.
+// A report with a continuing error mode names the file and line itself and fails the build without
+// ending the macro, so the queries that depend on the schema still get their own answers.
+report_migration_failure :: (details: *Json_Value) -> string, first: bool {
+    if !details return "a migration failed", false;
+
+    name := string_member(details, "name");
+    file := string_member(details, "file");
+    message := string_member(details, "message");
+    line := int_member(details, "line");
+    column := int_member(details, "column");
+
+    text := ifx line > 0 then tprint("migration %.sql failed at line %: %", name, line, message) else tprint("migration %.sql failed: %", name, message);
+    key := tprint("%|%|%", file, line, message);
+
+    for reported_failures if it == key return text, false;
+
+    array_add(*reported_failures, copy_string(key));
+
+    location: Source_Code_Location;
+    location.fully_pathed_filename = file;
+    location.line_number = cast(s32) max(line, 1);
+    location.character_number = cast(s32) max(column, 1);
+
+    compiler_report(text, location, .ERROR_CONTINUABLE);
+
+    return text, true;
 }
 
 // Is the cached entry still right? Without a database to ask, only the schema hash can say.
@@ -333,7 +454,7 @@ check_cache_entry :: (prepared: *Prepared, settings: Typed_Settings, entry: Quer
 
     if !entry.deps_complete return .STALE;
 
-    request := Describe_Request.{ op = "fingerprints", url = settings.url, search_path = settings.search_path, migrations = settings.migrations };
+    request := Describe_Request.{ op = "fingerprints", url = settings.url, search_path = settings.search_path, migrations = settings.migrations, min_server_version = MIN_SERVER_VERSION };
     keys: [..] string;
     keys.allocator = temp;
     for entry.deps array_add(*keys, it.key);
@@ -393,7 +514,7 @@ prepare_query :: (sql: string, call: Code, sql_index: s64) -> *Prepared {
         return prepared;
     }
 
-    arguments := call_node.arguments_sorted.count - (sql_index + 1);
+    arguments := value_arguments(call_node, sql_index + 1).count;
 
     if arguments != prepared.rewrite.holes && !has_spread(call_node, sql_index + 1) {
         got := ifx arguments == 1 then "1 argument was" else tprint("% arguments were", arguments);
@@ -444,12 +565,31 @@ prepare_query :: (sql: string, call: Code, sql_index: s64) -> *Prepared {
         return prepared;
     }
 
-    if !settings.url {
-        Service.unknown(tprint("the query at %:%:% has no cached description: set DATABASE_URL (or JACKET_DATABASE_URL), or run the pg tool's prepare", where.fully_pathed_filename, where.line_number, where.character_number));
+    if !settings.url && !settings.managed {
+        Service.unknown(tprint("the query at %:%:% has no cached description: set DATABASE_URL (or JACKET_DATABASE_URL), set JACKET_PG_MANAGED=1 to describe it in a managed server, or run the pg tool's prepare", where.fully_pathed_filename, where.line_number, where.character_number));
         return prepared;
     }
 
-    entry, ok, unavailable := describe_with_service(prepared, settings, sql);
+    // A managed server starts empty: the schema can only come from the migrations.
+    if settings.managed && !settings.migrations {
+        report_at(sql_node, tprint("managed mode is on, but there are no migrations to build the schema from: add SQL files to %, or set DATABASE_URL", migrations_path(settings.root)));
+        return prepared;
+    }
+
+    // The first start downloads and unpacks the server, which takes longer than a service request
+    // may (see docs/extensions/service.md): do that here, and leave only the start to the service.
+    if settings.managed && !managed_prepared {
+        problem := prepare_managed(managed_settings_for(settings.root));
+
+        if problem {
+            Service.unknown(tprint("cannot prepare the managed PostgreSQL server: %", problem));
+            return prepared;
+        }
+
+        managed_prepared = true;
+    }
+
+    entry, ok, unavailable, stale := describe_with_service(prepared, settings, sql);
 
     if !ok {
         if unavailable {
@@ -460,7 +600,8 @@ prepare_query :: (sql: string, call: Code, sql_index: s64) -> *Prepared {
     }
 
     prepared.entry = entry;
-    write_cache_entry(settings.root, prepared.id, entry);
+    if !stale write_cache_entry(settings.root, prepared.id, entry);
+
     array_add(*prepared_memo, prepared);
 
     return prepared;

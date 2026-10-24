@@ -44,7 +44,17 @@ types, `Numeric`), `error.jai` (`Pg_Error`, `Sqlstate`), `pipeline.jai` (pipelin
 1. A `host` starting with `/` is a socket directory: it connects to `<dir>/.s.PGSQL.<port>`
    with `Io.connect_unix`, and TLS is skipped. Otherwise it uses TCP.
 2. TLS: `SSLRequest`, then the handshake if the server says `S`. With `ssl_direct` the
-   handshake starts at once, with ALPN `postgresql` (PostgreSQL 17 and later).
+   handshake starts at once, with ALPN `postgresql` (PostgreSQL 17 and later). The chain is
+   checked whenever roots are known (`VERIFY_CA` and `VERIFY_FULL` always; `REQUIRE` and
+   `PREFER` when `ssl_root_cert_pem` is set), without the host name; `VERIFY_FULL` then
+   checks the name by libpq's rules (`tls_name.jai`): a host name against the certificate's
+   dNSName entries (`*.` wildcards for one label), an IP address against its iPAddress entries
+   (any spelling of the same address) and, as text, its dNSName entries; the common name only
+   when the certificate has no entry of the kind the host could match. The name is the
+   `host`, never the `hostaddr` connected to. The host name is sent as SNI (not an address;
+   `sslsni=0` turns it off). A client certificate is sent when `ssl_cert_pem` and `ssl_key` are
+   set; a server alert after the handshake (TLS 1.3 shows a refused client certificate only on
+   the next read) is reported as `SSL error: tlsv1 alert unknown ca`, as libpq words it.
 3. The startup message asks for `max_protocol_version` (default 3.0, as libpq's; `.LATEST` is
    3.2) and accepts a `NegotiateProtocolVersion` downgrade unless it goes below
    `min_protocol_version`. It sets `client_encoding=UTF8`, `DateStyle=ISO` and `IntervalStyle=postgres`, which the text
@@ -53,13 +63,20 @@ types, `Numeric`), `error.jai` (`Pg_Error`, `Sqlstate`), `pipeline.jai` (pipelin
    so a server that does not know the password cannot fake a login. `-PLUS` hashes the server
    certificate with its signature hash (`Tls.peer_certificate_signature_hash`), with MD5 and
    SHA-1 raised to SHA-256 as RFC 5929 says. A cleartext password is sent only over TLS, or
-   with `allow_cleartext_password`.
+   with `allow_cleartext_password`. The PBKDF2 step of SCRAM is cached for the process (16
+   entries, keyed by a hash of password, salt and iteration count, behind a spin lock), so
+   reconnecting a pool does not repeat it; `scram_client_proof` is the pure part of the exchange
+   and `scram_pbkdf2_runs` counts the real runs, both for tests (the RFC 7677 example is checked
+   in `tests/offline.jai`).
 
 **Queries.**
 
 - `query_dynamic` sends Parse, Bind, Describe, Execute and Sync together: one round trip,
   unnamed statement and portal, text results.
 - `query_binary` is the same with binary results.
+- `query_cached` runs a statement as a named prepared statement kept in the connection's cache,
+  and typed queries (`Pg.query`, `execute`, ...) always do (see Statement cache below).
+- `copy_in` and `copy_out` run COPY ([copy](../postgres/copy.md)); `copy_out` streams pieces to a callback or decodes a binary COPY into structs.
 - `execute_script` uses the simple protocol: several statements, no parameters, rows dropped.
 - `run_script(db, sql, *hooks)` is the same protocol with every statement's outcome reported to
   `Script_Hooks`: `on_result` gets each statement's `Result` (rows, `command` tag, `returns_rows`)
@@ -131,8 +148,8 @@ without a mapped type.
 error if `min_protocol_version` is higher. `connection.protocol_minor` says what is in use. The
 difference that matters is the cancel key: four bytes in 3.0, 4 to 256 in 3.2 (PostgreSQL 18
 sends 32). The key is kept as bytes (`connection.cancel_key`) and sent whole in `CancelRequest`.
-Not yet read from connection strings: the URL parameters `min_protocol_version` and
-`max_protocol_version` need adding to `conninfo.jai`'s keyword list.
+Connection strings set them with `min_protocol_version` and `max_protocol_version` (`3.0`, `3.2`
+or `latest`), parsed in `config.jai`.
 
 **Pipelining** (`pipeline.jai`). A pipeline queues several statements and reads their results
 later, in order. The semantics are libpq's pipeline mode.
@@ -203,8 +220,18 @@ Pg.notify(other, "jobs", "payload");            // pg_notify($1, $2)
 keep a listening connection off the pool. After `TIMED_OUT` or `CANCELED` the connection is as it
 was. A FATAL from the server while waiting (shutdown, idle session timeout) comes back as the
 error and breaks the connection. `unlisten`, `unlisten_all` and `drop_notifications` complete
-the set. Reconnecting does not re-issue `LISTEN`, and notifications sent while disconnected are
-lost, as in Postgres.
+the set. A plain connection does not re-issue `LISTEN` when it is replaced.
+
+**Listener** (`listener.jai`). `listen(pool, "a", "b")` takes a connection out of the pool for good,
+LISTENs on it and returns a `*Listener`. A fiber of the listener reads notifications into a queue
+(256 held, then it waits for the program), and `receive(listener)` takes the oldest, within any
+`Io.with_deadline` or `Io.cancel`. When the connection fails, the fiber returns it to the pool (a
+broken one is dropped), acquires another, LISTENs on every channel again, and counts it in
+`listener.reconnects`, retrying after 100 ms doubling to 5 s. Notifications sent while it is
+disconnected are lost, as in Postgres: re-read your table when `reconnects` changes if that
+matters. `close_listener` stops the fiber, runs `UNLISTEN *` and hands the connection back. The
+channel names are fixed at `listen`; open another listener for more. A listener uses one pool
+slot, so size `max_size` for it.
 
 **Message trace** (`trace.jai`). `set_trace(db, proc, data, regress = true)` calls `proc` with one
 line per protocol message sent (`F`) or received (`B`) from then on, in the text format of libpq's
@@ -302,14 +329,62 @@ error := Pg.transaction(pool, user_id, (tx: *Pg.Connection, id: s64) -> Pg.Pg_Er
 - The typed queries of phase 3 will take the names `query`, `query_one`, `execute` and so on.
   The runtime calls are therefore named `query_dynamic`, `query_binary` and `execute_script`.
 
+**Statement cache** (`statements.jai`). Each connection keeps up to `statement_cache_size`
+(default 256) prepared statements, named `j` and 16 hex digits (a hash of the SQL and the
+parameter types). The first run of a query sends Parse, Describe, Bind, Execute and Sync in one
+round trip, and remembers the result columns; later runs send Bind, Execute and Sync only. When
+the cache is full the least recently used statement is closed in the same batch as the next
+Parse.
+
+- A hit that fails with `0A000` ("cached plan must not change result type", a table changed
+  under `select *`) or `26000` (the statement is gone: `DEALLOCATE ALL`, a pooler's reset) is
+  dropped and sent again once. Inside a transaction the error aborts it, so it is returned as
+  it is, and the statement is prepared afresh on its next run.
+- `plan = .CUSTOM` on a typed query or `query_cached` uses the unnamed statement instead, planned
+  with the actual values each time. `Config.statement_cache = .OFF` does that for every query,
+  for poolers that do not track named statements (PgBouncer before 1.21).
+- `Config.verify_statements` makes the first Parse per connection a round trip of its own, and
+  compares the statement's columns with the ones the typed query was compiled against (count and
+  names). A mismatch is a `.USAGE` error "statement X was compiled against a different schema",
+  before anything runs. Off by default.
+- `query_dynamic`, `query_binary`, scripts and pipelines do not use the cache. A statement
+  interrupted by a deadline stays in the cache marked as possibly present, and the next run closes
+  it before preparing it again.
+
+`Config.statement_timeout` (ms) is sent as the `statement_timeout` startup parameter. A connection
+string can set it through `options=-c statement_timeout=5000` as well.
+
+**Several hosts and `sslmode`** (`connection.jai`). `connect` builds the host list from
+`Config.hosts` (or `host`/`port`), shuffles it with `load_balance_hosts = .RANDOM`, and tries each
+host with its own `connect_timeout` until one logs in and passes `target_session_attrs`: `READ_WRITE`
+and `READ_ONLY` ask `SHOW transaction_read_only` (a standby counts as read-only), `PRIMARY` and
+`STANDBY` use the `in_hot_standby` status (or `pg_is_in_recovery()` before PostgreSQL 14), and
+`PREFER_STANDBY` makes a pass for a standby over all the hosts, then one for any. The error of the
+last attempt is returned; a server of the wrong kind gives `.HOST_REJECTED`. Pools use the same
+`connect`, so a pool follows a failover when its hosts are listed. A name with several addresses
+is not expanded: only the first one the resolver gives is tried.
+
+`ssl_mode = .ALLOW` connects without TLS and, if the server answers with an error, asks again with
+TLS (no certificate check). `.PREFER` offers TLS, and when the server then rejects the login it
+tries once more in the clear, as libpq does. Neither retries a failed TCP connect.
+
 ## Configuration
 
 `Config` fields: `host`, `port`, `user` (default `$USER`), `password`, `database` (default the user),
-`application_name`, `options`, `ssl_mode` (`DISABLE`, `PREFER` (default), `REQUIRE`,
-`VERIFY_CA`, `VERIFY_FULL`), `ssl_direct`, `ssl_root_cert_pem` (default: the system roots),
+`application_name`, `options`, `ssl_mode` (`DISABLE`, `ALLOW`, `PREFER` (default), `REQUIRE`,
+`VERIFY_CA`, `VERIFY_FULL`), `ssl_direct`, `ssl_root_cert_pem` (PEM; empty means the system
+roots for `VERIFY_*` and no check otherwise; the chain must end in a self-signed root from it),
+`target_session_attrs` (`ANY` (default), `READ_WRITE`, `READ_ONLY`, `PRIMARY`, `STANDBY`,
+`PREFER_STANDBY`), `load_balance_hosts` (`DISABLE`, `RANDOM`), `hosts`, `ssl_crl_pem` (revocation lists: the server's certificate needs one from its issuer, and must not
+be on it), `ssl_cert_pem` and `ssl_key` (the client certificate chain and its key, PEM or DER)
+with `ssl_key_password`, `ssl_cert_mode` (`DISABLE`, `ALLOW` (default), `REQUIRE`), `ssl_sni`
+(default true), `ssl_min_protocol_version` and `ssl_max_protocol_version` (`TLS_1_0` to `TLS_1_3`;
+TLS 1.2 and 1.3 are what is spoken, a minimum below 1.2 is raised to it),
 `channel_binding` (`DISABLE`, `PREFER`, `REQUIRE`), `min_protocol_version` and
 `max_protocol_version` (`.V3_0` (default), `.V3_2`, `.LATEST`), `connect_timeout` (ms, default 10 s), `cancel_timeout` (ms, default 2 s: the time allowed for
 cancel and drain after a deadline or cancel),
+`statement_cache` (`ON`, `OFF`), `statement_cache_size`, `verify_statements` and
+`statement_timeout` (see Statement cache above),
 `max_scram_iterations` (default 1,000,000), `allow_cleartext_password`, `parameters` (extra
 startup parameters such as `TimeZone`; a name the client sends itself, `client_encoding`,
 `DateStyle` or `IntervalStyle`, replaces its value. Text-format dates and intervals only decode
@@ -319,11 +394,22 @@ values), `on_notice` and `user_data` (see Notices above), `json_options` (see JS
 
 `parse_conninfo(text, use_environment := false)` reads libpq's connection strings: a URI as below,
 or `host=db port=5432 user='a b'` (single quotes, `\` escapes). Errors have libpq's texts. Several
-hosts (`host1:5432,host2:5433`) fill `Config.hosts`; `connect` uses `host` and `port`, the first,
-and does not try the others. Further keywords: `hostaddr` (connected to in place of the host, which
+hosts (`host1:5432,host2:5433`) fill `Config.hosts`; `connect` tries them in order (see Several
+hosts below). Further keywords: `target_session_attrs`, `load_balance_hosts`, `hostaddr` (connected to in place of the host, which
 TLS still checks), `passfile`, `require_auth`, `client_encoding`, `replication`,
 `min_protocol_version` and `max_protocol_version` (`3.0`, `3.2`, `latest`), `sslrootcert=system`
-(system roots, and `sslmode` defaults to `verify-full`). With `use_environment` the keywords not
+(system roots, and `sslmode` defaults to `verify-full`; `$SSL_CERT_FILE` and `$SSL_CERT_DIR` replace
+the system's, as for OpenSSL; any other `sslmode` than `verify-full` is an error). The files are read
+when the string is parsed, as libpq does at connect time: `sslrootcert` (a missing file is fine
+unless `sslmode` is `verify-ca` or `verify-full`: `root certificate file "x" does not exist`;
+default `~/.postgresql/root.crt`, used when it exists), `sslcert` and `sslkey` (defaults
+`~/.postgresql/postgresql.crt` and `.key`; a missing certificate means none is sent, a certificate
+without a key is `certificate present, but not private key file "x"`, and a key that group or others
+can access is refused as libpq does), `sslpassword`, `sslcertmode` (`disable`, `allow`, `require`;
+`require` fails after login unless a certificate was configured to be sent; unlike libpq it does not ask whether the server requested one), `sslcrl` (PEM file; a missing one is
+ignored; default `~/.postgresql/root.crl`) and `sslcrldir` (every PEM file in the directory),
+`sslsni`, `ssl_min_protocol_version` and `ssl_max_protocol_version` (`TLSv1` to `TLSv1.3`).
+With `use_environment` the keywords not
 given come from `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGPASSFILE`,
 `PGREQUIREAUTH`, `PGSSLMODE` and the other variables libpq reads. Lower level:
 `parse_conninfo_options` (the options as set, with `conninfo_get`/`conninfo_set`, `is_conninfo`)
@@ -339,8 +425,8 @@ iterations)` and `md5_secret(password, user)` build the secret for `ALTER ROLE .
 `cancel_query(connection)` sends a cancel request for the statement another fiber is waiting on.
 
 `parse_url` is `parse_conninfo` for URIs: `postgres://user:password@host:port/database?...`. Parameters: `host`, `port`,
-`user`, `password`, `dbname`, `sslmode` (`allow` maps to `prefer`), `sslnegotiation=direct`,
-`sslrootcert` (a PEM file), `channel_binding`, `application_name`, `options` and
+`user`, `password`, `dbname`, `sslmode` (including `allow`), `sslnegotiation=direct`,
+`sslrootcert` (a PEM file, or `system`) and the other `ssl*` keywords above, `channel_binding`, `application_name`, `options` and
 `connect_timeout` (seconds). A config from `parse_url` or `copy_config` owns its strings: call `free_config`.
 
 `Pool_Config` fields (milliseconds; a negative value turns the limit off): `max_size` (10),
@@ -362,6 +448,7 @@ Tests (`stdlib/Extensions/Postgres/tests`):
   compares the client's message trace with libpq's `.trace` files, line for line
   ([Conformance](../postgres/conformance.md)).
 - `offline.jai` needs no server: URLs, SQLSTATEs, UUIDs, calendar arithmetic, numerics.
+- `fake_server.jai` needs no server either: a scripted server on a local socket answers one query per connection with a valid reply (every column type decoded and checked), the same with an unsolicited notice, notification and parameter change, the reply cut at every byte, and 400 seeded mutations (flipped bits, edge lengths, cuts, duplicated runs). A broken reply must give an error, never a crash or a hang. Raise `MUTATIONS` and change the seed to search harder.
 - `server.jai` covers:
   - each auth method and its failures;
   - TLS with SCRAM-PLUS, verify-full against the Tls fixtures' CA, and direct TLS;
@@ -375,6 +462,8 @@ Tests (`stdlib/Extensions/Postgres/tests`):
   - the pool: limits and waiting, newest first, rollback on release, health checks, lifetime,
     `min_idle`, closing with borrowed connections;
   - transactions: commit, rollback, ignored failures, retries;
+  - the statement cache (one Parse for repeated runs, eviction, off, `.CUSTOM`, a deallocated or
+    reshaped statement) and `statement_timeout`;
   - pipelines (typed statements, errors and aborts, prepared statements, a deadline in the
     middle, `pipeline_abandon`), notifications (waiting, callback, queue, a deadline, `Io.cancel`,
     another fiber sending) and protocol versions (negotiating down to 3.0, `min_protocol_version`

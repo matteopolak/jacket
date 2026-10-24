@@ -270,7 +270,7 @@ Nullable values are `Nullable(T) :: struct { value: T; null: bool; }`, with `or_
 - `for rows` streams. Each `it` holds strings and slices that point into the connection's receive buffer, valid for that iteration only. This is zero copy, and makes a 1M-row scan cheap.
 - `Pg.fetch_all(rows)` copies into `context.allocator`, with one block per result so `free_rows` is one call.
 - `Pg.fetch_all(rows, temp)` puts them in temporary storage.
-- `Execute` with a row limit (`Pg.query(db, sql, ..; batch = 1000)`) uses a portal, so a huge result never sits in memory.
+- `Pg.stream(c, *error, sql, ..; batch = 1000)` reads a result in batches (chunked rows mode; a portal with an `Execute` row limit would do the same), so a huge result never sits in memory.
 
 #### JSON and jsonb
 
@@ -294,12 +294,12 @@ print("%\n", row.settings.value.theme);
 
     ```jai
     Json_Columns :: Pg.Json_Column.[
-        .{ "users.settings", Settings },
-        .{ "events.payload", Event_Payload },
+        .{ "users.settings", Settings, .{ unknown_fields = .DENY } },
+        .{ column = "events.payload", type = Event_Payload }, // default options
     ];
     ```
 
-    The generator emits `settings: Pg.Json(Pg.json_column_type("users.settings"));`. That is a compile-time lookup in `Json_Columns`, falling back to `Json_Raw` (the field is then `Json(Json_Raw)`, whose `.value.text` is the document), so changing a mapping does not regenerate the schema. A mapping naming a column that is not JSON is a compile error.
+    The generator emits `settings: Pg.Json(Pg.json_column_type("users.settings"), Pg.json_column_options("users.settings"));`. That is a compile-time lookup in `Json_Columns`, falling back to `Json_Raw` (the field is then `Json(Json_Raw)`, whose `.value.text` is the document), so changing a mapping does not regenerate the schema. A mapping naming a column that is not JSON is a compile error.
 - **Strictness.** `Pg.Json_Options` is a `Json_Options` with Postgres defaults, set per query (`json = .{ unknown_fields = .DENY }`), per `Json_Columns` entry, or per connection in `Config`:
   - `unknown_fields`: `.IGNORE` (the default) or `.DENY`;
   - `missing_fields`: `.ERROR` (the default) or `.DEFAULT`, which keeps each field's initializer;
@@ -638,7 +638,7 @@ How it compiles:
   - **To-one** (`it.team.name`) becomes a `join`: `inner` when the foreign-key column is NOT NULL, otherwise `left`, with the relation then `Nullable`.
   - **To-many** (`for p: it.posts`) becomes a second query after the first, `where author_id = any($1)` with the parent keys, stitched in memory. This is Ecto's preload. It avoids the row explosion of joining two one-to-many relations, and costs 2 queries rather than N+1.
 
-    A `strategy = .JSON_AGG` alternative builds one query with a `lateral (select json_agg(...))` subquery, as Drizzle's relational queries do.
+    A `strategy = .LATERAL` alternative builds one query with a lateral subquery, as Drizzle's relational queries do. It gathers one `array_agg` per column rather than a `json_agg` document, so each column decodes with its own binary codec.
 
     Both strategies come from the loop body. The user never writes `include`.
 - **Mixing in raw SQL:**
@@ -646,7 +646,7 @@ How it compiles:
   - `Pg.select(db, User, from_sql = "select * from users_visible_to(%viewer)")` takes a raw `from` source.
   - Anything bigger is a raw `Pg.query`, which still returns `User` when the columns match (row type identity).
 - **Writes:**
-  - `Pg.insert(db, user)` and `Pg.insert_many(db, users)` use `insert ... returning *`, or COPY above a threshold.
+  - `Pg.insert(db, user)` and `Pg.insert_many(db, users)` use `insert ... returning *`; `Pg.copy_many(db, users)` is the COPY path, which returns no rows.
   - `Pg.update(db, User, set = #code it.display_name = name, where = #code it.id == id)` and `Pg.delete(...)` are compiled the same way as `select`.
   - No dirty tracking or unit of work, and no lazy loading.
 - **JSON fields.** A `Pg.Json(T)` column can be navigated inside filters and loop bodies, with keys taken from `T`'s `@json` names and renames:
@@ -796,10 +796,10 @@ Phases (each lands on this branch, then goes to `main` when it is useful on its 
    6. Pipelining (`Pipeline`, libpq's semantics, checked against `libpq_pipeline`'s traces), LISTEN/NOTIFY (queue, callback, `wait_for_notification`), the message trace and protocol 3.2 (`min`/`max_protocol_version`, negotiation, long cancel keys). Done; 3.2 itself runs only against PostgreSQL 18 in CI.
 
    The typed query layer (phase 3) will pipeline Parse with Bind and Execute through the same queue.
-3. **Typed raw queries:** `query`/`query_one`/`execute`/`query_as`, JSON column overrides, the describe service (schema databases, nullability, overrides), the offline cache, the pg tool's `prepare`/`check`. Editor feedback lands here: error spans, completions, hover, offline notes. *Landed* ([typed-queries.md](typed-queries.md)): everything above except pipelined execution of typed queries, portal streaming (`Rows` buffers the whole result), and user-defined types in `query` alias overrides (use `query_as`). The editor test is written but unrun.
+3. **Typed raw queries:** `query`/`query_one`/`execute`/`query_as`, JSON column overrides, the describe service (schema databases, nullability, overrides), the offline cache, the pg tool's `prepare`/`check`. Editor feedback lands here: error spans, completions, hover, offline notes. *Landed* ([typed-queries.md](typed-queries.md)): everything above, with typed statements pipelined through `queue`/`take` and big results streamed in batches by `stream` (chunked rows rather than a portal), except user-defined types in `query` alias overrides (use `query_as`).
 4. **Migrations and schema:** the runner, embedded migrations, the schema-database cache, `generate` (with `db/json_columns.jai`), the `db/schema.jai` staleness check, row type identity. *Landed* ([migrations.md](migrations.md), [schema.md](schema.md)): the runner, embedded migrations, the pg tool's `migrate`, `status`, `new` and `generate` (from the migrations' schema database, `db/json_columns.jai` through `Pg.json_column_type`), the `db/schema.jai` staleness check, Jai enums for Postgres enums, and the relation notes the ORM reads. The schema-database cache and row type identity landed with typed queries ([typed-queries.md](typed-queries.md#schema-databases), [row type identity](typed-queries.md#row-type-identity)).
-5. **ORM:** `select` with `Code` filters, typed JSON navigation, column pruning, to-one joins, to-many batched loading, insert/update/delete.
-6. **Zero setup:** managed per-platform Postgres for compile-time typing; `diff` migration proposals. *Managed binaries landed* (`stdlib/Extensions/Postgres/managed.jai`, see [managed.md](managed.md)): download, verify, cache, `initdb` and start. The describe service does not call it yet, and `diff` is not started.
+5. **ORM:** `select` with `Code` filters, typed JSON navigation, column pruning, to-one joins, to-many batched loading, insert/update/delete. *Landed* ([orm.md](orm.md)): `select` with `Code` filters (comparisons, `like`/`ilike`/`in`/`lower`/`upper`, `if_some`, `== null`, `contains`/`has_key`/`json_path`, `Json_Maybe` states, `Pg.sql` fragments), `from_sql`, filters through to-one relations (subqueries), batched loading of both relation kinds (`load_many`, `load_one`), typed JSON navigation in filters, `order_by`/`desc`/`limit`/`offset`, column pruning from the loop body (`for Pg.each(...)`), down to the keys of json documents, and to-one fields read in the loop through subqueries, `insert`/`insert_many`/`update`/`delete`, and `copy_many` over binary `copy_in` ([copy.md](copy.md)).
+6. **Zero setup:** managed per-platform Postgres for compile-time typing; `diff` migration proposals. *Managed binaries landed* (`stdlib/Extensions/Postgres/managed.jai`, see [managed.md](managed.md)): download, verify, cache, `initdb` and start. The describe service and `pg prepare` use them when managed mode is on (`JACKET_PG_MANAGED=1` or `[postgres] managed = true`) and the project has migrations (see [typed-queries.md](typed-queries.md)). *`diff` landed* (`stdlib/Extensions/Postgres/diff.jai`, see [diff.md](diff.md)): it writes a proposed migration for hand-edited structs and applies nothing.
 
 ## Decisions
 

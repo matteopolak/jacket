@@ -6,8 +6,10 @@
 //     jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- generate [--root DIR] [--out FILE]
 //     jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- migrate|status [--root DIR]
 //     jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- new NAME [--root DIR]
+//     jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- diff [--root DIR] [--name NAME]
 //
-// `prepare` describes every entry again against DATABASE_URL (or JACKET_DATABASE_URL) and rewrites
+// `prepare` describes every entry again against DATABASE_URL (or JACKET_DATABASE_URL, or the
+// managed server when managed mode is on and neither is set) and rewrites
 // the ones that changed. `check` does the same without writing, and fails when an entry differs,
 // is unused, or a compiled query has no entry. "Compiled" and "unused" come from
 // `db/queries/used.txt`, which a build writes while JACKET_PG_CHECK is set; `--build COMMAND`
@@ -16,7 +18,9 @@
 // `generate` reads the migrations' schema database on the server DATABASE_URL names and writes
 // `db/schema.jai` (or FILE) from it. `migrate` applies db/migrations to DATABASE_URL itself,
 // `status` lists each migration's state there, and `new NAME` creates the next
-// `db/migrations/NNNN_name.sql`. See docs/postgres/schema.md.
+// `db/migrations/NNNN_name.sql`. `diff` compares the structs of a hand-edited `db/schema.jai`
+// with the migrations' schema database and writes the next migration as a proposal; it applies
+// nothing (docs/postgres/diff.md). See docs/postgres/schema.md.
 
 #import "Basic";
 #import "String";
@@ -40,7 +44,7 @@ Options :: struct {
 }
 
 JSON_SUFFIX :: ".json";
-COMMANDS :: string.["prepare", "check", "generate", "migrate", "status", "new"];
+COMMANDS :: string.["prepare", "check", "generate", "migrate", "status", "new", "diff"];
 
 options: Options;
 failures := 0;
@@ -63,6 +67,9 @@ main :: () {
         } else if argument == "--out" && i + 1 < arguments.count {
             options.out = arguments[i + 1];
             i += 1;
+        } else if argument == "--name" && i + 1 < arguments.count {
+            options.name = arguments[i + 1];
+            i += 1;
         } else if argument == "--prune" {
             options.prune = true;
         } else if !options.command {
@@ -78,7 +85,7 @@ main :: () {
     }
 
     if !array_contains(COMMANDS, options.command) || options.command == "new" && !options.name {
-        print("usage: pg prepare [--root DIR] [--build COMMAND] [--prune]\n       pg check [--root DIR] [--build COMMAND]\n       pg generate [--root DIR] [--out FILE]\n       pg migrate|status [--root DIR]\n       pg new NAME [--root DIR]\n");
+        print("usage: pg prepare [--root DIR] [--build COMMAND] [--prune]\n       pg check [--root DIR] [--build COMMAND]\n       pg generate [--root DIR] [--out FILE]\n       pg migrate|status [--root DIR]\n       pg new NAME [--root DIR]\n       pg diff [--root DIR] [--name NAME]\n");
         exit(2);
     }
 
@@ -99,16 +106,24 @@ work :: () {
     else if options.command == "migrate" migrate_database();
     else if options.command == "status" print_status();
     else if options.command == "new" new_migration();
+    else if options.command == "diff" propose_diff();
     else describe_entries();
 }
 
 // The compile-time database's settings from the environment, or a message on `problem`.
 database_config :: () -> Pg.Config, bool {
-    url := environment_variable("JACKET_DATABASE_URL");
-    if !url url = environment_variable("DATABASE_URL");
+    url := Pg.database_url(options.root);
+
+    if !url && managed_allowed() {
+        managed := environment_variable("JACKET_PG_MANAGED");
+        on := managed != "" && managed != "0";
+        if !managed on = Pg.project_managed_settings(options.root) == 1;
+
+        if on return managed_config();
+    }
 
     if !url {
-        problem("set DATABASE_URL (or JACKET_DATABASE_URL) to reach the database");
+        problem("set DATABASE_URL (or JACKET_DATABASE_URL) to reach the database, or turn on managed mode (JACKET_PG_MANAGED=1, or managed = true under [postgres] in jacket.toml)");
         return .{}, false;
     }
 
@@ -122,9 +137,42 @@ database_config :: () -> Pg.Config, bool {
     return config, true;
 }
 
+// Commands that only read a schema built from the migrations, so a managed server can stand in
+// for DATABASE_URL. `migrate` and `status` work on a real database and need its URL.
+managed_allowed :: () -> bool {
+    return options.command == "prepare" || options.command == "check" || options.command == "generate" || options.command == "diff";
+}
+
+// The managed server (docs/postgres/managed.md), downloaded and started on first use and left
+// running for the next build, as the describe service does.
+managed_config :: () -> Pg.Config, bool {
+    settings := Pg.managed_settings_for(options.root);
+    why := Pg.prepare_managed(settings);
+
+    if why {
+        problem(tprint("cannot prepare the managed PostgreSQL server: %", why));
+        return .{}, false;
+    }
+
+    server, error := Pg.start_managed(settings);
+
+    if error {
+        problem(tprint("cannot start the managed PostgreSQL server: %", error));
+        return .{}, false;
+    }
+
+    using_managed = true;
+
+    return server.config, true;
+}
+
+// Set when the managed server stands in for DATABASE_URL: it starts empty, so entries are
+// described in the schema database built from the migrations, as the describe service does.
+using_managed: bool;
+
 describe_entries :: () {
     check_only := options.command == "check";
-    queries := join(options.root, "/db/queries",, temp);
+    queries := Pg.query_cache_path(options.root);
     used_path := join(queries, "/used.txt",, temp);
 
     if options.build {
@@ -149,6 +197,34 @@ describe_entries :: () {
     }
 
     defer Pg.close(db);
+
+    setup: string;
+
+    if using_managed {
+        schemas: Pg.Schema_Databases;
+        target, why := Pg.schema_target(*schemas, db, config, migrations_folder());
+
+        if target.failed {
+            problem(Pg.describe_failure(target.failure));
+            return;
+        }
+
+        if why || !target.database {
+            problem(ifx why then tprint("cannot build the schema database: %", why) else "managed mode needs migrations in db/migrations");
+            return;
+        }
+
+        Pg.close(db);
+        config.database = target.database;
+        db, error = Pg.connect(config);
+
+        if error.kind != .NONE {
+            problem(tprint("cannot connect to the schema database: %", Pg.error_text(error)));
+            return;
+        }
+
+        setup = target.setup;
+    }
 
     have_used := Typed_Files.file_exists(used_path);
     used: [..] string;
@@ -184,7 +260,7 @@ describe_entries :: () {
                 continue;
             }
 
-            if refresh(db, it, id, schema_hash, check_only) changed += 1;
+            if refresh(db, it, id, schema_hash, setup, check_only) changed += 1;
         }
     }
 
@@ -204,7 +280,7 @@ array_contains :: (array: [] string, value: string) -> bool {
 }
 
 // Describes one entry again. True when it differs (and, unless checking, was rewritten).
-refresh :: (db: *Pg.Connection, path: string, id: string, schema_hash: string, check_only: bool) -> bool {
+refresh :: (db: *Pg.Connection, path: string, id: string, schema_hash: string, setup: string, check_only: bool) -> bool {
     text, read := read_entire_file(path);
 
     if !read {
@@ -226,7 +302,7 @@ refresh :: (db: *Pg.Connection, path: string, id: string, schema_hash: string, c
         return false;
     }
 
-    request := Pg.Describe_Request.{ op = "describe", sql = old.sql, search_path = old.search_path, schema_hash = schema_hash };
+    request := Pg.Describe_Request.{ op = "describe", sql = old.sql, search_path = old.search_path, schema_hash = schema_hash, setup = setup, min_server_version = Pg.min_server_version() };
     answer_text := Pg.describe_answer(db, request);
     answer, answer_error := Json.from_json(Json.Json_Value, answer_text);
 
@@ -280,7 +356,7 @@ member_text :: (object: *Json.Json_Value, key: string) -> string {
 }
 
 migrations_folder :: () -> string {
-    return join(options.root, "/db/migrations",, temp);
+    return Pg.migrations_path(options.root);
 }
 
 // The project's migrations, or a problem reported.
@@ -321,7 +397,7 @@ generate_schema_file :: () {
     }
 
     path := options.out;
-    if !path path = join(options.root, "/db/schema.jai",, temp);
+    if !path path = Pg.schema_path(options.root);
 
     if !write_entire_file(path, source) {
         problem(tprint("cannot write %", path));
@@ -369,13 +445,56 @@ print_status :: () {
     for statuses print("%  %\n", it.name, to_lower_copy(tprint("%", it.state),, temp));
 }
 
-// Creates `db/migrations/NNNN_name.sql`, numbered after the newest migration and as wide as it.
+// Creates `db/migrations/NNNN_name.sql`.
 new_migration :: () {
-    name := slug(options.name);
+    path, ok := next_migration_path(options.name);
+    if !ok return;
+
+    if !write_entire_file(path, tprint("-- %\n", slug(options.name))) {
+        problem(tprint("cannot write %", path));
+        return;
+    }
+
+    print("created %\n", path);
+}
+
+// Writes the migration that would bring the migrated schema to the structs of db/schema.jai,
+// unless nothing differs.
+propose_diff :: () {
+    config, config_ok := database_config();
+    if !config_ok return;
+
+    proposal, why := Pg.diff_schema(config, migrations_folder(), Pg.schema_path(options.root));
+
+    if why {
+        problem(why);
+        return;
+    }
+
+    if !proposal.sql {
+        print("db/schema.jai matches the migrations: nothing to propose\n");
+        return;
+    }
+
+    path, ok := next_migration_path(ifx options.name then options.name else "schema changes");
+    if !ok return;
+
+    if !write_entire_file(path, proposal.sql) {
+        problem(tprint("cannot write %", path));
+        return;
+    }
+
+    print("created % (% change%, % TODO%): review it, then run `migrate`\n", path, proposal.changes, ifx proposal.changes == 1 then "" else "s", proposal.todos, ifx proposal.todos == 1 then "" else "s");
+}
+
+// The path of `db/migrations/NNNN_name.sql`, numbered after the newest migration and as wide as
+// it; or a problem reported.
+next_migration_path :: (label: string) -> string, bool {
+    name := slug(label);
 
     if !name {
-        problem(tprint("\"%\" has no letters or digits to name a migration with", options.name));
-        return;
+        problem(tprint("\"%\" has no letters or digits to name a migration with", label));
+        return "", false;
     }
 
     folder := migrations_folder();
@@ -383,7 +502,7 @@ new_migration :: () {
 
     if why {
         problem(why);
-        return;
+        return "", false;
     }
 
     next := 1;
@@ -399,14 +518,8 @@ new_migration :: () {
     while number.count < width number = tprint("0%", number);
 
     make_directory_if_it_does_not_exist(folder, true);
-    path := join(folder, "/", number, "_", name, ".sql",, temp);
 
-    if !write_entire_file(path, tprint("-- %\n", name)) {
-        problem(tprint("cannot write %", path));
-        return;
-    }
-
-    print("created %\n", path);
+    return join(folder, "/", number, "_", name, ".sql",, temp), true;
 }
 
 // "Add users table" as "add_users_table".

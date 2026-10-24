@@ -12,6 +12,14 @@ Settings :: struct {
     font_size := 14; @json(default)
 }
 
+Theme_Only :: struct {
+    theme: string;
+}
+
+Theme_Row :: struct {
+    settings: Pg.Nullable(Pg.Json(Theme_Only));
+}
+
 User_Summary :: struct {
     id: s64;
     email: string;
@@ -46,6 +54,9 @@ main :: () {
         test_arguments(db);
         test_query_as(db);
         test_json_and_arrays(db);
+        test_statement_cache(db, config);
+        test_pipeline(db);
+        test_stream(db);
     });
 
     if failures {
@@ -83,6 +94,22 @@ test_query :: (db: *Pg.Connection) {
 
     defer array_free(items);
     check(items.count == 2 && items[1].email == "b@example.com", "fetch_all");
+
+    // The copies outlive the rows: strings, arrays and json documents included.
+    kept, kept_error := Pg.query(db, "select email, tags, settings from users order by id");
+
+    check(kept_error.kind == .NONE, Pg.error_text(kept_error));
+
+    copied := Pg.fetch_all(*kept);
+
+    Pg.free_rows(*kept);
+
+    defer array_free(copied);
+    check(copied.count == 2 && copied[0].email == "a@example.com" && copied[0].tags.count == 2 && copied[0].tags[1] == "y", "fetch_all copies");
+
+    copied_temp := Pg.fetch_all(*all, temp);
+
+    check(copied_temp.count == 2 && copied_temp[0].email == "a@example.com", "fetch_all into temp");
 }
 
 test_one_and_opt :: (db: *Pg.Connection) {
@@ -228,4 +255,194 @@ test_json_and_arrays :: (db: *Pg.Connection) {
     typed, typed_error := Pg.query_one(db, "select settings as \"settings!: Json(Json_Value)\" from users where id = 1");
 
     check(typed_error.kind == .NONE && typed.settings.value.kind == .OBJECT, "Json(T) override");
+
+    // timestamps take spans: rows created in the last week are all of them, none in the next day
+    since := Pg.operator -(Pg.now(), Pg.days(7));
+    later := Pg.operator +(Pg.now(), Pg.days(1));
+
+    recent, recent_error := Pg.query_scalar(db, "select count(*) from users where created_at > % and created_at < %", since, later);
+
+    check(recent_error.kind == .NONE && recent == 2, "timestamp arithmetic as arguments");
+
+    // a keyword argument sets the strictness of this query alone, and the error names the column
+    lenient, lenient_error := Pg.query_as(Theme_Row, db, "select settings from users where id = 1");
+
+    for lenient {}
+
+    check(lenient_error.kind == .NONE && lenient.error.kind == .NONE, "unknown json keys are ignored by default");
+
+    strict, _ := Pg.query_as(Theme_Row, db, "select settings from users where id = 1", json = .{ unknown_fields = .DENY });
+
+    for strict {}
+
+    check(strict.error.kind == .DECODE && contains(strict.error.message, "column \"settings\" (users.settings), row 0, at $"), "json options per query");
+}
+
+parses_sent := 0;
+
+count_parses :: (c: *Pg.Connection, line: string) {
+    if contains(line, "Parse\t") parses_sent += 1;
+}
+
+// Typed queries prepare once per connection and bind afterwards; `plan = .CUSTOM` opts out, and
+// `verify_statements` notices a table that changed under the program.
+test_stream :: (db: *Pg.Connection) {
+    error: Pg.Pg_Error;
+    sum := 0;
+    seen := 0;
+
+    for Pg.stream(db, *error, "select g as \"n!\" from generate_series(1, %) as g", 2500, batch = 1000) {
+        check(it_index == seen, "it_index counts rows");
+        sum += it.n;
+        seen += 1;
+    }
+
+    check(error.kind == .NONE && seen == 2500 && sum == 2500 * 2501 / 2, "stream every row");
+
+    // Leaving early cancels the rest, and the connection is usable again.
+    seen = 0;
+
+    for Pg.stream(db, *error, "select g as \"n!\" from generate_series(1, %) as g", 1000000, batch = 100) {
+        seen += 1;
+        if seen == 250 break;
+    }
+
+    check(error.kind == .NONE && seen == 250, "break out of a stream");
+
+    count, count_error := Pg.query_scalar(db, "select count(*) from users where id > %", 0);
+
+    check(count_error.kind == .NONE && count == 2, "the connection works after a break");
+
+    // A failure part way: the rows before it arrive, then the error.
+    seen = 0;
+    for Pg.stream(db, *error, "select 1 / (1500 - g) as \"n!\" from generate_series(1, %) as g", 3000, batch = 100) seen += 1;
+
+    check(error.kind == .SERVER && error.code == .DIVISION_BY_ZERO && seen >= 1400 && seen < 1500, "error in the middle of a stream");
+
+    for Pg.stream(db, *error, "select id from users where id > %", 0, batch = 0) seen += 1;
+
+    check(error.kind == .USAGE, "a batch of 0 is refused");
+
+    _, after_error := Pg.query_scalar(db, "select count(*) from users where id > %", 0);
+
+    check(after_error.kind == .NONE, "the connection works after a failed stream");
+}
+
+test_pipeline :: (db: *Pg.Connection) {
+    p, enter_error := Pg.pipeline_enter(db);
+
+    check(enter_error.kind == .NONE, "enter pipeline");
+
+    first, error_a := Pg.queue(p, "select id, email from users where id = %", 1);
+    touched, error_b := Pg.queue_execute(p, "update users set email = email where id > %", 0);
+    second, error_c := Pg.queue(p, "select email from users where id = %", 2);
+
+    check(error_a.kind == .NONE && error_b.kind == .NONE && error_c.kind == .NONE, "queue typed statements");
+
+    // Taken out of order: the first and the update are read on the way and kept.
+    rows_two, take_c := Pg.take(p, second);
+
+    check(take_c.kind == .NONE && rows_two.result.row_count == 1, "take the last one first");
+    for rows_two check(it.email == "b@example.com", "the last one's row");
+
+    Pg.free_rows(*rows_two);
+
+    count, take_b := Pg.take(p, touched);
+
+    check(take_b.kind == .NONE && count == 2, "take an execute");
+
+    rows_one, take_a := Pg.take(p, first);
+
+    check(take_a.kind == .NONE && rows_one.result.row_count == 1, "take the first one last");
+    for rows_one check(it.id == 1 && it.email == "a@example.com", "the first one's row");
+
+    Pg.free_rows(*rows_one);
+
+    _, again := Pg.take(p, first);
+
+    check(again.kind == .USAGE, "a result is taken once");
+
+    // A failing statement fails its batch: the next one is skipped.
+    bad, _ := Pg.queue(p, "select id from users where id = 1 / %", 0);
+    after, _ := Pg.queue(p, "select id from users where id = %", 1);
+
+    _, bad_error := Pg.take(p, bad);
+
+    check(bad_error.kind == .SERVER && bad_error.code == .DIVISION_BY_ZERO, "division by zero");
+
+    _, after_error := Pg.take(p, after);
+
+    check(after_error.kind == .ABORTED, "the rest of the batch is skipped");
+
+    check(Pg.pipeline_exit(p).kind == .NONE, "exit after taking everything");
+}
+
+test_statement_cache :: (db: *Pg.Connection, config: Pg.Config) {
+    Pg.set_trace(db, count_parses);
+    defer Pg.set_trace(db, null);
+
+    parses_sent = 0;
+
+    for 1..3 {
+        row, error := Pg.query_one(db, "select email from users where id = % and display_name is not distinct from display_name", 1);
+
+        check(error.kind == .NONE, "cached query");
+        check(row.email == "a@example.com", "cached query row");
+    }
+
+    check(parses_sent == 1, "three runs of one query parse once");
+
+    before := parses_sent;
+
+    for 1..2 {
+        count, error := Pg.query_scalar(db, "select count(*) from users where id > %", 0, plan = .CUSTOM);
+        check(error.kind == .NONE && count == 2, "custom plan");
+    }
+
+    check(parses_sent == before + 2, "a custom plan parses every time");
+
+    verifying := config;
+    verifying.verify_statements = true;
+
+    checked, connect_error := Pg.connect(verifying);
+
+    check(connect_error.kind == .NONE, "connect with verify_statements");
+    if connect_error.kind != .NONE return;
+
+    defer Pg.close(checked);
+
+    for 1..2 {
+        row, error := Pg.query_one(checked, "select a, b from drift");
+        check(error.kind == .NONE && row.a == 1 && row.b == 2, "verified query");
+    }
+
+    // The table gains a column that the compiled query does not know of.
+    _, alter_error := Pg.execute(db, "alter table drift add column c int8");
+
+    check(alter_error.kind == .NONE, "alter drift");
+
+    fresh, fresh_error := Pg.connect(verifying);
+
+    check(fresh_error.kind == .NONE, "connect again");
+    if fresh_error.kind != .NONE return;
+
+    defer Pg.close(fresh);
+
+    _, mismatch := Pg.query_one(fresh, "select * from drift");
+
+    check(mismatch.kind == .USAGE && contains(mismatch.message, "different schema"), "a changed table is reported");
+
+    plain, plain_error := Pg.connect(config);
+
+    check(plain_error.kind == .NONE, "connect without verify");
+
+    if plain_error.kind == .NONE {
+        _, unchecked := Pg.query_one(plain, "select * from drift");
+        check(unchecked.kind == .NONE, "no check without verify_statements");
+        Pg.close(plain);
+    }
+
+    _, restore_error := Pg.execute(db, "alter table drift drop column c");
+
+    check(restore_error.kind == .NONE, "restore drift");
 }

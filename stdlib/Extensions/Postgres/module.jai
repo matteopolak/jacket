@@ -24,7 +24,14 @@
 //
 // TLS needs Extensions/Tls (mbedTLS). Programs that only connect over Unix sockets or cleartext
 // TCP can leave it out with `#import "Extensions/Postgres"(TLS = false)`.
-#module_parameters(TLS := true);
+//
+// The other parameters say where the compile-time side finds the project's files, relative to the
+// project root (docs/postgres/typed-queries.md, "Module parameters"):
+//
+//     Pg :: #import "Extensions/Postgres"(MIGRATIONS = "sql/migrations", SCHEMA = "sql/schema.jai", QUERY_CACHE = "sql/cache", MIN_SERVER_VERSION = 15);
+//
+// `MIN_SERVER_VERSION` is a major version; a server older than that fails every describe.
+#module_parameters(TLS := true, MIGRATIONS := "db/migrations", SCHEMA := "db/schema.jai", QUERY_CACHE := "db/queries", MIN_SERVER_VERSION := 0);
 
 #assert OS != .WASM "Extensions/Postgres runs on fibers over Io, and WebAssembly has neither";
 
@@ -35,11 +42,14 @@
 #load "auth.jai";
 #load "connection.jai";
 #load "query.jai";
+#load "statements.jai";
+#load "copy.jai";
 #load "codecs.jai";
 #load "types.jai";
 #load "pool.jai";
 #load "pipeline.jai";
 #load "notify.jai";
+#load "listener.jai";
 #load "trace.jai";
 #load "migrate.jai";
 #load "managed.jai";
@@ -53,7 +63,7 @@
 Io :: #import "Extensions/Io";
 Json_Module :: #import "Extensions/Json";
 
-Json_Options :: Json_Module.Json_Options;
+#load "json_options.jai";
 
 #if TLS {
     Tls :: #import "Extensions/Tls";
@@ -73,13 +83,17 @@ Base64 :: #import "Base64";
 
 #load "wire.jai";
 #load "startup.jai";
+#load "tls_name.jai";
 #load "scram.jai";
 #load "sql_scan.jai";
 #load "entry.jai";
 #load "describe.jai";
 #load "schema_databases.jai";
 #load "resolve.jai";
+#load "dotenv.jai";
+#load "orm.jai";
 #load "shape.jai";
 #load "typed.jai";
 #load "schema.jai";
 #load "generate.jai";
+#load "diff.jai";

@@ -69,6 +69,16 @@ main :: () {
         test_notifications();
         step("test_protocol_versions");
         test_protocol_versions();
+        step("test_statement_cache");
+        test_statement_cache();
+        step("test_statement_timeout");
+        test_statement_timeout();
+        step("test_copy_out");
+        test_copy_out();
+        step("test_listener");
+        test_listener();
+        step("test_multiple_hosts");
+        test_multiple_hosts();
     });
     print("ok\n");
 }
@@ -142,6 +152,13 @@ test_authentication :: () {
 
     db = connect_ok(config_for("jai_scram", "scram secret"));
     assert(scalar(db, "select current_user", string) == "jai_scram");
+
+    // A second login with the same password and salt does not run PBKDF2 again.
+    runs := Pg.scram_pbkdf2_runs();
+    again := connect_ok(config_for("jai_scram", "scram secret"));
+
+    assert(Pg.scram_pbkdf2_runs() == runs, "a second SCRAM login ran PBKDF2 again");
+    Pg.close(again);
     assert(!db.channel_binding_used);
     Pg.close(db);
 
@@ -408,11 +425,45 @@ SQL;
 
     assert(only.value.theme == "dark");
 
-    result.json_options.deny_unknown_fields = true;
+    result.json_options.unknown_fields = .DENY;
     _, error = Pg.get(*result, 0, 3, [] Pg.Json(Theme_Only));
     assert(error.kind == .DECODE && contains(error.message, "element 2: at $"), error.message);
     Pg.free_error(*error);
     result.json_options = .{};
+
+    // Strictness has three layers: the connection's, a `Json_Columns` entry's (the `OPTIONS` of
+    // the column's type) and the query's, the most specific last.
+    Strict :: Pg.Json(Theme_Only, Pg.pack_json_options(.{ unknown_fields = .DENY }));
+    Relaxed :: Pg.Json(Theme_Only, Pg.pack_json_options(.{ unknown_fields = .IGNORE }));
+
+    _, error = Pg.get(*result, 0, 0, Strict);
+    assert(error.kind == .DECODE && contains(error.message, "at $"), error.message);
+    Pg.free_error(*error);
+
+    result.json_query.unknown_fields = .IGNORE;
+    strict := get(*result, 0, Strict);
+
+    assert(strict.value.theme == "dark");
+    result.json_query = .{};
+
+    result.json_options.unknown_fields = .DENY;
+    relaxed := get(*result, 0, Relaxed);
+
+    assert(relaxed.value.theme == "dark");
+    result.json_options = .{};
+
+    // A missing field is an error unless the layer says it keeps its initializer.
+    empty := query_in(db, "select '{}'::json", format);
+
+    defer Pg.free_result(*empty);
+
+    _, error = Pg.get(*empty, 0, 0, Pg.Json(Theme_Only));
+    assert(error.kind == .DECODE, "a missing field decoded");
+    Pg.free_error(*error);
+
+    defaulted := get(*empty, 0, Pg.Json(Theme_Only, Pg.pack_json_options(.{ missing_fields = .DEFAULT })));
+
+    assert(defaulted.value.theme == "");
 
     // A json value keeps duplicate keys; the last wins unless asked otherwise.
     duplicate := query_in(db, "select '{\"theme\": \"a\", \"theme\": \"b\"}'::json", format);
@@ -1459,6 +1510,18 @@ test_protocol_versions :: () {
     assert(scalar(db, "select 1", s64) == 1);
     expect_timeout_recovers(db);
 
+    // Naming 3.2 outright behaves like asking for the latest, cancel key and all.
+    named := config_for("postgres");
+    named.max_protocol_version = .V3_2;
+
+    pinned := connect_ok(named);
+
+    defer Pg.close(pinned);
+
+    assert(pinned.protocol_minor == ifx modern then 2 else 0, "protocol 3.%", pinned.protocol_minor);
+    assert(pinned.cancel_key.count == ifx modern then 32 else 4, "a % byte cancel key", pinned.cancel_key.count);
+    expect_timeout_recovers(pinned);
+
     config.min_protocol_version = .LATEST;
 
     if modern {
@@ -1476,4 +1539,586 @@ test_protocol_versions :: () {
     error := connect_fails(config, .CONFIG);
 
     Pg.free_error(*error);
+}
+
+parses_sent: s64;
+
+count_parses :: (c: *Pg.Connection, line: string) {
+    if contains(line, "Parse\t") parses_sent += 1;
+}
+
+prepared_names :: (db: *Pg.Connection) -> [] string {
+    result, error := Pg.query_dynamic(db, "select name from pg_prepared_statements where name like 'j%' order by name");
+
+    assert_ok(error, "pg_prepared_statements");
+
+    names: [..] string;
+    names.allocator = temp;
+
+    for 0..result.row_count - 1 {
+        name, _ := Pg.get(*result, it, 0, string);
+        array_add(*names, copy_string(name,, temp));
+    }
+
+    Pg.free_result(*result);
+
+    return names;
+}
+
+cached_scalar :: (db: *Pg.Connection, sql: string, arg: s64, plan := Pg.Plan.AUTO) -> s64 {
+    result, error := Pg.query_cached(db, sql, arg, plan = plan);
+
+    defer Pg.free_result(*result);
+    assert_ok(error, sql);
+
+    value, decode_error := Pg.get(*result, 0, 0, s64);
+
+    assert_ok(decode_error, sql);
+
+    return value;
+}
+
+// Statements are parsed once per connection and bound afterwards; the cache is bounded, can be
+// turned off, and recovers from a statement that went stale or was deallocated.
+test_statement_cache :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+
+    sql := "select $1::int8 + 1";
+    types := u32.[0];
+
+    Pg.set_trace(db, count_parses);
+    defer Pg.set_trace(db, null);
+
+    parses_sent = 0;
+    assert(cached_scalar(db, sql, 41) == 42);
+    assert(cached_scalar(db, sql, 1) == 2);
+    assert(cached_scalar(db, sql, 2) == 3);
+    assert(parses_sent == 1, "% Parse messages for three runs", parses_sent);
+    assert(Pg.statement_cache_count(db) == 1);
+
+    names := prepared_names(db);
+
+    assert(names.count == 1 && names[0] == Pg.statement_name(sql, types), "prepared %", names);
+
+    // A custom plan uses the unnamed statement: nothing is cached for it.
+    parses_sent = 0;
+    assert(cached_scalar(db, "select $1::int8 * 2", 4, .CUSTOM) == 8);
+    assert(cached_scalar(db, "select $1::int8 * 2", 5, .CUSTOM) == 10);
+    assert(parses_sent == 2 && Pg.statement_cache_count(db) == 1 && prepared_names(db).count == 1);
+
+    // A parse error caches nothing and leaves the connection usable.
+    result, error := Pg.query_cached(db, "selec 1");
+
+    assert(error.kind == .SERVER && error.code == .SYNTAX_ERROR);
+    Pg.free_error(*error);
+    Pg.free_result(*result);
+    assert(Pg.statement_cache_count(db) == 1);
+    assert(cached_scalar(db, sql, 9) == 10);
+
+    // Statements without rows, and rows without columns, keep their shape on later runs.
+    assert_ok(Pg.execute_script(db, "create temp table cached_t (a int8)"), "create");
+
+    for 0..1 {
+        insert, insert_error := Pg.query_cached(db, "insert into cached_t values ($1::int8)", 7 + it);
+        assert_ok(insert_error, "insert");
+        assert(insert.rows_affected == 1 && !insert.returns_rows);
+        Pg.free_result(*insert);
+    }
+
+    for 0..1 {
+        empty, empty_error := Pg.query_cached(db, "select");
+        assert_ok(empty_error, "select");
+        assert(empty.returns_rows && empty.columns.count == 0 && empty.row_count == 1);
+        Pg.free_result(*empty);
+    }
+
+    // Binary results from a cached statement.
+    for 0..1 {
+        binary, binary_error := Pg.query_cached(db, "select a, a * 2 as twice from cached_t where a = $1::int8", 8, binary = true);
+
+        assert_ok(binary_error, "binary");
+        assert(binary.columns.count == 2 && binary.columns[0].format == .BINARY && binary.columns[1].name == "twice");
+
+        twice, _ := Pg.get(*binary, 0, 1, s64);
+
+        assert(twice == 16);
+        Pg.free_result(*binary);
+    }
+
+    // The server forgets the statements (DEALLOCATE ALL, a pooler's reset): the next run prepares it again.
+    assert_ok(Pg.execute_script(db, "deallocate all"), "deallocate");
+    parses_sent = 0;
+    assert(cached_scalar(db, sql, 99) == 100);
+    assert(parses_sent == 1, "% Parse messages after deallocate", parses_sent);
+
+    // A table that changed shape under `select *`: the server refuses the old plan, and the client prepares it again.
+    assert_ok(Pg.execute_script(db, "create temp table shaped (a int8); insert into shaped values (1)"), "create shaped");
+    first, first_error := Pg.query_cached(db, "select * from shaped");
+
+    assert_ok(first_error, "shaped");
+    assert(first.columns.count == 1);
+    Pg.free_result(*first);
+    assert_ok(Pg.execute_script(db, "alter table shaped add column b int8 default 5"), "alter");
+    second, second_error := Pg.query_cached(db, "select * from shaped");
+
+    assert_ok(second_error, "shaped after alter");
+    assert(second.columns.count == 2 && second.columns[1].name == "b");
+    Pg.free_result(*second);
+
+    // Inside a transaction the same error aborts it: it is reported, and the next transaction is fine.
+    assert_ok(Pg.execute_script(db, "begin"), "begin");
+    assert_ok(Pg.execute_script(db, "deallocate all"), "deallocate in a transaction");
+    result, error = Pg.query_cached(db, "select * from shaped");
+    assert(error.kind == .SERVER && error.code == .INVALID_SQL_STATEMENT_NAME, "got %", Pg.error_text(error));
+    Pg.free_error(*error);
+    Pg.free_result(*result);
+    assert_ok(Pg.execute_script(db, "rollback"), "rollback");
+    third, third_error := Pg.query_cached(db, "select * from shaped");
+
+    assert_ok(third_error, "shaped after rollback");
+    Pg.free_result(*third);
+
+    // Bounded: the least recently used statement is closed on the server.
+    small := config_for("postgres");
+    small.statement_cache_size = 2;
+
+    limited := connect_ok(small);
+
+    defer Pg.close(limited);
+
+    one := "select $1::int8 + 1";
+    two := "select $1::int8 + 2";
+    three := "select $1::int8 + 3";
+
+    assert(cached_scalar(limited, one, 1) == 2);
+    assert(cached_scalar(limited, two, 1) == 3);
+    assert(cached_scalar(limited, one, 2) == 3);
+    assert(cached_scalar(limited, three, 1) == 4);
+    assert(Pg.statement_cache_count(limited) == 2);
+
+    held := prepared_names(limited);
+
+    assert(held.count == 2);
+    assert(held[0] == Pg.statement_name(one, types) || held[1] == Pg.statement_name(one, types));
+    assert(held[0] != Pg.statement_name(two, types) && held[1] != Pg.statement_name(two, types), "the least recently used statement stayed: %", held);
+
+    // Off: unnamed statements only.
+    off := config_for("postgres");
+    off.statement_cache = .OFF;
+
+    plain := connect_ok(off);
+
+    defer Pg.close(plain);
+
+    assert(cached_scalar(plain, sql, 1) == 2);
+    assert(cached_scalar(plain, sql, 2) == 3);
+    assert(Pg.statement_cache_count(plain) == 0 && prepared_names(plain).count == 0);
+
+    // The same text with another parameter type is another statement.
+    before := Pg.statement_cache_count(db);
+
+    for 0..1 {
+        typed, typed_error := Pg.query_cached(db, "select $1 || 'x'", "a");
+        assert_ok(typed_error, "text parameter");
+        Pg.free_result(*typed);
+    }
+
+    assert(Pg.statement_cache_count(db) == before + 1);
+}
+
+// Several hosts: the next one after a failure, a random order, the kind of server wanted, and
+// `sslmode=allow`.
+test_multiple_hosts :: () {
+    // The first host refuses connections.
+    config := config_for("postgres");
+    config.hosts = Pg.Host_Port.[.{ "127.0.0.1", "", 1 }, .{ "127.0.0.1", "", port }];
+
+    db := connect_ok(config);
+
+    assert(scalar(db, "select 1", s64) == 1);
+    Pg.close(db);
+
+    // All of them do: the last error comes back.
+    config.hosts = Pg.Host_Port.[.{ "127.0.0.1", "", 1 }, .{ "127.0.0.1", "", 2 }];
+    error := connect_fails(config, .IO);
+
+    Pg.free_error(*error);
+
+    // In the listed order unless asked otherwise; shuffled with load_balance_hosts=random. The
+    // TCP host and the socket directory are told apart by whether the session has a server address.
+    if socket_dir && OS != .WINDOWS {
+        config = config_for("postgres");
+        config.hosts = Pg.Host_Port.[.{ "127.0.0.1", "", port }, .{ socket_dir, "", port }];
+
+        for 1..10 {
+            db = connect_ok(config);
+            assert(scalar(db, "select inet_server_addr() is not null", bool), "the first host was not used first");
+            Pg.close(db);
+        }
+
+        config.load_balance_hosts = .RANDOM;
+        tcp, socket := 0, 0;
+
+        for 1..60 {
+            db = connect_ok(config);
+
+            if scalar(db, "select inet_server_addr() is not null", bool) tcp += 1;
+            else socket += 1;
+
+            Pg.close(db);
+        }
+
+        assert(tcp > 0 && socket > 0, "random order used one host only: % tcp, % socket", tcp, socket);
+    }
+
+    // target_session_attrs: a session that is read-only by default, as on a replica.
+    config = config_for("postgres");
+    config.options = "-c default_transaction_read_only=on";
+
+    for attrs: Pg.Target_Session_Attrs.[.ANY, .READ_ONLY, .PRIMARY, .PREFER_STANDBY] {
+        config.target_session_attrs = attrs;
+        db = connect_ok(config);
+        Pg.close(db);
+    }
+
+    for attrs: Pg.Target_Session_Attrs.[.READ_WRITE, .STANDBY] {
+        config.target_session_attrs = attrs;
+        error = connect_fails(config, .HOST_REJECTED);
+        assert(contains(error.message, "session is read-only") || contains(error.message, "not in hot standby"), "got %", error.message);
+        Pg.free_error(*error);
+    }
+
+    config = config_for("postgres");
+
+    for attrs: Pg.Target_Session_Attrs.[.ANY, .READ_WRITE, .PRIMARY, .PREFER_STANDBY] {
+        config.target_session_attrs = attrs;
+        db = connect_ok(config);
+        Pg.close(db);
+    }
+
+    for attrs: Pg.Target_Session_Attrs.[.READ_ONLY, .STANDBY] {
+        config.target_session_attrs = attrs;
+        error = connect_fails(config, .HOST_REJECTED);
+        Pg.free_error(*error);
+    }
+
+    // The next host is tried when one has the wrong role.
+    config.target_session_attrs = .READ_WRITE;
+    config.hosts = Pg.Host_Port.[.{ "127.0.0.1", "", 1 }, .{ "127.0.0.1", "", port }];
+    db = connect_ok(config);
+    Pg.close(db);
+
+    // Connection strings.
+    parsed, parse_error := Pg.parse_conninfo("host=a,b target_session_attrs=prefer-standby load_balance_hosts=random sslmode=allow");
+
+    assert_ok(parse_error, "parse_conninfo");
+    assert(parsed.target_session_attrs == .PREFER_STANDBY && parsed.load_balance_hosts == .RANDOM && parsed.ssl_mode == .ALLOW);
+    Pg.free_config(*parsed);
+
+    _, parse_error = Pg.parse_conninfo("target_session_attrs=bogus");
+    assert(parse_error.kind == .CONFIG && contains(parse_error.message, "invalid target_session_attrs value: \"bogus\""), "got %", Pg.error_text(parse_error));
+    Pg.free_error(*parse_error);
+
+    _, parse_error = Pg.parse_conninfo("load_balance_hosts=sometimes");
+    assert(parse_error.kind == .CONFIG && contains(parse_error.message, "invalid load_balance_hosts value"), "got %", Pg.error_text(parse_error));
+    Pg.free_error(*parse_error);
+
+    // sslmode=allow: plain first, TLS when the server refuses that.
+    config = config_for("postgres");
+    config.ssl_mode = .ALLOW;
+    db = connect_ok(config);
+    assert(!db.tls_used);
+    Pg.close(db);
+
+    config = config_for("jai_tls_scram", "tls secret");
+    config.ssl_mode = .ALLOW;
+    db = connect_ok(config);
+    assert(db.tls_used);
+    Pg.close(db);
+
+    // A wrong password is the server's answer on both attempts.
+    config.password = "wrong";
+    error = connect_fails(config, .SERVER);
+    Pg.free_error(*error);
+}
+
+receive_within :: (listener: *Pg.Listener, milliseconds: s64) -> Pg.Notification, Pg.Pg_Error {
+    n: Pg.Notification;
+    error: Pg.Pg_Error;
+
+    Io.with_deadline(milliseconds, #code {
+        n, error = Pg.receive(listener);
+    });
+
+    return n, error;
+}
+
+// A listener takes a connection out of the pool, delivers notifications in order, listens again on a
+// new connection after the old one is killed, and gives the connection back clean.
+test_listener :: () {
+    pool, pool_error := Pg.create_pool(config_for("postgres"), .{ max_size = 3 });
+
+    assert_ok(pool_error, "create_pool");
+    defer Pg.close_pool(pool);
+
+    sender := connect_ok(config_for("postgres"));
+
+    defer Pg.close(sender);
+
+    listener, error := Pg.listen(pool, "pg_gap_a", "pg_gap_b");
+
+    assert_ok(error, "listen");
+    assert(pool.open == 1 && pool.idle.count == 0, "the listener holds a pooled connection");
+
+    assert_ok(Pg.notify(sender, "pg_gap_a", "one"), "notify");
+    assert_ok(Pg.notify(sender, "pg_gap_b", "two"), "notify");
+    assert_ok(Pg.notify(sender, "pg_gap_c", "unheard"), "notify");
+
+    n, receive_error := receive_within(listener, 2000);
+
+    assert_ok(receive_error, "receive");
+    assert(n.channel == "pg_gap_a" && n.payload == "one");
+    Pg.free_notification(*n);
+
+    n, receive_error = receive_within(listener, 2000);
+    assert_ok(receive_error, "receive");
+    assert(n.channel == "pg_gap_b" && n.payload == "two");
+    Pg.free_notification(*n);
+
+    // Nothing else is waiting.
+    n, receive_error = receive_within(listener, 100);
+    assert(receive_error.kind == .TIMED_OUT, "got %", Pg.error_text(receive_error));
+    Pg.free_error(*receive_error);
+
+    killed := listener.connection.backend_pid;
+
+    assert(scalar(sender, tprint("select pg_terminate_backend(%)", killed), bool));
+
+    waited := 0;
+    while listener.reconnects == 0 && waited < 5000 {
+        Io.sleep(20);
+        waited += 20;
+    }
+
+    assert(listener.reconnects == 1, "the listener did not reconnect");
+    assert(listener.connection.backend_pid != killed);
+
+    assert_ok(Pg.notify(sender, "pg_gap_b", "after"), "notify after the reconnect");
+
+    n, receive_error = receive_within(listener, 2000);
+    assert_ok(receive_error, "receive after the reconnect");
+    assert(n.channel == "pg_gap_b" && n.payload == "after");
+    Pg.free_notification(*n);
+
+    Pg.close_listener(listener);
+    assert(pool.open == 1 && pool.idle.count == 1, "the connection went back to the pool");
+
+    c, acquire_error := Pg.acquire(pool);
+
+    assert_ok(acquire_error, "acquire");
+    assert(scalar(c, "select count(*) from pg_listening_channels()", s64) == 0, "the pooled connection still listens");
+    Pg.release(pool, c);
+}
+
+Copy_Row :: struct {
+    id: s64;
+    name: string;
+    score: Pg.Nullable(s32);
+    tags: [] string;
+    raw: [] u8;
+    price: Pg.Numeric;
+    at: Pg.Timestamp;
+    doc: Pg.Json_Raw;
+    ratio: float64;
+    flag: bool;
+}
+
+Copy_Pieces :: struct {
+    text: [..] u8;
+    calls: s64;
+}
+
+gather_copy :: (data: [] u8, user_data: *void) {
+    pieces := cast(*Copy_Pieces) user_data;
+    pieces.calls += 1;
+    for data array_add(*pieces.text, it);
+}
+
+// COPY ... TO STDOUT, streamed to a callback in any format and decoded from binary into structs.
+test_copy_out :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+
+    assert_ok(Pg.execute_script(db, #string SQL
+create temp table copied (id int8, name text, score int4, tags text[], raw bytea, price numeric, at timestamptz, doc jsonb, ratio float8, flag bool);
+insert into copied values
+    (1, 'alice', 7, '{a,b}', '\xdeadbeef', 12.50, '2024-05-06 07:08:09+00', '{"k": [1, 2]}', 0.25, true),
+    (2, 'bob "q"', null, '{}', '', -0.001, '2000-01-01 00:00:00+00', 'null', -1.5, false),
+    (3, 'café', 0, '{}', '\x00', 0, '1999-12-31 23:59:59.999999+00', '{}', 1e300, true)
+SQL
+), "create");
+
+    // A text stream, a piece per row.
+    pieces: Copy_Pieces;
+    count, error := Pg.copy_out(db, "copy (select id, name from copied order by id) to stdout", gather_copy, *pieces);
+
+    assert_ok(error, "copy_out text");
+    assert(count == 3 && pieces.calls == 3, "% rows in % pieces", count, pieces.calls);
+    assert(cast(string) pieces.text == "1\talice\n2\tbob \"q\"\n3\tcafé\n", "got %", cast(string) pieces.text);
+
+    csv: Copy_Pieces;
+
+    count, error = Pg.copy_out(db, "copy (select id, name from copied order by id) to stdout (format csv, header)", gather_copy, *csv);
+
+    assert_ok(error, "copy_out csv");
+    assert(count == 3 && begins_with(cast(string) csv.text, "id,name\n1,alice\n2,\"bob \"\"q\"\"\"\n"), "got %", cast(string) csv.text);
+
+    // The raw binary stream starts with the COPY signature.
+    binary: Copy_Pieces;
+
+    count, error = Pg.copy_out(db, "copy (select id from copied) to stdout (format binary)", gather_copy, *binary);
+
+    assert_ok(error, "copy_out binary stream");
+    assert(count == 3 && begins_with(cast(string) binary.text, "PGCOPY\n\xff\r\n\0"));
+
+    // Statements that are not COPY TO STDOUT are refused.
+    _, error = Pg.copy_out(db, "select 1", gather_copy, *binary);
+    assert(error.kind == .USAGE, "got %", Pg.error_text(error));
+    Pg.free_error(*error);
+
+    _, error = Pg.copy_out(db, "copy copied from stdin", gather_copy, *binary);
+    assert(error.kind == .SERVER || error.kind == .USAGE);
+    Pg.free_error(*error);
+    assert(scalar(db, "select 1", s64) == 1);
+
+    // Rows.
+    rows, rows_error := Pg.copy_out(db, "copy (select * from copied order by id) to stdout (format binary)", Copy_Row);
+
+    assert_ok(rows_error, "copy_out rows");
+    assert(rows.rows.count == 3);
+
+    first := rows.rows[0];
+
+    assert(first.id == 1 && first.name == "alice" && first.score.value == 7 && !first.score.null);
+    assert(first.tags.count == 2 && first.tags[1] == "b");
+    assert(first.raw.count == 4 && first.raw[0] == 0xde && first.raw[3] == 0xef);
+    assert(first.price.text == "12.50", "got %", first.price.text);
+    assert(first.at.microseconds == 768294489000000, "got %", first.at.microseconds);
+    assert(contains(first.doc.text, "\"k\""));
+    assert(first.ratio == 0.25 && first.flag);
+
+    second := rows.rows[1];
+
+    assert(second.name == "bob \"q\"" && second.score.null && second.tags.count == 0 && second.raw.count == 0);
+    assert(second.price.text == "-0.001" && second.at.microseconds == 0 && second.doc.text == "null" && !second.flag);
+
+    third := rows.rows[2];
+
+    assert(third.name == "café" && !third.score.null && third.score.value == 0 && third.tags.count == 0);
+    assert(third.at.microseconds == -1 && third.ratio == 1e300);
+    Pg.free_copy_rows(*rows);
+
+    // A subset of the members, in the statement's order.
+    Small :: struct {
+        name: string;
+        id: s64;
+    }
+
+    small, small_error := Pg.copy_out(db, "copy (select name, id from copied order by id) to stdout (format binary)", Small, .["name", "id"]);
+
+    assert_ok(small_error, "copy_out some columns");
+    assert(small.rows.count == 3 && small.rows[2].id == 3 && small.rows[0].name == "alice");
+    Pg.free_copy_rows(*small);
+
+    // The inverse of copy_in: what goes in comes out.
+    rows, rows_error = Pg.copy_out(db, "copy (select * from copied order by id) to stdout (format binary)", Copy_Row);
+    assert_ok(rows_error, "copy_out for the round trip");
+    assert_ok(Pg.execute_script(db, "create temp table copied_again (like copied)"), "create again");
+
+    stored, copy_error := Pg.copy_in(db, "copy copied_again from stdin (format binary)", rows.rows);
+
+    assert_ok(copy_error, "copy_in the rows back");
+    assert(stored == 3);
+    assert(scalar(db, "select count(*) from (select * from copied except select * from copied_again) d", s64) == 0);
+    assert(scalar(db, "select count(*) from copied_again", s64) == 3);
+    Pg.free_copy_rows(*rows);
+
+    // Mistakes are reported, and the connection stays usable.
+    Wrong :: struct {
+        id: s64;
+        name: s32;
+    }
+
+    _, wrong_error := Pg.copy_out(db, "copy (select id, name from copied) to stdout (format binary)", Wrong);
+
+    assert(wrong_error.kind == .DECODE, "got %", Pg.error_text(wrong_error));
+    Pg.free_error(*wrong_error);
+
+    Narrow :: struct {
+        id: s64;
+        score: s32;
+    }
+
+    _, null_error := Pg.copy_out(db, "copy (select id, score from copied) to stdout (format binary)", Narrow);
+
+    assert(null_error.kind == .DECODE && contains(null_error.message, "NULL"), "got %", Pg.error_text(null_error));
+    Pg.free_error(*null_error);
+
+    _, text_error := Pg.copy_out(db, "copy (select id, name from copied) to stdout", Small);
+
+    assert(text_error.kind == .USAGE, "got %", Pg.error_text(text_error));
+    Pg.free_error(*text_error);
+
+    _, count_error := Pg.copy_out(db, "copy (select id from copied) to stdout (format binary)", Small);
+
+    assert(count_error.kind == .USAGE, "got %", Pg.error_text(count_error));
+    Pg.free_error(*count_error);
+    assert(scalar(db, "select 1", s64) == 1);
+
+    // A pool lends a connection for the call.
+    pool, pool_error := Pg.create_pool(config_for("postgres"));
+
+    assert_ok(pool_error, "create_pool");
+    defer Pg.close_pool(pool);
+
+    via_pool, via_error := Pg.copy_out(pool, "copy (select 5::int8, 'x'::text) to stdout (format binary)", Small, .["id", "name"]);
+
+    assert_ok(via_error, "copy_out through a pool");
+    assert(via_pool.rows.count == 1 && via_pool.rows[0].id == 5);
+    Pg.free_copy_rows(*via_pool);
+}
+
+// `statement_timeout` is a startup parameter, and `options` carries it through a connection string.
+test_statement_timeout :: () {
+    config := config_for("postgres");
+    config.statement_timeout = 250;
+
+    db := connect_ok(config);
+
+    defer Pg.close(db);
+
+    assert(scalar(db, "show statement_timeout", string) == "250ms");
+
+    result, error := Pg.query_dynamic(db, "select pg_sleep(2)");
+
+    assert(error.kind == .SERVER && error.code == .QUERY_CANCELED, "got %", Pg.error_text(error));
+    Pg.free_error(*error);
+    Pg.free_result(*result);
+    assert(scalar(db, "select 1", s64) == 1);
+
+    url := tprint("postgres://postgres@127.0.0.1:%/postgres?sslmode=disable&options=-c\%20statement_timeout\%3D300", port);
+    parsed, url_error := Pg.parse_url(url);
+
+    assert_ok(url_error, "parse_url");
+
+    defer Pg.free_config(*parsed);
+
+    via_options := connect_ok(parsed);
+
+    defer Pg.close(via_options);
+
+    assert(scalar(via_options, "show statement_timeout", string) == "300ms");
 }

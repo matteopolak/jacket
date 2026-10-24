@@ -6,6 +6,11 @@ The Postgres client (`stdlib/Extensions/Postgres`) is checked against PostgreSQL
 suites, not only tests written for it. The suites are fetched at pinned versions and run against
 real servers in the `pg-conformance` workflow. Every failure that applies is a client bug.
 
+The same workflow runs the module's own server-backed suites (typed queries and the ORM, the `pg`
+tool's schema commands, the editor's typed-query diagnostics) against each version's cluster, and a
+`managed` job that runs the managed-server tests, including a typed-query build with no database
+URL, on Linux, macOS and Windows ([managed.md](managed.md)).
+
 ## How it works
 
 PostgreSQL's suites drive the server through two programs: `psql` and, for URI parsing,
@@ -28,10 +33,10 @@ extension differences in the environment do not show up as client failures.
 | Regression | `src/test/regress` (`parallel_schedule`, `sql/`, `expected/`) | text I/O of every built-in type (including `json`, `jsonb`, `jsonpath`), errors with every field and position, notices, COPY in and out, LISTEN/NOTIFY, transactions, multiple statements, big results | Applies. The shim covers the meta-commands in the table below. |
 | Binary round trip | the tables the regression run leaves behind, plus `edge_values.sql` | binary codecs: every value is fetched in text and in binary, decoded, compared, then sent back as a parameter and compared on the server | Ours: `tools/pg_conformance/roundtrip.py`, in the workflow after the regression step |
 | Authentication TAP | `src/test/authentication/t/001_password.pl`, `002_saslprep.pl`, `003_peer.pl`, `004_file_inclusion.pl`, `006_login_trigger.pl` | SCRAM, MD5, cleartext, `require_auth`, password files, SASLprep of passwords, peer authentication, login event triggers | Passes: 178, 20, 53, 2 and 32 tests. `005_sspi.pl` is Windows only. |
-| SSL TAP | `src/test/ssl/t/001_ssltests.pl`, `002_scram.pl` | `sslmode`, `sslrootcert`, host name checks, client certificates, CRLs, SCRAM channel binding | Applies. Client certificates, CRLs and `sslsni` are client features still to add. |
+| SSL TAP | `src/test/ssl/t/001_ssltests.pl`, `002_scram.pl` | `sslmode`, `sslrootcert`, host name checks, client certificates, CRLs, SCRAM channel binding | Applies. `001_ssltests.pl`: 201 of 205 tests (the real `psql` passes 200; the four others are the suite's own TODO skips); `002_scram.pl`: 21 of 24, the three left being the RSASSA-PSS certificate test, which mbedTLS cannot do (`TAP_SSL_SKIPS` in `run.py`). |
 | libpq TAP | `src/interfaces/libpq/t/001_uri.pl` | connection URI and key/value parsing | Passes (60 tests) through the `libpq_uri_regress` shim |
-| libpq TAP | `005_negotiate_encryption.pl` | the `sslmode` and `sslnegotiation` matrix | Applies (GSS rows do not); with the SSL suites |
-| libpq TAP | `003_load_balance_host_list.pl`, `004_load_balance_dns.pl` | multiple hosts, `load_balance_hosts` | Skipped: the config holds every host but connecting uses the first |
+| libpq TAP | `003_load_balance_host_list.pl` | several hosts, the next one after a failure, `load_balance_hosts=random`, `target_session_attrs` | Applies: `connect` tries the hosts in order or shuffled (not run locally; needs a PostgreSQL source tree) |
+| libpq TAP | `004_load_balance_dns.pl`, `005_negotiate_encryption.pl` | one name with several addresses; the `sslmode` and `sslnegotiation` matrix | Skipped: the client tries the first address of a name only; the matrix has GSS encryption rows |
 | psql TAP | `src/bin/psql/t/020_cancel.pl` | query cancellation from a signal | Passes (2 tests): the shim turns `SIGINT` into a cancel request (`cancel_query`) |
 | psql TAP | `src/bin/psql/t/001_basic.pl` | options, `\timing`, `\watch`, notifications, `\errverbose`, `--single-transaction`, `\g` into a program, `\restrict` | 105 of 112 tests; the rest are listed below |
 | Pipeline traces | `src/test/modules/libpq_pipeline/traces/*.trace` and `libpq_pipeline.c` | the exact message sequence of pipelines, errors inside them, `Sync` handling, prepared statements, single-row and chunked results | Applies. `tests/conformance/pipeline_traces.jai` replays all nine scenarios and matches every trace line for line on 17.11 (`run.py --pipeline-traces`; PostgreSQL 17 and later). |
@@ -55,8 +60,14 @@ Interactive features (the line editor, `\e`, `\password`, `\prompt`, `\watch`) a
 the suites never use them. `FETCH_COUNT` prints in pieces only in the aligned layouts; the others
 print the whole result at the end.
 
-On 17.11 every regression file that passes with the real psql passes with the shim. Files that
-ever need what the shim does not do are listed in `tests/conformance/regress-skip.txt`, each with
+The shim follows the newest psql it is run against (18): `\bind_named`, `\parse`,
+`\close_prepared` and pipeline mode (`\startpipeline`, `\endpipeline`, `\syncpipeline`,
+`\sendpipeline`, `\flush`, `\flushrequest`, `\getresults` and the `PIPELINE_*` variables) run on
+the client's pipeline API; `\pset`, `\d` and the other listings follow the server's major
+version, so 15, 16, 17 and 18 all print what their own psql prints.
+
+Every regression file that passes with the real psql passes with the shim on 15, 16, 17 and 18.
+Files that ever need what the shim does not do are listed in `tests/conformance/regress-skip.txt`, each with
 its reason.
 
 ### The TAP suites
@@ -71,8 +82,8 @@ is not installed with PostgreSQL, so `001_uri.pl` runs only with the shim and it
 under `target/pg-conformance/run/<major>/tap/<shim|real>/<file>/`.
 
 Not run (`TAP_SKIPS` in `run.py`): `005_sspi.pl` (Windows), `010_tab_completion.pl` (a terminal and
-a line editor), `002_api.pl` (libpq's C API), `003`/`004_load_balance_*.pl` (the client connects to
-the first host only), `005_negotiate_encryption.pl` (with the SSL suites).
+a line editor), `002_api.pl` (libpq's C API), `004_load_balance_dns.pl` (the client tries the first address of a
+name only), `005_negotiate_encryption.pl` (GSS rows).
 
 Tests of `001_basic.pl` that do not apply (`TAP_BASIC_SKIPS`): `\help` (the shim has no SQL
 command help text) and the replication-mode response (`unexpected PQresultStatus: 8`: the client does
@@ -133,6 +144,35 @@ no failure. Two known limits are counted, not failed: a `json` text with a lone 
 (`"\ud83d"`) cannot be a `Json_Value` string and is read as `Json_Raw`, and `json` text with a
 `\u0000` escape has no `jsonb` form to compare with.
 
+### Results by version
+
+Run locally against the managed binaries (`stdlib/Extensions/Postgres/managed.jai` pins 15.19.1,
+16.15.1, 17.11.1 and 18.6.1; `pg_regress` and its `regress` library come from the archive's
+`lib/pgxs` and `include/server`, and `run.py` builds the library as `regress.so` up to 15 and
+`regress.dylib` from 16 on macOS):
+
+| Suite | 15.19 | 16.15 | 17.11 | 18.6 |
+| --- | --- | --- | --- | --- |
+| Regression (shim / real psql) | 217/217 | 220/220 | 225/225 | 231/231 |
+| Pipeline traces | n/a | n/a | all ok | all ok |
+| Binary round trip | ok | ok | ok | ok |
+| `tests/server.jai` | ok | ok | ok | ok (incl. protocol 3.2) |
+| TAP: `001_uri` | 57/57 | 60/60 | 60/60 | 63/63 |
+| TAP: authentication files | all pass | all pass | all pass | all pass |
+| TAP: `001_basic` (rest are listed skips) | 60/68 | 79/87 | 105/112 | 124/131 |
+| TAP: `020_cancel` | 2/2 | 2/2 | 2/2 | 2/2 |
+
+Protocol 3.2 (PostgreSQL 18 only): `test_protocol_versions` connects with `max_protocol_version =
+.V3_2`, expects protocol minor 2 and a 32-byte cancel key, and cancels through it. Before 18 the
+same connection settles on 3.0 with a 4-byte key.
+
+Version-dependent texts: libpq 18 words `require_auth=!scram-sha-256` failures as "SCRAM-SHA-256
+authentication" where earlier ones say "SASL"; the client follows 18 and `TAP_PASSWORD_SKIPS`
+excludes the four older expectations. psql before 17 declares a cursor for `FETCH_COUNT`, which
+shifts the error's `LINE`; the shim uses chunked mode, so that `\errverbose` test is skipped
+before 17. TAP files a version does not ship (`003_peer` before 16, `006_login_trigger` before 17)
+print "not in PostgreSQL <version>".
+
 ## How to change it
 
 - **A new suite:** add its pinned source to `tools/pg_conformance/fetch.py`, a runner step to
@@ -169,7 +209,6 @@ no failure. Two known limits are counted, not failed: a `json` text with a lone 
 
 - `VERSIONS` in `tools/pg_conformance/fetch.py`: PostgreSQL versions and source tarball digests.
 - The workflow matrix in `.github/workflows/pg-conformance.yml`: the server versions tested
-  (15 to 18).
 - `tests/conformance/regress-skip.txt`: regression files that do not apply yet, with reasons.
 
 ## Dependencies

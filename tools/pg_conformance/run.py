@@ -45,18 +45,35 @@ SKIP_FILE = CONFORMANCE / "regress-skip.txt"
 # Tests of psql/t/001_basic.pl that need what the shim does not have: name fragment to reason.
 TAP_BASIC_SKIPS = {
     "\\help": "the shim has no SQL command help text",
+    "errverbose after FETCH_COUNT": "psql before 17 runs a FETCH_COUNT query through a declared cursor, which shifts the error's line; the shim uses chunked mode",
     "PQresultStatus": "replication protocol responses (CopyBoth) are not supported by the client",
+}
+
+# Tests of authentication/t/001_password.pl whose expected message is the libpq of their own
+# version. When require_auth forbids SCRAM by name, libpq 18 reports "SCRAM-SHA-256"; earlier ones
+# report "SASL". The client follows 18, the newest.
+TAP_PASSWORD_SKIPS = {
+    "forbidden, fails with SCRAM auth": "libpq before 18 words a forbidden SCRAM as SASL authentication",
+}
+
+# Tests of ssl/t/002_scram.pl that need what the TLS library behind the client cannot do.
+TAP_SSL_SKIPS = {
+    "rsassaPss": "mbedTLS reads no certificate whose public key is of the RSASSA-PSS type, and does not offer the rsa_pss_pss signature schemes the server needs for one",
 }
 
 TAP_SUITES = (
     {"file": "src/interfaces/libpq/t/001_uri.pl", "real": False},
-    {"file": "src/test/authentication/t/001_password.pl"},
+    {"file": "src/interfaces/libpq/t/003_load_balance_host_list.pl"},
+    {"file": "src/test/authentication/t/001_password.pl", "skip_tests": TAP_PASSWORD_SKIPS},
     {"file": "src/test/authentication/t/002_saslprep.pl"},
     {"file": "src/test/authentication/t/003_peer.pl"},
     {"file": "src/test/authentication/t/004_file_inclusion.pl"},
     {"file": "src/test/authentication/t/006_login_trigger.pl"},
     {"file": "src/bin/psql/t/001_basic.pl", "skip_tests": TAP_BASIC_SKIPS},
     {"file": "src/bin/psql/t/020_cancel.pl"},
+    # The SSL suites read their certificates relative to their own folder.
+    {"file": "src/test/ssl/t/001_ssltests.pl", "cwd": "src/test/ssl"},
+    {"file": "src/test/ssl/t/002_scram.pl", "cwd": "src/test/ssl", "skip_tests": TAP_SSL_SKIPS},
 )
 
 # TAP files that do not apply, with the reason (docs/postgres/conformance.md).
@@ -64,9 +81,8 @@ TAP_SKIPS = {
     "src/test/authentication/t/005_sspi.pl": "Windows only (SSPI)",
     "src/bin/psql/t/010_tab_completion.pl": "drives psql's line editor through a terminal; the shim has none",
     "src/interfaces/libpq/t/002_api.pl": "tests libpq's C API through its own test client",
-    "src/interfaces/libpq/t/003_load_balance_host_list.pl": "needs connecting to the next host after a failure and load balancing: the client connects to the first host",
-    "src/interfaces/libpq/t/004_load_balance_dns.pl": "needs load_balance_hosts and a name resolving to several addresses",
-    "src/interfaces/libpq/t/005_negotiate_encryption.pl": "the TLS and GSS negotiation matrix, with the SSL suites",
+    "src/interfaces/libpq/t/004_load_balance_dns.pl": "needs one name resolving to several addresses (a hosts file entry), and the client tries the first address only",
+    "src/interfaces/libpq/t/005_negotiate_encryption.pl": "the matrix includes GSS encryption rows (Kerberos), which the client does not speak",
 }
 
 TAP_TIMEOUT = 900  # seconds for one TAP file
@@ -117,7 +133,9 @@ def build_regress_lib(source: Path, out: Path, config: str) -> Path:
                 includes.append("-I" + extra)
         postgres = Path(pg_config(config, "--bindir")) / "postgres"
         link = ["-bundle", "-bundle_loader", str(postgres)]
-        target = libdir / "regress.dylib"
+        # macOS servers load ".so" up to PostgreSQL 15 and ".dylib" from 16.
+        major = int(pg_config(config, "--version").split()[1].split(".")[0])
+        target = libdir / ("regress.so" if major < 16 else "regress.dylib")
     else:
         link = ["-shared"]
         target = libdir / "regress.so"
@@ -257,6 +275,11 @@ def run_tap_file(args, suite: dict, source: Path, bindir: Path, mode: str, out: 
     env["top_builddir"] = str(work)
     # The suites run from the source tree's layout; IPC::Run joins PostgreSQL's own modules.
     env["PERL5LIB"] = os.pathsep.join([*perl_path, env.get("PERL5LIB", "")]).rstrip(os.pathsep)
+    # The SSL suites run only when asked for, against a server built with OpenSSL.
+    env["PG_TEST_EXTRA"] = " ".join([env.get("PG_TEST_EXTRA", ""), "ssl"]).strip()
+    env["with_ssl"] = "openssl"
+    # Where the suites read a certificate's serial number from (they only fall back to a pattern without it).
+    env.setdefault("OPENSSL", shutil.which("openssl") or "")
     # The test library drops LC_ALL; a macOS postmaster still needs a valid locale from the rest.
     if not env.pop("LC_ALL", ""):
         for name in ("LANG", "LC_CTYPE", "LC_COLLATE"):
@@ -265,7 +288,8 @@ def run_tap_file(args, suite: dict, source: Path, bindir: Path, mode: str, out: 
     command = ["prove", "--verbose", str(file)]
     print(f"== {mode} {suite['file']}", flush=True)
     # A group of its own, so that a test that hangs takes the servers it started down with it.
-    process = subprocess.Popen(command, cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
+    cwd = source / suite["cwd"] if "cwd" in suite else work
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
     try:
         output, _ = process.communicate(timeout=TAP_TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -301,6 +325,10 @@ def run_tap(args) -> int:
 
     failed = []
     for suite in suites:
+        if not (source / suite["file"]).exists():
+            print(f"  {suite['file']}: not in PostgreSQL {version}")
+            continue
+
         shim = run_tap_file(args, suite, source, shim_bin, "shim", out, perl_path)
         real: dict[int, tuple[bool, str]] = {}
         if suite.get("real", True) and not args.shim_only:
@@ -327,7 +355,7 @@ def run_tap(args) -> int:
             line += f"; real {sum(1 for ok, _ in real.values() if ok)}/{len(real)}"
         print(line)
         if skipped:
-            print(f"    skipped (see TAP_BASIC_SKIPS): {sorted(skipped)}")
+            print(f"    skipped (see the TAP_*_SKIPS tables): {sorted(skipped)}")
         if also:
             print(f"    failing with the real programs too (not counted): {also}")
         if broken:
