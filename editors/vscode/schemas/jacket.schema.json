@@ -285,6 +285,16 @@
               "default": "warn",
               "markdownDescription": "a `defer` in a loop body that cleans up something from outside the loop (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#defer_in_loop)"
             },
+            "detached_doc_comment": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a comment that reads as a declaration's docs but has a blank line between it and the declaration (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#detached_doc_comment)"
+            },
             "double_free": {
               "type": "string",
               "enum": [
@@ -865,6 +875,16 @@
               "default": "warn",
               "markdownDescription": "a nested `for` hides an `it` the enclosing loop uses (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#shadowed_it)"
             },
+            "shadowed_local": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a local variable named like a parameter or another local in an enclosing scope of the same procedure (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#shadowed_local)"
+            },
             "single_case_switch": {
               "type": "string",
               "enum": [
@@ -884,6 +904,16 @@
               ],
               "default": "deny",
               "markdownDescription": "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`) (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#string_literal_write)"
+            },
+            "temp_storage_escape": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a `@TempAllocates` result (`tprint`, `talloc`) stored in a global or through a pointer, or returned (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#temp_storage_escape)"
             },
             "todo_marker": {
               "type": "string",
@@ -914,6 +944,16 @@
               ],
               "default": "allow",
               "markdownDescription": "`#no_abc`, `#no_aoc` or `#asm` with no comment saying why (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unchecked_directive)"
+            },
+            "unclosed_resource": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a local opened by an `@Opens` call (`file_open`, `append(*builder, ..)`) that nothing closes (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unclosed_resource)"
             },
             "uninit_read": {
               "type": "string",
@@ -1005,6 +1045,16 @@
               "default": "warn",
               "markdownDescription": "a parameter the procedure never uses (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unused_parameter)"
             },
+            "unused_private_declaration": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a `#scope_file` declaration that nothing in its file uses (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unused_private_declaration)"
+            },
             "unused_result": {
               "type": "string",
               "enum": [
@@ -1014,6 +1064,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a call to a `@UseResult` procedure, as a statement (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unused_result)"
+            },
+            "unused_suppression": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "a name in a `// jailint: allow(...)` comment or `@jailint_allow` note that silences nothing (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#unused_suppression)"
             },
             "unused_variable": {
               "type": "string",
@@ -1054,6 +1114,16 @@
               ],
               "default": "deny",
               "markdownDescription": "a variable read after a `@FreesArgument` call freed it (`free(p); use(p);`) (default `deny`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#use_after_free)"
+            },
+            "using_pollution": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a `using` of a struct whose members share names with parameters, locals or globals already in scope (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#using_pollution)"
             },
             "wrapping_constant": {
               "type": "string",

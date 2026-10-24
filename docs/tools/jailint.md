@@ -59,6 +59,9 @@ Several rules decide what a call means from a note on the procedure's declaratio
 | `@WritesOutput` | `print_in_module` | writes to the program's standard output or error (`print`, `write_string`, `write_strings`, `write_builder`) |
 | `@Exits` | `exit_in_module` | ends the process (`exit`) |
 | `@PrintLike` | `leaked_temporary` | its `string` parameter is a format string, followed by the values it formats (`print`, `log`, `sprint`, `tprint`) |
+| `@TempAllocates` | `temp_storage_escape` | the result lives in temporary storage, which the program resets (`tprint`, `talloc`, `talloc_string`, `copy_temporary_string`, `temp_c_string`); a procedure with this note is a wrapper whose own `return`s are not checked |
+| `@Opens` | `unclosed_resource` | acquires something that has to be given back: it returns the resource (`file_open`) or starts holding memory in the local its first argument points to (`init_string_builder`, `append`, `print_to_builder`) |
+| `@Closes` | `unclosed_resource` | gives back what `@Opens` acquired from its first argument (`file_close`, `free_buffers`, `reset`, `builder_to_string`, `write_builder`); a `@FreesArgument` procedure closes as well |
 | `@FormatsToString` | `useless_format`, `format_push_string` | its first argument is a format string and the rest are the values; it returns the formatted text as a new string (`sprint`, `tprint`) |
 | `@AppendsString` | `format_push_string` | adds the string in its second argument to the builder in its first (`append(*builder, s)`) |
 
@@ -108,6 +111,7 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `constant_condition` | suspicious | warn | no | an `if` or `while` whose condition is always true or always false, by the compiler's value ranges |
 | `defer_frees_returned` | correctness | deny | editor | `defer free(p);` then `return p;`: the caller gets memory the `defer` already released |
 | `defer_in_loop` | suspicious | warn | no | a `defer` in a loop body that cleans up something from outside the loop |
+| `detached_doc_comment` | pedantic | allow | editor | `// Adds one to n.` and a blank line before `bump :: (n: int) -> int`: a comment that reads as docs but is not attached |
 | `double_free` | correctness | deny | editor | `free(p); free(p);`: a variable freed twice by the same procedure with nothing in between |
 | `dropped_result` | suspicious | warn | editor | `n := to_integer(s);`: a call that keeps fewer values than it returns and whose next value is a `bool`, usually "did it work" |
 | `duplicate_condition` | suspicious | warn | editor | an `else if` that repeats an earlier condition and can never run |
@@ -165,12 +169,15 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `reversed_range` | correctness | deny | editor | `for i: 10..0`: a range that never runs |
 | `self_assignment` | suspicious | warn | editor | `x = x;` |
 | `shadowed_it` | suspicious | warn | no | a nested `for` hides an `it` the enclosing loop still uses |
+| `shadowed_local` | pedantic | allow | no | `count := 10;` inside an `if` in a procedure with a parameter `count`: a local that hides another of the same procedure |
 | `shift_overflow` | suspicious | warn | no | `x << 40` with `x: s32`, `small << 8` with `small: u8`: a shift that moves every bit out |
 | `single_case_switch` | style | warn | editor | `if mode == { case .VERBOSE; ...; }`, with at most a default case: an `if` written as a `switch` |
 | `string_literal_write` | correctness | deny | editor | `s := "abc"; s[0] = x;`: a write into a string literal, which is read-only |
+| `temp_storage_escape` | pedantic | allow | no | `label = tprint("item %", id);` with `label` a global: temporary-storage memory kept past the next reset |
 | `todo_marker` | restriction | allow | no | `// TODO: handle the empty list` |
 | `too_many_arguments` | restriction | allow | no | `draw :: (x: int, y: int, w: int, h: int, r: u8, g: u8, b: u8, a: u8)` |
 | `unchecked_directive` | restriction | allow | no | `f :: () #no_abc { ... }` or `#asm { ... }` with no `//` comment on the line or the line above |
+| `unclosed_resource` | suspicious | warn | no | `builder: String_Builder; append(*builder, "x");` or `file, ok := file_open(p);` with nothing that closes it |
 | `uninit_read` | correctness | deny | editor | `total: int = ---; for xs total += it;`: a variable read before anything is written to it |
 | `unknown_allow` | suspicious | warn | editor | a `// jailint: allow(...)` comment naming a rule that does not exist |
 | `unnecessary_force_cast` | complexity | warn | yes | `cast,force(s64) a` with `a: s32`: nothing is reinterpreted and there is no range to check |
@@ -180,11 +187,14 @@ Each rule's source (`crates/jailint/src/rules/<rule>.rs`) opens with a doc comme
 | `unsigned_range_end_minus_one` | suspicious | warn | no | `for i: 0..n-1` with `n: u32`: when `n` is `0`, `n - 1` wraps to the largest value |
 | `unused_import` | style | warn | yes | an `#import` nothing in its scope uses |
 | `unused_parameter` | style | warn | editor | a parameter the procedure never uses |
+| `unused_private_declaration` | suspicious | warn | no | `#scope_file` followed by `helper :: () { ... }` that nothing in the file mentions |
 | `unused_result` | suspicious | warn | editor | `trim(line);`: a call to a `@UseResult` procedure, as a statement |
+| `unused_suppression` | suspicious | warn | no | `x := 1; // jailint: allow(float_equality)`: a name in an allow comment or note that silences nothing |
 | `unused_variable` | style | warn | yes | a local variable that is never used |
 | `use_after_free` | correctness | deny | no | `free(p); print("%", p.x);`: a variable read after a `@FreesArgument` call freed it |
 | `useless_format` | complexity | warn | editor | `tprint("%", name)`, `sprint("%", name)` with `name: string`: a copy made through a string builder |
 | `useless_resizable` | perf | warn | no | `parts: [..] string;` followed by `array_add(*parts, "a"); array_add(*parts, "b");` and only reads |
+| `using_pollution` | pedantic | allow | no | `draw :: (count: int, using style: Style)` where `Style` has a `count` member: a `using` that brings in a name already in scope |
 | `wrapping_constant` | correctness | deny | editor | `(0xffff_ffff - 40) / h`, `h < 0x8000_0000` with `h: s32`: a constant that wraps |
 | `zero_ptr` | style | warn | editor | `cast(*u8) 0`: a null pointer written as a cast of zero |
 
@@ -220,6 +230,8 @@ Reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::i
 The `defer` must be a single `@FreesArgument` call on a local. Quiet when anything after it assigns the variable or takes its address (`p = null;` hands ownership on), and in macros. Returning a field (`return name.count;`) is fine: it is read before the `defer` runs. The editor offers to remove the `defer`.
 ### defer_in_loop
 The loop body's scope ends every iteration, so `defer free(buffer)` frees an outer buffer after the first pass. Fires only for calls of `@FreesArgument` procedures (the library's `free`, `array_free`, `deinit`s, closers and destroyers carry it) on values declared before the loop and not used earlier in the body.
+### detached_doc_comment
+A top-level procedure, struct or enum with a blank line between its declaration and a comment above that reads as a sentence (three or more words, starting with a capital letter or a backtick and ending in `.`, `!` or `?`: section headings, commented-out code, `TODO` markers and `jailint:` directives are left alone). Hover and the generated docs only see comments directly above a declaration, so the gap hides the text. A comment before the file's first code is a header and is left alone. The editor offers to close the gap; `--fix` does not, since the comment may be a section heading. Only a blank line is looked at, not code between the comment and the declaration. Off by default.
 ### double_free
 The same walk as `use_after_free`: a statement-level `@FreesArgument` call on a local or parameter, then, as the next thing that mentions it in the block, a statement-level call of the *same* procedure on it (`free(p); free(p);`, `close(f); close(f);`). Calls of different procedures are not paired, because `deinit(p); free(p);` releases the contents and then the memory. Silent when anything else mentions the variable in between, when a `return`/`break`/`continue` comes first, for a `defer` or a free nested in a branch, and for the cases listed under `use_after_free`. The editor offers to remove the second free; `--fix` does not, since the first one may be the wrong call.
 ### dropped_result
@@ -346,18 +358,24 @@ Counting down is `for < i: 0..10`. The fix changes behaviour, so it is editor-on
 Not auto-fixed: the slip may be on the other side. After `using info;`, `width = width;` assigns a field to itself; names found only through `using` that also exist as earlier locals are not reported.
 ### shadowed_it
 `row := it;` before the inner loop is the usual idiom and is not reported.
+### shadowed_local
+A variable declaration (`name := ...`, `name: T`) in a nested block, loop body or `case` body whose name is a parameter or a variable declared earlier in an enclosing block of the same procedure. Not reported: loop variables, implicit (`it`, `it_index`) or named, and `while name := cond` bindings; names starting with `_`; a variable that starts from the one it hides (`n := n;`, `n := n + 1;`); macros (`#expand`); and code inside a nested procedure, which cannot see the outer locals. A name declared later in the outer block does not count, nor does a variable in a sibling block. No fix. Off by default.
 ### shift_overflow
 The result is `0` (or `-1` for `>>` on a negative signed value) whatever the operand holds, and the compiler accepts it. Fires on `<<`, `>>` and `<<=`, `>>=` when the count is an integer literal no less than the bit width of the left operand's integer type. Constant left operands (`1 << 40`, typed by where they are used) and rotates are skipped. The usual cause is an operand narrower than meant: widen it first in parentheses, `(cast(u64) x) << 40` (`cast(u64) x << 40` shifts before it casts). No fix.
 ### single_case_switch
 One case of one value, plus at most a default case. `#complete` switches, `#through` cases, cases listing several values and `#if` switches are skipped. The editor offers `if x == v { ... }` (with the default as the `else`); the bodies keep their text, so `jaifmt` fixes the indentation, and `--fix` leaves it.
 ### string_literal_write
 Literals are read-only and equal literals share storage, so the write is a runtime error (interpreter) or a crash (native). Fires on `s[i] = x`, `s[i] += x`, `s.data[i] = x` and `s.data.* = x` when `s` was declared from a literal (`s := "abc";`, `s: string = "abc";`) in the same statement list and nothing since could have changed it: any assignment to `s`, taking `*s`, or redeclaring the name (in any nested scope) ends the check, so `s = copy_string(s);` silences later writes. Writes in nested blocks and in macros are not reported. The editor offers to wrap the literal in `copy_string(...)` where the variable is declared (the copy is then yours to free).
+### temp_storage_escape
+Off by default: handing back a temporary string from a helper is a common, documented convention. A call of a `@TempAllocates` procedure (or a local initialised with one) is reported when it is assigned to a global, to a member reached through a pointer or `.*`, added to such an array with an `@AddsToArray` call, declared as a file-scope variable, or returned from a procedure that is not itself noted `@TempAllocates`. A member of a local struct and plain locals are not reported. Copy the string first (`copy_string`), or note the returning procedure `@TempAllocates` so callers know to copy. No fix.
 ### todo_marker
 A marker is `TODO`, `FIXME`, `XXX` or `HACK` in capitals, standing alone (`TODO:` and `(FIXME)` count; `todo`, `TODOS` and `AUTODOC` do not). Each comment is reported once, for its first marker. Strings are not looked at, and generated files are skipped. No fix. For a tree that must carry no unfinished-work markers, or a project that tracks them elsewhere.
 ### too_many_arguments
 Every parameter counts, defaulted, baked (`$T`) and variadic ones included. A procedure with more than `[lint] max_arguments` (default 7) is reported on its name, with its count. Group parameters that belong together in a struct. `#c_call` and foreign procedures, whose signature C fixes, and generated files are skipped. No fix. Off by default.
 ### unchecked_directive
 Each `#no_abc`, `#no_aoc` and `#asm` needs a comment on its own line or the line just above. These take away bounds and overflow checks or leave the language, so the reason belongs next to them. Generated files are skipped. No fix: the reason is the author's to write.
+### unclosed_resource
+A local that an `@Opens` call acquired something for, and that nothing closes. The opener is either assigned (`file, ok := file_open(path);`: the first name is the resource) or a statement on the address of a local declared in the procedure (`append(*builder, s);`, `init_string_builder(*builder);`). It fires when, afterwards, every mention of the local is another `@Opens` call, a comparison, a test in an `if` or `while`, or a number, bool or enum member read or written. Passing the local (or its address) to any other call, `defer`red or not, returning it, assigning it elsewhere, putting it in a literal, or a mention the scan cannot follow (a nested procedure, a code block) counts as closing or handing it on and keeps the rule quiet. It does not check that every path closes. `builder_to_string` and `write_builder` close a builder because they reset it unless `do_reset` is false. No fix.
 ### uninit_read
 The first mention after the declaration, in the same block, decides; a write anywhere (even inside an `if`) ends the check, so only straight-line reads are reported. Taking the address (`init(*x)`, `for *x`), `.data`/`.count` of a fixed-size array and compiler built-ins (`type_of(x)`) are not reads. Procedures with `using` are skipped. The editor offers to drop the `= ---` so the variable starts out zeroed.
 ### unknown_allow
@@ -376,8 +394,12 @@ Ranges include their end, so `0..n-1` visits the `n` indices below `n`, but with
 Unnamed imports count as used when any lookup went through them, or (guard for unchecked code) when the module's files mention a name it exports. Not reported: imports with module parameters, modules with `#program_export`, programs that did not compile fully, generated files. Files whose first 10 lines say a tool generated them (`Automatically generated`, `DO NOT EDIT`, ...) are skipped by every `unused_*` rule.
 ### unused_parameter
 Only for procedures whose every caller is in view: named, only called (never taken as a value), called at least once, not overloaded or exported, no `#c_call`/`#foreign`/`#expand`/notes. Also skipped when a variant exists (same name and parameter names, e.g. another platform's definition in an `#if` branch or sibling `.jai` file the program does not load; those files are parsed, not text-searched). Prefix a name with `_` to keep it. The editor offers the `_` prefix; `--fix` does not, since a caller may pass the argument by name.
+### unused_private_declaration
+A procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in its file (mentions in its own declaration do not count, so a procedure that only calls itself is unused; mentions in code an `#if` left out do). Nothing outside the file can see it, so it is dead code. Files with an `#insert` or `#placeholder` are skipped, as are `main`, the entry point, `build`, `get_plugin`, `for_expansion`, names starting with `__`, `_`, `using` and multi-name declarations, and declarations with notes, `#c_call`, `#foreign`, `#program_export`, `#compiler`, `#expand` or operator forms. No fix.
 ### unused_result
 Procedures declared with `@UseResult` (many in `Basic`/`String`/`Math`), so a program's own `trim` is left alone unless it carries the note. Calls with a pointer argument (works in place) are skipped. When the first argument is a plain name of the result's type, the editor offers `x = f(x);`.
+### unused_suppression
+A name in a `// jailint: allow(...)`, `allow-file(...)` or `@jailint_allow(...)` that no finding was silenced by, reported on the name (or on the whole note). It is judged only when it proves something: every rule it names (every rule of a category for a category name, every rule for `all`) ran at an enabled level on the file, so `all` and category names with an off rule in them are left alone; the compile finished (not under `--allow-incomplete` with errors, and not in a file whose bodies failed to check); it does not sit inside an `#if` or `#if ==` block, whose other branches may be the ones that need it; and it names a real rule (`unknown_allow` reports the rest). `[[lint.overrides]]` entries in `jacket.toml` are not checked. No fix.
 ### unused_variable
 A name that appears anywhere else in its block is never reported (covers `#if`-excluded code and `#asm`). Skipped: backtick declarations, `using`, `_` names, blocks with `#insert`, macros. Fix removes the declaration, drops trailing call results, or renames to `_`.
 ### use_after_free
@@ -386,6 +408,8 @@ A local or parameter that is the first argument of a statement-level `@FreesArgu
 Fires on a call of a procedure noted `@FormatsToString` (the library's `tprint` and `sprint`) whose format is exactly `"%"` and whose single value is a `string`. The editor offers the string itself for `tprint` and `copy_string(s)` for `sprint`. They are not applied by `--fix`: a `tprint` result lives in temporary storage and a `sprint` result belongs to the caller, so replacing either changes who may free what.
 ### useless_resizable
 A resizable array allocates and has to be freed; a handful of elements known up front fit in a fixed array on the stack (`parts: [2] string`). The rule is deliberately narrow. It fires on a local `name: [..] T;` without a value when every later use in the procedure is a statement of the same block that is just `array_add(*name, item)` (a procedure noted `@AddsToArray`), an index, `.count` or `.data`, the collection of a `for`, or a call that frees it (`@FreesArgument`). Passing the array anywhere else may need the `[..]` type, so those locals are left alone, as are adds made in loops, branches or several at once. No fix.
+### using_pollution
+A `using x;` statement, `using x: T;` declaration or `using` parameter whose struct (its own members and those of structs it `using`s, through a pointer too) has members named like a parameter or local visible at that point, a variable or constant at the top of the file, or a member an earlier `using` in the procedure brought in. The finding names up to four of them. `using,only(...)` and `using,except(...)` narrow the members; other filters are skipped. Procedures, types, macros (`#expand`), `_` and unnamed members are not counted. No fix. Off by default.
 ### wrapping_constant
 A constant takes the other operand's type, so the first divides `-41` by `h`. Only `/ % < <= > >=` next to a non-constant integer; `+ - *`, `==`, bitwise operators, named constants and casts are not reported. Suggested fix is computing in `s64`.
 
@@ -407,7 +431,7 @@ callback :: (event: int, data: *void) {
 } @jailint_allow(unused_parameter)        // after a declaration: all of it
 ```
 
-Rules are comma-separated; `all` means every rule. A name that is neither a rule, a category nor `all` is reported by `unknown_allow`. A `_` prefix marks an unused variable or parameter as intentional.
+Rules are comma-separated; `all` means every rule. A name that is neither a rule, a category nor `all` is reported by `unknown_allow`, and one that silences nothing by `unused_suppression`. A `_` prefix marks an unused variable or parameter as intentional.
 
 ## Configuration
 

@@ -51,6 +51,13 @@
 - `jailint` has an opt-in lint for `xx` written as a call argument (`autocast_in_arg`).
 - `jailint` reports an allocated string that is only compared, measured, indexed or printed, such as `if sprint("%", n) == "7"` (`leaked_temporary`).
 - `jailint` reports a pointer into a resizable array that is used after `array_add` or another growing call may have moved the array (`pointer_into_resizable`).
+- `jailint` has an opt-in lint for temporary-storage strings, such as `tprint` results, that are kept in a global or struct field or returned (`temp_storage_escape`).
+- `jailint` reports a file or string builder that is opened and never closed (`unclosed_resource`).
+- `jailint` reports an `allow` comment or `@jailint_allow` note that silences nothing (`unused_suppression`).
+- `jailint` has an opt-in lint for a comment that reads as a declaration's docs but has a blank line between them (`detached_doc_comment`).
+- `jailint` has an opt-in lint for a local variable that hides a parameter or another local of the same procedure (`shadowed_local`).
+- `jailint` reports a `#scope_file` declaration that nothing in its file uses (`unused_private_declaration`).
+- `jailint` has an opt-in lint for a `using` of a struct whose members share names with variables already in scope (`using_pollution`).
 
 ### Improved
 

@@ -23,6 +23,7 @@ mod cognitive_complexity;
 mod constant_condition;
 mod defer_frees_returned;
 mod defer_in_loop;
+mod detached_doc_comment;
 mod double_free;
 mod dropped_result;
 mod duplicate_condition;
@@ -51,6 +52,7 @@ mod integer_division_in_float;
 mod large_stack_array;
 mod leaked_allocation;
 mod leaked_temporary;
+mod local_scopes;
 mod loop_with_break_condition;
 mod lossy_float_literal;
 mod lossy_xx;
@@ -81,12 +83,15 @@ mod returned_local_address;
 mod reversed_range;
 mod self_assignment;
 mod shadowed_it;
+mod shadowed_local;
 mod shift_overflow;
 mod single_case_switch;
 mod string_literal_write;
+mod temp_storage_escape;
 mod todo_marker;
 mod too_many_arguments;
 mod unchecked_directive;
+mod unclosed_resource;
 mod uninit_read;
 mod unknown_allow;
 mod unnecessary_force_cast;
@@ -97,11 +102,14 @@ mod unsigned_range_end_minus_one;
 pub(crate) mod unused_import;
 mod unused_parameter;
 pub(crate) use unused_parameter::RunState;
+mod unused_private_declaration;
 mod unused_result;
+mod unused_suppression;
 mod unused_variable;
 mod use_after_free;
 mod useless_format;
 mod useless_resizable;
+mod using_pollution;
 mod wrapping_constant;
 mod zero_ptr;
 
@@ -217,6 +225,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Suspicious,
         summary: "a `defer` in a loop body that cleans up something from outside the loop",
         check: defer_in_loop::check,
+    },
+    RuleInfo {
+        name: "detached_doc_comment",
+        category: Category::Pedantic,
+        summary: "a comment that reads as a declaration's docs but has a blank line between it and the declaration",
+        check: detached_doc_comment::check,
     },
     RuleInfo {
         name: "double_free",
@@ -567,6 +581,12 @@ pub static RULES: &[RuleInfo] = &[
         check: shadowed_it::check,
     },
     RuleInfo {
+        name: "shadowed_local",
+        category: Category::Pedantic,
+        summary: "a local variable named like a parameter or another local in an enclosing scope of the same procedure",
+        check: shadowed_local::check,
+    },
+    RuleInfo {
         name: "single_case_switch",
         category: Category::Style,
         summary: "a `switch` with a single case, which is an `if`",
@@ -577,6 +597,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Correctness,
         summary: "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`)",
         check: string_literal_write::check,
+    },
+    RuleInfo {
+        name: "temp_storage_escape",
+        category: Category::Pedantic,
+        summary: "a `@TempAllocates` result (`tprint`, `talloc`) stored in a global or through a pointer, or returned",
+        check: temp_storage_escape::check,
     },
     RuleInfo {
         name: "todo_marker",
@@ -595,6 +621,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Restriction,
         summary: "`#no_abc`, `#no_aoc` or `#asm` with no comment saying why",
         check: unchecked_directive::check,
+    },
+    RuleInfo {
+        name: "unclosed_resource",
+        category: Category::Suspicious,
+        summary: "a local opened by an `@Opens` call (`file_open`, `append(*builder, ..)`) that nothing closes",
+        check: unclosed_resource::check,
     },
     RuleInfo {
         name: "uninit_read",
@@ -651,10 +683,22 @@ pub static RULES: &[RuleInfo] = &[
         check: unused_parameter::check,
     },
     RuleInfo {
+        name: "unused_private_declaration",
+        category: Category::Suspicious,
+        summary: "a `#scope_file` declaration that nothing in its file uses",
+        check: unused_private_declaration::check,
+    },
+    RuleInfo {
         name: "unused_result",
         category: Category::Suspicious,
         summary: "a call to a `@UseResult` procedure, as a statement",
         check: unused_result::check,
+    },
+    RuleInfo {
+        name: "unused_suppression",
+        category: Category::Suspicious,
+        summary: "a name in a `// jailint: allow(...)` comment or `@jailint_allow` note that silences nothing",
+        check: unused_suppression::check,
     },
     RuleInfo {
         name: "unused_variable",
@@ -679,6 +723,12 @@ pub static RULES: &[RuleInfo] = &[
         category: Category::Correctness,
         summary: "a variable read after a `@FreesArgument` call freed it (`free(p); use(p);`)",
         check: use_after_free::check,
+    },
+    RuleInfo {
+        name: "using_pollution",
+        category: Category::Pedantic,
+        summary: "a `using` of a struct whose members share names with parameters, locals or globals already in scope",
+        check: using_pollution::check,
     },
     RuleInfo {
         name: "wrapping_constant",
