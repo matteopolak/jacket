@@ -42,7 +42,7 @@ Each call is an `#expand` macro whose body is `#insert #run orm_statement_code(.
    - `Pg.sql("lower(%(it.email)) = lower(%email)")` is raw SQL: `%(it.field)` (or `%(it.json.key)`) is a column, `%name` and `%(expression)` are parameters, `%%` is a percent sign. The text must be a string literal. `contains` and `sql` have no procedure in the module, because those names are common ones; the walker knows them by name.
    - Anything else (a call to another procedure, `it` passed whole) is a compile error at that node.
 3. **Parameter types.** The macro first emits `Orm_P<i> :: type_of((#insert,scope(where) "<text>"))` for each parameter, so the compiler types it in the caller's scope. Each hole gets a cast from that type (`$1 ::int8`, `$2 ::text`), so Postgres never has to guess.
-4. **Typed query.** The emitted code calls `query_as(T, db, <sql>, <parameters>)` (or `execute` for update/delete). From there it is a typed query: the statement is described against the database or the schema database, the result columns are checked against `T`, and the description is cached in `db/queries`.
+4. **Typed query.** The emitted code calls `query_as(T, db, <sql>, <parameters>, project_file = "<caller's file>")` (or `execute` for update/delete). The call sits in `orm.jai`, so `project_file` (from `orm_project_argument`) makes the project root, query cache and `.env` come from the file that called the ORM. From there it is a typed query: the statement is described against the database or the schema database, the result columns are checked against `T`, and the description is cached in `db/queries`.
 
 Example: `where = #code it.score >= min && Pg.like(it.email, pattern) && it.display_name != null` becomes
 
@@ -97,6 +97,7 @@ The query runs when the loop starts; a failure goes to `error` and the body neve
 The relation notes `generate` writes (`@pg_belongs_to(author:author_id:User:id)`, `@pg_has_many(posts:Post:author_id:id)`, see [schema.md](schema.md)) give two things:
 
 - **Filters through a to-one relation.** `where = #code it.author.email == owner` becomes a scalar subquery, `(select "email" from "public"."users" as orm_r0 where orm_r0."id" = "public"."posts"."author_id")`, so a missing row compares as null. Paths nest (`it.author.team.name`) and reach json keys (`it.author.settings.theme`). The related struct is named in the note, so the macro looks it up where the call was written (`Orm_R0 :: #insert,scope(call) "User"`) and builds the SQL in a second pass once it has the type. A has-many relation cannot be filtered on.
+- **Enum literals.** `it.mood == .happy`, or `it.author.mood == .happy` through a to-one relation, takes the enum from the column: the parameter is `type_of(T.mood).happy` (`Orm_R<i>` for a relation), written in the macro's own scope (`orm_enum_hole`). Against anything else, name the type (`Mood.happy`).
 - **Loading related rows in one query**, instead of one per parent:
 
   ```jai
