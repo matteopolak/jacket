@@ -8,9 +8,9 @@ mod request_id;
 mod requests;
 mod wire;
 
-pub use self::helpers::message_too_large;
+pub use self::helpers::{message_too_large, oversized_replies};
 use crate::{MarkupKind, Session};
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
 
 pub use self::request_id::RequestId;
 
@@ -46,7 +46,7 @@ enum Lifecycle {
 pub struct JsonSession {
     session: Session,
     lifecycle: Lifecycle,
-    cancelled: BTreeSet<RequestId>,
+    cancelled: VecDeque<RequestId>,
     completed: VecDeque<RequestId>,
     /// Markdown when the client listed it in `textDocument.hover.contentFormat`.
     hover_kind: MarkupKind,
@@ -93,5 +93,21 @@ mod tests {
             .collect();
         assert_eq!(notifications.len(), Notification::METHODS.len());
         assert!(requests.is_disjoint(&notifications));
+    }
+
+    #[test]
+    fn duplicate_workspace_folders_are_kept_once() {
+        let mut session = super::JsonSession::new(crate::Limits::default());
+        let init = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "workspaceFolders": [
+                { "uri": "file:///w", "name": "w" },
+                { "uri": "file://localhost/w", "name": "w2" },
+            ] },
+        });
+        session.handle_json(&init.to_string()).unwrap();
+        assert_eq!(session.session().workspace_folders.len(), 1);
     }
 }
