@@ -63,6 +63,69 @@
     "covers": "using,map on a named module import: renamed exports, namespace alias keeps original names"
   },
   {
+    "name": "import-map-late-names",
+    "main": "cases/import-map-late-names/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a global sized before a using,map mapper has run may name the mapped exports"
+  },
+  {
+    "name": "bake-arguments-default-enum",
+    "main": "cases/bake-arguments-default-enum/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a baked argument for an untyped parameter is checked against the type of its default"
+  },
+  {
+    "name": "baked-default-type",
+    "main": "cases/baked-default-type/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "an untyped baked parameter has the type of its default, so an integer argument selects the value overload"
+  },
+  {
+    "name": "distinct-integer-compare",
+    "main": "cases/distinct-integer-compare/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "integers compare with a distinct integer type by value"
+  },
+  {
+    "name": "run-integer-fits",
+    "main": "cases/run-integer-fits/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "an integer computed by #run takes the expected integer type when it fits"
+  },
+  {
+    "name": "pointer-to-array-cast",
+    "main": "cases/pointer-to-array-cast/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a pointer to a value cast to an array of the same size reads the value as that array"
+  },
+  {
+    "name": "using-pointer-argument-write",
+    "main": "cases/using-pointer-argument-write/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a member behind a pointer held by a using argument can be assigned"
+  },
+  {
+    "name": "polymorphic-constant-converts",
+    "main": "cases/polymorphic-constant-converts/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "an integer polymorphic constant of a procedure or struct converts to the integer type it meets"
+  },
+  {
+    "name": "namespace-using-before-sizing",
+    "main": "cases/namespace-using-before-sizing/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "using a module import name is expanded ahead of items that size a global"
+  },
+  {
     "name": "aggregate-map",
     "main": "cases/aggregate-map/main.jai",
     "mode": "interp",
