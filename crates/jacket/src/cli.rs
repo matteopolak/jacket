@@ -123,9 +123,22 @@ pub struct TestArgs {
     /// Filters are whole names, not parts of names
     #[arg(long)]
     pub exact: bool,
+    /// Run the tests a filter expression selects, as `module(Sort) and not kind(property)`; with
+    /// FILTERs, the tests both select (predicates: test, module, file, kind, all, none)
+    #[arg(short = 'E', long, value_name = "EXPR")]
+    pub filter_expr: Option<String>,
     /// Print the tests (and benchmarks) instead of running them
     #[arg(long)]
     pub list: bool,
+    /// Report which lines of the code the unit tests ran, and write them as lcov
+    #[arg(long, conflicts_with_all = ["interp", "list", "review"])]
+    pub coverage: bool,
+    /// Where `--coverage` writes lcov [default: target/lcov.info]
+    #[arg(long, value_name = "FILE", requires = "coverage")]
+    pub coverage_out: Option<std::path::PathBuf>,
+    /// Run again whenever a `.jai` file of the tests or the code they import changes
+    #[arg(long, conflicts_with_all = ["list", "review"])]
+    pub watch: bool,
     /// Tests run at once, as jaic's -j [default: the machine's threads]
     #[arg(short = 'j', long, value_name = "N")]
     pub jobs: Option<usize>,

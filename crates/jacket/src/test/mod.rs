@@ -6,15 +6,18 @@
 //! its records, [`golden`] checks golden-output and compile-fail tests, and [`report`] prints
 //! results as text, JSON lines or `JUnit` XML. This file plans the run and schedules it.
 mod build;
+mod coverage;
 mod diff;
 mod discover;
 mod doctest;
 mod exec;
+mod filter;
 mod golden;
 mod jobs;
 mod options;
 mod report;
 mod review;
+mod watch;
 
 use crate::cli::TestArgs;
 use crate::{project, tools};
@@ -175,6 +178,7 @@ struct Plan {
     stdlib: PathBuf,
     temp_counter: AtomicUsize,
     stop: AtomicBool,
+    coverage: Option<coverage::Coverage>,
 }
 
 /// What workers tell the reporter.
@@ -237,7 +241,8 @@ const PATH_FLAGS: [&str; 5] = [
 /// current directory is applied to them (`--path`, `--junit` and the paths among the jaic flags).
 fn resolve_paths(args: &TestArgs, cwd: &Path) -> TestArgs {
     let mut args = args.clone();
-    for path in args.path.iter_mut().chain(args.junit.iter_mut()) {
+    let outputs = args.junit.iter_mut().chain(args.coverage_out.iter_mut());
+    for path in args.path.iter_mut().chain(outputs) {
         *path = cwd.join(&*path);
     }
     let mut takes_path = false;
@@ -303,7 +308,115 @@ fn select(case: &Case, filters: &[String], exact: bool) -> Option<String> {
     })
 }
 
+/// What `--coverage` records and where it goes, or why this run cannot.
+fn coverage_for(
+    args: &TestArgs,
+    cross: bool,
+    roots: &[discover::Root],
+    flags: &[String],
+    work: &Path,
+    project_dir: &Path,
+) -> Result<coverage::Coverage, String> {
+    if cross {
+        return Err("`--coverage` records programs that run on this machine; it does not work with another `-os` or `-cpu`".into());
+    }
+    let out = args.coverage_out.clone().unwrap_or_else(|| {
+        std::env::var_os("JACKET_OUTPUT_DIR")
+            .map_or_else(|| project_dir.join("target"), PathBuf::from)
+            .join("lcov.info")
+    });
+    let canonical = |dir: &Path| watch::canonical(dir);
+    let include = roots
+        .iter()
+        .map(|r| canonical(&r.dir))
+        .chain(discover::import_folders(flags));
+    let exclude = roots.iter().map(|r| canonical(&r.dir.join("tests")));
+    coverage::Coverage::new(
+        out,
+        work.join("coverage"),
+        coverage::outermost(include),
+        exclude.collect(),
+        project_dir.to_path_buf(),
+    )
+}
+
+/// The entries of [`filter::KINDS`] a case has.
+fn kinds_of(case: &Case, snapshot: bool) -> Vec<&'static str> {
+    let has_note = |name: &str| case.notes.iter().any(|n| n.split('(').next() == Some(name));
+    match case.kind {
+        Kind::Test => {
+            let mut kinds = Vec::new();
+            let property = has_note("property");
+            let compile_time = has_note("compile_time");
+            if !property && !compile_time {
+                kinds.push("unit");
+            }
+            if property {
+                kinds.push("property");
+            }
+            if compile_time {
+                kinds.push("compile_time");
+            }
+            if snapshot && uses_snapshots(&case.file, case.line) {
+                kinds.push("snapshot");
+            }
+            kinds
+        }
+        Kind::Golden => vec!["golden"],
+        Kind::CompileFail => vec!["compile_fail"],
+        Kind::Doc => vec!["doc"],
+        Kind::Bench => vec!["bench"],
+    }
+}
+
+/// Whether the procedure that starts at `line` of `file` calls `expect_snapshot`: its text runs
+/// to the first line that starts with `}`.
+fn uses_snapshots(file: &Path, line: u32) -> bool {
+    let source = std::fs::read_to_string(file).unwrap_or_default();
+    source
+        .lines()
+        .skip(line.saturating_sub(1) as usize)
+        .take_while(|l| !l.starts_with('}'))
+        .any(|l| l.contains("expect_snapshot("))
+}
+
+/// Whether `expr` selects `case`.
+fn expr_selects(expr: &filter::FilterExpr, case: &Case, root: &discover::Root, cwd: &Path) -> bool {
+    let kinds = kinds_of(case, expr.uses_snapshot_kind());
+    let files: Vec<String> = [&root.dir, cwd]
+        .iter()
+        .filter_map(|base| case.file.strip_prefix(base).ok())
+        .map(jacket_config::slashed)
+        .chain([jacket_config::slashed(&case.file)])
+        .collect();
+    expr.matches(&filter::Subject {
+        names: [&case.name, &case.local],
+        modules: [&root.module, &root.label],
+        files: &files,
+        kinds: &kinds,
+    })
+}
+
 pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
+    if !args.watch {
+        return run_once(args, cwd, bench, &mut watch::Watched::default(), None);
+    }
+    if bench {
+        return fail("`jacket bench` has no --watch");
+    }
+    watch::run(args, cwd)
+}
+
+/// One run of the selected tests. `watched` is told which folders and test files the run
+/// used; `only` narrows the run to the cases of these test files.
+fn run_once(
+    args: &TestArgs,
+    cwd: &Path,
+    bench: bool,
+    watched: &mut watch::Watched,
+    only: Option<&std::collections::BTreeSet<PathBuf>>,
+) -> ExitCode {
+    watched.clear();
     let resolved = resolve_paths(args, cwd);
     let args = &resolved;
     let loaded = match project::load(cwd) {
@@ -331,6 +444,11 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
             &mut std::io::stdout(),
         );
     }
+    let filter_expr = match args.filter_expr.as_deref().map(filter::FilterExpr::parse) {
+        Some(Ok(expr)) => Some(expr),
+        Some(Err(error)) => return fail(error),
+        None => None,
+    };
     let os = args.os.clone().unwrap_or_else(|| host_os().into());
     let cpu = args.cpu.clone().unwrap_or_else(|| host_cpu().into());
     let target = Target {
@@ -368,6 +486,7 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
         interp: args.interp,
         runner,
         os: os.clone(),
+        coverage: args.coverage,
     };
     let cross = !args.interp && (os != host_os() || cpu != host_cpu());
     let cross_skip = (cross && toolchain.runner.is_empty())
@@ -390,7 +509,21 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
         .iter()
         .map(|r| build::root_flags(&r.dir, r.library))
         .collect();
+    if args.watch {
+        watched.set_folders(&roots, &toolchain.flags, &root_flags);
+    }
     let list = args.list || bench;
+    let coverage = match args
+        .coverage
+        .then(|| coverage_for(args, cross, &roots, &toolchain.flags, &work, &project_dir))
+    {
+        Some(Err(error)) => {
+            let _ = std::fs::remove_dir_all(&work);
+            return fail(error);
+        }
+        Some(Ok(coverage)) => Some(coverage),
+        None => None,
+    };
     let built = build_all(
         &roots,
         &root_flags,
@@ -421,6 +554,14 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
     }
 
     let cases = cases(&roots, &built);
+    if args.watch {
+        watched.set_tests(cases.iter().map(|c| c.file.as_path()));
+    }
+    let in_expr = |case: &Case| {
+        filter_expr
+            .as_ref()
+            .is_none_or(|expr| expr_selects(expr, case, &roots[case.root], cwd))
+    };
     let in_part = match args.partition.as_deref().map(partition).transpose() {
         Ok(p) => p,
         Err(error) => return fail(error),
@@ -433,6 +574,11 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
         }
         let is_doc = case.kind == Kind::Doc;
         if (args.doc && !is_doc) || (args.no_doc && is_doc) {
+            continue;
+        }
+        if !in_expr(&case)
+            || only.is_some_and(|files| !files.contains(&watch::canonical(&case.file)))
+        {
             continue;
         }
         if let Some(run_as) = select(&case, &args.filters, args.exact) {
@@ -497,6 +643,7 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
         work,
         temp_counter: AtomicUsize::new(0),
         stop: AtomicBool::new(false),
+        coverage,
     };
     execute(&plan, &target, cross_skip.as_deref(), &mut reporter)
 }
@@ -760,6 +907,13 @@ fn execute(
         started.elapsed(),
         plan.settings.flaky_fails,
     );
+    let mut coverage_failed = false;
+    if let Some(coverage) = &plan.coverage
+        && let Err(error) = coverage.report(reporter.is_human())
+    {
+        eprintln!("jacket: error: {error}");
+        coverage_failed = true;
+    }
     if outcomes.iter().all(|o| o.kept_temp.is_none()) {
         let _ = std::fs::remove_dir_all(&plan.work);
     } else {
@@ -776,6 +930,8 @@ fn execute(
     }
     if failed {
         ExitCode::from(1)
+    } else if coverage_failed {
+        ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
     }
