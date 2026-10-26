@@ -61,7 +61,7 @@ jaic tests.jai -quiet [-os/-cpu/flags] [-import_dir ROOT_PARENT] -exe tests \
     +Extensions/Testing/Discovery -manifest manifest.tsv -registry registry.jai
 ```
 
-With `--list` it also gets `-cases cases.tsv`, and runs each `@cases` list at compile time to write `test<TAB>case` per case. The plugin writes `manifest.tsv` (`kind<TAB>name<TAB>file<TAB>line<TAB>notes...` per `@test` and `@bench`) and adds the test table and entry point. Roots build in parallel (at most four at once). A root that does not compile stops the run before any test starts.
+With `--list` it also gets `-cases cases.tsv` and runs each `@cases` list at compile time to write `test<TAB>case` per case. The plugin writes `manifest.tsv` (`kind<TAB>name<TAB>file<TAB>line<TAB>notes...` per `@test` and `@bench`) and adds the test table and entry point. Roots build in parallel (at most four at once). A root that does not compile stops the run before any test starts. A build that only finds the tests (`--list`, the host check below) gets `-no-compile-time`, so the `@compile_time` tests wait for the build that runs them.
 
 Plugins do not run under `-interp`, and compile-time code of a wasm target runs in jaic's sandbox, whose file writes stay in memory. So with `--interp`, and for `-os wasm`, the plugin runs in a `-check` for the host and writes the code it adds to `registry.jai`; a second root file, `program.jai`, loads the tests and the registry and names the entry point in a `#run`. Workers run it with `jaic program.jai -interp`, or build it for wasm. This is a limit of the compiler, not a choice: `jaic -interp` runs no plugins (`-interp` with `+Plugin` is a usage error, see [workspaces](../metaprogramming/workspaces.md)), so the interpreted program cannot be built by Discovery itself and is built twice, once to find the tests and once to run them. A consequence: under `-os wasm` tests are found as the host sees them, so keep platform-specific tests apart with `@only`/`@skip_on`, not `#if OS`. The same holds for `--interp`: the tests found are the ones the host's build has. Removing the double build needs plugins in the interpreter.
 
@@ -94,7 +94,16 @@ bad.jai:3:12: error: type mismatch: expected `int`, got `string`
 ...
 ```
 
-`--accept` writes what was printed into the expected files instead of comparing: for a golden test, `.stdout` (created if missing) and the `.stderr`/`.exit` files that exist; for a compile-fail test, `.stderr`.
+`--accept` writes what was printed into the expected files instead of comparing: for a golden test, `.stdout` (created if missing) and the `.stderr`/`.exit` files that exist; for a compile-fail test, `.stderr`. Unit tests get it too, as the snapshots they take (below).
+
+### Snapshots
+
+A unit test can compare a value with a stored snapshot (`expect_snapshot`, see [Testing](../extensions/testing.md#how-it-works)). A snapshot that differs or does not exist fails the test and is written as `NAME.snap.new` next to where `NAME.snap` goes, under `__snapshots__` beside the test file. Two flags deal with them:
+
+- `--accept` runs the tests with snapshots replaced in place (the `.snap.new` is deleted), so the tests pass. Filters narrow it: `jacket test --accept --exact prints_a_point`.
+- `--review` runs nothing. It finds the `.snap.new` files below each root's `tests/` and, in a terminal, shows each as a diff against the stored snapshot (or the whole text when there is none) and asks `[a]ccept, [r]eject, [s]kip, [q]uit`. Without a terminal on standard input it only lists them and exits 1 when there are any. It exits 0 once none are left pending.
+
+Snapshots work the same natively, with `--interp`, and for `-os wasm` (the program reads and writes them itself, so the wasm runner needs access to the folder, which `tools/wasi_run.mjs` has).
 
 ### Doc tests
 
@@ -177,6 +186,10 @@ To add a matcher, add a `Matcher_Kind`, a constructor, and a case each in `holds
 
 `jacket test parse split` runs the tests whose name contains `parse` or `split`; `--exact` makes filters whole names. `name/sub` runs one subtest of `name` (subtests are reported under their test); the cases of a `@cases` test are subtests too. `--partition hash:K/N` keeps the tests whose name hashes (FNV-1a) to part K of N, stable across machines; `count:K/N` takes every Nth by position. `--list` prints `name: kind` per test without running anything (`--format json`: one `{"type":"list",...}` per test). A `@cases` test is followed by a `name/case: subtest` line per case (kind `subtest` in JSON); listing evaluates the lists, which runs their code at compile time.
 
+### Seeds
+
+Property tests start from a seed. `--seed N` sets it; otherwise `jacket test` draws a number once per run and gives it to every test program, so all of a run's tests share it (each test mixes in its own name). A failing property prints the seed and `rerun: jacket test --seed N --exact 'name'`, which makes the same inputs again, natively, with `--interp` and for `-os wasm`. A retry (`--retries`) of a failed property uses the same seed and so fails again; a property that is flaky for other reasons is not helped by it.
+
 ### Notes
 
 Options for one test are notes after its body; a golden or compile-fail file, or every test of a unit test file, takes the same options from `// test:` lines in the comment block at the top of the file:
@@ -194,6 +207,9 @@ reads_proc_self :: () { ... } @test @serial
 | `@slow` | known to be slow: started first, no `SLOW` line |
 | `@serial` | runs while no other test does |
 | `@cases(LIST)` | run once per entry of `LIST`, each as a subtest named from its values; see [Testing](../extensions/testing.md#how-it-works) |
+| `@property`, `@property(N)` | run once per generated input (100 by default, or `N`); see [Testing](../extensions/testing.md#how-it-works) |
+| `@generate(NAME)` | with `@property`: the procedure `NAME` makes the values of the type it returns |
+| `@compile_time` | run inside the compiler, once per build, and replayed by the program; see [Testing](../extensions/testing.md#how-it-works) |
 | `@retries(N)` | retries for this test, over `--retries` |
 | `@only(...)` | run only on these targets: `.LINUX`, `.MACOS`, `.WINDOWS`, `.WASM`, `.ANDROID`, `.X64`, `.ARM64`, `.INTERP`, `.NATIVE`; every kind named must match (`only(.LINUX,.X64)`) |
 | `@skip_on(...)` | skip on any of these targets |
@@ -248,6 +264,8 @@ The program Discovery builds (`stdlib/Extensions/Testing/runner.jai`) takes:
 tests                       run every test here and print a summary (for running by hand)
 tests --list                name<TAB>file<TAB>line per test
 tests --run NAME... [--temp DIR]   run these tests, the I-th with temp folder DIR/I, and report
+tests --seed N              the seed property tests start from (jacket always passes one)
+tests --accept              snapshots that differ or are new replace the stored ones
 ```
 
 With `--run` it writes records to standard error: `\x02`, the kind, each field after `\x1f`, then `\x03` (field bytes `\x02`, `\x03`, `\x1f` are written `?`). The `start` record also goes to standard output, so `jacket` knows which test the output that follows belongs to.
@@ -322,6 +340,7 @@ Programs run from their own `tests/` folder, as the old runner did. Where a test
 - A new note: `TestOptions::apply` and `skip_reason` in `crates/jacket/src/test/options.rs`, then how it is used in `jobs.rs` (`resolve`, `expectations`) or `mod.rs`; list it in the table above.
 - A new kind of file test: `Root::read` (`discover.rs`), a `Kind`, and a runner in `golden.rs` called from `run_file_case` (`jobs.rs`).
 - Doc tests: what counts as a doc comment and which files are read is `crates/jaic/src/doc_comments.rs` (printed by `jaic -doc_comments`); the fence options and the generated program are in `doctest.rs` (`fenced`, `generate`); checking a block is `doctest::check`.
+- Reviewing snapshots: `review.rs` (what `--review` finds, shows and renames). The program side, where a snapshot's file goes and how a value prints, is `snapshots.jai` in the Testing module.
 - Scheduling and batching: `jobs` and `run_jobs` in `jobs.rs`. Process handling, record parsing and timeouts: `exec.rs`. Output: `report.rs`.
 - The JSON fields are a format others read (CI, the language server): add fields freely, and change or remove one only with a changelog line.
 - Unit tests for the runner are in each file; `cargo test -p jacket`. The Testing module's Jai tests run with `jacket test` in `stdlib/Extensions/Testing`.

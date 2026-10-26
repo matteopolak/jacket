@@ -6,6 +6,8 @@
 //     --list                 print `name<TAB>file<TAB>line` per test
 //     --run NAME...          run these tests (`test` or `test/subtest`) and report to jacket
 //     --temp DIR             with --run: the I-th test's directory is DIR/I
+//     --accept               snapshots that differ or are new replace the stored ones
+//     --seed N               the seed property tests start from
 //
 // With `--run`, results go to jacket as records on standard error: `\x02` kind, fields after
 // `\x1f`, then `\x03`. A `start` record is also written to standard output, so jacket can tell
@@ -37,17 +39,33 @@ run_tests :: (cases: [] Test_Case) {
         } else if argument == "--temp" && i + 1 < arguments.count {
             i += 1;
             temp_root = arguments[i];
+        } else if argument == "--accept" {
+            accepting = true;
+        } else if argument == "--seed" && i + 1 < arguments.count {
+            i += 1;
+            seed_text := arguments[i];
+            value, ok := string_to_int(seed_text, 10, u64);
+
+            if !ok {
+                print("--seed takes a whole number, not '%'\n", seed_text, to_standard_error = true);
+                exit(2);
+            }
+
+            run_seed = value;
+            seed_given = true;
         } else if argument == "--run" {
             reporting = true;
         } else if reporting {
             array_add(*names, argument);
         } else {
-            print("unknown argument: %\nusage: [--list] [--run NAME... [--temp DIR]]\n", argument, to_standard_error = true);
+            print("unknown argument: %\nusage: [--list] [--accept] [--seed N] [--run NAME... [--temp DIR]]\n", argument, to_standard_error = true);
             exit(2);
         }
 
         i += 1;
     }
+
+    if !seed_given run_seed = cast(u64) to_nanoseconds(current_time_consensus()) % 1_000_000_000;
 
     if listing {
         for cases print("%\t%\t%\n", it.name, it.location.fully_pathed_filename, it.location.line_number);
@@ -90,6 +108,9 @@ run_example :: (body: (t: *Test)) {
 
 #scope_module
 
+// The seed property tests start from: `--seed`, else one drawn from the clock.
+run_seed: u64;
+seed_given := false;
 // Whether the runner's own lines (`test ... ok`, the summary) are left out.
 quiet := false;
 // Whether results go to jacket as records (`--run`) or to a person (no arguments).
@@ -111,6 +132,12 @@ report_failure :: (loc: Source_Code_Location, message: string) {
         return;
     }
 
+    if capturing {
+        // A property is trying inputs: only whether this one failed matters.
+        trial_failed = true;
+        return;
+    }
+
     while test {
         test.failed = true;
         test = test.parent;
@@ -118,6 +145,8 @@ report_failure :: (loc: Source_Code_Location, message: string) {
 
     if reporting {
         record("fail", current.name, loc.fully_pathed_filename, tprint("%", loc.line_number), message);
+    } else if events {
+        add_event("fail", loc.fully_pathed_filename, tprint("%", loc.line_number), message);
     } else if quiet {
         print("%:%: %\n", loc.fully_pathed_filename, loc.line_number, message, to_standard_error = true);
     } else {
@@ -128,6 +157,18 @@ report_failure :: (loc: Source_Code_Location, message: string) {
 mark_skipped :: (t: *Test, reason: string) {
     t.skipped = true;
     if reporting record("skip", t.name, reason);
+    else if events add_event("skip", reason);
+}
+
+run_cleanups :: (t: *Test) {
+    i := t.cleanups.count - 1;
+    while i >= 0 {
+        c := t.cleanups[i];
+        c.callback(c.data);
+        i -= 1;
+    }
+
+    array_reset(*t.cleanups);
 }
 
 running_location :: () -> Source_Code_Location {
@@ -219,20 +260,21 @@ finish :: (t: *Test) {
     }
 }
 
-run_cleanups :: (t: *Test) {
-    i := t.cleanups.count - 1;
-    while i >= 0 {
-        c := t.cleanups[i];
-        c.callback(c.data);
-        i -= 1;
+assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
+    // A property keeps going after a failed assert: the input fails, and may be shrunk.
+    if in_property {
+        if capturing {
+            trial_failed = true;
+        } else {
+            report_failure(loc, ifx message then tprint("assertion failed: %", message) else "assertion failed");
+        }
+
+        return false;
     }
 
-    array_reset(*t.cleanups);
-}
-
-assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     // Alone, the usual handler's report is enough; jacket needs a record of it.
     if reporting report_failure(loc, ifx message then tprint("assertion failed: %", message) else "assertion failed");
+
     // The usual handler prints the stack trace and stops the program.
     return previous_assertion_handler(loc, message);
 }

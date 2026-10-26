@@ -1,6 +1,7 @@
 // Testing: tests are procedures with a `@test` note, found at compile time and run by
 //
 //     #import "Basic";
+#import "File";
 //     #import "Extensions/Testing";
 //
 //     parses_numbers :: (t: *Test) {
@@ -23,6 +24,7 @@ Test :: struct {
     parent: *Test;
     cleanups: [..] Cleanup;
     temp_dir: string;
+    snapshots: s64;
 }
 
 // Reserved for `@bench` procedures, which `jacket test --list` lists; they do not run yet.
@@ -39,6 +41,12 @@ Bench :: struct {
 // ```
 log :: (t: *Test, format: string, args: ..Any) {
     text := tprint(format, ..args);
+
+    if events {
+        add_event("log", text);
+        return;
+    }
+
     print("%\n", text);
 }
 
@@ -83,6 +91,10 @@ run :: (t: *Test, name: string, body: (t: *Test, data: *$T), data: *T) -> bool {
 #load "checks.jai";
 #load "cases.jai";
 #load "matchers.jai";
+#load "snapshots.jai";
+#load "property.jai";
+#load "shrink.jai";
+#load "compile_time.jai";
 #load "compare.jai";
 #load "tracking.jai";
 #load "runner.jai";
@@ -95,3 +107,4 @@ Cleanup :: struct {
 }
 
 #import "Basic";
+#import "File";
