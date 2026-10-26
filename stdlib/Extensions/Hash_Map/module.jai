@@ -41,6 +41,10 @@ Map :: struct(Key: Type, Value: Type, hash: (Key) -> u32 = null, equal: (Key, Ke
 
     #if hash {
         hash_function :: hash;
+    } else #if Key == string {
+        hash_function :: (key: string) -> u32 {
+            return hash_text(key);
+        }
     } else {
         hash_function :: (key: Key) -> u32 {
             return Hash.get_hash(key);
@@ -164,22 +168,25 @@ deinit :: (map: *Map) {
 // loop, adding included, invalidates the loop.
 for_expansion :: (map: *$T/Map, body: Code, flags: For_Flags) #expand {
     #if (flags & .REVERSE) != 0 {
-        slot := map.capacity;
-        full: u32;
+        next_group := map.capacity / GROUP_SIZE;
+        base: s64;
+        bits: u32;
 
-        while slot > 0 {
-            slot -= 1;
-            index := slot;
-
-            if (index & (GROUP_SIZE - 1)) == GROUP_SIZE - 1 {
-                full = match_full(map.control + (index - (GROUP_SIZE - 1)));
-                if full == 0 {
-                    slot -= GROUP_SIZE - 1;
-                    continue;
+        while true {
+            if bits == 0 {
+                while next_group > 0 {
+                    next_group -= 1;
+                    base = next_group * GROUP_SIZE;
+                    bits = match_full(map.control + base);
+                    if bits != 0 break;
                 }
+
+                if bits == 0 break;
             }
 
-            if ((full >> (index & (GROUP_SIZE - 1))) & 1) == 0 continue;
+            index := base + highest(bits);
+
+            bits &= ~(cast(u32) 1 << (index - base));
 
             item := map.entries + index;
 
@@ -198,23 +205,26 @@ for_expansion :: (map: *$T/Map, body: Code, flags: For_Flags) #expand {
             }
         }
     } else {
-        slot: s64;
-        full: u32;
+        next_group: s64;
+        groups := map.capacity / GROUP_SIZE;
+        base: s64;
+        bits: u32;
 
-        while slot < map.capacity {
-            index := slot;
-
-            slot += 1;
-
-            if (index & (GROUP_SIZE - 1)) == 0 {
-                full = match_full(map.control + index);
-                if full == 0 {
-                    slot += GROUP_SIZE - 1;
-                    continue;
+        while true {
+            if bits == 0 {
+                while next_group < groups {
+                    base = next_group * GROUP_SIZE;
+                    next_group += 1;
+                    bits = match_full(map.control + base);
+                    if bits != 0 break;
                 }
+
+                if bits == 0 break;
             }
 
-            if ((full >> (index & (GROUP_SIZE - 1))) & 1) == 0 continue;
+            index := base + lowest(bits);
+
+            bits &= bits - 1;
 
             item := map.entries + index;
 
@@ -239,6 +249,9 @@ for_expansion :: (map: *$T/Map, body: Code, flags: For_Flags) #expand {
 #import "Basic";
 Hash :: #import "Hash";
 SIMD :: #import "Extensions/SIMD";
+
+// Groups up to which a rebuild keeps its fill counts on the stack.
+REBUILD_STACK_GROUPS :: 512;
 
 // A control byte is EMPTY (never used since the last rebuild), DELETED (held an entry once), or
 // the top seven bits of the spread hash of the entry in its slot. The top bit is what tells them apart.
@@ -286,6 +299,10 @@ lowest :: inline (bits: u32) -> s64 {
     return SIMD.trailing_zeros(cast(u64) bits);
 }
 
+highest :: inline (bits: u32) -> s64 {
+    return 63 - SIMD.leading_zeros(cast(u64) bits);
+}
+
 // Entries a map of this many slots holds before it is rebuilt: seven eighths.
 max_load :: inline (capacity: s64) -> s64 {
     return capacity - capacity / 8;
@@ -293,6 +310,45 @@ max_load :: inline (capacity: s64) -> s64 {
 
 block_size :: inline (map: *Map) -> s64 {
     return map.capacity + map.capacity * size_of(map.Entry);
+}
+
+// The default hash of a string key: eight bytes per step, where `Hash.get_hash` takes one. The
+// length is part of the hash, and the last bytes are read as one overlapping word, so no byte
+// is visited twice by a loop.
+hash_text :: (text: string) -> u32 #no_aoc {
+    data := text.data;
+    count := text.count;
+    state: u64 = cast(u64) count * 0x9E3779B97F4A7C15 + 0x2545F4914F6CDD1D;
+
+    if count >= 8 {
+        at := 0;
+
+        while at + 8 < count {
+            state = (state ^ (cast(*u64) (data + at)).*) * 0xFF51AFD7ED558CCD;
+            state ^= state >> 32;
+            at += 8;
+        }
+
+        state = (state ^ (cast(*u64) (data + count - 8)).*) * 0xFF51AFD7ED558CCD;
+    } else if count >= 4 {
+        low: u64 = (cast(*u32) data).*;
+        high: u64 = (cast(*u32) (data + count - 4)).*;
+        word := low | (high << 32);
+
+        state = (state ^ word) * 0xFF51AFD7ED558CCD;
+    } else if count > 0 {
+        first: u64 = data[0];
+        middle: u64 = data[count / 2];
+        last: u64 = data[count - 1];
+        word := first | (middle << 8) | (last << 16);
+
+        state = (state ^ word) * 0xFF51AFD7ED558CCD;
+    }
+
+    state ^= state >> 32;
+    state *= 0xC4CEB9FE1A85EC53;
+
+    return cast(u32) (state >> 32);
 }
 
 // The hash is spread once more here, so that a weak user hash still gives a good first group
@@ -445,16 +501,41 @@ rebuild :: (map: *Map, new_capacity: s64) {
     map.capacity = new_capacity;
     memset(map.control, EMPTY, new_capacity);
 
+    // The new block starts empty and only fills, so a group's next free slot is its fill count.
+    // Reading the control bytes back to find it would load a group right after a byte store to
+    // it, which the next entry of the same old group does (it lands in the same new group), and
+    // such a load has to wait for the store.
+    group_count := new_capacity / GROUP_SIZE;
+    group_mask := group_count - 1;
+    fill_stack: [REBUILD_STACK_GROUPS] u8 = ---;
+    fills := fill_stack.data;
+
+    if group_count > REBUILD_STACK_GROUPS fills = map.allocator.proc(.ALLOCATE, group_count, 0, null, map.allocator.data);
+
+    memset(fills, 0, group_count);
+
     for slot: 0..old_capacity - 1 {
         if (old_control[slot] & 0x80) != 0 continue;
 
         old := old_entries + slot;
         start, tag := split_hash(map, old.key);
-        target := first_free_slot(map, start);
+        group := start & group_mask;
+        stride: s64;
+
+        while fills[group] == GROUP_SIZE {
+            stride += 1;
+            group = (group + stride) & group_mask;
+        }
+
+        target := group * GROUP_SIZE + fills[group];
+
+        fills[group] += 1;
 
         map.control[target] = tag;
         (map.entries + target).* = old.*;
     }
+
+    if group_count > REBUILD_STACK_GROUPS map.allocator.proc(.FREE, 0, group_count, fills, map.allocator.data);
 
     map.growth_left = max_load(new_capacity) - map.count;
 
