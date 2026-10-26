@@ -159,4 +159,3 @@ And the selection and build options of `jacket test` (`FILTER`, `-E`, `--path`, 
 
 ## Dependencies
 
-The `Extensions/Testing` module and its Discovery plugin; `jaic` with the LLVM backend. Not covered yet: the `tools/bench` runtime workloads (`benchmarks/runtime`) compare whole programs across two compiler builds and stay as they are; `benchmarks/bench/` holds `@bench` versions of the Hash module's functions as the first suite.
