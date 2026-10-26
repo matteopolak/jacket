@@ -39,9 +39,18 @@ A test root is a folder with a `tests/` directory (`crates/jacket/src/test/disco
 | every other `tests/*.jai` | unit test file: all of them are `#load`ed into one program, whose `@test` procedures are the tests |
 | a ```` ```jai ```` block in a doc comment of the library (a root with `module.jai`) | doc test: built and run as a program of its own |
 
-The rest of the files below `tests/` are for what the tests `#load` or `#import`. When the root holds a `module.jai`, its parent folder is added as an import folder, so the tests `#import "Name"` the module they test from the working copy.
+The rest of the files below `tests/` are for what the tests `#load` or `#import`.
 
-The roots are `--path DIR` folders if given, else `[test] paths` in `jacket.toml` (only those the current directory is inside, when it is inside some), else the project's folder. With several roots, test names get the root's folder name as a prefix (`Bit_Array::finds_the_first_set`).
+**Layouts.** A root is the folder that holds `tests/`. Two layouts are supported:
+
+| Layout | How the tests reach the code |
+| --- | --- |
+| a library folder: `Name/module.jai`, `Name/tests/` | the root holds a `module.jai`, so its parent folder is added as an import folder and the tests `#import "Name"` the working copy. Only a library root has doc tests; `Name` is the folder's name (or, below the standard library, its path there) |
+| a project: `tests/` beside the code, no `module.jai` in the root | the project's `[project] import_path` folders are passed as `-import_dir`, as for `jacket build`, so `import_path = ["src"]` with `src/Name/module.jai` lets the tests `#import "Name"`; they `#load` anything else by path |
+
+A `src/module.jai` next to `tests/` has no folder to name the module and is not detected: put the module in `src/Name/` and list `src` in `import_path`. The library root is never guessed from names: it is the folder with `module.jai`, and everything else is on `import_path`.
+
+**Roots.** They are `--path DIR` folders if given, else `[test] paths` in `jacket.toml` (only those the current directory is inside, when it is inside some), else the project's folder. `--list` prints the roots it searched to standard error (`jacket: root /path (library)`), since the current directory can narrow them. With several roots, test names get the root's folder name as a prefix (`Bit_Array::finds_the_first_set`). Paths among the flags (`--path`, `--junit`, and `-import_dir`, `-I`, `-output_path`, `-emit_ir`, `-coverage_file` after `--`) are relative to the directory `jacket test` is run from; they are made absolute once, before any test builds in its own folder.
 
 ### Building
 
@@ -212,7 +221,7 @@ jacket test -os wasm --runner "node --no-warnings tools/wasi_run.mjs" # a wasm b
 jacket test -- -O2                                     # flags after `--` go to jaic
 ```
 
-`-os` and `-cpu` are spelled as in jaic. `--runner` is split on spaces, and the built program and its arguments follow its words; it applies to unit and golden tests. Tests run in their own folders, so a word naming an existing file is made absolute: from the current directory for `--runner`, from the folder of `jacket.toml` for `[test] runner`. Flags after `--` that only a build takes (`-O2`, `-exe`, ...) are left out where jacket checks or interprets instead (listing, compile-fail tests, `--interp`).
+`-os` and `-cpu` are spelled as in jaic (`-os wasm`, `-os=wasm`, `--os wasm`), `-j` and `--jobs` too; an OS or CPU jaic does not know is a usage error. The compiler flags every test build gets are the project's, as for `jacket build`: `[project] import_path` as `-import_dir`, and each `[experimental]` setting the flags after `--` do not already carry. `--runner` is split on spaces, and the built program and its arguments follow its words; it applies to unit and golden tests. Tests run in their own folders, so a word naming an existing file is made absolute: from the current directory for `--runner`, from the folder of `jacket.toml` for `[test] runner`. Flags after `--` go to every jaic run unchanged; the ones that only shape a build's output (`-O2`, `-exe`, ...) are ignored by jaic where jacket checks or interprets instead (listing, compile-fail tests, `--interp`).
 
 ### Output formats
 
@@ -334,7 +343,7 @@ retries = 2
 fail_fast = true
 ```
 
-Flags win over the profile, the profile over `[test]`. Unknown keys get the usual `jacket.toml` warning. Environment: `JAIC_STDLIB` (where `$STDLIB` points, as for jaic), `TMPDIR` (the work folder).
+Flags win over the profile, the profile over `[test]`. Unknown keys get the usual `jacket.toml` warning. Environment: `JAIC_STDLIB` (where jaic finds its standard library, which `$STDLIB` stands for; jacket asks `jaic -print_stdlib`), `TMPDIR` (the work folder).
 
 ## Dependencies
 
