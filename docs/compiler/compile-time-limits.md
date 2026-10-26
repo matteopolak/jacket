@@ -14,7 +14,7 @@ When a budget runs out the trap is `TrapKind::BudgetExhausted` and `Compiler::bu
 
 `jaic::ide::lint_compile::LintCompile` sets both for the language server and `jailint`, from one `CheckLimits`.
 
-**Cost records.** Each `call_thunk` pushes a `perf::RunStat` (span, blocks, wall time, whether it was outermost) to `Compiler::meta::perf::runs`, the list the `PERFORMANCE_REPORT` message already uses. Blocks are the difference of the budget before and after, so they exist wherever the interpreter has a budget: always in the editor and `jailint`, under `-profile_runs` in `jaic`, nowhere in a plain build.
+**Cost records.** Each `call_thunk` pushes a `perf::RunStat` (span, blocks, wall time, whether it was outermost) to `Compiler::meta::perf::runs`, the list the `PERFORMANCE_REPORT` message already uses. Blocks are the difference of the budget before and after, The compilers that run part of an evaluation for this one (the isolated `#run,host` compiler in `host_run.rs`, the host twin in `host_twin.rs`) hand their records over when the run ends, so the list and the lenses show those evaluations at the directive that started them; the compilers a metaprogram builds are listed through `Analysis::evaluation_costs`. Blocks exist wherever the interpreter has a budget: always in the editor and `jailint`, under `-profile_runs` in `jaic`, nowhere in a plain build.
 
 - **`jaic -profile_runs`** (`jacket build -profile_runs` passes it through) gives the interpreter an unlimited budget so it counts, and `interp::profile::run_report` prints the top-level evaluations by blocks, with their share, wall time and `path:line:column`. It composes with `-profile`, which then lists the hottest procedures too.
 - **Language server.** `Analysis::evaluation_costs` sums the records by span. A code lens above each evaluation of at least `costLensBlocks` shows `1.2M blocks · 3 ms`; its command `jai.showCompileTimeCosts` (also run by the popup's button and Neovim's `:Jai costs`) answers with every evaluation of the program, costliest first, as `{uri, range, blocks, millis, title}`.
@@ -35,6 +35,9 @@ The limits protect whoever opens a project, so a project cannot set them: there 
 | VS Code | `jai.compileTime.evaluationBudget` | 200000000 | basic blocks one top-level evaluation may run; `0` for no limit |
 | VS Code | `jai.compileTime.checkTimeLimit` | 10 | seconds a whole check may take; `0` for no limit |
 | VS Code | `jai.compileTime.costLensBlocks` | 1000000 | evaluations of at least this many blocks get a cost lens |
+| Neovim | `compile_time.evaluation_budget` | 200000000 | as `jai.compileTime.evaluationBudget` |
+| Neovim | `compile_time.check_time_limit` | 10 | as `jai.compileTime.checkTimeLimit` |
+| Neovim | `compile_time.cost_lens_blocks` | 1000000 | as `jai.compileTime.costLensBlocks` |
 | `jailint` | `--compile-time-budget <blocks>` | 200000000 | as the budget above |
 | `jailint` | `--check-time-limit <seconds>` | 10 | as the time limit above, for each program checked |
 | `jaic` | `-profile_runs` | off | prints the cost table; a `jaic` build has no limits |
@@ -43,7 +46,7 @@ The VS Code settings are `"scope": "machine"`: VS Code reads them from the user'
 
 `jailsp` reads `compileTime.evaluationBudget`, `compileTime.checkTimeLimit`, `compileTime.costLensBlocks` and `compileTime.limitNotices` from `initializationOptions` and the `jai` section of `workspace/didChangeConfiguration` (`protocol/notifications.rs`, `Session::set_evaluation_budget` and friends); one the client leaves out keeps its default. A change drops the compiles kept and checks again.
 
-**The popup.** With `compileTime.limitNotices` the server sends `jai/compileTimeLimit` (`{kind: "budget" | "time", uri, range, message}`) for each fresh compile that hit a limit (`Cache::take_limit_hits`, drained with the other messages for the user). The VS Code extension (`limitPopups.ts`, the part without `vscode` imports; `limitUi.ts` is the glue) shows a warning naming the evaluation's place with three buttons: *Raise limit* doubles the setting in the user's settings, which makes the server check again; *Show compile-time costs* runs `jai.showCompileTimeCosts` at the evaluation; *Open settings* opens the setting. The same evaluation is not shown again until the user edits (a time limit, which is about the whole check, until any edit). Clients that do not ask get no notification.
+**The popup.** With `compileTime.limitNotices` the server sends `jai/compileTimeLimit` (`{kind: "budget" | "time", uri, range, message}`) for each fresh compile that hit a limit (`Cache::take_limit_hits`, drained with the other messages for the user). The VS Code extension (`limitPopups.ts`, the part without `vscode` imports; `limitUi.ts` is the glue) shows a warning naming the evaluation's place with three buttons: *Raise limit* doubles the setting in the user's settings, which makes the server check again; *Show compile-time costs* runs `jai.showCompileTimeCosts` at the evaluation; *Open settings* opens the setting. The same evaluation is not shown again until the user edits (a time limit, which is about the whole check, until any edit). Clients that do not ask get no notification. Neovim (`lua/jai/limits.lua`) shows a `vim.notify` warning with the place and the `compile_time.*` setting to raise, once per place until a buffer is written.
 
 ## Dependencies
 
