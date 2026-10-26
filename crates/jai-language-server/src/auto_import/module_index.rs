@@ -36,7 +36,7 @@ impl Sources<'_> {
                 for import in &self.scan(index, file).imports {
                     let found = module_dirs.iter().find_map(|dir| {
                         [
-                            dir.join(&import.path).join("module.jai"),
+                            jaic::paths::module_entry(&dir.join(&import.path)),
                             dir.join(format!("{}.jai", import.path)),
                         ]
                         .into_iter()
@@ -233,7 +233,7 @@ impl Sources<'_> {
             .modules_in(index, dir, "")
             .into_iter()
             .filter(|m| {
-                !jaic::sema::COMPILER_INTERNAL_MODULES.contains(&m.name.as_str())
+                !jaic::lang_items::modules::INTERNAL.contains(&m.name.as_str())
                     && preload
                         .as_ref()
                         .is_none_or(|preload| *preload != self.key(&m.file))
