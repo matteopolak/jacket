@@ -63,7 +63,7 @@ jaic tests.jai -quiet [-os/-cpu/flags] [-import_dir ROOT_PARENT] -exe tests \
 
 With `--list` it also gets `-cases cases.tsv`, and runs each `@cases` list at compile time to write `test<TAB>case` per case. The plugin writes `manifest.tsv` (`kind<TAB>name<TAB>file<TAB>line<TAB>notes...` per `@test` and `@bench`) and adds the test table and entry point. Roots build in parallel (at most four at once). A root that does not compile stops the run before any test starts.
 
-Plugins do not run under `-interp`, and compile-time code of a wasm target runs in jaic's sandbox, whose file writes stay in memory. So with `--interp`, and for `-os wasm`, the plugin runs in a `-check` for the host and writes the code it adds to `registry.jai`; a second root file, `program.jai`, loads the tests and the registry and names the entry point in a `#run`. Workers run it with `jaic program.jai -interp`, or build it for wasm. A consequence: under `-os wasm` tests are found as the host sees them, so keep platform-specific tests apart with `@only`/`@skip_on`, not `#if OS`.
+Plugins do not run under `-interp`, and compile-time code of a wasm target runs in jaic's sandbox, whose file writes stay in memory. So with `--interp`, and for `-os wasm`, the plugin runs in a `-check` for the host and writes the code it adds to `registry.jai`; a second root file, `program.jai`, loads the tests and the registry and names the entry point in a `#run`. Workers run it with `jaic program.jai -interp`, or build it for wasm. This is a limit of the compiler, not a choice: `jaic -interp` runs no plugins (`-interp` with `+Plugin` is a usage error, see [workspaces](../metaprogramming/workspaces.md)), so the interpreted program cannot be built by Discovery itself and is built twice, once to find the tests and once to run them. A consequence: under `-os wasm` tests are found as the host sees them, so keep platform-specific tests apart with `@only`/`@skip_on`, not `#if OS`. The same holds for `--interp`: the tests found are the ones the host's build has. Removing the double build needs plugins in the interpreter.
 
 ### Running
 
@@ -98,7 +98,7 @@ bad.jai:3:12: error: type mismatch: expected `int`, got `string`
 
 ### Doc tests
 
-The examples in a library's doc comments are tests too (`crates/jacket/src/test/doctest.rs`). A doc comment is the run of `//` lines (`///` too) directly above a declaration, or the run that opens `module.jai`, which documents the module. jacket reads the root's `.jai` files outside `tests/` and outside folders that hold a `module.jai` of their own, then every file they `#load`, wherever it lives, and the `internal/...` modules they `#import` (most standard library modules keep their code in `stdlib/internal`). A block in a loaded file belongs to the root that loads it; a file two roots load is read for the first one only. Only the root's own `module.jai` gives module docs.
+The examples in a library's doc comments are tests too (`crates/jacket/src/test/doctest.rs`). A doc comment is the run of `//` lines (`///` too) or the block comment directly above a constant declaration (a procedure, struct, enum or other `name :: ...`, also inside a top-level `#if`), or the run that opens `module.jai`, which documents the module. jacket asks the compiler for them (`jaic -doc_comments DIR`, which reads each file with jaic's parser): the root's `.jai` files outside `tests/` and outside folders that hold a `module.jai` of their own, then every file they `#load`, wherever it lives, and the `internal/...` modules they `#import` (most standard library modules keep their code in `stdlib/internal`). A block in a loaded file belongs to the root that loads it; a file two roots load is read for the first one only. Only the root's own `module.jai` gives module docs.
 
 ```jai
 // The pieces of `s` between each `separator`.
@@ -316,10 +316,10 @@ Programs run from their own `tests/` folder, as the old runner did. Where a test
 
 ## How to change it
 
-- A new flag: `TestArgs` in `crates/jacket/src/cli.rs`, read in `settings` in `crates/jacket/src/test/mod.rs`; if it has a `jacket.toml` key, add it to `Test` and `TestRun` in `crates/jacket-config/src/schema.rs` (and the known-keys lists and the VS Code schema in `editors/vscode/scripts/build.ts`).
+- A new flag: `TestArgs` in `crates/jacket/src/cli.rs`, read in `settings` in `crates/jacket/src/test/mod.rs`; if it has a `jacket.toml` key, add it to the `test_settings!` list in `crates/jacket-config/src/schema.rs` (it defines `Test`, `TestRun` and the profile overlay) (and the known-keys lists and the VS Code schema in `editors/vscode/scripts/build.ts`).
 - A new note: `TestOptions::apply` and `skip_reason` in `crates/jacket/src/test/options.rs`, then how it is used in `jobs.rs` (`resolve`, `expectations`) or `mod.rs`; list it in the table above.
 - A new kind of file test: `Root::read` (`discover.rs`), a `Kind`, and a runner in `golden.rs` called from `run_file_case` (`jobs.rs`).
-- Doc tests: what counts as a doc comment, the fence options and the generated program are in `doctest.rs` (`file_blocks`, `fenced`, `generate`); checking a block is `doctest::check`.
+- Doc tests: what counts as a doc comment and which files are read is `crates/jaic/src/doc_comments.rs` (printed by `jaic -doc_comments`); the fence options and the generated program are in `doctest.rs` (`fenced`, `generate`); checking a block is `doctest::check`.
 - Scheduling and batching: `jobs` and `run_jobs` in `jobs.rs`. Process handling, record parsing and timeouts: `exec.rs`. Output: `report.rs`.
 - The JSON fields are a format others read (CI, the language server): add fields freely, and change or remove one only with a changelog line.
 - Unit tests for the runner are in each file; `cargo test -p jacket`. The Testing module's Jai tests run with `jacket test` in `stdlib/Extensions/Testing`.

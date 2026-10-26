@@ -336,7 +336,9 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
             .map(|flag| flag.to_string_lossy().into_owned()),
     );
     flags.extend(args.jaic_args.iter().cloned());
-    let jaic = tools::find(tools::JAIC);
+    let Some(jaic) = tools::require(tools::JAIC) else {
+        return ExitCode::from(127);
+    };
     let stdlib = match stdlib_dir(&jaic) {
         Ok(dir) => dir,
         Err(error) => return fail(error),
@@ -359,7 +361,7 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: bool) -> ExitCode {
         .unwrap_or_default();
     let roots: Vec<discover::Root> = discover::roots(&args.path, &configured, &project_dir, cwd)
         .into_iter()
-        .map(|dir| discover::Root::read(dir, &stdlib, &mut doc_files))
+        .map(|dir| discover::Root::read(dir, &stdlib, &jaic, &mut doc_files))
         .filter(|r| !r.is_empty())
         .collect();
     if roots.is_empty() {
