@@ -28,6 +28,9 @@ Flags are declared at the top of `jaifmt/main.jai` and parsed by [`Extensions/Ar
 - `lexer.jai`: same token boundaries as `crates/jaic/src/lexer.rs`, but comments are tokens and each token records the whitespace before it.
 - `format.jai`: `plan_lines` decides line breaks (`breaks[i]`), then the emit loop writes each line with indentation from a stack of `Frame`s and zero or one space between tokens (`spacing_rule`).
 - `config.jai`: `jacket.toml` `[format]` parsing and ignore globs, for standalone use and the browser (`jacket fmt` passes resolved settings instead).
+- `project.jai`: the upward search for the governing `jacket.toml` (`find_config`), with file reading left to the front end.
+
+The three front ends (`jaifmt/main.jai`, `wasm.jai`, `playground.jai`) only read input, call `format_find_config`/`format_source` and report; they hold no formatting or config logic of their own.
 
 Behaviour in short:
 
@@ -69,12 +72,12 @@ config, ok, error := parse_config(toml_text);
 formatted, ok, error := format_source(source, config);   // free `formatted`; on failure it is ""
 ```
 
-Also `format_tokens_equivalent`, `format_is_ignored(config, path)` (set `config.root` first), `format_glob_match`, `format_count_long_lines`. `Format_Config` fields mirror the TOML keys.
+Also `format_find_config(directory, reader, stop)` (the nearest `jacket.toml` at or above `directory`, up to `stop`, read through a caller-supplied `Format_File_Reader`; every driver uses it, so the upward search is the same natively and in the browser), `format_parent_directory`, `format_tokens_equivalent`, `format_is_ignored(config, path)` (set `config.root` first), `format_glob_match`, `format_count_long_lines`. `Format_Config` fields mirror the TOML keys.
 
 ## Browser
 
 - `jaifmt/playground.jai` runs in the wasm engine against `/workspace` (`TARGET` constant names the file); exit 0 means stdout is the formatted file, 1 means stderr has one `jaifmt: ...` line. `tools/browser/build_scripting_wasm.py` stages it as `jaifmt-playground.jai` in every browser bundle.
-- `jaifmt/wasm.jai` is a WASI command: `jaic jaifmt/wasm.jai -os wasm -O2 -no_debug_info -exe jaifmt.wasm`, run with `node --no-warnings tools/wasi_run.mjs jaifmt.wasm --config $'[format]\nindent_width = 2' < in.jai`. Source on stdin, config text from `--config` or `JAIFMT_CONFIG`, same exit contract. The text is a `jacket.toml`, whose `[format]` table is used. It is about 35 times faster than the engine path but needs Memory64 (Chrome 133, Firefox 134, node 24, not Safari); pages fall back to the engine driver when `WebAssembly.validate` rejects it. Its hash is recorded as `jaifmt_wasm_sha256` in the release bundle's `build-metadata.json`. `node tools/browser/check_jaifmt_wasm.mjs wasi jaifmt.wasm target/jaifmt` compares it with native on every golden case; `check_jaifmt_wasm.mjs engine` runs the same cases through the playground's interpreter path.
+- `jaifmt/wasm.jai` is a WASI command: `jaic jaifmt/wasm.jai -os wasm -O2 -no_debug_info -exe jaifmt.wasm`, run with `node --no-warnings tools/wasi_run.mjs jaifmt.wasm --config-text $'[format]\nindent_width = 2' < in.jai`. Source on stdin, config text from `--config-text` or `JAIFMT_CONFIG_TEXT` (the native `--config` takes a path; the two names differ because the values do), same exit contract. The text is a `jacket.toml`, whose `[format]` table is used. It is about 35 times faster than the engine path but needs Memory64 (Chrome 133, Firefox 134, node 24, not Safari); pages fall back to the engine driver when `WebAssembly.validate` rejects it. Its hash is recorded as `jaifmt_wasm_sha256` in the release bundle's `build-metadata.json`. `node tools/browser/check_jaifmt_wasm.mjs wasi jaifmt.wasm target/jaifmt` compares it with native on every golden case; `check_jaifmt_wasm.mjs engine` runs the same cases through the playground's interpreter path.
 
 ## How to change it
 
@@ -82,7 +85,7 @@ Also `format_tokens_equivalent`, `format_is_ignored(config, path)` (set `config.
 - **Blank-line rule for code blocks:** `statement_wants_blank` (one `if` per option), a field in `Format_Config`, an `apply_key` arm and `FORMAT_KEYS` entry, the matching entry in `FORMAT_SETTINGS` and `Format` in `crates/jacket-config/src/schema.rs` (the sync test fails until they agree), and a `stmt-*` golden case. It may only call `add_blank_line`. File-level items: `separate_pair`, `finish_item`, `block_ends_item`, `is_item_container`.
 - **Line structure:** `plan_lines`; any break it adds or removes must be accepted by `break_change_allowed`, which must accept only breaks the parser ignores.
 - **Indentation:** `line_indent`, `track`, `starts_statement`.
-- **Lexer:** mirror `crates/jaic/src/lexer.rs`. If the parser starts depending on whitespace somewhere new (look for `newline_before` in `crates/jaic/src/parser/`), teach `check_equivalent` and keep that spacing.
+- **Lexer:** mirror `crates/jaic/src/lexer.rs` (`crates/jaic/tests/formatter_lexer.rs` fails when the punctuation table drifts; `Jai_Lexer` is the metaprogram token contract and cannot serve, see the comment in `lexer.jai`). If the parser starts depending on whitespace somewhere new (look for `newline_before` in `crates/jaic/src/parser/`), teach `check_equivalent` and keep that spacing.
 - **Golden tests:** `stdlib/Extensions/Jai_Format/tests/fixtures/<name>.in.jai` must format to `<name>.out.jai` (optional `<name>.toml`). Run `jaic stdlib/Extensions/Jai_Format/tests/golden.jai -interp`; regenerate with `-- --bless` and review the diff. `stdlib/Extensions/Jai_Format/tests/api.jai` covers the API in memory so it also runs in the browser engine. `crates/jaic-cli/tests/native.rs` covers the CLI and checks idempotence over the repository's Jai files.
 - The strongest test is semantic: format a scratch copy of `stdlib/`, `tests/` and the upstream corpus and run the sweep.
 - Layout-sensitive files: add to `ignore` or wrap in `// jaifmt: off`/`on`. Tests comparing `#location` lines must not rely on two statements sharing a line.
