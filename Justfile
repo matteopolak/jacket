@@ -7,6 +7,9 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 py := if os() == "windows" { "python" } else { "python3" }
 
+# The Python scripts import their cross-folder helpers as `from toolkit.repo import ROOT`; every recipe sees tools/ on the module path.
+export PYTHONPATH := justfile_directory() / "tools"
+
 # Parallel cargo jobs. 3 suits a 16 GiB machine; JAI_JOBS or --jobs overrides it.
 default_jobs := env("JAI_JOBS", "3")
 
@@ -95,6 +98,11 @@ fetch-upstreams *args:
 [group('web')]
 wasm *args:
     {{ py }} tools/browser/build_scripting_wasm.py --release --output target/wasm {{ args }}
+
+# Summarize a `samply record --save-only --unstable-presymbolicate` profile (docs/tools/benchmarks.md#profiling): hot functions by self and inclusive samples.
+[group('test')]
+profile-report profile *args:
+    {{ py }} tools/profile_report.py {{ profile }} {{ args }}
 
 # Open VS Code with only the freshly built extension, on FOLDER or a temporary copy of examples/.
 [group('web')]

@@ -1,10 +1,8 @@
-import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import developer_native_runtime as runtime
+from developer_checks import developer_native_runtime as runtime
 
 
 class RuntimeNamesTest(unittest.TestCase):

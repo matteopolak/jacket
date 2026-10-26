@@ -13,7 +13,7 @@
 | `browser/` | The wasm engine build, playground policy, browser release packaging and their checks (`check_jaifmt_wasm.mjs engine\|wasi`). |
 | `ci/` | CI plumbing: change detection (`ci_changes.py`), source and dependency-age checks, runner install scripts, `windows-llvm/`, pre-commit hook test. |
 | `dev/` | Developer workflow behind the Justfile (`dev.py`), Rust format checks, staged-file lists, PGO and packaging helpers, rule-coverage check. |
-| `developer_checks/` | The `check_developer_*` / `build_developer_*` checks of the Bindings_Generator developer tooling; `check_developer_tools.py` runs them all, in the order of `developer_checks.json` (one entry per check module, `hosts` for those that need a particular OS; `--list`, `--only MODULE`). A new `check_developer_*.py` needs an entry there (a test fails otherwise). The suite is also a list of independent units (each manifest check, the shared `inline:setup`, each driven case, the format/lint step and the other trailing checks; `--list-units`, `--unit NAME`), and `--part K/N` runs part K of N of them, balanced greedily by the measured seconds in `tooling_part_costs.json` (`--timings FILE` writes new ones; a test fails when the unit list and the costs differ). A unit that reads another's output (`after`) stays in its part, and one that needs shared files (`fixtures`) rebuilds them in every part that uses it, so each part works from a clean `target/`. |
+| `developer_checks/` | The `check_developer_*` / `build_developer_*` checks of the Bindings_Generator developer tooling. `check_developer_tools.py` is one unittest module over them: `ManifestChecks` runs each check module's `main()` (`CHECKS` lists them, with the `platform.system()` hosts of the ones that need a particular OS; elsewhere the test is skipped, never passed), `DrivenCases` runs each driven case interpreted and native at O0 and O2, and `Inline` holds the format/lint step, the Windows target checks and the rejections. A new `check_developer_*.py` needs a `CHECKS` entry (`test_developer_tools.py` fails otherwise). Run all of it, one test (`ManifestChecks.test_check_developer_vtables`) or a subset (`-k dwarf`) like any unittest module; a test that reads another check's output under `target/` names it in `NEEDS` and the module runs it first, once per process. `JACKET_TOOLING_PART=K/N` keeps every N-th test from the K-th, which is how CI splits the suite into legs (`check_stdlib_suites.py --tooling-part`); each part rebuilds the shared fixtures it needs. The module is not named `test_*.py` because it needs the source-built tools, so `run_tests.py` leaves it to the `tooling` stdlib suite. |
 | `differential/` | `jaic_diff.py` (backend differential testing), `jaic_reduce.py`, `jaic_sweep.py`, the random program generator `jaigen.py`. |
 | `fuzz/` | The stdlib fuzzer: driver, discovery metaprogram, per-module config and property hooks ([stdlib fuzzing](stdlib-fuzzing.md)). |
 | `generators/` | Generators of checked-in files (below). The generated file's header names its generator. |
@@ -34,7 +34,7 @@ Top level: `repo_output.py|mjs` (where output goes, `host_platform()`), `run_tes
 
 ## Shared helpers (`toolkit/`)
 
-`toolkit/` is the one place for helpers that were copied between scripts. Import them folder-qualified (`from toolkit.hashing import sha256_file`), after the `sys.path` lines of "How to add a tool".
+`toolkit/` is the one place for helpers that were copied between scripts. Import them folder-qualified (`from toolkit.hashing import sha256_file`); `tools/` is on the module path ([Module path](#module-path)).
 
 | Module | What it gives |
 |---|---|
@@ -45,9 +45,9 @@ Top level: `repo_output.py|mjs` (where output goes, `host_platform()`), `run_tes
 | `toolkit.process` | `run(command, check=True, capture=False, echo=True, **subprocess_kwargs)`: a checked `subprocess.run` that `str()`s the items and echoes `+ command`. `run_expect(command, label=..., expected=..., code=..., stderr=..., env=..., timeout=...)`: run, then raise `RuntimeError` unless stdout, status and stderr match. |
 | `toolkit.cli` | `add_jaic_argument(parser, required=False, profile="debug", type=Path)`: the shared `--jaic` option, defaulting to the target directory's build; `default_jaic()`. |
 
-`developer_checks/dev_common.py` is that folder's single entry point: importing it puts `tools/` on `sys.path`, so the checks there carry no path lines of their own. It re-exports `ROOT`, `ENV` (the compiler environment), `JAIC`, `sha256_file` and `run_checked` (`run_expect` with the checks' defaults). The `run` function each check still defines only fixes its failure label and defaults.
+`developer_checks/dev_common.py` is that folder's shared entry point (its modules import each other as `developer_checks.<module>`). It re-exports `ROOT`, `ENV` (the compiler environment), `JAIC`, `sha256_file` and `run_checked` (`run_expect` with the checks' defaults). The `run` function each check still defines only fixes its failure label and defaults.
 
-Script file names are `snake_case` (they are imported as modules). `check_tool_imports.py` also fails a script that reads `CARGO_TARGET_DIR` or builds `ROOT / "target"` itself; the few files that must (listed with reasons in `BUILD_PATH_ALLOWED`) are the exceptions. Add a helper to `toolkit/` when a third script needs it, with a test in `toolkit/test_toolkit.py`. A helper that is specific to one folder (`bench/common.py`, `native_bindings/verify.py`) stays in that folder.
+Script file names are `snake_case` (they are imported as modules). `tools/ci/check_source_style.py` also fails a script that reads `CARGO_TARGET_DIR` or builds `ROOT / "target"` itself; the few files that must (listed with reasons in `BUILD_PATH_ALLOWED`) are the exceptions. Add a helper to `toolkit/` when a third script needs it, with a test in `toolkit/test_toolkit.py`. A helper that is specific to one folder (`bench/common.py`, `native_bindings/verify.py`) stays in that folder.
 
 ## Generated files
 
@@ -57,28 +57,30 @@ Every generator of a checked-in file takes `--check` (exit 1 if the file differs
 
 ## How tests are discovered
 
-`tools/` has no `__init__.py`, so `unittest discover -s tools` skips subfolders. `python3 tools/run_tests.py [-p PATTERN] [-v]` runs one `discover` per folder at any depth that holds a matching file (including `native_bindings/`, `numerics/` and `bench/`) with `tools/` on `PYTHONPATH` (and unittest putting the folder under test on `sys.path`, so a test imports its sibling modules by bare name). CI, `just test` and the workflows that run a single test file all go through it. The SDL tests in `bindings/` need hash-pinned header inputs; CI prepares them with `bindings/prepare_sdl_python_tests.py` (which sets `SDL_TEST_TMPDIR`), and `run_tests.py` does it itself when the variable is unset (a download, cached under `target/sdl-python-cache`). `generators/` tests need a built `jaifmt_path()`; `run_tests.py` builds it (as `dev.py fmt` does, `ensure_jaifmt`) when it is missing and skips that folder with a message if it cannot. An import that only exists so tests can patch through the module (`urllib.request` in the native builders) carries `# noqa: F401`; `ruff check tools .github` is clean under ruff's default rules (`ruff.toml`; CI's rule coverage job runs it). Scripts that bootstrap `sys.path` before importing sibling packages get a per-file `E402` ignore there instead of per-line `noqa`. A script that only runs a suite by hand must not be named `test_*.py` (`bindings/run_sdl3.py`, `bindings/run_webgpu_native.py`), or discovery imports it. The Node tests (`tools/browser/test_*.mjs`) run with `node --test tools/browser/test_*.mjs` in the wasm CI job and in `browser-release.yml`.
+`tools/` has no `__init__.py`, so `unittest discover -s tools` skips subfolders. `python3 tools/run_tests.py [FOLDER ...] [-p PATTERN]... [-v] [-j N] [--timeout S]` is the one entry point: it runs one `discover` per folder (at any depth, `native_bindings/`, `numerics/` and `bench/` included) and pattern that holds a matching file, each in its own process with `tools/` on `PYTHONPATH` (and unittest putting the folder under test on `sys.path`, so a test imports its sibling modules by bare name). CI, `just test` and the workflows that run a few test files all go through it; a workflow passes `-p` once per file instead of calling it repeatedly.
+
+- **Parallel and bounded.** Folders run `-j` at a time (default: the CPU count, at most 4) and a folder's process group is killed after `--timeout` seconds (default 900; `FOLDER_TIMEOUTS` in the script gives the slow folders more). A folder's output is printed whole when it finishes, always for a failure and otherwise with `-v`; a passing folder prints one line. Tests must not share scratch paths across folders (use `tempfile` or `repo_output.output_dir()` with a name of their own), since folders run at the same time.
+- **Fixtures.** Inputs a folder's tests need are prepared by an entry of `FIXTURES` (folder name, the file patterns that need it, a `prepare()` that returns environment variables or raises `Skip`). It runs once per run, only when a selected file uses it, and a `Skip` skips the folder with its message instead of failing the run. `bindings/` has the SDL one: the tests need hash-pinned header inputs, CI prepares them with `bindings/prepare_sdl_python_tests.py` (which sets `SDL_TEST_TMPDIR`), and the fixture does it itself when the variable is unset (a download, cached under `target/sdl-python-cache`). `generators/` needs a built `jaifmt_path()`; its fixture builds it (as `dev.py fmt` does, `ensure_jaifmt`) when it is missing.
+
+An import that only exists so tests can patch through the module (`urllib.request` in the native builders) carries `# noqa: F401`; `ruff check tools .github` is clean under ruff's default rules (`ruff.toml`; CI's rule coverage job runs it). A script that only runs a suite by hand must not be named `test_*.py` (`bindings/run_sdl3.py`, `bindings/run_webgpu_native.py`), or discovery imports it. The Node tests (`tools/browser/test_*.mjs`) run with `node --test tools/browser/test_*.mjs` in the wasm CI job and in `browser-release.yml`.
 
 ## How to add a tool
 
 1. Put it in the folder of its subsystem; name tests `test_<thing>.py` next to what they test.
-2. Imports across folders are qualified by folder: `from toolkit.download import fetch`, `from stdlib import stdlib_runtime`. The helpers at the top of `tools/` stay bare (`import repo_output`). A script that imports either way starts with the same three lines, before any other project import, so `tools/` is on `sys.path` when it runs directly (`python3 tools/<folder>/x.py` only puts `tools/<folder>/` there; the test runner and CI add nothing):
-
-   ```python
-   import sys as _sys
-   from pathlib import Path as _Path
-
-   # tools/, for folder-qualified imports
-   _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-   ```
-
-   Use `parents[2]` in a sub-sub-folder (`tools/portable/portable_data/`). Imports between modules of the same folder may stay bare, except for a module that other folders import (`stdlib/stdlib_runtime.py`, `native/build_native_libs.py`, ...): it and everything that touches it import its siblings qualified too, so there is only one copy of it in `sys.modules`. That includes `unittest.mock.patch("stdlib.stdlib_runtime.run_command")` target strings. `native_bindings/` keeps generic module names (`config`, `spec`), so it is never put on `sys.path` as a folder; import it as `native_bindings.config`.
+2. Imports across folders are qualified by folder: `from toolkit.download import fetch`, `from stdlib import stdlib_runtime`. The helpers at the top of `tools/` stay bare (`import repo_output`). A script carries no `sys.path` code of its own: `tools/` is on `PYTHONPATH` ([Module path](#module-path)), and `PYTHONPATH=tools python3 tools/<folder>/x.py` adds `tools/<folder>/` itself. Imports between modules of the same folder may stay bare, except for a module that other folders import (`stdlib/stdlib_runtime.py`, `native/build_native_libs.py`, `bench/sandbox.py`, ...): it and everything that touches it import its siblings qualified too (`from bench import common`), so there is only one copy of it in `sys.modules`. That includes `unittest.mock.patch("stdlib.stdlib_runtime.run_command")` target strings. `native_bindings/` keeps generic module names (`config`, `spec`), so it is never put on `sys.path` as a folder; import it as `native_bindings.config`.
 3. A script at `tools/<folder>/x.py` finds the repo root with `Path(__file__).resolve().parents[2]`.
 4. Reference it by its full path (`tools/<folder>/x.py`) in workflows, the Justfile, docs and `tools/ci/ci_changes.py` path filters.
 
-## Import check
+## Module path
 
-`python3 tools/ci/check_tool_imports.py` (the `rule coverage` job in `ci.yml`) loads every `tools/**/*.py` in a fresh interpreter twice, the way CI runs a script (only its own folder on `sys.path`) and the way `run_tests.py` imports it, and fails on any project module that does not resolve. It runs the module body only up to its last top-level import, checks imports nested in functions statically, and skips optional third-party modules. Run it after moving or renaming anything under `tools/`.
+Scripts import each other folder-qualified (`from toolkit.repo import ROOT`), which needs `tools/` on the module search path. Every entry point sets `PYTHONPATH` to the absolute path of `tools/` once instead of each script patching `sys.path`:
+
+- the `justfile` exports it (so `just <recipe>` and everything a recipe spawns have it),
+- each workflow in `.github/workflows/` sets it in its top-level `env:` to `${{ github.workspace }}/tools`,
+- `.githooks/pre-commit` and `.githooks/pre-push` set it for the script they exec,
+- `run_tests.py` sets it for the test processes it starts.
+
+A script run by hand needs it too: `PYTHONPATH=tools python3 tools/<folder>/x.py` from the repository root, or `just` where a recipe exists. Without it the first folder-qualified import fails with `No module named 'toolkit'`.
 
 ## Configuration and dependencies
 

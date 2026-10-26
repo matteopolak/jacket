@@ -1,19 +1,13 @@
 """Preparation/order checks; native functionality is a separate required gate."""
 
-import sys as _sys
-from pathlib import Path as _Path
-
-# tools/, for folder-qualified imports
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
 
-import build_generator_platform as provider
-import check_developer_cpp_custom as workflow
+from developer_checks import build_generator_platform as provider
+from developer_checks import check_developer_cpp_custom as workflow
 from ci.ci_test_scratch import assigned_scratch
 
 

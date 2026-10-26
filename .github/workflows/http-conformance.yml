@@ -24,6 +24,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
+  PYTHONPATH: ${{ github.workspace }}/tools
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -45,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the pinned toolchain
-        run: bash tools/ci/install_rust_toolchain.sh
+        run: python3 tools/ci/install_pinned.py rust
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.14'
@@ -73,13 +76,8 @@ jobs:
         run: python3 -u tools/stdlib/http_conformance.py --jaic target/debug/jaic --modes interp,native,wasm-interp,wasm-native
       - name: Io and Http tests under load (default, -O2, ASan on Linux)
         run: |
-          python3 tools/run_tests.py -p test_io_stress_diagnostics.py -v
-          python3 tools/run_tests.py -p test_ci_test_scratch.py -v
-          python3 tools/run_tests.py -p test_http_observer_artifacts.py -v
-          python3 tools/run_tests.py -p test_io_stress_observation.py -v
-          python3 tools/run_tests.py -p test_io_burst_diagnostics.py -v
-          python3 tools/run_tests.py -p test_io_failure_observer.py -v
-          python3 tools/run_tests.py -p test_io_failure_wiring.py -v
+          python3 tools/run_tests.py -v -p test_io_stress_diagnostics.py -p test_ci_test_scratch.py -p test_http_observer_artifacts.py \
+            -p test_io_stress_observation.py -p test_io_burst_diagnostics.py -p test_io_failure_observer.py -p test_io_failure_wiring.py
           observe=()
           if [ "$RUNNER_OS" = Linux ]; then
             observe=(--copies 12 --observe-failures-report "$RUNNER_TEMP/io-observed-copy")

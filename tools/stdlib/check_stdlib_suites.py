@@ -6,12 +6,6 @@ continue after failures and the aggregate exit stays nonzero. Native dependencie
 and fonts must be real source-built or host assets.
 """
 
-import sys as _sys
-from pathlib import Path as _Path
-
-# tools/, for folder-qualified imports
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
-
 import argparse
 import concurrent.futures
 import os
@@ -71,7 +65,7 @@ def main():
     parser.add_argument(
         "--tooling-part",
         metavar="K/N",
-        help="run only part K of N of the tooling suite's units (passed to check_developer_tools.py --part)",
+        help="run only part K of N of the tooling suite's tests (JACKET_TOOLING_PART for check_developer_tools.py)",
     )
     parser.add_argument(
         "--verbose",
@@ -210,8 +204,6 @@ def main():
         ],
         "tooling": ["tools/developer_checks/check_developer_tools.py"],
     }
-    if args.tooling_part:
-        commands["tooling"] += ["--part", args.tooling_part]
     if args.private_x11_display:
         commands["numerics-native"].append("--private-x11-display")
     failures = []
@@ -221,7 +213,9 @@ def main():
         result = subprocess.run(
             [sys.executable, *map(str, commands[suite])],
             cwd=ROOT,
-            env=env,
+            env=dict(env, JACKET_TOOLING_PART=args.tooling_part)
+            if suite == "tooling" and args.tooling_part
+            else env,
             **(
                 dict(stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 if capture
