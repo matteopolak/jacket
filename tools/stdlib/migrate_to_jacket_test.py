@@ -6,9 +6,9 @@
 Each case stays where it is and becomes a golden test (a program with `.stdout`/`.stderr`/`.exit` files
 beside it) or, for a check-fail row, a compile-fail test (`// test: compile_fail` and a `.stderr` that
 `jacket test --accept --exact NAME` fills in), with the row's gating as `// test:` notes on the file's
-first line (a row's `input` becomes `args(...)`; see the docs for the environment and fixture inputs). The module is added to `[test] paths` in
-jacket.toml and its manifest is deleted. The migration section of docs/tools/jacket-test.md
-says what every row key becomes.
+first line (a row's `input` becomes `args(...)`; see the docs for the environment and fixture
+inputs). The module is added to `[test] paths` in jacket.toml and its manifest is deleted. The
+migration section of docs/tools/jacket-test.md says what every row key becomes.
 
 Cases it cannot express are listed and the module is left untouched: run it again after
 converting those by hand (or leaving the module on the old runner).
@@ -21,7 +21,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from stdlib.stdlib_test_catalog import ROW_KEYS
 from toolkit.repo import ROOT
 
 # Keys with a direct equivalent, or that carry no behaviour of their own.
@@ -49,6 +48,15 @@ HANDLED = {
     "clipboard_guard",
     "source_check_only",
     "warning_contains",
+}
+# Every key a manifest row may carry (the old runner's vocabulary), handled or reported below.
+ROW_KEYS = HANDLED | {
+    "disabled",
+    "fixture_libraries",
+    "interpreter_only",
+    "mode_contracts",
+    "numerics_target_source",
+    "unsupported_platforms",
 }
 WASM_MODES = {"wasm-interp", "wasm-native"}
 SCRATCH_INPUTS = {"scratch-file": "$TEMP/data", "scratch-directory": "$TEMP"}
@@ -227,7 +235,8 @@ def migrate(directory, dry):
     if dry:
         return True
     manifest = directory / "tests" / "manifest.json"
-    subprocess.run(["git", "rm", "-q", "-f", str(manifest)], check=True, cwd=ROOT)
+    if manifest.is_file():
+        subprocess.run(["git", "rm", "-q", "-f", str(manifest)], check=True, cwd=ROOT)
     config = ROOT / "jacket.toml"
     relative = directory.resolve().relative_to(ROOT).as_posix()
     text = config.read_text()

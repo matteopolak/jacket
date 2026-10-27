@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the compiler regressions through one catalogue.
+"""Run the compiler regressions (and any stdlib test folder not under `jacket test`) through one catalogue.
 
 The stdlib modules' tests run under `jacket test` (docs/tools/jacket-test.md).
 
@@ -28,7 +28,7 @@ from stdlib.stdlib_test_catalog import (
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from repo_output import host_platform
 from pathlib import Path
-from toolkit.cli import add_jaic_argument, utf8_output
+from toolkit.cli import add_jaic_argument
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
@@ -83,15 +83,13 @@ def contract_result(case, code, output, error="", native=False):
     else:
         error_ok = error == case.get("stderr", "")
     if "stdout" in case:
-        return (
-            code == case.get("exit_code", 0) and output == case["stdout"] and error_ok
-        )
+        return code == case.get("exit_code", 0) and output == case["stdout"] and error_ok
     return code == 0
 
 
 def use_native_libs(plat):
     """Point jaic at the third-party C libraries some tests link (stb_vorbis, rpmalloc, FreeType
-    on Windows...), building any that are missing for `plat`. tools/differential/jaic_sweep.py uses it too."""
+    on Windows...), building any that are missing for `plat`, as tools/differential/jaic_sweep.py does."""
     if os.environ.get("JAIC_NATIVE_LIBS") or sys.platform not in (
         "darwin",
         "linux",
@@ -197,44 +195,12 @@ def deploy_windows_dlls(directories, destination):
             shutil.copy2(source, target)
 
 
-def check_dce_flags(metadata):
-    """`-no_dce` for the source check, unless the case depends on dead-code elimination."""
-    if metadata and metadata.get("uses_dead_code_elimination") is True:
-        return []
-    return ["-no_dce"]
-
-
 def target_flags(platform_name):
     """`jaic` flags that select the `os-cpu` target of a cross-target check."""
     target_os, _, cpu = platform_name.removesuffix("-mingw").partition("-")
     if target_os == "wasm":
         return ["-target", "wasm64-unknown-wasi"]
     return ["-os", target_os, "-cpu", cpu]
-
-
-def lacks_main(code: int | None, out: str) -> bool:
-    """Whether jaic stopped because the file has no `main`: a test that did all its work at compile time."""
-    return (
-        code is not None
-        and code != 0
-        and ("no exported 'main'" in out or "has no `main` procedure" in out)
-    )
-
-
-def check_compile_time_only(args, path: Path, target: list[str], env, out: str):
-    """Check a file with no `main` with `-check`, which runs its compile-time code; it passes as compile-time only."""
-    checked, checked_out, checked_error = run_command(
-        [args.jaic, str(path), *target, "-check"], path.parent, args.timeout, env
-    )
-    if checked == 0:
-        return None, "no main: separately checked compile-time only"
-    return (
-        False,
-        "missing-main run also fails strict source checking:\n"
-        + out
-        + checked_out
-        + checked_error,
-    )
 
 
 def run_mode(args, test, path, mode, scratch, metadata=None):
@@ -256,13 +222,7 @@ def run_mode(args, test, path, mode, scratch, metadata=None):
     env["JAIC_STDLIB_TEST_MODE"] = mode
     if mode == "check":
         code, stdout, stderr = run_command(
-            [
-                args.jaic,
-                str(path),
-                "-check",
-                *check_dce_flags(metadata),
-                *target_flags(args.platform),
-            ],
+            [args.jaic, str(path), "-check", "-no_dce", *target_flags(args.platform)],
             path.parent,
             args.timeout,
             env,
@@ -314,8 +274,27 @@ def run_mode(args, test, path, mode, scratch, metadata=None):
             env,
         )
         out = stdout + stderr
-        if lacks_main(code, out):
-            return check_compile_time_only(args, path, target, env, out)
+        # A program without `main` did all its work at compile time.
+        if (
+            code is not None
+            and code != 0
+            and ("no exported 'main'" in out or "has no `main` procedure" in out)
+        ):
+            checked, checked_out, checked_error = run_command(
+                [args.jaic, str(path), *target, "-check"],
+                path.parent,
+                args.timeout,
+                env,
+            )
+            if checked == 0:
+                return None, "no main: separately checked compile-time only"
+            return (
+                False,
+                "missing-main build also fails strict source checking:\n"
+                + out
+                + checked_out
+                + checked_error,
+            )
         if code != 0:
             return (
                 False,
@@ -356,7 +335,7 @@ def run_mode(args, test, path, mode, scratch, metadata=None):
             except (OSError, ValueError) as error:
                 return False, "Windows native DLL deployment failed: " + str(error)
         command = (
-            ["node", "--no-warnings", str(ROOT / "tools/wasi_run.ts"), str(built[0])]
+            ["node", "--no-warnings", str(ROOT / "tools/wasi_run.mjs"), str(built[0])]
             if wasm
             else [str(built[0])]
         )
@@ -388,7 +367,9 @@ def modes_given_cross(args):
 
 
 def main():
-    utf8_output()
+    # Test output may hold any Unicode text; the Windows console codec cannot print it.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_jaic_argument(ap, type=str)
     ap.add_argument(
