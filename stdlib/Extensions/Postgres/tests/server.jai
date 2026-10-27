@@ -648,7 +648,7 @@ test_errors :: () {
                 error = Pg.execute_script(doomed, sql);
             }
 
-            assert(error.kind == .SERVER && error.code == .ADMIN_SHUTDOWN && error.severity == "FATAL", "%", Pg.error_text(error));
+            assert(error.kind == .SERVER && error.code == .ADMIN_SHUTDOWN && Pg.error_fields(error).severity == "FATAL", "%", Pg.error_text(error));
             assert(doomed.broken);
             Pg.free_error(*error);
             if it_index == 0 Pg.close(doomed);
@@ -663,17 +663,19 @@ test_errors :: () {
     result, error := Pg.query_dynamic(db, "insert into people values ($1, $2), ($1, $2)", 1, "a");
 
     assert(error.kind == .SERVER && error.code == .UNIQUE_VIOLATION);
-    assert(error.table == "people" && error.constraint == "people_pkey" && error.severity == "ERROR");
+    fields := Pg.error_fields(error);
+
+    assert(fields.table == "people" && fields.constraint == "people_pkey" && fields.severity == "ERROR");
     assert(Pg.sqlstate_class(error.code) == .INTEGRITY_CONSTRAINT_VIOLATION);
     Pg.free_error(*error);
     assert(db.status == .IDLE && !db.broken);
 
     result, error = Pg.query_dynamic(db, "selec 1");
-    assert(error.code == .SYNTAX_ERROR && error.position == 1);
+    assert(error.code == .SYNTAX_ERROR && Pg.error_fields(error).position == 1);
     Pg.free_error(*error);
 
     result, error = Pg.query_dynamic(db, "insert into people values (1, null)");
-    assert(error.code == .NOT_NULL_VIOLATION && error.column == "name");
+    assert(error.code == .NOT_NULL_VIOLATION && Pg.error_fields(error).column == "name");
     Pg.free_error(*error);
 
     // The connection is still usable after errors.
@@ -698,7 +700,7 @@ test_errors :: () {
 
     db.on_notice = (c: *Pg.Connection, notice: *Pg.Pg_Error) {
         (cast(*int) c.user_data).* += 1;
-        assert(notice.message == "hello from plpgsql" && notice.severity == "NOTICE");
+        assert(notice.message == "hello from plpgsql" && Pg.error_fields(notice.*).severity == "NOTICE");
     };
 
     db.user_data = *notices;
@@ -1090,7 +1092,7 @@ test_pool :: () {
     assert(scalar(killer, tprint("select pg_terminate_backend(%)", dead_pid), bool));
     Pg.release(pool, killer);
     pool.settings.health_check_after = 0;
-    Io.sleep(50);
+    wait_for_exit(dead_pid);
     // Both idle now; the newest (killer) comes first, then the dead one is checked and dropped.
     first := acquire_ok(pool);
     second := acquire_ok(pool);
@@ -1141,6 +1143,26 @@ pool_waiter :: () {
     c, error := Pg.acquire(waiting_pool);
     assert_ok(error, "acquire while waiting");
     waiter_got = c;
+}
+
+// Waits until the server has finished a terminated backend. A backend on its way out does not
+// answer, and keeps its socket open while it removes its temporary tables (slow on a busy server),
+// so a health check of its connection would run into the borrower's deadline.
+wait_for_exit :: (pid: s32) {
+    watcher := connect_ok(config_for("postgres"));
+
+    defer Pg.close(watcher);
+
+    for 1..500 {
+        if scalar(watcher, tprint("select count(*) from pg_stat_activity where pid = %", pid), s64) == 0 {
+            Io.sleep(20); // the socket closes just after the backend leaves the list
+            return;
+        }
+
+        Io.sleep(10);
+    }
+
+    assert(false, "backend % did not exit", pid);
 }
 
 acquire_ok :: (pool: *Pg.Pool) -> *Pg.Connection {

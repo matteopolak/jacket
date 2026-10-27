@@ -241,11 +241,13 @@ that of `PQTRACE_SUPPRESS_TIMESTAMPS | PQTRACE_REGRESS_MODE`: OIDs and process i
 to stop. Tracing costs nothing when off (one pointer test per message).
 
 **Errors.** `Pg_Error.kind` says where the failure came from: `CONFIG`, `IO`, `TIMED_OUT`,
-`CANCELED`, `CLOSED`, `TLS`, `AUTH`, `PROTOCOL`, `SERVER`, `DECODE`, `USAGE` or `NOT_FOUND` (a typed `query_one` with no row). Server errors carry
-every `ErrorResponse` field (`code`, `detail`, `hint`, `position`, `table`, `column`,
-`constraint`, ...). `code` is a `Sqlstate`: an enum over the five characters, so
+`CANCELED`, `CLOSED`, `TLS`, `AUTH`, `PROTOCOL`, `SERVER`, `DECODE`, `USAGE` or `NOT_FOUND` (a typed `query_one` with no row). `Pg_Error` is 40 bytes (kind, `io`, `code`,
+`message` and one pointer), because the hot calls return it by value. The other `ErrorResponse`
+fields (`severity`, `detail`, `hint`, `position`, `table`, `column`, `constraint`, ...) are in the
+`Error_Fields` that `Pg.error_fields(error)` returns, never null: `Pg.error_fields(error).constraint`
+(empty for an error that did not come from the server). `code` is a `Sqlstate`: an enum over the five characters, so
 `error.code == .UNIQUE_VIOLATION` works, and `sqlstate_class` keeps only the class. An error owns
-its text: call `free_error` when done. A failure that leaves the stream out of step (I/O, a
+its text (the fields and the message share one allocation): call `free_error` when done. A failure that leaves the stream out of step (I/O, a
 protocol error, a FATAL) sets `connection.broken`, and later calls fail with `CLOSED`. When the
 server sends a FATAL error and then closes (a crash, `pg_terminate_backend`), the call returns that
 error rather than the close.
@@ -298,7 +300,7 @@ error := Pg.transaction(pool, user_id, (tx: *Pg.Connection, id: s64) -> Pg.Pg_Er
 }, .SERIALIZABLE, retries = 3);
 ```
 
-**Notices** (`RAISE NOTICE`, warnings) go to `connection.on_notice`, by default `log`.
+**Notices** (`RAISE NOTICE`, warnings) go to `connection.on_notice`, by default `log` with the warning and error flags, which the default logger writes to standard error.
 `connection.user_data` is there for the handler's state. Set `Config.on_notice` and
 `Config.user_data` instead to also catch notices sent while logging in.
 
@@ -528,23 +530,23 @@ Jacket's Postgres client next to [`rluba--jai-postgres`](https://github.com/rlub
 
 Each iteration of the libpq benchmarks allocates from a bump pool that is emptied after the call. Both clients use one connection made before the timer starts.
 
-Apple M5 (10 cores: 4 Super and 6 Efficiency), 16 GB, macOS 27.0 arm64. The machine was a working desktop, not an idle one: the load average when the run began was 6.31, so absolute times carry a few percent of noise (the intervals show the part that was measured within one run) and the ratios are the result to read.
+Apple M5 (10 cores: 4 Super and 6 Efficiency), 16 GB, macOS 27.0 arm64. The machine was a working desktop, not an idle one: the load average when the run began was 5.53, so absolute times carry a few percent of noise (the intervals show the part that was measured within one run) and the ratios are the result to read.
 
 Time per iteration with the 95% interval, and the ratio to Jacket (above 1: slower than Jacket). `bulk_insert` and `wide_fetch` are per 1,000 rows.
 
 | Workload | jacket | libpq |
 | --- | --- | --- |
-| point_select | 31.4 us (30.7 us to 32.2 us) | 30.3 us (30.2 us to 30.5 us) 0.97x |
-| point_select_prepared | 21.8 us (21.6 us to 22.1 us) | n/a |
-| point_select_tls | 33.6 us (33.3 us to 34 us) | 34.1 us (33.8 us to 34.3 us) 1.01x |
-| bulk_insert | 25.7 ms (25.3 ms to 26.3 ms) | 25.5 ms (25.3 ms to 25.7 ms) 0.99x |
-| bulk_insert_pipeline | 6.45 ms (6.4 ms to 6.5 ms) | n/a |
-| bulk_insert_copy | 2.24 ms (1.75 ms to 3.01 ms) | n/a |
-| wide_fetch | 1.14 ms (1.13 ms to 1.15 ms) | 1.3 ms (1.29 ms to 1.31 ms) 1.14x |
+| point_select | 43.6 us (42.3 us to 44.5 us) | 43.7 us (43.5 us to 44 us) 1.00x |
+| point_select_prepared | 34 us (33.8 us to 34.3 us) | n/a |
+| point_select_tls | 50.5 us (50.1 us to 50.9 us) | 49.9 us (49.5 us to 50.3 us) 0.99x |
+| bulk_insert | 36.2 ms (35.9 ms to 36.6 ms) | 35.8 ms (35.4 ms to 36.2 ms) 0.99x |
+| bulk_insert_pipeline | 6.93 ms (6.85 ms to 7.02 ms) | n/a |
+| bulk_insert_copy | 3.09 ms (2.29 ms to 4.08 ms) | n/a |
+| wide_fetch | 1.03 ms (1.01 ms to 1.06 ms) | 1.33 ms (1.32 ms to 1.34 ms) 1.29x |
 
 Reading the table:
 
-- **Single statements are level.** A point select costs 31 us on both because the time is the round trip to the server; the wire protocol written in Jai neither helps nor hurts, and TLS adds the same 3 us to both. The prepared path saves another 10 us of parse and plan work on the server, which the wrapper can not do (note 4).
-- **`wide_fetch` is 1.14x faster than libpq** (1.14 ms against 1.30 ms for 24,000 values). About 0.7 ms of it is the server producing the rows, the same for both; the rest is reading the rows into the result and decoding the cells. Each DataRow is copied into the result in one piece, `get` of a number, bool or string sets up neither an allocator nor JSON options, and a `numeric` is written as text straight into one buffer.
-- **Where the protocol allows it, Jacket is much faster than any single-statement loop.** The pipeline sends the 1,000 inserts without waiting for each answer (4x quicker than the loop) and binary `COPY` loads the same rows in 2 ms (11x). jai-postgres can do neither.
+- **Single statements are level.** A point select costs 44 us on both because the time is the round trip to the server; the wire protocol written in Jai neither helps nor hurts, and TLS adds the same 6 us to both. The prepared path saves another 10 us of parse and plan work on the server, which the wrapper can not do (note 4).
+- **`wide_fetch` is 1.29x faster than libpq** (1.03 ms against 1.33 ms for 24,000 values). About 0.7 ms of it is the server producing the rows, the same for both; the rest is reading the rows into the result and decoding the cells. Each DataRow is copied into the result in one piece, `get` of a number, bool or string sets up neither an allocator nor JSON options, and a `numeric` is written as text straight into one buffer. `Pg_Error`, which every `get` returns, is 40 bytes, so a call that succeeds clears 40 bytes, not a few hundred.
+- **Where the protocol allows it, Jacket is much faster than any single-statement loop.** The pipeline sends the 1,000 inserts without waiting for each answer (5x quicker than the loop) and binary `COPY` loads the same rows in 3 ms (12x). jai-postgres can do neither.
 - The libpq columns connect with `PQconnectdb` because the wrapper's own connect did not finish inside the sandbox (note 1).
