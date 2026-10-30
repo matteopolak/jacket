@@ -36,8 +36,6 @@ pub mod lexer;
 pub mod lexicon;
 mod macros;
 pub mod memory_limit;
-#[doc(hidden)]
-pub mod msvc;
 pub mod parse_ahead;
 pub mod parser;
 pub mod paths;
@@ -55,6 +53,7 @@ pub mod source;
 pub mod stack_trace;
 pub mod suggest;
 pub mod target;
+pub mod toolchain;
 pub use paths::{canonicalize, default_stdlib_dir, stdlib_dir, strip_verbatim};
 pub mod types;
 pub mod wide_float;
