@@ -132,6 +132,8 @@ pub(crate) struct Parser<'a> {
     /// True while parsing the statement of a `#code` literal: a closing `)`, `]` or `,` of the
     /// enclosing expression ends it like a `;` would.
     in_code_stmt: bool,
+    /// Whether the condition of the `#assert` just parsed contained a braced body.
+    assert_cond_has_body: bool,
     /// True while parsing the braces of a `#code` block written inside an argument list, up to a
     code_in_args: bool,
     /// True directly in a struct or union body: a member may be named `null`, `true` or `false`
@@ -169,6 +171,7 @@ impl<'a> Parser<'a> {
             pending_notes: Vec::new(),
             hoisted: Vec::new(),
             in_code_stmt: false,
+            assert_cond_has_body: false,
             code_in_args: false,
             in_aggregate_body: false,
             depth: 0,
@@ -350,26 +353,7 @@ impl<'a> Parser<'a> {
     /// variable, constant or parameter of that name could never be used.
     fn reject_literal_name(&self, name: Ident) -> PResult<Ident> {
         let word = name.name.as_str();
-        if matches!(
-            word,
-            "int"
-                | "float"
-                | "bool"
-                | "string"
-                | "void"
-                | "Any"
-                | "Code"
-                | "s8"
-                | "s16"
-                | "s32"
-                | "s64"
-                | "u8"
-                | "u16"
-                | "u32"
-                | "u64"
-                | "float32"
-                | "float64"
-        ) {
+        if is_builtin_type_name(word) {
             return Err(Diagnostic::error(
                 name.span,
                 format!("`{word}` is the name of a builtin type and cannot be declared"),
@@ -513,4 +497,28 @@ fn describe(tok: &Tok) -> String {
         Tok::Punct(p) => format!("`{}`", p.text()),
         Tok::Eof => "end of file".into(),
     }
+}
+
+/// Whether `word` names a builtin type, which no declaration may take as its name.
+pub(super) fn is_builtin_type_name(word: &str) -> bool {
+    matches!(
+        word,
+        "int"
+            | "float"
+            | "bool"
+            | "string"
+            | "void"
+            | "Any"
+            | "Code"
+            | "s8"
+            | "s16"
+            | "s32"
+            | "s64"
+            | "u8"
+            | "u16"
+            | "u32"
+            | "u64"
+            | "float32"
+            | "float64"
+    )
 }
