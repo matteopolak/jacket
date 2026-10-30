@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -20,6 +22,10 @@ MICRO_PROGRAMS = ROOT / 'benchmarks'
 RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 # Entry files that make an upstream library do real work; each is copied into its project.
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
+
+
+# Programs worth looking for inside a `sh -c` setup script.
+SCRIPT_TOOLS = ('clang', 'gcc', 'cc', 'ar', 'make', 'cmake')
 
 
 class Category(str, Enum):
@@ -45,6 +51,44 @@ class Source(Protocol):
         """What to count lines in: the part of `directory` that is the workload's own code."""
 
 
+def is_link(path: Path) -> bool:
+    """A symlink, or a Windows directory junction."""
+    return path.is_symlink() or (hasattr(os.path, 'isjunction') and os.path.isjunction(path))
+
+
+def link_target(path: Path) -> Path:
+    """The folder or file a link points to. A link recorded with an absolute path from another machine or
+    mapping (a corpus checkout made on the host, read in a VM) dangles; its tail after `corpus/upstream` is
+    looked up in this checkout's corpus instead."""
+    target = Path(os.path.realpath(path))
+    if target.exists():
+        return target
+    raw = os.readlink(path)
+    parts = [part for part in re.split(r'[\\/]+', raw.removeprefix('\\\\?\\')) if part]
+    for index in range(len(parts) - 1):
+        if parts[index] == 'corpus' and parts[index + 1] == 'upstream':
+            local = CORPUS.joinpath(*parts[index + 2:])
+            if local.exists():
+                return local
+    raise FileNotFoundError(f'{path} links to {raw}, which does not exist here; '
+                            'run python3 tools/fetch_upstreams.py to recreate the links')
+
+
+def copy_tree(source: Path, destination: Path, active: tuple[Path, ...] = ()) -> None:
+    """Copy `source` to `destination`, except `.build` and `.git`; links are copied as what they point to."""
+    destination.mkdir(parents=True, exist_ok=True)
+    real = Path(os.path.realpath(source))
+    for entry in sorted(source.iterdir()):
+        if entry.name in ('.build', '.git'):
+            continue
+        origin = link_target(entry) if is_link(entry) else entry
+        if origin.is_dir():
+            if Path(os.path.realpath(origin)) not in (*active, real):
+                copy_tree(origin, destination / entry.name, (*active, real))
+        else:
+            shutil.copy2(origin, destination / entry.name)
+
+
 def copy_in(directory: Path, scratch: Path, root: Path | None = None) -> Path:
     """A copy under `scratch` of `root` (default `directory`), made once, and where `directory` landed in
     it: the sandboxed compilers may write only there (a compiler writes `.build/` next to what it
@@ -53,7 +97,7 @@ def copy_in(directory: Path, scratch: Path, root: Path | None = None) -> Path:
     root = root or directory
     copy = scratch / 'sources' / root.name
     if not copy.exists():
-        shutil.copytree(root, copy, symlinks=False, ignore=shutil.ignore_patterns('.build', '.git'))
+        copy_tree(root, copy)
     return copy / directory.relative_to(root)
 
 
@@ -89,20 +133,42 @@ class CorpusProject:
         return CORPUS / self.project
 
     def materialize(self, scratch: Path) -> Path:
-        cases = json.loads((ROOT / 'tools' / 'upstream-cases.json').read_text(encoding='utf-8')) if self.setup_ids else []
-        for case in cases:
-            if case['id'] in self.setup_ids:
-                for command in case.get('setup', []):
+        for case in self.setup_cases():
+            for command in case.get('setup', []):
+                try:
                     subprocess.run(command, cwd=(CORPUS / case['path']).parent, capture_output=True,
                                    stdin=subprocess.DEVNULL)
+                except OSError:
+                    pass  # `available()` reports a missing tool; a setup that cannot start changes nothing
         copy = copy_in(self.directory, scratch, CORPUS / Path(self.project).parts[0])
         if self.driver:
             shutil.copy(self.driver, copy / self.driver.name)
         return copy
 
+    def setup_cases(self) -> list[dict]:
+        if not self.setup_ids:
+            return []
+        cases = json.loads((ROOT / 'tools' / 'upstream-cases.json').read_text(encoding='utf-8'))
+        return [case for case in cases if case['id'] in self.setup_ids]
+
+    def missing_tools(self) -> list[str]:
+        """Programs the setup commands need that are not installed: each command's own program, and for a
+        `sh -c` script the compiler and archiver it calls."""
+        needed: list[str] = []
+        for case in self.setup_cases():
+            for command in case.get('setup', []):
+                needed.append(command[0])
+                if command[0] in ('sh', 'bash') and '-c' in command:
+                    script = command[command.index('-c') + 1]
+                    needed += [tool for tool in SCRIPT_TOOLS if re.search(rf'(?<![\w.-]){tool}(?![\w.-])', script)]
+        return sorted({tool for tool in needed if not shutil.which(tool)})
+
     def available(self) -> str:
         if not self.directory.is_dir():
             return f'{self.directory} is missing; run python3 tools/fetch_upstreams.py'
+        tools = self.missing_tools()
+        if tools:
+            return f'setup needs {", ".join(tools)}, which {"is" if len(tools) == 1 else "are"} not installed'
         libs = shared_output_dir('native-libs') / host_platform()
         if self.native_libs and not libs.is_dir():
             return f'{libs} is missing; run python3 tools/native/build_native_libs.py'

@@ -223,10 +223,8 @@ front door would hide them.
 | `vendor_context.py` | Private contextual ABI types from hash-pinned official native C headers. | - |
 | `vendor_cpp.py` | Translate the NVTT member API expressly delegated to pinned vendor headers. | - |
 | `vendor_linux_arm64.py` | Private Linux ARM64 kernel ABI from complete pinned official UAPI C headers. | - |
-| `vendor_rpmalloc.py` | Generate a private, complete rpmalloc C SDK ABI from the pinned vendor header. | tools |
+| `vendor_rpmalloc.py` | Generate a private, complete rpmalloc C SDK ABI from the pinned vendor header. | - |
 | `verify.py` | Run desktop checks and real host native tests with an explicit own compiler. | tools |
-| `verify_font_selector_inputs.py` | Source/input verification only; SDK execution requires the coordinator lease. | - |
-| `verify_rpmalloc_heaps.py` | Run spec-derived heap programs and independent C safety/ABI evidence. | - |
 
 ## `pg_conformance/`
 
@@ -261,7 +259,6 @@ front door would hide them.
 | `check_audio_output.py` | Check what the stdlib runner's rows cannot say: real devices and multichannel formats. | tools |
 | `check_file_watcher_platforms.py` | File_Watcher source proof, and opt-in real Linux/Windows CI execution. | CI |
 | `check_float_power_sweep.py` | Verify every normal IEEE power-of-two interval using independent exact rationals. | tools |
-| `check_foundations.py` | Check the foundations cases against explicitly selected clean-room source builds. | tools |
 | `check_io_burst_diagnostics.py` | Source-only local checks, or one Linux execution with bounded resource evidence. | tools |
 | `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. | CI, tools |
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
