@@ -5,9 +5,10 @@ use crate::ast::{
     AstId, CallHintFlag, Expr, ExprKind, Foreign, Param, ProcBits, ProcFlags, ProcHeader, ProcLit,
     Return, UsingFilter,
 };
+use crate::diagnostics::Code;
+use crate::diagnostics::Diagnostic;
 use crate::lexer::{P, Tok};
 use crate::macros::raw_enum;
-use crate::source::Diagnostic;
 use std::rc::Rc;
 
 raw_enum! {
@@ -210,7 +211,8 @@ impl Parser<'_> {
             || header.flags.elsewhere.is_some();
         let header = Rc::new(header);
         if self.at(P::LBrace) && in_return_type {
-            let error = Diagnostic::error(
+            let error = Diagnostic::new(
+                Code::ParseProcedureTypeReturn,
                 header.span,
                 "a procedure type in a return type must be parenthesised before the body: write `-> ((A, B) -> C) {`",
             );
@@ -553,7 +555,7 @@ impl Parser<'_> {
         let must = self.at_directive("must");
         if must {
             let at = self.bump();
-            self.note_lenient(crate::leniency::Leniency::MustAfterReturnType, at);
+            self.note_lenient(crate::diagnostics::Code::MustAfterReturnType, at);
         }
         Ok(Return {
             name,
@@ -643,7 +645,7 @@ impl Parser<'_> {
                     flags.target_features = Some(String::from_utf8_lossy(s).into_owned().into());
                     self.bump();
                     self.note_lenient(
-                        crate::leniency::Leniency::TargetFeatures,
+                        crate::diagnostics::Code::TargetFeatures,
                         span.to(self.prev_span()),
                     );
                 }

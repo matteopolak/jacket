@@ -2,10 +2,12 @@
 //! program's own code that led there, and the call stack, with standard-library frames kept
 //! out of the way. See `docs/compiler/diagnostics.md`.
 use super::Compiler;
+use crate::diagnostics::Code;
+use crate::diagnostics::Diagnostic;
 use crate::interp::{Trap, TrapFrame, TrapKind};
 use crate::ir;
 use crate::sema::SourceState;
-use crate::source::{Diagnostic, DiagnosticKind, FileId, Span};
+use crate::source::{FileId, Span};
 
 /// Call stack lines shown before the rest are summarized.
 const MAX_STACK_LINES: usize = 12;
@@ -16,16 +18,16 @@ const MAX_BUDGET_FRAMES: usize = 3;
 /// Compile-time code that did not run because the check it belongs to ran out of time. Its
 /// result is unknown, not wrong, so editors hide it; the check says once that it stopped.
 pub(crate) fn stopped(site: Span) -> Diagnostic {
-    Diagnostic::error(site, "checking stopped").with_kind(DiagnosticKind::Unknown)
+    Diagnostic::new(Code::Unknown, site, "checking stopped")
 }
 
 impl Compiler {
     /// An unknown result is like refused code: what it would have declared is unknown, not
     /// missing, so the editor records the span.
     pub(crate) fn note_unknown(&mut self, d: &Diagnostic, span: Span) {
-        if d.kind == DiagnosticKind::Unavailable {
+        if d.code == Code::Unavailable {
             self.ed.refuse_unavailable(span);
-        } else if d.kind == DiagnosticKind::Unknown
+        } else if d.code == Code::Unknown
             && let Some(facts) = self.ed.facts_mut()
         {
             facts.refused.push(span);
@@ -100,8 +102,7 @@ impl Compiler {
         // Not a failure: the code could not know its result here (a pending or unavailable
         // service). Reported where the compile-time code started.
         if trap.kind == Some(TrapKind::Unknown) {
-            let mut d =
-                Diagnostic::error(site.unwrap_or(span), message).with_kind(DiagnosticKind::Unknown);
+            let mut d = Diagnostic::new(Code::Unknown, site.unwrap_or(span), message);
             if let Some(site) = site
                 && site != span
             {
@@ -125,7 +126,7 @@ impl Compiler {
                 .or(site)
                 .unwrap_or(span);
             let primary = named.unwrap_or(reporter);
-            let mut d = Diagnostic::error(primary, message);
+            let mut d = Diagnostic::new(Code::MetaprogramReport, primary, message);
             if named.is_some() && reporter != primary && Some(reporter) != site {
                 d = d.with_note(reporter, "reported by the metaprogram here");
             } else if named.is_none() && !path.is_empty() {
@@ -141,7 +142,7 @@ impl Compiler {
             }
             return d;
         }
-        let mut d = Diagnostic::error(span, format!("{prefix}: {message}"));
+        let mut d = Diagnostic::new(Code::RuntimeTrap, span, format!("{prefix}: {message}"));
         if let Some(condition) = condition.filter(|_| !bare_assertion) {
             d = d.with_label(format!("`{condition}` is false"));
         }
@@ -192,7 +193,7 @@ impl Compiler {
             d = d.with_help(help);
         }
         if trap.kind == Some(TrapKind::Unavailable) {
-            d = d.with_kind(DiagnosticKind::Unavailable);
+            d = d.with_code(Code::Unavailable);
         }
         d
     }
@@ -206,7 +207,11 @@ impl Compiler {
         prefix: &str,
         site: Span,
     ) -> Diagnostic {
-        let mut d = Diagnostic::error(site, format!("{prefix}: {}", trap.message));
+        let mut d = Diagnostic::new(
+            Code::ExecutionBudgetExhausted,
+            site,
+            format!("{prefix}: {}", trap.message),
+        );
         let running: Vec<&TrapFrame> = frames
             .iter()
             .copied()

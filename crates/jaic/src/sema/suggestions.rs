@@ -7,13 +7,13 @@ use super::scope::{ScopeId, UsingEntry};
 use super::stdlib_index::{StdlibIndex, StdlibView};
 use super::{Compiler, ModuleId, Sym, TypeId};
 use crate::ast::{Expr, ExprKind, StmtKind};
+use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Code, Data};
 use crate::fxhash::HashMap;
 use crate::lexer::{P, Tok};
 use crate::sema::SourceState;
 use crate::sema::TypeState;
-use crate::source::{
-    Applicability, Diagnostic, DiagnosticKind, FileId, ImportSuggestion, Span, Suggestion,
-};
+use crate::source::{Applicability, FileId, ImportSuggestion, Span, Suggestion};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -74,13 +74,13 @@ impl Compiler {
     /// and a visible name is close to it, the namespaced import that provides it, and the
     /// modules that declare it; the same modules for an unknown member of a module.
     pub fn with_name_suggestion(&self, d: &Diagnostic) -> Option<Diagnostic> {
-        match d.kind {
-            DiagnosticKind::UnknownIdentifier {
-                scope: Some(scope),
-            } => self.suggest_unknown_identifier(d, ScopeId(scope)),
-            DiagnosticKind::UnknownModuleMember {
-                module,
-            } => self.suggest_module_member(d, ModuleId(module)),
+        match (d.code, d.data) {
+            (Code::UnknownIdentifier, Data::Scope(scope)) => {
+                self.suggest_unknown_identifier(d, ScopeId(scope))
+            }
+            (Code::UnknownModuleMember, Data::Module(module)) => {
+                self.suggest_module_member(d, ModuleId(module))
+            }
             _ => None,
         }
     }
@@ -92,6 +92,18 @@ impl Compiler {
             return None;
         }
         let mut d = d.clone().with_label("not found in this scope");
+        if let Some((declared, file)) = self.file_scoped_elsewhere(scope, wanted) {
+            d.code = Code::ScopeFileName;
+            return Some(
+                d.with_note(
+                    declared,
+                    format!("`{wanted}` is declared here, under `#scope_file`"),
+                )
+                .with_help(format!(
+                    "`#scope_file` names are only visible in {file}: declare `{wanted}` under `#scope_module` to share it with the module's other files"
+                )),
+            );
+        }
         // An exact declaration elsewhere is a better lead than a similar name in scope.
         if let Some(builder) = self.src.metaprogram_defining(wanted, span) {
             return Some(d.with_help(format!(
@@ -111,6 +123,31 @@ impl Compiler {
             d = self.with_namespace_suggestions(d, wanted, span, &namespaces);
         }
         Some(self.with_import_suggestions(d, wanted, &imports, None))
+    }
+
+    /// Where another file of the module `scope` belongs to declares `wanted` under `#scope_file`,
+    /// and the name of that file.
+    fn file_scoped_elsewhere(&self, scope: ScopeId, wanted: &str) -> Option<(Span, String)> {
+        let name = Sym::intern(wanted);
+        let module = self.scope(scope).module;
+        let here = self.scope_file(scope);
+        self.src
+            .files
+            .iter()
+            .filter(|f| f.module == module && f.id != here)
+            .find_map(|f| {
+                let ids = self.scope(f.scope).names.get(&name)?;
+                let entity = ids
+                    .iter()
+                    .map(|&id| self.entity(id))
+                    .find(|e| e.file_private)?;
+                let file = f
+                    .path
+                    .as_file()
+                    .and_then(|p| p.file_name())
+                    .map_or_else(|| f.path.to_string(), |n| n.to_string_lossy().into_owned());
+                Some((entity.span, format!("`{file}`")))
+            })
     }
 
     /// An unknown `Module.name`: the modules that declare `name` (other than `Module`).
@@ -375,16 +412,28 @@ impl Compiler {
         let shown = (!text.is_empty() && !text.contains('\n') && text.len() <= 80).then_some(text);
         let literal_false = matches!(cond.kind, ExprKind::Bool(false));
         let mut d = match (message.is_empty(), shown) {
-            (false, _) => Diagnostic::error(span, format!("#assert failed: {message}")),
-            (true, _) if literal_false => {
-                Diagnostic::error(span, "#assert failed: this `#assert(false)` was compiled")
-            }
-            (true, Some(text)) => {
-                Diagnostic::error(span, format!("#assert failed: `{text}` is false"))
-            }
-            (true, None) => Diagnostic::error(span, "#assert failed: its condition is false"),
+            (false, _) => Diagnostic::new(
+                Code::StaticAssert,
+                span,
+                format!("#assert failed: {message}"),
+            ),
+            (true, _) if literal_false => Diagnostic::new(
+                Code::StaticAssert,
+                span,
+                "#assert failed: this `#assert(false)` was compiled",
+            ),
+            (true, Some(text)) => Diagnostic::new(
+                Code::StaticAssert,
+                span,
+                format!("#assert failed: `{text}` is false"),
+            ),
+            (true, None) => Diagnostic::new(
+                Code::StaticAssert,
+                span,
+                "#assert failed: its condition is false",
+            ),
         }
-        .with_kind(DiagnosticKind::StaticAssert);
+        .with_code(Code::StaticAssert);
         self.src
             .import_trace
             .failure(span, &d.message, mentions_os(cond));
@@ -460,7 +509,8 @@ impl TypeState {
             ),
             TypeKind::Pointer(inner) => {
                 if matches!(self.types.kind(*inner), TypeKind::Pointer(_)) {
-                    return Diagnostic::error(
+                    return Diagnostic::new(
+                        Code::TypeNoMember,
                         span,
                         format!("type `{shown}` has no member `{name}`"),
                     )
@@ -472,7 +522,11 @@ impl TypeState {
             }
             _ => ("type", Vec::new()),
         };
-        let mut d = Diagnostic::error(span, format!("{what} `{shown}` has no member `{name}`"));
+        let mut d = Diagnostic::new(
+            Code::NoMember,
+            span,
+            format!("{what} `{shown}` has no member `{name}`"),
+        );
         if let Some(near) =
             crate::suggest::closest(name.as_str(), members.iter().map(String::as_str))
         {

@@ -16,10 +16,11 @@ use super::lower::{FnCtx, MacroFrame, Operand};
 use super::procs::{ProcTarget, Signature};
 use super::scope::{BuiltinProc, EntityKind, ScopeKind, UsingEntry};
 use super::{
-    Compiler, Diagnostic, DiagnosticKind, PackKey, PreludeType, ProcId, ProcTypeParams, Rc, Result,
-    ScopeId, Span, Sym, TypeId, Value, asm, ast, err, ir, procs, scope, value,
+    Compiler, Diagnostic, PackKey, PreludeType, ProcId, ProcTypeParams, Rc, Result, ScopeId, Span,
+    Sym, TypeId, Value, asm, ast, err, ir, procs, scope, value,
 };
 use crate::ast::ExprKind as E;
+use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::macros::raw_enum;
 use crate::source::{Applicability, Suggestion};
@@ -273,7 +274,11 @@ impl Compiler {
                 }
                 // `Type(x)` is not Jai; but `T.{}` etc are handled elsewhere.
                 let name = self.ty.types.name(t);
-                let mut d = Diagnostic::error(span, format!("cannot call type {name}"));
+                let mut d = Diagnostic::new(
+                    Code::CallCannotType,
+                    span,
+                    format!("cannot call type {name}"),
+                );
                 // `s32(x)`: a conversion is written `cast(s32) x`.
                 if let [arg] = args
                     && arg.name.is_none()
@@ -388,7 +393,8 @@ impl Compiler {
     /// does not say which one it means.
     fn ambiguous_overloads(&self, best: &[Candidate], span: Span) -> Diagnostic {
         let name = self.proc(best[0].proc).name.to_string();
-        let mut d = Diagnostic::error(
+        let mut d = Diagnostic::new(
+            Code::CallProcedureMatchesPossible,
             span,
             format!(
                 "Procedure call matches {} possible overloads: `{name}` is ambiguous for these arguments.",
@@ -548,7 +554,7 @@ impl Compiler {
         // A candidate's own declaration is wrong, whichever overload the call picks.
         if let Some(i) = errors
             .iter()
-            .position(|e| matches!(e.kind, DiagnosticKind::ModifyWithoutPolymorphs))
+            .position(|e| e.code == Code::ModifyWithoutPolymorphs)
         {
             return Err(Box::new(errors.swap_remove(i)));
         }
@@ -589,7 +595,8 @@ impl Compiler {
                 let error = errors.into_iter().next();
                 return Err(Box::new(self.call_mismatch(procs[0], &name, error, span)));
             }
-            let mut d = Diagnostic::error(
+            let mut d = Diagnostic::new(
+                Code::CallNoOverloadMatchesArguments,
                 span,
                 format!("no overload of `{name}` matches these arguments"),
             );

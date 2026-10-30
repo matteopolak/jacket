@@ -1,6 +1,7 @@
 //! Type information of generic structs and their parameters.
 use super::tag;
 use super::views::View;
+use crate::diagnostics::Code;
 use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::value::Aggregate;
 use crate::sema::{
@@ -48,7 +49,8 @@ impl Compiler {
             .iter()
             .find(|p| p.lit.id == key && p.origin.is_none())
             .ok_or_else(|| {
-                Box::new(Diagnostic::error(
+                Box::new(Diagnostic::new(
+                    Code::TypeInfoGenericDeclarationMetadata,
                     span,
                     "generic declaration metadata is unavailable",
                 ))
@@ -135,12 +137,7 @@ impl Compiler {
             let declared = match &parameter.ty {
                 Some(ty) => match self.eval_type(scope, ty) {
                     Ok(ty) => Some(ty),
-                    Err(e)
-                        if actual.is_empty()
-                            && e.kind == crate::source::DiagnosticKind::UnboundGenericParameter =>
-                    {
-                        None
-                    }
+                    Err(e) if actual.is_empty() && e.code == Code::UnboundGenericParameter => None,
                     Err(e) => return Err(e),
                 },
                 None => None,
@@ -165,12 +162,7 @@ impl Compiler {
                             },
                         )
                     }
-                    Err(e)
-                        if actual.is_empty()
-                            && e.kind == crate::source::DiagnosticKind::UnboundGenericParameter =>
-                    {
-                        None
-                    }
+                    Err(e) if actual.is_empty() && e.code == Code::UnboundGenericParameter => None,
                     Err(e) => return Err(e),
                 },
                 None => None,
@@ -335,7 +327,8 @@ impl Compiler {
             .get(&s)
             .map(|src| src.lit.id)
             .ok_or_else(|| {
-                Box::new(Diagnostic::error(
+                Box::new(Diagnostic::new(
+                    Code::TypeInfoGenericInstanceDeclaration,
                     span,
                     "generic instance declaration metadata is unavailable",
                 ))

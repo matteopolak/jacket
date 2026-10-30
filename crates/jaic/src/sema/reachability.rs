@@ -8,11 +8,13 @@
 //! condition can be comes from the editor (`ide::values`); a batch compile knows no values, so
 //! only the jumps decide there.
 use crate::ast::{self, BinOp, StmtKind as S};
+use crate::diagnostics::Code;
+use crate::diagnostics::Diagnostic;
 use crate::ide::Narrowing;
 use crate::intern::Sym;
 use crate::sema::Compiler;
 use crate::sema::lower::FnCtx;
-use crate::source::{Applicability, Diagnostic, Span, Suggestion};
+use crate::source::{Applicability, Span, Suggestion};
 
 /// How the walk got to where it is.
 #[derive(Default)]
@@ -141,7 +143,8 @@ impl Compiler {
                 _ => None,
             };
             if warn && let Some(word) = word {
-                let mut warning = Diagnostic::warning(
+                let mut warning = Diagnostic::new(
+                    Code::UnreachableStatements,
                     next.span,
                     format!("statements in block after `{word}` are never reached"),
                 )
