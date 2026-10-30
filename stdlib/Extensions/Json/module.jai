@@ -1,4 +1,4 @@
-// Json: typed JSON for jaic programs, in the spirit of Rust's serde_json. Encoders and decoders
+// Typed JSON for jaic programs, in the spirit of Rust's serde_json. Encoders and decoders
 // are generated from your types at compile time, so there is no reflection walk at run time.
 // between jaic releases. See docs/extensions/json.md.
 //

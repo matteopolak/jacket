@@ -1,4 +1,4 @@
-// Assets: load a file a program ships with (a texture, a sound, a level) by a relative path, from
+// Load a file a program ships with (a texture, a sound, a level) by a relative path, from
 // See docs/extensions/assets.md.
 //
 //     #import "Extensions/Assets";

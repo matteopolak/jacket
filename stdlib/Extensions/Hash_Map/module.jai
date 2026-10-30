@@ -1,4 +1,4 @@
-// Hash_Map: an opt-in hash map that probes sixteen slots at a time. A jaic extension, not
+// An opt-in hash map that probes sixteen slots at a time. A jaic extension, not
 //
 //     Map :: #import "Extensions/Hash_Map";
 //

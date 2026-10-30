@@ -1,5 +1,5 @@
 // Jacket API docs. The pages read fine without this; it adds the theme button, search, the
-// procedure filter, Copy, and Run (which compiles the example in your browser).
+// version menu, Copy, and Run (which compiles the example in your browser).
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -28,28 +28,38 @@
     });
   }
 
-  // The side navigation starts closed on a phone and scrolled to the current page elsewhere.
+  // The side navigation starts closed on a phone. On a wide screen an inline script right after
+  // it has already put it back where it was. Its place and open groups are kept for the next page.
   var side = document.querySelector('details.side');
   if (side) {
-    if (window.matchMedia('(max-width: 899px)').matches) {
-      side.open = false;
-    } else {
-      var current = side.querySelector('[aria-current="page"]');
-      if (current) side.scrollTop = Math.max(0, current.offsetTop - side.clientHeight / 2);
-    }
+    if (window.matchMedia('(max-width: 899px)').matches) side.open = false;
+    window.addEventListener('pagehide', function () {
+      try {
+        var nav = side.querySelector('nav');
+        var open = Array.prototype.map.call(side.querySelectorAll('details.nav-cat[open]'), function (d) { return d.getAttribute('data-key'); });
+        sessionStorage.setItem('jacket-docs-side', JSON.stringify({ k: nav && nav.getAttribute('data-nav'), t: side.scrollTop, o: open }));
+      } catch (e) { /* storage is blocked: the sidebar starts fresh */ }
+    });
   }
 
-  // Filter chips on a module page.
-  var chips = document.querySelectorAll('.chip[data-group]');
-  Array.prototype.forEach.call(chips, function (chip) {
-    chip.addEventListener('click', function () {
-      var group = chip.getAttribute('data-group');
-      Array.prototype.forEach.call(chips, function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
-      Array.prototype.forEach.call(document.querySelectorAll('section.group[data-group]'), function (s) {
-        s.hidden = group !== '' && s.getAttribute('data-group') !== group;
-      });
-    });
-  });
+  // The outline on the right marks the heading being read.
+  var toc = document.querySelectorAll('.toc a[href^="#"]');
+  if (toc.length) {
+    var marks = Array.prototype.map.call(toc, function (a) {
+      return { a: a, h: document.getElementById(a.getAttribute('href').slice(1)) };
+    }).filter(function (m) { return m.h; });
+    var pending = false;
+    var mark = function () {
+      pending = false;
+      var now = marks[0];
+      marks.forEach(function (m) { if (m.h.getBoundingClientRect().top <= 100) now = m; });
+      marks.forEach(function (m) { m.a.classList.toggle('active', m === now); });
+    };
+    window.addEventListener('scroll', function () {
+      if (!pending) { pending = true; requestAnimationFrame(mark); }
+    }, { passive: true });
+    mark();
+  }
 
   // Search.
   var input = document.getElementById('q');
@@ -62,7 +72,7 @@
   function kindOf(it) { return it.kind === 'proc' ? 'proc' : it.kind === 'const' ? 'const' : it.kind === 'module' ? 'mod' : 'type'; }
   function hrefOf(it) {
     if (it.kind === 'module') return base + 'api/' + it.module + '/';
-    return base + 'api/' + it.module + '/' + (it.name === 'index' ? 'item-index' : it.name) + '.html';
+    return base + 'api/' + it.module + '/' + it.name.replace(/[^A-Za-z0-9_]/g, function (c) { return '-' + ('0' + c.charCodeAt(0).toString(16)).slice(-2); }) + '/';
   }
   function load() {
     if (!loading) {
@@ -146,7 +156,7 @@
   function show() {
     box.textContent = '';
     if (!hits.length) {
-      box.appendChild(el('div', 'empty', 'Nothing by that name. Try fewer letters, or search by shape: -> bool'));
+      box.appendChild(el('div', 'empty', 'No matches.'));
     }
     hits.forEach(function (it, i) {
       var a = el('a', 'hit');
@@ -232,7 +242,7 @@
       var timer = setTimeout(function () {
         w.terminate();
         if (worker === w) worker = null;
-        reject(new Error('Stopped after ' + limit / 1000 + ' seconds. The compiler was still going; an infinite loop will do that.'));
+        reject(new Error('Stopped after ' + limit / 1000 + ' seconds.'));
       }, limit);
       w.onmessage = function (e) {
         clearTimeout(timer);
@@ -271,13 +281,13 @@
       var ms = Math.max(1, Math.round(done.ms));
       var printed = (r.stdout || '') + (r.stderr || '');
       if (r.exitCode === 0 && !(r.diagnostics || []).some(function (d) { return d.severity === 'error'; })) {
-        report(out, '', '✓ compiled and ran in your browser · ' + ms + ' ms', printed.trim() ? printed : '');
+        report(out, '', '✓ Ran in ' + ms + ' ms', printed.trim() ? printed : '');
       } else {
         var why = r.rendered || printed || (r.exitCode !== null ? 'The example exited with status ' + r.exitCode + '.' : 'The example did not compile.');
-        report(out, 'bad', '✗ that did not go well', why.trim());
+        report(out, 'bad', '✗ Failed', why.trim());
       }
     }).catch(function (error) {
-      report(out, 'bad', '✗ could not run it', String(error.message || error));
+      report(out, 'bad', '✗ Could not run', String(error.message || error));
     }).then(function () { button.disabled = false; });
   }
   function copy(button) {
@@ -304,4 +314,25 @@
     if (!button || button.disabled) return;
     if (button.getAttribute('data-act') === 'run') run(button); else if (button.getAttribute('data-act') === 'copy') copy(button);
   });
+
+  // Version menu. versions.json, when the host serves one, is [{"version": "0.31.0", "url": "/docs/jai/0.31.0/"}, ...].
+  (function () {
+    var btn = document.getElementById('ver'), menu = document.getElementById('ver-menu');
+    if (!btn || !menu) return;
+    fetch(base + 'versions.json').then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
+      if (!Array.isArray(list) || list.length < 2) return;
+      var current = btn.textContent.trim();
+      list.forEach(function (v) {
+        var a = document.createElement('a');
+        a.href = v.url; a.textContent = v.version; a.setAttribute('role', 'menuitem');
+        if (v.version === current) a.setAttribute('aria-current', 'true');
+        menu.appendChild(a);
+      });
+      btn.disabled = false;
+    }).catch(function () {});
+    function set(open) { menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    btn.addEventListener('click', function (e) { e.stopPropagation(); set(menu.hidden); });
+    document.addEventListener('click', function (e) { if (!menu.contains(e.target)) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { set(false); btn.focus(); } });
+  })();
 })();

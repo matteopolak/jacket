@@ -1,4 +1,4 @@
-// Args: a typed, compile-time-generated command-line parser for jaic programs, in the spirit of
+// A typed, compile-time-generated command-line parser for jaic programs, in the spirit of
 // module, and it may change between jaic releases. See docs/extensions/args.md.
 //
 //     Args :: #import "Extensions/Args";

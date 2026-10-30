@@ -4,9 +4,11 @@
 //! `jaic -doc_model` reads each library with the compiler's own parser and prints what its pages
 //! say as JSON; this module turns that into HTML, a search index and the files the pages load
 //! (style, script, the example programs, and optionally the browser compiler that runs them).
+mod categories;
 mod example;
 mod guide;
 mod highlight;
+mod links;
 mod markdown;
 mod model;
 mod pages;
@@ -112,6 +114,53 @@ fn read_models(jaic: &Path, stdlib: &Path, ids: &[String]) -> Result<Vec<Module>
     Ok(modules)
 }
 
+/// The commit of the checkout `stdlib` is the `stdlib/` folder of, and the files below it that
+/// differ from it. Nothing when it is not such a checkout, or `git` is missing.
+fn git_state(stdlib: &Path) -> (Option<String>, std::collections::BTreeSet<String>) {
+    let git = |args: &[&str]| -> Option<String> {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(stdlib)
+            .args(args)
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let none = (None, std::collections::BTreeSet::new());
+    let Some(prefix) = git(&["rev-parse", "--show-prefix"]) else {
+        return none;
+    };
+    if prefix.trim() != "stdlib/" {
+        return none;
+    }
+    let Some(commit) = git(&["rev-parse", "HEAD"]) else {
+        return none;
+    };
+    let Some(status) = git(&[
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=all",
+        "--",
+        ".",
+    ]) else {
+        return none;
+    };
+    let mut dirty = std::collections::BTreeSet::new();
+    let mut entries = status.split('\0').filter(|e| e.len() > 3);
+    while let Some(entry) = entries.next() {
+        let path = &entry[3..];
+        dirty.insert(path.trim_start_matches("stdlib/").to_owned());
+        // A rename lists the old name next.
+        if entry.starts_with('R') || entry.as_bytes().get(1) == Some(&b'R') {
+            entries.next();
+        }
+    }
+    (Some(commit.trim().to_owned()), dirty)
+}
+
 fn base_path(text: &str) -> Result<String, String> {
     if !text.starts_with('/') || !text.ends_with('/') {
         return Err(format!(
@@ -131,6 +180,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         .ok_or_else(|| "the standard library has no parent folder".to_owned())?;
     let mut ids = Vec::new();
     discover(&stdlib, "", &mut ids);
+    let categories = categories::Categories::load(&stdlib, &ids)?;
     let filtered = !args.modules.is_empty();
     if filtered {
         if let Some(unknown) = args.modules.iter().find(|m| !ids.contains(m)) {
@@ -138,7 +188,10 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         }
         ids.retain(|id| args.modules.contains(id));
     }
-    let modules = read_models(&jaic, &stdlib, &ids)?;
+    let mut modules = read_models(&jaic, &stdlib, &ids)?;
+    for module in &mut modules {
+        module.category = categories.of(&module.id).to_owned();
+    }
     if let Some(runtime) = &args.runtime {
         for file in ["jai_wasm.wasm", "engine.mjs"] {
             if !runtime.join(file).is_file() {
@@ -147,17 +200,21 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         }
     }
     let version = env!("CARGO_PKG_VERSION").to_owned();
-    let site = Site::new(
+    let mut site = Site::new(
         modules,
+        categories.order.clone(),
         base,
         version.clone(),
         args.source_ref
             .clone()
             .unwrap_or_else(|| format!("v{version}")),
         args.playground_url.trim_end_matches('/').to_owned(),
-        args.guide_url.clone(),
         args.runtime.is_some(),
     );
+
+    if args.source_ref.is_none() {
+        (site.commit, site.dirty) = git_state(&stdlib);
+    }
 
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut add = |path: String, text: String| files.push((path, text.into_bytes()));
@@ -195,6 +252,14 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         );
     }
 
+    let mut problems = site.path_clashes();
+    problems.extend(links::check(&files, &site.base, !filtered));
+    for problem in &problems {
+        eprintln!("jacket: error: {problem}");
+    }
+    if !problems.is_empty() {
+        return Ok(ExitCode::from(1));
+    }
     let broken = site.broken_links();
     for link in &broken {
         eprintln!("jacket: warning: intra-doc link to `{link}` leads nowhere");

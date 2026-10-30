@@ -1,4 +1,4 @@
-// Tls: TLS 1.2 and 1.3 over Io readers and writers, on a vendored mbedTLS (tools/native/native-libs.json).
+// TLS 1.2 and 1.3 over Io readers and writers, on a vendored mbedTLS (tools/native/native-libs.json).
 // between jaic releases. See docs/extensions/tls.md.
 //
 // Fill in a `Tls_Config`, call `tls_config_init` once, then wrap an accepted or connected TCP stream with `tls_connect`
