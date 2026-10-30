@@ -2,19 +2,22 @@
 // are generated from your types at compile time, so there is no reflection walk at run time.
 // between jaic releases. See docs/extensions/json.md.
 //
-//     #import "Extensions/Json";
+// ```jai
+// #import "Extensions/Json";
 //
-//     User :: struct @json(rename_all=camelCase) {
-//         id: int;
-//         display_name: string;                 // "displayName"
-//         email: string;      @json(skip_serializing_if=empty)
-//         tags: [..] string;
-//     }
+// User :: struct @json(rename_all=camelCase) {
+//     id: int;
+//     display_name: string;                 // "displayName"
+//     email: string;      @json(skip_serializing_if=empty)
+//     tags: [..] string;
+// }
 //
-//     text := to_json(user);                    // pretty: to_json(user, pretty = true)
-//     user, error := from_json(User, text);     // error.kind == .NONE on success
-//     value, error := from_json(Json_Value, text);    // when the shape is unknown
-//     free_json(*user);                         // also for a Json_Value and a Json_Error
+// ada := User.{id = 7, display_name = "Ada"};
+// text := to_json(ada);                     // pretty: to_json(ada, pretty = true)
+// user, error := from_json(User, text);     // error.kind == .NONE on success
+// value, value_error := from_json(Json_Value, text);    // when the shape is unknown
+// free_json(*user);                         // also for a Json_Value and a Json_Error
+// ```
 
 Json_Error_Kind :: enum u8 {
     NONE;
@@ -177,6 +180,8 @@ free_json :: (error: *Json_Error) {
 
 // Encodes `value`. Output is compact unless `pretty` (two-space indent). The result comes from
 // context.allocator.
+//
+// - pretty: indents with two spaces and puts members on their own lines.
 to_json :: (value: $T, pretty := false) -> string {
     builder: String_Builder;
     write_json(*builder, value, pretty);
@@ -245,6 +250,8 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
 // Decodes `text` into a `T`. Strings, arrays, pointers and tables in the result are allocated
 // from context.allocator; free_json releases them. After a failure everything the decoder
 // allocated has been freed already and the returned value is a default `T`.
+//
+// - options: nesting and size limits, and whether unknown fields are an error.
 from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Error {
     empty: T;
 

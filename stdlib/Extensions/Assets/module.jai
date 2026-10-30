@@ -1,10 +1,12 @@
 // Load a file a program ships with (a texture, a sound, a level) by a relative path, from
 // See docs/extensions/assets.md.
 //
-//     #import "Extensions/Assets";
+// ```jai
+// #import "Extensions/Assets";
 //
-//     bytes, ok := load_asset("assets/texture.png");
-//     defer array_free(bytes);
+// bytes, ok := load_asset("assets/texture.png");
+// defer array_free(bytes);
+// ```
 //
 // Natively the path is tried as given (from the working directory), then next to the executable.
 // In the browser the page answers `jai_asset_fetch` by fetching the path relative to the asset

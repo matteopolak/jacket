@@ -16,6 +16,8 @@ Channel :: struct(T: Type) {
 }
 
 // A channel that holds up to `capacity` values, made with `context.allocator`.
+//
+// - capacity: how many values it holds before `send` blocks. 0 makes a send wait for a receive.
 make_channel :: ($T: Type, capacity := 0) -> *Channel(T) {
     assert(capacity >= 0, "Io: a channel's capacity cannot be negative");
 
@@ -196,10 +198,12 @@ unlock :: (mutex: *Fiber_Mutex) {
 // `wait` honours `with_deadline`. A condition carries no value and remembers nothing: a notify
 // with nobody waiting is lost, so wait in a loop that checks the state itself.
 //
-//     while !ready {
-//         error := wait(*changed);                 // .TIMED_OUT, .CANCELED
-//         if error != .NONE return error;
-//     }
+// ```jai,ignore
+// while !ready {
+//     error := wait(*changed);                 // .TIMED_OUT, .CANCELED
+//     if error != .NONE return error;
+// }
+// ```
 Condition :: struct {
     waiters: Waiter;
 }

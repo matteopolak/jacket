@@ -14,6 +14,7 @@ mod model;
 mod pages;
 mod search;
 mod shell;
+mod since;
 mod site;
 
 use crate::cli::DocArgs;
@@ -87,7 +88,12 @@ fn read_models(jaic: &Path, stdlib: &Path, ids: &[String]) -> Result<Vec<Module>
                         .output();
                     let result = match output {
                         Ok(o) if o.status.success() => {
-                            model::parse(id, &String::from_utf8_lossy(&o.stdout), stdlib)
+                            model::parse(id, &String::from_utf8_lossy(&o.stdout), stdlib).map(
+                                |mut module| {
+                                    module.wasm = builds_for_wasm(jaic, stdlib, &module, i);
+                                    module
+                                },
+                            )
                         }
                         Ok(o) => Err(format!(
                             "`jaic -doc_model` failed for {id}: {}",
@@ -112,6 +118,74 @@ fn read_models(jaic: &Path, stdlib: &Path, ids: &[String]) -> Result<Vec<Module>
     }
     modules.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(modules)
+}
+
+/// Whether `module` can be imported when the target is wasm, and most of its items exist there.
+/// Found by checking a program that imports it, so a module that asserts another system, or
+/// leaves everything to other systems, is out. `n` keeps the scratch files of threads apart.
+fn builds_for_wasm(jaic: &Path, stdlib: &Path, module: &Module, n: usize) -> bool {
+    let asserted_elsewhere =
+        !module.platforms.is_empty() && !module.platforms.iter().any(|p| p == "WASM");
+    let there = module
+        .items
+        .iter()
+        .filter(|i| i.platforms.is_empty() || i.platforms.iter().any(|p| p == "WASM"))
+        .count();
+    let somewhere = there > 0 && there * 2 >= module.items.len();
+    if asserted_elsewhere || !somewhere {
+        return false;
+    }
+    let dir = std::env::temp_dir().join(format!("jacket-doc-wasm-{}", std::process::id()));
+    if std::fs::create_dir_all(&dir).is_err() {
+        return false;
+    }
+    let file = dir.join(format!("{n}.jai"));
+    let program = format!("#import \"{}\";\nmain :: () {{}}\n", module.id);
+    let ok = std::fs::write(&file, program).is_ok()
+        && Command::new(jaic)
+            .env("JAIC_STDLIB", stdlib)
+            .args(["-check", "-no_dce", "-os", "wasm"])
+            .arg(&file)
+            .output()
+            .is_ok_and(|o| o.status.success());
+    let _ = std::fs::remove_file(&file);
+    ok
+}
+
+/// A warning for each indented code block in a doc comment of `modules`, with where to find it.
+fn indented_code_warnings(modules: &[Module]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut note = |what: String, file: &str, line: usize, docs: &str| {
+        for first in markdown::indented_blocks(docs) {
+            out.push(format!(
+                "{what}: indented code block in the doc comment at {file}:{line} (starts `{first}`); fence it with ```jai, or ```text for output"
+            ));
+        }
+    };
+    for module in modules {
+        note(
+            module.id.clone(),
+            &module.file,
+            module.docs_line.max(1),
+            &module.docs,
+        );
+        for item in &module.items {
+            let what = format!("{}.{}", module.id, item.name);
+            note(what.clone(), &item.file, item.line, &item.docs);
+            for o in &item.overloads {
+                note(what.clone(), &o.file, o.docs_line.max(o.line), &o.docs);
+            }
+            for member in &item.members {
+                note(
+                    format!("{what}.{}", member.name),
+                    &item.file,
+                    item.line,
+                    &member.doc,
+                );
+            }
+        }
+    }
+    out
 }
 
 /// The commit of the checkout `stdlib` is the `stdlib/` folder of, and the files below it that
@@ -164,7 +238,7 @@ fn git_state(stdlib: &Path) -> (Option<String>, std::collections::BTreeSet<Strin
 fn base_path(text: &str) -> Result<String, String> {
     if !text.starts_with('/') || !text.ends_with('/') {
         return Err(format!(
-            "--base-url must start and end with a slash, as in /docs/jai/ (got `{text}`)"
+            "--base-url must start and end with a slash, as in /docs/jacket/ (got `{text}`)"
         ));
     }
     Ok(text.to_owned())
@@ -192,6 +266,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
     for module in &mut modules {
         module.category = categories.of(&module.id).to_owned();
     }
+    since::assign(&mut modules, env!("CARGO_PKG_VERSION"));
     if let Some(runtime) = &args.runtime {
         for file in ["jai_wasm.wasm", "engine.mjs"] {
             if !runtime.join(file).is_file() {
@@ -263,6 +338,10 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
     let broken = site.broken_links();
     for link in &broken {
         eprintln!("jacket: warning: intra-doc link to `{link}` leads nowhere");
+    }
+    let unfenced = indented_code_warnings(&site.modules);
+    for warning in &unfenced {
+        eprintln!("jacket: warning: {warning}");
     }
     let procedures = site
         .modules
@@ -340,8 +419,8 @@ mod tests {
 
     #[test]
     fn the_base_path_needs_both_slashes() {
-        assert_eq!(base_path("/docs/jai/").unwrap(), "/docs/jai/");
-        assert!(base_path("/docs/jai").is_err());
+        assert_eq!(base_path("/docs/jacket/").unwrap(), "/docs/jacket/");
+        assert!(base_path("/docs/jacket").is_err());
         assert!(base_path("docs/").is_err());
     }
 }

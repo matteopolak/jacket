@@ -2,16 +2,20 @@
 // Unicode support, and patterns that can be compiled while your program compiles. A jaic
 // between jaic releases. See docs/extensions/regex.md.
 //
-//     Regex :: #import "Extensions/Regex";
+// ```jai
+// Regex :: #import "Extensions/Regex";
 //
-//     // Compiled while the program compiles: a bad pattern is a compile error, and named
-//     // groups become typed fields (an integer for a run of digits, an enum for a few words).
-//     Date :: Regex.Static("(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})");
-//     date, ok := Regex.parse(Date, "2026-10-11");  // date.year is a u16, date.month a u8
+// // Compiled while the program compiles: a bad pattern is a compile error, and named
+// // groups become typed fields (an integer for a run of digits, an enum for a few words).
+// Date :: Regex.Static("(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})");
+// date, ok := Regex.parse(Date, "2026-10-11");  // date.year is a u16, date.month a u8
 //
-//     // Compiled at run time, for a pattern only known then.
-//     re, ok, error := Regex.compile(user_pattern);
-//     for Regex.find_all(*re, text) print("% ", it.text);
+// // Compiled at run time, for a pattern only known then.
+// user_pattern := "[a-z]+";
+// text := "one two";
+// re, compiled, error := Regex.compile(user_pattern);
+// for Regex.find_all(*re, text) print("% ", it.text);
+// ```
 //
 // Matching takes time linear in the text for every pattern: there are no backreferences and no
 // look-around, and the engines are automata, never an exponential backtracker.
@@ -55,6 +59,10 @@ Captures :: struct {
     names: [] string;
 }
 
+// Compiles `pattern`. The result says whether it was valid and, if not, the error says where it went wrong. Free the regex with `free_regex`.
+//
+// - pattern: the regular expression.
+// - options: flags such as case-insensitive matching.
 compile :: (pattern: string, options := Options.{}) -> Regex, ok: bool, Error {
     re: Regex;
     re.pattern = pattern;
@@ -95,6 +103,8 @@ is_match :: (re: *Regex, text: string, start := 0) -> bool {
 }
 
 // The leftmost match at or after byte `start`.
+//
+// - start: the byte offset to begin at. Anchors and `\b` still see the text before it.
 find :: (re: *Regex, text: string, start := 0) -> Match, bool {
     s, e := find_span(re.engine, text, start);
     if e < 0 return .{}, false;
@@ -157,6 +167,10 @@ replace_all :: (re: *Regex, text: string, replacement: string) -> string {
 }
 
 // Replaces the first `limit` matches (all of them when limit < 0).
+//
+// - replacement: the new text; `$1` or `${1}` stands for a group and `$name` or `${name}` for a named
+//   one.
+// - limit: how many matches to replace. Negative replaces all of them.
 replace_n :: (re: *Regex, text: string, replacement: string, limit: int) -> string {
     builder: String_Builder;
     last := 0;
@@ -212,8 +226,11 @@ escape :: (text: string) -> string {
 
 // A regex compiled while your program compiles: a type, made from a constant pattern.
 //
-//     Date :: Regex.Static("(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})");
-//     date, ok := Regex.parse(Date, "2026-10-11");  // a Date.Groups: date.year is a u16
+// ```jai
+// Regex :: #import "Extensions/Regex";
+// Date :: Regex.Static("(?<year>[0-9]{4})-(?<month>[0-9]{2})-(?<day>[0-9]{2})");
+// date, ok := Regex.parse(Date, "2026-10-11");  // a Date.Groups: date.year is a u16
+// ```
 //
 // A bad pattern is a compile error, and the automata are built at compile time (big Unicode
 // classes excepted: those are built on first use), so searching needs no setup. The same
