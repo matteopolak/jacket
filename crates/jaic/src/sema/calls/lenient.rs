@@ -1,5 +1,9 @@
-//! Operators found through the operand type's own module, and the help for operators nothing
-//! reaches.
+//! through the operand type's own module.
+//!
+//! Every leniency is reported through `leniency_warning`: one diagnostic kind
+//! per [`Leniency`], one shared note, and silence for code that is not the user's (an imported
+//! module, the standard library). The rest of this file is the operator case: the help for
+//! operators nothing reaches.
 //!
 //! A namespaced import (`Math :: #import "Math"`) does not bring `operator +` into scope, so
 //! `u + v` on `Math.Vector2` does not compile where the portable spelling is
@@ -12,7 +16,9 @@ use super::{
     Compiler, Diagnostic, DiagnosticKind, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId,
     TypeKind, scope,
 };
+use crate::leniency::{Leniency, NOTE};
 use crate::sema::ModuleId;
+use crate::sema::ast;
 use crate::sema::binary::Binary;
 use crate::source::{Applicability, Edit, ImportSuggestion, Suggestion};
 
@@ -35,6 +41,26 @@ pub(in crate::sema) struct Rewrite {
 }
 
 impl Compiler {
+    /// A warning for a leniency at `span` in `module`, to add help to and `warn`; `None` where nothing is reported: outside the program's own files (an
+    /// imported module, the standard library, text with no file), because the author of a
+    /// library cannot act on it from a program that uses the library.
+    pub(in crate::sema) fn leniency_warning(
+        &self,
+        module: ModuleId,
+        span: Span,
+        leniency: Leniency,
+        message: impl Into<String>,
+    ) -> Option<Diagnostic> {
+        if Some(module) != self.ns.main_module || self.is_library_file(span.file) {
+            return None;
+        }
+        Some(
+            Diagnostic::warning(span, message)
+                .with_kind(DiagnosticKind::Lenient(leniency))
+                .with_note(Span::NONE, NOTE),
+        )
+    }
+
     /// The overloads of `operator <text>` declared in the modules of the struct types `tys`
     /// that `scoped` does not already hold, with the module and type that supplied them.
     pub(in crate::sema) fn home_operator_candidates(
@@ -91,7 +117,7 @@ impl Compiler {
 
     /// The names of the namespaced imports (`Name :: #import "M"`) in reach of `scope`, with the
     /// modules they bind, innermost first.
-    fn namespace_aliases(&mut self, scope: ScopeId) -> Vec<(Sym, ModuleId)> {
+    pub(in crate::sema) fn namespace_aliases(&mut self, scope: ScopeId) -> Vec<(Sym, ModuleId)> {
         let mut found = Vec::new();
         let mut current = Some(scope);
         while let Some(sid) = current {
@@ -117,7 +143,7 @@ impl Compiler {
         found
     }
 
-    fn module_name(&self, module: ModuleId) -> Option<String> {
+    pub(in crate::sema) fn module_name(&self, module: ModuleId) -> Option<String> {
         let name = &self.ns.modules[module.0 as usize].name;
         let mut chars = name.chars();
         let ident = chars.next().is_some_and(|c| c.is_alphabetic() || c == '_')
@@ -158,12 +184,16 @@ impl Compiler {
             }
         }
         let qualifier = alias.clone().or_else(|| self.module_name(used.module));
-        let mut d = Diagnostic::warning(
+        let module_id = self.scope(scope).module;
+        let Some(d) = self.leniency_warning(
+            module_id,
             span,
+            Leniency::OperatorOutOfScope,
             format!("`operator {text}` is not in scope here: using the one declared with `{ty}`"),
-        )
-        .with_kind(DiagnosticKind::OperatorOutOfScope)
-        .with_label("found through the operand type's module");
+        ) else {
+            return;
+        };
+        let mut d = d.with_label("found through the operand type's module");
         if let Some(q) = &qualifier {
             if let Some(Rewrite {
                 span: at,
@@ -200,6 +230,184 @@ impl Compiler {
                 d = d.with_help(format!("call it as `{q}.operator {text}(..)`"));
             }
             d = d.with_help(format!("or add `using {q};` to this scope"));
+        }
+        self.warn(d);
+    }
+
+    /// rejects them, when `module` is the program's own.
+    pub(in crate::sema) fn report_parsed_leniencies(&mut self, module: ModuleId, file: &ast::File) {
+        for found in &file.lenient {
+            let text = self.src.sources.snippet(found.span).to_string();
+            let (message, label, help, fix) = match found.kind {
+                Leniency::PlaceDirective => (
+                    "`#place` is a deprecated directive".to_string(),
+                    "overlays the member after it on the one it names",
+                    Some("write `#overlay(member)` before the member that shares the space".to_string()),
+                    None,
+                ),
+                Leniency::ForeignLibrary => {
+                    let portable = if text.contains("system") {
+                        "#system_library"
+                    } else {
+                        "#library"
+                    };
+                    (
+                        format!("`{text}` is not a directive here"),
+                        "declares the library to link",
+                        Some(format!("write `{portable}`")),
+                        Some((portable.to_string(), Applicability::MachineApplicable)),
+                    )
+                }
+                Leniency::UnnamedLibrary => (
+                    format!("`{text}` needs a name here"),
+                    "a library is declared with a name",
+                    Some(format!(
+                        "bind it to a name: `lib :: {text},link_always \"name\";`"
+                    )),
+                    None,
+                ),
+                Leniency::MustAfterReturnType => (
+                    "`#must` after a return type is not a directive here".to_string(),
+                    "requires every call to use this result",
+                    Some(
+                        "remove `#must` and use the result at every call: there is no portable spelling"
+                            .to_string(),
+                    ),
+                    Some((String::new(), Applicability::MaybeIncorrect)),
+                ),
+                Leniency::IfxThenSemicolon => (
+                    "`;` before `else` ends the `#ifx`".to_string(),
+                    "the `else` has nothing to belong to",
+                    Some("remove the `;`: `#ifx c then a else b;`".to_string()),
+                    Some((String::new(), Applicability::MachineApplicable)),
+                ),
+                Leniency::AddressOfLiteral => {
+                    let operand = text.strip_prefix('*').unwrap_or(&text);
+                    (
+                        format!("`{text}` reads as a pointer type followed by a literal"),
+                        "this takes the address of the literal here",
+                        Some(format!("write `*({operand})` to take the address of the literal")),
+                        Some((format!("*({operand})"), Applicability::MachineApplicable)),
+                    )
+                }
+                _ => continue,
+            };
+            let Some(mut d) = self.leniency_warning(module, found.span, found.kind, message) else {
+                continue;
+            };
+            d = d.with_label(label);
+            if let Some(help) = help {
+                d =
+                    match fix {
+                        Some((replacement, applicability)) => d.with_suggestion(
+                            Suggestion::replace(help, found.span, replacement, applicability),
+                        ),
+                        None => d.with_help(help),
+                    };
+            }
+            self.warn(d);
+        }
+    }
+
+    /// Warn about `Enum.loose`, the type of an enum's values that is not one of its members.
+    pub(in crate::sema) fn warn_lenient_loose_enum(
+        &mut self,
+        scope: ScopeId,
+        span: Span,
+        ty: TypeId,
+    ) {
+        let name = self.ty.types.name(ty);
+        let Some(d) = self.leniency_warning(
+            self.scope(scope).module,
+            span,
+            Leniency::LooseEnum,
+            format!("`loose` is not a member of `{name}`"),
+        ) else {
+            return;
+        };
+        let repr = self.ty.types.name(self.ty.types.repr(ty));
+        let d = d
+            .with_label("an enum type that takes any value of its integer type")
+            .with_help(format!(
+                "write the integer type, `{repr}`, and cast to `{name}` where the enum is needed"
+            ));
+        self.warn(d);
+    }
+
+    /// Warn when `id`, found for `name` at `span`, is a constant of a procedure body that the
+    /// code declares further down: Jacket sees a body's constants throughout their block, the
+    pub(in crate::sema) fn note_use_before_declaration(
+        &mut self,
+        scope: ScopeId,
+        id: scope::EntityId,
+        name: Sym,
+        span: Span,
+    ) {
+        let declared = self.entity(id).span;
+        if declared.file != span.file || span.start >= declared.start {
+            return;
+        }
+        let local = matches!(
+            self.scope(self.entity(id).scope).kind,
+            scope::ScopeKind::Proc | scope::ScopeKind::Block
+        );
+        let constant = matches!(
+            &self.entity(id).kind,
+            scope::EntityKind::Decl { decl, .. } if decl.kind == ast::DeclKind::Const
+        );
+        if !local || !constant {
+            return;
+        }
+        let Some(d) = self.leniency_warning(
+            self.scope(scope).module,
+            span,
+            Leniency::UseBeforeDeclaration,
+            format!("`{name}` is used before its declaration"),
+        ) else {
+            return;
+        };
+        let d = d
+            .with_label("declared further down")
+            .with_note(declared, "declared here")
+            .with_help(format!(
+                "move the declaration of `{name}` above its first use"
+            ));
+        self.warn(d);
+    }
+
+    /// Warn that `for` found the `for_expansion` of `ty` through the module of the type
+    /// (`home`, the scope that declares it) because the import that names that module is a
+    /// namespace (`HT :: #import "Hash_Table"`), which does not bring `for_expansion` into scope.
+    pub(in crate::sema) fn warn_lenient_for_expansion(
+        &mut self,
+        scope: ScopeId,
+        span: Span,
+        ty: TypeId,
+        home: ScopeId,
+    ) {
+        let home_module = self.scope(home).module;
+        let full = self.ty.types.name(ty);
+        let name = full.split('(').next().unwrap_or(&full).to_string();
+        let Some(d) = self.leniency_warning(
+            self.scope(scope).module,
+            span,
+            Leniency::NamespacedForExpansion,
+            format!("`for_expansion` is not in scope here: using the one declared with `{name}`"),
+        ) else {
+            return;
+        };
+        let mut d = d.with_label("found through the type's module");
+        let alias = self
+            .namespace_aliases(scope)
+            .into_iter()
+            .find(|&(_, m)| m == home_module)
+            .map(|(alias, _)| alias.as_str().to_string());
+        if let Some(alias) = alias {
+            d = d.with_help(format!("add `using {alias};` to this scope"));
+        } else if let Some(module) = self.module_name(home_module) {
+            d = d.with_help(format!(
+                "import the module without a name (`#import \"{module}\";`) so its `for_expansion` is in scope"
+            ));
         }
         self.warn(d);
     }
