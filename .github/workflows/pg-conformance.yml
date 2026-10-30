@@ -55,23 +55,16 @@ jobs:
       PG_BIN: /usr/lib/postgresql/${{ matrix.postgres }}/bin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - name: Install the pinned toolchain
         run: python3 tools/ci/install_pinned.py rust
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: '3.14'
+        with: {python-version: '3.14'}
       # The packages of the LLVM and PostgreSQL installs below, kept between runs (the mirrors stall).
       - uses: ./.github/actions/apt-cache
         with:
           label: pg${{ matrix.postgres }}
-      - name: Install LLVM 23
-        timeout-minutes: 15
-        run: |
-          bash tools/ci/install_ci_llvm_linux.sh
-          echo "LLVM_SYS_231_PREFIX=/usr/lib/llvm-23" >> "$GITHUB_ENV"
-          echo "/usr/lib/llvm-23/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-llvm
       - name: Install PostgreSQL ${{ matrix.postgres }} from the PGDG repository
         timeout-minutes: 35
         env:
@@ -151,14 +144,12 @@ jobs:
       CARGO_INCREMENTAL: '0'
       JAIC_NATIVE_LIBS: ${{ github.workspace }}/target/http-native-libs
       JAI_PG_TEST_MANAGED: '1'
-      LLVM_VERSION: 23.1.2
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
         if: runner.os != 'Windows'
         with:

@@ -2,6 +2,10 @@
   "node": "24",
   "python": "3.14",
   "just": "1.58.0",
+  "just_sha256_linux_x64": "4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d",
+  "just_sha256_linux_arm64": "748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df",
+  "just_sha256_macos_x64": "9a09cfef66aaa79da58203970103a0684307716caaabd3e9844cacc4dc0f4023",
+  "just_sha256_macos_arm64": "50ae3e996c974a0bf32ea7d10f495070df33f1b43e0616b2769e3d4821ed8f48",
   "ruff": "0.14.14",
   "llvm": "23.1.2",
   "llvm_mingw": "20260922",
@@ -20,6 +24,10 @@
   "llvm_cov_sha256_linux_x64": "b3f68e625481fed9b16444174f3fa5ebcdbde4a1878803a35eabe2dcefcdc41a",
   "llvm_cov_sha256_linux_arm64": "abf5f13c1520f8756d2192bfaaeadb0208f5b7eaa8cadc15bf847befa42b7360",
   "llvm_cov_sha256_macos": "cc00420e3a5500e4d603399fde223d76d84c1446102d1b60a9fbbbce1c1c2b52",
+  "cargo_machete": "0.9.2",
+  "cargo_machete_sha256_linux_x64": "48200087f54c55aabcd4db4af1e25742b49846c02a1b1bfa134711945b35b2e9",
+  "cargo_deny": "0.20.2",
+  "cargo_deny_sha256_linux_x64": "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f",
   "cargo_mutants": "27.1.0",
   "cargo_mutants_sha256_linux_x64": "dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e"
 }

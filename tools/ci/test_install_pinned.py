@@ -138,6 +138,35 @@ class Prebuilt(unittest.TestCase):
                 )
         self.assertIn("cargo install --locked cargo-mutants@", str(caught.exception))
 
+    def test_only_the_named_members_are_unpacked(self):
+        archive = script_archive(
+            {"just": "#!/bin/sh\necho just $*\n", "README.md": "docs", "completions/x": "x"}
+        )
+        manifest = dict(
+            install_pinned.pins.load(),
+            just="1.2.3",
+            just_sha256_macos_arm64=sha256_bytes(archive),
+        )
+        urls = []
+
+        def fake_fetch(url, **kwargs):
+            urls.append(url)
+            return archive
+
+        with (
+            mock.patch.object(install_pinned, "fetch", fake_fetch),
+            mock.patch.object(install_pinned, "host_key", return_value="macos-arm64"),
+            redirect_stdout(io.StringIO()),
+        ):
+            install_pinned.install_prebuilt("just", manifest, self.dest)
+        self.assertEqual(
+            urls,
+            [
+                "https://github.com/casey/just/releases/download/1.2.3/just-1.2.3-aarch64-apple-darwin.tar.gz"
+            ],
+        )
+        self.assertEqual([p.name for p in self.dest.iterdir()], ["just"])
+
     def test_every_pin_the_table_names_is_in_the_manifest(self):
         manifest = install_pinned.pins.load()
         for tool in install_pinned.PREBUILT.values():
@@ -179,8 +208,8 @@ class LlvmRelease(unittest.TestCase):
     def test_unpacks_into_runner_temp_and_exports_the_prefix(self):
         buffer = io.BytesIO()
         with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
-            body = b'#!/bin/sh\necho "23.1.2 $*"\n'
-            info = tarfile.TarInfo("LLVM-23.1.2-Linux-X64/bin/llvm-config")
+            body = b'#!/bin/sh\necho "9.8.7 $*"\n'
+            info = tarfile.TarInfo("LLVM-9.8.7-Linux-X64/bin/llvm-config")
             info.size = len(body)
             info.mode = 0o755
             tar.addfile(info, io.BytesIO(body))
@@ -202,20 +231,19 @@ class LlvmRelease(unittest.TestCase):
             ):
                 for _ in range(2):
                     install_pinned.install_llvm_release(
-                        {"llvm": "23.1.2"}, "LLVM-23.1.2-Linux-X64.tar.xz"
+                        {"llvm": "9.8.7"}, "LLVM-{version}-Linux-X64.tar.xz"
                     )
             self.assertEqual(
                 downloads,
                 [
-                    "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.2/LLVM-23.1.2-Linux-X64.tar.xz"
+                    "https://github.com/llvm/llvm-project/releases/download/llvmorg-9.8.7/LLVM-9.8.7-Linux-X64.tar.xz"
                 ],
                 "the second run reuses the downloaded archive",
             )
             self.assertTrue((temp / "llvm/bin/llvm-config").is_file())
-            self.assertIn(
-                f"LLVM_SYS_231_PREFIX={(temp / 'llvm').as_posix()}\n",
-                env_file.read_text(),
-            )
+            exported = env_file.read_text()
+            self.assertIn(f"LLVM_SYS_98_PREFIX={(temp / 'llvm').as_posix()}\n", exported)
+            self.assertIn(f"LLVM_PREFIX={(temp / 'llvm').as_posix()}\n", exported)
 
 
 if __name__ == "__main__":
