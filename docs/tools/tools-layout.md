@@ -53,6 +53,16 @@ Script file names are `snake_case` (they are imported as modules). `tools/ci/che
 
 Every generator of a checked-in file takes `--check` (exit 1 if the file differs from what it would write) and parses its arguments, so `--help` writes nothing. Generators of Jai format their output through the repository formatter (`--formatter`, default `jaifmt_path()` from `toolkit.repo`, i.e. `<cargo target dir>/jaifmt`, built by `just fmt --check --lang jai` or `jaic jaifmt/main.jai -O2 -exe <cargo target dir>/jaifmt`) via `jai_codegen.emit_generated`; edit a generator, rerun it without `--check`, commit both.
 
+`PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all with `--check` (CI step "Generated sources check"; `--offline` skips the generators that download their pinned input). It discovers them: a generator declares module-level literals, which the checker reads from the source without importing it.
+
+```python
+OUTPUTS = ["stdlib/internal/basic/powers-of-five.jai"]   # required: the repo-relative files it writes
+FORMATTED = True   # it formats through the repository jaifmt, so the checker passes --formatter
+DOWNLOADS = True   # it downloads its pinned input, so --offline skips it
+```
+
+
+`generate_version_files.py` writes `jaifmt/version.jai` and `editors/nvim/lua/jai/version.lua` from the `Cargo.toml` version; `tools/bump_version.py` runs it.
 
 
 ## How tests are discovered
