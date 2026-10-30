@@ -151,6 +151,19 @@ Every `--compiler NAME=PATH` takes jaic's command line (see above for the two cl
 - **Sandboxed.** `compile` runs every binary and every program it builds through `tools/bench/sandbox.py`: no network, file contents readable only from the system, the developer tools, Homebrew (projects link its libraries), each binary's install (its folder, the checkout's stdlib and `target/native-libs`, and the shared libraries it links) and `--sandbox-read` paths, and writes only to the run's scratch folder. Workloads from the repository and the corpus are copied there first; a corpus workload in a project subfolder copies the whole project (it may import `../module.jai`), with links to sibling projects copied as what they point to. macOS uses `sandbox-exec`, Linux `bwrap`, Windows an AppContainer (see [Running on Windows](#running-on-windows)); `--no-sandbox` turns it off. The sandbox does not get past Gatekeeper: a quarantined binary still shows its popup until the quarantine flag is cleared by hand.
 - **Never commit these results.** `compile` writes under `target/bench/` and `compare` under `playground/bench/`; both are gitignored. Keep numbers, paths and output of builds that are not yours out of the repository, its docs, commit messages and issues.
 
+### probe: one file, both compilers
+
+```sh
+PYTHONPATH=tools python3 tools/bench/main.py probe --reference /path/to/reference/bin/compiler [--x64] [--json] [--show] FILE.jai...
+```
+
+
+
+`--x64` runs both under Rosetta (`arch -x86_64`). `--import-dir DIR` adds a module folder for both; each compiler otherwise finds its own modules.
+
+
+Change it in `cmd_probe.py`; tests are `test_probe_cmd.py` (they use a stand-in compiler script and no sandbox).
+
 ## Running on Windows
 
 `compile`, `compare`, `lsp`, `lint` and `fmt` run on Windows 10 or 11 (x64 or arm64) with the same options as elsewhere. The library and HTTP comparisons (`tools/bench/library_compare.py`, `http_compare.py`) do not: they refuse to start.
