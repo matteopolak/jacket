@@ -10,7 +10,9 @@ use crate::intern::Sym;
 use crate::source::Span;
 mod flags;
 pub mod relocate;
+mod spelling;
 pub use flags::{CallHintFlag, CheckBits, ProcBits, ProcFlags, StructBits, StructFlags};
+pub use spelling::Spelling;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -138,9 +140,20 @@ impl Int128 {
 pub struct Expr {
     pub kind: ExprKind,
     pub span: Span,
+    /// The expression was written inside parentheses: `(a + b)`. The span leaves them out, so
+    /// a rule about how code was written reads this instead of the source text.
+    pub parenthesized: bool,
 }
 
 impl Expr {
+    pub fn new(kind: ExprKind, span: Span) -> Self {
+        Self {
+            kind,
+            span,
+            parenthesized: false,
+        }
+    }
+
     /// The `a.b.c` spelling of a name path, or `None` when the expression is anything else.
     pub fn path_string(&self) -> Option<String> {
         match &self.kind {
@@ -252,8 +265,10 @@ pub enum ExprKind {
         restriction: Box<Expr>,
         interface: bool,
     },
-    Int(Int128),
-    Float(f64),
+    /// An integer literal and how it was written.
+    Int(Int128, Spelling),
+    /// A float literal, how many digits it asked for and how it was written.
+    Float(f64, crate::lexer::FloatLiteralPrecision, Spelling),
     Str(Rc<[u8]>),
     Bool(bool),
     Null,

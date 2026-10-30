@@ -49,7 +49,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             );
             let written = cx.text.get(start..end).unwrap_or("");
             let value = cx.whole_src(other.span).trim();
-            let negated = if is_atom(other) || cx.parenthesized(other.span) {
+            let negated = if is_atom(other) || other.parenthesized {
                 format!("-{value}")
             } else {
                 format!("-({value})")
@@ -73,8 +73,8 @@ fn minus_one(e: &Expr) -> bool {
         return false;
     };
     match &inner.kind {
-        E::Int(v) => v.get() == 1,
-        E::Float(v) => v.to_bits() == 1.0_f64.to_bits(),
+        E::Int(v, ..) => v.get() == 1,
+        E::Float(v, ..) => v.to_bits() == 1.0_f64.to_bits(),
         _ => false,
     }
 }

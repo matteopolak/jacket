@@ -176,6 +176,7 @@ impl Compiler {
                     value,
                     ty,
                     untyped,
+                    ..
                 } => {
                     let ty = if untyped {
                         self.ty.default_untyped(ty, &value)
@@ -211,6 +212,7 @@ impl Compiler {
         let at = |kind, span| ast::Expr {
             kind,
             span,
+            parenthesized: false,
         };
         let stmt = |kind, span| ast::Stmt {
             kind,
@@ -319,6 +321,7 @@ impl Compiler {
                             ty,
                             value,
                             untyped: true,
+                            ..
                         } => self.ty.default_untyped(ty, &value),
                         other => other.ty(),
                     })

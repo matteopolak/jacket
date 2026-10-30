@@ -55,13 +55,13 @@ fn counted_array(f: &For) -> Option<(&Expr, &Expr, &Expr)> {
     let ForOver::Range(lo, hi) = &f.over else {
         return None;
     };
-    if !matches!(lo.kind, E::Int(n) if n.get() == 0) {
+    if !matches!(lo.kind, E::Int(n, ..) if n.get() == 0) {
         return None;
     }
     let E::Binary(BinOp::Sub, count, one) = &hi.kind else {
         return None;
     };
-    if !matches!(one.kind, E::Int(n) if n.get() == 1) {
+    if !matches!(one.kind, E::Int(n, ..) if n.get() == 1) {
         return None;
     }
     let E::Member(arr, member) = &count.kind else {
@@ -375,6 +375,7 @@ fn element_access(
         Some(Node::Expr(Expr {
             kind: E::Unary(jaic::ast::UnOp::Star, _),
             span,
+            ..
         })) => (*span, Replace::Address, true),
         Some(Node::Expr(Expr {
             kind: E::Member(b, _),

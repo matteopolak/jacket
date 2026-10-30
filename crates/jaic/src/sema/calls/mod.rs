@@ -173,7 +173,7 @@ fn autocast_arithmetic(expr: &ast::Expr) -> bool {
             }
         ) || autocast_arithmetic(e)
     };
-    let literal = |e: &ast::Expr| matches!(e.kind, E::Int(_) | E::Float(_) | E::Char(_));
+    let literal = |e: &ast::Expr| matches!(e.kind, E::Int(..) | E::Float(..) | E::Char(_));
     (autocast(a) && (literal(b) || autocast(b))) || (literal(a) && autocast(b))
 }
 
@@ -254,6 +254,7 @@ impl Compiler {
                         hint: ast::CallHint::None,
                     },
                     span,
+                    parenthesized: false,
                 };
                 self.pr.calls_in_flight.push((Rc::new(call), scope));
                 let result = self.call_procs(f, scope, &procs, call_args, expected, span);
