@@ -1,4 +1,4 @@
-// A positional struct literal may leave off trailing fields that have an initializer of their own,
+// A positional struct literal may leave off trailing fields that have an initializer of their own
 // and a literal may always name its fields instead.
 #import "Basic";
 
