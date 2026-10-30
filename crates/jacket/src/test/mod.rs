@@ -244,7 +244,12 @@ const PATH_FLAGS: [&str; 5] = [
 fn resolve_paths(args: &TestArgs, cwd: &Path) -> TestArgs {
     let mut args = args.clone();
     let outputs = args.junit.iter_mut().chain(args.coverage_out.iter_mut());
-    for path in args.path.iter_mut().chain(outputs) {
+    for path in args
+        .path
+        .iter_mut()
+        .chain(args.coverage_include.iter_mut())
+        .chain(outputs)
+    {
         *path = cwd.join(&*path);
     }
     let mut takes_path = false;
@@ -318,6 +323,7 @@ fn coverage_for(
     flags: &[String],
     work: &Path,
     project_dir: &Path,
+    jaic: &Path,
 ) -> Result<coverage::Coverage, String> {
     if cross {
         return Err("`--coverage` records programs that run on this machine; it does not work with another `-os` or `-cpu`".into());
@@ -331,7 +337,8 @@ fn coverage_for(
     let include = roots
         .iter()
         .map(|r| canonical(&r.dir))
-        .chain(discover::import_folders(flags));
+        .chain(discover::import_folders(flags))
+        .chain(args.coverage_include.iter().map(|dir| canonical(dir)));
     let exclude = roots.iter().map(|r| canonical(&r.dir.join("tests")));
     coverage::Coverage::new(
         out,
@@ -339,6 +346,7 @@ fn coverage_for(
         coverage::outermost(include),
         exclude.collect(),
         project_dir.to_path_buf(),
+        jaic.to_path_buf(),
     )
 }
 
@@ -511,6 +519,7 @@ fn run_once(
         runner,
         os: os.clone(),
         coverage: args.coverage,
+        coverage_dir: None,
     };
     let cross = !args.interp && (os != host_os() || cpu != host_cpu());
     let cross_skip = (cross && toolchain.runner.is_empty())
@@ -537,10 +546,17 @@ fn run_once(
         watched.set_folders(&roots, &toolchain.flags, &root_flags);
     }
     let list = args.list;
-    let coverage = match args
-        .coverage
-        .then(|| coverage_for(args, cross, &roots, &toolchain.flags, &work, &project_dir))
-    {
+    let coverage = match args.coverage.then(|| {
+        coverage_for(
+            args,
+            cross,
+            &roots,
+            &toolchain.flags,
+            &work,
+            &project_dir,
+            &toolchain.jaic,
+        )
+    }) {
         Some(Err(error)) => {
             let _ = std::fs::remove_dir_all(&work);
             return fail(error);
