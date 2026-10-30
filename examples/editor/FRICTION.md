@@ -13,14 +13,14 @@ Modules used: Basic, Math, Hash_Table, Flat_Pool, File, File_Utilities, File_Wat
 ## Standard library
 
 - Math has no `round`; the UI library defines its own.
-- `read_entire_file` prints "file_open failed" to stderr for a missing file, so callers must test `file_exists` first to stay quiet.
-- `delete_directory` is not recursive; the smoke test deletes its files one by one.
+- Fixed by "fix(file): stop logging ordinary open failures": `read_entire_file` printed "file_open failed" to stderr for a missing file; `log_errors` now defaults to `false` (also for `file_open`, `map_entire_file_start`, `map_file`, `copy_file`'s `silent`).
+- Fixed by "feat(file-utilities): add delete_directory_tree": `delete_directory` is not recursive; `File_Utilities.delete_directory_tree` removes a folder with its content (links are removed, not followed).
 - Temp directory lookup is manual (`TMPDIR`, then a fallback); there is no helper.
 
 ## Library design notes
 
-- A `text_editor` needs every ancestor column to `grow`; a column with natural height silently gives the editor a zero rectangle and nothing is focusable. A layout dump (`layout_dump`) showed it quickly, but a debug warning for a zero-sized focusable would be better.
-- Scripted input needs two frames: the first applies it against the old layout, the second shows the result.
+- Fixed by "feat(ui): warn about focusable widgets laid out with no size": a `text_editor` needs every ancestor column to `grow`; a zero-size focusable now logs a warning once, naming its role, label and key.
+- Fixed by "fix(ui): show queued input in the frame that applies it": scripted input needed two frames; `frame` now builds a second time after a frame with input, so one `frame` shows the result.
 - Typing ahead of a focus change: the search field must be clicked before text reaches it; shortcuts that open a field do not focus it yet.
 
 ## Tooling

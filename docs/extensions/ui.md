@@ -35,7 +35,7 @@ platform events --> Input_Event queue --hit test on last layout--> hover/press/f
                                       display list <--paint-- tree  -->  Renderer (WebGPU) --> window or PNG
 ```
 
-- **Frame.** `frame(ui, app, build)` is `process_input`, `begin_frame`, your `build`, `end_frame` (sweep unseen nodes, layout, paint). `run_app` runs a frame only when an event, a request (`request_frame`, `wake_in`) or a resize needs one, so an idle window sleeps.
+- **Frame.** `frame(ui, app, build)` is `process_input`, `begin_frame`, your `build`, `end_frame` (sweep unseen nodes, layout, paint). `run_app` runs a frame only when an event, a request (`request_frame`, `wake_in`) or a resize needs one, so an idle window sleeps. A frame that had queued input builds twice: input is applied while `build` runs, so widgets declared above the one that reacted would otherwise show the old state for a frame. The second build sees the input spent (no clicks, keys or focus changes), so a handler runs once. A test sends input and calls `frame` once to see the result; a click needs a frame before it, since it aims at the previous layout.
 - **Keys.** A node's id is its call site, its parent and how many times that call site ran under the parent this frame, so loops work without keys. Give `key(id)` before a widget in a list whose order changes. The tree keeps scroll offsets, focus and per-node `state(node, T)` slots by id.
 - **Containers are `for` blocks.** `for row(.{gap = 8}) { ... }` opens the row, runs the body once and closes the row, also on `break`. It is a `for_expansion` on the `Container` value `row` returns; the body is plain code in the caller's scope. `split` runs its body twice (`for pane: split(.HORIZONTAL, *width)`, `pane` is 0 then 1).
 - **Widgets return what happened:** `button` returns clicked, `checkbox(*bool)` returns changed, `text_editor(*edit)` returns changed. No callbacks. The app owns its data; the library owns widget state.
@@ -64,11 +64,12 @@ expect_snapshot(t, layout_dump(*ui));   // the tree with roles, text and rectang
 - **A new widget** calls `widget(kind, role, style, loc)` (or `begin_container`/`end_container`) with `#caller_location`, sets what it needs on the node (`pointer`, `focusable`, `text`, `paint`), reads `events_of(ui, node)` and returns what happened. A `.LEAF` node paints through its `paint` procedure and `paint_data`, which must outlive the frame (`frame_allocator(ui)`).
 - **Style defaults** live in `Theme` (`theme.jai`); a widget reads `ui.theme` when it builds.
 - **A new draw primitive** adds a `Draw_Kind`, a case in `encode` and the shader in `render.jai`.
+- **Zero-size warning.** A focusable widget that ends layout with no width or height (a `text_editor` in a column nobody gave `grow`) is reported once through `context.logger` as a warning that names its role, label and `key`. The check is on unless the module is imported with `DEBUG_WARNINGS = false`.
 - Gotchas: the hit test and a widget's own rectangle come from the previous layout; `for_expansion` containers inside a `for` named `it` need a different loop name; strings a node keeps must be copied with `frame_string`; the display list is in points and the renderer multiplies by `ui.text.scale`.
 
 ## Configuration
 
-`App_Options` (`title`, `width`, `height`, `theme`, `fonts`, `frame_limit`), `Headless_Options` (size, `scale`, `system_fonts`, `theme`), `Theme`, the environment variables `JAI_UI_FONT` and `JAI_UI_MONO_FONT`.
+The module parameter `DEBUG_WARNINGS` (default `true`; `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns the layout warnings and the key text they need off). `App_Options` (`title`, `width`, `height`, `theme`, `fonts`, `frame_limit`), `Headless_Options` (size, `scale`, `system_fonts`, `theme`), `Theme`, the environment variables `JAI_UI_FONT` and `JAI_UI_MONO_FONT`.
 
 ## Dependencies
 

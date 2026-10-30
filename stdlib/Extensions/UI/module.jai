@@ -1,3 +1,5 @@
+#module_parameters(DEBUG_WARNINGS := true);
+
 // Jai compilers have no such module, and it may change between jaic releases. See
 // docs/extensions/ui.md.
 //

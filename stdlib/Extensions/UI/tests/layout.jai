@@ -4,6 +4,7 @@
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/UI";
+S :: #import "String";
 
 Counter :: struct {
     count: int;
@@ -40,6 +41,32 @@ a_button_click_reaches_the_app :: () {
     expect_equal(app.count, 0);
     frame(*ui, *app, counter_build);
     expect(find_label(*ui, "Reset") == null);
+} @test
+
+queued_input_shows_when_the_frame_returns :: () {
+    app: Counter;
+    ui := headless(.{ width = 320, height = 200 });
+
+    defer free_ui(*ui);
+
+    frame(*ui, *app, counter_build);
+
+    // The label is declared above the button that reacts, yet it already reads the new count.
+    click(*ui, find_label(*ui, "Click me"));
+    frame(*ui, *app, counter_build);
+    expect_equal(app.count, 1);
+    expect_equal(find_role(*ui, .TEXT, 0).text, "Clicked 1 times");
+    expect(find_label(*ui, "Reset") != null);
+
+    // The rebuild after input sees the input spent: one click is one count.
+    click(*ui, find_label(*ui, "Click me"));
+    frame(*ui, *app, counter_build);
+    expect_equal(app.count, 2);
+    expect_equal(find_role(*ui, .TEXT, 0).text, "Clicked 2 times");
+
+    // A frame with no input changes nothing.
+    frame(*ui, *app, counter_build);
+    expect_equal(app.count, 2);
 } @test
 
 columns_stack_children_with_gaps_and_padding :: () {
@@ -197,4 +224,56 @@ split_panes_follow_the_divider_position :: () {
 
     expect_near(find(*ui, .{ text = "left" }).rect.w, 100.0, 0.01);
     expect_near(find(*ui, .{ text = "right" }).rect.x, 105.0, 0.01);
+} @test
+
+Warnings :: struct {
+    messages: [..] string;
+}
+
+collect_warning :: (message: string, data: *void, info: Log_Info) {
+    warnings := cast(*Warnings) data;
+    array_add(*warnings.messages, copy_string(message));
+}
+
+Squeezed :: struct {
+    edit: Text_Edit;
+}
+
+squeezed_build :: (app: *Squeezed) {
+    for column() {
+        for column() {
+            key("main-editor");
+            text_editor(*app.edit);
+        }
+    }
+}
+
+a_focusable_with_no_room_is_reported_once_with_its_key :: () {
+    app: Squeezed;
+    warnings: Warnings;
+    ui := headless(.{ width = 400, height = 300 });
+
+    defer {
+        free_ui(*ui);
+        free_text_edit(*app.edit);
+        for warnings.messages free(it);
+        array_free(warnings.messages);
+    }
+
+    captured := context;
+    captured.logger = collect_warning;
+    captured.logger_data = *warnings;
+
+    push_context captured {
+        frame(*ui, *app, squeezed_build);
+        frame(*ui, *app, squeezed_build);
+        frame(*ui, *app, squeezed_build);
+    }
+
+    editor := find_role(*ui, .TEXT_EDITOR);
+
+    expect(editor != null && editor.rect.h == 0);
+    expect_equal(warnings.messages.count, 1);
+    expect(S.contains(warnings.messages[0], "main-editor"));
+    expect(S.contains(warnings.messages[0], "zero-size"));
 } @test
