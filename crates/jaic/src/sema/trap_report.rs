@@ -231,11 +231,18 @@ impl Compiler {
                 format!("still running{}", self.src.loc_suffix(Some(loc))),
             );
         }
-        if self.ct.interp.eval_blocks.is_some() {
-            d = d.with_help(
-                "a loop that never ends is the usual cause; if the work is expected, raise \
-                 the compile-time evaluation budget",
-            );
+        if self.ct.interp.eval_steps.is_some() {
+            d = d.with_help(match self.options.eval_step_flag {
+                Some(flag) => format!(
+                    "a loop that never ends is the usual cause; if the work is expected, raise \
+                     the compile-time evaluation budget with `{flag} <steps>` (`0` for no limit)"
+                ),
+                None => {
+                    "a loop that never ends is the usual cause; if the work is expected, raise \
+                         the compile-time evaluation budget"
+                        .to_string()
+                }
+            });
         }
         d
     }
@@ -365,6 +372,9 @@ fn help_for(kind: TrapKind) -> Option<String> {
         },
         TrapKind::NullPointer => {
             "check the pointer against null before using it, or make sure it is set"
+        }
+        TrapKind::MemoryFault => {
+            "the pointer was made up or outlived its memory; check where it comes from (a `cast` from an integer, a freed allocation, an out-of-range index)"
         }
         TrapKind::StackOverflow => "check that the recursion has a base case it reaches",
         TrapKind::BareAssertion
