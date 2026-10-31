@@ -73,6 +73,7 @@ skip :: (t: *Test, reason := "") #expand {
 //
 // - t: the running test.
 // - message: what to report.
+// - loc: where the check is written, shown when it fails. Leave the default.
 fail :: (t: *Test, message := "failed", loc := #caller_location) {
     report_failure(loc, message);
 }
@@ -81,6 +82,7 @@ fail :: (t: *Test, message := "failed", loc := #caller_location) {
 // (`--keep-temp` keeps it); subtests share their test's directory.
 //
 // - t: the running test, or any of its subtests.
+// - loc: where the call is written, shown if the test was given no directory. Leave the default.
 temp_dir :: (t: *Test, loc := #caller_location) -> string {
     root := t;
     while root.parent root = root.parent;
@@ -109,8 +111,20 @@ run :: (t: *Test, name: string, body: (t: *Test)) -> bool {
 
 // `run` with `data` passed on to `body`, for table tests:
 //
-// ```jai,ignore
-// for CASES run(t, it.name, check_case, *it);
+// ```jai
+// Case :: struct {
+//     name: string;
+//     left: int;
+//     right: int;
+//     sum: int;
+// }
+//
+// check_case :: (t: *Test, data: *Case) {
+//     expect_equal(data.left + data.right, data.sum);
+// }
+//
+// cases := Case.[.{"small", 1, 2, 3}, .{"large", 40, 2, 42}];
+// for cases run(t, it.name, check_case, *it);
 // ```
 //
 // - t: the parent test.
