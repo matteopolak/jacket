@@ -6,7 +6,7 @@ use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
 use crate::sema::{
-    Compiler, Diagnostic, HashMap, InstanceKeyValue, ProcId, Rc, Result, Span, Sym, TypeId, Value,
+    Arc, Compiler, Diagnostic, HashMap, InstanceKeyValue, ProcId, Result, Span, Sym, TypeId, Value,
     ast, err, ir,
 };
 
@@ -39,6 +39,7 @@ impl Compiler {
         self.pr.procs[id.0 as usize].body_state = BodyState::Lowering;
         let outermost = (self.pr.lowering_depth == 0).then(|| self.meta.perf.start_lowering());
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
+        crate::sema::body_probe::write(crate::sema::body_probe::W::PrLoweringDepth);
         self.pr.lowering_depth += 1;
         let result = self.lower_body_inner(id);
         self.diag.dependencies.end_body(id, result.is_err());
@@ -51,6 +52,7 @@ impl Compiler {
             // retry owns the final diagnostics, including independent errors.
             self.ed.forget_errors(error_mark);
         }
+        crate::sema::body_probe::write(crate::sema::body_probe::W::PrLoweringDepth);
         self.pr.lowering_depth -= 1;
         if result.is_err() {
             self.meta.export.expression_types.remove(&id);
@@ -403,7 +405,7 @@ impl Compiler {
             // Compile-time-only primitives (`#compiler` hooks) have no runtime body. The
             // interpreter calls the hook itself, so only compiled code reaches this stub: say
             // why it stops, instead of a bare trap.
-            let text: Rc<[u8]> = format!(
+            let text: Arc<[u8]> = format!(
                 "runtime error: `{name}` is a compiler primitive; it runs only at compile time\n"
             )
             .into_bytes()

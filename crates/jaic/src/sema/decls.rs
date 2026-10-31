@@ -3,7 +3,7 @@ use super::lower::Operand;
 use super::scope::{Builtin, EntityKind, EntityState, Resolved};
 use super::value::LibraryId;
 use super::{
-    Compiler, Diagnostic, EntityId, FileId, Rc, Result, ScopeId, Span, Sym, TypeId, Value, ast,
+    Arc, Compiler, Diagnostic, EntityId, FileId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
     err, ir, lambda, procs,
 };
 use crate::diagnostics::Code;
@@ -56,6 +56,7 @@ impl Compiler {
         match &self.entity(id).state {
             EntityState::Done(r) => return Ok(r.clone()),
             EntityState::Resolving => {
+                crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsInProgressMisses);
                 self.epochs.in_progress_misses += 1;
                 let e = self.entity(id);
                 return err(
@@ -70,8 +71,10 @@ impl Compiler {
         super::body_probe::bump(super::body_probe::C::EntResolve);
         self.entity_mut(id).state = EntityState::Resolving;
         let traps = self.ct.traps;
+        crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsResolvingDepth);
         self.epochs.resolving_depth += 1;
         let result = self.resolve_entity_inner(id);
+        crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsResolvingDepth);
         self.epochs.resolving_depth -= 1;
         match &result {
             Ok(r) => self.entity_mut(id).state = EntityState::Done(r.clone()),
@@ -123,6 +126,7 @@ impl Compiler {
             EntityKind::Placeholder => {
                 // Top-level items that needed it wait for the metaprogram to define it.
                 self.diag.dependencies.read_placeholder(id);
+                crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsPlaceholderMisses);
                 self.epochs.placeholder_misses += 1;
                 err(
                     Code::PlaceholderNeverDefined,
@@ -282,7 +286,7 @@ impl Compiler {
         id: EntityId,
         scope: ScopeId,
         name: Sym,
-        decl: &Rc<ast::Decl>,
+        decl: &Arc<ast::Decl>,
         index: usize,
     ) -> Result<Resolved> {
         let Some(value) = &decl.value else {
@@ -353,7 +357,7 @@ impl Compiler {
                     .iter()
                     .any(|f| f.name.as_str() == "entry_point") =>
             {
-                let lit = Rc::new(ast::ProcLit {
+                let lit = Arc::new(ast::ProcLit {
                     header: header.clone(),
                     body: None,
                 });
@@ -530,7 +534,7 @@ impl Compiler {
         &mut self,
         scope: ScopeId,
         name: Sym,
-        decl: &Rc<ast::Decl>,
+        decl: &Arc<ast::Decl>,
     ) -> Result<Resolved> {
         let span = decl.span;
         let declared = match &decl.ty {
@@ -611,7 +615,7 @@ impl Compiler {
                 let size = self.size_of(ty, span)?;
                 let mut agg = super::value::Aggregate::zeroed(size, span)?;
                 self.write_value(&mut agg, 0, evaluated.as_ref().unwrap(), ty, span)?;
-                Some(Rc::new(agg))
+                Some(Arc::new(agg))
             }
             Some(v) => Some(self.global_initializer(scope, v, ty)?),
             None => self.default_initializer(ty, span)?,

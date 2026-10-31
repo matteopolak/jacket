@@ -1,7 +1,7 @@
 //! Isolated host-workspace evaluation and explicit primitive result transfer.
 use super::lower::{Operand, Origin};
 use super::{
-    Compiler, Diagnostic, FileId, HashMap, Rc, Result, Span, TypeId, Value, ast, err, ir, scope,
+    Arc, Compiler, Diagnostic, FileId, HashMap, Result, Span, TypeId, Value, ast, err, ir, scope,
 };
 use crate::diagnostics::Code;
 use crate::types::TypeKind;
@@ -19,12 +19,12 @@ impl Compiler {
         let host = options.host;
         (options.os, options.cpu, options.long_double) = (host.os, host.cpu, host.long_double);
         let mut host = Compiler::new(options.clone(), self.src.fs.clone());
-        host.src.sources = self.src.sources.clone();
+        host.src.sources = self.src.sources.clone().into();
         let source_count = self.src.sources.len();
         if let Some(parent) = &self.ct.interp.workspaces {
             let (shared, provider) =
                 crate::build::isolated_host_environment(parent, options, self.src.fs.clone());
-            host.ct.interp = crate::interp::Interp::new(provider);
+            host.ct.interp = crate::interp::Interp::new(provider).into();
             host.ct.interp.workspaces = Some(shared);
         } else {
             let provider = self.ct.interp.host.isolated_host().ok_or_else(|| {
@@ -34,7 +34,7 @@ impl Compiler {
                     "this compiler host does not provide isolated #run,host execution",
                 ))
             })?;
-            host.ct.interp = crate::interp::Interp::new(provider);
+            host.ct.interp = crate::interp::Interp::new(provider).into();
         }
         let nested = self.meta.perf.running();
         self.ct.interp.lend_budget(&mut host.ct.interp, nested);
@@ -123,7 +123,7 @@ impl Compiler {
                                 span,
                             )?;
                         }
-                        Value::Bytes(Rc::new(image))
+                        Value::Bytes(Arc::new(image))
                     }
                     Value::Int(_) | Value::Float(..) | Value::Bool(_) | Value::String(_) => value,
                     _ => {

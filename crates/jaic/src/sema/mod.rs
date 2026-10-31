@@ -18,6 +18,8 @@ mod binary;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod body_probe;
+mod sync_world;
+use body_probe::{Probed, W};
 mod callable;
 pub(crate) mod calls;
 mod cast_shift;
@@ -104,6 +106,7 @@ pub use scope::{EntityId, ScopeId};
 pub use source_state::SourceState;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 pub use type_state::TypeState;
 pub use value::{ModuleId, ProcId, Value};
 
@@ -388,7 +391,7 @@ pub struct FileInfo {
 #[derive(Clone)]
 pub struct ModuleUsing {
     pub module: ModuleId,
-    pub filter: Option<Rc<ast::UsingFilter>>,
+    pub filter: Option<Arc<ast::UsingFilter>>,
     pub exported: bool,
 }
 
@@ -397,7 +400,7 @@ pub struct Module {
     pub loading: bool,
     pub argument_span: Span,
     /// Source-list provenance for validating an import before binding its header.
-    pub argument_imports: Vec<Rc<ast::Import>>,
+    pub argument_imports: Vec<Arc<ast::Import>>,
     pub arguments_validated: bool,
     pub name: String,
     pub path: Option<PathBuf>,
@@ -464,7 +467,7 @@ fn instance_key_value(types: &Types, value: &Value, ty: TypeId) -> InstanceKeyVa
                 bytes.extend_from_slice(&id.to_le_bytes());
                 bytes.extend_from_slice(&r.addend.to_le_bytes());
             }
-            Value::Bytes(Rc::new(value::Aggregate {
+            Value::Bytes(Arc::new(value::Aggregate {
                 bytes,
                 relocs: Vec::new(),
             }))
@@ -521,7 +524,7 @@ pub struct Compiler {
     namespace_check: std::cell::Cell<(usize, u64, u32)>,
     pub diag: Diagnostics,
     /// The editor analysis this compile records for, if any (`crate::ide`).
-    pub ed: crate::ide::Editor,
+    pub ed: Probed<crate::ide::Editor, { W::Ed as usize }>,
 }
 
 /// Names and default values of a procedure type's parameters (defaults evaluate in `scope`).
@@ -531,7 +534,7 @@ pub struct ProcTypeParams {
     pub defaults: Vec<Option<ast::Expr>>,
     pub scope: ScopeId,
     /// Lexical headers on declared procedure-valued results.
-    pub returns: Vec<Option<Rc<ProcTypeParams>>>,
+    pub returns: Vec<Option<Arc<ProcTypeParams>>>,
 }
 
 impl Compiler {
@@ -548,7 +551,7 @@ impl Compiler {
     /// code that reaches for the `Compiler` module traps.
     pub fn release_build_state(&mut self) {
         self.ct.interp.workspaces = None;
-        self.meta.export = code_export::ExportState::default();
+        self.meta.export = Probed::default();
     }
 
     /// Close the interpreter for good and drop what only running or emitting the program
@@ -564,6 +567,7 @@ impl Compiler {
     }
 
     pub fn new(options: Options, fs: Rc<dyn FileSystem>) -> Self {
+        body_probe::init();
         let cross_target = options.is_cross_build();
         let mut c = Compiler {
             pr: ProcState::default(),
@@ -576,7 +580,7 @@ impl Compiler {
             epochs: Epochs::default(),
             diag: Diagnostics::default(),
             options,
-            ed: crate::ide::Editor::default(),
+            ed: Probed::default(),
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             ct: CompileTime::default(),
@@ -593,7 +597,7 @@ impl Compiler {
 
     /// A new `Code` value. The interpreter keeps the body too (`compiler_get_nodes` exports
     /// it from compile-time code).
-    pub fn add_code(&mut self, body: Rc<ast::CodeBody>, scope: ScopeId) -> value::CodeId {
+    pub fn add_code(&mut self, body: Arc<ast::CodeBody>, scope: ScopeId) -> value::CodeId {
         self.adopt_made_codes();
         // Constant evaluation uses synthetic procedure scopes to hide runtime
         // locals. Quoted code belongs to the lexical scope where it was written,
@@ -639,7 +643,7 @@ impl Compiler {
                     SourcePath::virtual_source(format!("compiler_get_code {id}")),
                     source,
                 );
-                ast::relocate::relocate_code(Rc::make_mut(&mut self.ct.interp.codes[id]), file);
+                ast::relocate::relocate_code(Arc::make_mut(&mut self.ct.interp.codes[id]), file);
             }
             let body = self.ct.interp.codes[id].clone();
             self.pr.codes.push(body);

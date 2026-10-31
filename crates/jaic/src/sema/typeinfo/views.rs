@@ -2,7 +2,7 @@
 use crate::diagnostics::Code;
 use crate::layout;
 use crate::sema::value::Aggregate;
-use crate::sema::{Compiler, Rc, Result, Span, Sym, TypeId, Value, err, ir, structs};
+use crate::sema::{Arc, Compiler, Result, Span, Sym, TypeId, Value, err, ir, structs};
 
 /// The elements a `[] T` view field points at: how many, their bytes and the alignment of the
 /// global that holds them.
@@ -123,7 +123,7 @@ impl Compiler {
         &mut self,
         agg: &mut Aggregate,
         desc: TypeId,
-        notes: &[Rc<[u8]>],
+        notes: &[Arc<[u8]>],
         span: Span,
     ) -> Result<()> {
         let data = self.string_view(notes, span)?;
@@ -164,8 +164,9 @@ impl Compiler {
         let count_at = (offset + layout::view::COUNT) as usize;
         agg.bytes[count_at..count_at + 8].copy_from_slice(&(count as u64).to_le_bytes());
         if count > 0 {
+            let name = format!("type_info.{name}.{}", self.out.program.globals.len());
             let g = self.out.program.add_global(ir::Global {
-                name: format!("type_info.{name}.{}", self.out.program.globals.len()),
+                name,
                 size: data.bytes.len() as u64,
                 align,
                 init: data.bytes,
@@ -198,7 +199,7 @@ impl Compiler {
         Ok(data)
     }
 
-    pub(super) fn string_view(&mut self, strings: &[Rc<[u8]>], span: Span) -> Result<Aggregate> {
+    pub(super) fn string_view(&mut self, strings: &[Arc<[u8]>], span: Span) -> Result<Aggregate> {
         let mut data = Aggregate {
             bytes: vec![0; strings.len() * 16],
             relocs: Vec::new(),

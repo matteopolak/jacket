@@ -7,7 +7,7 @@ use super::model::{
 use crate::diagnostics::Code;
 use crate::sema::Diagnostics;
 use crate::sema::{
-    Compiler, Diagnostic, FileId, HashMap, ModuleId, Rc, Result, Span, Sym, Value, ast,
+    Arc, Compiler, Diagnostic, FileId, HashMap, ModuleId, Result, Span, Sym, Value, ast,
 };
 use crate::types::TypeId;
 
@@ -81,6 +81,7 @@ impl Compiler {
             self.scope(scope).kind,
             ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
         ) {
+            crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsNamespaceGeneration);
             self.epochs.namespace_generation += 1;
         }
     }
@@ -106,6 +107,9 @@ impl Compiler {
     }
 
     pub fn scope_mut(&mut self, id: ScopeId) -> &mut Scope {
+        if crate::sema::body_probe::COUNTING && crate::sema::body_probe::enabled() {
+            crate::sema::body_probe::scope_written(self.ns.scopes[id.0 as usize].kind);
+        }
         &mut self.ns.scopes[id.0 as usize]
     }
 
@@ -232,7 +236,7 @@ impl Compiler {
         scope: ScopeId,
         name: Sym,
         span: Span,
-        decl: Option<&Rc<ast::Decl>>,
+        decl: Option<&Arc<ast::Decl>>,
     ) -> Result<()> {
         if name.as_str() == "_" {
             return Ok(());
@@ -257,7 +261,7 @@ impl Compiler {
                         decl: old, ..
                     },
                     Some(new),
-                ) if Rc::ptr_eq(old, new) || (may_overload(old) && may_overload(new)) => continue,
+                ) if Arc::ptr_eq(old, new) || (may_overload(old) && may_overload(new)) => continue,
                 (
                     EntityKind::Decl {
                         ..
