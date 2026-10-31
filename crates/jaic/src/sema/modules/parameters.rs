@@ -1,5 +1,6 @@
 //! Module parameters and program parameters: declaring them, binding arguments and checking their contracts.
 use crate::diagnostics::Code;
+use crate::sema::convert::Site;
 use crate::sema::lower::Origin;
 use crate::sema::scope::EntityKind;
 use crate::sema::{
@@ -265,7 +266,7 @@ impl Compiler {
                         callee: Box::new(ast::Expr {
                             kind: ast::ExprKind::Ident(Sym::intern("type_of")),
                             span,
-                            parenthesized: false,
+                            parens: None,
                         }),
                         args: vec![ast::Arg {
                             name: None,
@@ -277,7 +278,7 @@ impl Compiler {
                         hint: ast::CallHint::None,
                     },
                     span,
-                    parenthesized: false,
+                    parens: None,
                 });
             }
             let span = param.span;
@@ -287,7 +288,7 @@ impl Compiler {
                     span,
                 }),
                 span,
-                parenthesized: false,
+                parens: None,
             };
             let mut names = member.split('|');
             let first = member_expr(names.next().unwrap_or_default());
@@ -298,7 +299,7 @@ impl Compiler {
                     Box::new(member_expr(name)),
                 ),
                 span,
-                parenthesized: false,
+                parens: None,
             }));
             return Ok(());
         }
@@ -337,7 +338,7 @@ impl Compiler {
                         origin: Origin::Computed,
                     },
                     expected,
-                    param.span,
+                    Site::opaque(param.span),
                 )?;
                 let op = if op.is_const() {
                     op
@@ -567,11 +568,11 @@ fn literal_sized_type(param: &ast::Param) -> Option<ast::Expr> {
                     ast::Spelling::Decimal,
                 ),
                 span: size.span,
-                parenthesized: false,
+                parens: None,
             })),
             elem: elem.clone(),
         },
         span: *span,
-        parenthesized: false,
+        parens: None,
     })
 }
