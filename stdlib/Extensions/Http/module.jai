@@ -28,10 +28,13 @@
 http_use_simd := true;
 
 #load "types.jai";
+#load "bytes.jai";
 #load "parser.jai";
 #load "chunked.jai";
 #load "writer.jai";
 #load "date.jai";
+#load "h2_frame.jai";
+#load "hpack.jai";
 
 // The server and client need fibers, which WebAssembly code cannot switch: there the module is
 // the codec alone.
@@ -45,6 +48,9 @@ http_use_simd := true;
     #load "extract.jai";
     #load "app.jai";
     #load "link.jai";
+    #load "h2.jai";
+    #load "h2_server.jai";
+    #load "h2_client.jai";
     #load "server.jai";
     #load "client.jai";
     #load "test_client.jai";

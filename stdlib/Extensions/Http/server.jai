@@ -46,6 +46,11 @@ Server :: struct {
     connections: *Connection;
     count: int;
 
+    // The TLS config connections are accepted with: `config.tls`, or without `h2` in its ALPN list
+    // when `config.http2` is off (then `own_tls` is that copy, and the server frees it).
+    tls: *Tls.Tls_Config;
+    own_tls: *Tls.Tls_Config;
+
     dates: Date_Cache;
     finished: Io.Wait_Group;
     served: s64; // requests answered, for tests and logs
@@ -61,6 +66,7 @@ Connection :: struct {
     fiber: Io.Fiber_Handle;
     secure: bool; // the TLS handshake is still to be done (`config.tls`)
     idle: bool; // waiting for the first byte of a request: safe to cut off
+    h2: *H2_Conn; // set while the connection speaks HTTP/2
 
     // The request being handled. It lives here, not on the fiber's stack, so a connection that
     // stays open does not touch one more page of stack for it (a page is 16 KiB on some systems).
@@ -107,9 +113,15 @@ start :: (app: *App, reuse_port := false) -> *Server, Serve_Error {
 
     if invalid.kind != .NONE return null, invalid;
 
+    tls, own_tls, tls_error := server_tls(app);
+
+    if tls_error.kind != .NONE return null, tls_error;
+
     listener, error := Io.tcp_listen(app.config.address, reuse_port = reuse_port);
 
     if error != .NONE {
+        free_own_tls(own_tls);
+
         failure: Serve_Error;
 
         failure.kind = .CANNOT_LISTEN;
@@ -123,6 +135,8 @@ start :: (app: *App, reuse_port := false) -> *Server, Serve_Error {
 
     server.app = app;
     server.listener = listener;
+    server.tls = tls;
+    server.own_tls = own_tls;
 
     address, _ := Io.local_address(listener);
 
@@ -207,7 +221,7 @@ accept_loop :: (server: *Server) {
             continue;
         }
 
-        adopt(server, tcp_link(stream), server.app.config.tls != null);
+        adopt(server, tcp_link(stream), server.tls != null);
     }
 }
 
@@ -237,6 +251,9 @@ drain :: (server: *Server) {
         connection := server.connections;
 
         while connection {
+            // An HTTP/2 connection is told first, so its client stops opening streams.
+            if connection.h2 h2_shutdown(connection.h2);
+
             if connection.idle || forced Io.cancel(connection.fiber);
 
             connection = connection.next;
@@ -247,24 +264,81 @@ drain :: (server: *Server) {
         Io.sleep(5);
     }
 
+    free_own_tls(server.own_tls);
+
+    server.own_tls = null;
+
     Io.done(*server.finished);
+}
+
+// The config connections are accepted with. With `http2` off it is a copy of `config.tls` that does
+// not list `h2`, so clients that offer it fall back to HTTP/1.1 instead of being refused.
+server_tls :: (app: *App) -> *Tls.Tls_Config, *Tls.Tls_Config, Serve_Error {
+    tls := app.config.tls;
+
+    if !tls || app.config.http2 return tls, null, .{};
+
+    offered := false;
+
+    for tls.alpn if it == "h2" offered = true;
+
+    if !offered return tls, null, .{};
+
+    copy := New(Tls.Tls_Config);
+
+    copy.* = tls.*;
+    copy.native = null;
+
+    kept: [..] string;
+
+    for tls.alpn {
+        if it != "h2" array_add(*kept, it);
+    }
+
+    copy.alpn = kept;
+
+    init_error := Tls.tls_config_init(copy);
+
+    if init_error.kind != .NONE {
+        free(kept.data);
+        free(copy);
+
+        failure: Serve_Error;
+
+        failure.kind = .INVALID_TLS;
+        failure.message = tprint("config.tls cannot be used without h2: %", Tls.error_text(init_error));
+
+        return null, null, failure;
+    }
+
+    return copy, copy, .{};
+}
+
+free_own_tls :: (copy: *Tls.Tls_Config) {
+    if !copy return;
+
+    kept := copy.alpn.data;
+
+    Tls.tls_config_free(copy);
+    free(kept);
+    free(copy);
 }
 
 now_ms :: () -> s64 {
     return to_milliseconds(current_time_monotonic());
 }
 
-// Where an HTTP/2 upgrade (`Upgrade: h2c`) or prior-knowledge connection would take over. HTTP/2
-// is a later milestone, so nothing switches yet; the connection keeps speaking HTTP/1.
+// Where an HTTP/2 upgrade (`Upgrade: h2c`) would take over. Only HTTP/2 over TLS is served, so
+// nothing switches and the connection keeps speaking HTTP/1.
 upgrade_connection :: (connection: *Connection, head: *Head) -> bool {
     return false;
 }
 
 // Runs the TLS handshake of a new connection, which has `header_timeout` to finish it, and returns
 // the link that carries HTTP from here on (or, when the connection must be dropped, the link to
-// close). The protocol is chosen here too: ALPN `http/1.1` (or none)
-// speaks HTTP/1.1. `choose_protocol` is where `h2` would branch off to an HTTP/2 connection.
-accept_tls :: (connection: *Connection) -> Link, bool {
+// close). The protocol is chosen here too: ALPN `http/1.1` (or none) speaks HTTP/1.1, and `h2`
+// HTTP/2, which the third result says.
+accept_tls :: (connection: *Connection) -> Link, bool, bool {
     config := *connection.server.app.config;
     link := connection.stream;
 
@@ -272,13 +346,13 @@ accept_tls :: (connection: *Connection) -> Link, bool {
     error: Tls.Tls_Error;
 
     Io.with_deadline(within(config.header_timeout), #code {
-        stream, error = Tls.tls_accept(config.tls, link.reader, link.writer);
+        stream, error = Tls.tls_accept(connection.server.tls, link.reader, link.writer);
     });
 
     if error.kind != .NONE {
         if config.log_requests print("TLS handshake from % failed: %\n", Io.address_to_string(link.peer), Tls.error_text(error));
 
-        return link, false;
+        return link, false, false;
     }
 
     secured: Link;
@@ -287,19 +361,21 @@ accept_tls :: (connection: *Connection) -> Link, bool {
     secured.writer = Tls.writer_of(stream);
     secured.peer = link.peer;
 
-    if !choose_protocol(Tls.alpn_protocol(stream)) {
-        if config.log_requests print("TLS connection from % negotiated ALPN %, which this server does not speak\n", Io.address_to_string(link.peer), Tls.alpn_protocol(stream));
+    alpn := Tls.alpn_protocol(stream);
 
-        return secured, false;
+    if !choose_protocol(alpn, config.http2) {
+        if config.log_requests print("TLS connection from % negotiated ALPN %, which this server does not speak\n", Io.address_to_string(link.peer), alpn);
+
+        return secured, false, false;
     }
 
-    return secured, true;
+    return secured, true, alpn == "h2";
 }
 
-// Whether the connection can speak the protocol ALPN chose. HTTP/1.1 is all there is; HTTP/2
-// (milestone 11) turns `h2` into a different connection loop here.
-choose_protocol :: (alpn: string) -> bool {
-    return alpn.count == 0 || alpn == "http/1.1";
+// Whether the connection can speak the protocol ALPN chose: HTTP/1.1, or HTTP/2 unless the
+// config turned it off.
+choose_protocol :: (alpn: string, http2: bool) -> bool {
+    return alpn.count == 0 || alpn == "http/1.1" || (alpn == "h2" && http2);
 }
 
 serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_complexity)
@@ -321,7 +397,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
     }
 
     if connection.secure {
-        secured, ok := accept_tls(connection);
+        secured, ok, h2 := accept_tls(connection);
 
         // A client that fails the handshake is dropped without an answer: there is no HTTP yet.
         // `secured` is then the link to close: the TCP one, or the TLS one when it is up.
@@ -332,6 +408,14 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         }
 
         stream = secured;
+
+        if h2 {
+            serve_h2(connection, stream);
+
+            close(stream);
+
+            return;
+        }
     }
 
     defer close(stream);
@@ -746,7 +830,20 @@ append_response :: (server: *Server, out: *[..] u8, response: *Response, request
 
     if response.source length = response.source.length;
 
-    kind, ok := write_response_head(out, response.status, response.headers, length, options);
+    headers: [] Header_Field = response.headers;
+
+    // A HEAD answer may state the length of the body a GET would send. The writer adds the
+    // framing header itself, so the handler's one is taken out and its number used.
+    if request.method == .HEAD && response.body.count == 0 && !response.source {
+        stated, rest, found := stated_length(response.headers);
+
+        if found {
+            length = stated;
+            headers = rest;
+        }
+    }
+
+    kind, ok := write_response_head(out, response.status, headers, length, options);
 
     if !ok {
         // A handler built a response the writer refuses (a bad header, a status outside 100-599).
@@ -769,6 +866,40 @@ append_response :: (server: *Server, out: *[..] u8, response: *Response, request
     }
 
     return true, kind;
+}
+
+// Digits that always fit a `s64`.
+MAX_LENGTH_DIGITS :: 18;
+
+// The `Content-Length` a handler put in its headers: its number, the headers without it (in
+// temporary storage), and whether it was a valid number.
+stated_length :: (headers: [] Header_Field) -> s64, [] Header_Field, bool {
+    for headers {
+        if lookup_header_name(it.name) != .CONTENT_LENGTH continue;
+
+        value := it.value;
+
+        if value.count == 0 || value.count > MAX_LENGTH_DIGITS return 0, headers, false;
+
+        number: s64;
+
+        for value {
+            if it < #char "0" || it > #char "9" return 0, headers, false;
+
+            number = number * 10 + (it - #char "0");
+        }
+
+        rest: [..] Header_Field;
+        rest.allocator = temp;
+
+        for other: headers {
+            if lookup_header_name(other.name) != .CONTENT_LENGTH array_add(*rest, other);
+        }
+
+        return number, rest, true;
+    }
+
+    return 0, headers, false;
 }
 
 // Fills in `path` and `query` from the target (an absolute-form target keeps only its path).

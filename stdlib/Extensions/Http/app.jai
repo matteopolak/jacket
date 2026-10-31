@@ -72,9 +72,22 @@ Server_Config :: struct {
 
     // Serve HTTPS: every accepted connection does a TLS handshake first (within `header_timeout`).
     // A `Tls_Config` that went through `Tls.tls_config_init`, with a certificate chain and private
-    // key, that outlives the server; its `alpn` should be empty or `.["http/1.1"]`. Null: plain
+    // key, that outlives the server. Its `alpn` picks the protocols: empty or `.["http/1.1"]` is
+    // HTTP/1.1 only, and adding `"h2"` (`.["h2", "http/1.1"]`) also serves HTTP/2. Null: plain
     // HTTP.
     tls: *Tls.Tls_Config;
+
+    // Serve HTTP/2 to clients that negotiate `h2`. Off, the server leaves `h2` out of the ALPN
+    // protocols it accepts (a copy of `tls` is made at `start`), so clients fall back to HTTP/1.1.
+    http2 := true;
+
+    // HTTP/2 only: requests in progress on one connection, and the bytes a client may send on
+    // one request before the handler takes some (the window of a stream).
+    h2_max_streams := 100;
+    h2_window := 256 * 1024;
+
+    // HTTP/2 only: the bytes a client may send on a whole connection ahead of the handlers.
+    h2_connection_window := 1024 * 1024;
 }
 
 // Called for every error response (a handler's `Http_Error`, a failed extractor, 404, 405, 413...)
@@ -480,7 +493,8 @@ delete :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $l
 // HEAD and OPTIONS are answered for every route by default (HEAD by the GET handler without the
 // body, OPTIONS with an `Allow` list); register them only to change that.
 // Adds a `HEAD` route. Register one only to change the default, which answers `HEAD` from the `GET` handler without sending the
-// body. The template, handler and `max_body` work as for `get`.
+// body. The template, handler and `max_body` work as for `get`. A `Content-Length` header on the response is sent as is, with no
+// body, to tell the client how large a `GET` would be.
 //
 // ```jai,skip_on(wasm)
 // probe :: () -> Response {
