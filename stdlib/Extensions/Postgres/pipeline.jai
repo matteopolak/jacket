@@ -1,17 +1,19 @@
 // Pipelining: send several statements without waiting for the answers, then read the answers in
 // order. The semantics are libpq's pipeline mode.
 //
-//     p, error := Pg.pipeline_enter(db);
-//     Pg.pipeline_query(p, "INSERT INTO log(line) VALUES ($1)", "one");
-//     Pg.pipeline_query(p, "SELECT count(*) FROM log");
-//     Pg.pipeline_sync(p); // sends everything and ends the batch
-//     while true {
-//         item, error := Pg.pipeline_next_result(p);
-//         defer Pg.free_pipeline_result(*item);
-//         if item.kind == .SYNC break;
-//         // .RESULT: item.result holds the rows; .ERROR: item.error; .ABORTED: it was skipped
-//     }
-//     Pg.pipeline_exit(p);
+// ```jai,ignore
+// p, error := Pg.pipeline_enter(db);
+// Pg.pipeline_query(p, "INSERT INTO log(line) VALUES ($1)", "one");
+// Pg.pipeline_query(p, "SELECT count(*) FROM log");
+// Pg.pipeline_sync(p); // sends everything and ends the batch
+// while true {
+//     item, error := Pg.pipeline_next_result(p);
+//     defer Pg.free_pipeline_result(*item);
+//     if item.kind == .SYNC break;
+//     // .RESULT: item.result holds the rows; .ERROR: item.error; .ABORTED: it was skipped
+// }
+// Pg.pipeline_exit(p);
+// ```
 //
 // Statements queue into the connection's output buffer. They leave on `pipeline_sync`,
 // `pipeline_flush` or `pipeline_flush_request`, or when a result is read. The server runs the
@@ -23,6 +25,7 @@
 // socket buffers before the client reads any, both sides wait on each other; read results (or
 // sync) every few hundred kilobytes of queued statements.
 
+// What a pipeline reported next.
 Pipeline_Kind :: enum u8 {
     NONE; // nothing is waiting for a result
     RESULT; // a statement finished: its rows and command tag, or what a prepare/describe/close did
@@ -42,6 +45,7 @@ Pipeline_Result :: struct {
     error: Pg_Error; // for ERROR
 }
 
+// The kind of request queued in a pipeline.
 Pipeline_Step :: enum u8 {
     QUERY; // Parse (unless prepared), Bind, Describe portal, Execute
     PREPARE;
