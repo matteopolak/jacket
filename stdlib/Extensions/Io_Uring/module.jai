@@ -1,5 +1,5 @@
-// Linux's io_uring interface, as thin as the kernel makes it. A jaic extension, not
-// See docs/extensions/io-uring.md.
+// Linux's io_uring interface, as thin as the kernel makes it.
+// @experimental
 //
 //     Io_Uring :: #import "Extensions/Io_Uring";
 //

@@ -1,5 +1,5 @@
 // Load a file a program ships with (a texture, a sound, a level) by a relative path, from
-// See docs/extensions/assets.md.
+// disk natively and over fetch() in the browser playground.
 //
 // ```jai
 // #import "Extensions/Assets";

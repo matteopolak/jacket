@@ -1,5 +1,4 @@
-// Fast searches for bytes and substrings, with vector instructions. A jaic
-// between jaic releases. See docs/extensions/byte-search.md.
+// Fast searches for bytes and substrings, with vector instructions.
 //
 // ```jai
 // Byte_Search :: #import "Extensions/Byte_Search";

@@ -1,4 +1,5 @@
 // The DEFLATE compressed format (RFC 1951) with its zlib (RFC 1950) and gzip (RFC 1952)
+// wrappers, in plain Jai.
 //
 // ```jai
 // #import "Extensions/Deflate";

@@ -1,4 +1,5 @@
 // Decode, encode and transform raster images, in plain Jai (natively, in the playground and
+// in -os wasm programs).
 //
 // ```jai,no_run
 // #import "Extensions/Image";

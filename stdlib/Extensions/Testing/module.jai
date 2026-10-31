@@ -1,4 +1,5 @@
 // Tests are procedures with a `@test` note, found at compile time and run by
+// `jacket test`.
 //
 //     #import "Basic";
 #import "File";
