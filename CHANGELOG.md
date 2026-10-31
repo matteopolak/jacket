@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.31.0] - 2026-10-31
+
+### New
+
+- A UI library, with widgets, layout, text editing and a WebGPU renderer.
+- `jacket doc` builds a searchable API reference site for the standard library.
+- `jacket explain <code>` explains a diagnostic, and every diagnostic now shows its code.
+- `-A`, `-W` and `-D` turn warnings off, on, or into errors.
+- `jacket test` coverage gains hit counts, an HTML report and a saved baseline.
+- More WebAssembly support: files, the working directory and sockets.
+- Small language additions: `_ = value;`, `ifx` as a switch, and a second operand for `#exists`.
+- `Hash_Table` works as a set, plus new helpers across `File_Utilities`, `Sound_Player`, `Simp` and others.
+- New example apps: a text editor, a 2D game and a 3D scene.
+- Warnings for code only jaic accepts, so you know what may break with other compilers.
+
+### Improved
+
+- Faster type checking and compile-time execution.
+- Semantic highlighting is far faster on large files (a minute down to a tenth of a second).
+- Windows programs start faster.
+- Faster PNG encoding and memory allocation.
+- Clearer errors when an overload rejects a struct literal.
+
+### Fixed
+
+- Many fixes to overload resolution, polymorphism and parsing edge cases.
+- Call arguments are evaluated left to right.
+- Many standard library fixes, including `Unicode`, `parse_int`, `base64`, sorting, `Random`, `Vector` math and file paths.
+- Several Windows fixes, including `File_Watcher` and C runtime loading.
+- Fixes in `Tls`, HTTP, `Postgres` and the SDL3 bindings.
+- `jaifmt`, `jailint` and rename fixes, and no more slowdowns on long chains of unary operators.
+
 ## [0.30.4] - 2026-10-28
 
 ### Fixed
