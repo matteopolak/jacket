@@ -55,7 +55,40 @@
       var now = marks[0];
       marks.forEach(function (m) { if (m.h.getBoundingClientRect().top <= 100) now = m; });
       marks.forEach(function (m) { m.a.classList.toggle('active', m === now); });
+      if (now === shown) return;
+      shown = now;
+      // The list of items the reader is in (or the one right below its heading) shows a few
+      // around the current one; the others show their first few, unless the reader opened them.
+      var li = now.a.closest('li');
+      var list = li.closest('li.items') || (li.nextElementSibling && li.nextElementSibling.classList.contains('items') ? li.nextElementSibling : null);
+      Array.prototype.forEach.call(document.querySelectorAll('.toc li.items'), function (l) {
+        var rows = l.querySelectorAll('li:not(.more)');
+        var all = l.hasAttribute('data-pinned');
+        var at = l === list ? Array.prototype.indexOf.call(rows, li) : -1;
+        var from = at < 0 ? 0 : Math.max(0, Math.min(at - 3, rows.length - 8));
+        var to = at < 0 ? 5 : from + 8;
+        var hidden = 0;
+        Array.prototype.forEach.call(rows, function (r, i) {
+          var out = !all && (i < from || i >= to);
+          r.classList.toggle('extra', out);
+          if (out) hidden++;
+        });
+        var more = l.querySelector('li.more');
+        if (more) { more.hidden = !hidden; more.firstChild.textContent = 'Show all ' + rows.length; }
+      });
+      var rail = document.querySelector('.toc');
+      var a = now.a.getBoundingClientRect(), r = rail.getBoundingClientRect();
+      if (a.top < r.top || a.bottom > r.bottom) rail.scrollTop += a.top - r.top - r.height / 3;
     };
+    var shown = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.toc li.more button'), function (b) {
+      b.addEventListener('click', function () {
+        var l = b.closest('li.items');
+        l.setAttribute('data-pinned', '');
+        shown = null;
+        mark();
+      });
+    });
     window.addEventListener('scroll', function () {
       if (!pending) { pending = true; requestAnimationFrame(mark); }
     }, { passive: true });
@@ -66,6 +99,7 @@
   var input = document.getElementById('q');
   var box = document.getElementById('results');
   var items = null;
+  var cats = [];
   var loading = null;
   var hits = [];
   var picked = -1;
@@ -88,11 +122,12 @@
   function load() {
     if (!loading) {
       loading = fetch(base + 'search-index.json').then(function (r) { return r.json(); }).then(function (d) {
+        cats = d.cats || [];
         items = d.items.map(function (r) {
           var module = d.modules[r[0]];
           var title = module.split('/').pop();
           return {
-            module: module, title: title, name: r[1], kind: r[2], summary: r[3], sig: r[4], shapes: r[5], experimental: (r[6] & 1) === 1, native: (r[6] & 2) === 2, extension: module.indexOf('Extensions/') === 0, folder: r[7],
+            module: module, title: title, name: r[1], kind: r[2], summary: r[3], sig: r[4], shapes: r[5], experimental: (r[6] & 1) === 1, native: (r[6] & 2) === 2, cat: (r[6] >> 2) - 1, folder: r[7],
             lname: r[1].toLowerCase(), lpath: (title + '.' + r[1]).toLowerCase(), lsum: r[3].toLowerCase()
           };
         });
@@ -216,7 +251,7 @@
       a.appendChild(el('code', '', '')).appendChild(name);
       // Flags are dots here, coloured like the badges on the pages; the word is the tooltip.
       if (it.native) a.appendChild(dot('foreign', 'Foreign: a binding to a native library'));
-      if (it.extension) a.appendChild(dot('ext', 'Extension: not part of the standard library'));
+      if (it.cat >= 0 && cats[it.cat]) a.appendChild(dot('cat-' + it.cat, cats[it.cat][1]));
       if (it.experimental) a.appendChild(dot('exp', 'Experimental: may change or go away'));
       // The signature column already says what procedures, types and constants are.
       if (it.kind === 'module') a.appendChild(el('span', 'what', 'module'));
@@ -544,7 +579,7 @@
 
   // A long block (.fold) shows its top, faded, with a button that expands it for good.
   Array.prototype.forEach.call(document.querySelectorAll('.fold'), function (fold) {
-    if (fold.scrollHeight <= 440) return;
+    if (fold.scrollHeight <= (+fold.getAttribute('data-fold') || 440)) return;
     fold.classList.add('folded');
     var btn = el('button', 'btn fold-btn', 'Show more');
     btn.type = 'button';

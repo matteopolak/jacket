@@ -58,8 +58,6 @@ fn clip(text: &str, max: usize) -> String {
 /// What the dots and badges for each flag say on hover.
 const EXPERIMENTAL_TIP: &str = "Experimental: may change or go away";
 
-const EXTENSION_TIP: &str = "Extension: not part of the standard library";
-
 /// The dot beside a sidebar entry that is experimental.
 fn experimental_dot(experimental: bool) -> String {
     if experimental {
@@ -71,17 +69,22 @@ fn experimental_dot(experimental: bool) -> String {
     }
 }
 
-/// The badge beside the name of a module from `Extensions/`, or of an item in one.
-fn extension_badge(m: &Module, small: bool) -> String {
-    if m.section() != "Extensions" {
+/// The badge of the category `m` is listed under, beside its name or an item's.
+fn category_badge(site: &Site, m: &Module, small: bool) -> String {
+    let Some(c) = site.badge_of(m) else {
         return String::new();
-    }
+    };
+    let category = &site.categories[c];
     let sm = if small {
         " sm"
     } else {
         ""
     };
-    format!("<span class=\"badge ext{sm}\" title=\"{EXTENSION_TIP}\">extension</span>")
+    format!(
+        "<span class=\"badge cat-{c}{sm}\" title=\"{}\">{}</span>",
+        esc(&category.tip),
+        esc(&category.badge)
+    )
 }
 
 /// The badge beside the name of a module or an item tagged `@experimental` (an item is, when its
@@ -123,6 +126,16 @@ fn overloads_note(item: &Item) -> String {
 }
 
 /// "since 0.24.0", small and dim; nothing when the release is unknown.
+/// The Source link at the right of a title, if the site knows where the source is.
+fn source_link(site: &Site, file: &str, line: usize) -> String {
+    site.source_url(file, line).map_or_else(String::new, |url| {
+        format!(
+            "<span class=\"spacer\"></span><a class=\"muted\" href=\"{}\">Source</a>",
+            esc(&url)
+        )
+    })
+}
+
 fn since_note(version: &str) -> String {
     if version.is_empty() {
         String::new()
@@ -144,12 +157,17 @@ fn item_badges(m: &Module, item: &Item) -> String {
     )
 }
 
-/// `std / Android / Toolchain / item`: one crumb per level of the module's path, linked when
+/// `stdlib / Android / Toolchain / item`: the site's breadcrumb, then one crumb per level of the module's path, linked when
 /// that level is a page of its own.
 fn crumbs(site: &Site, m: &Module, last: Option<&str>) -> String {
     let mut out = format!(
-        "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><a href=\"{}\">std</a>",
-        esc(&site.base)
+        "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><a href=\"{}\">{}</a>",
+        esc(&site.base),
+        esc(if site.breadcrumb.is_empty() {
+            "Home"
+        } else {
+            &site.breadcrumb
+        })
     );
     let parts: Vec<&str> = m.id.split('/').collect();
     let mut path = String::new();
@@ -200,37 +218,72 @@ fn module_link(site: &Site, m: &Module, current: Option<usize>, i: usize, depth:
     )
 }
 
-/// The modules by section and category. Each category folds; the current module's is open.
+/// The modules of each category, in display order: those under no heading first, with an
+/// empty name.
+fn by_category(site: &Site) -> Vec<(&str, Vec<usize>)> {
+    let mut out = vec![("", Vec::new())];
+    out.extend(
+        site.categories
+            .iter()
+            .map(|c| (c.name.as_str(), Vec::new())),
+    );
+    for (i, m) in site.modules.iter().enumerate() {
+        out[m.category.map_or(0, |c| c + 1)].1.push(i);
+    }
+    out.retain(|(_, members)| !members.is_empty());
+    out
+}
+
+/// `members` split by group, in the groups' order; one unnamed group when there are none.
+fn by_group<'a>(site: &'a Site, members: &[usize]) -> Vec<(&'a str, Vec<usize>)> {
+    if site.groups.is_empty() {
+        return vec![("", members.to_vec())];
+    }
+    site.groups
+        .iter()
+        .map(|g| {
+            let of: Vec<usize> = members
+                .iter()
+                .copied()
+                .filter(|&i| site.modules[i].group == *g)
+                .collect();
+            (g.as_str(), of)
+        })
+        .filter(|(_, of)| !of.is_empty())
+        .collect()
+}
+
+/// The modules by category and group. Each group folds; the current module's is open.
 fn modules_side(site: &Site, current: Option<usize>) -> String {
     let mut out = String::new();
-    for section in ["Standard library", "Extensions"] {
-        out.push_str(&format!("<div class=\"nav-h\">{section}</div>\n"));
-        for category in &site.categories {
-            let members: Vec<(usize, &Module)> = site
-                .modules
+    for (category, members) in by_category(site) {
+        if !category.is_empty() {
+            out.push_str(&format!("<div class=\"nav-h\">{}</div>\n", esc(category)));
+        }
+        for (group, of) in by_group(site, &members) {
+            let links: String = of
                 .iter()
-                .enumerate()
-                .filter(|(_, m)| m.section() == section && m.category == *category)
+                .map(|&i| {
+                    let m = &site.modules[i];
+                    // Count the parents listed alongside, so Android/Toolchain sits under Android.
+                    let depth = of
+                        .iter()
+                        .filter(|&&p| m.id.starts_with(&format!("{}/", site.modules[p].id)))
+                        .count();
+                    module_link(site, m, current, i, depth)
+                })
                 .collect();
-            if members.is_empty() {
+            if group.is_empty() {
+                out.push_str(&format!("<div class=\"nav-list\">\n{links}</div>\n"));
                 continue;
             }
-            let open = members.iter().any(|(i, _)| current == Some(*i));
+            let open = of.iter().any(|&i| current == Some(i));
             out.push_str(&format!(
-                "<details class=\"nav-cat\" data-key=\"{key}\"{open}><summary>{name}</summary>\n<div class=\"nav-list\">\n",
-                key = esc(&format!("{section}/{category}")),
+                "<details class=\"nav-cat\" data-key=\"{key}\"{open}><summary>{name}</summary>\n<div class=\"nav-list\">\n{links}</div>\n</details>\n",
+                key = esc(&format!("{category}/{group}")),
                 open = if open { " open" } else { "" },
-                name = esc(category)
+                name = esc(group)
             ));
-            for &(i, m) in &members {
-                // Count the parents listed alongside, so Android/Toolchain sits under Android.
-                let depth = members
-                    .iter()
-                    .filter(|(_, p)| m.id.starts_with(&format!("{}/", p.id)))
-                    .count();
-                out.push_str(&module_link(site, m, current, i, depth));
-            }
-            out.push_str("</div>\n</details>\n");
         }
     }
     out
@@ -244,30 +297,25 @@ fn card(site: &Site, m: &Module) -> String {
         esc(&site.module_href(&m.id)),
         esc(m.title()),
         experimental_badge(m.experimental, true),
-        extension_badge(m, true),
+        category_badge(site, m, true),
         esc(&summary)
     )
 }
 
 pub fn index_page(site: &Site) -> String {
     let mut main = String::new();
-    for section in ["Standard library", "Extensions"] {
-        main.push_str(&format!("<h2 class=\"section\">{section}</h2>\n"));
-        for category in &site.categories {
-            let members: Vec<&Module> = site
-                .modules
-                .iter()
-                .filter(|m| m.section() == section && m.category == *category)
-                .collect();
-            if members.is_empty() {
-                continue;
+    for (category, members) in by_category(site) {
+        if !category.is_empty() {
+            main.push_str(&format!("<h2 class=\"section\">{}</h2>\n", esc(category)));
+        }
+        for (group, of) in by_group(site, &members) {
+            main.push_str("<section class=\"cat\">\n");
+            if !group.is_empty() {
+                main.push_str(&format!("<h3>{}</h3>\n", esc(group)));
             }
-            main.push_str(&format!(
-                "<section class=\"cat\">\n<h3>{}</h3>\n<ul class=\"cards\">\n",
-                esc(category)
-            ));
-            for m in members {
-                main.push_str(&card(site, m));
+            main.push_str("<ul class=\"cards\">\n");
+            for &i in &of {
+                main.push_str(&card(site, &site.modules[i]));
             }
             main.push_str("</ul>\n</section>\n");
         }
@@ -275,8 +323,8 @@ pub fn index_page(site: &Site) -> String {
     render(
         site,
         &Page {
-            title: "Standard library — Jacket",
-            description: "API documentation for the Jai standard library that ships with Jacket.",
+            title: &site.title("API documentation"),
+            description: &site.description,
             side: modules_side(site, None),
             side_label: "Modules",
             main,
@@ -314,29 +362,116 @@ fn heading(level: u8, id: &str, text: &str) -> String {
     )
 }
 
-/// The right-hand outline of a module page: its sections, with the groups of procedures below.
-fn outline_html(entries: &[(String, String, bool)]) -> String {
-    if entries.len() < 2 {
+/// One line of a module page's outline: a section, a group of procedures, or an item.
+struct Outline {
+    id: String,
+    label: String,
+    level: Level,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Section,
+    Group,
+    Item,
+}
+
+/// How many items of a list the outline shows before the rest fold away.
+const OUTLINE_ITEMS: usize = 5;
+
+/// The right-hand outline of a module page: its sections and groups, each with its items. A long
+/// list of items shows its first few until the reader reaches it, or asks for the rest.
+fn outline_html(entries: &[Outline]) -> String {
+    if entries.iter().filter(|e| e.level != Level::Item).count() < 2 {
         return String::new();
     }
     let mut out = String::from("<div class=\"toc-h\">On this page</div>\n<ul>\n");
-    for (id, label, sub) in entries {
+    let mut i = 0;
+    while i < entries.len() {
+        let e = &entries[i];
+        if e.level == Level::Item {
+            let run = entries[i..]
+                .iter()
+                .take_while(|e| e.level == Level::Item)
+                .count();
+            let items = &entries[i..i + run];
+            out.push_str("<li class=\"items\"><ul>\n");
+            for (n, item) in items.iter().enumerate() {
+                out.push_str(&format!(
+                    "<li{}><a href=\"#{}\">{}</a></li>\n",
+                    if n >= OUTLINE_ITEMS {
+                        " class=\"extra\""
+                    } else {
+                        ""
+                    },
+                    esc(&item.id),
+                    esc(&item.label)
+                ));
+            }
+            if run > OUTLINE_ITEMS {
+                out.push_str(&format!(
+                    "<li class=\"more js-only\"><button type=\"button\">Show all {run}</button></li>\n"
+                ));
+            }
+            out.push_str("</ul></li>\n");
+            i += run;
+            continue;
+        }
         out.push_str(&format!(
             "<li{}><a href=\"#{}\">{}</a></li>\n",
-            if *sub {
+            if e.level == Level::Group {
                 " class=\"sub\""
             } else {
                 ""
             },
-            esc(id),
-            esc(label)
+            esc(&e.id),
+            esc(&e.label)
         ));
+        i += 1;
     }
     out.push_str("</ul>\n");
     out
 }
 
-/// One entry of a module's list: name, first signature, summary and the first example.
+/// The outline lines of `items`, linking to their rows.
+fn outline_items(items: &[&Item]) -> impl Iterator<Item = Outline> {
+    items.iter().map(|i| Outline {
+        id: if i.binding {
+            Site::slug(&i.name)
+        } else {
+            i.name.clone()
+        },
+        label: i.name.clone(),
+        level: Level::Item,
+    })
+}
+
+/// A type's fields or enum members as a full-width band of its row, folded when long.
+fn members_band(site: &Site, mi: usize, item: &Item) -> String {
+    if item.members.is_empty() {
+        return String::new();
+    }
+    let enumerated = matches!(item.kind, Kind::Enum | Kind::EnumFlags);
+    let rows: Vec<_> = item
+        .members
+        .iter()
+        .map(|f| {
+            let ty = if enumerated {
+                String::new()
+            } else {
+                f.ty.clone()
+            };
+            (f.name.clone(), ty, f.doc.clone(), f.refs.clone())
+        })
+        .collect();
+    format!(
+        "<div class=\"fold members\" data-fold=\"240\">\n{}</div>\n",
+        definition_list(site, mi, &rows, "")
+    )
+}
+
+/// One entry of a module's list: name, first signature, summary, a type's members and the
+/// first example.
 fn row(site: &Site, mi: usize, item: &Item) -> String {
     let m = &site.modules[mi];
     let from = format!("{}.{}", m.id, item.name);
@@ -374,11 +509,12 @@ fn row(site: &Site, mi: usize, item: &Item) -> String {
         let (file, line) = docs_place(item);
         example::fence(site, m, (&file, line), (info, code), true)
     });
+    let members = members_band(site, mi, item);
     if item.binding {
-        return foreign_row(site, mi, item, &pills, &line);
+        return foreign_row(site, mi, item, &pills, &line, &members);
     }
     format!(
-        "<article class=\"row\" id=\"{name}\">\n<div class=\"row-head\"><a class=\"name\" href=\"{href}\">{name}</a>{pills}{experimental}{overloads}{platforms}{since}</div>\n{line}{summary}{sample}</article>\n",
+        "<article class=\"row\" id=\"{name}\">\n<div class=\"row-head\"><a class=\"name\" href=\"{href}\">{name}</a>{pills}{experimental}{overloads}{platforms}{since}</div>\n{line}{summary}{members}{sample}</article>\n",
         name = esc(&item.name),
         href = esc(&site.item_href(&m.id, &item.name)),
         experimental = experimental_badge(item.experimental, true),
@@ -388,38 +524,16 @@ fn row(site: &Site, mi: usize, item: &Item) -> String {
 }
 
 /// A declaration of a foreign library the module binds. It has no page of its own, so the row
-/// is the whole entry: its signature, and a type's members folded below it.
-fn foreign_row(site: &Site, mi: usize, item: &Item, pills: &str, line: &str) -> String {
+/// is the whole entry: its signature, and a type's members.
+fn foreign_row(
+    site: &Site,
+    mi: usize,
+    item: &Item,
+    pills: &str,
+    line: &str,
+    members: &str,
+) -> String {
     let m = &site.modules[mi];
-    let members = if item.members.is_empty() {
-        String::new()
-    } else {
-        let enumerated = matches!(item.kind, Kind::Enum | Kind::EnumFlags);
-        let rows: Vec<_> = item
-            .members
-            .iter()
-            .map(|f| {
-                let ty = if enumerated {
-                    String::new()
-                } else {
-                    f.ty.clone()
-                };
-                (f.name.clone(), ty, f.doc.clone(), f.refs.clone())
-            })
-            .collect();
-        format!(
-            "<details class=\"members\"><summary>{}</summary>\n{}</details>\n",
-            plural(
-                item.members.len(),
-                if enumerated {
-                    "member"
-                } else {
-                    "field"
-                }
-            ),
-            definition_list(site, mi, &rows, "")
-        )
-    };
     format!(
         "<article class=\"row\" id=\"{id}\">\n<div class=\"row-head\"><span class=\"name\">{name}</span>{pills}<span class=\"badge sm foreign\" title=\"Declared by a foreign library this module binds\">foreign</span>{platforms}</div>\n{line}{members}</article>\n",
         id = esc(&Site::slug(&item.name)),
@@ -449,11 +563,11 @@ pub fn module_page(site: &Site, mi: usize) -> String {
     let m = &site.modules[mi];
     let mut main = crumbs(site, m, None);
     main.push_str(&format!(
-        "<div class=\"titlebar\"><h1>{}</h1><span class=\"badge\">module</span>{}{}<span class=\"spacer\"></span><a class=\"muted\" href=\"{}\">Source</a></div>\n",
+        "<div class=\"titlebar\"><h1>{}</h1><span class=\"badge\">module</span>{}{}{}</div>\n",
         esc(m.title()),
-        extension_badge(m, false),
+        category_badge(site, m, false),
         experimental_badge(m.experimental, false),
-        esc(&site.source_url(&m.file, 1)),
+        source_link(site, &m.file, 1),
     ));
     main.push_str(&platforms_line(m));
     main.push_str(&format!(
@@ -486,10 +600,19 @@ pub fn module_page(site: &Site, mi: usize) -> String {
         main.push_str("</div>\n");
     }
 
-    let mut outline: Vec<(String, String, bool)> = Vec::new();
+    let mut outline: Vec<Outline> = Vec::new();
+    let section_line = |id: &str, label: &str, level| Outline {
+        id: id.into(),
+        label: label.into(),
+        level,
+    };
     if !m.parameters.is_empty() {
         main.push_str(&heading(2, "parameters", "Module parameters"));
-        outline.push(("parameters".into(), "Module parameters".into(), false));
+        outline.push(section_line(
+            "parameters",
+            "Module parameters",
+            Level::Section,
+        ));
         let rows: Vec<_> = m
             .parameters
             .iter()
@@ -499,7 +622,7 @@ pub fn module_page(site: &Site, mi: usize) -> String {
                 } else {
                     format!("{} := {}", p.name, p.default)
                 };
-                (name, p.ty.clone(), p.doc.clone(), Vec::new())
+                (name, p.ty.clone(), p.doc.clone(), p.refs.clone())
             })
             .collect();
         main.push_str(&definition_list(site, mi, &rows, ""));
@@ -513,7 +636,7 @@ pub fn module_page(site: &Site, mi: usize) -> String {
     let procs = section(&|i| i.kind == Kind::Procedure);
     if !procs.is_empty() {
         main.push_str(&heading(2, "procedures", "Procedures"));
-        outline.push(("procedures".into(), "Procedures".into(), false));
+        outline.push(section_line("procedures", "Procedures", Level::Section));
         let mut groups: Vec<&str> = Vec::new();
         for p in &procs {
             if !p.group.is_empty() && !groups.contains(&p.group.as_str()) {
@@ -527,7 +650,9 @@ pub fn module_page(site: &Site, mi: usize) -> String {
                     "<section class=\"group\">\n{}",
                     heading(3, &id, g)
                 ));
-                outline.push((id, (*g).to_owned(), true));
+                outline.push(section_line(&id, g, Level::Group));
+                let members: Vec<&Item> = procs.iter().copied().filter(|p| p.group == *g).collect();
+                outline.extend(outline_items(&members));
                 for p in procs.iter().filter(|p| p.group == *g) {
                     main.push_str(&row(site, mi, p));
                 }
@@ -538,13 +663,16 @@ pub fn module_page(site: &Site, mi: usize) -> String {
                     "<section class=\"group\">\n{}",
                     heading(3, "g-foreign", "Foreign")
                 ));
-                outline.push(("g-foreign".into(), "Foreign".into(), true));
+                outline.push(section_line("g-foreign", "Foreign", Level::Group));
+                let foreign: Vec<&Item> = procs.iter().copied().filter(|p| p.binding).collect();
+                outline.extend(outline_items(&foreign));
                 for p in procs.iter().filter(|p| p.binding) {
                     main.push_str(&row(site, mi, p));
                 }
                 main.push_str("</section>\n");
             }
         } else {
+            outline.extend(outline_items(&procs));
             main.push_str("<section class=\"group\">\n");
             for p in &procs {
                 main.push_str(&row(site, mi, p));
@@ -555,7 +683,8 @@ pub fn module_page(site: &Site, mi: usize) -> String {
     let types = section(&|i| i.kind.is_type());
     if !types.is_empty() {
         main.push_str(&heading(2, "types", "Types"));
-        outline.push(("types".into(), "Types".into(), false));
+        outline.push(section_line("types", "Types", Level::Section));
+        outline.extend(outline_items(&types));
         main.push_str("<section class=\"group\">\n");
         for t in types {
             main.push_str(&row(site, mi, t));
@@ -565,7 +694,8 @@ pub fn module_page(site: &Site, mi: usize) -> String {
     let constants = section(&|i| i.kind == Kind::Constant);
     if !constants.is_empty() {
         main.push_str(&heading(2, "constants", "Constants"));
-        outline.push(("constants".into(), "Constants".into(), false));
+        outline.push(section_line("constants", "Constants", Level::Section));
+        outline.extend(outline_items(&constants));
         main.push_str("<section class=\"group\">\n");
         for c in constants {
             main.push_str(&row(site, mi, c));
@@ -575,7 +705,7 @@ pub fn module_page(site: &Site, mi: usize) -> String {
     render(
         site,
         &Page {
-            title: &format!("{} — Jacket", m.title()),
+            title: &site.title(m.title()),
             description: &description,
             side: modules_side(site, Some(mi)),
             side_label: "Modules",
@@ -584,14 +714,6 @@ pub fn module_page(site: &Site, mi: usize) -> String {
             path: &Site::module_path(&m.id),
         },
     )
-}
-
-fn plural(n: usize, one: &str) -> String {
-    if n == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{n} {one}s")
-    }
 }
 
 /// `name: type` and what it means, two columns that stack on a phone.
@@ -608,11 +730,26 @@ fn definition_list(
         } else {
             format!(" id=\"{anchor}{}\"", esc(name))
         };
-        let typed = if ty.is_empty() {
+        // `name := default` carries a default, shown after the type: `name: T = default`.
+        let (name, default) = name.split_once(" := ").unwrap_or((name, ""));
+        let default = if default.is_empty() {
             String::new()
         } else {
             format!(
-                "<span class=\"colon\">: </span>{}",
+                "<span class=\"colon\">{}</span>{}",
+                if ty.is_empty() {
+                    " := "
+                } else {
+                    " = "
+                },
+                site.expr_html(default, refs, here)
+            )
+        };
+        let typed = if ty.is_empty() {
+            default
+        } else {
+            format!(
+                "<span class=\"colon\">: </span>{}{default}",
                 site.type_html(ty, refs, here)
             )
         };
@@ -679,7 +816,7 @@ fn overload_section(
     let mut out = format!("<section id=\"o{}\"{class}>\n", n + 1);
     if item.overloads.len() > 1 {
         out.push_str(&format!(
-            "<div class=\"overload-head\"><a href=\"#o{0}\">Overload {0}</a></div>\n",
+            "<div class=\"overload-head\"><a href=\"#o{0}\">overload {0}</a></div>\n",
             n + 1
         ));
     }
@@ -715,11 +852,6 @@ fn overload_section(
                     p.name.clone()
                 } else {
                     format!("{} := {}", p.name, p.default)
-                };
-                let (name, ty) = if ty.is_empty() {
-                    (name, ty)
-                } else {
-                    (p.name.clone(), ty)
                 };
                 (name, ty, p.doc.clone(), p.refs.clone())
             })
@@ -893,10 +1025,10 @@ pub fn item_page(site: &Site, mi: usize, item: &Item) -> String {
         other => format!("<span class=\"badge\">{}</span>", other.label()),
     };
     main.push_str(&format!(
-        "<div class=\"titlebar\"><h1 class=\"mono\">{}</h1>{kind}{extension}{experimental}{overloads}{platforms}{since}<span class=\"spacer\"></span><a class=\"muted\" href=\"{}\">Source</a></div>\n",
+        "<div class=\"titlebar\"><h1 class=\"mono\">{}</h1>{kind}{extension}{experimental}{overloads}{platforms}{since}{}</div>\n",
         esc(&item.name),
-        esc(&site.source_url(&source_file, source_line)),
-        extension = extension_badge(m, false),
+        source_link(site, &source_file, source_line),
+        extension = category_badge(site, m, false),
         experimental = experimental_badge(item.experimental, false),
         overloads = overloads_note(item),
         platforms = item_badges(m, item),
@@ -992,7 +1124,7 @@ pub fn item_page(site: &Site, mi: usize, item: &Item) -> String {
     render(
         site,
         &Page {
-            title: &format!("{}.{} — Jacket", m.title(), item.name),
+            title: &site.title(&format!("{}.{}", m.title(), item.name)),
             description: &description,
             side: item_side(site, mi, item, &anchors),
             side_label: &format!("{} module", m.title()),
@@ -1004,172 +1136,4 @@ pub fn item_page(site: &Site, mi: usize, item: &Item) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn site() -> Site {
-        let item = |name: &str, experimental| Item {
-            name: name.into(),
-            kind: Kind::Constant,
-            docs: "A value.".into(),
-            experimental,
-            ..Item::default()
-        };
-        let module = |id: &str, experimental| Module {
-            id: id.into(),
-            docs: "A module.".into(),
-            category: "General".into(),
-            experimental,
-            items: vec![item("moving", true), item("steady", false)],
-            ..Module::default()
-        };
-        Site::new(
-            vec![module("Extensions/Moving", true), module("Steady", false)],
-            vec!["General".into()],
-            "/".into(),
-            "0.0.0".into(),
-            String::new(),
-            String::new(),
-            false,
-        )
-    }
-
-    const BADGE: &str = "badge exp";
-
-    #[test]
-    fn the_experimental_badge_is_beside_what_is_tagged() {
-        let site = site();
-        let moving = module_page(&site, 0);
-        assert!(moving.contains("<span class=\"badge exp\""));
-        assert!(!module_page(&site, 1).contains("<span class=\"badge exp\""));
-        let page = item_page(&site, 0, &site.modules[0].items[0]);
-        assert!(page.contains("<span class=\"badge exp\""));
-        // An item in an experimental module is experimental too, tagged or not.
-        assert!(item_page(&site, 0, &site.modules[0].items[1]).contains(BADGE));
-        assert!(!item_page(&site, 1, &site.modules[1].items[1]).contains(BADGE));
-    }
-
-    #[test]
-    fn extension_modules_and_their_items_carry_a_badge() {
-        let site = site();
-        let ext = "<span class=\"badge ext\"";
-        assert!(module_page(&site, 0).contains(ext));
-        assert!(item_page(&site, 0, &site.modules[0].items[1]).contains(ext));
-        assert!(!module_page(&site, 1).contains(ext));
-        assert!(index_page(&site).contains("Moving<span class=\"badge exp sm\""));
-        assert!(index_page(&site).contains("<span class=\"badge ext sm\""));
-    }
-
-    #[test]
-    fn lists_mark_experimental_modules_and_items() {
-        let site = site();
-        let home = index_page(&site);
-        assert!(home.contains("Moving<span class=\"badge exp sm\""));
-        assert!(!home.contains("Steady<span"));
-        // In a module's list, only the tagged item has a badge in its row; the sidebar marks the
-        // experimental module with a dot.
-        let list = module_page(&site, 1);
-        assert_eq!(list.matches("class=\"badge exp sm\"").count(), 1);
-        assert!(list.contains("Moving<span class=\"dot exp\""));
-    }
-
-    #[test]
-    fn search_results_carry_the_flag() {
-        let site = site();
-        let index: serde_json::Value =
-            serde_json::from_str(&super::super::search::index(&site)).unwrap();
-        let flags: Vec<i64> = index["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| r[6].as_i64().unwrap())
-            .collect();
-        // Each module, then its items: moving, steady.
-        assert_eq!(flags, [1, 1, 1, 0, 1, 0]);
-    }
-
-    fn binding_site() -> Site {
-        let native = |name: &str, kind, value: &str| Item {
-            name: name.into(),
-            kind,
-            value: value.into(),
-            binding: true,
-            ..Item::default()
-        };
-        let mode = Item {
-            members: vec![super::super::model::Member {
-                name: "FAST".into(),
-                ty: "1".into(),
-                ..Default::default()
-            }],
-            ..native("Mode", Kind::Enum, "")
-        };
-        let own = Item {
-            name: "own".into(),
-            kind: Kind::Constant,
-            docs: "Ours.".into(),
-            ..Item::default()
-        };
-        Site::new(
-            vec![Module {
-                id: "Vendor".into(),
-                category: "General".into(),
-                items: vec![own, native("MAX", Kind::Constant, "8"), mode],
-                ..Module::default()
-            }],
-            vec!["General".into()],
-            "/".into(),
-            "0.0.0".into(),
-            String::new(),
-            String::new(),
-            false,
-        )
-    }
-
-    #[test]
-    fn foreign_declarations_follow_the_own_items_in_their_sections() {
-        let site = binding_site();
-        let page = module_page(&site, 0);
-        let own = page.find("id=\"own\"").unwrap();
-        let max = page.find("id=\"MAX\"").unwrap();
-        assert!(own < max);
-        assert!(page[max..].contains("class=\"badge sm foreign\""));
-        assert!(page.contains("FAST"));
-        assert!(!page.contains("href=\"/api/Vendor/MAX/\""));
-        assert_eq!(site.item_href("Vendor", "MAX"), "/api/Vendor/#MAX");
-        assert_eq!(site.item_href("Vendor", "own"), "/api/Vendor/own/");
-    }
-
-    #[test]
-    fn native_declarations_are_searchable_but_flagged() {
-        let site = binding_site();
-        let index: serde_json::Value =
-            serde_json::from_str(&super::super::search::index(&site)).unwrap();
-        let flags: Vec<i64> = index["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| r[6].as_i64().unwrap())
-            .collect();
-        // The module, then own, MAX, Mode.
-        assert_eq!(flags, [0, 0, 2, 2]);
-    }
-
-    #[test]
-    fn module_parameters_have_a_section_before_the_items() {
-        let mut site = site();
-        site.modules[1].parameters = vec![super::super::model::Parameter {
-            name: "STRICT".into(),
-            ty: "bool".into(),
-            default: "false".into(),
-            doc: "Checks more.".into(),
-        }];
-        let page = module_page(&site, 1);
-        let at = page.find("id=\"parameters\"").unwrap();
-        assert!(at < page.find("id=\"constants\"").unwrap());
-        assert!(page.contains("STRICT := false"));
-        assert!(page.contains("Checks more."));
-        assert!(page.contains("href=\"#parameters\""));
-        assert!(!module_page(&site, 0).contains("Module parameters"));
-    }
-}
+mod tests;

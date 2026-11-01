@@ -1,4 +1,6 @@
 //! The site as a whole: every module, where each page lives, and the links between them.
+use super::categories::Category;
+use super::highlight;
 use super::markdown::esc;
 use super::model::{Item, Kind, Module, Overload, Param, TypeRef};
 use std::cell::RefCell;
@@ -6,18 +8,36 @@ use std::collections::BTreeMap;
 
 pub struct Site {
     pub modules: Vec<Module>,
-    /// Category names, in display order.
-    pub categories: Vec<String>,
+    /// The headings modules are listed under, in display order; empty for one plain list.
+    pub categories: Vec<Category>,
+    /// Group names, in display order.
+    pub groups: Vec<String>,
     /// Where the site is served: `/docs/jacket/`.
     pub base: String,
+    /// The name in the header and page titles.
+    pub name: String,
+    /// The front page's description.
+    pub description: String,
+    /// The header's version; empty for none.
     pub version: String,
+    /// What Source links point at when the commit does not match; empty for none.
     pub source_ref: String,
     /// The commit the library was built from, when it is a clean checkout of this repository.
     pub commit: Option<String>,
-    /// Files below `stdlib/` with uncommitted changes, whose line numbers the commit does not match.
+    /// Files of the library with uncommitted changes, whose line numbers the commit does not match.
     pub dirty: std::collections::BTreeSet<String>,
+    /// The repository's web address; empty for none, and then pages have no Source links.
     pub repo: String,
+    /// Where the library's folder is in the repository, with a trailing slash (`stdlib/`).
+    pub source_prefix: String,
+    /// The playground's address; empty for none.
     pub playground: String,
+    /// The logo's file below `assets/`, if the site has one.
+    pub logo: Option<String>,
+    /// The heading of the extra pages (and their folder, as a slug); empty when there are none.
+    pub pages_title: String,
+    /// The first breadcrumb, linking to the front page.
+    pub breadcrumb: String,
     /// Whether the site carries a browser compiler.
     pub runtime: bool,
     by_id: BTreeMap<String, usize>,
@@ -74,7 +94,7 @@ const BUILTIN_TYPES: &[&str] = &[
 impl Site {
     pub fn new(
         mut modules: Vec<Module>,
-        categories: Vec<String>,
+        groups: Vec<String>,
         base: String,
         version: String,
         source_ref: String,
@@ -92,11 +112,11 @@ impl Site {
             .enumerate()
             .map(|(i, m)| (m.id.clone(), i))
             .collect();
-        // Where each documented type is declared, so a name the compiler resolved to a
+        // Where each documented item is declared, so a name the compiler resolved to a
         // declaration finds the page (or pages, when several modules re-export it).
         let mut decls: BTreeMap<(String, usize), Vec<(usize, String)>> = BTreeMap::new();
         for (m, module) in modules.iter().enumerate() {
-            for item in module.items.iter().filter(|i| i.kind.is_type()) {
+            for item in &module.items {
                 let here = std::iter::once((item.file.clone(), item.line))
                     .chain(item.also.iter().cloned());
                 for at in here {
@@ -116,14 +136,21 @@ impl Site {
         let folders = case_folders(&modules);
         Site {
             modules,
-            categories,
+            categories: Vec::new(),
+            groups,
             base,
+            name: String::new(),
+            description: String::new(),
             version,
             source_ref,
             commit: None,
             dirty: std::collections::BTreeSet::new(),
-            repo: "https://github.com/matteopolak/jacket".into(),
+            repo: String::new(),
+            source_prefix: String::new(),
             playground,
+            logo: None,
+            pages_title: String::new(),
+            breadcrumb: String::new(),
             runtime,
             by_id,
             bindings,
@@ -195,13 +222,43 @@ impl Site {
     }
 
     /// A link to `line` of a library file: at the commit the site was built from when that file is
-    /// unchanged there, else at the version's tag.
-    pub fn source_url(&self, file: &str, line: usize) -> String {
+    /// unchanged there, else at the source ref. None without a repository or anything to point at.
+    pub fn source_url(&self, file: &str, line: usize) -> Option<String> {
+        if self.repo.is_empty() {
+            return None;
+        }
         let at = match &self.commit {
             Some(commit) if !self.dirty.contains(file) => commit,
-            _ => &self.source_ref,
+            _ if !self.source_ref.is_empty() => &self.source_ref,
+            _ => return None,
         };
-        format!("{}/blob/{at}/stdlib/{file}#L{line}", self.repo)
+        Some(format!(
+            "{}/blob/{at}/{}{file}#L{line}",
+            self.repo, self.source_prefix
+        ))
+    }
+
+    /// The category of `m` that has a badge, as its index.
+    pub fn badge_of(&self, m: &Module) -> Option<usize> {
+        m.category
+            .filter(|&c| self.categories.get(c).is_some_and(|c| !c.badge.is_empty()))
+    }
+
+    /// The folder of the extra pages: `tools/` for `Tools`.
+    pub fn pages_dir(&self) -> String {
+        format!(
+            "{}/",
+            Site::slug(&self.pages_title.to_lowercase().replace(' ', "-"))
+        )
+    }
+
+    /// A page title: `what — name`.
+    pub fn title(&self, what: &str) -> String {
+        if self.name.is_empty() {
+            what.to_owned()
+        } else {
+            format!("{what} — {}", self.name)
+        }
     }
 
     // Links in doc comments.
@@ -344,6 +401,27 @@ impl Site {
         out
     }
 
+    /// The documented declaration a written name (`Kind`, `Hash.Table`) was resolved to, if any:
+    /// its module and name.
+    fn resolved(&self, head: &str, refs: &[TypeRef], here: usize) -> Option<(usize, &str)> {
+        let r = refs.iter().find(|r| r.path == head)?;
+        let targets = self.decls.get(&(r.file.clone(), r.line))?;
+        let (m, name) = targets
+            .iter()
+            .find(|(m, _)| *m == here)
+            .or_else(|| targets.first())?;
+        Some((*m, name.as_str()))
+    }
+
+    /// An expression as written, such as a default value, highlighted, with each name the
+    /// compiler resolved to a documented declaration linked to its page.
+    pub fn expr_html(&self, code: &str, refs: &[TypeRef], here: usize) -> String {
+        highlight::expr(code, &|name| {
+            self.resolved(name, refs, here)
+                .map(|(m, item)| self.item_href(&self.modules[m].id, item))
+        })
+    }
+
     /// A written name: its longest start that the compiler resolved to a documented type is
     /// the link (`Kind` of `Kind.MEMBER`), and what follows is plain.
     fn path_out(&self, path: &str, refs: &[TypeRef], here: usize, marked: bool) -> String {
@@ -353,15 +431,9 @@ impl Site {
             .chain(std::iter::once(path.len()));
         for end in cuts.collect::<Vec<_>>().into_iter().rev() {
             let head = &path[..end];
-            if let Some(r) = refs.iter().find(|r| r.path == head)
-                && let Some(targets) = self.decls.get(&(r.file.clone(), r.line))
-                && let Some((m, name)) = targets
-                    .iter()
-                    .find(|(m, _)| *m == here)
-                    .or_else(|| targets.first())
-            {
+            if let Some((m, name)) = self.resolved(head, refs, here) {
                 if marked {
-                    let id = &self.modules[*m].id;
+                    let id = &self.modules[m].id;
                     let (hash, folder) = if self.is_binding(id, name) {
                         ("#", Self::slug(name))
                     } else {
@@ -371,7 +443,7 @@ impl Site {
                 }
                 return format!(
                     "<a class=\"ty\" href=\"{}\">{}</a>{}",
-                    esc(&self.item_href(&self.modules[*m].id, name)),
+                    esc(&self.item_href(&self.modules[m].id, name)),
                     esc(head),
                     esc(&path[end..])
                 );
