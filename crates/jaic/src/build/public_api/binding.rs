@@ -167,25 +167,18 @@ fn shared(compiler: &mut Compiler, modules: Option<&[ModuleId]>, span: Span) -> 
         ];
         for &module in modules {
             let scope = compiler.ns.modules[module.0 as usize].scope;
-            let names: Vec<_> = compiler
-                .scope(scope)
-                .names
-                .iter()
-                .map(|(name, entities)| (*name, entities.clone()))
-                .collect();
-            for (name, entities) in names {
-                for entity in entities {
-                    let Ok(Resolved::Const {
-                        value: Value::Type(ty),
-                        ..
-                    }) = compiler.resolve_entity(entity)
-                    else {
-                        continue;
-                    };
-                    match schema.names.insert(name.to_string(), ty) {
-                        Some(other) if other != ty => return ambiguous(span, name.as_str()),
-                        _ => roots.push(ty),
-                    }
+            // Declaration order: it fixes the type table's.
+            for (entity, name) in compiler.scope(scope).declared() {
+                let Ok(Resolved::Const {
+                    value: Value::Type(ty),
+                    ..
+                }) = compiler.resolve_entity(entity)
+                else {
+                    continue;
+                };
+                match schema.names.insert(name.to_string(), ty) {
+                    Some(other) if other != ty => return ambiguous(span, name.as_str()),
+                    _ => roots.push(ty),
                 }
             }
         }
