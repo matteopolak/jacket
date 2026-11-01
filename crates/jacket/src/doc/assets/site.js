@@ -115,7 +115,6 @@
   }
   function hrefOf(it) {
     if (it.kind === 'module') return base + 'api/' + it.module + '/';
-    if (it.native) return base + 'api/' + it.module + '/#' + it.name.replace(/[^A-Za-z0-9_]/g, function (c) { return '-' + ('0' + c.charCodeAt(0).toString(16)).slice(-2); });
     if (it.folder) return base + 'api/' + it.module + '/' + it.folder + '/';
     return base + 'api/' + it.module + '/' + it.name.replace(/[^A-Za-z0-9_]/g, function (c) { return '-' + ('0' + c.charCodeAt(0).toString(16)).slice(-2); }) + '/';
   }
@@ -219,7 +218,7 @@
       if (m[1] !== undefined) {
         flush();
         var a = el('a', 'ty', m[2]);
-        a.href = base + 'api/' + m[1] + (m[1].indexOf('#') < 0 ? '/' : '');
+        a.href = base + 'api/' + m[1] + '/';
         out.appendChild(a);
         prev = m[2];
         continue;
@@ -549,6 +548,11 @@
     var opened = false;
     for (var node = target; node; node = node.parentElement) {
       if (node.tagName === 'DETAILS' && !node.open) { node.open = true; opened = true; }
+      if (node.classList.contains('fold') && !node.classList.contains('open')) {
+        node.classList.add('open');
+        if (node.nextElementSibling && node.nextElementSibling.classList.contains('fold-btn')) node.nextElementSibling.remove();
+        opened = true;
+      }
     }
     if (opened) target.scrollIntoView();
   }
@@ -577,14 +581,13 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { set(false); btn.focus(); } });
   })();
 
-  // A long block (.fold) shows its top, faded, with a button that expands it for good.
-  Array.prototype.forEach.call(document.querySelectorAll('.fold'), function (fold) {
-    if (fold.scrollHeight <= (+fold.getAttribute('data-fold') || 440)) return;
-    fold.classList.add('folded');
+  // A long block (.fold) shows its top, faded, with a button that expands it for good. CSS folds
+  // every block from the first paint; the inline fold() at the end of each one opened those that fit.
+  Array.prototype.forEach.call(document.querySelectorAll('.fold:not(.open)'), function (fold) {
     var btn = el('button', 'btn fold-btn', 'Show more');
     btn.type = 'button';
     btn.addEventListener('click', function () {
-      fold.classList.remove('folded');
+      fold.classList.add('open');
       btn.remove();
     });
     fold.after(btn);

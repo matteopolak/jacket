@@ -1,11 +1,11 @@
 # jacket doc
 
-`jacket doc` writes the API reference for a Jai library as a static website: one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`. Every doc-comment example gets a Run button that compiles and runs it in the browser with the playground's compiler build. Nothing it makes is committed; a release builds it and attaches `jacket-docs-<version>.tar.gz`.
+`jacket doc` writes the API reference for a Jai library as a static website: one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`. Every doc-comment example gets a Run button that compiles and runs it in the browser with the playground's compiler build. Nothing it makes is committed; a release builds it, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
 
 ```sh
 jacket doc                                  # the [doc] library of the nearest jacket.toml, else the standard library
 jacket doc path/to/my_lib                   # a module (folder with module.jai) or a folder of modules
-jacket doc --base-url /docs/jacket/ --out site
+jacket doc --out site
 jacket doc --module String --module Basic   # just these, for a quick look
 jacket doc --check                          # build in memory and check links only
 ```
@@ -36,13 +36,11 @@ Modules are the folders of the library with a `module.jai`, minus `internal/`, `
 
 **Module parameters.** Each `#module_parameters` of the module's files becomes a "Module parameters" section before the items: name, type, default, and the doc comment above or after the parameter. Names in the type and the default link to what they resolve to, as procedure parameters do. Put one parameter per line so each has its own comment. They are not counted by `jaic -doc_gaps`.
 
-**Native bindings.** A file with a top-level `#foreign` procedure mirrors a native API (files under `internal/` don't count, and `#intrinsic` or `#compiler` procedures never make a file a binding). The model marks its declarations `"binding": true`; the module page lists them in the usual Procedures, Types and Constants sections after the module's own items, with a "Foreign" badge, and they have no item pages. A procedure with a body in such a file is not a binding: it gets a page like any other. `jaic -doc_gaps` skips every file with a bodiless top-level procedure, intrinsics included. Search includes bindings with a "Foreign" badge and ranks them below the library's own API. Their `since` label is left off.
+**Native bindings.** A file with a top-level `#foreign` procedure mirrors a native API (files under `internal/` don't count, and `#intrinsic` or `#compiler` procedures never make a file a binding). The model marks its declarations `"binding": true`; the module page lists them in the usual Procedures, Types and Constants sections after the module's own items, with a "Foreign" badge, and each gets an item page like any other. A procedure with a body in such a file is not a binding: it gets a page like any other. `jaic -doc_gaps` skips every file with a bodiless top-level procedure, intrinsics included. Search includes bindings with a "Foreign" badge and ranks them below the library's own API. Their `since` label is left off.
 
 **Module rows.** A struct, union or enum row shows its fields or members inline, folded with Show more past 200px. A constant that instantiates one of the module's own structs (`u8x16 :: Vector(u8, 16)`) is listed as a type. The "On this page" rail nests each section's items: a list shows its first five, or a window around the item being read, and Show all keeps it open. Same-page links scroll smoothly unless the reader prefers reduced motion.
 
 `runtime.json` (`{"engine": "...", "wasm": "..."}`) points at the bundle `tools/browser/build_scripting_wasm.py --release --output <dir>` writes ([browser build](../browser/playground.md)); `--runtime <dir>` copies `jai_wasm.wasm` and `engine.mjs` from it. A site that already hosts the compiler can drop the copy and edit `runtime.json`.
-
-The hosted docs redirect `/docs/jacket/playground` to the playground, so the site never writes a `playground/` path or `playground.html`.
 
 ## Settings: `[doc]` in `jacket.toml`
 
@@ -91,12 +89,16 @@ The standard library's `[doc]` sits in the root `jacket.toml`: categories "Stand
 
 ## Publishing
 
-The release workflow's `docs` job runs `jacket doc --base-url /docs/jacket/ --version <version> --source-ref v<version> --playground-url <playground> --runtime <bundle>` and attaches `jacket-docs-<version>.tar.gz`. The portfolio site's build downloads the asset for the tag it pins and extracts it into `/docs/jacket`:
+The stdlib site is served by GitHub Pages at https://jacket.matteopolak.com. `.github/workflows/docs-pages.yml` builds it with `jacket doc --base-url / --version <version> --source-ref <tag> --playground-url <playground> --runtime <bundle>`:
+
+- A release calls it from its `docs` job, which also attaches `jacket-docs-<version>.tar.gz`. The release's `pages` job deploys the site once the release is published, for the current release only.
+- A manual run builds a tag or branch and deploys it (default: the latest release tag):
 
 ```sh
-gh release download "$TAG" --repo matteopolak/jacket --pattern 'jacket-docs-*.tar.gz' --dir "$TMP"
-mkdir -p dist/docs/jacket && tar -xzf "$TMP"/jacket-docs-*.tar.gz -C dist/docs/jacket
+gh workflow run docs-pages.yml -R matteopolak/jacket -f ref=v0.33.0
 ```
+
+Repository settings: Pages source "GitHub Actions", custom domain `jacket.matteopolak.com` (a `CNAME` record to `matteopolak.github.io`), and the `github-pages` environment allows `main` and `v*` tags. The Pages limit is 1 GB per site, with no file-count cap.
 
 CI runs `jacket doc --check` when the stdlib, the compiler or the docs change, so a broken intra-doc link fails before a release does.
 
@@ -111,7 +113,7 @@ CI runs `jacket doc --check` when the stdlib, the compiler or the docs change, s
 - **"Since" versions.** `since 0.24.0` labels come from the file `[doc] since` names, and only when `--version` is given; the stdlib's is `crates/jacket/src/doc/since.tsv`. `tools/generators/generate_doc_since.py` writes it from the release tags; `check_generated.py` only validates it. An item with no row is new in the version being built. After a release is tagged, run `python3 tools/generators/generate_doc_since.py` and commit the file (it adds only new tags; `--full` rereads all).
 - **Indented code** in a doc comment is a plain code block and never run; `jacket doc` warns for each. Use ```` ```jai ````; `jai,ignore` for fragments that can't stand alone, `jai,no_run` for complete ones needing a file or network.
 - **Platforms.** A module page has an "Available on macOS, Linux, Windows" line under its title, listing the systems it asserts (`#assert OS == ...`), else macOS, Linux and Windows, plus Wasm when it builds for `-os wasm` (`platforms_line` in `pages.rs`). An item shows "<systems> only" as small text only when an `#if OS` makes it available on fewer systems than its module (`limits`/`holds_on` in `model.rs`, `Module::item_systems` in `doc/model.rs`).
-- **Foreign rows.** `foreign_row` in `pages.rs`; the search flag is bit 2 of an index row's last column (`search.rs`, `site.js`). Links to a binding item go to `api/<Module>/#<name>` (`Site::item_href`), and the outline (`outline_html`) links to rows by the same id.
+- **Foreign rows.** `foreign_badge` in `pages.rs`; the search flag is bit 2 of an index row's last column (`search.rs`, `site.js`). Every row on a module page also has its own Source link (`row` in `pages.rs`).
 - **Experimental and category badges.** A doc comment line that is exactly `@experimental` adds an amber badge (`experimental_badge` in `pages.rs`); every item of an experimental module inherits it (`Site::new`). A category with a `badge` puts it on its modules and their items (`category_badge`), coloured by a small `<style>` each page carries (`category_style` in `shell.rs`, classes `.cat-N`). Sidebars and search show these as coloured dots with a hover title (`experimental_dot`, `.dot` in `site.css`). In the search index, a row's flags hold one more than the badge's category index above the low two bits, and `cats` lists each category's badge and tip.
 - **Small text.** "N overloads", "since X" and "<systems> only" are plain small text (`.since`), joined by a `·`.
 - **Overloads.** Module rows list every overload's signature. On an item page with several overloads, each is a card headed "Overload N", with the signature, parameter and result tables and examples as full-width bands.
