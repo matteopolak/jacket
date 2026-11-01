@@ -1,7 +1,11 @@
 //! Name lookup through scopes, imports and using entries.
 use super::model::{EntityId, EntityKind, Found, ScopeId, ScopeKind, UsingEntry};
 use super::module_lookup::filter_name;
-use crate::sema::{Compiler, Result, Sym};
+use crate::sema::ast::UsingFilter;
+use crate::sema::{Arc, Compiler, HashSet, ModuleId, Result, Sym};
+
+/// Scopes with more imports than this are asked through an `import_plan`.
+const IMPORT_PLAN_MIN: usize = 16;
 
 impl Compiler {
     /// Look up `name` starting at `scope`, ignoring `using` struct members.
@@ -46,15 +50,22 @@ impl Compiler {
         let mut current = Some(scope);
         while let Some(sid) = current {
             // A name this scope already binds to a non-procedure is final (another
-            // declaration would be a redefinition): pending items need not run first.
-            let settled = self.scope(sid).names.get(&name).is_some_and(|ids| {
-                ids.iter().any(|&e| {
-                    !matches!(self.entity(e).kind, EntityKind::Placeholder)
-                        && !self.entity_is_overloadable(e)
-                })
-            });
-            if !settled && !self.epochs.lookup_without_expansion {
-                self.expand_pending(sid)?;
+            // declaration would be a redefinition): pending items need not run first. Only
+            // module and file scopes have pending items.
+            let pending = {
+                let s = self.scope(sid);
+                s.pending_done < s.pending.len()
+            };
+            if pending && !self.epochs.lookup_without_expansion {
+                let settled = self.scope(sid).names.get(&name).is_some_and(|ids| {
+                    ids.iter().any(|&e| {
+                        !matches!(self.entity(e).kind, EntityKind::Placeholder)
+                            && !self.entity_is_overloadable(e)
+                    })
+                });
+                if !settled {
+                    self.expand_pending(sid)?;
+                }
             }
             if let Some(ids) = self.scope(sid).names.get(&name) {
                 let mut ids = self.diag.bound_entities(ids);
@@ -94,9 +105,10 @@ impl Compiler {
             let known_miss = stable
                 && self.caches.scope_misses.get(&key) == Some(&generation)
                 && self.ns.reexport_visiting.is_empty();
-            let try_remember =
-                stable && !known_miss && found.is_empty() && self.ns.reexport_visiting.is_empty();
+            let try_remember = stable && !known_miss && self.ns.reexport_visiting.is_empty();
             let mut cacheable = try_remember;
+            // Did the usings, imports or implicit modules of this scope hold the name at all?
+            let mut contributed = false;
             if !known_miss {
                 // Entries added while these are searched are not seen by this lookup.
                 for k in 0..self.scope(sid).usings.len() {
@@ -108,7 +120,9 @@ impl Compiler {
                             continue;
                         };
                         let m = *m;
-                        if let Some(result) = self.merge_module_lookup(&mut found, m, target)? {
+                        if let Some(result) =
+                            self.merge_module_lookup(&mut found, m, target, &mut contributed)?
+                        {
                             return Ok(result);
                         }
                     } else {
@@ -124,7 +138,19 @@ impl Compiler {
                 }
                 let imports = self.scope(sid).imports.len();
                 let mut mid_mapping = false;
-                for i in 0..imports {
+                // A module's files each write their own `#import "Basic";` into one scope, so
+                // the same unfiltered module repeats many times: once it has been asked, asking
+                // again cannot add a name. The editor's unused-import lint records each import.
+                let mut asked = [ModuleId(u32::MAX); 8];
+                let mut asked_len = 0;
+                let skip_repeats = !self.ed.is_live();
+                let plan = if skip_repeats && imports > IMPORT_PLAN_MIN {
+                    self.import_plan(sid)
+                } else {
+                    None
+                };
+                for n in 0..plan.as_ref().map_or(imports, |p| p.len()) {
+                    let i = plan.as_ref().map_or(n, |p| p[n] as usize);
                     let resolved = match self.scope(sid).imports[i].module {
                         Some(module) => Some(module),
                         // A mapper runs arbitrary compile-time code, which needs modules whose
@@ -144,6 +170,17 @@ impl Compiler {
                         cacheable = false;
                         continue;
                     };
+                    if skip_repeats
+                        && matches!(self.scope(sid).imports[i].filter, UsingFilter::None)
+                    {
+                        if asked[..asked_len].contains(&module) {
+                            continue;
+                        }
+                        if asked_len < asked.len() {
+                            asked[asked_len] = module;
+                            asked_len += 1;
+                        }
+                    }
                     // Names are still unmapped while the mapper runs: a miss now may be a hit
                     // once it has, so it must not be remembered.
                     if self.scope(sid).imports[i].is_mapped() {
@@ -156,7 +193,8 @@ impl Compiler {
                             continue;
                         };
                         let before = found.len();
-                        let result = self.merge_module_lookup(&mut found, module, target)?;
+                        let result =
+                            self.merge_module_lookup(&mut found, module, target, &mut contributed)?;
                         if result.is_some() || found.len() > before {
                             self.ide_note_import_use(sid, i);
                         }
@@ -175,20 +213,22 @@ impl Compiler {
                             continue;
                         }
                         if let Some(result) =
-                            self.merge_module_lookup(&mut found, implicit, name)?
+                            self.merge_module_lookup(&mut found, implicit, name, &mut contributed)?
                         {
                             return Ok(result);
                         }
                     }
                 }
-                if mid_mapping && found.is_empty() {
-                    crate::sema::body_probe::write(
-                        crate::sema::body_probe::W::EpochsInProgressMisses,
-                    );
-                    self.epochs.in_progress_misses += 1;
+                if mid_mapping && !contributed {
+                    if found.is_empty() {
+                        crate::sema::body_probe::write(
+                            crate::sema::body_probe::W::EpochsInProgressMisses,
+                        );
+                        self.epochs.in_progress_misses += 1;
+                    }
                     cacheable = false;
                 }
-                if cacheable && found.is_empty() && self.epochs.namespace_generation == generation {
+                if cacheable && !contributed && self.epochs.namespace_generation == generation {
                     self.caches.scope_misses.insert(key, generation);
                 }
             }
@@ -209,6 +249,35 @@ impl Compiler {
             return Ok(Found::Entities(found));
         }
         Ok(Found::Entities(found))
+    }
+
+    /// The imports of `scope` a lookup has to ask, when it has many: each unfiltered module
+    /// once, at its first import, and every filtered import. `None` while some import is not
+    /// loaded yet. Kept for as long as the namespace stays as it was.
+    fn import_plan(&mut self, scope: ScopeId) -> Option<Arc<[u32]>> {
+        let generation = self.epochs.namespace_generation;
+        let imports = &self.scope(scope).imports;
+        if let Some((at, len, plan)) = self.caches.import_plans.get(&scope)
+            && *at == generation
+            && *len == imports.len()
+        {
+            return Some(plan.clone());
+        }
+        let mut plain: HashSet<ModuleId> = HashSet::default();
+        let mut plan = Vec::new();
+        for (i, entry) in imports.iter().enumerate() {
+            let module = entry.module?;
+            if matches!(entry.filter, UsingFilter::None) && !plain.insert(module) {
+                continue;
+            }
+            plan.push(i as u32);
+        }
+        let plan: Arc<[u32]> = plan.into();
+        let len = imports.len();
+        self.caches
+            .import_plans
+            .insert(scope, (generation, len, plan.clone()));
+        Some(plan)
     }
 
     /// The `using` variables of the scope that provides `name` when two or more of them bring
