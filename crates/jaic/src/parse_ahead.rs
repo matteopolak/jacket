@@ -107,6 +107,19 @@ mod imp {
         shutdown: bool,
     }
 
+    impl State {
+        /// The next queued file that no one has taken, marked as running.
+        fn next_queued(&mut self) -> Option<PathBuf> {
+            while let Some(path) = self.queue.pop_front() {
+                if let Some(entry @ Entry::Queued) = self.entries.get_mut(&path) {
+                    *entry = Entry::Running;
+                    return Some(path);
+                }
+            }
+            None
+        }
+    }
+
     struct Shared {
         state: Mutex<State>,
         /// Workers wait here for queued files.
@@ -188,8 +201,8 @@ mod imp {
             loop {
                 match state.entries.get_mut(path)? {
                     entry @ Entry::Queued => {
+                        // Left in the queue: a worker that pops it finds it taken and moves on.
                         *entry = Entry::Taken;
-                        state.queue.retain(|queued| queued != path);
                         return None;
                     }
                     Entry::Running => {
@@ -257,8 +270,7 @@ mod imp {
                         if state.shutdown {
                             return;
                         }
-                        if let Some(path) = state.queue.pop_front() {
-                            state.entries.insert(path.clone(), Entry::Running);
+                        if let Some(path) = state.next_queued() {
                             break path;
                         }
                         state = self.work.wait(state).unwrap();
