@@ -28,7 +28,7 @@ run_search :: (options: Options) -> Report {
         return report;
     }
 
-    free_matcher(*checked);
+    defer free_matcher(*checked);
 
     files, walk_errors := list_files(options);
 
@@ -39,7 +39,7 @@ run_search :: (options: Options) -> Report {
 
     defer free_jobs(jobs);
 
-    workers := scan_all(options, jobs);
+    workers := scan_all(options, jobs, *checked);
 
     report.output = join_output(jobs, workers);
     report.errors = collect_errors(walk_errors, jobs);
@@ -70,11 +70,11 @@ Job :: struct {
 Worker :: struct {
     output: [..] u8;
     matcher: Matcher;
-    ready: bool;
 }
 
 Shared :: struct {
     options: *Options;
+    template: *Matcher; // the pattern, compiled once; each worker clones it
     workers: [] Worker;
 }
 
@@ -96,35 +96,36 @@ free_jobs :: (jobs: [] Job) {
 }
 
 // Scans every job on `options.jobs` threads (fewer when there are fewer files) and returns the
-// workers, whose buffers the jobs refer to.
-scan_all :: (options: Options, jobs: [] Job) -> [] Worker {
+// workers, whose buffers the jobs refer to. `template` is the options' pattern, made once; every
+// worker works with a clone of it.
+scan_all :: (options: Options, jobs: [] Job, template: *Matcher) -> [] Worker {
     if jobs.count == 0 return .[];
 
     count := cast(s32) min(max(options.jobs, 1), jobs.count);
     options_copy := options;
-    shared := Shared.{ options = *options_copy, workers = NewArray(count, Worker) };
+    shared := Shared.{ options = *options_copy, template = template, workers = NewArray(count, Worker) };
 
     group: Thread_Group;
 
     init(*group, count, scan_job, temporary_storage_size = 1 << 20);
     group.data = *shared;
     group.logging = false;
+    group.worker_start = start_worker;
     start(*group);
 
     for *jobs add_work(*group, it);
 
-    // Work comes back in whatever order it finishes; only the number matters here.
-    done := 0;
-
-    while done < jobs.count {
-        done += get_completed_work(*group).count;
-
-        if done < jobs.count sleep_milliseconds(1);
-    }
-
+    wait_for_all(*group);
     shutdown(*group);
 
     return shared.workers;
+}
+
+// Runs on each worker thread before its first job: the worker takes its matcher here.
+start_worker :: (group: *Thread_Group, thread: *Thread, worker_index: s32) {
+    shared := cast(*Shared) group.data;
+
+    shared.workers[worker_index].matcher = clone_matcher(shared.template);
 }
 
 scan_job :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Continue_Status {
@@ -132,11 +133,6 @@ scan_job :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Conti
     shared := cast(*Shared) group.data;
     index := thread.worker_info.worker_index;
     worker := *shared.workers[index];
-
-    if !worker.ready {
-        worker.matcher, _ = make_matcher(shared.options.*);
-        worker.ready = true;
-    }
 
     job.worker = index;
     job.start = worker.output.count;
