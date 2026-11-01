@@ -307,3 +307,9 @@ a.btn:hover { text-decoration: none; border-color: var(--link); }
   @keyframes page-in { from { opacity: 0; transform: translateY(4px); } }
 }
 .foot a { color: var(--muted); }
+
+/* The fields or members of a foreign type, folded inside its row. */
+.row details.members { margin-top: 10px; }
+.row details.members > summary { cursor: pointer; width: fit-content; font-size: 13px; color: var(--muted); }
+.row details.members > summary:hover { color: var(--fg); }
+.row details.members[open] > summary { margin-bottom: 10px; }

@@ -28,11 +28,14 @@ Every page is `<path>/index.html` and every link ends in `/`, so a plain static 
 | `runtime/`, `runtime.json` | the browser compiler (`--runtime`) and where pages look for it |
 | `assets/` | `site.css`, `site.js`, `run-worker.js`, the logo |
 
-Modules are the folders of `stdlib/` with a `module.jai`, minus `internal/`, `prelude/` and `tests/`. A library whose files declare foreign procedures (a binding) lists nothing.
+Modules are the folders of `stdlib/` with a `module.jai`, minus `internal/`, `prelude/` and `tests/`. 
+**Module parameters.** Each `#module_parameters` of the module's files becomes a "Module parameters" section before the items: name, type, default, and the doc comment above or after the parameter. Put one parameter per line so each has its own comment. They are not counted by `jaic -doc_gaps`.
+
+**Native bindings.** A file that declares foreign procedures mirrors a native API. The model marks its declarations `"binding": true`; the module page lists them in the usual Procedures, Types and Constants sections after the module's own items, with a "Foreign" badge and their members folded inside the row, and they have no item pages. They never count as undocumented (`jaic -doc_gaps` skips them). Search includes them with a "Foreign" badge and ranks them below the library's own API. Their `since` label is left off.
 
 `runtime.json` (`{"engine": "...", "wasm": "..."}`) points at the bundle `tools/browser/build_scripting_wasm.py --release --output <dir>` writes ([browser build](../browser/playground.md)); `--runtime <dir>` copies `jai_wasm.wasm` and `engine.mjs` from it. A site that already hosts the compiler can drop the copy and edit `runtime.json`.
 
-The hosted playground page at `/docs/jacket/playground` loads `assets/site.js` with only the header, so the script must stay null-safe, and the header markup, `jacket-docs-theme` key and asset path must stay stable. Tell the portfolio side if they change. The site never writes a `playground/` path, which would collide with that page.
+The hosted docs redirect `/docs/jacket/playground` to the playground, so the site never writes a `playground/` path or `playground.html`.
 
 **Categories.** `stdlib/categories.toml` puts every module in one category. `jacket doc` fails when a module has no category, is listed twice, or a name matches no module, so add new modules to the file.
 
@@ -58,6 +61,7 @@ CI runs `jacket doc --check` when the stdlib, the compiler or the docs change, s
 - **"Since" versions.** `since 0.24.0` labels come from `crates/jacket/src/doc/since.tsv`, compiled into `jacket`. `tools/generators/generate_doc_since.py` writes it from the release tags; `check_generated.py` only validates it. An item with no row is new in the version being built. After a release is tagged, run `python3 tools/generators/generate_doc_since.py` and commit the file (it adds only new tags; `--full` rereads all).
 - **Indented code** in a doc comment is a plain code block and never run; `jacket doc` warns for each. Use ```` ```jai ````; `jai,ignore` for fragments that can't stand alone, `jai,no_run` for complete ones needing a file or network.
 - **Platform badges.** A module shows the systems it asserts (`#assert OS == ...`), else macOS, Linux and Windows, plus `wasm` when it builds for `-os wasm`. An item gets badges only when an `#if OS` makes it available on fewer systems than its module (`limits`/`holds_on` in `model.rs`, `Module::item_systems` in `doc/model.rs`).
+- **Foreign rows.** `foreign_row` in `pages.rs`; the search flag is bit 2 of an index row's last column (`search.rs`, `site.js`). Links to a binding item go to `api/<Module>/#<name>` (`Site::item_href`), and `site.js` opens folded members around a `#` target.
 - **Experimental badge.** A doc comment line that is exactly `@experimental` adds an amber badge (`experimental_badge` in `pages.rs`).
 
 ## Configuration
@@ -67,7 +71,7 @@ CI runs `jacket doc --check` when the stdlib, the compiler or the docs change, s
 | `--out` | `target/doc-site` | replaced each run, only if `jacket doc` made it |
 | `--base-url` | `/` | where the site is served, with both slashes |
 | `--runtime` | none | folder with `jai_wasm.wasm` and `engine.mjs` |
-| `--playground-url` | `https://matteopolak.com/docs/jacket/playground` | the Playground and "Open in playground" links |
+| `--playground-url` | `https://matteopolak.com/playground/jacket` | the Playground and "Open in playground" links |
 | `--source-ref` | the commit, else `v<version>` | tag or branch for Source links |
 | `--module` | all | build only these; broken links are then warnings |
 | `--check` | off | build and check, write nothing |

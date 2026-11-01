@@ -110,6 +110,17 @@ pub struct Item {
     pub since: String,
     /// Tagged `@experimental` in its docs.
     pub experimental: bool,
+    /// Declared by a native binding: listed on the module page, with no page of its own.
+    pub binding: bool,
+}
+
+/// A parameter of a module (`#module_parameters`).
+#[derive(Clone, Debug, Default)]
+pub struct Parameter {
+    pub name: String,
+    pub ty: String,
+    pub default: String,
+    pub doc: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -130,6 +141,7 @@ pub struct Module {
     pub since: String,
     /// Tagged `@experimental` in its opening comment.
     pub experimental: bool,
+    pub parameters: Vec<Parameter>,
 }
 
 impl Module {
@@ -277,6 +289,7 @@ pub fn parse(id: &str, json: &str, stdlib: &Path) -> Result<Module, String> {
                 line: number(i, "line"),
                 docs: text(i, "docs"),
                 value: text(i, "value"),
+                binding: i.get("binding").and_then(Value::as_bool).unwrap_or(false),
                 overloads,
                 members: list(i, "members")
                     .iter()
@@ -321,6 +334,15 @@ pub fn parse(id: &str, json: &str, stdlib: &Path) -> Result<Module, String> {
         wasm: false,
         since: String::new(),
         experimental: v.get("experimental").and_then(Value::as_bool) == Some(true),
+        parameters: list(&v, "parameters")
+            .iter()
+            .map(|p| Parameter {
+                name: text(p, "name"),
+                ty: text(p, "type"),
+                default: text(p, "default"),
+                doc: text(p, "doc"),
+            })
+            .collect(),
     };
     assign_groups(&mut module);
     Ok(module)

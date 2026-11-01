@@ -330,6 +330,9 @@ fn row(site: &Site, mi: usize, item: &Item) -> String {
         let (file, line) = docs_place(item);
         example::fence(site, m, (&file, line), (info, code), true)
     });
+    if item.binding {
+        return foreign_row(site, mi, item, &pills, &line);
+    }
     format!(
         "<article class=\"row\" id=\"{name}\">\n<div class=\"row-head\"><a class=\"name\" href=\"{href}\">{name}</a>{pills}{experimental}{platforms}{since}</div>\n{line}{summary}{sample}</article>\n",
         name = esc(&item.name),
@@ -337,6 +340,47 @@ fn row(site: &Site, mi: usize, item: &Item) -> String {
         experimental = experimental_badge(item.experimental, true),
         platforms = item_badges(m, item),
         since = since_note(&item.since),
+    )
+}
+
+/// A declaration of a foreign library the module binds. It has no page of its own, so the row
+/// is the whole entry: its signature, and a type's members folded below it.
+fn foreign_row(site: &Site, mi: usize, item: &Item, pills: &str, line: &str) -> String {
+    let m = &site.modules[mi];
+    let members = if item.members.is_empty() {
+        String::new()
+    } else {
+        let enumerated = matches!(item.kind, Kind::Enum | Kind::EnumFlags);
+        let rows: Vec<_> = item
+            .members
+            .iter()
+            .map(|f| {
+                let ty = if enumerated {
+                    String::new()
+                } else {
+                    f.ty.clone()
+                };
+                (f.name.clone(), ty, f.doc.clone(), f.refs.clone())
+            })
+            .collect();
+        format!(
+            "<details class=\"members\"><summary>{}</summary>\n{}</details>\n",
+            plural(
+                item.members.len(),
+                if enumerated {
+                    "member"
+                } else {
+                    "field"
+                }
+            ),
+            definition_list(site, mi, &rows, "")
+        )
+    };
+    format!(
+        "<article class=\"row\" id=\"{id}\">\n<div class=\"row-head\"><span class=\"name\">{name}</span>{pills}<span class=\"badge sm\" title=\"Declared by a foreign library this module binds\">Foreign</span>{platforms}</div>\n{line}{members}</article>\n",
+        id = esc(&Site::slug(&item.name)),
+        name = esc(&item.name),
+        platforms = item_badges(m, item),
     )
 }
 
@@ -417,11 +461,30 @@ pub fn module_page(site: &Site, mi: usize) -> String {
     }
 
     let mut outline: Vec<(String, String, bool)> = Vec::new();
-    let procs: Vec<&Item> = m
-        .items
-        .iter()
-        .filter(|i| i.kind == Kind::Procedure)
-        .collect();
+    if !m.parameters.is_empty() {
+        main.push_str(&heading(2, "parameters", "Module parameters"));
+        outline.push(("parameters".into(), "Module parameters".into(), false));
+        let rows: Vec<_> = m
+            .parameters
+            .iter()
+            .map(|p| {
+                let name = if p.default.is_empty() {
+                    p.name.clone()
+                } else {
+                    format!("{} := {}", p.name, p.default)
+                };
+                (name, p.ty.clone(), p.doc.clone(), Vec::new())
+            })
+            .collect();
+        main.push_str(&definition_list(site, mi, &rows, ""));
+    }
+    // Each section lists the module's own items first, then those of a foreign library it binds.
+    let section = |keep: &dyn Fn(&Item) -> bool| -> Vec<&Item> {
+        let mut items: Vec<&Item> = m.items.iter().filter(|i| keep(i)).collect();
+        items.sort_by_key(|i| i.binding);
+        items
+    };
+    let procs = section(&|i| i.kind == Kind::Procedure);
     if !procs.is_empty() {
         main.push_str(&heading(2, "procedures", "Procedures"));
         outline.push(("procedures".into(), "Procedures".into(), false));
@@ -444,6 +507,17 @@ pub fn module_page(site: &Site, mi: usize) -> String {
                 }
                 main.push_str("</section>\n");
             }
+            if procs.iter().any(|p| p.binding) {
+                main.push_str(&format!(
+                    "<section class=\"group\">\n{}",
+                    heading(3, "g-foreign", "Foreign")
+                ));
+                outline.push(("g-foreign".into(), "Foreign".into(), true));
+                for p in procs.iter().filter(|p| p.binding) {
+                    main.push_str(&row(site, mi, p));
+                }
+                main.push_str("</section>\n");
+            }
         } else {
             main.push_str("<section class=\"group\">\n");
             for p in &procs {
@@ -452,7 +526,7 @@ pub fn module_page(site: &Site, mi: usize) -> String {
             main.push_str("</section>\n");
         }
     }
-    let types: Vec<&Item> = m.items.iter().filter(|i| i.kind.is_type()).collect();
+    let types = section(&|i| i.kind.is_type());
     if !types.is_empty() {
         main.push_str(&heading(2, "types", "Types"));
         outline.push(("types".into(), "Types".into(), false));
@@ -462,11 +536,7 @@ pub fn module_page(site: &Site, mi: usize) -> String {
         }
         main.push_str("</section>\n");
     }
-    let constants: Vec<&Item> = m
-        .items
-        .iter()
-        .filter(|i| i.kind == Kind::Constant)
-        .collect();
+    let constants = section(&|i| i.kind == Kind::Constant);
     if !constants.is_empty() {
         main.push_str(&heading(2, "constants", "Constants"));
         outline.push(("constants".into(), "Constants".into(), false));
@@ -489,8 +559,6 @@ pub fn module_page(site: &Site, mi: usize) -> String {
         },
     )
 }
-
-// An item.
 
 fn plural(n: usize, one: &str) -> String {
     if n == 1 {
@@ -576,12 +644,23 @@ fn overload_section(
 ) -> String {
     let m = &site.modules[mi];
     let from = format!("{}.{}", m.id, item.name);
-    let mut out = format!("<section id=\"o{}\" class=\"overload\">\n", n + 1);
+    // A lone overload is the whole page, so it needs no card of its own.
+    let class = if item.overloads.len() > 1 {
+        " class=\"overload\""
+    } else {
+        ""
+    };
+    let mut out = format!("<section id=\"o{}\"{class}>\n", n + 1);
     out.push_str(&format!(
         "<pre class=\"sig\"><code>{}</code></pre>\n",
         signature_html(site, &item.name, o, mi)
     ));
-    let segs = blocks(site, &o.docs, &from);
+    // The page already shows the item's own docs, which a lone overload often shares.
+    let segs = if o.docs == item.docs {
+        Vec::new()
+    } else {
+        blocks(site, &o.docs, &from)
+    };
     let lead_at = skip_lead.then(|| lead(&segs).map(|(i, _)| i)).flatten();
     for (i, seg) in segs.iter().enumerate() {
         if let Segment::Html(html) = seg
@@ -673,7 +752,8 @@ fn see_also(site: &Site, mi: usize, item: &Item) -> String {
         .items
         .iter()
         .filter(|i| {
-            i.group == item.group
+            !i.binding
+                && i.group == item.group
                 && i.kind.is_type() == item.kind.is_type()
                 && (i.kind == Kind::Procedure) == (item.kind == Kind::Procedure)
         })
@@ -719,7 +799,8 @@ fn item_side(site: &Site, mi: usize, item: &Item, anchors: &[(String, String)]) 
         .items
         .iter()
         .filter(|i| {
-            i.group == item.group
+            !i.binding
+                && i.group == item.group
                 && (i.kind == Kind::Procedure) == (item.kind == Kind::Procedure)
                 && i.kind.is_type() == item.kind.is_type()
         })
@@ -958,5 +1039,90 @@ mod tests {
             .collect();
         // Each module, then its items: moving, steady.
         assert_eq!(flags, [1, 1, 0, 0, 1, 0]);
+    }
+
+    fn binding_site() -> Site {
+        let native = |name: &str, kind, value: &str| Item {
+            name: name.into(),
+            kind,
+            value: value.into(),
+            binding: true,
+            ..Item::default()
+        };
+        let mode = Item {
+            members: vec![super::super::model::Member {
+                name: "FAST".into(),
+                ty: "1".into(),
+                ..Default::default()
+            }],
+            ..native("Mode", Kind::Enum, "")
+        };
+        let own = Item {
+            name: "own".into(),
+            kind: Kind::Constant,
+            docs: "Ours.".into(),
+            ..Item::default()
+        };
+        Site::new(
+            vec![Module {
+                id: "Vendor".into(),
+                category: "General".into(),
+                items: vec![own, native("MAX", Kind::Constant, "8"), mode],
+                ..Module::default()
+            }],
+            vec!["General".into()],
+            "/".into(),
+            "0.0.0".into(),
+            String::new(),
+            String::new(),
+            false,
+        )
+    }
+
+    #[test]
+    fn foreign_declarations_follow_the_own_items_in_their_sections() {
+        let site = binding_site();
+        let page = module_page(&site, 0);
+        let own = page.find("id=\"own\"").unwrap();
+        let max = page.find("id=\"MAX\"").unwrap();
+        assert!(own < max);
+        assert!(page[max..].contains("Foreign"));
+        assert!(page.contains("FAST"));
+        assert!(!page.contains("href=\"/api/Vendor/MAX/\""));
+        assert_eq!(site.item_href("Vendor", "MAX"), "/api/Vendor/#MAX");
+        assert_eq!(site.item_href("Vendor", "own"), "/api/Vendor/own/");
+    }
+
+    #[test]
+    fn native_declarations_are_searchable_but_flagged() {
+        let site = binding_site();
+        let index: serde_json::Value =
+            serde_json::from_str(&super::super::search::index(&site)).unwrap();
+        let flags: Vec<i64> = index["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r[6].as_i64().unwrap())
+            .collect();
+        // The module, then own, MAX, Mode.
+        assert_eq!(flags, [0, 0, 2, 2]);
+    }
+
+    #[test]
+    fn module_parameters_have_a_section_before_the_items() {
+        let mut site = site();
+        site.modules[1].parameters = vec![super::super::model::Parameter {
+            name: "STRICT".into(),
+            ty: "bool".into(),
+            default: "false".into(),
+            doc: "Checks more.".into(),
+        }];
+        let page = module_page(&site, 1);
+        let at = page.find("id=\"parameters\"").unwrap();
+        assert!(at < page.find("id=\"constants\"").unwrap());
+        assert!(page.contains("STRICT := false"));
+        assert!(page.contains("Checks more."));
+        assert!(page.contains("href=\"#parameters\""));
+        assert!(!module_page(&site, 0).contains("Module parameters"));
     }
 }
