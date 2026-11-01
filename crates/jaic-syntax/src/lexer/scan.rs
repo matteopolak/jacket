@@ -1,7 +1,7 @@
 //! The scanner state and its token, number and string readers.
 use super::api::{Comment, CommentKind, PlatformTarget};
 use super::conditions::fold_or;
-use super::punct::{INTEGER_TOO_BIG, P, puncts_starting_with};
+use super::punct::{INTEGER_TOO_BIG, P, match_punct};
 use super::{Tok, Token};
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
@@ -63,6 +63,24 @@ pub(crate) fn is_ident_char(c: u8) -> bool {
 }
 
 impl<'a> Lexer<'a> {
+    /// A lexer over `text` with room for `tokens` tokens.
+    pub(super) fn new(file: FileId, text: &'a str, tokens: usize) -> Self {
+        Lexer {
+            file,
+            text,
+            src: text.as_bytes(),
+            at: 0,
+            out: Vec::with_capacity(tokens),
+            newline: true,
+            regions: None,
+            comments: None,
+            unclosed: false,
+            platform: None,
+            braces: Vec::new(),
+            opaque_braces: 0,
+        }
+    }
+
     /// Run to the end, restarting after each error; the errors in order.
     pub(super) fn recover(&mut self) -> Vec<Diagnostic> {
         let text = self.text;
@@ -206,11 +224,7 @@ impl<'a> Lexer<'a> {
                 let note: Arc<str> = String::from_utf8_lossy(text).into();
                 self.push(Tok::Note(note), start);
             } else {
-                let rest = &self.src[self.at..];
-                let Some(&(text, p)) = puncts_starting_with(c)
-                    .iter()
-                    .find(|(t, _)| rest.starts_with(t.as_bytes()))
-                else {
+                let Some((len, p)) = match_punct(&self.src[self.at..]) else {
                     self.at += 1;
                     return Err(self.err(
                         Code::LexUnexpectedCharacter,
@@ -218,7 +232,7 @@ impl<'a> Lexer<'a> {
                         &format!("unexpected character `{}`", c as char),
                     ));
                 };
-                self.at += text.len();
+                self.at += len;
                 self.push(Tok::Punct(p), start);
                 if self.platform.is_some() {
                     self.track_brace(p);
@@ -349,13 +363,17 @@ impl<'a> Lexer<'a> {
 
     /// `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).
     fn at_leading_dot_float(&self) -> bool {
+        // Nearly every call is at a token that is not a dot; decide that before looking back.
+        if self.peek(0) != b'.' || !self.peek(1).is_ascii_digit() {
+            return false;
+        }
         let after_operand = self.at > 0 && {
             let prev = self.src[self.at - 1];
             is_ident_char(prev)
                 || matches!(prev, b']' | b'.' | b'"')
                 || (prev == b')' && !self.closes_cast(self.at - 1))
         };
-        self.peek(0) == b'.' && self.peek(1).is_ascii_digit() && !after_operand
+        !after_operand
     }
 
     /// True if the `)` at `close` ends a `cast(...)` prefix, which takes an operand after it.
@@ -557,7 +575,7 @@ impl<'a> Lexer<'a> {
                     Tok::Float(f64::from_bits(value as u64))
                 });
             }
-            return Ok(Tok::Int(value));
+            return Ok(Tok::Int(value as u64));
         }
         let mut text = String::new();
         let mut is_float = false;
@@ -597,7 +615,7 @@ impl<'a> Lexer<'a> {
                 .map_err(|_| self.err(Code::LexInvalidFloatLiteral, start, "invalid float literal"))
         } else {
             match text.parse::<u128>() {
-                Ok(v) if v <= u64::MAX as u128 => Ok(Tok::Int(v)),
+                Ok(v) if v <= u64::MAX as u128 => Ok(Tok::Int(v as u64)),
                 _ => Err(self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG)),
             }
         }
