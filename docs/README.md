@@ -36,7 +36,7 @@ New here: [features](features.md), [the command line](tools/cli.md), [install ch
 
 ## Standard library
 
-- [Math](specs/stdlib/modules/math.md), [Extensions](extensions/README.md) (Io, Http, Tls, Json, [UI](extensions/ui.md) and the rest), [crypto helpers](stdlib/crypto.md)
+- [Math](specs/stdlib/modules/math.md), [Extensions](extensions/README.md) (Io, Http, Tls, Json, [UI](extensions/ui.md), [Desktop](extensions/desktop.md) and the rest), [crypto helpers](stdlib/crypto.md)
 - [Native layout](stdlib-native-layout.md), [float conversion](stdlib-float-conversion.md), [third-party native libraries](tools/native-libs.md), [Unicode tables](tools/regex-unicode-tables.md), [benchmarks](tools/stdlib-benchmarks.md)
 - Postgres: [overview](postgres/design.md), [typed queries](postgres/typed-queries.md), [ORM](postgres/orm.md), [schema](postgres/schema.md), [migrations](postgres/migrations.md), [schema diff](postgres/diff.md), [COPY](postgres/copy.md), [managed server](postgres/managed.md), [conformance](postgres/conformance.md), [load test](postgres/benchmark.md)
 
