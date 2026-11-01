@@ -18,7 +18,7 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | `ci/` | Change detection (`ci_changes.py`), source and dependency-age checks, runner install scripts |
 | `corpus/` | Upstream smoke runs, conformance corpus generators |
 | `dev/` | The workflow behind the Justfile (`dev.py`), format checks, staged-file lists, `linux_x64.sh` ([container](linux-container.md)) |
-| `developer_checks/` | Checks of the Bindings_Generator tooling; `check_developer_tools.py` runs them as one unittest module. A new `check_developer_*.py` needs a `CHECKS` entry |
+| `developer_checks/` | Checks of the Bindings_Generator tooling; `check_developer_tools.py` runs them as one unittest module. A new `check_developer_*.py` needs a `CHECKS` entry. Target triples come from `toolkit.platforms` (re-exported as `dev_common.TRIPLES`); `dev_common.WINDOWS_ARCHES` and `LINUX_ARCHES` are the per-architecture loop lists |
 | `differential/` | `jaic_diff.py`, `jaic_reduce.py`, `jaic_sweep.py`, `jaigen.py` ([testing](testing.md)) |
 | `fuzz/` | The stdlib fuzzer ([stdlib fuzzing](stdlib-fuzzing.md)) |
 | `generators/` | Generators of checked-in files |
@@ -35,8 +35,9 @@ Import them folder-qualified: `from toolkit.hashing import sha256_file`.
 
 | Module | What it gives |
 |---|---|
-| `toolkit.repo` | `ROOT` (never recompute it from `__file__`), `cargo_target_dir()`, `cargo_binary()`, `jaifmt_path()`, `stdlib_env()` |
+| `toolkit.repo` | `ROOT` (never recompute it from `__file__`), `git_files(*patterns)` (the index's paths), `cargo_target_dir()`, `cargo_binary()`, `jaifmt_path()`, `stdlib_env()` |
 | `toolkit.host` | `host_os()`, `host_cpu()`, `exe_name()`, `brew_prefix()` |
+| `toolkit.platforms` | `PLATFORMS`, `TRIPLES`, `WINDOWS_TRIPLES`, `MINGW_PREFIXES`: the `<os>-<cpu>` names and their compiler targets; `toolkit/test_platforms.py` fails when they disagree with `crates/jaic/src/target.rs` (OS and CPU names, Windows and Linux triples) |
 | `toolkit.hashing` | `sha256_file`, `sha256_bytes` |
 | `toolkit.download` | `fetch(url, ...)` with retries (the one download path; don't call `urllib` directly); `pinned(url, sha256, name)` caches under `~/.cache/jaic/` and exits on a digest mismatch |
 | `toolkit.process` | `run(command, ...)` (checked, echoes the command); `run_expect(...)` raises unless stdout, status and stderr match |
@@ -60,7 +61,7 @@ Any script under `tools/` that defines `OUTPUTS` is run, and a script in `tools/
 
 ## Tests
 
-`tools/` has no `__init__.py`, so plain `unittest discover` skips subfolders. Use `python3 tools/run_tests.py [FOLDER ...] [-p PATTERN]... [-v] [-j N] [--timeout S]`: one `discover` per folder, each in its own process, run in parallel. Folders run at the same time, so tests must not share scratch paths. A folder that needs prepared inputs has an entry in `FIXTURES`. A script that only runs a suite by hand must not be named `test_*.py`. Node tests (`tools/browser/test_*.mjs`) run with `node --test`.
+`tools/` has no `__init__.py`, so plain `unittest discover` skips subfolders. Use `python3 tools/run_tests.py [FOLDER ...] [-p PATTERN]... [-v] [-j N] [--timeout S]`: one `discover` per folder, each in its own process, run in parallel. Folders run at the same time, so tests must not share scratch paths. A folder that needs prepared inputs has an entry in `FIXTURES`. A script that only runs a suite by hand must not be named `test_*.py`. The SDL tests in `bindings/` need `SDL_TEST_TMPDIR` and prepared sources: `run_tests.py` prepares them, and run by hand without them they skip with the command to prepare them. When `CI` is set a missing input is an error instead, so CI cannot skip them silently. Node tests (`tools/browser/test_*.mjs`) run with `node --test`.
 
 ## Adding a tool
 

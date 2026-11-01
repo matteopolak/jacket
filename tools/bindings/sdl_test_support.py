@@ -3,20 +3,28 @@
 import os
 from pathlib import Path
 import tempfile
+import unittest
+from toolkit.repo import ROOT
 
 
 def repository_root():
     return Path(
-        os.environ.get("SDL_PYTHON_TEST_ROOT", Path(__file__).resolve().parents[2])
+        os.environ.get("SDL_PYTHON_TEST_ROOT", ROOT)
     ).resolve(strict=True)
 
 
 def scratch_root():
     value = os.environ.get("SDL_TEST_TMPDIR")
     if not value:
-        raise RuntimeError(
-            "SDL_TEST_TMPDIR is required: run tools/bindings/prepare_sdl_python_tests.py before discovery"
+        message = (
+            "SDL_TEST_TMPDIR is required: run tools/bindings/prepare_sdl_python_tests.py "
+            "--scratch DIR --cache DIR (absolute paths) and export the variables it prints, "
+            "or run the tests through tools/run_tests.py, which prepares them"
         )
+        # CI prepares the inputs before the tests, so a missing one there is a broken job.
+        if os.environ.get("CI"):
+            raise RuntimeError(message)
+        raise unittest.SkipTest(message)
     root = Path(value)
     if not root.is_absolute():
         raise ValueError("SDL_TEST_TMPDIR must be an absolute owned scratch path")
