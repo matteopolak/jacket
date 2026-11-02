@@ -1,4 +1,4 @@
-//! Syntax colours for Jai code on the site: keywords, types, strings, numbers, comments and
+//! Syntax colours for code on the site. Jai: keywords, types, strings, numbers, comments and
 //! `#directives`. It looks at one token at a time, which is enough for ten lines of example.
 use super::markdown::esc;
 
@@ -56,16 +56,34 @@ fn span(out: &mut String, class: &str, text: &str) {
 /// `code` as HTML. `link` gives the page of a procedure the example calls, so a call to
 /// `trim(...)` can lead to it.
 pub fn jai(code: &str, link: &dyn Fn(&str) -> Option<String>) -> String {
-    tokens(code, link, false)
+    tokens(code, &|w| link(w).map(|h| (w.len(), h)), Names::Called)
 }
 
 /// A short expression as HTML, such as a default value: `link` is asked about every name, not
 /// only the called ones.
 pub fn expr(code: &str, link: &dyn Fn(&str) -> Option<String>) -> String {
-    tokens(code, link, true)
+    tokens(code, &|w| link(w).map(|h| (w.len(), h)), Names::Every)
 }
 
-fn tokens(code: &str, link: &dyn Fn(&str) -> Option<String>, every_name: bool) -> String {
+/// A declaration as written: `link` is asked about each written path (`Hash.Table`) that is not
+/// being declared, and answers how much of its start (`Hash.Table`, or only `Hash`) leads to a
+/// page, and where.
+pub fn declaration(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>) -> String {
+    tokens(code, link, Names::Paths)
+}
+
+/// Which names `tokens` offers to its resolver.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Names {
+    /// Those a call is made to.
+    Called,
+    /// All of them.
+    Every,
+    /// All of them as paths, except the ones the code declares.
+    Paths,
+}
+
+fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Names) -> String {
     let chars: Vec<(usize, char)> = code.char_indices().collect();
     let mut out = String::with_capacity(code.len() * 2);
     let mut i = 0;
@@ -116,15 +134,45 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<String>, every_name: bool) -
                 j += 1;
             }
             let word = &code[start..at(j)];
-            let called = every_name || chars.get(j).is_some_and(|&(_, d)| d == '(');
             if KEYWORDS.contains(&word) {
                 span(&mut out, "k", word);
-            } else if TYPES.contains(&word) {
+                i = j;
+                continue;
+            }
+            if TYPES.contains(&word) {
                 span(&mut out, "t", word);
-            } else if let Some(href) = called.then(|| link(word)).flatten() {
-                out.push_str(&format!("<a href=\"{}\">{}</a>", esc(&href), esc(word)));
-            } else {
-                out.push_str(&esc(word));
+                i = j;
+                continue;
+            }
+            // The rest of a written path: `Hash.Table`.
+            while names == Names::Paths
+                && chars.get(j).is_some_and(|&(_, d)| d == '.')
+                && chars.get(j + 1).is_some_and(|&(_, d)| ident_start(d))
+            {
+                j += 1;
+                while j < chars.len() && ident_char(chars[j].1) {
+                    j += 1;
+                }
+            }
+            let path = &code[start..at(j)];
+            let declared = code[at(j)..]
+                .trim_start_matches([' ', '\t'])
+                .starts_with(':');
+            let wanted = match names {
+                Names::Called => chars.get(j).is_some_and(|&(_, d)| d == '('),
+                Names::Every => true,
+                Names::Paths => !declared,
+            };
+            match wanted.then(|| link(path)).flatten() {
+                Some((len, href)) if len <= path.len() && path.is_char_boundary(len) => {
+                    out.push_str(&format!(
+                        "<a href=\"{}\">{}</a>{}",
+                        esc(&href),
+                        esc(&path[..len]),
+                        esc(&path[len..])
+                    ));
+                }
+                _ => out.push_str(&esc(path)),
             }
             i = j;
         } else {
@@ -140,6 +188,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn declarations_link_written_paths_but_not_what_they_declare() {
+        let html = declaration(
+            "Box :: struct(T: Type) {\n    next: *Box(T);\n    table: Hash.Table(int, T);\n    tag: Hash.Kind.ONE;\n}",
+            &|path| match path {
+                "Box" => Some((3, "/Box/".into())),
+                "Hash.Table" => Some((10, "/Table/".into())),
+                "Hash.Kind.ONE" => Some((9, "/Kind/".into())),
+                _ => None,
+            },
+        );
+        // `Box ::` declares, `*Box(T)` names.
+        assert!(!html.contains("Box</a> ::"), "{html}");
+        assert!(html.contains("*<a href=\"/Box/\">Box</a>(T)"), "{html}");
+        assert!(
+            html.contains("<a href=\"/Table/\">Hash.Table</a>("),
+            "{html}"
+        );
+        assert!(
+            html.contains("<a href=\"/Kind/\">Hash.Kind</a>.ONE"),
+            "{html}"
+        );
+        // The field named like a type is not linked either.
+        assert!(html.contains("table: "), "{html}");
+        assert!(html.contains("<span class=\"k\">struct</span>"), "{html}");
+    }
+
+    #[test]
     fn tokens_get_classes_and_calls_link() {
         let html = jai(
             "found := trim(\"a<b\"); // note\nx: int = 0x1F; #char \"=\";",
@@ -151,5 +226,216 @@ mod tests {
         assert!(html.contains("<span class=\"t\">int</span>"));
         assert!(html.contains("<span class=\"n\">0x1F</span>"));
         assert!(html.contains("<span class=\"d\">#char</span>"));
+    }
+}
+
+/// `code` as HTML when `lang` is a shell or TOML; `None` for other languages, which stay plain.
+pub fn other(lang: &str, code: &str) -> Option<String> {
+    match lang {
+        "sh" | "bash" | "shell" | "zsh" | "console" | "powershell" | "ps1" | "pwsh" => {
+            Some(code.lines().map(shell_line).collect::<Vec<_>>().join("\n"))
+        }
+        "toml" => Some(code.lines().map(toml_line).collect::<Vec<_>>().join("\n")),
+        _ => None,
+    }
+}
+
+/// The end of a quoted string starting at `start` (the quote), past the closing quote.
+fn quoted(chars: &[char], start: usize) -> usize {
+    let quote = chars[start];
+    let mut i = start + 1;
+    while i < chars.len() && chars[i] != quote {
+        if chars[i] == '\\' && quote == '"' {
+            i += 1;
+        }
+        i += 1;
+    }
+    (i + 1).min(chars.len())
+}
+
+/// One line of a shell session: the command name of each pipeline step, flags, variables, strings
+/// and comments. A leading `$ ` prompt is kept as written.
+fn shell_line(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let text = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
+    let mut out = String::new();
+    let mut i = 0;
+    let mut command = true;
+    while i < chars.len() {
+        let c = chars[i];
+        let at_word = i == 0 || chars[i - 1].is_whitespace();
+        if c == '#' && at_word {
+            span(&mut out, "c", &text(i, chars.len()));
+            break;
+        }
+        if c == '"' || c == '\'' {
+            let end = quoted(&chars, i);
+            span(&mut out, "s", &text(i, end));
+            i = end;
+            command = false;
+            continue;
+        }
+        if c == '$'
+            && chars
+                .get(i + 1)
+                .is_some_and(|n| ident_start(*n) || *n == '{')
+        {
+            let mut end = i + 1;
+            while end < chars.len() && (ident_char(chars[end]) || matches!(chars[end], '{' | '}')) {
+                end += 1;
+            }
+            span(&mut out, "n", &text(i, end));
+            // `FOO=$HOME cmd`: the value of an assignment comes before the command.
+            command = command && i > 0 && chars[i - 1] == '=';
+            i = end;
+            continue;
+        }
+        if c == '|' || c == ';' || c == '&' {
+            out.push_str(&esc(&c.to_string()));
+            command = true;
+            i += 1;
+            continue;
+        }
+        if c.is_whitespace() {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let mut end = i;
+        while end < chars.len()
+            && !chars[end].is_whitespace()
+            && !matches!(chars[end], '|' | ';' | '"' | '\'' | '$')
+        {
+            end += 1;
+        }
+        let word = text(i, end);
+        if command && word == "$" {
+            out.push_str(&esc(&word));
+        } else if command && !word.contains('=') {
+            span(&mut out, "k", &word);
+            command = false;
+        } else if word.starts_with('-') && at_word {
+            span(&mut out, "d", &word);
+        } else {
+            out.push_str(&esc(&word));
+        }
+        i = end;
+    }
+    out
+}
+
+/// One line of TOML: table headers, keys, strings, numbers, booleans and comments.
+fn toml_line(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let text = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
+    let mut out = String::new();
+    let trimmed = line.trim_start();
+    let lead = chars.len() - trimmed.chars().count();
+    out.push_str(&text(0, lead));
+    let mut i = lead;
+    if trimmed.starts_with('[') {
+        let end = chars[i..]
+            .iter()
+            .position(|&c| c == ']')
+            .map_or(chars.len(), |p| {
+                let mut e = i + p + 1;
+                if chars.get(e) == Some(&']') {
+                    e += 1;
+                }
+                e
+            });
+        span(&mut out, "t", &text(i, end));
+        i = end;
+    } else if let Some(eq) = chars[i..].iter().position(|&c| c == '=') {
+        let key = text(i, i + eq);
+        let name = key.trim_end();
+        if !name.is_empty() && !name.starts_with('#') {
+            span(&mut out, "d", name);
+            out.push_str(&key[name.len()..]);
+            i += eq;
+        }
+    }
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '#' {
+            span(&mut out, "c", &text(i, chars.len()));
+            break;
+        }
+        if c == '"' || c == '\'' {
+            let end = quoted(&chars, i);
+            span(&mut out, "s", &text(i, end));
+            i = end;
+            continue;
+        }
+        if c.is_ascii_digit()
+            || ((c == '-' || c == '+') && chars.get(i + 1).is_some_and(char::is_ascii_digit))
+        {
+            let mut end = i + 1;
+            while end < chars.len()
+                && (chars[end].is_ascii_alphanumeric()
+                    || matches!(chars[end], '.' | '_' | ':' | '-'))
+            {
+                end += 1;
+            }
+            span(&mut out, "n", &text(i, end));
+            i = end;
+            continue;
+        }
+        if ident_start(c) {
+            let mut end = i;
+            while end < chars.len() && ident_char(chars[end]) {
+                end += 1;
+            }
+            let word = text(i, end);
+            if word == "true" || word == "false" {
+                span(&mut out, "k", &word);
+            } else {
+                out.push_str(&esc(&word));
+            }
+            i = end;
+            continue;
+        }
+        out.push_str(&esc(&c.to_string()));
+        i += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod other_tests {
+    use super::other;
+
+    #[test]
+    fn shell_marks_commands_flags_strings_and_comments() {
+        let html = other(
+            "sh",
+            "jacket test --exact 'a b' | head # first\nFOO=$HOME ls",
+        )
+        .unwrap();
+        assert!(html.contains("<span class=\"k\">jacket</span>"));
+        assert!(html.contains("<span class=\"d\">--exact</span>"));
+        assert!(
+            html.contains("<span class=\"s\">&#39;a b&#39;</span>")
+                || html.contains("<span class=\"s\">'a b'</span>")
+        );
+        assert!(html.contains("<span class=\"k\">head</span>"));
+        assert!(html.contains("<span class=\"c\"># first</span>"));
+        assert!(html.contains("<span class=\"n\">$HOME</span>"));
+        assert!(html.contains("<span class=\"k\">ls</span>"));
+    }
+
+    #[test]
+    fn toml_marks_tables_keys_and_values() {
+        let html = other(
+            "toml",
+            "[[doc.page]]\nname = \"Guide\" # shown\nwidth = 2\nok = true",
+        )
+        .unwrap();
+        assert!(html.contains("<span class=\"t\">[[doc.page]]</span>"));
+        assert!(html.contains("<span class=\"d\">name</span> = <span class=\"s\">"));
+        assert!(html.contains("<span class=\"c\"># shown</span>"));
+        assert!(html.contains("<span class=\"n\">2</span>"));
+        assert!(html.contains("<span class=\"k\">true</span>"));
+        assert!(other("text", "x").is_none());
     }
 }

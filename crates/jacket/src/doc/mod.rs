@@ -50,7 +50,7 @@ fn discover(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         .flatten()
         .filter(|e| e.path().is_dir())
         .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| !n.starts_with('.') && !matches!(n.as_str(), "internal" | "prelude" | "tests"))
+        .filter(|n| !n.starts_with('.') && !matches!(n.as_str(), "internal" | "tests"))
         .collect();
     names.sort();
     for name in names {
@@ -484,7 +484,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
             site.pages_title = doc.pages_title.clone().unwrap_or_else(|| "Guides".into());
         }
         let prefix = git_state(&config_dir).map(|g| g.prefix).unwrap_or_default();
-        let extra = view::guide::collect(&site, &config_dir, &prefix, &doc.page, &doc.section)?;
+        let extra = view::guide::collect(&site, &config_dir, &prefix, &doc)?;
         site.pages_href = extra.first_href(&site);
         site.extra_nav.clone_from(&extra.nav);
         if let Some(state) = git_state(&root) {
@@ -507,6 +507,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         let mut shared = view::site(&site);
         let mut input = Vec::new();
         let mut guides = extra.pages(&site, &shared.nav);
+        use_home(&mut guides, &mut shared.index);
         let metadata::Publication {
             metadata,
             mut urls,
@@ -515,12 +516,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         let mut items = 0;
         for mi in 0..site.modules.len() {
             let mut module = view::module(&site, mi);
-            metadata.apply(&mut module.page);
-            urls.push(metadata.url(&module.page.path, false));
-            for page in &mut module.items {
-                metadata.apply(page);
-                urls.push(metadata.url(&page.path, false));
-            }
+            metadata.apply_module(&mut module, site.modules[mi].items.len(), &mut urls);
             items += module.items.len();
             let file = format!("modules/{mi}.json");
             input.push((file.clone(), json_bytes(&module)?));
@@ -710,6 +706,21 @@ fn write_site(
         }
     }
     Ok(())
+}
+
+
+/// Makes the home file the front page: it keeps the front page's place, title and sidebar.
+fn use_home(guides: &mut Vec<view::PageView>, index: &mut view::PageView) {
+    let Some(i) = guides.iter().position(|g| g.path == view::guide::HOME) else {
+        return;
+    };
+    let mut home = guides.remove(i);
+    home.path = String::new();
+    home.title.clone_from(&index.title);
+    home.description.clone_from(&index.description);
+    home.side_label.clone_from(&index.side_label);
+    std::mem::swap(&mut home.sidebar, &mut index.sidebar);
+    *index = home;
 }
 
 #[cfg(test)]

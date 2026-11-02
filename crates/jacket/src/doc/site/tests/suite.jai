@@ -72,14 +72,11 @@ a_category_badge_marks_its_modules_and_their_items :: () {
     expect(contains(a, badge));
     expect(contains(item, badge));
     expect(!contains(b, badge));
-    expect(contains(home, "Moving<span class=\"badge exp sm\""));
-    expect(contains(home, "<span class=\"badge cat-1 sm\""));
     expect(contains(home, "<link rel=\"stylesheet\" href=\"/assets/categories.css?v=00000000\">"));
     colors: Out;
     defer deinit(*colors);
     CategoryStyle(*colors, *site);
     expect(contains(to_string(*colors), ".cat-1{--c:#1f7a8c}"));
-    expect(contains(home, "<h2 class=\"section\">Extensions</h2>"));
 } @test
 
 lists_mark_experimental_modules_and_items :: () {
@@ -89,18 +86,13 @@ lists_mark_experimental_modules_and_items :: () {
         free_json(*site);
         free_json(*steady);
     }
-    home := render(*site, *site.index);
     list := render(*site, *steady.page, *steady);
-    defer {
-        free(home);
-        free(list);
-    }
-    expect(contains(home, "Moving<span class=\"badge exp sm\""));
-    expect(!contains(home, "Steady<span"));
+    defer free(list);
     first := find_index_from_left(list, "class=\"badge exp sm\"");
     expect(first >= 0);
     expect(find_index_from_left(list, "class=\"badge exp sm\"", first + 1) < 0);
     expect(contains(list, "Moving<span class=\"dot exp\""));
+    expect(contains(list, "<li class=\"pf full\""));
 } @test
 
 foreign_declarations_follow_the_own_items_and_have_pages :: () {
@@ -291,7 +283,8 @@ shared_item_navigation_keeps_a_focused_fallback_window :: () {
 } @test
 
 shared_navigation_urls_track_the_written_bytes :: () {
-    links: [8] Nav_Link;
+    links := NewArray(8, Nav_Link);
+    defer array_free(links);
     for *link, n: links {
         link.href = tprint("/api/Test/item%/", n);
         link.label = tprint("item%", n);
@@ -323,7 +316,8 @@ shared_navigation_urls_track_the_written_bytes :: () {
     defer free(before);
     expect(contains(before, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", stamps[0])));
     reset(*out);
-    changed_links := links;
+    changed_links := array_copy(links);
+    defer array_free(changed_links);
     // This row is outside the fallback, but changing it must still change the URL.
     changed_links[0].label = "renamed";
     groups[0] = changed_links;
@@ -339,4 +333,85 @@ shared_navigation_urls_track_the_written_bytes :: () {
     expect(contains(after, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", changed[0])));
     expect(before != after);
     expect(writer.errors.count == 0 && changed_writer.errors.count == 0);
+} @test
+
+a_type_shows_its_declaration_on_its_row_and_page :: () {
+    site := fixture(Site_View, "site");
+    types := fixture(Module_View, "types");
+    defer {
+        free_json(*site);
+        free_json(*types);
+    }
+    site.categories_url = copy_string("/assets/categories.css?v=00000000");
+    list := render(*site, *types.page, *types);
+    page := render(*site, *types.items[0], *types);
+    defer {
+        free(list);
+        free(page);
+    }
+    expect(contains(list, "<div class=\"fold members\" data-fold=\"240\">\n<pre class=\"sig decl\"><code><span class=\"fn\">Queue</span> :: <span class=\"k\">struct</span>(T: Type) {"));
+    expect(!contains(list, "class=\"sig-line\""));
+    expect(contains(list, "<a href=\"/api/prelude/Allocator/\">Allocator</a>"));
+    declaration := find_index_from_left(page, "<section id=\"declaration\">");
+    meta := find_index_from_left(page, "<div class=\"meta\">");
+    fields := find_index_from_left(page, "<section id=\"members\">");
+    expect(meta >= 0 && declaration > meta && fields > declaration);
+    expect(contains(page, "<a href=\"/api/Types/Waiter/\">Waiter</a>"));
+    expect(contains(page, "Who waits."));
+    expect(contains(page, "<a href=\"#declaration\">Declaration</a>"));
+    expect(!contains(page, "Not exported"));
+} @test
+
+a_type_the_module_does_not_export_has_a_page_with_no_neighbours :: () {
+    site := fixture(Site_View, "site");
+    types := fixture(Module_View, "types");
+    defer {
+        free_json(*site);
+        free_json(*types);
+    }
+    site.categories_url = copy_string("/assets/categories.css?v=00000000");
+    list := render(*site, *types.page, *types);
+    page := render(*site, *types.items[1], *types);
+    defer {
+        free(list);
+        free(page);
+    }
+    expect(!contains(list, "id=\"Waiter\""));
+    title := find_index_from_left(page, "<h1 class=\"mono\">Waiter</h1>");
+    note := find_index_from_left(page, "Not exported.");
+    expect(title >= 0 && note > title && note < find_index_from_left(page, "<div class=\"meta\">"));
+    expect(contains(page, "<section id=\"declaration\">"));
+    expect(!contains(page, "nav-list mono"));
+    expect(!contains(page, "<div class=\"nav-h\">Types</div>"));
+    writer := writer_init("unused", "/", dry_run = true);
+    defer deinit(*writer);
+    nav_out: Out;
+    defer deinit(*nav_out);
+    stamps := WriteItemNav(*nav_out, *types, *writer);
+    defer {
+        for stamp: stamps free(stamp);
+        free(stamps.data);
+    }
+    expect(stamps.count == 2 && writer.errors.count == 0);
+} @test
+
+the_prelude_is_imported_by_every_program :: () {
+    site := fixture(Site_View, "site");
+    steady := fixture(Module_View, "steady");
+    prelude := fixture(Module_View, "prelude");
+    defer {
+        free_json(*site);
+        free_json(*steady);
+        free_json(*prelude);
+    }
+    site.categories_url = copy_string("/assets/categories.css?v=00000000");
+    other := render(*site, *steady.page, *steady);
+    implicit := render(*site, *prelude.page, *prelude);
+    defer {
+        free(other);
+        free(implicit);
+    }
+    expect(contains(other, "<span class=\"d\">#import</span> <span class=\"s\">\"Steady\"</span>;"));
+    expect(!contains(implicit, "#import"));
+    expect(contains(implicit, "Every program imports this module"));
 } @test
