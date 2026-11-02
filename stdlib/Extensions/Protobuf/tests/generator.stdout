@@ -1,76 +1,52 @@
-// Generated from proto3 by Extensions/Protobuf/Schema.
+// Generated from protobuf by Extensions/Protobuf/Schema.
 #scope_module
-proto_basic_module :: #import "Basic";
-proto_runtime :: #import "Extensions/Protobuf";
-proto_variant_module :: #import "Extensions/Variant";
-proto_map_module :: #import "Extensions/Hash_Map";
+proto_b :: #import "Basic";
+proto_r :: #import "Extensions/Protobuf";
+proto_v :: #import "Extensions/Variant";
+proto_m :: #import "Extensions/Hash_Map";
 #scope_export
-// Proto3 message.
 Ping :: struct {
-// Schema field 1.
 id: u64;
-// Preserved unknown wire fields.
 _unknown: [..] u8;
-// Internal size pass and preorder cache.
-proto_size :: (value: *Ping, cache: *[..] u32) -> s64 {
-slot := cache.count;
-proto_basic_module.array_add(cache, 0);
+proto_size :: (v: *Ping, c: *[..] u32) -> s64 {
+slot := c.count;
+proto_b.array_add(c, 0);
 n: s64;
-if value.id != 0 {
-n += proto_runtime.varint_size(8);
-n += proto_runtime.scalar_size(value.id, .UINT64);
-}
-n += value._unknown.count;
-proto_basic_module.assert(n <= 2147483647);
-cache.data[slot] = cast(u32) n;
+n += proto_r.size_field(v.id, .UINT64, 8, c);
+n = proto_b.min(n + v._unknown.count, 2147483648);
+c.data[slot] = cast(u32) n;
 return n;
 }
-// Internal exact-size write pass.
-proto_encode :: (value: *Ping, w: *proto_runtime.Writer) {
-if value.id != 0 {
-proto_runtime.write_varint(w, 8);
-proto_runtime.write_scalar(w, value.id, .UINT64);
+proto_encode :: (v: *Ping, w: *proto_r.Writer) {
+proto_r.encode_field(w, v.id, .UINT64, 8);
+proto_r.write_bytes(w, v._unknown);
 }
-proto_runtime.write_bytes(w, value._unknown);
+proto_free :: (v: *Ping) {
+proto_b.array_free(v._unknown);
+v.* = .{};
 }
-// Releases all owned message allocations and resets fields.
-proto_free :: (value: *Ping) {
-proto_basic_module.array_free(value._unknown);
-value.* = .{};
-}
-// Deep equality including unknown wire bytes.
 proto_equal :: (a: *Ping, b: *Ping) -> bool {
-if a.id != b.id return false;
-return proto_runtime.bytes_equal(a._unknown, b._unknown);
+return true
+&& proto_r.equal_field(a.id, b.id, .UINT64)
+&& proto_r.bytes_equal(a._unknown, b._unknown);
 }
-// Reads one occurrence of field 1.
-proto_read_1 :: (value: *Ping, r: *proto_runtime.Reader, wire: u64) -> bool {
-if wire != 0 return false;
-if !proto_runtime.read_scalar(r, *value.id, .UINT64) return proto_runtime.field_error(r, "id");
-return true;
-}
-// Generated bounded wire loop; common tags precede the field-number fallback.
-proto_merge :: (value: *Ping, r: *proto_runtime.Reader) -> bool {
-while proto_runtime.remaining(r) > 0 {
-start := r.pos;
-tag := proto_runtime.read_tag(r);
+proto_merge :: (v: *Ping, r: *proto_r.Reader) -> bool {
+old_unknown := r.unknown;
+r.unknown = *v._unknown;
+defer r.unknown = old_unknown;
+while proto_r.remaining(r) > 0 {
+r.tag_start = r.pos;
+tag := proto_r.read_tag(r);
 if r.error.kind != .NONE return false;
-if tag == 8 {
-if !proto_read_1(value, r, tag & 7) return false;
+if tag & 7 == 4 return proto_r.end_group(r, tag);
+if tag == {
+case 8;
+if !proto_r.read_field(r, *v.id, .UINT64, tag & 7, "id") return false;
 continue;
 }
-handled := false;
-if tag >> 3 == {
-case 1; handled = proto_read_1(value, r, tag & 7);
-}
-if r.error.kind != .NONE return false;
-if handled continue;
-if !proto_runtime.skip(r, tag) return false;
-if !r.options.discard_unknown {
-raw: [] u8 = .{r.pos - start, r.bytes.data + start};
-proto_basic_module.array_add(*value._unknown, ..raw);
-}
+if !proto_r.skip_unknown(r, tag) return false;
 }
 return true;
 }
+proto_has_required :: false;
 }
