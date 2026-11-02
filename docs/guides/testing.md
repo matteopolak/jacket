@@ -228,7 +228,6 @@ A failing input is shrunk to a small one, and the report gives the seed:
 
 ### Options
 
-Notes after the body change how a test runs. A note can't contain spaces, so write `reason="paths"` without them. The `// test:` line below takes spaces.
 
 ```jai
 reads_the_registry :: () {
