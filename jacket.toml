@@ -186,6 +186,8 @@ paths = ["stdlib/**"]
 
 # `jacket doc` with no path documents this. Patterns match module folders, as elsewhere here.
 [doc]
+url = "https://jacket.matteopolak.com"
+og_image = "editors/vscode/images/doc-og.png"
 path = "stdlib"
 name = "Jacket"
 breadcrumb = "std"
@@ -205,7 +207,7 @@ name = "Extensions"
 modules = ["stdlib/Extensions/**"]
 badge = "extension"
 tip = "Extension: not part of the standard library"
-color = "#1f7a8c"
+color = "#1d7282"
 color_dark = "#6cc4d4"
 
 [[doc.page]]
@@ -300,6 +302,7 @@ modules = [
 name = "Audio and video"
 modules = [
     "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis", "stdlib/pl_mpeg",
+    "stdlib/Extensions/Audio_Stream",
 ]
 
 [[doc.group]]
@@ -315,7 +318,8 @@ modules = [
     "stdlib/Debug", "stdlib/Debug_Info", "stdlib/Print_Vars", "stdlib/Iprof",
     "stdlib/Performance_Report", "stdlib/telemetry3", "stdlib/Treemap",
     "stdlib/Protocol_For_Memory_Visualization", "stdlib/Extensions/Testing",
-    "stdlib/Extensions/Testing/Discovery", "stdlib/Extensions/Fuzz",
+    "stdlib/Extensions/Testing/Discovery", "stdlib/Extensions/Fuzz", "stdlib/Extensions/Iprof_Trace",
+    "stdlib/Extensions/Iprof_Trace/observer",
 ]
 
 [[doc.group]]

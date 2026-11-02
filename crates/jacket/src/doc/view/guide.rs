@@ -1,8 +1,7 @@
-//! The extra pages of `[[doc.page]]`: Markdown files rendered as part of the site, under
-//! `pages_title` (the standard library's are the generated `docs/reference/*.md`).
-use super::markdown::{self, Segment, Settings, esc, plain};
-use super::shell::{Page, render};
-use super::site::Site;
+//! Guide input loading and link resolution.
+use super::super::markdown::{self, Segment, Settings, esc};
+use super::super::site::Site;
+use super::{Content, DocSegment, GuideLink, NavLink, PageView, Sidebar, SiteView};
 use jacket_config::schema::DocPage;
 use std::path::Path;
 
@@ -34,69 +33,55 @@ fn repo_path(from: &str, link: &str) -> String {
     parts.join("/")
 }
 
-fn side(site: &Site, pages: &[DocPage], current: Option<usize>) -> String {
-    let mut out = format!(
-        "<div class=\"nav-h\">{}</div>\n<div class=\"nav-list\">\n",
-        esc(&site.pages_title)
-    );
-    for (i, page) in pages.iter().enumerate() {
-        out.push_str(&format!(
-            "<a href=\"{}\"{}>{}</a>\n",
-            esc(&site.href(&page_dir(site, page))),
-            if current == Some(i) {
-                " aria-current=\"page\""
-            } else {
-                ""
-            },
-            esc(&page.name)
-        ));
+fn side(site: &Site, cards: &[GuideLink], current: Option<usize>) -> Sidebar {
+    Sidebar::Guides {
+        heading: site.pages_title.clone(),
+        links: cards
+            .iter()
+            .enumerate()
+            .map(|(n, c)| NavLink {
+                href: c.href.clone(),
+                label: c.label.clone(),
+                title: None,
+                depth: 0,
+                current: current == Some(n),
+                experimental: false,
+            })
+            .collect(),
     }
-    out.push_str("</div>\n");
-    out
 }
 
-pub fn index(site: &Site, pages: &[DocPage]) -> String {
-    let mut main = format!(
-        "<h1 class=\"page-title\">{}</h1>\n<ul class=\"cards\">\n",
-        esc(&site.pages_title)
-    );
-    for page in pages {
-        main.push_str(&format!(
-            "<li><a class=\"card\" href=\"{}\"><span>{}</span><span class=\"card-sum\">{}</span></a></li>\n",
-            esc(&site.href(&page_dir(site, page))),
-            esc(&page.name),
-            esc(&page.summary)
-        ));
-    }
-    main.push_str("</ul>\n");
-    let description = format!("{} for {}.", site.pages_title, site.name);
-    render(
-        site,
-        &Page {
-            title: &site.title(&site.pages_title),
-            description: &description,
-            side: side(site, pages, None),
-            side_label: &site.pages_title,
-            main,
-            toc: String::new(),
-            path: &format!("{}index.html", site.pages_dir()),
-        },
-    )
-}
-
-/// The pages, read from `dir` (the folder of the `jacket.toml`), as (path below the site,
-/// HTML). `prefix` is where `dir` is in the repository, with a trailing slash, for links to
-/// other files of it.
 pub fn pages(
     site: &Site,
+    shared: &mut SiteView,
     dir: &Path,
     prefix: &str,
     pages: &[DocPage],
-) -> Result<Vec<(String, String)>, String> {
-    let mut out = vec![(
-        format!("{}index.html", site.pages_dir()),
-        index(site, pages),
-    )];
+) -> Result<Vec<PageView>, String> {
+    let cards: Vec<_> = pages
+        .iter()
+        .map(|p| GuideLink {
+            href: site.href(&page_dir(site, p)),
+            label: p.name.clone(),
+            summary: p.summary.clone(),
+        })
+        .collect();
+    shared.guides.clone_from(&cards);
+    shared.guides_index = Some(PageView {
+        head_html: String::new(),
+        not_found: false,
+        title: site.title(&site.pages_title),
+        description: format!("{} for {}.", site.pages_title, site.name),
+        path: format!("{}index.html", site.pages_dir()),
+        side_label: site.pages_title.clone(),
+        sidebar: side(site, &cards, None),
+        outline: Vec::new(),
+        content: Content::GuidesIndex {
+            title: site.pages_title.clone(),
+            cards: cards.clone(),
+        },
+    });
+    let mut out = Vec::new();
     let in_repo: Vec<String> = pages
         .iter()
         .map(|p| repo_path(&format!("{prefix}x"), &p.file))
@@ -141,47 +126,46 @@ pub fn pages(
                 link: &link,
             },
         );
-        let mut main = String::from("<div class=\"prose guide\">\n");
-        for seg in &segs {
-            match seg {
-                Segment::Html(html) => main.push_str(html),
+        let segments = segs
+            .iter()
+            .map(|s| match s {
+                Segment::Html(h) => DocSegment::Html {
+                    prose_html: h.clone(),
+                },
                 Segment::Code {
                     code, ..
-                } => main.push_str(&format!(
-                    "<pre class=\"code\"><code>{}</code></pre>\n",
-                    esc(code.trim_end())
-                )),
-            }
-        }
-        main.push_str("</div>\n");
+                } => DocSegment::Code {
+                    code_html: esc(code.trim_end()),
+                },
+            })
+            .collect();
         let description = segs
             .iter()
             .find_map(|s| match s {
-                Segment::Html(h) if h.starts_with("<p>") => Some(plain(h)),
+                Segment::Html(h) if h.starts_with("<p>") => Some(h.clone()),
                 _ => None,
             })
             .unwrap_or_else(|| page.summary.clone());
-        let description: String = description.chars().take(160).collect();
-        let html = render(
-            site,
-            &Page {
-                title: &site.title(&page.name),
-                description: &description,
-                side: side(site, pages, Some(n)),
-                side_label: &site.pages_title,
-                main,
-                toc: String::new(),
-                path: &page_path(site, page),
+        out.push(PageView {
+            head_html: String::new(),
+            not_found: false,
+            title: site.title(&page.name),
+            description,
+            path: page_path(site, page),
+            side_label: site.pages_title.clone(),
+            sidebar: side(site, &cards, Some(n)),
+            outline: Vec::new(),
+            content: Content::Guide {
+                segments,
             },
-        );
-        out.push((page_path(site, page), html));
+        });
     }
     Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::repo_path;
 
     #[test]
     fn repo_links_resolve_from_the_page() {
