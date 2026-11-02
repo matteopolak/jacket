@@ -240,7 +240,7 @@ fn json_contract_has_tagged_content_and_ordered_segments() {
             "written_files"
         ]
     );
-    assert_eq!(shared["format"], 3);
+    assert_eq!(shared["format"], 4);
     assert_eq!(shared["index"]["content"]["kind"], "index");
     assert_eq!(shared["index"]["sidebar"]["kind"], "modules");
     let bundle = serde_json::to_value(module(&site, 0)).unwrap();
@@ -275,4 +275,35 @@ fn json_contract_has_tagged_content_and_ordered_segments() {
         bundle["items"][0]["sidebar"]["back"]["href"],
         "/docs/api/Vendor/Nested/"
     );
+}
+
+#[test]
+fn grouped_procedures_list_each_item_once() {
+    let procedure = |name: &str, group: &str, binding: bool| Item {
+        name: name.into(),
+        kind: Kind::Procedure,
+        group: group.into(),
+        binding,
+        ..Item::default()
+    };
+    let mut site = fixture();
+    site.modules[1].items = vec![
+        procedure("open", "Window", false),
+        procedure("play", "Audio", false),
+        procedure("SDL_Init", "Window", true),
+    ];
+    let bundle = module(&site, 1);
+    let Content::Module {
+        sections, ..
+    } = &bundle.page.content
+    else {
+        panic!()
+    };
+    let procedures = sections.iter().find(|s| s.id == "procedures").unwrap();
+    let rows: Vec<_> = procedures
+        .groups
+        .iter()
+        .flat_map(|g| g.rows.iter().map(|r| r.id.as_str()))
+        .collect();
+    assert_eq!(rows, ["open", "play", "SDL_Init"]);
 }
