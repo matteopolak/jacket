@@ -29,14 +29,16 @@ Error :: struct {
     path: string;
 }
 
-// Limits for decode and merge. With borrow, the input must outlive the result. As with Json,
-// use an arena or temp allocator whose free is a no-op and reset it instead of freeing the
-// result; failed decodes also release borrowed slices through that allocator.
+// Limits for decode and merge. With borrow, strings and bytes point into the input, which
+// must outlive the result; `free` knows not to release them.
 Decode_Options :: struct {
     max_depth: s64 = 100;
     max_size: s64 = 2147483647;
     borrow := false;
     discard_unknown := false;
+    // Accept `string` fields without checking that they are UTF-8. Faster on text-heavy
+    // messages, but a string may then hold any bytes; leave it off for untrusted input.
+    skip_utf8 := false;
 }
 
 // Explicit scalar presence, including a present default value.
@@ -49,43 +51,6 @@ Optional :: struct(T: Type) {
 Map_Entry :: struct(K: Type, V: Type) {
     key: K;
     value: V;
-}
-
-// The first sizes of an encode live in the encoder's own frame; only a message tree
-// with more than 64 length-delimited messages makes the size cache touch the heap.
-Size_Seed :: struct {
-    slots: [64] u32 = ---;
-    parent: Allocator;
-    first: *void;
-}
-
-// Points a size cache at the seed's inline slots.
-seed_cache :: inline (seed: *Size_Seed, cache: *[..] u32) {
-    seed.parent = context.allocator;
-    seed.first = seed.slots.data;
-    cache.allocator = .{ size_seed_allocator, seed };
-}
-
-size_seed_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old: *void, data: *void) -> *void {
-    seed := cast(*Size_Seed) data;
-    slots := seed.first;
-    parent := seed.parent;
-
-    if mode == .FREE {
-        if old == slots return null;
-        return parent.proc(mode, size, old_size, old, parent.data);
-    }
-
-    if mode != .ALLOCATE && mode != .RESIZE return parent.proc(mode, size, old_size, old, parent.data);
-    if size <= size_of(type_of(seed.slots)) && (!old || old == slots) return slots;
-
-    if old == slots {
-        result := parent.proc(.ALLOCATE, size, 0, null, parent.data);
-        memcpy(result, slots, min(old_size, size));
-        return result;
-    }
-
-    return parent.proc(mode, size, old_size, old, parent.data);
 }
 
 // Encodes into one exact-sized allocation; TOO_LARGE returns no bytes before allocation.
@@ -201,3 +166,40 @@ Basic :: #import "Basic";
 #import "String";
 
 #load "storage.jai";
+
+// The first sizes of an encode live in the encoder's own frame; only a message tree
+// with more than 64 length-delimited messages makes the size cache touch the heap.
+Size_Seed :: struct {
+    slots: [64] u32 = ---;
+    parent: Allocator;
+    first: *void;
+}
+
+// Points a size cache at the seed's inline slots.
+seed_cache :: inline (seed: *Size_Seed, cache: *[..] u32) {
+    seed.parent = context.allocator;
+    seed.first = seed.slots.data;
+    cache.allocator = .{ size_seed_allocator, seed };
+}
+
+size_seed_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old: *void, data: *void) -> *void {
+    seed := cast(*Size_Seed) data;
+    slots := seed.first;
+    parent := seed.parent;
+
+    if mode == .FREE {
+        if old == slots return null;
+        return parent.proc(mode, size, old_size, old, parent.data);
+    }
+
+    if mode != .ALLOCATE && mode != .RESIZE return parent.proc(mode, size, old_size, old, parent.data);
+    if size <= size_of(type_of(seed.slots)) && (!old || old == slots) return slots;
+
+    if old == slots {
+        result := parent.proc(.ALLOCATE, size, 0, null, parent.data);
+        memcpy(result, slots, min(old_size, size));
+        return result;
+    }
+
+    return parent.proc(mode, size, old_size, old, parent.data);
+}
