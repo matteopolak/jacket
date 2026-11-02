@@ -100,6 +100,26 @@ Setting a oneof: `c.via.which = .EMAIL; c.via.email = "ada@example.com";`. Free 
 - `discard_unknown`.
 - `skip_utf8`: accept `string` fields without checking that they're UTF-8. Faster on text-heavy messages, but a string may then hold any bytes, so keep the check for input you don't trust.
 
+### Extensions
+
+Each `extend` field becomes a constant, in its package or inside the message that declares it. Its value lives in the extended message's unknown fields, so decode, encode, merge and equality carry it with no extra work:
+
+```jai
+Proto.set(*base, Api.ext.label, "hi");
+label, found := Proto.get(*base, Api.ext.label);
+Proto.add(*base, Api.ext.nums, 3);
+nums := Proto.get(*base, Api.ext.nums);   // [..] s32
+defer Proto.free(*nums);
+```
+
+- `get` returns the value and whether it was there (the `[default = ...]` when absent); a repeated extension returns every element, packed or not. The last scalar wins and message occurrences merge.
+- `set`, `add` and `clear` rewrite the unknown bytes; `has` tests for a value.
+- Strings and bytes from `get` point into the message's unknown fields: valid until the message changes or is freed. Free a message value with `Proto.free`.
+- Extension strings are UTF-8 checked while decoding, like normal fields.
+- The schema checks extension numbers against the `extensions` ranges and rejects duplicates, across imports too.
+- In JSON, an extension is a `"[pkg.extension]"` key after the regular fields. Only extensions declared in the extendee's own schema module are known there.
+- `discard_unknown` drops extension values, and `message_set_wire_format` is not supported.
+
 ### JSON
 
 ```jai
@@ -135,7 +155,6 @@ A copying decode allocates a handful of blocks, not one allocation per field. St
 
 ## Not supported yet
 
-- Typed extensions: `extensions` ranges are accepted and `extend` blocks are skipped, so extension values arrive in `_unknown` and round-trip unchanged.
 - Editions newer than 2024. Unknown features are a schema error; custom feature extensions (`pb.cpp`...) are ignored.
 - `service` blocks are read and skipped. gRPC is planned as a separate Extensions module.
 - Not planned: the text format and reflection.
@@ -157,7 +176,7 @@ proto2 and proto3 are fixed defaults for these. In editions, `option features.x 
 
 `benchmarks/compare/protobuf/conformance/testee.jai` runs Google's `conformance_test_runner` against this module. It generates the test messages from a protobuf checkout given at build time: `jaic -O2 testee.jai -add 'PROTOBUF_ROOT :: "/path/to/protobuf";'`.
 
-The runner is upstream code, so it runs only inside the `tools/bench` sandbox. It runs with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test passes (2,863), proto2, proto3 and editions alike. Every JSON test passes too, in both directions (5,783 tests in all). The listed failures are the UTF-8 check on an extension string and two JSON tests that name an extension as a key, since extensions are untyped. Text-format tests are skipped.
+The runner is upstream code, so it runs only inside the `tools/bench` sandbox. It runs with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test passes (2,864), proto2, proto3 and editions alike, and so does every JSON test in both directions (5,786 tests in all); the failure list is empty. Text-format tests are skipped.
 
 `stdlib/Extensions/Protobuf/bench/bench.jai`, built with `-O2`, covers four shapes: a mixed message, 1 MiB of packed numbers, 64 levels of nesting, and string-heavy logs. Running it with `-interp -- --generation-only` times generation instead. A 100-message, 1,000-line schema generates in about 190 ms in the interpreter and about 4 KB of Jai per 9-field message.
 
@@ -167,24 +186,24 @@ A nightly job in `.github/workflows/fuzz.yml` fuzzes the binary and JSON decoder
 
 ## Compared with jai-protobuf and C++
 
-`benchmarks/compare/protobuf/benches/protobuf.jai` (`tools/bench/library_compare.py protobuf`, see [library comparisons](../tools/library-comparisons.md)) runs the same schema and values through Jacket and jai-protobuf, after checking that each library decodes the other's bytes. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. Apple M5, 16 GB, `-O2`; times per call:
+`benchmarks/compare/protobuf/benches/protobuf.jai` (`tools/bench/library_compare.py protobuf`, see [library comparisons](../tools/library-comparisons.md)) runs the same schema and values through Jacket and jai-protobuf, after checking that each library decodes the other's bytes. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. Apple M5, 16 GB, `-O2`; the fastest of three runs, per call:
 
-| Workload | Jacket | Jacket `borrow` | jai-protobuf | C++ |
-| --- | --- | --- | --- | --- |
-| encode mixed (83 B) | 124 ns | | 310 ns | 106 ns |
-| decode mixed | 266 ns | 297 ns | 163 ns | 380 ns |
-| encode 1 MiB packed | 13.7 µs | | 14.8 µs | 29.4 µs |
-| decode 1 MiB packed | 13.4 µs | 14.2 µs | 14.5 µs | 18.8 µs |
-| encode 64-deep | 1.42 µs | | n/a¹ | 0.89 µs |
-| decode 64-deep | 2.03 µs | 2.41 µs | n/a¹ | 2.48 µs |
-| encode logs (98 KB) | 34.8 µs | | 70.2 µs | 33.9 µs |
-| decode logs | 82.3 µs | 70.7 µs | 37.6 µs | 130 µs |
-| encode 2,000 spans (574 KB) | 724 µs | | 1.42 ms | 405 µs |
-| decode 2,000 spans | 1.43 ms | 1.19 ms | 536 µs | 1.68 ms |
+| Workload | Jacket | `borrow` | `borrow` + `skip_utf8` | jai-protobuf | C++ |
+| --- | --- | --- | --- | --- | --- |
+| encode mixed (83 B) | 98 ns | | | 250 ns | 106 ns |
+| decode mixed | 256 ns | 244 ns | 234 ns | 127 ns | 380 ns |
+| encode 1 MiB packed | 13.6 µs | | | 13.6 µs | 29.4 µs |
+| decode 1 MiB packed | 13.9 µs | 13.5 µs | | 13.6 µs | 18.8 µs |
+| encode 64-deep | 1.48 µs | | | n/a¹ | 0.89 µs |
+| decode 64-deep | 1.95 µs | 1.84 µs | 1.97 µs | n/a¹ | 2.48 µs |
+| encode logs (98 KB) | 23.9 µs | | | 69.8 µs | 33.9 µs |
+| decode logs | 77.0 µs | 59.2 µs | 50.0 µs | 37.3 µs | 130 µs |
+| encode 2,000 spans (574 KB) | 392 µs | | | 1.14 ms | 405 µs |
+| decode 2,000 spans | 1.23 ms | 1.11 ms | 844 µs | 620 µs | 1.68 ms |
 
 ¹ A message that contains itself doesn't compile in jai-protobuf.
 
-Jacket encodes about twice as fast as jai-protobuf, except packed numbers, where both copy at memory speed. jai-protobuf decodes strings faster: it always points them into the input, and skips UTF-8 checks and unknown fields. A Jacket decode of the spans makes 18 allocations (14 with `borrow`); jai-protobuf makes 5,346 and C++ 57,931. `borrow` with `skip_utf8` is the closest match to what jai-protobuf does. A program that encodes and decodes one message adds 89 KiB to an `-O2` executable, against 26 KiB for jai-protobuf, and compiles in about the same time.
+Jacket encodes two to three times as fast as jai-protobuf, except packed numbers, where both copy at memory speed. jai-protobuf decodes strings faster: it always points them into the input, and skips UTF-8 checks and unknown fields. A Jacket decode of the spans makes 18 allocations (14 with `borrow`); jai-protobuf makes 5,346 and C++ 57,931. `borrow` with `skip_utf8` is the closest match to what jai-protobuf does, and closes most of the decode gap. A program that encodes and decodes one message adds 89 KiB to an `-O2` executable, against 26 KiB for jai-protobuf, and compiles in about the same time.
 
 | Feature | Jacket | jai-protobuf |
 | --- | --- | --- |
@@ -206,7 +225,7 @@ Jacket encodes about twice as fast as jai-protobuf, except packed numbers, where
 | proto3 JSON | ✅ | ❌ |
 | text format, reflection | not planned | ❌ |
 | services | gRPC planned as a separate module | ❌ |
-| extensions | ⚠️ kept as unknown fields | ❌ |
+| extensions | ✅ | ❌ |
 
 ## Real-world schemas
 
