@@ -8,42 +8,67 @@ proto_emit_schema :: (s: *proto_Schema, b: *String_Builder) {
     if s.options.map == .CUSTOM proto_emit(b, "proto_m :: #import \"%\";\n", s.options.map_module);
 
     append(b, "#scope_export\n");
-    proto_emit_namespace(s, b, "");
+    proto_emit_packages(s, b);
+    proto_emit_registry(s, b);
 }
 
-proto_emit_namespace :: (s: *proto_Schema, b: *String_Builder, prefix: string) {
-    namespaces: [..] string;
+// A package level: its own types and nested packages, in order of first declaration.
+proto_Namespace :: struct {
+    name: string;
+    items: [..] proto_Namespace_Item;
+}
+
+proto_Namespace_Item :: struct {
+    node: *proto_Node;
+    child: *proto_Namespace;
+}
+
+proto_emit_packages :: (s: *proto_Schema, b: *String_Builder) {
+    top: proto_Namespace;
+    levels: proto_symbols.Map(string, *proto_Namespace);
 
     for root: s.roots {
-        if root.package == prefix {
-            proto_emit_node(s, b, root);
+        level := *top;
+        rest := root.package;
+
+        while rest.count {
+            part := rest;
+
+            for rest if it == #char "." {
+                part.count = it_index;
+                break;
+            }
+
+            // Package text is shared by every root of the package, so the prefix is a slice of it.
+            path := slice(root.package, 0, root.package.count - rest.count + part.count);
+            child, added := proto_symbols.entry(*levels, path);
+
+            if added {
+                child.* = New(proto_Namespace);
+                child.*.name = part;
+                array_add(*level.items, .{ child = child.* });
+            }
+
+            level = child.*;
+            rest = slice(rest, part.count, rest.count - part.count);
+            if rest.count rest = slice(rest, 1, rest.count - 1);
+        }
+
+        array_add(*level.items, .{ node = root });
+    }
+
+    proto_emit_namespace(s, b, *top);
+}
+
+proto_emit_namespace :: (s: *proto_Schema, b: *String_Builder, level: *proto_Namespace) {
+    for level.items {
+        if it.node {
+            proto_emit_node(s, b, it.node);
             continue;
         }
 
-        rest := root.package;
-
-        if prefix.count {
-            head := proto_schema_format("%.", prefix);
-            if !begins_with(rest, head) continue;
-            rest = slice(rest, head.count, rest.count - head.count);
-        }
-
-        if !rest.count continue;
-
-        part := rest;
-
-        for rest if it == #char "." {
-            part = slice(rest, 0, it_index);
-            break;
-        }
-
-        seen := false;
-        for namespaces if it == part seen = true;
-        if seen continue;
-
-        array_add(*namespaces, part);
-        proto_emit(b, "% :: struct {\n", proto_jai_name(part));
-        proto_emit_namespace(s, b, proto_join_name(prefix, part));
+        proto_emit(b, "% :: struct {\n", proto_jai_name(it.child.name));
+        proto_emit_namespace(s, b, it.child);
         append(b, "}\n");
     }
 }
@@ -92,11 +117,17 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         append(b, "\n");
     }
 
+    // JSON prints fields in declaration order, so a oneof member declared before a plain field
+    // says where it goes.
+    last_plain := -1;
+    for node.fields if !it.oneof.count last_plain = it_index;
+
     for name: node.oneofs {
-        proto_emit(b, "%: proto_v.Variant(struct {\n", proto_jai_name(name));
+        proto_emit(b, "%: proto_v.Variant(struct {\nnone: void;\n", proto_jai_name(name));
 
         for node.fields if it.oneof == name {
             proto_emit(b, "%: %;", it.jai, proto_field_type(it));
+            if it_index < last_plain proto_emit(b, " @proto_at_%", it_index);
             proto_emit_field_notes(b, it);
             append(b, "\n");
         }
@@ -109,6 +140,7 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
     }
 
     append(b, "_unknown: [..] u8;\nproto_storage: *proto_r.Storage_Block; @json(skip)\n");
+    proto_emit_json_support(s, b, node);
     proto_emit_size(s, b, node);
     proto_emit_encode(s, b, node);
     proto_emit_free(s, b, node);
@@ -433,102 +465,53 @@ proto_emit_merge :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
 // Specialize literal templates once, so generating a schema does not scan every output byte.
 // Arguments remain a small string/s64-only formatter, rather than the reflective Basic printer.
 proto_emit :: (b: *String_Builder, $template: string, args: ..Any) {
-    #insert -> string {
-        code: String_Builder;
-        start: s64;
-        argument: s64;
-
-        for template {
-            if it != #char "%" continue;
-            print(*code, "append(b, %);\nproto_emit_argument(b, args[%]);\n", proto_quote(slice(template, start, it_index - start)), argument);
-            argument += 1;
-            start = it_index + 1;
-        }
-
-        print(*code, "append(b, %);\nassert(args.count == %);\n", proto_quote(slice(template, start, template.count - start)), argument);
-
-        return builder_to_string(*code);
-    };
-}
-
-proto_emit_argument :: (b: *String_Builder, arg: Any) {
-    if arg.type.type == .STRING {
-        append(b, (cast(*string) arg.value_pointer).*);
-        return;
-    }
-
-    assert(arg.type.type == .INTEGER && arg.type.runtime_size == 8);
-    value := (cast(*s64) arg.value_pointer).*;
-    digits: [20] u8;
-    end := digits.count;
-    negative := value < 0;
-    bits: u64;
-
-    if negative bits = cast(u64) -value;
-    else bits = cast(u64) value;
-
-    while true {
-        end -= 1;
-        digits[end] = cast(u8) (bits % 10) + #char "0";
-        bits /= 10;
-        if !bits break;
-    }
-
-    if negative {
-        end -= 1;
-        digits[end] = #char "-";
-    }
-
-    append(b, string.{ digits.count - end, digits.data + end });
+    #insert #run proto_format_code(template, "out := cast(*u8) ensure_contiguous_space(b, n);\nif !out return;\n");
+    advance_through_ensured_space(b, n);
 }
 
 // Exact allocation for small internal names/expressions, avoiding a 4 KiB builder per name.
 proto_schema_format :: ($template: string, args: ..Any) -> string {
-    n: s64;
+    #insert #run proto_format_code(template, "out := cast(*u8) alloc(n);\n");
+    return .{ n, out };
+}
 
-    #insert -> string {
-        b: String_Builder;
-        literals := template.count;
-        count: s64;
+// Code that sizes the formatted text as `n`, runs `destination` to get `out`, then fills it.
+// Each '%' takes the next string or s64 argument.
+proto_format_code :: (template: string, destination: string) -> string {
+    b: String_Builder;
+    literals := template.count;
+    count: s64;
 
-        for template if it == #char "%" {
-            literals -= 1;
-            count += 1;
-        }
+    for template if it == #char "%" {
+        literals -= 1;
+        count += 1;
+    }
 
-        print(*b, "n = %;\n", literals);
-        for i: 0..count - 1 print(*b, "n += proto_argument_size(args[%]);\n", i);
+    print(*b, "n := %;\n", literals);
+    for i: 0..count - 1 print(*b, "n += proto_argument_size(args[%]);\n", i);
 
-        return builder_to_string(*b);
-    };
+    append(*b, destination);
+    append(*b, "pos: s64;\n");
 
-    result := string.{ n, cast(*u8) alloc(n) };
-    pos: s64;
+    start, argument: s64;
 
-    #insert -> string {
-        b: String_Builder;
-        start, argument: s64;
+    for template {
+        if it != #char "%" continue;
 
-        for template {
-            if it != #char "%" continue;
+        literal := slice(template, start, it_index - start);
+        if literal.count print(*b, "memcpy(out + pos, %.data, %); pos += %;\n", proto_quote(literal), literal.count, literal.count);
 
-            literal := slice(template, start, it_index - start);
-            if literal.count print(*b, "memcpy(result.data + pos, %.data, %); pos += %;\n", proto_quote(literal), literal.count, literal.count);
+        print(*b, "pos += proto_argument_write(out + pos, args[%]);\n", argument);
+        argument += 1;
+        start = it_index + 1;
+    }
 
-            print(*b, "pos += proto_argument_write(result.data + pos, args[%]);\n", argument);
-            argument += 1;
-            start = it_index + 1;
-        }
+    literal := slice(template, start, template.count - start);
+    if literal.count print(*b, "memcpy(out + pos, %.data, %);\n", proto_quote(literal), literal.count);
 
-        literal := slice(template, start, template.count - start);
-        if literal.count print(*b, "memcpy(result.data + pos, %.data, %);\n", proto_quote(literal), literal.count);
+    print(*b, "assert(args.count == %);\n", argument);
 
-        print(*b, "assert(args.count == %);\n", argument);
-
-        return builder_to_string(*b);
-    };
-
-    return result;
+    return builder_to_string(*b);
 }
 
 proto_argument_size :: (arg: Any) -> s64 {
@@ -614,7 +597,9 @@ proto_quote :: (text: string, json := false) -> string {
 proto_emit_field_notes :: (b: *String_Builder, f: *proto_Field) {
     if f.deprecated append(b, " @deprecated");
 
-    if f.has_json_name && f.json_name != f.jai {
+    proto_emit_json_notes(b, f);
+
+    if f.has_json_name {
         // Quote the whole note so arbitrary json_name text cannot become Jai source.
         note := proto_schema_format("json(rename=%)", proto_quote(f.json_name, true));
         proto_emit(b, " @%", proto_quote(note));
@@ -667,4 +652,73 @@ proto_emit_check :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
     }
 
     append(b, "return true;\n}\n");
+}
+
+// What the JSON mapping can't read from a field's Jai type: its .proto name when Jai renamed
+// it, and for enums whether they are closed, NullValue, or have renamed values.
+proto_emit_json_notes :: (b: *String_Builder, f: *proto_Field) {
+    if f.jai != f.name proto_emit(b, " @%", proto_quote(proto_schema_format("proto_name=%", f.name)));
+
+    target := f.target;
+    if f.map_entry target = f.map_entry.fields[1].target;
+    if !target || target.kind != .ENUM return;
+
+    if target.full == "google.protobuf.NullValue" append(b, " @proto_null");
+    if target.features.enums == "CLOSED" append(b, " @proto_closed");
+
+    renamed := false;
+    for target.values if it.token.text != it.name renamed = true;
+    if !renamed return;
+
+    names: String_Builder;
+
+    append(*names, "proto_enum=");
+
+    for target.values {
+        if it_index append(*names, ",");
+        append(*names, it.token.text);
+    }
+
+    proto_emit(b, " @%", proto_quote(builder_to_string(*names)));
+}
+
+// Well-known types are marked for their special JSON forms; a CUSTOM map gets an insert the
+// JSON reader can call.
+proto_emit_json_support :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
+    if begins_with(node.full, "google.protobuf.") {
+        name := slice(node.full, 16, node.full.count - 16);
+        kind := "";
+
+        if name == "Timestamp" kind = "TIMESTAMP";
+        else if name == "Duration" kind = "DURATION";
+        else if name == "FieldMask" kind = "FIELD_MASK";
+        else if name == "Struct" kind = "STRUCT";
+        else if name == "Value" kind = "VALUE";
+        else if name == "ListValue" kind = "LIST_VALUE";
+        else if name == "Any" kind = "ANY";
+        else if name == "Empty" kind = "EMPTY";
+        else if name == "DoubleValue" || name == "FloatValue" || name == "Int64Value" || name == "UInt64Value" || name == "Int32Value" || name == "UInt32Value" || name == "BoolValue" || name == "StringValue" || name == "BytesValue" kind = "WRAPPER";
+
+        if kind.count proto_emit(b, "proto_well_known :: proto_r.Well_Known.%;\n", kind);
+    }
+
+    if s.options.map != .CUSTOM return;
+
+    for node.fields if it.map_entry {
+        proto_emit(b, "proto_map_insert :: (m: *$M, k: $K, v: $V) { proto_m.%(m, k, v); }\n", s.options.map_insert);
+        break;
+    }
+}
+
+// Every message of the schema by its full name, for the JSON form of google.protobuf.Any.
+// Nothing here is compiled unless a program reads proto_registry.
+proto_emit_registry :: (s: *proto_Schema, b: *String_Builder) {
+    append(b, "proto_registry :: proto_r.Json_Type.[\n");
+
+    for s.nodes {
+        if it.kind != .MESSAGE || it.synthetic continue;
+        proto_emit(b, ".{\"%\", proto_r.Json_Any(%).run},\n", it.full, it.jai);
+    }
+
+    append(b, "];\n");
 }

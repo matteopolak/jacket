@@ -4,7 +4,7 @@
 
 ### New
 
-- `Extensions/Protobuf` reads and writes Protocol Buffers: `Extensions/Protobuf/Schema` turns `.proto` files (proto3, proto2 or editions 2023/2024; one file, a folder tree or text, with imports and the well-known types built in) into Jai types and encoders at compile time, with `Proto.encode`, `decode`, `merge`, `equal` and `free`. It passes Google's binary conformance suite, generates googleapis, Envoy, Kubernetes and TensorFlow schemas, and a decode makes a few allocations rather than one per field.
+- `Extensions/Protobuf` reads and writes Protocol Buffers: `Extensions/Protobuf/Schema` turns `.proto` files (proto3, proto2 or editions 2023/2024; one file, a folder tree or text, with imports and the well-known types built in) into Jai types and encoders at compile time, with `Proto.encode`, `decode`, `merge`, `equal` and `free`, and the proto3 JSON mapping (`to_json`, `from_json`). It passes Google's binary and JSON conformance suites, generates googleapis, Envoy, Kubernetes and TensorFlow schemas, and a decode makes a few allocations rather than one per field.
 - `examples/kvdb` is a key-value database: a checksummed append-only log with crash recovery and compaction, a CLI, and a TCP server.
 - `examples/sitegen` is a static site generator: Markdown pages and a template in, HTML out, assets published under content-hashed names, small images inlined as data URIs.
 - `examples/seek` is a small grep: regular expressions or fixed text, `--glob` filters, and a thread pool whose output is in path order whatever the thread count.
@@ -16,6 +16,7 @@
 - `jacket test --changed FILE` runs only the tests a change to FILE can affect.
 - `jacket test` in a folder that has its own `tests/` folder below the project tests that folder.
 - A `@json` option value may be a quoted JSON string, so it can hold commas or quotes: `@json(rename="a,b")`.
+- `Extensions/Json` exports `json_reader_init`, `json_reader_free`, `json_reader_error` and `json_read_number` for decoders written by hand.
 - `expect_equal` takes an optional message.
 - `Thread.wait_for_all(*group)` blocks until every piece of work added to a `Thread_Group` has run, and `group.worker_start` runs a callback on each worker thread before its first job.
 - `Regex.clone(*re)` makes a regex for another thread that shares the compiled pattern and has its own search cache.
@@ -40,10 +41,9 @@
 | Was | Now |
 | --- | --- |
 | `Variant(A, B)` cases picked by type only; a type could appear once | cases have names and UPPER_CASE tags: `Variant(struct { email: string; phone: string; })`, or `Variant(Leaf, *Branch)` named `leaf` and `branch` |
-| `v.index` (0 = first case), `variant_index(v)` | `v.which` (`.NONE` when empty, then `.LEAF`, `.BRANCH`...); the tag is a `u8` |
+| `v.index` (0 = first case), `variant_index(v)` | `v.which` (`.LEAF`, `.BRANCH`... numbered from 0); the tag is a `u8`. A `void` case (`Variant(void, Leaf)`, tag `.NONE`) is the case with no payload; `variant(V)` and `set(*v)` select it |
 | `variant_switch(v, handlers...)` | `if #complete v.which == { case .LEAF; ... }` with `v.leaf` |
 | `is(v, Leaf)`, `get(v, Leaf)`, `unwrap(v, Leaf)`, `variant_type(v)` | `v.which == .LEAF` and the field `v.leaf`; `get_pointer`, `set` and `variant` stay |
-| a zeroed Variant held its first case | it holds no case; Json writes and reads it as `null` |
 | Json tagged variants with the type name (`{"Circle":...}`) | with the case name (`{"circle":...}`) |
 
 ## [0.32.0] - 2026-11-01
