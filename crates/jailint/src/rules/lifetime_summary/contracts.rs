@@ -1,0 +1,133 @@
+//! Explicit contracts seed inference; stronger return contracts take precedence over bodies.
+use super::{
+    Compiler, Effect, HashMap, Kind, LifetimeBody, Path, ProcId, Root, Step, Summaries, Summary,
+};
+
+pub(super) fn seed(compiler: &Compiler, valid: &HashMap<ProcId, &LifetimeBody>) -> Summaries {
+    let mut all = Summaries::default();
+    for (i, _) in compiler.pr.procs.iter().enumerate() {
+        let id = ProcId(i as u32);
+        let mut summary = Summary::default();
+        if valid.contains_key(&id) {
+            summary.normal_return = Some(false);
+        }
+        for (formal, mutation) in super::lifetime_movement::contracts(compiler, id) {
+            let effect = Effect {
+                target: Path {
+                    root: Root::Parameter(formal),
+                    steps: vec![Step::Storage],
+                },
+                kind: Kind::Mutation(mutation),
+                guard: None,
+            };
+            summary
+                .may
+                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
+            if mutation.guaranteed() {
+                summary
+                    .guaranteed
+                    .insert(effect, vec![compiler.pr.procs[i].span]);
+            }
+        }
+        if compiler.proc_has_note(id, "GrowsArray") {
+            let effect = Effect {
+                target: Path {
+                    root: Root::Parameter(0),
+                    steps: vec![Step::Storage],
+                },
+                kind: Kind::Resize,
+                guard: None,
+            };
+            summary
+                .may
+                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
+            summary
+                .guaranteed
+                .insert(effect, vec![compiler.pr.procs[i].span]);
+        }
+        if let Some(formal) = super::lifetime_movement::released_formal(compiler, id) {
+            let effect = Effect {
+                target: Path {
+                    root: Root::Parameter(formal),
+                    steps: Vec::new(),
+                },
+                kind: Kind::Free,
+                guard: None,
+            };
+            summary
+                .may
+                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
+            summary
+                .guaranteed
+                .insert(effect, vec![compiler.pr.procs[i].span]);
+        }
+        for (formal, key, result) in super::lifetime_movement::borrowed(compiler, id) {
+            let path = Path {
+                root: Root::Parameter(formal),
+                steps: vec![Step::Storage],
+            };
+            summary.returns.insert(result, (path.clone(), None));
+            summary.elements.insert(result, (path, key));
+        }
+        for (note, root) in [
+            ("Allocates", Root::Heap),
+            ("TempAllocates", Root::Temporary),
+        ] {
+            if compiler.proc_has_note(id, note) {
+                summary.returns.insert(
+                    0,
+                    (
+                        Path {
+                            root,
+                            steps: Vec::new(),
+                        },
+                        None,
+                    ),
+                );
+            }
+        }
+        if compiler.proc_has_note(id, "TemporaryStorageMark") {
+            summary.returns.insert(
+                0,
+                (
+                    Path {
+                        root: Root::Watermark,
+                        steps: Vec::new(),
+                    },
+                    None,
+                ),
+            );
+        }
+        for (note, kind, root) in [
+            (
+                "ResetsTemporaryStorage",
+                Kind::ResetTemporary,
+                Root::Temporary,
+            ),
+            (
+                "RestoresTemporaryStorage",
+                Kind::RestoreTemporary,
+                Root::Parameter(0),
+            ),
+        ] {
+            if compiler.proc_has_note(id, note) {
+                let e = Effect {
+                    target: Path {
+                        root,
+                        steps: Vec::new(),
+                    },
+                    kind,
+                    guard: None,
+                };
+                summary
+                    .may
+                    .insert(e.clone(), vec![compiler.pr.procs[i].span]);
+                summary
+                    .guaranteed
+                    .insert(e, vec![compiler.pr.procs[i].span]);
+            }
+        }
+        all.procs.insert(id, summary);
+    }
+    all
+}

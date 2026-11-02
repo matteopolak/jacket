@@ -465,3 +465,136 @@ fn lifetime_regions_views_copies_and_nested_generations() {
     let (lints, text) = lint(&good, &[("pointer_lifetime", Level::Warn)]);
     assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
 }
+
+#[test]
+fn lifetime_parameter_summaries_compose_fields_allocators_and_recursion() {
+    let case = repo().join("tests/lint/pointer_lifetime");
+    let bad = case.join("summaries-bad.jai");
+    let (lints, text) = lint(&bad, &[("pointer_lifetime", Level::Warn)]);
+    assert_eq!(lints.len(), 7, "{}", rendered(&lints, &text, &bad));
+    assert!(
+        lints
+            .iter()
+            .any(|l| l.message.contains("truncated in the middle"))
+    );
+    assert!(lints.iter().all(|l| l.secondary.len() <= 9));
+    test_support::assert_snapshot_in!(&case, "summaries", rendered(&lints, &text, &bad));
+    let good = case.join("summaries-good.jai");
+    let (lints, text) = lint(&good, &[("pointer_lifetime", Level::Warn)]);
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
+}
+
+#[test]
+fn lifetime_summaries_work_when_a_module_is_checked_alone() {
+    let case = repo().join("tests/lint/pointer_lifetime/summary-module");
+    let file = case.join("module.jai");
+    let (lints, text) = lint(&file, &[("pointer_lifetime", Level::Warn)]);
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &file));
+    test_support::assert_snapshot_in!(&case, "module", rendered(&lints, &text, &file));
+}
+
+#[test]
+fn lifetime_resource_migration_preserves_existing_cases() {
+    let mut failures = Vec::new();
+    for (rule, expected) in [
+        ("use_after_free", 4),
+        ("double_free", 3),
+        ("returned_local_address", 5),
+        ("temp_storage_escape", 4),
+    ] {
+        let case = repo().join("tests/lint").join(rule);
+        for (file, count) in [("bad.jai", expected), ("good.jai", 0)] {
+            let path = case.join(file);
+            let (lints, text) = lint(&path, &[(rule, Level::Warn)]);
+            if lints.len() != count {
+                failures.push(format!(
+                    "{rule}/{file}: expected {count}, got {}\n{}",
+                    lints.len(),
+                    rendered(&lints, &text, &path)
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn lifetime_resources_cover_cleanup_scopes_watermarks_and_handles() {
+    let case = repo().join("tests/lint/pointer_lifetime/resources");
+    let levels = [
+        ("use_after_free", Level::Warn),
+        ("double_free", Level::Warn),
+        ("returned_local_address", Level::Warn),
+        ("temp_storage_escape", Level::Warn),
+    ];
+    let bad = case.join("bad.jai");
+    let (lints, text) = lint(&bad, &levels);
+    assert_eq!(
+        lints.iter().filter(|l| l.rule == "use_after_free").count(),
+        9
+    );
+    assert_eq!(lints.iter().filter(|l| l.rule == "double_free").count(), 3);
+    assert_eq!(
+        lints
+            .iter()
+            .filter(|l| l.rule == "returned_local_address")
+            .count(),
+        9
+    );
+    assert_eq!(
+        lints
+            .iter()
+            .filter(|l| l.rule == "temp_storage_escape")
+            .count(),
+        1
+    );
+    test_support::assert_snapshot_in!(&case, "resources", rendered(&lints, &text, &bad));
+    let good = case.join("good.jai");
+    let (lints, text) = lint(&good, &levels);
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
+}
+
+#[test]
+fn lifetime_movements_preserve_element_identity() {
+    let case = repo().join("tests/lint/pointer_lifetime/movement");
+    let bad = case.join("bad.jai");
+    let (lints, text) = lint(&bad, &[("pointer_lifetime", Level::Warn)]);
+    assert_eq!(lints.len(), 13, "{}", rendered(&lints, &text, &bad));
+    test_support::assert_snapshot_in!(&case, "movement", rendered(&lints, &text, &bad));
+    let good = case.join("good.jai");
+    let (lints, text) = lint(&good, &[("pointer_lifetime", Level::Warn)]);
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
+}
+
+#[test]
+fn lifetime_logical_slots_and_bounded_moves() {
+    let case = repo().join("tests/lint/pointer_lifetime/movement");
+    let bad = case.join("containers-bad.jai");
+    let (lints, text) = lint(&bad, &[("pointer_lifetime", Level::Warn)]);
+    assert_eq!(lints.len(), 10, "{}", rendered(&lints, &text, &bad));
+    test_support::assert_snapshot_in!(&case, "containers", rendered(&lints, &text, &bad));
+    let good = case.join("containers-good.jai");
+    let (lints, text) = lint(&good, &[("pointer_lifetime", Level::Warn)]);
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
+}
+
+#[test]
+fn lifetime_iteration_and_resizable_migration() {
+    for (rule, expected) in [("pointer_into_resizable", 4), ("remove_in_for", 4)] {
+        let case = repo().join("tests/lint").join(rule);
+        let bad = case.join("bad.jai");
+        let (lints, text) = lint(&bad, &[(rule, Level::Warn)]);
+        assert_eq!(lints.len(), expected, "{}", rendered(&lints, &text, &bad));
+        let good = case.join("good.jai");
+        let (lints, text) = lint(&good, &[(rule, Level::Warn)]);
+        assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
+    }
+}
+
+#[test]
+fn lifetime_fixed_array_views_distinguish_stack_from_persistent_literals() {
+    let path = repo().join("tests/lint/pointer_lifetime/movement/stack-views.jai");
+    let (lints, text) = lint(&path, &[("returned_local_address", Level::Warn)]);
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
+    assert!(lints[0].start < text.find("good_persistent_literal").unwrap());
+}

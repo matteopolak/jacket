@@ -255,7 +255,7 @@ fn field_identity_keeps_types_when_machine_addresses_overlap() {
         if base == result && base_ty != result_ty
     )));
     assert!(events(b).any(|e| matches!(e, Event::View { .. })));
-    assert!(events(b).any(|e| matches!(e, Event::Copy { .. })));
+    assert!(events(b).any(|e| matches!(e, Event::Offset { offset: Some(1), stride, .. } if *stride == jaic::types::TypeId::S64)));
     assert!(events(b).any(|e| matches!(e, Event::Load { .. })));
     assert!(events(b).any(|e| matches!(e, Event::Store { .. })));
 }
@@ -291,4 +291,143 @@ fn field_targets_pointer_equality_and_view_metadata_are_not_memory_reads() {
                 (c.ty.types.is_pointer(*ty) || matches!(c.ty.types.kind(*ty), jaic::types::TypeKind::String | jaic::types::TypeKind::Array { kind: jaic::types::ArrayKind::View, .. })))).count();
         assert_eq!(count, expected, "{fragment}");
     }
+}
+
+#[test]
+fn argument_snapshots_before_later_calls_keep_load_and_default_facts() {
+    let c = compile(
+        r#"
+        #import "Basic";
+        later :: () -> int { return 0; }
+        take :: (p: *int, n: int, mode: Allocator_Mode = .RESIZE) {}
+        main :: () { p: *int; take(p, later()); }
+        "#,
+        true,
+        false,
+    );
+    let b = bodies(&c)
+        .find(|b| c.pr.procs[b.procedure.0 as usize].name.as_str() == "main")
+        .unwrap();
+    let list: Vec<_> = events(b).collect();
+    let (call_at, args) = list
+        .iter()
+        .enumerate()
+        .find_map(|(i, e)| match e {
+            Event::Call {
+                callee,
+                args,
+                ..
+            } if c.pr.procs[callee.0 as usize].name.as_str() == "take" => Some((i, args)),
+            _ => None,
+        })
+        .unwrap();
+    let LifetimeOperand::Value(first) = args.iter().find(|a| a.formal == 0).unwrap().operand else {
+        panic!("argument value");
+    };
+    let load = list
+        .iter()
+        .position(|e| matches!(e, Event::Load { value, .. } if *value == first))
+        .unwrap();
+    let later = list.iter().position(|e| matches!(e, Event::Call { callee, .. } if c.pr.procs[callee.0 as usize].name.as_str() == "later")).unwrap();
+    assert!(load < later && later < call_at);
+    assert_eq!(
+        args.iter().find(|a| a.formal == 2).unwrap().constant,
+        Some(1)
+    );
+    assert!(b.blocks.iter().any(|b| b.normal_return));
+    assert!(!b.stack_places.is_empty());
+}
+
+#[test]
+fn caller_owned_cleanup_and_any_backing_storage_keep_semantic_lifetimes() {
+    let c = compile(
+        r#"
+        #import "Basic";
+        always :: () -> string {
+            auto_release_temp();
+            return tprint("released");
+        }
+        maybe :: (flag: bool) -> string {
+            if flag auto_release_temp();
+            return tprint("possibly released");
+        }
+        number :: () -> int { return 7; }
+        boxes :: () {
+            local := 3;
+            a: Any = local;
+            b: Any = number();
+        }
+        main :: () {}
+        "#,
+        true,
+        false,
+    );
+    let exits_without_cleanup = |body: &LifetimeBody| {
+        let mut seen = jaic::fxhash::HashSet::default();
+        let mut queue = std::collections::VecDeque::from([0]);
+        while let Some(i) = queue.pop_front() {
+            if !seen.insert(i)
+                || body.blocks[i]
+                    .events
+                    .iter()
+                    .any(|e| matches!(e, Event::Cleanup { .. }))
+            {
+                continue;
+            }
+            if body.blocks[i].normal_return {
+                return true;
+            }
+            queue.extend(&body.blocks[i].successors);
+        }
+        false
+    };
+    let get = |name| {
+        bodies(&c)
+            .find(|b| c.pr.procs[b.procedure.0 as usize].name.as_str() == name)
+            .unwrap()
+    };
+    assert!(!exits_without_cleanup(get("always")));
+    assert!(exits_without_cleanup(get("maybe")));
+    assert!(events(get("always")).any(|e| matches!(
+        e,
+        Event::Return {
+            ty: jaic::types::TypeId::STRING,
+            ..
+        }
+    )));
+    let boxes: Vec<_> = events(get("boxes"))
+        .filter_map(|e| match e {
+            Event::BoxAny {
+                temporary, ..
+            } => Some(*temporary),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(boxes, [false, true]);
+}
+
+#[test]
+fn baked_temporary_strings_own_static_bytes() {
+    compile(
+        r#"
+        #import "Basic";
+        baked := tprint("baked %", 7);
+        #run {
+            saved := baked;
+            reset_temporary_storage();
+            assert(saved == "baked 7");
+            assert(baked == "baked 7");
+        }
+        main :: () {}
+        "#,
+        true,
+        false,
+    );
+}
+
+#[test]
+fn relative_pointer_syntax_has_no_selected_type_in_this_compiler() {
+    // The lifetime lint cannot add a language feature: `*~T` is rejected by sema.
+    let c = compile("main :: () { p: *~s32; }", true, true);
+    assert!(!bodies(&c).any(|b| c.pr.procs[b.procedure.0 as usize].name.as_str() == "main"));
 }
