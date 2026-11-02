@@ -5,8 +5,8 @@ use super::super::model::{Item, Kind, Module, Overload, TypeRef};
 use super::super::site::{Site, item_line, signature_html, signature_line_html};
 use super::{
     Badge, Card, CardCategory, CardGroup, Category, Content, Crumb, Definition, DocSegment, Link,
-    Logo, ModuleView, NavCategory, NavGroup, NavLink, Outline, OutlineItem, OverloadView, PageView,
-    Row, RowGroup, Section, Sidebar, SiteView, Title,
+    Logo, ModuleView, NavCategory, NavGroup, NavLink, Outline, OutlineItem, OverloadView, PageHead,
+    PageView, Row, RowGroup, Section, Sidebar, SiteView, Title,
 };
 
 pub(super) fn blocks(site: &Site, md: &str, from: &str) -> Vec<Segment> {
@@ -177,8 +177,9 @@ pub fn site(site: &Site) -> SiteView {
         });
     }
     SiteView {
-        format: 2,
+        format: 3,
         name: site.name.clone(),
+        site_name: site.name.clone(),
         base: site.base.clone(),
         version: site.version.clone(),
         logo: site.logo.as_ref().map(|file| Logo {
@@ -213,7 +214,7 @@ pub fn site(site: &Site) -> SiteView {
         guides_index: None,
         not_found: None,
         index: PageView {
-            head_html: String::new(),
+            head: PageHead::default(),
             not_found: false,
             title: site.name.clone(),
             description: site.description.clone(),
@@ -636,7 +637,7 @@ pub fn module(site: &Site, mi: usize) -> ModuleView {
     ModuleView {
         id: m.id.clone(),
         page: PageView {
-            head_html: String::new(),
+            head: PageHead::default(),
             not_found: false,
             title: site.title(&m.id.replace('/', ".")),
             description,
@@ -809,6 +810,8 @@ fn item(site: &Site, mi: usize, item: &Item, nav: usize, same: &[&Item], at: usi
             .map_or_else(Vec::new, |o| blocks(site, &o.docs, &from))
     };
     let summary_html = lead(&summary_segs).map_or_else(String::new, |(_, h)| h);
+    // A lone overload shows its whole description under its signature, so it has no lead.
+    let single = item.kind == Kind::Procedure && item.overloads.len() == 1 && !lead_owner;
     let skip = if lead_owner {
         lead(&own).map(|(i, _)| i)
     } else {
@@ -825,7 +828,14 @@ fn item(site: &Site, mi: usize, item: &Item, nav: usize, same: &[&Item], at: usi
     if item.kind == Kind::Procedure {
         let labels = super::super::site::overload_labels(item);
         for (n, o) in item.overloads.iter().enumerate() {
-            overload_views.push(overload(site, mi, item, n, o, n == 0 && !lead_owner));
+            overload_views.push(overload(
+                site,
+                mi,
+                item,
+                n,
+                o,
+                n == 0 && !lead_owner && !single,
+            ));
             if item.overloads.len() > 1 {
                 anchors.push(Link {
                     href: format!("#o{}", n + 1),
@@ -874,7 +884,7 @@ fn item(site: &Site, mi: usize, item: &Item, nav: usize, same: &[&Item], at: usi
         "Constants".into()
     };
     PageView {
-        head_html: String::new(),
+        head: PageHead::default(),
         not_found: false,
         title: site.title(&format!("{}.{}", m.id.replace('/', "."), item.name)),
         description: summary_html.clone(),
@@ -908,7 +918,11 @@ fn item(site: &Site, mi: usize, item: &Item, nav: usize, same: &[&Item], at: usi
                 source_url: site.source_url(file, line),
                 mono: true,
             },
-            summary_html,
+            summary_html: if single {
+                String::new()
+            } else {
+                summary_html
+            },
             docs: segments(site, m, file, line, &remaining),
             overloads: overload_views,
             value_html: if item.kind != Kind::Procedure && !item.value.is_empty() {

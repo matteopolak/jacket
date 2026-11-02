@@ -188,3 +188,156 @@ sidebar_windows_and_toc :: () {
     expect(contains(to_string(*out), "class=\"extra\""));
     expect(contains(to_string(*out), "Show all 6"));
 } @test
+
+head_metadata_escapes_attributes_and_preserves_json :: () {
+    site := fixture(Site_View, "site");
+    view := fixture(Page_View, "head");
+    defer {
+        free_json(*site);
+        free_json(*view);
+    }
+    out: Out;
+    defer deinit(*out);
+    HeadMeta(*out, *site, *view);
+    text := to_string(*out);
+    expect(contains(text, "<meta name=\"description\" content=\"A &lt;description&gt; &amp; &quot;quote&quot;\">"));
+    expect(contains(text, "<meta property=\"og:title\" content=\"&lt;/script&gt;&quot;&amp;\">"));
+    expect(contains(text, "<meta property=\"og:description\" content=\"A &lt;description&gt; &amp; &quot;quote&quot;\">"));
+    expect(contains(text, "<meta property=\"og:site_name\" content=\"fixture &amp; &quot;docs&quot;\">"));
+    expect(contains(text, "<meta property=\"og:type\" content=\"article&quot;&amp;\">"));
+    expect(contains(text, "<meta property=\"og:url\" content=\"https://example.com/?a=1&amp;b=&quot;url&quot;\">"));
+    expect(contains(text, "<meta property=\"og:image\" content=\"https://example.com/image?x=&quot;&amp;\">"));
+    expect(contains(text, "<meta name=\"twitter:card\" content=\"summary_large_image&quot;&amp;\">"));
+    expect(contains(text, "<link rel=\"canonical\" href=\"https://example.com/?a=1&amp;b=&quot;canonical&quot;\">"));
+    expect(contains(text, "<meta name=\"robots\" content=\"noindex\">"));
+    expect(contains(text, tprint("<script type=\"application/ld+json\">%</script>", view.head.json_ld)));
+    expect(contains(text, "<\\/script>"));
+    // The shell actually dispatches through HeadMeta too.
+    page := render(*site, *view);
+    defer free(page);
+    expect(contains(page, text));
+} @test
+
+head_metadata_omits_unset_values :: () {
+    site: Site_View;
+    view: Page_View;
+    out: Out;
+    defer deinit(*out);
+    HeadMeta(*out, *site, *view);
+    expect_equal(to_string(*out), "");
+    view.head.twitter_card = "summary";
+    HeadMeta(*out, *site, *view);
+    expect_equal(to_string(*out), "<meta name=\"twitter:card\" content=\"summary\">");
+} @test
+
+icons_put_the_fragment_after_the_stamp :: () {
+    site := fixture(Site_View, "site");
+    defer free_json(*site);
+    site.icons_url = copy_string("/assets/icons.svg?v=12345678");
+    site.repo = copy_string("https://example.com");
+    page := render(*site, *site.index);
+    defer free(page);
+    for name: string.["search", "system", "chevron", "repo"] {
+        expect(contains(page, tprint("href=\"/assets/icons.svg?v=12345678#%\"", name)));
+    }
+    expect(!contains(page, "assets/icons.svg#"));
+} @test
+
+shared_item_navigation_keeps_a_focused_fallback_window :: () {
+    links: [12] Nav_Link;
+    for *link, n: links {
+        link.href = tprint("/api/Test/item%/", n);
+        link.label = tprint("item%", n);
+    }
+    groups := [] Nav_Link.[links];
+    module: Module_View;
+    module.page.path = "api/Test/index.html";
+    module.nav = groups;
+    writer := writer_init("unused", "/", dry_run = true);
+    defer deinit(*writer);
+    nav_out: Out;
+    defer deinit(*nav_out);
+    stamps := WriteItemNav(*nav_out, *module, *writer);
+    defer {
+        for stamp: stamps free(stamp);
+        free(stamps.data);
+    }
+    side := Sidebar_Item.{ start = 0, end = 12, current = 6 };
+    out: Out;
+    defer deinit(*out);
+    ItemNavList(*out, *side, *module, stamps);
+    expect(contains(to_string(*out), tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", stamps[0])));
+    expect(contains(to_string(*out), "data-start=\"0\" data-end=\"12\" data-first=\"4\""));
+    reset(*out);
+    ItemNav(*out, *side, *module);
+    text := to_string(*out);
+    expect(!contains(text, ">item3<"));
+    expect(contains(text, ">item4<"));
+    expect(contains(text, "href=\"/api/Test/item6/\" aria-current=\"page\""));
+    expect(contains(text, ">item8<"));
+    expect(!contains(text, ">item9<"));
+    reset(*out);
+    side.current = 0;
+    ItemNav(*out, *side, *module);
+    expect(contains(to_string(*out), ">item2<"));
+    expect(!contains(to_string(*out), ">item3<"));
+    reset(*out);
+    side.start = 9;
+    side.current = 11;
+    ItemNavList(*out, *side, *module, stamps);
+    expect(!contains(to_string(*out), "data-source"));
+    ItemNav(*out, *side, *module);
+    expect(contains(to_string(*out), ">item9<"));
+    expect(contains(to_string(*out), "aria-current=\"page\">item11<"));
+} @test
+
+shared_navigation_urls_track_the_written_bytes :: () {
+    links: [8] Nav_Link;
+    for *link, n: links {
+        link.href = tprint("/api/Test/item%/", n);
+        link.label = tprint("item%", n);
+    }
+    groups := [] Nav_Link.[links, links];
+    module: Module_View;
+    module.page.path = "api/Test/index.html";
+    module.nav = groups;
+    side := Sidebar_Item.{ start = 0, end = 8, current = 4 };
+    writer := writer_init("unused", "/", dry_run = true);
+    changed_writer := writer_init("unused", "/", dry_run = true);
+    defer {
+        deinit(*writer);
+        deinit(*changed_writer);
+    }
+    out: Out;
+    defer deinit(*out);
+    stamps := WriteItemNav(*out, *module, *writer);
+    defer {
+        for stamp: stamps free(stamp);
+        free(stamps.data);
+    }
+    // Independently render the complete shared file, not just the inline window.
+    for link: links NavLink(*out, *link);
+    expect_equal(stamps[0], content_stamp(to_string(*out)));
+    reset(*out);
+    ItemNavList(*out, *side, *module, stamps);
+    before := copy_string(to_string(*out));
+    defer free(before);
+    expect(contains(before, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", stamps[0])));
+    reset(*out);
+    changed_links := links;
+    // This row is outside the fallback, but changing it must still change the URL.
+    changed_links[0].label = "renamed";
+    groups[0] = changed_links;
+    changed := WriteItemNav(*out, *module, *changed_writer);
+    defer {
+        for stamp: changed free(stamp);
+        free(changed.data);
+    }
+    expect(stamps[0] != changed[0]);
+    expect_equal(stamps[1], changed[1]);
+    ItemNavList(*out, *side, *module, changed);
+    after := to_string(*out);
+    expect(contains(after, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", changed[0])));
+    expect(before != after);
+    expect(writer.errors.count == 0 && changed_writer.errors.count == 0);
+} @test

@@ -11,4 +11,6 @@ How the platform-specific parts of `Socket`, `rpmalloc` and the shared C-library
 ## How to change it
 
 - rpmalloc profiles: edit `SUPPORTED` in `tools/native_bindings/rpmalloc_profiles.py` and regenerate. Options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...).
-- Modules cannot re-export names, so public module folders `#load` internal files into their own scope.
+- Public modules expose internal code in one of two ways:
+  - **`#load` into their own scope.** The usual way.
+  - **Re-export a private module with `using Declarations :: #import "internal/bindings/..."`.** Used by `POSIX`, `Windows`, `Curl` and `Objective_C`, listed as `REEXPORTED` in `tools/native_bindings/config.py`. The library's own code imports the private module directly, so a project that ships its own `POSIX` never reaches the library's internals through it.
