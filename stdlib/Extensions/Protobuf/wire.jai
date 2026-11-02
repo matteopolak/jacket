@@ -37,6 +37,10 @@ Reader :: struct {
     enum_tag: u64;
     enum_rejected: bool;
     suppress_enum_unknown: bool;
+    storage: **Storage_Block;
+    payload: [] u8;
+    chunk_size: s64;
+
 }
 
 // Exact output buffer and preorder nested-message sizes used by generated encoders.
@@ -76,6 +80,39 @@ remaining :: (r: *Reader) -> s64 {
 // Reads a bounded unsigned varint, rejecting overflow in the tenth byte.
 read_varint :: (r: *Reader) -> u64 {
     result: u64;
+
+    // With ten bytes in view a varint cannot run off the end, so one check covers every byte.
+    if remaining(r) >= 10 {
+        p := r.bytes.data + r.pos;
+        byte := p.*;
+
+        if byte < 128 {
+            r.pos += 1;
+            return cast(u64) byte;
+        }
+
+        result = cast(u64) (byte & 127);
+
+        for 1..8 {
+            byte = (p + it).*;
+            result |= (cast(u64) (byte & 127)) << cast(u64) (7 * it);
+
+            if byte < 128 {
+                r.pos += it + 1;
+                return result;
+            }
+        }
+
+        byte = (p + 9).*;
+        r.pos += 10;
+
+        if byte > 1 {
+            fail(r, .VARINT_TOO_LONG);
+            return 0;
+        }
+
+        return result | ((cast(u64) byte) << 63);
+    }
 
     {
         if remaining(r) <= 0 {
@@ -236,6 +273,23 @@ varint_size :: (value: u64) -> s64 {
 // Writes a varint into the exact-sized output buffer.
 write_varint :: (w: *Writer, input: u64) {
     value := input;
+
+    // Room for the longest varint means the loop below needs no per-byte check.
+    if w.bytes.count - w.pos >= 10 {
+        p := w.bytes.data + w.pos;
+
+        while value >= 128 {
+            p.* = cast(u8) ((value & 127) | 128);
+            p += 1;
+            value >>= 7;
+        }
+
+        p.* = cast(u8) value;
+        w.pos = (p - w.bytes.data) + 1;
+
+        return;
+    }
+
     while value >= 128 {
         w.bytes[w.pos] = cast(u8) ((value & 127) | 128);
         w.pos += 1;
@@ -362,6 +416,14 @@ skip :: (r: *Reader, tag: u64) -> bool {
     return r.error.kind == .NONE;
 }
 
+// Allocates byte storage whose caller must completely initialize before exposing it.
+allocate_bytes :: (count: s64) -> [] u8 {
+    if !count return .{};
+    data := cast(*u8) alloc(count);
+    assert(data != null);
+    return .{ count, data };
+}
+
 // Appends bytes to a sized output buffer.
 write_bytes :: (w: *Writer, bytes: [] u8) {
     if bytes.count memcpy(w.bytes.data + w.pos, bytes.data, bytes.count);
@@ -398,6 +460,8 @@ read_message :: (r: *Reader, value: *$T) -> bool {
         r.depth -= 1;
     }
 
+    if r.storage absorb_storage(r, *value.proto_storage);
+
     return T.proto_merge(value, r);
 }
 
@@ -411,6 +475,21 @@ bytes_equal :: (a: [] u8, b: [] u8) -> bool {
 // Strict UTF-8 validation: rejects overlong encodings, surrogate code points and > U+10FFFF.
 valid_utf8 :: (bytes: [] u8) -> bool {
     i: s64;
+    // Skip the ASCII prefix in complete unaligned words, then use the strict scalar
+    // validator for the tail and non-ASCII text. Short strings pay one prefix check.
+    while bytes.count - i >= 8 {
+        word: u64;
+        memcpy(*word, bytes.data + i, 8);
+        if (word & 0x8080808080808080) != 0 break;
+        i += 8;
+    }
+
+    if bytes.count - i >= 4 {
+        word: u32;
+        memcpy(*word, bytes.data + i, 4);
+        if (word & 0x80808080) == 0 i += 4;
+    }
+
     while i < bytes.count {
         a := bytes[i];
 
@@ -493,7 +572,7 @@ write_scalar :: (w: *Writer, value: $T, $kind: Scalar) {
 // Releases an owned scalar payload; numeric values need no allocation.
 free_scalar :: (value: *$T, $kind: Scalar) {
     #if kind == .STRING || kind == .RAW_STRING || kind == .BYTES {
-        Basic.free(value.data);
+        free_owned_pointer(value.data);
         value.* = .{};
     }
 }
@@ -511,10 +590,11 @@ read_scalar :: (r: *Reader, value: *$T, $kind: Scalar) -> bool {
         bytes: [] u8 = .{ n, r.bytes.data + r.pos };
 
         #if kind == .STRING if !valid_utf8(bytes) return fail(r, .BAD_UTF8);
-        free_scalar(value, kind);
+        release_scalar(r, value, kind);
 
         if !r.options.borrow {
-            owned := NewArray(n, u8);
+            // The following copy initializes every byte; avoid clearing it first.
+            owned := payload_bytes(r, n);
             if n memcpy(owned.data, bytes.data, n);
             bytes = owned;
         }
@@ -545,14 +625,14 @@ read_scalar :: (r: *Reader, value: *$T, $kind: Scalar) -> bool {
                 if !r.suppress_enum_unknown && !r.options.discard_unknown && r.unknown {
                     tag := r.enum_tag;
                     while tag >= 128 {
-                        array_add(r.unknown, cast(u8) ((tag & 127) | 128));
+                        append_unknown_byte(r, cast(u8) ((tag & 127) | 128));
                         tag >>= 7;
                     }
 
-                    array_add(r.unknown, cast(u8) tag);
+                    append_unknown_byte(r, cast(u8) tag);
                     raw: [] u8 = .{ r.pos - start, r.bytes.data + start };
 
-                    array_add(r.unknown, ..raw);
+                    append_unknown(r, raw);
                 }
 
                 return true;
@@ -594,6 +674,7 @@ read_group :: (r: *Reader, value: *$T) -> bool {
         r.depth -= 1;
     }
 
+    if r.storage absorb_storage(r, *value.proto_storage);
     if !T.proto_merge(value, r) return false;
     if !r.group_ended return fail(r, .TRUNCATED);
 
@@ -635,7 +716,7 @@ skip_unknown :: (r: *Reader, tag: u64) -> bool {
 
     if !r.options.discard_unknown && r.unknown {
         raw: [] u8 = .{ r.pos - start, r.bytes.data + start };
-        array_add(r.unknown, ..raw);
+        append_unknown(r, raw);
     }
 
     return true;
