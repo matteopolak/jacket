@@ -103,3 +103,99 @@ fn allocator_mode_guards_distinguish_allocate_resize_and_free() {
             .all(|s| s.guaranteed.keys().any(|e| e.kind == Kind::Resize))
     );
 }
+
+#[test]
+fn prefix_compaction_preserves_independent_allocation_effects() {
+    for kind in [Kind::Resize, Kind::Free] {
+        let mut effects = HashMap::default();
+        let parent = Effect {
+            target: Path {
+                root: Root::Parameter(0),
+                steps: vec![Step::Storage],
+            },
+            kind,
+            guard: None,
+        };
+        let mut child = parent.clone();
+        child.target.steps.extend([Step::Element(0), Step::Storage]);
+        insert(&mut effects, child.clone(), Vec::new());
+        insert(&mut effects, parent.clone(), Vec::new());
+        assert!(effects.contains_key(&parent));
+        assert!(
+            effects.contains_key(&child),
+            "an outer allocation does not subsume a nested allocation"
+        );
+    }
+}
+
+#[test]
+fn intrinsic_memory_and_vector_search_have_no_release_effects() {
+    let stdlib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
+    let mut options = Options::host();
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
+    facts.lint = true;
+    c.ed.record(facts);
+    c.begin_sources(&[ProgramSource::String("#import \"Basic\"; #import \"String\"; probe_search :: (s: string) -> int { return find_index_from_left(s, #char \"x\"); }".into())]).unwrap();
+    c.finish_program().unwrap();
+    let _ = c.ide_check_all();
+    let summaries = Summaries::build(&c);
+    let (id, _) =
+        c.pr.procs
+            .iter()
+            .enumerate()
+            .find(|(_, p)| p.name.as_str() == "probe_search")
+            .unwrap();
+    let bad: Vec<_> = summaries.procs[&ProcId(id as u32)]
+        .may
+        .iter()
+        .filter(|(e, _)| matches!(e.kind, Kind::Free | Kind::Unknown))
+        .map(|(e, chain)| {
+            (
+                e,
+                chain
+                    .iter()
+                    .map(|s| {
+                        if *s == Span::NONE {
+                            "...".to_owned()
+                        } else {
+                            c.src.sources.snippet(*s).to_owned()
+                        }
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn pointee_resources_preserve_distinct_header_ownership() {
+    let stdlib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
+    let mut options = Options::host();
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
+    facts.lint = true;
+    c.ed.record(facts);
+    c.begin_sources(&[ProgramSource::String("release_handle :: (value: s32) {} @FreesArgument\nrelease_field :: (value: *s32) { release_handle(value.*); }".into())]).unwrap();
+    c.finish_program().unwrap();
+    let _ = c.ide_check_all();
+    let summaries = Summaries::build(&c);
+    let id =
+        c.pr.procs
+            .iter()
+            .position(|p| p.name.as_str() == "release_field")
+            .unwrap();
+    let summary = &summaries.procs[&ProcId(id as u32)];
+    assert!(
+        summary
+            .guaranteed
+            .keys()
+            .any(|e| e.kind == Kind::Free && e.target.steps == [Step::Deref]),
+        "{summary:?}"
+    );
+}

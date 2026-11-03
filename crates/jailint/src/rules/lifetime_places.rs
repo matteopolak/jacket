@@ -6,10 +6,13 @@ use jaic::intern::Sym;
 use jaic::ir::Val;
 use jaic::types::TypeId;
 
+mod context;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Projection {
     Field(Sym),
     Element(i128),
+    DynamicElement(Val),
     Deref,
 }
 
@@ -34,6 +37,28 @@ impl Places {
         // Lowering emits each projection after its base. Definitions precede their uses even
         // when a later block is checked before an earlier block's cleanup is filled in.
         let events: Vec<_> = body.blocks.iter().flat_map(|b| &b.events).collect();
+        let contexts = context::aliases(body);
+        for event in &events {
+            let typed = match **event {
+                Event::Expression {
+                    operand: LifetimeOperand::Place(v),
+                    ty,
+                    ..
+                } => Some((v, ty)),
+                Event::Field {
+                    base: LifetimeOperand::Place(v),
+                    base_ty,
+                    ..
+                } => Some((v, base_ty)),
+                _ => None,
+            };
+            if let Some((value, ty)) = typed
+                && let Some(&source) = contexts.get(&value)
+            {
+                let id = this.place(source, ty);
+                this.values.insert((value, ty), id);
+            }
+        }
         let mut globals = HashMap::default();
         for event in &events {
             if let Event::Expression {
@@ -146,6 +171,7 @@ impl Places {
                     );
                     let field = this.project(parent, Projection::Field(name));
                     this.values.insert((result, result_ty), field);
+                    this.types.insert(field, result_ty);
                     if descriptor {
                         this.descriptor_fields.insert(field, parent);
                         if name.as_str() == "data" {
@@ -158,12 +184,15 @@ impl Places {
                     result,
                     base_ty,
                     result_ty,
-                    index: Some(index),
+                    index,
                     ..
                 } => {
                     let parent = this.place(base, base_ty);
-                    let element = this.project(parent, Projection::Element(index));
+                    let projection =
+                        index.map_or(Projection::DynamicElement(result), Projection::Element);
+                    let element = this.project(parent, projection);
                     this.values.insert((result, result_ty), element);
+                    this.types.insert(element, result_ty);
                 }
                 _ => {}
             }
@@ -262,6 +291,13 @@ impl Places {
 
     pub fn lookup(&self, other: &Self, place: usize) -> Option<usize> {
         self.ids.get(&other.paths[place]).copied()
+    }
+
+    pub fn projected(&self, parent: usize, projection: Projection) -> Option<usize> {
+        let (root, path) = &self.paths[parent];
+        let mut path = path.clone();
+        path.push(projection);
+        self.ids.get(&(*root, path)).copied()
     }
 
     pub fn descendants(&self, parent: usize) -> Vec<usize> {
