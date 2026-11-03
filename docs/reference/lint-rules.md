@@ -244,7 +244,7 @@ The `defer` must be a single `@FreesArgument` call on a local.
 
 ### double_free
 
-Finds two `@FreesArgument` calls on the same variable with nothing in between.
+Finds two calls that free the same variable with nothing in between (`free(p); free(p);`).
 
 Category `correctness`, `deny` by default.
 
@@ -456,7 +456,7 @@ main :: () {
 }
 ```
 
-Literal bounds only, with `@ReturnsSmaller`/`@ReturnsLarger` procedures (the library's `min`/`max`).
+Literal bounds only, with procedures that select the smaller or larger argument (the library's `min`/`max`).
 
 ### misrefactored_assign_op
 
@@ -828,7 +828,7 @@ The first mention after the declaration, in the same block, decides; a write any
 
 ### use_after_free
 
-Finds a variable read after a `@FreesArgument` call freed it (`free(p); use(p);`).
+Finds a variable read after a call freed it (`free(p); use(p);`, or a wrapper that frees).
 
 Category `correctness`, `deny` by default.
 
@@ -1515,7 +1515,7 @@ main :: () {
 }
 ```
 
-A call of an `@Allocates` procedure (`sprint`, `join`, `copy_string`, ...) whose result is used where it is read and dropped at once: an operand of a comparison, the receiver of `.count` or of an index, or a value argument of a `@PrintLike` call.
+A call of a procedure that allocates its result (`sprint`, `join`, `copy_string`, ...) whose result is used where it is read and dropped at once: an operand of a comparison, the receiver of `.count` or of an index, or a value argument of a `@PrintLike` call.
 
 ### modified_range_bound
 
@@ -1692,6 +1692,16 @@ main :: () {
 ```
 
 A resizable array that outgrows its storage gets a new block and frees the old one, so a pointer taken into the old block dangles. Uses the [lifetime engine](../tools/jailint.md#lifetime-rules); `pointer_lifetime` also covers removals and moves.
+
+By default it reports growth that happens on every path. Strict mode also reports growth on one branch:
+
+```jai
+first := *names[0];
+if verbose  array_add(*names, "grace");
+print("%\n", first.*);   // strict: `first` may outlive the storage it refers to
+```
+
+See [Must and strict](../guides/memory-safety.md#must-and-strict) for the full example and output.
 
 ### push_in_static_if
 
@@ -4939,7 +4949,7 @@ A variable declaration (`name := ...`, `name: T`) in a nested block, loop body o
 
 ### temp_storage_escape
 
-Finds a `@TempAllocates` result (`tprint`, `talloc`) stored in a global or through a pointer, or returned.
+Finds temporary storage (`tprint`, `talloc`, or a procedure returning it) stored in a global or through a pointer, or returned.
 
 Category `pedantic`, `allow` by default.
 
