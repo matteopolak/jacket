@@ -74,3 +74,129 @@ fn lifetime_mixed_return_contracts_remain_possible_without_tainting_heap_copies(
         );
     }
 }
+
+#[test]
+fn lifetime_failed_windows_close_is_not_a_must_release() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/failed-close.jai");
+    let mut target = jaic::sema::Options::host();
+    target.os = jaic::target::TargetOs::Windows;
+    target.cpu = jaic::target::TargetCpu::X64;
+    let (findings, text) = lint_target(
+        &path,
+        &[
+            ("double_free", Level::Warn),
+            ("use_after_free", Level::Warn),
+        ],
+        Config::default(),
+        target,
+    );
+    assert!(findings.is_empty(), "{}", rendered(&findings, &text, &path));
+}
+
+#[test]
+fn lifetime_reassigned_heap_header_does_not_alias_its_contained_storage() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/reassigned-header.jai");
+    for mode in [
+        jacket_config::LifetimeMode::Must,
+        jacket_config::LifetimeMode::Strict,
+    ] {
+        let (findings, text) = lint_with(
+            &path,
+            &[
+                ("double_free", Level::Warn),
+                ("use_after_free", Level::Warn),
+            ],
+            Config {
+                lifetime_mode: Some(mode),
+                ..Config::default()
+            },
+        );
+        assert!(findings.is_empty(), "{}", rendered(&findings, &text, &path));
+    }
+}
+
+#[test]
+fn lifetime_returned_address_aliases_preserve_their_original_generation() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/aligned-alias.jai");
+    for mode in [
+        jacket_config::LifetimeMode::Must,
+        jacket_config::LifetimeMode::Strict,
+    ] {
+        let (findings, text) = lint_with(
+            &path,
+            &[("use_after_free", Level::Warn)],
+            Config {
+                lifetime_mode: Some(mode),
+                ..Config::default()
+            },
+        );
+        assert_eq!(findings.len(), 3, "{}", rendered(&findings, &text, &path));
+        assert!(
+            findings
+                .iter()
+                .all(|f| ["alias.*", "forwarded.*", "old_temporary.*"]
+                    .iter()
+                    .any(|prefix| text[f.start..].starts_with(prefix))),
+            "{}",
+            rendered(&findings, &text, &path)
+        );
+    }
+}
+
+#[test]
+fn lifetime_reconstructed_temporary_descriptors_taint_the_caller() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/reconstructed-descriptor.jai");
+    for (mode, expected) in [
+        (jacket_config::LifetimeMode::Must, 1),
+        (jacket_config::LifetimeMode::Strict, 2),
+    ] {
+        let (findings, text) = lint_with(
+            &path,
+            &[("temp_storage_escape", Level::Warn)],
+            Config {
+                lifetime_mode: Some(mode),
+                ..Config::default()
+            },
+        );
+        assert_eq!(
+            findings.len(),
+            expected,
+            "{}",
+            rendered(&findings, &text, &path)
+        );
+        assert!(
+            findings
+                .iter()
+                .all(|f| f.start > text.find("main ::").unwrap()),
+            "{}",
+            rendered(&findings, &text, &path)
+        );
+    }
+}
+
+#[test]
+fn lifetime_descriptor_aliases_keep_their_allocation_generation() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/reconstructed-descriptor.jai");
+    for mode in [
+        jacket_config::LifetimeMode::Must,
+        jacket_config::LifetimeMode::Strict,
+    ] {
+        let (findings, text) = lint_with(
+            &path,
+            &[("use_after_free", Level::Warn)],
+            Config {
+                lifetime_mode: Some(mode),
+                ..Config::default()
+            },
+        );
+        assert_eq!(findings.len(), 2, "{}", rendered(&findings, &text, &path));
+        assert!(
+            findings
+                .iter()
+                .all(|f| text[f.start..].starts_with("old_view[")
+                    || text[f.start..].starts_with("old_temporary[")),
+            "{}",
+            rendered(&findings, &text, &path)
+        );
+    }
+}
