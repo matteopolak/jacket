@@ -148,7 +148,7 @@ fn lifetime_reconstructed_temporary_descriptors_taint_the_caller() {
     let path = repo().join("tests/lint/pointer_lifetime/strict/reconstructed-descriptor.jai");
     for (mode, expected) in [
         (jacket_config::LifetimeMode::Must, 1),
-        (jacket_config::LifetimeMode::Strict, 2),
+        (jacket_config::LifetimeMode::Strict, 3),
     ] {
         let (findings, text) = lint_with(
             &path,
@@ -195,6 +195,38 @@ fn lifetime_descriptor_aliases_keep_their_allocation_generation() {
                 .iter()
                 .all(|f| text[f.start..].starts_with("old_view[")
                     || text[f.start..].starts_with("old_temporary[")),
+            "{}",
+            rendered(&findings, &text, &path)
+        );
+    }
+}
+
+#[test]
+fn lifetime_nested_aggregate_copies_keep_individual_field_origins() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/nested-temporary-record.jai");
+    for (mode, expected) in [
+        (jacket_config::LifetimeMode::Must, 1),
+        (jacket_config::LifetimeMode::Strict, 2),
+    ] {
+        let (findings, text) = lint_with(
+            &path,
+            &[
+                ("temp_storage_escape", Level::Warn),
+                ("returned_local_address", Level::Warn),
+            ],
+            Config {
+                lifetime_mode: Some(mode),
+                ..Config::default()
+            },
+        );
+        assert_eq!(
+            findings.len(),
+            expected,
+            "{}",
+            rendered(&findings, &text, &path)
+        );
+        assert!(
+            findings[0].start > text.find("main ::").unwrap(),
             "{}",
             rendered(&findings, &text, &path)
         );

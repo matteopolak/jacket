@@ -52,7 +52,18 @@ impl Resolver<'_> {
                     let Some(s) = all.get(callee) else {
                         continue;
                     };
-                    if s.may_return_fields.contains(&(*index, steps.clone())) {
+                    let descriptor_data = matches!(projections, [Projection::Field(name)] if name.as_str() == "data")
+                        && matches!(
+                            self.compiler.ty.types.kind(ty),
+                            super::TypeKind::String
+                                | super::TypeKind::Array {
+                                    kind: super::ArrayKind::View | super::ArrayKind::Resizable,
+                                    ..
+                                }
+                        );
+                    if s.may_return_fields.contains(&(*index, steps.clone()))
+                        || descriptor_data && s.may_returns.contains(index)
+                    {
                         return true;
                     }
                     if let Some(path) = s.return_fields.get(&(*index, steps.clone())) {
@@ -88,6 +99,17 @@ impl Resolver<'_> {
                 .into_iter()
                 .flatten()
                 .any(|v| self.may_temporary(*v, all, &mut HashSet::default(), depth + 1))
+        {
+            return true;
+        }
+        if self
+            .stored_field_prefixes(root, ty, projections)
+            .any(|(_, prefix_ty, sources, tail)| {
+                sources.iter().any(|source| {
+                    *source != value
+                        && self.field_may_temporary(*source, prefix_ty, tail, all, depth + 1)
+                })
+            })
         {
             return true;
         }
