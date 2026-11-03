@@ -28,19 +28,28 @@ A big compile is hundreds of MiB, so `semantic::Cache` keeps two compiles plus a
 - Compiles share parse trees through `ParseReuse`. Trees must never be mutated after parsing.
 - Typing in a file a program never loaded does not recompile it (`OverlayFs` records every path a compile reads).
 - Completion reuses a compile whose text matches up to the cursor expression.
-- Diagnostics are debounced in `jailsp`; a completion never waits behind a compile.
+- Diagnostics are debounced in `jailsp`, and the check stops when input arrives (`jaic::interrupt`).
+- A request never compiles (`Session::defer_compiles`, on in `jailsp`). With no compile for the text it answers from the last one, offsets moved past the edit (`semantic::Shift`), or leaves out what needs one, and queues the text for `warm_pending`, which compiles while input is quiet. Completion marks such answers `is_incomplete`; the client is asked to fetch inlay hints and semantic tokens again once the compile exists. Rename and a diagnostics pull are the exceptions: their answer is the exact result.
 - Lints run after every compile, so a rule that reads other files must cache them.
 - `jailsp` returns large blocks to the OS and trims after each compile; that is the crate's only `unsafe`.
+
+### Requests without a compile
+
+Handlers query the compile through `with_semantic` (exact text or nothing), `with_semantic_at` and `on_older_compile` (the last compile, for hover, definition, signature help and completion), so a new handler gets the rule by using them. `Session::background()` is the guard that lets a compile happen (diagnostics, `warm_pending`, rename). Tests: `tests/no_compile_in_requests.rs`; latency: `tools/bench/typing_latency.py` (`--immediate` types a key right after Enter).
 
 ### Feature list
 
 - **Completion**: scope and members come from the compiler; names whose type fits the expected type rank first; auto-import adds the `#import`/`#load` edit; call snippets and postfix snippets (`.if`, `.not`, `.ref`) when the client supports snippets.
+- **Outline** (document symbols): declarations nested under `#scope_*` sections and `#if`/`#else` blocks, with `#run`, `#insert`, `#placeholder` and `#load` listed in place; fields and members are children of their type. `analysis/outline.rs` collects the non-declaration sections, and `Session::document_symbols` nests them with the rows by the spans they cover.
 - **Hints**: inferred types, argument names, `#run` values, closing-brace names, implicit `it`/`it_index`.
 - **Lenses**: "Run test" and "Debug test" over `@test` procedures; compile-time cost lenses.
 - **Definition, references, rename**: from recorded references. Rename refuses declarations outside project files.
+- **Declaration and implementation**: declaration is the declaration that introduced the name as written (an alias, a named import), where definition follows on to what it stands for. Implementation is every procedure with a body that shares the name in the open files the file reaches (the overloads); procedure types, `#foreign` declarations and non-procedures have none. Both read the syntax layer, so they never wait for a compile.
+- **Type hierarchy**: a struct's supertypes are the types its `using` and `#as using` members are declared with, its subtypes the structs in the open files that embed it (`type_hierarchy.rs`, from `Analysis::bases`). Names are matched, not resolved, and nothing waits for a compile.
+- **Linked editing**: a local variable, parameter or loop name is edited together with its uses. Only names the syntax layer binds to a single local and the check's references agree on; globals, members and types are not linked, nor is anything while the text has no compile.
 - **Unreachable code**: shown as a faded hint.
 - **Expansions**: `jai.showExpansion` shows what an `#insert`, `#run` or macro produced.
-- **Semantic tokens**: the legend is append-only (`SemanticTokenKind`).
+- **Semantic tokens**: the legend is append-only (`SemanticTokenKind`). `full`, `range` (the tokens that start in the range) and `full/delta` (one edit against the last answer sent for the document; the result ids are a counter, `JsonSession::token_results`).
 
 ### Lints and quick fixes
 

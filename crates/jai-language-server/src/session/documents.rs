@@ -186,7 +186,17 @@ impl Session {
         Ok(())
     }
 
+    /// `publications`, unless the transport asked for the check to stop (see
+    /// `jaic::interrupt::request`): then `None`, nothing is kept of the partial check, and the
+    /// requests that came in are free to run before it starts again.
+    pub fn publications_unless_interrupted(&self) -> Option<Vec<(String, i32, Vec<Diagnostic>)>> {
+        jaic::interrupt::arm();
+        let all = self.publications();
+        (!jaic::interrupt::disarm()).then_some(all)
+    }
+
     pub fn publications(&self) -> Vec<(String, i32, Vec<Diagnostic>)> {
+        let _background = self.background();
         self.documents
             .iter()
             .map(|(uri, doc)| {
@@ -298,6 +308,8 @@ impl Session {
 
     /// Syntax and source diagnostics of `uri`, then its type error and lints.
     pub fn diagnostics(&self, uri: &DocumentUri) -> Result<Vec<Diagnostic>, Error> {
+        // A pull is a request for the check itself: it is the one request that compiles.
+        let _background = self.background();
         self.document(uri)?;
         let mut diagnostics = self
             .analysis_for(uri)

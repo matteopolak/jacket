@@ -130,6 +130,7 @@ pub(super) fn locations_wire(locations: &[Location]) -> Value {
 
 fn symbol_kind_wire(kind: SymbolKind) -> u32 {
     match kind {
+        SymbolKind::File => 1,
         SymbolKind::Namespace => 2,
         SymbolKind::TypeAlias => 5,
         SymbolKind::Property => 7,
@@ -139,6 +140,8 @@ fn symbol_kind_wire(kind: SymbolKind) -> u32 {
         SymbolKind::Constant => 14,
         SymbolKind::EnumMember => 22,
         SymbolKind::Struct => 23,
+        SymbolKind::Boolean => 17,
+        SymbolKind::Event => 24,
     }
 }
 
@@ -293,6 +296,9 @@ pub(super) fn capabilities(pull_diagnostics: bool) -> Value {
         },
         "definitionProvider": true,
         "typeDefinitionProvider": true,
+        "declarationProvider": true,
+        "linkedEditingRangeProvider": true,
+        "implementationProvider": true,
         "referencesProvider": true,
         "renameProvider": { "prepareProvider": true },
         "documentHighlightProvider": true,
@@ -316,6 +322,7 @@ pub(super) fn capabilities(pull_diagnostics: bool) -> Value {
         },
         "codeLensProvider": { "resolveProvider": false },
         "callHierarchyProvider": true,
+        "typeHierarchyProvider": true,
         "selectionRangeProvider": true,
         "executeCommandProvider": { "commands": commands },
         "semanticTokensProvider": {
@@ -323,7 +330,8 @@ pub(super) fn capabilities(pull_diagnostics: bool) -> Value {
                 "tokenTypes": token_types,
                 "tokenModifiers": TOKEN_MODIFIERS,
             },
-            "full": true,
+            "range": true,
+            "full": { "delta": true },
         },
         "experimental": {
             "jai": {
@@ -407,4 +415,23 @@ pub(super) fn semantic_tokens_wire(tokens: &[SemanticToken]) -> Vec<u32> {
         previous = token.position;
     }
     data
+}
+
+/// The one edit turning the integer array `old` into `new`: where it starts, how many integers
+/// it removes and the integers it puts there (what lies between the common start and end).
+pub(super) fn token_edit<'a>(old: &[u32], new: &'a [u32]) -> (usize, usize, &'a [u32]) {
+    let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let room = old.len().min(new.len()) - prefix;
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(room)
+        .take_while(|(a, b)| a == b)
+        .count();
+    (
+        prefix,
+        old.len() - prefix - suffix,
+        &new[prefix..new.len() - suffix],
+    )
 }
