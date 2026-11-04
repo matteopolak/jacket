@@ -27,6 +27,9 @@ impl Sources<'_> {
         let mut seen = BTreeSet::new();
         let mut pending = vec![self.key(root)];
         while let Some(entry) = pending.pop() {
+            if self.stopped() {
+                break;
+            }
             let entry = self.key(&entry);
             if seen.len() >= MAX_LOADED || seen.contains(&entry) {
                 continue;
@@ -61,6 +64,9 @@ impl Sources<'_> {
     ) -> Vec<Arc<Module>> {
         let mut modules = Vec::new();
         for (entry, is_dir) in self.list_dir(dir) {
+            if self.stopped() {
+                break;
+            }
             if entry.starts_with('.') {
                 continue;
             }
@@ -75,13 +81,20 @@ impl Sources<'_> {
             } else {
                 continue;
             };
-            modules.push(Arc::new(self.read_module(
-                index,
-                dir,
-                prefix,
-                format!("{prefix}{name}"),
-                file,
-            )));
+            let key = (file.clone(), prefix.to_string());
+            if let Some(module) = index.warming.get(&key) {
+                // Session caches rely on watched-file invalidation. Their old reads must
+                // not be stamped as fresh inputs of a cache shared with other sessions.
+                self.note_own();
+                modules.push(module.clone());
+                continue;
+            }
+            let module =
+                Arc::new(self.read_module(index, dir, prefix, format!("{prefix}{name}"), file));
+            if !self.stopped() {
+                index.warming.insert(key, module.clone());
+            }
+            modules.push(module);
         }
         modules
     }
@@ -154,6 +167,9 @@ impl Sources<'_> {
     ) -> Vec<(Decl, bool)> {
         let mut decls = Vec::new();
         for part in self.closure(index, entry) {
+            if self.stopped() {
+                break;
+            }
             let scan = self.scan(index, &part);
             for decl in scan
                 .decls
@@ -284,14 +300,24 @@ impl Sources<'_> {
         {
             return found.modules.clone();
         }
-        // Scans kept from earlier would not be recorded as read: read them again.
-        index.files.retain(|path, _| !path.starts_with(dir));
-        let outer = self.recording.replace(Some(Recorded::default()));
+        // A resumed scan reuses this session's completed reads. Only a fresh read can be
+        // shared with other sessions using the recorded filesystem stamps.
+        let resumed = index.resume_warm;
+        if !resumed {
+            index.files.retain(|path, _| !path.starts_with(dir));
+        }
+        let outer = self.recording.replace(Some(Recorded {
+            own: resumed,
+            ..Recorded::default()
+        }));
         let modules = self.read_stdlib(index, dir);
         let recorded = self.recording.replace(outer).unwrap_or_default();
-        // The stdlib's files are only read through its modules: drop their scans.
-        index.files.retain(|path, _| !path.starts_with(dir));
-        if let Some(shared) = SharedStdlib::new(modules.clone(), recorded)
+        // Keep completed file scans if input interrupted a module partway through.
+        if !self.stopped() {
+            index.files.retain(|path, _| !path.starts_with(dir));
+        }
+        if !self.stopped()
+            && let Some(shared) = SharedStdlib::new(modules.clone(), recorded)
             && let Ok(mut kept) = KEPT_STDLIBS.lock()
         {
             kept.retain(|(root, old)| root != dir || old.is_current(self));
@@ -406,11 +432,13 @@ impl SharedStdlib {
             .open
             .keys()
             .all(|open| !open.ancestors().any(|path| self.paths.contains(path)))
-            && self
-                .stamps
-                .iter()
-                .all(|(path, stamp)| sources.env.fs.stamp(path) == Some(*stamp))
+            && self.stamps.iter().all(|(path, stamp)| {
+                !sources.stopped() && sources.env.fs.stamp(path) == Some(*stamp)
+            })
             && self.options.iter().all(|(root, (import_paths, preload))| {
+                if sources.stopped() {
+                    return false;
+                }
                 let options = (sources.env.options)(root);
                 options.import_paths == *import_paths && options.preload == *preload
             })

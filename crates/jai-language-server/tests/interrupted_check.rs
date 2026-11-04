@@ -135,3 +135,162 @@ fn requests_are_never_interrupted() {
     assert!(session.compile_counts().1 >= 1);
     reset();
 }
+
+#[test]
+fn interrupted_warm_up_retries_without_caching_partial_modules() {
+    let _guard = lock();
+    reset();
+    let dir = test_support::lsp::project(
+        "interrupt-warm",
+        &[
+            ("main.jai", "main :: () { unique_warm }"),
+            ("modules/Warm/module.jai", "unique_warm :: 42;"),
+        ],
+    );
+    let uri = test_support::lsp::uri_of(&dir.join("main.jai"));
+    let mut session = jai_language_server::Session::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::modules_environment(None),
+    );
+    session
+        .open(uri.clone(), 1, "main :: () { unique_warm }".into())
+        .unwrap();
+    jaic::interrupt::stop_after(3);
+    assert!(!session.warm_auto_import_unless_interrupted());
+    reset();
+    assert!(session.warm_auto_import_unless_interrupted());
+    let result = session
+        .completion(
+            &uri,
+            jai_language_server::Position {
+                line: 0,
+                character: 24,
+            },
+        )
+        .unwrap();
+    assert!(
+        result
+            .items
+            .iter()
+            .any(|item| item.label == "unique_warm" && !item.additional_edits.is_empty())
+    );
+}
+
+#[test]
+fn interrupted_lints_are_not_cached_and_retry_matches_fresh() {
+    let _guard = lock();
+    reset();
+    let uri = file_uri("/interrupt/lints.jai");
+    let text = "main :: () { unused := 42; }";
+    let mut session = lean_session();
+    session.open(uri.clone(), 1, text.into()).unwrap();
+    // Populate only the semantic compile, leaving the lint pass cold.
+    session
+        .hover(
+            &uri,
+            jai_language_server::Position {
+                line: 0,
+                character: 14,
+            },
+        )
+        .unwrap();
+    let compiles = session.compile_counts().0;
+    jaic::interrupt::stop_after(2);
+    assert!(session.publications_unless_interrupted().is_none());
+    assert_eq!(
+        session.compile_counts().0,
+        compiles,
+        "the stop was in lint, not compile"
+    );
+    reset();
+    let actual = session.publications();
+    let mut fresh = lean_session();
+    fresh.open(uri, 1, text.into()).unwrap();
+    assert_eq!(shown(&actual), shown(&fresh.publications()));
+    assert!(actual.iter().any(|(_, _, ds)| {
+        ds.iter()
+            .any(|d| d.code == jai_language_server::DiagnosticCode::Lint("unused_variable"))
+    }));
+}
+
+#[test]
+fn interrupted_warm_up_keeps_completed_scans_but_retries_the_interrupted_file() {
+    use jaic::sema::{FileSystem, NativeFs};
+    use std::cell::{Cell, RefCell};
+    use std::path::{Path, PathBuf};
+    use std::rc::Rc;
+    struct StopOnB {
+        stop: Cell<bool>,
+        reads: RefCell<Vec<PathBuf>>,
+    }
+    impl FileSystem for StopOnB {
+        fn read(&self, path: &Path) -> Option<Vec<u8>> {
+            self.reads.borrow_mut().push(path.to_path_buf());
+            if path.ends_with("B/module.jai") && self.stop.replace(false) {
+                jaic::interrupt::request(true);
+            }
+            NativeFs.read(path)
+        }
+        fn is_file(&self, path: &Path) -> bool {
+            NativeFs.is_file(path)
+        }
+        fn is_dir(&self, path: &Path) -> bool {
+            NativeFs.is_dir(path)
+        }
+        fn canonical(&self, path: &Path) -> PathBuf {
+            NativeFs.canonical(path)
+        }
+        fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
+            NativeFs.list_dir(path)
+        }
+        fn stamp(&self, path: &Path) -> Option<u64> {
+            NativeFs.stamp(path)
+        }
+    }
+    let _guard = lock();
+    reset();
+    let dir = test_support::lsp::project(
+        "warm-progress",
+        &[
+            ("main.jai", "main :: () {}"),
+            ("stdlib/A/module.jai", "alpha_symbol :: 1;"),
+            ("stdlib/B/module.jai", "bravo_symbol :: 2;"),
+        ],
+    );
+    let fs = Rc::new(StopOnB {
+        stop: Cell::new(true),
+        reads: RefCell::default(),
+    });
+    let mut environment = test_support::lsp::environment_at(dir.join("stdlib"), None);
+    environment.fs = fs.clone();
+    let mut session = jai_language_server::Session::with_environment(
+        jai_language_server::Limits::default(),
+        environment,
+    );
+    session
+        .open(
+            test_support::lsp::uri_of(&dir.join("main.jai")),
+            1,
+            "main :: () {}".into(),
+        )
+        .unwrap();
+    assert!(!session.warm_auto_import_unless_interrupted());
+    assert!(
+        fs.reads
+            .borrow()
+            .iter()
+            .any(|p| p.ends_with("A/module.jai"))
+    );
+    reset();
+    fs.reads.borrow_mut().clear();
+    assert!(session.warm_auto_import_unless_interrupted());
+    let reads = fs.reads.borrow();
+    assert!(
+        !reads.iter().any(|p| p.ends_with("A/module.jai")),
+        "completed work was discarded: {reads:?}"
+    );
+    assert!(
+        reads.iter().any(|p| p.ends_with("B/module.jai")),
+        "the interrupted file must be retried"
+    );
+}
