@@ -22,6 +22,7 @@ mod diagnostics;
 mod quiescent;
 mod retained;
 mod retained_witness;
+mod stores;
 mod temporary;
 use diagnostics::{Proof, emit};
 
@@ -187,7 +188,7 @@ impl<'a> Builder<'a> {
                     scope,
                     ..
                 } => {
-                    locals.insert(*place, *scope);
+                    locals.insert(*place, addresses::storage_scope(body, *scope));
                 }
                 Event::Parameter {
                     place, ..
@@ -306,65 +307,6 @@ impl<'a> Builder<'a> {
             && (places.unresolved(p) || !self.stack.contains(&places.paths[p].0.0))
     }
 
-    fn store_escapes(
-        &self,
-        event: &Event,
-        places: &mut Places,
-        cells: &mut Cells,
-        resolver: &mut Resolver<'_>,
-    ) -> Vec<Op> {
-        let Event::Store {
-            place,
-            value,
-            ty,
-            span,
-            ..
-        } = event
-        else {
-            return Vec::new();
-        };
-        let cx = self.cx;
-        let mut ops = Vec::new();
-        let p = places.place(*place, *ty);
-        if self.long_lived(places, p) {
-            let pointer = places.unresolved(p);
-            let parameter_target = self.defers_temporary(event, resolver);
-            let temporary_target = pointer
-                && (resolver
-                    .value(*place, &self.summaries.procs)
-                    .is_some_and(|p| p.root == Root::Temporary)
-                    || resolver
-                        .value(places.paths[p].0.0, &self.summaries.procs)
-                        .is_some_and(|p| p.root == Root::Temporary));
-            let mut escaping = vec![(
-                value_cell(cx, places, cells, *value, *ty),
-                cells.id(Cell::Place(p)),
-            )];
-            // Pointer outputs are replayed at their callers. Concrete value sinks
-            // need separate observations for each stored aggregate field.
-            if !pointer && cx.compiler.ir_ty(*ty).is_none() {
-                let source = places.place(*value, *ty);
-                escaping.extend(
-                    places
-                        .copied_fields(p, source)
-                        .into_iter()
-                        .map(|(dst, src)| (cells.id(Cell::Place(src)), cells.id(Cell::Place(dst)))),
-                );
-            }
-            for (cell, target) in escaping {
-                ops.push(Op::Escape {
-                    cell,
-                    span: self.store_spans.get(span).copied().unwrap_or(*span),
-                    pointer,
-                    target,
-                    store: true,
-                    parameter_target,
-                    temporary_target,
-                });
-            }
-        }
-        ops
-    }
 
     pub fn operations(
         &self,
@@ -605,10 +547,13 @@ fn analyze(cx: &Cx) -> Reports {
     let Some(facts) = cx.compiler.ed.facts() else {
         return reports;
     };
-    let summaries = cx
-        .run
-        .lifetimes
-        .get_or_init(|| Summaries::build_for(cx.compiler, &cx.run.lifetime_files));
+    let summaries = cx.run.lifetimes.get_or_init(|| {
+        Summaries::build_for(
+            cx.compiler,
+            &cx.run.lifetime_files,
+            cx.run.lifetime_entry_module,
+        )
+    });
     let mut bodies: Vec<_> = facts.lifetime_bodies_in(cx.file).collect();
     bodies.sort_by_key(|b| b.procedure.0);
     let mut checked = HashSet::default();
@@ -872,21 +817,6 @@ fn candidate(block: &Block) -> Option<(usize, Origin, Span, Option<usize>)> {
     }
 }
 
-fn seed_state(op: &CfgOp) -> u8 {
-    if matches!(
-        op,
-        CfgOp::Resource(Op::Seed {
-            possible: true,
-            ..
-        })
-    ) {
-        LIVE | UNKNOWN
-    } else {
-        LIVE
-    }
-}
-
-
 fn solve(
     cx: &Cx,
     body: &LifetimeBody,
@@ -980,7 +910,7 @@ fn solve(
                 }
                 if let Some(target) = index(*target) {
                     state[target] = if i == seed {
-                        seed_state(&model.blocks[seed].op)
+                        addresses::seed_state(&model.blocks[seed].op)
                     } else {
                         UNKNOWN
                     };
@@ -991,7 +921,11 @@ fn solve(
             }
             CfgOp::PointerLoad(target, source, _, _) => {
                 if let Some(target) = index(*target) {
-                    let value = index(*source).map_or(UNKNOWN, |s| state[s]);
+                    let value = addresses::loaded_state(
+                        model,
+                        *source,
+                        index(*source).map_or(UNKNOWN, |s| state[s]),
+                    );
                     state[target] = if i == seed && value == UNKNOWN {
                         LIVE
                     } else {
@@ -1005,6 +939,7 @@ fn solve(
                     }
                 }
             }
+            CfgOp::Define(target) => addresses::define(&mut state, index(*target)),
             CfgOp::Copy(pairs) => {
                 let copied: Vec<_> = pairs
                     .iter()
@@ -1076,7 +1011,7 @@ fn solve(
         }
         for &next in &model.blocks[i].next {
             let mut outgoing = state.clone();
-            if let CfgOp::Decision(_, yes, _, Some(token)) = model.blocks[i].op
+            if let CfgOp::Decision(_, yes, _, Some(token), _) = model.blocks[i].op
                 && next == yes
                 && let Some(&at) = tokens.get(&token)
             {

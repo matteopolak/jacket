@@ -91,6 +91,8 @@ pub(super) fn build(
             blocks[previous].next.clone_from(&block.successors);
         }
     }
+    let mut blocks = super::paths::feasible_paths(blocks, body);
+    super::capacity::refine(cx, body, &mut blocks);
     blocks
 }
 
@@ -147,6 +149,32 @@ impl Builder<'_> {
                         span: self.resources.member_read_span(*span),
                     }),
                 );
+            }
+        }
+        if let Event::Call {
+            results,
+            expands: false,
+            ..
+        }
+        | Event::IndirectCall {
+            results, ..
+        } = event
+        {
+            // A new call overwrites its result slots even when no return-origin
+            // contract is known. A returned argument is copied after the call.
+            for &(index, value, ty) in results {
+                if self
+                    .resolver
+                    .passthrough(event, index, &self.summaries.procs)
+                    .is_some()
+                {
+                    continue;
+                }
+                if self.cx.compiler.ir_ty(ty).is_none() {
+                    ops.push(Op::Replace(self.places.place(value, ty)));
+                } else {
+                    ops.push(Op::Define(self.cells.id(Cell::Value(value))));
+                }
             }
         }
         ops.extend(
@@ -208,7 +236,11 @@ impl Builder<'_> {
                 ty,
                 ..
             } => {
-                ops.push(Op::Replace(places.place(place, ty)));
+                let p = places.place(place, ty);
+                ops.push(Op::Replace(p));
+                if resizable(cx, places, p) {
+                    ops.push(Op::EmptyArray(p));
+                }
             }
             Event::Branch {
                 condition,
@@ -220,6 +252,7 @@ impl Builder<'_> {
                 then_block,
                 else_block,
                 tasks.completion(condition, elements, at),
+                condition,
             )),
             Event::Iteration {
                 region,
@@ -610,6 +643,13 @@ impl Builder<'_> {
         let allocator_resize = matches!(event, Event::IndirectCall { allocator: true, args, .. } if args.first().and_then(|a| a.constant) == Some(1));
         let mut ops = Vec::new();
         for &(index, value, ty) in results {
+            // A memory-class POD result owns its copied bytes, including when
+            // the callee copied an array element into the return slot.
+            if cx.compiler.ty.types.as_struct(ty).is_some()
+                && resolver.storage_fields(ty, 0).is_empty()
+            {
+                continue;
+            }
             let target = resources::value_cell(cx, places, cells, value, ty);
 
             if let Some(arg) = resolver.passthrough(event, index, &summaries.procs) {

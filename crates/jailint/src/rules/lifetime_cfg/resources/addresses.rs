@@ -62,6 +62,44 @@ pub(super) fn exposed(
             }
         }
     }
+    let scoped_stores: Vec<_> = body
+        .blocks
+        .iter()
+        .flat_map(|b| &b.events)
+        .filter_map(|event| {
+            let Event::Store {
+                place,
+                value,
+                span,
+                ..
+            } = *event
+            else {
+                return None;
+            };
+            body.globals
+                .iter()
+                .any(|(v, global)| {
+                    *v == place && summaries.targets.scoped_pointers.contains(global)
+                })
+                .then_some((value, span))
+        })
+        .collect();
+    for event in body.blocks.iter().flat_map(|b| &b.events) {
+        if let Event::Address {
+            place,
+            span,
+            ..
+        } = *event
+            && scoped_stores.iter().any(|(value, store)| {
+                place == *value
+                    && store.file == span.file
+                    && store.start <= span.start
+                    && span.end <= store.end
+            })
+        {
+            safe_addresses.insert((place, span));
+        }
+    }
     let mut read_only_addresses = HashSet::default();
     let mut uncertain_addresses = HashSet::default();
     let mut resolver = Resolver::for_prepared(cx.compiler, body, prepared, summaries);
@@ -117,4 +155,57 @@ pub(super) fn exposed(
             _ => None,
         })
         .collect()
+}
+
+/// Only the expansion root shares its caller lifetime; explicit nested blocks do not.
+pub(super) fn storage_scope(
+    body: &jaic::ide::lifetimes::LifetimeBody,
+    mut scope: jaic::sema::ScopeId,
+) -> jaic::sema::ScopeId {
+    for _ in 0..64 {
+        let Some((_, caller)) = body.macro_owners.iter().find(|(root, _)| *root == scope) else {
+            break;
+        };
+        scope = *caller;
+    }
+    scope
+}
+
+// A dynamic element load can select a different allocation. Preserve a dead
+// possibility for strict mode without promoting an unknown element to a must alias.
+pub(super) fn loaded_state(model: &super::Model, source: usize, value: u8) -> u8 {
+    if value & super::DEAD != 0
+        && let super::Cell::Place(place) = model.cells.values[source]
+        && model.places.paths[place].1.iter().any(|p| {
+            matches!(
+                p,
+                crate::rules::lifetime_places::Projection::DynamicElement(_)
+            )
+        })
+    {
+        value | super::UNKNOWN
+    } else {
+        value
+    }
+}
+
+pub(super) fn seed_state(op: &super::CfgOp) -> u8 {
+    if matches!(
+        op,
+        super::CfgOp::Resource(super::Op::Seed {
+            possible: true,
+            ..
+        })
+    ) {
+        super::LIVE | super::UNKNOWN
+    } else {
+        super::LIVE
+    }
+}
+
+
+pub(super) fn define(state: &mut [u8], cell: Option<usize>) {
+    if let Some(cell) = cell {
+        state[cell] = super::UNKNOWN;
+    }
 }

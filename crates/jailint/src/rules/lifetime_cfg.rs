@@ -16,7 +16,10 @@ use jaic::types::{ArrayKind, TypeId, TypeKind};
 use std::collections::{BTreeMap, VecDeque};
 
 mod build;
+mod capacity;
+mod controls;
 mod diagnostics;
+mod paths;
 pub(super) mod resources;
 
 fn dead(cx: &Cx, state: u8) -> bool {
@@ -41,7 +44,8 @@ pub(super) use iteration::check as check_iteration;
 #[derive(Clone)]
 enum Op {
     Nop,
-    Decision(Span, usize, usize, Option<tasks::Token>),
+    Control(usize),
+    Decision(Span, usize, usize, Option<tasks::Token>, Val),
     Indirect(super::lifetime_targets::Set, Span),
     Use(usize, Span),
     ObserveValue(usize, Span),
@@ -63,8 +67,11 @@ enum Op {
     IndexWrite(usize),
     PointerLoad(usize, usize, usize, Span),
     Copy(Vec<(usize, usize)>),
+    Define(usize),
     Replace(usize),
     Grow(usize, Span),
+    EmptyArray(usize),
+    Capacity(usize, capacity::Change, Span),
     MayGrow(usize, Span),
     MayReach(usize, Span),
     MayMutate(usize, Mutation, Span),
@@ -74,6 +81,7 @@ enum Op {
     Task(tasks::Op),
 }
 
+#[derive(Clone)]
 struct Block {
     op: Op,
     next: Vec<usize>,
@@ -205,10 +213,13 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
         }
     }
     let mut bytes = 0;
-    let summaries = cx
-        .run
-        .lifetimes
-        .get_or_init(|| Summaries::build_for(cx.compiler, &cx.run.lifetime_files));
+    let summaries = cx.run.lifetimes.get_or_init(|| {
+        Summaries::build_for(
+            cx.compiler,
+            &cx.run.lifetime_files,
+            cx.run.lifetime_entry_module,
+        )
+    });
     // Hash iteration order must not affect the order of diagnostics.
     let mut selected: Vec<_> = facts.lifetime_bodies_in(cx.file).collect();
     selected.sort_by_key(|b| b.procedure.0);
@@ -510,6 +521,11 @@ fn solve(
                     } else {
                         source
                     };
+                }
+            }
+            Op::Define(target) => {
+                if let Some(&cell) = relevant.get(target) {
+                    state[cell] = UNKNOWN;
                 }
             }
             Op::Copy(pairs) => {

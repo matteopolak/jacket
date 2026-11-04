@@ -19,10 +19,13 @@ mod allocators;
 mod captures;
 mod contracts;
 mod elements;
+mod execution;
 mod flow;
+mod global_destinations;
 mod indirect;
 mod infer;
 mod interfaces;
+mod local_destinations;
 mod nullable;
 mod observable;
 mod ordering;
@@ -64,6 +67,7 @@ pub(super) fn descriptor_storage(steps: &[Step]) -> bool {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Root {
+    ScopedGlobal(jaic::ir::GlobalId, TypeId),
     Parameter(usize),
     Local(usize),
     Heap,
@@ -146,6 +150,9 @@ impl Summary {
 
 #[derive(Default)]
 pub(super) struct Summaries {
+    pub compile_time_only: HashSet<ProcId>,
+    pub frozen_returns: HashSet<ProcId>,
+    pub call_sites: HashSet<Span>,
     pub allocators: allocators::Allocators,
     pub targets: super::lifetime_targets::Universe,
     pub procs: HashMap<ProcId, Summary>,
@@ -273,6 +280,27 @@ impl Resolver<'_> {
                 .values
                 .get(&root.0)
                 .is_some_and(|defs| defs.iter().any(|d| matches!(d, Def::Parameter(_))));
+        if !parameter
+            && self.compiler.ir_ty(root.1).is_none()
+            && self.values.get(&root.0).is_some_and(|defs| defs.iter().any(|d| matches!(d, Def::Load(_, ty) if self.compiler.ty.types.pointee(*ty) == Some(TypeId::VOID))))
+            && let Some(path) = self.trace(root.0, summaries, &mut visiting.clone(), depth + 1)
+            && let Root::Parameter(formal) = path.root
+            && self
+                .params
+                .values()
+                .any(|(n, ty)| *n == formal && self.compiler.ty.types.is_pointer(*ty))
+        {
+            let steps = projections
+                .iter()
+                .map(|p| match p {
+                    Projection::Field(n) => Some(Step::Field(*n)),
+                    Projection::Element(n) => Some(Step::Element(*n)),
+                    Projection::Deref => Some(Step::Deref),
+                    Projection::DynamicElement(_) => None,
+                })
+                .collect::<Option<Vec<_>>>()?;
+            return path.append(&steps);
+        }
         if !parameter
             && self.compiler.ir_ty(root.1).is_none()
             && !projections.is_empty()
@@ -419,7 +447,8 @@ impl Resolver<'_> {
         let Root::Parameter(formal) = path.root else {
             return matches!(
                 path.root,
-                Root::Heap
+                Root::ScopedGlobal(..)
+                    | Root::Heap
                     | Root::CallerAllocator
                     | Root::AllocatorParameter(_)
                     | Root::Temporary
@@ -696,6 +725,8 @@ fn chain(site: Span, rest: &[Span]) -> Vec<Span> {
 impl Effect {
     fn exported(&self) -> bool {
         matches!(self.target.root, Root::Parameter(_))
+            || (self.kind == Kind::StoreTemporary
+                && matches!(self.target.root, Root::ScopedGlobal(..)))
             || (self.kind == Kind::ResetTemporary && self.target.root == Root::Temporary)
             || (self.kind == Kind::Advance && matches!(self.target.root, Root::Until(_)))
     }
@@ -704,10 +735,14 @@ impl Effect {
 impl Summaries {
     #[cfg(test)]
     pub fn build(compiler: &Compiler) -> Self {
-        Self::build_for(compiler, &HashSet::default())
+        Self::build_for(compiler, &HashSet::default(), None)
     }
 
-    pub fn build_for(compiler: &Compiler, files: &HashSet<jaic::source::FileId>) -> Self {
+    pub fn build_for(
+        compiler: &Compiler,
+        files: &HashSet<jaic::source::FileId>,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Self {
         let started = jaic::platform::Stopwatch::start();
         let Some(facts) = compiler.ed.facts() else {
             return Self::default();
@@ -725,8 +760,24 @@ impl Summaries {
         let allocators = allocators::Allocators::build(compiler, &valid);
         let needed = selected::retain(compiler, &mut valid, files);
         let mut all = contracts::seed(compiler, &valid, needed.as_ref());
+        all.call_sites = valid
+            .values()
+            .flat_map(|body| &body.blocks)
+            .flat_map(|block| &block.events)
+            .filter_map(|event| match event {
+                Event::Call {
+                    span, ..
+                }
+                | Event::IndirectCall {
+                    span, ..
+                } => Some(*span),
+                _ => None,
+            })
+            .collect();
         all.allocators = allocators;
-        all.targets = super::lifetime_targets::Universe::build(compiler, &valid);
+        all.targets = super::lifetime_targets::Universe::build(compiler, &valid, entry_module);
+        (all.compile_time_only, all.frozen_returns) =
+            execution::compile_time_only(compiler, &all.targets, entry_module);
         // Tarjan's pop order is bottom-up for caller -> callee edges.
         let mut ids: Vec<_> = valid.keys().copied().collect();
         ids.sort_by_key(|id| id.0);

@@ -1,6 +1,6 @@
 //! Shortest path from a particular start to release, excluding completion edges.
 use super::super::tasks::{Op as Task, Token};
-use super::{CfgOp, HashMap, Model, Span, VecDeque};
+use super::{CfgOp, HashMap, HashSet, Model, Span, VecDeque};
 
 type Witness = (Vec<(Span, bool)>, String, usize);
 
@@ -23,7 +23,7 @@ pub(super) fn path(model: &Model, start: usize, end: usize, token: Token) -> Opt
             continue;
         }
         for &next in &model.blocks[block].next {
-            if matches!(model.blocks[block].op, CfgOp::Decision(_, yes, _, Some(t)) if t == token && next == yes)
+            if matches!(model.blocks[block].op, CfgOp::Decision(_, yes, _, Some(t), _) if t == token && next == yes)
             {
                 continue;
             }
@@ -49,14 +49,16 @@ pub(super) fn path(model: &Model, start: usize, end: usize, token: Token) -> Opt
         current = p;
     }
     path.reverse();
+    let mut seen_decisions = HashSet::default();
     let decisions = path
         .windows(2)
         .filter_map(|pair| match model.blocks[pair[0]].op {
-            CfgOp::Decision(span, yes, no, _) if pair[1] == yes || pair[1] == no => {
+            CfgOp::Decision(span, yes, no, _, _) if pair[1] == yes || pair[1] == no => {
                 Some((span, pair[1] == yes))
             }
             _ => None,
         })
+        .filter(|decision| seen_decisions.insert(*decision))
         .collect();
     Some((
         decisions,

@@ -129,6 +129,13 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
                             .into(),
                     ),
                 );
+                if matches!(kind, Origin::Temporary) {
+                    f.message = format!("`{name}` is used after its temporary storage was reset");
+                    f.help = Some(
+                        "use it before the reset, or copy it into owned storage before resetting"
+                            .into(),
+                    );
+                }
                 if matches!(kind, Origin::Until(_)) {
                     f.message =
                         format!("`{name}` is used after its foreign valid-until contract expired");
@@ -377,13 +384,28 @@ impl Proof<'_> {
             return;
         }
 
+        // Temporary allocations remain live until reset. A root run's readable
+        // stack result is frozen immediately, before another activation reuses it.
+        if cx.run.lifetimes.get().is_some_and(|s| {
+            matches!(kind, Origin::Temporary)
+                && state[cell] & DEAD == 0
+                && s.compile_time_only.contains(&body.procedure)
+                || returning
+                    && matches!(kind, Origin::Stack(_) | Origin::Statement(_))
+                    && s.frozen_returns.contains(&body.procedure)
+        }) {
+            return;
+        }
         if matches!(kind, Origin::Stack(_) | Origin::Statement(_)) {
+            if !returning && entrypoint_storage(cx, body, kind) {
+                return;
+            }
             if let CfgOp::Resource(Op::Escape {
                 target,
                 store,
                 ..
             }) = block.op
-                && !escape_survives(cx, model, i, target, store, kind, false)
+                && !self.escape_survives(i, target, store, kind, Retention::AllPaths)
             {
                 return;
             }
@@ -406,7 +428,7 @@ impl Proof<'_> {
                 .push((origin, "stack storage borrowed here".into()));
             push(&mut out.returned_local_address, f);
         } else if matches!(kind, Origin::Temporary)
-            && temporary_store_retained(cx, model, i, &block.op)
+            && self.temporary_store_retained(i, &block.op)
             && !matches!(
                 block.op,
                 CfgOp::Resource(Op::Escape {
@@ -612,119 +634,165 @@ fn statement_call(body: &LifetimeBody, site: Span) -> bool {
 }
 
 
-fn temporary_store_retained(cx: &Cx, model: &Model, at: usize, op: &CfgOp) -> bool {
-    let CfgOp::Resource(Op::Escape {
-        target,
-        pointer: false,
-        store: true,
-        ..
-    }) = op
-    else {
-        return true;
-    };
-    // Clearing a concrete sink on every path before reset/return avoids retention.
-    // Unknown writes do not prove a clear, and one retained path keeps the finding.
-    escape_survives(cx, model, at, *target, true, Origin::Temporary, true)
+enum Retention {
+    AllPaths,
+    AnyPath,
+    UntilProcessExit,
 }
 
+impl Proof<'_> {
+    fn temporary_store_retained(&self, at: usize, op: &CfgOp) -> bool {
+        let CfgOp::Resource(Op::Escape {
+            target,
+            store,
+            ..
+        }) = op
+        else {
+            return true;
+        };
+        // A concrete sink must be cleared before reset or before returning to a caller.
+        // The process entry has no caller after its final exit, but resets still matter.
+        self.escape_survives(
+            at,
+            *target,
+            *store,
+            Origin::Temporary,
+            if entrypoint_activation(self.cx, self.body) {
+                Retention::UntilProcessExit
+            } else {
+                Retention::AnyPath
+            },
+        )
+    }
 
-fn escape_survives(
-    cx: &Cx,
-    model: &Model,
-    at: usize,
-    target: usize,
-    store: bool,
-    kind: Origin,
-    any_path: bool,
-) -> bool {
-    let target_place = match model.cells.values[target] {
-        super::Cell::Place(place) => Some(place),
-        super::Cell::Value(_) => None,
-    };
-    let mut start = at;
-    if store {
-        // The escape observation precedes this store's conservative memory barrier.
-        // Begin checking retention after the actual destination copy, not its preparation.
-        loop {
-            let [next] = model.blocks[start].next.as_slice() else {
-                return false;
-            };
-            start = *next;
-            if matches!(&model.blocks[start].op,CfgOp::Copy(pairs) if pairs.iter().any(|(t,_)| *t == target))
-            {
-                break;
+    fn escape_survives(
+        &self,
+        at: usize,
+        target: usize,
+        store: bool,
+        kind: Origin,
+        retention: Retention,
+    ) -> bool {
+        let cx = self.cx;
+        let model = self.model;
+        let any_path = !matches!(retention, Retention::AllPaths);
+        let process_exit = matches!(retention, Retention::UntilProcessExit);
+        let target_place = match model.cells.values[target] {
+            super::Cell::Place(place) => Some(place),
+            super::Cell::Value(_) => None,
+        };
+        let mut start = at;
+        if store {
+            // The escape observation precedes this store's conservative memory barrier.
+            // Begin checking retention after the actual destination copy, not its preparation.
+            loop {
+                let [next] = model.blocks[start].next.as_slice() else {
+                    return false;
+                };
+                start = *next;
+                if matches!(&model.blocks[start].op,CfgOp::Copy(pairs) if pairs.iter().any(|(t,_)| *t == target))
+                {
+                    break;
+                }
             }
         }
-    }
-    let mut seen = HashSet::default();
-    let mut queue: VecDeque<_> = model.blocks[start]
-        .next
-        .iter()
-        .map(|&i| (i, true))
-        .collect();
-    let mut escaped = false;
-    while let Some((i, mut kept)) = queue.pop_front() {
-        if !seen.insert((i, kept)) {
-            continue;
-        }
-        match model.blocks[i].op {
-            CfgOp::Resource(Op::Escape {
-                target: other, ..
-            }) if other == target => kept = false,
-            CfgOp::Replace(place)
-                if target_place.is_some_and(|p| model.places.contains(place, p)) =>
-            {
-                kept = false;
+        let mut seen = HashSet::default();
+        let mut queue: VecDeque<_> = model.blocks[start]
+            .next
+            .iter()
+            .map(|&i| (i, true))
+            .collect();
+        let mut escaped = false;
+        while let Some((i, mut kept)) = queue.pop_front() {
+            if !seen.insert((i, kept)) {
+                continue;
             }
-            CfgOp::Barrier if !any_path => kept = false,
-            CfgOp::Resource(Op::Reset(_)) if matches!(kind, Origin::Temporary) => {
-                if kept {
+            match model.blocks[i].op {
+                CfgOp::Resource(Op::Escape {
+                    target: other, ..
+                }) if other == target => kept = false,
+                CfgOp::Replace(place)
+                    if target_place.is_some_and(|p| model.places.contains(place, p)) =>
+                {
+                    kept = false;
+                }
+                CfgOp::Barrier if !any_path => kept = false,
+                CfgOp::Resource(Op::Reset(_)) if matches!(kind, Origin::Temporary) => {
+                    if kept {
+                        return true;
+                    }
+                    continue;
+                }
+                CfgOp::Resource(Op::MayReset(_))
+                    if matches!(kind, Origin::Temporary)
+                        && cx.lifetime_mode == jacket_config::LifetimeMode::Strict
+                        && kept =>
+                {
                     return true;
                 }
-                continue;
-            }
-            CfgOp::Resource(Op::MayReset(_))
-                if matches!(kind, Origin::Temporary)
-                    && cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                    && kept =>
-            {
-                return true;
-            }
-            CfgOp::Resource(Op::Exit) => {
-                if !kept && !any_path {
-                    return false;
-                }
-                if kept && any_path {
+                CfgOp::Resource(Op::Restore(_, _) | Op::MayRestore(_, _))
+                    if process_exit
+                        && matches!(kind, Origin::Temporary)
+                        && kept
+                        && self.restore_invalidates(i) =>
+                {
                     return true;
                 }
-                escaped |= kept;
-                continue;
-            }
-            CfgOp::Resource(Op::ScopeEnd(parent, _)) if matches!(kind,Origin::Stack(child) if inside(cx,child,parent)) =>
-            {
-                if !kept {
-                    return false;
+                CfgOp::Resource(Op::Exit) => {
+                    if process_exit {
+                        continue;
+                    }
+                    if !kept && !any_path {
+                        return false;
+                    }
+                    if kept && any_path {
+                        return true;
+                    }
+                    escaped |= kept;
+                    continue;
                 }
-                escaped = true;
-                continue;
-            }
-            CfgOp::Resource(Op::StatementEnd(span)) if matches!(kind,Origin::Statement(at) if contains(span,at)) =>
-            {
-                if !kept {
-                    return false;
+                CfgOp::Resource(Op::ScopeEnd(parent, _)) if matches!(kind,Origin::Stack(child) if inside(cx,child,parent)) =>
+                {
+                    if !kept {
+                        return false;
+                    }
+                    escaped = true;
+                    continue;
                 }
-                escaped = true;
+                CfgOp::Resource(Op::StatementEnd(span)) if matches!(kind,Origin::Statement(at) if contains(span,at)) =>
+                {
+                    if !kept {
+                        return false;
+                    }
+                    escaped = true;
+                    continue;
+                }
+                _ => {}
+            }
+            if any_path && !kept {
+                // An overwritten origin cannot become retained again on this path.
                 continue;
             }
-            _ => {}
+            queue.extend(model.blocks[i].next.iter().map(|&i| (i, kept)));
         }
-        if any_path && !kept {
-            // An overwritten origin cannot become retained again on this path.
-            continue;
-        }
-        queue.extend(model.blocks[i].next.iter().map(|&i| (i, kept)));
+        escaped
     }
-    escaped
+
+    fn restore_invalidates(&self, at: usize) -> bool {
+        let CfgOp::Resource(op) = &self.model.blocks[at].op else {
+            return false;
+        };
+        self.states[at].as_ref().is_some_and(|state| {
+            super::kills(
+                self.cx,
+                op,
+                self.kind,
+                self.region,
+                &state[..=self.relevant.len() * 2],
+                &|cell| self.relevant.get(&cell).copied(),
+            )
+        })
+    }
 }
 
 
@@ -786,6 +854,28 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model, op: &C
     let super::Cell::Place(place) = model.cells.values[*cell] else {
         return false;
     };
+    let mut prefix = Vec::new();
+    for projection in &model.places.paths[place].1 {
+        match projection {
+            crate::rules::lifetime_places::Projection::Field(name) => {
+                prefix.push(crate::rules::lifetime_summary::Step::Field(*name));
+            }
+            crate::rules::lifetime_places::Projection::Element(index) => {
+                prefix.push(crate::rules::lifetime_summary::Step::Element(*index));
+            }
+            _ => break,
+        }
+        if summary
+            .return_fields
+            .get(&(*result, prefix.clone()))
+            .is_some_and(|p| p.root == super::Root::Temporary)
+            || summary
+                .may_return_fields
+                .contains(&(*result, prefix.clone()))
+        {
+            return true;
+        }
+    }
     let steps = model.places.paths[place]
         .1
         .iter()
@@ -876,4 +966,62 @@ fn descriptor_data_place(cx: &Cx, model: &Model, place: usize) -> bool {
                 ..
             }
     )
+}
+
+/// Only the selected process entry's outer activation lasts until process exit.
+/// A nested lexical scope, or a callable/recursive entry, still has an ordinary lifetime.
+fn entrypoint_storage(cx: &Cx, body: &LifetimeBody, kind: Origin) -> bool {
+    let Origin::Stack(scope) = kind else {
+        return false;
+    };
+    let mut scope = &cx.compiler.ns.scopes[scope.0 as usize];
+    if scope.kind == jaic::sema::scope::ScopeKind::Block
+        && let Some(parent) = scope.parent
+    {
+        scope = &cx.compiler.ns.scopes[parent.0 as usize];
+    }
+    scope.kind == jaic::sema::scope::ScopeKind::Proc
+        && scope.proc == Some(body.procedure)
+        && entrypoint_activation(cx, body)
+}
+
+fn entrypoint_activation(cx: &Cx, body: &LifetimeBody) -> bool {
+    let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
+    let selected = cx.compiler.pr.entry_point == Some(body.procedure)
+        || cx.compiler.pr.entry_point.is_none()
+            && proc.name.as_str() == cx.compiler.options.entry_point
+            && [cx.compiler.ns.main_module, cx.run.lifetime_entry_module]
+                .contains(&Some(cx.compiler.ns.scopes[proc.scope.0 as usize].module));
+    if !cx.compiler.options.runtime_entry_point
+        || !selected
+        || proc.export.is_some()
+        || proc.sig.as_ref().is_none_or(|s| !s.params.is_empty())
+    {
+        return false;
+    }
+    let Some(facts) = cx.compiler.ed.facts() else {
+        return false;
+    };
+    let summaries = cx.run.lifetimes.get().unwrap();
+    !facts.lifetime_bodies.values().any(|caller| {
+        caller
+            .blocks
+            .iter()
+            .flat_map(|b| &b.events)
+            .any(|e| match e {
+                Event::Call {
+                    callee, ..
+                } => *callee == body.procedure,
+                Event::IndirectCall {
+                    callee,
+                    allocator: false,
+                    ..
+                } => summaries
+                    .targets
+                    .get(caller.procedure, *callee)
+                    .procedures
+                    .contains(&body.procedure),
+                _ => false,
+            })
+    })
 }

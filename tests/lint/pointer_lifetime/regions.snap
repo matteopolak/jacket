@@ -85,169 +85,170 @@ warning[pointer_lifetime]: `s` points into `xs`, which may be resized: grow_byte
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `p` points into `xs`, which may be resized: array_add(*xs, 1)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:96:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:98:10
     |
  94 |     p := array_add(*xs);
     |          -------------- pointer derived here
- 95 |     array_add(*xs, 1);
+    ...
+ 97 |     array_add(*xs, 1);
     |     ----------------- `xs` storage invalidated here
- 96 |     sink(p);
+ 98 |     sink(p);
     |          ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `header` points into `outer`, which may be resized: grow_outer(*outer)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:106:14
+   --> tests/lint/pointer_lifetime/regions-bad.jai:108:14
     |
-103 |     header := *outer[0].inner;
+105 |     header := *outer[0].inner;
     |               --------------- pointer derived here
     ...
-105 |     grow_outer(*outer);
+107 |     grow_outer(*outer);
     |     ------------------ `outer` storage invalidated here
-106 |     count := header.count;
+108 |     count := header.count;
     |              ^^^^^^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `p` points into `outer[0].inner`, which may be resized: grow(*outer[0].inner)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:117:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:119:10
     |
-114 |     p := *outer[0].inner[0];
+116 |     p := *outer[0].inner[0];
     |          ------------------ pointer derived here
     ...
-116 |     grow(*outer[0].inner);
+118 |     grow(*outer[0].inner);
     |     --------------------- `outer[0].inner` storage invalidated here
-117 |     sink(p);
+119 |     sink(p);
     |          ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `v` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:128:15
+   --> tests/lint/pointer_lifetime/regions-bad.jai:130:15
     |
-125 |     v.data = xs.data;
+127 |     v.data = xs.data;
     |                 ---- pointer derived here
     ...
-127 |     grow(*xs);
+129 |     grow(*xs);
     |     --------- `xs` storage invalidated here
-128 |     view_sink(v);
+130 |     view_sink(v);
     |               ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `s` points into `xs`, which may be resized: grow_bytes(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:138:13
+   --> tests/lint/pointer_lifetime/regions-bad.jai:140:13
     |
-135 |     s := cast(string) xs;
+137 |     s := cast(string) xs;
     |          --------------- pointer derived here
     ...
-137 |     grow_bytes(*xs);
+139 |     grow_bytes(*xs);
     |     --------------- `xs` storage invalidated here
-138 |     same := s == "A";
+140 |     same := s == "A";
     |             ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `p` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:150:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:152:10
     |
-145 |     v: [] int = xs;
+147 |     v: [] int = xs;
     |                 -- pointer derived here
     ...
-147 |     grow(*xs);
+149 |     grow(*xs);
     |     --------- `xs` storage invalidated here
     ...
-150 |     sink(p);
+152 |     sink(p);
     |          ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `p` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:163:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:165:10
     |
-158 |     p := *xs[0];
+160 |     p := *xs[0];
     |          ------ pointer derived here
     ...
-160 |     grow(*xs);
+162 |     grow(*xs);
     |     --------- `xs` storage invalidated here
     ...
-163 |     sink(p);
+165 |     sink(p);
     |          ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `box.p` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:173:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:175:10
     |
-170 |     box := Box.{ p = *xs[0] };
+172 |     box := Box.{ p = *xs[0] };
     |                      ------ pointer derived here
     ...
-172 |     grow(*xs);
+174 |     grow(*xs);
     |     --------- `xs` storage invalidated here
-173 |     sink(box.p);
+175 |     sink(box.p);
     |          ^^^^^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `v` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:183:15
+   --> tests/lint/pointer_lifetime/regions-bad.jai:185:15
     |
-180 |     v := ([] int).{ data = xs.data, count = 1 };
+182 |     v := ([] int).{ data = xs.data, count = 1 };
     |                               ---- pointer derived here
     ...
-182 |     grow(*xs);
+184 |     grow(*xs);
     |     --------- `xs` storage invalidated here
-183 |     view_sink(v);
+185 |     view_sink(v);
     |               ^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `bytes` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:195:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:197:10
     |
-190 |     p := *xs[0];
+192 |     p := *xs[0];
     |          ------ pointer derived here
     ...
-194 |     grow(*xs);
+196 |     grow(*xs);
     |     --------- `xs` storage invalidated here
-195 |     n := bytes.*;
+197 |     n := bytes.*;
     |          ^^^^^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `v.data[0]` points into `xs`, which may be resized: grow(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:205:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:207:10
     |
-202 |     v: [] int = xs;
+204 |     v: [] int = xs;
     |                 -- pointer derived here
     ...
-204 |     grow(*xs);
+206 |     grow(*xs);
     |     --------- `xs` storage invalidated here
-205 |     n := v.data[0];
+207 |     n := v.data[0];
     |          ^^^^^^^^^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
     = note: see https://jacket.matteopolak.com/lint-rules/pointer_lifetime
 
 warning[pointer_lifetime]: `s.data` points into `xs`, which may be resized: grow_bytes(*xs)
-   --> tests/lint/pointer_lifetime/regions-bad.jai:215:10
+   --> tests/lint/pointer_lifetime/regions-bad.jai:217:10
     |
-212 |     s := cast(string) xs;
+214 |     s := cast(string) xs;
     |          --------------- pointer derived here
     ...
-214 |     grow_bytes(*xs);
+216 |     grow_bytes(*xs);
     |     --------------- `xs` storage invalidated here
-215 |     n := s.data.*;
+217 |     n := s.data.*;
     |          ^^^^^^ pointer used here after its storage was invalidated
     |
     = help: take the pointer again after growth, or store an index instead
