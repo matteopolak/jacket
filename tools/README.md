@@ -80,14 +80,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (docs/tools/diagnostic-coverage.md). | CI |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI |
 | `check_native_libs.py` | Every native library the shipped standard library binds must come with the release archive. | tools |
+| `check_native_python.py` | Fail when Python on a Windows runner is emulated or the runner's CPU is not the expected one. | CI |
 | `check_repo_paths.py` | Fail when a doc or a tool/config header names a repo path that does not exist. | tools |
 | `check_source_style.py` | Fail when a tracked Rust file is too long or a Rust or Python file carries a banner comment. | tools |
 | `check_stdlib_docs.py` | Fail when a public standard-library declaration has no doc comment (docs/tools/stdlib-doc-gaps.md). | tools |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
-| `compiler_target_inventory.py` | Collect and verify actual compiler target-work identities from an opt-in CI run. | CI |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
-| `investigate_io.py` | Run a predeclared number of independent Io::backends diagnostic attempts. | CI |
-| `jacket_inventory.py` | Allowlist public coverage evidence from jacket JSON without retaining test output. | CI, tools |
 | `job_inputs.py` | The files each CI job reads, computed from the workflow instead of listed by hand. | tools |
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
@@ -95,7 +93,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `run_miri.py` | Run Miri on the parts of the compiler that handle raw memory and need nothing from the operating system. | CI |
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
-| `verify_jacket_inventory.py` | Compare downloaded jacket inventories before accepting a CI partition change. | tools |
 
 ## `corpus/`
 
@@ -284,10 +281,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_portable_stdlib.py` | Build the portable stdlib's native fixtures and run its integration checks. | tools |
 | `check_portable_watcher.py` | Build and execute the real FSEvents watcher tests against the production stdlib (macOS). | tools |
 | `image_conformance/check_registration.py` | Require discovery and actual execution of the standalone codec regressions. | CI |
-| `image_conformance/fetch.py` | Fetch every pinned image corpus member and verify its SHA-256 before use. | - |
+| `image_conformance/fetch.py` | Fetch the pinned PNG, BMP, PNM, QOI and ICO corpora and derive their case lists. | - |
 | `image_conformance/jpeg/check.py` | Check pinned inventory and gate-policy invariants without running a compiler or decoder. | CI |
 | `image_conformance/jpeg/check_node_sandbox.py` | Exercise the Linux sandbox with setup-node's external installation. | CI |
-| `image_conformance/jpeg/fetch.py` | Download the complete pinned JPEG inputs and attribution; verify every byte before reuse. | CI |
+| `image_conformance/jpeg/fetch.py` | Download the pinned JPEG corpus and attribution files and verify every byte. | CI |
 | `image_conformance/jpeg/run.py` | Full pinned JPEG differential gate. Fetch first; run only against a reviewed candidate. | CI, tools |
 | `image_conformance/run.py` | Run complete pinned PNG/BMP/PNM/QOI/ICO corpora and independent encoder checks. | CI |
 | `portable_data_context_lint.py` | Strict public-context lint of the unchanged portable-data source inventory. | tools |
