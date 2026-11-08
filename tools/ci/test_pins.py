@@ -38,6 +38,15 @@ class Pins(unittest.TestCase):
                 "python-version: '3.14'\n",
             )
 
+    def test_toml_python_pin_does_not_rewrite_tools_python(self):
+        text = "python-version: '3.14'\nTOML_PYTHON_VERSION: '3.15.0'\npython-version: '${{ env.TOML_PYTHON_VERSION }}'\n"
+        _, regex = pins.RULES['python_toml'][0]
+        updated, count, changed = pins.rewrite(text, regex, '3.15.1')
+        self.assertEqual((count, changed), (1, 1))
+        self.assertIn("python-version: '3.14'", updated)
+        self.assertIn("TOML_PYTHON_VERSION: '3.15.1'", updated)
+        self.assertIn("python-version: '${{ env.TOML_PYTHON_VERSION }}'", updated)
+
     def test_llvm_forms_derive_from_the_one_pin(self):
         self.assertEqual(
             pins.llvm_env({"llvm": "31.4.1"}),
@@ -47,6 +56,15 @@ class Pins(unittest.TestCase):
                 "LLVM_SYS_PREFIX_VAR": "LLVM_SYS_314_PREFIX",
             },
         )
+
+    def test_grpc_python_pin_does_not_rewrite_tools_python(self):
+        text = "python-version: '3.14'\nGRPC_PEER_PYTHON: '3.14.3'\npython-version: '${{ env.GRPC_PEER_PYTHON }}'\n"
+        _, regex = pins.RULES['python_grpc'][0]
+        updated, count, changed = pins.rewrite(text, regex, '3.14.4')
+        self.assertEqual((count, changed), (1, 1))
+        self.assertIn("python-version: '3.14'", updated)
+        self.assertIn("GRPC_PEER_PYTHON: '3.14.4'", updated)
+        self.assertIn("python-version: '${{ env.GRPC_PEER_PYTHON }}'", updated)
 
     def test_the_full_llvm_version_is_spelled_out_in_pins_json_only(self):
         with tempfile.TemporaryDirectory() as tmp:

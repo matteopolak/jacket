@@ -34,8 +34,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ".github/workflows/ci.yml"
 
-# The jobs gated on their inputs (the others run whenever code changed).
+# Jobs whose inputs are computed: path-gated jobs and explicitly selectable acceptance jobs.
 GATED = {
+    "images-ui-intel",
+    "image-conformance",
+    "grpc-interop",
     "sdl3",
     "clipboard-linux",
     "nix",
@@ -53,6 +56,9 @@ GATED = {
 
 # The packages each job builds with `cargo -p` (or through Nix). Their path dependencies follow.
 CRATES = {
+    "images-ui-intel": ["jaic-cli", "jailint", "jacket"],
+    "image-conformance": ["jaic-cli", "jacket"],
+    "grpc-interop": ["jaic-cli", "jacket"],
     "sdl3": ["jaic-cli"],
     "clipboard-linux": ["jaic-cli", "jailint"],
     "nix": ["jaic-cli", "jailint", "jai-language-server"],
@@ -70,6 +76,12 @@ CHECKOUT_INPUTS = (".gitattributes", "**/.gitattributes")
 
 # Inputs no step names: what a tool reads by its own rule. Keep this short.
 EXTRA = {
+    # The probes copy templates and generated corpus tables into their output directory.
+    "image-conformance": ["tools/portable/image_conformance/**", "stdlib/Extensions/Image/**"],
+    # jacket discovers these named documentation examples at run time.
+    "images-ui-intel": ["stdlib/Extensions/Web/**"],
+    # RPC transport/schema changes require independent peer acceptance.
+    "grpc-interop": ["tools/grpc/**", "stdlib/Extensions/Http/**", "stdlib/Extensions/Grpc/**", "stdlib/Extensions/Protobuf/**", "stdlib/Extensions/Tls/**", "stdlib/Extensions/Io/**", "stdlib/Extensions/Deflate/**"],
     # shellcheck lints every shell script, found by `tools/dev/staged-files.sh`.
     "shellcheck": ["**.sh", ".githooks/**"],
     # render_packages.py reads its templates through a `ROOT / "packaging"` variable.
@@ -327,6 +339,10 @@ def python_refs(repo, path):
         found |= paths_in(repo, value)
         if "/" not in value:
             found |= sibling_scripts(repo, here, value)
+            # Script-relative fixtures, licenses and entry sources are inputs too.
+            sibling = f"{here}/{value}" if here else value
+            if sibling in repo.fileset:
+                found.add(sibling)
             # A module named by a string (`("check_x", ...)` run with importlib).
             if re.fullmatch(r"\w+", value) and f"{here}/{value}.py" in repo.fileset:
                 found.add(f"{here}/{value}.py")

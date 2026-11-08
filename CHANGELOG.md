@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- `Extensions/Toml` reads and writes TOML 1.1; `jaifmt` uses it to parse configuration.
+
+- `Extensions/Grpc` adds clients and servers over HTTP/2, with generated Protobuf service types.
+
+### Fixed
+
+- ICO creation from image filenames works on WASI, and transparent icons render correctly on Windows.
+- JPEG color handling, invalid JPEG scans and incomplete QOI files.
+
 ## [0.33.0] - 2026-11-04
 
 ### New

@@ -40,6 +40,10 @@ RULES = {
         (WORKFLOWS, r"python-version: '([\d.]+)'"),
         (ACTIONS, r"python-version: '([\d.]+)'"),
     ],
+    # Separate from `python`: interop.py rejects any other patch release, so tooling Python can move without it.
+    "python_grpc": [(WORKFLOWS, r"GRPC_PEER_PYTHON: '([\d.]+)'")],
+    "python_websocket": [(WORKFLOWS, r"WEBSOCKET_PEER_PYTHON: '([\d.]+)'")],
+    "python_toml": [(WORKFLOWS, r"TOML_PYTHON_VERSION: '([\d.]+)'")],
     "cargo_fuzz": [(WORKFLOWS, r"tool: cargo-fuzz@([\d.]+)")],
     "ruff": [(WORKFLOWS, r"ruff==([\d.]+)")],
     "llvm_mingw": [(WORKFLOWS, r"LLVM_MINGW_VERSION: '(\d+)'")],
@@ -52,6 +56,9 @@ RULES = {
 
 # pin -> the script that reads it from pins.json itself (so no literal is spelled out elsewhere).
 READ_BY = {
+    "websockets": "tools/websocket_conformance/fetch.py",
+    "websockets_sha256": "tools/websocket_conformance/fetch.py",
+    "python_grpc": "tools/grpc/interop.py",
     "llvm": "tools/ci/install_pinned.py",
     "just": "tools/ci/install_pinned.py",
     "just_sha256_linux_x64": "tools/ci/install_pinned.py",
@@ -62,6 +69,8 @@ READ_BY = {
     "nextest_sha256_linux_x64": "tools/ci/install_pinned.py",
     "nextest_sha256_linux_arm64": "tools/ci/install_pinned.py",
     "nextest_sha256_macos": "tools/ci/install_pinned.py",
+    "nextest_sha256_windows_x64": "tools/ci/install_pinned.py",
+    "nextest_sha256_windows_arm64": "tools/ci/install_pinned.py",
     "llvm_cov": "tools/ci/install_pinned.py",
     "llvm_cov_sha256_linux_x64": "tools/ci/install_pinned.py",
     "llvm_cov_sha256_linux_arm64": "tools/ci/install_pinned.py",
@@ -88,7 +97,7 @@ def llvm_env(manifest):
 # Where the full LLVM version must not be spelled out (pins.json is its one home): the CI
 # configuration, the scripts it runs and the docs about them.
 LITERAL_DIRS = [".github", "tools", "docs"]
-LITERAL_SUFFIXES = {".yml", ".yaml", ".py", ".sh", ".ps1", ".json", ".md", ".toml", ".mjs"}
+LITERAL_SUFFIXES = {".yml", ".yaml", ".py", ".sh", ".ps1", ".json", ".md", ".toml", ".ts"}
 LITERAL_SKIP_DIRS = {"node_modules", "target", "__pycache__"}
 LITERAL_ALLOWED = {".github/pins.json"}
 
