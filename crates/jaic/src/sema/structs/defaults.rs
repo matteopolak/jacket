@@ -50,28 +50,77 @@ impl Compiler {
                         }
                     }
                 }
-                // `member = value;` in the body overrides the default of a member
-                // reached through a `using` field.
-                let (lit, scope) = {
-                    let src = &self.ty.struct_asts[&s];
-                    (src.lit.clone(), src.scope)
-                };
-                for stmt in &lit.body {
+                // Field collection already selected #if branches and expanded #insert once.
+                for (stmt, scope) in self.ty.struct_asts[&s].overrides.clone() {
                     let ast::StmtKind::Assign {
-                        op: ast::AssignOp::Assign,
+                        op,
                         lhs,
                         rhs,
                     } = &stmt.kind
                     else {
-                        continue;
+                        unreachable!("only assignments are retained as defaults");
                     };
-                    let ([l], [r]) = (lhs.as_slice(), rhs.as_slice()) else {
-                        continue;
-                    };
-                    if let Some((offset, fty)) = self.override_target(s, l, span)? {
-                        let value = self.const_value_of_type(scope, r, fty)?;
-                        let agg = image_of(&mut image, size, span)?;
-                        self.write_value(agg, offset, &value, fty, r.span)?;
+                    if *op != ast::AssignOp::Assign {
+                        return err(
+                            Code::AssignTargetInvalid,
+                            stmt.span,
+                            "a struct default requires a plain assignment",
+                        );
+                    }
+                    if rhs.len() != 1 && rhs.len() != lhs.len() {
+                        return err(
+                            Code::NamesButValues,
+                            stmt.span,
+                            format!("{} names but {} values", lhs.len(), rhs.len()),
+                        );
+                    }
+                    let targets = lhs
+                        .iter()
+                        .map(|target| self.override_target(ty, scope, target))
+                        .collect::<Result<Vec<_>>>()?;
+                    let mut values = Vec::new();
+                    for (index, value) in rhs.iter().enumerate() {
+                        let expected = targets[if rhs.len() == 1 {
+                            0
+                        } else {
+                            index
+                        }]
+                        .1;
+                        let hint = (rhs.len() != 1
+                            || targets.len() == 1
+                            || crate::sema::calls::is_deferred(value))
+                        .then_some(expected);
+                        values.extend(
+                            self.eval_const_all_expected(scope, value, hint)?
+                                .into_iter()
+                                .map(|op| (op, value.span)),
+                        );
+                    }
+                    if values.len() != 1 && values.len() != targets.len() {
+                        return err(
+                            Code::NamesButValues,
+                            stmt.span,
+                            format!("{} names but {} values", targets.len(), values.len()),
+                        );
+                    }
+                    let mut writes = Vec::new();
+                    for (index, (offset, fty)) in targets.into_iter().enumerate() {
+                        let (value, at) = &values[if values.len() == 1 {
+                            0
+                        } else {
+                            index
+                        }];
+                        let value = self.const_value_of_operand(scope, value.clone(), fty, *at)?;
+                        writes.push((offset, fty, value, *at));
+                    }
+                    for (offset, fty, value, at) in writes {
+                        self.write_value(
+                            image_of(&mut image, size, span)?,
+                            offset,
+                            &value,
+                            fty,
+                            at,
+                        )?;
                     }
                 }
                 image.map(Arc::new)
@@ -108,7 +157,7 @@ impl Compiler {
         ty: TypeId,
     ) -> Result<Value> {
         let op = self.eval_const(scope, expr, Some(ty))?;
-        self.const_value_of_operand(scope, op, ty, expr.span)
+        self.const_value_of_operand_at(scope, op, ty, Site::from(expr))
     }
 
     /// Convert an evaluated constant operand to type `ty` and read its value.
@@ -119,6 +168,17 @@ impl Compiler {
         ty: TypeId,
         span: Span,
     ) -> Result<Value> {
+        self.const_value_of_operand_at(scope, op, ty, Site::opaque(span))
+    }
+
+    fn const_value_of_operand_at(
+        &mut self,
+        scope: ScopeId,
+        op: Operand,
+        ty: TypeId,
+        at: Site,
+    ) -> Result<Value> {
+        let span = at.span;
         let file = self.scope_file(scope);
         let mut scratch = FnCtx::new(
             "const".into(),
@@ -133,12 +193,11 @@ impl Compiler {
             file,
         );
         scratch.compile_time = true;
+        scratch.expression_scope = Some(scope);
         scratch.set_context(Some(scratch.b.param(0)));
         // Lexical callable headers annotate operands, not the constant value
         // stored in a generic binding. Preserve the ordinary conversion first.
-        let converted = self
-            .convert(&mut scratch, op, ty, Site::opaque(span))?
-            .without_callable();
+        let converted = self.convert(&mut scratch, op, ty, at)?.without_callable();
         match converted {
             Operand::Const {
                 value, ..
