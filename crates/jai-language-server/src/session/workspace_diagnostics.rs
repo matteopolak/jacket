@@ -69,18 +69,7 @@ impl Session {
             return None;
         }
         let env = self.environment.as_ref()?;
-        let sources = self.sources(env);
-        let open = self
-            .documents
-            .keys()
-            .map(|u| PathBuf::from(u.path()))
-            .collect::<Vec<_>>();
-        Some(
-            sources
-                .workspace_entries(&mut self.index.borrow_mut(), &self.workspace_folders, &open)
-                .into_iter()
-                .collect(),
-        )
+        Some(self.workspace_entry_set(env).iter().cloned().collect())
     }
 
     pub(super) fn workspace_diagnostics_pending(&self) -> bool {
@@ -174,10 +163,12 @@ impl Session {
                     .document(&uri)
                     .map_or_else(|_| compiled_text.to_string(), |doc| doc.text.clone());
                 let lines = LineIndex::new(&text);
-                let syntax = self
-                    .analysis_for(&uri)
-                    .cloned()
-                    .unwrap_or_else(|| Rc::new(Analysis::build(&text, &uri, self.limits)));
+                let syntax = self.analysis_for(&uri).cloned().unwrap_or_else(|| {
+                    // A closed file is warned about unreadable loads like an open one.
+                    let mut built = Analysis::build(&text, &uri, self.limits);
+                    self.warn_unreadable_loads(&mut built, &lines, &text);
+                    Rc::new(built)
+                });
                 let mut items = syntax.diagnostics.clone();
                 analysis.focus(&path);
                 for finding in analysis.check_findings(&path) {
