@@ -510,11 +510,14 @@ fn run_once(
     let cross_skip = (cross && toolchain.runner.is_empty())
         .then(|| format!("built for {os} {cpu}; `--runner <command>` runs it"));
 
-    let roots: Vec<discover::Root> = discover::roots(&args.path, &configured, &project_dir, cwd)
-        .into_iter()
-        .map(|dir| discover::Root::read(dir, &stdlib, &jaic, &mut doc_files, !bench))
-        .filter(|r| !r.is_empty())
-        .collect();
+    let mut roots: Vec<discover::Root> = Vec::new();
+    for dir in discover::roots(&args.path, &configured, &project_dir, cwd) {
+        match discover::Root::read(dir, &stdlib, &jaic, &mut doc_files, !bench) {
+            Ok(root) if !root.is_empty() => roots.push(root),
+            Ok(_) => {}
+            Err(error) => return fail(error),
+        }
+    }
     if roots.is_empty() {
         return fail(format!(
             "no tests found in {}\nhelp: tests are `.jai` files in a `tests/` folder; `[test] paths` in jacket.toml names other folders or patterns such as `stdlib/**`",
@@ -569,6 +572,7 @@ fn run_once(
         listing,
         bench,
         settings.jobs.min(4),
+        settings.jobs,
     );
     if let (Some(coverage), Some(dir)) = (&coverage, &compile_coverage) {
         coverage.collect_once(dir);
@@ -957,14 +961,15 @@ fn execute(
     reporter.run_started(plan.cases.len());
     let mut outcomes = Vec::new();
     let ci = prerequisites::in_ci();
-    let font = jacket_config::env::TEST_FONT_PATH.os().map(PathBuf::from);
     // Skips are decided before anything runs.
     let mut to_run = Vec::new();
     for (index, case) in plan.cases.iter().enumerate() {
         let reason = case
             .options
             .skip_reason(target, &plan.settings.needs)
-            .or_else(|| prerequisites::font_skip(&case.options.args, ci, font.as_deref()))
+            .or_else(|| {
+                prerequisites::optional_skip(&case.options, &|name| std::env::var(name).ok())
+            })
             .or_else(|| {
                 (!case.compiles_only(&plan.roots, plan.toolchain.check_only))
                     .then(|| cross_skip.map(String::from))
@@ -984,7 +989,9 @@ fn execute(
         .iter()
         .map(|&index| plan.cases[index].file.clone())
         .collect();
-    prerequisites::prepare(&files, &plan.stdlib);
+    if let Err(error) = prerequisites::prepare(&files, &plan.stdlib) {
+        return fail(error);
+    }
     let (parallel, serial) = jobs::jobs(plan, &to_run);
     for (jobs, threads) in [(parallel, plan.settings.jobs), (serial, 1)] {
         jobs::run_jobs(plan, jobs, threads, &mut |message| match message {
@@ -1047,7 +1054,9 @@ fn execute(
 /// A root's build: nothing to build, the built program, or the compile errors.
 type BuildResult = Result<Option<Built>, String>;
 
-/// Builds every root's unit tests, `parallel` at a time.
+/// Builds every root's unit tests, `parallel` at a time. Under `--interp` the first `warm_limit`
+/// roots (the test workers that run at once) keep their compiler waiting for the run; the others
+/// compile again when they run, so no more processes sit idle than can work.
 fn build_all(
     roots: &[discover::Root],
     root_flags: &[Vec<String>],
@@ -1056,6 +1065,7 @@ fn build_all(
     listing: Option<build::Listing>,
     bench: bool,
     parallel: usize,
+    warm_limit: usize,
 ) -> Vec<BuildResult> {
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<BuildResult>>> =
@@ -1082,6 +1092,7 @@ fn build_all(
                             &work.join(format!("build-{i}")),
                             toolchain,
                             listing,
+                            i < warm_limit,
                         )
                         .map(Some)
                     };
