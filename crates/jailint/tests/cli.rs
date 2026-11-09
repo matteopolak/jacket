@@ -248,13 +248,21 @@ fn a_program_that_does_not_compile_fails_the_run_unless_incomplete_is_allowed() 
     )
     .unwrap();
     let (err, code) = jailint(&dir, &["-D", "warnings", "broken.jai"]);
-    assert!(err.contains("did not compile completely"), "{err}");
+    // A diagnostic of its own, like the findings and the errors.
+    assert!(
+        err.contains("warning[lint-incomplete]: broken.jai did not compile completely"),
+        "{err}"
+    );
     assert_eq!(code, Some(1), "{err}");
     let (err, code) = jailint(
         &dir,
         &["-D", "warnings", "--allow-incomplete", "broken.jai"],
     );
-    assert!(err.contains("did not compile completely"), "{err}");
+    assert!(
+        err.contains("warning[lint-incomplete]: 1 program did not compile completely"),
+        "{err}"
+    );
+    assert!(err.contains("help: -v lists them"), "{err}");
     assert_eq!(code, Some(0), "{err}");
 }
 
@@ -271,4 +279,16 @@ fn exclude_applies_with_a_relative_config_path() {
     std::fs::remove_file(dir.join("jacket.toml")).unwrap();
     let (text, _) = jailint(&dir, &["skip/bad.jai"]);
     assert!(text.contains("1 warning"), "{text}");
+}
+
+#[test]
+fn configuration_notes_are_styled_diagnostics() {
+    let dir = scratch("config-note");
+    std::fs::write(dir.join("jacket.toml"), "bogus_setting = 1\n").unwrap();
+    let (err, code) = jailint(&dir, &["game.jai"]);
+    assert!(
+        err.contains("warning[lint-config]: unknown setting `bogus_setting`"),
+        "{err}"
+    );
+    assert_eq!(code, Some(0), "{err}");
 }
