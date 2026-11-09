@@ -4,6 +4,8 @@
 
 ### New
 
+- `Extensions/Gltf`: `gltf_remove_extension` removes an extension from an object and, once nothing uses it, from `extensionsUsed` and `extensionsRequired`.
+- `Extensions/Json`: `json_remove` takes the members of an object named by a key out of a `Json_Value`.
 - `Toml` typed decoding takes `Table(string, V)` fields (inline tables, dotted keys and `[a.key]` headers), `Toml_Value` fields (any value, or tables built from headers, as an untyped tree the target owns) and `[N] T` fields from `[[x]]` headers. The typed encoder writes them back.
 - `Extensions/Gltf` unpacks a whole accessor into floats (`gltf_unpack_floats`), gives local and world node matrices (`gltf_node_local`, `gltf_node_world`) and decodes KHR_materials_emissive_strength, ior, transmission, clearcoat, KHR_texture_transform and KHR_lights_punctual into typed structs (`gltf_extension`).
 - The editor's and `jailint`'s check time limit now also stops the compiler's own work (bodies and each of their statements, macro expansion, polymorphic instances, lexing and parsing of `#insert`ed text), not only compile-time code that is running.
@@ -22,6 +24,7 @@
 - `jaifmt` and `Jai_Format` set a `[format]` setting by name with code written from `Format_Config` when the program compiles.
 - `gltf_extension` decodes the Json tree directly instead of writing it out and parsing it again, about 2.5 times faster; its error offset is now 0.
 - `Extensions/Csv` reads chunked sources about 2.2 times faster and `trim` input about 1.7 times faster: both now go through the 64-byte block scanner that slices use, and a record that crosses a chunk boundary is scanned once it is whole. A reader no longer keeps a position per field; a typed error finds its line and column again from the start of the record, with the same results.
+- Decoding a parsed `Json_Value` with `from_json` keeps its nesting frames inline for the first 16 levels and allocates for them only in deeper documents.
 
 ### Changed
 
@@ -29,6 +32,7 @@
 
 ### Fixed
 
+- `Extensions/Gltf`: `gltf_use_extension` no longer frees a literal `extensions_used` list on an asset built by hand, and `gltf_free` frees such an asset. `Gltf_Asset` has an `owns_extension_lists` flag that says whether the lists are borrowed.
 - A body whose `#insert` or other compile-time code failed is no longer lowered again, re-running that code, on every later lenient lowering round (a metaprogram that keeps asking for more lowering); it is retried only once something it could be waiting for changed.
 - A constant read from `#run` memory no longer embeds host addresses: a `*void` or a union member pointing at compile-time heap memory is now null, so identical builds produce identical output.
 - A default value of the wrong type in a struct nothing uses is reported.
