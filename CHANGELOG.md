@@ -23,9 +23,11 @@
 
 - Fix previews show only the lines a fix changes.
 - Fewer false lifetime findings on members of freed structs, cast struct pointers and fields stored in other blocks.
+- `Postgres` `fetch_all` and `copy_in`, `Variant` `==` and `free_variant`, and enum names in `Protobuf` JSON run code written for each type when the program compiles, not a walk over type information per value. `Variant ==` is about 5 times faster on structs and `copy_in` allocates far less. A struct with an unnamed member that owns strings, arrays or pointers is now a compile error in `fetch_all`, `copy_in` and `Variant`'s `free_variant` and `==`.
 
 ### Fixed
 
+- `Extensions/Archive` and `Extensions/Gltf` compile and work on wasm for in-memory data. `write_archive` and `copy_entry` take an `Archive_Writer` instead of an `Io.Writer`; `gltf_local_resolve` and `extract` need a native file system.
 - `WebSocket` compresses with the negotiated `permessage-deflate` window below 15 bits instead of sending stored blocks, and `deflate_sync` takes a `window_bits` argument.
 - `Http` no longer gives a TLS config the pooled connections of an earlier config that was freed with `Tls.tls_config_free` and set up again at the same address. `Tls.tls_config_generation` tells setups apart.
 - `jacket test` fails when it cannot read a library's doc comments, instead of warning and running no examples.
