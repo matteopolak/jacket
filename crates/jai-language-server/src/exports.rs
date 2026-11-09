@@ -98,10 +98,17 @@ pub struct FileScan {
     pub local_decls: Vec<Decl>,
     pub imports: Vec<Directive>,
     pub loads: Vec<Directive>,
+    /// The paths of `#import,file` and `#import,dir` directives, which name the files and
+    /// folders of a program that `#load` and a module name do not.
+    pub path_imports: Vec<String>,
     /// Files a build metaprogram compiles: the string literal of each `add_build_file("x", w)`
     /// call, anywhere in the file. A static scan for a metaprogram that has not run: once it has,
     /// the files it really added (`semantic::BuildFacts`) are used instead.
     pub builds: Vec<String>,
+    /// The file calls `add_build_file` at all, whatever it passes: a path built at run time
+    /// (`tprint`, a variable) is not in `builds`, but the file is still a metaprogram whose
+    /// run decides what the program contains.
+    pub adds_build_files: bool,
     /// The targets a top-level `#assert OS == .A || OS == .B` allows (`["A", "B"]`).
     pub only_os: Option<Vec<String>>,
     /// The file declares `main` at its top level (it is a program's entry, not a part).
@@ -126,6 +133,10 @@ pub fn scan(text: &str) -> FileScan {
     let mut out = FileScan {
         text_hash: crate::auto_import::hash(text),
         builds: build_files(tokens),
+        adds_build_files: tokens.windows(2).any(|w| {
+            matches!((&w[0].tok, &w[1].tok),
+                (Tok::Ident(name), Tok::Punct(P::LParen)) if name.as_str() == "add_build_file")
+        }),
         import_paths: import_paths(tokens),
         first_code: tokens.first().map(|t| t.span.start as usize),
         ..FileScan::default()
@@ -133,14 +144,18 @@ pub fn scan(text: &str) -> FileScan {
     for item in ide_facts::top_level(&parsed.file) {
         match item.kind {
             TopLevelKind::Decl(decl) => out.declaration(text, &docs, tokens, decl, &item),
-            TopLevelKind::Import(import) => {
-                if let ImportSource::Module(path) = &import.source {
+            TopLevelKind::Import(import) => match &import.source {
+                ImportSource::Module(path) => {
                     let name = import.name.map(|n| n.name.as_str().to_owned());
                     let mut found = directive(tokens, path, name, &item);
                     found.reexport = import.using.as_ref().map(Reexport::of);
                     out.imports.push(found);
                 }
-            }
+                ImportSource::File(path) | ImportSource::Dir(path) => {
+                    out.path_imports.push(path.to_string());
+                }
+                ImportSource::String(_) => {}
+            },
             TopLevelKind::Load(path, _) => out.loads.push(directive(tokens, path, None, &item)),
             TopLevelKind::Assert(assert) => {
                 if let Some(targets) = ide_facts::asserted_targets(assert) {
@@ -422,6 +437,15 @@ hidden :: () {}
             "build :: () {\n    w := compiler_create_workspace();\n    add_build_file(\"src/main.jai\", w);\n}\n",
         );
         assert_eq!(scan.builds, ["src/main.jai"]);
+        assert!(scan.adds_build_files);
+    }
+
+    #[test]
+    fn a_computed_build_file_still_marks_a_metaprogram() {
+        let scan = scan("build :: () { add_build_file(tprint(\"%/main.jai\", dir), w); }\n");
+        assert!(scan.builds.is_empty());
+        assert!(scan.adds_build_files);
+        assert!(!super::scan("main :: () {}\n").adds_build_files);
     }
 
     #[test]
