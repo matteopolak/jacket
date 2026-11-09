@@ -600,30 +600,42 @@ body > .wrap {
   align-items: flex-start;
 }
 
+/* The sidebar is a dialog that is always open beside the page; on a phone it is a drawer (below). */
 .side {
   flex: 0 0 220px;
+  width: auto;
+  height: auto;
   max-width: 220px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font-size: 14px;
   padding: 24px 0;
   position: sticky;
+  inset: auto;
   top: var(--header-offset);
   max-height: calc(100vh - var(--header-offset));
   overflow-y: auto;
 }
 
-.side > summary {
+/* The header's button that opens the drawer; only a phone has one. */
+.modules-btn {
   display: none;
-  list-style: none;
-  cursor: pointer;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  font: inherit;
   font-weight: 600;
-  padding: 8px 12px;
+  color: var(--fg);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  cursor: pointer;
 }
 
-.side > summary::-webkit-details-marker {
-  display: none;
+.modules-btn[aria-expanded='true'] {
+  border-color: var(--link);
 }
 
 .nav-h {
@@ -1423,6 +1435,8 @@ h3:hover .anchor,
 
 .overload > pre.sig,
 .overload > .defs {
+  /* Wider than the card's content by the negative margins; `max-width: 100%` would cap it there. */
+  max-width: none;
   margin-left: calc(-1 * var(--px));
   margin-right: calc(-1 * var(--px));
   border-radius: 0;
@@ -1448,7 +1462,7 @@ h3:hover .anchor,
   border-bottom-width: 0;
 }
 
-.overload > .defs + :not(h3) {
+.overload > .defs + * {
   margin-top: 20px;
 }
 
@@ -1527,25 +1541,6 @@ main h3:has(+ .defs) {
 main h3 + .defs {
   border-top-width: 0;
   border-radius: 0 0 10px 10px;
-}
-
-main .overload > h3 {
-  margin: 20px calc(-1 * var(--px)) 0;
-  padding: 7px var(--px);
-  border-width: 1px 0;
-  border-bottom-color: var(--hair);
-  border-radius: 0;
-}
-
-main .overload > .defs + h3 {
-  margin-top: 0;
-  border-top-width: 0;
-}
-
-main .overload > h3 + .defs {
-  margin-top: 0;
-  margin-bottom: 0;
-  border-radius: 0;
 }
 
 .def dt {
@@ -2015,6 +2010,7 @@ a.btn:hover {
     padding-left: 0;
   }
 
+  /* Without scripts the sidebar stays open above the page. */
   .side {
     flex: 1 1 100%;
     max-width: none;
@@ -2024,17 +2020,63 @@ a.btn:hover {
     padding: 16px 0 0;
   }
 
-  .side > summary {
-    display: block;
-  }
-
-  .side[open] > summary {
-    margin-bottom: 12px;
-  }
-
   .side > nav {
     max-height: 50vh;
     overflow-y: auto;
+  }
+
+  .js .modules-btn {
+    display: inline-flex;
+  }
+
+  /* The drawer: a modal dialog from the left edge, under the header, over a dimmed page. */
+  .side:modal {
+    position: fixed;
+    inset: var(--drawer-top, 0) auto 0 0;
+    width: min(320px, 86vw);
+    max-width: none;
+    height: auto;
+    max-height: none;
+    padding: 12px 12px 24px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+  }
+
+  .side:modal > nav {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .side::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+
+  html.drawer-open {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .side:modal {
+      animation: drawer-in 0.18s ease-out;
+    }
+
+    .side::backdrop {
+      animation: drawer-fade 0.18s ease-out;
+    }
+  }
+
+  @keyframes drawer-in {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes drawer-fade {
+    from {
+      opacity: 0;
+    }
   }
 
   main {
