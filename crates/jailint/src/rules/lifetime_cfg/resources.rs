@@ -41,6 +41,9 @@ pub(super) enum Op {
     Read {
         cell: usize,
         span: Span,
+        /// For a read made by a callee, the member chains it may read through the value; `None`
+        /// means the whole pointee (a read in this body, or a callee that can't be narrowed).
+        members: Option<Vec<Vec<jaic::intern::Sym>>>,
     },
     Seed {
         possible: bool,
@@ -54,8 +57,8 @@ pub(super) enum Op {
         callee: ProcId,
         /// Only what the value owns is released, so the value itself stays usable.
         contents: bool,
-        /// With `contents`, the members holding the released storage; `None` means unknown.
-        fields: Option<Vec<jaic::intern::Sym>>,
+        /// With `contents`, the member chains holding the released storage; `None` means unknown.
+        fields: Option<Vec<Vec<jaic::intern::Sym>>>,
     },
     FreeRegion {
         region: usize,

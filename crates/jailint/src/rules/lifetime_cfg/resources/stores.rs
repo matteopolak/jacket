@@ -2,6 +2,7 @@
 use super::{Builder, Cell, Cells, Event, Op, Places, Root, inside, value_cell};
 use crate::rules::lifetime_summary::Resolver;
 use jaic::ir::Val;
+use jaic::source::Span;
 
 impl Builder<'_> {
     pub(super) fn store_escapes(
@@ -73,6 +74,29 @@ impl Builder<'_> {
         ops
     }
 
+
+    /// The escape of `source` into `region`, a field a callee keeps its argument in, when that
+    /// field outlives the frame: a stack address kept there dangles after the return.
+    ///
+    /// Temporary storage is left to the callee's own temporary-write effects: whether the
+    /// holder outlives a reset depends on how it was allocated, which this call doesn't say.
+    pub(in crate::rules::lifetime_cfg) fn retention_escape(
+        &self,
+        places: &Places,
+        cells: &mut Cells,
+        region: usize,
+        (source, span): (usize, Span),
+    ) -> Option<Op> {
+        self.long_lived(places, region).then(|| Op::Escape {
+            cell: source,
+            span,
+            pointer: places.unresolved(region),
+            target: cells.id(Cell::Place(region)),
+            store: true,
+            parameter_target: true,
+            temporary_target: false,
+        })
+    }
 
     fn local_store_survives(
         &self,

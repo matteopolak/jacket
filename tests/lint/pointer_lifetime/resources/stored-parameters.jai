@@ -100,4 +100,66 @@ stored_then_cleared :: () {
     print("%\n", r.item == null);
 }
 
+kept_local_address :: (r: *Registry) {
+    n: Node;
+    keep(r, *n);
+}
+
+kept_local_address_twice :: (r: *Registry) {
+    n: Node;
+    keep_twice(r, *n);
+}
+
+kept_in_local_registry :: () {
+    r: Registry;
+    n: Node;
+    keep(*r, *n);
+    print("%\n", r.item.value);
+}
+
+kept_heap_in_parameter :: (r: *Registry) {
+    n := New(Node);
+    keep(r, n);
+}
+
+Labelled :: struct {
+    label: string;
+    other: string;
+}
+
+keep_label :: (l: *Labelled, text: string) {
+    l.label = text;
+}
+
+keep_label_twice :: (l: *Labelled, text: string) {
+    keep_label(l, text);
+}
+
+freed_label_after_keep :: () {
+    text := copy_string("label");
+    l: Labelled;
+
+    keep_label(*l, text);
+    free(text);
+    print("%\n", l.label);
+}
+
+freed_label_after_keep_twice :: () {
+    text := copy_string("label");
+    l: Labelled;
+
+    keep_label_twice(*l, text);
+    free(text);
+    print("%\n", l.label);
+}
+
+label_other_field_unaffected :: () {
+    text := copy_string("label");
+    l: Labelled;
+
+    keep_label(*l, "kept");
+    free(text);
+    print("%\n", l.label);
+}
+
 main :: () {}

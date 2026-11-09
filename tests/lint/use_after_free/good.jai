@@ -110,6 +110,62 @@ restart :: (holder: *Holder) {
     free(holder);
 }
 
+Inner :: struct {
+    data: *s32;
+    scroll: s32;
+}
+
+Outer :: struct {
+    id: s64;
+    inner: Inner;
+}
+
+drop_inner_data :: (inner: *Inner) {
+    free(inner.data);
+}
+
+// Frees the storage one level further down: the other members of `inner` stay usable.
+drop_outer_data :: (outer: *Outer) {
+    drop_inner_data(*outer.inner);
+}
+
+nested_member_after_drop :: () {
+    outer := New(Outer);
+    outer.inner.scroll = 3;
+
+    drop_outer_data(outer);
+    outer.inner.scroll = 4;
+    print("%\n", outer.inner.scroll);
+}
+
+Session :: struct {
+    socket: s32;
+    name: string;
+    buffer: *s32;
+    timer: s32;
+}
+
+reset_session :: (using session: *Session) {
+    free(buffer);
+    socket = 0;
+}
+
+// Reads only members that `reset_session` leaves alone.
+watch_session :: (session: *Session) {
+    if session.socket > 0 {
+        print("%\n", session.name);
+    }
+
+    session.timer = 4;
+}
+
+callee_reads_kept_members :: (session: *Session) {
+    if session.timer == 0 return;
+
+    reset_session(session);
+    watch_session(session);
+}
+
 main :: () {
     // A new value ends the freed one.
     node := New(Node);

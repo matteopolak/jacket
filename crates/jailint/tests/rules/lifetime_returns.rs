@@ -31,7 +31,10 @@ fn lifetime_wrappers_return_aliases_or_fresh_storage() {
                 "picks_first_freed",
             ],
         ),
-        ("captured-read-returns.jai", vec!["pure_projection"]),
+        (
+            "captured-read-returns.jai",
+            vec!["pure_projection", "cast_same_field_dies"],
+        ),
     ] {
         let path = case.join(file);
         let (lints, text) = lint(
@@ -56,7 +59,11 @@ fn lifetime_field_replacement_orders_the_free_against_the_store() {
     let (lints, text) = lint(&path, &[("use_after_free", Level::Warn)]);
     assert_eq!(
         finding_procedures(&lints, &text),
-        ["unsafe_replacement"],
+        [
+            "unsafe_replacement",
+            "unsafe_branched_replacement",
+            "unsafe_looped_replacement"
+        ],
         "{}",
         rendered(&lints, &text, &path)
     );
@@ -71,8 +78,19 @@ fn lifetime_stores_of_a_parameter_into_another_follow_the_body() {
         [
             "freed_after_keep",
             "freed_after_keep_twice",
-            "kept_in_other_field"
+            "kept_in_other_field",
+            "freed_label_after_keep",
+            "freed_label_after_keep_twice"
         ],
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+    // A stack address handed to a procedure that keeps it in a parameter's field outlives the
+    // frame; the same call on a local registry does not.
+    let (lints, text) = lint(&path, &[("returned_local_address", Level::Deny)]);
+    assert_eq!(
+        finding_procedures(&lints, &text),
+        ["kept_local_address", "kept_local_address_twice"],
         "{}",
         rendered(&lints, &text, &path)
     );
