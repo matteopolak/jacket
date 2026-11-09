@@ -78,10 +78,8 @@ Archive_Output :: struct {
 buffer_write :: (data: *void, bytes: [] u8) -> bool {
     b := cast(*Archive_Buffer) data;
 
-    array_reserve(*b.bytes, b.bytes.count + bytes.count);
-    if bytes.count memcpy(b.bytes.data + b.bytes.count, bytes.data, bytes.count);
-
-    b.bytes.count += bytes.count;
+    // Appending a slice doubles the capacity as needed, so encoding stays linear.
+    array_add(*b.bytes, ..bytes);
 
     return true;
 }
