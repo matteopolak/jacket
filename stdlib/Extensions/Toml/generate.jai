@@ -604,13 +604,21 @@ emit_read_array :: (g: *Gen, target: string, array: *Type_Info_Array, leaf: *Lea
     out := *g.out;
     message := jai_quote(leaf.message);
 
+    id := next_id(g);
+
     if array.array_type == .FIXED {
-        fail(g, "a fixed-size array cannot be decoded; use `[..]` or `[]`");
+        // Exactly as many elements as the array holds; the extra one is the error.
+        print(out, "{\nif !toml_array_begin(r, %) return false;\nfirst_% := true;\nindex_% := 0;\n", message, id, id);
+        print(out, "while true {\nstatus_% := toml_array_next(r, *first_%);\nif status_% < 0 return false;\nif status_% == 0 break;\n", id, id, id, id);
+        print(out, "if index_% >= % return toml_fail(r, .TYPE, %, r.pos);\n", id, array.array_count, jai_quote(tprint("array has more than % elements", array.array_count)));
+        print(out, "mark_% := toml_path_index(r, index_%);\n", id, id);
+        emit_read(g, tprint("%[index_%]", target, id), array.element_type, leaf);
+        print(out, "r.path.count = mark_%;\nindex_% += 1;\n}\n", id, id);
+        print(out, "if index_% != % return toml_fail(r, .TYPE, %, r.pos);\n}\n", id, array.array_count, jai_quote(tprint("array needs % elements", array.array_count)));
 
         return;
     }
 
-    id := next_id(g);
     view := array.array_type == .VIEW;
     list := ifx view then tprint("list_%", id) else target;
 
@@ -657,7 +665,7 @@ generate_descend :: (T: Type) -> string {
 
     for *leaf: plan.leaves if leaf.unknown collector = leaf.path;
 
-    print(out, "toml_frame_fields(frame, %);\nkey := keys[index];\nstep := toml_step(op, index, keys.count, nav);\n", plan.leaves.count);
+    print(out, "toml_frame_fields(frame, %);\nkey := keys[index];\nstep := toml_step(op, index, keys.count, nav);\npath_mark := r.path.count;\narray_add(*r.path, Toml_Path_Part.{ name = key });\ndefer r.path.count = path_mark;\n", plan.leaves.count);
 
     chain := false;
 
@@ -692,13 +700,21 @@ generate_descend :: (T: Type) -> string {
             }
 
             print(out, "if step == .FINAL_ARRAY return toml_fail(r, .TYPE, \"key is not an array of tables\", r.statement_at);\nif !decl.child decl.child = toml_new_frame();\nif step == .FINAL_TABLE return true;\nreturn toml_descend(r, %, decl.child, keys, index + 1, op, nav);\n}\n", address_of(table));
-        } else if shape == .VIEW {
-            print(out, "return toml_fail(r, .TYPE, \"arrays of tables need a resizable array\", r.statement_at);\n}\n");
         } else {
-            print(out, "if step == .FINAL_ARRAY {\nif decl.child {\nif %.count && !toml_finish(r, *%[%.count - 1], decl.child, decl.span.start) return false;\ntoml_free_frame(decl.child);\n}\n", place, place, place);
-            print(out, "decl.child = toml_new_frame();\narray_add(*%);\nreturn true;\n}\n", place);
+            print(out, "if step == .FINAL_ARRAY {\nif decl.child {\nif %.count {\nelement_mark := toml_path_index(r, %.count - 1);\nif !toml_finish(r, *%[%.count - 1], decl.child, decl.span.start) return false;\nr.path.count = element_mark;\n}\ntoml_free_frame(decl.child);\n}\n", place, place, place, place);
+            print(out, "decl.child = toml_new_frame();\n");
+
+            if shape == .VIEW {
+                // The view keeps no capacity of its own; the declaration does. The new view is
+                // published at once, so a failure frees the storage wherever it stands.
+                print(out, "{\ngrown: [..] type_of(%[0]);\ngrown.data = %.data;\ngrown.count = %.count;\ngrown.allocated = decl.capacity;\narray_add(*grown);\n% = .{ grown.count, grown.data };\ndecl.capacity = grown.allocated;\n}\n", place, place, place, place);
+            } else {
+                print(out, "array_add(*%);\n", place);
+            }
+
+            print(out, "return true;\n}\n");
             print(out, "if step == .FINAL_TABLE || decl.kind != .ARRAY_TABLE || !%.count return toml_fail(r, .TYPE, \"key is not a table\", r.statement_at);\n", place);
-            print(out, "return toml_descend(r, *%[%.count - 1], decl.child, keys, index + 1, op, nav);\n}\n", place, place);
+            print(out, "array_add(*r.path, Toml_Path_Part.{ index = %.count - 1 });\nreturn toml_descend(r, *%[%.count - 1], decl.child, keys, index + 1, op, nav);\n}\n", place, place, place);
         }
     }
 
@@ -752,7 +768,7 @@ generate_finish :: (T: Type) -> string {
 
             if shape == .STRUCT print(out, "if !toml_finish(r, *%, decl.child, decl.span.start) return false;\n", place);
             else if shape == .POINTER print(out, "if % && !toml_finish(r, %, decl.child, decl.span.start) return false;\n", place, place);
-            else if shape == .ARRAY print(out, "if %.count && !toml_finish(r, *%[%.count - 1], decl.child, decl.span.start) return false;\n", place, place, place);
+            else if shape == .ARRAY || shape == .VIEW print(out, "if %.count {\nelement_mark := toml_path_index(r, %.count - 1);\nif !toml_finish(r, *%[%.count - 1], decl.child, decl.span.start) return false;\nr.path.count = element_mark;\n}\n", place, place, place, place);
 
             print(out, "r.path.count = mark;\n");
         }
@@ -885,6 +901,8 @@ emit_write :: (g: *Gen, value: string, info: *Type_Info, leaf: *Leaf) {
                 return;
             }
 
+            print(out, "if !toml_count_leaf(w) return;\n");
+
             if integer.signed print(out, "toml_write_integer(w, cast(s64) %);\n", value);
             else print(out, "toml_write_unsigned(w, cast(u64) %);\n", value);
         case .FLOAT;
@@ -894,12 +912,13 @@ emit_write :: (g: *Gen, value: string, info: *Type_Info, leaf: *Leaf) {
                 return;
             }
 
-            print(out, "toml_write_float(w, cast(float64) %);\n", value);
+            print(out, "if !toml_count_leaf(w) return;\ntoml_write_float(w, %);\n", value);
         case .BOOL;
-            print(out, "toml_emit(w, ifx % then \"true\" else \"false\");\n", value);
+            print(out, "if !toml_count_leaf(w) return;\ntoml_emit(w, ifx % then \"true\" else \"false\");\n", value);
         case .STRING;
-            print(out, "toml_write_string(w, %);\n", value);
+            print(out, "if !toml_count_leaf(w) return;\ntoml_write_string(w, %);\n", value);
         case .ENUM;
+            print(out, "if !toml_count_leaf(w) return;\n");
             emit_write_enum(g, value, cast(*Type_Info_Enum) info, leaf);
         case .POINTER;
             pointee := (cast(*Type_Info_Pointer) info).pointer_to;
@@ -1034,7 +1053,7 @@ generate_body_encoder :: (T: Type) -> string {
         if shape == .ARRAY || shape == .VIEW condition = tprint("(%) && %.count == 0", condition, value);
         else if shape != .NONE continue;
 
-        print(out, "if % {\nmark := w.path.count;\narray_add(*w.path, Toml_Path_Part.{ name = % });\ntoml_write_key(w, %);\ntoml_emit(w, \" = \");\n", condition, jai_quote(leaf.key), jai_quote(leaf.key));
+        print(out, "if % {\nmark := w.path.count;\narray_add(*w.path, Toml_Path_Part.{ name = % });\ntoml_write_key(w, %, \" = \");\n", condition, jai_quote(leaf.key), jai_quote(leaf.key));
         emit_write(*g, value, leaf.info, leaf);
         print(out, "toml_emit(w, \"\\n\");\nw.path.count = mark;\n}\n");
     }
@@ -1057,7 +1076,7 @@ generate_body_encoder :: (T: Type) -> string {
         } else if shape == .POINTER {
             print(out, "toml_write_header(w, false);\ntoml_encode_body(w, %);\n", value);
         } else {
-            print(out, "for *item: % {\nitem_mark := toml_path_index_for_write(w, it_index);\ntoml_write_header(w, true);\ntoml_encode_body(w, item);\nw.path.count = item_mark;\nif w.error.kind != .NONE break;\n}\n", value);
+            print(out, "if !toml_count_leaf(w) return;\nfor *item: % {\nitem_mark := toml_path_index_for_write(w, it_index);\ntoml_write_header(w, true);\ntoml_encode_body(w, item);\nw.path.count = item_mark;\nif w.error.kind != .NONE break;\n}\n", value);
         }
 
         print(out, "w.path.count = mark;\n}\n");
@@ -1089,7 +1108,7 @@ generate_inline_encoder :: (T: Type) -> string {
         g.field = leaf.member;
         value := tprint("value.%", leaf.path);
 
-        print(out, "if % {\nif !first toml_emit(w, \", \");\nfirst = false;\nmark := w.path.count;\narray_add(*w.path, Toml_Path_Part.{ name = % });\ntoml_write_key(w, %);\ntoml_emit(w, \" = \");\n", write_condition(*g, leaf, value), jai_quote(leaf.key), jai_quote(leaf.key));
+        print(out, "if % {\nif !first toml_emit(w, \", \");\nfirst = false;\nmark := w.path.count;\narray_add(*w.path, Toml_Path_Part.{ name = % });\ntoml_write_key(w, %, \" = \");\n", write_condition(*g, leaf, value), jai_quote(leaf.key), jai_quote(leaf.key));
         emit_write(*g, value, leaf.info, leaf);
         print(out, "w.path.count = mark;\n}\n");
     }

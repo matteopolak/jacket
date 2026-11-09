@@ -35,4 +35,4 @@ python3 benchmarks/compare/toml/measure.py --scratch /tmp/toml-bench --jaic /pat
   --community-dir /tmp/toml-imports --community-archive /tmp/toml-jai.tar.gz --build
 ```
 
-Drop `--verify-only` for `--pilot`, then `--freeze-plan` and `--batch-plan <plan> --run` for a full comparison. For two builds of this module, use `benchmarks/compare/toml/targeted-compare.py` with `--control` and `--candidate` build receipts. `benchmarks/compare/toml/formatter_batch.jai <file> <iterations>` times the `jaifmt` config load.
+Drop `--verify-only` for `--pilot`, then `--freeze-plan` and `--batch-plan <plan> --run` for a full comparison. `benchmarks/compare/toml/formatter_batch.jai <file> <iterations>` times the `jaifmt` config load.
