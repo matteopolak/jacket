@@ -1,7 +1,7 @@
 //! A body that frees storage reachable from a parameter releases that argument.
 use super::*;
 
-fn summaries(source: &str) -> (Compiler, Summaries) {
+pub(super) fn summaries(source: &str) -> (Compiler, Summaries) {
     let stdlib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
     let mut options = Options::host();
     options.import_paths = vec![stdlib.clone()];
@@ -18,7 +18,7 @@ fn summaries(source: &str) -> (Compiler, Summaries) {
     (c, all)
 }
 
-fn summary<'a>(c: &Compiler, all: &'a Summaries, name: &str) -> &'a Summary {
+pub(super) fn summary<'a>(c: &Compiler, all: &'a Summaries, name: &str) -> &'a Summary {
     let id =
         c.pr.procs
             .iter()
@@ -83,4 +83,56 @@ fn bodies_release_what_their_argument_owns() {
     assert_eq!(contents(&c, &all, "rel_temp"), None);
     // The argument itself is a plain release.
     assert_eq!(contents(&c, &all, "rel_whole"), None);
+}
+
+/// The definitely freed places of `name`, as (parameter, member names and `*` for a pointee).
+fn freed(c: &Compiler, all: &Summaries, name: &str) -> Vec<(usize, String)> {
+    let mut places: Vec<_> = summary(c, all, name)
+        .guaranteed
+        .keys()
+        .filter(|e| e.kind == Kind::Free && e.guard.is_none())
+        .filter_map(|e| {
+            let Root::Parameter(formal) = e.target.root else {
+                return None;
+            };
+            let steps: String = e
+                .target
+                .steps
+                .iter()
+                .map(|s| match s {
+                    Step::Field(name) => format!(".{}", name.as_str()),
+                    Step::Deref => ".*".to_string(),
+                    _ => ".?".to_string(),
+                })
+                .collect();
+            Some((formal, steps))
+        })
+        .collect();
+    places.sort();
+    places.dedup();
+    places
+}
+
+#[test]
+fn a_field_freed_after_a_store_frees_the_stored_value() {
+    let (c, all) = summaries(
+        r#"
+        #import "Basic";
+        Holder :: struct { storage: *int; }
+        replace_then_free :: (h: *Holder, new: *int) { h.storage = new; free(h.storage); }
+        free_then_replace :: (h: *Holder, new: *int) { free(h.storage); h.storage = new; }
+        main :: () {}
+    "#,
+    );
+    // The stored value is the second parameter; the old value stays.
+    assert_eq!(freed(&c, &all, "replace_then_free"), [(1, String::new())]);
+    // The old value is the one freed, and the member is written over afterwards.
+    assert_eq!(
+        freed(&c, &all, "free_then_replace"),
+        [(0, ".storage.*".to_string())]
+    );
+    assert_eq!(
+        contents(&c, &all, "free_then_replace"),
+        Some((vec!["storage".to_string()], true))
+    );
 }

@@ -34,6 +34,7 @@ mod possible;
 mod prepared;
 mod reads;
 mod releases;
+mod retains;
 mod return_fields;
 mod return_may;
 mod selected;
@@ -104,6 +105,8 @@ pub(super) enum Kind {
     ResetTemporary,
     RestoreTemporary,
     StoreTemporary,
+    /// The target field is left holding this parameter. Only `retains` uses it.
+    Retain(usize),
     Mutation(Mutation),
 }
 
@@ -140,6 +143,8 @@ pub(super) struct Summary {
     pub adjusted_returns: HashSet<usize>,
     pub allocation_effects: HashSet<(Root, Option<(usize, u64)>)>,
     pub elements: HashMap<usize, (Path, Selector)>,
+    /// Fields of parameters that every normal return leaves holding another parameter.
+    pub retains: HashMap<Path, usize>,
 }
 
 impl Summary {
@@ -458,8 +463,35 @@ impl Resolver<'_> {
             .then(|| path.clone());
         };
         let arg = args.iter().find(|a| a.formal == formal)?;
+        if path.steps.iter().any(|s| matches!(s, Step::Field(_))) && self.reinterpreted(arg) {
+            return None;
+        }
         self.argument_trace(arg, summaries, visiting, depth + 1)?
             .append(&path.steps)
+    }
+
+    /// Whether the argument views a struct through a different struct type, as in
+    /// `get(cast(*B) *a)`. Member names of the formal's type then name other bytes than the
+    /// same names on the actual object, so a path through them cannot be carried over.
+    fn reinterpreted(&self, arg: &LifetimeArgument) -> bool {
+        let types = &self.compiler.ty.types;
+        let (Some(v), Some(viewed)) = (value(arg), types.pointee(arg.ty)) else {
+            return false;
+        };
+        let Some(p) = self.stored_address(v, &mut HashSet::default()) else {
+            return false;
+        };
+        let held = self.places.types.get(&p).copied().or_else(|| {
+            self.places.paths[p]
+                .1
+                .is_empty()
+                .then_some(self.places.paths[p].0.1)
+        });
+        held.is_some_and(|held| {
+            held != viewed
+                && matches!(types.kind(held), TypeKind::Struct(_))
+                && matches!(types.kind(viewed), TypeKind::Struct(_))
+        })
     }
 
     pub fn effects(
@@ -684,6 +716,7 @@ struct Writes {
     effects: Vec<(Effect, Vec<Span>)>,
     unknown: HashSet<usize>,
     escapes: HashSet<usize>,
+    retains: HashMap<Path, usize>,
 }
 
 fn insert(map: &mut HashMap<Effect, Vec<Span>>, effect: Effect, chain: Vec<Span>) -> bool {

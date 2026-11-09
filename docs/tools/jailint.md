@@ -358,11 +358,15 @@ It fires only when every path to a use of `p := *xs[i]` passes a call that grows
 
 The pointer is followed through copies: other locals, struct fields, pointer arithmetic, casts, and views or strings made from the array (`v: []int = xs;` then `v.data`). `*outer[0].inner[0]` points into the inner array, so growing `outer` leaves it alone; `*outer[0].inner` points into `outer` and is invalidated. A `@GrowsArray` call that returns a pointer into its argument (`p := array_add(*xs);`) counts as a fresh derivation. Reading `v.count` or replacing `v.data` after growth is not a use.
 
-Anything reached through a pointer the lint can't resolve (a heap field a callee could rebind, an overlapping union field) is unknown, so it stays quiet. A callee that keeps or writes through a pointer argument in a way the lint can't follow makes only that argument unknown. `JAILINT_LIFETIME_STATS=1` prints per-file counts of bodies analysed and why others were skipped.
+Anything reached through a pointer the lint can't resolve (a heap field a callee could rebind, an overlapping union field, a struct passed as a different struct type with `cast(*B) *a`) is unknown, so it stays quiet. A callee that keeps or writes through a pointer argument in a way the lint can't follow makes only that argument unknown. `JAILINT_LIFETIME_STATS=1` prints per-file counts of bodies analysed and why others were skipped.
 
 ### Lifetime rules
 
 `use_after_free`, `double_free`, `returned_local_address`, `temp_storage_escape`, `pointer_into_resizable`, `remove_in_for` and `pointer_lifetime` share one engine over the checked control flow. They differ only in which storage they watch: heap blocks, stack frames, temporary storage, array buffers, element slots, workers. Each finding labels where the pointer came from and what invalidated it. Temporary-origin queries memoize shared value branches by value and traversal depth, preserving the existing depth bound while avoiding repeated exploration of the same branches.
+
+**Replaced fields.** What a body frees through a parameter's field depends on where it frees. `h.p = q; free(h.p);` frees `q`, the second argument, so a caller that still uses `q` is reported, while `free(h.p); h.p = q;` frees what `h.p` held on entry. A caller does not yet report a use of that old pointer when the call also replaces the field. Only a store in the same straight-line stretch as the free, with no call between, is followed; a free that a store may precede from another block still reads as the field's old value.
+
+**Retained parameters.** A body that stores one parameter into a field of another on every return (`r.item = n;`, directly or through a wrapper) leaves that field holding it for its callers, so freeing `n` afterwards leaves `r.item` dangling. A store on some paths only, a second write to the field or a stored local claims nothing. No `@RegistersBorrower` note is needed for this; the note still names the worker protocol (start, completion) a body can't show.
 
 **Must and strict.** By default (`must`) a rule fires only when every path invalidates. `strict` also reports "may" effects (growth only when full, conditional frees, sorts) and anything a foreign or unknown procedure could do to an argument it was given:
 
