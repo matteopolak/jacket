@@ -35,8 +35,8 @@ Layout :: (out: *Out, page: *Page($C)) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(page.view.title)}</title>
 {HeadMeta(page.site, page.view)}
-<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1b1b1f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="oklch(98.5% 0 0deg)" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="oklch(22.4% 0.008 285.8deg)" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 {Icon(page.site)}<script>{cast(Html) EARLY}</script>
 <script>{cast(Html) page.site.early_js}</script>
@@ -83,7 +83,7 @@ Header :: (out: *Out, site: *Site_View, path: string = "", label: string = "Modu
 <div class="search-wrap js-only">
 <button type="button" id="search-open" class="search" aria-haspopup="dialog" aria-controls="search-dialog"><svg aria-hidden="true" width="16" height="16"><use href="{esc(site.icons_url)}#search"/></svg><span class="search-ph">Search by name or signature</span><span class="search-keys" aria-hidden="true"><kbd class="key-mac">⌘</kbd><kbd class="key-other">Ctrl</kbd><kbd>K</kbd></span></button>
 <dialog id="search-dialog" class="spotlight" aria-label="Search the docs">
-<div class="spot-field"><svg aria-hidden="true" width="18" height="18"><use href="{esc(site.icons_url)}#search"/></svg><label class="sr" for="search-q">Search the docs</label><input id="search-q" type="search" placeholder="Search by name or signature" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list"><kbd>Esc</kbd></div>
+<div class="spot-field"><svg aria-hidden="true" width="18" height="18"><use href="{esc(site.icons_url)}#search"/></svg><label class="sr" for="search-q">Search the docs</label><div class="spot-input"><span class="spot-ghost" aria-hidden="true"></span><input id="search-q" type="search" placeholder="Search by name or signature" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list"></div><kbd>Esc</kbd></div>
 <div id="search-results" aria-live="polite" role="listbox" aria-label="Search results" hidden></div>
 </dialog>
 </div>
@@ -97,7 +97,7 @@ HTML
 }
 
 Icon :: (out: *Out, site: *Site_View) {
-    html(out, "{if site.logo}<link rel=\"icon\" href=\"{esc(site.logo.url)}\" type=\"{cast(Html) site.logo.mime}\">\n{else}<link rel=\"icon\" href=\"{cast(Html) site.base}assets/favicon.svg\" type=\"image/svg+xml\">{end}");
+    html(out, "{if site.icon}<link rel=\"icon\" href=\"{esc(site.icon.url)}\" type=\"{cast(Html) site.icon.mime}\">\n{else}<link rel=\"icon\" href=\"{cast(Html) site.base}assets/favicon.svg\" type=\"image/svg+xml\">{end}");
 }
 
 LogoImage :: (out: *Out, site: *Site_View) {

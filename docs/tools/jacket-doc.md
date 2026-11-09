@@ -65,7 +65,8 @@ name = "my_lib"                     # header and titles; default: the folder nam
 breadcrumb = "my_lib"               # first crumb on every page; default: the folder name
 description = "API docs for my_lib."
 home = "notes/home.md"              # the front page; default: the name and description
-logo = "assets/logo.svg"            # .svg or .png; default: none
+logo = "assets/logo.svg"            # .svg or .png for the header and tab; default: none
+icon = "assets/icon.svg"            # tab icon when it should differ from the logo; default: logo
 repo = "https://github.com/me/my_lib"   # Source links need it
 playground = "https://example.com/play"  # default: none, and no playground links
 since = "notes/since.tsv"           # "since X" labels; used only with --version
@@ -87,8 +88,8 @@ name = "Experimental"
 modules = ["src/my_lib/Labs/**"]
 badge = "labs"                      # beside the module and its items; default: no badge
 tip = "Not stable yet"              # hover text; default: the name
-color = "#8a5a12"                   # #hex or a colour name; default: muted
-color_dark = "#e0b26a"              # default: color
+color = "oklch(51% 0.1 70.8deg)"      # oklch(), #hex or a colour name; default: muted
+color_dark = "oklch(80% 0.11 75.4deg)" # default: color
 
 # Folding groups inside each heading. With any, every module must be in one (last match wins).
 [[doc.group]]
@@ -120,7 +121,7 @@ The standard library's `[doc]` sits in the root `jacket.toml`: categories "Stand
 
 ## Page metadata
 
-Every page gets a title made from `[doc] name` and `breadcrumb` (`String.trim — Jacket std`, `String — Jacket std`; the index is the name alone), a description from the summary (plain text, at most 155 characters), `lang`, `theme-color` for both schemes, a favicon, Open Graph and Twitter tags. Item pages carry `TechArticle` JSON-LD, and pages with a breadcrumb a `BreadcrumbList`. Without `[doc] url` there is no canonical, `og:url`, sitemap or `robots.txt`, and `jacket doc` warns once. A page with an empty description gets no description tags, and `404.html` has no canonical or `og:url`.
+Every page gets a title made from `[doc] name` (`String.trim — Jacket`, `String — Jacket`; the index is the name alone; `breadcrumb` only starts the breadcrumb trail), a description from the summary (plain text, at most 155 characters), `lang`, `theme-color` for both schemes, a favicon, Open Graph and Twitter tags. Item pages carry `TechArticle` JSON-LD, and pages with a breadcrumb a `BreadcrumbList`. Without `[doc] url` there is no canonical, `og:url`, sitemap or `robots.txt`, and `jacket doc` warns once. A page with an empty description gets no description tags, and `404.html` has no canonical or `og:url`.
 
 Rust works out these facts (`metadata.rs`, into each page's `head` in the view) and `HeadMeta` in `shell.jai` writes the tags, leaving out any that are empty.
 
@@ -133,14 +134,18 @@ The site targets WCAG 2.2 AA:
 - **Structure:** landmarks, a skip link, one `h1` per page, and real lists and buttons. Content links are underlined so colour is not their only cue.
 - **Keyboard:**
   - Search is a modal `<dialog id="search-dialog">` near the top of the screen over a dimmed, blurred page, opened by the header's field-styled button (`#search-open`), by `/` outside text fields, or by ⌘K or Ctrl K anywhere. Its input is a combobox (arrows, Enter). Escape or a click outside fades it away (`.closing`, as with the drawer). The button shows the chord for the reader's system (`html.mac`, set in `EARLY`) and hides it on touch screens.
+  - Each result starts with a tinted icon for its kind (procedure, module, type, constant), and the picked one ends with an Enter icon. The icons are Lucide symbols (ISC) vendored into `assets/icons.svg` as `k-proc`, `k-module`, `k-type`, `k-const` and `enter`; add a kind by adding a symbol and a `.kind.k-<kind>` colour in `site.css`.
+  - The rest of the picked result's name shows in grey behind the typed text, then its module (`.spot-ghost`, `paintGhost` in `site.js`). It matches only when the name starts with the query (the qualified name once the query has a dot). Tab, or → at the end of the text, takes it.
+  - When a new query changes the results, rows that stay glide to their new places, new ones fade in, and the list grows or shrinks to fit (`measure` and `settle` in `site.js`; none of it under reduced motion). Search-row classes are prefixed (`hit-sig`) where a page class of the same name (`.sig`) would otherwise style them.
   - The version menu is a menu button.
   - Folds and nav categories set `aria-expanded`.
   - Focus moving into a folded block opens it.
   - A wide code block, table or field list gets a tab stop so it can be scrolled; resizing or navigating updates those tab stops.
 - **Motion and zoom:** smooth scrolling only without reduced motion; layouts work at 320px.
 - **Contrast:**
+  - Every colour in `site.css` and the theme is `oklch()`, written as `oklch(L% C Hdeg)` (stylelint enforces the notation); keep new ones in that form.
   - `tools/dev/test_doc_palette.py` checks every colour token in `site.css` in both themes: 4.5:1 for text, including the search field's placeholder on its fill (the field has no border).
-  - `jacket doc` rejects a `[doc.category]` `color`/`color_dark` under 4.5:1 and prints the measured ratio.
+  - `jacket doc` rejects a `[doc.category]` `color`/`color_dark` under 4.5:1 and prints the measured ratio. It reads `oklch()` (out-of-gamut colours are clamped to sRGB to measure), `#hex` and colour names.
 - **CI:** `tools/dev/doc_a11y.mjs <url>` runs axe-core on six pages in both themes at 1280px and 320px. It needs Chrome (`CHROME_PATH` overrides its location). When browser checks are enabled, `docs-pages.yml` runs it after the build. Its guide sample is the direct header navigation target; changes to that markup should update `doc_samples.mjs` and its fixture tests.
 - **HTTP probes:** status-only page checks use `HEAD`, so they leave no unread response body in Node. The configured static server must support `HEAD`; the included `doc_serve.py` does. Browser navigation and asset interception still read the actual page content.
 - **Browser readiness:** both browser checks wait up to ten seconds for a complete, valid DevTools port record. File creation alone is not readiness. Startup failures report elapsed time, the last record, child exit/signal and bounded Chrome stderr. Run `node --test tools/dev/test_chrome_startup.mjs tools/dev/test_doc_samples.mjs tools/dev/test_doc_sidebar.mjs` to check partial writes, read failures, the startup deadline and sidebar parser-state restoration without launching Chrome.
@@ -233,7 +238,7 @@ The implicit `#Context` reference is a configured Markdown guide at `guides/cont
 | `--base-url` | `/` | where the site is served, with both slashes |
 | `--runtime` | none | folder with `jai_wasm.wasm` and `engine.mjs` |
 | `PATH` | `[doc] path`, else the stdlib | the library to document |
-| `--name`, `--logo`, `--repo`, `--playground-url` | the `[doc]` setting, else none | override `[doc]` |
+| `--name`, `--logo`, `--icon`, `--repo`, `--playground-url` | the `[doc]` setting, else none | override `[doc]` |
 | `--version` | none | the header's version; also turns on `since` labels |
 | `--source-ref` | the checkout's commit | tag or branch for Source links |
 | `--module` | all | build only these; broken links are then warnings |
