@@ -7,6 +7,7 @@
 #import "Extensions/Gltf";
 Raster :: #import "Extensions/Image";
 #import "Base64";
+#import,file "../../test-support/counting-allocator.jai";
 
 image_resolver :: (user: *void, uri: string, limit: s64) -> string, bool {
     // Exercise the loader's checks even when the callback ignores its limit.
@@ -172,6 +173,19 @@ animation_target_scope :: () {
     check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{}],\"accessors\":[{\"type\":\"SCALAR\",\"componentType\":5126,\"count\":1,\"min\":[0],\"max\":[0]},{\"type\":\"VEC3\",\"componentType\":5126,\"count\":1}],\"animations\":[{\"samplers\":[{\"input\":0,\"output\":1}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"scale\"}},{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"scale\"}}]}]}", false);
     check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{}],\"accessors\":[{\"type\":\"SCALAR\",\"componentType\":5126,\"count\":1,\"min\":[0],\"max\":[0]},{\"type\":\"VEC3\",\"componentType\":5126,\"count\":1}],\"animations\":[{\"samplers\":[{\"input\":0,\"output\":1}],\"channels\":[{\"sampler\":0,\"target\":{\"path\":\"scale\"}},{\"sampler\":0,\"target\":{\"path\":\"scale\"}}]}]}", true);
     check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{}],\"accessors\":[{\"type\":\"SCALAR\",\"componentType\":5126,\"count\":1,\"min\":[0],\"max\":[0]},{\"type\":\"VEC3\",\"componentType\":5126,\"count\":1}],\"animations\":[{\"samplers\":[{\"input\":0,\"output\":1}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"scale\"}},{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}]},{\"samplers\":[{\"input\":0,\"output\":1}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"scale\"}},{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}]}]}", true);
+} @test
+
+skin_joint_hierarchy :: () {
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1,2]},{},{}],\"skins\":[{\"joints\":[1,2],\"skeleton\":0}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1,2]},{},{}],\"skins\":[{\"joints\":[1,2],\"skeleton\":1}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1]},{\"children\":[2]},{}],\"skins\":[{\"joints\":[1,2],\"skeleton\":1}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1]},{\"children\":[2]},{}],\"skins\":[{\"joints\":[1,2],\"skeleton\":2}]}", false);
+} @test
+
+skin_joints_are_unique :: () {
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1]},{}],\"skins\":[{\"joints\":[0,1]}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1]},{}],\"skins\":[{\"joints\":[1,1]}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{\"children\":[1]},{}],\"skins\":[{\"joints\":[0,1,0]}]}", false);
 } @test
 
 skin_scene_reachability :: () {
