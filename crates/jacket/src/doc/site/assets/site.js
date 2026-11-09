@@ -31,14 +31,6 @@
   var root = document.documentElement;
   var base = document.body.getAttribute('data-base') || '/';
 
-  // The sidebar and the outline stick below the header, which is taller when it wraps.
-  var header = /** @type {Element} */ (document.querySelector('.top'));
-  if (header && window.ResizeObserver) {
-    new ResizeObserver(function () {
-      root.style.setProperty('--header-offset', header.getBoundingClientRect().height + 'px');
-    }).observe(header);
-  }
-
   // Pages have no trailing slash. An old link that has one lands on the 404 page, which sends it on.
   if (document.body.getAttribute('data-page') === '404.html') {
     var old = location.pathname;
@@ -1346,6 +1338,8 @@
         // back to the top without loading again.
         if (u.hash) return;
         e.preventDefault();
+        // The sidebar's row for the open page leaves the reading position alone.
+        if (ancestor(e, 'details.side')) return;
         if (u.href !== location.href) history.pushState({ y: 0 }, '', u.href);
         window.scrollTo(0, 0);
         return;
