@@ -7,6 +7,8 @@
 ## How it works
 
 
+The session is set up as an editor has it: the nearest `jacket.toml` above the file, plus a `[project] entry` naming the file. So `[lint]` excludes and overrides apply, and lint errors count as errors of check (a) only where the project lints the file. A file whose nearest `jacket.toml` has its own `[project]` table is reported with status `open` and skipped.
+
 | Check | Fails when |
 | --- | --- |
 | a | accepted code has an error diagnostic, a request errors or hangs, or a region marked unreachable actually runs |
