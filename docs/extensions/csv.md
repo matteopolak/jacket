@@ -13,6 +13,10 @@ fields, present, error := csv_next(*r);
 assert(present && error.kind == .NONE && fields[0] == "Ada");
 ```
 
+A reader's own storage (header, column map, buffers) comes from the allocator that
+was current when it was created, and `csv_reader_free` releases it with that one, so
+a call to `csv_next(*r,, temp)` only moves the decoded row to another allocator.
+
 The reader keeps one decoded record in reusable storage. Fields and their array
 are views valid until the next call; `csv_record_copy` makes independent strings
 and an array, released with `csv_record_free`. The input slice remains borrowed.
@@ -44,6 +48,23 @@ quotes, unconstrained row width and CRLF output. Strict quotes are the default
 because stray quotes usually indicate damaged data. Set `lax_quotes = true`
 to treat quotes inside unquoted fields literally, matching Python csv's default
 handling of those fields. Text after a closing quote remains an error.
+
+`borrow = true` makes a typed row's strings (and the strings behind its `*string`
+members) slices of the input when the field needed no unquoting, and copies when it
+had doubled quotes. It saves one allocation per string field. It needs a slice input:
+`csv_reader(Row, source, ...)` with `borrow` fails with `OPTIONS`, because a chunk
+buffer is reused. Untyped records are borrowed already, so it changes nothing there.
+The input must outlive the rows, and a borrowed row must not go through
+`csv_row_free(*row)`: decode into `temp` or an arena and reset that, or release a row
+with `csv_row_free(*reader, *row)`, which frees only the optional pointers.
+
+```jai
+reader := csv_reader(Person, input, .{header = true, borrow = true});
+defer csv_reader_free(*reader);
+person, present, error := csv_next(*reader,, temp);
+// person.name points into `input`
+reset_temporary_storage();
+```
 
 `trim = true` strips ASCII spaces and tabs from unquoted fields and accepts them
 after a closing quote. Quoted whitespace remains data. `require_equal_width`
@@ -81,15 +102,35 @@ Person :: struct {
     nickname: *string;
     local: int; @csv(skip)
 }
-r := csv_reader(cast([] u8) "full-name,age,nickname\nAda,36,\n", .{header = true});
+r := csv_reader(Person, cast([] u8) "full-name,age,nickname\nAda,36,\n", .{header = true});
 defer csv_reader_free(*r);
-person, present, error := csv_next_row(Person, *r);
+person, present, error := csv_next(*r);
 assert(present && error.kind == .NONE && person.nickname == null);
 csv_row_free(*person);
 ```
 
+The row type belongs to the reader: `Csv_Reader(Row)`, made by `csv_reader(Row, input, options)`
+or `csv_reader(Row, source, options)`. `csv_next(*r)` then returns `Row, bool, Csv_Error`;
+a reader without a row type (`Csv_Reader`, i.e. `Csv_Reader(void)`) returns `[] string, bool, Csv_Error`.
+`csv_reader_free` and the writers work for both. A reader is also iterable, and
+`reader.error` says afterwards why the loop ended (`.NONE` at the end of the input):
+
+```jai
+for person, index: r {
+    defer csv_row_free(*person);
+    print("%: %\n", index, person.name);
+}
+if r.error.kind != .NONE print("%\n", r.error.message);
+```
+
+`Csv_Reader(Row)` wraps the untyped parser state (`Csv_Core`) through `#as using`, so
+its fields (`error`, `header`, `options`) read the same on both kinds.
+
 Without a header, fields follow declaration order, excluding constants and
-skipped members. With a header, matching uses a hash map built once per reader.
+skipped members. With a header, the reader looks each member up in a hash map
+once, when its first row is read, and every later row reads by column number.
+A member missing from the header fails with `HEADER` on the first row, not on
+a header-only document.
 Extra columns are permitted; missing required columns are errors. Integers are
 range-checked, floats retain round-trip precision when written, booleans use
 `true`/`false`, and decoded strings are owned. Pointers to these scalar types
@@ -128,9 +169,12 @@ csv-spectrum archive and extracts CSV/JSON fixtures under
 relocates the download cache. Benchmarks are in `benches/bench.jai`.
 
 The reader scans runs of plain bytes in the current window with a 256-entry table
-(`Csv_Reader.stops`, built from the options) and handles only delimiters, quotes
+(`Csv_Core.stops`, built from the options) and handles only delimiters, quotes
 and line breaks one byte at a time. A run is checked against the field and record
-limits once, and fails at the same byte a byte-by-byte reader would. Line and
+limits once, and fails at the same byte a byte-by-byte reader would. A 16-byte
+vector scan (`Extensions/SIMD`) in place of the table loop was slower (about 130 ms
+against 85 ms for records on the benchmark file): its fields average ten bytes, so
+a vector rarely gets past one. A document of long fields may differ; measure first. Line and
 column are not tracked per byte: a reader keeps the line number and where the
 line began, and each field remembers both for typed errors. When the input is a
 slice, a field with no doubled quotes is a view of the input; otherwise, and for
@@ -149,13 +193,13 @@ chunk boundaries, typed conversions and allocation balance.
 
 `benchmarks/compare/csv/benches/csv.jai` (`tools/bench/library_compare.py csv`, see [library comparisons](../tools/library-comparisons.md)) runs Csv and [rluba/jai-csv](https://github.com/rluba/jai-csv) on the ~50 MB mixed file (about a million rows, LF endings so jai-csv can read it) and on 100,000 records written (Apple M5, one thread):
 
-| Workload | Csv | jai-csv |
-| --- | --- | --- |
-| records (parse all) | 75 ms, 734 MB/s | 80 ms, 689 MB/s |
-| typed rows | 129 ms, 427 MB/s | 122 ms, 451 MB/s |
-| write | 7.0 ms, 788 MB/s | 8.2 ms, 668 MB/s |
+| Workload | Csv | Csv with `borrow` | jai-csv |
+| --- | --- | --- | --- |
+| records (parse all) | 69 ms, 800 MB/s | | 74 ms, 745 MB/s |
+| typed rows | 112 ms, 490 MB/s | 105 ms, 525 MB/s | 113 ms, 490 MB/s |
+| write | 6.4 ms, 860 MB/s | | 7.6 ms, 725 MB/s |
 
-Measured with a one-minute load average of about 9 on the 10 cores, both libraries in the same run; the spread within a run was under 1%. Csv parses records about 7% faster and writes about 15% faster; typed rows are about 5% slower; the reader is not the difference there, decoding the members is. jai-csv does less: it keeps no position, has no limits and takes the whole input at once. jai-csv has no record reader, so "records" calls its `csv_consume_col` per field, and "typed" uses `csv_parse` into the same struct without the `bool` column, which it can't read. Both libraries produce the same counts, rows and written bytes, checked before the timer.
+Three runs, each with both libraries, with a one-minute load average of 10 to 15 on the 10 cores; the typed rows of Csv and jai-csv swapped places between runs (0.98x to 1.04x). Csv parses records about 7% faster and writes about 15% faster; typed rows are level, and `borrow` is about 7% faster than either. The reader maps header names once, so a row only decodes its members. jai-csv does less: it keeps no position, has no limits and takes the whole input at once. jai-csv has no record reader, so "records" calls its `csv_consume_col` per field, and "typed" uses `csv_parse` into the same struct without the `bool` column, which it can't read. Both libraries produce the same counts, rows and written bytes, checked before the timer.
 
 | Feature | Csv | jai-csv |
 | --- | --- | --- |
