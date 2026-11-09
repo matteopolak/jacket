@@ -1,6 +1,7 @@
 # Documentation
 
 - [LSP project indexing](tools/lsp-project-indexing.md), [inclusion-graph audit](tools/lsp-graph-audit.md).
+- [Unicode normalization and segmentation](extensions/unicode-text.md): UCD 17.0.0 text forms and byte-offset boundaries.
 - [Memory debugger](stdlib/memory-debugger.md): allocation tracking, empty ranges and viewer configuration.
 
 Jacket is a compiler and toolchain for the Jai language. `jaic` is the compiler (lexer, parser, type checker, interpreter, LLVM backend for native code and WebAssembly, metaprogramming API). `jailsp`, `jaifmt` and `jailint` share its front end, and `jacket` runs them all from one `jacket.toml`. The standard library in `stdlib/` is written in Jai.
@@ -42,10 +43,12 @@ Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [d
 
 ## Standard library
 
+- [VT parser](extensions/vt.md): streaming terminal actions without a grid
+
 - [TOML](extensions/toml.md): general values, semantic writing and formatter configuration
 - [Typed TOML](extensions/toml-typed.md): `from_toml` and `to_toml` for structs
 - [TOML performance](extensions/toml-performance.md) — method, current results and how to rerun
-- [Math](specs/stdlib/modules/math.md), [Extensions](extensions/README.md) (Io, Http, Tls, Json, [UI](extensions/ui.md), [Desktop](extensions/desktop.md) and the rest), [crypto helpers](stdlib/crypto.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO file creation](stdlib/ico-files.md)
+- [Math](specs/stdlib/modules/math.md), [Extensions](extensions/README.md) (Io, Http, Tls, Json, [Uuid](extensions/uuid.md), [UI](extensions/ui.md), [Desktop](extensions/desktop.md) and the rest), [crypto helpers](stdlib/crypto.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO file creation](stdlib/ico-files.md)
 - [Native layout](stdlib-native-layout.md), [float conversion](stdlib-float-conversion.md), [third-party native libraries](tools/native-libs.md), [Unicode tables](tools/regex-unicode-tables.md), [benchmarks](tools/stdlib-benchmarks.md)
 - RPC: [gRPC](extensions/grpc.md), [interoperability, conformance and comparison](tools/grpc-interop.md).
 - Postgres: [overview](postgres/design.md), [typed queries](postgres/typed-queries.md), [ORM](postgres/orm.md), [schema](postgres/schema.md), [migrations](postgres/migrations.md), [schema diff](postgres/diff.md), [COPY](postgres/copy.md), [managed server](postgres/managed.md), [conformance](postgres/conformance.md), [load test](postgres/benchmark.md)
