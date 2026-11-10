@@ -7,10 +7,14 @@
 - `jailint`'s `union_read` help names the field a union's members all begin with (`e.type` for a C-style event union) as the tag.
 - `Extensions/Csv` typed rows decode integers and short decimals straight from the field bytes, about 10% faster.
 - `Extensions/Csv` reads records longer than 8 KB from a chunked source about 1.8x faster, and one-byte chunks several times faster in the interpreter.
+- `Extensions/Csv` frees the memory a long record needed once later records fit in the usual 8 KB window.
+- `Extensions/Json` `to_json_value` allocates no frame stack for documents up to 16 levels deep.
 - `Memory.copy` is a memory move rather than a byte loop, so large copies run at the speed of `memcpy`.
+- Memory-debugger leak reports no longer take quadratic time with many allocations, many allocation sites, long ownership chains or many `this_allocation_is_not_a_leak` marks.
 
 ### Fixed
 
+- `Extensions/Postgres` typed queries count a spread fixed array (`..values` with `values: [2] Any`) as its elements when checking placeholders, instead of as one argument.
 - `jaifmt` drops the blanks that end a here-string's header line (`print(#string ` then a newline).
 - The VS Code grammar scopes `#string,cr` with its name on a later line (the body shows as code there, since TextMate reads one line at a time), and no longer splits a terminator named `cr` into a flag and a name. Neovim's syntax file highlights a here-string whose name is on a later line.
 - `Jai_Lexer` reads a here-string header like the compiler: line ends, `//` and `/* */` comments and the `,\%` flag may separate `#string`, its flags and the terminator name, and text after the name on the closing line is lexed as the next tokens.
