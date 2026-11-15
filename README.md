@@ -70,4 +70,3 @@ Bug reports and feature requests are welcome as [issues](https://github.com/matt
 
 ## License
 
-[AGPL-3.0-or-later](LICENSE), with a [runtime library exception](LICENSE-EXCEPTION): programs you compile with Jacket can use any license you choose.

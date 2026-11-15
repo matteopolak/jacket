@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+
+
 ### Fixed
 
 - `jailint --fix` and the language server's fix-all no longer delete a statement that is the whole body of a `for`, `if`, `while` or `defer` written without braces, which left the file unparsable; the `;` stays as an empty body.
