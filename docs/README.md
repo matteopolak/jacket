@@ -34,12 +34,13 @@ New here: [features](features.md), [the command line](tools/cli.md), [install ch
 
 - [LLVM backend](native/llvm-backend.md), [C ABI](native/c-abi.md), [C++ vtables](native/cpp-vtables.md), [linking](native/native-linking.md), [debug info](native/debug-info.md), [sanitizers](native/sanitizers.md), [crash runtime build](native/crash-runtime-build.md)
 - [Windows](native/windows.md), [Windows console colors](native/windows-console-colors.md)
-- [WebAssembly](native/wasm-target.md)
+- [WebAssembly](native/wasm-target.md), [per-CPU Linux POSIX bindings](native/linux-cpu-bindings.md), [embedded and freestanding targets](native/embedded.md)
+- [Plan: N-bit, big-endian and embedded targets](native/n-bit-and-embedded.md)
 - [Browser build and playground](browser/playground.md)
 
 ## Tools and editors
 
-Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [documenting a library](guides/documenting.md), [memory safety](guides/memory-safety.md). The docs site's [front page](reference/home.md).
+Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [documenting a library](guides/documenting.md), [memory safety](guides/memory-safety.md), [32-bit and embedded targets](guides/other-targets.md). The docs site's [front page](reference/home.md).
 
 [jacket](tools/jacket.md), [jacket test](tools/jacket-test.md), [jacket migrate](tools/jacket-migrate.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [tools scripts](tools/tools-scripts.md), [jacket bench](tools/jacket-bench.md), [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [workspace trust](tools/workspace-trust.md), [environment variables](tools/environment.md), [community chat](tools/community-chat.md).
 
@@ -47,6 +48,7 @@ Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [d
 
 - [Time](extensions/time.md): Civil time, exact instants, TZif zones and spans
 - [Archive](extensions/archive.md): bounded ZIP/ZIP64, TAR and safe extraction
+- [Embedded](extensions/embedded.md): runtime, memory maps, notes, volatile access, flash images and boards for programs with no OS
 - [VT parser](extensions/vt.md): streaming terminal actions without a grid
 
 - [TOML](extensions/toml.md): general values, semantic writing and formatter configuration

@@ -1,5 +1,6 @@
 //! Target selection shared by the command-line tools: `-os`, `-cpu` and `-target` names, and
 //! the `Options` they imply when a program is only checked.
+use crate::layout::DataLayout;
 use crate::sema::{Options, long_double_for};
 
 /// The operating system a program is built for.
@@ -9,6 +10,9 @@ pub enum TargetOs {
     Linux,
     MacOS,
     Wasm,
+    /// No operating system: a freestanding program with no libc and no system entry point
+    /// (`Operating_System_Tag.NONE`).
+    None,
 }
 
 /// The CPU a program is built for (`Wasm` is the CPU of a WebAssembly target).
@@ -16,11 +20,20 @@ pub enum TargetOs {
 pub enum TargetCpu {
     X64,
     Arm64,
+    /// 32-bit x86 (i686).
+    X86,
+    /// IBM z/Architecture (s390x), 64-bit big-endian.
+    S390x,
+    PowerPc64,
+    /// 32-bit ARM (armv7-a) with hard-float AAPCS.
+    Arm,
+    /// 8-bit AVR with 16-bit pointers (Harvard: code and data are separate address spaces).
+    Avr,
     Wasm,
 }
 
 /// The names `-os` accepts.
-pub const OS_NAMES: [&str; 4] = ["linux", "windows", "macos", "wasm"];
+pub const OS_NAMES: [&str; 5] = ["linux", "windows", "macos", "wasm", "none"];
 
 pub fn parse_os(name: &str) -> Option<TargetOs> {
     match name {
@@ -28,6 +41,7 @@ pub fn parse_os(name: &str) -> Option<TargetOs> {
         "windows" => Some(TargetOs::Windows),
         "macos" => Some(TargetOs::MacOS),
         "wasm" => Some(TargetOs::Wasm),
+        "none" => Some(TargetOs::None),
         _ => None,
     }
 }
@@ -37,6 +51,11 @@ pub fn parse_cpu(name: &str) -> Option<TargetCpu> {
     match name {
         "x64" | "x86_64" => Some(TargetCpu::X64),
         "arm64" | "aarch64" => Some(TargetCpu::Arm64),
+        "x86" | "i686" => Some(TargetCpu::X86),
+        "s390x" => Some(TargetCpu::S390x),
+        "ppc64" | "powerpc64" => Some(TargetCpu::PowerPc64),
+        "arm" | "armv7" | "armhf" => Some(TargetCpu::Arm),
+        "avr" => Some(TargetCpu::Avr),
         "wasm" => Some(TargetCpu::Wasm),
         _ => None,
     }
@@ -48,6 +67,7 @@ pub fn os_name(os: TargetOs) -> &'static str {
         TargetOs::Linux => "linux",
         TargetOs::MacOS => "macos",
         TargetOs::Wasm => "wasm",
+        TargetOs::None => "none",
     }
 }
 
@@ -55,6 +75,11 @@ pub fn cpu_name(cpu: TargetCpu) -> &'static str {
     match cpu {
         TargetCpu::X64 => "x64",
         TargetCpu::Arm64 => "arm64",
+        TargetCpu::X86 => "x86",
+        TargetCpu::S390x => "s390x",
+        TargetCpu::PowerPc64 => "ppc64",
+        TargetCpu::Arm => "arm",
+        TargetCpu::Avr => "avr",
         TargetCpu::Wasm => "wasm",
     }
 }
@@ -67,6 +92,7 @@ pub fn os_member(os: TargetOs) -> &'static str {
         TargetOs::Linux => "LINUX",
         TargetOs::MacOS => "MACOS",
         TargetOs::Wasm => "WASM",
+        TargetOs::None => "NONE",
     }
 }
 
@@ -75,7 +101,29 @@ pub fn cpu_member(cpu: TargetCpu) -> &'static str {
     match cpu {
         TargetCpu::X64 => "X64",
         TargetCpu::Arm64 => "ARM64",
-        TargetCpu::Wasm => "CUSTOM",
+        TargetCpu::X86
+        | TargetCpu::S390x
+        | TargetCpu::PowerPc64
+        | TargetCpu::Arm
+        | TargetCpu::Avr
+        | TargetCpu::Wasm => "CUSTOM",
+    }
+}
+
+/// The `Architecture` member that names a target's CPU family, which `CPU_Tag` cannot: every
+/// CPU the spec enum lacks is `.CUSTOM`. A WebAssembly target's memory width tells wasm32 from
+/// wasm64.
+pub fn architecture_member(cpu: TargetCpu, pointer_bytes: u32) -> &'static str {
+    match (cpu, pointer_bytes) {
+        (TargetCpu::X64, _) => "X64",
+        (TargetCpu::Arm64, _) => "ARM64",
+        (TargetCpu::X86, _) => "X86",
+        (TargetCpu::S390x, _) => "S390X",
+        (TargetCpu::PowerPc64, _) => "POWERPC64",
+        (TargetCpu::Arm, _) => "ARM",
+        (TargetCpu::Avr, _) => "AVR",
+        (TargetCpu::Wasm, 4) => "WASM32",
+        (TargetCpu::Wasm, _) => "WASM64",
     }
 }
 
@@ -92,8 +140,47 @@ pub enum TargetAbi {
     Apple,
     /// A WebAssembly System Interface command.
     Wasi,
-    /// Nothing named: freestanding WebAssembly, or a Linux environment jaic has no name for.
+    /// A Cortex-M core with no operating system (`thumbv7em-none-eabihf`): Thumb-2 code, the
+    /// hard-float AAPCS, the core named by the triple.
+    CortexM(CortexM),
+    /// Nothing named: freestanding WebAssembly, bare metal (`*-none-elf`), or a Linux
+    /// environment jaic has no name for.
     Unknown,
+}
+
+/// The Arm-M architecture of a Cortex-M target, the first part of its triple.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CortexM {
+    /// `thumbv7em`: Armv7E-M (Cortex-M4 and M7).
+    V7em,
+    /// `thumbv8m.main`: Armv8-M mainline (Cortex-M33).
+    V8mMain,
+}
+
+impl CortexM {
+    /// The architecture name a triple starts with.
+    pub fn triple_arch(self) -> &'static str {
+        match self {
+            CortexM::V7em => "thumbv7em",
+            CortexM::V8mMain => "thumbv8m.main",
+        }
+    }
+
+    /// The name compiler-rt gives the builtins it builds for this architecture.
+    pub fn compiler_rt_arch(self) -> &'static str {
+        match self {
+            CortexM::V7em => "armv7em",
+            CortexM::V8mMain => "armv8m.main",
+        }
+    }
+
+    /// LLVM's name for the oldest core of this architecture that QEMU and boards use.
+    pub fn llvm_cpu(self) -> &'static str {
+        match self {
+            CortexM::V7em => "cortex-m4",
+            CortexM::V8mMain => "cortex-m33",
+        }
+    }
 }
 
 /// What a program is built for: OS, CPU and C environment, parsed once from `-os`/`-cpu`,
@@ -118,6 +205,7 @@ impl Target {
             TargetOs::Linux => TargetAbi::Gnu,
             TargetOs::MacOS => TargetAbi::Apple,
             TargetOs::Wasm => TargetAbi::Wasi,
+            TargetOs::None => TargetAbi::Unknown,
         };
         Target {
             os,
@@ -172,6 +260,13 @@ impl Target {
         let (cpu, memory32) = match parts[0] {
             "x86_64" | "x64" | "amd64" => (TargetCpu::X64, false),
             "aarch64" | "arm64" => (TargetCpu::Arm64, false),
+            "i686" | "i586" | "i486" | "i386" => (TargetCpu::X86, false),
+            "s390x" => (TargetCpu::S390x, false),
+            "powerpc64" | "ppc64" => (TargetCpu::PowerPc64, false),
+            "arm" | "armv7" | "armv7a" | "armv7l" | "thumbv7em" | "thumbv8m.main" => {
+                (TargetCpu::Arm, false)
+            }
+            "avr" => (TargetCpu::Avr, false),
             "wasm32" => (TargetCpu::Wasm, true),
             "wasm64" => (TargetCpu::Wasm, false),
             _ => return Err(format!("unsupported target architecture in `{triple}`")),
@@ -179,6 +274,45 @@ impl Target {
         let gnu = parts
             .iter()
             .any(|p| p.starts_with("gnu") || p.starts_with("mingw"));
+        let cortex_m = match parts[0] {
+            "thumbv7em" => Some(CortexM::V7em),
+            "thumbv8m.main" => Some(CortexM::V8mMain),
+            _ => None,
+        };
+        if let Some(core) = cortex_m {
+            if parts[1..] != ["none", "eabihf"] {
+                return Err(format!(
+                    "unsupported target in `{triple}`: a Cortex-M target is `{}-none-eabihf`",
+                    core.triple_arch()
+                ));
+            }
+            return Ok(Target {
+                os: TargetOs::None,
+                cpu,
+                abi: TargetAbi::CortexM(core),
+                memory32: false,
+            });
+        }
+        if matches!(
+            cpu,
+            TargetCpu::X86 | TargetCpu::S390x | TargetCpu::PowerPc64 | TargetCpu::Arm
+        ) && !parts.contains(&"linux")
+        {
+            return Err(format!(
+                "unsupported target OS in `{triple}`: {} is built for Linux only",
+                match cpu {
+                    TargetCpu::X86 => "32-bit x86",
+                    TargetCpu::Arm => "32-bit ARM",
+                    TargetCpu::PowerPc64 => "powerpc64",
+                    _ => "s390x",
+                }
+            ));
+        }
+        if cpu == TargetCpu::Arm && !parts.iter().any(|p| p.ends_with("eabihf")) {
+            return Err(format!(
+                "unsupported target environment in `{triple}`: 32-bit ARM is built for hard-float (`gnueabihf`, `musleabihf`)"
+            ));
+        }
         let (os, abi) = if cpu == TargetCpu::Wasm {
             // `wasm64-unknown-wasi`, `wasm32-wasi`, `wasm32-unknown-unknown`.
             let system = parts.get(2).or(parts.get(1)).copied();
@@ -188,6 +322,22 @@ impl Target {
                 _ => return Err(format!("unsupported WebAssembly target `{triple}`")),
             };
             (TargetOs::Wasm, abi)
+        } else if cpu == TargetCpu::Avr {
+            // `avr-none`, `avr-none-elf`: bare metal, the only kind of AVR target.
+            if !parts.contains(&"none") {
+                return Err(format!(
+                    "unsupported target OS in `{triple}`: AVR is built bare metal (`avr-none`)"
+                ));
+            }
+            (TargetOs::None, TargetAbi::Unknown)
+        } else if parts.contains(&"none") && parts.last() == Some(&"elf") {
+            // `aarch64-none-elf`: bare metal. Only the CPUs jaic has a freestanding ABI for.
+            if cpu != TargetCpu::Arm64 {
+                return Err(format!(
+                    "unsupported CPU for a freestanding target in `{triple}`: only aarch64 is supported"
+                ));
+            }
+            (TargetOs::None, TargetAbi::Unknown)
         } else if parts
             .iter()
             .any(|p| matches!(*p, "windows" | "mingw32" | "w64"))
@@ -225,10 +375,67 @@ impl Target {
         })
     }
 
+    /// How this target lays out data. The one place a layout is chosen. `wasm32` has 4-byte
+    /// pointers; the rest are 64-bit little-endian.
+    pub fn data_layout(self) -> DataLayout {
+        let mut layout = DataLayout::lp64_little();
+        if self.cpu == TargetCpu::Wasm && self.memory32 {
+            layout.pointer_size = 4;
+            layout.pointer_align = 4;
+            layout.c.long = 4;
+            layout.c.size_t = 4;
+        }
+        if self.cpu == TargetCpu::X86 {
+            // System V i386: `s64` and `float64` align to 4, and `long double` is 12 bytes.
+            layout.pointer_size = 4;
+            layout.pointer_align = 4;
+            layout.int_align = [1, 2, 4, 4];
+            layout.float_align = [4, 4];
+            layout.f80_size = 12;
+            layout.f80_align = 4;
+            layout.c.long = 4;
+            layout.c.size_t = 4;
+        }
+        if self.cpu == TargetCpu::Arm {
+            // AAPCS: 4-byte pointers and `long`, 8-byte `s64` and `float64` alignment, and a
+            // `long double` that is a plain `double`.
+            layout.pointer_size = 4;
+            layout.pointer_align = 4;
+            layout.c.long = 4;
+            layout.c.size_t = 4;
+        }
+        if self.cpu == TargetCpu::Avr {
+            // avr-gcc: 16-bit pointers, `int` and `size_t`, and no alignment padding at all.
+            layout.pointer_size = 2;
+            layout.pointer_align = 1;
+            layout.int_align = [1, 1, 1, 1];
+            layout.float_align = [1, 1];
+            layout.stack_align = 1;
+            layout.c.int = 2;
+            layout.c.long = 4;
+            layout.c.size_t = 2;
+        }
+        if self.cpu == TargetCpu::PowerPc64 {
+            // ELFv1 powerpc64 is big-endian LP64; its `long double` is IBM double-double, which
+            // `long_double_for` does not model.
+            layout.endian = crate::layout::Endian::Big;
+        }
+        if self.cpu == TargetCpu::S390x {
+            // z/Architecture ELF: big-endian, `long double` is a 16-byte binary128 aligned to 8.
+            layout.endian = crate::layout::Endian::Big;
+        }
+        // LLP64: `long` stays 32 bits on 64-bit Windows.
+        if self.os == TargetOs::Windows {
+            layout.c.long = 4;
+        }
+        layout
+    }
+
     /// Make `options` target this.
     pub fn apply(self, options: &mut Options) {
         options.os = self.os;
         options.cpu = self.cpu;
+        options.layout = self.data_layout();
         options.long_double = long_double_for(self.os, self.cpu, self.abi == TargetAbi::Gnu);
     }
 
@@ -245,6 +452,11 @@ impl Target {
         self.os == TargetOs::Wasm
     }
 
+    /// A bare-metal target: no operating system, libc, threads or system entry point.
+    pub fn is_freestanding(self) -> bool {
+        self.os == TargetOs::None
+    }
+
     pub fn is_apple(self) -> bool {
         self.os == TargetOs::MacOS
     }
@@ -258,8 +470,12 @@ impl Target {
             (TargetCpu::Arm64, _) => Some(Arch::Aarch64),
             (TargetCpu::X64, TargetOs::Windows) => Some(Arch::Win64),
             (TargetCpu::X64, _) => Some(Arch::X86_64),
-            (TargetCpu::Wasm, _) if !self.memory32 => Some(Arch::Wasm64),
-            (TargetCpu::Wasm, _) => None,
+            (TargetCpu::X86, _) => Some(Arch::X86),
+            (TargetCpu::S390x, _) => Some(Arch::S390x),
+            (TargetCpu::PowerPc64, _) => Some(Arch::PowerPc64),
+            (TargetCpu::Arm, _) => Some(Arch::Arm32),
+            (TargetCpu::Avr, _) => Some(Arch::Avr),
+            (TargetCpu::Wasm, _) => Some(Arch::Wasm),
         }
     }
 }
@@ -277,6 +493,14 @@ impl std::fmt::Display for Target {
         let arch = match self.cpu {
             TargetCpu::X64 => "x86_64",
             TargetCpu::Arm64 => "aarch64",
+            TargetCpu::X86 => "i686",
+            TargetCpu::S390x => "s390x",
+            TargetCpu::PowerPc64 => "powerpc64",
+            TargetCpu::Arm => match self.abi {
+                TargetAbi::CortexM(core) => return write!(f, "{}-none-eabihf", core.triple_arch()),
+                _ => "armv7",
+            },
+            TargetCpu::Avr => return write!(f, "avr-none-elf"),
             TargetCpu::Wasm if self.memory32 => return write!(f, "wasm32-{}", self.wasm_system()),
             TargetCpu::Wasm => return write!(f, "wasm64-{}", self.wasm_system()),
         };
@@ -284,9 +508,16 @@ impl std::fmt::Display for Target {
             (TargetOs::Windows, TargetAbi::Gnu) => "pc-windows-gnu",
             (TargetOs::Windows, _) => "pc-windows-msvc",
             (TargetOs::MacOS, _) => "apple-darwin",
+            (TargetOs::Linux, TargetAbi::Gnu) if self.cpu == TargetCpu::Arm => {
+                "unknown-linux-gnueabihf"
+            }
+            (TargetOs::Linux, TargetAbi::Musl) if self.cpu == TargetCpu::Arm => {
+                "unknown-linux-musleabihf"
+            }
             (TargetOs::Linux, TargetAbi::Gnu) => "unknown-linux-gnu",
             (TargetOs::Linux, TargetAbi::Musl) => "unknown-linux-musl",
             (TargetOs::Linux, _) => "unknown-linux",
+            (TargetOs::None, _) => "none-elf",
             (TargetOs::Wasm, _) => unreachable!("a wasm OS has a wasm CPU"),
         };
         write!(f, "{arch}-{rest}")
@@ -372,12 +603,19 @@ pub fn select_os_cpu(options: &mut Options, os: Option<TargetOs>, cpu: Option<Ta
     options.os = os.unwrap_or(options.os);
     options.cpu = match options.os {
         TargetOs::Wasm => TargetCpu::Wasm,
+        // The one CPU a freestanding build supports.
+        TargetOs::None => cpu.unwrap_or(TargetCpu::Arm64),
         os => cpu.unwrap_or(if os == host_os {
             options.cpu
         } else {
             TargetCpu::X64
         }),
     };
+    options.layout = Target {
+        memory32: false,
+        ..Target::new(options.os, options.cpu)
+    }
+    .data_layout();
     options.long_double = long_double_for(
         options.os,
         options.cpu,
@@ -477,12 +715,58 @@ mod tests {
     }
 
     #[test]
+    fn a_freestanding_target_is_the_none_operating_system() {
+        let target = Target::parse("aarch64-none-elf").unwrap();
+        assert!(target.is_freestanding());
+        assert!(!Target::host().is_freestanding());
+        assert_eq!(os_member(TargetOs::None), "NONE");
+        assert_eq!(
+            Target::new(TargetOs::None, TargetCpu::Arm64),
+            target,
+            "the usual environment of a freestanding target"
+        );
+    }
+
+    #[test]
+    fn a_cortex_m_triple_is_a_freestanding_arm_target_with_the_hard_float_abi() {
+        for (triple, core, cpu) in [
+            ("thumbv7em-none-eabihf", CortexM::V7em, "cortex-m4"),
+            ("thumbv8m.main-none-eabihf", CortexM::V8mMain, "cortex-m33"),
+        ] {
+            let target = Target::parse(triple).unwrap();
+            assert_eq!(
+                (target.os, target.cpu, target.abi),
+                (TargetOs::None, TargetCpu::Arm, TargetAbi::CortexM(core)),
+                "{triple}"
+            );
+            assert_eq!(target.to_string(), triple);
+            assert_eq!(core.llvm_cpu(), cpu);
+            assert_eq!(target.arch(), Some(crate::abi::Arch::Arm32));
+            assert_eq!(target.data_layout().pointer_size, 4);
+        }
+        // Only the hard-float bare-metal triple is a target; Linux armv7 stays a different one.
+        for triple in [
+            "thumbv7em-none-eabi",
+            "thumbv7em-none-elf",
+            "thumbv7em-unknown-linux-gnueabihf",
+            "thumbv8m.main-none-eabihf-extra",
+        ] {
+            assert!(Target::parse(triple).is_err(), "{triple}");
+        }
+        assert_eq!(
+            Target::parse("armv7-unknown-linux-gnueabihf").unwrap().abi,
+            TargetAbi::Gnu
+        );
+    }
+
+    #[test]
     fn names_round_trip() {
         for os in [
             TargetOs::Windows,
             TargetOs::Linux,
             TargetOs::MacOS,
             TargetOs::Wasm,
+            TargetOs::None,
         ] {
             assert_eq!(parse_os(os_name(os)), Some(os));
         }
@@ -509,9 +793,15 @@ mod tests {
         let mut options = host.clone();
         select_os_cpu(&mut options, Some(TargetOs::Wasm), None);
         assert_eq!(options.cpu, TargetCpu::Wasm);
-        let mut options = host;
+        let mut options = host.clone();
         select_os_cpu(&mut options, Some(other), Some(TargetCpu::Arm64));
         assert_eq!(options.cpu, TargetCpu::Arm64);
+        let mut options = host;
+        select_os_cpu(&mut options, Some(TargetOs::None), None);
+        assert_eq!(
+            (options.os, options.cpu),
+            (TargetOs::None, TargetCpu::Arm64)
+        );
     }
 
     #[test]
@@ -560,6 +850,13 @@ mod tests {
                 "x86_64-unknown-linux-musl",
             ),
             (
+                "aarch64-none-elf",
+                TargetOs::None,
+                TargetCpu::Arm64,
+                TargetAbi::Unknown,
+                "aarch64-none-elf",
+            ),
+            (
                 "wasm32-unknown-unknown",
                 TargetOs::Wasm,
                 TargetCpu::Wasm,
@@ -585,6 +882,9 @@ mod tests {
         }
         assert!(Target::parse("riscv64-unknown-linux-gnu").is_err());
         assert!(Target::parse("x86_64-unknown-freebsd").is_err());
+        // A freestanding target needs a CPU jaic has an embedded ABI for.
+        assert!(Target::parse("x86_64-none-elf").is_err());
+        assert!(Target::parse("aarch64-none").is_err());
     }
 
     #[test]
@@ -595,11 +895,41 @@ mod tests {
             ("x86_64-w64-windows-gnu", Some(Arch::Win64)),
             ("aarch64-pc-windows-gnu", Some(Arch::Win64Arm)),
             ("aarch64-unknown-linux-gnu", Some(Arch::Aarch64)),
+            ("aarch64-none-elf", Some(Arch::Aarch64)),
             ("x86_64-unknown-linux-gnu", Some(Arch::X86_64)),
-            ("wasm64-unknown-unknown", Some(Arch::Wasm64)),
-            ("wasm32-unknown-unknown", None),
+            ("wasm64-unknown-unknown", Some(Arch::Wasm)),
+            ("wasm32-unknown-unknown", Some(Arch::Wasm)),
         ] {
             assert_eq!(Target::parse(triple).unwrap().arch(), arch, "{triple}");
         }
+    }
+
+    /// `i686` is 32-bit x86 on Linux with 4-byte pointers, `s64` and `float64` aligned to 4 and
+    /// a 12-byte `long double`; any other OS is refused.
+    #[test]
+    fn i686_linux_is_a_32_bit_x86_target() {
+        for triple in [
+            "i686-unknown-linux-gnu",
+            "i686-unknown-linux-musl",
+            "i386-linux-gnu",
+        ] {
+            let target = Target::parse(triple).unwrap();
+            assert_eq!((target.os, target.cpu), (TargetOs::Linux, TargetCpu::X86));
+            let layout = target.data_layout();
+            assert_eq!(
+                (layout.pointer_size, layout.c.long, layout.c.size_t),
+                (4, 4, 4)
+            );
+            assert_eq!((layout.int_align_of(8), layout.float_align_of(8)), (4, 4));
+            assert_eq!((layout.f80_size, layout.f80_align), (12, 4));
+        }
+        assert_eq!(
+            Target::parse("i686-unknown-linux-musl")
+                .unwrap()
+                .to_string(),
+            "i686-unknown-linux-musl"
+        );
+        assert!(Target::parse("i686-pc-windows-msvc").is_err());
+        assert!(Target::parse("i686-apple-darwin").is_err());
     }
 }

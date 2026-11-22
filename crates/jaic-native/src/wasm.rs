@@ -1,6 +1,6 @@
 //! Linking WebAssembly modules with `wasm-ld` (see `docs/native/wasm-target.md`).
 //!
-//! jaic targets wasm64 (Memory64) only: Jai's pointers and `s64` counts are 8 bytes. A
+//! A module has 32-bit memory (`wasm32`) or Memory64 (`wasm64`), as the target says. A
 //! foreign procedure the program does not define becomes an import (`lower.rs` names its
 //! module), so the link needs no `--allow-undefined`; anything else left undefined, such as a
 //! compiler-rt helper, is a link error.
@@ -15,6 +15,8 @@ const STACK_SIZE: u64 = 8 << 20;
 /// How a wasm module is linked.
 pub struct WasmLink<'a> {
     pub objects: &'a [PathBuf],
+    /// Memory64 (`wasm64`) rather than 32-bit memory.
+    pub memory64: bool,
     pub libraries: &'a [Library],
     pub output: &'a Path,
     /// Whether the program defines `_start` (a WASI command, as `Wasi_Runtime` provides).
@@ -30,10 +32,14 @@ pub struct WasmLink<'a> {
 pub fn link_wasm(link: &WasmLink) -> Result<(), String> {
     let wasm_ld = find_wasm_ld()?;
     let mut cmd = Command::new(&wasm_ld);
-    cmd.arg("-mwasm64")
-        .args(link.objects)
-        .arg("-o")
-        .arg(link.output);
+    cmd.arg(if link.memory64 {
+        "-mwasm64"
+    } else {
+        "-mwasm32"
+    })
+    .args(link.objects)
+    .arg("-o")
+    .arg(link.output);
     if !link.has_start {
         cmd.arg("--no-entry");
     }
@@ -44,7 +50,7 @@ pub fn link_wasm(link: &WasmLink) -> Result<(), String> {
         cmd.arg("--strip-debug");
     }
     for lib in link.libraries {
-        if let Some(path) = wasm_library_file(lib) {
+        if let Some(path) = crate::linker::static_library_file(lib) {
             cmd.arg(path);
         }
     }
@@ -57,25 +63,6 @@ pub fn link_wasm(link: &WasmLink) -> Result<(), String> {
     } else {
         Err(crate::link_failure(&program, &out))
     }
-}
-
-/// A non-system `#library` with a wasm archive or object next to the declaring file. Other
-/// libraries link nothing: their procedures are imports from a module of the library's name.
-fn wasm_library_file(lib: &Library) -> Option<PathBuf> {
-    if lib.system {
-        return None;
-    }
-    let path = Path::new(&lib.name);
-    let file = path.file_name()?.to_string_lossy().into_owned();
-    let dir = Path::new(&lib.base_dir).join(path.parent().unwrap_or(Path::new("")));
-    [
-        format!("{file}.a"),
-        format!("lib{file}.a"),
-        format!("{file}.o"),
-    ]
-    .into_iter()
-    .map(|name| dir.join(name))
-    .find(|p| p.is_file())
 }
 
 /// `wasm-ld`: `JAIC_WASM_LD`, else next to the LLVM jaic was built with, else an LLD install

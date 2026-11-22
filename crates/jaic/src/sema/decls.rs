@@ -7,6 +7,7 @@ use super::{
     err, ir, lambda, procs,
 };
 use crate::diagnostics::Code;
+use crate::sema::SECTION_NOTE;
 use crate::sema::speculative::FirstUse;
 use crate::types::{DistinctInfo, TypeKind};
 
@@ -173,6 +174,13 @@ impl Compiler {
             "BUILD_OS" => ("Operating_System_Tag", crate::target::os_member(host_os)),
             "CPU" => ("CPU_Tag", crate::target::cpu_member(self.options.cpu)),
             "BUILD_CPU" => ("CPU_Tag", crate::target::cpu_member(host_cpu)),
+            "ARCHITECTURE" => (
+                "Architecture",
+                crate::target::architecture_member(
+                    self.options.cpu,
+                    self.options.layout.ptr_bytes() as u32,
+                ),
+            ),
             "IS_CROSS_COMPILING" => {
                 return Ok(Resolved::Const {
                     value: Value::Bool((self.options.os, self.options.cpu) != (host_os, host_cpu)),
@@ -599,6 +607,11 @@ impl Compiler {
             relocs: Vec::new(),
             read_only: false,
             export: None,
+            section: decl
+                .notes
+                .iter()
+                .find_map(|n| n.string_argument(SECTION_NOTE))
+                .map(str::to_string),
         });
         self.debug_global(global, name, ty, span);
         if self.meta.twin {

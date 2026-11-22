@@ -8,6 +8,26 @@ use jaic::toolchain::{Linker, Toolchain};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+/// A non-system `#library` with a static archive or object next to the declaring file
+/// (`name.a`, `libname.a`, `name.o`), for the targets that link no shared libraries: wasm and
+/// freestanding.
+pub(crate) fn static_library_file(lib: &Library) -> Option<PathBuf> {
+    if lib.system {
+        return None;
+    }
+    let path = Path::new(&lib.name);
+    let file = path.file_name()?.to_string_lossy().into_owned();
+    let dir = Path::new(&lib.base_dir).join(path.parent().unwrap_or(Path::new("")));
+    [
+        format!("{file}.a"),
+        format!("lib{file}.a"),
+        format!("{file}.o"),
+    ]
+    .into_iter()
+    .map(|name| dir.join(name))
+    .find(|p| p.is_file())
+}
+
 /// Runs a tool and collects its output. `Command::output` gives the child the null device as stdin,
 /// and a Windows `AppContainer` may not open it, so the child gets an empty pipe instead.
 pub(crate) fn run_captured(cmd: &mut Command) -> std::io::Result<Output> {
@@ -245,6 +265,13 @@ pub(super) fn linker_command(
             {
                 cmd.arg(format!("--target={target}"));
             }
+            // 32-bit x86 Linux on a 64-bit runner: the C driver's multilib mode.
+            if let Some(target) = target
+                && target.os == jaic::target::TargetOs::Linux
+                && target.cpu == jaic::target::TargetCpu::X86
+            {
+                cmd.arg("-m32");
+            }
             Ok(("cc".into(), cmd))
         }
         Linker::MinGw => {
@@ -431,6 +458,17 @@ pub(super) fn library_args(
                 args.push(LinkArg::Rpath(parent.display().to_string()));
             }
             return Ok(args);
+        }
+        // The compiler's own copy of the crash runtime is built for the host. A cross build
+        // hands the source to the target's C driver, which compiles it as it links.
+        if cross && linker == Linker::Unix && file == "portable_crash" {
+            let source = dir.join("runtime.c");
+            if source.exists() {
+                return Ok(vec![
+                    LinkArg::Option("-funwind-tables".into()),
+                    LinkArg::File(source.display().to_string()),
+                ]);
+            }
         }
         // Not beside the source: a helper the compiler provides (the crash runtime) is found
         // by file name in the library directories, as the interpreter does.
