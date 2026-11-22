@@ -1,6 +1,9 @@
 # 32-bit and embedded targets
 
 
+> [!WARNING]
+> Experimental: these targets and their APIs may change in any release.
+
 ## What you can build for
 
 | Target | `--target` | Pointers | Run it with |
