@@ -505,32 +505,56 @@ impl Compiler {
         let mut by_value = false;
         let mut by_pointer = false;
         for &p in procs {
-            let Some(t) = self
-                .proc(p)
-                .lit
-                .header
-                .params
-                .first()
-                .and_then(|q| q.ty.clone())
-            else {
-                continue;
-            };
-            if matches!(t.kind, E::Unary(ast::UnOp::Star, _)) {
-                by_pointer = true;
-            } else {
-                let home = self.proc(p).scope;
-                let takes_it = if procs::has_poly(&t)
-                    || self.mentions_poly_struct(home, &t).unwrap_or(false)
-                {
-                    // A polymorphic pattern counts only when it matches this very type.
-                    self.match_pattern(&t, cty, &mut Vec::new(), home).is_ok()
-                } else {
-                    self.eval_type(home, &t).ok() == Some(cty)
-                };
-                by_value |= takes_it;
+            match self.first_param_takes(p, cty) {
+                Some((true, _)) => by_pointer = true,
+                Some((false, takes_it)) => by_value |= takes_it,
+                None => {}
             }
         }
         by_pointer && !by_value
+    }
+
+    /// Whether some overload in `procs` takes `cty` as its first parameter, by value or
+    /// through a pointer.
+    fn for_expansion_takes(&mut self, procs: &[ProcId], cty: TypeId) -> bool {
+        procs.iter().any(|&p| {
+            self.first_param_takes(p, cty)
+                .is_none_or(|(_, takes)| takes)
+        })
+    }
+
+    /// `p`'s first parameter as (is a pointer, accepts `cty`): a pointer parameter `*T` accepts
+    /// `cty` when `T` does. None when the parameter has no written type, which may take anything.
+    fn first_param_takes(&mut self, p: ProcId, cty: TypeId) -> Option<(bool, bool)> {
+        let t = self
+            .proc(p)
+            .lit
+            .header
+            .params
+            .first()
+            .and_then(|q| q.ty.clone())?;
+        let (pointer, t) = match &t.kind {
+            E::Unary(ast::UnOp::Star, inner) => (true, (**inner).clone()),
+            _ => (false, t),
+        };
+        let home = self.proc(p).scope;
+        let poly = procs::has_poly(&t) || self.mentions_poly_struct(home, &t).unwrap_or(false);
+        let takes_one = |this: &mut Self, ty: TypeId| {
+            if poly {
+                // A polymorphic pattern counts only when it matches this very type.
+                this.match_pattern(&t, ty, &mut Vec::new(), home).is_ok()
+            } else {
+                this.eval_type(home, &t).ok() == Some(ty)
+            }
+        };
+        // A collection held through a pointer is iterated as its pointee.
+        let takes = takes_one(self, cty)
+            || self
+                .ty
+                .types
+                .pointee(cty)
+                .is_some_and(|inner| takes_one(self, inner));
+        Some((pointer, takes))
     }
 
     /// Select the iterator's address or its per-iteration scalar copy.
@@ -648,13 +672,12 @@ impl Compiler {
                 span,
                 scope,
             }];
-            return self.check_for_expansion(
+            return self.expand_struct_for(
                 f,
-                scope,
-                for_,
+                (scope, for_),
                 (procs, leading),
                 (it_name, index_name),
-                span,
+                (cty, span),
             );
         }
         let (elem, fixed) = match self.ty.types.kind(self.ty.types.repr(cty)).clone() {
@@ -852,7 +875,7 @@ impl Compiler {
         collection: &Operand,
         span: Span,
     ) -> Result<Vec<ProcId>> {
-        let mut procs = Vec::new();
+        let mut procs: Vec<ProcId>;
         let macro_name = match &for_.iterator {
             // A dotted path resolves like a callee: `value.Constant`, `Module.name`, `Type.name`.
             Some(path) if !matches!(path.kind, ast::ExprKind::Ident(_)) => {
@@ -880,19 +903,17 @@ impl Compiler {
                     }) => *name,
                     _ => Sym::intern("for_expansion"),
                 };
-                let mut ids = self.lookup(scope, macro_name)?;
-                if ids.is_empty()
-                    && for_.iterator.is_none()
+                procs = self.procs_named(scope, macro_name)?;
+                // A visible `for_expansion` for other types only (Testing's for `*Bench`) does
+                // not hide the one declared with the collection's type.
+                if for_.iterator.is_none()
                     && let Some(home) = self.ty.struct_home_scope(collection.ty())
+                    && !self.for_expansion_takes(&procs, collection.ty())
                 {
-                    ids = self.lookup(home, macro_name)?;
-                    if !ids.is_empty() {
+                    let found = self.procs_named(home, macro_name)?;
+                    if !found.is_empty() {
                         self.warn_lenient_for_expansion(scope, span, collection.ty(), home);
-                    }
-                }
-                for id in ids {
-                    if let Resolved::Proc(p) = self.resolve_entity(id)? {
-                        procs.push(p);
+                        procs = found;
                     }
                 }
                 if let Some(ast::Expr {
@@ -912,15 +933,60 @@ impl Compiler {
         };
         if procs.is_empty() {
             let ty = self.ty.types.name(collection.ty());
-            return Err(Box::new(
-                Diagnostic::new(Code::NoVisibleIterating,
-                    span,
-                    format!("no `{macro_name}` is visible for iterating over {ty}"),
-                )
-                .with_help(format!(
-                    "define `{macro_name}` for `{ty}` in a visible scope, or iterate over one of its array members"
-                )),
-            ));
+            return Err(Box::new(no_visible_iterating(macro_name, &ty, span)));
+        }
+        Ok(procs)
+    }
+
+    /// `for x` over a struct through `procs`. When the call fails because every visible
+    /// `for_expansion` takes another type, the error says none is visible for this one.
+    fn expand_struct_for(
+        &mut self,
+        f: &mut FnCtx,
+        (scope, for_): (ScopeId, &ast::For),
+        (procs, leading): (Vec<ProcId>, Vec<CallArg>),
+        names: (Sym, Sym),
+        (cty, span): (TypeId, Span),
+    ) -> Result<()> {
+        let candidates = procs.clone();
+        match self.check_for_expansion(f, scope, for_, (procs, leading), names, span) {
+            Err(e)
+                if e.code == Code::CallMismatch
+                    && for_.iterator.is_none()
+                    && !self.for_expansion_takes(&candidates, cty) =>
+            {
+                Err(Box::new(self.no_expansion_for(cty, &candidates, span)))
+            }
+            result => result,
+        }
+    }
+
+    /// The error for `for x` when the visible `for_expansion`s all take other types: none is
+    /// visible for this one, with a note on each saying what it iterates over.
+    fn no_expansion_for(&mut self, cty: TypeId, procs: &[ProcId], span: Span) -> Diagnostic {
+        let ty = self.ty.types.name(cty);
+        let mut d = no_visible_iterating(Sym::intern("for_expansion"), &ty, span);
+        for &p in procs {
+            let header = self.proc(p).lit.header.clone();
+            let Some(param) = header.params.first().and_then(|q| q.ty.as_ref()) else {
+                continue;
+            };
+            let takes = self.src.sources.snippet(param.extent()).trim().to_string();
+            d = d.with_note(
+                header.span,
+                format!("this `for_expansion` iterates over `{takes}`, not `{ty}`"),
+            );
+        }
+        d
+    }
+
+    /// The procedures `name` resolves to from `scope`.
+    fn procs_named(&mut self, scope: ScopeId, name: Sym) -> Result<Vec<ProcId>> {
+        let mut procs = Vec::new();
+        for id in self.lookup(scope, name)? {
+            if let Resolved::Proc(p) = self.resolve_entity(id)? {
+                procs.push(p);
+            }
         }
         Ok(procs)
     }
@@ -1051,4 +1117,16 @@ impl Compiler {
         f.pending_for_body = None;
         result.map(|_| ())
     }
+}
+
+/// "no `name` is visible for iterating over ty", with where to define one.
+fn no_visible_iterating(macro_name: Sym, ty: &str, span: Span) -> Diagnostic {
+    Diagnostic::new(
+        Code::NoVisibleIterating,
+        span,
+        format!("no `{macro_name}` is visible for iterating over {ty}"),
+    )
+    .with_help(format!(
+        "define `{macro_name}` for `{ty}` in a visible scope, or iterate over one of its array members"
+    ))
 }
