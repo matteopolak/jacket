@@ -1,8 +1,8 @@
-# 32-bit and embedded targets
+# Other targets
 
 
 > [!WARNING]
-> Experimental: these targets and their APIs may change in any release.
+> These targets and their APIs are experimental and may change in any release.
 
 ## What you can build for
 
