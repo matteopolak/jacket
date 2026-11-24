@@ -42,7 +42,7 @@ New here: [features](features.md), [the command line](tools/cli.md), [install ch
 
 Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [documenting a library](guides/documenting.md), [memory safety](guides/memory-safety.md), [other targets](guides/other-targets.md). The docs site's [front page](reference/home.md).
 
-[jacket](tools/jacket.md), [jacket test](tools/jacket-test.md), [plan: dependencies](tools/dependencies.md), [jacket migrate](tools/jacket-migrate.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [tools scripts](tools/tools-scripts.md), [jacket bench](tools/jacket-bench.md), [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [workspace trust](tools/workspace-trust.md), [environment variables](tools/environment.md), [community chat](tools/community-chat.md).
+[jacket](tools/jacket.md), [jacket test](tools/jacket-test.md), [dependencies](tools/dependencies.md), [jacket migrate](tools/jacket-migrate.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [tools scripts](tools/tools-scripts.md), [jacket bench](tools/jacket-bench.md), [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [workspace trust](tools/workspace-trust.md), [environment variables](tools/environment.md), [community chat](tools/community-chat.md).
 
 ## Standard library
 
@@ -61,7 +61,7 @@ Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [d
 
 ## Building and testing
 
-- Workflow: [development](tools/development.md), [README banner](tools/readme-banner.md), [action pins](tools/action-pins.md), [pin updates](tools/pin-updates.md), [testing](tools/testing.md), [test harness](tools/test-harness.md), [tools layout](tools/tools-layout.md), [CI job selection](tools/ci-job-selection.md), [LLVM setup](tools/llvm-setup.md), [Linux container](tools/linux-container.md).
+- Workflow: [development](tools/development.md), [README banner](tools/readme-banner.md), [action pins](tools/action-pins.md), [pin updates](tools/pin-updates.md), [testing](tools/testing.md), [test harness](tools/test-harness.md), [tools layout](tools/tools-layout.md), [CI job selection](tools/ci-job-selection.md), [CI wall time](tools/ci-wall-time.md), [LLVM setup](tools/llvm-setup.md), [Linux container](tools/linux-container.md).
 - Quality: [diagnostic coverage](tools/diagnostic-coverage.md), [stdlib doc gaps](tools/stdlib-doc-gaps.md), [determinism](tools/determinism.md), [coverage](tools/coverage.md), [Rust coverage](tools/rust-coverage.md), [sanitizers and Miri](tools/sanitizers.md), [mutation testing](tools/mutation-testing.md).
 - Performance: [benchmarks and profiling](tools/benchmarks.md), [stdlib benchmarks](tools/stdlib-benchmarks.md), [library comparisons](tools/library-comparisons.md), [performance gate](tools/perf-gate.md).
 - Image codecs: [coverage, alternatives and conformance](tools/image-conformance.md).
