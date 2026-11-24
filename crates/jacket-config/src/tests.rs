@@ -225,6 +225,15 @@ fn known_keys_match_the_structs() {
             "experimental",
             "parse_threads = 1\nserial_parse = true\ncodegen_units = 1\n",
         ),
+        (
+            "resolver",
+            "min_release_age = \"3d\"\nrelease_age_jitter = \"2d\"\nseed = \"k\"\ndedupe = true\n",
+        ),
+        (
+            "package",
+            "name = \"a\"\nversion = \"1\"\nmodule = \"src\"\nrequires_jacket = \">=0.40\"\n\
+             platforms = [\"macos\"]\nimport_path = [\"x\"]\n",
+        ),
         ("postgres", "managed = true\nmanaged_version = \"17.6.0\"\n"),
         (
             "test",
@@ -267,6 +276,23 @@ fn known_keys_match_the_structs() {
     known.sort_unstable();
     assert_eq!(keys, known, "[target.<name>]");
     tops.push("target");
+    let config = parse(
+        "[dependencies.d]\ngit = \"a/b\"\nversion = \"^1\"\ntag = \"t\"\nrev = \"r\"\npath = \"p\"\n\
+         module = \"m\"\nscheme = \"semver\"\ntag_prefix = \"v\"\nmin_release_age = \"0\"\n",
+    )
+    .unwrap();
+    let value = toml::Value::try_from(&config).unwrap();
+    let mut keys: Vec<&str> = value["dependencies"]["d"]
+        .as_table()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let mut known = schema::known_keys("dependencies.d").to_vec();
+    keys.sort_unstable();
+    known.sort_unstable();
+    assert_eq!(keys, known, "[dependencies.<name>]");
+    tops.push("dependencies");
     let mut known = schema::known_keys("").to_vec();
     tops.sort_unstable();
     known.sort_unstable();
@@ -388,4 +414,82 @@ fn doc_format_is_checked_like_format() {
         unknown_note("doc.format.indent_widht"),
         "warning: unknown setting `doc.format.indent_widht` in jacket.toml (ignored); did you mean `doc.format.indent_width`?"
     );
+}
+
+/// A target table says what the project is, never how one machine builds it: a key that names a
+/// linker, archiver, sysroot or builtins file is unknown, so `jacket.toml` stays portable
+/// (`docs/native/toolchain-discovery.md`).
+#[test]
+fn a_target_table_has_no_keys_that_name_a_machines_tools() {
+    let text = r#"
+[target.pi]
+triple = "armv7-unknown-linux-gnueabihf"
+linker = "arm-linux-gnueabihf-gcc"
+ar = "llvm-ar"
+sysroot = "/opt/sysroot"
+compiler_rt = "/opt/rt.a"
+"#;
+    let (config, unknown) = parse_noting(text).unwrap();
+    assert_eq!(
+        unknown,
+        [
+            "target.pi.ar",
+            "target.pi.compiler_rt",
+            "target.pi.linker",
+            "target.pi.sysroot"
+        ]
+    );
+    let target = serde_json::to_value(&config.target["pi"]).unwrap();
+    let mut keys: Vec<_> = target.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(keys, ["triple"]);
+}
+
+/// Every key a target table accepts, written out: the settings that mean something on any
+/// machine.
+#[test]
+fn a_target_table_accepts_only_portable_settings() {
+    let full = schema::Target {
+        triple: Some("t".into()),
+        board: Some("b".into()),
+        runner: Some("r {sysroot} {exe}".into()),
+        stack_size: Some(1),
+        entry: Some("e".into()),
+        gc_sections: Some(true),
+    };
+    let value = serde_json::to_value(&full).unwrap();
+    let mut keys: Vec<_> = value.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(
+        keys,
+        [
+            "board",
+            "entry",
+            "gc_sections",
+            "runner",
+            "stack_size",
+            "triple"
+        ]
+    );
+}
+
+#[test]
+fn dependencies_read_inline_tables_and_the_resolver_policy() {
+    let (config, unknown) = parse_noting(
+        "[dependencies]\njaison = { git = \"github.com/someone/jaison\", version = \"^1.2\" }\n\
+         utf8 = { git = \"x/utf8\", tag = \"v0.4.1\", min_release_age = \"0\", tag_prefix = \"v\" }\n\
+         [resolver]\nmin_release_age = \"3d\"\nseed = \"k3v9q2xh\"\nddedupe = true\n",
+    )
+    .unwrap();
+    assert_eq!(unknown, ["resolver.ddedupe"]);
+    assert_eq!(
+        config.dependencies["jaison"].version.as_deref(),
+        Some("^1.2")
+    );
+    assert_eq!(
+        config.dependencies["utf8"].min_release_age.as_deref(),
+        Some("0")
+    );
+    assert_eq!(config.resolver.seed.as_deref(), Some("k3v9q2xh"));
+    assert!(unknown_note(&unknown[0]).contains("did you mean `resolver.dedupe`?"));
 }

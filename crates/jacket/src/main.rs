@@ -8,6 +8,7 @@
 mod cli;
 mod commands;
 mod compile;
+mod dep;
 mod doc;
 mod fmt;
 mod migrate;
@@ -15,6 +16,7 @@ mod project;
 mod status;
 mod target;
 mod test;
+mod toolchain;
 mod tools;
 mod upgrade;
 
@@ -61,7 +63,12 @@ fn main() -> ExitCode {
             action,
         } => commands::config(action, &cwd),
         Command::Migrate(args) => migrate::run(&args, &cwd),
-        Command::Targets => commands::targets(&cwd),
+        Command::Toolchain {
+            action,
+        } => commands::toolchain(action, &cwd),
+        Command::Dep {
+            action,
+        } => dep::run(action, &cwd),
         Command::Clean => commands::clean(&cwd),
         Command::Version => commands::version(),
         Command::Explain {
@@ -107,6 +114,13 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
     };
     if let Some(loaded) = &loaded {
         project::check_toolchain(loaded);
+    }
+    if matches!(command, "build" | "check" | "run")
+        && let Some(loaded) = &loaded
+        && let Err(error) = dep::require_checked_out(&loaded.config, loaded.dir())
+    {
+        eprintln!("jacket: error: {error}");
+        return ExitCode::from(2);
     }
     let fs = Disk;
     let ctx = compile::Context {
@@ -208,6 +222,10 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     }
     let Some(target) = expansion.target else {
         return tools::exec(exe.as_os_str(), program_args);
+    };
+    let target = match target.with_sysroot() {
+        Ok(target) => target,
+        Err(message) => return commands::fail(message),
     };
     let Some(command) = target.command(&exe) else {
         if target.triple.is_none() && target.board.is_none() {
