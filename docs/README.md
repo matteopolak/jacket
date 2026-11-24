@@ -35,14 +35,14 @@ New here: [features](features.md), [the command line](tools/cli.md), [install ch
 - [LLVM backend](native/llvm-backend.md), [C ABI](native/c-abi.md), [C++ vtables](native/cpp-vtables.md), [linking](native/native-linking.md), [debug info](native/debug-info.md), [sanitizers](native/sanitizers.md), [crash runtime build](native/crash-runtime-build.md)
 - [Windows](native/windows.md), [Windows console colors](native/windows-console-colors.md)
 - [WebAssembly](native/wasm-target.md), [per-CPU Linux POSIX bindings](native/linux-cpu-bindings.md), [embedded and freestanding targets](native/embedded.md), [bindings for another target](native/bindings-targets.md)
-- [Plan: N-bit, big-endian and embedded targets](native/n-bit-and-embedded.md)
+- [Plan: N-bit, big-endian and embedded targets](native/n-bit-and-embedded.md), [plan: toolchain discovery and `jacket toolchain`](native/toolchain-discovery.md)
 - [Browser build and playground](browser/playground.md)
 
 ## Tools and editors
 
 Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [documenting a library](guides/documenting.md), [memory safety](guides/memory-safety.md), [other targets](guides/other-targets.md). The docs site's [front page](reference/home.md).
 
-[jacket](tools/jacket.md), [jacket test](tools/jacket-test.md), [jacket migrate](tools/jacket-migrate.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [tools scripts](tools/tools-scripts.md), [jacket bench](tools/jacket-bench.md), [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [workspace trust](tools/workspace-trust.md), [environment variables](tools/environment.md), [community chat](tools/community-chat.md).
+[jacket](tools/jacket.md), [jacket test](tools/jacket-test.md), [plan: dependencies](tools/dependencies.md), [jacket migrate](tools/jacket-migrate.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [tools scripts](tools/tools-scripts.md), [jacket bench](tools/jacket-bench.md), [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [workspace trust](tools/workspace-trust.md), [environment variables](tools/environment.md), [community chat](tools/community-chat.md).
 
 ## Standard library
 
@@ -54,7 +54,7 @@ Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [d
 - [TOML](extensions/toml.md): general values, semantic writing and formatter configuration
 - [Typed TOML](extensions/toml-typed.md): `from_toml` and `to_toml` for structs
 - [TOML performance](extensions/toml-performance.md) — method, current results and how to rerun
-- [Math](specs/stdlib/modules/math.md), [Extensions](extensions/README.md) (Io, Http, [WebSocket](extensions/websocket.md), Tls, Json, [Csv](extensions/csv.md), [Gltf](extensions/gltf.md), [Uuid](extensions/uuid.md), [UI](extensions/ui.md), [Desktop](extensions/desktop.md) and the rest), [crypto helpers](stdlib/crypto.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO file creation](stdlib/ico-files.md)
+- [Math](specs/stdlib/modules/math.md), [Extensions](extensions/README.md) (Io, Http, [WebSocket](extensions/websocket.md), Tls, Json, [Csv](extensions/csv.md), [Gltf](extensions/gltf.md), [Uuid](extensions/uuid.md), [Mimalloc](extensions/mimalloc.md), [Tlsf](extensions/tlsf.md), [Frame_Arena](extensions/frame-arena.md), [Stack_Allocator](extensions/stack-allocator.md), [UI](extensions/ui.md), [Desktop](extensions/desktop.md) and the rest), [crypto helpers](stdlib/crypto.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO file creation](stdlib/ico-files.md)
 - [Native layout](stdlib-native-layout.md), [float conversion](stdlib-float-conversion.md), [third-party native libraries](tools/native-libs.md), [Unicode tables](tools/regex-unicode-tables.md), [benchmarks](tools/stdlib-benchmarks.md)
 - RPC: [gRPC](extensions/grpc.md), [interoperability, conformance and comparison](tools/grpc-interop.md).
 - Postgres: [overview](postgres/design.md), [typed queries](postgres/typed-queries.md), [ORM](postgres/orm.md), [schema](postgres/schema.md), [migrations](postgres/migrations.md), [schema diff](postgres/diff.md), [COPY](postgres/copy.md), [managed server](postgres/managed.md), [conformance](postgres/conformance.md), [load test](postgres/benchmark.md)
@@ -65,7 +65,7 @@ Guides: [testing](guides/testing.md), [benchmarking](guides/benchmarking.md), [d
 - Quality: [diagnostic coverage](tools/diagnostic-coverage.md), [stdlib doc gaps](tools/stdlib-doc-gaps.md), [determinism](tools/determinism.md), [coverage](tools/coverage.md), [Rust coverage](tools/rust-coverage.md), [sanitizers and Miri](tools/sanitizers.md), [mutation testing](tools/mutation-testing.md).
 - Performance: [benchmarks and profiling](tools/benchmarks.md), [stdlib benchmarks](tools/stdlib-benchmarks.md), [library comparisons](tools/library-comparisons.md), [performance gate](tools/perf-gate.md).
 - Image codecs: [coverage, alternatives and conformance](tools/image-conformance.md).
-- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md).
+- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md).
 
 ## Reference
 
