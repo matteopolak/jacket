@@ -116,7 +116,7 @@ A fix is done when a test fails before it and passes after it, on a machine CI h
 | `release.yml` | tags ([releases](releases.md)) |
 | `compile-bench.yml`, `browser-release.yml` | manual only |
 
-`ci.yml` starts with a `changes` job running `tools/ci/ci_changes.py`, which emits the list of job ids to run from the changed paths ([CI job selection](ci-job-selection.md)). It also picks the tier: pushes and pull requests run the fast tier (aiming for ten minutes), nightly and manual runs the full tier. The test matrices live in that script and `test_ci_changes.py` checks them. A change that only touches prose sets `code=false` and skips build and test jobs; docs that a test or generator reads count as code (`READ_BY_TESTS`).
+`ci.yml` starts with a `changes` job running `tools/ci/ci_changes.py`, which emits the list of job ids to run from the changed paths ([CI job selection](ci-job-selection.md)). It also picks the tier: pushes and pull requests run the fast tier (aiming for ten minutes), nightly and manual runs the full tier. Only the full tier runs the stdlib tests at `-O2` (every program is optimized again, which takes as long as the other modes together), the stdlib under ASan, and the diff job's wasm32, i686, s390x, armv7 and powerpc64 stdlib runs; the fast tier runs the sanitizer sweep of the corpus and compiler tests in one job per host. The test matrices live in that script and `test_ci_changes.py` checks them. A change that only touches prose sets `code=false` and skips build and test jobs; docs that a test or generator reads count as code (`READ_BY_TESTS`).
 
 Main jobs: `test` (Rust tests in nextest shards, format, lint, repo checks, differential testing, stdlib target checks), `stdlib-runtime` ([stdlib runtime tests](testing.md#stdlib-runtime-tests)), `sanitizers` ([sanitizers](../native/sanitizers.md)), `scripting-wasm`, `upstream-smoke` ([upstream corpus](upstream-corpus.md#smoke-tests)), `vscode-extension`, `neovim-plugin`, `dependency-hygiene`, path-gated jobs (`sdl3`, `clipboard-linux`, `nix`, packaging, and the `windows-*` jobs) and `docs`.
 
@@ -134,7 +134,7 @@ Things to know when editing workflows:
 
 ### Caches
 
-The expensive cache is `target/native-libs` (`.github/actions/native-libs-cache`), keyed on OS, CPU, LLVM version and the hash of `tools/native/native-libs.json`, `tools/native/**` and the build scripts, and saved from `main` only. A build input outside that key must be added to the action's `hashFiles` list. Cargo builds use `rust-cache`, the upstream mirrors `upstream-mirrors-cache`. Keep tool output out of `target/<profile>/`, which is cached.
+The expensive cache is `target/native-libs` (`.github/actions/native-libs-cache`), keyed on OS, CPU, LLVM version and the hash of `tools/native/native-libs.json`, `tools/native/**` and the build scripts, and saved from `main` only. A build input outside that key must be added to the action's `hashFiles` list. Cargo builds use `rust-cache`, the upstream mirrors `upstream-mirrors-cache`. Ubuntu packages are cached per package set (`.github/actions/apt-cache`); a job that needs more packages passes them to `setup-unix` as `apt-packages`, so they install in the same apt run and land in the cache, instead of a later `apt_install.sh` step that updates the index again and downloads from the mirror every run. Keep tool output out of `target/<profile>/`, which is cached.
 
 ## Dependencies
 
