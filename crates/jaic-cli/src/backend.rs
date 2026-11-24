@@ -125,11 +125,17 @@ pub(super) fn build(
 
 #[cfg(feature = "llvm")]
 pub(super) fn native_backend(cli: &Cli) -> LlvmBackend {
+    jaic_toolchain::overrides::set_flags(
+        cli.linker.as_deref(),
+        cli.sysroot.as_deref(),
+        cli.compiler_rt.as_deref(),
+    );
     LlvmBackend {
         emit_ir: cli.emit_ir.clone(),
         debug_info: !cli.no_debug_info,
         target: cli.build_target().ok().flatten(),
         explicit_target: cli.target.is_some() || cli.os.is_some() || cli.cpu.is_some(),
+        link_args: cli.link_args.clone(),
         sanitize: cli
             .sanitize
             .iter()
@@ -208,6 +214,8 @@ pub(super) struct LlvmBackend {
     pub(super) target: Option<Target>,
     /// An explicit host OS/CPU still overrides workspace output settings.
     explicit_target: bool,
+    /// `-link_arg`: linker arguments after the metaprogram's.
+    link_args: Vec<String>,
     /// The `-sanitize` lists, comma-joined (empty: no sanitizers).
     sanitize: String,
     /// `-no_inline` and `-no_split`: they hold for every workspace this backend writes.
@@ -485,6 +493,15 @@ fn remove_stale_objects(dir: &Path, file_name: &std::ffi::OsStr) {
     }
 }
 
+/// Where the libraries built for `target` are, when it is not the host.
+#[cfg(feature = "llvm")]
+fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
+    target
+        .filter(|target| *target != Target::host())
+        .map(|target| super::native_paths::cross_lib_dirs(&jaic::default_stdlib_dir(), target))
+        .unwrap_or_default()
+}
+
 #[cfg(feature = "llvm")]
 impl OutputBackend for LlvmBackend {
     fn write_output(
@@ -512,9 +529,17 @@ impl OutputBackend for LlvmBackend {
         let libraries = jaic_native::used_libraries(program);
         let wasm = target.is_some_and(jaic::target::Target::is_wasm);
         let freestanding = target.filter(|t| t.is_freestanding());
-        let mut link_args = settings.additional_linker_arguments.clone();
+        // The metaprogram's linker arguments, then `-link_arg`.
+        let metaprogram_args: Vec<String> = settings
+            .additional_linker_arguments
+            .iter()
+            .chain(&self.link_args)
+            .cloned()
+            .collect();
+        let mut link_args = metaprogram_args.clone();
         link_args.extend(extra_link_args);
         let debug_info = options.debug_info;
+        let cross_library_dirs = cross_library_dirs(target);
         let linked = timings::time("link", || match settings.output_type {
             OutputType::ObjectFile | OutputType::NoOutput => unreachable!(),
             OutputType::Executable | OutputType::DynamicLibrary if wasm => {
@@ -527,7 +552,7 @@ impl OutputBackend for LlvmBackend {
                     has_start: settings.output_type == OutputType::Executable
                         && program.funcs.iter().flatten().any(|f| f.linkage == start),
                     strip_debug: !debug_info,
-                    extra_args: &settings.additional_linker_arguments,
+                    extra_args: &metaprogram_args,
                 })
             }
             OutputType::DynamicLibrary if freestanding.is_some() => Err(
@@ -541,7 +566,7 @@ impl OutputBackend for LlvmBackend {
                     output,
                     target,
                     strip_debug: !debug_info,
-                    extra_args: &settings.additional_linker_arguments,
+                    extra_args: &metaprogram_args,
                 })
             }
             OutputType::Executable | OutputType::DynamicLibrary => {
@@ -554,6 +579,7 @@ impl OutputBackend for LlvmBackend {
                     target,
                     sanitize: options.sanitize,
                     debug_info,
+                    cross_library_dirs: &cross_library_dirs,
                 })
             }
             OutputType::StaticLibrary => jaic_native::archive(&objects, output, target),
@@ -593,7 +619,11 @@ impl OutputBackend for LlvmBackend {
             generate::objects(program, &prepared.options, &prepared.object)
         })?;
         let libraries = jaic_native::used_libraries(program);
-        let inputs = jaic_native::link_inputs(&libraries, prepared.target)?;
+        let inputs = jaic_native::link_inputs(
+            &libraries,
+            prepared.target,
+            &cross_library_dirs(prepared.target),
+        )?;
         jaic::build::report_executable(settings, &prepared.output);
         Ok(jaic::build::LinkObjects {
             objects: objects.iter().map(|o| o.display().to_string()).collect(),

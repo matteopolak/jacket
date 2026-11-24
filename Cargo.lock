@@ -356,6 +356,7 @@ dependencies = [
  "jacket-config",
  "jaic",
  "jaic-cli-args",
+ "jaic-toolchain",
  "jailint",
  "pulldown-cmark",
  "regex-lite",
@@ -431,6 +432,7 @@ dependencies = [
  "jaic-cli-args",
  "jaic-llvm",
  "jaic-native",
+ "jaic-toolchain",
  "mimalloc",
  "serde_json",
  "test-support",
@@ -461,6 +463,7 @@ version = "0.39.0"
 dependencies = [
  "jacket-config",
  "jaic",
+ "jaic-toolchain",
 ]
 
 [[package]]
@@ -470,6 +473,14 @@ dependencies = [
  "jacket-config",
  "pulldown-cmark",
  "similar",
+]
+
+[[package]]
+name = "jaic-toolchain"
+version = "0.39.0"
+dependencies = [
+ "jacket-config",
+ "jaic",
 ]
 
 [[package]]
@@ -773,6 +784,7 @@ dependencies = [
  "jai-language-server",
  "jaic",
  "jaic-llvm",
+ "jaic-toolchain",
 ]
 
 [[package]]

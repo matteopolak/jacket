@@ -153,40 +153,25 @@ vars! {
         default: "`native-libs/<os>-<cpu>` beside the library, else under `target/`",
         summary: "A path list of directories holding the prebuilt third-party native libraries (SDL3, FreeType, ...), replacing the default search.",
     }
-    CROSS_LIBS {
-        name: "JAIC_CROSS_LIBS", group: Settings, readers: [Jaic],
-        default: "unset",
-        summary: "A path list of directories with libraries cross-built for a MinGW target; a cross build links from these instead of the host's native libraries.",
-    }
     LINKER {
         name: "JAIC_LINKER", group: Settings, readers: [Jaic],
         default: "the linker found for the target",
-        summary: "The program that links executables and libraries. Empty counts as unset.",
+        summary: "The program that links executables and libraries. Empty counts as unset. Also the `-linker` flag.",
+    }
+    SYSROOT {
+        name: "JAIC_SYSROOT", group: Settings, readers: [Jaic],
+        default: "the system's cross packages, else the one `jacket toolchain add` fetched",
+        summary: "The Linux sysroot a cross build links against, and a runner's `{sysroot}` stands for. Also the `-sysroot` flag.",
     }
     AR {
         name: "JAIC_AR", group: Settings, readers: [Jaic],
         default: "the system `ar`, or `llvm-ar`, a MinGW `ar` or `lib.exe` where that is needed",
         summary: "The program that archives object files into a static library.",
     }
-    SANITIZER_CC {
-        name: "JAIC_SANITIZER_CC", group: Settings, readers: [Jaic],
-        default: "the `clang` of the LLVM jaic was built with, else `cc`",
-        summary: "The C driver that links a build made with a sanitizer.",
-    }
-    WASM_LD {
-        name: "JAIC_WASM_LD", group: Settings, readers: [Jaic],
-        default: "`wasm-ld` next to the build's LLVM, an LLD install, then `PATH`",
-        summary: "The `wasm-ld` that links WebAssembly output.",
-    }
-    LLD {
-        name: "JAIC_LLD", group: Settings, readers: [Jaic],
-        default: "`ld.lld` next to the build's LLVM, an LLD install, then `PATH`",
-        summary: "The `ld.lld` that links freestanding (`-os none`) output.",
-    }
     COMPILER_RT {
         name: "JAIC_COMPILER_RT", group: Settings, readers: [Jaic],
         default: "`lib/clang/<version>/lib/<triple>/libclang_rt.builtins.a` in the build's LLVM",
-        summary: "The compiler-rt builtins a freestanding build links: an archive, or a folder with a `<triple>/libclang_rt.builtins.a` per target (what `tools/embedded/build-compiler-rt.sh` writes).",
+        summary: "The compiler-rt builtins a freestanding build links: one archive. Also the `-compiler_rt` flag.",
     }
     MEMORY_LIMIT {
         name: "JAIC_MEMORY_LIMIT", group: Settings, readers: [Jaic],
@@ -282,11 +267,6 @@ vars! {
         name: "JACKET_PROJECT", group: Handoff, readers: [Jaic],
         default: "the main file's name",
         summary: "The project name `jaic` shows in its `Compiling` line; `jacket` sets it.",
-    }
-    REQUIRE_TOOLCHAIN {
-        name: "JAIC_REQUIRE_TOOLCHAIN", group: Testing, readers: [Tests],
-        default: "unset: a test whose tool is missing skips",
-        summary: "`1`, or a comma list of tool names: a missing tool fails the test instead of skipping it. Always on under `CI`.",
     }
     SPECULATIVE_BODIES {
         name: "JAIC_SPECULATIVE_BODIES", group: Testing, readers: [Jaic, Tests],
