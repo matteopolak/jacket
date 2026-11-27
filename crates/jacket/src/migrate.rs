@@ -210,12 +210,19 @@ fn git_toplevel(dir: &Path) -> Result<Option<PathBuf>, String> {
         Ok(_) => Ok(None),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if dir.ancestors().any(|d| d.join(".git").exists()) {
-                Err("this code is in a git repository, but `git` is not installed\nhelp: install git (https://git-scm.com/downloads) so jacket can check nothing would be lost".into())
+                Err(crate::prerequisite::missing(
+                    &jaic_toolchain::package::Need::Git,
+                    "git",
+                    "jacket migrate",
+                ))
             } else {
                 Ok(None)
             }
         }
-        Err(e) => Err(format!("cannot run git: {}", jaic::io_reason(&e))),
+        Err(e) => Err(format!(
+            "cannot run git: {}\nnote: check that `git` is an executable on PATH",
+            jaic::io_reason(&e)
+        )),
     }
 }
 
@@ -275,8 +282,8 @@ fn write(path: &Path, before: &str, after: &str) -> Result<(), String> {
         std::fs::remove_file(&temp).ok();
         format!("cannot write `{}`: {}", path.display(), jaic::io_reason(&e))
     };
-    let permissions = std::fs::metadata(path).map_err(&failed)?.permissions();
-    std::fs::write(&temp, after).map_err(&failed)?;
-    std::fs::set_permissions(&temp, permissions).map_err(&failed)?;
-    std::fs::rename(&temp, path).map_err(&failed)
+    let permissions = std::fs::metadata(path).map_err(failed)?.permissions();
+    std::fs::write(&temp, after).map_err(failed)?;
+    std::fs::set_permissions(&temp, permissions).map_err(failed)?;
+    std::fs::rename(&temp, path).map_err(failed)
 }
