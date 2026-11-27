@@ -6,11 +6,15 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Highlights
 
+- `Gltf` adds `gltf_world_matrices` (every node's world matrix) and `gltf_decompose` (a matrix into translation, rotation and scale).
 - `jaic -completions bash|zsh|fish` and `jacket completions bash|zsh|fish` print shell completion scripts; `jacket completions SHELL --tool jaic` prints jaic's.
 - `jaic -help` is in capitalised sections (`Usage:`, `Modes:`, `Exit status:`), bold when colour is on.
 
 ### Fixes
 
+- A typed `[..] Toml_Value` field reads `[[x]]` headers.
+- Sound_Player on macOS counts only the unplayed part of a half-played buffer, so it refills on time.
+- The C-backed `Default_Allocator` refuses a free or resize whose `old_size` exceeds the block, as the x64 heap does.
 - A procedure only an unrun `#run` branch calls is type-checked, also in a program with no `main`.
 - `jailint` treats a failed fatal cast, variadic-size or atomic-alignment check as the end of its path.
 - A parameter or multi-declaration named `case`, `if`, `for` or another statement keyword is an error.
