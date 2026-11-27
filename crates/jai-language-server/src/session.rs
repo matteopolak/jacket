@@ -40,6 +40,13 @@ impl Document {
     }
 }
 
+/// An analysis of a document's text that parsed, and that text: its offsets are in it, not in
+/// the document as it is now.
+pub(crate) struct Parsed {
+    pub(crate) analysis: Rc<Analysis>,
+    pub(crate) text: Rc<str>,
+}
+
 /// The tokens whose span holds `byte` (touching it at either end), in order, found by binary
 /// search: `tokens` are in source order.
 pub(crate) fn tokens_at(tokens: &[Token], byte: usize) -> impl Iterator<Item = (usize, &Token)> {
@@ -59,9 +66,9 @@ pub struct Session {
     pub(crate) limits: Limits,
     pub(crate) documents: BTreeMap<DocumentUri, Document>,
     pub(crate) analyses: BTreeMap<DocumentUri, Rc<Analysis>>,
-    /// Last analysis of each document that parsed: completion keeps offering its names while
-    /// the text being typed does not parse.
-    pub(crate) parsed: BTreeMap<DocumentUri, Rc<Analysis>>,
+    /// Last analysis of each document that parsed, with the text it was built from: completion
+    /// keeps offering its names while the text being typed does not parse.
+    pub(crate) parsed: BTreeMap<DocumentUri, Parsed>,
     /// Type-checked answers (absent: syntax only).
     pub(crate) environment: Option<Environment>,
     pub(crate) semantic: RefCell<semantic::Cache>,
@@ -126,7 +133,13 @@ pub struct Session {
     entries: RefCell<indexing::EntryMemo>,
     index_counts: std::cell::Cell<indexing::IndexCounts>,
     workspace_diagnostics: RefCell<workspace_diagnostics::WorkspaceDiagnostics>,
+    /// The lints each document's last full publication had, with the text they were for: the
+    /// next compile's publication carries them (see `Session::carried_lints`).
+    pub(crate) published_lints: RefCell<BTreeMap<DocumentUri, PublishedLints>>,
 }
+
+/// The lints of a document's last full publication and the text they were for.
+pub(crate) type PublishedLints = (Rc<str>, Vec<jailint::Lint>);
 
 /// The open files, the root file and the module folders of a compile.
 type CompileInputs = (semantic::Buffers, PathBuf, Vec<PathBuf>);
@@ -176,6 +189,7 @@ impl Session {
             entries: RefCell::default(),
             index_counts: std::cell::Cell::default(),
             workspace_diagnostics: RefCell::default(),
+            published_lints: RefCell::default(),
         }
     }
 }
