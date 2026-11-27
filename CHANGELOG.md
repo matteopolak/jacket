@@ -6,6 +6,9 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- On a Mac, `jaic` takes libclang only from the selected developer folder, and says how to select another when missing.
+- A freestanding link with a trailing `-T` reports the missing linker script instead of failing inside `ld.lld`.
+- `jaic` passes linker arguments and paths that are not UTF-8 through unchanged, and reports other such arguments instead of crashing.
 - `jacket bench` writes paths relative to the project in baselines and JSON, and prints the saved baseline's relative path.
 - `JAIC_PROGRESS=plain` status lines are coloured when `FORCE_COLOR` is set.
 - A failed `assert` in a test or doc example shows its line, not a crash and stack trace.
@@ -14,6 +17,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - `jacket test --target TRIPLE` for another machine asks for a runner instead of running the tests on the host.
 - `jailint` lifetime rules scale linearly with procedure size, and `jailsp` keeps finished files when indexing is interrupted (#88, @ctzcs).
 - A `main` with parameters, no body or a non-integer result is reported as such, not as never lowered.
+- `jaic FILE -interp` on a file without `main` now fails with exit 3, like a build.
 - A compile-time `#if` case follows `#through;`, and takes `case;` only when nothing matches (#89, @ElectronPie).
 - `jacket doc -- -os X` no longer changes the check of which modules build for wasm.
 - `jacket test` deletes dependency-store entries unused for 30 days.
