@@ -22,6 +22,8 @@ pub mod speculative;
 #[cfg(all(test, feature = "speculative-bodies"))]
 mod speculative_tests;
 mod sync_world;
+#[cfg(test)]
+mod view_slot_tests;
 
 /// The note `@Section("name")`: place a variable or procedure in the named linker section.
 pub(crate) const SECTION_NOTE: &str = "Section";
@@ -696,7 +698,7 @@ impl Compiler {
             ns: Namespaces::default(),
             ty: TypeState::new(layout),
             src: SourceState::new(fs),
-            out: Output::new(cross_target, options.os),
+            out: Output::new(cross_target, options.os, options.cpu),
             meta: MetaState::default(),
             epochs: Epochs::default(),
             diag: Diagnostics::default(),
