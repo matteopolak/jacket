@@ -381,7 +381,13 @@ impl Compiler {
         self.epochs.placeholders_final = true;
         self.settle()?;
         self.flush_deferred_infos(crate::sema::Span::NONE, super::typeinfo::InfoFlush::End)?;
-        let lowered = match self.lower_reachable_inner(false) {
+        // Every body something lowered refers to is checked, also when no `main` reaches it:
+        // a procedure that only compile-time code calls, on a branch that never ran, is still
+        // part of the program.
+        let lowered = match self
+            .lower_reachable_inner(false)
+            .and_then(|lowered| self.drain_bodies().map(|()| lowered))
+        {
             Ok(lowered) => lowered,
             // A program its own metaprogram never writes can reach code that waits on a
             // `#placeholder` only the metaprogram's unrun branch would define.
@@ -695,13 +701,21 @@ impl Compiler {
         )
     }
 
-    /// The exported IR function named `name` (e.g. `"main"`).
     /// Whether the finished program has no `main`, so its entry point (made before that was
     /// known) only stops it and there is no executable to write.
     pub fn lacks_main(&self) -> bool {
         self.pr.lacks_main
     }
 
+    /// Whether an executable of the finished program would have nothing to start: the runtime
+    /// defines the system entry point, which calls `main`, and there is no usable `main`. A
+    /// freestanding program, or one that defines its own entry point, needs none.
+    pub fn misses_main(&self) -> bool {
+        self.options.defines_system_entry_point()
+            && (self.exported_func("main").is_none() || self.lacks_main())
+    }
+
+    /// The exported IR function named `name` (e.g. `"main"`).
     pub fn exported_func(&self, name: &str) -> Option<ir::FuncId> {
         self.pr
             .exports
