@@ -9,6 +9,7 @@ mod bench;
 mod bench_stats;
 mod build;
 mod coverage;
+mod coverage_plan;
 mod deps;
 mod deps_store;
 mod diff;
@@ -28,9 +29,10 @@ mod review;
 pub(crate) mod stdlib;
 mod watch;
 
-use crate::cli::{BenchArgs, CoverageFormat, TestArgs};
+use crate::cli::{BenchArgs, TestArgs};
 use crate::{project, tools};
 use build::{Built, Toolchain};
+use coverage_plan::coverage_for;
 use options::{RunMode, Target, TestOptions};
 
 use std::collections::BTreeMap;
@@ -87,6 +89,14 @@ pub struct Case {
 }
 
 impl Case {
+    /// Why a board skips it: it builds a host program to run (golden tests and doc examples that
+    /// run), which a board cannot start. Unit tests, benchmarks and the cases that only compile
+    /// need no host program.
+    fn board_skip(&self, roots: &[discover::Root], check_only: bool) -> Option<&'static str> {
+        (!matches!(self.kind, Kind::Test | Kind::Bench) && !self.compiles_only(roots, check_only))
+            .then_some("it runs a host program; a board target runs unit tests only")
+    }
+
     /// Whether it only compiles, so it runs on any target (compile-fail tests, `no_run` and
     /// `compile_fail` doc tests).
     fn compiles_only(&self, roots: &[discover::Root], check_only: bool) -> bool {
@@ -135,6 +145,8 @@ struct Plan {
     temp_counter: AtomicUsize,
     stop: AtomicBool,
     coverage: Option<coverage::Coverage>,
+    /// The target is a board (`--target` names one): cases that need a host program are skipped.
+    on_board: bool,
 }
 
 /// What workers tell the reporter.
@@ -214,61 +226,6 @@ fn select(case: &Case, filters: &[String], exact: bool) -> Option<String> {
     })
 }
 
-/// What `--coverage` records and where it goes, or why this run cannot.
-fn coverage_for(
-    args: &TestArgs,
-    cross: bool,
-    roots: &[discover::Root],
-    toolchain: &Toolchain,
-    work: &Path,
-    project_dir: &Path,
-) -> Result<Option<coverage::Coverage>, String> {
-    if !args.coverage {
-        return Ok(None);
-    }
-    let (flags, jaic) = (&toolchain.flags, &toolchain.jaic);
-    if cross {
-        return Err("`--coverage` records programs that run on this machine; it does not work with another `-os` or `-cpu`".into());
-    }
-    let out = args.coverage_out.clone().unwrap_or_else(|| {
-        let name = match args.coverage_format {
-            CoverageFormat::Lcov => "lcov.info",
-            CoverageFormat::Html => "coverage.html",
-        };
-        jacket_config::env::OUTPUT_DIR
-            .os()
-            .map_or_else(|| project_dir.join("target"), PathBuf::from)
-            .join(name)
-    });
-    let canonical = |dir: &Path| watch::canonical(dir);
-    let include = roots
-        .iter()
-        .map(|r| canonical(&r.dir))
-        .chain(discover::import_folders(flags))
-        .chain(args.coverage_include.iter().map(|dir| canonical(dir)));
-    let exclude = roots.iter().map(|r| canonical(&r.dir.join("tests")));
-    coverage::Coverage::new(coverage::Config {
-        output: coverage::Output {
-            out,
-            format: args.coverage_format,
-            by: args.coverage_by,
-            baseline: args.coverage_baseline.clone(),
-            margin: args.coverage_margin,
-            record: args.coverage_record.clone(),
-            summary: args.coverage_summary.clone(),
-        },
-        dir: work.join("coverage"),
-        include: coverage::outermost(include),
-        exclude: exclude.collect(),
-        base: project_dir.to_path_buf(),
-        jaic: jaic.clone(),
-        stdlib: toolchain.stdlib.clone(),
-        jaic_flags: flags.clone(),
-        native: !args.interp,
-    })
-    .map(Some)
-}
-
 /// The entries of [`filter::KINDS`] a case has.
 fn kinds_of(case: &Case, snapshot: bool) -> Vec<&'static str> {
     let has_note = |name: &str| case.notes.iter().any(|n| n.split('(').next() == Some(name));
@@ -336,15 +293,11 @@ pub fn run(args: &TestArgs, cwd: &Path, bench: Option<&BenchArgs>) -> ExitCode {
     watch::run(args, cwd)
 }
 
-/// Whether the flags select a case of `kind`: benchmarks for `jacket bench`, doc examples
-/// for `--doc` (never for `--no-doc`), and on a board only the unit tests and benchmarks,
-/// since the other kinds build host programs.
-fn kind_selected(kind: Kind, args: &TestArgs, bench: bool, on_board: bool) -> bool {
+/// Whether the flags select a case of `kind`: benchmarks for `jacket bench`, and doc examples
+/// for `--doc` (never for `--no-doc`).
+fn kind_selected(kind: Kind, args: &TestArgs, bench: bool) -> bool {
     let is_bench = kind == Kind::Bench;
     if is_bench != bench && (bench || !args.list) {
-        return false;
-    }
-    if on_board && !matches!(kind, Kind::Test | Kind::Bench) {
         return false;
     }
     let is_doc = kind == Kind::Doc;
@@ -442,7 +395,8 @@ fn run_once(
         Some(Err(error)) => return fail(error),
         None => None,
     };
-    // On a board only the unit tests run (`kind_selected`).
+    // On a board only the unit tests run; the cases that need a host program are skipped
+    // (`Case::board_skip`).
     let on_board = target_flags.iter().any(|flag| flag.starts_with('+'));
     let mut flags = target_flags;
     if let Some(os) = &args.os {
@@ -491,7 +445,7 @@ fn run_once(
     let Some(jaic) = tools::require(tools::JAIC, "jacket test") else {
         return ExitCode::from(127);
     };
-    let stdlib = match stdlib::stdlib_dir(&jaic, &project_dir) {
+    let stdlib = match stdlib::stdlib_dir(&jaic, &project_dir, cwd) {
         Ok(dir) => dir,
         Err(error) => return fail(error),
     };
@@ -642,7 +596,7 @@ fn run_once(
         };
     let mut selected = Vec::new();
     for case in cases {
-        if !kind_selected(case.kind, args, bench, on_board) {
+        if !kind_selected(case.kind, args, bench) {
             continue;
         }
         if !in_expr(&case)
@@ -758,6 +712,7 @@ fn run_once(
         temp_counter: AtomicUsize::new(0),
         stop: AtomicBool::new(false),
         coverage,
+        on_board,
     };
     execute(&plan, &target, cross_skip.as_deref(), &mut reporter)
 }
@@ -1010,6 +965,14 @@ fn execute(
             .skip_reason(target, &plan.settings.needs)
             .or_else(|| {
                 prerequisites::optional_skip(&case.options, &jacket_config::env::for_program)
+            })
+            .or_else(|| {
+                plan.on_board
+                    .then(|| {
+                        case.board_skip(&plan.roots, plan.toolchain.check_only)
+                            .map(String::from)
+                    })
+                    .flatten()
             })
             .or_else(|| {
                 (!case.compiles_only(&plan.roots, plan.toolchain.check_only))

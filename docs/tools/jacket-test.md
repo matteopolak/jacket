@@ -159,7 +159,7 @@ Native libraries are searched in `<stdlib>/../target/native-libs/<os>-<cpu>`, th
 
 ### Coverage
 
-`jacket test --coverage` reports which lines of the code under test ran and writes lcov (`--coverage-out FILE`, default `target/lcov.info`), or with `--coverage-format html` one self-contained page. `--coverage-by file|module` groups the table; `--coverage-include DIR` (repeatable) adds folders to report (`--coverage-include stdlib` for the whole standard library). Files under a `tests` or `benches` folder are not reported: they are not the code under test.
+`jacket test --coverage` reports which lines of the code under test ran and writes lcov (`--coverage-out FILE`, default `target/lcov.info`, or in `JACKET_OUTPUT_DIR`, which when relative is below the checkout the standard library is in), or with `--coverage-format html` one self-contained page. `--coverage-by file|module` groups the table; `--coverage-include DIR` (repeatable) adds folders to report (`--coverage-include stdlib` for the whole standard library). Files under a `tests` or `benches` folder are not reported: they are not the code under test.
 
 ```
 File                     Lines   Cover    Functions   Cover
@@ -174,7 +174,7 @@ Baselines keep coverage from dropping: `--coverage-record FILE` writes per-modul
 
 ## Tests on a board
 
-`jacket test --target Qemu_Virt_Aarch64` (or a `[target.NAME]` with a `board`, [targets](jacket.md#targets)) builds the tests for the board and runs each group in an emulator. The result comes back as records on the board's semihosting console, whose standard output and standard error stay apart, and the arguments go in through the semihosting command line (`-append {args}`). Only unit tests run: doc, golden and compile-fail tests build host programs. Everything in the root has to compile for `OS == .NONE`: put such tests in a folder of their own and select it with `--path`. Benchmarks need a clock and do not run, snapshots and temporary folders need files and are unavailable, and `--args-from-stdin` does not apply.
+`jacket test --target Qemu_Virt_Aarch64` (or a `[target.NAME]` with a `board`, [targets](jacket.md#targets)) builds the tests for the board and runs each group in an emulator. The result comes back as records on the board's semihosting console, whose standard output and standard error stay apart, and the arguments go in through the semihosting command line (`-append {args}`). Only unit tests run: golden tests and doc examples that run build host programs, so they are reported as skipped. Compile-fail tests and doc examples that only compile need no runner and run, checked for the host without the board's plugin. Everything in the root has to compile for `OS == .NONE`: put such tests in a folder of their own and select it with `--path`. Benchmarks need a clock and do not run, snapshots and temporary folders need files and are unavailable, and `--args-from-stdin` does not apply.
 
 ```sh
 jacket test --target Qemu_Virt_Aarch64 --path stdlib/Extensions/Embedded
