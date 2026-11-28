@@ -1770,19 +1770,14 @@ jobs:
         with:
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
-      # The interpreter tests that behave differently on a Windows host. No other job runs jaic's
-      # Rust tests on Windows; the rest of jaic's tests assume a Unix host (`/tmp`, POSIX paths).
-      # Every test in an interpreter module named `windows` or `win32` is selected by that name, so a new Windows
-      # module runs here without an edit; the others are the mappings, share paths, the command
-      # line and kernel thread handles. It reuses the dependencies the build step above compiled.
-      - name: Interpreter Windows host tests
+      # jaic's unit tests on a Windows host: the thread slots, kernel thread handles, the
+      # sandbox's mappings and the Microsoft x64 foreign calls run nowhere else. It reuses the
+      # dependencies the build step above compiled.
+      - name: Interpreter unit tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: |
           python tools/ci/install_pinned.py nextest
-          cargo nextest run --profile ci --locked -p jaic --lib -E '
-            test(/^interp::(.*::)?(windows|win32)::/)
-            | test(/^interp::sandbox::tests::(mappings::|windows_drive_and_share_paths|a_share_working_directory)/)
-            | test(/^interp::(executable_path|threads::slot_tests)::/)'
+          cargo nextest run --profile ci --locked -p jaic --lib
       - name: Native C++ vtable generation and dispatch
         if: ${{ matrix.part == 'programs' }}
         run: |
