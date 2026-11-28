@@ -159,7 +159,7 @@ android_build_add_tree :: (writer: *Zip_Writer, source: string, prefix: string) 
         success := true;
     }
 
-    state := State.{ writer, root, prefix };
+    state := State.{ writer = writer, root = root, prefix = prefix };
 
     add :: (info: *Build_Files.File_Visit_Info, state: *State) {
         if info.had_error {
@@ -225,7 +225,7 @@ android_build_package :: (options: Android_Build_Options, config: Android_Projec
 
 android_build_remove_tree :: (path: string) -> bool {
     success := true;
-    remove :: (info: *Build_Files.File_Visit_Info, success: *bool) {
+    delete_entry :: (info: *Build_Files.File_Visit_Info, success: *bool) {
         if info.had_error {
             success.* = false;
             return;
@@ -236,7 +236,7 @@ android_build_remove_tree :: (path: string) -> bool {
         } else if !Build_File.file_delete(info.full_name) success.* = false;
     }
 
-    visited := Build_Files.visit_files(path, false, *success, remove, visit_directories = true, follow_directory_symlinks = false);
+    visited := Build_Files.visit_files(path, false, *success, delete_entry, visit_directories = true, follow_directory_symlinks = false);
 
     if !visited || !success return false;
 

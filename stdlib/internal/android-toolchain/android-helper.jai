@@ -37,12 +37,7 @@ android_host_helper_compile :: (app_name: string, package_name: string, output_p
     return outcome.type == .EXITED && outcome.exit_code == 0 && !timed_out && Android_Helper_Files.file_exists(executable);
 }
 
-#scope_file
-#import "Basic";
-Android_Helper_File :: #import "File";
-Android_Helper_Files :: #import "File_Utilities";
-Android_Helper_Process :: #import "Process";
-
+// Appends `value` to `builder` as a C string literal: quoted, with quotes and backslashes escaped.
 android_host_literal :: (builder: *String_Builder, value: string) {
     append(builder, #char "\"");
 
@@ -58,6 +53,12 @@ android_host_literal :: (builder: *String_Builder, value: string) {
 
     append(builder, #char "\"");
 }
+
+#scope_file
+#import "Basic";
+Android_Helper_File :: #import "File";
+Android_Helper_Files :: #import "File_Utilities";
+Android_Helper_Process :: #import "Process";
 
 android_host_helper_source :: (app_name: string, package_name: string, activity: string, debug: bool) -> string {
     builder: String_Builder;

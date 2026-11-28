@@ -33,6 +33,9 @@ ANDROID_SDK_LEVEL :: SDK_LEVEL;
 #load "helper-api.jai";
 #load "device-api.jai";
 #load "gradle-api.jai";
+#load "project-build-types.jai";
+#load "build-api.jai";
+#load "loader-api.jai";
 
 // Returns the Android ABI folder name for `cpu_target`: `x86_64` or `arm64-v8a`; any other CPU fails an
 // assertion.
