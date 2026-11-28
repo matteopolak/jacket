@@ -25,7 +25,9 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
    - A variable at a `SlotAddr` gets a `#dbg_declare` on that alloca. Aggregate parameters arrive by pointer, so the pointer is stored in a `dbg.addr` slot with `DW_OP_deref`.
    - Scalars are typedefs over DWARF base types, because LLDB names base types after the C type of the same size (`s64` would print as `long`).
 
-3. **CLI, macOS.** The linker leaves DWARF in the object files. An optimised build (`-O1`+) runs `dsymutil` into `output.dSYM`. An `-O0` build skips that and keeps its objects in `.build/` beside the output, which lldb reads through the debug map; add `.build/` to `.gitignore`. A sanitized build writes the `.dSYM` at `-O0` too. A build that will run `dsymutil` looks for it before compiling and stops with an error if it is missing (see [prerequisites](../tools/prerequisites.md)). `JAIC_DSYM=1` writes the `.dSYM` and deletes objects at any level. On Linux the linker copies `.debug_*` into the executable.
+3. **Cranelift backend** (`jaic-cranelift/src/debuginfo.rs`) writes the same description with `gimli`: lines from Cranelift's source-location ranges, variables at frame-pointer offsets. See [Cranelift backend](cranelift-backend.md).
+
+4. **CLI, macOS.** The linker leaves DWARF in the object files. An optimised build (`-O1`+) runs `dsymutil` into `output.dSYM`. An `-O0` build skips that and keeps its objects in `.build/` beside the output, which lldb reads through the debug map; add `.build/` to `.gitignore`. A sanitized build writes the `.dSYM` at `-O0` too. A build that will run `dsymutil` looks for it before compiling and stops with an error if it is missing (see [prerequisites](../tools/prerequisites.md)). `JAIC_DSYM=1` writes the `.dSYM` and deletes objects at any level. On Linux the linker copies `.debug_*` into the executable.
 
 ## How to change it
 
@@ -40,9 +42,9 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
 - Off with `-no_debug_info` or `options.emit_debug_info = .NONE` in a metaprogram.
 - The compile unit's file is named by its whole path. DWARF 5 (not Apple) keeps that file as line table entry 0 and LLVM folds every later file with the same name into it, so without a unique name the lines of every `module.jai` would read as the main file's and a coverage run would count none of them.
 - A function's file is the one it is written in. Compiler-made functions name a file themselves (`FnCtx::new`); a `#modify` body is in the file of its block, not in the first file the compiler read.
-- DWARF 4 on Apple, 5 elsewhere. The compile unit language is C99, so lldb expressions use C syntax (`p xs.data[1]`).
+- DWARF 4 on Apple, 5 elsewhere (Cranelift writes 4 everywhere). The compile unit language is C99, so lldb expressions use C syntax (`p xs.data[1]`).
 - `JAIC_DSYM=1`.
 
 ## Dependencies
 
-LLVM's DIBuilder; `dsymutil` on macOS. Tests: `crates/jaic-cli/tests/debug_info.rs` builds `tests/compiler/native/debug-info/`, checks `llvm-dwarfdump --verify` and drives `lldb --batch --no-lldbinit`; each test skips when its tool is missing. Related: [LLVM backend](llvm-backend.md), [IR](../compiler/ir.md), [stack traces](../compiler/stack-traces.md).
+LLVM's DIBuilder; `dsymutil` on macOS. Tests: `crates/jaic-cli/tests/debug_info.rs` builds `tests/compiler/native/debug-info/` with each backend, checks `llvm-dwarfdump --verify` and drives `lldb --batch --no-lldbinit`; each test skips when its tool is missing. Related: [LLVM backend](llvm-backend.md), [IR](../compiler/ir.md), [stack traces](../compiler/stack-traces.md).

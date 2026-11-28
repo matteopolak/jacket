@@ -532,17 +532,21 @@ impl Interp {
             let from = foreign
                 .library
                 .map(|l| &program.libraries[l])
-                .filter(|library| !library.system)
                 .map(|library| {
                     let dirs = native::library_dirs()
                         .iter()
                         .map(|dir| dir.display().to_string())
                         .collect::<Vec<_>>();
 
+                    let beside = if library.system {
+                        String::new()
+                    } else {
+                        format!("beside `{}` and ", library.base_dir)
+                    };
+
                     format!(
-                        " (library `{}` was not found or does not define it; looked beside `{}` and in {}){}",
+                        " (library `{}` was not found or does not define it; looked {beside}in {}){}",
                         library.name,
-                        library.base_dir,
                         if dirs.is_empty() {
                             "no native library directory".to_string()
                         } else {

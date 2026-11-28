@@ -4,7 +4,7 @@
 
 What to expect:
 
-- **No debug information.** Cranelift builds have no DWARF line tables and no unwind tables, so a debugger shows no source lines. Frame pointers are kept, so stack traces still work.
+- **Debug information without unwind tables.** Cranelift builds carry DWARF line tables, procedures, lexical scopes, variables, globals and types, as LLVM's `-O0` builds do ([debug info](debug-info.md)). There are no unwind tables; frame pointers are kept, so debuggers and stack traces walk the stack through them.
 - **Slower programs.** Generated code takes 1.0 to 1.7 times the cycles of LLVM's `-O0` output.
 - **Single-pass register allocation.** Cranelift's fastest allocator, which is why code generation is fast and the code is slower.
 
@@ -15,7 +15,8 @@ What to expect:
 1. Checks the build options and the target (`check_options`, `isa::target_isa`). Anything it cannot build is an `Error::Unsupported`, here or later while lowering; nothing is written.
 2. Declares every function, foreign symbol, global and helper in one `ObjectModule` (`data::Symbols::declare`).
 3. Compiles the functions on jaic's thread pool (`jaic::pool::units`), largest first, in tasks of about 2,000 IR instructions. Each task lowers IR into a Cranelift `Function` (`function.rs`, `inst.rs`, `intrinsics.rs`, `checks.rs`) and compiles it to machine code with relocations.
-4. Defines the compiled bytes in the module in order, then globals and their relocations, and writes one object file.
+4. Defines the compiled bytes in the module in order, then globals and their relocations.
+5. With debug information, writes the DWARF sections into the same object (`debuginfo.rs`) and then the object file.
 
 The IR maps directly: an IR value is defined once and blocks are in reverse post-order, so IR values become Cranelift values with no variables or phis. Aggregates stay in memory. A slot aligned to more than 16 bytes, the frame alignment Cranelift gives, is a larger slot with its address rounded up.
 
@@ -24,6 +25,8 @@ The IR maps directly: an IR value is defined once and blocks are in reverse post
 **x86-64 variadic calls.** System V wants `%al` to hold an upper bound on the vector registers a variadic call uses, and Cranelift cannot set it. Such a call goes through `jaic.variadic_call` (`mov eax, 8; jmp r15`) with the callee in Cranelift's pinned register, `r15`, which the caller saves and restores around the call.
 
 **Checks.** Null checks use `jaic::ir::NullChecks`, the same elision as LLVM. A failed check calls `Runtime_Support`'s reporter and traps; a null check calls the local `jaic.null_fail`, which takes the location packed in one argument.
+
+**Debug information** (`debuginfo.rs`). Each `Inst::Loc` becomes an `ir::SourceLoc` that indexes the function's table of (file, line, column, scope). After compilation, Cranelift's source-location ranges give the line table and the code of each lexical scope. A named variable at a slot's address is that stack slot, found at its frame-pointer offset (`MachBufferFrameLayout`); any other address (an aggregate parameter's pointer, an over-aligned slot) is copied to a pointer slot of its own when it is defined and described with `DW_OP_deref`. Types follow `jaic-llvm`'s mapping. `gimli` writes DWARF 4 with relocations against sections. Mach-O debug sections stay in the objects, where lldb and `dsymutil` read each address as its value in place, so offsets between debug sections are written directly and addresses get the target section's address once the object is laid out (`patch_macho`).
 
 **Helpers.** Instructions Cranelift has no operation for (`rdtsc`, `cntvct_el0`, `pause`, `yield`) are small functions written as bytes (`data::Helper::machine_code`). `sin`, `cos` and `round` call libc.
 
@@ -55,7 +58,7 @@ A Cranelift build shows `Backend cranelift 0.134.4`; a default build shows the L
 - A new IR instruction or intrinsic: add it to `inst.rs` or `intrinsics.rs`. If it cannot be lowered, return `self.unsupported(...)`.
 - A new option LLVM honours: honour it, or return `unsupported(...)` from `check_options` so LLVM builds it. Never ignore an option that changes behaviour.
 - `Error::Failed` is for faults (I/O, a Cranelift error); it stops the build instead of handing it to LLVM.
-- Debug info would go in `lib.rs` after compilation: the source line of each instruction is already set with `set_srcloc`.
+- Debug info: positions come from `Cx::set_loc`, variable homes from `Cx::place_vars`, and `debuginfo.rs` writes the DWARF. A new type kind goes in `Writer::ty`, as in `jaic-llvm`'s `DebugInfo::ty`. Test with `cargo nextest run -p jaic-cli --test debug_info cranelift`.
 - Test with `cargo nextest run -p jaic-cli --test native cranelift`. Those tests run the corpus, the compiler regressions, the C ABI fixtures (x86-64 too, under Rosetta) and the examples with Cranelift.
 
 ## Configuration
@@ -66,5 +69,5 @@ A Cranelift build shows `Backend cranelift 0.134.4`; a default build shows the L
 
 ## Dependencies
 
-- `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object` (Apache-2.0 WITH LLVM-exception), pinned to one version.
+- `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object` (Apache-2.0 WITH LLVM-exception), pinned to one version; `gimli` and `object`, the versions Cranelift uses.
 - `jaic` (IR, ABI classification, null-check elision, thread pool) and `jaic-native` (options, link).

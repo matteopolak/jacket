@@ -52,6 +52,7 @@ fn build_in(dir: &Path, name: &str, args: &[&str], units: Option<&str>, collect:
         .arg("-exe")
         .arg(&exe)
         .args(args)
+        .env("JAIC_PROGRESS", "plain")
         .current_dir(source.parent().unwrap());
 
     if let Some(units) = units {
@@ -63,12 +64,18 @@ fn build_in(dir: &Path, name: &str, args: &[&str], units: Option<&str>, collect:
     }
 
     let out = cmd.output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
 
-    assert!(
-        out.status.success(),
-        "build failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(out.status.success(), "build failed: {stderr}");
+
+    // A Cranelift build that LLVM wrote instead would test LLVM's debug information.
+    if args.windows(2).any(|a| a == ["-backend", "cranelift"]) {
+        assert!(
+            stderr.contains("Backend cranelift"),
+            "Cranelift did not write the build:\n{stderr}"
+        );
+    }
+
     exe
 }
 
@@ -153,11 +160,22 @@ fn verify(tool: &Path, file: &Path) -> Result<(), String> {
 
 #[test]
 fn dwarf_describes_procedures_variables_and_types() {
+    dwarf_describes("debug-info-dwarf", "llvm");
+}
+
+/// The same for the Cranelift code generator's DWARF.
+#[test]
+#[cfg(feature = "cranelift")]
+fn cranelift_dwarf_describes_procedures_variables_and_types() {
+    dwarf_describes("debug-info-dwarf-cranelift", "cranelift");
+}
+
+fn dwarf_describes(dir: &str, backend: &str) {
     let Some(tool) = dwarfdump() else {
         eprintln!("skipped: llvm-dwarfdump not found");
         return;
     };
-    let (_dir, exe) = build("debug-info-dwarf", "prog", &[], None, true);
+    let (_dir, exe) = build(dir, "prog", &["-backend", backend], None, true);
     let file = debug_file(&exe);
 
     if let Err(text) = verify(&tool, &file) {
@@ -201,7 +219,13 @@ fn dwarf_is_valid_with_split_codegen() {
         eprintln!("skipped: llvm-dwarfdump not found");
         return;
     };
-    let (_dir, exe) = build("debug-info-split", "prog", &[], Some("3"), true);
+    let (_dir, exe) = build(
+        "debug-info-split",
+        "prog",
+        &["-backend", "llvm"],
+        Some("3"),
+        true,
+    );
     let file = debug_file(&exe);
 
     if let Err(text) = verify(&tool, &file) {
@@ -258,51 +282,6 @@ fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
     assert!(in_lib, "lib/module.jai has no entry in:\n{lines}");
 }
 
-/// A `#modify` body belongs to the file it is written in, though no scope above it names a file:
-/// its subprogram is in that file's line table entry, not in the first file the compiler read.
-#[test]
-fn a_modify_body_is_in_the_file_it_is_written_in() {
-    let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
-        return;
-    };
-    let dir = TempDir::new("debug-info-modify");
-
-    std::fs::write(
-        dir.join("main.jai"),
-        "#load \"helper.jai\";\nmain :: () { x := widen(2); if x != 2 { x = 0; } }\n",
-    )
-    .unwrap();
-    std::fs::write(
-        dir.join("helper.jai"),
-        "// padding\n// padding\nwiden :: (a: $T) -> s64 #modify {\n    return true;\n} {\n    return cast(s64) a;\n}\n",
-    )
-    .unwrap();
-    let exe = dir.join("prog");
-    let out = jaic()
-        .arg(dir.join("main.jai"))
-        .arg("-exe")
-        .arg(&exe)
-        .env("JAIC_DSYM", "1")
-        .current_dir(&*dir)
-        .output()
-        .unwrap();
-
-    assert!(
-        out.status.success(),
-        "build failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &debug_file(&exe));
-    // The `modify` entry on the line of the `#modify` body.
-    let entry = info
-        .split("\n\n")
-        .find(|e| e.contains("\"modify\"") && e.contains("DW_AT_decl_line") && e.contains("(4)"))
-        .unwrap_or_else(|| panic!("no `modify` on line 4 in:\n{info}"));
-
-    assert!(entry.contains("helper.jai"), "not in helper.jai:\n{entry}");
-}
-
 #[test]
 fn no_debug_info_flag_omits_it() {
     let (_dir, exe) = build("debug-info-off", "prog", &["-no_debug_info"], None, true);
@@ -357,12 +336,23 @@ fn lldb_available() -> bool {
 /// and variables of many types, through a real debugger.
 #[test]
 fn lldb_breakpoints_backtraces_and_variables() {
+    lldb_session("debug-info-lldb", "llvm");
+}
+
+/// The same for the Cranelift code generator's DWARF.
+#[test]
+#[cfg(feature = "cranelift")]
+fn cranelift_lldb_breakpoints_backtraces_and_variables() {
+    lldb_session("debug-info-lldb-cranelift", "cranelift");
+}
+
+fn lldb_session(dir: &str, backend: &str) {
     if !lldb_available() {
         eprintln!("skipped: lldb not found");
         return;
     }
 
-    let (_dir, exe) = build("debug-info-lldb", "prog", &[], None, false);
+    let (_dir, exe) = build(dir, "prog", &["-backend", backend], None, false);
     // Without permission to debug, lldb can wait forever: run the program under it once, plainly,
     // and skip only when that fails or hangs. A hang after this is a failure.
     let mut plain = toolchain::command("lldb");

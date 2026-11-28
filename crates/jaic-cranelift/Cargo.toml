@@ -14,6 +14,8 @@ cranelift-codegen = { version = "=0.134.4", default-features = false, features =
 cranelift-frontend = { version = "=0.134.4", default-features = false, features = ["std"] }
 cranelift-module = { version = "=0.134.4", default-features = false }
 cranelift-object = { version = "=0.134.4", default-features = false }
+gimli = { version = "0.33", default-features = false, features = ["std", "write"] }
+object = { version = "0.39", default-features = false, features = ["std", "write", "read_core", "macho", "elf"] }
 
 [lints]
 workspace = true

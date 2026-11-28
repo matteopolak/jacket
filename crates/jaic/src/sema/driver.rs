@@ -1105,20 +1105,24 @@ impl Diagnostics {
 }
 
 impl Output {
-    /// Before writing output: what `check_unreferenced` lowered is not part of the program unless
-    /// code from before it reaches it. Such functions are dropped, such globals keep only their
-    /// size (they are zero-filled and point at nothing), and such foreign symbols no longer pull
-    /// in their libraries. Code from before the mark cannot name newer functions except through
-    /// globals, which compile-time code may have written since (`#no_reset`), so the walk
-    /// starts from all older functions and globals.
+    /// Before writing output: the program is what its entry points reach. An exported function
+    /// (`main` is one) or global, and the check reporter, start the walk; a function nothing from
+    /// there calls or takes the address of (compile-time code, a procedure only a `#run` uses) is
+    /// dropped, a global nothing reaches is emptied (no bytes, no pointers), and a foreign symbol only dropped code used no longer pulls in its library.
+    /// Compile-time code may have written a global since (`#no_reset`), so a global's relocations
+    /// are followed as they stand. Assembly for the whole module can name any symbol, so a program
+    /// with some keeps everything lowered before `check_unreferenced`.
     fn drop_unreferenced_code(&mut self) {
         let Some(mark) = self.unreferenced_from.take() else {
             return;
         };
         let program = &mut self.program;
-        let mut funcs: Vec<bool> = (0..program.funcs.len()).map(|i| i < mark.funcs).collect();
+        let keep_older = !program.module_asm.is_empty();
+        let mut funcs: Vec<bool> = (0..program.funcs.len())
+            .map(|i| keep_older && i < mark.funcs)
+            .collect();
         let mut globals: Vec<bool> = (0..program.globals.len())
-            .map(|i| i < mark.globals)
+            .map(|i| keep_older && i < mark.globals)
             .collect();
         let mut foreigns: Vec<bool> = (0..program.foreigns.len())
             .map(|i| i < mark.foreigns)
@@ -1204,6 +1208,7 @@ impl Output {
             if !live {
                 g.init = Vec::new();
                 g.relocs = Vec::new();
+                g.size = 0;
             }
         }
 

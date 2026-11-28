@@ -30,6 +30,8 @@ mod checked_operand_types;
 mod cleanroom_variable_constness;
 #[path = "code_flags.rs"]
 mod code_flags;
+#[path = "compile_time_only_code.rs"]
+mod compile_time_only_code;
 #[path = "compile_time_threads.rs"]
 mod compile_time_threads;
 #[path = "constant_parameter_types.rs"]

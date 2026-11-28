@@ -9,6 +9,7 @@
 mod abi;
 mod checks;
 mod data;
+mod debuginfo;
 mod function;
 mod inst;
 mod intrinsics;
@@ -130,6 +131,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         arch: isa::arch(target)?,
         layout: target.data_layout(),
         symbols: &symbols,
+        debug_info: options.debug_info,
     };
     let mut compiled = compile_all(&shared)?;
 
@@ -138,7 +140,13 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         let mut fb = cranelift_frontend::FunctionBuilderContext::new();
 
         ctx.func = checks::null_fail_function(&shared, &mut fb)?;
-        compiled.push(finish(&shared, id, "jaic.null_fail".into(), &mut ctx)?);
+        compiled.push(finish(
+            &shared,
+            id,
+            "jaic.null_fail".into(),
+            &mut ctx,
+            None,
+        )?);
     }
 
     for (&helper, &id) in &symbols.helpers {
@@ -149,21 +157,59 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
                 alignment: 16,
                 code: code.to_vec(),
                 relocs: Vec::new(),
+                debug: None,
             });
         }
     }
+
+    let mut debug = Vec::new();
 
     for unit in compiled {
         module
             .define_function_bytes(unit.id, unit.alignment, &unit.code, &unit.relocs)
             .map_err(|e| format!("in '{}': {e}", unit.name))?;
+
+        if let Some(d) = unit.debug {
+            debug.push((unit.id, d));
+        }
     }
 
     symbols.define_data(&mut module, program, target.is_apple())?;
-    let product = module.finish();
-    let bytes = product
+    let mut product = module.finish();
+    let patches = if options.debug_info {
+        let funcs: Vec<_> = debug
+            .into_iter()
+            .map(|(id, d)| {
+                let place = debuginfo::Place {
+                    symbol: product.function_symbol(id),
+                };
+                (place, d)
+            })
+            .collect();
+        let globals: Vec<_> = symbols
+            .globals
+            .iter()
+            .map(|&id| debuginfo::Place {
+                symbol: product.data_symbol(id),
+            })
+            .collect();
+
+        debuginfo::emit(
+            &mut product.object,
+            program,
+            shared.arch,
+            &funcs,
+            &globals,
+            &shared.layout,
+        )?
+    } else {
+        Vec::new()
+    };
+    let mut bytes = product
         .emit()
         .map_err(|e| format!("could not write `{}`: {e}", path.display()))?;
+
+    debuginfo::patch_macho(&mut bytes, &patches, &shared.layout)?;
 
     std::fs::write(path, bytes).map_err(|e| {
         format!(
@@ -245,6 +291,8 @@ pub(crate) struct Shared<'a> {
     pub(crate) arch: jaic::abi::Arch,
     pub(crate) layout: jaic::layout::DataLayout,
     pub(crate) symbols: &'a Symbols,
+    /// Whether to write debug information (`docs/native/debug-info.md`).
+    pub(crate) debug_info: bool,
 }
 
 /// One function's machine code, ready to be placed in the object.
@@ -254,6 +302,7 @@ struct Compiled {
     alignment: u64,
     code: Vec<u8>,
     relocs: Vec<ModuleReloc>,
+    debug: Option<debuginfo::FuncDebug>,
 }
 
 /// IR instructions per compile task: enough to keep the threads' queues short, few enough to
@@ -330,16 +379,25 @@ fn compile_one(
     let id = shared.symbols.funcs[index].expect("declared");
 
     ctx.clear();
-    ctx.func = function::lower(shared, index, fb).map_err(|e| e.at(|| format!("in '{name}'")))?;
-    finish(shared, id, name, ctx)
+    let lowered =
+        function::lower(shared, index, fb).map_err(|e| e.at(|| format!("in '{name}'")))?;
+
+    ctx.func = lowered.func;
+    let debug = shared
+        .debug_info
+        .then_some((index, lowered.locs, lowered.homes));
+
+    finish(shared, id, name, ctx, debug)
 }
 
-/// Compile the function in `ctx` to machine code for function `id`.
+/// Compile the function in `ctx` to machine code for function `id`; `debug` is program function
+/// index, source positions and variable homes, for its debug information.
 fn finish(
     shared: &Shared,
     id: FuncId,
     name: String,
     ctx: &mut cranelift_codegen::Context,
+    debug: Option<(usize, Vec<debuginfo::SrcLoc>, Vec<Option<debuginfo::Home>>)>,
 ) -> R<Compiled> {
     ctx.compile(shared.isa, &mut ControlPlane::default())
         .map_err(|e| format!("in '{name}': Cranelift failed: {:?}", e.inner))?;
@@ -352,6 +410,9 @@ fn finish(
         .iter()
         .map(|r| ModuleReloc::from_mach_reloc(r, &ctx.func, id))
         .collect();
+    let debug = debug.map(|(index, locs, homes)| {
+        debuginfo::FuncDebug::new(index, name.clone(), locs, &homes, compiled)
+    });
 
     Ok(Compiled {
         id,
@@ -359,6 +420,7 @@ fn finish(
         alignment,
         code,
         relocs,
+        debug,
     })
 }
 

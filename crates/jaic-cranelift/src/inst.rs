@@ -237,14 +237,17 @@ impl Cx<'_, '_> {
                     self.set(*r, v);
                 }
             }
-            Inst::Loc {
+            &Inst::Loc {
                 line,
+                col,
                 file,
-                ..
-            } => {
-                self.loc = (*file, *line);
-                self.b.set_srcloc(ir::SourceLoc::new(*line));
-            }
+                scope,
+            } => self.set_loc(super::debuginfo::SrcLoc {
+                file,
+                line,
+                col,
+                scope,
+            }),
         }
 
         Ok(())

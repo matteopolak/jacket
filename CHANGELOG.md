@@ -44,6 +44,8 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- A foreign call into a `#library,system` that is not installed names the library and where it looked.
+- Executables leave out procedures and variables only compile-time code uses: smaller files, faster `-O0` builds.
 - The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
 - `jacket bench` colours its report like `jacket test`: bold names, a highlighted estimate, green, red or dim `change:`. `NO_COLOR` applies.
 - `GetRect`'s open dropdown lists keep drawing after the first frame, and `z` orders overlapping ones. `append_text` never replaces a selection.
