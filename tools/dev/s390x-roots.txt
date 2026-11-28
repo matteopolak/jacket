@@ -14,10 +14,12 @@ Deep_Copy
 Extensions/Assets
 Extensions/Desktop
 Extensions/Fuzz
+Extensions/Http
 Extensions/Json
 Extensions/Meow_Portable
 Extensions/SIMD
 Extensions/String_Literal
+Extensions/Tls
 Extensions/Toml
 Extensions/Variant
 Extensions/WebGPU

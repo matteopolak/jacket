@@ -606,6 +606,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross
           cargo build --locked -p jaic-cli -p jacket
+          PYTHONPATH=tools python3 tools/native/build_native_libs.py mbedtls --platform linux-s390x
           cd stdlib
           grep -v '^#' ../tools/dev/s390x-roots.txt | while read -r root; do
             (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-s390x -L /usr/s390x-linux-gnu" -- -target s390x-unknown-linux-gnu) || exit 1
