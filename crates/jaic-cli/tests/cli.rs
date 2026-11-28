@@ -1108,6 +1108,34 @@ fn options_around_the_file_and_chatter_levels() {
     assert!(interp.status.success());
 }
 
+/// A `#library,system` that is not installed, such as a vendored library nobody built, still
+/// names itself and says where it looked.
+#[test]
+fn missing_system_library_is_named() {
+    let dir = TempDir::new("cli-missing-system-library");
+    let source = dir.join("main.jai");
+
+    std::fs::write(
+        &source,
+        "gp_missing :: #library,system \"jacket_missing_system_library\";\n\
+         gp_call :: () -> s32 #foreign gp_missing \"gp_call\";\n\
+         #run gp_call();\n",
+    )
+    .unwrap();
+    let output = Command::new(JAIC)
+        .arg("-check")
+        .arg(&source)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains("library `jacket_missing_system_library` was not found"),
+        "{stderr}"
+    );
+}
+
 /// A foreign library declared under a source checkout's `stdlib/` that was never built (a plain
 /// `cargo build`, as in #36) says to run `just build`; the same declaration elsewhere does not.
 #[test]
