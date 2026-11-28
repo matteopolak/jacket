@@ -42,6 +42,10 @@ pub(crate) enum Helper {
     /// after setting `%al`, which System V has a variadic call pass as an upper bound on the
     /// vector registers its arguments use, and which Cranelift does not set.
     VariadicCall,
+    /// `jaic::fiber`'s `jaic_fiber_switch(from, to)`.
+    FiberSwitch,
+    /// `jaic::fiber`'s `jaic_fiber_prepare(top, entry, arg) -> sp`.
+    FiberPrepare,
 }
 
 impl Helper {
@@ -59,6 +63,8 @@ impl Helper {
             Helper::CycleCounter => "jaic.cycle_counter",
             Helper::Pause => "jaic.pause",
             Helper::VariadicCall => "jaic.variadic_call",
+            Helper::FiberSwitch => "jaic.fiber_switch",
+            Helper::FiberPrepare => "jaic.fiber_prepare",
         }
     }
 
@@ -95,6 +101,10 @@ impl Helper {
             (Helper::Pause, true) => Some(&AARCH64_YIELD),
             (Helper::Pause, false) => Some(&X64_PAUSE),
             (Helper::VariadicCall, false) => Some(&X64_VARIADIC_CALL),
+            (Helper::FiberSwitch, true) => Some(&jaic::fiber::code::AARCH64_SWITCH),
+            (Helper::FiberSwitch, false) => Some(&jaic::fiber::code::X86_64_SWITCH),
+            (Helper::FiberPrepare, true) => Some(&jaic::fiber::code::AARCH64_PREPARE),
+            (Helper::FiberPrepare, false) => Some(&jaic::fiber::code::X86_64_PREPARE),
             _ => None,
         }
     }
@@ -103,7 +113,12 @@ impl Helper {
     pub(crate) fn is_local(self) -> bool {
         matches!(
             self,
-            Helper::NullFail | Helper::CycleCounter | Helper::Pause | Helper::VariadicCall
+            Helper::NullFail
+                | Helper::CycleCounter
+                | Helper::Pause
+                | Helper::VariadicCall
+                | Helper::FiberSwitch
+                | Helper::FiberPrepare
         )
     }
 
@@ -117,6 +132,8 @@ impl Helper {
             Helper::Sinf | Helper::Cosf | Helper::Roundf => (&[F32], &[F32]),
             Helper::NullFail => (&[I64, I64, I64], &[]),
             Helper::CycleCounter => (&[], &[I64]),
+            Helper::FiberSwitch => (&[I64, I64], &[]),
+            Helper::FiberPrepare => (&[I64, I64, I64], &[I64]),
             // Declared bare: each call site gives the signature of the function it calls.
             Helper::Pause | Helper::VariadicCall => (&[], &[]),
         };
@@ -486,6 +503,8 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
 
             match call.op {
                 Intrinsic::Memcmp => add(Helper::Memcmp),
+                Intrinsic::FiberSwitch => add(Helper::FiberSwitch),
+                Intrinsic::FiberInit => add(Helper::FiberPrepare),
                 Intrinsic::CompilerWrite => add(Helper::Write),
                 Intrinsic::Sin => add(if f32 {
                     Helper::Sinf

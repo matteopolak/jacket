@@ -243,7 +243,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 }
 
 /// The fiber intrinsics (docs/compiler/fibers.md) switch stacks the same way in the interpreter
-/// and in native code, with and without optimization.
+/// and in native code, with and without optimization, and from Cranelift's code.
 #[test]
 fn fibers_switch_stacks_like_the_interpreter() {
     let dir = TempDir::new("fibers-switch");
@@ -264,22 +264,32 @@ fn fibers_switch_stacks_like_the_interpreter() {
 
     assert!(expected.ends_with("ok\n"), "{expected}");
 
-    for (flag, name) in [("-O0", "switch-o0"), ("-O3", "switch-o3")] {
+    let builds: &[(&[&str], &str)] = &[
+        (&["-O0", "-backend", "llvm"], "switch-o0"),
+        (&["-O0", "-backend", "cranelift"], "switch-cranelift"),
+        (&["-O3"], "switch-o3"),
+    ];
+
+    for &(flags, name) in builds {
         let exe = exe_path(&dir, name);
         let build = jaic()
             .arg(&source)
-            .arg(flag)
+            .args(flags)
             .arg("-exe")
             .arg(&exe)
+            .env("JAIC_PROGRESS", "plain")
             .current_dir(source.parent().unwrap())
             .output()
             .unwrap();
+        let flag = flags.join(" ");
+        let stderr = String::from_utf8_lossy(&build.stderr);
 
-        assert!(
-            build.status.success(),
-            "{flag}: {}",
-            String::from_utf8_lossy(&build.stderr)
-        );
+        assert!(build.status.success(), "{flag}: {stderr}");
+
+        if flags.contains(&"cranelift") {
+            assert!(stderr.contains("Backend cranelift"), "{stderr}");
+        }
+
         let run = Command::new(&exe).output().unwrap();
 
         assert!(run.status.success(), "{flag}");
