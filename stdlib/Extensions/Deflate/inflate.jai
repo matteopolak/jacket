@@ -274,7 +274,7 @@ inflate_codes :: (s: *Inflater) -> string #no_abc {
         // Table indices: the primary lookups are masked below the root size; sub-table offsets
         // and widths come from build_table, which keeps them inside the tables.
         while ip + 8 <= size && cap - o >= FAST_OUTPUT_ROOM {
-            word := (cast(*u64) (data + ip)).*;
+            word := load_le64(data + ip);
 
             bits |= word << nbits;
             ip += (63 - nbits) >> 3;
