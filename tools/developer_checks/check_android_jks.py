@@ -97,7 +97,7 @@ def build_verifier(flags, libdir):
     library = directory / f"libsdk-verify.{extension}"
     command = ["cc", "-O1", "-fPIC", "-shared", str(source), "-o", str(library), *flags]
     if platform.system() == "Darwin":
-        command += ["-Wl,-install_name,@rpath/libsdk-verify.dylib"]
+        command += [f"-Wl,-install_name,{library}"]  # found by path: jaic adds no rpath for a search directory
     subprocess.run(command, check=True)
 
 
