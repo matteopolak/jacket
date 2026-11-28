@@ -466,6 +466,45 @@ impl Cache {
         self.build(env, root, dirs, files, inputs, None)
     }
 
+    /// `compile_detached` with every library body checked, as the program's compile-time code
+    /// then runs everything it reaches (what the editor check leaves unchecked it never runs).
+    /// For the questions only that answers, such as who read a note.
+    pub(crate) fn compile_detached_unskipped(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: Buffers,
+    ) -> Option<Analysis> {
+        let was = std::mem::replace(&mut self.defer_library_bodies, false);
+        let analysis = self.compile_detached(env, root, dirs, files);
+
+        self.defer_library_bodies = was;
+        analysis
+    }
+
+    /// The findings in the generated source with this text, from the newest compile of a
+    /// program that made it. An older compile kept beside a newer one of the same program does
+    /// not count: its text is gone from the program.
+    pub(crate) fn generated_findings(&mut self, text: &str) -> Option<Vec<super::CheckFinding>> {
+        let mut seen = Vec::new();
+
+        self.entries.iter_mut().rev().find_map(|analysis| {
+            if analysis.os.is_some() || seen.contains(&analysis.root) {
+                return None;
+            }
+
+            seen.push(analysis.root.clone());
+            analysis.generated_findings(text)
+        })
+    }
+
+    /// Whether any compile is kept at all, so a text found in none of them is gone rather than
+    /// not yet compiled.
+    pub(crate) fn has_compiles(&self) -> bool {
+        !self.entries.is_empty()
+    }
+
     /// The canonical texts and keys of a compile's inputs.
     fn inputs(
         &mut self,

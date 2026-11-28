@@ -30,7 +30,7 @@ impl Session {
         }
 
         {
-            let (found, shift) = self
+            let (mut found, shift) = self
                 .with_semantic_at(uri, &doc.text, byte, |a, path, at| {
                     let definitions = a.definition(path, at);
                     let builtin = a
@@ -40,9 +40,34 @@ impl Session {
                     (!definitions.is_empty() || builtin).then_some(definitions)
                 })
                 .unwrap_or_default();
+
+            // The compile left library bodies unchecked, and with them the generic instances
+            // that read a note from there: check them once for this question.
+            if found.is_empty() && self.may_compile() && in_note(&doc.text, byte) {
+                found = self.note_readers_unskipped(uri, &doc.text, byte);
+            }
+
             let locations: Vec<Location> = found
                 .into_iter()
                 .filter_map(|(path, text, start, end)| {
+                    if let Some(label) = generated_label(&path) {
+                        let uri = self.generated_uri(label, &text);
+                        let range = LineIndex::new(&text)
+                            .range(
+                                &text,
+                                Span {
+                                    start,
+                                    end,
+                                },
+                            )
+                            .ok()?;
+
+                        return Some(Location {
+                            uri,
+                            range,
+                        });
+                    }
+
                     let target = self.client_uri(Path::new(&path))?;
                     // A target in this file is where the edits since the compile left it.
                     let moved = target == *uri && !shift.is_none();
@@ -102,6 +127,33 @@ impl Session {
                 })
             })
             .collect()
+    }
+
+    /// The compile-time code that read the note at `byte`, from a compile that checks every
+    /// library body. The compile is not kept.
+    fn note_readers_unskipped(
+        &self,
+        uri: &DocumentUri,
+        text: &str,
+        byte: usize,
+    ) -> Vec<crate::semantic::Decl> {
+        let Some(environment) = self.environment.as_ref() else {
+            return Vec::new();
+        };
+        let Some((files, root, dirs)) = self.compile_inputs(uri, text) else {
+            return Vec::new();
+        };
+        let Some(mut analysis) =
+            self.semantic
+                .borrow_mut()
+                .compile_detached_unskipped(environment, &root, &dirs, files)
+        else {
+            return Vec::new();
+        };
+        let path = Path::new(uri.path());
+
+        analysis.focus(path);
+        analysis.definition(path, byte)
     }
 
     /// The declaration that introduced the name at `position`, as written: an alias
@@ -196,6 +248,64 @@ impl Session {
                 })
             })
             .collect()
+    }
+
+    /// The `jai-generated:` URI of a source with no file (`label` as it prints, without the
+    /// angle brackets), which this session then serves: named by the text, so the same code
+    /// has the same document whichever program generated it.
+    pub(crate) fn generated_uri(&self, label: &str, text: &std::sync::Arc<str>) -> String {
+        let mut hasher = jaic::fxhash::FxHasher::default();
+
+        std::hash::Hasher::write(&mut hasher, text.as_bytes());
+        let name: String = label
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let uri = format!(
+            "jai-generated:///{:016x}/{name}.jai",
+            std::hash::Hasher::finish(&hasher)
+        );
+
+        self.generated
+            .borrow_mut()
+            .insert(uri.clone(), text.clone());
+        uri
+    }
+
+    /// What the type checker found in a `jai-generated:` document a location was given for
+    /// (an error in the generated code itself), or `None` for a URI this session never gave.
+    pub fn generated_diagnostics(&self, uri: &str) -> Option<Vec<crate::model::Diagnostic>> {
+        let text = self.generated.borrow().get(uri)?.clone();
+        let mut semantic = self.semantic.borrow_mut();
+        let Some(findings) = semantic.generated_findings(&text) else {
+            // Compiled, and the text is no longer in any program: nothing is left to report.
+            return semantic.has_compiles().then(Vec::new);
+        };
+
+        drop(semantic);
+        let index = LineIndex::new(&text);
+
+        Some(
+            findings
+                .into_iter()
+                .filter_map(|f| {
+                    let range = index.range(&text, Span::new(f.start, f.end)).ok()?;
+
+                    Some(self.check_finding_at(f, range).diagnostic)
+                })
+                .collect(),
+        )
+    }
+
+    /// The text of a `jai-generated:` document a location was given for.
+    pub fn generated_source(&self, uri: &str) -> Option<String> {
+        self.generated.borrow().get(uri).map(ToString::to_string)
     }
 
     /// Text of a file the editor may not have open (a definition in a module or the stdlib):
@@ -351,4 +461,41 @@ impl Session {
             && text.is_char_boundary(facts.end))
         .then_some(facts)
     }
+}
+
+/// Whether `byte` is in a note: the name after an `@`, or what stands in the parentheses that
+/// follow one (`@json(default)`).
+fn in_note(text: &str, byte: usize) -> bool {
+    let line_start = text[..byte].rfind('\n').map_or(0, |i| i + 1);
+    let before = &text[line_start..byte.min(text.len())];
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let name_start = before.trim_end_matches(word).len();
+
+    if before[..name_start].ends_with('@') {
+        return true;
+    }
+
+    // Inside `@name( ... )`: the nearest unclosed `(` is preceded by `@name`.
+    let mut depth = 0usize;
+
+    for (at, c) in before.char_indices().rev() {
+        match c {
+            ')' => depth += 1,
+            '(' if depth > 0 => depth -= 1,
+            '(' => {
+                let head = before[..at].trim_end_matches(word);
+
+                return head.ends_with('@');
+            }
+            ';' => return false,
+            _ => {}
+        }
+    }
+
+    false
+}
+
+/// The label of a source with no file, which prints as `<label>`.
+fn generated_label(path: &str) -> Option<&str> {
+    path.strip_prefix('<')?.strip_suffix('>')
 }
