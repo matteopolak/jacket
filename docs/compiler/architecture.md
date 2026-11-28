@@ -14,9 +14,10 @@ From the bottom up. The last column lists workspace crates, then the external cr
 | `jaic-toolchain` | finding linkers, archivers, sysroots, builtins, Xcode and native library folders; install notes; the toolchain cache | `jaic`, `jacket-config` |
 | `jaic-native` | the link command, linker-argument translation, the direct macOS `ld` link, wasm and freestanding links | `jaic`, `jaic-toolchain`, `jacket-config` |
 | `jaic-llvm` | LLVM code generation over the shared IR | `jaic`, `jaic-native`, `jacket-config`; `inkwell` |
-| `jaic-backend` | `jaic-llvm` as the shared library (`libjaic_backend`) a release `jaic` opens on its first native build ([lazy backend](lazy-backend.md)) | `jaic-llvm`, `jaic-native` |
+| `jaic-cranelift` | Cranelift code generation for unoptimized builds ([Cranelift backend](../native/cranelift-backend.md)) | `jaic`, `jaic-native`; `cranelift-*`, `gimli`, `object` |
+| `jaic-backend` | `jaic-llvm` as the shared library (`libjaic_backend`) a release `jaic` opens on its first LLVM build ([lazy backend](lazy-backend.md)) | `jaic-llvm`, `jaic-native` |
 | `jaic-cli-args` | `jaic`'s option table and `Cli` ([command-line driver](command-line-driver.md)) | `jaic` |
-| `jaic-cli` | the `jaic` binary | `jaic`, `jaic-cli-args`, `jaic-toolchain`, `jacket-config`; `jaic-native`, `jaic-llvm` behind `llvm` |
+| `jaic-cli` | the `jaic` binary | `jaic`, `jaic-cli-args`, `jaic-toolchain`, `jacket-config`; `jaic-native`, `jaic-llvm`, `jaic-cranelift` behind `llvm` |
 | `jailint` | lint rules and the `jailint` binary | `jaic`, `jacket-config` |
 | `jai-language-server` | `jailsp` ([language server](language-server.md)) | `jaic`, `jailint`, `jacket-config` |
 | `jai-wasm` | the browser playground and language server ([browser](../browser/playground.md)) | `jai-language-server`, `jaic`; `jacket-config` at build time |
@@ -96,7 +97,7 @@ cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos]
 cargo run -p jaic-cli -- file.jai -interp
 ```
 
-- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first native build, see [lazy backend](lazy-backend.md)) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)).
+- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see [lazy backend](lazy-backend.md)) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift`, which writes unoptimized builds.
 - `mimalloc` is on with either LLVM feature ([allocator](compile-speed.md#allocator)).
 - `--no-default-features` builds a check-and-interpret `jaic` without LLVM.
 

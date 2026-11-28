@@ -2,7 +2,7 @@
 
 ## What it is
 
-A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time a build writes native code. `-check`, `-interp`, the language server, `jailint` and the browser build never open it.
+A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time LLVM writes a build: an optimized build, `-backend llvm`, or one Cranelift cannot write ([Cranelift backend](../native/cranelift-backend.md)). Cranelift is linked into `jaic`. `-check`, `-interp`, the language server, `jailint` and the browser build never open the library.
 
 ## How it works
 

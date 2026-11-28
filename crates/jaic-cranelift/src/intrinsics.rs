@@ -85,6 +85,25 @@ impl Cx<'_, '_> {
         mask
     }
 
+    /// `fiber_init(fiber, stack, size, entry, data)`: `prepare` lays out the first frame below the
+    /// top of the stack, and the context records the stack pointer and the stack's bounds.
+    fn fiber_init(&mut self, fiber: Value, low: Value, size: Value, entry: Value, data: Value) {
+        let high = self.b.ins().iadd(low, size);
+        let sp = self.call_helper(Helper::FiberPrepare, &[high, entry, data])[0];
+        let at = jaic::fiber::offsets(8);
+
+        for (offset, value) in [
+            (at.sp, sp),
+            (at.stack_low, low),
+            (at.stack_high, high),
+            (at.stack_dealloc, low),
+        ] {
+            self.b
+                .ins()
+                .store(MemFlagsData::new(), value, fiber, offset as i32);
+        }
+    }
+
     pub(crate) fn intrinsic(&mut self, op: Intrinsic, args: &[Val], want: &[Ty]) -> R<Vec<Value>> {
         let arg = |cx: &mut Self, i: usize| cx.get(args[i]);
         let ptr = |cx: &mut Self, i: usize| cx.get_i64(args[i]);
@@ -321,8 +340,18 @@ impl Cx<'_, '_> {
             }
             // Native fibers hold nothing but their stacks, which the program owns.
             Intrinsic::FiberFree => vec![],
-            Intrinsic::FiberInit | Intrinsic::FiberSwitch => {
-                return Err(self.unsupported("fibers (`FiberInit`, `FiberSwitch`)"));
+            Intrinsic::FiberSwitch => {
+                let (from, to) = (ptr(self, 0)?, ptr(self, 1)?);
+
+                self.call_helper(Helper::FiberSwitch, &[from, to]);
+                vec![]
+            }
+            Intrinsic::FiberInit => {
+                let (fiber, stack, size) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
+                let (entry, data) = (ptr(self, 3)?, ptr(self, 4)?);
+
+                self.fiber_init(fiber, stack, size, entry, data);
+                vec![]
             }
             Intrinsic::Wide(..) => return Err(self.unsupported("`long double` arithmetic")),
             Intrinsic::ByteLookup(width) => {

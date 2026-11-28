@@ -61,11 +61,12 @@ impl Flavor {
 }
 
 /// The code generator `-backend` picks.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CodegenBackend {
-    #[default]
+    /// LLVM: every build; the default for optimized ones.
     Llvm,
-    /// Cranelift: unoptimized native builds only (`docs/native/cranelift-backend.md`).
+    /// Cranelift: unoptimized native builds only, and their default
+    /// (`docs/native/cranelift-backend.md`).
     Cranelift,
 }
 
@@ -272,8 +273,9 @@ pub struct Cli {
     /// generate code as one module instead of several
     #[arg(name = "-no_split")]
     pub no_split: bool,
-    /// the code generator: llvm (the default) or cranelift, an experimental one for faster
-    /// unoptimized builds; what it cannot build goes to llvm (docs/native/cranelift-backend.md)
+    /// the code generator: cranelift (the default for unoptimized builds) or llvm (the default
+    /// for optimized ones); what cranelift cannot build goes to llvm
+    /// (docs/native/cranelift-backend.md)
     #[arg(
         name = "-backend",
         value = "name",

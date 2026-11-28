@@ -104,6 +104,102 @@ pub fn module_asm(arch: crate::abi::Arch, macho: bool) -> Option<String> {
     Some(format!("{symbols}{tib}{routines}{note}"))
 }
 
+/// The routines as machine code, for a backend with no assembler (Cranelift): the System V
+/// x86-64 and AAPCS64 (no thread information block) text of `fiber/`, assembled. A routine's
+/// bytes are position-independent; `prepare`'s include the trampoline it points the new frame
+/// at. The `host` test checks them against the text the host assembles.
+pub mod code {
+    /// `jaic_fiber_switch` of `fiber/x86_64-sysv.s`.
+    pub const X86_64_SWITCH: [u8; 27] = [
+        0x55, // pushq %rbp
+        0x53, // pushq %rbx
+        0x41, 0x54, // pushq %r12
+        0x41, 0x55, // pushq %r13
+        0x41, 0x56, // pushq %r14
+        0x41, 0x57, // pushq %r15
+        0x48, 0x89, 0x27, // movq %rsp, (%rdi)
+        0x48, 0x8b, 0x26, // movq (%rsi), %rsp
+        0x41, 0x5f, // popq %r15
+        0x41, 0x5e, // popq %r14
+        0x41, 0x5d, // popq %r13
+        0x41, 0x5c, // popq %r12
+        0x5b, // popq %rbx
+        0x5d, // popq %rbp
+        0xc3, // ret
+    ];
+
+    /// `jaic_fiber_prepare` of `fiber/x86_64-sysv.s`, padded to 16 bytes, then the trampoline.
+    pub const X86_64_PREPARE: [u8; 72] = [
+        0x48, 0x83, 0xe7, 0xf0, // andq $-16, %rdi
+        0x48, 0x8d, 0x05, 0x35, 0x00, 0x00, 0x00, // leaq trampoline(%rip), %rax
+        0x48, 0x89, 0x47, 0xf8, // movq %rax, -8(%rdi)
+        0x48, 0xc7, 0x47, 0xf0, 0x00, 0x00, 0x00, 0x00, // movq $0, -16(%rdi)
+        0x48, 0xc7, 0x47, 0xe8, 0x00, 0x00, 0x00, 0x00, // movq $0, -24(%rdi)
+        0x48, 0x89, 0x77, 0xe0, // movq %rsi, -32(%rdi)
+        0x48, 0x89, 0x57, 0xd8, // movq %rdx, -40(%rdi)
+        0x48, 0xc7, 0x47, 0xd0, 0x00, 0x00, 0x00, 0x00, // movq $0, -48(%rdi)
+        0x48, 0xc7, 0x47, 0xc8, 0x00, 0x00, 0x00, 0x00, // movq $0, -56(%rdi)
+        0x48, 0x8d, 0x47, 0xc8, // leaq -56(%rdi), %rax
+        0xc3, // ret
+        0x0f, 0x1f, 0x40, 0x00, // nopl (%rax)
+        0x4c, 0x89, 0xef, // trampoline: movq %r13, %rdi
+        0x41, 0xff, 0xd4, // callq *%r12
+        0x0f, 0x0b, // ud2
+    ];
+
+    /// `jaic_fiber_switch` of `fiber/aarch64-aapcs64.s`.
+    pub const AARCH64_SWITCH: [u8; 108] = [
+        0xff, 0x83, 0x02, 0xd1, // sub sp, sp, #160
+        0xf3, 0x53, 0x00, 0xa9, // stp x19, x20, [sp, #0]
+        0xf5, 0x5b, 0x01, 0xa9, // stp x21, x22, [sp, #16]
+        0xf7, 0x63, 0x02, 0xa9, // stp x23, x24, [sp, #32]
+        0xf9, 0x6b, 0x03, 0xa9, // stp x25, x26, [sp, #48]
+        0xfb, 0x73, 0x04, 0xa9, // stp x27, x28, [sp, #64]
+        0xfd, 0x7b, 0x05, 0xa9, // stp x29, x30, [sp, #80]
+        0xe8, 0x27, 0x06, 0x6d, // stp d8, d9, [sp, #96]
+        0xea, 0x2f, 0x07, 0x6d, // stp d10, d11, [sp, #112]
+        0xec, 0x37, 0x08, 0x6d, // stp d12, d13, [sp, #128]
+        0xee, 0x3f, 0x09, 0x6d, // stp d14, d15, [sp, #144]
+        0xe9, 0x03, 0x00, 0x91, // mov x9, sp
+        0x09, 0x00, 0x00, 0xf9, // str x9, [x0]
+        0x29, 0x00, 0x40, 0xf9, // ldr x9, [x1]
+        0x3f, 0x01, 0x00, 0x91, // mov sp, x9
+        0xf3, 0x53, 0x40, 0xa9, // ldp x19, x20, [sp, #0]
+        0xf5, 0x5b, 0x41, 0xa9, // ldp x21, x22, [sp, #16]
+        0xf7, 0x63, 0x42, 0xa9, // ldp x23, x24, [sp, #32]
+        0xf9, 0x6b, 0x43, 0xa9, // ldp x25, x26, [sp, #48]
+        0xfb, 0x73, 0x44, 0xa9, // ldp x27, x28, [sp, #64]
+        0xfd, 0x7b, 0x45, 0xa9, // ldp x29, x30, [sp, #80]
+        0xe8, 0x27, 0x46, 0x6d, // ldp d8, d9, [sp, #96]
+        0xea, 0x2f, 0x47, 0x6d, // ldp d10, d11, [sp, #112]
+        0xec, 0x37, 0x48, 0x6d, // ldp d12, d13, [sp, #128]
+        0xee, 0x3f, 0x49, 0x6d, // ldp d14, d15, [sp, #144]
+        0xff, 0x83, 0x02, 0x91, // add sp, sp, #160
+        0xc0, 0x03, 0x5f, 0xd6, // ret
+    ];
+
+    /// `jaic_fiber_prepare` of `fiber/aarch64-aapcs64.s`, then the trampoline.
+    pub const AARCH64_PREPARE: [u8; 68] = [
+        0x00, 0xec, 0x7c, 0x92, // and x0, x0, #0xfffffffffffffff0
+        0x00, 0x80, 0x02, 0xd1, // sub x0, x0, #160
+        0x1f, 0x7c, 0x01, 0xa9, // stp xzr, xzr, [x0, #16]
+        0x1f, 0x7c, 0x02, 0xa9, // stp xzr, xzr, [x0, #32]
+        0x1f, 0x7c, 0x03, 0xa9, // stp xzr, xzr, [x0, #48]
+        0x1f, 0x7c, 0x04, 0xa9, // stp xzr, xzr, [x0, #64]
+        0x1f, 0x7c, 0x06, 0xa9, // stp xzr, xzr, [x0, #96]
+        0x1f, 0x7c, 0x07, 0xa9, // stp xzr, xzr, [x0, #112]
+        0x1f, 0x7c, 0x08, 0xa9, // stp xzr, xzr, [x0, #128]
+        0x1f, 0x7c, 0x09, 0xa9, // stp xzr, xzr, [x0, #144]
+        0x01, 0x08, 0x00, 0xa9, // stp x1, x2, [x0, #0]
+        0x69, 0x00, 0x00, 0x10, // adr x9, trampoline
+        0x1f, 0x24, 0x05, 0xa9, // stp xzr, x9, [x0, #80]
+        0xc0, 0x03, 0x5f, 0xd6, // ret
+        0xe0, 0x03, 0x14, 0xaa, // trampoline: mov x0, x20
+        0x60, 0x02, 0x3f, 0xd6, // blr x19
+        0x00, 0x00, 0x20, 0xd4, // brk #0
+    ];
+}
+
 /// The routines linked into `jaic` for the interpreter (the host's own architecture only).
 #[allow(unsafe_code)]
 #[cfg(all(
@@ -227,6 +323,36 @@ mod tests {
         assert!(
             child.sp > low && child.sp < high,
             "the saved pointer is on the fiber's stack"
+        );
+    }
+
+    /// `code` holds exactly what the host assembles from the same text.
+    #[test]
+    #[cfg(not(windows))]
+    fn the_machine_code_copies_match_the_assembled_routines() {
+        #[cfg(target_arch = "x86_64")]
+        let (switch, prepare) = (
+            &super::code::X86_64_SWITCH[..],
+            &super::code::X86_64_PREPARE[..],
+        );
+        #[cfg(target_arch = "aarch64")]
+        let (switch, prepare) = (
+            &super::code::AARCH64_SWITCH[..],
+            &super::code::AARCH64_PREPARE[..],
+        );
+        let at = |f: *const u8, n: usize| {
+            // SAFETY: the routines are in this executable's text, which is readable and at least
+            // as long as each copy (the routines and the trampoline follow one another).
+            unsafe { std::slice::from_raw_parts(f, n) }.to_vec()
+        };
+
+        assert_eq!(
+            at(host::jaic_fiber_switch as *const u8, switch.len()),
+            switch
+        );
+        assert_eq!(
+            at(host::jaic_fiber_prepare as *const u8, prepare.len()),
+            prepare
         );
     }
 

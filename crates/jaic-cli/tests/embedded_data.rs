@@ -7,13 +7,17 @@ use test_support::TempDir;
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/native/llvm-backend.md) starts it with `-codegen_units N`; a test that
-/// pins its own count passes the flag again later, and the last one wins.
+/// build into parts, docs/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
+/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
+/// again later, and the last one wins.
 fn jaic() -> Command {
     let mut command = Command::new(JAIC);
 
     if let Some(units) = jacket_config::env::TEST_CODEGEN_UNITS.os() {
-        command.arg("-codegen_units").arg(units);
+        command
+            .arg("-codegen_units")
+            .arg(units)
+            .args(["-backend", "llvm"]);
     }
 
     command

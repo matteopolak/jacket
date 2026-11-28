@@ -1,6 +1,6 @@
 # Cranelift backend
 
-`crates/jaic-cranelift` is an experimental code generator for unoptimized native builds. `jaic file.jai -backend cranelift` writes the objects with [Cranelift](https://cranelift.dev) instead of LLVM; linking is the same as for the [LLVM backend](llvm-backend.md). A build Cranelift cannot write is written by LLVM. The default stays `-backend llvm`.
+`crates/jaic-cranelift` is the code generator for unoptimized native builds. It writes the objects with [Cranelift](https://cranelift.dev); linking is the same as for the [LLVM backend](llvm-backend.md). Optimized builds, and any build Cranelift cannot write, are written by LLVM. `-backend llvm` makes LLVM write unoptimized builds too.
 
 What to expect:
 
@@ -28,7 +28,7 @@ The IR maps directly: an IR value is defined once and blocks are in reverse post
 
 **Debug information** (`debuginfo.rs`). Each `Inst::Loc` becomes an `ir::SourceLoc` that indexes the function's table of (file, line, column, scope). After compilation, Cranelift's source-location ranges give the line table and the code of each lexical scope. A named variable at a slot's address is that stack slot, found at its frame-pointer offset (`MachBufferFrameLayout`); any other address (an aggregate parameter's pointer, an over-aligned slot) is copied to a pointer slot of its own when it is defined and described with `DW_OP_deref`. Types follow `jaic-llvm`'s mapping. `gimli` writes DWARF 4 with relocations against sections. Mach-O debug sections stay in the objects, where lldb and `dsymutil` read each address as its value in place, so offsets between debug sections are written directly and addresses get the target section's address once the object is laid out (`patch_macho`).
 
-**Helpers.** Instructions Cranelift has no operation for (`rdtsc`, `cntvct_el0`, `pause`, `yield`) are small functions written as bytes (`data::Helper::machine_code`). `sin`, `cos` and `round` call libc.
+**Helpers.** Instructions Cranelift has no operation for (`rdtsc`, `cntvct_el0`, `pause`, `yield`) are small functions written as bytes (`data::Helper::machine_code`). Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `sin`, `cos` and `round` call libc.
 
 ## Speed
 
@@ -38,7 +38,7 @@ On the generated 100,000-line benchmark (`bench compare --modes build --sizes 10
 
 - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features
 - targets other than x86-64 and arm64 on Linux and macOS
-- `#asm` instructions with no portable lowering (`StringCompare`, `cpuid`, `syscall`, x86 timestamp and random instructions), fibers, `long double`, runtime-sized stack allocations, `@Section` on procedures
+- `#asm` instructions with no portable lowering (`StringCompare`, `cpuid`, `syscall`, x86 timestamp and random instructions), `long double`, runtime-sized stack allocations, `@Section` on procedures
 - Microsoft C++ member results
 
 Each of these is an `Error::Unsupported`. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
@@ -49,7 +49,7 @@ Each of these is an `Error::Unsupported`. The driver (`generate::with` in `crate
     Finished optimized in 0.38s
 ```
 
-A Cranelift build shows `Backend cranelift 0.134.4`; a default build shows the LLVM line under `-verbose` only.
+With `-backend`, the line always shows; without it, only under `-verbose`. A Cranelift build shows `Backend cranelift 0.134.4`.
 
 ### How often LLVM takes over
 
@@ -57,10 +57,10 @@ Measured on macOS arm64 by building every program with `-backend cranelift` and 
 
 | Programs | Builds | Written by LLVM | Why |
 | --- | --- | --- | --- |
-| `tools/differential/jaic_sweep.py --backend cranelift corpus regressions upstream examples` | 741 | 3 | `StringCompare` (the two `asm-string-compare` regressions), fibers (`http`) |
+| `tools/differential/jaic_sweep.py --backend cranelift corpus regressions upstream examples` | 741 | 2 | `StringCompare` (the two `asm-string-compare` regressions) |
 | `jacket test -- -backend cranelift` in `stdlib/` | 2,880 | 1 | a runtime-sized stack allocation (`Autorun`'s `run_native` golden test) |
 
-Both backends pass and fail the same corpus cases and stdlib tests.
+Before fibers were supported they were the third corpus fallback (`http`). Both backends pass and fail the same corpus cases and stdlib tests.
 
 `-codegen_units` does not apply: there is one object. `#target_features` procedures are compiled for the baseline, since this backend emits no vector instructions that the features would allow.
 
@@ -74,7 +74,7 @@ Both backends pass and fail the same corpus cases and stdlib tests.
 
 ## Configuration
 
-- `-backend llvm|cranelift` (`jaic-cli-args`, default `llvm`).
+- `-backend llvm|cranelift` (`jaic-cli-args`). Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
 - The `cranelift` feature of `jaic-cli` (on by default) builds it in. Without it, `-backend cranelift` builds with LLVM and says why.
 - `MACOSX_DEPLOYMENT_TARGET` sets the macOS version recorded in objects, as for LLVM (`jaic_native::macos_deployment_target`).
 
