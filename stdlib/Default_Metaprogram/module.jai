@@ -1,3 +1,13 @@
+// The metaprogram that compiles a program from command-line options and plugins. [build] runs it.
+//
+// The arguments name the source files, `-add` and `-run` code, and build options; [HELP_STRING] lists them. An
+// argument `+Name` loads the module `Name` as a plugin through its `get_plugin` and gives it the arguments up
+// to the next `+Name` or a lone `-`. A lone `-` ends plugin and option parsing; the arguments after it go to
+// the program as its compile-time command line.
+//
+// Invalid options exit with status 1. The plugins in [plugins] receive every compiler message until the build
+// completes.
+
 plugins: [..] *C.Metaprogram_Plugin;
 verbose := false;
 
@@ -17,15 +27,30 @@ Default build: source.jai [options] [+Plugin plugin-options] [- target-arguments
   -help / -? / -version          display information
 DONE
 
+// Returns whether `path` looks absolute: it starts with `/` or `\`, or is at least three bytes long with `:`
+// as its second byte.
+//
+// A heuristic for both Unix and Windows paths. It does not check that a drive letter is valid, and the empty
+// string is not absolute.
 is_absolute_path :: (path: string) -> bool {
     if path.count == 0 return false;
     return path[0] == #char "/" || path[0] == #char "\\" || (path.count >= 3 && path[1] == #char ":");
 }
 
+// Runs the default build: creates the target workspace, applies the command-line options, loads the requested
+// plugins, adds the sources and processes compiler messages until the build completes.
+//
+// Prints help or version information and returns when `-help` or `-version` is given without sources. An
+// invalid option exits with status 1; a plugin that fails to start exits with status 0 after logging.
 build :: () {
     execute_default_build();
 }
 
+// Passes each compiler message to the `message` callback of every plugin until the `COMPLETE` message for `w`,
+// then ends interception, calls each plugin's `finish` and shuts the plugins down.
+//
+// Marks `w` as failed when the completion message carries an error. If the compiler stops sending messages
+// first, reports an error and shuts the plugins down without calling `finish`.
 message_loop :: (w: Workspace) {
     failed := false;
 

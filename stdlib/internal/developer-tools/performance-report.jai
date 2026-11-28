@@ -1,3 +1,7 @@
+// Allocates the plugin and returns it. The plugin asks the compiler for `#run` and polymorph details, collects
+// the performance report message and prints it at the end of the build.
+//
+// The plugin's `shutdown` frees it with the allocator that was current here.
 get_plugin :: () -> *Plugin {
     result := New(Plugin);
     result.allocator = context.allocator;

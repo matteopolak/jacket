@@ -1,3 +1,8 @@
+// Records the exports in a `.TYPECHECKED` message into `info`. Other messages and null are ignored.
+//
+// Collects exported procedures, exported struct and type definitions, and the descriptors of the support types
+// the header may need. Skips `main`. An exported declaration that is not a procedure or a supported type
+// definition is logged as an error.
 handle_message :: (using info: *Header_Info, message: *Message) {
     if !message || message.kind != .TYPECHECKED return;
 
@@ -29,6 +34,10 @@ handle_message :: (using info: *Header_Info, message: *Message) {
     }
 }
 
+// Writes the C header for everything [handle_message] collected to `path` and returns whether it succeeded.
+//
+// Returns false, after logging the reason, for an unsupported type or a name that is not a valid C identifier,
+// or when the file can't be written. Only procedures with the C calling convention are declared.
 generate_header :: (using info: *Header_Info, path: string) -> bool {
     builder: String_Builder;
 

@@ -1,3 +1,8 @@
+// Creates `Contents/MacOS` and `Contents/Resources` inside `app_bundle_name`, with any missing parent folders,
+// and returns both paths.
+//
+// Returns two empty strings if the folders can't be created; the failure is logged. On success the caller
+// frees both strings.
 make_app_bundle_subdirectories :: (app_bundle_name: string) -> macos_folder_path: string, resources_path: string {
     #if OS == .MACOS {
         macos := B.sprint("%/Contents/MacOS", app_bundle_name);
@@ -15,6 +20,19 @@ make_app_bundle_subdirectories :: (app_bundle_name: string) -> macos_folder_path
     }
 }
 
+// Builds the bundle for the executable at `app_exe_path` and returns the bundle folder and its
+// `Contents/Resources` folder.
+//
+// `.app` is appended to `app_name` unless it already ends with it. The executable is copied into
+// `Contents/MacOS`. A non-empty `resource_directory_to_copy` is copied into `Contents/Resources`: with
+// `only_copy_subdirectories_and_files` its contents are copied directly, otherwise the folder itself is copied
+// in. A non-empty `icon_file_path` becomes `Resources/Icon.icns`; an `.icns` file is copied as is and any
+// other image goes through [convert_image_to_icns]. With `write_plist`, `Contents/Info.plist` gets the keys
+// `CFBundleExecutable`, `CFBundleName`, `CFBundlePackageType` and, when there is an icon, `CFBundleIconFile`.
+//
+// Relative paths are taken from the current directory. Returns two empty strings, after logging the failing
+// tool, if `app_name` or `app_exe_path` is empty or any step fails; a partly built bundle is left on disk. On
+// success the caller frees both strings.
 create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: string, resource_directory_to_copy: string, only_copy_subdirectories_and_files: bool, write_plist: bool) -> app_bundle_dir: string, resources_path: string {
     #if OS == .MACOS {
         if app_name.count == 0 || app_exe_path.count == 0 {
@@ -102,6 +120,11 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
     }
 }
 
+// Converts the image at `input_path` into an `.icns` file at `output_path` and returns whether it succeeded.
+//
+// Renders the image at 16, 32, 128, 256 and 512 points, each at 1x and 2x, with `sips`, then packs them with
+// `iconutil`. The work happens in a temporary folder beside `output_path`; if removing it fails the result is
+// false even though the output was written. Failures are logged.
 convert_image_to_icns :: (input_path: string, output_path: string) -> bool {
     #if OS == .MACOS {
         pattern := B.sprint("%.work-XXXXXX", output_path);

@@ -1,9 +1,13 @@
+// Appends `field` to `builder` with `gap` spaces of padding before it when right-justified and after it when
+// left-justified.
 append_indented :: (builder: *String_Builder, field: string, indentation: Print_Vars_Config.Indentation, gap: s64) {
     if indentation == .RIGHT_JUSTIFIED for 0..gap - 1 append(builder, " ");
     append(builder, field);
     if indentation == .LEFT_JUSTIFIED for 0..gap - 1 append(builder, " ");
 }
 
+// Appends one output line for a variable to `builder`, laid out by `config`. The name and the value are padded
+// to `name_width` and `value_width`.
 print_helper :: (builder: *String_Builder, using config: Print_Vars_Config, name_width: s64, value_width: s64, name: string, value: string, type: Type) {
     if control_flags & .PRINT_NAME {
         append(builder, before_name);
@@ -41,6 +45,8 @@ get_code_name :: (code: Code) -> string #compile_time {
     return builder_to_string(*builder);
 }
 
+// Appends one line to `builder` for each expression in `args`, with the names and values lined up in columns.
+// `loc` is the caller's location, used when `builder` is null.
 print_vars_helper :: (builder: *String_Builder, config: Print_Vars_Config, $args: [$N] Code, loc: Source_Code_Location) #expand {
     assert(builder != null, "Print_Vars requires a builder", loc = loc);
     names: [N] string;

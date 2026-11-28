@@ -1,13 +1,19 @@
+// Appends the XML prolog, the `DOCTYPE` and the opening `<plist>` and `<dict>` tags to `builder`.
 plist_start :: (builder: *B.String_Builder) {
     checked_append(builder, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     checked_append(builder, "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n");
     checked_append(builder, "<plist version=\"1.0\">\n<dict>\n");
 }
 
+// Appends the closing `</dict>` and `</plist>` tags to `builder`.
 plist_end :: (builder: *B.String_Builder) {
     checked_append(builder, "</dict>\n</plist>\n");
 }
 
+// Appends a `<key>` element holding `key`, XML-escaped.
+//
+// Asserts if `key` is not valid XML text: invalid UTF-8, a control character other than tab, newline and
+// carriage return, or U+FFFE or U+FFFF.
 plist_write_key :: (builder: *B.String_Builder, key: string) {
     B.assert(xml_text_valid(key), "invalid XML property-list key");
     checked_append(builder, "  <key>");
@@ -15,6 +21,9 @@ plist_write_key :: (builder: *B.String_Builder, key: string) {
     checked_append(builder, "</key>\n");
 }
 
+// Appends a `<string>` element holding `str`, XML-escaped.
+//
+// Asserts if `str` is not valid XML text, under the same rules as [plist_write_key].
 plist_write_string :: (builder: *B.String_Builder, str: string) {
     B.assert(xml_text_valid(str), "invalid XML property-list string");
     checked_append(builder, "  <string>");
@@ -22,11 +31,18 @@ plist_write_string :: (builder: *B.String_Builder, str: string) {
     checked_append(builder, "</string>\n");
 }
 
+// Appends `<true/>` or `<false/>` for `value`.
 plist_write_bool :: (builder: *B.String_Builder, value: bool) {
     if value checked_append(builder, "  <true/>\n");
     else checked_append(builder, "  <false/>\n");
 }
 
+// Appends `key` followed by `value` as a string, boolean, integer or real element, chosen by the type of
+// `value`.
+//
+// Returns false and appends nothing if `key` or a string value is not valid XML text, if `value` is null or of
+// any other type, or if a float is not finite. Floats are written in their shortest form that reads back
+// unchanged.
 plist_write_key_value :: (builder: *B.String_Builder, key: string, value: Any) -> success: bool {
     if !xml_text_valid(key) || !value.type || !value.value_pointer return false;
 

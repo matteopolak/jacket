@@ -1,3 +1,8 @@
+// Runs the program at `executable_path_without_extension` with `args` and logs an error if it can't be started
+// or does not exit successfully.
+//
+// The path is made absolute first. On Windows, `.exe` is added when the exact path does not exist and has no
+// such ending.
 run_native :: (executable_path_without_extension: string, args: [] string) {
     path := copy_string(executable_path_without_extension);
 
@@ -37,6 +42,10 @@ run_native :: (executable_path_without_extension: string, args: [] string) {
     context.logger(diagnostic, context.logger_data, Log_Info.{ common_flags = .ERROR });
 }
 
+// Runs the executable built by workspace `w` with `args`.
+//
+// The path is `output_path/output_executable_name`, or just the name when that is absolute. A workspace whose
+// output is not an executable is skipped with a log message.
 run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
     options := C.get_build_options(w);
     if options.output_type != .EXECUTABLE {
@@ -52,10 +61,13 @@ run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
     run_native(executable, args);
 }
 
+// Returns the plugin. Every call returns the same object; nothing is allocated.
 get_plugin :: () -> *Plugin {
     return *singleton;
 }
 
+// Starts the plugin with a copy of `options` as the arguments for the program, replacing any earlier ones, and
+// returns true.
 init :: (_p: *Plugin, options: [] string) -> bool {
     shutdown(_p);
     _p.allocator = context.allocator;
@@ -63,6 +75,8 @@ init :: (_p: *Plugin, options: [] string) -> bool {
     return true;
 }
 
+// Runs the executable when `message` reports that the plugin's workspace completed without error. Other
+// messages are ignored.
 message :: (_p: *Plugin, message: *C.Message) {
     if message.kind != .COMPLETE || message.workspace != _p.base.workspace return;
     completed := cast(*C.Message_Complete) message;
@@ -70,6 +84,7 @@ message :: (_p: *Plugin, message: *C.Message) {
     run_build_result_of_workspace(message.workspace, _p.arguments);
 }
 
+// Frees the stored arguments so the plugin can be started again.
 shutdown :: (_p: *Plugin) {
     for argument: _p.arguments _p.allocator.proc(.FREE, 0, argument.count, argument.data, _p.allocator.data);
 

@@ -33,13 +33,34 @@ get_plugin :: () -> *Metaprogram_Plugin {
 
 #if OS == .WINDOWS {
     DEBUG_BINDINGS :: false;
+    // Selects which porting checks `check_c_porting` runs. `skip_modules` skips code that comes from imported
+    // modules instead of the main program.
     C_Porting_Check_Settings :: Engine.C_Porting_Check_Settings;
+    // Checks that the foreign name of an `#elsewhere` procedure header matches its Jai signature for the given
+    // operating system and CPU, and returns whether it does.
+    //
+    // Mismatches are logged as problems. Returns true without checking when the header is not `#elsewhere`,
+    // when its Jai and foreign names are the same, or when the target is not supported.
     verify_elsewhere_binding :: Engine.verify_elsewhere_binding;
+    // Logs the peak and total number of bytes the binding checks used for parsing mangled types.
     print_binding_check_memory_stats :: Engine.print_binding_check_memory_stats;
+    // Prints the statistics of `print_binding_check_memory_stats` when the module is built with
+    // `DEBUG_BINDINGS`; otherwise does nothing.
     finish_error_checking :: Engine.finish_error_checking;
+    // Reports porting mistakes in the procedure bodies of a `.TYPECHECKED` message: a fixed array used as a
+    // pointer in an assignment or a call, and two small integers added without an intermediate cast.
+    // `settings` turns each check on or off.
+    //
+    // Other message kinds are ignored. A second overload checks one typechecked procedure body.
     check_c_porting :: Engine.check_c_porting;
+    // Returns whether the checks skip `node`: always for a null node, and for code from an imported module
+    // when `settings.skip_modules` is set.
     should_skip :: Engine.should_skip;
+    // Returns whether the type of `node` is a fixed-size array. A null node gives false.
     is_of_fixed_array_type :: Engine.is_of_fixed_array_type;
+    // The plugin's `message` callback. For messages of the plugin's own workspace it runs `check_c_porting`
+    // with the default settings and, when `CHECK_BINDINGS` is on, `verify_elsewhere_binding` on every
+    // procedure header of a `.TYPECHECKED` message.
     do_error_checking :: Engine.do_error_checking;
 }
 

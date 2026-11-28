@@ -1,12 +1,23 @@
+// A sample metaprogram plugin that reports what the compiler tells it. Enable it with `+Example_Plugin`; each
+// `-option VALUE` after it is echoed during initialization.
+//
+// [get_plugin] returns a [My_Plugin] with every callback set, so the module doubles as a template for a new
+// plugin. The plugin prints the build phases, the counts in each typechecked message and the completion code,
+// and counts every message it receives.
+
+// The plugin record: the standard `C.Metaprogram_Plugin` followed by the plugin's own state.
 My_Plugin :: struct {
     #as using base: C.Metaprogram_Plugin;
-    some_state := 0;
+    some_state := 0; // Starts at 33 in [init] and grows by one per message; [finish] reports the difference.
 }
 
 HELP_STRING :: #string END_HELP
 Example_Plugin options: repeat -option VALUE to report a value at initialization.
 END_HELP
 
+// Allocates a [My_Plugin], sets all of its callbacks and returns its embedded `Metaprogram_Plugin`.
+//
+// [shutdown] frees it.
 get_plugin :: () -> *C.Metaprogram_Plugin {
     p := New(My_Plugin);
     p.init = init;
@@ -20,6 +31,9 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
     return *p.base;
 }
 
+// Echoes each `-option VALUE` pair in `options` and returns true. Resets the message counter.
+//
+// Returns false, after printing why, for an unrecognized option or an `-option` with no value.
 init :: (p: *C.Metaprogram_Plugin, options: [] string) -> bool {
     example := cast(*My_Plugin) p;
     example.some_state = INITIAL_STATE;
@@ -42,14 +56,21 @@ init :: (p: *C.Metaprogram_Plugin, options: [] string) -> bool {
     return true;
 }
 
+// Prints that interception is starting. Leaves `flags` unchanged.
 before_intercept :: (p: *C.Metaprogram_Plugin, flags: *C.Intercept_Flags) {
     print("Example_Plugin: starting compiler interception.\n");
 }
 
+// Prints that the target sources are ready.
 add_source :: (p: *C.Metaprogram_Plugin) {
     print("Example_Plugin: target sources are ready.\n");
 }
 
+// Counts `message`, then prints details for the kinds it knows: the phase name (and the executable name before
+// it is written) for `.PHASE`, the number of declarations, headers, bodies, structs, others and total for
+// `.TYPECHECKED`, and the error code for `.COMPLETE`.
+//
+// Other kinds are counted and otherwise ignored.
 message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     example := cast(*My_Plugin) p;
     example.some_state += 1;
@@ -74,16 +95,19 @@ message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     }
 }
 
+// Prints how many messages [message] counted.
 finish :: (p: *C.Metaprogram_Plugin) {
     example := cast(*My_Plugin) p;
     print("Example_Plugin: observed % messages.\n", example.some_state - INITIAL_STATE);
 }
 
+// Prints a notice and frees the plugin.
 shutdown :: (p: *C.Metaprogram_Plugin) {
     print("Example_Plugin: releasing plugin.\n");
     free(p);
 }
 
+// Writes [HELP_STRING] to standard output.
 log_help :: (p: *C.Metaprogram_Plugin) {
     write_string(HELP_STRING);
 }

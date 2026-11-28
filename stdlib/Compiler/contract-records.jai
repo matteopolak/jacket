@@ -1211,6 +1211,7 @@ Bytecode_Report :: struct {
     num_instructions_total: s64;
 }
 
+// A name paired with a pin string.
 Compiler_Pin :: struct {
     name: string;
     pin: string;

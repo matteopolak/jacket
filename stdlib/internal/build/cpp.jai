@@ -152,6 +152,23 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
 }
 
 #scope_export
+// Compiles `files` and writes `<output_basename>` plus the extension for `type` (see [Build_Type]), returning
+// whether it succeeded.
+//
+// Files ending in `.cpp`, `.cc`, `.cxx`, `.c++` or `.C` are compiled as C++; the rest as C. A relative
+// `output_basename` is resolved against `working_directory`, which is also where the tools run; an empty one
+// means the current directory. The output replaces any existing file only after the build succeeds.
+//
+// - debug: adds debug information.
+// - extra: more compiler and linker arguments, each passed as one argument without a shell.
+// - library_files: libraries to link into a dynamic library or executable; a static library cannot take any.
+// - target: must be the host's operating system.
+// - compiler_executable_path, ar_executable_path: replace the default tools and the `CC`, `CXX` and `AR`
+//   variables.
+//
+// On failure the messages are reported as a compile error at `loc`, no output is replaced and the result is
+// false. That also happens for empty `files` or `output_basename`, a NUL byte in any path or argument, or an
+// `.OBJ_FILE` build of more than one source.
 build_cpp :: (output_basename: string, files: ..string, type: Build_Type, debug := false, extra: [] string = .[], library_files: [] string = .[], target := OS, compiler_executable_path := "", ar_executable_path := "", working_directory := "", loc := #caller_location) -> bool #compile_time {
     failure: string;
     success := perform_build(output_basename, ..files, type = type, debug = debug, extra = extra, library_files = library_files, target = target, compiler_executable_path = compiler_executable_path, ar_executable_path = ar_executable_path, working_directory = working_directory, failure = *failure);
@@ -161,6 +178,11 @@ build_cpp :: (output_basename: string, files: ..string, type: Build_Type, debug 
     return success;
 }
 
+// Builds `files` once for arm64 and once for x86_64, merges the two with `lipo` and writes the result to
+// `lib_path`, returning whether it succeeded.
+//
+// `lib_path` is the full output path, with no extension added. `type`, `debug` and `extra` are as for
+// [build_cpp]; `-arch` is appended to `extra`. Fails, reporting a compile error, on any host but macOS.
 build_universal_macos_binary :: (lib_path: string, files: ..string, type: Build_Type, debug := false, extra: [] string = .[]) -> bool #compile_time {
     failure: string;
     success := perform_universal(lib_path, ..files, type = type, debug = debug, extra = extra, failure = *failure);
@@ -170,6 +192,10 @@ build_universal_macos_binary :: (lib_path: string, files: ..string, type: Build_
     return success;
 }
 
+// Returns the C and C++ source files under `path`, found by their extensions (`.c`, `.cpp`, `.cc`, `.cxx`,
+// `.c++` and `.C`). With `recursive` it also searches subfolders.
+//
+// Each returned path is a copy; release the list with [free_cpp_files].
 enum_cpp_files :: (path: string, recursive := false) -> [..] string {
     listed := U.file_list(path, recursive);
 
@@ -184,6 +210,7 @@ enum_cpp_files :: (path: string, recursive := false) -> [..] string {
     return result;
 }
 
+// Frees every path in `files` and the array holding them, as returned by [enum_cpp_files].
 free_cpp_files :: (files: [] string) {
     for file: files free(file);
     array_free(files);
