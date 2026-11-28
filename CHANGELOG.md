@@ -25,9 +25,22 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - `jacket toolchain check` refuses an unknown target name and lists the known ones.
 - `jacket test` with no cache folder fails and says to set `JACKET_TEST_DEPS_DIR`.
 - `jacket test` refuses a standard library folder without a prelude and says where the folder came from.
+- `jaic`, `jailint` and `jailsp` no longer use the build machine's stdlib; set `JAIC_STDLIB` or keep `stdlib/` beside them.
+- `jailsp` without a standard library exits with the error `jaic` gives, instead of starting without one.
+- An unknown `jacket.toml` key is an error naming its line and the nearest known key, in every tool.
+- A freestanding build without compiler builtins stops before linking; `jacket toolchain add TRIPLE` builds them.
+- A set `JAIC_NATIVE_LIBS` that names a missing folder is an error.
+- A set `LLVM_PREFIX` or `llvm-sys` prefix without `bin/` is an error, not a search elsewhere.
+- An unwritable cache stops programs that need the crash runtime; set `JAIC_CACHE_DIR` to a writable folder.
+- A `JAIC_REPORT_EXE` file that cannot be written fails the build.
+- `-z stack-size=N` in linker arguments must be a number of bytes.
 
 ### Fixes
 
+- On macOS a failed `ld` link reports `ld`'s error, with no retry through `cc`; `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` apply.
+- `jaic -print_stdlib` fails when there is no standard library.
+- An invalid `-target` is a command-line error, read once, so no step builds for the host instead.
+- `jailsp` runs compile-time services with the `jaic` beside its real path, through symlinks.
 - `jacket toolchain add` and jaic's progress lines follow the diagnostics' colour rule, so `FORCE_COLOR` colours them.
 - `jaic -interp` no longer stops a long-running program with "execution budget exhausted": `-run_budget` bounds compile-time runs only.
 - `Module.operator *[]` parses as the name of that operator, like `Module.operator []`.
@@ -46,6 +59,10 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - A procedure only an unrun `#run` branch calls is type-checked, also in a program with no `main`.
 - `jailint` treats a failed fatal cast, variadic-size or atomic-alignment check as the end of its path.
 - A parameter or multi-declaration named `case`, `if`, `for` or another statement keyword is an error.
+- Declaring a name `ifx`, `then`, `else` or `using` is an error; backtick it to use the word.
+- `jaic -target T app.jai +Plugin` compiles the plugins' metaprogram for the host and only the program for `T`.
+- A named `#import "Android/Toolchain"` no longer reaches the module's file-local helpers.
+- `jaic -check` sends no `PRE_WRITE_EXECUTABLE`, and a board plugin writes its linker script only for a build.
 - A created workspace with no `main` fails with a clear error instead of a linker's `_main` undefined.
 - `reader_create_channel` on Windows logs the call that failed, as it does on Unix.
 - A cross build reports an `#insert #run` error once, from the host, instead of rerunning it for the target.
