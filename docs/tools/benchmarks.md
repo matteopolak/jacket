@@ -68,6 +68,7 @@ python tools\bench\main.py compare --baseline C:\jai\bin\jai.exe --candidate C:\
 - **`compare` internals:** workloads in `cmd_compare.py`, noise thresholds in `quiet.py`, statistics in `pairing.py`.
 - **Process ownership:** `measure.py` handles POSIX cleanup and file destinations; `winjob.py` owns Windows job lifetime. Preserve exception cleanup and caller-owned streams when extending either path; regressions are in `test_compile_cmd.py` and `test_windows.py`.
 - Gotchas: `jaic -timings` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
+- **Reference executables vary between builds:** the same optimized program from the reference compiler comes out in two sizes (about 191 KB and 208 KB for `jai-crypto-run`, about 1 in 3 builds, with 7 KB more code: a few procedures such as `print_u64_base_n` are laid out differently), whatever the output path or scratch folder. Its retired instructions stay within 0.1% in both cases and jaic's output is byte-identical every build, so compare retired instructions; read `file bytes`, `instructions in code` and `cycles` of a reference build only as one of two outcomes.
 
 ## Profiling
 
