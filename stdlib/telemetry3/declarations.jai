@@ -339,59 +339,79 @@
 // Convenience operations
 
 #if !ENABLED || OS != .WINDOWS {
+    // Adds a GPU zone called `name` at nesting `level` to frame `frame_number`, from the GPU timestamps
+    // `gpu_enter` and `gpu_leave`.
     telemetry_add_gpuzone :: (name: string, frame_number: u32, level: u32, gpu_enter: u64, gpu_leave: u64) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Returns whether telemetry capture is compiled in.
     telemetry_enabled :: () -> bool #expand {
         return false;
     }
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Ends the GPU timing data started by [telemetry_start_gpuzone].
     telemetry_end_gpuzone :: () #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Starts a timing zone called `name` on the calling thread. End it with [telemetry_leavezone].
     telemetry_enterzone :: (name: string, loc := #caller_location, is_dynamic := false) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Prepares telemetry for the program called `program_name`, with `build_info` as its build description.
+    //
+    // `output_file` names a capture file; the empty default selects a network capture.
     telemetry_init :: (program_name: string, build_info: string, output_file := "") #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Ends the zone most recently started on the calling thread by [telemetry_enterzone].
     telemetry_leavezone :: () #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Records the text `message` at the current point of the capture.
     telemetry_message :: (message: string) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Records the value `plot_value` on the plot called `plot_name`.
     telemetry_plot :: (plot_name: string, plot_value: float64) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Names the calling thread `name` in the capture.
     telemetry_setthreadname :: (name: string) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Ends the current capture, if any, and shuts telemetry down.
     telemetry_shutdown :: () #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Starts a capture that stops after `frames` calls to [telemetry_tick]; 0 means no limit.
     telemetry_start :: (frames := 0) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Starts the GPU timing data of frame `frame_number`.
+    //
+    // The frequencies and timestamps come from the caller; their units are those of the graphics backend that
+    // produced them.
     telemetry_start_gpuzone :: (frame_number: u32, gpu_freq: u64, cpu_freq: u64, gpu_begin: u64, cpu_begin: u64, fast_begin: u64) #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Ends the current capture and leaves telemetry initialized.
     telemetry_stop :: () #expand {}
 }
 
 #if !ENABLED || OS != .WINDOWS {
+    // Counts down the frame limit set by [telemetry_start] and stops the capture when it reaches zero.
     telemetry_tick :: () #expand {}
 }

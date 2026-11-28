@@ -1,3 +1,6 @@
+// Returns the compiler version as `v<major>.<minor> [<custom version>]`.
+//
+// The string is allocated with `context.allocator`. Aborts when the compiler cannot be created or queried.
 dxc_get_version_string :: () -> string {
     compiler: *IDxcCompiler3;
     status := DxcCreateInstance(CLSID_DxcCompiler, IDxcCompiler3_UID, cast(**void) *compiler);
@@ -34,10 +37,19 @@ dxc_get_version_string :: () -> string {
     return VersionBasic.sprint("v%.% [%]", major, minor, custom_version);
 }
 
+// Compiles `args.shader_source` to a shader binary and returns its bytes.
+//
+// The shader stage comes from `args.shader_type`. On failure it prints a `DXC:` message to standard output,
+// writes the compiler's diagnostics to standard error and returns an empty array. The caller frees the
+// result.
 DXC_Compile :: (args: Dxc_Shader_Compiler_Args) -> [..] u8 {
     return NativeCompile.compile(args);
 }
 
+// Returns a reflection interface for the compiled shader `dxil`, and true on success.
+//
+// Returns null and false when reflection cannot be created. The caller releases the interface with
+// `IUnknown_Release`.
 DXC_Reflect :: (dxil: [] u8) -> *ID3D12ShaderReflection, bool {
     utils: *IDxcUtils;
     status := DxcCreateInstance(CLSID_DxcUtils, IDxcUtils_UID, cast(**void) *utils);

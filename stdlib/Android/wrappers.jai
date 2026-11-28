@@ -1,8 +1,17 @@
 #if USE_GLUE_NATIVE_PORT {
+    // Reads the next lifecycle command the activity queued for `android_app`.
+    //
+    // Returns -1 when no command could be read. Pass the result to [android_app_pre_exec_cmd] before
+    // handling it and to [android_app_post_exec_cmd] afterwards. Reading the save-state command frees the
+    // app's previous saved state.
     android_app_read_cmd :: (android_app: *Android_App) -> s8 {
         return Commands.read_command(android_app);
     }
 
+    // Applies the part of `cmd` that must happen before the app handles it.
+    //
+    // Swaps the input queue on `INPUT_CHANGED`, reloads the configuration on `CONFIG_CHANGED`, and records
+    // the new window, activity state or destroy request for the lifecycle commands.
     android_app_pre_exec_cmd :: (android_app: *Android_App, cmd: s8) {
         if cmd == cast(s8) APP_CMD.INPUT_CHANGED {
             Commands.lock(android_app);
@@ -25,6 +34,10 @@
         if cmd == cast(s8) APP_CMD.INIT_WINDOW && android_app.window binding_received_window = true;
     }
 
+    // Applies the part of `cmd` that must happen after the app has handled it.
+    //
+    // Clears `android_app.window` after `TERM_WINDOW`, marks the state as saved after `SAVE_STATE`, and
+    // frees the saved state after `RESUME`.
     android_app_post_exec_cmd :: (android_app: *Android_App, cmd: s8) {
         Commands.post_state(android_app, cmd);
     }
@@ -39,6 +52,10 @@
     }
 }
 
+// Returns whether the app's package holds an asset file called `name`.
+//
+// A leading `./` in `name` is ignored. Aborts when no Android app is running, which includes importing the
+// module without `DEFINE_ANDROID_MAIN_AND_CALL_THIS`.
 android_file_exists_in_package :: (name: string) -> bool {
     app := binding_app();
     terminated := Native.terminated_copy(Policy.package_name(name));
@@ -52,6 +69,10 @@ android_file_exists_in_package :: (name: string) -> bool {
     return true;
 }
 
+// Returns whether the app's package holds an asset directory called `name` with at least one entry.
+//
+// An empty directory reports false. Aborts when no Android app is running, as
+// [android_file_exists_in_package] does.
 android_directory_exists_in_package :: (name: string) -> bool {
     app := binding_app();
     terminated := Native.terminated_copy(name);
@@ -65,6 +86,11 @@ android_directory_exists_in_package :: (name: string) -> bool {
     return AAssetDir_getNextFileName(directory) != null;
 }
 
+// Finishes the activity and ends the process with exit code `status`.
+//
+// Before the app has received a window, it asks the activity to finish and keeps processing events until
+// the system requests destruction. After a window has been received it exits at once with code 0 and
+// ignores `status`.
 android_finish_activity_and_exit :: (status := cast(s32) 0) {
     app := binding_app();
     if binding_received_window || app.window {
@@ -87,6 +113,11 @@ android_finish_activity_and_exit :: (status := cast(s32) 0) {
     binding_abort();
 }
 
+// Writes `message` to the Android log; assign it to `context.logger` to send Jai logging there.
+//
+// The priority follows the message's flags: error and warning map to their Android priorities, verbose-only
+// to debug, very-verbose-only to verbose, and everything else to info. The tag is the log section's name,
+// or `Jai` without one.
 android_logger :: (message: string, #discard data: *void, info: Log_Info) {
     Log.write(message, info, binding_log_sink);
 }

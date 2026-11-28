@@ -52,6 +52,11 @@ init_global_display :: () {
     xdnd_context_reset(*x_global_xdnd_context);
 }
 
+// Makes `window` and its ancestors accept drops of the data types named in `typelist`.
+//
+// Publishes the types as the window's `XdndTypeList`, sets `XdndAware` on the window and every ancestor up
+// to the root, and replaces the list kept by an earlier call. Aborts when [init_global_display] has not run
+// or `window` is 0.
 enable_drag_and_drop :: (window: Window, typelist: [] string) {
     display := x_global_display;
     if !display || window == 0 || typelist.count > 0x7fff_ffff binding_abort();
@@ -99,10 +104,13 @@ enable_drag_and_drop :: (window: Window, typelist: [] string) {
     }
 }
 
+// An `XIfEvent` predicate that matches a `SelectionNotify` event whose requestor is the `Window` that `arg`
+// points to.
 x_selection_notify_predicate :: (#discard display: *Display, event: *XEvent, arg: XPointer) -> Bool #c_call {
     return cast(s32) ifx event.type == SelectionNotify && event.xselection.requestor == <<cast(*Window) arg then 1 else 0;
 }
 
+// Frees the clipboard contents this process owns. Aborts when [init_global_display] has not run.
 x_release_clipboard_data :: () {
     display := x_global_display;
     if !display binding_abort();
@@ -112,6 +120,10 @@ x_release_clipboard_data :: () {
     ClipboardOwned.release(*x_global_clipboard_buffer);
 }
 
+// Creates an unmapped window of `width` by `height` pixels under `parent` and returns it.
+//
+// A `parent` of 0 means the root window. Sets `title` as the window name and as its UTF-8 `_NET_WM_NAME`.
+// Returns 0 when a size is not positive or X cannot create the window.
 x_toolkit_create_simple_window :: (dpy: *Display, parent: Window, width: s32, height: s32, title: string) -> Window {
     if !dpy || width <= 0 || height <= 0 return 0;
     if title.count > 0x7fff_ffff binding_abort();
@@ -144,6 +156,9 @@ x_toolkit_create_simple_window :: (dpy: *Display, parent: Window, width: s32, he
     return window;
 }
 
+// Asks the window manager to mark `win` as needing the user's attention.
+//
+// Aborts when `display` or `win` is null, or the request fails.
 x_demand_attention :: (display: *Display, win: Window) {
     if !display || win == 0 binding_abort();
 
@@ -168,6 +183,12 @@ x_demand_attention :: (display: *Display, win: Window) {
                   SubstructureNotifyMask | SubstructureRedirectMask, *event) == 0 binding_abort();
 }
 
+// Shows a window with `msg` and the buttons of `style`, waits for the user's answer, and returns it.
+//
+// Opens its own connection when [init_global_display] has not run. A nonzero `parent` makes the box
+// transient for that window. Enter or space picks the focused button; Tab and the arrow keys move the
+// focus. Closing the box or pressing Escape answers with the style's cancel choice: Abort, OK, No or
+// Cancel, whichever the style offers. Aborts on an unknown `style`.
 x_message_box :: (parent: Window, msg: string, caption: string, style: X_Message_Box_Style) -> X_Message_Box_Response {
     display := x_global_display;
     owns_display := !display;
@@ -276,6 +297,11 @@ x_message_box :: (parent: Window, msg: string, caption: string, style: X_Message
     return choices.dismiss;
 }
 
+// Fills the rectangle at `x`, `y` of `width` by `height` pixels in `w` with white and draws `msg` in black.
+//
+// Lines break at newlines and where the text reaches the panel's width; text below the panel is not drawn.
+// Does nothing when `width` or `height` is not positive. Aborts when the rectangle does not fit 16-bit clip
+// coordinates.
 x_draw_textpanel :: (dpy: *Display, w: Window, x: s32, y: s32, width: s32, height: s32, msg: string) {
     if width <= 0 || height <= 0 return;
 
@@ -316,6 +342,10 @@ x_draw_textpanel :: (dpy: *Display, w: Window, x: s32, y: s32, width: s32, heigh
     }
 }
 
+// Draws a button in `w`: a rectangle at `x`, `y` of `width` by `height` pixels with `msg` centred in it.
+//
+// A `pressed` button uses inverted colours. Does nothing when `width` or `height` is 0. Aborts when the
+// rectangle does not fit 16-bit clip coordinates.
 x_draw_button :: (dpy: *Display, w: Window, x: s32, y: s32, width: u32, height: u32, pressed: bool, msg: string) {
     if width == 0 || height == 0 return;
 
@@ -340,17 +370,22 @@ x_draw_button :: (dpy: *Display, w: Window, x: s32, y: s32, width: u32, height: 
     XDrawString(dpy, w, gc, left, baseline, msg.data, cast(s32) msg.count);
 }
 
+// Draws `msg` on `d` with the default graphics context; `x` and `y` give the left end of the text's baseline.
+//
+// Aborts when `msg` is longer than 2^31 - 1 bytes.
 x_draw_string :: (dpy: *Display, d: Drawable, x: s32, y: s32, msg: string) {
     if msg.count > 0x7fff_ffff binding_abort();
     gc := XDefaultGC(dpy, XDefaultScreen(dpy));
     XDrawString(dpy, d, gc, x, y, msg.data, cast(s32) msg.count);
 }
 
+// Returns the pixel value for `col` in `cmap`. Aborts when the colour cannot be allocated.
 x_color_to_pixel :: (dpy: *Display, cmap: Colormap, col: XColor) -> u64 {
     if XAllocColor(dpy, cmap, *col) == 0 binding_abort();
     return col.pixel;
 }
 
+// Fixes the size of `w` at `width` by `height` pixels by giving it equal minimum and maximum size hints.
 x_lock_window_size :: (dpy: *Display, w: Window, width: s32, height: s32) {
     hints: XSizeHints;
     hints.flags = PMinSize | PMaxSize;
@@ -361,12 +396,18 @@ x_lock_window_size :: (dpy: *Display, w: Window, width: s32, height: s32) {
     XSetWMNormalHints(dpy, w, *hints);
 }
 
+// Returns whether `win` is one of the windows this process created on the global display.
+//
+// Returns false for any `display` other than the global one.
 x_window_is_ours :: (display: *Display, win: Window) -> bool {
     if display != x_global_display return false;
     for window: x_global_windows if window == win return true;
     return false;
 }
 
+// Resets `dnd` to the state of no drag in progress.
+//
+// Keeps the allocation of `dragger_typelist` and sets its count to 0.
 xdnd_context_reset :: (dnd: *Xdnd_Context) {
     // Reset the logical operation while retaining the context-owned array's
     // allocation. Its owner remains responsible for final destruction.

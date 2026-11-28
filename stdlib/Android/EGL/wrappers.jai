@@ -74,6 +74,10 @@ egl_create_surface :: (info: *EGL_Info, window: *ANativeWindow) -> bool {
     return true;
 }
 
+// Detaches the context from the surface in `info` and destroys the surface.
+//
+// Returns false and leaves `info.surface` set when EGL refuses either step, so the call can be repeated. On
+// success `info.surface` becomes `EGL_NO_SURFACE`.
 egl_destroy_surface :: (info: *EGL_Info) -> bool {
     if eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) == EGL_FALSE return false;
     if eglDestroySurface(info.display, info.surface) == EGL_FALSE return false;
@@ -81,6 +85,9 @@ egl_destroy_surface :: (info: *EGL_Info) -> bool {
     return true;
 }
 
+// Returns the name of the EGL error code `error`, such as `EGL_BAD_ALLOC`, and a one-sentence description.
+//
+// An unrecognized code gives `EGL_UNKNOWN_ERROR`.
 egl_error_to_string :: (error: EGLint) -> error: string, description: string {
     if error == EGL_SUCCESS return "EGL_SUCCESS", "The operation succeeded.";
     if error == EGL_NOT_INITIALIZED return "EGL_NOT_INITIALIZED", "The display connection could not be initialized.";
@@ -101,6 +108,7 @@ egl_error_to_string :: (error: EGLint) -> error: string, description: string {
     return "EGL_UNKNOWN_ERROR", "The native EGL implementation returned an unknown error.";
 }
 
+// Returns the name and description of the calling thread's last EGL error, as [egl_error_to_string] does.
 egl_get_error_string :: () -> string, string #expand {
     return egl_error_to_string(eglGetError());
 }

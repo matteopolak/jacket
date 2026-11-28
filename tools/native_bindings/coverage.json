@@ -13640,7 +13640,7 @@
         {
           "module": "Objective_C/AppKit",
           "artifact": "stdlib/Objective_C/AppKit/module.jai",
-          "artifact_sha256": "582fb96b8afc91d1b4d6a59ab5835a66fa3279658571ffc2d894586f602ee2d8",
+          "artifact_sha256": "01a7133e47cb5a2c4edfb05a596554a0e9b835e8985f15577eeaba7fee4323c1",
           "public_types": [
             "NSBackingStoreType",
             "NSResponder",
@@ -25647,7 +25647,7 @@
           "limitations": "Adaptive-cache/unmap/unlimited/page-advice/numeric options and exact native-error Jai location provenance remain incomplete",
           "caller_context_artifacts": {
             "stdlib/internal/bindings/callback-context/bridge.c": "472a5a8dbc8871f7ccca1d5f0b9a445c5712c5d624ae75936d0d7cf71de62331",
-            "stdlib/internal/bindings/callback-context/module.jai": "f7fa635fa781b43732b63a49cf7ca4882b3978511ea1ed6dadb7fd270895cb1a"
+            "stdlib/internal/bindings/callback-context/module.jai": "09910465674c526a29062e655b6bab055d8d3a52520fa74f93e20f711938a929"
           },
           "tests": [
             "stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc-public-callbacks.jai",

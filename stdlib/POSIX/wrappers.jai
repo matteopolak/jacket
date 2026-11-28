@@ -1,6 +1,10 @@
 // Preserve the Linux public record/constants. ARM64 uses a complete
 // private kernel record and syscall definitions, then explicitly marshals it.
 #if OS == .LINUX {
+    // Fills `buf` with the status of the file at `path`, following symbolic links.
+    //
+    // Returns 0 on success and a nonzero value on failure, with the cause in `errno`. Defined on Linux;
+    // other platforms declare the C library's own `stat`.
     stat :: (path: *u8, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_path(path, null, false);
@@ -20,6 +24,10 @@
         }
     }
 
+    // Fills `buf` with the status of the file at `path`; when `path` is a symbolic link, describes the link
+    // itself.
+    //
+    // Returns 0 on success and a nonzero value on failure, with the cause in `errno`.
     lstat :: (path: *u8, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_path(path, null, true);
@@ -39,6 +47,9 @@
         }
     }
 
+    // Fills `buf` with the status of the open file `fd`.
+    //
+    // Returns 0 on success and a nonzero value on failure, with the cause in `errno`.
     fstat :: (fd: s32, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_fd(fd, null);

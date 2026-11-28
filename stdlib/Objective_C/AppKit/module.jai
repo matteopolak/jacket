@@ -1,5 +1,8 @@
-// Reviewed AppKit facade; contextual window fields remain in objective-c.md.
-// Complete class/member/enum contracts: docs/specs/stdlib/modules/appkit.md.
+// AppKit windows, panels and cursors on macOS, as classes to call through `Objective_C`.
+//
+// [NSWindow] covers creating and configuring a window, [NSOpenPanel] and [NSSavePanel] the file dialogs, and
+// [NSCursor] the mouse cursor. [NSApplicationMain] starts the application's main loop.
+
 #assert OS == .MACOS, "Objective_C/AppKit requires macOS";
 
 using NSWindowCollectionBehavior :: enum_flags O.NSUInteger {
