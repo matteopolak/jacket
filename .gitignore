@@ -42,3 +42,4 @@ node_modules/
 
 # Snapshots a test run left to be reviewed (jacket test --review).
 *.snap.new
+AGENTS.md
