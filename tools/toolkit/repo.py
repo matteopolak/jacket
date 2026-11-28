@@ -2,6 +2,7 @@
 
     ROOT                                 the checkout
     cargo_target_dir(resolve=False)      `$CARGO_TARGET_DIR`, else cargo's configured target directory, else `<repo>/target`
+    cargo_target_dir_is_own()            whether no other checkout builds into that directory
     cargo_binary(name, profile, triple)  `<target dir>[/<triple>]/<profile>/<name>` (`.exe` on Windows), profile "debug" or "release"
     jaifmt_path()                        the repository formatter
     stdlib_env(**extra)                  the environment with `JAIC_STDLIB` set
@@ -24,7 +25,7 @@ from toolkit.host import exe_name
 
 ROOT = Path(__file__).resolve().parents[2]
 
-__all__ = ["ROOT", "cargo_binary", "cargo_target_dir", "git_files", "jaifmt_path", "stdlib_env"]
+__all__ = ["ROOT", "cargo_binary", "cargo_target_dir", "cargo_target_dir_is_own", "git_files", "jaifmt_path", "stdlib_env"]
 
 
 @functools.cache
@@ -36,6 +37,13 @@ def _metadata_target_dir() -> Path:
         return Path(json.loads(out.stdout)["target_directory"])
     except (OSError, subprocess.SubprocessError, ValueError, KeyError):
         return ROOT / "target"
+
+
+def cargo_target_dir_is_own() -> bool:
+    """Whether cargo builds into a directory only this checkout uses: a set `$CARGO_TARGET_DIR` (each job names its
+    own), or a target directory inside the checkout. A `build.target-dir` outside it, from a user's cargo config, is
+    shared by every checkout and holds whichever built last."""
+    return bool(os.environ.get("CARGO_TARGET_DIR")) or cargo_target_dir(resolve=True).is_relative_to(ROOT.resolve())
 
 
 def cargo_target_dir(*, resolve: bool = False) -> Path:

@@ -21,6 +21,7 @@ class HookJailintTests(unittest.TestCase):
                     patch.object(dev, "run_captured", return_value=(0 if builds else 101, "error: no")), \
                     patch.object(dev, "stale", side_effect=lambda path, *_: not fresh), \
                     patch.object(dev, "hook_warn"), \
+                    patch.object(dev, "cargo_target_dir_is_own", return_value=True), \
                     patch("shutil.which", side_effect=lambda name: "/opt/bin/" + name):
                 found = dev.hook_jailint(hook)
             return (None if found is None else ("ours" if found == str(binary) else found)), hook.failed

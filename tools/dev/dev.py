@@ -32,7 +32,7 @@ import build_slot
 from toolkit import llvm
 from toolkit.process import run as toolkit_run
 from toolkit.host import exe_name
-from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, jaifmt_path, stdlib_env
+from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, jaifmt_path, stdlib_env
 from repo_output import output_dir
 
 EXE = exe_name("")
@@ -647,6 +647,7 @@ class Hook:
         self.no_cargo = bool(os.environ.get("JACKET_HOOKS_NO_CARGO"))
         self.no_build = bool(os.environ.get("JAI_HOOK_NO_BUILD")) or self.no_cargo
         self.cargo_missing = False
+        self.shared_target = False
 
     def need_cargo(self, step: str) -> bool:
         """Whether `step` can use cargo. Without cargo and without the opt-in it fails the hook, once."""
@@ -654,13 +655,27 @@ class Hook:
             self.say(f"JACKET_HOOKS_NO_CARGO is set; skipping {step}")
             return False
         if shutil.which("cargo"):
-            return True
+            return self.own_target(step)
         if not self.cargo_missing:
             self.cargo_missing = True
             print(f"pre-commit: cargo not found (needed to {step}): install Rust (https://rustup.rs), "
                   "or set JACKET_HOOKS_NO_CARGO=1 in a job with only a prebuilt toolchain", file=sys.stderr)
             self.failed = True
             self.fixes.append("install Rust, or export JACKET_HOOKS_NO_CARGO=1 (jobs without Rust only)")
+        return False
+
+    def own_target(self, step: str) -> bool:
+        """Whether cargo builds into a directory only this checkout uses (`cargo_target_dir_is_own`). A shared one
+        holds whichever checkout built last, so its `jaic` or `jailint` may not be this one's; the hook fails, once,
+        rather than run it."""
+        if cargo_target_dir_is_own():
+            return True
+        if not self.shared_target:
+            self.shared_target = True
+            print(f"pre-commit: cargo builds into {cargo_target_dir(resolve=True)}, which other checkouts share "
+                  f"(needed to {step}): set CARGO_TARGET_DIR to a directory for this job", file=sys.stderr)
+            self.failed = True
+            self.fixes.append("export CARGO_TARGET_DIR=<a directory for this job>, then commit again")
         return False
 
     def skipped(self, name: str) -> bool:

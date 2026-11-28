@@ -21,7 +21,7 @@ from toolkit.cli import add_jaic_argument, default_jaic
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.process import NEW_GROUP, output, run, run_expect, stop_tree
 from toolkit.host import brew_prefix, exe_name, host_cpu, host_os, require_tool
-from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, git_files, jaifmt_path, stdlib_env
+from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, git_files, jaifmt_path, stdlib_env
 
 PY = sys.executable
 
@@ -50,6 +50,16 @@ class Repo(unittest.TestCase):
             os.environ.pop("CARGO_TARGET_DIR", None)
             with mock.patch("toolkit.repo._metadata_target_dir", return_value=Path("/cfg/target")):
                 self.assertEqual(cargo_target_dir(), Path("/cfg/target"))
+
+    def test_cargo_target_dir_is_own(self):
+        with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "/scratch/job-1"}):
+            self.assertTrue(cargo_target_dir_is_own())
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CARGO_TARGET_DIR", None)
+            with mock.patch("toolkit.repo._metadata_target_dir", return_value=ROOT / "jobs" / "one"):
+                self.assertTrue(cargo_target_dir_is_own())
+            with mock.patch("toolkit.repo._metadata_target_dir", return_value=Path("/scratch/targets/default")):
+                self.assertFalse(cargo_target_dir_is_own())
 
     def test_jaifmt_path_follows_the_target_dir(self):
         with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": "/x/y"}):
