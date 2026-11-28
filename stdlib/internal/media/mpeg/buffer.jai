@@ -367,7 +367,8 @@ buffer_has :: (buffer: *Buffer, count: s64) -> bool {
 
 // Reads `count` bits (0 to 32) as a big-endian value and advances the cursor.
 //
-// Returns 0 without advancing when fewer than `count` bits are available. Asserts when `count` is outside 0 to 32.
+// Returns 0 without advancing when fewer than `count` bits are available; call [buffer_has] first to tell that from
+// a value of 0. A `count` of 0 always succeeds and returns 0. Asserts when `count` is outside 0 to 32.
 buffer_read :: (buffer: *Buffer, count: s64) -> s32 {
     B.assert(count >= 0 && count <= 32);
     if !buffer_has(buffer, count) return 0;
