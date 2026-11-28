@@ -30,9 +30,26 @@ probe_backend :: () {
 }
 
 main :: () {
-    #if OS == .LINUX names := string.["io_uring", "epoll"];
-    else #if OS == .WINDOWS names := string.["iocp", "ioring"];
-    else names := string.["kqueue"];
+    // A backend named in JAI_IO_BACKEND that the system cannot give ends the program, so a
+    // backend is only named when the default choice shows the system has it.
+    Io.io_run(probe_backend);
+
+    default_backend := backend_found;
+
+    names: [..] string;
+
+    defer array_free(names);
+
+    #if OS == .LINUX {
+        if default_backend == "io_uring" array_add(*names, "io_uring");
+
+        array_add(*names, "epoll");
+    } else #if OS == .WINDOWS {
+        array_add(*names, "iocp");
+        array_add(*names, "ioring");
+    } else {
+        array_add(*names, "kqueue");
+    }
 
     passed := 0;
 
