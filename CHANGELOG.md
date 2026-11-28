@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- `accumulate_stream` returns true once a non-repeating stream has played past its end; it always returned false.
 - `Sound_Player` pans a source straight above or below the listener to the center instead of producing NaN audio.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.
 - The Android zip writer's `.DEFLATE` entries are compressed; they were stored uncompressed.

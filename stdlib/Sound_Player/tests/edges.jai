@@ -32,7 +32,7 @@ main :: () {
     stream.input_scale_mappings[0].source_scale_for_this_output_index[0] = 1;
     stream.input_scale_mappings[0].interpolated_source_scale_for_this_output_index[0] = 1;
     stream.play_cursor = 2;
-    assert(!accumulate_stream(*stream, output, 2));
+    assert(accumulate_stream(*stream, output, 2), "played out");
     assert(stream.play_cursor == 4 && output[0].channels[0] == 0);
     stream.repeat_end_position = -1;
     stream.play_cursor = 1;

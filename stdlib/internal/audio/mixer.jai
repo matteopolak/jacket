@@ -141,6 +141,14 @@ accumulate_buffer_f :: (accumulator: *Audio_Dest_Sample, num_samples: s64, sourc
 // Skips streams that wait for their first decoder pages and paused ones. Leading silence is consumed
 // first. A frame whose page is missing, or whose cursor lies outside the sound, advances the cursor
 // without adding sound.
+//
+// Returns `true` when a non-repeating stream has played past its end: its cursor is at or beyond the end moving
+// forward, or before the start moving backward. Returns `false` while it has more to play, for repeating streams, and
+// when nothing was mixed (no data, waiting for decoder pages, paused, or an empty repeat interval).
+//
+// ```
+// if accumulate_stream(stream, accumulator, frames) stream.internal_flags |= .FADING_OUT;
+// ```
 accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, num_samples: s64) -> bool {
     assert(num_samples >= 0 && num_samples <= accumulator.count);
     if !stream || !stream.sound_data return false;
@@ -204,13 +212,20 @@ accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, 
         stream.play_cursor = cursor;
         written += count;
         stream.samples_streamed_since_entity_update += count;
-        if count == 0 return false;
+        if count == 0 break;
     }
 
-    return false;
+    return stream_played_out(stream, end);
 }
 
 #scope_file
+stream_played_out :: (stream: *Sound_Stream, end: s64) -> bool {
+    if stream.user_flags & .REPEATING return false;
+    if stream.current_rate < 0 return stream.play_cursor < 0;
+
+    return stream.play_cursor >= cast(float64) end;
+}
+
 read_pcm_sample :: inline (samples: *s16, index: s64) -> s16 {
     bytes := (cast(*u8) samples) + index * 2;
     low := cast(u32) bytes[0];
