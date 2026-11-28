@@ -18,6 +18,7 @@ fn the_module_assembly_assembles_for_every_target() {
         ("x86_64-pc-windows-msvc", Arch::Win64, false),
         ("aarch64-pc-windows-msvc", Arch::Win64Arm, false),
         ("i686-unknown-linux-gnu", Arch::X86, false),
+        ("armv7-unknown-linux-gnueabihf", Arch::Arm32, false),
         ("s390x-unknown-linux-gnu", Arch::S390x, false),
         ("powerpc64-unknown-linux-gnu", Arch::PowerPc64, false),
     ];

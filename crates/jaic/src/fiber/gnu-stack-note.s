@@ -1,2 +1,2 @@
-.pushsection .note.GNU-stack,"",@progbits
+.pushsection .note.GNU-stack,"",%progbits
 .popsection
