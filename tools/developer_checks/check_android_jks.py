@@ -4,8 +4,8 @@
 `stdlib/Android/tests/driven/jks-generation/roundtrip.jai` makes a keystore with `keytool`, reads the key back
 with the Jai code and signs a message with it. It then hands the certificate's public key and the signature to
 `integration_verify_signature` in a library named `sdk-verify`. This check builds that library from OpenSSL's
-libcrypto (`portable-crypto-integration/` under the output directory, with `libcrypto` beside it for the toolchain's own
-calls), so the signature is verified by code the toolchain does not contain.
+libcrypto (`portable-crypto-integration/` under the output directory), so the signature is verified by code the
+toolchain does not contain. The toolchain loads the same libcrypto at run time, found through `crypto_environment`.
 
 Needs a JDK (its `keytool`) and OpenSSL with headers; it stops with an install hint when either is missing.
 """
@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from developer_checks.dev_common import ROOT, cargo_binary, labeled_runner, output_dir
+from developer_checks.dev_common import ENV, ROOT, cargo_binary, labeled_runner, output_dir
 
 run = labeled_runner("Android JKS generation")
 
@@ -80,17 +80,20 @@ def openssl():
                        "(for example `brew install openssl@3` or `apt install libssl-dev`) and pkg-config")
 
 
+def crypto_environment(libdir):
+    """The checks' environment with OpenSSL's library folder on the loader's search path, where the Android toolchain
+    looks for libcrypto when it signs."""
+    variable = "DYLD_FALLBACK_LIBRARY_PATH" if platform.system() == "Darwin" else "LD_LIBRARY_PATH"
+    return {**ENV, variable: str(libdir)}
+
+
 def build_verifier(flags, libdir):
-    """The verifier library, and `libcrypto` beside it: the Android toolchain's `android-crypto/crypto`, which the SDK
-    provides in a real build, is OpenSSL's here (it is the same EVP interface)."""
+    """The verifier library, built against OpenSSL's libcrypto."""
     directory = output_dir("portable-crypto-integration")
     directory.mkdir(parents=True, exist_ok=True)
     extension = "dylib" if platform.system() == "Darwin" else "so"
     source = directory / "sdk-verify.c"
     source.write_text(VERIFIER)
-    link = directory / f"libcrypto.{extension}"
-    link.unlink(missing_ok=True)
-    link.symlink_to((libdir / f"libcrypto.{extension}").resolve())
     library = directory / f"libsdk-verify.{extension}"
     command = ["cc", "-O1", "-fPIC", "-shared", str(source), "-o", str(library), *flags]
     if platform.system() == "Darwin":
@@ -101,7 +104,9 @@ def build_verifier(flags, libdir):
 def main():
     jaic = cargo_binary("jaic")
     java = str(java_bin())
-    build_verifier(*openssl())
+    flags, libdir = openssl()
+    build_verifier(flags, libdir)
+    env = crypto_environment(libdir)
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)
         for name, arguments in [
@@ -113,10 +118,10 @@ def main():
             executable = output_dir(f"android-jks-{name}")
             run([jaic, source, "-exe", executable])
             if arguments:
-                run([executable, *arguments()], "ok\n", stderr=None if name == "main" else "")
+                run([executable, *arguments()], "ok\n", stderr=None if name == "main" else "", env=env)
                 continue
             for algorithm in ("EC", "RSA", "DSA"):
-                run([executable, java, str(scratch / f"roundtrip-{algorithm}.jks"), algorithm], "ok\n")
+                run([executable, java, str(scratch / f"roundtrip-{algorithm}.jks"), algorithm], "ok\n", env=env)
     print("Android JKS generation matched keytool and OpenSSL for EC, RSA and DSA keys")
 
 

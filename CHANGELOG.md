@@ -45,6 +45,14 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- `asn1_to_string` prints object identifiers in plain dotted form (`1.3.6`), without a trailing period.
+- `accumulate_stream` returns true once a non-repeating stream has played past its end; it always returned false.
+- `Sound_Player` pans a source straight above or below the listener to the center instead of producing NaN audio.
+- CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.
+- The Android zip writer's `.DEFLATE` entries are compressed; they were stored uncompressed.
+- `apk_verify` fails on any signature, digest or certificate mismatch, checks every signer, and validates the certificate.
+- Android's handmade build mode signs its APK with the module's own signer; it loads OpenSSL 3's libcrypto at run time.
+- Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
 - `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
 - A foreign call into a `#library,system` that is not installed names the library and where it looked.
