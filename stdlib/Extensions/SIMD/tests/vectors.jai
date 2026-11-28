@@ -23,6 +23,13 @@ same :: (a: Vector($T, $N), expected: [N] T, what: string, loc := #caller_locati
     }
 }
 
+// The 16-bit lane that two consecutive bytes make in memory: the first byte is the low half on a
+// little-endian CPU and the high half on a big-endian one.
+halfword :: (first: u8, second: u8) -> u16 {
+    #if ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64 return ((cast(u16) first) << 8) | second;
+    else return ((cast(u16) second) << 8) | first;
+}
+
 making :: () {
     same(splat(u8x16, 7), .[7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7], "splat");
     same(indices(s32x4), .[0, 1, 2, 3], "indices");
@@ -33,8 +40,8 @@ making :: () {
     same(load(u8x16, bytes.data + 3), .[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "load from a pointer");
     same(load(u8x16, bytes, 4), .[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], "load from an array");
     same(load(u8x16, "abcdefghijklmnopq", 1), .[#char "b", #char "c", #char "d", #char "e", #char "f", #char "g", #char "h", #char "i", #char "j", #char "k", #char "l", #char "m", #char "n", #char "o", #char "p", #char "q"], "load from a string");
-    same(load_partial(u16x8, cast(*u16) bytes.data, 3, 9), .[0x0100, 0x0302, 0x0504, 9, 9, 9, 9, 9], "load_partial");
-    same(load_partial(u16x8, cast(*u16) bytes.data, 3), .[0x0100, 0x0302, 0x0504, 0, 0, 0, 0, 0], "load_partial zero fill");
+    same(load_partial(u16x8, cast(*u16) bytes.data, 3, 9), .[halfword(0, 1), halfword(2, 3), halfword(4, 5), 9, 9, 9, 9, 9], "load_partial");
+    same(load_partial(u16x8, cast(*u16) bytes.data, 3), .[halfword(0, 1), halfword(2, 3), halfword(4, 5), 0, 0, 0, 0, 0], "load_partial zero fill");
     same(load_partial(u8x16, bytes.data, 0), .[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "load_partial of nothing");
 
     out: [8] s32;
