@@ -52,6 +52,9 @@ UPSTREAM_IDS = set()
 SANDBOX = None
 CASE_SCRATCH = []
 _case = threading.local()
+# `--backend`: per case, the build's `Backend` line (which code generator wrote it, and why not
+# the one asked for).
+BACKENDS = {}
 
 # Cases switched off with a `disabled` reason, by id: upstream cases (tools/upstream-cases.json) and negative corpus rows.
 DISABLED_REASONS = {}
@@ -393,6 +396,25 @@ def opens_windows(path):
         return False
 
 
+def strip_ansi(text):
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
+
+
+def print_backends(asked):
+    """How many native builds the `--backend` code generator wrote, and why the others were not."""
+    reasons = {}
+    wrote = 0
+    for cid, line in sorted(BACKENDS.items()):
+        if line.startswith(asked):
+            wrote += 1
+            continue
+        reason = line.split(", since ", 1)[1] if ", since " in line else line
+        reasons.setdefault(reason, []).append(cid)
+    print(f"\nBackend: {wrote} of {len(BACKENDS)} builds written by {asked}")
+    for reason, ids in sorted(reasons.items(), key=lambda r: -len(r[1])):
+        print(f"  {len(ids):4} {reason}: {', '.join(ids[:8])}{' ...' if len(ids) > 8 else ''}")
+
+
 def run_native(
     jaic,
     path,
@@ -411,7 +433,10 @@ def run_native(
     jaic_args, program_args = extra[:split], extra[split + 1 :]
     if any(a in jaic_args for a in ("-os", "-cpu", "-target")):
         return "", "", NO_EXECUTABLE  # built for another platform
-    exe = Path(tempfile.mkdtemp(dir=scratch)) / path.stem
+    # A confined case may write only its own scratch folder: the executable and the objects kept
+    # beside it for the debugger go there.
+    box = getattr(_case, "box", None)
+    exe = Path(tempfile.mkdtemp(dir=box[1] if box else scratch)) / path.stem
     try:
         _, err, code = run_limited(
             [jaic, str(path), "-exe", str(exe), *build_flags, *jaic_args],
@@ -429,6 +454,16 @@ def run_native(
                 "",
             )
             return "", f"error: native build failed (exit {code}): {cause}\n{err}", code
+        backend = next(
+            (
+                line.strip().removeprefix("Backend").strip()
+                for line in strip_ansi(err).splitlines()
+                if line.strip().startswith("Backend ")
+            ),
+            None,
+        )
+        if backend is not None and getattr(_case, "cid", None):
+            BACKENDS[_case.cid] = backend
         if not exe.exists():
             return "", "", NO_EXECUTABLE
         if not run:
@@ -510,6 +545,12 @@ def main():
         help="optimization level of native builds (default: what the program asks for)",
     )
     ap.add_argument(
+        "--backend",
+        default="",
+        choices=["", "llvm", "cranelift"],
+        help="code generator of native builds; prints which one wrote each build and why (implies --native)",
+    )
+    ap.add_argument(
         "--shard",
         type=shard,
         default=(1, 1),
@@ -526,8 +567,11 @@ def main():
     a = ap.parse_args()
     # Cases run in their own directory, so a relative path would not resolve there.
     a.jaic = str(Path(a.jaic).resolve())
-    if a.sanitize or a.opt or a.coverage:
+    if a.sanitize or a.opt or a.coverage or a.backend:
         a.native = True
+    if a.backend:
+        # The `Backend` line, which `print_backends` counts, is a progress line.
+        os.environ["JAIC_PROGRESS"] = "plain"
     if a.coverage:
         global COVERAGE_DIR
         COVERAGE_DIR = a.coverage.resolve()
@@ -536,6 +580,7 @@ def main():
         (["-sanitize", a.sanitize] if a.sanitize else [])
         + (["-coverage"] if a.coverage else [])
         + ([f"-{a.opt}"] if a.opt else [])
+        + (["-backend", a.backend] if a.backend else [])
     )
     if a.sanitize:
         os.environ.update(
@@ -619,10 +664,12 @@ def main():
 
     def run(case):
         _case.box = case_box(case[0])
+        _case.cid = case[0]
         try:
             return run_case(case)
         finally:
             _case.box = None
+            _case.cid = None
 
     def run_case(case):
         cid, path, mode, expect, extra = case
@@ -816,6 +863,8 @@ def main():
         print(
             "Built only under --headless (runtime not passed): " + ", ".join(built_only)
         )
+    if a.backend:
+        print_backends(a.backend)
     print(
         f"\n{passed} passed, {len(failed)} failed, {len(unavailable)} platform unavailable, {len(built_only)} built only, {len(rejected)} disabled"
         + (f", {len(no_exe)} not run natively" if no_exe else "")

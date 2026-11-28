@@ -51,6 +51,17 @@ Each of these is an `Error::Unsupported`. The driver (`generate::with` in `crate
 
 A Cranelift build shows `Backend cranelift 0.134.4`; a default build shows the LLVM line under `-verbose` only.
 
+### How often LLVM takes over
+
+Measured on macOS arm64 by building every program with `-backend cranelift` and counting `Backend` lines:
+
+| Programs | Builds | Written by LLVM | Why |
+| --- | --- | --- | --- |
+| `tools/differential/jaic_sweep.py --backend cranelift corpus regressions upstream examples` | 741 | 3 | `StringCompare` (the two `asm-string-compare` regressions), fibers (`http`) |
+| `jacket test -- -backend cranelift` in `stdlib/` | 2,880 | 1 | a runtime-sized stack allocation (`Autorun`'s `run_native` golden test) |
+
+Both backends pass and fail the same corpus cases and stdlib tests.
+
 `-codegen_units` does not apply: there is one object. `#target_features` procedures are compiled for the baseline, since this backend emits no vector instructions that the features would allow.
 
 ## How to change it
