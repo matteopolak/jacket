@@ -34,7 +34,6 @@ TOP = (
     "packaging",
     "nix",
     "corpus",
-    "third_party",
     "jaifmt",
     ".github",
     ".githooks",

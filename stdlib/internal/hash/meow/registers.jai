@@ -1,5 +1,5 @@
 // Separately adapted from permitted Molly Rocket native C (zlib license).
-// See third_party/meow_hash for the full unmodified notice and provenance.
+// Source: cmuratori/meow_hash, pinned in tools/native/native-libs.json.
 // Reads 64-bit lane `INDEX` (0 or 1) of a hash register.
 //
 // ```jai,ignore

@@ -35,6 +35,7 @@ from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.platforms import DESKTOP_POSIX
 from toolkit.repo import ROOT, cargo_target_dir
 from repo_output import output_dir
+from native.build_native_libs import source_dir
 
 ARCHIVE_OUT = output_dir("portable-tests", "archive-fixtures")
 
@@ -216,11 +217,6 @@ def machine_fixtures():
 def meow_fixtures(verify_native):
     """Stage genuine Meow vectors produced by our licensed native C source build; --verify-native rebuilds that
     independent comparison and requires byte-identical results."""
-    header = ROOT / "third_party/meow_hash/meow_hash_x64_aesni.h"
-    assert (
-        sha256_bytes(header.read_bytes().replace(b"\r\n", b"\n"))
-        == "2328557212adc48ee3e8e8c9d25820a43b2fc0c48cf4296ab9b0b1ba52d376e2"
-    )
     fixture = ROOT / "stdlib/meow_hash/tests/fixtures/vectors.bin"
     data = fixture.read_bytes()
     assert (
@@ -244,6 +240,7 @@ def meow_fixtures(verify_native):
             "-maes",
             "-msse4.1",
             "-mssse3",
+            f"-I{source_dir('meow_hash')}",
             str(ROOT / "stdlib/meow_hash/tests/native/c-check.cpp"),
             "-o",
             str(executable),

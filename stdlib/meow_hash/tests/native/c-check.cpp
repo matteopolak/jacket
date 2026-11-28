@@ -3,7 +3,7 @@
 #include <string.h>
 #include <initializer_list>
 #define MEOW_DUMP 1
-#include "../../../../third_party/meow_hash/meow_hash_x64_aesni.h"
+#include "meow_hash_x64_aesni.h"
 
 alignas(4096) static unsigned char input[8192];
 static meow_dump trace[16];

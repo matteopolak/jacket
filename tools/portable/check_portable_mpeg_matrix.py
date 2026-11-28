@@ -10,10 +10,11 @@ import struct
 import subprocess
 from toolkit.repo import ROOT
 from repo_output import output_dir
+from native.build_native_libs import source_dir
 
 output = output_dir("portable-tests", "mpeg-matrix-check")
 output.parent.mkdir(parents=True, exist_ok=True)
-subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror",
+subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", f"-I{source_dir('pl_mpeg')}",
                 str(ROOT / "stdlib/pl_mpeg/tests/native/matrix-check.c"),
                 "-lm", "-o", str(output)], check=True)
 raw = subprocess.check_output([str(output)], timeout=30)

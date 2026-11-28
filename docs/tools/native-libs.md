@@ -9,6 +9,14 @@ PYTHONPATH=tools python3 tools/native/build_native_libs.py --platform windows-ar
 PYTHONPATH=tools python3 tools/native/build_native_libs.py --missing        # only what is not built yet
 ```
 
+Two sources are test oracles only and are never built or shipped: the `pl_mpeg` and `meow_hash` headers that `stdlib/pl_mpeg/tests/native/matrix-check.c` and `stdlib/meow_hash/tests/native/c-check.cpp` include. Fetch them before the portable checks (`check_portable_mpeg_matrix.py`, `build_portable.py meow --verify-native`):
+
+```sh
+PYTHONPATH=tools python3 tools/native/build_native_libs.py --fetch pl_mpeg meow_hash
+```
+
+They land in `target/native-libs/sources/<name>/<revision>/`. The checks call `source_dir(name)`, which stops with this command when a header is missing or its hash differs.
+
 Not shipped (the OS's or the user's to install): SDL2 on most platforms, libcurl, Vulkan, GL/EGL, Metal and Apple frameworks, X11, ALSA, Windows system libraries. wgpu-native is downloaded, not built (`tools/bindings/fetch_wgpu_native.py`, see [WebGPU](../extensions/webgpu.md)).
 
 ## How it works

@@ -431,6 +431,19 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
     return files
 
 
+def source_dir(name: str) -> Path:
+    """The fetched copy of a pinned source that only tests use (`pl_mpeg`, `meow_hash`), for an
+    include path. Stops with the fetch command when it is absent or does not match its hashes;
+    nothing else stands in for it."""
+    spec = json.loads(MANIFEST.read_text())['sources'][name]
+    base = output_dir().parent / 'sources' / name / spec['revision']
+    if not all((base / rel).is_file() and sha256_file(base / rel) == digest
+               for rel, digest in spec['files'].items()):
+        sys.exit(f'{name} is not fetched: run PYTHONPATH=tools python3 tools/native/build_native_libs.py '
+                 f'--fetch {name}')
+    return base
+
+
 def copy_licenses(name: str, source: dict, src: Path, out: Path) -> None:
     """Put the licence files of a source (`license` in the manifest) into `<out>/licenses/<name>/`,
     so a package that ships the libraries ships their licences. An entry is a path inside the
@@ -455,6 +468,9 @@ def main() -> None:
     parser.add_argument('--out', type=Path, default=None,
                         help='directory to write the libraries to (default: the main checkout\'s '
                              'target/native-libs/<platform>); release.yml builds into the package')
+    parser.add_argument('--fetch', action='store_true',
+                        help='only download and verify the named sources (not libraries), e.g. the '
+                             'pl_mpeg and meow_hash headers the native test oracles include')
     parser.add_argument('--missing', action='store_true',
                         help='build only the libraries missing from the default output directory '
                              '(CI restores it from a cache keyed on this manifest)')
@@ -466,6 +482,12 @@ def main() -> None:
     if plat.startswith('windows') and plat not in WINDOWS_TRIPLES and plat not in MINGW_PREFIXES:
         sys.exit(f'{plat}: not one of {", ".join([*WINDOWS_TRIPLES, *MINGW_PREFIXES])}')
     manifest = json.loads(MANIFEST.read_text())
+    if args.fetch:
+        for name in args.names:
+            if name not in manifest['sources']:
+                sys.exit(f'unknown source {name!r}')
+            print(f'fetched {name} -> {fetch(manifest["sources"][name], output_dir(plat).parent / "sources" / name)}')
+        return
     names = args.names or sorted(n for n, lib in manifest['libraries'].items() if wanted(lib, plat))
     if args.missing:
         if args.out:

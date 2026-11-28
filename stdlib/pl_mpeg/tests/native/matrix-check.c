@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #define PL_MPEG_IMPLEMENTATION
-#include "../../../../third_party/pl_mpeg/pl_mpeg.h"
+#include "pl_mpeg.h"
 
 int main(void) {
     for (int basis = 0; basis < 32; ++basis) {
