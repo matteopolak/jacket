@@ -10,6 +10,7 @@ use super::scope::{EntityKind, ScopeId, ScopeKind};
 use super::{Compiler, ProcId};
 use crate::intern::Sym;
 use crate::ir::{self, DebugField, DebugType, DebugTypeKind};
+use crate::lang_items::PreludeType;
 use crate::source::Span;
 use crate::types::{ArrayKind, LayoutState, TypeId, TypeKind};
 
@@ -186,6 +187,8 @@ impl Compiler {
                 pending.extend(fields.iter().map(|f| f.ty));
             }
 
+            pending.extend(ty.scope);
+
             match ty.kind {
                 DebugTypeKind::Pointer(t)
                 | DebugTypeKind::Array {
@@ -208,6 +211,7 @@ impl Compiler {
             size,
             align: size.max(1),
             kind,
+            scope: None,
         };
 
         if key == ir::DEBUG_CHAR {
@@ -219,7 +223,16 @@ impl Compiler {
         }
 
         let ty = TypeId(key);
-        let name = self.ty.types.full_name(ty);
+        let owner = match self.ty.types.kind(ty) {
+            TypeKind::Struct(s) => self.ty.types.struct_info(*s).owner,
+            _ => None,
+        };
+        // A nested struct is named inside its owner; every other name spells nested structs
+        // in full, so `[] Entry` of two tables are two names.
+        let name = match owner {
+            Some(_) => self.ty.types.full_name(ty),
+            None => self.ty.types.debug_name(ty),
+        };
         let kind = match self.ty.types.kind(ty).clone() {
             TypeKind::Bool => DebugTypeKind::Bool,
             TypeKind::Int {
@@ -232,7 +245,13 @@ impl Compiler {
             }
             | TypeKind::WideFloat(_) => DebugTypeKind::Float,
             TypeKind::Pointer(t) => DebugTypeKind::Pointer(t.0),
-            TypeKind::Proc(_) | TypeKind::Type | TypeKind::Code | TypeKind::Null => {
+            // A `Type` value is the address of its `Type_Info`; without the preload there is
+            // no `Type_Info` to point at.
+            TypeKind::Type => match self.preload_type(PreludeType::TypeInfo, Span::NONE) {
+                Ok(info) => DebugTypeKind::Typedef(self.ty.types.pointer(info).0),
+                Err(_) => DebugTypeKind::Typedef(TypeId::VOID_PTR.0),
+            },
+            TypeKind::Proc(_) | TypeKind::Code | TypeKind::Null => {
                 DebugTypeKind::Typedef(TypeId::VOID_PTR.0)
             }
             TypeKind::String => {
@@ -295,6 +314,7 @@ impl Compiler {
                         .iter()
                         .map(|(n, v)| (n.to_string(), *v as i64))
                         .collect(),
+                    flags: info.is_flags,
                 }
             }
             TypeKind::Distinct(d) => {
@@ -322,6 +342,7 @@ impl Compiler {
                 1
             },
             kind,
+            scope: owner.map(|o| o.0),
         }
     }
 }

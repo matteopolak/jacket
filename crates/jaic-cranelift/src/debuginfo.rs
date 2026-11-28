@@ -569,7 +569,13 @@ impl<'p> Writer<'p> {
 
     fn add(&mut self, tag: dw::DwTag, name: &str) -> UnitEntryId {
         let root = self.unit().root();
-        let id = self.unit().add(root, tag);
+
+        self.add_in(root, tag, name)
+    }
+
+    /// An entry tagged `tag` and named `name` (unnamed when empty) inside `parent`.
+    fn add_in(&mut self, parent: UnitEntryId, tag: dw::DwTag, name: &str) -> UnitEntryId {
+        let id = self.unit().add(parent, tag);
 
         if !name.is_empty() {
             self.unit().get_mut(id).set(
@@ -678,14 +684,28 @@ impl<'p> Writer<'p> {
             DebugTypeKind::Enum {
                 base,
                 members,
+                flags,
             } => {
+                let base_type = program.debug_types.get(base);
                 let unsigned = matches!(
-                    program.debug_types.get(base).map(|t| &t.kind),
+                    base_type.map(|t| &t.kind),
                     Some(DebugTypeKind::Int {
                         signed: false
                     })
                 );
-                let base = self.ty(*base);
+                let mut base = self.ty(*base);
+
+                // An `enum_flags` names its base `enum_flags <base>` (docs/tools/debugger-visualizers.md).
+                if *flags && let Some(inner) = base {
+                    let name = format!("enum_flags {}", base_type.map_or("", |t| t.name.as_str()));
+                    let id = self.add(dw::DW_TAG_typedef, &name);
+
+                    self.unit()
+                        .get_mut(id)
+                        .set(dw::DW_AT_type, AttributeValue::UnitRef(inner));
+                    base = Some(id);
+                }
+
                 let id = self.add(dw::DW_TAG_enumeration_type, &t.name);
                 let e = self.unit().get_mut(id);
 
@@ -722,7 +742,19 @@ impl<'p> Writer<'p> {
                 } else {
                     dw::DW_TAG_structure_type
                 };
-                let id = self.add(tag, &t.name);
+                // A nested struct is a child of its owner's entry, so debuggers name it
+                // `Owner::Name`. Describing the owner can reach this struct through the owner's
+                // fields; then it is done.
+                let parent = match t.scope.and_then(|owner| self.ty(owner)) {
+                    Some(owner) => owner,
+                    None => self.unit().root(),
+                };
+
+                if let Some(&done) = self.types.get(&key) {
+                    return done;
+                }
+
+                let id = self.add_in(parent, tag, &t.name);
 
                 // Insert first so that fields pointing back to the struct resolve.
                 self.types.insert(key, Some(id));

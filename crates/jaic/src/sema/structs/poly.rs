@@ -22,6 +22,10 @@ impl Compiler {
         bindings: Vec<(Sym, Value, TypeId)>,
         poly: Option<(PolyStructId, Vec<Value>)>,
     ) -> TypeId {
+        let owner = match self.scope(parent).kind {
+            ScopeKind::Struct(owner) => Some(owner),
+            _ => None,
+        };
         let ty = self.ty.types.new_struct(StructInfo {
             name,
             ast: Some(lit.id),
@@ -33,6 +37,7 @@ impl Compiler {
             layout: LayoutState::Pending,
             poly_parent: None,
             poly_args: poly.as_ref().map(|(_, v)| v.clone()).unwrap_or_default(),
+            owner,
             span: lit.span,
         });
         let module = self.scope(parent).module;

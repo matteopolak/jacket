@@ -65,6 +65,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - On Windows, a `#program_export` whose name is not ASCII links with link.exe and lld-link.
 - Windows crash stacks keep procedure names outside the ANSI code page, such as `unicode_fault_─_é`.
 - Windows consoles show UTF-8 such as `─` in any code page; pipes and files get the exact bytes (#91, @AregevDev).
+- A `#scope_file` declaration may share a name with an import, and an unnamed `#library` inside a static `#if` is accepted.
 - On x86-64, programs using the standard library's CPU feature checks build with Cranelift instead of falling back to LLVM.
 - A foreign call into a `#library,system` that is not installed names the library and where it looked.
 - Executables leave out procedures and variables only compile-time code uses: smaller files, faster `-O0` builds.

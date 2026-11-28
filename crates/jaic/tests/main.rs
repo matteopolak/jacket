@@ -44,6 +44,8 @@ mod context;
 mod conversion_hints;
 #[path = "corpus.rs"]
 mod corpus;
+#[path = "debug_type_names.rs"]
+mod debug_type_names;
 #[path = "default_type.rs"]
 mod default_type;
 #[path = "enum_dependencies.rs"]

@@ -26,6 +26,8 @@ use inkwell::values::{AsValueRef, BasicValueEnum, FunctionValue, GlobalValue, Po
 use jaic::fxhash::HashMap;
 use jaic::ir::{DebugGlobal, DebugTypeKind, Func, Inst, Program, Term, Val};
 
+use crate::codeview_names::codeview_name;
+
 type Md = LLVMMetadataRef;
 
 /// Which debug format the target's tools read.
@@ -252,12 +254,18 @@ mod raw {
     pub(super) fn forward_struct(
         b: LLVMDIBuilderRef,
         tag: u32,
+        place: Place,
         name: &str,
-        scope: Md,
-        file: Md,
-        bits: u64,
-        align_bits: u32,
+        layout: Layout,
     ) -> Md {
+        let Place {
+            scope,
+            file,
+        } = place;
+        let Layout {
+            bits,
+            align_bits,
+        } = layout;
         let (n, nl) = s(name);
         let empty = s("");
 
@@ -561,6 +569,7 @@ pub(crate) struct DebugInfo<'ctx, 'p> {
     types: RefCell<HashMap<u32, Option<Md>>>,
     subroutine_type: Md,
     cu_file: Md,
+    format: DebugFormat,
 }
 
 impl Drop for DebugInfo<'_, '_> {
@@ -608,6 +617,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             types: RefCell::new(HashMap::default()),
             subroutine_type: std::ptr::null_mut(),
             cu_file: std::ptr::null_mut(),
+            format,
         };
         let main_file = program
             .funcs
@@ -691,6 +701,11 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             align_bits,
         };
         let scope = self.cu_file;
+        // `CodeView` names are the ones natvis files can match (`codeview_names.rs`).
+        let name = match self.format {
+            DebugFormat::CodeView => std::borrow::Cow::Owned(codeview_name(&t.name)),
+            DebugFormat::Dwarf(_) => std::borrow::Cow::Borrowed(t.name.as_str()),
+        };
         let md = match &t.kind {
             DebugTypeKind::Void => None,
             DebugTypeKind::Bool => Some(raw::basic(b, &t.name, bits, DW_ATE_BOOLEAN)),
@@ -713,7 +728,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             }
             DebugTypeKind::Typedef(base) => {
                 let base = self.ty(*base).unwrap_or(std::ptr::null_mut());
-                Some(raw::typedef(b, base, &t.name, self.cu_file, scope))
+                Some(raw::typedef(b, base, &name, self.cu_file, scope))
             }
             DebugTypeKind::Array {
                 elem,
@@ -724,14 +739,27 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             DebugTypeKind::Enum {
                 base,
                 members,
+                flags,
             } => {
+                let base_type = self.program.debug_types.get(base);
                 let unsigned = matches!(
-                    self.program.debug_types.get(base).map(|t| &t.kind),
+                    base_type.map(|t| &t.kind),
                     Some(DebugTypeKind::Int {
                         signed: false
                     })
                 );
-                let base = self.ty(*base).unwrap_or(std::ptr::null_mut());
+                let mut base_md = self.ty(*base).unwrap_or(std::ptr::null_mut());
+
+                // An `enum_flags` names its base `enum_flags <base>`, which the debugger
+                // visualizers read (docs/tools/debugger-visualizers.md).
+                if *flags && !base_md.is_null() {
+                    let base_name = base_type.map_or("", |t| t.name.as_str());
+                    let flags_name = format!("enum_flags {base_name}");
+
+                    base_md = raw::typedef(b, base_md, &flags_name, self.cu_file, scope);
+                }
+
+                let base = base_md;
 
                 Some(raw::enumeration(
                     b,
@@ -739,7 +767,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
                         scope,
                         file: self.cu_file,
                     },
-                    &t.name,
+                    &name,
                     layout,
                     members,
                     base,
@@ -755,9 +783,30 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
                 } else {
                     DW_TAG_STRUCTURE_TYPE
                 };
+                // A nested struct lives in its owner's scope, so debuggers name it
+                // `Owner::Name`. Describing the owner can reach this struct through the owner's
+                // fields; then it is done.
+                let scope = match t.scope.and_then(|owner| self.ty(owner)) {
+                    Some(owner) => owner,
+                    None => scope,
+                };
+                let done = self.types.borrow().get(&key).copied();
+
+                if let Some(done) = done {
+                    return done;
+                }
+
                 // Insert a forward declaration first so self-referential fields resolve.
-                let temp =
-                    raw::forward_struct(b, tag, &t.name, scope, self.cu_file, bits, align_bits);
+                let temp = raw::forward_struct(
+                    b,
+                    tag,
+                    raw::Place {
+                        scope,
+                        file: self.cu_file,
+                    },
+                    &name,
+                    layout,
+                );
 
                 self.types.borrow_mut().insert(key, Some(temp));
                 let mut members = Vec::with_capacity(fields.len());
@@ -796,7 +845,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
                         scope,
                         file: self.cu_file,
                     },
-                    &t.name,
+                    &name,
                     layout,
                     &mut members,
                 );

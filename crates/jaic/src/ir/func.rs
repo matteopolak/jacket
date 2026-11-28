@@ -212,10 +212,16 @@ pub struct DebugGlobal {
 /// (plus the synthetic keys [`DEBUG_CHAR`] and [`DEBUG_CHAR_PTR`]).
 #[derive(Clone, Debug)]
 pub struct DebugType {
+    /// The type's name, as [`crate::types::Types::debug_name`] spells it; for a struct declared
+    /// inside another, its own name, written into `scope`.
     pub name: String,
     pub size: u64,
     pub align: u64,
     pub kind: DebugTypeKind,
+    /// The struct that declares this one (`Table(string, s64)` for its `Entry`), a key in
+    /// `Program::debug_types`. The backends nest the type inside it, so debuggers name it
+    /// `Owner::Name` and never take two `Entry` structs for one.
+    pub scope: Option<u32>,
 }
 
 /// `u8` shown as a character: the pointee of `string.data`, so debuggers print text.
@@ -245,9 +251,12 @@ pub enum DebugTypeKind {
         elem: u32,
         count: u64,
     },
+    /// `flags` marks an `enum_flags`: the backends make its base a typedef named
+    /// `enum_flags <base>`, which the debugger visualizers read to show `A | B`.
     Enum {
         base: u32,
         members: Vec<(String, i64)>,
+        flags: bool,
     },
     /// Another name for a type (`#type,distinct`, `Type`, procedure types).
     Typedef(u32),

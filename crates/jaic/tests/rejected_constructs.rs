@@ -217,6 +217,18 @@ fn an_unnamed_library_statement_is_rejected() {
 }
 
 #[test]
+fn an_unnamed_library_statement_in_a_static_if_is_accepted() {
+    for main in [
+        "#if true { #library,link_always \"libm\"; } main :: () { }",
+        "#if false { #library,system,link_always \"ws2_32\"; } else { #library,link_always \"libm\"; } main :: () { }",
+    ] {
+        let found = rejections(main, &[], Code::UnnamedLibrary);
+
+        assert!(found.is_empty(), "{main}: {found:?}");
+    }
+}
+
+#[test]
 fn a_semicolon_before_else_in_a_static_ifx_is_rejected() {
     let text = rejected_in_the_program_and_in_a_module(
         Code::IfxThenSemicolon,
@@ -331,6 +343,24 @@ fn overloads_that_differ_and_namespaced_imports_are_accepted() {
 
         assert!(found.is_empty(), "{main}: {found:?}");
     }
+}
+
+/// A name confined to its file is not seen by the program's other files, so it hides nothing.
+#[test]
+fn a_file_scope_declaration_may_share_a_name_with_an_import() {
+    let found = rejections(
+        "#import \"Sys\";
+        #scope_file
+        errno: s32;
+        Shared :: struct { m: int; }
+        grab :: (size: s64, flags: s32) -> *void, s64 { return null, 0; }
+        #scope_export
+        main :: () { }",
+        &[("Sys", SYS)],
+        Code::HidesImport,
+    );
+
+    assert!(found.is_empty(), "{found:?}");
 }
 
 /// `#poke_name Ops operator==;` adds the program's own overload to the module's scope, which is

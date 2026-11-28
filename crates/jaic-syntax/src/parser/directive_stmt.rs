@@ -126,6 +126,8 @@ impl Parser<'_> {
         };
         let saved_level = self.file_level_depth;
 
+        self.static_if_depth += 1;
+
         if file_level {
             self.file_level_depth += 1;
         }
@@ -161,6 +163,7 @@ impl Parser<'_> {
         };
 
         self.file_level_depth = saved_level;
+        self.static_if_depth -= 1;
         let value = match known {
             Some(decided) => Expr {
                 kind: ExprKind::Bool(decided),
@@ -588,7 +591,9 @@ impl Parser<'_> {
             "foreign_library" | "foreign_system_library" => {
                 self.note_lenient(Code::ForeignLibrary, start);
             }
-            "library" | "system_library" => self.note_lenient(Code::UnnamedLibrary, start),
+            "library" | "system_library" if self.static_if_depth == 0 => {
+                self.note_lenient(Code::UnnamedLibrary, start);
+            }
             _ => {}
         }
 
