@@ -37,27 +37,33 @@ mod generate {
 
     use jaic::ir::Program;
     use jaic_cli_args::cli::CodegenBackend;
-    use jaic_native::Options;
+    use jaic_native::{OptLevel, Options};
 
     /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
-    /// one object). `-backend cranelift` uses Cranelift unless the build needs what it does not
-    /// compile; then LLVM writes it, and the `Backend` line says why.
+    /// one object). Cranelift writes unoptimized builds unless `-backend llvm` was given; a
+    /// build it cannot write goes to LLVM, and the `Backend` line says why. That line shows
+    /// when `-backend` was given, and under `-verbose` otherwise.
     pub(super) fn with(
-        backend: CodegenBackend,
+        backend: Option<CodegenBackend>,
         program: &Program,
         options: &Options,
         path: &Path,
         whole: bool,
     ) -> Result<Vec<PathBuf>, String> {
-        let asked = backend == CodegenBackend::Cranelift;
-        let reason = match backend {
+        let asked = backend.is_some();
+        let chosen = backend.unwrap_or(if options.opt_level == OptLevel::O0 {
+            CodegenBackend::Cranelift
+        } else {
+            CodegenBackend::Llvm
+        });
+        let reason = match chosen {
             CodegenBackend::Llvm => None,
             CodegenBackend::Cranelift => match cranelift(program, options, path)? {
                 Ok(objects) => {
                     jaic::progress::tool(
                         "Backend",
                         &format!("cranelift {}", cranelift_version()),
-                        true,
+                        asked,
                     );
                     return Ok(objects);
                 }
@@ -79,7 +85,6 @@ mod generate {
     }
 
     /// Cranelift's objects, or (inner `Err`) why it cannot write this build.
-    #[cfg(feature = "cranelift")]
     fn cranelift(
         program: &Program,
         options: &Options,
@@ -96,23 +101,8 @@ mod generate {
         }
     }
 
-    #[cfg(not(feature = "cranelift"))]
-    fn cranelift(
-        _: &Program,
-        _: &Options,
-        _: &Path,
-    ) -> Result<Result<Vec<PathBuf>, String>, String> {
-        Ok(Err("this jaic was built without Cranelift".into()))
-    }
-
-    #[cfg(feature = "cranelift")]
     fn cranelift_version() -> &'static str {
         jaic_cranelift::VERSION
-    }
-
-    #[cfg(not(feature = "cranelift"))]
-    fn cranelift_version() -> &'static str {
-        unreachable!("Cranelift wrote nothing in a jaic built without it")
     }
 
     #[cfg(not(feature = "lazy-llvm"))]
@@ -218,7 +208,7 @@ pub(super) fn build(
 #[cfg(feature = "llvm")]
 pub(super) fn native_backend(cli: &Cli) -> NativeBackend {
     NativeBackend {
-        codegen: cli.backend.unwrap_or_default(),
+        codegen: cli.backend,
         emit_ir: cli.emit_ir.clone(),
         debug_info: !cli.no_debug_info,
         target: cli.build_for,
@@ -298,8 +288,8 @@ impl OutputBackend for NoBackend {
 /// Native output through `jaic-llvm` (or `jaic-cranelift`) and the system linker.
 #[cfg(feature = "llvm")]
 pub(super) struct NativeBackend {
-    /// `-backend`: which code generator writes the objects.
-    codegen: jaic_cli_args::cli::CodegenBackend,
+    /// `-backend`: which code generator writes the objects; `None` picks by optimization level.
+    codegen: Option<jaic_cli_args::cli::CodegenBackend>,
     emit_ir: Option<PathBuf>,
     debug_info: bool,
     /// What to build for; `None` for the host.

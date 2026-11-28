@@ -188,8 +188,9 @@ def backend(bin_dir: Path) -> None:
     """Code generation is a library beside `jaic` (docs/compiler/lazy-backend.md): only a build opens it.
 
     `-timings` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
-    not print one, and must still work with the library missing; a build must print one, and fails
-    with a message naming the library when it is missing.
+    not print one, and must still work with the library missing; an LLVM build must print one, and
+    fails with a message naming the library when it is missing. An unoptimized build uses Cranelift,
+    which is in `jaic`, so outside Windows it works with the library missing.
     """
     jaic = bin_dir / exe("jaic")
     home = jaic.resolve().parent
@@ -214,12 +215,21 @@ def backend(bin_dir: Path) -> None:
                 run([jaic, "hello.jai", flag], cwd=work, env=missing),
                 f"jaic {flag} with the backend missing",
             )
-        result = run([jaic, "hello.jai", "-exe", "gone"], cwd=work, env=missing)
+        if sys.platform != "win32":
+            need(
+                run([jaic, "hello.jai", "-exe", "cranelift"], cwd=work, env=missing),
+                "an unoptimized build with the backend missing",
+            )
+        result = run(
+            [jaic, "hello.jai", "-backend", "llvm", "-exe", "gone"], cwd=work, env=missing
+        )
         if result.returncode == 0 or "code generation library" not in result.stderr:
             raise SystemExit(
                 f"a build without the backend must say so ({result.returncode}):\n{result.stderr}"
             )
-        result = run([jaic, "hello.jai", "-exe", "hello", "-timings"], cwd=work)
+        result = run(
+            [jaic, "hello.jai", "-backend", "llvm", "-exe", "hello", "-timings"], cwd=work
+        )
         if result.returncode or "jaic-timing: load backend" not in result.stderr:
             raise SystemExit(
                 f"a build must open the backend ({result.returncode}):\n{result.stderr}"

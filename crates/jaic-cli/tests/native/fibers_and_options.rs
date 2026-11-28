@@ -15,7 +15,6 @@ fn c_struct_return_shapes() {
 }
 
 /// The same with the Cranelift code generator (docs/native/cranelift-backend.md).
-#[cfg(feature = "cranelift")]
 #[test]
 fn c_struct_return_shapes_with_cranelift() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "cranelift"]);
@@ -30,7 +29,6 @@ fn c_aggregate_abi_shapes() {
 }
 
 /// The same with the Cranelift code generator (docs/native/cranelift-backend.md).
-#[cfg(feature = "cranelift")]
 #[test]
 fn c_aggregate_abi_shapes_with_cranelift() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "cranelift"]);
@@ -44,7 +42,6 @@ fn c_variadic_aggregates() {
 }
 
 /// The same with the Cranelift code generator (docs/native/cranelift-backend.md).
-#[cfg(feature = "cranelift")]
 #[test]
 fn c_variadic_aggregates_with_cranelift() {
     run_shapes_fixture(

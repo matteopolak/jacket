@@ -1,6 +1,6 @@
 # Cranelift backend
 
-`crates/jaic-cranelift` is an experimental code generator for unoptimized native builds. `jaic file.jai -backend cranelift` writes the objects with [Cranelift](https://cranelift.dev) instead of LLVM; linking is the same as for the [LLVM backend](llvm-backend.md). A build Cranelift cannot write is written by LLVM. The default stays `-backend llvm`.
+`crates/jaic-cranelift` is the code generator for unoptimized native builds. It writes the objects with [Cranelift](https://cranelift.dev); linking is the same as for the [LLVM backend](llvm-backend.md). Optimized builds, and any build Cranelift cannot write, are written by LLVM. `-backend llvm` makes LLVM write unoptimized builds too.
 
 What to expect:
 
@@ -49,7 +49,7 @@ Each of these is an `Error::Unsupported`. The driver (`generate::with` in `crate
     Finished optimized in 0.38s
 ```
 
-A Cranelift build shows `Backend cranelift 0.134.4`; a default build shows the LLVM line under `-verbose` only.
+With `-backend`, the line always shows; without it, only under `-verbose`. A Cranelift build shows `Backend cranelift 0.134.4`.
 
 ### How often LLVM takes over
 
@@ -74,7 +74,7 @@ Before fibers were supported they were the third corpus fallback (`http`). Both 
 
 ## Configuration
 
-- `-backend llvm|cranelift` (`jaic-cli-args`, default `llvm`).
+- `-backend llvm|cranelift` (`jaic-cli-args`). Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
 - The `cranelift` feature of `jaic-cli` (on by default) builds it in. Without it, `-backend cranelift` builds with LLVM and says why.
 - `MACOSX_DEPLOYMENT_TARGET` sets the macOS version recorded in objects, as for LLVM (`jaic_native::macos_deployment_target`).
 

@@ -24,13 +24,17 @@ mod wasm_target;
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/native/llvm-backend.md) starts it with `-codegen_units N`; a test that
-/// pins its own count passes the flag again later, and the last one wins.
+/// build into parts, docs/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
+/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
+/// again later, and the last one wins.
 fn jaic() -> Command {
     let mut command = Command::new(JAIC);
 
     if let Some(units) = jacket_config::env::TEST_CODEGEN_UNITS.os() {
-        command.arg("-codegen_units").arg(units);
+        command
+            .arg("-codegen_units")
+            .arg(units)
+            .args(["-backend", "llvm"]);
     }
 
     command
@@ -144,12 +148,11 @@ fn build_and_run_with(
 
 #[test]
 fn corpus_runs_natively_like_the_interpreter() {
-    corpus_runs_natively_with("native-corpus", &[]);
+    corpus_runs_natively_with("native-corpus", &["-backend", "llvm"]);
 }
 
 /// The Cranelift code generator (docs/native/cranelift-backend.md) builds every corpus program
 /// that LLVM does into one that behaves the same.
-#[cfg(feature = "cranelift")]
 #[test]
 fn corpus_runs_natively_with_cranelift() {
     corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
@@ -475,11 +478,10 @@ fn small_aggregate_parameters_are_not_spilled_as_pointers() {
 /// Compiler and C ABI regressions whose bugs showed only in compiled code.
 #[test]
 fn compiler_and_abi_regressions_run_natively() {
-    regressions_run_natively_with("native-stdlib-tests", &[]);
+    regressions_run_natively_with("native-stdlib-tests", &["-backend", "llvm"]);
 }
 
 /// The same with the Cranelift code generator (docs/native/cranelift-backend.md).
-#[cfg(feature = "cranelift")]
 #[test]
 fn compiler_and_abi_regressions_run_natively_with_cranelift() {
     regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
@@ -487,7 +489,6 @@ fn compiler_and_abi_regressions_run_natively_with_cranelift() {
 
 /// Every program of `examples/` that prints the same each run behaves the same built with
 /// Cranelift as with LLVM.
-#[cfg(feature = "cranelift")]
 #[test]
 fn examples_run_the_same_with_cranelift() {
     let dir = TempDir::new("native-examples-cranelift");
@@ -768,7 +769,6 @@ fn stack_traces() {
 
 /// `-backend cranelift` says which code generator wrote the program, and a build that needs
 /// what Cranelift does not compile is written by LLVM instead, with the reason on the same line.
-#[cfg(feature = "cranelift")]
 #[test]
 fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
     let dir = TempDir::new("native-cranelift-fallback");
@@ -826,5 +826,59 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
             "ok\n",
             "{args:?} {source:?}"
         );
+    }
+}
+
+/// Without `-backend`, unoptimized builds use Cranelift and optimized builds LLVM, and the
+/// `Backend` line shows only under `-verbose`.
+#[test]
+fn unoptimized_builds_default_to_cranelift() {
+    let dir = TempDir::new("native-default-backend");
+    let hello = dir.join("hello.jai");
+
+    std::fs::write(
+        &hello,
+        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
+    )
+    .unwrap();
+
+    for (args, backend) in [
+        (&["-verbose"][..], Some("cranelift")),
+        (&["-verbose", "-o"][..], Some("llvm")),
+        (&[][..], None),
+    ] {
+        let exe = exe_path(&dir, "program");
+        let output = Command::new(JAIC)
+            .env("JAIC_PROGRESS", "plain")
+            .args(args)
+            .arg(&hello)
+            .arg("-exe")
+            .arg(&exe)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        assert!(output.status.success(), "{args:?}: {stderr}");
+        let line = stderr
+            .lines()
+            .map(str::trim_start)
+            .find(|l| l.starts_with("Backend "));
+
+        match backend {
+            Some(backend) => {
+                let line = line.unwrap_or_else(|| panic!("{args:?}: no Backend line: {stderr}"));
+
+                assert!(
+                    line.starts_with(&format!("Backend {backend} ")) && !line.contains("since"),
+                    "{args:?}: {line}"
+                );
+            }
+            None => assert!(line.is_none(), "{args:?}: {stderr}"),
+        }
+
+        let run = Command::new(&exe).output().unwrap();
+
+        assert_eq!(String::from_utf8_lossy(&run.stdout), "ok\n", "{args:?}");
     }
 }

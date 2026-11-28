@@ -11,10 +11,11 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - `jaic -completions bash|zsh|fish` and `jacket completions bash|zsh|fish` print shell completion scripts; `jacket completions SHELL --tool jaic` prints jaic's.
 - `jacket dep add` and `update` note a newer version skipped by `min-release-age`, with its age.
 - `jailsp` checks, completes and describes `jacket.toml`, hints dependency releases, and holds back Jai diagnostics while it is broken.
-- `jaic -backend cranelift` generates unoptimized code twice as fast; LLVM builds what it cannot. A `Backend` line names which ran.
+- Unoptimized builds use Cranelift: code generation twice as fast, the same debug information. LLVM builds the rest.
 
 ### Breaking changes
 
+- `jaic` builds unoptimized programs with Cranelift; `-backend llvm` keeps LLVM. Optimized builds still use LLVM, and `-backend` prints which ran.
 - `Extensions/Time` follows jiff 1.0: `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
 - `jacket dep` shares one copy per compatible version group by default; incompatible ranges no longer conflict.
 - `jacket test` fails when a test-driver probe library is missing; `--allow-missing-prerequisites` skips those tests. `CI` no longer decides.
