@@ -17,6 +17,7 @@ jacket fmt --check              # jaifmt --check on the project's files
 jacket doc                      # API reference site (see jacket-doc.md)
 jacket explain type-mismatch    # what a diagnostic code means
 jacket migrate                  # rewrite old Jai code (prints the diff; --apply writes)
+jacket debugger                 # how to load the debugger visualizers (see debugger-visualizers.md)
 jacket upgrade                  # install the latest release
 ```
 

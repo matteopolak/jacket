@@ -336,6 +336,22 @@ Rewrite code written for an older Jai to the current language (prints the diff; 
 ```text
 jacket migrate [OPTIONS] [PATHS]...
 ```
+### Debugger visualizers
+
+`jacket debugger` prints where the LLDB, GDB and natvis visualizers are and the line that loads each. [Debugger visualizers](../tools/debugger-visualizers.md) shows what they display.
+
+Print where the debugger visualizers are and the line that loads each (LLDB, GDB, natvis)
+
+```text
+jacket debugger
+```
+
+#### Options
+
+| Option | Meaning |
+| --- | --- |
+| `-h, --help` | Print help |
+
 
 #### Arguments
 
@@ -661,6 +677,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_PRELUDE_TEST_CHILD` | Marks the child process of the prelude-selection tests, which run themselves again with `JAIC_PRELUDE` set. | unset | tests |
 | `JAIC_SPECULATIVE_BODIES` | When set, checks queued bodies speculatively first, like `-dev_speculative_bodies` (only in a `jaic` built with the `speculative-bodies` feature). | unset | jaic, tests |
 | `JAIC_TEST_FONT_PATH` | A font file for stdlib tests that render text; without it they fail, unless they declare `optional(JAIC_TEST_FONT_PATH)`, which skips them. | unset | jacket |
+| `JACKET_TEST_REQUIRE_DEBUGGERS` | When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it. | unset: a visualizer test whose debugger is missing skips | tests |
 | `JAIC_TEST_LIBRARY_MARKER` | A file the native-link test's library writes to, to show it was loaded. | unset | tests |
 | `JAIC_TEST_TMPDIR` | Where test scratch directories are made. | the system temporary directory | tests |
 | `JAIC_WASM_TEST` | A value the WebAssembly test passes to the program, which prints it back. | unset | tests |

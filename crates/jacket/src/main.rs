@@ -8,6 +8,7 @@
 mod cli;
 mod commands;
 mod compile;
+mod debugger;
 mod doc;
 mod markup;
 mod migrate;
@@ -77,6 +78,7 @@ fn main() -> ExitCode {
         } => dep::run(action, &cwd),
         Command::Clean => commands::clean(&cwd),
         Command::Version => commands::version(),
+        Command::Debugger => debugger::run(),
         Command::Completions {
             shell,
             tool,
