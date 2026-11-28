@@ -170,7 +170,7 @@ put_bits :: inline (e: *Encoder, value: u64, count: s64) #no_abc {
     e.acc_bits += count;
 
     if e.acc_bits >= 32 {
-        (cast(*u32) (e.out + e.out_used)).* = cast,trunc(u32) e.acc;
+        store_le32(e.out + e.out_used, cast,trunc(u32) e.acc);
         e.out_used += 4;
         e.acc >>= 32;
         e.acc_bits -= 32;
@@ -197,7 +197,7 @@ put_byte :: (e: *Encoder, value: u8) {
 // Match finding ---------------------------------------------------------------------------
 
 hash_at :: inline (e: *Encoder, pos: s64) -> s64 #no_abc {
-    word := (cast(*u32) (e.data + pos)).*;
+    word := load_le32(e.data + pos);
 
     if e.settings.min_match == 3 word &= 0xFFFFFF;
 
@@ -209,7 +209,7 @@ match_length :: inline (a: *u8, b: *u8, limit: s64) -> s64 #no_abc {
     i: s64;
 
     while i + 8 <= limit {
-        x := (cast(*u64) (a + i)).* ^ (cast(*u64) (b + i)).*;
+        x := load_le64(a + i) ^ load_le64(b + i);
 
         if x != 0 {
             index := ((x & (0 - x)) * 0x03F79D71B4CB0A89) >> 58;
