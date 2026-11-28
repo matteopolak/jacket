@@ -9,6 +9,8 @@ $ lldb --batch -o 'b helper.jai:23' -o run -o bt -o 'frame variable' ./prog
 
 ## Editors
 
+To see strings, arrays, `Any`, enums, `Table` and `String_Builder` as Jai values, load the [debugger visualizers](../tools/debugger-visualizers.md) (`jacket debugger` prints how).
+
 VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds the file with `jaic -O0` and starts it under lldb (`file`, `program`, `args`, `cwd`; [the extension's README](../../editors/vscode/README.md)). Neovim: the nvim-dap configuration is in [its README](../../editors/nvim/README.md#debugging).
 
 ## How it works
@@ -17,7 +19,7 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
    - `begin_func_debug` gives each procedure an `ir::FuncDebug` table: name, line, lexical scopes, variables.
    - `debug_var` records a named local, parameter, result or loop variable with its type, line and the IR value holding its address. Temporaries and `_` are skipped.
    - Every `Inst::Loc` carries a scope index so the backend picks the right lexical block.
-   - `collect_debug_types` turns each referenced type into an `ir::DebugType`. `string` is `{count, data}`, arrays are `{count, data, allocated, allocator}`, and `Type`, `Code` and procedure types are typedefs of `*void`.
+   - `collect_debug_types` turns each referenced type into an `ir::DebugType`. `string` is `{count, data}`, arrays are `{count, data, allocated, allocator}`, `Type` is a typedef of `*Type_Info`, and `Code` and procedure types are typedefs of `*void`. An `enum_flags`'s underlying type is a typedef named `enum_flags <base>`, CodeView names are natvis-compatible templates (`jai::Array_View<s64>`), and a struct declared in another's body (`StructInfo::owner`) is nested in its owner (`DebugType::scope`), so debuggers name it `Table(...)::Entry`.; the [debugger visualizers](../tools/debugger-visualizers.md) read both.
 
 2. **LLVM backend** (`jaic-llvm/src/debuginfo.rs`, hooks in `lower.rs`):
    - One DIBuilder and compile unit per module; each split codegen unit has its own. Each function gets a `DISubprogram`.

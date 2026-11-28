@@ -139,6 +139,8 @@ pub struct StructInfo {
     /// Polymorphic struct this was instantiated from, with its argument values (rendered).
     pub poly_parent: Option<StructId>,
     pub poly_args: Vec<crate::sema::value::Value>,
+    /// The struct whose body declares this one: `Table` for its `Entry`.
+    pub owner: Option<TypeId>,
     pub span: Span,
 }
 
@@ -543,8 +545,14 @@ impl Types {
         self.spell(ty, Spelling::Full)
     }
 
+    /// [`Self::full_name`] with each struct declared inside another named after its owner, as
+    /// debug information names it: `[] Table(string, s64)::Entry`.
+    pub fn debug_name(&self, ty: TypeId) -> String {
+        self.spell(ty, Spelling::Debug)
+    }
+
     fn spell(&self, ty: TypeId, mode: Spelling) -> String {
-        let short = mode != Spelling::Full;
+        let short = !matches!(mode, Spelling::Full | Spelling::Debug);
 
         match self.kind(ty) {
             TypeKind::Void => "void".into(),
@@ -606,6 +614,16 @@ impl Types {
             TypeKind::Struct(s) => {
                 let info = &self.structs[s.0 as usize];
 
+                if mode == Spelling::Debug
+                    && let Some(owner) = info.owner
+                {
+                    return format!(
+                        "{}::{}",
+                        self.spell(owner, mode),
+                        self.spell(ty, Spelling::Full)
+                    );
+                }
+
                 if info.poly_args.is_empty() {
                     info.name.to_string()
                 } else {
@@ -648,4 +666,6 @@ enum Spelling {
     Short,
     /// A polymorph instance with a cut argument named by its polymorphic struct alone.
     Label,
+    /// Every argument in full, and a struct declared inside another as `Owner::Name`.
+    Debug,
 }
