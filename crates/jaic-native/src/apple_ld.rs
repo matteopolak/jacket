@@ -7,7 +7,7 @@
 use std::ffi::OsString;
 use std::process::Command;
 
-use jacket_config::os_text;
+use argdef::os_text;
 use jaic_toolchain::apple::{self, Xcode};
 
 /// The arguments `cc` would pass `ld` for `args`. `Ok(None)` when `args` hold something other

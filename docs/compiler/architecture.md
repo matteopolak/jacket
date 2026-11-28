@@ -8,7 +8,7 @@ From the bottom up. The last column lists workspace crates, then the external cr
 
 | Crate | Owns | Depends on |
 | --- | --- | --- |
-| `jacket-config` | `jacket.toml`, the environment-variable registry (`env.rs`), LLVM install discovery (`llvm.rs`), `locate` for sibling tools, OS-string splitting (`os_text.rs`) | `serde`, `serde_ignored`, `toml` |
+| `jacket-config` | `jacket.toml`, the environment-variable registry (`env.rs`), LLVM install discovery (`llvm.rs`), `locate` for sibling tools | `serde`, `serde_ignored`, `toml` |
 | `jaic-syntax` | sources, spans, lexer, parser, AST, diagnostics and their renderer; no type checking | `jacket-config` |
 | `jaic` | sema, IR, interpreter, build API, IDE services, the target model (`target.rs`, `toolchain.rs`) and Visual Studio / Windows SDK discovery (`toolchain/discover.rs`); re-exports `jaic-syntax` | `jaic-syntax`, `jacket-config`; `find-msvc-tools` |
 | `jaic-toolchain` | finding linkers, archivers, sysroots, builtins, Xcode and native library folders; install notes; the toolchain cache | `jaic`, `jacket-config` |
@@ -75,7 +75,7 @@ Xcode is read from its folders rather than asked through `xcrun`: no maintained 
 
 ### Arguments that are not text
 
-Process arguments, paths and environment values are OS strings, and Clang and the linkers take any bytes. `jaic` reads its command line with `args_os`. `-link_arg`, `-linker`, `-sysroot` and `-compiler_rt` are `Action::Passthrough` options, stored as given, `-link_arg=VALUE` included. `jaic-native` translates and renders `OsString`s (`ExtraArgs` in `link_options.rs`, `freestanding.rs`, `wasm.rs`, `apple_ld.rs`) and rewrites only the ASCII spellings it knows. `jacket_config::os_text` splits an OS string at ASCII characters without decoding it. Any other command-line argument that is not UTF-8 is an error.
+Process arguments, paths and environment values are OS strings, and Clang and the linkers take any bytes. `jaic` reads its command line with `args_os`. `-link_arg`, `-linker`, `-sysroot` and `-compiler_rt` are `Action::Passthrough` options, stored as given, `-link_arg=VALUE` included. `jaic-native` translates and renders `OsString`s (`ExtraArgs` in `link_options.rs`, `freestanding.rs`, `wasm.rs`, `apple_ld.rs`) and rewrites only the ASCII spellings it knows. `argdef::os_text` splits an OS string at ASCII characters without decoding it. Any other command-line argument that is not UTF-8 is an error.
 
 The metaprogram's `additional_linker_arguments` are Jai strings, held as `String` in `jaic::build::BuildSettings` and turned into `OsString`s by `jaic-cli`.
 

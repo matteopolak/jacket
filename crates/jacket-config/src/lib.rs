@@ -14,7 +14,6 @@ mod docs;
 pub mod env;
 pub mod issues;
 pub mod llvm;
-pub mod os_text;
 pub mod packages;
 pub mod pattern;
 pub mod schema;

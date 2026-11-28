@@ -48,6 +48,7 @@
 mod complete;
 mod error;
 mod help;
+pub mod os_text;
 mod parse;
 mod spec;
 

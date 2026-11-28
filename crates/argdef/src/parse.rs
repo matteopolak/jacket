@@ -25,7 +25,7 @@ fn not_utf8(spec: &Spec, arg: &OsStr) -> Error {
 
 /// `-name=value` where `name` is an `os` option and the value is not UTF-8.
 fn os_inline<'s>(spec: &'s Spec, arg: &OsStr) -> Option<(&'s str, OsString)> {
-    let (name, value) = jacket_config::os_text::split_once(arg, b'=')?;
+    let (name, value) = crate::os_text::split_once(arg, b'=')?;
     let opt = spec
         .find(name.to_str()?)
         .filter(|o| o.kind == Kind::Value && o.os)?;

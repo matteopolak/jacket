@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use jacket_config::os_text;
+use argdef::os_text;
 use jaic::ir::Library;
 use jaic::target::{Target, TargetCpu};
 use jaic_toolchain::builtins::find_builtins;
