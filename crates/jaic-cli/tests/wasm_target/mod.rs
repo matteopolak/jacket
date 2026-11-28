@@ -89,7 +89,7 @@ libc :: #system_library "libc";
 c_read :: (fd: s32, buffer: *void, count: u64) -> s64 #foreign libc "read";
 c_write :: (fd: s32, buffer: *void, count: u64) -> s64 #foreign libc "write";
 c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
-main :: () -> s32 {
+main :: () {
     args := get_command_line_arguments();
     print("hello % from %\n", args.count - 1, OS);
     buffer: [64] u8;
@@ -97,7 +97,7 @@ main :: () -> s32 {
     print("read %\n", to_string(buffer.data, count));
     print("env %\n", to_string(c_getenv("JAIC_WASM_TEST")));
     c_write(2, "to stderr\n".data, 10);
-    return cast(s32) args.count + 40;
+    exit(cast(s32) args.count + 40);
 }
 "#,
     )

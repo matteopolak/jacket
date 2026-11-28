@@ -160,7 +160,7 @@ gme_token_copy :: (value: Macro_Value) -> [..] GME_Token, bool {
 gme_free_tokens :: (tokens: *[..] GME_Token) {
     for item: tokens.* free(item.text);
     array_free(tokens.*);
-    tokens.* = .{};
+    tokens.* = type_of(tokens.*).{};
 }
 
 gme_unsupported :: (name: string, reason: string) {

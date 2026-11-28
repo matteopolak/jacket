@@ -548,8 +548,8 @@ sigcontext :: struct {
     regs: *void;
     gp_regs: [48] u64;
     fp_regs: [33] float64;
-    v_regs: *struct #align 16 {
-        u: [4] u32;
+    v_regs: *struct {
+        u: [4] u32 #align 16;
     };
     vmx_reserve: [101] s64;
 }

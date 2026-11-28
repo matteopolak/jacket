@@ -35,13 +35,3 @@ main :: () {
     assert(workspace_ok && workspace == "keep");
     print("Android project contract passed\n");
 }
-
-contains :: (text: string, needle: string) -> bool {
-    if needle.count > text.count return false;
-
-    for i: 0..text.count - needle.count {
-        if slice(text, i, needle.count) == needle return true;
-    }
-
-    return false;
-}

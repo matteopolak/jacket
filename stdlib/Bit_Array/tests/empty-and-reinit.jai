@@ -2,6 +2,8 @@
 #import "Basic";
 Bits :: #import "Bit_Array";
 
+using Bits;
+
 main :: () {
     empty := Bits.make_bit_array(0);
 

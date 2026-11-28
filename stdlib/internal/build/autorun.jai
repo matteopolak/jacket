@@ -19,7 +19,13 @@ run_native :: (executable_path_without_extension: string, args: [] string) {
         return;
     }
 
-    result, output, errors, timed := Process.run_command(absolute, ..args);
+    words: [..] string;
+
+    defer array_free(words);
+    array_add(*words, absolute);
+    array_add(*words, ..args);
+
+    result, output, errors, timed := Process.run_command(..words);
 
     defer free(output);
     defer free(errors);

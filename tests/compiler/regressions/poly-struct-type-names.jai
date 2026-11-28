@@ -12,7 +12,7 @@ Grid :: struct(W: int, H: int) {
     cells: [W * H] u8;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     e: Entity(s64);
     if !contains(tprint("%", type_of(e)), type_info(type_of(e)).name) return 1;
     if type_of(e) != Entity(s64) return 5;
@@ -31,3 +31,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

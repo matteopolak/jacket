@@ -26,11 +26,11 @@ libressl_get_public_key :: (subject_public_key_info: string) -> *evp_pkey_st {
     cursor := subject_public_key_info.data;
     key := d2i_PUBKEY(null, *cursor, cast(Crypto_Long) subject_public_key_info.count);
 
-    if !crypto_check(cast(s32) ifx key != null then 1 else 0, #caller_location) return null;
+    if !crypto_check(cast(s32) ifx key != null then 1 else 0, #location()) return null;
 
     if cursor != subject_public_key_info.data + subject_public_key_info.count {
         EVP_PKEY_free(key);
-        crypto_check(0, #caller_location);
+        crypto_check(0, #location());
         return null;
     }
 
@@ -47,11 +47,11 @@ libressl_get_private_key :: (private_key_info: string) -> *evp_pkey_st {
     cursor := private_key_info.data;
     key := d2i_AutoPrivateKey(null, *cursor, cast(Crypto_Long) private_key_info.count);
 
-    if !crypto_check(cast(s32) ifx key != null then 1 else 0, #caller_location) return null;
+    if !crypto_check(cast(s32) ifx key != null then 1 else 0, #location()) return null;
 
     if cursor != private_key_info.data + private_key_info.count {
         EVP_PKEY_free(key);
-        crypto_check(0, #caller_location);
+        crypto_check(0, #location());
         return null;
     }
 
@@ -85,38 +85,38 @@ sign_data :: (private_key_info: string, message: string) -> bool, string {
 
     defer EVP_PKEY_free(key);
     digest_context := EVP_MD_CTX_new();
-    if !crypto_check(cast(s32) ifx digest_context != null then 1 else 0, #caller_location) return false, "";
+    if !crypto_check(cast(s32) ifx digest_context != null then 1 else 0, #location()) return false, "";
 
     defer EVP_MD_CTX_free(digest_context);
 
-    if !crypto_check(EVP_DigestSignInit(digest_context, null, EVP_sha256(), null, key), #caller_location) return false, "";
+    if !crypto_check(EVP_DigestSignInit(digest_context, null, EVP_sha256(), null, key), #location()) return false, "";
 
     if message.count < 0 {
-        crypto_check(0, #caller_location);
+        crypto_check(0, #location());
         return false, "";
     }
 
-    if !crypto_check(EVP_DigestSignUpdate(digest_context, message.data, cast(u64) message.count), #caller_location) return false, "";
+    if !crypto_check(EVP_DigestSignUpdate(digest_context, message.data, cast(u64) message.count), #location()) return false, "";
 
     count: u64;
-    if !crypto_check(EVP_DigestSignFinal(digest_context, null, *count), #caller_location) return false, "";
+    if !crypto_check(EVP_DigestSignFinal(digest_context, null, *count), #location()) return false, "";
 
     if count == 0 || count > 0x7fffffffffffffff {
-        crypto_check(0, #caller_location);
+        crypto_check(0, #location());
         return false, "";
     }
 
     signature := alloc_string(cast(s64) count);
     capacity := count;
 
-    if !crypto_check(EVP_DigestSignFinal(digest_context, signature.data, *count), #caller_location) {
+    if !crypto_check(EVP_DigestSignFinal(digest_context, signature.data, *count), #location()) {
         free(signature);
         return false, "";
     }
 
     if count > capacity {
         free(signature);
-        crypto_check(0, #caller_location);
+        crypto_check(0, #location());
         return false, "";
     }
 
@@ -141,7 +141,7 @@ crypto_der_length :: (data: string) -> bool {
     #if OS == .WINDOWS maximum = 0x7fffffff;
 
     if data.count <= 0 || data.count > maximum || data.data == null {
-        crypto_check(0, #caller_location);
+        crypto_check(0, #location());
         return false;
     }
 

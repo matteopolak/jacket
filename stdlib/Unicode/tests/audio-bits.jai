@@ -1,9 +1,9 @@
 #import "Basic";
 U :: #import "Unicode";
 A :: #import "Adpcm";
-using B :: #import "Bit_Array";
+B :: #import "Bit_Array";
+#import "Bit_Array";
 
-only_set :: B.only_set;
 #assert is_constant(U.offsetsFromUTF8);
 #assert is_constant(A.step_table);
 

@@ -375,8 +375,8 @@ fn report_inside_a_string_underlines_the_word() {
 }
 
 #[test]
-fn a_leniency_in_the_program_file_warns_with_the_note_and_the_exit_status_stays_zero() {
-    let dir = TempDir::new("leniency-note");
+fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
+    let dir = TempDir::new("rejected-construct");
     let output = jaic_on(
         &dir,
         "main.jai",
@@ -385,22 +385,19 @@ fn a_leniency_in_the_program_file_warns_with_the_note_and_the_exit_status_stays_
         &[],
     );
 
-    assert!(output.status.success(), "{}", stderr(&output));
-    let text = stderr(&output);
-
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert_in_order(
-        &text,
+        &stderr(&output),
         &[
-            "warning[place-directive]: `#place` is a deprecated directive",
-            "note: the official Jai compiler rejects this; Jacket accepts it but may stop in a future release",
+            "error[place-directive]: `#place` is a deprecated directive",
             "help: write `#overlay(member)`",
         ],
     );
 }
 
 #[test]
-fn a_leniency_in_an_imported_module_is_not_reported() {
-    let dir = TempDir::new("leniency-module");
+fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
+    let dir = TempDir::new("rejected-construct-module");
 
     std::fs::create_dir_all(dir.join("Lib")).unwrap();
     std::fs::write(
@@ -416,9 +413,9 @@ fn a_leniency_in_an_imported_module_is_not_reported() {
         &["-I", dir.to_str().unwrap()],
     );
 
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
-        !stderr(&output).contains("official Jai compiler"),
+        stderr(&output).contains("error[place-directive]"),
         "{}",
         stderr(&output)
     );

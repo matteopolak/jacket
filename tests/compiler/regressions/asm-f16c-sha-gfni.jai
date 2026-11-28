@@ -172,11 +172,11 @@ check_f16c :: () {
     expect("65519 nearest", to_half(bits_of(65519), 0), 0x7bff);
     expect("65520 nearest", to_half(bits_of(65520), 0), 0x7c00);
     expect("65520 zero", to_half(bits_of(65520), 3), 0x7bff);
-    expect("big up", to_half(bits_of(1e10), 2), 0x7c00);
-    expect("big down", to_half(bits_of(1e10), 1), 0x7bff);
-    expect("-big down", to_half(bits_of(-1e10), 1), 0xfc00);
-    expect("-big up", to_half(bits_of(-1e10), 2), 0xfbff);
-    expect("-big zero", to_half(bits_of(-1e10), 3), 0xfbff);
+    expect("big up", to_half(bits_of(1.0e10), 2), 0x7c00);
+    expect("big down", to_half(bits_of(1.0e10), 1), 0x7bff);
+    expect("-big down", to_half(bits_of(-1.0e10), 1), 0xfc00);
+    expect("-big up", to_half(bits_of(-1.0e10), 2), 0xfbff);
+    expect("-big zero", to_half(bits_of(-1.0e10), 3), 0xfbff);
     expect("2^-25 nearest", to_half(0x3300_0000, 0), 0x0000);
     expect("2^-25 up", to_half(0x3300_0000, 2), 0x0001);
     expect("1.5 * 2^-24", to_half(0x33c0_0000, 0), 0x0002);

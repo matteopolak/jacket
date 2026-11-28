@@ -129,7 +129,7 @@ vector3_float16 :: Impl.vector3_float16;
 // h := vector4_float16(xyzw(0.5, -2, 8, 70000));
 // v := vector4_float32(h);
 // assert(v.x == 0.5 && v.y == -2 && v.z == 8);
-// assert(v.w > 1e30); // 70000 overflowed to infinity in half precision
+// assert(v.w > 1.0e30); // 70000 overflowed to infinity in half precision
 // ```
 vector4_float32 :: Impl.vector4_float32;
 // Converts a `Math.Vector4` to half precision.
@@ -137,7 +137,7 @@ vector4_float32 :: Impl.vector4_float32;
 // ```jai
 // #import "Math";
 // h := vector4_float16(xyzw(1, 2, 3, 70000));
-// assert(float16_to_float32(h.w) > 1e30); // 70000 overflows to infinity
+// assert(float16_to_float32(h.w) > 1.0e30); // 70000 overflows to infinity
 // assert(float16_to_float32(h.y) == 2);
 // ```
 vector4_float16 :: Impl.vector4_float16;

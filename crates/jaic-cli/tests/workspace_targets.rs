@@ -91,7 +91,7 @@ fn workspace_options_emit_the_requested_object_format_and_machine() {
         let source = directory.join(format!("{name}.jai"));
         let output = directory.join(format!("{name}.o"));
         let text = format!(
-            r#"C :: #import "Compiler";
+            r##"C :: #import "Compiler";
 #run,stallable {{
     C.set_build_options_dc(.{{do_output=false}});
     child := C.compiler_create_workspace("object target regression");
@@ -103,7 +103,7 @@ fn workspace_options_emit_the_requested_object_format_and_machine() {
     options.output_executable_name = "{name}.o";
     C.set_build_options(options, child);
     C.compiler_begin_intercept(child);
-    C.add_build_string("main :: () -> s32 {{ return 17; }}", child);
+    C.add_build_string("#import \"Basic\"; main :: () {{ exit(17); }}", child);
     while true {{
         message := C.compiler_wait_for_message();
         if !message {{ C.compiler_report("missing child completion"); break; }}
@@ -116,7 +116,7 @@ fn workspace_options_emit_the_requested_object_format_and_machine() {
     C.compiler_end_intercept(child);
 }}
 main :: () {{}}
-"#,
+"##,
             jacket_config::slashed(&directory)
         );
 

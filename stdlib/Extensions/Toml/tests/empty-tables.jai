@@ -4,7 +4,7 @@
 // The DOM writer and the typed encoder agree: an empty table is a `[header]`, except inside an
 // array, where it stays inline.
 Inner :: struct {
-    on: bool; @toml(default, skip_serializing_if=zero)
+    on: bool; @toml(default,skip_serializing_if=zero)
 }
 
 Doc :: struct {

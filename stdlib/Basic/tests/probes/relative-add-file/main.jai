@@ -11,6 +11,6 @@ run_relative_file :: (mode: string) {
     C.set_build_options_dc(.{ do_output = false, write_added_strings = false });
     if mode == "direct" C.add_build_file("child.jai", w);
     else if mode == "helper" add_relative("child.jai", w);
-    else if mode == "explicit-location" add_at_location("child.jai", w, #caller_location);
+    else if mode == "explicit-location" add_at_location("child.jai", w, #location());
     else C.compiler_report("Expected direct or helper.");
 }

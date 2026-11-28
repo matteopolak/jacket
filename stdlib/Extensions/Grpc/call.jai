@@ -743,7 +743,7 @@ clone_status :: (status: Status) -> Status {
     result := status;
     result.message = copy_string(status.message);
     result.status_details = copy_string(status.status_details);
-    result.metadata = .{};
+    result.metadata = type_of(result.metadata).{};
     for status.metadata array_add(*result.metadata, .{ copy_string(it.name), copy_string(it.value) });
 
     return result;

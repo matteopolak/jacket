@@ -308,7 +308,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 // limits in `options`. The notes are `rename=`, `alias=`, `rename_all=` (also for enum names,
 // default snake_case), `skip`, `skip_serializing`, `skip_deserializing`,
 // `skip_serializing_if=empty|zero|null`, `default`, `flatten`, `as_number`, `range=lo..hi`,
-// `message="..."` (the text of the type and range errors of the field), `unknown` (a
+// `message="..."` (the text of the type and range errors of the field; `~` is a space), `unknown` (a
 // `[..] Toml_Unknown` field that collects ignored keys) and, on the struct, `rename_all=`,
 // `default` and `deny_unknown_fields`. A field without `default` and without an initializer
 // of its own is required.

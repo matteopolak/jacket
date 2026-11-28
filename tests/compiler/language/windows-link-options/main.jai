@@ -13,6 +13,12 @@
     }
 }
 
-main :: () -> int {
+program_result :: () -> int {
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

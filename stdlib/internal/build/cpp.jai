@@ -165,7 +165,7 @@ build_universal_macos_binary :: (lib_path: string, files: ..string, type: Build_
     failure: string;
     success := perform_universal(lib_path, ..files, type = type, debug = debug, extra = extra, failure = *failure);
     success = success && failure.count == 0;
-    publish_failure(success, failure, #caller_location);
+    publish_failure(success, failure, #location());
 
     return success;
 }

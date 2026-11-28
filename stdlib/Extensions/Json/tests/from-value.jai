@@ -300,7 +300,7 @@ main :: () {
     same_tree(s64.[1, -2, 9223372036854775807]);
     same_tree(u64.[0, 18446744073709551615]);
     same_tree(float32.[0.1, -2.5, 3.4e38]);
-    same_tree(float64.[0.1, 1e300, -0.0]);
+    same_tree(float64.[0.1, 1.0e300, -0.0]);
     zero: float64 = 0;
     nan := zero / zero;
     one: float32 = 1;

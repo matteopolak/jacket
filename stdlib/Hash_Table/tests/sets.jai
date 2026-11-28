@@ -113,3 +113,5 @@ resetting_a_set_empties_it :: () {
 #scope_file
 
 H :: #import "Hash_Table";
+
+using H;

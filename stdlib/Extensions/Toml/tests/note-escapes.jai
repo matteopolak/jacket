@@ -3,7 +3,7 @@
 
 // Escapes in a quoted note value are resolved: `\t` is a tab and `\"` a quote, both ways.
 Doc :: struct {
-    value: string; @toml(rename="say \"hi\"\tthen")
+    value: string; @toml(rename="say~\"hi\"\tthen")
 }
 
 main :: () {

@@ -1,6 +1,7 @@
 // After deinit the array is empty (nothing iterates, no freed storage is reachable) and can be
 // set up again with init_bit_array.
 #import "Basic";
+#import "Bit_Array";
 #import "Extensions/Testing";
 
 deinit_leaves_an_empty_array :: () {

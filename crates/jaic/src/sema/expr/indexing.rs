@@ -225,7 +225,7 @@ impl Compiler {
         procs.retain(|&p| self.first_param_accepts(p, ty));
 
         if let Some(used) = lenient.filter(|_| !procs.is_empty()) {
-            self.warn_lenient_operator(scope, span, "[]", used, None);
+            self.reject_lenient_operator(scope, span, "[]", used, None);
         }
 
         if procs.is_empty() {

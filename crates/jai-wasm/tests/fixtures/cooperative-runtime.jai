@@ -82,7 +82,7 @@ worker :: (work: *Work) -> *void #c_call {
     return work;
 }
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     if pthread_mutex_init(*mutex, null) != 0 return 1;
 
     handles: [3] u64;
@@ -104,3 +104,9 @@ main :: () -> s32 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

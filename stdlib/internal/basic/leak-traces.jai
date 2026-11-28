@@ -13,7 +13,7 @@ raw_trace_copy :: (allocator: Allocator, node: *Stack_Trace_Node) -> *Packed_Sta
     result := cast(*Packed_Stack_Trace) allocator.proc(.ALLOCATE, bytes, 0, null, allocator.data);
 
     if !result {
-        context.assertion_failed(#caller_location, "memory debugger: trace allocation failed");
+        context.assertion_failed(#location(), "memory debugger: trace allocation failed");
         debug_break();
     }
 

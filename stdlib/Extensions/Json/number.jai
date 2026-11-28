@@ -128,7 +128,7 @@ float32_from_token :: (token: string) -> float32, bool {
     return value, !success || remainder.count != 0 || overflow;
 }
 
-EXACT_POWERS_OF_TEN :: float64.[1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
+EXACT_POWERS_OF_TEN :: float64.[1.0e0, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13, 1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e19, 1.0e20, 1.0e21, 1.0e22];
 
 // A validated token as sign, significant digits `w` (leading zeros skipped) and a power of ten
 // `q`: the value is w * 10^q. False when it has more than 19 significant digits, an exponent

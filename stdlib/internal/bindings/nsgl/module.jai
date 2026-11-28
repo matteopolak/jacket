@@ -112,7 +112,7 @@ diagnostic :: (text: *u8) {
 
 O :: #import "internal/bindings/objc-api";
 
-#library,system,link_always "AppKit"; @native(external)
+link_appkit :: #library,system,link_always "AppKit"; @native(external)
 libobjc :: #library,system "objc"; @native(external)
 message :: () #foreign libobjc "objc_msgSend";
 libc :: #library,system "c"; @native(external)

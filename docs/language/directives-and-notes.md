@@ -12,7 +12,7 @@ Source markers that change how a declaration or statement is treated: directive 
 
 ## Notes
 
-A note is `@` plus every character up to whitespace: `@short=j`, `@range(1,64)`. A touching `;` or `{` belongs to the note, so member notes go after the semicolon (`a: int; @tag`). Spaces inside a note's parentheses are accepted as a leniency (`@help("two words")`, with a `note-with-spaces` warning): the note reads to the matching `)`, and the parenthesis must close on its line. `@"?text"` is one string note.
+A note is `@` plus every character up to whitespace: `@short=j`, `@range(1,64)`. A touching `;` or `{` belongs to the note, so member notes go after the semicolon (`a: int; @tag`). A note with spaces is written whole as a string (`@"help(\"two words\")"`); spaces inside a plain note's parentheses build with the warning `note-with-spaces`. `@"?text"` is one string note.
 
 Notes are stored, never interpreted {#note.11}:
 
@@ -47,7 +47,7 @@ assert :: (cond: bool, #discard msg := "") { ... }   // msg is type-checked, nev
 sum_avx2 :: (xs: [] u8) -> u64 #target_features "avx2,bmi2" { ... }
 ```
 
-Native code for the procedure may use the listed CPU features on top of the build's. A leading `-` removes one. Names the target doesn't have are dropped, so one source can list x64 features and still build for arm64 or wasm. The interpreter ignores it. LLVM inlines a procedure only into callers with at least its features, so calling it from baseline code is a real call, which is what a dispatch table wants ([SIMD](../extensions/simd.md)). Vector intrinsics still lower for the build's features, not the procedure's.
+Native code for the procedure may use the listed CPU features on top of the build's. A leading `-` removes one. Names the target doesn't have are dropped, so one source can list x64 features and still build for arm64 or wasm. The interpreter ignores it. LLVM inlines a procedure only into callers with at least its features, so calling it from baseline code is a real call, which is what a dispatch table wants ([SIMD](../extensions/simd.md)). Vector intrinsics still lower for the build's features, not the procedure's. The program's own files get a `target-features-directive` warning; libraries do not.
 
 ## How to change it
 

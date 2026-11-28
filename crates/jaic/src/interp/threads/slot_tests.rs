@@ -285,9 +285,9 @@ CreateThread :: (security:*void, stack:u64, entry:*void, argument:*void, flags:u
 WaitForSingleObject :: (handle:u64, milliseconds:u32)->u32 #foreign;
 GetExitCodeThread :: (handle:u64, code:*u32)->s32 #foreign;
 CloseHandle :: (handle:u64)->s32 #foreign;
-code_of :: (argument:*void)->u32 #c_call { return cast(u32)cast(u64)argument; }
+thread_code :: (argument:*void)->u32 #c_call { return cast(u32)cast(u64)argument; }
 start :: (value:u64)->u64 #no_context {
-    return CreateThread(null,0,cast(*void)code_of,cast(*void)value,0,null);
+    return CreateThread(null,0,cast(*void)thread_code,cast(*void)value,0,null);
 }
 ";
 

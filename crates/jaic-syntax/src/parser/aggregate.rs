@@ -30,7 +30,7 @@ impl Parser<'_> {
 
         notes.append(&mut self.pending_notes);
         let mut flags = StructFlags::default();
-        let mut modify = self.parse_struct_flags(&mut flags)?;
+        let mut modify = self.parse_struct_flags(&mut flags, false)?;
 
         self.expect(P::LBrace, "to start the body")?;
         let outer = std::mem::replace(&mut self.in_aggregate_body, true);
@@ -40,7 +40,7 @@ impl Parser<'_> {
         let body = body?;
         let end = self.ide_close_block(start, "to end the body")?;
 
-        modify = self.parse_struct_flags(&mut flags)?.or(modify);
+        modify = self.parse_struct_flags(&mut flags, true)?.or(modify);
         self.block_end = self.pos;
         let lit = StructLit {
             id: AstId::fresh(),
@@ -88,11 +88,13 @@ impl Parser<'_> {
         }))
     }
 
-    /// Struct directives, accepted before the body and after its closing brace.
-    /// Returns the `#modify` block if there is one.
+    /// Struct directives, accepted before the body and after its closing brace. `#align` after
+    /// the brace belongs to the declaration the struct is the type of (`name: union { .. } #align 1;`),
+    /// so it is left for `parse_decl_suffix`. Returns the `#modify` block if there is one.
     fn parse_struct_flags(
         &mut self,
         flags: &mut StructFlags,
+        after_body: bool,
     ) -> PResult<Option<crate::ast::Block>> {
         let mut modify = None;
 
@@ -105,6 +107,7 @@ impl Parser<'_> {
             }
 
             match name {
+                "align" if after_body => break,
                 "align" => {
                     let start = self.bump();
 

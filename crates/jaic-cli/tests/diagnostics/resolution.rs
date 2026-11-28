@@ -578,7 +578,7 @@ fn an_integer_from_main_is_the_exit_status() {
     let output = jaic_on(
         &dir,
         "status.jai",
-        "main :: () -> s32 { return 7; }\n",
+        "#import \"Basic\";\nmain :: () { exit(7); }\n",
         "-interp",
         &[],
     );

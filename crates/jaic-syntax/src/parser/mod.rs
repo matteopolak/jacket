@@ -179,7 +179,7 @@ pub(crate) struct Parser<'a> {
     /// Whether the condition of the `#assert` just parsed contained a braced body.
     assert_cond_has_body: bool,
     /// True while parsing the braces of a `#code` block written inside an argument list, up to a
-    /// procedure body: the official compiler reads a comma there as the end of an argument.
+    /// procedure body: a comma there ends an argument.
     code_in_args: bool,
     /// True directly in a struct or union body: a member may be named `null`, `true` or `false`
     /// (it is reached as `x.null`), unlike a variable, constant or parameter.
@@ -200,7 +200,7 @@ pub(crate) struct Parser<'a> {
     /// are file level too, anything else (a block, a struct body) is not, since a name such as
     /// `OS` may be declared there.
     file_level_depth: usize,
-    /// Constructs accepted although the official compiler rejects them.
+    /// Constructs the parser reads although `jaic` rejects them.
     lenient: Vec<crate::ast::ParsedLeniency>,
     /// Asked every `STOP_POLL_STATEMENTS` statements (`parse_file_stoppable`).
     stop: Option<&'a mut dyn FnMut() -> bool>,
@@ -262,7 +262,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Note that the code at `span` is a `kind` the official compiler rejects.
+    /// Note that the code at `span` is a `kind` that `jaic` rejects.
     fn note_lenient(&mut self, kind: crate::diagnostics::Code, span: Span) {
         let found = crate::ast::ParsedLeniency {
             kind,

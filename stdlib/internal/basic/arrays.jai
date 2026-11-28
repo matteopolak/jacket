@@ -411,7 +411,7 @@ array_reset_keeping_memory :: inline (array: *[..] $T) {
 // values: [..] int;
 // array_add(*values, 1, 2, 3);
 // array_free(values);
-// values = .{};
+// values = type_of(values).{};
 // ```
 array_free :: inline (array: [] $T) {
     free(array.data);
@@ -454,7 +454,7 @@ array_reset :: (array: *[] $T) {
 // ```
 array_reset :: (array: *[..] $T) {
     array_free(array.*);
-    array.* = .{};
+    array.* = type_of(array.*).{};
 }
 
 // Sets the count of an array to `new_count`, growing the storage if needed.

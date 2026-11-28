@@ -37,7 +37,9 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
     }
 
     thread.starting_context.temporary_storage = *thread.starting_temporary_storage;
-    push_context thread.starting_context state.initial_mark = get_temporary_storage_mark();
+    push_context thread.starting_context {
+        state.initial_mark = get_temporary_storage_mark();
+    }
 
     #if SET_THREAD_NAMES && OS != .WINDOWS {
         if name.count > 0 {
@@ -286,7 +288,9 @@ next_thread_index :: () -> s64 {
 release_thread_state :: (state: *Thread_State) {
     thread := state.thread;
 
-    push_context thread.starting_context set_temporary_storage_mark(state.initial_mark);
+    push_context thread.starting_context {
+        set_temporary_storage_mark(state.initial_mark);
+    }
 
     if thread.allocator_used_for_temporary_storage.proc {
         allocator := thread.allocator_used_for_temporary_storage;

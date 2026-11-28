@@ -2306,11 +2306,6 @@ next_token :: (t: *Tokenizer, delim: string, quote: string, escape: u8 = 0, e_st
     return finish(p), true;
 }
 
-is_any :: (c: u8, set: string) -> bool {
-    for set if it == c return true;
-    return false;
-}
-
 // \lo_import, \lo_export and \lo_unlink, done with the server's large-object functions. psql runs
 // them in a transaction of their own when none is open; a single statement is one already.
 large_object_command :: (s: *Scanner, name: string) -> Command_Status {

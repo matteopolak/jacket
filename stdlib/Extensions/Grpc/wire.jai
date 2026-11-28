@@ -162,7 +162,7 @@ take_message :: (decoder: *Envelope_Decoder) -> [] u8 {
 
     bytes: [] u8 = .{ decoder.payload.count, decoder.payload.data };
 
-    decoder.payload = .{};
+    decoder.payload = type_of(decoder.payload).{};
     decoder.prefix_used = 0;
     decoder.length = 0;
     decoder.ready = false;

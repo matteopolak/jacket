@@ -985,7 +985,7 @@ impl Compiler {
                     let found = self.procs_named(home, macro_name)?;
 
                     if !found.is_empty() {
-                        self.warn_lenient_for_expansion(scope, span, collection.ty(), home);
+                        self.reject_lenient_for_expansion(scope, span, collection.ty(), home);
                         procs = found;
                     }
                 }

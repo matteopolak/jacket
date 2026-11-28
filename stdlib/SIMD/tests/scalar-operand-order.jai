@@ -1,6 +1,8 @@
 #import "Basic";
 S :: #import "SIMD";
 
+using S;
+
 // Scalar and vector in both orders, for every lane type: `-` and `/` are not commutative.
 exercise :: ($T: Type) {
     a := S.set(4, cast(T) 0);

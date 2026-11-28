@@ -81,6 +81,8 @@ check :: () -> s32 #c_call {
     return 0;
 }
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     return check();
 }
+
+main :: () {}

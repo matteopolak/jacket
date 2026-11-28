@@ -1,5 +1,6 @@
 // Plain, set-only and cleared-only iteration over a 130-bit array whose set bits cross word boundaries.
 #import "Basic";
+#import "Bit_Array";
 Bits :: #import "Bit_Array";
 
 // The bits that are set in the test array: 0, 63, 64 and 129.

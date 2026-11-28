@@ -134,8 +134,8 @@ shutdown_decode_queue :: () {
     decode_queue_initted = false;
     array_free(decode_queue);
     array_free(completed_queue);
-    decode_queue = .{};
-    completed_queue = .{};
+    decode_queue = type_of(decode_queue).{};
+    completed_queue = type_of(completed_queue).{};
     destroy(*decode_idle);
     destroy(*decode_queue_semaphore);
     destroy(*completed_queue_lock);

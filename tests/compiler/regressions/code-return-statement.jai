@@ -2,16 +2,16 @@
 // from the caller: the rest of the macro does not run, and pending defers do.
 #import "Basic";
 
-log: [..] string;
+events: [..] string;
 
 m :: (c: Code) #expand {
-    defer array_add(*log, "macro defer");
+    defer array_add(*events, "macro defer");
     #insert c;
-    array_add(*log, "after");
+    array_add(*events, "after");
 }
 
 block_form :: () -> int {
-    defer array_add(*log, "caller defer");
+    defer array_add(*events, "caller defer");
     m(#code {
         return 5;
     });
@@ -26,12 +26,12 @@ statement_form :: () -> int {
 
 main :: () {
     assert(block_form() == 5);
-    assert(log.count == 2);
-    assert(log[0] == "macro defer");
-    assert(log[1] == "caller defer");
+    assert(events.count == 2);
+    assert(events[0] == "macro defer");
+    assert(events[1] == "caller defer");
 
-    array_reset(*log);
+    array_reset(*events);
     assert(statement_form() == 6);
-    assert(log.count == 1);
-    assert(log[0] == "macro defer");
+    assert(events.count == 1);
+    assert(events[0] == "macro defer");
 }

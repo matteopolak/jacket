@@ -11,8 +11,7 @@ Packed :: struct {
 Filetime_Like :: struct {
     lo: u32;
     hi: u32;
-    #place lo;
-    quad: u64 = --- #align 4;
+    #overlay(lo) quad: u64 = --- #align 4;
 }
 
 Holder :: struct {

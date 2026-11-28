@@ -36,7 +36,7 @@ __runtime_info: Runtime_Info #elsewhere;
 main :: () {
     #if OS == .WINDOWS {
         // extdata.1: the variable has no initializer; its value is the library's.
-        assert(_HUGE > 1e308, "default-named foreign variable is not infinity");
+        assert(_HUGE > 1.0e308, "default-named foreign variable is not infinity");
         assert(renamed_huge == _HUGE, "renamed foreign variable differs");
         assert(*renamed_huge == *_HUGE, "both names must reach the same symbol");
     } else #if OS != .WASM {

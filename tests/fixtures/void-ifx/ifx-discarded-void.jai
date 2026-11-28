@@ -50,7 +50,7 @@ omitted :: () -> int {
 #assert deferred(false) == 1;
 #assert omitted() == 0;
 
-main :: () -> int {
+program_result :: () -> int {
     if exercise(true) != 1 return 1;
     if exercise(false) != 2 return 2;
     if deferred(true) != 2 return 3;
@@ -59,3 +59,5 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {}

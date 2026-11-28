@@ -99,7 +99,9 @@ free_message :: inline (value: *$T) {
     scope := Storage_Allocator.{ parent = context.allocator, storage = *blocks };
     ctx := context;
     ctx.allocator = .{ storage_allocator, *scope };
-    push_context ctx T.proto_release(value);
+    push_context ctx {
+        T.proto_release(value);
+    }
 
     while blocks {
         next := blocks.next;
@@ -126,24 +128,36 @@ release_scalar :: (r: *Reader, value: *$T, $kind: Scalar) {
 release_field :: (r: *Reader, value: *$T, $kind: Scalar) {
     scope := Storage_Allocator.{ parent = context.allocator, storage = r.storage };
     ctx := context;
+
     if r.storage && r.storage.* ctx.allocator = .{ storage_allocator, *scope };
-    push_context ctx free_field(value, kind);
+
+    push_context ctx {
+        free_field(value, kind);
+    }
 }
 
 // Releases a temporary decoded map entry under its top-level storage scope.
 release_entry :: (r: *Reader, value: *$T) {
     scope := Storage_Allocator.{ parent = context.allocator, storage = r.storage };
     ctx := context;
+
     if r.storage && r.storage.* ctx.allocator = .{ storage_allocator, *scope };
-    push_context ctx T.proto_free(value);
+
+    push_context ctx {
+        T.proto_free(value);
+    }
 }
 
 // Releases the previous oneof selection without freeing block-backed payloads.
 release_oneof :: (r: *Reader, value: *$T) {
     scope := Storage_Allocator.{ parent = context.allocator, storage = r.storage };
     ctx := context;
+
     if r.storage && r.storage.* ctx.allocator = .{ storage_allocator, *scope };
-    push_context ctx free_oneof(value);
+
+    push_context ctx {
+        free_oneof(value);
+    }
 }
 
 // Tests whether a field aliases any payload block or borrowed input of this owner.
@@ -291,7 +305,9 @@ append_decoded :: inline (r: *Reader, values: *[..] $T, value: T) {
 
     ctx := context;
     ctx.allocator = decode_allocator(r);
-    push_context ctx array_add(values, value);
+    push_context ctx {
+        array_add(values, value);
+    }
 }
 
 // Appends a zeroed element for the decoder to fill, with the same allocator as append_decoded.
@@ -301,7 +317,9 @@ add_decoded :: inline (r: *Reader, values: *[..] $T) -> *T {
     slot: *T;
     ctx := context;
     ctx.allocator = decode_allocator(r);
-    push_context ctx slot = array_add(values);
+    push_context ctx {
+        slot = array_add(values);
+    }
 
     return slot;
 }
@@ -331,7 +349,9 @@ absorb_storage :: (r: *Reader, child: **Storage_Block) {
 append_unknown :: (r: *Reader, bytes: [] u8) {
     ctx := context;
     ctx.allocator = decode_allocator(r);
-    push_context ctx array_add(r.unknown, ..bytes);
+    push_context ctx {
+        array_add(r.unknown, ..bytes);
+    }
 }
 
 // Appends one re-encoded closed-enum tag byte to unknown storage.

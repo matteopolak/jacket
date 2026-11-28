@@ -3,9 +3,9 @@
 
 #scope_file
 #if OS == .MACOS {
-    #library,system,link_always "c++"; @native(external)
+    link_cpp :: #library,system,link_always "c++"; @native(external)
 } else #if OS == .LINUX {
-    #library,system,link_always "stdc++"; @native(external)
+    link_stdcxx :: #library,system,link_always "stdc++"; @native(external)
 }
 
 meshopt_lib :: #library,system "meshoptimizer";

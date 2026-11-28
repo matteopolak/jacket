@@ -561,7 +561,7 @@ impl Compiler {
         span: Span,
     ) -> Result<ir::Val> {
         if let Some(&a) = list.iter().find(|&&a| args[a].spread) {
-            self.warn_spread_with_other_arguments(args[a].scope, args[a].span);
+            self.reject_spread_with_other_arguments(args[a].span);
             return self.mixed_variadic_value(f, param_ty, args, list, span);
         }
 

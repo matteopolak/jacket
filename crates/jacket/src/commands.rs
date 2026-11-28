@@ -355,10 +355,6 @@ fn explain_one(code: jaic::diagnostics::Code) -> String {
         wrap(code.summary())
     );
 
-    if code.is_leniency() {
-        text.push_str(&format!("\n{}\n", wrap(jaic::diagnostics::LENIENCY_NOTE)));
-    }
-
     if let Some(explanation) = code.explanation() {
         text.push('\n');
         text.push_str(&wrap(explanation));

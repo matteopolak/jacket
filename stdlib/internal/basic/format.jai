@@ -59,12 +59,12 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
     }
 
     if !info {
-        context.assertion_failed(#caller_location, "cannot format an Any without type metadata");
+        context.assertion_failed(#location(), "cannot format an Any without type metadata");
         return;
     }
 
     if !item.value_pointer && info.runtime_size > 0 {
-        context.assertion_failed(#caller_location, "cannot format an Any without payload storage");
+        context.assertion_failed(#location(), "cannot format an Any without payload storage");
         return;
     }
 

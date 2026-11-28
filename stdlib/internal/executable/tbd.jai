@@ -246,7 +246,7 @@ tbd_document :: (reader: *Tbd_Reader) -> bool, Text_Based_Dylib { // jailint: al
                 B.array_add(*groups, Target_Exports.{});
                 group_index = groups.count - 1;
                 B.array_free(group_keys);
-                group_keys = .{};
+                group_keys = type_of(group_keys).{};
             } else if group_index < 0 || indent <= group_indent return false, .{};
 
             if tbd_seen(group_keys, key) return false, .{};

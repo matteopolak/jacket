@@ -1,23 +1,23 @@
-# Leniencies: code Jacket accepts and the official compiler rejects
+# Unsupported constructs
 
-A leniency is code `jaic` accepts that the official Jai compiler rejects. Each is a warning with its own code and a shared note:
+Some forms are not supported. Each is an error with a code of its own and a help line naming the supported spelling, in the program and in imported modules alike:
 
 ```
-note: the official Jai compiler rejects this; Jacket accepts it but may stop in a future release
+error[address-of-macro-constant]: `x` is a constant here, and a constant has no address
+help: copy it first: `copy := x;` and take `*copy`
 ```
-
-A program that compiles without these warnings also compiles with the official compiler (as far as these rules go); each warning names a spelling that works with both. Only code the official compiler rejects is a leniency.
 
 ## How it works
 
-- Warnings are made only for the program's own files, never for imported modules, since a module's author can't act on them from the importing program.
-- The parser records constructs it accepts by spelling and reports them when the file is declared. The checker warns where it takes a lenient path (member lookup for `loose`, `for_expansion`, identifier lookup, and the sweep for declarations that hide imports).
-- Warnings print before errors and never change the exit status. `-quiet` drops every warning; there is no per-code switch.
-- Rejected by both compilers, and so errors with their own code rather than leniencies: `implicit-narrowing` ([casts](casts-and-conversions.md)), `ambiguous-procedure-value` ([procedures](procedures.md)), `shadows-builtin-type` ([declarations](declarations-and-constants.md)).
+- The parser records constructs it can read by spelling (`note_lenient`) and `report_parsed_leniencies` turns each into a rejection when the file is declared. The checker rejects where it once took a lenient path (member lookup for `loose`, `for_expansion`, operator and identifier lookup, and the sweep for declarations that hide imports).
+- `Compiler::reject` records the error without stopping the pass, so one run reports every occurrence; `finish_program` then fails with the first one. A rejection recorded in speculation that is rolled back (an overload that did not fit) is dropped with it.
+- `note-with-spaces` is a warning in every module, and the note keeps its text.
+- `#target_features` stays a warning for the program's own files and is silent in libraries: the standard library's SIMD dispatch uses it.
+- Rejected forms documented elsewhere: `implicit-narrowing` ([casts](casts-and-conversions.md)), `ambiguous-procedure-value` ([procedures](procedures.md)), `shadows-builtin-type` ([declarations](declarations-and-constants.md)), and the reserved words (`parse-keyword-declared`, [parser](../compiler/parser.md)).
 
 ## The list
 
-| Code | Accepted | Portable spelling |
+| Code | Not supported | Write instead |
 |---|---|---|
 | `operator-out-of-scope` | `u + v` on `Math.Vector2` behind `Math :: #import "Math"` | `Math.operator +(u, v)`, or `using Math;` |
 | `declaration-hides-import` | a program declaration named like something an import exports (`errno: s32;` beside `#import "Sys"`), or a procedure with the same parameter types as an imported one | rename it, or import the module under a name; overloads with different parameters are fine |
@@ -33,7 +33,7 @@ A program that compiles without these warnings also compiles with the official c
 | `struct-align-directive` | `S :: struct #align 64 { .. }` | `member: T #align 64;` on the first member |
 | `for-over-array-literal` | `for x: .[1, 2, 3]` | `for x: s64.[1, 2, 3]` |
 | `struct-literal-as-dynamic-array` | `a = .{}` where `a` is a `[..]T` | `a = type_of(a).{..}` |
-| `target-features-directive` | `#target_features "avx2"` on a procedure | remove it |
+| `target-features-directive` | `#target_features "avx2"` on a procedure (a warning) | remove it |
 | `push-context-without-block` | `push_context ctx run();` | `push_context ctx { run(); }` |
 | `main-returns-value` | `main :: () -> s64 { return 1; }`; the integer is the exit status, and any other result is an error | `main :: () { exit(1); }` |
 | `caller-location-outside-default` | `loc := #caller_location;` in a body | `#location()`, or take it as a parameter default |
@@ -43,12 +43,12 @@ A program that compiles without these warnings also compiles with the official c
 | `procedure-cast-to-integer` | `cast(u64) some_procedure` | `cast(u64) cast(*void) some_procedure` |
 | `address-of-macro-constant` | `*x` in a macro whose parameter the call binds to a constant | `copy := x;` and take `*copy` |
 | `positional-literal-defaults` | `.{1, 2}` for a struct whose trailing members have defaults | `.{1, 2, 7}` or `.{a = 1, b = 2}` |
-| `note-with-spaces` | `@skip_on(.MACOS, reason = "x y")` | a note without whitespace: `@range(1,64)` |
+| `note-with-spaces` | `@skip_on(.MACOS, reason = "x y")` (a warning) | a note without whitespace: `@range(1,64)` |
 
-`declaration-hides-import` is rejected in the program whether or not it is used; in an imported module the same code compiles, and jaic prefers the module's own declaration. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
+`declaration-hides-import` is rejected whether or not the declaration is used; the check covers the program's own files, since a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
 
 ## How to change it
 
-- A new leniency: add a variant to `Leniency` (code, `ALL`), warn through `Compiler::leniency_warning` (`sema/calls/lenient.rs`), and add a row above. Constructs recognised by spelling go in the parser (`note_lenient`) and `report_parsed_leniencies`.
-- When the compiler stops accepting one, the warning becomes the error with the same help.
-- Tests: `crates/jaic/tests/leniency_warnings.rs` has one test per code and checks that the same text in an imported module is silent. `tools/ci/check_diagnostics_covered.py` needs each code named by a test.
+- A new rejection: add a code to the catalog (`diagnostics/catalog.rs`, severity `Error`), call `Compiler::reject` where the construct is checked (`sema/calls/lenient.rs`) or record it in the parser with `note_lenient` and describe it in `report_parsed_leniencies`, and add a row above.
+- Rejecting inside speculative checking (overload resolution, branch sketches) loses the error with the rollback; record it where the choice is final.
+- Tests: `crates/jaic/tests/rejected_constructs.rs` has one test per code and checks that the same text in an imported module is rejected too. `tools/ci/check_diagnostics_covered.py` needs each code named by a test.

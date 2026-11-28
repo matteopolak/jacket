@@ -1,4 +1,4 @@
-//! Warnings for code Jacket accepts and the official compiler rejects, and operators found
+//! Rejections of constructs the checker can read past, and operators found
 //! through the operand type's own module.
 //!
 //! Every leniency is reported through `leniency_warning`: one diagnostic code
@@ -7,7 +7,7 @@
 //! operators nothing reaches.
 //!
 //! A namespaced import (`Math :: #import "Math"`) does not bring `operator +` into scope, so
-//! `u + v` on `Math.Vector2` does not compile where the portable spelling is
+//! `u + v` on `Math.Vector2` does not compile where the supported spelling is
 //! `Math.operator +(u, v)`. Like `for_expansion`, operator lookup also searches the module that
 //! declares an operand's struct; using that overload is a warning that names the portable
 //! spelling.
@@ -16,7 +16,7 @@ use super::operators::binop_text;
 use super::{
     Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope,
 };
-use crate::diagnostics::{Code, LENIENCY_NOTE as NOTE};
+use crate::diagnostics::Code;
 use crate::sema::ModuleId;
 use crate::sema::ast;
 use crate::sema::binary::Binary;
@@ -41,23 +41,6 @@ pub(in crate::sema) struct Rewrite {
 }
 
 impl Compiler {
-    /// A warning for a leniency at `span` in `module`, to add help to and `warn`; `None` where nothing is reported: outside the program's own files (an
-    /// imported module, bundled or not, or text with no file), because the author of a
-    /// library cannot act on it from a program that uses the library.
-    pub(in crate::sema) fn leniency_warning(
-        &self,
-        module: ModuleId,
-        span: Span,
-        code: Code,
-        message: impl Into<String>,
-    ) -> Option<Diagnostic> {
-        if Some(module) != self.ns.main_module || self.src.sources.try_get(span.file).is_none() {
-            return None;
-        }
-
-        Some(Diagnostic::new(code, span, message).with_note(Span::NONE, NOTE))
-    }
-
     /// The overloads of `operator <text>` declared in the modules of the struct types `tys`
     /// that `scoped` does not already hold, with the module and type that supplied them.
     pub(in crate::sema) fn home_operator_candidates(
@@ -164,8 +147,8 @@ impl Compiler {
     }
 
     /// Warn that `operator <text>` was taken from the module of an operand type, naming the
-    /// portable spelling. With a `rewrite`, an editor can apply it.
-    pub(in crate::sema) fn warn_lenient_operator(
+    /// supported spelling. With a `rewrite`, an editor can apply it.
+    pub(in crate::sema) fn reject_lenient_operator(
         &mut self,
         scope: ScopeId,
         span: Span,
@@ -199,15 +182,11 @@ impl Compiler {
         }
 
         let qualifier = alias.clone().or_else(|| self.module_name(used.module));
-        let module_id = self.scope(scope).module;
-        let Some(d) = self.leniency_warning(
-            module_id,
-            span,
+        let d = Diagnostic::new(
             Code::OperatorOutOfScope,
+            span,
             format!("`operator {text}` is not in scope here: using the one declared with `{ty}`"),
-        ) else {
-            return;
-        };
+        );
         let mut d = d.with_label("found through the operand type's module");
 
         if let Some(q) = &qualifier {
@@ -252,11 +231,11 @@ impl Compiler {
             d = d.with_help(format!("or add `using {q};` to this scope"));
         }
 
-        self.warn(d);
+        self.reject(d);
     }
 
     /// Warn when the program's entry point (`main`) returns a value.
-    pub(in crate::sema) fn warn_main_returning_a_value(&mut self) {
+    pub(in crate::sema) fn reject_main_returning_a_value(&mut self) {
         // Read the declaration as written: resolving the procedure here would check things in
         // an order that hides the errors of headers elsewhere in the program.
         let Some(module) = self.ns.main_module else {
@@ -275,12 +254,12 @@ impl Compiler {
             } = &self.entity(id).kind
                 && let Some(ast::ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind)
             {
-                found = Some((self.entity(id).scope, lit.header.clone()));
+                found = Some(lit.header.clone());
                 break;
             }
         }
 
-        let Some((scope, header)) = found else {
+        let Some(header) = found else {
             return;
         };
         let Some(first) = header.returns.first() else {
@@ -288,25 +267,21 @@ impl Compiler {
         };
         let span = first.span;
         let name = self.options.entry_point.clone();
-        let Some(d) = self.leniency_warning(
-            self.scope(scope).module,
-            span,
+        let d = Diagnostic::new(
             Code::MainReturnsValue,
+            span,
             format!("`{name}` returns a value"),
-        ) else {
-            return;
-        };
+        );
         let d = d
             .with_label("the entry point returns nothing")
             .with_help(format!(
                 "remove the `->` and the return type of `{name}`; `exit(code)` ends the program with a status"
             ));
 
-        self.warn(d);
+        self.reject(d);
     }
 
-    /// Warn about the constructs the parser accepted in `file` although the official compiler
-    /// rejects them, when `module` is the program's own.
+    /// Report the constructs the parser read in `file` although `jaic` rejects them.
     pub(in crate::sema) fn report_parsed_leniencies(&mut self, module: ModuleId, file: &ast::File) {
         for found in &file.lenient {
             let text = self.src.sources.snippet(found.span).to_string();
@@ -343,7 +318,7 @@ impl Compiler {
                     "`#must` after a return type is not a directive here".to_string(),
                     "requires every call to use this result",
                     Some(
-                        "remove `#must` and use the result at every call: there is no portable spelling"
+                        "remove `#must` and use the result at every call: there is no supported spelling"
                             .to_string(),
                     ),
                     Some((String::new(), Applicability::MaybeIncorrect)),
@@ -392,7 +367,7 @@ impl Compiler {
                 Code::TargetFeatures => (
                     "`#target_features` is not a directive of a procedure header".to_string(),
                     "names CPU features for this procedure",
-                    Some("remove it: there is no portable spelling".to_string()),
+                    Some("remove it: there is no supported spelling".to_string()),
                     Some((String::new(), Applicability::MaybeIncorrect)),
                 ),
                 Code::PushContextStatement => (
@@ -414,22 +389,20 @@ impl Compiler {
                     "`#exists` takes a name or names joined by `.`".to_string(),
                     "this operand is an expression",
                     Some(
-                        "ask about a name or a member chain (`#exists(S.member)`); there is no portable spelling for an expression"
+                        "ask about a name or a member chain (`#exists(S.member)`); there is no supported spelling for an expression"
                             .to_string(),
                     ),
                     None,
                 ),
                 Code::NoteWithSpaces => (
                     format!("`{text}` has whitespace inside its parentheses"),
-                    "the official compiler ends a note at the first whitespace",
+                    "whitespace inside the parentheses",
                     Some("write the note without spaces, such as `@range(1,64)`".to_string()),
                     None,
                 ),
                 _ => continue,
             };
-            let Some(mut d) = self.leniency_warning(module, found.span, found.kind, message) else {
-                continue;
-            };
+            let mut d = Diagnostic::new(found.kind, found.span, message);
 
             d = d.with_label(label);
 
@@ -443,26 +416,33 @@ impl Compiler {
                     };
             }
 
-            self.warn(d);
+            // `#target_features` is an extension the standard library's own dispatch relies on:
+            // the program's files are told it is not portable, the libraries are not.
+            if found.kind == Code::TargetFeatures {
+                if Some(module) == self.ns.main_module {
+                    self.warn(d);
+                }
+
+                continue;
+            }
+
+            if found.kind == Code::NoteWithSpaces {
+                self.warn(d);
+                continue;
+            }
+
+            self.reject(d);
         }
     }
 
     /// Warn about `Enum.loose`, the type of an enum's values that is not one of its members.
-    pub(in crate::sema) fn warn_lenient_loose_enum(
-        &mut self,
-        scope: ScopeId,
-        span: Span,
-        ty: TypeId,
-    ) {
+    pub(in crate::sema) fn reject_lenient_loose_enum(&mut self, span: Span, ty: TypeId) {
         let name = self.ty.types.name(ty);
-        let Some(d) = self.leniency_warning(
-            self.scope(scope).module,
-            span,
+        let d = Diagnostic::new(
             Code::LooseEnum,
+            span,
             format!("`loose` is not a member of `{name}`"),
-        ) else {
-            return;
-        };
+        );
         let repr = self.ty.types.name(self.ty.types.repr(ty));
         let d = d
             .with_label("an enum type that takes any value of its integer type")
@@ -470,14 +450,14 @@ impl Compiler {
                 "write the integer type, `{repr}`, and cast to `{name}` where the enum is needed"
             ));
 
-        self.warn(d);
+        self.reject(d);
     }
 
     /// Reject `id`, found for `name` at `span`, when it is a constant of a procedure body that
     /// the code declares further down: a body's constants, procedures and types are visible only
     /// below the line that declares them, in imported modules as in the program. A use inside a
-    /// procedure nested in another local procedure is not checked (the official compiler reads
-    /// such a body once the procedure around it is used). The use and the declaration may sit in
+    /// procedure nested in another local procedure is not checked (such a body is read
+    /// once the procedure around it is used). The use and the declaration may sit in
     /// text an `#insert` produced; each stands where its `#insert` is.
     pub(in crate::sema) fn note_use_before_declaration(
         &mut self,
@@ -590,7 +570,7 @@ impl Compiler {
     /// Warn that `for` found the `for_expansion` of `ty` through the module of the type
     /// (`home`, the scope that declares it) because the import that names that module is a
     /// namespace (`HT :: #import "Hash_Table"`), which does not bring `for_expansion` into scope.
-    pub(in crate::sema) fn warn_lenient_for_expansion(
+    pub(in crate::sema) fn reject_lenient_for_expansion(
         &mut self,
         scope: ScopeId,
         span: Span,
@@ -605,14 +585,11 @@ impl Compiler {
             .next()
             .unwrap_or(&full)
             .to_string();
-        let Some(d) = self.leniency_warning(
-            self.scope(scope).module,
-            span,
+        let d = Diagnostic::new(
             Code::NamespacedForExpansion,
+            span,
             format!("`for_expansion` is not in scope here: using the one declared with `{name}`"),
-        ) else {
-            return;
-        };
+        );
         let mut d = d.with_label("found through the type's module");
         let alias = self
             .namespace_aliases(scope)
@@ -628,7 +605,7 @@ impl Compiler {
             ));
         }
 
-        self.warn(d);
+        self.reject(d);
     }
 
     /// A binary operator on a struct that no overload takes, with help to reach one.

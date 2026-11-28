@@ -318,19 +318,19 @@ output_sampling_rate :: () -> s64 {
 native :: #library "jai_audio_output";
 
 #if OS == .MACOS {
-    #library,system,link_always "AudioToolbox"; @native(external)
-    #library,system,link_always "CoreAudio"; @native(external)
-    #library,system,link_always "CoreFoundation"; @native(external)
-    #library,system,link_always "AppKit"; @native(external)
-    #library,system,link_always "CoreGraphics"; @native(external)
+    link_audiotoolbox :: #library,system,link_always "AudioToolbox"; @native(external)
+    link_coreaudio :: #library,system,link_always "CoreAudio"; @native(external)
+    link_corefoundation :: #library,system,link_always "CoreFoundation"; @native(external)
+    link_appkit :: #library,system,link_always "AppKit"; @native(external)
+    link_coregraphics :: #library,system,link_always "CoreGraphics"; @native(external)
 }
 
 #if OS == .WINDOWS {
-    #library,system,link_always "winmm"; @native(external)
-    #library,system,link_always "user32"; @native(external)
+    link_winmm :: #library,system,link_always "winmm"; @native(external)
+    link_user32 :: #library,system,link_always "user32"; @native(external)
 }
 
-#if OS == .LINUX #library,system,link_always "asound"; @native(external)
+#if OS == .LINUX link_asound :: #library,system,link_always "asound"; @native(external)
 audio_output_open :: (rate: s32, channels: s32, error: *s32) -> *void #foreign native;
 audio_output_close :: (output: *void) -> s32 #foreign native;
 audio_output_device :: (index: s32, name: *u8, capacity: s32) -> s32 #foreign native;

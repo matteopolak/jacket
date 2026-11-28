@@ -67,7 +67,13 @@ loop :: () -> s64 {
 
 #assert sum() == 13 && loop() == 5;
 
-main :: () -> int {
+program_result :: () -> int {
     if !verify() || sum() != 13 || loop() != 5 return 1;
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

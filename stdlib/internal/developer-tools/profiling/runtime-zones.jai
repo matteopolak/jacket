@@ -150,7 +150,7 @@ init_zone_hash :: (size: s64) {
     assert(profile_activation_count == 0, "Iprof: cannot reset a live profiling stack");
     push_allocator(profile_owner);
     array_free(zone_hash);
-    zone_hash = .{};
+    zone_hash = type_of(zone_hash).{};
     zone_hash_count = 0;
     profile_resize_hash(size);
     for *cache: caches cache.* = null;

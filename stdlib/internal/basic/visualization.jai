@@ -61,7 +61,7 @@ visualization_try_lock :: () -> bool {
 visualization_finish :: () {
     logs := visualization_logs;
 
-    visualization_logs = .{};
+    visualization_logs = type_of(visualization_logs).{};
     atomic_store(*visualization_lock, cast(u32) 0);
 
     for entry: logs {
@@ -77,7 +77,7 @@ visualization_copy_string :: (value: string, allocator: Allocator) -> string {
 
     data := cast(*u8) allocator.proc(.ALLOCATE, value.count, 0, null, allocator.data);
     if !data {
-        context.assertion_failed(#caller_location, "memory visualization string allocation failed");
+        context.assertion_failed(#location(), "memory visualization string allocation failed");
         debug_break();
     }
 

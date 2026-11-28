@@ -20,15 +20,14 @@ Tight :: struct #no_padding {
     b: s64;
 }
 
-Wide :: struct #align 16 {
-    a: u8;
+Wide :: struct {
+    a: u8 #align 16;
     b: s32;
 }
 
 Overlay :: struct {
     a: s32;
-    #place a;
-    b: s32;
+    #overlay(a) b: s32;
     c: s32;
 }
 
@@ -101,7 +100,7 @@ main :: () {
     // struct.8: #align raises the alignment and so the rounded size.
     assert(size_of(Wide) == 16, "struct.8");
 
-    // struct.9: #place overlays b on a; c follows normally.
+    // struct.9: #overlay overlays b on a; c follows normally.
     o: Overlay;
     o.a = 1234;
     assert(o.b == 1234, "struct.9 overlay");

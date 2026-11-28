@@ -393,11 +393,11 @@ limits_mid_block :: () {
     }
 } @test
 
-Rng :: struct {
+Scan_Rng :: struct {
     state: u64 = 88172645463325252;
 }
 
-rng_below :: (r: *Rng, n: int) -> int {
+rng_below :: (r: *Scan_Rng, n: int) -> int {
     x := r.state;
 
     x ^= x << 13;
@@ -408,7 +408,7 @@ rng_below :: (r: *Rng, n: int) -> int {
     return cast(int) (x % cast(u64) n);
 }
 
-random_text :: (rng: *Rng, parts: [] string, pieces: int) -> string {
+random_text :: (rng: *Scan_Rng, parts: [] string, pieces: int) -> string {
     push_allocator(temp);
 
     builder: String_Builder;
@@ -430,7 +430,7 @@ random_text :: (rng: *Rng, parts: [] string, pieces: int) -> string {
 random_documents :: () {
     push_allocator(temp);
 
-    rng: Rng;
+    rng: Scan_Rng;
     parts := string.[",", "\"", "\r", "\n", "\r\n", " ", "\xc3\xa9", "a", "\"\""];
 
     for 0..299 {
@@ -461,7 +461,7 @@ random_documents :: () {
 random_garbage :: () {
     push_allocator(temp);
 
-    rng: Rng;
+    rng: Scan_Rng;
 
     rng.state = 1234567;
 
@@ -757,7 +757,7 @@ typed_error_positions_in_long_records :: () {
 random_typed_errors :: () {
     push_allocator(temp);
 
-    rng: Rng;
+    rng: Scan_Rng;
 
     rng.state = 424242;
 

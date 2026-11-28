@@ -45,7 +45,7 @@ Integers (range-checked), floats (integers are accepted), `bool`, `string`, enum
 | `skip_serializing_if=empty\|zero\|null` | field | Omit when true |
 | `flatten` | struct field | The field's keys appear in the parent table |
 | `range=lo..hi` | integer field, or a table of integers | Narrower bounds than the type |
-| `message="..."` | field | Static text for the field's type and range errors |
+| `message="..."` | field | Static text for the field's type and range errors; `~` stands for a space, since a note ends at the first one |
 | `as_number` | enum field | Read and write the integer value |
 | `unknown` | `[..] Toml_Unknown` field | Collects ignored keys: dotted `path`, the statement `start`/`end`, the assignment's `value` offset and `header` |
 | `deny_unknown_fields` | struct | Unknown keys are `.TYPE` errors; `Toml_Options.deny_unknown_fields` does it for every struct |

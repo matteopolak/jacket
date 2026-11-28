@@ -35,24 +35,22 @@ expanded :: (items: ..int) -> int #expand {
 }
 
 verify_strings :: (items: ..string) -> bool {
-    return items.count == 3 && items[0].count == 1 && items[0][0] == #char "a"
-        && items[1][1] == #char "c" && items[2].count == 3 && items[2][2] == #char "f";
+    return items.count == 1 && items[0].count == 2 && items[0][0] == #char "b" && items[0][1] == #char "c";
 }
 
 #program_export "variadic_check"
 check :: () -> s32 #c_call {
     push_context {
-        if encode(1, ..tail) != 123 return 1;
-        if encode(..tail, 4, ..empty, 5) != 2345 return 2;
-        if encode(..empty, 1) != 1 return 3;
-        if generic(1, ..tail, 4) != 1234 return 4;
-        if defaults(items = 1, ..tail, suffix = 9) != 51239 return 5;
-        if expanded(1, ..tail) != 123 return 6;
+        if encode(..tail) != 23 return 1;
+        if encode(..empty) != 0 return 2;
+        if generic(..tail) != 23 return 3;
+        if defaults(items = ..tail, suffix = 9) != 50239 return 4;
+        if expanded(..tail) != 23 return 5;
 
         trace = 0;
-        if encode(mark(1), ..spread(), mark(3)) != 1233 || trace != 123 return 7;
-        if encode(1, ..empty_view, 2) != 12 return 8;
-        if !verify_strings("a", ..texts, "def") return 9;
+        if encode(..spread()) != 23 || trace != 2 return 6;
+        if encode(..empty_view) != 0 return 7;
+        if !verify_strings(..texts) return 8;
     }
 
     return 0;

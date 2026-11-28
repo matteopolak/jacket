@@ -26,7 +26,6 @@ The values in the comments are what the example produces {#cast.1}; the postfix 
 - Pointers and integers convert both ways (`cast(*u8) 0 == null`) {#cast.23}; integer constants cast to pointers fold to constants {#cast.24}.
 - `pointer & int`, `|` and `^` keep the pointer type, so allocator masks like `cast(u64) p & MASK` work {#cast.21}.
 - `*void` converts implicitly to and from any pointer (`p: *T = alloc(size_of(T));`) {#cast.8}.
-- `E.loose` and `E` convert to each other implicitly {#cast.15}.
 - A string literal converts to `*u8`; a `string` variable does not {#cast.25}. Literals also convert to `#type,distinct` and `#type,isa` string variants {#cast.26}, and `.[...]` literals take an expected distinct array type of the same shape {#cast.27}.
 
 ## Bounds checks

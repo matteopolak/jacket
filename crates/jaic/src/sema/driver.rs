@@ -40,6 +40,9 @@ pub(super) struct ProgramMark {
     foreigns: usize,
 }
 
+/// The program a tool checks a module in: nothing but an empty entry point.
+pub(super) const MODULE_ROOT_STUB: &str = "main :: () {}";
+
 impl Compiler {
     /// Load the bootstrap modules (Preload, `Runtime_Support`).
     pub fn load_bootstrap(&mut self) -> Result<()> {
@@ -167,7 +170,7 @@ impl Compiler {
         stub: &Path,
         extra: &[ProgramSource],
     ) -> Result<()> {
-        let sources: Vec<_> = std::iter::once(ProgramSource::String("main :: () {}".into()))
+        let sources: Vec<_> = std::iter::once(ProgramSource::String(MODULE_ROOT_STUB.into()))
             .chain(extra.iter().cloned())
             .collect();
 
@@ -284,11 +287,28 @@ impl Compiler {
 
     /// Lower everything reachable from the program's exports.
     pub fn finish_program(&mut self) -> Result<()> {
-        let result = self.finish_program_inner();
+        let result = self
+            .finish_program_inner()
+            .and_then(|()| self.fail_on_rejections());
 
         super::body_probe::report();
         super::speculative::report();
         self.diag.with_deferred_errors(result)
+    }
+
+    /// Fail with the first construct recorded by `reject`, taking it off the list the others
+    /// are printed from.
+    fn fail_on_rejections(&mut self) -> Result<()> {
+        let first = self
+            .diag
+            .warnings
+            .iter()
+            .position(|d| d.severity == crate::diagnostics::Severity::Error);
+
+        match first {
+            Some(index) => Err(Box::new(self.diag.warnings.remove(index))),
+            None => Ok(()),
+        }
     }
 
     /// Lower the procedures reachable from the program's exports, without generating
@@ -463,8 +483,8 @@ impl Compiler {
 
         self.check_declared_structs()?;
         self.check_declared_overloads()?;
-        self.warn_declarations_hiding_imports();
-        self.warn_main_returning_a_value();
+        self.reject_declarations_hiding_imports();
+        self.reject_main_returning_a_value();
 
         if lowered {
             self.fill_runtime_info()?;

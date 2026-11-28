@@ -23,7 +23,7 @@ visualization_note_locked :: (a: *Allocation, freed: bool, bytes: s64) {
         event := cast(*Visualization_Event) allocator.proc(.ALLOCATE, size_of(Visualization_Event), 0, null, allocator.data);
 
         if !event {
-            context.assertion_failed(#caller_location, "memory visualization event allocation failed");
+            context.assertion_failed(#location(), "memory visualization event allocation failed");
             debug_break();
         }
 
@@ -111,7 +111,7 @@ visualization_array_add :: (array: *[..] $T, value: T) {
         memory := array.allocator.proc(.RESIZE, capacity * size_of(T), array.allocated * size_of(T), array.data, array.allocator.data);
 
         if !memory {
-            context.assertion_failed(#caller_location, "memory visualization metadata allocation failed");
+            context.assertion_failed(#location(), "memory visualization metadata allocation failed");
             debug_break();
         }
 
@@ -125,5 +125,5 @@ visualization_array_add :: (array: *[..] $T, value: T) {
 
 visualization_array_free :: (array: *[..] $T) {
     if array.data array.allocator.proc(.FREE, 0, array.allocated * size_of(T), array.data, array.allocator.data);
-    array.* = .{};
+    array.* = type_of(array.*).{};
 }

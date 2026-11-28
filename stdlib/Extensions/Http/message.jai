@@ -276,7 +276,7 @@ with_header :: (response: Response, name: string, value: string) -> Response {
     result := response;
 
     // The copy shares the header array; give it one of its own.
-    result.headers = .{};
+    result.headers = type_of(result.headers).{};
 
     for response.headers array_add(*result.headers, it,, temp);
 

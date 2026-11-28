@@ -50,7 +50,7 @@ binding_walk_output :: (declaration: *Declaration, visitor: #type (declaration: 
 
     defer array_free(frames);
     defer array_free(active);
-    array_add(*frames, Binding_Output_Frame.{ declaration });
+    array_add(*frames, Binding_Output_Frame.{ declaration, -1 });
 
     while frames.count {
         frame := *frames[frames.count - 1];
@@ -83,7 +83,7 @@ binding_walk_output :: (declaration: *Declaration, visitor: #type (declaration: 
         if frame.next_child < children.count {
             child := children[frame.next_child];
             frame.next_child += 1;
-            array_add(*frames, Binding_Output_Frame.{ child });
+            array_add(*frames, Binding_Output_Frame.{ child, -1 });
         } else {
             active.count -= 1;
             frames.count -= 1;

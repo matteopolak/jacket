@@ -6,14 +6,14 @@ searches_agree_with_plain_loops :: () {
     random_seed(20261022);
 
     // Sizes either side of the 64-byte and 256-byte switches to the vector searches.
-    for size: .[0, 1, 31, 63, 64, 65, 127, 128, 255, 256, 257, 300, 1000, 4097] {
+    for size: s64.[0, 1, 31, 63, 64, 65, 127, 128, 255, 256, 257, 300, 1000, 4097] {
         for round: 0..5 {
             alphabet := ifx round % 2 == 0 then "abcdefghij" else "ab";
             text := random_text(size, alphabet);
             a: u8 = alphabet[random_get() % cast(u64) alphabet.count];
             set := string.{ 1 + round % 4, "jaz?".data };
 
-            for start: .[-3, 0, 1, 40, 63, 64, 65, 200, size - 1, size, size + 5] {
+            for start: s64.[-3, 0, 1, 40, 63, 64, 65, 200, size - 1, size, size + 5] {
                 what := tprint("size % round % start %", size, round, start);
                 expect(find_index_from_left(text, a, start) == naive_left(text, a, start), tprint("byte left %", what));
                 expect(find_index_of_any_from_left(text, set, start) == naive_any_left(text, set, start), tprint("any left %", what));
@@ -24,13 +24,13 @@ searches_agree_with_plain_loops :: () {
             expect(find_index_from_right(text, a) == naive_right(text, a), tprint("byte right %", what));
             expect(find_index_of_any_from_right(text, set) == naive_any_right(text, set), tprint("any right %", what));
 
-            for length: .[1, 2, 3, 5, 9] {
+            for length: s64.[1, 2, 3, 5, 9] {
                 if length > size continue;
 
                 at := cast(int) (random_get() % cast(u64) (size - length + 1));
                 needle := ifx round % 3 == 0 then random_text(length, alphabet) else string.{ length, text.data + at };
 
-                for start: .[0, 1, 70, 300] {
+                for start: s64.[0, 1, 70, 300] {
                     if start > size continue;
                     expect(find_index_from_left(text, needle, start) == naive_substring_left(text, needle, start), tprint("substring left % in % from %", needle, what, start));
                 }
@@ -44,14 +44,14 @@ searches_agree_with_plain_loops :: () {
 comparison_agrees_with_a_plain_loop :: () {
     random_seed(20261022);
 
-    for size: .[0, 1, 31, 32, 33, 100, 1000] {
+    for size: s64.[0, 1, 31, 32, 33, 100, 1000] {
         base := random_text(size, "abcxyz\x01\x80\xFF");
         copy := copy_string(base,, temp);
 
         expect(compare(base, copy) == 0, "equal strings compare equal");
         expect(equal(base, copy), "equal strings are equal");
 
-        for at: .[0, 1, size / 2, size - 1] {
+        for at: s64.[0, 1, size / 2, size - 1] {
             if at < 0 || at >= size continue;
 
             // The first difference decides, whichever way the bytes are signed.

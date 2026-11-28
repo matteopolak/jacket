@@ -31,7 +31,8 @@ main :: () {
         first, second := pair();
 
         existing =, made := pair();
-        x, y: int = 11, 13;
+        x: int = 11;
+        y: int = 13;
 
         assert(first == 7 && second == 9 && existing == 7 && made == 9);
         assert(x == 11 && y == 13);

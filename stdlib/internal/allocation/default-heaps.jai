@@ -229,8 +229,8 @@ Heap_State :: struct {
 }
 
 // Sits right before the block's contents; `region` must stay last (see aligned-blocks.jai).
-Allocation_Header :: struct #align 16 {
-    previous: *Allocation_Header;
+Allocation_Header :: struct {
+    previous: *Allocation_Header #align 16;
     next: *Allocation_Header;
     size: s64;
     region: *void;

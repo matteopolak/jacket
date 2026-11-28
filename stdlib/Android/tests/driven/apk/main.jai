@@ -2,6 +2,8 @@
 using #import "Basic";
 A :: #import "Android/Toolchain";
 
+using A;
+
 main :: () {
     args := get_command_line_arguments();
 

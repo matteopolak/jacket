@@ -98,10 +98,10 @@ decimal_float_bits :: (text: string, cursor: s64, $T: Type) -> bits: u64, status
 
 #scope_file
 // Every power of ten up to 10^22 is exact in a float64, and up to 10^10 in a float32.
-TEN_POWERS_64 :: float64.[1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13,
-                          1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
+TEN_POWERS_64 :: float64.[1.0e0, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13,
+                          1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e19, 1.0e20, 1.0e21, 1.0e22];
 
-TEN_POWERS_32 :: float32.[1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10];
+TEN_POWERS_32 :: float32.[1.0e0, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10];
 
 // When the significand and the power of ten are both exact in T, one multiplication or division
 // rounds their exact product once, which is the correctly rounded result.

@@ -67,8 +67,11 @@ refill_removed_decides_whether_tombstones_are_reused :: () {
 
 module_constants_and_type_shape :: () {
     #assert H.NEVER_OCCUPIED_HASH == 0 && H.REMOVED_HASH == 1 && H.FIRST_VALID_HASH == 2;
-    #assert !#exists(H.Table(s64, s64).add_collisions);
-    #assert #exists(Tracked.Table(s64, s64).add_collisions);
+    Plain :: H.Table(s64, s64);
+    Counted :: Tracked.Table(s64, s64);
+
+    #assert !#exists(Plain.add_collisions);
+    #assert #exists(Counted.add_collisions);
     expect(type_info(H.Table(s64, s64)).name == "Table");
 } @test
 
@@ -113,6 +116,9 @@ collision_counters_count_adds_and_finds :: () {
 #scope_file
 
 H :: #import "Hash_Table";
+
+using H;
+
 Tracked :: #import "Hash_Table"(COUNT_COLLISIONS = true);
 
 collision :: (key: s64) -> u32 {

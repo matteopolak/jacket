@@ -11,10 +11,6 @@ mod levels;
 pub use catalog::Code;
 pub use levels::{Level, Levels};
 
-/// What every leniency warning says besides its own message.
-pub const LENIENCY_NOTE: &str =
-    "the official Jai compiler rejects this; Jacket accepts it but may stop in a future release";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// How serious a diagnostic is when it is reported.
 pub enum Severity {

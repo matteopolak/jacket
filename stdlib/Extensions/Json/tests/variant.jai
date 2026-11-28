@@ -63,16 +63,6 @@ failure :: ($T: Type, text: string) -> Json_Error {
     return error;
 }
 
-contains :: (haystack: string, needle: string) -> bool {
-    if needle.count == 0 return true;
-
-    for 0..haystack.count - needle.count {
-        if slice(haystack, it, needle.count) == needle return true;
-    }
-
-    return false;
-}
-
 top_level :: () {
     circle := variant(Shape, Circle.{ 3 });
 

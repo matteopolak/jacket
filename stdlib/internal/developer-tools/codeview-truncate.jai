@@ -34,32 +34,32 @@ cv_truncate_blocks :: (sequence: Codeview_Line_Info_Sequence, old_start: u32) ->
     keep := false;
 
     defer if !keep cv_release_blocks(*result);
-    if sequence.file_blocks.count < 0 || (sequence.file_blocks.count && !sequence.file_blocks.data) return .{}, false;
+    if sequence.file_blocks.count < 0 || (sequence.file_blocks.count && !sequence.file_blocks.data) return ([..] Codeview_Lines_File_Block).{}, false;
 
     start := cast(u64) sequence.text_offset;
     end := start + sequence.length_in_bytes;
 
-    if end > 0x100000000 || start < old_start return .{}, false;
+    if end > 0x100000000 || start < old_start return ([..] Codeview_Lines_File_Block).{}, false;
 
     columns := (cast(u16) sequence.flags & 1) != 0;
 
     for block: sequence.file_blocks {
         if block.lines.count < 0 || (block.lines.count && !block.lines.data) || block.columns.count < 0 ||
-            (block.columns.count && !block.columns.data) return .{}, false;
-        if block.lines.count > 0x7fffffffffffffff / 8 return .{}, false;
-        if columns && block.columns.count != block.lines.count && block.columns.count != block.lines.count * 2 return .{}, false;
-        if !columns && block.columns.count return .{}, false;
+            (block.columns.count && !block.columns.data) return ([..] Codeview_Lines_File_Block).{}, false;
+        if block.lines.count > 0x7fffffffffffffff / 8 return ([..] Codeview_Lines_File_Block).{}, false;
+        if columns && block.columns.count != block.lines.count && block.columns.count != block.lines.count * 2 return ([..] Codeview_Lines_File_Block).{}, false;
+        if !columns && block.columns.count return ([..] Codeview_Lines_File_Block).{}, false;
 
         for row, index: block.lines {
             absolute := cast(u64) old_start + row.text_offset;
-            if absolute > 0xffffffff || (index && row.text_offset < block.lines[index - 1].text_offset) return .{}, false;
+            if absolute > 0xffffffff || (index && row.text_offset < block.lines[index - 1].text_offset) return ([..] Codeview_Lines_File_Block).{}, false;
         }
 
     }
 
     for block, block_index: sequence.file_blocks {
         for previous: 0..block_index - 1 {
-            for row: block.lines for other : sequence.file_blocks[previous].lines if row.text_offset == other.text_offset return .{}, false;
+            for row: block.lines for other : sequence.file_blocks[previous].lines if row.text_offset == other.text_offset return ([..] Codeview_Lines_File_Block).{}, false;
         }
     }
 
@@ -86,11 +86,11 @@ cv_truncate_blocks :: (sequence: Codeview_Line_Info_Sequence, old_start: u32) ->
         array_add(*result, output);
         stored := *result[result.count - 1];
         stored.lines = .{ count, cast(*Codeview_Line_Info) alloc(count * size_of(Codeview_Line_Info)) };
-        if !stored.lines.data return .{}, false;
+        if !stored.lines.data return ([..] Codeview_Lines_File_Block).{}, false;
 
         if columns {
             stored.columns = .{ count * column_stride, cast(*u16) alloc(count * column_stride * size_of(u16)) };
-            if !stored.columns.data return .{}, false;
+            if !stored.columns.data return ([..] Codeview_Lines_File_Block).{}, false;
         }
 
         destination: s64;

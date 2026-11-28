@@ -87,7 +87,7 @@ impl Compiler {
                     Some((Value::Int(_) | Value::Float(_, _) | Value::Bool(_), _))
                 )
             {
-                self.warn_address_of_macro_constant(scope, span, name.as_str());
+                self.reject_address_of_macro_constant(span, name.as_str());
             }
 
             // The address of a variable (`*global`, `*global.field`) is constant even

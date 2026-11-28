@@ -468,7 +468,7 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
         required := (rows - 1) * stride + row_bytes;
         if stride < row_bytes || offset + required > bitmap.data.count {
             Basic.array_free(views);
-            return .{}, false;
+            return ([..] Bitmap).{}, false;
         }
 
         view := bitmap.*;
@@ -482,7 +482,7 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
 
         if level + 1 < bitmap.mipmap_count && width == 1 && height == 1 {
             Basic.array_free(views);
-            return .{}, false;
+            return ([..] Bitmap).{}, false;
         }
 
         width = Basic.max(cast(s32) 1, width / 2);

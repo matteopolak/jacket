@@ -24,7 +24,7 @@ main :: () {
     assert(inferred != 0, "the smallest normal float64 became 0");
     big := F64_MAX;
 
-    assert(big > 1e308);
+    assert(big > 1.0e308);
 
     // A float64 pattern stays float64 even when float32 could hold its value.
     assert(type_of(F64_ONE) == float64);

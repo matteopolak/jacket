@@ -7,7 +7,7 @@ drop :: (p: *int) {
     unload_count += p.*;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     f: Unload = drop;
     x := 5;
 
@@ -19,3 +19,9 @@ main :: () -> s64 {
 
     return ifx unload_count == 5 && g(1, 2) == 3 then 0 else 1;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

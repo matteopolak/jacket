@@ -504,7 +504,7 @@ raw_close :: (text: string, i: int, tag: string) -> bool {
 
 snapshot :: (s: *Scan) -> Scan {
     result := s.*;
-    result.tags = .{};
+    result.tags = type_of(result.tags).{};
     result.tags.allocator = temp;
     for s.tags array_add(*result.tags, it);
 

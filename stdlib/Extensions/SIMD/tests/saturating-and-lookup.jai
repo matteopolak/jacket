@@ -3,6 +3,8 @@
 #import "Basic";
 SIMD :: #import "Extensions/SIMD";
 
+using SIMD;
+
 failures := 0;
 
 expect :: (condition: bool, what: string, loc := #caller_location) {

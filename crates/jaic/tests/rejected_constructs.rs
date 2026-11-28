@@ -1,10 +1,9 @@
-//! Each construct Jacket accepts although the official compiler rejects it is a warning with a
-//! code of its own and the shared note (`docs/language/leniencies.md`); the same construct in an
-//! imported module is not reported.
+//! Each rejected construct is an error with a code of its own
+//! (`docs/language/rejected-constructs.md`), in the program and in an imported module alike.
 use std::{path::Path, rc::Rc};
 
+use jaic::diagnostics::Code;
 use jaic::diagnostics::Diagnostic;
-use jaic::diagnostics::{Code, LENIENCY_NOTE as NOTE};
 use jaic::sema::{Compiler, Options, VirtualFs};
 
 /// The types the compiler wants from the preload file: a dynamic array carries an `Allocator`
@@ -34,41 +33,40 @@ fn compile(main: &str, modules: &[(&str, &str)]) -> (Result<(), Box<Diagnostic>>
     (result, compiler)
 }
 
-/// The warnings with `code`'s code of a program that must compile.
-fn warnings(main: &str, modules: &[(&str, &str)], code: Code) -> Vec<Diagnostic> {
+/// The diagnostics with `code`'s code of a program that may fail only with that code: the
+/// error that stopped it and the other rejections it recorded.
+fn rejections(main: &str, modules: &[(&str, &str)], code: Code) -> Vec<Diagnostic> {
     let (result, compiler) = compile(main, modules);
+    let mut found = Vec::new();
 
     if let Err(error) = result {
-        panic!("{}", error.render(&compiler.src.sources));
+        assert!(
+            !(error.code != code),
+            "{}",
+            error.render(&compiler.src.sources)
+        );
+
+        found.push(*error);
     }
 
-    compiler
-        .diag
-        .warnings
-        .iter()
-        .filter(|w| w.code == code)
-        .cloned()
-        .collect()
+    found.extend(
+        compiler
+            .diag
+            .warnings
+            .iter()
+            .filter(|w| w.code == code)
+            .cloned(),
+    );
+    found
 }
 
-/// The one warning of `leniency`, with its code, the shared note, and the text it renders to.
-fn the_warning(main: &str, modules: &[(&str, &str)], code: Code) -> String {
+/// The one rejection with `code`, rendered; a program rejected for anything else fails the test.
+fn the_error(main: &str, modules: &[(&str, &str)], code: Code) -> String {
     let (result, compiler) = compile(main, modules);
+    let error = result.expect_err("the program must be rejected");
 
-    if let Err(error) = result {
-        panic!("{}", error.render(&compiler.src.sources));
-    }
-
-    let found: Vec<_> = compiler
-        .diag
-        .warnings
-        .iter()
-        .filter(|w| w.code == code)
-        .collect();
-
-    assert_eq!(found.len(), 1, "{:?}", compiler.diag.warnings);
-    assert!(found[0].notes.iter().any(|(_, note)| note == NOTE));
-    compiler.render(found[0])
+    assert_eq!(error.code, code, "{}", error.render(&compiler.src.sources));
+    compiler.render(&error)
 }
 
 const COLL: &str = "Coll :: struct { x: int; }
@@ -80,8 +78,8 @@ for_expansion :: (c: *Coll, body: Code, flags: For_Flags) #expand {
 }";
 
 #[test]
-fn for_over_a_type_reached_through_a_namespace_warns() {
-    let text = the_warning(
+fn for_over_a_type_reached_through_a_namespace_is_rejected() {
+    let text = the_error(
         "M :: #import \"Coll\";
         main :: () { c: M.Coll; for c {} }",
         &[("Coll", COLL)],
@@ -93,10 +91,6 @@ fn for_over_a_type_reached_through_a_namespace_warns() {
         "{text}"
     );
     assert!(text.contains("add `using M;` to this scope"), "{text}");
-    assert!(
-        text.contains("the official Jai compiler rejects this"),
-        "{text}"
-    );
 }
 
 /// A visible `for_expansion` for some other type (Testing's for `*Bench`) does not hide the one
@@ -106,7 +100,7 @@ fn for_over_a_namespaced_type_skips_a_visible_expansion_for_another_type() {
     let other = "Other :: struct { y: int; }
 For_Flags :: u32;
 for_expansion :: (o: *Other, body: Code, flags: For_Flags) #expand { #insert body; }";
-    let text = the_warning(
+    let text = the_error(
         "#import \"Other\"; M :: #import \"Coll\";
         main :: () { c: M.Coll; for c {} }",
         &[("Coll", COLL), ("Other", other)],
@@ -117,9 +111,9 @@ for_expansion :: (o: *Other, body: Code, flags: For_Flags) #expand { #insert bod
 }
 
 #[test]
-fn for_with_the_module_imported_by_name_does_not_warn() {
+fn for_with_the_module_imported_by_name_is_accepted() {
     for header in ["#import \"Coll\";", "M :: #import \"Coll\"; using M;"] {
-        let found = warnings(
+        let found = rejections(
             &format!("{header} main :: () {{ c: Coll; for c {{}} }}"),
             &[("Coll", COLL)],
             Code::NamespacedForExpansion,
@@ -130,8 +124,8 @@ fn for_with_the_module_imported_by_name_does_not_warn() {
 }
 
 #[test]
-fn for_through_a_pointer_with_the_module_imported_does_not_warn() {
-    let found = warnings(
+fn for_through_a_pointer_with_the_module_imported_is_accepted() {
+    let found = rejections(
         "#import \"Coll\"; main :: () { v: Coll; c := *v; for c {} }",
         &[("Coll", COLL)],
         Code::NamespacedForExpansion,
@@ -141,35 +135,35 @@ fn for_through_a_pointer_with_the_module_imported_does_not_warn() {
 }
 
 #[test]
-fn for_inside_an_imported_module_is_silent() {
+fn for_inside_an_imported_module_is_rejected() {
     let user = "M :: #import \"Coll\";
         go :: () { c: M.Coll; for c {} }";
-    let found = warnings(
+    let found = rejections(
         "#import \"User\"; main :: () { go(); }",
         &[("Coll", COLL), ("User", user)],
         Code::NamespacedForExpansion,
     );
 
-    assert!(found.is_empty(), "{found:?}");
+    assert!(!found.is_empty(), "accepted in a module");
 }
 
-/// A program of `main` that must warn once with `code`, rendered; and the same text as the
-/// module `User` imported by a program of its own, which must not.
-fn warns_in_the_program_and_not_in_a_module(code: Code, main: &str, in_module: &str) -> String {
-    let text = the_warning(main, &[], code);
-    let found = warnings(
+/// A program of `main` that must be rejected with `code`, rendered; and the same text as the
+/// module `User` imported by a program of its own, which must be rejected too.
+fn rejected_in_the_program_and_in_a_module(code: Code, main: &str, in_module: &str) -> String {
+    let text = the_error(main, &[], code);
+    let found = rejections(
         "#import \"User\"; main :: () { go(); }",
         &[("User", in_module)],
         code,
     );
 
-    assert!(found.is_empty(), "{code:?} in a module: {found:?}");
+    assert!(!found.is_empty(), "{code:?} in a module is accepted");
     text
 }
 
 #[test]
-fn place_warns_and_names_overlay() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn place_is_rejected_and_names_overlay() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::PlaceDirective,
         "Ts :: struct { a: u16; #place a; b: float64; }
         main :: () { t: Ts; t.b = 1; }",
@@ -185,8 +179,8 @@ fn place_warns_and_names_overlay() {
 }
 
 #[test]
-fn foreign_library_warns_and_names_library() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn foreign_library_is_rejected_and_names_library() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::ForeignLibrary,
         "m :: #foreign_library \"libm\";
         main :: () { }",
@@ -199,7 +193,7 @@ fn foreign_library_warns_and_names_library() {
         "{text}"
     );
     assert!(text.contains("write `#library`"), "{text}");
-    let text = the_warning(
+    let text = the_error(
         "m :: #foreign_system_library \"libm\";
         main :: () { }",
         &[],
@@ -210,8 +204,8 @@ fn foreign_library_warns_and_names_library() {
 }
 
 #[test]
-fn an_unnamed_library_statement_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn an_unnamed_library_statement_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::UnnamedLibrary,
         "#library,link_always \"libm\";
         main :: () { }",
@@ -223,8 +217,8 @@ fn an_unnamed_library_statement_warns() {
 }
 
 #[test]
-fn must_after_a_return_type_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn must_after_a_return_type_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::MustAfterReturnType,
         "f :: () -> int #must { return 1; }
         main :: () { x := f(); }",
@@ -239,8 +233,8 @@ fn must_after_a_return_type_warns() {
 }
 
 #[test]
-fn a_semicolon_before_else_in_a_static_ifx_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn a_semicolon_before_else_in_a_static_ifx_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::IfxThenSemicolon,
         "main :: () { n := #ifx true then 1; else 2; }",
         "go :: () { n := #ifx true then 1; else 2; }",
@@ -251,8 +245,8 @@ fn a_semicolon_before_else_in_a_static_ifx_warns() {
 }
 
 #[test]
-fn the_address_of_a_struct_literal_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn the_address_of_a_struct_literal_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::AddressOfLiteral,
         "T :: struct { a: int; }
         main :: () { p := *T.{1}; }",
@@ -268,7 +262,7 @@ fn the_address_of_a_struct_literal_warns() {
 }
 
 #[test]
-fn the_portable_spellings_do_not_warn() {
+fn the_portable_spellings_are_accepted() {
     for leniency in [
         Code::PlaceDirective,
         Code::ForeignLibrary,
@@ -277,7 +271,7 @@ fn the_portable_spellings_do_not_warn() {
         Code::IfxThenSemicolon,
         Code::AddressOfLiteral,
     ] {
-        let found = warnings(
+        let found = rejections(
             "T :: struct { a: int; b: int; #overlay(a) c: u8; }
             m :: #library \"libm\";
             n :: #system_library \"libm\";
@@ -292,8 +286,8 @@ fn the_portable_spellings_do_not_warn() {
 }
 
 #[test]
-fn an_enum_loose_type_warns_and_names_the_integer_type() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn an_enum_loose_type_is_rejected_and_names_the_integer_type() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::LooseEnum,
         "D :: enum { E; N; }
         main :: () { y: D.loose; y = 3; }",
@@ -313,8 +307,8 @@ grab :: (size: s64, flags: s32) -> s32 { return 0; }
 Shared :: struct { n: int; }";
 
 #[test]
-fn a_procedure_with_the_parameters_of_an_imported_one_warns() {
-    let text = the_warning(
+fn a_procedure_with_the_parameters_of_an_imported_one_is_rejected() {
+    let text = the_error(
         "#import \"Sys\";
         grab :: (size: s64, flags: s32) -> *void, s64 { return null, 0; }
         main :: () { }",
@@ -331,10 +325,10 @@ fn a_procedure_with_the_parameters_of_an_imported_one_warns() {
 }
 
 #[test]
-fn a_name_that_is_not_a_procedure_warns_when_an_import_exports_it() {
+fn a_name_that_is_not_a_procedure_is_rejected_when_an_import_exports_it() {
     for declaration in ["errno: s32;", "Shared :: struct { m: int; }"] {
         let main = format!("#import \"Sys\"; {declaration} main :: () {{ }}");
-        let text = the_warning(&main, &[("Sys", SYS)], Code::HidesImport);
+        let text = the_error(&main, &[("Sys", SYS)], Code::HidesImport);
 
         assert!(
             text.contains("is also exported by `Sys`, which this program imports"),
@@ -344,16 +338,35 @@ fn a_name_that_is_not_a_procedure_warns_when_an_import_exports_it() {
 }
 
 #[test]
-fn overloads_that_differ_and_namespaced_imports_do_not_warn() {
+fn overloads_that_differ_and_namespaced_imports_are_accepted() {
     for main in [
         "#import \"Sys\"; grab :: (size: s64) { } main :: () { }",
         "S :: #import \"Sys\"; grab :: (size: s64, flags: s32) { } errno: s32; main :: () { }",
         "#import \"Sys\"; main :: () { errno: s32; }",
     ] {
-        let found = warnings(main, &[("Sys", SYS)], Code::HidesImport);
+        let found = rejections(main, &[("Sys", SYS)], Code::HidesImport);
 
         assert!(found.is_empty(), "{main}: {found:?}");
     }
+}
+
+/// `#poke_name Ops operator==;` adds the program's own overload to the module's scope, which is
+/// no second declaration of the name.
+#[test]
+fn a_poked_name_is_not_a_declaration_that_hides_the_import() {
+    let ops = "Cell :: struct { v: int; }
+operator == :: (a: Cell, b: Cell) -> bool { return a.v == b.v; }";
+    let found = rejections(
+        "using Ops :: #import \"Ops\";
+        Parcel :: struct { value: int; }
+        operator == :: (a: Parcel, b: Parcel) -> bool { return a.value % 10 == b.value % 10; }
+        #poke_name Ops operator==;
+        main :: () { }",
+        &[("Ops", ops)],
+        Code::HidesImport,
+    );
+
+    assert!(found.is_empty(), "{found:?}");
 }
 
 #[test]
@@ -362,7 +375,7 @@ fn a_declaration_of_an_imported_module_is_silent() {
         errno: s32;
         grab :: (size: s64, flags: s32) -> *void, s64 { return null, 0; }
         go :: () { errno = 1; a, b := grab(1, 2); }";
-    let found = warnings(
+    let found = rejections(
         "#import \"User\"; main :: () { go(); }",
         &[("Sys", SYS), ("User", user)],
         Code::HidesImport,
@@ -372,8 +385,8 @@ fn a_declaration_of_an_imported_module_is_silent() {
 }
 
 #[test]
-fn a_float_exponent_without_a_fraction_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn a_float_exponent_without_a_fraction_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::FloatExponent,
         "main :: () { x := 1e20; }",
         "go :: () { x := 1e20; }",
@@ -384,8 +397,8 @@ fn a_float_exponent_without_a_fraction_warns() {
         "{text}"
     );
     assert!(text.contains("write `1.0e20`"), "{text}");
-    let found = warnings(
-        "main :: () { x := 1.0e20; y := 1.5e3; }",
+    let found = rejections(
+        "main :: () { x := 1.0e20; y := 1.5e3; z := 0h7FEFFFFF_FFFFFFFF; w := 0x1e; }",
         &[],
         Code::FloatExponent,
     );
@@ -394,8 +407,8 @@ fn a_float_exponent_without_a_fraction_warns() {
 }
 
 #[test]
-fn align_on_a_whole_struct_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn align_on_a_whole_struct_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::StructAlign,
         "S :: struct #align 64 { v: s64; }
         main :: () { s: S; }",
@@ -408,19 +421,29 @@ fn align_on_a_whole_struct_warns() {
         "{text}"
     );
     assert!(text.contains("member: T #align N;"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "S :: struct { v: s64 #align 64; }
-        main :: () { s: S; }",
+        T :: struct { u: union { a: [8] u8; b: u32; } #align 1; w: u32; }
+        main :: () { s: S; t: T; }",
         &[],
         Code::StructAlign,
     );
 
     assert!(found.is_empty(), "{found:?}");
+    // A constant has no storage to align.
+    let text = the_error(
+        "S :: struct { v: s64; } #align 64;
+        main :: () { s: S; }",
+        &[],
+        Code::StructAlign,
+    );
+
+    assert!(text.contains("`#align` is not a directive"), "{text}");
 }
 
 #[test]
-fn for_over_an_array_literal_without_a_type_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn for_over_an_array_literal_without_a_type_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::ForOverArrayLiteral,
         "main :: () { for x: .[1, 2, 3] {} }",
         "go :: () { for x: .[1, 2, 3] {} }",
@@ -431,7 +454,7 @@ fn for_over_an_array_literal_without_a_type_warns() {
         "{text}"
     );
     assert!(text.contains("for x: T.[..]"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "main :: () { for x: s64.[1, 2, 3] {} }",
         &[],
         Code::ForOverArrayLiteral,
@@ -441,8 +464,8 @@ fn for_over_an_array_literal_without_a_type_warns() {
 }
 
 #[test]
-fn a_struct_literal_for_a_dynamic_array_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn a_struct_literal_for_a_dynamic_array_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::ArrayFromStructLiteral,
         "main :: () { a: [..] s64; a = .{}; }",
         "go :: () { a: [..] s64; a = .{}; }",
@@ -453,7 +476,7 @@ fn a_struct_literal_for_a_dynamic_array_warns() {
         "{text}"
     );
     assert!(text.contains("name the type"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "main :: () { a: [..] s64; a = type_of(a).{}; }",
         &[],
         Code::ArrayFromStructLiteral,
@@ -462,26 +485,47 @@ fn a_struct_literal_for_a_dynamic_array_warns() {
     assert!(found.is_empty(), "{found:?}");
 }
 
+/// `#target_features` is an extension the standard library's own dispatch relies on: a warning in
+/// the program's files, silent in libraries.
 #[test]
-fn target_features_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
-        Code::TargetFeatures,
-        "f :: () -> s64 #target_features \"avx2\" { return 1; }
-        main :: () { f(); }",
-        "f :: () -> s64 #target_features \"avx2\" { return 1; }
-        go :: () { f(); }",
+fn target_features_warns_in_the_program_only() {
+    let source = "f :: () -> s64 #target_features \"avx2\" { return 1; }";
+    let (result, compiler) = compile(&format!("{source}\nmain :: () {{ f(); }}"), &[]);
+
+    result.expect("a warning does not stop the compile");
+
+    let found: Vec<_> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::TargetFeatures)
+        .collect();
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .message
+            .contains("`#target_features` is not a directive of a procedure header")
     );
 
-    assert!(
-        text.contains("`#target_features` is not a directive of a procedure header"),
-        "{text}"
+    let (result, compiler) = compile(
+        "L :: #import \"Lib\";\nmain :: () { L.go(); }",
+        &[("Lib", &format!("{source}\ngo :: () {{ f(); }}"))],
     );
-    assert!(text.contains("there is no portable spelling"), "{text}");
+
+    result.expect("the library compiles");
+    assert!(
+        compiler
+            .diag
+            .warnings
+            .iter()
+            .all(|w| w.code != Code::TargetFeatures)
+    );
 }
 
 #[test]
-fn push_context_without_a_block_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn push_context_without_a_block_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::PushContextStatement,
         "run :: () {}
         main :: () { c := context; push_context c run(); }",
@@ -491,7 +535,7 @@ fn push_context_without_a_block_warns() {
 
     assert!(text.contains("`push_context` takes a block"), "{text}");
     assert!(text.contains("push_context c { statement; }"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "run :: () {}
         main :: () { c := context; push_context c { run(); } }",
         &[],
@@ -502,8 +546,8 @@ fn push_context_without_a_block_warns() {
 }
 
 #[test]
-fn a_main_that_returns_a_value_warns() {
-    let text = the_warning(
+fn a_main_that_returns_a_value_is_rejected() {
+    let text = the_error(
         "main :: () -> s64 { return 0; }",
         &[],
         Code::MainReturnsValue,
@@ -511,14 +555,14 @@ fn a_main_that_returns_a_value_warns() {
 
     assert!(text.contains("`main` returns a value"), "{text}");
     assert!(text.contains("exit(code)"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "#import \"User\"; main :: () { go(); }",
         &[("User", "go :: () -> s64 { return 0; }")],
         Code::MainReturnsValue,
     );
 
     assert!(found.is_empty(), "{found:?}");
-    let found = warnings(
+    let found = rejections(
         "f :: () -> s64 { return 0; } main :: () { f(); }",
         &[],
         Code::MainReturnsValue,
@@ -528,8 +572,8 @@ fn a_main_that_returns_a_value_warns() {
 }
 
 #[test]
-fn caller_location_outside_a_default_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn caller_location_outside_a_default_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::CallerLocationOutsideDefault,
         "main :: () { l := #caller_location; }",
         "go :: () { l := #caller_location; }",
@@ -540,7 +584,7 @@ fn caller_location_outside_a_default_warns() {
         "{text}"
     );
     assert!(text.contains("`#location()`"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "f :: (loc := #caller_location) {}
         main :: () { f(); l := #location(); }",
         &[],
@@ -551,8 +595,8 @@ fn caller_location_outside_a_default_warns() {
 }
 
 #[test]
-fn several_values_in_a_code_argument_warn() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn several_values_in_a_code_argument_are_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::MultiValueInCodeArgument,
         "f :: (c: Code) #expand { #insert c; }
         main :: () { f(#code { a, b := 1, 2; }); }",
@@ -565,7 +609,7 @@ fn several_values_in_a_code_argument_warn() {
         "{text}"
     );
     assert!(text.contains("its own statement"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "f :: (c: Code) #expand { #insert c; }
         main :: () { f(#code { a := 1; b := 2; }); a, b := 1, 2; }",
         &[],
@@ -576,8 +620,8 @@ fn several_values_in_a_code_argument_warn() {
 }
 
 #[test]
-fn a_spread_next_to_other_varargs_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn a_spread_next_to_other_varargs_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::SpreadWithOtherArguments,
         "f :: (xs: ..s64) {}
         main :: () { a := s64.[1, 2]; f(0, ..a); }",
@@ -593,7 +637,7 @@ fn a_spread_next_to_other_varargs_warns() {
         text.contains("collect all the values into one array"),
         "{text}"
     );
-    let found = warnings(
+    let found = rejections(
         "f :: (xs: ..s64) {}
         main :: () { a := s64.[1, 2]; f(..a); f(0, 1); }",
         &[],
@@ -604,8 +648,8 @@ fn a_spread_next_to_other_varargs_warns() {
 }
 
 #[test]
-fn exists_on_an_expression_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn exists_on_an_expression_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::ExistsOnExpression,
         "W :: struct (N: s64) { c :: 1; }
         main :: () { #assert #exists(W(3).c); }",
@@ -617,8 +661,8 @@ fn exists_on_an_expression_warns() {
         text.contains("`#exists` takes a name or names joined by `.`"),
         "{text}"
     );
-    assert!(text.contains("there is no portable spelling"), "{text}");
-    let found = warnings(
+    assert!(text.contains("there is no supported spelling"), "{text}");
+    let found = rejections(
         "W :: struct { c :: 1; }
         main :: () { #assert #exists(W.c); }",
         &[],
@@ -629,8 +673,8 @@ fn exists_on_an_expression_warns() {
 }
 
 #[test]
-fn a_procedure_cast_to_an_integer_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn a_procedure_cast_to_an_integer_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::ProcedureCastToInteger,
         "p :: () {}
         main :: () { n := cast(u64) p; }",
@@ -643,7 +687,7 @@ fn a_procedure_cast_to_an_integer_warns() {
         "{text}"
     );
     assert!(text.contains("cast(u64) cast(*void) procedure"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "p :: () {}
         main :: () { n := cast(u64) cast(*void) p; }",
         &[],
@@ -654,8 +698,8 @@ fn a_procedure_cast_to_an_integer_warns() {
 }
 
 #[test]
-fn the_address_of_a_macro_constant_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn the_address_of_a_macro_constant_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::AddressOfMacroConstant,
         "m :: (x: u32) -> u8 #expand { p := cast(*u8) *x; return p.*; }
         main :: () { m(5); }",
@@ -668,7 +712,7 @@ fn the_address_of_a_macro_constant_warns() {
         "{text}"
     );
     assert!(text.contains("copy := x;"), "{text}");
-    let found = warnings(
+    let found = rejections(
         "m :: (x: u32) -> u8 #expand { p := cast(*u8) *x; return p.*; }
         main :: () { v: u32 = 5; m(v); }",
         &[],
@@ -679,8 +723,8 @@ fn the_address_of_a_macro_constant_warns() {
 }
 
 #[test]
-fn a_positional_literal_that_leaves_defaults_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
+fn a_positional_literal_that_leaves_defaults_is_rejected() {
+    let text = rejected_in_the_program_and_in_a_module(
         Code::PositionalLiteralDefaults,
         "L :: struct { a: s32; b: s32; c: u32 = 7; }
         main :: () { x: L = .{1, 2}; }",
@@ -700,7 +744,7 @@ fn a_positional_literal_that_leaves_defaults_warns() {
         "L :: struct { a: s32 = 1; b: s32 = 2; }
         main :: () { x: L = .{}; }",
     ] {
-        let found = warnings(source, &[], Code::PositionalLiteralDefaults);
+        let found = rejections(source, &[], Code::PositionalLiteralDefaults);
 
         assert!(found.is_empty(), "{found:?}");
     }
@@ -720,24 +764,37 @@ fn a_positional_literal_missing_a_member_without_a_default_is_an_error() {
 
 #[test]
 fn whitespace_inside_a_notes_parentheses_warns() {
-    let text = warns_in_the_program_and_not_in_a_module(
-        Code::NoteWithSpaces,
-        "S :: struct { a: s64; @help(\"two words\") }
-        main :: () { s: S; }",
-        "S :: struct { a: s64; @help(\"two words\") }
-        go :: () { s: S; }",
+    let source = "S :: struct { a: s64; @help(\"two words\") }";
+    let (result, compiler) = compile(&format!("{source}\nmain :: () {{ s: S; }}"), &[]);
+
+    result.expect("a warning does not stop the compile");
+
+    let found: Vec<_> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::NoteWithSpaces)
+        .collect();
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .message
+            .contains("`@help(\"two words\")` has whitespace inside its parentheses")
     );
 
-    assert!(
-        text.contains("`@help(\"two words\")` has whitespace inside its parentheses"),
-        "{text}"
-    );
-    let found = warnings(
+    let (result, compiler) = compile(
         "S :: struct { a: s64; @range(1,64) @help(\")\") }
         main :: () { s: S; }",
         &[],
-        Code::NoteWithSpaces,
     );
 
-    assert!(found.is_empty(), "{found:?}");
+    result.expect("notes without whitespace compile");
+    assert!(
+        compiler
+            .diag
+            .warnings
+            .iter()
+            .all(|w| w.code != Code::NoteWithSpaces)
+    );
 }

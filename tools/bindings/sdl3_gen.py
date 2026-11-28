@@ -69,8 +69,8 @@ BUILTINS = {
 }
 
 
-# C parameter names that are type names in Jai; the official compiler rejects a parameter named
-# `string`, so the binding calls it `text` (the C name is only documentation).
+# C parameter names that are type names in Jai; a parameter named
+# `string` is rejected, so the binding calls it `text` (the C name is only documentation).
 RENAMED_PARAMETERS = {"string": "text"}
 
 

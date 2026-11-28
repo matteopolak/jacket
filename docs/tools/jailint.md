@@ -12,7 +12,7 @@ jacket lint --list                # rules and default levels
 `jacket lint` runs `jailint` with the same arguments ([jacket](jacket.md)). Every flag is in the [command-line reference](../reference/tools.md#linting). Behaviour the table doesn't show:
 
 - `-A` / `-W` / `-D <rule>` take a rule or category (`-D warnings` denies all warnings).
-- The compiler's own warnings in the linted files (`warning[struct-literal-as-dynamic-array]`, as `jacket check` prints them) are reported with the findings. Their codes, `leniencies` and `compiler` (every compiler warning) take levels wherever a rule does (`-A` / `-W` / `-D`, `[lint.rules]`, `[[lint.overrides]]`), and `-D warnings` denies them too. `--fix` applies the suggestions the compiler marks as safe.
+- The compiler's own warnings in the linted files (`warning[cast-shift-precedence]`, as `jacket check` prints them) are reported with the findings. Their codes and `compiler` (every compiler warning) take levels wherever a rule does (`-A` / `-W` / `-D`, `[lint.rules]`, `[[lint.overrides]]`), and `-D warnings` denies them too. `--fix` applies the suggestions the compiler marks as safe.
 - `--compile-time-budget` and `--check-time-limit` cap compile-time code per program. They are command-line only, so a project can't raise them.
 - `-os`, `-cpu` and `-target` select real compiler options; they don't rewrite OS/CPU constants, and linker and SDK availability are not checked.
 

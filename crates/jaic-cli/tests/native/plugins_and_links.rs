@@ -55,17 +55,16 @@ fn plug_builds_the_plugin_workspace() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "42\n");
 }
 
-/// An unnamed `#library,system,link_always "x";` statement (in a static `#if`, as Tracy's
-/// bindings write it) is linked although no foreign procedure names it.
+/// A `#library,system,link_always "x"` declaration inside a static `#if` is linked although no foreign procedure names it.
 #[cfg(target_os = "macos")]
 #[test]
-fn unnamed_link_always_library_is_linked() {
+fn link_always_library_in_a_static_if_is_linked() {
     let dir = TempDir::new("native-link-always");
     let source = dir.join("link_always.jai");
 
     std::fs::write(
         &source,
-        "#import \"Basic\";\n#if true {\n    #library,system,link_always \"libc++\";\n}\nmain :: () { print(\"ok\\n\"); }\n",
+        "#import \"Basic\";\n#if true {\n    link_cxx :: #library,system,link_always \"libc++\";\n}\nmain :: () { print(\"ok\\n\"); }\n",
     )
     .unwrap();
     let output = build_and_run(&source, &dir, "link_always").unwrap();

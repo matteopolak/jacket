@@ -607,7 +607,7 @@ impl Parser<'_> {
     }
 }
 
-/// A name, or names joined by `.`: the only operand the official compiler's `#exists` takes.
+/// A name, or names joined by `.`: the only operand `#exists` takes.
 fn is_name_chain(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Ident(_) => true,

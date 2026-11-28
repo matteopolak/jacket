@@ -3,7 +3,7 @@
 // rules: num.15
 #import "Basic";
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     max_limb: u64 = 0xffff_ffff_ffff_ffff;
 
     if !same(to_s128(0), S128.{}) return 4;
@@ -52,3 +52,9 @@ main :: () -> s64 {
 same :: (a: $T, b: T) -> bool {
     return a.low == b.low && a.high == b.high;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

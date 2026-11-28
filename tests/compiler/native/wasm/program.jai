@@ -6,7 +6,7 @@
 #import "Sort";
 #import "Math";
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     args := get_command_line_arguments();
     for args if it_index > 0 print("arg %: %\n", it_index, it);
 
@@ -42,3 +42,9 @@ main :: () -> s32 {
 
     return cast(s32) args.count - 1;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

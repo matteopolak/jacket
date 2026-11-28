@@ -1,3 +1,5 @@
 triple :: (n: int) -> int { return n*3; }
 answer :: #run triple(7);
-main :: () -> int { return answer; }
+program_result :: () -> int { return answer; }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

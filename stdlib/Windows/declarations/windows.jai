@@ -111,8 +111,8 @@ CONSOLE_SCREEN_BUFFER_INFO :: struct {
 }
 
 #if CPU == .ARM64 {
-    CONTEXT :: struct #type_info_none #align 16 {
-        ContextFlags: u32;
+    CONTEXT :: struct #type_info_none {
+        ContextFlags: u32 #align 16;
         Cpsr: u32;
 
         union {
@@ -167,8 +167,8 @@ CONSOLE_SCREEN_BUFFER_INFO :: struct {
 }
 
 #if CPU == .X64 {
-    CONTEXT :: struct #type_info_none #align 16 {
-        P1Home: u64;
+    CONTEXT :: struct #type_info_none {
+        P1Home: u64 #align 16;
         P2Home: u64;
         P3Home: u64;
         P4Home: u64;
@@ -751,8 +751,8 @@ LUID :: struct {
     HighPart: s32;
 }
 
-M128A :: struct #align 16 {
-    Low: u64;
+M128A :: struct {
+    Low: u64 #align 16;
     High: s64;
 }
 

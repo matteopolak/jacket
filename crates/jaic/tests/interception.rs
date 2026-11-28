@@ -43,9 +43,9 @@ fn retained_member_and_anonymous_bodies_have_canonical_ownership() {
         "/app/main.jai",
         r"
 R :: struct { touch :: (x:int)->int {return x+1;} }
-main :: () -> int {
+main :: () {
     callback := (x:int)->int {return x+3;};
-    return R.touch(callback(4));
+    result := R.touch(callback(4));
 }
 "
         .as_bytes(),
@@ -123,7 +123,7 @@ unused :: () { unavailable_unused_body(); }
 "
         .as_bytes(),
     );
-    fs.insert("/app/main.jai", r#"#import "Probe"; main :: () -> int { return ordinary(1)+alias(2)+generic(3)+generic(4)+baked(2,4)+baked(2,5); }"#.as_bytes());
+    fs.insert("/app/main.jai", r#"#import "Probe"; main :: () { result := ordinary(1)+alias(2)+generic(3)+generic(4)+baked(2,4)+baked(2,5); }"#.as_bytes());
     let mut options = Options::host();
 
     options.runtime_support = false;
@@ -236,7 +236,7 @@ fn typechecked_counts(contents: &[jaic::sema::Contents]) -> Vec<(usize, usize, u
 Pair :: struct { a: int; b: int; }
 twice :: (x: int) -> int { return x * 2; }
 generic :: (x: $T) -> T { return x; }
-main :: () -> int { return twice(1) + generic(2); }
+main :: () { result := twice(1) + generic(2); }
 ";
     let mut fs = VirtualFs::default();
 

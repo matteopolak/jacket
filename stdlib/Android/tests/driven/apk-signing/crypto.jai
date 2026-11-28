@@ -1,6 +1,9 @@
 // Public orchestration checks against independently generated native EC vectors.
 using #import "Basic";
 A :: #import "Android/Toolchain";
+
+using A;
+
 F :: #import "File";
 
 crypto_messages: s64;

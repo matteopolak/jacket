@@ -1,8 +1,8 @@
 #if CPU == .ARM64 {
     // Reuse the SDK-shaped Windows binding so register layouts have one owner.
     // The thread registers saved with an exception, as in the Windows `CONTEXT` record.
-    CONTEXT :: struct #align 16 {
-        using members: Win.CONTEXT;
+    CONTEXT :: struct {
+        using members: Win.CONTEXT #align 16;
     }
 } else {
     // The thread registers saved with an exception, as in the Windows `CONTEXT` record. Only the

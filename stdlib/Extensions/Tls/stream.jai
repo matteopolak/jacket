@@ -1022,7 +1022,7 @@ flush :: (stream: *Tls_Stream, wait: bool) -> Io.Io_Error {
         // so the memory being written never moves.
         chunk := stream.out;
 
-        stream.out = .{};
+        stream.out = type_of(stream.out).{};
         stream.out.allocator = chunk.allocator;
 
         sent := 0;

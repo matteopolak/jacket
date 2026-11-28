@@ -149,7 +149,7 @@ fn a_declaration_that_hides_an_import_points_at_the_import() {
 
     assert!(
         text.contains(
-            "hide.jai:3:1: warning[declaration-hides-import]: `PI` is also exported by `Math`"
+            "hide.jai:3:1: error[declaration-hides-import]: `PI` is also exported by `Math`"
         ),
         "{text}"
     );

@@ -1,6 +1,7 @@
 byte_swap :: (input: $T) -> T #expand {
     result: T;
-    source := cast(*u8) *input;
+    copy := input;
+    source := cast(*u8) *copy;
     dest := cast(*u8) *result;
 
     for i: 0..size_of(T) - 1 dest[i] = source[size_of(T) - 1 - i];
@@ -13,7 +14,9 @@ byte_swap_in_place :: (input: *$T) #expand {
 }
 
 bit_scan_forward :: (input: $T) -> s32 #expand {
-    value := get_u64_from_void_pointer(*input, size_of(T));
+    copy := input;
+    value := get_u64_from_void_pointer(*copy, size_of(T));
+
     if value == 0 return 0;
 
     index: s32 = 1;
@@ -27,7 +30,8 @@ bit_scan_forward :: (input: $T) -> s32 #expand {
 }
 
 bit_scan_reverse :: (input: $T) -> s32 #expand {
-    value := get_u64_from_void_pointer(*input, size_of(T));
+    copy := input;
+    value := get_u64_from_void_pointer(*copy, size_of(T));
     index: s32;
 
     while value != 0 {
@@ -39,7 +43,8 @@ bit_scan_reverse :: (input: $T) -> s32 #expand {
 }
 
 popcount :: (value: $T) -> s32 #expand {
-    bits := get_u64_from_void_pointer(*value, size_of(T));
+    copy := value;
+    bits := get_u64_from_void_pointer(*copy, size_of(T));
     count: s32;
 
     while bits != 0 {

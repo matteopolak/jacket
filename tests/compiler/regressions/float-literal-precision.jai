@@ -45,8 +45,8 @@ main :: () {
     assert(cast(float64) a == 12342345728.0);
     assert(c == 16777216.0);
 
-    big: float64 = 1e20;
-    rounded := 1e20;
+    big: float64 = 1.0e20;
+    rounded := 1.0e20;
 
     assert(cast(float64) rounded > big);
     assert(tprint("%", h) == "3.141593");

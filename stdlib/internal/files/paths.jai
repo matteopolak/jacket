@@ -88,7 +88,7 @@ parse_path :: (_s: string, reduce := true) -> Path {
 // ```
 reduce_path :: (path: Path) -> Path {
     result := path;
-    result.words = .{};
+    result.words = type_of(result.words).{};
 
     for word: path.words {
         if word == "." continue;
@@ -186,7 +186,7 @@ path_to_string :: (path: Path, max_words := -1) -> string {
 copy_to_permanent :: (path: Path) -> Path {
     result := path;
     result.header_string = copy_string(path.header_string);
-    result.words = .{};
+    result.words = type_of(result.words).{};
     for word: path.words array_add(*result.words, copy_string(word));
 
     return result;

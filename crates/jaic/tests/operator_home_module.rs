@@ -1,13 +1,12 @@
-//! An operator overload is also found in the module that declares an operand's struct, so a
-//! namespaced import (`V :: #import "Vec"`) is enough to use `a + b`. Using it that way warns
-//! with the portable spelling (`V.operator +(a, b)`); an operator nothing reaches names the
-//! import or alias that has it.
+//! An operator overload is used only when it is in scope. `a + b` behind a namespaced import
+//! (`V :: #import "Vec"`) is an error that gives the supported spelling (`V.operator +(a, b)`);
+//! an operator nothing reaches names the import or alias that has it.
 use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
 
-use jaic::diagnostics::Diagnostic;
+use jaic::diagnostics::{Code, Diagnostic};
 use jaic::sema::{Compiler, Options, VirtualFs};
 use jaic::source::{Applicability, Edit};
 
@@ -57,17 +56,29 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     (result, warnings, compiler)
 }
 
+/// The `operator-out-of-scope` rejections of `main` in source order (the one that stops the
+/// compile and the others it recorded); it may fail only with that code.
 fn warnings_of(main: &str) -> Vec<Diagnostic> {
     let (result, warnings, compiler) = compile(main);
+    let mut found = Vec::new();
 
     if let Err(error) = result {
-        panic!("{}", error.render(&compiler.src.sources));
+        assert!(
+            !(error.code != Code::OperatorOutOfScope),
+            "{}",
+            error.render(&compiler.src.sources)
+        );
+
+        found.push(*error);
     }
 
-    warnings
-        .into_iter()
-        .filter(|w| w.message.contains("is not in scope"))
-        .collect()
+    found.extend(
+        warnings
+            .into_iter()
+            .filter(|w| w.message.contains("is not in scope")),
+    );
+    found.sort_by_key(|d| d.span.start);
+    found
 }
 
 fn replacement(d: &Diagnostic) -> (&str, Applicability, bool) {
@@ -106,7 +117,7 @@ fn a_namespaced_import_finds_the_operator_of_the_operand_type() {
 }
 
 #[test]
-fn the_warning_suggests_the_portable_spelling() {
+fn the_error_suggests_the_portable_spelling() {
     let warnings = warnings_of(
         "V :: #import \"Vec\";
         main :: () {
@@ -152,7 +163,7 @@ fn the_warning_suggests_the_portable_spelling() {
     assert_eq!(
         warnings[0].code.name(),
         "operator-out-of-scope",
-        "tools can tell it from other warnings"
+        "tools can tell it from other errors"
     );
 }
 
@@ -362,7 +373,7 @@ fn the_pointer_index_operator_is_found_through_the_type_module() {
 }
 
 #[test]
-fn the_pointer_index_operator_in_scope_is_not_a_warning() {
+fn the_pointer_index_operator_in_scope_is_accepted() {
     let warnings = warnings_of(
         "V :: #import \"Vec\"; using V;
         main :: () { g: Grid; g[1] = 5; x := g[1]; }",
@@ -372,35 +383,33 @@ fn the_pointer_index_operator_in_scope_is_not_a_warning() {
 }
 
 #[test]
-fn the_warning_says_the_official_compiler_rejects_it() {
-    let (result, warnings, compiler) = compile(
+fn the_operator_of_the_type_module_is_an_error() {
+    let (result, _, compiler) = compile(
         "V :: #import \"Vec\";
         main :: () { a, b: V.Vec2; c := a + b; }",
     );
+    let error = result.expect_err("the operator is not in scope");
+    let text = compiler.render(&error);
 
-    result.expect("the operator of the type module is accepted");
-    let text = compiler.render(&warnings[0]);
-
+    assert_eq!(error.code, Code::OperatorOutOfScope, "{text}");
     assert!(
-        text.contains(
-            "the official Jai compiler rejects this; Jacket accepts it but may stop in a future release"
-        ),
+        text.contains("`operator +` is not in scope here: using the one declared with `Vec2`"),
         "{text}"
     );
 }
 
 #[test]
-fn the_same_use_inside_an_imported_module_is_silent() {
-    let (result, warnings, _) = compile(
+fn the_same_use_inside_an_imported_module_is_an_error_too() {
+    let (result, _, compiler) = compile(
         "C :: #import \"Calc\"; V :: #import \"Vec\";
         main :: () { a, b: V.Vec2; c := C.add(a, b); }",
     );
+    let error = result.expect_err("the module's use is rejected as well");
 
-    result.expect("the module checks");
-    assert!(
-        warnings
-            .iter()
-            .all(|w| !w.message.contains("is not in scope")),
-        "{warnings:?}"
+    assert_eq!(
+        error.code,
+        Code::OperatorOutOfScope,
+        "{}",
+        compiler.render(&error)
     );
 }

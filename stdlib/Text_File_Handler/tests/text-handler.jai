@@ -3,6 +3,8 @@ H :: #import "Text_File_Handler";
 F :: #import "File";
 T :: #import "Hash_Table";
 
+using T;
+
 reports: s64;
 
 capture :: (message: string, data: *void, info: Log_Info) {

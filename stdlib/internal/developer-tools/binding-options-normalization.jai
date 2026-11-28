@@ -118,25 +118,25 @@ binding_normalize_options :: (state: *Binding_Options_Normalization) -> bool {
     if options.libnames.count {
         log("Bindings_Generator: libnames is deprecated; use libraries\n", flags = .WARNING);
         for name: options.libnames array_add(*options.libraries, Library.{ name, "" });
-        options.libnames = .{};
+        options.libnames = type_of(options.libnames).{};
     }
 
     if options.system_library_names.count {
         log("Bindings_Generator: system_library_names is deprecated; use system_libraries\n", flags = .WARNING);
         for name: options.system_library_names array_add(*options.system_libraries, Library.{ name, "" });
-        options.system_library_names = .{};
+        options.system_library_names = type_of(options.system_library_names).{};
     }
 
     if options.libpaths.count {
         log("Bindings_Generator: libpaths is deprecated; use library_search_paths\n", flags = .WARNING);
         for path: options.libpaths array_add(*options.library_search_paths, path);
-        options.libpaths = .{};
+        options.libpaths = type_of(options.libpaths).{};
     }
 
     if options.system_library_paths.count {
         log("Bindings_Generator: system_library_paths is deprecated; use system_library_search_paths\n", flags = .WARNING);
         for path: options.system_library_paths array_add(*options.system_library_search_paths, path);
-        options.system_library_paths = .{};
+        options.system_library_paths = type_of(options.system_library_paths).{};
     }
 
     if options.library_search_paths.count == 0 array_add(*options.library_search_paths, ".");

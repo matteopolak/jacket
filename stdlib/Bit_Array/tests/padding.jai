@@ -1,5 +1,6 @@
 // Logical indexing and documented padding-bit behavior.
 #import "Basic";
+#import "Bit_Array";
 #import "Extensions/Testing";
 
 set_all_bits_fills_every_slot :: () {

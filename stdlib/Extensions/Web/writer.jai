@@ -115,6 +115,8 @@ check_links :: (w: *Writer, resolve := true) -> [..] string {
 
     defer Maps.deinit(*unique);
 
+    using Maps;
+
     for links, path: w.files {
         if !ends_with(path, ".html") continue;
 

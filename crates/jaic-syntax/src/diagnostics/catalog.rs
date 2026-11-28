@@ -162,58 +162,58 @@ catalog! {
     }
 
     "leniencies" => {
-        OperatorOutOfScope = "operator-out-of-scope", Warning,
+        OperatorOutOfScope = "operator-out-of-scope", Error,
             "an operator overload found through the module of an operand's type";
-        HidesImport = "declaration-hides-import", Warning,
+        HidesImport = "declaration-hides-import", Error,
             "a declaration of the program that an import of the program also provides",
-            explain = "The program declares a name that a module it imports also exports. Jacket lets the program's own declaration win, which is what library code relies on, but the official compiler rejects it. The note points at the declaration that is hidden. Rename yours, or import the module under a name and write `M.name` for the imported one.",
+            explain = "The program declares a name that a module it imports also exports. The note points at the declaration that is hidden. Rename yours, or import the module under a name and write `M.name` for the imported one.",
             example = "#import \"Math\";\nPI :: 3;   // Math exports PI too";
-        NamespacedForExpansion = "namespaced-for-expansion", Warning,
+        NamespacedForExpansion = "namespaced-for-expansion", Error,
             "`for x` over a type whose `for_expansion` only its module's namespace holds";
-        PlaceDirective = "place-directive", Warning,
+        PlaceDirective = "place-directive", Error,
             "`#place a;` in a struct body",
-            explain = "`#place` in a struct body is a deprecated directive: the official compiler rejects it, Jacket still understands it and warns. Replace it with a plain field layout.",
+            explain = "`#place` in a struct body is not supported. Replace it with `#overlay(member)` before the member that shares the space.",
             example = "S :: struct { a: u16; #place a; b: float64; }";
-        LooseEnum = "loose-enum", Warning,
+        LooseEnum = "loose-enum", Error,
             "`Enum.loose` as a type",
-            explain = "`Enum.loose` as a type is accepted by Jacket and rejected by the official compiler. The type stands for the enum's integer type, so a plain integer type in its place says the same thing and builds everywhere.";
-        ForeignLibrary = "foreign-library-directive", Warning,
+            explain = "`Enum.loose` as a type is not supported. Write the enum's integer type and `cast(Enum)` instead.";
+        ForeignLibrary = "foreign-library-directive", Error,
             "`#foreign_library` and `#foreign_system_library`";
-        UnnamedLibrary = "unnamed-library-directive", Warning,
+        UnnamedLibrary = "unnamed-library-directive", Error,
             "`#library,link_always \"x\";` written without a name";
-        MustAfterReturnType = "must-after-return-type", Warning,
+        MustAfterReturnType = "must-after-return-type", Error,
             "`#must` after a return type";
-        IfxThenSemicolon = "ifx-then-semicolon", Warning,
+        IfxThenSemicolon = "ifx-then-semicolon", Error,
             "`#ifx c then a; else b;`";
-        AddressOfLiteral = "address-of-struct-literal", Warning,
+        AddressOfLiteral = "address-of-struct-literal", Error,
             "`*T.{...}`, the address of a struct literal";
-        FloatExponent = "float-exponent-without-fraction", Warning,
+        FloatExponent = "float-exponent-without-fraction", Error,
             "a decimal float literal with an exponent and no fraction: `1e20`";
-        StructAlign = "struct-align-directive", Warning,
+        StructAlign = "struct-align-directive", Error,
             "`#align N` on a struct as a whole";
-        ForOverArrayLiteral = "for-over-array-literal", Warning,
+        ForOverArrayLiteral = "for-over-array-literal", Error,
             "`for` over an array literal that names no element type";
-        ArrayFromStructLiteral = "struct-literal-as-dynamic-array", Warning,
+        ArrayFromStructLiteral = "struct-literal-as-dynamic-array", Error,
             "an untyped `.{..}` struct literal used as a dynamic array";
         TargetFeatures = "target-features-directive", Warning,
             "`#target_features \"...\"` in a procedure header";
-        PushContextStatement = "push-context-without-block", Warning,
+        PushContextStatement = "push-context-without-block", Error,
             "`push_context ctx statement;` with a statement that is not a block";
-        MainReturnsValue = "main-returns-value", Warning,
+        MainReturnsValue = "main-returns-value", Error,
             "`main :: () -> T`, an entry point that returns a value";
-        CallerLocationOutsideDefault = "caller-location-outside-default", Warning,
+        CallerLocationOutsideDefault = "caller-location-outside-default", Error,
             "`#caller_location` anywhere but the default value of a parameter";
-        MultiValueInCodeArgument = "multi-value-in-code-argument", Warning,
+        MultiValueInCodeArgument = "multi-value-in-code-argument", Error,
             "`a, b := x, y;` inside a `#code` block passed as a call argument";
-        SpreadWithOtherArguments = "spread-with-other-varargs", Warning,
+        SpreadWithOtherArguments = "spread-with-other-varargs", Error,
             "a `..xs` spread next to other arguments that fill the same variadic parameter";
-        ExistsOnExpression = "exists-on-expression", Warning,
+        ExistsOnExpression = "exists-on-expression", Error,
             "`#exists(e)` on an expression that is not a name or a dotted chain of names";
-        ProcedureCastToInteger = "procedure-cast-to-integer", Warning,
+        ProcedureCastToInteger = "procedure-cast-to-integer", Error,
             "a procedure cast straight to an integer type";
-        AddressOfMacroConstant = "address-of-macro-constant", Warning,
+        AddressOfMacroConstant = "address-of-macro-constant", Error,
             "`*x` of a macro parameter that the call binds to a number or bool constant";
-        PositionalLiteralDefaults = "positional-literal-defaults", Warning,
+        PositionalLiteralDefaults = "positional-literal-defaults", Error,
             "`.{1, 2}` that leaves trailing members with defaults to those defaults";
         NoteWithSpaces = "note-with-spaces", Warning,
             "a note with whitespace inside its parentheses: `@skip_on(.MACOS, reason = \"x y\")`";
@@ -1031,43 +1031,9 @@ catalog! {
 }
 
 impl Code {
-    /// The leniency codes, in the order `docs/language/leniencies.md` lists them.
-    pub const LENIENCIES: [Code; 25] = [
-        Code::OperatorOutOfScope,
-        Code::HidesImport,
-        Code::NamespacedForExpansion,
-        Code::PlaceDirective,
-        Code::LooseEnum,
-        Code::ForeignLibrary,
-        Code::UnnamedLibrary,
-        Code::MustAfterReturnType,
-        Code::IfxThenSemicolon,
-        Code::AddressOfLiteral,
-        Code::FloatExponent,
-        Code::StructAlign,
-        Code::ForOverArrayLiteral,
-        Code::ArrayFromStructLiteral,
-        Code::TargetFeatures,
-        Code::PushContextStatement,
-        Code::MainReturnsValue,
-        Code::CallerLocationOutsideDefault,
-        Code::MultiValueInCodeArgument,
-        Code::SpreadWithOtherArguments,
-        Code::ExistsOnExpression,
-        Code::ProcedureCastToInteger,
-        Code::AddressOfMacroConstant,
-        Code::PositionalLiteralDefaults,
-        Code::NoteWithSpaces,
-    ];
-
     /// The code called `name`.
     pub fn parse(name: &str) -> Option<Code> {
         Code::ALL.iter().copied().find(|code| code.name() == name)
-    }
-
-    /// Whether this is one of the [`Code::LENIENCIES`].
-    pub fn is_leniency(self) -> bool {
-        Code::LENIENCIES.contains(&self)
     }
 
     /// Compile-time code's result is unknown, not wrong: editors salvage and hide it.

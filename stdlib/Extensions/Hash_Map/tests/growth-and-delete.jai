@@ -3,6 +3,8 @@
 #import "Basic";
 Map :: #import "Extensions/Hash_Map";
 
+using Map;
+
 failures := 0;
 
 expect :: (condition: bool, what: string, loc := #caller_location) {

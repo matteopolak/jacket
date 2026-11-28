@@ -338,8 +338,8 @@ itimerval :: struct {
 }
 
 mcontext_t :: struct {
-    psw: struct #align 8 {
-        mask: u64;
+    psw: struct {
+        mask: u64 #align 8;
         addr: u64;
     };
     gregs: [16] u64;
@@ -540,8 +540,8 @@ sigcontext :: struct {
     oldmask: [1] u64;
     sregs: *struct {
         regs: struct {
-            psw: struct #align 8 {
-                mask: u64;
+            psw: struct {
+                mask: u64 #align 8;
                 addr: u64;
             };
             gprs: [16] u64;

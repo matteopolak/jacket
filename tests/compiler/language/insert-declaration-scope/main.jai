@@ -59,8 +59,14 @@ verify :: () -> bool {
     return sum == 4;
 }
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     if !verify() return 1;
     print("ok\n");
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

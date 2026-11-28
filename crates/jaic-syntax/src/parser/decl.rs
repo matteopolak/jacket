@@ -499,8 +499,17 @@ impl Parser<'_> {
                 // A directive on the next line starts the next statement.
                 Tok::Directive(_) if self.newline_before() => return Ok(()),
                 Tok::Directive(name) if name.as_str() == "align" => {
-                    self.bump();
+                    let start = self.bump();
+
                     decl.rare_mut().align = Some(self.parse_unary()?);
+
+                    // A constant has no storage to align: `S :: struct { .. } #align 64;`.
+                    if decl.kind == DeclKind::Const {
+                        self.note_lenient(
+                            crate::diagnostics::Code::StructAlign,
+                            start.to(self.prev_span()),
+                        );
+                    }
                 }
                 Tok::Directive(name) if name.as_str() == "elsewhere" => {
                     decl.rare_mut().flags.push(Ident {

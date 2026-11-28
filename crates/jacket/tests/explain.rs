@@ -62,11 +62,15 @@ fn a_code_without_an_explanation_still_has_its_summary() {
 }
 
 #[test]
-fn a_leniency_says_the_official_compiler_rejects_it() {
+fn a_rejected_construct_explains_what_to_write_instead() {
     let output = explain(&["declaration-hides-import"]);
 
     assert!(output.status.success(), "{}", stderr(&output));
-    assert!(stdout(&output).contains("the official Jai compiler rejects this"));
+    assert!(
+        stdout(&output).contains("Rename yours"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 #[test]

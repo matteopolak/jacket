@@ -138,8 +138,8 @@ fn an_operator_found_through_its_type_module_offers_the_explicit_call() {
         .diagnostics(&uri())
         .unwrap()
         .into_iter()
-        .find(|d| d.severity == DiagnosticSeverity::Warning && d.message.contains("`operator +`"))
-        .expect("a warning for the namespaced operator");
+        .find(|d| d.severity == DiagnosticSeverity::Error && d.message.contains("`operator +`"))
+        .expect("an error for the namespaced operator");
 
     assert!(
         warning.message.contains("help: or add `using Math;`"),

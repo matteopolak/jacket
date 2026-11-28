@@ -21,7 +21,7 @@ add :: (a: s64, b: s64) -> s64 {
 
 nothing :: () {}
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     // Procedure types carry a `procedure` prefix; values add a hex address.
     if tprint("%", type_of(add)) != "procedure (s64, s64) -> s64" return 1;
     if tprint("%", type_of(nothing)) != "procedure ()" return 2;
@@ -71,3 +71,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

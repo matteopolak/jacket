@@ -1,4 +1,4 @@
-//! Three forms the official compiler rejects and Jacket rejects too, each with a code of its own:
+//! Three rejected forms, each with a code of its own:
 //! an `ifx` of integer constants narrowed without a cast, an overloaded procedure used as a value
 //! that two overloads fit, and a declaration named like a builtin type. They are errors in
 //! imported modules as well (`docs/language/casts-and-conversions.md`, `procedures.md` and

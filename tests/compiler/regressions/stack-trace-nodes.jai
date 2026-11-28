@@ -28,7 +28,7 @@ inner :: (x: int) {
     }
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     inner(1);
     // record's own node comes first, then inner (x == 0), inner (x == 1), main.
     if count != 4 return 1;
@@ -40,3 +40,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

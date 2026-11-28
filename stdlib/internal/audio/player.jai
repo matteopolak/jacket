@@ -110,13 +110,13 @@ sound_player_shutdown :: () {
         unlock_producer();
         release_retired_streams();
         array_free(active_streams);
-        active_streams = .{};
+        active_streams = type_of(active_streams).{};
         array_free(retired_streams);
-        retired_streams = .{};
+        retired_streams = type_of(retired_streams).{};
         array_free(retired_decoders);
-        retired_decoders = .{};
+        retired_decoders = type_of(retired_decoders).{};
         array_free(decoder_windows);
-        decoder_windows = .{};
+        decoder_windows = type_of(decoder_windows).{};
         destroy(*producer_mutex);
         producer_mutex_ready = false;
         destroy(*sound_mutex);
@@ -130,7 +130,7 @@ sound_player_shutdown :: () {
 audio_fatal :: (message: string) {
     // A caller's assertion callback may return. Never continue unsafe teardown
     // or a failed decode loop, even with optional assertions disabled.
-    context.assertion_failed(#caller_location, message);
+    context.assertion_failed(#location(), message);
     exit(1);
 }
 

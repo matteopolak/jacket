@@ -1,5 +1,6 @@
 // Lines read from in-memory text: version header, full-line and trailing comments, blank lines, and no final newline.
 #import "Basic";
+#import "Hash_Table";
 H :: #import "Text_File_Handler";
 
 main :: () {

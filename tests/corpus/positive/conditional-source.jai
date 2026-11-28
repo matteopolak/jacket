@@ -1,3 +1,5 @@
 SELECTED :: true;
 #if SELECTED { chosen :: 13; } else { broken :: absent; }
-main :: () -> int { return chosen; }
+program_result :: () -> int { return chosen; }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

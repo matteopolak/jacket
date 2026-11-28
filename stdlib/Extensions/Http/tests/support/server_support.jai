@@ -2,7 +2,7 @@
 // drive it, raw TCP for the things the client will not do (pipelining, half requests), and
 // checks that count failures instead of stopping at the first.
 #import "Basic";
-#import "String";
+#import "String"; // jailint: allow(unused_import) the tests that load this file call `contains`
 #import "Extensions/Http";
 Io :: #import "Extensions/Io";
 
@@ -158,10 +158,6 @@ post_body :: (api: *Client, path: string, body: string, content_type := "applica
 // The reply body as text.
 body_of :: (reply: Reply) -> string {
     return reply.body;
-}
-
-contains :: (text: string, needle: string) -> bool {
-    return find_index_from_left(text, needle) >= 0;
 }
 
 header_of :: (reply: Reply, name: string) -> string {

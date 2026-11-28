@@ -31,13 +31,12 @@ CHILD_NAME :: #run -> string {
 CHILD :: #string JAI
 #import "Basic";
 F :: #import "File";
-main :: () -> s32 {
+main :: () {
     args := get_command_line_arguments();
     defer array_free(args);
-    if args.count == 2 && args[1] == "--fail" return 7;
+    if args.count == 2 && args[1] == "--fail" exit(7);
     assert(args.count == 3);
     assert(F.write_entire_file(args[1],args[2]));
-    return 0;
 }
 JAI
 

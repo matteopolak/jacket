@@ -1,6 +1,9 @@
 // Random set, clear, toggle and assign operations on a 197-bit array agree with a plain bool array.
 #import "Basic";
 Bits :: #import "Bit_Array";
+
+using Bits;
+
 R :: #import "Random";
 
 COUNT :: 197;

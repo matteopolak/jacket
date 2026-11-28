@@ -8,9 +8,15 @@ current :: #run get_current_workspace();
 first :: #run compiler_create_workspace("child");
 second :: #run compiler_create_workspace();
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     if current != 2 return 1;
     if first != 3 return 2;
     if second != 4 return 3;
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

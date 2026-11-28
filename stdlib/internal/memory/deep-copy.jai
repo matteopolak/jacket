@@ -202,7 +202,7 @@ record_elapsed :: (seconds: float64) {
 timer_failure :: () {
     // A failed clock cannot yield a valid duration, including with optional
     // assertions disabled or a returning user assertion handler.
-    context.assertion_failed(#caller_location, "Deep_Copy monotonic timer failed");
+    context.assertion_failed(#location(), "Deep_Copy monotonic timer failed");
     abort_timer_failure();
 }
 

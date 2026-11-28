@@ -267,7 +267,7 @@ debug_record :: (owner: Allocator, memory: *void, size: s64, heap: bool, trace: 
 
     if record {
         debug_unlock();
-        context.assertion_failed(#caller_location,"memory debugger: duplicate live allocation");
+        context.assertion_failed(#location(), "memory debugger: duplicate live allocation");
         return;
     }
 
@@ -277,7 +277,7 @@ debug_record :: (owner: Allocator, memory: *void, size: s64, heap: bool, trace: 
         record = cast(*Allocation) metadata.proc(.ALLOCATE, size_of(Allocation), 0, null, metadata.data);
         if !record {
             debug_unlock();
-            context.assertion_failed(#caller_location,"memory debugger: metadata allocation failed");
+            context.assertion_failed(#location(), "memory debugger: metadata allocation failed");
             return;
         }
 
@@ -341,7 +341,7 @@ debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false) {
 
     if record.owner.proc != owner.proc || record.owner.data != owner.data {
         debug_unlock();
-        context.assertion_failed(#caller_location,"memory debugger: invalid free or allocator ownership mismatch");
+        context.assertion_failed(#location(), "memory debugger: invalid free or allocator ownership mismatch");
         return;
     }
 
@@ -394,7 +394,7 @@ debug_release_owned :: (owner: Allocator) {
     context.logger = runtime_support_default_logger;
 
     if owner.data == null {
-        context.assertion_failed(#caller_location,"memory debugger: releasing every range needs an allocator with instance data");
+        context.assertion_failed(#location(), "memory debugger: releasing every range needs an allocator with instance data");
         return;
     }
 

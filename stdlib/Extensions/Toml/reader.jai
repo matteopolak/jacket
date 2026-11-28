@@ -208,7 +208,7 @@ toml_acquire_keys :: (r: *Toml_Reader, keys: *[..] string) -> int {
     }
 
     keys.* = r.key_buffers[slot].values;
-    r.key_buffers[slot].values = .{};
+    r.key_buffers[slot].values = type_of(r.key_buffers[slot].values).{};
     r.key_scope += 1;
 
     return slot;
@@ -225,7 +225,7 @@ toml_release_keys :: (r: *Toml_Reader, keys: *[..] string, slot: int) {
     keys.count = 0;
     assert(slot == r.key_scope - 1);
     r.key_buffers[slot].values = keys.*;
-    keys.* = .{};
+    keys.* = type_of(keys.*).{};
     r.key_scope -= 1;
 }
 

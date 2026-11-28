@@ -140,7 +140,7 @@ get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
 free :: (values: *[..] $T) {
     #if type_info(T).type == .STRUCT for *values.* T.proto_free(it);
     array_free(values.*);
-    values.* = .{};
+    values.* = type_of(values.*).{};
 }
 
 // Tests whether a singular extension is present.

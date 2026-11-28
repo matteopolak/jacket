@@ -399,7 +399,7 @@ fn count(n: usize, word: &str) -> String {
 }
 
 /// Apply the `-A`, `-W` and `-D` flags to `config`: each names a rule, a category, a compiler
-/// warning, `leniencies` or `compiler` (every compiler warning), and a later flag wins.
+/// warning or `compiler` (every compiler warning), and a later flag wins.
 fn set_levels(config: &mut Config, levels: &[(String, Level)]) -> Result<(), String> {
     for (rule, level) in levels {
         if rule == "warnings" && *level == Level::Deny {
@@ -415,10 +415,6 @@ fn set_levels(config: &mut Config, levels: &[(String, Level)]) -> Result<(), Str
             }
         } else if RULES.iter().any(|r| r.name == rule) {
             config.flags.insert(rule.clone(), *level);
-        } else if rule == "leniencies" {
-            for code in Code::LENIENCIES {
-                config.flags.insert(code.name().to_string(), *level);
-            }
         } else if rule == jailint::config::COMPILER {
             for code in jailint::config::compiler_warnings() {
                 config.flags.insert(code.name().to_string(), *level);

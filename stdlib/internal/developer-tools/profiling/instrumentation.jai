@@ -72,7 +72,7 @@ init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
         array_free(zone_infos);
     }
 
-    zone_infos = .{};
+    zone_infos = type_of(zone_infos).{};
     profile_zone_infos_owner = state.owner;
     profile_zone_infos_owned = true;
 

@@ -1,5 +1,6 @@
 // Stable addresses, physical locators, removals, and live-value iteration.
 #import "Basic";
+#import "Bucket_Array";
 Bucket_Array :: #import "Bucket_Array";
 
 main :: () {

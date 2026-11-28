@@ -2,6 +2,7 @@
 L :: #import "internal/bindings/inotify";
 P :: #import "internal/bindings/posix-api";
 HT :: #import "Hash_Table";
+#import "Hash_Table";
 U :: #import "File_Utilities";
 R :: #import "internal/watching/event-records";
 Strings :: #import "String";

@@ -224,7 +224,7 @@ gm_polymorphic_field_layout :: (record: *Struct, info: *Struct_Extra_Info) -> bo
 
     array_free(info.modified_declarations);
     info.modified_declarations = output;
-    output = .{};
+    output = type_of(output).{};
 
     return true;
 }

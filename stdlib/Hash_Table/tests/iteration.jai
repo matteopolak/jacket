@@ -47,6 +47,8 @@ for_expansion_visits_values_keys_pointers_and_reverse :: () {
 
 H :: #import "Hash_Table";
 
+using H;
+
 hash_key :: (key: s64) -> u32 {
     return 2;
 }

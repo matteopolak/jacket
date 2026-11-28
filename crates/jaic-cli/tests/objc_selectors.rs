@@ -626,7 +626,7 @@ class_getClassMethod :: (cls: *void, sel: *void) -> *void #foreign libobjc;
 Method_Description :: struct {{ name: *void; types: *u8; }}
 protocol_getMethodDescription :: (p: *void, sel: *void, required: bool, instance: bool) -> Method_Description #foreign libobjc;
 protocol_copyProtocolList :: (p: *void, count: *u32) -> **void #foreign libobjc;
-free :: (p: *void) #foreign libc;
+c_free :: (p: *void) #foreign libc "free";
 class_getSuperclass :: (cls: *void) -> *void #foreign libobjc;
 class_copyPropertyList :: (cls: *void, count: *u32) -> **void #foreign libobjc;
 property_getName :: (property: *void) -> *u8 #foreign libobjc;
@@ -646,7 +646,7 @@ protocol_has :: (p: *void, sel: *void, instance: bool) -> bool {{
     }}
     count: u32;
     inherited := protocol_copyProtocolList(p, *count);
-    defer free(inherited);
+    defer c_free(inherited);
     for 0..cast(s64) count - 1 if protocol_has(inherited[it], sel, instance) return true;
     return false;
 }}
@@ -659,7 +659,7 @@ property_declares :: (cls: *void, selector: string) -> bool {{
     while c {{
         count: u32;
         properties := class_copyPropertyList(c, *count);
-        defer free(properties);
+        defer c_free(properties);
         for 0..cast(s64) count - 1 {{
             name := to_string(property_getName(properties[it]));
             getter := name;

@@ -619,6 +619,8 @@ dwarf_project_lines :: (table: Line_Wire_Table, output: *Line_Info) -> bool {
 }
 
 dwarf_release_unit :: (unit: *Compilation_Unit) {
+    using BA;
+
     for *sub: unit.subprograms {
         for *block: sub.all_blocks {
             array_free(block.declarations);

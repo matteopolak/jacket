@@ -30,7 +30,7 @@ GROW :: #run,host -> [..] int {
 #assert FIXED[2] == 13 && VIEW[0] == 2 && VIEW[2] == 7;
 #assert GROW.count == 2 && GROW[0] == 11 && GROW[1] == 19;
 
-main :: () -> int {
+program_result :: () -> int {
     if !HOST_OK return 1;
     if TEXT != "isolated host" return 2;
     if FIXED[2] != 13 return 3;
@@ -39,3 +39,9 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

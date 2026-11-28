@@ -1,3 +1,4 @@
+// test: compile_fail("`operator ==` is not in scope here")
 B :: #import "Basic";
 
 Parcel :: struct {

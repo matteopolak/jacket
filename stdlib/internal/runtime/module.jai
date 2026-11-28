@@ -58,7 +58,10 @@ __jai_runtime_fini :: (_context: *void) #c_call {
     storage := header.storage;
 
     if storage {
-        push_context ctx.* B.reset_temporary_storage(*storage.base);
+        push_context ctx.* {
+            B.reset_temporary_storage(*storage.base);
+        }
+
         c_free(storage.original_data);
         c_free(storage);
     }

@@ -237,7 +237,7 @@ pool_memory :: (pool: *RP.Pool, size: s64) -> *void {
 
     memory := RP.get(pool, size);
     if !memory {
-        context.assertion_failed(#caller_location, "memory debugger: report allocation failed");
+        context.assertion_failed(#location(), "memory debugger: report allocation failed");
         debug_break();
     }
 

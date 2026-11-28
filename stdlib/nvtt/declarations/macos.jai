@@ -9,7 +9,7 @@
 }
 
 #if OS == .MACOS {
-    #library,system,link_always "c++"; @native(external)
+    link_cpp :: #library,system,link_always "c++"; @native(external)
 } else #if OS == .LINUX {
     #library,system,link_always "stdc++"; @native(external)
 }

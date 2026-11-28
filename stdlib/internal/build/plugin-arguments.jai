@@ -1,15 +1,15 @@
 parse_plugin_arguments :: (args: [] string, starting_index := 0) -> (success: bool, plugins: [..] Plugin_To_Create, remaining_args: [] string) {
-    if starting_index < 0 || starting_index > args.count return false, .{}, args;
+    if starting_index < 0 || starting_index > args.count return false, ([..] Plugin_To_Create).{}, args;
 
     first := starting_index;
     while first < args.count {
         word := args[first];
-        if word == "-" return true, .{}, args;
+        if word == "-" return true, ([..] Plugin_To_Create).{}, args;
         if word.count > 0 && word[0] == #char "+" break;
         first += 1;
     }
 
-    if first == args.count return true, .{}, args;
+    if first == args.count return true, ([..] Plugin_To_Create).{}, args;
 
     ordinary: [..] string;
     created: [..] Plugin_To_Create;

@@ -34,14 +34,14 @@ Config :: struct {
     title: string;
     enabled: bool; @toml(default)
     retries: s8 = 3; @toml(default)
-    mode: Mode; @toml(default, rename=run_mode)
+    mode: Mode; @toml(default,rename=run_mode)
     nickname: *string; @toml(default)
     ratios: [] float64; @toml(default)
     when: Toml_Datetime; @toml(default)
     server: Server; @toml(default)
     items: [..] Item; @toml(default)
     secret: string; @toml(skip)
-    renamed_field: string; @toml(default, rename="fancy key")
+    renamed_field: string; @toml(default,rename="fancy~key")
     extra: [..] Toml_Unknown; @toml(unknown)
 }
 
@@ -56,7 +56,7 @@ Kebab :: struct @toml(rename_all=kebab-case) {
 }
 
 Ranged :: struct {
-    width: int; @toml(range=1..16, message="width must be an integer from 1 to 16")
+    width: int; @toml(range=1..16,message="width~must~be~an~integer~from~1~to~16")
 }
 
 Wrapper :: struct {

@@ -116,6 +116,6 @@ dispose_decoder_resources :: (using decoder: *Cached_Decoder) {
 
     array_free(pages);
     array_free(issued_start_addresses);
-    pages = .{};
-    issued_start_addresses = .{};
+    pages = type_of(pages).{};
+    issued_start_addresses = type_of(issued_start_addresses).{};
 }

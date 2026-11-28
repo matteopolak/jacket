@@ -11,7 +11,7 @@ tally_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void
     return context.default_allocator.proc(mode, size, old_size, old_memory, context.default_allocator.data);
 }
 
-main :: () -> int {
+program_result :: () -> int {
     tally: Tally;
     before := context.allocator;
 
@@ -29,3 +29,9 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

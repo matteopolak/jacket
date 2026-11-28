@@ -56,8 +56,8 @@ Holder :: struct {
 
 // Notes may put spaces after commas and around `=`.
 Spaced :: struct {
-    secret := 7; @json(skip_serializing, default)
-    name: string; @json(rename = "n", alias = full_name)
+    secret := 7; @json(skip_serializing,default)
+    name: string; @json(rename="n",alias=full_name)
 }
 
 within :: (inner: string, text: string) -> bool {

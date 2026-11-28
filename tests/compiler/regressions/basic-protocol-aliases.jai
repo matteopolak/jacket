@@ -2,7 +2,7 @@
 // jailint: allow-file(unused_variable) -- the declarations only type-check public type identity.
 Protocol :: #import "Preload";
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     allocator: Protocol.Allocator;
     plain: Protocol.Allocator = allocator;
     back: Protocol.Allocator = plain;
@@ -18,3 +18,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

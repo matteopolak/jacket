@@ -18,7 +18,7 @@ rebuild :: (code: Code) -> Code {
     return compiler_get_code(node, code);
 }
 
-main :: () -> int {
+program_result :: () -> int {
     #insert #run rebuild(#code {
         sum := 0;
 
@@ -54,11 +54,15 @@ main :: () -> int {
         if untouched != 17 return 12;
 
         first, second: int;
-        first, second = 19, 23;
-        first =, third: int = 29, 31;
+        first = 19;
+        second = 23;
+        first = 29;
+        third: int = 31;
         if first != 29 || second != 23 || third != 31 return 13;
 
-        fourth:, first = 37, 41;
+        fourth: int = 37;
+
+        first = 41;
         if fourth != 37 || first != 41 return 14;
 
         scratch: [..] int;
@@ -89,3 +93,9 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

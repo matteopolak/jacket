@@ -5,7 +5,13 @@
 //     jaic stdlib/Extensions/Hash_Map/tests/agreement.jai -interp
 #import "Basic";
 Vector :: #import "Extensions/Hash_Map";
+
+using Vector;
+
 Scalar :: #import "Extensions/Hash_Map"(SCALAR_GROUPS = true);
+
+using Scalar;
+
 Reference :: #import "Hash_Table";
 
 failures := 0;

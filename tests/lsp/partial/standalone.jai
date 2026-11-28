@@ -7,7 +7,7 @@ square :: (number: int) -> int {
     return number * number;
 }
 
-main :: () -> int {
+program_result :: () -> int {
     before := 11;
     text := "😀 café";
     record: Record;
@@ -33,3 +33,9 @@ last :: () -> bool {
     result := !local;
     return result || local;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

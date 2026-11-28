@@ -32,7 +32,7 @@ period_ends :: () {
     assert(T.last_of_month(T.Date.{ 2024, 4, 1 }).day == 30);
 
     // Year ends keep the year and land on 31 December, leap or not.
-    for year: .[2023, 2024, 1900, 2000, -9999, 9999] {
+    for year: s64.[2023, 2024, 1900, 2000, -9999, 9999] {
         d := T.Date.{ cast(s16) year, 6, 15 };
         last := T.last_of_year(d);
         first := T.first_of_year(d);
