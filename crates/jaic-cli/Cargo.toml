@@ -70,6 +70,11 @@ name = "debug_info"
 path = "tests/debug_info.rs"
 
 [[test]]
+name = "visualizers"
+path = "tests/visualizers.rs"
+required-features = ["llvm"]
+
+[[test]]
 name = "embedded_data"
 path = "tests/embedded_data.rs"
 

@@ -129,6 +129,12 @@ pub enum Need {
     Python,
     /// `dsymutil`, which collects debug information on macOS.
     Dsymutil,
+    /// The LLDB debugger, which the debugger visualizer tests drive.
+    Lldb,
+    /// The GDB debugger, which the debugger visualizer tests drive.
+    Gdb,
+    /// `cdb`, the console debugger of the Debugging Tools for Windows.
+    Cdb,
     /// A runner jacket has no package for.
     Other {
         program: String,
@@ -140,6 +146,9 @@ impl Need {
     pub fn for_program(program: &str) -> Need {
         match program {
             "node" => Need::Node,
+            "lldb" => Need::Lldb,
+            "gdb" => Need::Gdb,
+            "cdb" => Need::Cdb,
             "wasmtime" => Need::Wasmtime,
             "avrdude" | "avr-gcc" => Need::Avr,
             "arm-none-eabi-gcc" => Need::ArmEmbedded,
@@ -336,6 +345,29 @@ impl Need {
                 winget: Some("LLVM.LLVM"),
                 elsewhere: "download LLVM from https://github.com/llvm/llvm-project/releases",
             },
+            Need::Lldb => Row {
+                label: "LLDB",
+                brew: Some("llvm"),
+                apt: Some("lldb"),
+                dnf: Some("lldb"),
+                pacman: Some("lldb"),
+                winget: Some("LLVM.LLVM"),
+                elsewhere: "download LLVM from https://github.com/llvm/llvm-project/releases",
+            },
+            Need::Gdb => Row {
+                label: "GDB",
+                apt: Some("gdb"),
+                dnf: Some("gdb"),
+                pacman: Some("gdb"),
+                elsewhere: "install GDB from https://www.sourceware.org/gdb/",
+                ..NONE
+            },
+            Need::Cdb => Row {
+                label: "cdb",
+                elsewhere: "install the Debugging Tools for Windows (a Windows SDK feature) and put \
+                            the folder with `cdb.exe` on PATH",
+                ..NONE
+            },
             Need::Other {
                 ..
             } => NONE,
@@ -357,6 +389,9 @@ impl Need {
             // Homebrew's `llvm` is keg-only, so installing it would not put `dsymutil` on PATH;
             // the Xcode tools do.
             Need::Dsymutil if os == Os::MacOs => {
+                return "install the Xcode command line tools with `xcode-select --install`".into();
+            }
+            Need::Lldb if os == Os::MacOs => {
                 return "install the Xcode command line tools with `xcode-select --install`".into();
             }
             Need::Git if os == Os::MacOs && manager.is_none() => {
@@ -587,6 +622,9 @@ mod tests {
             Need::Tar,
             Need::Python,
             Need::Dsymutil,
+            Need::Lldb,
+            Need::Gdb,
+            Need::Cdb,
             Need::Other {
                 program: "x".into(),
             },
@@ -621,6 +659,9 @@ mod tests {
                 | Need::Tar
                 | Need::Python
                 | Need::Dsymutil
+                | Need::Lldb
+                | Need::Gdb
+                | Need::Cdb
                 | Need::Other {
                     ..
                 } => {}

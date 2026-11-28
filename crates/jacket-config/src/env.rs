@@ -299,6 +299,11 @@ vars! {
         default: "unset: a test whose tool is missing skips",
         summary: "When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it.",
     }
+    TEST_REQUIRE_DEBUGGERS {
+        name: "JACKET_TEST_REQUIRE_DEBUGGERS", group: Testing, readers: [Tests],
+        default: "unset: a visualizer test whose debugger is missing skips",
+        summary: "When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it.",
+    }
     TEST_CODEGEN_UNITS {
         name: "JACKET_TEST_CODEGEN_UNITS", group: Testing, readers: [Tests],
         default: "unset",
