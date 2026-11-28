@@ -2,9 +2,8 @@
 //! (also those inside top-level `#if` branches) and the comment that opens a module. `jaic
 //! -doc_comments DIR` prints them for `jacket test` to run the examples in them.
 //!
-//! The library is the `.jai` files of the folder, without its `tests/` folder, hidden folders or
-//! folders that are modules of their own (they hold a `module.jai`), then every file those
-//! `#load`, wherever it lives, and the `internal/...` modules of the standard library that those
+//! The library is the module's entry and the files of its folder that the entry reaches by
+//! `#load` and `#import,file` (`own_files`), then every file those `#load`, wherever it lives, and the `internal/...` modules of the standard library that those
 //! files import, and the ones those import in turn: a private module cannot be imported by a
 //! program, so its examples run under the public library that reaches it.
 use crate::docs::{self, Resolver};
@@ -40,35 +39,71 @@ pub struct LibraryDoc {
     pub forwarded: Option<String>,
 }
 
-/// The `.jai` files of the library in `dir`, without its `tests/` and `bench/` programs or the
-/// libraries nested in it.
-fn own_files(dir: &Path, top: bool, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
+/// The files of the module in `dir`: its entry and the files of the folder it reaches through
+/// `#load` and `#import,file`, in either branch of a top-level `#if`, in path order. Files in
+/// `tests/`, `benches/`, hidden folders and nested modules are left out. A file in the folder that
+/// nothing reaches is not part of the module: the compiler never reads it, so the language
+/// server, `jailint` and the docs all see none of its names.
+fn own_files(dir: &Path) -> Vec<PathBuf> {
+    let root = canonical(dir);
+    let inside = |file: &Path| {
+        let Ok(relative) = file.strip_prefix(&root) else {
+            return false;
+        };
+        let mut at = root.clone();
+        let mut parts = relative.components().peekable();
+        let mut top = true;
+
+        while let Some(part) = parts.next() {
+            if parts.peek().is_none() {
+                break;
+            }
+
+            at.push(part);
+            let skipped = top && (part.as_os_str() == "tests" || part.as_os_str() == "benches");
+
+            if skipped || crate::paths::is_hidden(&at) || crate::paths::module_entry(&at).is_file()
+            {
+                return false;
+            }
+
+            top = false;
+        }
+
+        !crate::paths::is_hidden(file)
     };
-    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    let mut queue = vec![canonical(&crate::paths::module_entry(dir))];
+    let mut seen = BTreeSet::new();
 
-    paths.sort();
-
-    for path in paths {
-        if crate::paths::is_hidden(&path) {
+    while let Some(file) = queue.pop() {
+        if !seen.insert(file.clone()) {
             continue;
         }
 
-        if path.is_dir() {
-            let name = path
-                .file_name()
-                .is_some_and(|n| n == "tests" || n == "benches");
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        let parsed = crate::parser::parse_file_ide(FileId(0), &text);
+        let base = file.parent().unwrap_or(Path::new("."));
 
-            if (top && name) || crate::paths::module_entry(&path).is_file() {
-                continue;
+        for item in ide_facts::top_level(&parsed.file) {
+            let path = match item.kind {
+                TopLevelKind::Load(path, _) => path,
+                TopLevelKind::Import(crate::ast::Import {
+                    source: crate::ast::ImportSource::File(path),
+                    ..
+                }) => path,
+                _ => continue,
+            };
+            let reached = canonical(&base.join(path));
+
+            if inside(&reached) {
+                queue.push(reached);
             }
-
-            own_files(&path, false, out);
-        } else if path.extension().is_some_and(|e| e == "jai") {
-            out.push(path);
         }
     }
+
+    seen.into_iter().filter(|f| f.is_file()).collect()
 }
 
 fn canonical(path: &Path) -> PathBuf {
@@ -79,9 +114,7 @@ fn canonical(path: &Path) -> PathBuf {
 /// where the `internal/` modules are. Imports are found in the library, then `import_dirs`, then
 /// `stdlib`.
 pub fn library_docs(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<LibraryDoc> {
-    let mut own = Vec::new();
-
-    own_files(dir, true, &mut own);
+    let own = own_files(dir);
     let module_file = canonical(&crate::paths::module_entry(dir));
     let mut queue: VecDeque<PathBuf> = own.into_iter().collect();
     let mut seen = BTreeSet::new();
