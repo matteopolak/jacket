@@ -19,6 +19,9 @@ get_plugin :: () -> *Metaprogram_Plugin {
     return *state.base;
 }
 
+// Reads the plugin options. `-export_file <path>` sets the output file, and replaces an earlier one.
+//
+// Logs an error and returns false for any other option or a missing path.
 init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     state := cast(*Codex_State) p;
 
@@ -40,6 +43,8 @@ init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     return true;
 }
 
+// Accepts the `project_name`, `comment` and `url_or_generation_command` keys, stores a copy of `value` for
+// the header, and returns true. Any other key returns false.
 communication_proc :: (_p: *Metaprogram_Plugin, key: string, value: string) -> bool {
     state := cast(*Codex_State) _p;
 
@@ -59,6 +64,8 @@ communication_proc :: (_p: *Metaprogram_Plugin, key: string, value: string) -> b
     return true;
 }
 
+// Records the modules, files and typechecked procedure bodies that the compiler reports, to write when the
+// build finishes. A procedure reported again replaces its earlier entry.
 message :: (p: *Metaprogram_Plugin, message: *Message) {
     state := cast(*Codex_State) p;
 
@@ -81,10 +88,15 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
     }
 }
 
+// Logs the plugin's command-line option.
 log_help :: (p: *Metaprogram_Plugin) {
     log("%", HELP_STRING);
 }
 
+// Encodes the recorded build and writes it to the export file, which is `exported.codex` unless
+// `-export_file` was given.
+//
+// Logs an error and writes nothing when the data cannot be encoded or the file cannot be written.
 finish :: (p: *Metaprogram_Plugin) {
     state := cast(*Codex_State) p;
 
@@ -102,6 +114,7 @@ finish :: (p: *Metaprogram_Plugin) {
     if !write_entire_file(name, encoded) log_error("Codex: could not write %\n", name);
 }
 
+// Frees everything the plugin recorded, and the plugin itself.
 shutdown :: (p: *Metaprogram_Plugin) {
     state := cast(*Codex_State) p;
 

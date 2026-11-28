@@ -16,8 +16,10 @@ Wave_Extra_Info :: struct {
     wSamplesAccordingToFactChunk: s32;
 }
 
-// `Waveformatex.wFormatTag` values `get_wav_header` accepts: plain PCM and IMA/DVI ADPCM.
+// `Waveformatex.wFormatTag` value for uncompressed PCM data, which `get_wav_header` accepts.
 WAVE_FORMAT_PCM :: 0x0001;
+
+// `Waveformatex.wFormatTag` value for IMA/DVI ADPCM data, which `get_wav_header` accepts.
 WAVE_FORMAT_DVI_ADPCM :: 0x0011;
 
 // Reads the format and sample data out of a WAV file held in memory. `samples` points into

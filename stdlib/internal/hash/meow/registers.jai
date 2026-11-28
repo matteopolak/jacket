@@ -1,5 +1,6 @@
 // Separately adapted from permitted Molly Rocket native C (zlib license).
 // Source: cmuratori/meow_hash, pinned in tools/native/native-libs.json.
+
 // Reads 64-bit lane `INDEX` (0 or 1) of a hash register.
 //
 // ```jai,ignore
@@ -21,6 +22,8 @@ MeowU32From :: (Hash: reg, $INDEX: int) -> u32 #expand {
     return result;
 }
 
+// Applies one round of AES decryption steps and 64-bit additions to the registers `r1` to `r5`, mixing in
+// the input registers `i1` to `i4`.
 MEOW_MIX_REG :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, i1: reg, i2: reg, i3: reg, i4: reg) #expand {
     #asm {
         aesdec r1, r2;
@@ -32,6 +35,7 @@ MEOW_MIX_REG :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, i1: reg, i2: reg, 
     }
 }
 
+// Applies the finalization mixing round to `r1` to `r6`: AES steps combined with 64-bit additions and xors.
 MEOW_SHUFFLE :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg) #expand {
     #asm {
         aesdec r1, r4;
@@ -43,6 +47,10 @@ MEOW_SHUFFLE :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg) #expand {
     }
 }
 
+// Loads four overlapping 16-byte inputs from `ptr + OFFSET` and mixes them into `r1` to `r5` with
+// [MEOW_MIX_REG].
+//
+// Reads bytes `OFFSET` to `OFFSET + 31` of `ptr`.
 MEOW_MIX :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, ptr: *void, $OFFSET: s32) #expand {
     source := cast(*u8) ptr + OFFSET;
 
@@ -92,6 +100,7 @@ MeowAbsorbBlocks :: (BlockCount: u64, Source: *void, h0: reg, h1: reg, h2: reg, 
     }
 }
 
+// Prints the label `T` and the two 64-bit lanes of each register `r0` to `r7`, for debugging.
 MEOW_DUMP_STATE :: (T: string, r0: reg, r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg, r7: reg) #expand {
     B.print("%\n", T);
     B.print("0: % %\n", MeowU64From(r0, 0), MeowU64From(r0, 1));

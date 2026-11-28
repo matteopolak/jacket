@@ -93,6 +93,13 @@ create_window :: (width: int, height: int, window_name: string, window_x := -1, 
     return window;
 }
 
+// Switches the window between full screen and its normal size. Returns whether it worked and the new client
+// size.
+//
+// - desire_fullscreen: true to go full screen on the monitor the window is on, false to go back.
+// - saved: where the old position, size and styles are kept while full screen, to restore them on the way back.
+//
+// Returns false with a zero size when `hwnd` or `saved` is null or a window call fails.
 toggle_fullscreen :: (hwnd: Windows.HWND, desire_fullscreen: bool, saved: *Saved_Window_Info) -> (succcess: bool, width: s32, height: s32) {
     if !hwnd || !saved return false, 0, 0;
 

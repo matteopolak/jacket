@@ -1,9 +1,14 @@
+// The CPU manufacturer reported by `cpuid`; `UNKNOWN` covers any other vendor string.
 x86_Vendor :: enum u8 {
     UNKNOWN :: 0;
     INTEL :: 1;
     AMD :: 2;
 }
 
+// Names a `cpuid` leaf whose output register is stored as one 32-bit word of a feature array.
+//
+// The member value is the word's index in `Cpu_X86.feature_leaves`; `NUMBER` is the number of words. Names
+// give the `cpuid` leaf, subleaf and register, e.g. `_07H_00H_EBX` is `ebx` of leaf 7, subleaf 0.
 x86_Feature_Leaf :: enum u16 {
     _01H_EDX :: 0;
     _01H_ECX :: 1;
@@ -19,6 +24,10 @@ x86_Feature_Leaf :: enum u16 {
     NUMBER :: 11;
 }
 
+// Identifies one CPU feature bit.
+//
+// A member's value is `32 * leaf + bit`, where `leaf` is the [x86_Feature_Leaf] word index and `bit` the
+// position in that word. Pass it to [check_feature], [enable_feature] and [disable_feature].
 x86_Feature_Flag :: enum u16 {
     // Feature group _01H_EDX.
     ACPI :: 22;
@@ -233,9 +242,10 @@ x86_Feature_Flag :: enum u16 {
     KEY_LOCKER_MSR :: 68;
 }
 
+// Selects the cache level for [prefetch].
 Prefetch_Hint :: enum {
-    T0 :: 0;
-    T1 :: 1;
-    T2 :: 2;
-    NTA :: 3;
+    T0 :: 0; // All cache levels.
+    T1 :: 1; // Level 2 and outward.
+    T2 :: 2; // Level 3 and outward.
+    NTA :: 3; // Non-temporal: minimise cache pollution.
 }

@@ -1,14 +1,23 @@
+// The vendor and feature bits of a CPU, as filled in by [get_cpu_info].
 Cpu_X86 :: struct {
     vendor: x86_Vendor;
     feature_leaves: [Leaf.NUMBER] u32;
 }
 
+// The x64 view of the `machine_options` bytes in a build-options struct, as returned by
+// [get_machine_options_x86].
 Machine_Options_X86 :: struct {
     features: struct {
         leaves: [Leaf.NUMBER] u32;
     };
 }
 
+// Returns the x64 machine options stored inside `build_options.machine_options`, so features can be edited
+// in place.
+//
+// The result points into `build_options`, not a copy. Asserts that `build_options` is non-null and that the
+// storage is aligned for [Machine_Options_X86]; it fails to compile when `machine_options` is too small to
+// hold one.
 get_machine_options_x86 :: (build_options: *$T) -> *Machine_Options_X86 #modify {
     info := cast(*Type_Info) T;
     return info.type == .STRUCT, "machine options require a build-options struct";
@@ -25,24 +34,37 @@ get_machine_options_x86 :: (build_options: *$T) -> *Machine_Options_X86 #modify 
     return cast(*Machine_Options_X86) memory;
 }
 
+// Returns whether `flag` is set in `leaves`.
+//
+// Asserts that `flag` is a valid feature index.
 check_feature :: (leaves: [Leaf.NUMBER] u32, flag: x86_Feature_Flag) -> bool {
     value := cast(u16) flag;
     assert(value < 32 * cast(u16) Leaf.NUMBER, "invalid x64 feature index");
     return (leaves[value / 32] & (cast(u32) 1 << (value % 32))) != 0;
 }
 
+// Sets the bit for `flag` in `leaves`.
+//
+// Asserts that `flag` is a valid feature index.
 enable_feature :: (leaves: *[Leaf.NUMBER] u32, flag: x86_Feature_Flag) {
     value := cast(u16) flag;
     assert(value < 32 * cast(u16) Leaf.NUMBER, "invalid x64 feature index");
     leaves.*[value / 32] |= cast(u32) 1 << (value % 32);
 }
 
+// Clears the bit for `flag` in `leaves`.
+//
+// Asserts that `flag` is a valid feature index.
 disable_feature :: (leaves: *[Leaf.NUMBER] u32, flag: x86_Feature_Flag) {
     value := cast(u16) flag;
     assert(value < 32 * cast(u16) Leaf.NUMBER, "invalid x64 feature index");
     leaves.*[value / 32] &= ~(cast(u32) 1 << (value % 32));
 }
 
+// Queries the running CPU with `cpuid` and returns its vendor and feature words.
+//
+// The vendor is `.UNKNOWN` unless the CPU reports `GenuineIntel` or `AuthenticAMD`. Feature words for leaves
+// the CPU does not support stay zero. On non-x64 targets the whole result is zero.
 get_cpu_info :: () -> Cpu_X86 {
     result: Cpu_X86;
     maximum, b, c, d := query(0, 0);

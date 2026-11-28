@@ -1,16 +1,22 @@
+// The most channels [IMA_ADPCM_decode] accepts.
 ADPCM_CHANNELS_MAX :: 9;
 
+// Describes the layout of IMA ADPCM data: the shape of one block.
 Adpcm_Info :: struct {
     nChannels: s32;
     nBlockAlign: s32;
     wSamplesPerBlock: s32;
 }
 
+// The decoder state of one channel: the last output sample and the index into [step_table].
 ADPCM_State :: struct {
     sample: s32;
     index: s8;
 }
 
+// Decodes one 4-bit code with `state`, updates `state`, and returns the new sample.
+//
+// The sample is clamped to the 16-bit range. Asserts that `nybble` is below 16.
 IMA_ADPCM_nibble :: inline (state: *ADPCM_State, nybble: u8) -> s32 {
     assert(nybble < 16);
     state.index = clamp(state.index, cast(s8) 0, cast(s8) 88);
@@ -29,6 +35,11 @@ IMA_ADPCM_nibble :: inline (state: *ADPCM_State, nybble: u8) -> s32 {
     return state.sample;
 }
 
+// Decodes the eight codes of `encoded` (low nibble of each byte first) for one channel of an interleaved
+// 16-bit output.
+//
+// Writes eight little-endian samples into `dest` starting at byte `dest_start_index + channel * 2`, each `2
+// * numchannels` bytes after the last. Updates `state`.
 Fill_IMA_ADPCM_block :: (dest: [] u8, dest_start_index: s32, encoded: [4] u8, channel: s32, numchannels: s32, state: *ADPCM_State) #no_alias {
     offset := dest_start_index + channel * 2;
 
@@ -43,6 +54,15 @@ Fill_IMA_ADPCM_block :: (dest: [] u8, dest_start_index: s32, encoded: [4] u8, ch
     }
 }
 
+// Decodes whole IMA ADPCM blocks from `input_block` into interleaved 16-bit little-endian PCM in
+// `dest_buffer`, and returns the number of bytes written.
+//
+// Stops at the first block that is incomplete in the input, or whose decoded samples do not fit in the rest
+// of `dest_buffer`. Each block starts with a header of 4 bytes per channel (initial sample and index),
+// followed by groups of 4 bytes per channel that hold 8 samples each. Asserts that `info.nChannels` is 1 to
+// [ADPCM_CHANNELS_MAX], that `dest_buffer.count` is a multiple of `2 * info.nChannels`, that
+// `info.nBlockAlign` holds at least the headers and `info.wSamplesPerBlock` is positive, and that the block
+// size agrees with `info.wSamplesPerBlock`.
 IMA_ADPCM_decode :: (info: Adpcm_Info, input_block: [] u8, dest_buffer: [] u8) -> s32 {
     channels := info.nChannels;
 
@@ -87,6 +107,7 @@ IMA_ADPCM_decode :: (info: Adpcm_Info, input_block: [] u8, dest_buffer: [] u8) -
     return written;
 }
 
+// The quantizer step size for each state index.
 step_table: [89] s32 : .[
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
     34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130,
@@ -98,6 +119,7 @@ step_table: [89] s32 : .[
     22385, 24623, 27086, 29794, 32767
 ];
 
+// The change to the state index after each 4-bit code.
 index_table: [16] s8 : .[
     -1, -1, -1, -1, 2, 4, 6, 8,
     -1, -1, -1, -1, 2, 4, 6, 8

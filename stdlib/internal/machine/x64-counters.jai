@@ -1,3 +1,5 @@
+// Reads the time-stamp counter and the `IA32_TSC_AUX` register with `rdtscp`, returning the counter as
+// `timestamp` and the register as `msr`.
 rdtscp :: () -> (timestamp: u64, msr: u32) #expand {
     high: u64;
     low: u64;
@@ -8,6 +10,7 @@ rdtscp :: () -> (timestamp: u64, msr: u32) #expand {
     return (high << 32) | low, auxiliary;
 }
 
+// Reads the time-stamp counter with `rdtsc`. Unlike [rdtscp], it returns no auxiliary value.
 rdtsc :: () -> u64 #expand {
     high: u64;
     low: u64;
@@ -24,6 +27,10 @@ rdrand :: () -> (success: bool, value: u64) #expand {
     return carry != 0, sample;
 }
 
+// Executes `rdseed` once and returns the carry flag as `success` with the 64-bit sample as `value`.
+//
+// `value` is only meaningful when `success` is true. A false result means the hardware had no entropy ready;
+// the caller may try again.
 rdseed :: () -> (success: bool, value: u64) #expand {
     sample: u64;
     carry: u8;

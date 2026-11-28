@@ -1,3 +1,4 @@
+// Appends the raw bytes of the scalar `x` (integer, float, bool or enum) to `builder`.
 put :: (builder: *String_Builder, x: $T) #modify {
     k := type_info(T).type;
     return k == .INTEGER || k == .FLOAT || k == .BOOL || k == .ENUM, "Codex put requires a scalar";
@@ -5,6 +6,8 @@ put :: (builder: *String_Builder, x: $T) #modify {
     append(builder, cast(*u8) *x, size_of(T));
 }
 
+// Reads a scalar from the front of `s` into `x` and advances `s` past it. Asserts that `s` holds at least
+// `size_of(T)` bytes.
 get :: (s: *string, x: *$T) #modify {
     k := type_info(T).type;
     return k == .INTEGER || k == .FLOAT || k == .BOOL || k == .ENUM, "Codex get requires a scalar";
@@ -15,11 +18,17 @@ get :: (s: *string, x: *$T) #modify {
     s.count -= size_of(T);
 }
 
+// Appends the length of `x` as an `s64`, then its bytes.
 put :: (builder: *String_Builder, x: string) {
     put(builder, x.count);
     append(builder, x);
 }
 
+// Reads a string written by `put` from the front of `s` into a newly allocated copy in `result` and advances
+// `s`.
+//
+// Sets `error` and leaves `result` untouched when `s` is too short, the length is negative or past the end
+// of `s`, or allocation fails.
 get :: (s: *string, result: *string, error: *bool) {
     assert(s != null && result != null && error != null);
     count: s64;
@@ -48,6 +57,10 @@ get :: (s: *string, result: *string, error: *bool) {
     s.count -= count;
 }
 
+// Appends the length of `s` as a `count_type`, then its bytes, then a zero byte when `zero_terminated` is
+// set.
+//
+// The length is truncated to `count_type`; it must fit.
 put_short_string :: (builder: *String_Builder, s: string, $count_type: Type, $zero_terminated := false) {
     #assert count_type == s8 || count_type == u8 || count_type == s16 || count_type == u16 || count_type == s32 || count_type == u32;
     count := cast(count_type) s.count;
@@ -57,6 +70,10 @@ put_short_string :: (builder: *String_Builder, s: string, $count_type: Type, $ze
     #if zero_terminated append(builder, cast(u8) 0);
 }
 
+// Reads a string written by [put_short_string] from the front of `input` and advances `input` past it.
+//
+// Returns a copy when `allocate` is set, otherwise a slice of `input`. Sets `error` and returns an empty
+// string when the input is too short, or when `zero_terminated` is set and the terminator is missing.
 get_short_string :: (input: *string, $count_type: Type, error: *bool, $allocate := true, $zero_terminated := false) -> string {
     #assert count_type == s8 || count_type == u8 || count_type == s16 || count_type == u16 || count_type == s32 || count_type == u32;
     assert(input != null && error != null);

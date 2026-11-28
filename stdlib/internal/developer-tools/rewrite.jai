@@ -1,3 +1,4 @@
+// Orders two edits by start position, then end position: returns -1, 0 or 1.
 compare_single_rewrites :: (a: *Single_Rewrite, b: *Single_Rewrite) -> int {
     if a.l0 != b.l0 return ifx a.l0 < b.l0 then -1 else 1;
     if a.c0 != b.c0 return ifx a.c0 < b.c0 then -1 else 1;
@@ -7,6 +8,8 @@ compare_single_rewrites :: (a: *Single_Rewrite, b: *Single_Rewrite) -> int {
     return 0;
 }
 
+// Returns the text of `file` with the (sorted) edits applied, or an empty string after logging an error when
+// the edits are invalid or overlap.
 make_new_file_data :: (my: *My_Plugin, file: *File_To_Rewrite, sorted: [] *Single_Rewrite) -> string {
     result, ok := rewrite_data(file, sorted);
     if !ok {
@@ -17,6 +20,10 @@ make_new_file_data :: (my: *My_Plugin, file: *File_To_Rewrite, sorted: [] *Singl
     return result;
 }
 
+// Sorts the planned edits of `file` and logs each. In write mode, writes the rewritten text over the file.
+//
+// Logs an error and leaves the file alone when the edits are invalid, the file cannot be reread, its
+// contents differ from the snapshot the plugin read, or the write fails.
 rewrite_one_file :: (my: *My_Plugin, file: *File_To_Rewrite) {
     sorted: [..] *Single_Rewrite;
 
@@ -58,6 +65,10 @@ rewrite_one_file :: (my: *My_Plugin, file: *File_To_Rewrite) {
     if !write_entire_file(file.filename, result) log_error("Rewrite: cannot write %\n", file.filename);
 }
 
+// Parses the plugin options (`write` enables writing files) and installs the handlers. Logs an error and
+// returns false for an unknown option.
+//
+// Discards any edits left from an earlier run.
 init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     my := cast(*My_Plugin) p;
 
@@ -79,6 +90,7 @@ init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     return true;
 }
 
+// Collects the `<<` dereferences of each typechecked procedure. Ignores other messages.
 gather :: (p: *Metaprogram_Plugin, message: *Message) {
     if !message || message.kind != .TYPECHECKED return;
 
@@ -91,6 +103,7 @@ gather :: (p: *Metaprogram_Plugin, message: *Message) {
     }
 }
 
+// Reports and, in write mode, applies the planned edits of every file.
 finish :: (p: *Metaprogram_Plugin) {
     my := cast(*My_Plugin) p;
     for *entry: my.files_to_rewrite.entries if entry.hash >= FIRST_VALID_HASH rewrite_one_file(my, *entry.value);

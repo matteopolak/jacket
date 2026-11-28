@@ -20,6 +20,7 @@
     }
 }
 
+// The `Math` module, re-exported so code that imports Codex can name it as `Codex.Math`.
 Math :: Math_Module;
 
 #load "../internal/developer-tools/codex-inspection.jai";
