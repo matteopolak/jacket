@@ -67,7 +67,6 @@ check_all :: () {
     primitive, primitive_ok := D.get_type(types, cast(D.Type_Id) 0x74);
 
     assert(primitive_ok && primitive.kind == .BUILTIN && (cast(*D.Codeview_Builtin) primitive).id == cast(D.Type_Id) 0x74);
-    free(primitive);
     invalid, invalid_ok := D.get_type(types, cast(D.Type_Id) 0x7fffffff);
 
     assert(!invalid_ok && invalid == null);

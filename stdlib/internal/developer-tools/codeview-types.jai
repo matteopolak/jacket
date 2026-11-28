@@ -26,7 +26,7 @@ parse_codeview_types :: (data: [] u8, expect_codeview_version := true, verbose :
         record_input := Line_Wire_Input.{ data = .{ after - input.cursor, data.data + input.cursor }, limit = after - input.cursor };
 
         if !cv_read_type(*record_input, kind, *records) || record_input.failed || !cv_padding(*record_input) {
-            log_error("Debug_Info: invalid or unsupported CodeView type % at %\n", kind, records.count + 0xfff);
+            log_error("Debug_Info: invalid or unsupported CodeView type % at %\n", kind, records.count + 0x1000);
             return false, .{};
         }
 
@@ -45,7 +45,7 @@ parse_codeview_types :: (data: [] u8, expect_codeview_version := true, verbose :
 
 // Returns the record for `type`, and whether it exists.
 //
-// Indexes below `0x1000` are builtin types and get a newly allocated [Codeview_Builtin]; others index `types` from `0x1000`.
+// Indexes below `0x1000` are builtin types and return a record from a shared table that must not be modified or freed; others index `types` from `0x1000`.
 get_type :: (types: [] *Codeview_Type, type: Type_Id) -> *Codeview_Type, success: bool {
     id := cast(u32) type;
     if id < 0x1000 {
@@ -53,10 +53,8 @@ get_type :: (types: [] *Codeview_Type, type: Type_Id) -> *Codeview_Type, success
         if !name.count return null, false;
 
         free(name);
-        builtin := New(Codeview_Builtin);
-        builtin.id = type;
 
-        return cast(*Codeview_Type) builtin, true;
+        return cast(*Codeview_Type) *builtin_types[id], true;
     }
 
     if types.count < 0 || !types.data || id - 0x1000 >= types.count return null, false;
@@ -64,6 +62,17 @@ get_type :: (types: [] *Codeview_Type, type: Type_Id) -> *Codeview_Type, success
     result := types[id - 0x1000];
 
     return result, result != null;
+}
+
+// One [Codeview_Builtin] per index below `0x1000`, shared by every [get_type] call.
+builtin_types := #run make_builtin_types();
+
+make_builtin_types :: () -> [0x1000] Codeview_Builtin {
+    result: [0x1000] Codeview_Builtin;
+
+    for 0..0xfff result[it].id = cast(Type_Id) it;
+
+    return result;
 }
 
 // Like `get_type`, but a `type` with the top bit set is looked up in `ids` (without the bit), and any other in `types`.
