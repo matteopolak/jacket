@@ -2,6 +2,7 @@
 
 __all__ = [
     "DESKTOP_POSIX",
+    "LINUX_CROSS_PREFIXES",
     "MINGW_PREFIXES",
     "PLATFORMS",
     "TRIPLES",
@@ -26,4 +27,13 @@ WINDOWS_TRIPLES = {name: TRIPLES[name] for name in WINDOWS}
 MINGW_PREFIXES = {
     "windows-x64-mingw": "x86_64-w64-mingw32",
     "windows-arm64-mingw": "aarch64-w64-mingw32",
+}
+# The GNU tool prefix of each Linux CPU that is only built for (`jaic -target`), by the platform
+# folder name `jaic` looks in. These get static archives only, from a cross compiler such as
+# Debian's `gcc-s390x-linux-gnu`.
+LINUX_CROSS_PREFIXES = {
+    "linux-x86": "i686-linux-gnu",
+    "linux-arm": "arm-linux-gnueabihf",
+    "linux-s390x": "s390x-linux-gnu",
+    "linux-ppc64": "powerpc64-linux-gnu",
 }

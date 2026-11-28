@@ -7,6 +7,7 @@ PYTHONPATH=tools python3 tools/native/build_native_libs.py                  # al
 PYTHONPATH=tools python3 tools/native/build_native_libs.py stb_image        # one
 PYTHONPATH=tools python3 tools/native/build_native_libs.py --platform windows-arm64
 PYTHONPATH=tools python3 tools/native/build_native_libs.py --missing        # only what is not built yet
+PYTHONPATH=tools python3 tools/native/build_native_libs.py mbedtls --platform linux-s390x
 ```
 
 
@@ -22,6 +23,7 @@ Not shipped (the OS's or the user's to install): SDL2 on most platforms, libcurl
 
 - `tools/native/native-libs.json` pins each source (a repository and revision with a sha256 per file, or an archive URL) and lists the licence files. A library is a C unit or a list of `units` with `include`, `defines` and `cflags`; extra fields cover support glue, repo-local files, `platforms`/`except` limits and `prebuilt` downloads.
 - Units compile once with `cc -O2 -fPIC` into `lib<name>.a` and `lib<name>.dylib`/`.so`. On Windows it uses clang with the static CRT and writes `<name>.lib` plus `<name>.dll`. MinGW cross builds produce static archives only; `jaic` finds them in `native-libs/windows-<cpu>-mingw/`.
+- `--platform linux-x86|linux-arm|linux-s390x|linux-ppc64` cross-builds static archives only, with `<prefix>-gcc` and `<prefix>-ar` (`LINUX_CROSS_PREFIXES` in `tools/toolkit/platforms.py`, Debian's `gcc-<cpu>-linux-gnu`). Libraries with their own builder or official binaries (rpmalloc, SDL3, wgpu-native) are skipped; name the libraries you need, since a C++ library needs `g++` for that CPU.
 - The interpreter loads `<dir>/lib<name>.<dylib|so>` before the system search. The linker links `<dir>/lib<name>.a` by path, so executables are self-contained.
 - C++ libraries (meshoptimizer, ImGui) build without exceptions, RTTI or the C++ runtime. `check_no_cxx_runtime` fails the build if an object needs it.
 - mbedTLS is one library (crypto, X.509, TLS) with our config and glue in `tools/native/mbedtls/`. SDL3 is built by CMake. SDL2 on Windows x64 is the official release.
