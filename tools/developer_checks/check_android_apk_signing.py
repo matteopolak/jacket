@@ -2,7 +2,8 @@
 """Run the Android APK signing tests against OpenSSL's libcrypto, with keys made by `openssl`.
 
 `stdlib/Android/tests/driven/apk-verify/tamper.jai` builds APKs with the Android toolchain's handmade mode, which signs
-them with the module's own APK v2 signer, and checks that `apk_verify` accepts them. The toolchain loads
+them with the module's own APK v2 signer, and checks that `apk_verify` accepts them and rejects copies with a changed
+signature, content, certificate key or certificate, and a second signer that does not verify. The toolchain loads
 OpenSSL 3's libcrypto at run time; the check puts its folder on the loader's search path.
 
 Needs OpenSSL with its library and the `openssl` command; it stops with an install hint when either is missing.
@@ -28,7 +29,7 @@ def main():
     run([jaic, TEST, "-exe", executable])
     with tempfile.TemporaryDirectory() as scratch:
         run([executable, str(Path(scratch))], "ok\n", stderr=None, env=crypto_environment(libdir))
-    print("Android APK signing: apk_verify accepted the handmade APKs")
+    print("Android APK signing: apk_verify accepted the handmade APKs and rejected every changed copy")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,20 @@
 
 `Android/Toolchain` signs APKs with its own APK signature scheme v2 code (`apk_sign`, `apk_sign2`), checks them with `apk_verify`, and drives the SDK's `keytool` and `apksigner` for the command-line build mode.
 
+## Verification
+
+`apk_verify` (`stdlib/internal/android-toolchain/apk-signing-orchestration.jai`) returns `true` only when every signer in the v2 block verifies. For each signer:
+
+1. its public key is an ECDSA key,
+2. its signature over the signed data verifies,
+3. its content digest equals the APK's (`apk_compute_digest_libressl`),
+4. its first certificate is one well-formed DER X.509 certificate (`x509_check_certificate` in `x509-structure.jai`),
+5. that certificate's public key is the signer's.
+
+As on Android, the certificate's own signature, dates and chain are not checked; self-signed and expired certificates are accepted. A malformed block or certificate logs an error and fails an assertion, like the module's other malformed-input paths. A failed check logs an error and returns `false`.
+
+The framing (`apk-signing-framing.jai`) reads every signer: `apk_v2_read_container` returns one `Apk_Signing_Block_V2` per signer. The public `apk_read_signing_block_v2` still accepts exactly one signer (`Apk_Signing_Block_V2.signers_count`), as the API spec says. Only ECDSA with SHA-256 is supported; a signer with another algorithm makes the block malformed.
+
 ## Keystore passwords
 
 Passwords never go on a command line, where every user of the machine can read them. `android_run_with_password` (`tool-password.jai`) sets `JACKET_ANDROID_KEYSTORE_PASSWORD` in this process's environment, runs the tool, and removes it. The tools are told where to look:
@@ -27,13 +41,14 @@ When it is missing, signing logs the library name and an install hint and fails.
 
 ## How to change it
 
+- A new signature algorithm needs the framing to accept its id, `apk_v2_verify_signer` to verify it, and `apk_sign2` to produce it.
 - A new tool that takes a password: build its arguments to name the variable, and run it with `android_run_with_password`.
 
 ## Tests
 
 - `stdlib/Android/Toolchain/tests/build-api.jai` builds a program that calls `android_generate_apk`, with no libcrypto present.
 - `stdlib/Android/Toolchain/tests/keystore-password.jai` runs shell-script stand-ins for `keytool`, `aapt2`, `zipalign` and `apksigner`, and checks that the password is in their environment and not their arguments. It runs under `jacket test`.
-- `stdlib/Android/tests/driven/apk-verify/tamper.jai` builds signed APKs in handmade mode and checks that `apk_verify` accepts them. It needs OpenSSL 3's libcrypto, so it runs through a developer check, which puts the library's folder on the loader's search path:
+- `stdlib/Android/tests/driven/apk-verify/tamper.jai` signs APKs and checks `apk_verify` against copies with a changed signature, content, certificate key or certificate, and with a second signer. It needs OpenSSL 3's libcrypto, so it runs through a developer check, which puts the library's folder on the loader's search path:
 
 ```bash
 PYTHONPATH=tools python3 tools/developer_checks/check_android_apk_signing.py

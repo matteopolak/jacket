@@ -127,5 +127,67 @@ main :: () {
     assert(read && generated_certificate.count > 0);
     assert(A.x509_get_subject_public_key_info(generated_certificate).value_data.count > 0);
 
+    apk := custom;
+    block := apk.signing_block;
+    // The signer sequence follows the block size, the pair length and the pair id.
+    signers := string.{ block.count - 44, block.data + 20 };
+    ok, signer := A.apk_read_signing_block_v2(*signers);
+
+    assert(ok);
+    signature := signer.signatures[0].data;
+
+    // Each check fails on its own.
+    signature.data[signature.count - 1] ^= 1;
+    expect(apk, false, what = "changed signature");
+    signature.data[signature.count - 1] ^= 1;
+
+    middle := apk.content.count / 2;
+    apk.content.data[middle] ^= 1;
+    expect(apk, false, what = "changed content");
+    apk.content.data[middle] ^= 1;
+
+    private_key, private_read := F.read_entire_file(key.direct.private_key_path);
+    original := copy_string(signature);
+
+    assert(private_read);
+    spki := A.x509_get_subject_public_key_info(signer.certificates[0].data);
+    spki.value_data.data[spki.value_data.count - 1] ^= 1;
+    resign(signer, private_key);
+    expect(apk, false, what = "certificate of another key");
+    spki.value_data.data[spki.value_data.count - 1] ^= 1;
+
+    // A certificate whose signature field is not a BIT STRING is malformed.
+    certificate := signer.certificates[0].data;
+    outer := A.asn1_read_value(*certificate);
+    parts := outer.content;
+
+    A.asn1_read_value(*parts);
+    A.asn1_read_value(*parts);
+    bit_string := parts.data;
+
+    assert(bit_string[0] == 0x03);
+    bit_string[0] = 0x04;
+    resign(signer, private_key);
+    expect(apk, false, asserted = true, what = "malformed certificate");
+    bit_string[0] = 0x03;
+    memcpy(signature.data, original.data, original.count);
+    expect(apk, true, what = "restored");
+
+    // Every signer is checked.
+    both := apk;
+    both.signing_block = two_signers(block, (signer: string) {});
+    expect(both, true, what = "two good signers");
+    free(both.signing_block);
+
+    both.signing_block = two_signers(block, (signer: string) {
+        // Signed data, then the signatures: the last byte before the public key's length-prefixed value.
+        data := cast(int) u32_at(signer.data);
+        signatures := signer.data + 4 + data;
+        length := cast(int) u32_at(signatures);
+        signatures[4 + length - 1] ^= 1;
+    });
+    expect(both, false, what = "second signer's signature changed");
+    free(both.signing_block);
+
     print("ok\n");
 }

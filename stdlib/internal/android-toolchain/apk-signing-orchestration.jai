@@ -84,13 +84,14 @@ apk_verify :: (filepath: string, verbose := false) -> bool {
     return apk_verify(apk, verbose);
 }
 
-// Checks the APK v2 signing block of `apk`.
+// Checks the APK v2 signing block of `apk`, and returns `true` only when every signer verifies.
 //
-// Returns `false` when the APK is unsigned, only partly loaded, or its signing block is malformed or its
-// public key is not an ECDSA key. The signature over the signed data, the content digest and the match of the
-// certificate's public key are compared, but a mismatch of those only logs an error: the call still returns
-// `true`. Only the first signer is looked at, and the certificate itself is not validated. `verbose` prints a
-// line when the checks have run.
+// Returns `false` when the APK is unsigned or only partly loaded, the signing block is malformed, or any
+// signer fails a check: its public key must be an ECDSA key, its signature over the signed data must verify,
+// its content digest must match the APK's, its first certificate must be a well-formed X.509 certificate, and
+// that certificate's public key must be the signer's. A malformed block or certificate logs an error that also
+// fails an assertion; a failed check logs an error. As on Android, the certificate's signature, dates and chain
+// are not checked. `verbose` prints a line per verified signer.
 apk_verify :: (apk: Android_Apk, verbose := false) -> bool {
     if !apk.is_signed return false;
 
@@ -99,41 +100,55 @@ apk_verify :: (apk: Android_Apk, verbose := false) -> bool {
         return false;
     }
 
-    valid, block := apk_v2_read_container(apk.signing_block, verify_structure = true);
+    valid, signers := apk_v2_read_container(apk.signing_block, verify_structure = true);
     if !valid {
         apk_v2_failure("Unsupported or malformed APK signing block structure");
         return false;
     }
 
-    defer apk_v2_free_arrays(*block);
-    key := libressl_get_public_key(block.subject_public_key_info);
-    if !key return false;
-
-    defer EVP_PKEY_free(key);
-    if !apk_v2_require_ec_key(key) return false;
-
-    if !apk_v2_verify_signature(key, block.signed_data, block.signatures[0].data) {
-        apk_v2_log_mismatch("APK signature check failed\n");
-    }
-
+    defer apk_signers_free(*signers);
     digest := apk_compute_digest_libressl(apk, .SHA256);
-    if string.{ SHA256_DIGEST_LENGTH, digest.data } != block.digests[0].data {
-        apk_v2_log_mismatch("APK content digest mismatch\n");
+    content_digest := string.{ SHA256_DIGEST_LENGTH, digest.data };
+
+    for signers {
+        if !apk_v2_verify_signer(it, content_digest) return false;
+        if verbose print("APK v2 ECDSA/SHA256 signer % of % verified\n", it_index + 1, signers.count);
     }
 
-    certificate_spki := x509_get_subject_public_key_info(block.certificates[0].data);
-    if certificate_spki.value_data != block.subject_public_key_info {
-        apk_v2_log_mismatch("APK certificate public key mismatch\n");
-    }
-
-    if verbose print("APK v2 ECDSA/SHA256 signer checked\n");
-
-    // Reviewed compatibility: cryptographic mismatches log without making false.
     return true;
 }
 
 #scope_file
 Apk_Signing_File :: #import "File";
+
+apk_v2_verify_signer :: (signer: Apk_Signing_Block_V2, content_digest: string) -> bool {
+    key := libressl_get_public_key(signer.subject_public_key_info);
+    if !key return false;
+
+    defer EVP_PKEY_free(key);
+    if !apk_v2_require_ec_key(key) return false;
+
+    if !apk_v2_verify_signature(key, signer.signed_data, signer.signatures[0].data) {
+        apk_v2_log_mismatch("APK signature check failed\n");
+        return false;
+    }
+
+    if content_digest != signer.digests[0].data {
+        apk_v2_log_mismatch("APK content digest mismatch\n");
+        return false;
+    }
+
+    certificate := signer.certificates[0].data;
+    if !x509_check_certificate(certificate) return false;
+
+    certificate_spki := x509_get_subject_public_key_info(certificate);
+    if certificate_spki.value_data != signer.subject_public_key_info {
+        apk_v2_log_mismatch("APK certificate public key mismatch\n");
+        return false;
+    }
+
+    return true;
+}
 
 apk_v2_require_ec_key :: (key: *evp_pkey_st) -> bool {
     name: [3] u8 = .[69, 67, 0];
