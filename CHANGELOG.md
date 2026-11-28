@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 ### Fixes
 
 - The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
+- `jacket bench` colours its report like `jacket test`: bold names, a highlighted estimate, green, red or dim `change:`. `NO_COLOR` applies.
 - `GetRect`'s open dropdown lists keep drawing after the first frame, and `z` orders overlapping ones. `append_text` never replaces a selection.
 - `GetRect` Tab keeps cycling the typed text's completions, and a keyframe on a wrapping color animation takes the wrapped color.
 - `Elf_Endianness.MSB` in `executable_formats` is 2, the value big-endian ELF files carry.

@@ -106,6 +106,21 @@ fn rerun_names(case: &Case, failed_subtests: &[&str]) -> String {
         .join(" ")
 }
 
+/// `text` in the SGR `code` when `color` is on, else unchanged. Shared by `jacket test` and
+/// `jacket bench`.
+pub(super) fn paint(color: bool, code: &str, text: &str) -> String {
+    if color {
+        format!("\x1b[{code}m{text}\x1b[0m")
+    } else {
+        text.to_string()
+    }
+}
+
+/// Whether output is coloured: `NO_COLOR`, `FORCE_COLOR` and the terminal decide.
+pub(super) fn color_enabled() -> bool {
+    jaic::render::detect(jaic::render::ColorChoice::Auto).color
+}
+
 impl Reporter {
     /// Whether results are text for people (so a coverage table can share standard output).
     pub(super) fn is_human(&self) -> bool {
@@ -120,7 +135,7 @@ impl Reporter {
         capture: bool,
         quiet: bool,
     ) -> Reporter {
-        let color = jaic::render::detect(jaic::render::ColorChoice::Auto).color;
+        let color = color_enabled();
 
         Reporter {
             format,
@@ -144,11 +159,7 @@ impl Reporter {
     }
 
     fn paint(&self, code: &str, text: &str) -> String {
-        if self.color {
-            format!("\x1b[{code}m{text}\x1b[0m")
-        } else {
-            text.to_string()
-        }
+        paint(self.color, code, text)
     }
 
     fn status_word(&self, status: Status) -> String {

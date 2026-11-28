@@ -17,6 +17,7 @@ use super::build::{self, Toolchain};
 use super::discover::Root;
 use super::exec::{self, Demux, Invocation, Piece};
 use super::options::Target;
+use super::report::{color_enabled, paint};
 use super::{Case, Settings};
 use crate::cli::{BenchArgs, OutputFormat};
 
@@ -249,6 +250,7 @@ pub(super) fn run(run: &Run) -> ExitCode {
     };
     let resamples = args.resamples as usize;
     let noise = args.noise_threshold / 100.0;
+    let color = color_enabled();
     let mut failed = false;
     let mut results: Vec<(Measure, Option<Change>)> = Vec::new();
 
@@ -286,7 +288,7 @@ pub(super) fn run(run: &Run) -> ExitCode {
                 if args.test.format == OutputFormat::Human {
                     print!(
                         "{}",
-                        report(&measure, change.as_ref(), baseline.is_some(), args)
+                        report(&measure, change.as_ref(), baseline.is_some(), args, color,)
                     );
                 }
 
@@ -470,10 +472,20 @@ fn digits(value: f64) -> String {
 /// `[low estimate high]` of a time, in the unit of the estimate. Negative times (a fit through
 /// noise around zero) show as zero.
 pub(super) fn time_triplet(i: Interval) -> String {
+    time_triplet_painted(i, false)
+}
+
+/// `time_triplet` with the estimate in the middle highlighted when `color` is on.
+fn time_triplet_painted(i: Interval, color: bool) -> String {
     let (divisor, unit) = unit_of(i.estimate.max(0.0));
     let at = |v: f64| digits(v.max(0.0) / divisor);
 
-    format!("[{} {} {} {unit}]", at(i.low), at(i.estimate), at(i.high))
+    format!(
+        "[{} {} {} {unit}]",
+        at(i.low),
+        paint(color, "1;36", &at(i.estimate)),
+        at(i.high)
+    )
 }
 
 fn percent_triplet(i: Interval) -> String {
@@ -528,19 +540,27 @@ pub(super) fn report(
     change: Option<&Change>,
     compared: bool,
     args: &BenchArgs,
+    color: bool,
 ) -> String {
     const COLUMN: usize = 24;
     let a = &measure.analysis;
     let pad = " ".repeat(COLUMN);
     let mut out = String::new();
 
+    let name = paint(color, "1", &measure.name);
+
     if measure.name.chars().count() >= COLUMN {
-        out.push_str(&format!("{}\n{pad}", measure.name));
+        out.push_str(&format!("{name}\n{pad}"));
     } else {
-        out.push_str(&format!("{:<COLUMN$}", measure.name));
+        let fill = " ".repeat(COLUMN - measure.name.chars().count());
+
+        out.push_str(&format!("{name}{fill}"));
     }
 
-    out.push_str(&format!("time:   {}\n", time_triplet(a.time)));
+    out.push_str(&format!(
+        "time:   {}\n",
+        time_triplet_painted(a.time, color)
+    ));
 
     if let Some(rate) = rate_triplet(measure) {
         out.push_str(&format!("{pad}thrpt:  {rate}\n"));
@@ -574,12 +594,23 @@ pub(super) fn report(
                 ">"
             };
 
-            out.push_str(&format!(
-                "{pad}change: {} (p = {:.2} {relation} {:.2})\n{pad}{}\n",
+            let code = match c.verdict {
+                Verdict::Improved => "32",
+                Verdict::Regressed => "31",
+                Verdict::WithinNoise | Verdict::NoChange => "2",
+            };
+            let line = format!(
+                "change: {} (p = {:.2} {relation} {:.2})",
                 percent_triplet(c.change),
                 c.p_value,
                 args.significance,
-                c.verdict.sentence()
+            );
+            let sentence = c.verdict.sentence();
+
+            out.push_str(&format!(
+                "{pad}{}\n{pad}{}\n",
+                paint(color, code, &line),
+                paint(color, code, sentence)
             ));
         }
         None if compared => out.push_str(&format!("{pad}change: new (not in the baseline)\n")),
@@ -592,11 +623,13 @@ pub(super) fn report(
         let n = measure.samples.len();
         let share = |count: usize| count as f64 / n as f64 * 100.0;
 
-        out.push_str(&format!(
-            "Found {} outliers among {n} measurements ({:.2}%)\n",
+        let found = format!(
+            "Found {} outliers among {n} measurements ({:.2}%)",
             o.total(),
             share(o.total())
-        ));
+        );
+
+        out.push_str(&format!("{}\n", paint(color, "2", &found)));
 
         for (count, kind) in [
             (o.low_severe, "low severe"),
@@ -605,7 +638,9 @@ pub(super) fn report(
             (o.high_severe, "high severe"),
         ] {
             if count > 0 {
-                out.push_str(&format!("  {count} ({:.2}%) {kind}\n", share(count)));
+                let line = format!("  {count} ({:.2}%) {kind}", share(count));
+
+                out.push_str(&format!("{}\n", paint(color, "2", &line)));
             }
         }
     }
@@ -702,7 +737,7 @@ mod tests {
             baseline_time: 30.0,
             comparison,
         };
-        let text = report(&m, Some(&change), true, &args());
+        let text = report(&m, Some(&change), true, &args(), false);
         let lines: Vec<&str> = text.lines().collect();
 
         assert!(
@@ -720,6 +755,64 @@ mod tests {
         assert!(change.regressed(10.0) && !change.regressed(50.0));
     }
 
+    fn changed(per: f64, base: f64) -> (Measure, Change) {
+        let m = measure("fnv1a", per);
+        let old = samples(base, 30);
+        let comparison =
+            stats::compare(&m.samples, &old, 2000, 0.02, 0.05, &mut Rng::new(1)).unwrap();
+
+        (
+            m,
+            Change {
+                baseline_time: base,
+                comparison,
+            },
+        )
+    }
+
+    #[test]
+    fn colour_marks_the_name_the_estimate_and_the_change() {
+        let (mut m, slower) = changed(40.0, 30.0);
+
+        m.analysis.outliers.high_mild = 1;
+        let text = report(&m, Some(&slower), true, &args(), true);
+
+        assert!(text.starts_with("\x1b[1mfnv1a\x1b[0m"), "{text:?}");
+        assert!(text.contains("\x1b[1;36m40."), "{text:?}");
+        assert!(text.contains("\x1b[31mchange: [+33"), "{text:?}");
+        assert!(
+            text.contains("\x1b[31mPerformance has regressed.\x1b[0m"),
+            "{text:?}"
+        );
+        assert!(text.contains("\x1b[2mFound "), "{text:?}");
+        assert!(
+            text.contains("\x1b[2m  1 (3.33%) high mild\x1b[0m"),
+            "{text:?}"
+        );
+
+        let (m, faster) = changed(30.0, 40.0);
+        let text = report(&m, Some(&faster), true, &args(), true);
+
+        assert!(text.contains("\x1b[32mchange: [-"), "{text:?}");
+        assert!(
+            text.contains("\x1b[32mPerformance has improved."),
+            "{text:?}"
+        );
+
+        let (m, same) = changed(30.5, 30.0);
+        let text = report(&m, Some(&same), true, &args(), true);
+
+        assert!(text.contains("\x1b[2mchange:"), "{text:?}");
+    }
+
+    #[test]
+    fn no_colour_leaves_the_report_plain() {
+        let (m, slower) = changed(40.0, 30.0);
+        let text = report(&m, Some(&slower), true, &args(), false);
+
+        assert!(!text.contains('\x1b'), "{text:?}");
+    }
+
     #[test]
     fn a_long_name_gets_a_line_of_its_own() {
         let text = report(
@@ -727,6 +820,7 @@ mod tests {
             None,
             false,
             &args(),
+            false,
         );
 
         assert!(text.starts_with("a_benchmark_with_a_very_long_name\n"));
