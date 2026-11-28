@@ -1,0 +1,113 @@
+(lldb) frame variable
+(string) text = "hello"
+(string) empty_text = ""
+(string) quoted = "say \"hi\"\n"
+(string) slice = "hel"
+([] s64) view = count 3 {
+  [0] = 10
+  [1] = 20
+  [2] = 30
+}
+([] s64) empty_view = count 0 {}
+([..] s64) dynamic = count 2, allocated 8 {
+  [0] = 5
+  [1] = 6
+}
+(s32[3]) fixed = ([0] = 1, [1] = 2, [2] = 3)
+([..] string) names = count 2, allocated 8 {
+  [0] = "ab"
+  [1] = "cde"
+}
+([..] Point) points = count 1, allocated 8 {
+  [0] = {
+    x = 1
+    y = 2
+  }
+}
+(Any) any_int = (s64) 42
+(Any) any_text = (string) "hello"
+(Point) point = {
+  x = 3
+  y = 4
+}
+(Any) any_point = (Point) {x = 3, y = 4}
+(Any) any_float = (float32) 2.5
+(Any) any_color = (Color) GREEN
+(Any) any_access = (Access) READ | WRITE
+(Any) any_view = ([] s64) [10, 20, 30]
+(Color) color = BLUE
+(Color) unnamed_color = 5
+(Step) step = 3
+(Small) small = A | B
+(Small) small_none = NONE
+(Mode) mode = ON
+(Access) access = READ | EXEC
+(Access) no_access = 0
+(Access) odd_access = READ | 0x8
+(Type_Info_Integer *) info_int = 0x… s32
+(Type_Info_Struct *) info_point = 0x… Point
+(Type_Info *) info_any = 0x… Color
+(Type_Info_Enum *) info_enum = 0x… Access
+(Type_Info_Array *) info_array = 0x… [..] string
+(Type_Info_Pointer *) info_pointer = 0x… *Point
+(Type_Info_Procedure *) info_proc = 0x… (s64, string) -> bool
+(Type_Info_Variant *) info_variant = NULL
+(Type_Info_Struct_Member *) member = NULL
+(Type) some_type = 0x… [] string
+(Table(string, s64, null, null, 70, true)) table = count 2 {
+  ["two"] = 2
+  ["one"] = 1
+}
+(Table(s64, s64, null, null, 70, true)) empty_table = count 0 {}
+(Table(s64, string, null, null, 70, true)) ids = count 1 {
+  [7] = "seven"
+}
+(String_Builder) builder = count 8, "built 17"
+(String_Builder) empty_builder = count 0, ""
+(String_Builder) long_builder = count 5000, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...
+(lldb) frame variable view[1] names[1] points[0].x *info_point
+(s64) view[1] = 20
+(string) names[1] = "cde"
+(s32) points[0].x = 1
+(Type_Info_Struct) *info_point = Point {
+  info = Point {
+    type = STRUCT
+    runtime_size = 8
+  }
+  name = "Point"
+  parameters = count 0 {}
+  specified_parameters = count 0 {}
+  members = count 2 {
+    [0] = {
+      name = "x"
+      type = 0x… s32
+      offset_in_bytes = 0
+      flags = 0
+      notes = count 0 {}
+      offset_into_constant_storage = -1
+    }
+    [1] = {
+      name = "y"
+      type = 0x… s32
+      offset_in_bytes = 4
+      flags = 0
+      notes = count 0 {}
+      offset_into_constant_storage = -1
+    }
+  }
+  tagged_union_bindings = count 0 {}
+  status_flags = 0
+  nontextual_flags = 0
+  textual_flags = 0
+  alignment = 4
+  polymorph_source_struct = NULL
+  initializer = 0x…
+  constant_storage = count 0 {}
+  notes = count 0 {}
+}
+(lldb) type category disable jai
+(lldb) frame variable text
+(string) text = (count = 5, data = "hello")
+(lldb) type category enable jai
+(lldb) jai-check-layouts
+jai layouts: ok (11 structs)

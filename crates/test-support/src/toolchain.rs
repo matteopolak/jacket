@@ -131,6 +131,20 @@ pub fn require_all(names: &[&str]) -> bool {
     names.iter().filter(|name| require(name).is_none()).count() == 0
 }
 
+/// The debugger `name` (`lldb`, `gdb`, `cdb`), or `None` after a note saying how to install
+/// it. Fails the test instead when `JACKET_TEST_REQUIRE_DEBUGGERS` is set, as on the CI legs that
+/// install the debuggers.
+#[must_use]
+pub fn debugger(name: &str) -> Option<PathBuf> {
+    resolve(name, debuggers_required())
+}
+
+/// Whether a missing or unusable debugger fails a visualizer test: `JACKET_TEST_REQUIRE_DEBUGGERS`.
+#[must_use]
+pub fn debuggers_required() -> bool {
+    jacket_config::env::TEST_REQUIRE_DEBUGGERS.is_set()
+}
+
 /// The tool `name`, or `None` (after a note) when this host lacks it. Never fails the test.
 #[must_use]
 pub fn optional(name: &str) -> Option<PathBuf> {
@@ -148,7 +162,7 @@ fn resolve(name: &str, must_exist: bool) -> Option<PathBuf> {
             !must_exist,
             "required test tool `{name}` is not installed\nnote: {note}"
         );
-        skip(&format!("`{name}` is not installed"));
+        skip(&format!("`{name}` is not installed\nnote: {note}"));
     }
 
     found

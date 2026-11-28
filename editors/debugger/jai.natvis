@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Visualizers for programs built by jaic, for Visual Studio, WinDbg and cdb.
+
+  jaic embeds this file in every PDB it writes (/NATVIS), so nothing needs loading. To load it by
+  hand: `.nvload jai.natvis` in WinDbg or cdb, or add it to a Visual Studio project.
+  Type names are the CodeView ones (crates/jaic-llvm/src/codeview_names.rs): `[] T` is
+  `jai::Array_View<T>`, `[..] T` is `jai::Resizable_Array<T>`, a polymorph `Table(K, V, ...)` is
+  `Table<K,V,...>`. The Type_Info offsets are the 64-bit layout of stdlib/prelude/reflection.jai,
+  checked by crates/jaic-cli/tests/visualizers.rs. See docs/tools/debugger-visualizers.md.
+-->
+<AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
+
+  <Type Name="string">
+    <DisplayString Condition="count == 0">""</DisplayString>
+    <DisplayString>{(char*)data,[count]s8}</DisplayString>
+    <StringView>(char*)data,[count]s8</StringView>
+    <Expand>
+      <Item Name="count">count</Item>
+      <Item Name="data">data</Item>
+    </Expand>
+  </Type>
+
+  <Type Name="jai::Array_View&lt;*&gt;">
+    <DisplayString>count {count}</DisplayString>
+    <Expand>
+      <ArrayItems>
+        <Size>count</Size>
+        <ValuePointer>data</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <Type Name="jai::Resizable_Array&lt;*&gt;">
+    <DisplayString>count {count}, allocated {allocated}</DisplayString>
+    <Expand>
+      <ArrayItems>
+        <Size>count</Size>
+        <ValuePointer>data</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!--
+    Type_Info: `type` (Type_Info_Tag, u32) at 0, `runtime_size` at 8. The members after the
+    header are read by offset, because a program's PDB holds only the Type_Info_ structs it uses.
+  -->
+  <Type Name="Type_Info">
+    <DisplayString Condition="(int)type == 0 &amp;&amp; *((char*)this + 16)">s{runtime_size * 8}</DisplayString>
+    <DisplayString Condition="(int)type == 0">u{runtime_size * 8}</DisplayString>
+    <DisplayString Condition="(int)type == 1">float{runtime_size * 8}</DisplayString>
+    <DisplayString Condition="(int)type == 2">bool</DisplayString>
+    <DisplayString Condition="(int)type == 3">string</DisplayString>
+    <DisplayString Condition="(int)type == 4">*{**(Type_Info**)((char*)this + 16)}</DisplayString>
+    <DisplayString Condition="(int)type == 5">procedure</DisplayString>
+    <DisplayString Condition="(int)type == 6">void</DisplayString>
+    <DisplayString Condition="(int)type == 8 &amp;&amp; *(unsigned short*)((char*)this + 24) == 0">[{*(__int64*)((char*)this + 32)}] {**(Type_Info**)((char*)this + 16)}</DisplayString>
+    <DisplayString Condition="(int)type == 8 &amp;&amp; *(unsigned short*)((char*)this + 24) == 1">[] {**(Type_Info**)((char*)this + 16)}</DisplayString>
+    <DisplayString Condition="(int)type == 8">[..] {**(Type_Info**)((char*)this + 16)}</DisplayString>
+    <DisplayString Condition="(int)type == 10">Any</DisplayString>
+    <DisplayString Condition="(int)type == 13">Type</DisplayString>
+    <DisplayString Condition="(int)type == 14">Code</DisplayString>
+    <DisplayString Condition="(int)type == 7 || (int)type == 11 || (int)type == 18">{*(char**)((char*)this + 24),[*(__int64*)((char*)this + 16)]s8b}</DisplayString>
+    <DisplayString>{type}</DisplayString>
+  </Type>
+  <Type Name="Type_Info_Integer"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Float"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_String"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Pointer"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Procedure"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Struct"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Array"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Enum"><DisplayString>{info}</DisplayString></Type>
+  <Type Name="Type_Info_Variant"><DisplayString>{info}</DisplayString></Type>
+
+  <!--
+    Any: `(type) value`. Integers, floats, booleans and strings show their value; other types
+    show where the value is.
+  -->
+  <Type Name="Any">
+    <DisplayString Condition="type == 0">(null)</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; *((char*)type + 16) &amp;&amp; type-&gt;runtime_size == 1">({*type}) {(int)*(char*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; *((char*)type + 16) &amp;&amp; type-&gt;runtime_size == 2">({*type}) {*(short*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; *((char*)type + 16) &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(int*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; *((char*)type + 16)">({*type}) {*(__int64*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 1">({*type}) {(unsigned int)*(unsigned char*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 2">({*type}) {*(unsigned short*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(unsigned int*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 0">({*type}) {*(unsigned __int64*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 1 &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(float*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 1">({*type}) {*(double*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 2">({*type}) {*(bool*)value_pointer}</DisplayString>
+    <DisplayString Condition="(int)type-&gt;type == 3">({*type}) {*(char**)((char*)value_pointer + 8),[*(__int64*)value_pointer]s8}</DisplayString>
+    <DisplayString>({*type}) {value_pointer}</DisplayString>
+    <Expand>
+      <Item Name="type">type</Item>
+      <Item Name="value_pointer">value_pointer</Item>
+    </Expand>
+  </Type>
+
+  <!-- Table: its occupied entries (hash 2 and above) as ["key"] = value; dx puts the brackets around a name. -->
+  <Type Name="Table&lt;*&gt;">
+    <DisplayString>count {count}</DisplayString>
+    <Expand>
+      <CustomListItems MaxItemsPerView="5000">
+        <Variable Name="i" InitialValue="0"/>
+        <Loop>
+          <Break Condition="i &gt;= entries.count"/>
+          <If Condition="entries.data[i].hash &gt;= 2">
+            <Item Name="{entries.data[i].key}">entries.data[i].value</Item>
+          </If>
+          <Exec>i++</Exec>
+        </Loop>
+      </CustomListItems>
+    </Expand>
+  </Type>
+
+  <!--
+    String_Builder: its first buffer (`initial_bytes`) starts with a Buffer header whose `count`
+    is at 0. The text of every buffer is listed when expanded.
+  -->
+  <Type Name="String_Builder">
+    <DisplayString Condition="!initialized">""</DisplayString>
+    <DisplayString>{(char*)initial_bytes + sizeof(*current_buffer),[*(__int64*)initial_bytes]s8}</DisplayString>
+    <Expand>
+      <CustomListItems MaxItemsPerView="1000">
+        <Variable Name="buffer" InitialValue="initialized ? (char*)initial_bytes : (char*)0"/>
+        <Variable Name="n" InitialValue="0"/>
+        <Loop>
+          <Break Condition="buffer == 0"/>
+          <Item Name="{n}">buffer + sizeof(*current_buffer),[*(__int64*)buffer]s8</Item>
+          <Exec>buffer = ((char**)(buffer + sizeof(*current_buffer)))[-1]</Exec>
+          <Exec>n++</Exec>
+        </Loop>
+      </CustomListItems>
+      <Item Name="failed">failed</Item>
+      <Item Name="allocator">allocator</Item>
+    </Expand>
+  </Type>
+
+</AutoVisualizer>

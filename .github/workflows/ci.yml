@@ -388,6 +388,16 @@ jobs:
           ulimit -c 0
           tools/ci/run_watched.sh 29 -- python3 tools/dev/dev.py test --suite cargo -j "$(getconf _NPROCESSORS_ONLN)" \
             --partition "slice:${{ matrix.shard }}" --expr "$EXPR"
+      # The LLDB formatters (both legs) and GDB pretty-printers (Linux) against a real debugger, which
+      # must be present and able to run the program (docs/tools/debugger-visualizers.md).
+      - name: Debugger visualizers
+        id: visualizers
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && (matrix.runner == 'ubuntu-24.04' || matrix.runner == 'macos-15') && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        env:
+          JACKET_TEST_REQUIRE_DEBUGGERS: '1'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/ci/apt_install.sh gdb lldb; else sudo DevToolsSecurity -enable; fi
+          cargo nextest run --profile ci -p jaic-cli --locked --test visualizers
       # The language server's scale tests with their time budget enforced. The project one needs
       # the pinned Focus sources, which the sharded run above does not fetch (there it skips with
       # a note), so it gets this step on one leg, with a budget that slow runners meet.
@@ -1896,6 +1906,16 @@ jobs:
       - name: Native backend tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test native -- --test-threads 2
+      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/tools/debugger-visualizers.md).
+      # cdb comes with the runner's Windows SDK (Debugging Tools for Windows).
+      - name: Debugger visualizers (cdb)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
+        env:
+          JACKET_TEST_REQUIRE_DEBUGGERS: '1'
+          DEBUGGERS: C:/Program Files (x86)/Windows Kits/10/Debuggers/${{ matrix.cpu }}
+        run: |
+          test -f "$DEBUGGERS/cdb.exe" || { echo "no cdb.exe in $DEBUGGERS" >&2; exit 1; }
+          PATH="$(cygpath -u "$DEBUGGERS"):$PATH" cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test visualizers
       - name: Native File_Watcher and Windows time-zone SDK ABI fixtures
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         shell: pwsh

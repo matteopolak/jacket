@@ -1,0 +1,54 @@
+== locals
+text = "hello"
+empty_text = ""
+quoted = "say \"hi\"\n"
+slice = "hel"
+view = count 3 = {10, 20, 30}
+empty_view = count 0
+dynamic = count 2, allocated 8 = {5, 6}
+fixed = {1, 2, 3}
+names = count 2, allocated 8 = {"ab", "cde"}
+points = count 1, allocated 8 = {{x = 1, y = 2}}
+any_int = (s64) 42
+any_text = (string) "hello"
+point = {x = 3, y = 4}
+any_point = (Point) {x = 3, y = 4}
+any_float = (float32) 2.5
+any_color = (Color) GREEN
+any_access = (Access) READ | WRITE
+any_view = ([] s64) [10, 20, 30]
+color = BLUE
+unnamed_color = 5
+step = 3
+small = A | B
+small_none = NONE
+mode = ON
+access = READ | EXEC
+no_access = 0
+odd_access = READ | 0x8
+info_int = 0x… s32
+info_point = 0x… Point
+info_any = 0x… Color
+info_enum = 0x… Access
+info_array = 0x… [..] string
+info_pointer = 0x… *Point
+info_proc = 0x… (s64, string) -> bool
+info_variant = null
+member = (struct Type_Info_Struct_Member *) 0x0
+some_type = 0x… [] string
+table = count 2 = {["two"] = 2, ["one"] = 1}
+empty_table = count 0
+ids = count 1 = {[7] = "seven"}
+builder = count 8, "built 17"
+empty_builder = count 0, ""
+long_builder = count 5000, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"...
+== children
+= 20
+= Point = {info = Point = {type = STRUCT, runtime_size = 8}, name = "Point", parameters = count 0, specified_parameters = count 0, members = count 2 = {{name = "x", type = 0x… s32, offset_in_bytes = 0, flags = 0, notes = count 0, offset_into_constant_storage = -1}, {name = "y", type = 0x… s32, offset_in_bytes = 4, flags = 0, notes = count 0, offset_into_constant_storage = -1}}, tagged_union_bindings = count 0, status_flags = 0, nontextual_flags = 0, textual_flags = 0, alignment = 4, polymorph_source_struct = null, initializer = 0x… <__init_Point>, constant_storage = count 0, notes = count 0}
+= {count = 0, data = 0x0}
+1 printer disabled
+8 of 9 printers enabled
+= {count = 0, data = 0x0}
+1 printer enabled
+9 of 9 printers enabled
+jai layouts: ok (11 structs)
