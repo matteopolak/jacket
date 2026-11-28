@@ -1,2 +1,2 @@
 # ruff's default rule set (E4, E7, E9, F) over tools/ and .github/; CI runs `ruff check tools .github`.
-extend-exclude = ["third_party", "corpus", "target"]
+extend-exclude = ["corpus", "target"]

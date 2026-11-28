@@ -6,6 +6,7 @@ Output: target/native-libs/<os>-<arch>/ (see tools/repo_output.py), which `jaic`
 and Linux, <name>.lib and <name>.dll on Windows (built with Clang for the MSVC toolchain).
 `--platform windows-<cpu>-mingw` cross-builds lib<name>.a for `jaic -os windows` (MinGW-w64
 or llvm-mingw on the build host; `jaic` links from that folder for a MinGW target).
+`--platform linux-<x86|arm|s390x|ppc64>` does the same with Debian's `gcc-<cpu>-linux-gnu`.
 """
 from __future__ import annotations
 
@@ -22,8 +23,16 @@ from pathlib import Path
 
 from repo_output import host_platform, output_dir as repo_output_dir, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
-from toolkit.platforms import MINGW_PREFIXES, WINDOWS_TRIPLES
+from toolkit.platforms import LINUX_CROSS_PREFIXES, MINGW_PREFIXES, WINDOWS_TRIPLES
 from toolkit.repo import ROOT
+
+# Platforms that get static archives only, from `<prefix>-gcc` and `<prefix>-ar`.
+CROSS_PREFIXES = {**MINGW_PREFIXES, **LINUX_CROSS_PREFIXES}
+
+
+def is_cross_platform(plat: str) -> bool:
+    """Whether `plat` is built by a cross compiler, whatever the host."""
+    return plat in CROSS_PREFIXES
 
 MANIFEST = ROOT / 'tools' / 'native' / 'native-libs.json'
 
@@ -41,6 +50,8 @@ def wanted(lib: dict, plat: str) -> bool:
     """Whether `lib` is built (or, for a `prebuilt` one, installed) for `plat`. A manifest entry
     may name the OSes it is for (`platforms`), exact platform directories it is not for
     (`except`) and, when it ships official binaries, the platforms it has them for."""
+    if plat in LINUX_CROSS_PREFIXES and ('builder' in lib or 'prebuilt' in lib):
+        return False  # these have their own build or official binaries for the CPUs they ship on
     if plat in lib.get('except', []):
         return False
     if 'prebuilt' in lib and plat not in lib['prebuilt']:
@@ -48,15 +59,54 @@ def wanted(lib: dict, plat: str) -> bool:
     return plat.split('-')[0] in lib.get('platforms', [plat.split('-')[0]])
 
 
+# The scripts a `builder` library is built by, besides this one.
+BUILDER_SCRIPTS = {
+    'rpmalloc': Path(__file__).resolve().parent.parent / 'native_bindings' / 'build_rpmalloc.py',
+    'sdl3': Path(__file__).resolve().parent.parent / 'bindings' / 'sdl3_native.py',
+}
+KEYS = '.keys'
+
+
+def library_key(name: str, manifest: dict) -> str:
+    """A hash of everything library `name` is built from: its manifest entry, its pinned source, the
+    repository files of a `local` folder, and the build scripts. Worktrees share one output folder
+    (tools/repo_output.py), so one at another revision must not take another's build for its own."""
+    lib = manifest['libraries'][name]
+    sources = sorted({*([lib['source']] if 'source' in lib else []),
+                      *(p['source'] for p in lib.get('prebuilt', {}).values())})
+    local = {}
+    if 'local' in lib:
+        folder = ROOT / lib['local']
+        local = {path.relative_to(folder).as_posix(): sha256_file(path)
+                 for path in sorted(folder.rglob('*')) if path.is_file()}
+    scripts = [Path(__file__).resolve(), *([BUILDER_SCRIPTS[lib['builder']]] if 'builder' in lib else [])]
+    record = {'library': lib, 'sources': {s: manifest['sources'].get(s) for s in sources}, 'local': local,
+              'scripts': [sha256_file(script) for script in scripts]}
+    return sha256_bytes(json.dumps(record, sort_keys=True).encode())
+
+
+def record_key(name: str, out: Path) -> None:
+    """Note in `out` what library `name` was just built from (`library_key`)."""
+    keys = out / KEYS
+    keys.mkdir(exist_ok=True)
+    (keys / name).write_text(library_key(name, json.loads(MANIFEST.read_text())))
+
+
 def missing(plat: str | None = None) -> list[str]:
-    """Libraries whose complete shipped package has not been built for `plat`."""
+    """Libraries whose complete shipped package has not been built for `plat` from this checkout's
+    sources: a file is absent, or the build was made from other sources (`library_key`)."""
     plat = plat or host_platform()
-    libraries = json.loads(MANIFEST.read_text())['libraries']
     out = output_dir(plat)
     manifest = json.loads(MANIFEST.read_text())
-    return sorted(name for name, lib in libraries.items()
-                  if wanted(lib, plat) and any(not (out / file).is_file() for file in
-                      shipped_files({'libraries': {name: lib}, 'sources': manifest['sources']}, plat)))
+
+    def stale(name: str, lib: dict) -> bool:
+        files = shipped_files({'libraries': {name: lib}, 'sources': manifest['sources']}, plat)
+        if any(not (out / file).is_file() for file in files):
+            return True
+        key = out / KEYS / name
+        return not key.is_file() or key.read_text() != library_key(name, manifest)
+
+    return sorted(name for name, lib in manifest['libraries'].items() if wanted(lib, plat) and stale(name, lib))
 
 
 def download(url: str, digest: str) -> bytes:
@@ -238,11 +288,12 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         flags.append(f'-I{generate_parser(lib, src, tmp, plat)}')
     flags += [f'-D{d}' for d in lib.get('defines', [])]
     flags += lib.get('cflags', [])
-    if plat in MINGW_PREFIXES:
-        # Static archives for a MinGW-w64 link (`-l<name>`), built by the cross toolchain; the
+    if plat in CROSS_PREFIXES:
+        # Static archives for a cross link (`-l<name>`), built by the cross toolchain; a MinGW
         # executable runs on Windows with no DLL beside it.
-        compiler = [f'{MINGW_PREFIXES[plat]}-gcc', '-D_CRT_SECURE_NO_WARNINGS']
-        cxx = [f'{MINGW_PREFIXES[plat]}-g++', '-D_CRT_SECURE_NO_WARNINGS']
+        windows = ['-D_CRT_SECURE_NO_WARNINGS'] if plat in MINGW_PREFIXES else ['-fPIC']
+        compiler = [f'{CROSS_PREFIXES[plat]}-gcc', *windows]
+        cxx = [f'{CROSS_PREFIXES[plat]}-g++', *windows]
         suffix = 'o'
     elif plat.startswith('windows'):
         # Code for the static C runtime (`/MT`: plain `fopen`, no `__imp_fopen`) that names no
@@ -328,7 +379,7 @@ def rpmalloc_libraries() -> list[str]:
     return [profile[kind] for profile in PROFILES for kind in ('sdk', 'callbacks')]
 
 
-def build_rpmalloc(src: Path, out: Path) -> None:
+def build_rpmalloc(src: Path, out: Path, plat: str) -> None:
     """Build every profile of the patched rpmalloc SDK and its callback adapters, and copy the
     static and shared libraries (not the build's intermediate files) into `out`."""
     from native_bindings.build_rpmalloc import build as build_profiles
@@ -336,7 +387,13 @@ def build_rpmalloc(src: Path, out: Path) -> None:
     suffix = 'dylib' if sys.platform == 'darwin' else 'so'
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
-        build_profiles(tmp / 'build', source=prepare(src, tmp / 'source'))
+        build_profiles(tmp / 'build', source=prepare(src, tmp / 'source'), target=WINDOWS_TRIPLES.get(plat))
+        if plat in WINDOWS_TRIPLES:
+            (out / 'dynamic-imports').mkdir(exist_ok=True)
+            for name in rpmalloc_libraries():
+                for file in (f'{name}.lib', f'{name}.dll', f'dynamic-imports/{name}.lib'):
+                    shutil.copy2(tmp / 'build' / file, out / file)
+            return
         for name in rpmalloc_libraries():
             for ext in ('a', suffix):
                 shutil.copy2(tmp / 'build' / f'lib{name}.{ext}', out / f'lib{name}.{ext}')
@@ -351,7 +408,7 @@ def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
         install_prebuilt(lib, src, out, plat)
         return
     if lib.get('builder') == 'rpmalloc':
-        build_rpmalloc(src, out)
+        build_rpmalloc(src, out, plat)
         return
     if lib.get('builder') == 'sdl3':
         from bindings import sdl3_native
@@ -362,8 +419,8 @@ def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
         objects = compile_units(name, lib, src, tmp, plat)
         static = out / static_name(name, plat)
         static.unlink(missing_ok=True)
-        if plat in MINGW_PREFIXES:
-            subprocess.run([f'{MINGW_PREFIXES[plat]}-ar', 'rcs', str(static), *map(str, objects)], check=True)
+        if plat in CROSS_PREFIXES:
+            subprocess.run([f'{CROSS_PREFIXES[plat]}-ar', 'rcs', str(static), *map(str, objects)], check=True)
             return
         if plat.startswith('windows'):
             subprocess.run(['llvm-lib', '/nologo', f'/out:{static}', *map(str, objects)], check=True)
@@ -408,7 +465,9 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
         if lib.get('builder') == 'rpmalloc':
             ext = 'dylib' if plat.startswith('macos') else 'so'
             for profile in rpmalloc_libraries():
-                files += [f'lib{profile}.a', f'lib{profile}.{ext}']
+                files += ([f'{profile}.lib', f'{profile}.dll', f'dynamic-imports/{profile}.lib']
+                          if plat.startswith('windows') and plat not in MINGW_PREFIXES
+                          else [f'lib{profile}.a', f'lib{profile}.{ext}'])
             sources.add(lib['source'])
             continue
         files.append(static_name(name, plat))
@@ -416,7 +475,7 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
             files.append(f'{name}.dll')
             if lib.get('builder') != 'sdl3':
                 files.append(f'dynamic-imports/{name}.lib')
-        elif plat not in MINGW_PREFIXES:
+        elif plat not in CROSS_PREFIXES:
             files.append(f'lib{name}.{"dylib" if plat.startswith("macos") else "so"}')
         if lib.get('builder') == 'sdl3':
             files += ['sdl3/build.json', 'sdl3/static-link-libraries.txt', 'sdl3/SDL_build_config.h', 'sdl3/installed-headers.json', 'sdl3/sdk/include/SDL3/SDL.h', 'licenses/sdl3/THIRD-PARTY-NOTICES.txt']
@@ -429,6 +488,19 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
             named = entry if isinstance(entry, str) else entry.get('as') or entry['file']
             files.append(f'licenses/{source}/{named.split("/")[-1]}')
     return files
+
+
+def source_dir(name: str) -> Path:
+    """The fetched copy of a pinned source that only tests use (`meow_hash`), for an
+    include path. Stops with the fetch command when it is absent or does not match its hashes;
+    nothing else stands in for it."""
+    spec = json.loads(MANIFEST.read_text())['sources'][name]
+    base = output_dir().parent / 'sources' / name / spec['revision']
+    if not all((base / rel).is_file() and sha256_file(base / rel) == digest
+               for rel, digest in spec['files'].items()):
+        sys.exit(f'{name} is not fetched: run PYTHONPATH=tools python3 tools/native/build_native_libs.py '
+                 f'--fetch {name}')
+    return base
 
 
 def copy_licenses(name: str, source: dict, src: Path, out: Path) -> None:
@@ -455,17 +527,26 @@ def main() -> None:
     parser.add_argument('--out', type=Path, default=None,
                         help='directory to write the libraries to (default: the main checkout\'s '
                              'target/native-libs/<platform>); release.yml builds into the package')
+    parser.add_argument('--fetch', action='store_true',
+                        help='only download and verify the named sources (not libraries), e.g. the '
+                             'meow_hash headers the native test checks include')
     parser.add_argument('--missing', action='store_true',
                         help='build only the libraries missing from the default output directory '
                              '(CI restores it from a cache keyed on this manifest)')
     args = parser.parse_args()
     plat = args.platform or host_platform()
-    if plat not in MINGW_PREFIXES and plat.split('-')[0] != host_platform().split('-')[0]:
+    if not is_cross_platform(plat) and plat.split('-')[0] != host_platform().split('-')[0]:
         sys.exit(f'{plat}: libraries are built on the platform they are for '
-                 f'(or cross-built for MinGW: {", ".join(MINGW_PREFIXES)})')
+                 f'(or cross-built for {", ".join(CROSS_PREFIXES)})')
     if plat.startswith('windows') and plat not in WINDOWS_TRIPLES and plat not in MINGW_PREFIXES:
         sys.exit(f'{plat}: not one of {", ".join([*WINDOWS_TRIPLES, *MINGW_PREFIXES])}')
     manifest = json.loads(MANIFEST.read_text())
+    if args.fetch:
+        for name in args.names:
+            if name not in manifest['sources']:
+                sys.exit(f'unknown source {name!r}')
+            print(f'fetched {name} -> {fetch(manifest["sources"][name], output_dir(plat).parent / "sources" / name)}')
+        return
     names = args.names or sorted(n for n, lib in manifest['libraries'].items() if wanted(lib, plat))
     if args.missing:
         if args.out:
@@ -478,12 +559,16 @@ def main() -> None:
     # Downloaded sources stay in the shared cache, never in --out (which may be a package).
     cache = repo_output_dir('sdl3') if sdl3_only else output_dir(plat).parent / 'sources'
     licensed = set()
+    # Keys are kept only in the shared folder, which `missing()` reads; a package (`--out`) ships none.
+    shared = out == output_dir(plat).resolve()
     for name in names:
         lib = manifest['libraries'].get(name)
         if lib is None:
             sys.exit(f'unknown library {name!r}')
         if lib.get('builder') == 'sdl3':
             build(name, lib, ROOT, out, plat)
+            if shared:
+                record_key(name, out)
             print(f'built {name} -> {out}')
             continue
         # A library with official binaries (`prebuilt`) names its source per platform.
@@ -491,6 +576,8 @@ def main() -> None:
         if source_name == 'repo':
             # Written in this repository (the audio output, the callback context): no download.
             build(name, lib, ROOT, out, plat)
+            if shared:
+                record_key(name, out)
             print(f'built {name} -> {out}')
             continue
         src = fetch(manifest['sources'][source_name], cache / source_name)
@@ -498,6 +585,8 @@ def main() -> None:
         if source_name not in licensed:
             licensed.add(source_name)
             copy_licenses(source_name, manifest['sources'][source_name], src, out)
+        if shared:
+            record_key(name, out)
         print(f'built {name} -> {out}')
     if not args.names:
         absent = [f for f in shipped_files(manifest, plat) if not (out / f).exists()]

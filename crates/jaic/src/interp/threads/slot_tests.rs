@@ -349,19 +349,21 @@ check :: ()->bool #no_context {{
     );
 }
 
-/// Closing a kernel-backed handle whose thread may still be running frees the slot once the
-/// thread ends, so later threads reuse it.
+/// Closing a kernel-backed handle whose thread has not ended yet frees the slot once the
+/// thread ends, so later threads reuse it. Each handle is closed before its thread runs; the
+/// yield then lets the thread end before the next one starts.
 #[cfg(windows)]
 #[test]
-#[ignore = "on Windows none of the 50 slots is reused (51 slots); the bug is open"]
 fn closing_a_running_kernel_thread_handle_frees_its_slot_when_it_ends() {
     let source = format!(
         "{WIN32}
+SwitchToThread :: ()->s32 #foreign;
 check :: ()->bool #no_context {{
     count:u64=0;
     while count<50 {{
         h := start(count);
         if CloseHandle(h)==0 return false;
+        SwitchToThread();
         count+=1;
     }}
     return true;
@@ -370,5 +372,5 @@ check :: ()->bool #no_context {{
     );
     let slots = slots_after(&source);
 
-    assert!(slots <= 4, "{slots} slots for 50 closed threads");
+    assert!(slots <= 3, "{slots} slots for 50 closed threads");
 }

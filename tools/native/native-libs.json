@@ -107,6 +107,14 @@
       },
       "license": [{"file": "pl_mpeg.h", "head": 5, "as": "LICENSE-from-header.txt"}]
     },
+    "meow_hash": {
+      "repository": "cmuratori/meow_hash",
+      "revision": "aeb07a2e6341d5e81fbaa5369a066eb63a9692f6",
+      "files": {
+        "meow_hash_x64_aesni.h": "2328557212adc48ee3e8e8c9d25820a43b2fc0c48cf4296ab9b0b1ba52d376e2"
+      },
+      "license": [{"file": "meow_hash_x64_aesni.h", "head": 30, "as": "LICENSE-from-header.txt"}]
+    },
     "freetype": {
       "repository": "freetype/freetype",
       "revision": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
