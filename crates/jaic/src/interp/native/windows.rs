@@ -746,7 +746,7 @@ pub fn call(addr: u64, args: &[u64], sig: &Sig) -> Result<Rets, String> {
 
     if slots.len() > SLOTS {
         return Err(format!(
-            "the interpreter passes at most {SLOTS} arguments to a foreign procedure"
+            "foreign call has too many arguments: the interpreter passes at most {SLOTS}"
         ));
     }
 

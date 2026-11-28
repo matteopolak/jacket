@@ -56,4 +56,4 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 ## Dependencies
 
-`jaic::abi`, `jaic::toolchain`, `jaic-llvm`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs.
+`jaic::abi`, `jaic::toolchain`, `jaic-llvm`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs; `windows-native` also runs all of `jaic`'s unit tests (`cargo nextest run -p jaic --lib`) on x64 and arm64.

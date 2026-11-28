@@ -294,7 +294,8 @@ mod vector {
     }
 }
 
-#[cfg(test)]
+// The Microsoft x64 convention has no x87 `long double`, so these calls never happen there.
+#[cfg(all(test, not(all(windows, target_arch = "x86_64"))))]
 mod tests {
     use crate::ir::{AggLayout, CAbi, Conv, Sig, Ty};
     #[cfg(target_arch = "x86_64")]
