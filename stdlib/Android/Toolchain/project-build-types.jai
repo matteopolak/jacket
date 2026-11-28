@@ -1,13 +1,13 @@
 // Holds the settings of an APK build, passed to [android_generate_apk].
 //
-// Which fields are read depends on `mode`; the signing fields apply to the command-line mode, and Gradle signs
-// with its own configuration.
+// Which fields are read depends on `mode`; the signing fields apply to the command-line and handmade modes, and
+// Gradle signs with its own configuration.
 Android_Build_Options :: struct {
     // Selects the backend used by [android_generate_apk].
     mode: enum {
         GRADLE;
         COMMAND_LINE_TOOLS;
-        // Assembles the APK without external tools; not implemented, see [android_generate_apk_handmade].
+        // Packs and signs the APK in this program; see [android_generate_apk_handmade].
         ILL_WRITE_IT_AND_WELL_DO_IT_LIVE_FUCKING_THING_SUCKS;
     } = .GRADLE;
     sdk_path: string; // Android SDK folder; empty means look it up.
@@ -28,7 +28,7 @@ Android_Build_Options :: struct {
     } = .SINGLE_DIRECTORY;
     assets_path: string; // Folder to include as app assets; empty means none.
     shared_library_path: string; // Native library to include as `lib<lib_name>.so`; empty means none.
-    use_jks_keystore_in_handmade_mode := false;
+    use_jks_keystore_in_handmade_mode := false; // With `.AUTO_GENERATE`, the handmade mode signs with a `keytool` keystore instead of an `openssl` key.
     signing_key_source: enum {
         AUTO_GENERATE;
         CUSTOM;

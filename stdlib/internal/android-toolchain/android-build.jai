@@ -251,13 +251,49 @@ android_build_handmade :: (options: Android_Build_Options, config: Android_Proje
 
     defer free(manifest);
     unsigned := Build_String.path_join(options.intermediate_path, "handmade-unsigned.apk");
+    signed := Build_String.path_join(options.intermediate_path, "handmade-signed.apk");
 
     defer free(unsigned);
+    defer free(signed);
     if !android_build_package(options, config, "", manifest, unsigned) return false, "";
 
-    context.logger("Handmade APK packaging completed; canonical apk_sign/apk_sign2 signing dependency is not implemented\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+    key: Android_Build_Key;
 
-    return false, "";
+    defer android_build_key_free(*key);
+
+    if options.signing_key_source == .AUTO_GENERATE && !options.use_jks_keystore_in_handmade_mode {
+        if !android_build_generated_direct_key(options, *key) return false, "";
+    } else if !android_build_signing_key(options, *key) return false, "";
+
+    signed_ok, bytes := android_build_sign_in_process(key.key, unsigned);
+    if !signed_ok return false, "";
+
+    defer free(bytes);
+    if !Build_File.write_entire_file(signed, bytes) || !apk_verify(signed) return false, "";
+
+    return android_build_output(options, signed);
+}
+
+// Signs `unsigned` with `key` by this module's own v2 signer, and returns the signed file's bytes.
+android_build_sign_in_process :: (key: Android_Signing_Key, unsigned: string) -> bool, string {
+    if key.kind == .JKS {
+        if !Build_Files.file_exists(key.jks.keystore_path) return false, "";
+        return apk_sign(unsigned, key.jks.keystore_path, key.jks.password);
+    }
+
+    certificate, certificate_ok := Build_File.read_entire_file(key.direct.certificate_path);
+    if !certificate_ok return false, "";
+
+    defer free(certificate);
+    private_key, private_key_ok := Build_File.read_entire_file(key.direct.private_key_path);
+    if !private_key_ok return false, "";
+
+    defer {
+        memset(private_key.data, 0, private_key.count);
+        free(private_key);
+    }
+
+    return apk_sign2(unsigned, private_key, certificate);
 }
 
 // Is the key a build signs with, and the paths this build made for it, which it frees.
@@ -301,17 +337,17 @@ android_build_signing_key :: (options: Android_Build_Options, key: *Android_Buil
 
         key.owned[0] = path;
         key.key.kind = .JKS;
-        key.key.keystore_path = path;
-        key.key.alias = "androiddebugkey";
-        key.key.password = "android";
+        key.key.jks.keystore_path = path;
+        key.key.jks.alias = "androiddebugkey";
+        key.key.jks.password = "android";
     } else if options.signing_key_source == .AUTO_GENERATE {
         path := Build_String.path_join(options.intermediate_path, "generated-signing-key.jks");
 
         key.owned[0] = path;
         key.key.kind = .JKS;
-        key.key.keystore_path = path;
-        key.key.alias = DEFAULT_KEYSTORE_ALIAS;
-        key.key.password = DEFAULT_KEYSTORE_PASSWORD;
+        key.key.jks.keystore_path = path;
+        key.key.jks.alias = DEFAULT_KEYSTORE_ALIAS;
+        key.key.jks.password = DEFAULT_KEYSTORE_PASSWORD;
 
         if !Build_Files.file_exists(path) {
             tool: string = "keytool";
@@ -325,11 +361,38 @@ android_build_signing_key :: (options: Android_Build_Options, key: *Android_Buil
             subject := jks_distinguished_name("Jai Android", "Jai", "US");
 
             defer free(subject);
-            if !jks_run_keytool(tool, path, key.key.alias, key.key.password, "EC", 0, subject, validity_days = 10000) || !Build_Files.file_exists(path) return false;
+            if !jks_run_keytool(tool, path, key.key.jks.alias, key.key.jks.password, "EC", 0, subject, validity_days = 10000) || !Build_Files.file_exists(path) return false;
         }
     }
 
     return true;
+}
+
+// The certificate and private key DER files `generated-signing-key.certificate.der` and
+// `generated-signing-key.private-key.der` in `options.intermediate_path`, made with `openssl` on first use.
+android_build_generated_direct_key :: (options: Android_Build_Options, key: *Android_Build_Key) -> bool {
+    certificate := Build_String.path_join(options.intermediate_path, "generated-signing-key.certificate.der");
+    private_key := Build_String.path_join(options.intermediate_path, "generated-signing-key.private-key.der");
+
+    key.owned[0] = certificate;
+    key.owned[1] = private_key;
+    key.key.kind = .ASN1_CERTIFICATE_AND_PRIVATE_KEY;
+    key.key.direct.certificate_path = certificate;
+    key.key.direct.private_key_path = private_key;
+
+    if Build_Files.file_exists(certificate) && Build_Files.file_exists(private_key) return true;
+
+    generated_ok, generated := android_generate_signing_key_direct(options.intermediate_path, "generated-signing-key");
+    if !generated_ok return false;
+
+    folder := Build_String.path_strip_filename(generated.direct.certificate_path);
+    moved := Build_File.file_move(generated.direct.certificate_path, certificate) && Build_File.file_move(generated.direct.private_key_path, private_key);
+
+    free(generated.direct.certificate_path);
+    free(generated.direct.private_key_path);
+    Build_File.delete_directory(folder);
+
+    return moved;
 }
 
 android_build_command_line :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
@@ -406,13 +469,13 @@ android_build_sign_external :: (options: Android_Build_Options, signer: string, 
     if Build_Files.file_exists(signed) && !Build_File.file_delete(signed) return false;
 
     if key.key.kind == .JKS {
-        if !Build_Files.file_exists(key.key.keystore_path) return false;
+        if !Build_Files.file_exists(key.key.jks.keystore_path) return false;
     } else if !Build_Files.file_exists(key.key.direct.private_key_path) || !Build_Files.file_exists(key.key.direct.certificate_path) return false;
 
     arguments := android_build_signer_arguments(signer, key.key, aligned, signed);
 
     defer array_free(arguments);
-    result, output, errors, timed_out := android_run_with_password(arguments, ifx key.key.kind == .JKS then key.key.password else "", verbose = __no_gradle_build_be_verbose);
+    result, output, errors, timed_out := android_run_with_password(arguments, ifx key.key.kind == .JKS then key.key.jks.password else "", verbose = __no_gradle_build_be_verbose);
 
     defer free(output);
     defer free(errors);
@@ -438,7 +501,7 @@ android_build_signer_arguments :: (signer: string, key: Android_Signing_Key, ali
     if key.kind == .JKS {
         password := tprint("env:%", ANDROID_KEYSTORE_PASSWORD_VARIABLE);
 
-        for word: string.["--ks", key.keystore_path, "--ks-key-alias", key.alias, "--ks-pass", password, "--key-pass", password] array_add(*arguments, word);
+        for word: string.["--ks", key.jks.keystore_path, "--ks-key-alias", key.jks.alias, "--ks-pass", password, "--key-pass", password] array_add(*arguments, word);
     } else {
         for word: string.["--key", key.direct.private_key_path, "--cert", key.direct.certificate_path] array_add(*arguments, word);
     }

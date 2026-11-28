@@ -38,10 +38,17 @@ android_generate_apk_command_line_tools :: (options: Android_Build_Options, conf
     return android_build_command_line(options, config);
 }
 
-// Is the mode that assembles the APK without external tools. Not implemented.
+// Builds an APK without the SDK's build tools, and signs it with this module's own APK v2 signer.
 //
-// Packs the APK into `options.intermediate_path` and then always returns `false` and an empty string, because
-// the signing step is not wired in. No finished APK is produced.
+// Writes the binary manifest from `config`, packs it with `options.shared_library_path` and `options.assets_path`
+// into `handmade-unsigned.apk` under `options.intermediate_path`, signs that into `handmade-signed.apk` with
+// [apk_sign] or [apk_sign2], and checks the result with [apk_verify]. The key comes from
+// `options.signing_key_source` as in [android_generate_apk_command_line_tools], except that `.AUTO_GENERATE`
+// makes `generated-signing-key.certificate.der` and `generated-signing-key.private-key.der` with `openssl` on
+// first use, unless `options.use_jks_keystore_in_handmade_mode` asks for the same `keytool` keystore as the
+// command-line mode. The signer takes ECDSA keys only, and a JKS store must hold exactly one key. Signing loads
+// OpenSSL 3's libcrypto at run time; when it is missing this logs an install hint and fails. Returns `true`
+// and the APK's path as [android_generate_apk_gradle] does, or `false` and an empty string on any failure.
 android_generate_apk_handmade :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     return android_build_handmade(options, config);
 }

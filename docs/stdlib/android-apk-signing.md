@@ -13,14 +13,33 @@ apksigner sign ... --ks-pass env:JACKET_ANDROID_KEYSTORE_PASSWORD --key-pass env
 
 The environment is shared by all threads, so two signing tools started at once with different passwords race. Argument lists are built by `jks_keytool_arguments` and `android_build_signer_arguments`.
 
+## libcrypto
+
+The signer and `apk_verify` call OpenSSL 3's libcrypto through EVP. `crypto-provider.jai` opens it at run time, the first time a key is parsed (`android_crypto_load`), so only programs that sign or verify need it; a Gradle or command-line build never loads or links it. The system loader finds it by name:
+
+| OS | Library | Search path |
+| --- | --- | --- |
+| macOS | `libcrypto.3.dylib` | `DYLD_FALLBACK_LIBRARY_PATH` (Homebrew: `$(brew --prefix openssl@3)/lib`) |
+| Linux | `libcrypto.so.3` | the system's library folders, `LD_LIBRARY_PATH` |
+| Windows | `libcrypto-3-x64.dll` (`-arm64` on ARM) | `PATH` |
+
+When it is missing, signing logs the library name and an install hint and fails. A new EVP call needs a field in `Crypto_Library`, a `crypto_bind` line in `android_crypto_load`, and a wrapper.
+
 ## How to change it
 
 - A new tool that takes a password: build its arguments to name the variable, and run it with `android_run_with_password`.
 
 ## Tests
 
+- `stdlib/Android/Toolchain/tests/build-api.jai` builds a program that calls `android_generate_apk`, with no libcrypto present.
 - `stdlib/Android/Toolchain/tests/keystore-password.jai` runs shell-script stand-ins for `keytool`, `aapt2`, `zipalign` and `apksigner`, and checks that the password is in their environment and not their arguments. It runs under `jacket test`.
+- `stdlib/Android/tests/driven/apk-verify/tamper.jai` builds signed APKs in handmade mode and checks that `apk_verify` accepts them. It needs OpenSSL 3's libcrypto, so it runs through a developer check, which puts the library's folder on the loader's search path:
+
+```bash
+PYTHONPATH=tools python3 tools/developer_checks/check_android_apk_signing.py
+```
 
 ## Dependencies
 
-- A JDK's `keytool` and the SDK's build tools for the command-line mode.
+- OpenSSL 3's libcrypto, loaded at run time by handmade builds and the signing procedures; nothing in the repository ships it.
+- `openssl` (key generation with `android_generate_signing_key_direct`), a JDK's `keytool`, and the SDK's build tools for the command-line mode.
