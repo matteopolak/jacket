@@ -52,11 +52,15 @@ update_listener :: (camera_position: Vector3, camera_orientation: Quaternion) {
 // Returns the unit direction of `position` in the listener's horizontal plane: x ahead, y to the left.
 //
 // Returns (1, 0), straight ahead, when no listener is set or the stream is not `.SPATIALIZED`. A position
-// directly above or below the listener has no horizontal direction and gives NaN.
+// directly above or below the listener has no horizontal direction and gives (0, 0), which pans to the center.
 get_plane_dir :: (stream: *Sound_Stream, position: Vector3) -> Vector2 {
     if !listener_ready || !(stream.user_flags & .SPATIALIZED) return .{ 1, 0 };
+
     local := rotate(position - listener_position, conjugate(listener_orientation));
     magnitude := sqrt(local.x * local.x + local.y * local.y);
+
+    if magnitude == 0 return .{ 0, 0 };
+
     return .{ local.x / magnitude, local.y / magnitude };
 }
 

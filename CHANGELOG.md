@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- `Sound_Player` pans a source straight above or below the listener to the center instead of producing NaN audio.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.
 - The Android zip writer's `.DEFLATE` entries are compressed; they were stored uncompressed.
 - `apk_verify` fails on any signature, digest or certificate mismatch, checks every signer, and validates the certificate.
