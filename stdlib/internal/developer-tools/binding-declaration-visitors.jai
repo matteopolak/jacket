@@ -205,7 +205,7 @@ should_be_omitted :: (decl: *Declaration, parent_decl: *Declaration) -> bool {
 //
 // Names that `current_scope` or its ancestors already provide are left out, and so are flattened namespaces
 // when `skip_flattened_namespaces` is set. Returns whether any scope was written. A cyclic parent chain logs
-// an error, sets `builder.failed` and gives false. `location` is not used.
+// an error, sets `builder.failed` and gives false.
 append_parent_path :: (builder: *String_Builder, decl: *Declaration, current_scope: *Declaration, location: Location, separator := ".", skip_flattened_namespaces := true) -> bool {
     scope_ancestors: [..] *Declaration;
     path: [..] *Declaration;

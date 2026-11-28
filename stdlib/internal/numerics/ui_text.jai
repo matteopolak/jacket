@@ -118,7 +118,7 @@ get_selection_endpoints :: (font: *Font, text: string, effect: Font_Effects, tex
 // drawn from `current_frame_text_x`.
 //
 // A position left of the middle of the first character gives 0, and one right of the middle of the last gives
-// `text.count`. `state` and `glyphs_prepped` are not read.
+// `text.count`.
 get_insert_point_for_cursor :: (state: *Text_Input_State, font: *Font, text: string, current_frame_text_x: float, cursor_x: int, effect: Font_Effects, glyphs_prepped := false) -> int {
     assert(draw_procs.prepare_text != null);
     i := 0;

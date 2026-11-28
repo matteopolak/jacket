@@ -21,7 +21,7 @@ parse_elf_file :: (path: string) -> success: bool, elf: Elf {
 //
 // Accepts only little-endian 64-bit files of the current version, with `data` 8-byte aligned in memory. Returns
 // `false` and null results if the header or any program header is inconsistent. A `phnum` of `0xffff` reads the
-// real count from the first section header. `path` is unused.
+// real count from the first section header.
 parse_elf_header_and_program_header_table :: (data: string, path := "(unspecified file)") -> bool, *Elf_Header_64, [] Elf_Program_Header_64 {
     if !is_elf(data) || data.count < size_of(Elf_Header(u64)) return false, null, .{};
     if data[4] != 2 || data[5] != 1 || data[6] != 1 || cast(u64) data.data % 8 != 0 return false, null, .{};
@@ -59,7 +59,7 @@ parse_elf_header_and_program_header_table :: (data: string, path := "(unspecifie
 //
 // Returns `false` and an empty [Elf] if the header, program headers, section headers, symbol tables or section
 // names are inconsistent or out of range. Pointers in the result point into `file_content`, which is not freed on
-// failure. `path` is unused.
+// failure.
 parse_elf :: (file_content: string, path := "(unspecified file)") -> success: bool, elf: Elf { // jailint: allow(cognitive_complexity)
     header_ok, header, programs := parse_elf_header_and_program_header_table(file_content, path);
     if !header_ok return false, .{};

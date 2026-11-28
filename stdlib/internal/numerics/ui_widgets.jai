@@ -669,7 +669,7 @@ to_vec3 :: (v2: Vector2) -> Vector3 {
 
 // Draws the triangle `p4`, `p5`, `p6` filled with the button theme's text color.
 //
-// Asserts that the `immediate_triangle` callback is set. `state` is not used.
+// Asserts that the `immediate_triangle` callback is set.
 draw_arrow :: (state: *Button_State, p4: Vector3, p5: Vector3, p6: Vector3, theme: *Button_Theme) {
     assert(draw_procs.immediate_triangle != null);
     emit_triangle(p4, p5, p6, theme.text_color);
@@ -734,7 +734,6 @@ slider_parse_text_int_default :: (text: string, theme: *Slider_Theme, state: *Sl
 // is clamped according to the theme's `clamp_low` and `clamp_high`; text that does not parse is ignored.
 // Works for float and integer types.
 //
-// - text: not used.
 // - parse_proc: converts the entered text to a value and a success flag; null parses a decimal number for
 //   floats and an integer for integer types.
 //

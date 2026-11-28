@@ -35,7 +35,7 @@ set_original_and_current_color_rgb :: (state: *Color_Picker_State, rgb: Vector3)
 //
 // With `update_hsv` the HSV color is recomputed from `rgb` through [set_current_color_hsv], using
 // `maintain_h` as the hue when it is finite. With `update_disc_point` false the disc position stays where it
-// was. `theme` is not read.
+// was.
 set_current_color_rgb :: (state: *Color_Picker_State, theme: *Color_Picker_Theme, rgb: Vector3, update_hsv := true, maintain_h := FLOAT32_INFINITY, update_disc_point := true) {
     state.current_rgb_color = rgb;
 
@@ -512,7 +512,7 @@ draw_color_keyframe :: (index: int, rect: Rect, theme: *Color_Animation_Editor_T
 
 // Draws a slider in `rect` for the alpha of the keyframe being dragged and returns whether it changed.
 //
-// Returns false and draws nothing when no keyframe is being dragged. `alpha` and `theme` are not read.
+// Returns false and draws nothing when no keyframe is being dragged.
 my_color_slider :: (rect: Rect, alpha: float, theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State) -> (changed: bool) {
     if state.dragging_keyframe_index < 0 || state.dragging_keyframe_index >= state.color_keyframes.count return false;
     color := *state.color_keyframes[state.dragging_keyframe_index].color_rgb;
@@ -550,7 +550,7 @@ init_color_by_interpolation :: (state: *Color_Animation_Editor_State, keyframe_i
 // Opens the color picker subwindow for the keyframe at `keyframe_index`.
 //
 // The window starts at the top-left of `bar_rect` and is half its width square. The keyframe's RGB color
-// becomes the picker's color. Asserts that the index is valid. `theme` is not read.
+// becomes the picker's color. Asserts that the index is valid.
 open_color_picker :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, keyframe_index: int, bar_rect: Rect) {
     assert(keyframe_index >= 0 && keyframe_index < state.color_keyframes.count);
     state.color_picker_keyframe_index = keyframe_index;
@@ -562,7 +562,7 @@ open_color_picker :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animat
     state.color_picker_editing_color_applied = state.color_keyframes[keyframe_index].color_rgb.xyz;
 }
 
-// Opens the preview subwindow over `bar_rect`. `theme` is not read.
+// Opens the preview subwindow over `bar_rect`.
 open_time_view :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, bar_rect: Rect) {
     info := *state.time_view_subwindow_info;
     info.open = true;
@@ -673,7 +673,7 @@ subwindow_rect_from_content_rect :: (content_rect: Rect, theme: *Subwindow_Theme
 //
 // The state is found from the call location `loc` and `identifier`, and takes a copy of `theme`. Nothing is
 // drawn here: while `info.open` is true the state is added to the popups that [draw_subwindow] draws. A null
-// `theme` selects the default theme. `z` is not read.
+// `theme` selects the default theme.
 add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identifier: s64 = 0, loc := #caller_location,z: s32 = 0) -> (state: *Subwindow_State) {
     if theme == null theme = *default_overall_theme.subwindow_theme;
 
@@ -808,14 +808,14 @@ maybe_diagonalize :: (flag: Resize_Controls, x: float, w: float, margin: float, 
     return flag;
 }
 
-// Returns `f` with only the edges that `theme.resize_controls` allows. `state` is not read.
+// Returns `f` with only the edges that `theme.resize_controls` allows.
 adjust_resize_control :: (theme: *Subwindow_Theme, state: *Subwindow_State, f: Resize_Controls) -> Resize_Controls {
     return f & theme.resize_controls;
 }
 
 // Starts a resize drag of the subwindow at the current pointer position.
 //
-// Resizes from the east and south edges when the state has no resize control yet. `f` is not read.
+// Resizes from the east and south edges when the state has no resize control yet.
 start_resizing :: (state: *Subwindow_State, f: Rect) {
     state.dragging = cast(type_of(state.dragging)) 2;
     state.dragging_start = mouse_position;

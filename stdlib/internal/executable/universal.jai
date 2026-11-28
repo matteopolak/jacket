@@ -16,7 +16,7 @@ parse_apple_universal_file :: (path: string) -> success: bool, Apple_Universal_B
 //
 // Returns `false` if the architecture table or any slice is out of range, misaligned, overlaps another slice or
 // repeats a CPU type and subtype. The `files` array is allocated with the context allocator and each slice points
-// into `content`, which is not freed on failure. `filename` and `verbose` are unused.
+// into `content`, which is not freed on failure.
 parse_apple_universal :: (content: string, filename: string, verbose := false) -> success: bool, Apple_Universal_Binary {
     files: [..] Arch_File;
     transferred := false;

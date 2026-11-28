@@ -61,7 +61,7 @@ maybe_add_to_bitfield :: (using status: *Bitfield_Status, decl: *Declaration) ->
 // The type is that of the widest member. When the members use fewer bytes than that, it shrinks to the
 // unsigned integer that fits (except on Windows); when they use more, it becomes an array of bytes.
 // `alignment_type` is set to the widest member's type when the chosen type is less aligned than it. Asserts
-// that the group has valid members. `index` is not used.
+// that the group has valid members.
 finish_bitfield :: (using bitfield: *Bitfield, index: int) {
     assert(bitfield != null && members.count > 0 && bit_offset_in_parent >= 0);
     largest: *CType;

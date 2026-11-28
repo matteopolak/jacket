@@ -38,7 +38,7 @@ create_objc_type_param :: (cur: CXCursor) -> *Declaration {
 // Returns the offset in bytes of the first field of `_struct` within `outer_struct_type`, or -1 if none is
 // found.
 //
-// Anonymous nested structs are searched in order. `outer_struct` is not used.
+// Anonymous nested structs are searched in order.
 find_first_member_offset :: (outer_struct_type: CXType, outer_struct: *Struct, _struct: *Struct) -> int {
     path: [..] *Struct;
     defer array_free(path);

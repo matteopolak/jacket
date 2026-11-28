@@ -28,7 +28,7 @@ Android_Build_Options :: struct {
     } = .SINGLE_DIRECTORY;
     assets_path: string; // Folder to include as app assets; empty means none.
     shared_library_path: string; // Native library to include as `lib<lib_name>.so`; empty means none.
-    use_jks_keystore_in_handmade_mode := false; // Not read by the current code.
+    use_jks_keystore_in_handmade_mode := false;
     signing_key_source: enum {
         AUTO_GENERATE;
         CUSTOM;

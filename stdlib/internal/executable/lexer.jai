@@ -109,7 +109,7 @@ get_decimal_digit :: (lexer: *Lexer) -> s32 {
 }
 
 // Consumes the next hexadecimal digit and returns its value and `true`, or `0` and `false` if the next byte is
-// not one. The `type` parameter is unused.
+// not one.
 get_hex_digit :: (lexer: *Lexer, type: Hex_Digit_Type) -> (value: u8, success: bool) {
     digit := lex_digit(peek_next_character(lexer));
     if digit < 0 return 0, false;

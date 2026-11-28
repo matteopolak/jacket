@@ -59,8 +59,7 @@ parse_coff_file :: (path: string) -> success: bool, Coff {
 //
 // Returns `false` and an empty [Coff] if the header, optional header, data directories, symbols, section
 // contents, line numbers, relocations or debug directory do not fit in the file, or a symbol or section name is
-// invalid. The header must be 4-byte aligned in memory. `file_content` is not freed on failure. `path` and
-// `verbose` are unused.
+// invalid. The header must be 4-byte aligned in memory. `file_content` is not freed on failure.
 parse_coff :: (file_content: string, path := "(unspecified file)", verbose := false, start_offset := 0) -> success: bool, Coff {
     result: Coff;
     relocations: [..][] Coff_Relocation;

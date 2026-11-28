@@ -23,7 +23,7 @@ parse_macho_file :: (path: string) -> success: bool, Mach_O {
 //
 // Returns `false` and an empty [Mach_O] if the magic is not the 64-bit native one, `file_content` is not 8-byte
 // aligned in memory, or the header, load commands, segments, sections or symbols are inconsistent. The pointers
-// in the result point into `file_content`, which is not freed on failure. `path` is unused.
+// in the result point into `file_content`, which is not freed on failure.
 parse_macho :: (file_content: string, path := "(unspecified file)") -> success: bool, Mach_O {
     result: Mach_O;
     commands: [..] *Load_Command;
