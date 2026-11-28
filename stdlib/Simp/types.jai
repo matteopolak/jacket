@@ -43,6 +43,7 @@ Texture :: struct {
     using specific: Texture_Platform_Specific;
 }
 
+// Per-window state of the graphics API; empty because no backend keeps any here.
 Window_Info_Platform_Specific :: struct {}
 
 // What Simp knows about a window it draws into: its size in native window units, the desktop
@@ -63,6 +64,7 @@ Shader :: struct {
     using platform: Shader_Platform;
 }
 
+// State of the graphics API in [Immediate_State]; empty because no backend keeps any here.
 Backend_Platform_Specific :: struct {}
 
 // One corner in the batch that `immediate_vertex` fills.
@@ -144,63 +146,73 @@ Font_Quad :: struct {
     glyph: *Glyph_Data;
 }
 
+// One row of glyphs packed into a [Font_Page]; the page's `lines` list every row.
 Font_Line :: struct {
     page: *Font_Page;
 
-    bitmap_cursor_x: s16;
-    bitmap_cursor_y: s16;
+    bitmap_cursor_x: s16; // where the next glyph goes, in texels from the page's left edge
+    bitmap_cursor_y: s16; // the row's top edge in texels
 
-    height: int;
+    height: int; // in texels, including the transparent border around each glyph
 }
 
+// One RGBA8 atlas image that holds glyph coverage, with the shelf-packed rows in `lines`.
 Font_Page :: struct {
     texture: Texture;
     bitmap_data: *Bitmap;
 
-    line_cursor_y: s16;
+    line_cursor_y: s16; // the top edge of the next row, in texels
     lines: [..] *Font_Line;
 
-    dirty := false;
+    dirty := false; // set when a glyph is added; the renderer clears it after uploading `texture`
 }
 
+// A run of glyph ids in a format 2 coverage table: `start` to `end` inclusive.
 Font_Range_Record :: struct {
     start, end: s32;
-    start_coverage_index: s32;
+    start_coverage_index: s32; // the coverage index of `start`; later ids in the run count up from it
 }
 
+// The glyphs a substitution applies to, as a font's GSUB table lists them. A glyph's position in the
+// table is its coverage index.
 Font_Coverage_Table :: struct {
-    format: s64;
+    format: s64; // 1 lists `glyphs`; 2 lists `range_records`
 
     glyphs: [] u16;
     range_records: [] Font_Range_Record;
 }
 
+// The candidate glyphs for one covered glyph in an alternate substitution.
 Font_Sequence_Table_Entry :: struct {
     glyphs: [] u16;
 }
 
+// One substitution rule of a [Font_Lookup_Table]. Only single and alternate substitutions are read.
 Font_Lookup_Subtable :: struct {
     format: s64;
     coverage_table: *Font_Coverage_Table;
 
-    delta_glyph_id: s64;
-    glyphs: [] u16;
-    sequence_table: [] Font_Sequence_Table_Entry;
+    delta_glyph_id: s64; // single substitution format 1: added to the glyph id
+    glyphs: [] u16; // single substitution format 2: the replacement for each coverage index
+    sequence_table: [] Font_Sequence_Table_Entry; // alternate substitution: the candidates for each coverage index
 }
 
+// A GSUB lookup: the substitution rules a feature runs, tried in order until one covers the glyph.
 Font_Lookup_Table :: struct {
-    lookup_type: s32;
+    lookup_type: s32; // the GSUB lookup type; 7 (extension) wraps another type
     lookup_flags: u32;
 
     subtables: [] Font_Lookup_Subtable;
 }
 
+// An OpenType GSUB feature of a font, such as small capitals. `lookup_tables` is read from the font on
+// first use.
 Font_Feature :: struct {
-    feature_tag: u32;
-    feature_tables_pointer: *u8;
-    expanded: bool;
+    feature_tag: u32; // the four-character tag as a big-endian integer
+    feature_tables_pointer: *u8; // the feature's record inside the retained GSUB table
+    expanded: bool; // set once `lookup_tables` is filled
 
-    lookup_lists: [] u16;
+    lookup_lists: [] u16; // indices of the lookups this feature runs
     lookup_tables: [] Font_Lookup_Table;
 }
 

@@ -4,6 +4,7 @@ shader_color_with_blend: Shader;
 shader_sprite_right_handed: Shader;
 shader_sprite_left_handed: Shader;
 
+// Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.
 prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
     for *info: window_infos if info.window == window {
         backend_init(info);
@@ -21,6 +22,9 @@ prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
     return info.msaa;
 }
 
+// Prepares the OpenGL context of `info.window` and records its size, pixel scale and sample count in `info`.
+//
+// Does nothing if `info` was already initialised.
 backend_init :: (info: *Window_Info) {
     if info.backend_initted_for_this_window return;
 
@@ -84,6 +88,7 @@ set_render_target :: (texture: *Texture, coords := Simp_Coordinate_System.RIGHT_
     immediate_set_2d_projection(texture.width, texture.height);
 }
 
+// Binds the window's default framebuffer and sets the viewport to its size.
 backend_set_render_target :: (info: *Window_Info) {
     if !Contexts.make_current(info.window) return;
     require_gl_texture_context();
@@ -91,6 +96,8 @@ backend_set_render_target :: (info: *Window_Info) {
     GL.gl.glViewport(0, 0, cast(GL.GLsizei) (info.window_width * framebuffer_scale(info.pixel_scale) + 0.5), cast(GL.GLsizei) (info.window_height * framebuffer_scale(info.pixel_scale) + 0.5));
 }
 
+// Binds a framebuffer with `texture` attached, making one if this context has none for it, and sets the
+// viewport to the texture's size.
 backend_set_render_target :: (texture: *Texture) {
     require_gl_texture_context();
     key := Contexts.current_native();
@@ -205,14 +212,17 @@ swap_buffers :: (window: Window_Type, vsync := true) {
     Contexts.swap(window, vsync);
 }
 
+// Sets the viewport to the window's current size.
 backend_resize_render_target :: (info: Window_Info) {
     GL.gl.glViewport(0, 0, cast(GL.GLsizei) (info.window_width * framebuffer_scale(info.pixel_scale) + 0.5), cast(GL.GLsizei) (info.window_height * framebuffer_scale(info.pixel_scale) + 0.5));
 }
 
+// Sends the queued OpenGL commands to the driver.
 backend_flush :: () {
     GL.gl.glFlush();
 }
 
+// Adjusts a projection for the graphics API. OpenGL needs no change.
 backend_tweak_projection_matrix :: (m: *Matrix4) {
     // Projection is already constructed in native OpenGL clip coordinates.
 }
@@ -361,6 +371,10 @@ immediate_vertex :: (position: Vector3, color_scale: Vector4, uv: Vector2 = .{},
     immediate_state.num_vertices += 1;
 }
 
+// Sets the projection to map the drawing units of a render target of the given size onto the screen, for the
+// current coordinate system.
+//
+// Does not send it to the shader; see [set_projection].
 immediate_set_2d_projection :: (render_target_width: s32, render_target_height: s32) {
     assert(render_target_width > 0 && render_target_height > 0);
     projection = .{};
@@ -399,6 +413,7 @@ set_shader_for_color :: (enable_blend := false) {
     else immediate_set_shader(*shader_color);
 }
 
+// Draws the following triangles with the text shader, which colours glyph coverage from the texture.
 set_shader_for_text :: () {
     ensure_renderer();
     immediate_set_shader(*shader_text);
@@ -422,12 +437,15 @@ set_shader_for_images :: (texture: *Texture) {
     else immediate_set_shader(*shader_sprite_right_handed);
 }
 
+// Binds `texture` to texture unit 0 and points the shader's `diffuse_texture` at it.
 backend_set_texture :: (shader: *Shader, texture: *Texture) {
     GL.gl.glActiveTexture(GL.GL_TEXTURE0);
     GL.gl.glBindTexture(GL.GL_TEXTURE_2D, texture.gl_handle);
     GL.gl.glUniform1i(shader.diffuse_texture_loc, 0);
 }
 
+// Draws the first `num_vertices` queued corners as triangles with the current shader, which defaults to
+// the colour shader.
 backend_draw_immediate_vertices :: (num_vertices: int) {
     ensure_renderer();
     if !immediate_state.current_shader immediate_state.current_shader = *shader_color;
@@ -496,6 +514,9 @@ draw_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, color := Vector4.{ 1
     draw_generated_quads(font, color);
 }
 
+// Draws the quads in `font.current_quads`, each tinted by `color` and its own colour.
+//
+// Uploads any glyph atlas page that changed first, and flushes when done.
 draw_generated_quads :: (font: *Dynamic_Font, color := Vector4.{ 1, 1, 1, 1 }) {
     set_shader_for_text();
 

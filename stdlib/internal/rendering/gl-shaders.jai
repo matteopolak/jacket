@@ -28,11 +28,14 @@ get_shader_program :: (shader_text: string) -> GLuint {
     return program;
 }
 
+// Makes `s` the active shader program.
 backend_use_shader :: (s: *Shader) {
     require_gl_texture_context();
     GL.gl.glUseProgram(s.gl_handle);
 }
 
+// Looks up the attribute and uniform locations of `s` by name: `position`, `color_scale`, `normal`,
+// `tangent`, `uv_0`, `uv_1` and `diffuse_texture`. Names the program lacks get -1.
 backend_update_shader_parameter_locations :: (s: *Shader) {
     require_gl_texture_context();
     s.position_loc = GL._glGetAttribLocation(s.gl_handle, "position");

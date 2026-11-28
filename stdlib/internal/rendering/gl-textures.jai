@@ -103,6 +103,10 @@ texture_destroy :: (texture: *Texture) {
     texture.* = .{};
 }
 
+// Replaces the storage of `texture` with `bitmap`, keeping its OpenGL name and so its framebuffer attachments.
+//
+// Uploads the whole bitmap as a new texture instead when `texture` has no OpenGL name or either side
+// has mipmaps.
 backend_realloc_texture :: (texture: *Texture, bitmap: *Bitmap) {
     flush_texture_use(texture.gl_handle);
 
@@ -152,6 +156,7 @@ backend_realloc_texture :: (texture: *Texture, bitmap: *Bitmap) {
     texture.mipmap_count = 1;
 }
 
+// Copies `bitmap` into `texture`, reallocating first when the size, format, mipmap count or colour space differ.
 backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
     flush_texture_use(texture.gl_handle);
 
@@ -222,6 +227,9 @@ texture_create_render_target :: (width: s32, height: s32, format: Texture_Format
     return result;
 }
 
+// Makes the OpenGL storage for `texture`, which has its size and format set, and marks it a render target.
+//
+// On success a previous OpenGL name of `texture` is deleted; on failure `texture` is left unchanged.
 backend_create_render_target :: (texture: *Texture) {
     assert(texture.width > 0 && texture.height > 0 && texture.depth == 1 && texture.array_length == 1 && texture.mipmap_count == 1);
     assert((texture.flags & ~(.sRGB | .Render_Target | .No_Skip_Mipmaps)) == 0, "only ordinary 2D render-target texture storage is implemented");

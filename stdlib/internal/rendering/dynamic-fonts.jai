@@ -1,15 +1,21 @@
+// Returns a glyph id as the integer key of the glyph tables.
 glyph_id_to_hash_key :: (x: u32) -> int {
     return cast(int) x;
 }
 
+// Returns whether `utf32` is an ASCII digit, `0` to `9`.
 isdigit :: (utf32: u32) -> bool {
     return utf32 >= #char "0" && utf32 <= #char "9";
 }
 
+// Returns whether `utf32` is in the Latin ranges: up to U+024F, or U+2000 to U+218F.
 is_latin :: (utf32: u32) -> bool {
     return utf32 <= 0x24f || (utf32 >= 0x2000 && utf32 <= 0x218f);
 }
 
+// Returns whether the first `length` bytes at `source` are one complete, valid UTF-8 character.
+//
+// A null `source` or a `length` outside 1 to 4 gives false.
 isLegalUTF8 :: (source: *u8, length: s64) -> bool {
     if !source || length < 1 || length > 4 return false;
     _, consumed, result := Unicode.character_utf8_to_utf32(source, length, true);
@@ -28,10 +34,12 @@ get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale 
 
 SCALE_TOLERANCE :: 0.001;
 
+// Returns whether two pixel scales differ by less than `SCALE_TOLERANCE`.
 same_scale :: (a: float, b: float) -> bool {
     return a - b < SCALE_TOLERANCE && b - a < SCALE_TOLERANCE;
 }
 
+// Returns `pixel_height` times `pixel_scale` rounded to the nearest device pixel, at least 1.
 device_font_height :: (pixel_height: int, pixel_scale: float) -> int {
     height := cast(int) (pixel_height * pixel_scale + 0.5);
     if height < 1 height = 1;
@@ -114,6 +122,7 @@ get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *D
     return result;
 }
 
+// Initializes `result` as `loaded_font` at `pixel_height` device pixels.
 load_font_part_2 :: (result: *Dynamic_Font, loaded_font: Loaded_Font, pixel_height: int) {
     if !initialize_dynamic_font(result, loaded_font, pixel_height) return;
 }
@@ -191,6 +200,7 @@ prepare_text :: (font: *Dynamic_Font, text: string, effect_flags: Font_Effects =
     return cast(s64) (cast(float) font.temporary_glyphs_width_in_pixels / font.pixel_scale + 0.5);
 }
 
+// Replaces the font's prepared run with the glyphs of `s`.
 convert_to_temporary_glyphs :: (using font: *Dynamic_Font, s: string, effect_flags: Font_Effects) {
     begin_prepare_text(font);
     append_prepare_text(font, s, effect_flags);
@@ -209,7 +219,7 @@ begin_prepare_text :: (using font: *Dynamic_Font) {
     Basic.array_reset_keeping_memory(*current_quads);
 }
 
-/// Adds the glyphs of `s` to the run; byte offsets count from the start of this piece.
+// Adds the glyphs of `s` to the run; byte offsets count from the start of this piece.
 //
 // ```jai,no_run,skip_on(wasm)
 // font := load_font("", "Roboto-Regular.ttf", 24);
@@ -254,12 +264,17 @@ end_prepare_text :: (font: *Dynamic_Font) {
     generate_quads_for_prepared_text(font, 0, 0, 0);
 }
 
+// Copies the glyph table entries of `source` into `dest`, replacing those with the same key.
 accumulate_glyphs_from_font :: (source: *Dynamic_Font, dest: *Dynamic_Font) {
     persistent := font_context();
     push_context, defer_pop persistent;
     for glyph, key: source.glyph_lookup table_set(*dest.glyph_lookup, key, glyph);
 }
 
+// Fills `font.current_quads` with one quad per prepared glyph, laid out from the pen at `x` with the
+// baseline at `y`, both in drawing units.
+//
+// Quad corners are in drawing units; texture coordinates address the glyph's atlas page.
 generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects) {
     persistent := font_context();
 
