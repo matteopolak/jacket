@@ -410,7 +410,7 @@ struct Reader<'a> {
     parsed: HashMap<PathBuf, Option<Rc<Parsed>>>,
     /// The library's entry file, where names of files it loads are also in scope.
     module_file: PathBuf,
-    /// Every file of the library: a library is its folder, whether or not the entry loads them.
+    /// Every file of the module: its entry and the files of its folder that the entry reaches.
     library: Vec<PathBuf>,
     /// What a name leads to anywhere in the library, found once.
     anywhere: HashMap<String, Option<(PathBuf, usize)>>,
@@ -916,9 +916,7 @@ pub(super) fn module_expanding(
     import_dirs: &[PathBuf],
     expand: Expander,
 ) -> Module {
-    let mut own = Vec::new();
-
-    super::own_files(dir, true, &mut own);
+    let mut own = super::own_files(dir);
     let module_file = super::canonical(&crate::paths::module_entry(dir));
     let mut reader = Reader {
         files: Files::new(stdlib).with_import_dirs(import_dirs),

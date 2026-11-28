@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
 - A foreign call into a `#library,system` that is not installed names the library and where it looked.
 - Executables leave out procedures and variables only compile-time code uses: smaller files, faster `-O0` builds.

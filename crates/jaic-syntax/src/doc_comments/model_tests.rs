@@ -56,8 +56,8 @@ fn names_in_types_are_resolved_to_declarations() {
         at(&params[1], "Shapes.Point"),
         Some((point.file.clone(), point.line))
     );
-    // A file of the library the entry does not load still declares names for the others.
-    assert!(at(&params[2], "Elsewhere").is_some());
+    // A file of the folder that the entry never loads is not part of the module.
+    assert!(at(&params[2], "Elsewhere").is_none());
     assert!(params[3].refs.is_empty());
 }
 
@@ -815,6 +815,40 @@ fn links_that_name_nothing_are_listed_with_their_line() {
 }
 
 #[test]
+fn files_the_entry_never_loads_are_not_part_of_the_module() {
+    let dir = library(
+        "unloaded",
+        &[
+            (
+                "module.jai",
+                "// See [Loaded] and [Unloaded].\n\n#if OS == .LINUX { #load \"linux.jai\"; }\nShapes :: #import,file \"shapes.jai\";\n#load \"parts/loaded.jai\";\n",
+            ),
+            ("parts/loaded.jai", "Loaded :: struct { x: int; }\n"),
+            ("linux.jai", "On_Linux :: struct { y: int; }\n"),
+            ("shapes.jai", "Shape :: struct { z: int; }\n"),
+            ("unloaded.jai", "Unloaded :: struct { w: int; }\n"),
+        ],
+    );
+    let model = module(&dir, Path::new("/nowhere"));
+    let names: Vec<&str> = model.items.iter().map(|i| i.name.as_str()).collect();
+
+    assert!(
+        names.contains(&"Loaded") && names.contains(&"On_Linux"),
+        "{names:?}"
+    );
+    assert!(!names.contains(&"Unloaded"), "{names:?}");
+    let own = |names: &[String]| (names == ["Loaded"]).then(|| "jaidoc:m/Loaded".to_owned());
+    let json = to_json(&model, &own);
+    let tail = json.split("\"unresolved\":").nth(1).unwrap();
+
+    assert!(
+        tail.contains("[Unloaded]") && !tail.contains("[Loaded]"),
+        "{tail}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn directives_are_not_same_spelled_declaration_references() {
     assert_eq!(type_paths("*#Context"), Vec::<Vec<String>>::new());
     assert_eq!(
@@ -1029,7 +1063,7 @@ fn a_modules_tests_and_benches_are_not_documented() {
     let dir = library(
         "test-folders",
         &[
-            ("module.jai", "own :: () {}\n"),
+            ("module.jai", "own :: () {}\n#load \"helpers/extra.jai\";\n"),
             ("helpers/extra.jai", "extra :: () {}\n"),
             ("tests/check.jai", "check :: () {}\n"),
             ("benches/bench.jai", "measure :: () {}\n"),

@@ -76,9 +76,7 @@ fn declares_bodiless_procs(file: &crate::ast::File) -> bool {
 /// itself, with whether each has docs and an example. Sorted by file and line. Imports are found
 /// in the library, then `import_dirs`, then `stdlib`.
 pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
-    let mut own = Vec::new();
-
-    super::own_files(dir, true, &mut own);
+    let own = super::own_files(dir);
     let module_file = super::canonical(&crate::paths::module_entry(dir));
     let mut queue: Vec<PathBuf> = own;
     let mut seen = BTreeSet::new();
