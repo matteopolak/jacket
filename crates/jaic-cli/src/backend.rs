@@ -39,13 +39,6 @@ mod generate {
     use jaic_cli_args::cli::CodegenBackend;
     use jaic_native::Options;
 
-    /// The objects a code generator wrote, and whether it was Cranelift's (which writes no
-    /// debug information).
-    pub(super) struct Written {
-        pub(super) objects: Vec<PathBuf>,
-        pub(super) cranelift: bool,
-    }
-
     /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
     /// one object). `-backend cranelift` uses Cranelift unless the build needs what it does not
     /// compile; then LLVM writes it, and the `Backend` line says why.
@@ -55,7 +48,7 @@ mod generate {
         options: &Options,
         path: &Path,
         whole: bool,
-    ) -> Result<Written, String> {
+    ) -> Result<Vec<PathBuf>, String> {
         let asked = backend == CodegenBackend::Cranelift;
         let reason = match backend {
             CodegenBackend::Llvm => None,
@@ -66,10 +59,7 @@ mod generate {
                         &format!("cranelift {}", cranelift_version()),
                         true,
                     );
-                    return Ok(Written {
-                        objects,
-                        cranelift: true,
-                    });
+                    return Ok(objects);
                 }
                 Err(reason) => Some(reason),
             },
@@ -85,10 +75,7 @@ mod generate {
         };
 
         jaic::progress::tool("Backend", &text, asked);
-        Ok(Written {
-            objects,
-            cranelift: false,
-        })
+        Ok(objects)
     }
 
     /// Cranelift's objects, or (inner `Err`) why it cannot write this build.
@@ -674,7 +661,7 @@ impl OutputBackend for NativeBackend {
             settings.output_type,
             OutputType::ObjectFile | OutputType::NoOutput
         );
-        let written = timings::time("codegen", || {
+        let objects = timings::time("codegen", || {
             generate::with(self.codegen, program, &options, &object, whole)
         })?;
 
@@ -682,11 +669,7 @@ impl OutputBackend for NativeBackend {
             return Ok(());
         }
 
-        let objects = written.objects;
-        // Cranelift writes no debug information (docs/native/cranelift-backend.md): nothing to
-        // keep the objects for or collect into a dSYM.
-        let debug_info = options.debug_info && !written.cranelift;
-        let keep_objects = keep_objects && !written.cranelift;
+        let debug_info = options.debug_info;
         let libraries = jaic_native::used_libraries(program);
         let wasm = target.is_some_and(jaic::target::Target::is_wasm);
         let freestanding = target.filter(|t| t.is_freestanding());
@@ -786,8 +769,7 @@ impl OutputBackend for NativeBackend {
                 &prepared.object,
                 false,
             )
-        })?
-        .objects;
+        })?;
         let libraries = jaic_native::used_libraries(program);
         let inputs = jaic_native::link_inputs(
             &libraries,

@@ -14,8 +14,8 @@ use jaic::ir::{BlockId, Callee, Func, NullChecks, Sig, Term, Ty, Val};
 
 use super::abi::{AbiArg, Lowered, ParamPlan, RetPlan, lower_sig};
 use super::data::{ForeignSym, Helper};
+use super::debuginfo::{Home, SrcLoc};
 use super::{R, Shared, clif_ty, unsupported};
-
 
 /// What a call goes through.
 pub(crate) enum Target {
@@ -47,6 +47,22 @@ pub(crate) struct Cx<'a, 'f> {
     /// Imported functions, by Cranelift id (one import per callee and signature).
     func_refs: HashMap<FuncId, ir::FuncRef>,
     data_refs: HashMap<DataId, ir::GlobalValue>,
+    /// The source positions of the function's code; an instruction's `ir::SourceLoc` indexes this.
+    locs: Vec<SrcLoc>,
+    /// Per IR slot: its stack slot, unless it is over-aligned and its address is rounded up.
+    slot_ids: Vec<Option<ir::StackSlot>>,
+    /// With debug information, per `Val`: the slot its value is copied to once it is defined,
+    /// because a variable lives at that address.
+    watch: Vec<Option<ir::StackSlot>>,
+    /// With debug information, per `FuncDebug::vars` entry: where the variable is.
+    homes: Vec<Option<Home>>,
+}
+
+/// A lowered function and what its debug information needs.
+pub(crate) struct LoweredFunc {
+    pub(crate) func: ir::Function,
+    pub(crate) locs: Vec<SrcLoc>,
+    pub(crate) homes: Vec<Option<Home>>,
 }
 
 /// Lower program function `index` to a Cranelift function.
@@ -54,7 +70,7 @@ pub(crate) fn lower(
     shared: &Shared,
     index: usize,
     fb: &mut FunctionBuilderContext,
-) -> R<ir::Function> {
+) -> R<LoweredFunc> {
     let func = shared.program.funcs[index]
         .as_ref()
         .ok_or("function has no body")?;
@@ -68,7 +84,13 @@ pub(crate) fn lower(
     cx.body(lowered)?;
     cx.b.seal_all_blocks();
     cx.b.finalize(shared.isa.frontend_config());
-    Ok(f)
+    let (locs, homes) = (cx.locs, cx.homes);
+
+    Ok(LoweredFunc {
+        func: f,
+        locs,
+        homes,
+    })
 }
 
 impl<'a, 'f> Cx<'a, 'f> {
@@ -86,6 +108,10 @@ impl<'a, 'f> Cx<'a, 'f> {
             reg_ret: None,
             func_refs: HashMap::default(),
             data_refs: HashMap::default(),
+            locs: Vec::new(),
+            slot_ids: Vec::with_capacity(func.slots.len()),
+            watch: Vec::new(),
+            homes: Vec::new(),
         }
     }
 
@@ -102,12 +128,18 @@ impl<'a, 'f> Cx<'a, 'f> {
         self.b.switch_to_block(entry);
 
         for slot in &self.func.slots {
-            let addr = self.frame_memory(slot.size, slot.align);
+            let (addr, id) = self.frame_memory(slot.size, slot.align);
 
             self.slots.push(addr);
+            self.slot_ids.push(id);
         }
 
         self.bind_params(entry, lowered)?;
+
+        if self.sh.debug_info {
+            self.place_vars()?;
+        }
+
         let first = self.blocks[0].ok_or("the entry block is unreachable")?;
 
         self.b.ins().jump(first, &[]);
@@ -128,16 +160,17 @@ impl<'a, 'f> Cx<'a, 'f> {
         Ok(())
     }
 
-    /// The address of `size` bytes of the frame aligned to `align`. Cranelift aligns the frame
-    /// to 16 bytes, so memory aligned more strictly is a larger slot whose address is rounded up.
-    fn frame_memory(&mut self, size: u64, align: u64) -> Value {
+    /// The address of `size` bytes of the frame aligned to `align`, and its stack slot if the
+    /// address is the slot's. Cranelift aligns the frame to 16 bytes, so memory aligned more
+    /// strictly is a larger slot whose address is rounded up.
+    fn frame_memory(&mut self, size: u64, align: u64) -> (Value, Option<ir::StackSlot>) {
         let align = align.clamp(1, 1 << 31).next_power_of_two();
 
         if align <= FRAME_ALIGN {
             let shift = align.trailing_zeros() as u8;
             let slot = self.stack_slot(size, shift);
 
-            return self.b.ins().stack_addr(types::I64, slot, 0);
+            return (self.b.ins().stack_addr(types::I64, slot, 0), Some(slot));
         }
 
         let slot = self.stack_slot(
@@ -147,7 +180,7 @@ impl<'a, 'f> Cx<'a, 'f> {
         let base = self.b.ins().stack_addr(types::I64, slot, 0);
         let end = self.b.ins().iadd_imm_s(base, (align - 1) as i64);
 
-        self.b.ins().band_imm_s(end, -(align as i64))
+        (self.b.ins().band_imm_s(end, -(align as i64)), None)
     }
 
     /// A stack slot of `size` bytes aligned to `1 << shift`, at most `FRAME_ALIGN`.
@@ -161,7 +194,106 @@ impl<'a, 'f> Cx<'a, 'f> {
     /// The address of new frame memory for marshalling an aggregate; rounded up so register
     /// pieces may read past its last field.
     pub(crate) fn call_temp(&mut self, size: u64, align: u64) -> Value {
-        self.frame_memory(size.next_multiple_of(16), align.max(8))
+        self.frame_memory(size.next_multiple_of(16), align.max(8)).0
+    }
+
+    /// Decide where each named variable lives, in the entry block after the parameters are
+    /// bound. A variable at a slot's address is that slot. Any other address (a parameter
+    /// pointing to an aggregate, an over-aligned slot) is copied to a pointer slot of its own
+    /// when it is defined, and the variable is found through it.
+    fn place_vars(&mut self) -> R<()> {
+        let Some(debug) = self.func.debug.as_deref() else {
+            return Ok(());
+        };
+
+        if debug.vars.is_empty() {
+            return Ok(());
+        }
+
+        let mut slot_of: HashMap<u32, usize> = HashMap::default();
+
+        for inst in self.func.blocks.iter().flat_map(|b| &b.insts) {
+            if let jaic::ir::Inst::SlotAddr {
+                dst,
+                slot,
+            } = inst
+            {
+                slot_of.insert(dst.0, slot.0 as usize);
+            }
+        }
+
+        // Scalar parameters the body stores to a slot, by (slot, parameter): stored there
+        // already in the entry block too, so a breakpoint on the procedure sees them.
+        let mut spills: HashMap<(usize, u32), Ty> = HashMap::default();
+
+        for inst in self.func.blocks.iter().flat_map(|b| &b.insts) {
+            if let jaic::ir::Inst::Store {
+                ty,
+                addr,
+                value,
+            } = inst
+                && let Some(&slot) = slot_of.get(&addr.0)
+            {
+                spills.entry((slot, value.0)).or_insert(*ty);
+            }
+        }
+
+        self.watch = vec![None; self.func.vals.len()];
+        let mut seen = jaic::fxhash::HashSet::default();
+
+        for var in &debug.vars {
+            if !seen.insert((var.name.as_str(), var.scope, var.line, var.col, var.arg)) {
+                self.homes.push(None);
+                continue;
+            }
+
+            let slot = slot_of.get(&var.addr.0).copied();
+
+            if let Some(slot) = slot
+                && let Some(id) = self.slot_ids[slot]
+            {
+                if var.arg > 0
+                    && let Some(&ty) = spills.get(&(slot, var.arg - 1))
+                    && self.vals[var.arg as usize - 1].is_some()
+                {
+                    let value = self.get_as(Val(var.arg - 1), ty)?;
+
+                    self.b.ins().stack_store(types::I64, value, id, 0);
+                }
+
+                self.homes.push(Some(Home::Slot(id)));
+
+                continue;
+            }
+
+            let id = self.stack_slot(8, 3);
+
+            match self.vals[var.addr.0 as usize] {
+                Some(value) => {
+                    let value = self.coerce(value, types::I64);
+
+                    self.b.ins().stack_store(types::I64, value, id, 0);
+                }
+                None => self.watch[var.addr.0 as usize] = Some(id),
+            }
+
+            self.homes.push(Some(Home::Pointer(id)));
+        }
+
+        Ok(())
+    }
+
+    /// An `Inst::Loc` marker: the code that follows is at this source position.
+    pub(crate) fn set_loc(&mut self, loc: SrcLoc) {
+        self.loc = (loc.file, loc.line);
+
+        if self.locs.last() != Some(&loc) {
+            self.locs.push(loc);
+        }
+
+        let index = u32::try_from(self.locs.len() - 1).unwrap_or(u32::MAX - 1);
+
+        self.b.set_srcloc(ir::SourceLoc::new(index));
     }
 
     pub(crate) fn slot_addr(&mut self, slot: usize) -> Value {
@@ -236,6 +368,12 @@ impl<'a, 'f> Cx<'a, 'f> {
 
     pub(crate) fn set(&mut self, v: Val, value: Value) {
         self.vals[v.0 as usize] = Some(value);
+
+        if let Some(&Some(slot)) = self.watch.get(v.0 as usize) {
+            let value = self.coerce(value, types::I64);
+
+            self.b.ins().stack_store(types::I64, value, slot, 0);
+        }
     }
 
     /// `v` as a Cranelift value of `ty`, where the IR is loose about the width of integers and

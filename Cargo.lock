@@ -700,8 +700,10 @@ dependencies = [
  "cranelift-frontend",
  "cranelift-module",
  "cranelift-object",
+ "gimli",
  "jaic",
  "jaic-native",
+ "object",
 ]
 
 [[package]]
