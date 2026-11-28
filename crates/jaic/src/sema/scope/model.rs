@@ -38,7 +38,9 @@ pub enum ScopeKind {
 /// How far a pending item has got in its expansion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PendingState {
+    /// Not started, or put back to retry after a name it needs is declared.
     Waiting,
+    /// Being expanded: a re-entrant lookup does not start it again.
     Expanding,
     Done,
 }
@@ -46,6 +48,7 @@ pub enum PendingState {
 /// A conditional or generated top-level item whose declarations are not yet known.
 pub struct Pending {
     pub stmt: ast::Stmt,
+    /// Whether the declarations the item produces are exported.
     pub exported: bool,
     /// File scope used for `#scope_file` declarations inside the item.
     pub file_scope: ScopeId,
@@ -56,9 +59,14 @@ pub struct Pending {
 #[derive(Clone)]
 pub struct ImportEntry {
     pub import: Arc<ast::Import>,
+    /// The imported module; `None` until it is resolved.
     pub module: Option<ModuleId>,
     /// Set while the import's module is being resolved, so that a recursive reference sees no module yet instead of recursing.
     pub loading: bool,
+    /// An editor analysis that failed to resolve this import and the state it failed in (the
+    /// program's progress and the module search paths): asked again before either changed, it fails the same way without evaluating its arguments
+    /// (and every struct their lookups lay out) once more.
+    pub failed: Option<(u64, Box<crate::diagnostics::Diagnostic>)>,
     /// The file that wrote the import (for relative paths and parameter evaluation).
     pub from_scope: ScopeId,
     /// `using,only(..)` / `using,except(..)` on a named import that also brings its names in.
@@ -198,6 +206,7 @@ pub enum EntityKind {
     /// Global or struct-level constant/variable from source.
     Decl {
         decl: Arc<ast::Decl>,
+        /// Position of the entity's name in `decl.names`.
         index: usize,
     },
     /// `Name :: #import "X"`.
