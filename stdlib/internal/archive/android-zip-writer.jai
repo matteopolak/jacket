@@ -64,8 +64,7 @@ zip_add_file :: (using w: *Zip_Writer, filepath: string, zip_filename: string, c
 
 // Adds `file_data` as the entry `zip_filename`, and returns `true` on success.
 //
-// `compression` may be `.NONE` or `.DEFLATE`; DEFLATE entries are written as uncompressed (stored) DEFLATE
-// blocks, so they are larger than the input. `alignment` is 0 or 4096; with 4096 the entry's data starts at a
+// `compression` may be `.NONE` or `.DEFLATE`, which compresses the data with `Extensions/Deflate`. `alignment` is 0 or 4096; with 4096 the entry's data starts at a
 // multiple of 4096 bytes, using zero padding in the extra field. `zip_filename` must stay valid until
 // [zip_write_central_directory]. Returns `false` for an unsupported method, size or entry-count limit, or
 // alignment; the invalid-argument cases also log an error and fail an assertion.
@@ -105,9 +104,9 @@ zip_add_file_from_memory :: (using w: *Zip_Writer, file_data: string, zip_filena
     owned_payload: string;
 
     if compression == .DEFLATE {
-        owned_payload = zip_deflate_blocks(file_data);
+        owned_payload = cast(string) Zip_Deflate.deflate(cast([] u8) file_data, .RAW);
         payload = owned_payload;
-        if !payload.data return false;
+        if !payload.count return false;
     }
 
     defer if owned_payload.data free(owned_payload);
@@ -183,34 +182,4 @@ zip_write_central_directory :: (using w: *Zip_Writer) {
 
 #scope_module
 Zip_File :: #import "File";
-
-// Raw DEFLATE stored blocks. This is a complete independently written encoder
-// with bounded blocks and a real final marker, deliberately trading compression
-// ratio for a dependency-free portable representation.
-zip_deflate_blocks :: (data: string) -> string {
-    blocks := max(cast(s64) 1, (data.count + 65534) / 65535);
-    encoded := alloc_string(data.count + blocks * 5);
-
-    if !encoded.data return "";
-
-    input: s64;
-    output: s64;
-
-    for block: 0..blocks - 1 {
-        length := cast(u16) min(data.count - input, cast(s64) 65535);
-
-        encoded[output] = ifx block + 1 == blocks then cast(u8) 1 else 0;
-        encoded[output + 1] = cast(u8) (length & 255);
-        encoded[output + 2] = cast(u8) (length >> 8);
-        inverse := ~length;
-
-        encoded[output + 3] = cast(u8) (inverse & 255);
-        encoded[output + 4] = cast(u8) (inverse >> 8);
-        if length > 0 memcpy(encoded.data + output + 5, data.data + input, length);
-
-        output += 5 + cast(s64) length;
-        input += length;
-    }
-
-    return encoded;
-}
+Zip_Deflate :: #import "Extensions/Deflate";

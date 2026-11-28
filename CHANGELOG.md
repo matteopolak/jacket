@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- The Android zip writer's `.DEFLATE` entries are compressed; they were stored uncompressed.
 - `apk_verify` fails on any signature, digest or certificate mismatch, checks every signer, and validates the certificate.
 - Android's handmade build mode signs its APK with the module's own signer; it loads OpenSSL 3's libcrypto at run time.
 - Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
