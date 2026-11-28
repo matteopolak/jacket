@@ -92,8 +92,9 @@ pub fn module_asm(arch: crate::abi::Arch, macho: bool) -> Option<String> {
         Arch::X86 => ("", include_str!("fiber/i386-sysv.s"), !macho),
         Arch::Arm32 => ("", include_str!("fiber/arm-aapcs32.s"), !macho),
         Arch::S390x => ("", include_str!("fiber/s390x-elf.s"), true),
+        Arch::PowerPc64 => ("", include_str!("fiber/powerpc64-elfv1.s"), true),
         // No fiber switch for these yet: `fibers` is refused on them.
-        Arch::Wasm | Arch::PowerPc64 | Arch::Avr => return None,
+        Arch::Wasm | Arch::Avr => return None,
     };
     let note = if elf {
         ELF_NOTE
@@ -370,6 +371,7 @@ mod tests {
             (Arch::X86, false),
             (Arch::Arm32, false),
             (Arch::S390x, false),
+            (Arch::PowerPc64, false),
         ] {
             let text = super::module_asm(arch, macho).unwrap();
 
@@ -384,7 +386,12 @@ mod tests {
                 text.contains(".note.GNU-stack"),
                 matches!(
                     arch,
-                    Arch::X86_64 | Arch::Aarch64 | Arch::X86 | Arch::Arm32 | Arch::S390x
+                    Arch::X86_64
+                        | Arch::Aarch64
+                        | Arch::X86
+                        | Arch::Arm32
+                        | Arch::S390x
+                        | Arch::PowerPc64
                 ) && !macho
             );
         }

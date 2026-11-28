@@ -16,6 +16,7 @@ Extensions/Desktop
 Extensions/Fuzz
 Extensions/Json
 Extensions/Meow_Portable
+Extensions/SIMD
 Extensions/String_Literal
 Extensions/Toml
 Extensions/Variant

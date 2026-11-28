@@ -22,3 +22,7 @@ RUN apt-get update \
  && make -j2 MAKEINFO=true && make install MAKEINFO=true \
  && cd / && rm -rf /tmp/binutils-2.40 \
  && apt-get purge -y texinfo xz-utils && rm -rf /var/lib/apt/lists/*
+# glibc's `backtrace` loads libgcc_s at run time; the powerpc64 sysroot has none without it.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgcc-s1-ppc64-cross \
+ && rm -rf /var/lib/apt/lists/*
