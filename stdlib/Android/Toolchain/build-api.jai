@@ -30,8 +30,9 @@ android_generate_apk_gradle :: (options: Android_Build_Options, config: Android_
 // under `options.intermediate_path`. The key comes from `options.signing_key_source`: `.CUSTOM` uses
 // `options.custom_signing_key`; `.SDK_DEFAULT_DEBUG` uses `~/.android/debug.keystore` (or `debug.keystore` in
 // the SDK) with alias `androiddebugkey` and password `android`; `.AUTO_GENERATE` creates
-// `generated-signing-key.jks` with `keytool` on first use, with a fixed alias and password. Passwords are
-// passed to `apksigner` on its command line. Returns `false` and an empty string when a tool is missing or
+// `generated-signing-key.jks` with `keytool` on first use, with a fixed alias and password. Keystore
+// passwords reach `keytool` and `apksigner` through the environment variable `JACKET_ANDROID_KEYSTORE_PASSWORD`,
+// never their command lines. Returns `false` and an empty string when a tool is missing or
 // fails.
 android_generate_apk_command_line_tools :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     return android_build_command_line(options, config);

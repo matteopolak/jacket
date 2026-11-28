@@ -47,6 +47,7 @@ sha256 :: Digests.sha256;
 
 #load "../../internal/android-toolchain/signing-model.jai";
 #load "../../internal/android-toolchain/direct-key.jai";
+#load "../../internal/android-toolchain/tool-password.jai";
 #load "../../internal/android-toolchain/jks-generation.jai";
 #load "../../internal/android-toolchain/format-helpers.jai";
 

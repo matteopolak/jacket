@@ -5,7 +5,8 @@
 // (default), 2048 or 3072; EC (P-256) only with size 0. Returns `true` and a key naming the store, the alias
 // and the password (copies that the caller frees), or `false` and an empty key when an argument is invalid,
 // `keystore_path` already exists (the store is never updated), `keytool` fails or the store is empty. The
-// password is passed to `keytool` on its command line.
+// password reaches `keytool` through the environment variable `JACKET_ANDROID_KEYSTORE_PASSWORD`, not its
+// command line.
 android_generate_jks_keystore :: (java_bin_path: string, keystore_path: string, key_alias := DEFAULT_KEYSTORE_ALIAS, key_password := DEFAULT_KEYSTORE_PASSWORD, algorithm := Android_Signing_Key_Signature_Algorithm.EC, key_size := 0, common_name := "Jai Android", organization_name := "Jai", country_code := "US") -> bool, Android_Signing_Key {
     bits := key_size;
     algorithm_name: string;
@@ -39,30 +40,7 @@ android_generate_jks_keystore :: (java_bin_path: string, keystore_path: string, 
     subject := jks_distinguished_name(common_name, organization_name, country_code);
 
     defer free(subject);
-    size_text := sprint("%", bits);
-
-    defer free(size_text);
-    arguments: [..] string;
-
-    defer array_free(arguments);
-    for word: string.[executable, "-genkeypair", "-noprompt", "-storetype", "JKS", "-keystore", keystore_path, "-alias", key_alias, "-storepass", key_password, "-keypass", key_password, "-dname", subject, "-validity", "365", "-keyalg", algorithm_name] array_add(*arguments, word);
-
-    if algorithm == .EC {
-        for word: string.["-groupname", "secp256r1"] array_add(*arguments, word);
-    } else {
-        array_add(*arguments, "-keysize");
-        array_add(*arguments, size_text);
-    }
-
-    result, output, errors, timed_out := Jks_Process.run_command(..arguments, capture_and_return_output = true);
-
-    defer free(output);
-    defer free(errors);
-
-    if result.type != .EXITED || result.exit_code != 0 || timed_out {
-        context.logger("Java keytool did not create the requested JKS store\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-        return false, .{};
-    }
+    if !jks_run_keytool(executable, keystore_path, key_alias, key_password, algorithm_name, bits, subject, validity_days = 365) return false, .{};
 
     _, written_size, exists := Jks_Files.file_modtime_and_size(keystore_path);
     if !exists || written_size <= 0 {
@@ -79,15 +57,51 @@ android_generate_jks_keystore :: (java_bin_path: string, keystore_path: string, 
     return true, key;
 }
 
-#scope_file
-using #import "Basic";
-Jks_Process :: #import "Process";
-Jks_Files :: #import "File_Utilities";
-Jks_Strings :: #import "String";
+#scope_module
+
+// Runs `keytool` at `executable` to create the JKS store `keystore_path` holding one key, with `password` for
+// both the store and the key. The password goes through the environment, never the command line; see
+// [android_run_with_password]. `bits` is ignored for `EC`, which uses P-256. Logs an error and returns `false`
+// when `keytool` fails.
+jks_run_keytool :: (executable: string, keystore_path: string, alias: string, password: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> bool {
+    arguments := jks_keytool_arguments(executable, keystore_path, alias, algorithm_name, bits, subject, validity_days);
+
+    defer array_free(arguments);
+    result, output, errors, timed_out := android_run_with_password(arguments, password);
+
+    defer free(output);
+    defer free(errors);
+
+    if result.type != .EXITED || result.exit_code != 0 || timed_out {
+        context.logger("Java keytool did not create the requested JKS store\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+        return false;
+    }
+
+    return true;
+}
+
+// Returns the `keytool -genkeypair` command line for [jks_run_keytool]. The strings are borrowed, except the
+// numbers, which are in temporary storage.
+jks_keytool_arguments :: (executable: string, keystore_path: string, alias: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> [..] string {
+    arguments: [..] string;
+
+    for word: string.[executable, "-genkeypair", "-noprompt", "-storetype", "JKS", "-keystore", keystore_path, "-alias", alias, "-storepass:env", ANDROID_KEYSTORE_PASSWORD_VARIABLE, "-keypass:env", ANDROID_KEYSTORE_PASSWORD_VARIABLE, "-dname", subject, "-validity", tprint("%", validity_days), "-keyalg", algorithm_name] array_add(*arguments, word);
+
+    if algorithm_name == "EC" {
+        for word: string.["-groupname", "secp256r1"] array_add(*arguments, word);
+    } else {
+        array_add(*arguments, "-keysize");
+        array_add(*arguments, tprint("%", bits));
+    }
+
+    return arguments;
+} @TempAllocates(0)
 
 DEFAULT_KEYSTORE_ALIAS :: "jaiiskewl";
+
 DEFAULT_KEYSTORE_PASSWORD :: "password";
 
+// Returns the `-dname` text for a key: each value quoted, with quotes and backslashes escaped.
 jks_distinguished_name :: (common_name: string, organization_name: string, country_code: string) -> string {
     builder: String_Builder;
 
@@ -108,3 +122,8 @@ jks_distinguished_name :: (common_name: string, organization_name: string, count
 
     return builder_to_string(*builder);
 }
+
+#scope_file
+using #import "Basic";
+Jks_Files :: #import "File_Utilities";
+Jks_Strings :: #import "String";
