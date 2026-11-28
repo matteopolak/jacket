@@ -6,6 +6,7 @@ Output: target/native-libs/<os>-<arch>/ (see tools/repo_output.py), which `jaic`
 and Linux, <name>.lib and <name>.dll on Windows (built with Clang for the MSVC toolchain).
 `--platform windows-<cpu>-mingw` cross-builds lib<name>.a for `jaic -os windows` (MinGW-w64
 or llvm-mingw on the build host; `jaic` links from that folder for a MinGW target).
+`--platform linux-<x86|arm|s390x|ppc64>` does the same with Debian's `gcc-<cpu>-linux-gnu`.
 """
 from __future__ import annotations
 
@@ -22,8 +23,16 @@ from pathlib import Path
 
 from repo_output import host_platform, output_dir as repo_output_dir, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
-from toolkit.platforms import MINGW_PREFIXES, WINDOWS_TRIPLES
+from toolkit.platforms import LINUX_CROSS_PREFIXES, MINGW_PREFIXES, WINDOWS_TRIPLES
 from toolkit.repo import ROOT
+
+# Platforms that get static archives only, from `<prefix>-gcc` and `<prefix>-ar`.
+CROSS_PREFIXES = {**MINGW_PREFIXES, **LINUX_CROSS_PREFIXES}
+
+
+def is_cross_platform(plat: str) -> bool:
+    """Whether `plat` is built by a cross compiler, whatever the host."""
+    return plat in CROSS_PREFIXES
 
 MANIFEST = ROOT / 'tools' / 'native' / 'native-libs.json'
 
@@ -41,6 +50,8 @@ def wanted(lib: dict, plat: str) -> bool:
     """Whether `lib` is built (or, for a `prebuilt` one, installed) for `plat`. A manifest entry
     may name the OSes it is for (`platforms`), exact platform directories it is not for
     (`except`) and, when it ships official binaries, the platforms it has them for."""
+    if plat in LINUX_CROSS_PREFIXES and ('builder' in lib or 'prebuilt' in lib):
+        return False  # these have their own build or official binaries for the CPUs they ship on
     if plat in lib.get('except', []):
         return False
     if 'prebuilt' in lib and plat not in lib['prebuilt']:
@@ -238,11 +249,12 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         flags.append(f'-I{generate_parser(lib, src, tmp, plat)}')
     flags += [f'-D{d}' for d in lib.get('defines', [])]
     flags += lib.get('cflags', [])
-    if plat in MINGW_PREFIXES:
-        # Static archives for a MinGW-w64 link (`-l<name>`), built by the cross toolchain; the
+    if plat in CROSS_PREFIXES:
+        # Static archives for a cross link (`-l<name>`), built by the cross toolchain; a MinGW
         # executable runs on Windows with no DLL beside it.
-        compiler = [f'{MINGW_PREFIXES[plat]}-gcc', '-D_CRT_SECURE_NO_WARNINGS']
-        cxx = [f'{MINGW_PREFIXES[plat]}-g++', '-D_CRT_SECURE_NO_WARNINGS']
+        windows = ['-D_CRT_SECURE_NO_WARNINGS'] if plat in MINGW_PREFIXES else ['-fPIC']
+        compiler = [f'{CROSS_PREFIXES[plat]}-gcc', *windows]
+        cxx = [f'{CROSS_PREFIXES[plat]}-g++', *windows]
         suffix = 'o'
     elif plat.startswith('windows'):
         # Code for the static C runtime (`/MT`: plain `fopen`, no `__imp_fopen`) that names no
@@ -362,8 +374,8 @@ def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
         objects = compile_units(name, lib, src, tmp, plat)
         static = out / static_name(name, plat)
         static.unlink(missing_ok=True)
-        if plat in MINGW_PREFIXES:
-            subprocess.run([f'{MINGW_PREFIXES[plat]}-ar', 'rcs', str(static), *map(str, objects)], check=True)
+        if plat in CROSS_PREFIXES:
+            subprocess.run([f'{CROSS_PREFIXES[plat]}-ar', 'rcs', str(static), *map(str, objects)], check=True)
             return
         if plat.startswith('windows'):
             subprocess.run(['llvm-lib', '/nologo', f'/out:{static}', *map(str, objects)], check=True)
@@ -416,7 +428,7 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
             files.append(f'{name}.dll')
             if lib.get('builder') != 'sdl3':
                 files.append(f'dynamic-imports/{name}.lib')
-        elif plat not in MINGW_PREFIXES:
+        elif plat not in CROSS_PREFIXES:
             files.append(f'lib{name}.{"dylib" if plat.startswith("macos") else "so"}')
         if lib.get('builder') == 'sdl3':
             files += ['sdl3/build.json', 'sdl3/static-link-libraries.txt', 'sdl3/SDL_build_config.h', 'sdl3/installed-headers.json', 'sdl3/sdk/include/SDL3/SDL.h', 'licenses/sdl3/THIRD-PARTY-NOTICES.txt']
@@ -476,9 +488,9 @@ def main() -> None:
                              '(CI restores it from a cache keyed on this manifest)')
     args = parser.parse_args()
     plat = args.platform or host_platform()
-    if plat not in MINGW_PREFIXES and plat.split('-')[0] != host_platform().split('-')[0]:
+    if not is_cross_platform(plat) and plat.split('-')[0] != host_platform().split('-')[0]:
         sys.exit(f'{plat}: libraries are built on the platform they are for '
-                 f'(or cross-built for MinGW: {", ".join(MINGW_PREFIXES)})')
+                 f'(or cross-built for {", ".join(CROSS_PREFIXES)})')
     if plat.startswith('windows') and plat not in WINDOWS_TRIPLES and plat not in MINGW_PREFIXES:
         sys.exit(f'{plat}: not one of {", ".join([*WINDOWS_TRIPLES, *MINGW_PREFIXES])}')
     manifest = json.loads(MANIFEST.read_text())
