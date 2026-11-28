@@ -2631,6 +2631,9 @@ drop_pool :: (value: *void) {
 
     pool.notices = [..] *Release_Notice.{};
 
+    // The last pool takes the registry's buffer with it.
+    if pool_registry.count == 0 array_reset(*pool_registry);
+
     pool_registry_unlock();
 
     // Everything this pool holds closes below: its share of each notice is done.
