@@ -12,7 +12,16 @@ feed :: (fd: s32) {
 
 main :: () {
     Io.io_run(() {
-        path := tprint("%/chat-fifo-%", ".", to_nanoseconds(current_time_monotonic()));
+        // A directory of its own outside the source tree, so a test that is killed leaves nothing for a
+        // later copy of the tree to block on.
+        template := "/tmp/jai-chat-XXXXXX\0";
+        made := P.mkdtemp(cast(*u8) copy_string(template).data);
+
+        assert(made != null);
+        folder := to_string(made);
+
+        defer P.rmdir(temp_c_string(folder));
+        path := tprint("%/chat-fifo", folder);
 
         assert(P.mkfifo(temp_c_string(path), 384) == 0);
         defer file_delete(path);
