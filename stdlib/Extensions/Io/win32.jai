@@ -1,7 +1,8 @@
 // The Win32 and Winsock calls the Windows backends make, and the Windows versions of the `sys_*`
-// calls of platform.jai. Private to Io: the declarations are named `win_*` so that they never
-// collide with anything the program imports, and they take `s64` for HANDLE and SOCKET (both are
-// pointer sized, and -1 is INVALID_HANDLE_VALUE and INVALID_SOCKET).
+// calls of platform.jai. The calls come from the generated bindings (`Win32`, `Winsock`); only
+// what those lack is declared here. Io keeps HANDLE and SOCKET values as `s64` in its own
+// structures (they are pointer sized, and -1 is INVALID_HANDLE_VALUE and INVALID_SOCKET), and
+// `as_handle` and `as_socket` give them their Windows types at each call.
 //
 // Everything here returns a result of 0 or more, or the negative Win32/Winsock error number, like
 // the POSIX versions return the negative errno.
@@ -9,111 +10,51 @@
 #scope_module
 
 #if OS == .WINDOWS {
-    // `kernel32` is declared in stacks.jai.
-    ws2_32 :: #system_library "ws2_32"; @native(external)
+    Win32 :: #import "internal/bindings/windows-api";
+    Winsock :: #import "Socket";
 
-    // kernel32
+    HANDLE :: Win32.HANDLE;
+    SOCKET :: Winsock.SOCKET;
 
-    win_create_port :: (file: s64, port: s64, key: u64, threads: u32) -> s64 #foreign kernel32 "CreateIoCompletionPort";
-    win_get_completions :: (port: s64, entries: *Overlapped_Entry, count: u32, removed: *u32, milliseconds: u32, alertable: s32) -> s32 #foreign kernel32 "GetQueuedCompletionStatusEx";
-    win_post_completion :: (port: s64, bytes: u32, key: u64, overlapped: *Overlapped) -> s32 #foreign kernel32 "PostQueuedCompletionStatus";
-    win_cancel_io :: (handle: s64, overlapped: *Overlapped) -> s32 #foreign kernel32 "CancelIoEx";
-    win_create_file :: (name: *u16, access: u32, share: u32, security: *void, creation: u32, flags: u32, template: s64) -> s64 #foreign kernel32 "CreateFileW";
-    win_read_file :: (handle: s64, buffer: *void, count: u32, transferred: *u32, overlapped: *Overlapped) -> s32 #foreign kernel32 "ReadFile";
-    win_write_file :: (handle: s64, buffer: *void, count: u32, transferred: *u32, overlapped: *Overlapped) -> s32 #foreign kernel32 "WriteFile"; @WritesOutput(0)
-    win_close_handle :: (handle: s64) -> s32 #foreign kernel32 "CloseHandle"; @FreesArgument
-    win_file_size :: (handle: s64, size: *s64) -> s32 #foreign kernel32 "GetFileSizeEx";
-    win_last_error :: () -> u32 #foreign kernel32 "GetLastError";
-    win_utf8_to_wide :: (code_page: u32, flags: u32, text: *u8, bytes: s32, wide: *u16, wide_count: s32) -> s32 #foreign kernel32 "MultiByteToWideChar";
-    win_file_attributes :: (name: *u16) -> u32 #foreign kernel32 "GetFileAttributesW";
-    win_processor_count :: (group: u16) -> u32 #foreign kernel32 "GetActiveProcessorCount";
-    win_get_env :: (name: *u8, buffer: *u8, size: u32) -> u32 #foreign kernel32 "GetEnvironmentVariableA";
-    win_load_library :: (name: *u8) -> s64 #foreign kernel32 "LoadLibraryA";
-    win_module_handle :: (name: *u8) -> s64 #foreign kernel32 "GetModuleHandleA";
-    win_proc_address :: (module: s64, name: *u8) -> *void #foreign kernel32 "GetProcAddress";
-    win_create_event :: (security: *void, manual_reset: s32, initial: s32, name: *u16) -> s64 #foreign kernel32 "CreateEventW";
-    win_set_event :: (event: s64) -> s32 #foreign kernel32 "SetEvent";
-    win_wait_for_one :: (handle: s64, milliseconds: u32) -> u32 #foreign kernel32 "WaitForSingleObject";
-    win_wait_for_many :: (count: u32, handles: *s64, wait_all: s32, milliseconds: u32) -> u32 #foreign kernel32 "WaitForMultipleObjects";
-    win_module_file_name :: (module: s64, buffer: *u16, size: u32) -> u32 #foreign kernel32 "GetModuleFileNameW";
-    win_sleep :: (milliseconds: u32) #foreign kernel32 "Sleep";
-
-    // Winsock
-
-    win_wsa_startup :: (version: u16, data: *Wsa_Data) -> s32 #foreign ws2_32 "WSAStartup";
-    win_wsa_cleanup :: () -> s32 #foreign ws2_32 "WSACleanup";
-    win_wsa_error :: () -> s32 #foreign ws2_32 "WSAGetLastError";
-    win_socket :: (family: s32, kind: s32, protocol: s32, info: *void, group: u32, flags: u32) -> s64 #foreign ws2_32 "WSASocketW";
-    win_close_socket :: (socket: s64) -> s32 #foreign ws2_32 "closesocket"; @FreesArgument
-    win_bind :: (socket: s64, address: *void, length: s32) -> s32 #foreign ws2_32 "bind";
-    win_listen :: (socket: s64, backlog: s32) -> s32 #foreign ws2_32 "listen";
-    win_socket_name :: (socket: s64, address: *void, length: *s32) -> s32 #foreign ws2_32 "getsockname";
-    win_peer_name :: (socket: s64, address: *void, length: *s32) -> s32 #foreign ws2_32 "getpeername";
-    win_set_socket_option :: (socket: s64, level: s32, name: s32, value: *void, length: s32) -> s32 #foreign ws2_32 "setsockopt";
-    win_shutdown :: (socket: s64, how: s32) -> s32 #foreign ws2_32 "shutdown";
-    win_ioctl :: (socket: s64, code: u32, in_buffer: *void, in_size: u32, out_buffer: *void, out_size: u32, returned: *u32, overlapped: *void, completion: *void) -> s32 #foreign ws2_32 "WSAIoctl";
-    win_receive :: (socket: s64, buffers: *Wsa_Buffer, count: u32, received: *u32, flags: *u32, overlapped: *Overlapped, completion: *void) -> s32 #foreign ws2_32 "WSARecv";
-    win_send :: (socket: s64, buffers: *Wsa_Buffer, count: u32, sent: *u32, flags: u32, overlapped: *Overlapped, completion: *void) -> s32 #foreign ws2_32 "WSASend";
-    win_get_address_info :: (node: *u8, service: *u8, hints: *Addrinfo, result: **Addrinfo) -> s32 #foreign ws2_32 "getaddrinfo";
-    win_free_address_info :: (result: *Addrinfo) #foreign ws2_32 "freeaddrinfo"; @FreesArgument
-
-    // Types and numbers
-
-    // Room for the 408 bytes of WSADATA.
-    Wsa_Data :: struct {
-        words: [64] u64;
+    as_handle :: inline (value: s64) -> HANDLE {
+        return cast(HANDLE) value;
     }
 
-    Wsa_Buffer :: struct {
-        length: u32;
-        data: *void;
+    as_socket :: inline (value: s64) -> SOCKET {
+        return cast(SOCKET) value;
     }
 
-    // OVERLAPPED_ENTRY, what the completion port returns.
-    Overlapped_Entry :: struct {
-        key: u64;
-        overlapped: *Overlapped;
-        internal: u64;
-        bytes: u32;
+    // Calls and types the generated bindings do not have. `kernel32` is declared in stacks.jai.
+
+    GetQueuedCompletionStatusEx :: (CompletionPort: HANDLE, lpCompletionPortEntries: *OVERLAPPED_ENTRY, ulCount: u32, ulNumEntriesRemoved: *u32, dwMilliseconds: u32, fAlertable: Win32.BOOL) -> Win32.BOOL #foreign kernel32;
+    PostQueuedCompletionStatus :: (CompletionPort: HANDLE, dwNumberOfBytesTransferred: u32, dwCompletionKey: u64, lpOverlapped: *Win32.OVERLAPPED) -> Win32.BOOL #foreign kernel32;
+    CancelIoEx :: (hFile: HANDLE, lpOverlapped: *Win32.OVERLAPPED) -> Win32.BOOL #foreign kernel32;
+    GetActiveProcessorCount :: (GroupNumber: u16) -> u32 #foreign kernel32;
+    GetEnvironmentVariableA :: (lpName: *u8, lpBuffer: *u8, nSize: u32) -> u32 #foreign kernel32;
+    SetEvent :: (hEvent: HANDLE) -> Win32.BOOL #foreign kernel32;
+
+    // What GetQueuedCompletionStatusEx returns for each packet.
+    OVERLAPPED_ENTRY :: struct {
+        lpCompletionKey: u64;
+        lpOverlapped: *Win32.OVERLAPPED;
+        Internal: u64;
+        dwNumberOfBytesTransferred: u32;
     }
 
-    Guid :: struct {
-        data1: u32;
-        data2: u16;
-        data3: u16;
-        data4: [8] u8;
-    }
-
-    Accept_Ex :: #type (listener: s64, accepted: s64, buffer: *void, receive_length: u32, local_length: u32, remote_length: u32, received: *u32, overlapped: *Overlapped) -> s32 #c_call;
-    Connect_Ex :: #type (socket: s64, address: *void, length: s32, send_buffer: *void, send_length: u32, sent: *u32, overlapped: *Overlapped) -> s32 #c_call;
-    Status_To_Error :: #type (status: s32) -> u32 #c_call;
+    LPFN_ACCEPTEX :: #type (sListenSocket: SOCKET, sAcceptSocket: SOCKET, lpOutputBuffer: *void, dwReceiveDataLength: u32, dwLocalAddressLength: u32, dwRemoteAddressLength: u32, lpdwBytesReceived: *u32, lpOverlapped: *Win32.OVERLAPPED) -> Win32.BOOL #c_call;
+    LPFN_CONNECTEX :: #type (s: SOCKET, name: *Winsock.sockaddr, namelen: s32, lpSendBuffer: *void, dwSendDataLength: u32, lpdwBytesSent: *u32, lpOverlapped: *Win32.OVERLAPPED) -> Win32.BOOL #c_call;
+    RTL_NT_STATUS_TO_DOS_ERROR :: #type (Status: s32) -> u32 #c_call;
 
     INFINITE :: 0xffff_ffff;
-    WAIT_TIMEOUT :: 258;
     ERROR_TIMEOUT :: 1460;
-    WAIT_OBJECT_0 :: 0;
-
     ERROR_HANDLE_EOF :: 38;
-    ERROR_IO_PENDING :: 997;
-    ERROR_NOT_FOUND :: 1168;
-
     GENERIC_READ :: 0x8000_0000;
     GENERIC_WRITE :: 0x4000_0000;
     FILE_APPEND_DATA :: 0x4;
-    FILE_SHARE_ALL :: 0x7;
-    CREATE_NEW :: 1;
-    CREATE_ALWAYS :: 2;
-    OPEN_EXISTING :: 3;
-    OPEN_ALWAYS :: 4;
-    FILE_ATTRIBUTE_NORMAL :: 0x80;
-    FILE_ATTRIBUTE_DIRECTORY :: 0x10;
-    FILE_FLAG_OVERLAPPED :: 0x4000_0000;
-    CP_UTF8 :: 65001;
+    FILE_SHARE_ALL :: Win32.FILE_SHARE_READ | Win32.FILE_SHARE_WRITE | Win32.FILE_SHARE_DELETE;
+    INVALID_FILE_ATTRIBUTES :: 0xffff_ffff;
 
-    WSA_FLAG_OVERLAPPED :: 0x1;
-    WSA_FLAG_NO_HANDLE_INHERIT :: 0x80;
     SIO_GET_EXTENSION_FUNCTION_POINTER :: 0xC800_0006;
-    SO_EXCLUSIVEADDRUSE :: -5;
     SO_UPDATE_ACCEPT_CONTEXT :: 0x700B;
     SO_UPDATE_CONNECT_CONTEXT :: 0x7010;
 
@@ -130,76 +71,38 @@
     // The length AcceptEx wants reserved for each of the two addresses it writes.
     ACCEPT_ADDRESS_BYTES :: 44;
 
+    // The calling thread's last Win32 error.
     win_error :: () -> s64 {
-        return win_last_error();
+        return cast(s64) Win32.GetLastError();
     }
 
-    // Starts Winsock for this process (reference counted; `win_sockets_stop` undoes it).
-    win_sockets_start :: () -> bool {
-        data: Wsa_Data;
-
-        return win_wsa_startup(0x0202, *data) == 0;
-    }
-
-    win_sockets_stop :: () {
-        win_wsa_cleanup();
+    // The calling thread's last Winsock error.
+    wsa_error :: () -> s64 {
+        return cast(s64) Winsock.WSAGetLastError();
     }
 
     // The extension function `guid` names, for a socket of this provider, or null.
-    win_extension :: (socket: s64, guid: Guid) -> *void {
+    win_extension :: (socket: SOCKET, guid: Win32.GUID) -> *void {
         copy := guid;
         function: *void;
         returned: u32;
 
-        result := win_ioctl(socket, SIO_GET_EXTENSION_FUNCTION_POINTER, *copy, size_of(Guid), *function, 8, *returned, null, null);
+        result := Winsock.WSAIoctl(socket, SIO_GET_EXTENSION_FUNCTION_POINTER, *copy, size_of(Win32.GUID), *function, size_of(*void), *returned, null, null);
 
         if result != 0 return null;
 
         return function;
     }
 
-    guid_accept_ex :: () -> Guid {
-        guid: Guid;
-
-        guid.data1 = 0xB5367DF1;
-        guid.data2 = 0xCBAC;
-        guid.data3 = 0x11CF;
-        guid.data4[0] = 0x95;
-        guid.data4[1] = 0xCA;
-        guid.data4[2] = 0x00;
-        guid.data4[3] = 0x80;
-        guid.data4[4] = 0x5F;
-        guid.data4[5] = 0x48;
-        guid.data4[6] = 0xA1;
-        guid.data4[7] = 0x92;
-
-        return guid;
-    }
-
-    guid_connect_ex :: () -> Guid {
-        guid: Guid;
-
-        guid.data1 = 0x25A207B9;
-        guid.data2 = 0xDDF3;
-        guid.data3 = 0x4660;
-        guid.data4[0] = 0x8E;
-        guid.data4[1] = 0xE9;
-        guid.data4[2] = 0x76;
-        guid.data4[3] = 0xE5;
-        guid.data4[4] = 0x8C;
-        guid.data4[5] = 0x74;
-        guid.data4[6] = 0x06;
-        guid.data4[7] = 0x3E;
-
-        return guid;
-    }
+    GUID_ACCEPT_EX :: Win32.GUID.{ 0xB5367DF1, 0xCBAC, 0x11CF, .[0x95, 0xCA, 0x00, 0x80, 0x5F, 0x48, 0xA1, 0x92] };
+    GUID_CONNECT_EX :: Win32.GUID.{ 0x25A207B9, 0xDDF3, 0x4660, .[0x8E, 0xE9, 0x76, 0xE5, 0x8C, 0x74, 0x06, 0x3E] };
 
     // The Win32 error behind an NTSTATUS, the way a completion packet reports failures.
     win_status_error :: (status: s32) -> s64 {
         if status >= 0 return 0;
 
-        ntdll := win_module_handle("ntdll.dll");
-        function := cast(Status_To_Error) win_proc_address(ntdll, "RtlNtStatusToDosError");
+        ntdll := Win32.GetModuleHandleA("ntdll.dll");
+        function := cast(RTL_NT_STATUS_TO_DOS_ERROR) Win32.GetProcAddress(ntdll, "RtlNtStatusToDosError");
 
         if !function return E_INVAL;
 
@@ -240,7 +143,7 @@
     // The sys_* calls
 
     env_text :: (name: *u8, buffer: *[256] u8) -> string {
-        length := win_get_env(name, buffer.data, 255);
+        length := GetEnvironmentVariableA(name, buffer.data, 255);
         if length == 0 || length > 255 return "";
 
         return string.{ length, buffer.data };
@@ -249,23 +152,23 @@
     // A socket that completion packets will be reported for: overlapped, not inherited, and tied
     // to the running scheduler's port.
     sys_socket :: (family: s32, nonblocking: bool) -> s64 {
-        socket := win_socket(family, SOCK_STREAM, IPPROTO_TCP, null, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
-        if socket == -1 return -cast(s64) win_wsa_error();
+        socket := Winsock.WSASocketW(family, .STREAM, .TCP, null, 0, Winsock.WSA_FLAG_OVERLAPPED | Winsock.WSA_FLAG_NO_HANDLE_INHERIT);
+        if socket == Winsock.INVALID_SOCKET return -wsa_error();
 
         port := current_scheduler().engine.iocp.port;
 
-        if win_create_port(socket, port, KEY_OPERATION, 0) == 0 {
+        if !Win32.CreateIoCompletionPort(cast(HANDLE) socket, as_handle(port), KEY_OPERATION, 0) {
             error := win_error();
-            win_close_socket(socket);
+            Winsock.closesocket(socket);
 
             return -error;
         }
 
-        return socket;
+        return cast(s64) socket;
     }
 
     wsa_checked :: (result: s32) -> s64 {
-        if result != 0 return -cast(s64) win_wsa_error();
+        if result != 0 return -wsa_error();
 
         return 0;
     }
@@ -273,7 +176,7 @@
     sys_set_option :: (fd: s64, level: s32, name: s32, value: s32) -> s64 {
         copy := value;
 
-        return wsa_checked(win_set_socket_option(fd, level, name, *copy, 4));
+        return wsa_checked(Winsock.setsockopt(as_socket(fd), level, name, cast(*u8) *copy, size_of(s32)));
     }
 
     // Windows has no SO_REUSEPORT, and its SO_REUSEADDR lets other programs take the port over. A
@@ -283,27 +186,27 @@
     sys_prepare_listener :: (fd: s64, reuse_port: bool) -> s64 {
         if reuse_port return sys_set_option(fd, SOL_SOCKET, SO_REUSEADDR, 1);
 
-        return sys_set_option(fd, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+        return sys_set_option(fd, SOL_SOCKET, Winsock.SO_EXCLUSIVEADDRUSE, 1);
     }
 
     sys_bind :: (fd: s64, address: *Sock_Storage, length: u32) -> s64 {
-        return wsa_checked(win_bind(fd, address, cast(s32) length));
+        return wsa_checked(Winsock.bind(as_socket(fd), cast(*Winsock.sockaddr) address, cast(s32) length));
     }
 
     sys_listen :: (fd: s64, backlog: s32) -> s64 {
-        return wsa_checked(win_listen(fd, backlog));
+        return wsa_checked(Winsock.listen(as_socket(fd), backlog));
     }
 
     sys_socket_name :: (fd: s64, address: *Sock_Storage, peer: bool) -> s64 {
         length: s32 = size_of(Sock_Storage);
 
-        if peer return wsa_checked(win_peer_name(fd, address, *length));
+        if peer return wsa_checked(Winsock.getpeername(as_socket(fd), cast(*Winsock.sockaddr) address, *length));
 
-        return wsa_checked(win_socket_name(fd, address, *length));
+        return wsa_checked(Winsock.getsockname(as_socket(fd), cast(*Winsock.sockaddr) address, *length));
     }
 
     sys_shutdown :: (fd: s64, how: s32) -> s64 {
-        return wsa_checked(win_shutdown(fd, how));
+        return wsa_checked(Winsock.shutdown(as_socket(fd), how));
     }
 
     sys_socket_error :: (fd: s64) -> s64 {
@@ -319,7 +222,7 @@
 
         defer free(wide);
 
-        converted := win_utf8_to_wide(CP_UTF8, 0, path, cast(s32) length, wide, cast(s32) length);
+        converted := Win32.MultiByteToWideChar(Win32.CP_UTF8, 0, path, cast(s32) length, wide, cast(s32) length);
         if converted <= 0 && length > 0 return -E_INVAL;
 
         wide[converted] = 0;
@@ -332,23 +235,23 @@
         else if write access = GENERIC_WRITE;
         else access = GENERIC_READ;
 
-        creation: u32 = OPEN_EXISTING;
+        creation: u32 = Win32.OPEN_EXISTING;
 
         if flags & O_CREAT {
-            if flags & O_EXCL creation = CREATE_NEW;
-            else if flags & O_TRUNC creation = CREATE_ALWAYS;
-            else creation = OPEN_ALWAYS;
+            if flags & O_EXCL creation = Win32.CREATE_NEW;
+            else if flags & O_TRUNC creation = Win32.CREATE_ALWAYS;
+            else creation = Win32.OPEN_ALWAYS;
         }
 
-        handle := win_create_file(wide, access, FILE_SHARE_ALL, null, creation, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, 0);
+        handle := Win32.CreateFileW(wide, access, FILE_SHARE_ALL, null, creation, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED);
 
-        if handle == -1 {
+        if handle == Win32.INVALID_HANDLE_VALUE {
             error := win_error();
 
             // Opening a directory for writing is "access denied" here; say what is wrong.
             if error == E_ACCES {
-                attributes := win_file_attributes(wide);
-                if attributes != 0xffff_ffff && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 return -E_ISDIR;
+                attributes := Win32.GetFileAttributesW(wide);
+                if attributes != INVALID_FILE_ATTRIBUTES && (attributes & Win32.FILE_ATTRIBUTE_DIRECTORY) != 0 return -E_ISDIR;
             }
 
             return -error;
@@ -358,29 +261,29 @@
         iocp := current_scheduler().engine.iocp;
 
         if iocp.ring == 0 {
-            if win_create_port(handle, iocp.port, KEY_OPERATION, 0) == 0 {
+            if !Win32.CreateIoCompletionPort(handle, as_handle(iocp.port), KEY_OPERATION, 0) {
                 error := win_error();
-                win_close_handle(handle);
+                Win32.CloseHandle(handle);
 
                 return -error;
             }
         }
 
-        return handle;
+        return cast(s64) handle;
     }
 
     sys_close :: (fd: s64) -> s64 {
-        if win_close_handle(fd) == 0 return -win_error();
+        if Win32.CloseHandle(as_handle(fd)) == 0 return -win_error();
 
         return 0;
     }
 
     // Closes a socket or file. Operations still under way on it complete with the cancel error.
     sys_close_handle :: (handle: Handle) -> s64 {
-        win_cancel_io(handle.fd, null);
+        CancelIoEx(as_handle(handle.fd), null);
 
         if handle.kind == .SOCKET {
-            if win_close_socket(handle.fd) != 0 return -cast(s64) win_wsa_error();
+            if Winsock.closesocket(as_socket(handle.fd)) != 0 return -wsa_error();
 
             return 0;
         }
@@ -389,18 +292,19 @@
     }
 
     sys_processors :: () -> s64 {
-        count := win_processor_count(0xffff);
+        // ALL_PROCESSOR_GROUPS
+        count := GetActiveProcessorCount(0xffff);
         if count < 1 return 1;
 
         return count;
     }
 
     sys_file_size :: (fd: s64) -> s64 {
-        size: s64;
+        size: Win32.LARGE_INTEGER;
 
-        if win_file_size(fd, *size) == 0 return -win_error();
+        if Win32.GetFileSizeEx(as_handle(fd), *size) == 0 return -win_error();
 
-        return size;
+        return size.QuadPart;
     }
 
     // POSIX-only calls, which the readiness backends make and no Windows backend ever reaches.

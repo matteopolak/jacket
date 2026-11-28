@@ -59,7 +59,7 @@
     Ring_Query :: #type (capabilities: *Io_Ring_Capabilities) -> s32 #c_call;
     Ring_Submit :: #type (ring: s64, wait_count: u32, milliseconds: u32, submitted: *u32) -> s32 #c_call;
     Ring_Pop :: #type (ring: s64, cqe: *Io_Ring_Cqe) -> s32 #c_call;
-    Ring_Set_Event :: #type (ring: s64, event: s64) -> s32 #c_call;
+    Ring_Set_Event :: #type (ring: s64, event: HANDLE) -> s32 #c_call;
     Ring_Read :: #type (ring: s64, file: Io_Ring_Ref, buffer: Io_Ring_Ref, count: u32, offset: u64, user_data: u64, flags: u32) -> s32 #c_call;
     Ring_Write :: #type (ring: s64, file: Io_Ring_Ref, buffer: Io_Ring_Ref, count: u32, offset: u64, write_flags: u32, user_data: u64, flags: u32) -> s32 #c_call;
 
@@ -109,19 +109,19 @@
 
     // Checks whether KernelBase has a usable IoRing API; returns why not, or an empty string.
     ring_probe_run :: () -> string {
-        kernelbase := win_load_library("kernelbase.dll");
-        if kernelbase == 0 return "KernelBase.dll could not be loaded";
+        kernelbase := Win32.LoadLibraryA("kernelbase.dll");
+        if !kernelbase return "KernelBase.dll could not be loaded";
 
         api: Ring_Api;
 
-        api.create = win_proc_address(kernelbase, "CreateIoRing");
-        api.close = win_proc_address(kernelbase, "CloseIoRing");
-        api.query = win_proc_address(kernelbase, "QueryIoRingCapabilities");
-        api.submit = win_proc_address(kernelbase, "SubmitIoRing");
-        api.pop = win_proc_address(kernelbase, "PopIoRingCompletion");
-        api.set_event = win_proc_address(kernelbase, "SetIoRingCompletionEvent");
-        api.read = win_proc_address(kernelbase, "BuildIoRingReadFile");
-        api.write = win_proc_address(kernelbase, "BuildIoRingWriteFile");
+        api.create = Win32.GetProcAddress(kernelbase, "CreateIoRing");
+        api.close = Win32.GetProcAddress(kernelbase, "CloseIoRing");
+        api.query = Win32.GetProcAddress(kernelbase, "QueryIoRingCapabilities");
+        api.submit = Win32.GetProcAddress(kernelbase, "SubmitIoRing");
+        api.pop = Win32.GetProcAddress(kernelbase, "PopIoRingCompletion");
+        api.set_event = Win32.GetProcAddress(kernelbase, "SetIoRingCompletionEvent");
+        api.read = Win32.GetProcAddress(kernelbase, "BuildIoRingReadFile");
+        api.write = Win32.GetProcAddress(kernelbase, "BuildIoRingWriteFile");
 
         if !api.create || !api.close || !api.query || !api.submit || !api.pop || !api.set_event || !api.read || !api.write {
             return "this Windows has no IoRing for files (it needs Windows 11 22H2 or newer)";
@@ -150,9 +150,9 @@
                 continue;
             }
 
-            event := win_create_event(null, 0, 0, null);
+            event := Win32.CreateEventW(null, 0, 0, null);
 
-            if event == 0 {
+            if !event {
                 close(ring);
 
                 return "could not create an event for the IoRing";
@@ -163,7 +163,7 @@
             if set_event(ring, event) >= 0 ok = ring_self_test(api, ring, event);
 
             close(ring);
-            win_close_handle(event);
+            Win32.CloseHandle(event);
 
             if ok {
                 ring_version = version;
@@ -178,21 +178,21 @@
 
     // Reads the first two bytes of the running executable through `ring` and waits for the event,
     // then checks that the ring accepts a write entry.
-    ring_self_test :: (api: Ring_Api, ring: s64, event: s64) -> bool {
+    ring_self_test :: (api: Ring_Api, ring: s64, event: HANDLE) -> bool {
         PATH_BUFFER_UNITS :: 520;
         READ_TAG :: 77;
         WRITE_TAG :: 78;
 
         name: [PATH_BUFFER_UNITS] u16;
 
-        length := win_module_file_name(0, name.data, PATH_BUFFER_UNITS);
+        length := Win32.GetModuleFileNameW(null, name.data, PATH_BUFFER_UNITS);
 
         if length == 0 || length >= PATH_BUFFER_UNITS return false;
 
-        file := win_create_file(name.data, GENERIC_READ, FILE_SHARE_ALL, null, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, 0);
-        if file == -1 return false;
+        file := Win32.CreateFileW(name.data, GENERIC_READ, FILE_SHARE_ALL, null, Win32.OPEN_EXISTING, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED);
+        if file == Win32.INVALID_HANDLE_VALUE return false;
 
-        defer win_close_handle(file);
+        defer Win32.CloseHandle(file);
 
         read := cast(Ring_Read) api.read;
         submit := cast(Ring_Submit) api.submit;
@@ -205,7 +205,7 @@
         submitted: u32;
 
         if submit(ring, 0, 0, *submitted) < 0 return false;
-        if win_wait_for_one(event, 3000) != WAIT_OBJECT_0 return false;
+        if Win32.WaitForSingleObject(event, 3000) != Win32.WAIT_OBJECT_0 return false;
 
         cqe: Io_Ring_Cqe;
 
@@ -233,21 +233,21 @@
 
         if create(ring_version, Io_Ring_Flags.{}, RING_SUBMISSION, RING_COMPLETION, *ring) < 0 || ring == 0 return "CreateIoRing failed";
 
-        event := win_create_event(null, 0, 0, null);
-        stop := win_create_event(null, 1, 0, null);
+        event := Win32.CreateEventW(null, 0, 0, null);
+        stop := Win32.CreateEventW(null, 1, 0, null);
 
-        if event == 0 || stop == 0 || set_event(ring, event) < 0 {
+        if !event || !stop || set_event(ring, event) < 0 {
             close(ring);
 
-            if event != 0 win_close_handle(event);
-            if stop != 0 win_close_handle(stop);
+            if event Win32.CloseHandle(event);
+            if stop Win32.CloseHandle(stop);
 
             return "could not set up the IoRing's completion event";
         }
 
         state.ring = ring;
-        state.ring_event = event;
-        state.stop_event = stop;
+        state.ring_event = cast(s64) event;
+        state.stop_event = cast(s64) stop;
 
         return "";
     }
@@ -255,7 +255,7 @@
     // Stops the IoRing waiter thread and closes the ring.
     ring_close :: (state: *Iocp_State) {
         if state.ring_thread_started {
-            win_set_event(state.stop_event);
+            SetEvent(as_handle(state.stop_event));
             finish_thread(*state.ring_thread);
 
             state.ring_thread_started = false;
@@ -267,8 +267,8 @@
 
         close(state.ring);
 
-        win_close_handle(state.ring_event);
-        win_close_handle(state.stop_event);
+        Win32.CloseHandle(as_handle(state.ring_event));
+        Win32.CloseHandle(as_handle(state.stop_event));
 
         state.ring = 0;
     }
@@ -277,11 +277,11 @@
     ring_waiter :: (thread: *Thread.Thread) -> s64 {
         state := cast(*Iocp_State) thread.data;
 
-        handles: [2] s64;
-        handles[0] = state.ring_event;
-        handles[1] = state.stop_event;
+        handles: [2] HANDLE;
+        handles[0] = as_handle(state.ring_event);
+        handles[1] = as_handle(state.stop_event);
 
-        while win_wait_for_many(2, handles.data, 0, INFINITE) == WAIT_OBJECT_0 {
+        while Win32.WaitForMultipleObjects(2, handles.data, .FALSE, INFINITE) == Win32.WAIT_OBJECT_0 {
             iocp_post(state.port, KEY_RING);
         }
 
@@ -428,7 +428,7 @@
             ring_flush(state);
             ring_drain(scheduler, engine);
 
-            if state.ring_inflight > 0 win_sleep(1);
+            if state.ring_inflight > 0 Win32.Sleep(1);
         }
     }
 }

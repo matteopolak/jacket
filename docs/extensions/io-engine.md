@@ -81,6 +81,7 @@ A fiber fills an `Op`, calls `engine_submit` and parks; the engine completes it 
 - New error: add the `E_*` number for both OSes in `platform.jai` and a case in `error_from_code`; append the `Io_Error` member at the end (the enum only grows).
 - New reader/writer source: the `Read_Proc`/`Write_Proc`/`Close_Proc` signatures plus `reader_of`/`writer_of` overloads in `stream.jai`. A pipe-like source checks the deadline itself.
 - New blocking primitive: follow `wait_on` in `sync.jai` (stack-allocated `Waiter`, then `park`).
+- New Windows call: take it from the generated bindings, `Win32` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`. Declare it in `win32.jai` only when neither has it. Io keeps handles and sockets as `s64`; pass them through `as_handle` or `as_socket`.
 - Gotchas: `open`/`fcntl` are variadic in C and must be declared `args: ..Any`. `epoll_event` is packed on x86-64 only. A raw `close` of a descriptor that went through a poll backend must use `discard_handle`. `discard_pages` in `stacks.jai` uses `MADV_DONTNEED` on Linux, fresh zero pages on macOS and `DiscardVirtualMemory` on Windows, which needs a 16 KiB stack margin (`DISCARD_MARGIN`). Call `release_unused_stack()` when a fiber goes idle, not per request.
 
 ## Configuration

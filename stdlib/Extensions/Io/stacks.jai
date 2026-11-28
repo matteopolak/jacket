@@ -12,17 +12,10 @@ Stack :: struct {
 }
 
 #if OS == .WINDOWS {
+    // The calls come from the generated bindings (`Win32`, imported in win32.jai), but for the
+    // one they lack. Io's other kernel32 declarations use this library too.
     kernel32 :: #system_library "kernel32"; @native(external)
-    VirtualAlloc :: (address: *void, size: u64, allocation_type: u32, protect: u32) -> *void #foreign kernel32;
-    VirtualProtect :: (address: *void, size: u64, new_protect: u32, old_protect: *u32) -> s32 #foreign kernel32;
-    VirtualFree :: (address: *void, size: u64, free_type: u32) -> s32 #foreign kernel32; @MaybeFreesArgument
-    DiscardVirtualMemory :: (address: *void, size: u64) -> u32 #foreign kernel32;
-
-    MEM_COMMIT :: 0x1000;
-    MEM_RESERVE :: 0x2000;
-    MEM_RELEASE :: 0x8000;
-    PAGE_NOACCESS :: 0x01;
-    PAGE_READWRITE :: 0x04;
+    DiscardVirtualMemory :: (VirtualAddress: *void, Size: u64) -> u32 #foreign kernel32;
 
     // Windows pages are 4 KiB on x64 and arm64 alike.
     page_bytes :: () -> s64 {
@@ -30,12 +23,12 @@ Stack :: struct {
     }
 
     map_stack :: (size: s64, guard: s64) -> *void {
-        base := VirtualAlloc(null, cast(u64) size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        base := Win32.VirtualAlloc(null, cast(u64) size, Win32.MEM_RESERVE | Win32.MEM_COMMIT, Win32.PAGE_READWRITE);
         if !base return null;
 
         previous: u32;
-        if !VirtualProtect(base, cast(u64) guard, PAGE_NOACCESS, *previous) {
-            VirtualFree(base, 0, MEM_RELEASE);
+        if Win32.VirtualProtect(base, cast(u64) guard, Win32.PAGE_NOACCESS, *previous) == .FALSE {
+            Win32.VirtualFree(base, 0, Win32.MEM_RELEASE);
             return null;
         }
 
@@ -43,7 +36,7 @@ Stack :: struct {
     }
 
     unmap_stack :: (base: *void, size: s64) {
-        VirtualFree(base, 0, MEM_RELEASE);
+        Win32.VirtualFree(base, 0, Win32.MEM_RELEASE);
     }
 
     discard_pages :: (address: *void, size: s64) {
