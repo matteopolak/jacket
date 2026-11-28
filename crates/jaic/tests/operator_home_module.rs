@@ -1,14 +1,14 @@
-//! An operator finds the overloads in scope and those declared beside an operand's struct type,
-//! so `a + b` behind a namespaced import (`V :: #import "Vec"`) and in a module that never imports
-//! the type's module both work. An operator nothing reaches names the import or alias that has it.
+//! An operator overload is used only when it is in scope. `a + b` behind a namespaced import
+//! (`V :: #import "Vec"`) is an error that gives the supported spelling (`V.operator +(a, b)`);
+//! an operator nothing reaches names the import or alias that has it.
 use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
 
-use jaic::diagnostics::Diagnostic;
+use jaic::diagnostics::{Code, Diagnostic};
 use jaic::sema::{Compiler, Options, VirtualFs};
-use jaic::source::Applicability;
+use jaic::source::{Applicability, Edit};
 
 const VEC: &str = "
 Vec2 :: struct { x: int; y: int; }
@@ -31,23 +31,9 @@ const OTHER: &str = "Thing :: struct { n: int; }";
 const OPS: &str = "O :: #import \"Other\";
 operator + :: (a: O.Thing, b: O.Thing) -> O.Thing { return .{a.n + b.n}; }";
 
-/// A polymorphic struct with a generic `operator +`.
-const GENERIC_OPS: &str = "Box :: struct (T: Type) { v: T; }
-operator + :: (a: $T, b: T) -> T { return a; }";
-
 /// A module that adds two vectors without the operator in scope.
 const CALC: &str = "V :: #import \"Vec\";
-add :: (a: V.Vec2, b: V.Vec2) -> V.Vec2 { return a + b; }
-sum :: (a: $T, b: T) -> T { return a + b; }";
-
-/// A generic `operator +` whose `#modify` turns mixed element types down.
-const PICKY: &str = "Pair :: struct (T: Type) { v: T; }
-operator + :: (a: $A/Pair, b: $B/Pair) -> A #modify { return A == B, \"mixed element types\"; } { return a; }";
-
-/// A type whose operator its module keeps to itself.
-const HIDDEN: &str = "Secret :: struct { n: int; }
-#scope_module
-operator + :: (a: Secret, b: Secret) -> Secret { return .{a.n + b.n}; }";
+add :: (a: V.Vec2, b: V.Vec2) -> V.Vec2 { return a + b; }";
 
 fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compiler) {
     let mut fs = VirtualFs::default();
@@ -56,9 +42,6 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     fs.insert("/modules/Other/module.jai", OTHER.as_bytes());
     fs.insert("/modules/Ops/module.jai", OPS.as_bytes());
     fs.insert("/modules/Calc/module.jai", CALC.as_bytes());
-    fs.insert("/modules/Generic_Ops/module.jai", GENERIC_OPS.as_bytes());
-    fs.insert("/modules/Hidden/module.jai", HIDDEN.as_bytes());
-    fs.insert("/modules/Picky/module.jai", PICKY.as_bytes());
     fs.insert("/main.jai", main.as_bytes());
     let mut options = Options::host();
 
@@ -73,27 +56,42 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     (result, warnings, compiler)
 }
 
-/// Compile `main`, which must succeed without a warning.
-fn compiles_cleanly(main: &str) {
+/// The `operator-out-of-scope` rejections of `main` in source order (the one that stops the
+/// compile and the others it recorded); it may fail only with that code.
+fn warnings_of(main: &str) -> Vec<Diagnostic> {
     let (result, warnings, compiler) = compile(main);
+    let mut found = Vec::new();
 
     if let Err(error) = result {
-        panic!("{}", compiler.render(&error));
+        assert!(
+            !(error.code != Code::OperatorOutOfScope),
+            "{}",
+            error.render(&compiler.src.sources)
+        );
+
+        found.push(*error);
     }
 
-    assert!(warnings.is_empty(), "{warnings:?}");
+    found.extend(
+        warnings
+            .into_iter()
+            .filter(|w| w.message.contains("is not in scope")),
+    );
+    found.sort_by_key(|d| d.span.start);
+    found
 }
 
-fn replacement(d: &Diagnostic) -> (&str, Applicability) {
+fn replacement(d: &Diagnostic) -> (&str, Applicability, bool) {
     let s = &d.suggestions()[0];
     let text = s.replacements().next().expect("a replacement").1;
+    let imports = s.edits.iter().any(|e| matches!(e, Edit::Import(_)));
 
-    (text, s.applicability)
+    (text, s.applicability, imports)
 }
 
 #[test]
-fn a_namespaced_import_finds_the_operators_of_the_operand_type() {
-    compiles_cleanly(
+fn a_namespaced_import_finds_the_operator_of_the_operand_type() {
+    let warnings = warnings_of(
         "V :: #import \"Vec\";
         main :: () {
             a, b: V.Vec2;
@@ -104,72 +102,96 @@ fn a_namespaced_import_finds_the_operators_of_the_operand_type() {
             f := a != b;
         }",
     );
+    let messages: Vec<&str> = warnings.iter().map(|w| w.message.as_str()).collect();
+
+    assert_eq!(
+        messages,
+        [
+            "`operator +` is not in scope here: using the one declared with `Vec2`",
+            "`operator +` is not in scope here: using the one declared with `Vec2`",
+            "`operator -` is not in scope here: using the one declared with `Vec2`",
+            "`operator []` is not in scope here: using the one declared with `Vec2`",
+            "`operator ==` is not in scope here: using the one declared with `Vec2`",
+        ]
+    );
 }
 
 #[test]
-fn imports_that_bring_the_operator_into_scope_find_it_once() {
+fn the_error_suggests_the_portable_spelling() {
+    let warnings = warnings_of(
+        "V :: #import \"Vec\";
+        main :: () {
+            a, b: V.Vec2;
+            c := a + b;
+            c += b;
+            d := -a;
+            f := a != b;
+        }",
+    );
+
+    assert_eq!(
+        replacement(&warnings[0]),
+        (
+            "V.operator +(a, b)",
+            Applicability::MachineApplicable,
+            false
+        )
+    );
+    // The statement `c += b` becomes an assignment: a guess, the author checks it.
+    assert_eq!(
+        replacement(&warnings[1]),
+        (
+            "c = V.operator +(c, b)",
+            Applicability::MaybeIncorrect,
+            false
+        )
+    );
+    assert_eq!(
+        replacement(&warnings[2]),
+        ("V.operator -(a)", Applicability::MachineApplicable, false)
+    );
+    assert_eq!(
+        replacement(&warnings[3]),
+        ("!V.operator ==(a, b)", Applicability::MaybeIncorrect, false)
+    );
+    assert!(
+        warnings[0]
+            .help
+            .iter()
+            .any(|h| h == "or add `using V;` to this scope")
+    );
+    assert_eq!(
+        warnings[0].code.name(),
+        "operator-out-of-scope",
+        "tools can tell it from other errors"
+    );
+}
+
+#[test]
+fn imports_that_bring_the_operator_into_scope_do_not_warn() {
     for header in [
         "#import \"Vec\"; V :: Vec2;",
         "V :: #import \"Vec\"; using V;",
         "using V :: #import \"Vec\";",
     ] {
-        compiles_cleanly(&format!(
+        let warnings = warnings_of(&format!(
             "{header}
             main :: () {{ a, b: Vec2; c := a + b; d := -a; e := a[0]; f := a == b; }}"
         ));
+
+        assert!(warnings.is_empty(), "{header}: {warnings:?}");
     }
 }
 
 #[test]
-fn a_module_that_does_not_import_the_type_module_applies_its_operators() {
-    compiles_cleanly(
-        "C :: #import \"Calc\"; V :: #import \"Vec\";
-        main :: () { a, b: V.Vec2; c := C.add(a, b); }",
-    );
-}
-
-#[test]
-fn a_generic_procedure_applies_the_local_operator_of_a_local_type() {
-    compiles_cleanly(
-        "C :: #import \"Calc\";
-        main :: () {
-            P :: struct { n: int; }
-            operator + :: (a: P, b: P) -> P { return .{a.n + b.n}; }
-            a, b: P;
-            c := C.sum(a, b);
-        }",
-    );
-}
-
-#[test]
-fn an_operator_its_module_keeps_private_is_not_found_beside_the_type() {
-    let (result, _, compiler) = compile(
-        "C :: #import \"Calc\"; H :: #import \"Hidden\";
-        main :: () { a, b: H.Secret; c := C.sum(a, b); }",
-    );
-    let error = result.expect_err("the overload is private to its module");
-    let text = compiler.render(&error);
-
-    assert!(text.contains("no `operator +` for `Secret`"), "{text}");
-}
-
-/// As for any overload set, an overload of the caller's own module wins a tie.
-#[test]
-fn the_callers_own_overload_wins_a_tie_with_one_beside_the_type() {
-    compiles_cleanly(
+fn an_overload_in_scope_wins_over_the_type_module() {
+    let warnings = warnings_of(
         "V :: #import \"Vec\";
         operator + :: (a: V.Vec2, b: V.Vec2) -> V.Vec2 { return a; }
         main :: () { a, b: V.Vec2; c := a + b; }",
     );
-}
 
-#[test]
-fn a_more_specific_overload_in_scope_beats_a_generic_one_beside_the_type() {
-    compiles_cleanly(
-        "G :: #import \"Generic_Ops\";
-        operator + :: (a: G.Box(int), b: G.Box(int)) -> G.Box(int) { return .{a.v + b.v}; }
-        main :: () { a, b: G.Box(int); c := a + b; }",
-    );
+    assert!(warnings.is_empty(), "{warnings:?}");
 }
 
 #[test]
@@ -187,7 +209,7 @@ fn a_namespaced_alias_that_has_the_operator_is_suggested_when_the_type_module_la
     );
     assert_eq!(
         replacement(&error),
-        ("P.operator +(a, b)", Applicability::MaybeIncorrect)
+        ("P.operator +(a, b)", Applicability::MaybeIncorrect, false)
     );
 }
 
@@ -293,8 +315,8 @@ fn a_unary_operator_no_module_overloads_gets_no_import_suggestion() {
 }
 
 #[test]
-fn a_literal_operand_takes_its_type_from_the_overload_beside_the_type() {
-    compiles_cleanly(
+fn a_literal_operand_takes_its_type_from_the_overload_of_the_type_module() {
+    let warnings = warnings_of(
         "V :: #import \"Vec\";
         main :: () {
             a: V.Vec2;
@@ -303,11 +325,30 @@ fn a_literal_operand_takes_its_type_from_the_overload_beside_the_type() {
             d := a * V.Scale.{4};
         }",
     );
+
+    // `.{3}` is a `Scale` (as in scope), not the `Vec2` of the other operand.
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert_eq!(
+        replacement(&warnings[0]),
+        (
+            "V.operator *(a, 2)",
+            Applicability::MachineApplicable,
+            false
+        )
+    );
+    assert_eq!(
+        replacement(&warnings[1]),
+        (
+            "V.operator *(a, .{3})",
+            Applicability::MachineApplicable,
+            false
+        )
+    );
 }
 
 #[test]
-fn the_pointer_index_operator_is_found_beside_the_type() {
-    compiles_cleanly(
+fn the_pointer_index_operator_is_found_through_the_type_module() {
+    let warnings = warnings_of(
         "V :: #import \"Vec\";
         main :: () {
             g: V.Grid;
@@ -318,32 +359,57 @@ fn the_pointer_index_operator_is_found_beside_the_type() {
             q[3] += 1;
         }",
     );
+
+    assert_eq!(warnings.len(), 4, "{warnings:?}");
+
+    for w in &warnings {
+        assert_eq!(
+            w.message,
+            "`operator *[]` is not in scope here: using the one declared with `Grid`"
+        );
+        // `V.operator *[](..)` does not parse, so only `using` is offered.
+        assert_eq!(w.help, ["or add `using V;` to this scope"]);
+    }
 }
 
 #[test]
-fn a_modify_that_rejects_every_overload_does_not_ask_for_the_import_it_has() {
-    let (result, _, compiler) = compile(
-        "P :: #import \"Picky\";
-        main :: () { a: P.Pair(int); b: P.Pair(float); c := a + b; }",
+fn the_pointer_index_operator_in_scope_is_accepted() {
+    let warnings = warnings_of(
+        "V :: #import \"Vec\"; using V;
+        main :: () { g: Grid; g[1] = 5; x := g[1]; }",
     );
-    let error = result.expect_err("the element types differ");
-    let text = error.render(&compiler.src.sources);
 
-    assert!(text.contains("mixed element types"), "{text}");
-    assert!(import_suggestions(&error).is_empty(), "{text}");
-    assert!(!text.contains("is declared in the"), "{text}");
-    assert!(!text.contains("declares `operator +`"), "{text}");
+    assert!(warnings.is_empty(), "{warnings:?}");
 }
 
 #[test]
-fn a_modify_that_rejects_a_plain_import_does_not_ask_for_it_again() {
+fn the_operator_of_the_type_module_is_an_error() {
     let (result, _, compiler) = compile(
-        "#import \"Picky\";
-        main :: () { a: Pair(int); b: Pair(float); c := a + b; }",
+        "V :: #import \"Vec\";
+        main :: () { a, b: V.Vec2; c := a + b; }",
     );
-    let error = result.expect_err("the element types differ");
-    let text = error.render(&compiler.src.sources);
+    let error = result.expect_err("the operator is not in scope");
+    let text = compiler.render(&error);
 
-    assert!(import_suggestions(&error).is_empty(), "{text}");
-    assert!(!text.contains("is declared in the"), "{text}");
+    assert_eq!(error.code, Code::OperatorOutOfScope, "{text}");
+    assert!(
+        text.contains("`operator +` is not in scope here: using the one declared with `Vec2`"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_same_use_inside_an_imported_module_is_an_error_too() {
+    let (result, _, compiler) = compile(
+        "C :: #import \"Calc\"; V :: #import \"Vec\";
+        main :: () { a, b: V.Vec2; c := C.add(a, b); }",
+    );
+    let error = result.expect_err("the module's use is rejected as well");
+
+    assert_eq!(
+        error.code,
+        Code::OperatorOutOfScope,
+        "{}",
+        compiler.render(&error)
+    );
 }

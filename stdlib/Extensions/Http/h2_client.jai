@@ -471,7 +471,7 @@ h2_fill_pending :: (source: *Body_Source) -> bool, Client_Error {
             source.pending = source.h2_block;
             source.received += source.h2_block.count;
 
-            stream.recv = .{};
+            stream.recv = type_of(stream.recv).{};
 
             h2_consumed(stream, source.h2_block.count);
 

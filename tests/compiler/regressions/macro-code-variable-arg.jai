@@ -25,7 +25,7 @@ TEXT :: #run -> string {
     return code_text(code1);
 };
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     if !contains(TEXT, "a_constant") || !contains(TEXT, "10") {
         print("%\n", TEXT);
         return 1;
@@ -33,3 +33,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

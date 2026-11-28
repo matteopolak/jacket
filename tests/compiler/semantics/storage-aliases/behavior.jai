@@ -27,6 +27,8 @@ storage_alias_check :: () -> s32 #c_call {
     return 0;
 }
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     return storage_alias_check();
 }
+
+main :: () {}

@@ -48,11 +48,11 @@ main :: () {
 
     SDL_WaitThread(thread, *status);
     assert(value == 42 && status == 17);
-    interface: SDL_StorageInterface;
+    storage_interface: SDL_StorageInterface;
 
-    SDL_INIT_INTERFACE(*interface);
-    assert(interface .version == size_of(SDL_StorageInterface));
-    assert(interface .remove == null);
+    SDL_INIT_INTERFACE(*storage_interface);
+    assert(storage_interface.version == size_of(SDL_StorageInterface));
+    assert(storage_interface.remove == null);
     assert(SDLK_A == 97);
     assert(SDL_WINDOW_MOUSE_CAPTURE == 16384);
     assert(SDL_STANDARD_GRAVITY > 9.8);

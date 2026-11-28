@@ -3,8 +3,14 @@ copy_context :: (source: *#Context) -> *#Context {
     return source;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     selected: *#Context = *context;
     if copy_context(selected) != selected return 1;
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

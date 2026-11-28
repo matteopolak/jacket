@@ -811,7 +811,7 @@ load_block :: (r: *Csv_Core, base: int) {
     else bytes = Simd.load_partial(Simd.u8x64, data, left);
 
     marks := *r.marks;
-    breaks := Simd.to_bits(Simd.eq(bytes, marks.line_feed) | Simd.eq(bytes, marks.carriage_return));
+    breaks := Simd.to_bits(Simd.operator |(Simd.eq(bytes, marks.line_feed), Simd.eq(bytes, marks.carriage_return)));
     delimiters := Simd.to_bits(Simd.eq(bytes, marks.delimiter));
     quotes := Simd.to_bits(Simd.eq(bytes, marks.quote));
 

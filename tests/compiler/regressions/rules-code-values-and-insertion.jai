@@ -53,7 +53,7 @@ each_index :: (count: int, body: Code) #expand {
 }
 
 // code.13: the verified program of the doc, with output collected instead of printed.
-log: [..] string;
+events: [..] string;
 
 make_decl :: (name: string) -> string {
     return tprint("% :: 42;\n", name);
@@ -63,15 +63,15 @@ make_decl :: (name: string) -> string {
 
 twice_with_defer :: (c: Code) #expand {
     for 0..1 {
-        defer array_add(*log, tprint("d%", it));
+        defer array_add(*events, tprint("d%", it));
         #insert,scope() c;
     }
 }
 
-code_val :: #code array_add(*log, "hi");
+code_val :: #code array_add(*events, "hi");
 
 caller_cleanup :: () #expand {
-    `defer array_add(*log, "caller cleanup");
+    `defer array_add(*events, "caller cleanup");
 }
 
 main :: () {
@@ -138,11 +138,11 @@ main :: () {
     // code.13
     print("%\n", ANSWER);
     assert(ANSWER == 42, "code.13: ANSWER");
-    twice_with_defer(#code array_add(*log, "body"));
+    twice_with_defer(#code array_add(*events, "body"));
     #insert code_val;
 
     #insert -> string {
-        return "array_add(*log, \"from string\");";
+        return "array_add(*events, \"from string\");";
     };
 
     x := 5;
@@ -151,13 +151,13 @@ main :: () {
     assert(x == 8, "code.13: x is 8");
     expected :: string.["body", "d0", "body", "d1", "hi", "from string"];
 
-    assert(log.count == expected.count, "code.13: log length");
-    for expected assert(log[it_index] == it, "code.13: log order");
+    assert(events.count == expected.count, "code.13: events length");
+    for expected assert(events[it_index] == it, "code.13: events order");
 
     {
         caller_cleanup();
-        assert(log.count == expected.count, "caller-scoped defer stays pending until caller scope exits");
+        assert(events.count == expected.count, "caller-scoped defer stays pending until caller scope exits");
     }
 
-    assert(log.count == expected.count + 1 && log[expected.count] == "caller cleanup");
+    assert(events.count == expected.count + 1 && events[expected.count] == "caller cleanup");
 }

@@ -71,7 +71,7 @@ free_statement_cache :: (cache: *Statement_Cache) {
     for cache.entries free_cached_statement(it);
 
     array_free(cache.entries);
-    cache.entries = .{};
+    cache.entries = type_of(cache.entries).{};
 }
 
 statements_enabled :: (c: *Connection) -> bool {

@@ -1,4 +1,5 @@
-//! A constant, procedure or type of a body is visible only below the line that declares it, as in
+//! A constant, procedure or type of a body is visible only below the line that declares it
+//! (`docs/language/scoping.md`, rule scope.19).
 
 use jaic::diagnostics::{Code, Diagnostic};
 use test_support::compiler::compile_with_modules as compile;

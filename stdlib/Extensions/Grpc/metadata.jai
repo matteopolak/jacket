@@ -153,7 +153,7 @@ metadata_encode :: (metadata: [] Metadata_Entry, limit := 64 * 1024) -> fields: 
 }
 
 metadata_decode :: (fields: [] Http.Header_Field, limit := 64 * 1024) -> metadata: [..] Metadata_Entry, failure: Metadata_Error {
-    if !metadata_headers_fit(fields, limit) return .{}, .LIMIT;
+    if !metadata_headers_fit(fields, limit) return ([..] Metadata_Entry).{}, .LIMIT;
 
     out: [..] Metadata_Entry;
 
@@ -171,14 +171,14 @@ metadata_decode :: (fields: [] Http.Header_Field, limit := 64 * 1024) -> metadat
                 encoded := slice(item, start, stop - start);
                 if !metadata_base64_valid(encoded) {
                     free_metadata(*out);
-                    return .{}, .INVALID;
+                    return ([..] Metadata_Entry).{}, .INVALID;
                 }
 
                 value, valid := Base64.base64_decode(encoded);
                 if !valid {
                     if value.data free(value.data);
                     free_metadata(*out);
-                    return .{}, .INVALID;
+                    return ([..] Metadata_Entry).{}, .INVALID;
                 }
 
                 array_add(*out, .{ copy_string(it.name), value });

@@ -16,7 +16,7 @@ gltf_validate :: (asset: *Gltf_Asset, options := Gltf_Options.{}) -> Gltf_Error 
 
         if e.kind != .NONE {
             array_free(asset.parents);
-            asset.parents = .{};
+            asset.parents = type_of(asset.parents).{};
             return e;
         }
     }
@@ -139,7 +139,7 @@ validate_hierarchy :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
 
     // The parent index stays on the asset for gltf_node_world; gltf_validate drops it on failure.
     array_free(asset.parents);
-    asset.parents = .{};
+    asset.parents = type_of(asset.parents).{};
     array_resize(*asset.parents, d.nodes.count);
     parents := asset.parents;
     for *parents it.* = -1;

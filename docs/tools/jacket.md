@@ -91,7 +91,7 @@ unused_variable = "deny"        # allow | warn | deny
 
 [[lint.overrides]]              # levels for some paths; a later entry wins
 paths = ["tests/**"]
-rules = { unused_variable = "warn", leniencies = "allow" }   # compiler warnings too: a code, `leniencies` or `compiler`
+rules = { unused_variable = "warn", cast-shift-precedence = "allow" }   # compiler warnings too: a code or `compiler`
 
 [format]                        # every jaifmt key, see jaifmt.md
 indent-width = 4

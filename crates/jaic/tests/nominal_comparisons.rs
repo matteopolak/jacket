@@ -109,8 +109,8 @@ fn nominal_unary_lookup_preserves_privacy_and_unrelated_type_rejection() {
             main :: () {{ value:=M.{name}.{{0}}; rejected:=!value; }}"#
         );
 
-        // The overload is found in the type's own module, with a warning.
-        compile(&source, false).unwrap();
+        // Only the overloads in scope are used.
+        compile(&source, false).expect_err("the overload is not in scope");
     }
 
     compile(
@@ -132,7 +132,7 @@ fn private_and_unimported_base_comparisons_stay_private() {
         main :: () { a:=M.Derived.{1}; b:=M.Derived.{2}; rejected:=a<b; }"#,
         false,
     )
-    .unwrap();
+    .expect_err("the overload is not in scope");
 }
 
 #[test]
@@ -143,9 +143,8 @@ fn only_and_except_do_not_leak_unselected_comparison_operators() {
             main :: () {{ a:=M.Derived.{{1}}; b:=M.Derived.{{2}}; rejected:=a<b; }}"#
         );
 
-        // A filter limits what the import brings into scope; the type's own module still
-        // supplies its public operators (with a warning).
-        compile(&source, false).unwrap();
+        // A filter limits what the import brings into scope.
+        compile(&source, false).expect_err("the filter keeps the operator out of scope");
     }
 }
 
@@ -161,6 +160,6 @@ fn unary_symbol_filter_excludes_hidden_and_internal_spellings() {
             main :: () {{ value:=M.Nested.{{0}}; rejected:=!value; }}"#
         );
 
-        compile(&source, false).unwrap();
+        compile(&source, false).expect_err("the filter keeps the operator out of scope");
     }
 }

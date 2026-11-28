@@ -281,6 +281,7 @@ failures:
 
 ### Options
 
+Notes after the body change how a test runs. Spaces inside a note's parentheses work (`@skip_on(.MACOS, reason = "needs a display")`), but `jaic` warns (`note-with-spaces`); write `reason="paths"` instead. The `// test:` line below takes spaces without a warning.
 
 ```jai
 reads_the_registry :: () {

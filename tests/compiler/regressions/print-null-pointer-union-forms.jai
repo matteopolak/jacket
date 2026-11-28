@@ -30,7 +30,7 @@ add :: (a: int, b: int) -> int {
     return a + b;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     // type_of(null) is *void.
     if tprint("%", type_of(null)) != "*void" return 1;
 
@@ -74,3 +74,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

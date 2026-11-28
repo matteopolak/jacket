@@ -397,6 +397,7 @@ impl Compiler {
 
         // An editor analysis also drops the warning where the walk shows the end is never
         // reached (`if x >= 0 { return 1; } else if x < 0 { return 2; }` on an unsigned `x`
+        // cannot, but the batch compiler keeps its rule and warns).
         let owes_result = !f.return_types.is_empty()
             && !f.named_results.iter().all(Option::is_some)
             && !f.macro_returned

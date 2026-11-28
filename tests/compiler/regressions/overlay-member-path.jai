@@ -1,5 +1,5 @@
 // rules: struct.24
-// `#overlay(a.b)` and `#place a.b` anchor on a member reached through a field, here one inside
+// `#overlay(a.b)` anchors on a member reached through a field, here one inside
 // an embedded struct that is not at the start of the struct.
 #import "Basic";
 
@@ -18,8 +18,7 @@ Object :: struct {
 Placed :: struct {
     pad: u64;
     base: Header;
-    #place base.table;
-    other: *u32;
+    #overlay(base.table) other: *u32;
 }
 
 main :: () {

@@ -668,9 +668,9 @@ detach_to_temp :: (result: *Result) -> Result {
     }
 
     detached.command = copy_string(result.command,, temp);
-    detached.values = .{};
-    detached.data = .{};
-    detached.allocations = .{};
+    detached.values = type_of(detached.values).{};
+    detached.data = type_of(detached.data).{};
+    detached.allocations = type_of(detached.allocations).{};
     detached.allocator = temp;
 
     array_resize(*detached.values, result.values.count,, temp);

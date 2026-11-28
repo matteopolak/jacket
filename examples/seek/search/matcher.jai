@@ -36,7 +36,7 @@ clone_matcher :: (matcher: *Matcher) -> Matcher {
     clone := matcher.*;
 
     clone.needle = copy_string(matcher.needle);
-    clone.folded = .{};
+    clone.folded = type_of(clone.folded).{};
 
     if !matcher.fixed && matcher.regex.engine clone.regex = Regex.clone(*matcher.regex);
 

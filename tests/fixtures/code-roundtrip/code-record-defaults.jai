@@ -34,7 +34,13 @@ SYNTAX_OK :: #run -> bool {
 
 #assert SYNTAX_OK;
 
-main :: () -> int {
+program_result :: () -> int {
     if !verify() return 1;
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

@@ -4,6 +4,9 @@ Modules used: Basic, Math, Hash_Table, Flat_Pool, File, File_Utilities, File_Wat
 
 ## Language and compiler
 
+- `-check -no_dce` does not type check the bodies of polymorphic procedures nobody instantiates, so mistakes in generic widgets only appear at the first use. A type error inside an uncalled polymorphic procedure still compiles, so this is how polymorphs work and nothing changed.
+- The string escape `\u{...}` is not supported; use the literal character. `\u` takes exactly four hex digits, so nothing changed.
+- Fixed by "feat(sema): warn about a positional struct literal that leaves trailing defaults": a positional struct literal with fewer values than members (`.{a, b, c}` for a four-field struct) is accepted, with a warning, when the left-out members have defaults, including when passed to `array_add`. A member without a default still needs a value.
 - Fixed by "feat(sema): warn when a declaration of the program is also exported by an import": a module-level name that clashes with an imported one (`is_digit` from Basic, `compare_strings` from Sort) is reported at the declaration, with an "also declared here" note pointing at the imported one.
 - Fixed by "feat(diagnostics): hint #scope_module when a file-scoped name is used from a loading file": the error for a `#scope_file` name used from a loading file now suggests `#scope_module`.
 

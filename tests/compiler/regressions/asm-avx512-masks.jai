@@ -492,7 +492,7 @@ main :: () { // jailint: allow(cognitive_complexity)
 
     // Conversions and rounding.
     {
-        f: [16] float32 = .[0.5, 1.5, 2.5, -0.5, 3e9, -1, 4294967295, 7.75, 0, 1, 2, 3, 4, 5, 6, 7];
+        f: [16] float32 = .[0.5, 1.5, 2.5, -0.5, 3.0e9, -1, 4294967295, 7.75, 0, 1, 2, 3, 4, 5, 6, 7];
         pf := f.data;
         u: [16] u32;
         pu := u.data;

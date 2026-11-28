@@ -24,8 +24,8 @@ Say what is wrong in the user's terms, point at the user's own code (the wrong a
 
 - One type, `Diagnostic` (`jaic-syntax`), serves every tool: a `code`, severity, span, message, label, notes, help lines and suggestions. Severity comes from the code.
 - Every code is defined once in `crates/jaic-syntax/src/diagnostics/catalog.rs` with a summary, an optional `explain` and `example`. `Code::TypeMismatch` in Rust is `error[type-mismatch]` for users, `-A`/`-W`/`-D` and `jacket explain`.
-- Lint rules are codes too (`Code::Lint(rule)`). The leniency warnings ([leniencies](../language/leniencies.md)) have fixed names.
-- `-A <code>` hides a warning, `-W` warns (default), `-D` makes it an error; `-D warnings` and `-A leniencies` work on groups; the last flag wins.
+- Lint rules are codes too (`Code::Lint(rule)`). The rejected constructs ([unsupported constructs](../language/rejected-constructs.md)) have fixed names.
+- `-A <code>` hides a warning, `-W` warns (default), `-D` makes it an error; `-D warnings` works on the group of warnings; the last flag wins.
 - `jacket explain <code>` prints a code's text; with no argument it lists all codes.
 - A `Suggestion` is one fix as edits, read by the CLI, quick fixes and the playground alike. Fix previews compare the edited line contents: unchanged lines are omitted, equal-length replacement hunks show `~`, removed lines show `-`, and added lines show `+`. A branch removal that starts after the preceding statement therefore shows only the removed branch. Line-ending-only edits keep a `~` preview of the touched lines.
 - Secondary labels (`with_secondary_label(span, text)`) mark other places that explain the error, such as where a pointer was taken. They render as `---` underlines in the same snippet as the primary span, even in `plain`; editors show them as related information. Notes stay `note:` lines.

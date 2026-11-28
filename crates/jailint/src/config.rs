@@ -392,21 +392,10 @@ impl Config {
         self.resolve(rule, Some(path))
     }
 
-    /// The level of the compiler's warning `code` in the file at `path`: set by its name, by
-    /// `leniencies` for a leniency, or by `compiler` for any, in the same places and order as a
-    /// rule's level.
+    /// The level of the compiler's warning `code` in the file at `path`: set by its name or by
+    /// `compiler` for any, in the same places and order as a rule's level.
     pub fn compiler_level(&self, code: Code, path: &Path) -> Level {
-        let leniencies = if code.is_leniency() {
-            "leniencies"
-        } else {
-            COMPILER
-        };
-
-        self.level_of(
-            &[code.name(), leniencies, COMPILER],
-            Some(path),
-            Level::Warn,
-        )
+        self.level_of(&[code.name(), COMPILER], Some(path), Level::Warn)
     }
 
     fn resolve(&self, rule: &crate::RuleInfo, path: Option<&Path>) -> Level {
@@ -648,15 +637,14 @@ fn portability(settings: &jacket_config::Portability) -> Result<Portability, Str
     Ok(out)
 }
 
-/// The names a level can be set for: rules, categories, compiler warnings, `leniencies` and
-/// `compiler`.
+/// The names a level can be set for: rules, categories, compiler warnings and `compiler`.
 pub fn rule_names() -> impl Iterator<Item = &'static str> {
     crate::RULES
         .iter()
         .map(|r| r.name)
         .chain(Category::ALL.map(Category::as_str))
         .chain(compiler_warnings().map(Code::name))
-        .chain(["leniencies", COMPILER])
+        .chain([COMPILER])
 }
 
 /// The name that sets every compiler warning at once.
@@ -753,14 +741,13 @@ mod tests {
 
     #[test]
     fn compiler_warnings_take_levels_like_rules() {
-        let text = "[lint.rules]\ncompiler = \"allow\"\nleniencies = \"deny\"\n\n[[lint.overrides]]\npaths = [\"tests/**\"]\nrules = { leniencies = \"allow\", format-extra-argument = \"allow\" }\n\n[[lint.overrides]]\npaths = [\"tests/strict\"]\nrules = { struct-literal-as-dynamic-array = \"warn\" }\n";
+        let text = "[lint.rules]\ncompiler = \"allow\"\nformat-missing-argument = \"deny\"\n\n[[lint.overrides]]\npaths = [\"tests/**\"]\nrules = { format-extra-argument = \"allow\" }\n\n[[lint.overrides]]\npaths = [\"tests/strict\"]\nrules = { format-missing-argument = \"warn\" }\n";
         let mut config = parse(text).unwrap();
         let at = |c: &Config, code: Code, p: &str| c.compiler_level(code, Path::new(p));
-        let lenient = Code::ArrayFromStructLiteral;
+        let lenient = Code::FormatMissingArgument;
 
-        assert!(lenient.is_leniency());
         assert_eq!(at(&config, lenient, "/r/src/a.jai"), Level::Deny);
-        assert_eq!(at(&config, lenient, "/r/tests/a.jai"), Level::Allow);
+        assert_eq!(at(&config, lenient, "/r/tests/a.jai"), Level::Deny);
         assert_eq!(at(&config, lenient, "/r/tests/strict/a.jai"), Level::Warn);
         assert_eq!(
             at(&config, Code::FormatExtraArgument, "/r/src/a.jai"),

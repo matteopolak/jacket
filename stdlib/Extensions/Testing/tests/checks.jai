@@ -68,7 +68,7 @@ different_types_say_so :: () {
 } @test @should_fail(string)
 
 near_values_pass :: () {
-    expect_near(0.1 + 0.2, 0.3, 1e-9);
+    expect_near(0.1 + 0.2, 0.3, 1.0e-9);
 } @test
 
 far_values_fail :: () {

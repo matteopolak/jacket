@@ -55,7 +55,7 @@ impl Compiler {
         }
 
         if let Some(used) = lenient {
-            self.warn_lenient_operator(scope, span, "[]=", used, None);
+            self.reject_lenient_operator(scope, span, "[]=", used, None);
         }
 
         let base_op = self.check_expr(f, scope, base, None)?;
@@ -99,7 +99,7 @@ impl Compiler {
                 let (getters, lenient) = self.operator_candidates_for(scope, "[]", st)?;
 
                 if let Some(used) = lenient {
-                    self.warn_lenient_operator(scope, span, "[]", used, None);
+                    self.reject_lenient_operator(scope, span, "[]", used, None);
                 }
 
                 let by_ptr = vec![arg(ptr_op.clone()), arg(index_op.clone())];
@@ -272,7 +272,7 @@ impl Compiler {
         }
 
         if let Some(used) = lenient {
-            self.warn_lenient_operator(scope, span, &text, used, None);
+            self.reject_lenient_operator(scope, span, &text, used, None);
         }
 
         let place = self.check_expr(f, scope, target, None)?;

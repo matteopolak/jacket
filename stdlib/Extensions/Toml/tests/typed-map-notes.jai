@@ -10,9 +10,9 @@ Level :: enum u8 {
 }
 
 Config :: struct {
-    ports: Table(string, int); @toml(default, range=1..9, message="a port from 1 to 9")
-    levels: Table(string, Level); @toml(default, as_number)
-    nested: Table(string, Table(string, int)); @toml(default, range=0..3)
+    ports: Table(string, int); @toml(default,range=1..9,message="a~port~from~1~to~9")
+    levels: Table(string, Level); @toml(default,as_number)
+    nested: Table(string, Table(string, int)); @toml(default,range=0..3)
 }
 
 main :: () {

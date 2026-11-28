@@ -1,9 +1,16 @@
-//! Rejections of constructs the checker can read past, and the help for operators nothing
-//! reaches.
+//! Rejections of constructs the checker can read past, and operators found
+//! through the operand type's own module.
 //!
 //! Every leniency is reported through `leniency_warning`: one diagnostic code
 //! per leniency (`Code::LENIENCIES`), one shared note, and silence for code that is not the user's (an imported
-//! module, bundled or not).
+//! module, bundled or not). The rest of this file is the operator case: the help for
+//! operators nothing reaches.
+//!
+//! A namespaced import (`Math :: #import "Math"`) does not bring `operator +` into scope, so
+//! `u + v` on `Math.Vector2` does not compile where the supported spelling is
+//! `Math.operator +(u, v)`. Like `for_expansion`, operator lookup also searches the module that
+//! declares an operand's struct; using that overload is a warning that names the portable
+//! spelling.
 
 use super::operators::binop_text;
 use super::{
@@ -13,7 +20,17 @@ use crate::diagnostics::Code;
 use crate::sema::ModuleId;
 use crate::sema::ast;
 use crate::sema::binary::Binary;
-use crate::source::{Applicability, Suggestion};
+use crate::source::{Applicability, Edit, ImportSuggestion, Suggestion};
+
+/// An operator overload accepted through the module of an operand's type.
+#[derive(Clone, Debug)]
+pub(in crate::sema) struct LenientUse {
+    /// The module that declares the operand's struct.
+    pub module: ModuleId,
+    pub ty: TypeId,
+    /// The overloads found there.
+    pub procs: Vec<ProcId>,
+}
 
 /// How a warning or error rewrites the expression: `{prefix}Alias.operator {text}({args})`
 /// in place of `span`.
@@ -24,6 +41,69 @@ pub(in crate::sema) struct Rewrite {
 }
 
 impl Compiler {
+    /// The overloads of `operator <text>` declared in the modules of the struct types `tys`
+    /// that `scoped` does not already hold, with the module and type that supplied them.
+    pub(in crate::sema) fn home_operator_candidates(
+        &mut self,
+        text: &str,
+        tys: &[TypeId],
+        scoped: &[ProcId],
+    ) -> Result<(Vec<ProcId>, Option<LenientUse>)> {
+        let mut extra: Vec<ProcId> = Vec::new();
+        let mut source = None;
+        let mut homes = Vec::new();
+
+        for &ty in tys {
+            let Some(home) = self.ty.struct_home_scope(ty) else {
+                continue;
+            };
+
+            if homes.contains(&home) {
+                continue;
+            }
+
+            homes.push(home);
+
+            for p in self.operator_candidates_in(home, text, true)? {
+                if !scoped.contains(&p) && !extra.contains(&p) {
+                    extra.push(p);
+                    source.get_or_insert((self.scope(home).module, ty));
+                }
+            }
+        }
+
+        let used = source.map(|(module, ty)| LenientUse {
+            module,
+            ty,
+            procs: extra.clone(),
+        });
+        Ok((extra, used))
+    }
+
+    /// The overloads of `operator <text>` for a receiver of type `ty`: those in scope, or when
+    /// none of them takes `ty`, those in its module as well.
+    pub(in crate::sema) fn operator_candidates_for(
+        &mut self,
+        scope: ScopeId,
+        text: &str,
+        ty: TypeId,
+    ) -> Result<(Vec<ProcId>, Option<LenientUse>)> {
+        let mut procs = self.operator_candidates(scope, text)?;
+
+        if procs.iter().any(|&p| self.first_param_accepts(p, ty)) {
+            return Ok((procs, None));
+        }
+
+        let (extra, used) = self.home_operator_candidates(text, &[ty], &procs)?;
+        let used = used.filter(|_| extra.iter().any(|&p| self.first_param_accepts(p, ty)));
+
+        if used.is_some() {
+            procs.extend(extra);
+        }
+
+        Ok((procs, used))
+    }
+
     /// The names of the namespaced imports (`Name :: #import "M"`) in reach of `scope`, with the
     /// modules they bind, innermost first.
     pub(in crate::sema) fn namespace_aliases(&mut self, scope: ScopeId) -> Vec<(Sym, ModuleId)> {
@@ -66,6 +146,94 @@ impl Compiler {
         ident.then(|| name.clone())
     }
 
+    /// Warn that `operator <text>` was taken from the module of an operand type, naming the
+    /// supported spelling. With a `rewrite`, an editor can apply it.
+    pub(in crate::sema) fn reject_lenient_operator(
+        &mut self,
+        scope: ScopeId,
+        span: Span,
+        text: &str,
+        used: LenientUse,
+        rewrite: Option<Rewrite>,
+    ) {
+        let module = self.ns.modules[used.module.0 as usize].name.clone();
+        let ty = self.ty.types.name(used.ty);
+        // The alias that exports the overload (`Math` for the types of `Math`, though they are
+        // declared in a module `Math` loads itself), else the declaring module by its name.
+        let name = Sym::intern(&format!("operator{text}"));
+        let mut alias = None;
+
+        for (candidate, m) in self.namespace_aliases(scope) {
+            let module_scope = self.ns.modules[m.0 as usize].scope;
+            let exported = self.lookup(module_scope, name).unwrap_or_default();
+            let found = exported
+                .into_iter()
+                .filter_map(|id| self.resolve_entity(id).ok())
+                .any(|r| match r {
+                    scope::Resolved::Proc(p) => used.procs.contains(&p),
+                    scope::Resolved::ProcSet(set) => set.iter().any(|p| used.procs.contains(p)),
+                    _ => false,
+                });
+
+            if found {
+                alias = Some(candidate.as_str().to_string());
+                break;
+            }
+        }
+
+        let qualifier = alias.clone().or_else(|| self.module_name(used.module));
+        let d = Diagnostic::new(
+            Code::OperatorOutOfScope,
+            span,
+            format!("`operator {text}` is not in scope here: using the one declared with `{ty}`"),
+        );
+        let mut d = d.with_label("found through the operand type's module");
+
+        if let Some(q) = &qualifier {
+            if let Some(Rewrite {
+                span: at,
+                prefix,
+                args,
+            }) = rewrite
+            {
+                let call = format!("{prefix}{q}.operator {text}({args})");
+                let mut edits = vec![Edit::Replace {
+                    span: at,
+                    text: call.clone(),
+                }];
+
+                if alias.is_none() {
+                    edits.push(Edit::Import(ImportSuggestion {
+                        module: module.clone(),
+                        name: Some(q.clone()),
+                    }));
+                }
+
+                let applicability = if alias.is_some() && prefix.is_empty() {
+                    Applicability::MachineApplicable
+                } else {
+                    Applicability::MaybeIncorrect
+                };
+
+                d = d.with_suggestion(
+                    Suggestion::with_edits(
+                        format!("name the module in the call so it works wherever it is imported: `{call}`"),
+                        edits,
+                        applicability,
+                    )
+                    .with_action(format!("Call `{q}.operator {text}` explicitly")),
+                );
+            } else if text != "*[]" {
+                // `Alias.operator *[](..)` does not parse: only `using` reaches that one.
+                d = d.with_help(format!("call it as `{q}.operator {text}(..)`"));
+            }
+
+            d = d.with_help(format!("or add `using {q};` to this scope"));
+        }
+
+        self.reject(d);
+    }
+
     /// Warn when the program's entry point (`main`) returns a value.
     pub(in crate::sema) fn reject_main_returning_a_value(&mut self) {
         // Read the declaration as written: resolving the procedure here would check things in
@@ -84,7 +252,7 @@ impl Compiler {
             if let scope::EntityKind::Decl {
                 decl, ..
             } = &self.entity(id).kind
-                && let Some(ast::ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind)
+                && let Some(ast::ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind)
             {
                 found = Some(lit.header.clone());
                 break;
@@ -113,51 +281,9 @@ impl Compiler {
         self.reject(d);
     }
 
-    /// The body of `lit` (in `module`), parsed now if its file's parse deferred it. A syntax
-    /// error found then is this call's error; the constructs read leniently are reported as a
-    /// whole file's are when it loads.
-    pub(in crate::sema) fn proc_body<'l>(
-        &mut self,
-        module: ModuleId,
-        lit: &'l ast::ProcLit,
-    ) -> Result<Option<&'l ast::Block>> {
-        let findings = lit.body_findings();
-
-        if let Some(error) = findings.error {
-            return Err(Box::new(error.clone()));
-        }
-
-        self.report_parsed_leniencies(module, findings.lenient);
-        Ok(lit.body())
-    }
-
-    /// Parses the value of `decl` (declared in `scope`) now if its file's parse deferred it. A
-    /// syntax error found then is this call's error; the constructs read leniently are reported
-    /// as a whole file's are when it loads.
-    pub(in crate::sema) fn parse_decl_value(
-        &mut self,
-        scope: ScopeId,
-        decl: &ast::Decl,
-    ) -> Result<()> {
-        let findings = decl.value.findings();
-
-        if let Some(error) = findings.error {
-            return Err(Box::new(error.clone()));
-        }
-
-        let module = self.scope(scope).module;
-
-        self.report_parsed_leniencies(module, findings.lenient);
-        Ok(())
-    }
-
-    /// Report the constructs the parser read although `jaic` rejects them, found in `module`.
-    pub(in crate::sema) fn report_parsed_leniencies(
-        &mut self,
-        module: ModuleId,
-        lenient: &[ast::ParsedLeniency],
-    ) {
-        for found in lenient {
+    /// Report the constructs the parser read in `file` although `jaic` rejects them.
+    pub(in crate::sema) fn report_parsed_leniencies(&mut self, module: ModuleId, file: &ast::File) {
+        for found in &file.lenient {
             let text = self.src.sources.snippet(found.span).to_string();
             let (message, label, help, fix) = match found.kind {
                 Code::PlaceDirective => (
@@ -174,7 +300,7 @@ impl Compiler {
                     };
 
                     (
-                        format!("`{text}` is deprecated"),
+                        format!("`{text}` is not a directive here"),
                         "declares the library to link",
                         Some(format!("write `{portable}`")),
                         Some((portable.to_string(), Applicability::MachineApplicable)),
@@ -187,6 +313,15 @@ impl Compiler {
                         "bind it to a name: `lib :: {text},link_always \"name\";`"
                     )),
                     None,
+                ),
+                Code::MustAfterReturnType => (
+                    "`#must` after a return type is not a directive here".to_string(),
+                    "requires every call to use this result",
+                    Some(
+                        "remove `#must` and use the result at every call: there is no supported spelling"
+                            .to_string(),
+                    ),
+                    Some((String::new(), Applicability::MaybeIncorrect)),
                 ),
                 Code::IfxThenSemicolon => (
                     "`;` before `else` ends the `#ifx`".to_string(),
@@ -222,12 +357,6 @@ impl Compiler {
                             .to_string(),
                     ),
                     None,
-                ),
-                Code::BareProcedureType => (
-                    "a procedure type needs `#type` in a constant".to_string(),
-                    "this names a procedure type",
-                    Some(format!("write `#type {text}` for a procedure type")),
-                    Some((format!("#type {text}"), Applicability::MachineApplicable)),
                 ),
                 Code::ForOverArrayLiteral => (
                     "`for` over an array literal needs its element type".to_string(),
@@ -271,16 +400,6 @@ impl Compiler {
                     Some("write the note without spaces, such as `@range(1,64)`".to_string()),
                     None,
                 ),
-                Code::DeprecatedBacktick => {
-                    let (message, help, fix) = deprecated_backtick(&text);
-
-                    (
-                        message,
-                        "reaches into the procedure that called the macro",
-                        Some(help),
-                        fix,
-                    )
-                }
                 _ => continue,
             };
             let mut d = Diagnostic::new(found.kind, found.span, message);
@@ -309,15 +428,6 @@ impl Compiler {
 
             if found.kind == Code::NoteWithSpaces {
                 self.warn(d);
-                continue;
-            }
-
-            // A module the program imports may keep the older form; its author migrates it.
-            if matches!(found.kind, Code::DeprecatedBacktick | Code::ForeignLibrary) {
-                if Some(module) == self.ns.main_module {
-                    self.warn(d);
-                }
-
                 continue;
             }
 
@@ -365,7 +475,7 @@ impl Compiler {
             &self.entity(id).kind,
             scope::EntityKind::Decl { decl, .. } if decl.kind == ast::DeclKind::Const
                 // A `name :: #code ..` constant is spliced in where it is named, not read in order.
-                && !decl.value.get().is_some_and(|v| matches!(v.kind, ast::ExprKind::Code(_)))
+                && !decl.value.as_ref().is_some_and(|v| matches!(v.kind, ast::ExprKind::Code(_)))
         );
 
         if !local || !constant {
@@ -442,8 +552,8 @@ impl Compiler {
             return false;
         };
 
-        self.proc(proc).lit.body_span().is_some_and(|body| {
-            body.file == at.file && body.start <= at.start && at.start < body.end
+        self.proc(proc).lit.body.as_ref().is_some_and(|body| {
+            body.span.file == at.file && body.span.start <= at.start && at.start < body.span.end
         })
     }
 
@@ -539,7 +649,6 @@ impl Compiler {
             d,
             text,
             &[lhs.ty(), rhs.ty()],
-            &[],
             Some(rewrite),
         )))
     }
@@ -552,25 +661,17 @@ impl Compiler {
         mut d: Diagnostic,
         text: &str,
         tys: &[TypeId],
-        declared: &[ProcId],
         rewrite: Option<Rewrite>,
     ) -> Diagnostic {
         let name = Sym::intern(&format!("operator{text}"));
         let mut aliases = Vec::new();
-        // Modules whose overloads were already tried: importing or aliasing them again helps
-        // nothing, the overloads turned the operands down.
-        let tried: Vec<ModuleId> = declared
-            .iter()
-            .map(|&p| self.scope(self.proc(p).scope).module)
-            .collect();
 
         for (alias, module) in self.namespace_aliases(scope) {
             let module_scope = self.ns.modules[module.0 as usize].scope;
 
-            if !tried.contains(&module)
-                && self
-                    .lookup(module_scope, name)
-                    .is_ok_and(|ids| !ids.is_empty())
+            if self
+                .lookup(module_scope, name)
+                .is_ok_and(|ids| !ids.is_empty())
             {
                 aliases.push(alias.as_str().to_string());
             }
@@ -603,16 +704,7 @@ impl Compiler {
             return d;
         }
 
-        let tried_names: Vec<&str> = tried
-            .iter()
-            .filter_map(|m| self.ns.modules.get(m.0 as usize))
-            .map(|m| m.name.as_ref())
-            .collect();
-        let imports: Vec<_> = self
-            .imports_declaring_operator(text, tys)
-            .into_iter()
-            .filter(|i| !tried_names.contains(&i.module.as_str()))
-            .collect();
+        let imports = self.imports_declaring_operator(text, tys);
 
         for (i, import) in imports.iter().enumerate() {
             let title = format!(
@@ -631,42 +723,5 @@ impl Compiler {
         }
 
         d
-    }
-}
-
-/// The message, help and fix for a deprecated backtick form, from the source `text` of the
-/// backtick and the word after it. Only `` `return `` has a fix that needs no other edit.
-fn deprecated_backtick(text: &str) -> (String, String, Option<(String, Applicability)>) {
-    let word = text.trim_start_matches('`').trim_start();
-    let migrate = "`jacket migrate` rewrites it";
-    let parameter = "with a parameter `caller := #scope_caller` on the macro";
-
-    if word.starts_with("return") {
-        (
-            "`` `return `` is deprecated".to_string(),
-            format!("write `return,invoker`; {migrate}"),
-            Some((
-                "return,invoker".to_string(),
-                Applicability::MachineApplicable,
-            )),
-        )
-    } else if word.starts_with("defer") {
-        (
-            "`` `defer `` is deprecated".to_string(),
-            format!("write `defer,scope(caller)`, {parameter}; {migrate}"),
-            None,
-        )
-    } else if word.starts_with("push_context") {
-        (
-            "`` `push_context,defer_pop `` is deprecated".to_string(),
-            format!("write `push_context,defer_pop(caller)`, {parameter}; {migrate}"),
-            None,
-        )
-    } else {
-        (
-            format!("`` `{word} `` is deprecated"),
-            format!("write `caller.{word}`, {parameter}; {migrate}"),
-            None,
-        )
     }
 }

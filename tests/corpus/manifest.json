@@ -6,7 +6,7 @@
     {
       "id": "integer-control",
       "source": "positive/integer-control.jai",
-      "sha256": "e5b783de9010c0669583afdd212f041dd09349ec7e3158d810f0cd741990102b",
+      "sha256": "9b63d037dd99ee21e9a056696103a6fed7fa35e9f43d3df51118985fd41ee064",
       "suite": "core",
       "feature": "integers, loops, calls",
       "kind": "program",
@@ -22,7 +22,7 @@
     {
       "id": "short-circuit",
       "source": "positive/short-circuit.jai",
-      "sha256": "35455da1f2cc22c23224db60520ef2597ca5c5b9b961569d7bf4f7d0aabbd290",
+      "sha256": "07ad197fe01a471ad80f9fccc1c632d0f61bd22916eb368979da62e1ca27b9a8",
       "suite": "core",
       "feature": "boolean short circuit",
       "kind": "program",
@@ -38,7 +38,7 @@
     {
       "id": "recursion",
       "source": "positive/recursion.jai",
-      "sha256": "556998ff164f5370cba55e210eb16de46367083a65b7e5a7100d2e378acc45cc",
+      "sha256": "cda1e3e92ae4314c0b411b1f6cbcc29ca6290b6740395940430ae969373fa39b",
       "suite": "core",
       "feature": "recursive procedures",
       "kind": "program",
@@ -54,7 +54,7 @@
     {
       "id": "float-conversion",
       "source": "positive/float-conversion.jai",
-      "sha256": "41c274b0edabea7dcf2d9b83e802a7fda8cc1ee543fec188c6c2050d12b3fbf4",
+      "sha256": "285093203bb89ba5341b71caa9cf2f44d4dcfffe465f279cd406b03561db2623",
       "suite": "expanded",
       "feature": "float arithmetic and explicit conversions",
       "kind": "program",
@@ -70,7 +70,7 @@
     {
       "id": "record-defaults",
       "source": "positive/record-defaults.jai",
-      "sha256": "8e5e686aa0a31fe503ad5a405d1b872e30e3fd67dfd907d11e7321c9e571d538",
+      "sha256": "5c83d1e166f15d78fb16cd5d408594a4e5047c0cdd22904c669ccc5159352502",
       "suite": "expanded",
       "feature": "records, default fields, compound places",
       "kind": "program",
@@ -86,7 +86,7 @@
     {
       "id": "fixed-array-copy",
       "source": "positive/fixed-array-copy.jai",
-      "sha256": "19f91484fe32a4cd72f36ed7a9f2df70f10738d4d1396703e764e495700fdc69",
+      "sha256": "0d178d23a26d28f13ac37c87633fc71c89924a1e1625918e921ec7467aa02e73",
       "suite": "expanded",
       "feature": "fixed arrays and value copies",
       "kind": "program",
@@ -102,7 +102,7 @@
     {
       "id": "slice-alias",
       "source": "positive/slice-alias.jai",
-      "sha256": "e1e11e49932c7bc1b662820d211f9129d6c205a3124359aed8bb20e4349cadfa",
+      "sha256": "072392e7d5332f40a0fd8e11d6bc829cd9572ea7fe8567af3e24eab127f2a5ee",
       "suite": "expanded",
       "feature": "slice coercion and alias writes",
       "kind": "program",
@@ -118,7 +118,7 @@
     {
       "id": "string-bytes",
       "source": "positive/string-bytes.jai",
-      "sha256": "9c6279df498c9351ec24bd93bc00c554a8c34ccf13e36342d906e0f0f01cc4a3",
+      "sha256": "f6e12a59be0fc71c1fcc09b8a9e260f0b30e89ccd5c959143fc0792f96691019",
       "suite": "expanded",
       "feature": "byte strings including embedded NUL",
       "kind": "program",
@@ -134,7 +134,7 @@
     {
       "id": "pointer-write",
       "source": "positive/pointer-write.jai",
-      "sha256": "c33bac3b0e494ba5697fefd26cbe8f5b1005f2c9b948aa94b838fca091a67a5d",
+      "sha256": "00354c91d6c0e75b1df3bab2d2da8cbbd3f32246ffea3261326c3aad50895fd2",
       "suite": "expanded",
       "feature": "address, dereference, null",
       "kind": "program",
@@ -150,7 +150,7 @@
     {
       "id": "pointer-offset",
       "source": "positive/pointer-offset.jai",
-      "sha256": "ca0a8f5f4240d0a60697da84dde6b4dbb06dc116968fa5ff8605b8ee8209da73",
+      "sha256": "028f29bff0599cd8931ef2a3e0f2de7e7aca239e8c9caac1012a88ad84d583d5",
       "suite": "expanded",
       "feature": "typed pointer arithmetic",
       "kind": "program",
@@ -166,7 +166,7 @@
     {
       "id": "polymorphic-call",
       "source": "positive/polymorphic-call.jai",
-      "sha256": "a3b98c145a0e441dce59979932e44e6f770095d44c7a9ef72ca837c26798ce19",
+      "sha256": "a2b05319690fbd62986b5d653660b8503aed98641b4865fa21016dd74e865c06",
       "suite": "expanded",
       "feature": "generic procedure specialization",
       "kind": "program",
@@ -182,7 +182,7 @@
     {
       "id": "overload-choice",
       "source": "positive/overload-choice.jai",
-      "sha256": "833f6f0750dd15c2b92022d3ba241eba1437250736cd0f3d9e41b19f7a639813",
+      "sha256": "ca819ef79effe828236dedf5d396ae974de73a221d95ddc1f686a778f233f792",
       "suite": "expanded",
       "feature": "same-name typed overload resolution",
       "kind": "program",
@@ -198,7 +198,7 @@
     {
       "id": "named-default-call",
       "source": "positive/named-default-call.jai",
-      "sha256": "2aa8ab06586ef9b8c2f0872c6df12578839f6ba9284f1194efcb0252b0d2dbd8",
+      "sha256": "c3649cdafe7c2312b7f2a6507d31279fddb6d1962d963967bc90276c64f0a09a",
       "suite": "expanded",
       "feature": "named arguments and defaults",
       "kind": "program",
@@ -214,7 +214,7 @@
     {
       "id": "multiple-results",
       "source": "positive/multiple-results.jai",
-      "sha256": "609647cd010703e79857d80b95a0637e2262e1ad83c013ffefd37125d72d2750",
+      "sha256": "184ffb14f1a6e47c7768624b3c511dc5485430d42915c2fe5c0e47ea5110c322",
       "suite": "expanded",
       "feature": "multiple results and tuple declaration",
       "kind": "program",
@@ -230,7 +230,7 @@
     {
       "id": "enum-values",
       "source": "positive/enum-values.jai",
-      "sha256": "3e0b89b559d0a5be6160abc3558b929e129dab9192aab82feff8ab15b9e75738",
+      "sha256": "1abc6fffcb70f3b5a0560d1c32f12d377a010960e88da5b9866c1a796224994f",
       "suite": "expanded",
       "feature": "enum namespace and underlying casts",
       "kind": "program",
@@ -246,7 +246,7 @@
     {
       "id": "union-storage",
       "source": "positive/union-storage.jai",
-      "sha256": "8096994a43851dda2e0c9dd1cb41badf10422ebb9e10678437a43437a6d63222",
+      "sha256": "b8558e148c19c23c1c3d7087d7eabcecc21889d92b29551b3ea10632c69f1778",
       "suite": "expanded",
       "feature": "union storage overlay",
       "kind": "program",
@@ -262,7 +262,7 @@
     {
       "id": "using-fields",
       "source": "positive/using-fields.jai",
-      "sha256": "5b38f099ba45208eb3843ebd0c0dd438af4fb667871be9bef9c29e76986d31ad",
+      "sha256": "7a34a0fc8c4da7b7225a2ba16cf13c5cba23f6a658ae870355ce55460073336d",
       "suite": "expanded",
       "feature": "using field promotion",
       "kind": "program",
@@ -278,7 +278,7 @@
     {
       "id": "compile-time-call",
       "source": "positive/compile-time-call.jai",
-      "sha256": "5828dd1e90792889d0750167b8a4a823fac0e42644302ac21b310db6524c628f",
+      "sha256": "0c4f661c1f1fd262290e8d127837742164297b9ce55832e06e43fc5a06255d17",
       "suite": "expanded",
       "feature": "pure compile-time procedure execution",
       "kind": "program",
@@ -294,7 +294,7 @@
     {
       "id": "reflection-layout",
       "source": "positive/reflection-layout.jai",
-      "sha256": "11e466eb46f4361f70dd5b7f2d4665e327bece6356eb8308e16ca684e4edc7c0",
+      "sha256": "cc5be2a0156a3f1d125676d6809d7b979830b310ad279044082d5bf403868c4e",
       "suite": "expanded",
       "feature": "size_of aggregate layout",
       "kind": "program",
@@ -310,7 +310,7 @@
     {
       "id": "defer-return",
       "source": "positive/defer-return.jai",
-      "sha256": "0b1470e9edca30a05d42e6074533dd4876a12131e024dbbfc71908fbeb062606",
+      "sha256": "ec1bc1ac75a751238b2bc19042233e6c2ab86f0bf99a04078c4af2162ac39b9f",
       "suite": "expanded",
       "feature": "defer and return capture",
       "kind": "program",
@@ -340,7 +340,7 @@
     {
       "id": "unknown-compile-time-call",
       "source": "negative/unknown-compile-time-call.jai",
-      "sha256": "58a982ae755dde5e478e15cd48aa8e80d41e13cdaabd43388048dcdde69308ab",
+      "sha256": "505f068e91ac7c29579aa48b08032fc896810acb1f0e7bcc986cda248bdfa39b",
       "suite": "negative",
       "feature": "unknown-compile-time-call",
       "kind": "negative",
@@ -354,7 +354,7 @@
     {
       "id": "unknown-reflection-call",
       "source": "negative/unknown-reflection-call.jai",
-      "sha256": "f9f13b66c0418ba4361499f27bb9fd4281f4f94d70eb34e66a59836471394fd3",
+      "sha256": "d5f13a3756e9001e16ec07a1631c9892d3e33640374a90fd244dff59042f606b",
       "suite": "negative",
       "feature": "unknown-reflection-call",
       "kind": "negative",
@@ -382,7 +382,7 @@
     {
       "id": "unknown-module-member",
       "source": "negative/unknown-module-member.jai",
-      "sha256": "de36fac1e9924bee4235f40903e136f1a91213d49ec7e43d72cbb7c8b0ea1aa7",
+      "sha256": "e5391e22e88b6ae23fc3584c3362fd3ec1c3c7470b28f9f7bc439c57fd6db881",
       "suite": "negative",
       "feature": "unknown-module-member",
       "kind": "negative",
@@ -396,7 +396,7 @@
     {
       "id": "unknown-named-argument",
       "source": "negative/unknown-named-argument.jai",
-      "sha256": "bb7cafe39fb1de38e3708f8e2acf002a2faae00357738f31c45baa4507169de8",
+      "sha256": "250bf55dccc9699cf5a7c8b44932fc76167f201e55c325f7585615b5d7f16dd4",
       "suite": "negative",
       "feature": "unknown-named-argument",
       "kind": "negative",
@@ -438,7 +438,7 @@
     {
       "id": "reflection-initializer",
       "source": "positive/reflection-initializer.jai",
-      "sha256": "66de80ef1b56ef469b263e344ba7efa481d27550288f67c89b63f1b9bb4acf2e",
+      "sha256": "4f6ff60c2642607b1ae49150ce92f492e7bcd17d406b96208317c97e86523f40",
       "suite": "expanded",
       "feature": "reflection, type_of and initializer_of",
       "kind": "program",
@@ -454,7 +454,7 @@
     {
       "id": "source-code-capture",
       "source": "positive/source-code-capture.jai",
-      "sha256": "9ca02fbea63ff62e2a2155f1283fb91077a7f20a4366b51d25c95c46b27fc95d",
+      "sha256": "8a19861b973147918a7b0aac7b75ce3433193a06dd0bc022e6f63b66756537f8",
       "suite": "expanded",
       "feature": "captured lexical scope during source insertion",
       "kind": "program",
@@ -470,7 +470,7 @@
     {
       "id": "conditional-source",
       "source": "positive/conditional-source.jai",
-      "sha256": "d65f295e8a9d5f68bfbf8845ca8484fbe3d59df36eaf94314c5e897e263c0a29",
+      "sha256": "0e5dbca56857ebb325b2e694ec41e9ee4981a2361ad93d692a1fd23cddb67500",
       "suite": "expanded",
       "feature": "conditional source selection",
       "kind": "program",
@@ -486,7 +486,7 @@
     {
       "id": "module-instance-parameters",
       "source": "positive/module-instance-parameters.jai",
-      "sha256": "b4eefd6a75e8675692bb06e76bdec8ef1057ce3aa390be6befdcd04d57b1a898",
+      "sha256": "2fc387dd8ac55d87149ffaecdfa0b1eb5fbeca3eb3523fe6c66040aee9bf5d3e",
       "suite": "expanded",
       "feature": "separate module instances with parameters",
       "kind": "program",
@@ -510,7 +510,7 @@
     {
       "id": "compile-time-expression",
       "source": "positive/compile-time-expression.jai",
-      "sha256": "5a7455676ebf81ae19dd7ca342913cf80a1ecfd14cc5d3d0c0c083ceaafb521d",
+      "sha256": "77e18d7e30f51561d2c3d69ff75b57cb7040e403180ac0dae4e7f6d23f318e7b",
       "suite": "expanded",
       "feature": "pure compile-time result inside runtime expression",
       "kind": "program",
@@ -526,7 +526,7 @@
     {
       "id": "empty-descriptors",
       "source": "positive/empty-descriptors.jai",
-      "sha256": "122318b43eee9a214e6de989ed286dd282d9d60edc6395b1fe9bfe841b8fb2fe",
+      "sha256": "0fa9349ae40774b225e7c602df5dd9a29bb0de582a39d45a23b3eece196176ae",
       "suite": "expanded",
       "feature": "zero initialized slice, dynamic array and string descriptors",
       "kind": "program",
@@ -542,7 +542,7 @@
     {
       "id": "case-selection",
       "source": "positive/case-selection.jai",
-      "sha256": "b9c40a0103d87d6a4ad2b9c398eb42bb4cfbe4f68a51d14639fe73e9ebc67558",
+      "sha256": "8d6669d2c40e974b699ca09b52fe27e46441b69a91e1aff252eda9204049ff39",
       "suite": "expanded",
       "feature": "case branch and default control flow",
       "kind": "program",
@@ -586,7 +586,7 @@
     {
       "id": "ordered-results",
       "source": "positive/ordered-results.jai",
-      "sha256": "9b1c09682cd4df0b9016a29e8ad210f85c05343234d0048375d6953c8d604789",
+      "sha256": "5975a93166b9ddaf7f687d336555b2402647a84ca06624069322a96d927144c1",
       "suite": "expanded",
       "feature": "source ordered named returns, parallel assignment and single call evaluation",
       "kind": "program",
@@ -602,7 +602,7 @@
     {
       "id": "context-threaded-call",
       "source": "positive/context-threaded-call.jai",
-      "sha256": "8f718382259e58fe2bc3c685ab1c7b06e6a378596ab495f4f0993af86e32aeaf",
+      "sha256": "b1e5e625dd7e8b94b5f308831f5a8e840ad7af42e8452ab54132be9f72073c0d",
       "suite": "expanded",
       "feature": "implicit context threading across ordinary procedure calls",
       "kind": "program",
@@ -618,7 +618,7 @@
     {
       "id": "c-callback-context",
       "source": "positive/c-callback-context.jai",
-      "sha256": "d0f8580a2dc0d7dee873c01dc75f82463994480940f0111b1b8610c12866209d",
+      "sha256": "d50c94e5d613257ef616365a83e0f9e1ce59401c47b0040eb6d5fab84cc36b39",
       "suite": "expanded",
       "feature": "C ABI callback with explicit context establishment",
       "kind": "program",
@@ -634,7 +634,7 @@
     {
       "id": "baked-record-defaults",
       "source": "positive/baked-record-defaults.jai",
-      "sha256": "aafaf997f7132ce0e1a2be81cd0e03fb2943adc4d55238b0c492391eb8f0361e",
+      "sha256": "c05c30c38ee73f65543e26682fb008ed790b27ee0b13088136459eace22f9555",
       "suite": "expanded",
       "feature": "baked typed aggregate defaults",
       "kind": "program",
@@ -650,7 +650,7 @@
     {
       "id": "bare-poly-struct-pointer",
       "source": "positive/bare-poly-struct-pointer.jai",
-      "sha256": "1077a5945392a610eec2ff6cc90500159be938bf170644eba79a386f6bcde5dc",
+      "sha256": "831f0f4ec3aa8449693918beb536a592164209dfcb076221c1efa06f5fa005b5",
       "suite": "expanded",
       "feature": "pointer to a polymorphic struct without arguments",
       "kind": "program",
@@ -666,7 +666,7 @@
     {
       "id": "intercepted-bare-poly-struct-parameter",
       "source": "positive/intercepted-bare-poly-struct-parameter.jai",
-      "sha256": "876380c5bee2368c765200213ba3cd6f7dd783337279777a56fd6cbe97f0c248",
+      "sha256": "127550eb8adb3ba770609e2e8fcb241555889e90b798caa379f1c3e92641621a",
       "suite": "expanded",
       "feature": "implicitly polymorphic procedure exported for an intercept before its first call",
       "kind": "program",
@@ -682,7 +682,7 @@
     {
       "id": "contextual-overload",
       "source": "positive/contextual-overload.jai",
-      "sha256": "725e5451f14bfd274bb3546c3f74246d2760a1a9be5a3e02c0116ed044aeb23f",
+      "sha256": "a534451f50a47731ac64ca9a526a06bfdde48013c172e4eb22eeccc9994ce4da",
       "suite": "expanded",
       "feature": "contextual aggregate overload selection",
       "kind": "program",
@@ -698,7 +698,7 @@
     {
       "id": "generic-intrinsic",
       "source": "positive/generic-intrinsic.jai",
-      "sha256": "44cd52a21e7d076088ec3bd8a2ede733c185936e51a72bd1ead3824d16b8e807",
+      "sha256": "841e50f3dde1dcbeca557582892f8dc5a3a6c7c41de1a6d90b0f3a14a4460fc1",
       "suite": "expanded",
       "feature": "polymorphic compare-and-swap intrinsic",
       "kind": "program",
@@ -714,7 +714,7 @@
     {
       "id": "operator-overloads",
       "source": "positive/operator-overloads.jai",
-      "sha256": "fbaeabd39d1267e3b0dfea2abb8ce8270e11bcbf2fa1c2eb1a79f5f0a8a1a78e",
+      "sha256": "32944179a56dc64d1e522f9bd32d89c85aa369a7d074dab75c3d546dfa648cd4",
       "suite": "expanded",
       "feature": "custom operator overloads, compound assignment and symmetric operands",
       "kind": "program",
@@ -730,7 +730,7 @@
     {
       "id": "operator-index-updates",
       "source": "positive/operator-index-updates.jai",
-      "sha256": "5a4f1637baaba4636f26e42b81699790ef3b1b6e937f1d8aa3bbb55d76e55d4a",
+      "sha256": "18dbeee2acd707bb54a9646820dc4ef9fd410c5874b63fe79acdb43c658c908d",
       "suite": "expanded",
       "feature": "operator getter/setter compound updates and evaluation order",
       "kind": "program",
@@ -746,7 +746,7 @@
     {
       "id": "operator-record-floats",
       "source": "positive/operator-record-floats.jai",
-      "sha256": "eb614dffda31e9ec13bd435a45d1802564308468b4ab041e0370bd964ba238d2",
+      "sha256": "7ce9bc66fbcc3bf4da0116488f592261043d1cf4319390a3f85ddbc65f27ccbd",
       "suite": "expanded",
       "feature": "floating record and symmetric operator overloads",
       "kind": "program",
@@ -762,7 +762,7 @@
     {
       "id": "module-literal-arguments",
       "source": "positive/module-literal-arguments.jai",
-      "sha256": "51eb823af66b3099e6d27c54e0a434c343683ef715779874c34672598f634365",
+      "sha256": "54fa21d8646f5e10d35e16135aa37f6fb968e0aca71ab874b17cca0afbc3a2a0",
       "suite": "expanded",
       "feature": "enum and array literal module arguments",
       "kind": "program",
@@ -786,7 +786,7 @@
     {
       "id": "ifx-without-else",
       "source": "positive/ifx-without-else.jai",
-      "sha256": "ce4c6f7ab4d21860a34bc92cf308f79a46b439cd1d59fdc54dae26b032d6d008",
+      "sha256": "7eb7ebba74600e5c65eaed6a55706c05234772943f6cdda1e65ec193845badab",
       "suite": "expanded",
       "feature": "ifx without else yields zero of the then type",
       "kind": "program",
@@ -802,7 +802,7 @@
     {
       "id": "named-import-using",
       "source": "positive/named-import-using.jai",
-      "sha256": "6d9e8025d4425bc2da2db1560e4f16dfba7b0f2d099f93d0696e5c4a9dba7e16",
+      "sha256": "c357994c5f48c7ed2580a8a34079f934246285009c73b48dadf5a6fefdbfa6af",
       "suite": "expanded",
       "feature": "using filter on a named import",
       "kind": "program",
@@ -826,7 +826,7 @@
     {
       "id": "enum-value-member",
       "source": "positive/enum-value-member.jai",
-      "sha256": "43d11bec085a88dcf80f3503de7ef292f7c14de39e6aa35edd92331b6bb00dcb",
+      "sha256": "3d82108c2f354358add9d9463d373a1dbdca81ae148a2b01fd1f483bc8f8e2f9",
       "suite": "expanded",
       "feature": "enum member access through an enum value",
       "kind": "program",
@@ -842,7 +842,7 @@
     {
       "id": "implicit-int-to-float",
       "source": "positive/implicit-int-to-float.jai",
-      "sha256": "f91d2b70312454c5f206691822e6d33a878271c7b4625a1e0b0c763dd00d9883",
+      "sha256": "33c21b2690af15b192940ce251098f7eba777d19fffbfc258d012adce576308d",
       "suite": "expanded",
       "feature": "range-preserving implicit integer to float conversion",
       "kind": "program",
@@ -858,7 +858,7 @@
     {
       "id": "unrolled-sub-reduction",
       "source": "positive/unrolled-sub-reduction.jai",
-      "sha256": "43e7ae8bd7ae288beed84ce09ecd8ac5733ec3c2e877527c22a7f7390145ac15",
+      "sha256": "e215ddd2a82c20d7306abd9be64a79a6fb2ff4b993f59852ed6e744b0b2d5a6f",
       "suite": "expanded",
       "feature": "loop subtraction recurrence under -O2 runtime unrolling",
       "kind": "program",
@@ -961,7 +961,7 @@
     {
       "id": "aoc-fatal-add",
       "source": "negative/aoc-fatal-add.jai",
-      "sha256": "f9beec8f78719d2251d80473efa1a180fa4d8d5ab0b59bbd7a53b68a27957490",
+      "sha256": "0614efe44cef2db45617d861f47bf91640db331ef5ca48362f5d8d32926bb976",
       "suite": "negative",
       "feature": "aoc-fatal-add",
       "kind": "negative",
@@ -979,7 +979,7 @@
     {
       "id": "aoc-fatal-sub",
       "source": "negative/aoc-fatal-sub.jai",
-      "sha256": "16d3ff9fb665adff790b3237bf08983eec6716e4d1ce359babdecf9bd11f5c3d",
+      "sha256": "aea0aac770c588ec02d20058a541d7bd9a7698c6dc47c87a102c2d0c877d857f",
       "suite": "negative",
       "feature": "aoc-fatal-sub",
       "kind": "negative",
@@ -997,7 +997,7 @@
     {
       "id": "aoc-fatal-cast-operand",
       "source": "negative/aoc-fatal-cast-operand.jai",
-      "sha256": "84bbf3220219504d090c58f6feddb9b4924e8819b2593a7aaaffeb59525c3c7f",
+      "sha256": "58e389486df92316d8175bc80970cb9e8da708089a78c1e4583bfb8f204f6259",
       "suite": "negative",
       "feature": "a cast's operand is typed bottom-up, so 0 - w underflows in u16",
       "kind": "negative",
@@ -1015,7 +1015,7 @@
     {
       "id": "aoc-fatal-mul",
       "source": "negative/aoc-fatal-mul.jai",
-      "sha256": "5b17b799d6a04fb5916f97b10526a7a2bb6f71158f940fdfa1ad1bc54931fb10",
+      "sha256": "ee0bbbf31e9eb0a55e50d6e2b13d2160c141e32c790a12186d4cc3041cb329c9",
       "suite": "negative",
       "feature": "aoc-fatal-mul",
       "kind": "negative",
@@ -1033,7 +1033,7 @@
     {
       "id": "aoc-fatal-after-no-aoc",
       "source": "negative/aoc-fatal-after-no-aoc.jai",
-      "sha256": "e38a0e662574a26777c8fda894e8ac7b1d87d42dbe8f7d15a9f8c00fa7409a7b",
+      "sha256": "f8963ca20626a7d5ff41cf9d3f2f50557aaf3049d59fff54e8ea033c6d382201",
       "suite": "negative",
       "feature": "aoc-fatal-after-no-aoc",
       "kind": "negative",
@@ -1064,7 +1064,7 @@
     {
       "id": "complete-switch-missing-case",
       "source": "negative/complete-switch-missing-case.jai",
-      "sha256": "367be52b9bb21351759fd9fc9cd6947c57d142327abf59ae445c00f95282708c",
+      "sha256": "a1177baca86d0a0ac2c21d781659062ccce9c11aa7fe50c94e41e12b61889088",
       "suite": "negative",
       "feature": "complete-switch-missing-case",
       "kind": "negative",
@@ -1616,7 +1616,7 @@
     {
       "id": "rule-overflow-1",
       "source": "negative/rule-overflow-1.jai",
-      "sha256": "2792b2daa4a86cb3787744c616eba462dc677b3ce38ea3e90cb79eb9bcd872a8",
+      "sha256": "a8e6075aadf4ac59afd840ddc943bba591e63721777514ff348577d9f17d1c56",
       "suite": "negative",
       "feature": "arithmetic_overflow_check .FATAL checks compound *=",
       "kind": "negative",
@@ -2271,7 +2271,7 @@
     {
       "id": "rule-ext-8",
       "source": "negative/rule-ext-8.jai",
-      "sha256": "36f82643bd0f7b9c8a43d25d5dc7aab6f935027d94879d8ac8df3055d87766ed",
+      "sha256": "9eb5c13a9efe59f2b799bf4454b410b23bc12d43d40bbcb420ccc074a17581e1",
       "suite": "negative",
       "feature": "% is not defined on Long_Double",
       "kind": "negative",
@@ -2285,7 +2285,7 @@
     {
       "id": "rule-ext-9",
       "source": "negative/rule-ext-9.jai",
-      "sha256": "ad82e38f784fe92a15ae334901085648225a14c4430892132f17dd325312a542",
+      "sha256": "ee3936bf557b1b74660b35fe45b72644772a78a5d0496106c01ac10d46c152a0",
       "suite": "negative",
       "feature": "s64 to Long_Double needs a cast",
       "kind": "negative",
@@ -2499,7 +2499,7 @@
     {
       "id": "rule-dce-8",
       "source": "negative/rule-dce-8.jai",
-      "sha256": "d7c93206bc9741bdbd853a8494a2a47ae9b0db0628dd699348dcc7f7bca68206",
+      "sha256": "88c13b3a23c94f47152c6949389ca2acd674e6642461d64177e48157cf51b7cc",
       "suite": "negative",
       "feature": "dead_code_elimination .NONE checks uncalled module bodies",
       "kind": "negative",
@@ -2518,7 +2518,7 @@
     {
       "id": "rule-dce-10",
       "source": "negative/rule-dce-10.jai",
-      "sha256": "7709224252c0d0faeb4071eae02ec19c49b20d7d8cbbc01d744b6cf7324a1f82",
+      "sha256": "7b5364a34f3d159390ce09cd7332cc98e279826196b7638c6af83499c1e85f74",
       "suite": "negative",
       "feature": "dead_code_elimination .ALL still lays out unused structs",
       "kind": "negative",

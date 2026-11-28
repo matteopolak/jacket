@@ -211,7 +211,7 @@ quoted_note :: () {
 } @test
 
 Escaped :: struct {
-    value: string; @csv(name="say \"hi\"\tthen")
+    value: string; @"csv(name=\"say \\\"hi\\\"\\tthen\")"
 }
 
 escaped_note_name :: () {

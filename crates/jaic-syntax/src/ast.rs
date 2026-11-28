@@ -1204,7 +1204,8 @@ pub struct Stmt {
 pub struct File {
     pub file: crate::source::FileId,
     pub stmts: Vec<Stmt>,
-    /// compiler to warn about where the file is the program's own.
+    /// The constructs the parser reads although `jaic` rejects them, for the compiler to report
+    /// where the file is the program's own.
     pub lenient: Vec<ParsedLeniency>,
 }
 

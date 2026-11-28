@@ -15,7 +15,7 @@ push_unique :: (arr: *[..] $T, item: T, $compare: (T, T) -> bool = (a, b) => a =
     return false;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     a: [..] *int;
     x := 3;
 
@@ -24,3 +24,9 @@ main :: () -> s64 {
 
     return ifx a.count == 1 then 0 else 1;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

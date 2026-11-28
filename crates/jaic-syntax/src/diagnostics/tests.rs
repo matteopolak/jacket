@@ -28,13 +28,6 @@ fn names_parse_back_to_their_codes() {
 }
 
 #[test]
-fn leniencies_are_warnings() {
-    for code in Code::LENIENCIES {
-        assert_eq!(code.severity(), Severity::Warning, "{code}");
-    }
-}
-
-#[test]
 fn explicit_secondary_labels_render_in_plain_snippets_across_files() {
     use crate::source::SourcePath;
     let mut sources = SourceMap::default();

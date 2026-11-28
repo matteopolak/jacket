@@ -14,17 +14,17 @@ resolved_case_body_indent :: (config: Format_Config) -> int {
 // The tables of a jacket.toml this module reads. Other tables are validated as TOML and
 // ignored; the settings and their messages are the `@toml` notes of Format_Config.
 Config_File :: struct {
-    format: Config_Section; @toml(default, message="format must be a table")
-    doc: Config_Doc; @toml(default, message="doc must be a table")
+    format: Config_Section; @toml(default,message="format~must~be~a~table")
+    doc: Config_Doc; @toml(default,message="doc~must~be~a~table")
 }
 
 Config_Doc :: struct {
-    format: Config_Doc_Section; @toml(default, message="doc.format must be a table")
+    format: Config_Doc_Section; @toml(default,message="doc.format~must~be~a~table")
 }
 
 // `[format]`: the settings plus every key the formatter does not know, in file order.
 Config_Section :: struct {
-    settings: Format_Config; @toml(flatten, default)
+    settings: Format_Config; @toml(flatten,default)
     unknown: [..] Toml.Toml_Unknown; @toml(unknown)
 }
 
@@ -138,7 +138,7 @@ move_setting :: (config: *Format_Config, from: *Format_Config, key: string) {
 
         array_free(config.ignore);
         config.ignore = from.ignore;
-        from.ignore = .{};
+        from.ignore = type_of(from.ignore).{};
 
         return;
     }

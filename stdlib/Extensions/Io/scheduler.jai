@@ -186,15 +186,15 @@ Scheduler :: struct {
 // ```jai
 // Io :: #import "Extensions/Io";
 //
-// done: bool;
+// finished: bool;
 //
 // main :: () {
 //     Io.io_run(() {
 //         Io.sleep(1);
-//         done = true;
+//         finished = true;
 //     });
 //
-//     assert(done);
+//     assert(finished);
 // }
 // ```
 io_run :: (proc: $P) {

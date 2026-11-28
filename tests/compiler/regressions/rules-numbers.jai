@@ -77,8 +77,8 @@ main :: () {
     pos := 1.0 / zero;
     neg := -1.0 / zero;
 
-    assert(pos > 1e38 && pos == pos * 2, "1/0 is +inf");
-    assert(neg < -1e38 && neg == neg * 2, "-1/0 is -inf");
+    assert(pos > 1.0e38 && pos == pos * 2, "1/0 is +inf");
+    assert(neg < -1.0e38 && neg == neg * 2, "-1/0 is -inf");
 
     // num.13: integer arithmetic wraps at the declared width.
     v: u8 = 255;

@@ -886,12 +886,12 @@ order_is_valid :: (order: [] int, limit: int) -> bool {
     return true;
 }
 
-compare_body :: (operator: string) -> string {
+compare_body :: (comparison: string) -> string {
     return tprint(#string JAI
     result: Mask(T, N) = ---;
     for 0..N - 1 result.lanes[it] = ifx a.lanes[it] %1 b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
     return result;
-JAI, operator);
+JAI, comparison);
 }
 
 // A mask's lanes are all ones or all zeros, so its 64-bit words can stand in for the lanes:

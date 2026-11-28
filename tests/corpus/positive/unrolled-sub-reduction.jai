@@ -36,7 +36,7 @@ main :: () {
     v30: Pair(u64) = Pair(u64).{safe_rem_u64(cast(u64) 4, cast(u64) 20), (cast,no_check(u64) E1.E1_C)};
     v32: [..] u8;
     array_add(*v32, ((cast,no_check(u8) v30.a) & cast(u8) 0x7));
-    array_add(*v32, f_to_u8_float32(cast(float32) 1e10, 0, 255));
+    array_add(*v32, f_to_u8_float32(cast(float32) 1.0e10, 0, 255));
     array_add(*v32, poly_4(cast(u8) 186, cast(u8) 8));
     v35: s16 = ((cast,trunc(s16) 32766 >>> (cast(s16) (-11) & 15)) % ((cast(s16) 0 & 7) | 1));
     array_add(*v32, (0 - cast(u8) 0x1));

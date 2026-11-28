@@ -1,5 +1,4 @@
-// A positional struct literal may leave off trailing fields that have an initializer of their own
-// and a literal may always name its fields instead.
+// A positional struct literal gives every member a value; a literal that sets only some names them.
 #import "Basic";
 
 Format :: struct {
@@ -27,11 +26,11 @@ main :: () {
 
     assert(full.internal == 1 && full.external == 2 && full.compressed && full.scale == 4);
 
-    short := Format.{ 1, 2 };
+    short := Format.{ internal = 1, external = 2 };
 
     assert(!short.compressed && short.scale == 2);
 
-    frame := Frame.{ 7 };
+    frame := Frame.{ id = 7 };
 
     assert(frame.id == 7 && frame.next == -1);
 

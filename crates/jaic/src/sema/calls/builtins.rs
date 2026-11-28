@@ -528,6 +528,10 @@ impl Compiler {
         for p in &header.params {
             let mut ty = match (&p.ty, &p.default) {
                 (Some(t), _) => self.poly_shape_type(scope, t),
+                (None, Some(d)) if matches!(d.kind, E::CallerCode) => TypeId::CODE,
+                (None, Some(d)) if matches!(d.kind, E::CallerLocation) => self
+                    .preload_type(PreludeType::SourceCodeLocation, d.span)
+                    .unwrap_or(TypeId::POLY_PARAM),
                 (None, Some(d)) => {
                     self.check_expr_no_emit(scope, d)
                         .map_or(TypeId::POLY_PARAM, |op| match op {

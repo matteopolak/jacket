@@ -8,10 +8,12 @@ Info :: struct {
 }
 Dict :: struct (key: Type, value: Type) { size: int; }
 Text :: struct { length: int; }
-main :: () -> int {
+program_result :: () -> int {
     info: Info;
     g: (a: int) -> *Dict = null;
     if g != null return 2;
     if info.env != null return 1;
     return 17;
 }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

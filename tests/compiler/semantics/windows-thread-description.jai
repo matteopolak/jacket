@@ -12,6 +12,7 @@ GetThreadDescription :: (handle: *void, description: **u16) -> s32 #foreign kern
 LocalFree :: (memory: *void) -> *void #foreign kernel32;
 DuplicateHandle :: (process: *void, source: *void, target: *void, output: **void, access: u32, inherit: s32, flags: u32) -> s32 #foreign kernel32;
 GetCurrentProcess :: () -> *void #foreign kernel32;
+ExitProcess :: (code: u32) #foreign kernel32;
 SetHandleInformation :: (handle: *void, mask: u32, flags: u32) -> s32 #foreign kernel32;
 GetLastError :: () -> u32 #foreign kernel32;
 
@@ -106,6 +107,6 @@ check :: () -> s32 #no_context {
 }
 
 #program_export "thread_description_check"
-main :: () -> s32 #c_call {
-    return check();
+main :: () #c_call {
+    ExitProcess(cast(u32) check());
 }

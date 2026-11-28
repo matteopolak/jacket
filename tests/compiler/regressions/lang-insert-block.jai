@@ -33,7 +33,7 @@ call_text :: (value: int, call := #caller_code) -> Code #expand {
     return call;
 }
 
-main :: () -> int {
+program_result :: () -> int {
     fields :: string.["alpha", "beta"];
     record: Fields(fields);
     record.alpha = 3;
@@ -59,3 +59,9 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

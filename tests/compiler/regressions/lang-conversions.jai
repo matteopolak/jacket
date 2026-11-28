@@ -41,15 +41,6 @@ choose :: (m: Mode) -> int {
 }
 
 main :: () {
-    // E.loose is integer-compatible.
-    loose := cast(Mode.loose) Mode.AUTO;
-    as_int: int = loose;
-
-    assert(as_int == 2);
-    back: Mode.loose = 1;
-
-    assert(cast(Mode) back == .ON);
-
     // String literals convert to C strings.
     assert(c_string_length("hello") == 5);
     assert(c_string_length(cast(*u8) "abc") == 3);

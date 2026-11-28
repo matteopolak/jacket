@@ -41,10 +41,6 @@ is_token_char :: inline (c: u8) -> bool {
     return (char_classes[c] & CLASS_TOKEN) != 0;
 }
 
-is_digit :: inline (c: u8) -> bool {
-    return c >= #char "0" && c <= #char "9";
-}
-
 is_ows :: inline (c: u8) -> bool {
     return c == #char " " || c == #char "\t";
 }

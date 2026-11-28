@@ -90,6 +90,57 @@ fn if_keywords_cannot_be_declared() {
     compile("S :: struct { `ifx: int; }\nmain :: () { s: S; s.ifx = 1; }\n").unwrap();
 }
 
+/// variable, constant or parameter named like one could never be read back. `align_of` and
+/// `offset_of` are ordinary names there.
+#[test]
+fn expression_keywords_and_intrinsics_cannot_be_declared() {
+    for word in [
+        "struct",
+        "union",
+        "enum",
+        "enum_flags",
+        "cast",
+        "xx",
+        "inline",
+        "no_inline",
+        "operator",
+        "interface",
+        "context",
+        "size_of",
+        "type_of",
+        "type_info",
+        "code_of",
+        "initializer_of",
+        "is_constant",
+    ] {
+        for source in [
+            format!("main :: () {{ {word} := 5; }}\n"),
+            format!("{word} :: 5;\nmain :: () {{}}\n"),
+        ] {
+            let error = compile(&source).expect_err(&source);
+
+            assert_eq!(
+                error.message,
+                format!("`{word}` is a keyword and cannot be declared"),
+                "{source}"
+            );
+        }
+
+        // A word that starts an expression is read as the start of a parameter's type, so
+        // that parameter fails with the expression's own error instead.
+        let source = format!("f :: ({word}: int) {{}}\nmain :: () {{ f(1); }}\n");
+
+        compile(&source).expect_err(&source);
+    }
+
+    for word in ["align_of", "offset_of"] {
+        compile(&format!(
+            "main :: () {{ {word} := 5; #assert true; y := {word} + 1; }}\n"
+        ))
+        .unwrap();
+    }
+}
+
 #[test]
 fn members_and_assignments_may_use_them() {
     let source = "S :: struct { null: bool; true: int; }\n\

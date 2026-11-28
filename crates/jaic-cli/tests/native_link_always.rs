@@ -54,9 +54,9 @@ fn link_always_loads_real_constructor_without_a_referenced_symbol() {
 
     let libraries = std::env::join_paths(libraries).unwrap();
 
-    for named in [false, true] {
+    {
         for compile_time in [false, true] {
-            let label = format!("{named}-{compile_time}");
+            let label = format!("named-{compile_time}");
             let source = dir.join(format!("{label}.jai"));
             let marker = dir.join(format!("{label}.marker"));
 
@@ -64,11 +64,6 @@ fn link_always_loads_real_constructor_without_a_referenced_symbol() {
                 std::fs::remove_file(&marker).unwrap();
             }
 
-            let name = if named {
-                "required :: "
-            } else {
-                ""
-            };
             let run = if compile_time {
                 "C :: #library,system \"c\";\nget_pid :: () -> s32 #foreign C \"getpid\";\n#run { get_pid(); }\n"
             } else {
@@ -78,7 +73,7 @@ fn link_always_loads_real_constructor_without_a_referenced_symbol() {
             std::fs::write(
                 &source,
                 format!(
-                    "{name}#library,link_always \"constructor_marker\";\n{run}main :: () {{}}\n"
+                    "required :: #library,link_always \"constructor_marker\";\n{run}main :: () {{}}\n"
                 ),
             )
             .unwrap();

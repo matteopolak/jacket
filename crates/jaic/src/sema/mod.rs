@@ -871,6 +871,14 @@ impl Compiler {
         }
     }
 
+    /// Record a rejected construct that the checker can read past: the
+    /// compile carries on, so one run reports every such construct, and `finish_program` fails
+    /// with the first (`fail_on_rejections`). Once per place and message, like `warn`.
+    pub fn reject(&mut self, d: Diagnostic) {
+        debug_assert_eq!(d.severity, crate::diagnostics::Severity::Error);
+        self.warn(d);
+    }
+
     /// `d` as text for the user, with a "did you mean" help line where one applies.
     pub fn render(&self, d: &Diagnostic) -> String {
         match self.with_name_suggestion(d) {

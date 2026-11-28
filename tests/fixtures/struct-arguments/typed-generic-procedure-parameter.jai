@@ -59,7 +59,13 @@ inspect :: () -> bool {
 
 #assert inspect();
 
-main :: () -> int {
+program_result :: () -> int {
     if !inspect() return 1;
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

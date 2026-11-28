@@ -22,7 +22,7 @@ lam :: (x) => x + 100;
 add :: (a, b) => a + b;
 add10 :: #bake_arguments add(a = 10);
 
-main :: () -> int {
+program_result :: () -> int {
     if apply(5, (x) => x * 2) != 10 return 1;
     if apply(5, x => x + 1) != 6 return 2;
     if apply(5, (x: int) => x - 1) != 4 return 3;
@@ -49,3 +49,9 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

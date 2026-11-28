@@ -13,7 +13,7 @@ twice :: (x: $T) -> type_of(x) {
     return x + x;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     a: Asset(float);
     p := add_ref(*a);
 
@@ -22,3 +22,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

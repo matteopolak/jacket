@@ -24,11 +24,6 @@ main :: () {
 
     assert(big.(u32, trunc) == 5);
 
-    // `E.loose` converts to `E`.
-    loose: Op.loose = .MINUS;
-
-    assert(strict(loose) == 1);
-
     // `xx a == b` casts to the other operand's type.
     err: s32 = 0;
 

@@ -230,7 +230,7 @@ parse_integer :: (text: string, $T: Type) -> T, bool {
 }
 
 // The powers of ten a `float64` holds exactly.
-EXACT_POWERS :: float64.[1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22];
+EXACT_POWERS :: float64.[1, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10, 1.0e11, 1.0e12, 1.0e13, 1.0e14, 1.0e15, 1.0e16, 1.0e17, 1.0e18, 1.0e19, 1.0e20, 1.0e21, 1.0e22];
 
 // Reads `text` as a whole number of type `T`, with the result of `string_to_float64` (`string_to_float`
 // for `float32`) and no text left over. A short plain decimal (`12`, `-3.14159`) has an exact integer

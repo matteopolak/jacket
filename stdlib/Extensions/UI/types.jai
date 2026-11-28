@@ -18,6 +18,7 @@ Rect :: struct {
 // A colour with straight (not premultiplied) alpha, each channel 0 to 1.
 //
 // ```jai
+// #import "Math";
 // red: Color = .{ 1, 0, 0, 1 };
 // assert(red == rgb(255, 0, 0));
 // ```

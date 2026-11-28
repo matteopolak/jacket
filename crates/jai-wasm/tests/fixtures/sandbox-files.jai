@@ -5,7 +5,7 @@ fread :: (data: *void, size: u64, count: u64, file: *void) -> u64 #foreign;
 fclose :: (file: *void) -> s32 #foreign;
 write :: (descriptor: s32, text: *u8, count: u64) -> s64 #foreign;
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     file := fopen("/tmp/x.txt\0".data, "wb\0".data);
     if file == null return 1;
     if fwrite("data".data, 1, 4, file) != 4 return 2;
@@ -32,3 +32,9 @@ main :: () -> s32 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

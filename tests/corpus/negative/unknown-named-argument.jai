@@ -1,2 +1,4 @@
 f :: (n: int) -> int { return n; }
-main :: () -> int { return f(absent=3); }
+program_result :: () -> int { return f(absent=3); }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

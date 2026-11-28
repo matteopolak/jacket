@@ -38,6 +38,9 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - `-z stack-size=N` in linker arguments must be a number of bytes.
 - A compile-fail test with no `.stderr` fails; `jacket test --create-missing` writes it. `CI` no longer decides.
 - The cost-lens settings are `costLensSteps` and `cost_lens_steps`; `-profile_runs` and the lens count steps, not blocks.
+- Naming a variable, constant or parameter `cast`, `xx`, `operator`, `context` or `size_of`, like other reserved words, is an error.
+- Constructs `jaic` used to accept with a warning are errors (`operator-out-of-scope` and 22 more); `#target_features` and `note-with-spaces` stay warnings.
+- `leniencies` is no longer a warning group for `-A`, `-W`, `-D` or `jacket.toml`.
 
 ### Fixes
 
@@ -1053,6 +1056,8 @@ Faster leak reports, Csv, Json trees and language server, plus fixes to here-str
 ### Fixed
 
 - Browser and wasm builds have Basic's clock, calendar, `sleep_milliseconds` and `exit`.
+- `log` and `log_error` end each message with a newline.
+- `#module_parameters` in a program file is now an error.
 - C callbacks that take stack arguments work on Windows arm64.
 - Several editor fixes: renames, procedure-type results, statements before a switch's first `case`, constants whose `#run` failed, and hovers while a procedure is being edited.
 
@@ -1078,6 +1083,7 @@ Faster leak reports, Csv, Json trees and language server, plus fixes to here-str
 - Multisampled OpenGL windows on Windows. (#15, @max3a3)
 - `String.tprint` and other Basic procedures through `String`. (#16, @Hkmori15)
 - `jacket run` runs the executable the build actually produced.
+- Several error messages point at the right place, and a few invalid programs are now rejected.
 - An editor hang on structs that refer to `#this`.
 
 ## [0.20.0] - 2026-10-19
@@ -1118,6 +1124,7 @@ Adds `jacket`, one front door and one config file for the toolchain, along with 
 - `a op= b` is `a = a op b` when no `operator op=` accepts the operands (`v /= 2.0` with only `operator /= (*Vector2, Vector2)` and a `Vector2 / float`), where it used to be a no-overload error.
 - A `for_expansion` taking `*T` iterates a `T` value through its address when other `for_expansion` overloads in scope have polymorphic first parameters that do not match, where it used to say none matched.
 - A `[$N] T` module parameter with a `.[...]` default has the default's count when the import gives no value, and can be forwarded to another module's parameter.
+- An overload that is not polymorphic is preferred to `$T` when the argument needs only a mild conversion (a wider integer, a pointer to the struct); an integer is still not made a float for it.
 - An untyped `.{...}` argument no longer matches a `string` or other built-in aggregate parameter whose members its values cannot fill (an array literal for `data`).
 - `value[xx x]` on a struct with `operator []` casts to the parameter of the overload picked for the struct, where it used to cast to an integer.
 - In `jailsp`, a statement missing only its `;` at the end of a line keeps working: goto-definition, hover and highlighting work on it, and the error is shown on its last token instead of covering the statement's first name.

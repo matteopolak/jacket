@@ -47,7 +47,7 @@ returns_of :: ($call: Code) -> int #expand {
 #run {
     root := compiler_get_nodes(#code {
         a, b := pair(1);
-        c, d: int = 1, 2;
+        c, d: int;
     });
     block := cast(*Code_Block) root;
 

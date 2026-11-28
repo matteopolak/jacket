@@ -481,7 +481,7 @@ encode :: (r: *Renderer, ui: *UI_State, view: WGPUTextureView, clear: Color) {
     array_reset(*r.staged);
     array_reset(*r.batches);
 
-    current := Batch.{ 0, 0, 0, 0, r.width, r.height };
+    current := Batch.{ 0, 0, 0, 0, r.width, r.height, -1 };
 
     pictures: [..] Image;
 
@@ -496,7 +496,7 @@ encode :: (r: *Renderer, ui: *UI_State, view: WGPUTextureView, clear: Color) {
             x1 := clamp(cast(int) ceil((cmd.rect.x + cmd.rect.w) * scale), 0, r.width);
             y1 := clamp(cast(int) ceil((cmd.rect.y + cmd.rect.h) * scale), 0, r.height);
 
-            current = .{ r.staged.count, 0, x0, y0, x1 - x0, y1 - y0 };
+            current = .{ r.staged.count, 0, x0, y0, x1 - x0, y1 - y0, -1 };
             continue;
         }
 

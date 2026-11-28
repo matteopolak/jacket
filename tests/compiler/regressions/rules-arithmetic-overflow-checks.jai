@@ -34,7 +34,7 @@ run_fatal :: (prefix: string, body: string) {
     // overflow.8: pointer arithmetic is not checked.
     run_fatal("", "p := cast(*u8) 0xffff_ffff_ffff_fff0; q := p + 0x20; assert(cast(u64) q == 0x10);");
     // overflow.8: floats are not checked.
-    run_fatal("", "f: float32 = 3e38; g := f * 10; assert(g > 3e38);");
+    run_fatal("", "f: float32 = 3.0e38; g := f * 10; assert(g > 3.0e38);");
     // overflow.8: indexing arithmetic is not checked.
     run_fatal("", "a := int.[5, 6, 7]; i: u8 = 2; assert(a[i] == 7);");
 

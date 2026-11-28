@@ -128,7 +128,7 @@ main :: () {
     if out[0] != 40 || out[1] != 30 || out[3] != 10 fail(10, "pshufd");
 
     // Conversions: round half to even, truncation, out of range.
-    f := float32.[2.5, -3.5, 1.7, 3e10];
+    f := float32.[2.5, -3.5, 1.7, 3.0e10];
     pf := f.data;
 
     #asm {

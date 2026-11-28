@@ -87,10 +87,10 @@ FOLD_TO_S8 :: cast(s8, 300.0);
 RUN_TO_S8 :: #run to_s8(300.0);
 FOLD_TO_U8 :: cast(u8, -1.0);
 RUN_TO_U8 :: #run to_u8(-1.0);
-FOLD_TO_S32 :: cast(s32, 1e10);
-RUN_TO_S32 :: #run to_s32(1e10);
-FOLD_TO_U64 :: cast(u64, 1e30);
-RUN_TO_U64 :: #run to_u64(1e30);
+FOLD_TO_S32 :: cast(s32, 1.0e10);
+RUN_TO_S32 :: #run to_s32(1.0e10);
+FOLD_TO_U64 :: cast(u64, 1.0e30);
+RUN_TO_U64 :: #run to_u64(1.0e30);
 
 #assert(FOLD_SHR_S8_BIG == RUN_SHR_S8_BIG && FOLD_SHR_S8_BIG == -1);
 #assert(FOLD_SHR_S8_EDGE == RUN_SHR_S8_EDGE && FOLD_SHR_S8_EDGE == -1);
@@ -126,12 +126,14 @@ check :: () -> s32 #c_call {
     if add_s16(32767, 1) != FOLD_ADD_S16 return 12;
     if to_s8(300.0) != FOLD_TO_S8 return 13;
     if to_u8(-1.0) != FOLD_TO_U8 return 14;
-    if to_s32(1e10) != FOLD_TO_S32 return 15;
-    if to_u64(1e30) != FOLD_TO_U64 return 16;
+    if to_s32(1.0e10) != FOLD_TO_S32 return 15;
+    if to_u64(1.0e30) != FOLD_TO_U64 return 16;
 
     return 0;
 }
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     return check();
 }
+
+main :: () {}

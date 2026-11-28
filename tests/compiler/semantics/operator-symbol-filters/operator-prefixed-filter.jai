@@ -1,3 +1,5 @@
+// test: compile_fail("`operator -` is not in scope here")
+// The filter takes the bare symbol (`"-"`), not `"operator-"`; see symbol-filter.jai.
 Basic :: #import "Basic";
 
 using,only(.["operator-"]) Basic;

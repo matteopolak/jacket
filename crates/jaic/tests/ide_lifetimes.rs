@@ -686,15 +686,15 @@ fn a_failed_check_that_stops_the_program_ends_its_path() {
         r"
 spread :: (values: ..int) {}
 narrow :: (x: int) -> u8 { return cast(u8) x; }
-pack :: (xs: [] int) { spread(1, ..xs); }
+pack :: (xs: [] int) { spread(..xs); }
 main :: () { narrow(1); pack(.[2]); }
 ",
         true,
         false,
     );
 
-    // `pack` checks each of its two segments against the room left in the pack.
-    for (name, checks) in [("narrow", 1), ("pack", 2)] {
+    // `pack` spreads a whole slice, which has no room to check.
+    for (name, checks) in [("narrow", 1), ("pack", 0)] {
         let body = bodies(&c)
             .find(|b| c.pr.procs[b.procedure.0 as usize].name.as_str() == name)
             .unwrap();

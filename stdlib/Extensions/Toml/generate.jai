@@ -114,6 +114,9 @@ read_options :: (notes: [] string) -> [..] Option {
                 value, ok := unquote(trim_spaces(slice(piece, equals + 1, piece.count - equals - 1)));
                 if !ok compiler_report("Toml: invalid escape in a quoted @toml option value");
 
+                // A note ends at the first space, so `~` stands for one in a value.
+                value = copy_string(value,, temp);
+                replace_chars(value, "~", #char " ");
                 option.value = value;
                 option.has_value = true;
             } else {
@@ -335,7 +338,7 @@ read_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct
             }
         } else if name == "message" {
             if !option.value.count {
-                complain(plan.type_name, member.name, "`message=` needs text, as in `@toml(message=\"must be 1 to 16\")`");
+                complain(plan.type_name, member.name, "`message=` needs text, as in `@toml(message=\"must~be~1~to~16\")`");
                 ok = false;
             } else {
                 leaf.message = copy_string(option.value,, temp);

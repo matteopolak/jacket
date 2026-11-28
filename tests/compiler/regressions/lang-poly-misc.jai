@@ -109,7 +109,7 @@ area :: (a: int, b: int) -> int {
 
 size_of_thing :: area;
 
-main :: () -> int {
+program_result :: () -> int {
     a, b := 1, 2;
     if a != 1 || b != 2 return 1;
 
@@ -163,3 +163,9 @@ main :: () -> int {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

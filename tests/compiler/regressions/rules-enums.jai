@@ -1,5 +1,5 @@
 // Checks the claims of docs/language/enums.md, one group per rule.
-// rules: enum.1 enum.2 enum.3 enum.4 enum.5 enum.6 enum.7 enum.8 enum.9 enum.10 enum.11 enum.12 enum.13 enum.14 enum.15 enum.16
+// rules: enum.1 enum.2 enum.3 enum.4 enum.5 enum.6 enum.7 enum.8 enum.10 enum.11 enum.12 enum.13 enum.14 enum.15 enum.16
 #import "Basic";
 #import "String";
 
@@ -99,18 +99,6 @@ main :: () {
     if fl & .EXEC miss = true;
 
     assert(!miss, "fl & .EXEC is false");
-
-    // enum.9: a loose enum converts implicitly to and from integers and the enum.
-    l: Shade.loose = 10;
-    i: int = l;
-
-    assert(i == 10, "loose to int");
-    s: Shade = l;
-
-    assert(s == .MID, "loose to enum");
-    back: Shade.loose = Shade.LIGHT;
-
-    assert(cast(int) back == 11, "enum to loose");
 
     // enum.10: type_info gives the names and values.
     info := type_info(Shade);

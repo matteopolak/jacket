@@ -11,7 +11,7 @@ install_window_hook :: (window: W.HWND) -> *Window_Hook {
     for *hook: window_hooks if hook.window == window return hook;
     if !window return null;
 
-    previous := set_window_long(window, -4, cast(s64) desktop_window_proc);
+    previous := set_window_long(window, -4, cast(s64) cast(*void) desktop_window_proc);
     if !previous return null;
     if !window_hooks.allocator.proc window_hooks.allocator = context.default_allocator;
 
@@ -29,7 +29,7 @@ remove_window_hook :: (window: W.HWND) {
 
     if !window_hooks.count {
         array_free(window_hooks);
-        window_hooks = .{};
+        window_hooks = type_of(window_hooks).{};
     }
 }
 

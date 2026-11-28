@@ -26,7 +26,13 @@ verify :: () -> bool {
 
 #assert verify();
 
-main :: () -> int {
+program_result :: () -> int {
     if !verify() return 1;
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

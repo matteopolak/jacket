@@ -142,6 +142,7 @@ pub(crate) trait Recorder {
     fn is_selected_entry(&self, path: &Path) -> bool;
 
     /// The end of a body that walking it shows is never reached owes no result. A build keeps
+    /// the simpler rule.
     fn trusts_reachability(&self) -> bool;
 
     /// Failed bodies are retried only after scopes changed: a change to what a scope holds is

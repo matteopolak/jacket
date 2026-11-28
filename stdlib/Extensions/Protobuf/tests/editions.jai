@@ -207,7 +207,7 @@ nested_unknown_enum_is_not_dropped :: () {
 special_and_concatenated_defaults :: () {
     A :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message M { optional double a=1 [default=inf]; optional float b=2 [default=-inf]; optional double c=3 [default=nan]; optional string s=4 [default='ab' 'cd']; }");
     m: A.M;
-    expect(m.a.value > 1e300 && m.b.value < -1e30 && m.c.value != m.c.value);
+    expect(m.a.value > 1.0e300 && m.b.value < -1.0e30 && m.c.value != m.c.value);
     expect(m.s.value == "abcd" && !m.s.has);
 } @test
 

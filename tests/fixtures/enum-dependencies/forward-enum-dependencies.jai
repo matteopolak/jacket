@@ -7,6 +7,12 @@ Flags :: enum_flags u32 {
 
 #assert Flags.MASK == xx 5;
 
-main :: () -> s32 {
+program_result :: () -> s32 {
     return cast(s32) Flags.MASK;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

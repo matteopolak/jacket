@@ -67,7 +67,7 @@ stop_capture :: (recorder: *Recorder) {
     array_free(recorder.pending.spans);
     array_free(recorder.active);
     recorder.pending = .{};
-    recorder.active = .{};
+    recorder.active = type_of(recorder.active).{};
     recorder.started = false;
 }
 

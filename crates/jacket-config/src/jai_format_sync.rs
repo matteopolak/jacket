@@ -41,7 +41,8 @@ fn fields() -> Vec<(String, String, String)> {
                 declaration[at..]
                     .trim_start_matches([':', ' ', '='])
                     .to_string(),
-                note.to_string(),
+                // A note ends at whitespace, so `~` stands for a space in its text.
+                note.replace('~', " "),
             )
         })
         .collect()

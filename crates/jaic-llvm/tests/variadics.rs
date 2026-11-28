@@ -20,7 +20,7 @@ fn dynamic_packs_survive_continuation_unwind_and_rewind() {
     Control :: struct { state: u64; top: *u8; limit: *u8; enabled: u64; }
     control: Control;
     frames: [8192]u8;
-    tail: [2]int = .[2,3];
+    tail: [4]int = .[1,2,3,4];
     #program_export "jaic_wasi_green_control"
     get_control :: () -> *Control #no_context { return *control; }
     #program_export "jaic_wasi_frames_exhausted"
@@ -37,7 +37,7 @@ fn dynamic_packs_survive_continuation_unwind_and_rewind() {
         result:int; for items result=result*10+it;
         return result;
     }
-    thread :: () -> int #no_context { return sum(1,..tail,4); }
+    thread :: () -> int #no_context { return sum(..tail); }
     #program_export "jaic_wasi_run_threads"
     schedule :: () -> s32 #no_context {
         spawn();

@@ -112,8 +112,6 @@ mod keyword_declarations;
 mod lang_items;
 #[path = "layout.rs"]
 mod layout;
-#[path = "leniency_warnings.rs"]
-mod leniency_warnings;
 #[path = "lexer_target_tags.rs"]
 mod lexer_target_tags;
 #[path = "lexicon_json.rs"]
@@ -180,6 +178,8 @@ mod readiness_preservation;
 mod recursive_variadic_struct;
 #[path = "reflection.rs"]
 mod reflection;
+#[path = "rejected_constructs.rs"]
+mod rejected_constructs;
 #[path = "rejected_forms.rs"]
 mod rejected_forms;
 #[path = "run_result_constants.rs"]

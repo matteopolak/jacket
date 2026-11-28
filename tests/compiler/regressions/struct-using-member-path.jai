@@ -17,7 +17,7 @@ Tex2D :: struct {
     using,only(width, height) texture.desc;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     t: Tex2D;
     t.texture.desc.width = 4;
     t.height = 7;
@@ -45,3 +45,9 @@ Pose :: struct {
     p.armature = 6;
     assert(m.armature == 6);
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

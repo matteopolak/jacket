@@ -108,7 +108,7 @@ impl Compiler {
                 }
             )
         {
-            self.warn_struct_literal_as_dynamic_array(scope, span, ty);
+            self.reject_struct_literal_as_dynamic_array(span, ty);
         }
 
         let size = self.size_of(ty, span)?;
@@ -177,6 +177,7 @@ impl Compiler {
         }
 
         // Members past the last one without an initializer may be left to their defaults by
+        // name only; a positional literal needs a value for each one.
         if positional > 0
             && positional < members.len()
             && values.len() == positional
@@ -186,7 +187,7 @@ impl Compiler {
                 .as_struct(self.ty.types.repr_struct(ty))
                 .is_some_and(|st| !self.ty.types.struct_info(st).is_union)
         {
-            self.warn_positional_literal_leaves_defaults(scope, &members, positional, span);
+            self.reject_positional_literal_leaves_defaults(&members, positional, span);
         }
 
         let all_const = values.iter().all(|(path, _, op, _)| {

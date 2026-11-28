@@ -1,6 +1,6 @@
 # Enums
 
-`enum` and `enum_flags` declarations, backing types, loose enums and their reflection.
+`enum` and `enum_flags` declarations, backing types and their reflection.
 
 ```jai
 Color :: enum { RED; GREEN :: 5; BLUE; }    // 0, 5, 6
@@ -18,7 +18,6 @@ print("%\n", Flags.READ | Flags.EXEC);                              // READ | EX
 - A member prints by name, `cast(int)` gives its value, and an `enum_flags` combination prints its names joined by ` | ` {#enum.5}.
 - A value with no name prints as `(enum out of range: 99)` {#enum.6}. A flags value lists named bits, then leftover bits in hex (`X | Z | 0xf8`); with no named bit it is the hex number, and zero prints `0`.
 - `enum_flags` members are powers of two and combine with `|` and `&` {#enum.7}; `fl & .WRITE` works as an `if` condition {#enum.8}.
-- `Color.loose` converts implicitly to and from integers and `Color` {#enum.9}.
 - `.FIRST == x` works: the right side is checked first, so the inferred member takes its type {#enum.14}.
 - A polymorphic struct's enum-typed parameter types `.MEMBER` arguments and defaults (`Ticket(.SECOND)`) {#enum.15}.
 - Names are unique and values must fit the backing type. Values may refer to later members; they resolve by dependency, while numbering and reflection keep declaration order.

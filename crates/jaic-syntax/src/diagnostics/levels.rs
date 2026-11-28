@@ -3,7 +3,8 @@
 //!
 //! A [`Level`] is `allow` (say nothing), `warn` (print it, the default) or `deny` (print it as an
 //! error and fail). [`Levels`] is a list of flags, applied in the order they were written, where a
-//! later flag wins. A flag names a code (`format-missing-argument`), `leniencies` (every code that
+//! later flag wins. A flag names a code (`format-missing-argument`), or `warnings` (every
+//! warning).
 use super::{Code, Diagnostic, Severity};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -38,7 +39,6 @@ impl Level {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
     Warnings,
-    Leniencies,
     Code(Code),
 }
 
@@ -57,7 +57,6 @@ impl Levels {
         for (name, level) in flags {
             let target = match name.as_str() {
                 "warnings" => Target::Warnings,
-                "leniencies" => Target::Leniencies,
                 other => match Code::parse(other) {
                     Some(code) => {
                         if code.severity() == Severity::Error && *level != Level::Deny {
@@ -88,7 +87,6 @@ impl Levels {
             .rev()
             .find(|(target, _)| match target {
                 Target::Warnings => code.severity() == Severity::Warning,
-                Target::Leniencies => code.is_leniency(),
                 Target::Code(named) => *named == code,
             })
             .map_or(Level::Warn, |(_, level)| *level)
@@ -116,12 +114,12 @@ fn unknown(name: &str) -> String {
         .iter()
         .filter(|code| code.severity() == Severity::Warning)
         .map(|code| code.name())
-        .chain(["warnings", "leniencies"]);
+        .chain(["warnings"]);
 
     match crate::suggest::closest(name, names) {
         Some(near) => format!("unknown warning `{name}`\nhelp: did you mean `{near}`?"),
         None => format!(
-            "unknown warning `{name}`\nhelp: `jacket explain` lists the codes; `warnings` and `leniencies` name groups"
+            "unknown warning `{name}`\nhelp: `jacket explain` lists the codes; `warnings` names the group"
         ),
     }
 }

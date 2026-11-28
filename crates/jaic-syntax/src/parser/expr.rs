@@ -189,6 +189,7 @@ impl Parser<'_> {
             ));
         }
 
+        // `*T.{..}` is a pointer to a struct literal here, not the
         // pointer type `*T` followed by a literal.
         if op == UnOp::Star
             && !operand.parenthesized()
@@ -629,7 +630,9 @@ impl Parser<'_> {
     /// Whether the float literal at `span` is decimal, has an exponent and no `.`: `1e20`.
     fn is_exponent_without_fraction(&self, span: Span) -> bool {
         let text = self.literal_text(span);
-        let hex = text.starts_with("0x") || text.starts_with("0X");
+        let hex = ["0x", "0X", "0h", "0H"]
+            .iter()
+            .any(|prefix| text.starts_with(prefix));
 
         !hex && !text.contains('.') && text.contains(['e', 'E'])
     }

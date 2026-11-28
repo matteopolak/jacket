@@ -6,7 +6,7 @@ empty :: () -> [] s64 {
     return .[];
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     v := empty();
     if v.count != 0 return 1;
     if v.data return 2;
@@ -20,3 +20,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

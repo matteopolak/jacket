@@ -104,6 +104,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_color` | no colour in diagnostics |
 | `--color <when>` | colour in diagnostics: auto, always or never |
 | `-msvc_format` | one `path(line,col): error: message` line per diagnostic |
+| `-A <code>` | allow a warning: print nothing (`warnings` for all; `jacket explain` lists the codes) |
 | `-W <code>` | warn about a code (the default) |
 | `-D <code>` | deny a warning: print it as an error and fail (`-D warnings` for all) |
 | `-quiet` | print nothing but errors (no build status either) |

@@ -138,33 +138,6 @@ impl Diagnostic {
         }
     }
 
-    /// Rewrite every span the diagnostic holds: its own, its notes', its secondary labels' and
-    /// the edits of its suggestions.
-    pub fn spans_mut(&mut self, map: &mut dyn FnMut(&mut Span)) {
-        map(&mut self.span);
-
-        for (span, _) in &mut self.notes {
-            map(span);
-        }
-
-        if let Some(details) = &mut self.details {
-            for (span, _) in &mut details.secondary {
-                map(span);
-            }
-
-            for suggestion in &mut details.suggestions.0 {
-                for edit in &mut suggestion.edits {
-                    if let crate::source::Edit::Replace {
-                        span, ..
-                    } = edit
-                    {
-                        map(span);
-                    }
-                }
-            }
-        }
-    }
-
     #[must_use]
     /// Adds a note about `span`. A `Span::NONE` span makes it a plain text note.
     pub fn with_note(mut self, span: Span, message: impl Into<String>) -> Self {

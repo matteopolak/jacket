@@ -22,7 +22,7 @@ with_rest :: (x: int, rest: ..Any) -> $R {
     return 0;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     kind := type_of(Entity);
     if kind != Type return 1;
     if tprint("%", Entity) != "Entity" return 2;
@@ -47,3 +47,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

@@ -5,6 +5,12 @@ R :: struct {
     }
 }
 
-main :: () -> int {
+program_result :: () -> int {
     return R.touch(8);
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

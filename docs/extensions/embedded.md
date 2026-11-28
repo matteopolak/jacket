@@ -59,6 +59,7 @@ The script puts `.vector_table`, `.text` and `.rodata` in flash (or RAM), `.data
 
 ## Notes and builtins
 
+These notes are specific to Jacket.
 
 - **`@Section(".name")`** after a variable or procedure puts it in that linker section: `table: [4] u32 = .[1, 2, 3, 4]; @Section(".vector_table")`. A variable with a section is always kept, as the linker script is what wants it.
 - **`@Module_Asm`** after a constant string adds the string to the module's assembly. A board's reset code and the semihosting call are written this way, since there is no `#asm` for AArch64. The assembly is added once, however it is referenced.

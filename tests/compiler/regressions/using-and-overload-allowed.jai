@@ -35,7 +35,7 @@ g :: (a: $U, b: int) -> int {
     return 4;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     c: C;
     d: D;
 
@@ -46,3 +46,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

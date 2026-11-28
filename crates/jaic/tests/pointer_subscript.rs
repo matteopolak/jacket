@@ -265,19 +265,15 @@ fn filtered_module_reexports_keep_operators_out_of_scope() {
                 .map_err(|error| error.render(&compiler.src.sources))
                 .unwrap();
         } else {
-            // The overload is not in scope through the facade; it is found with the type's own
-            // module instead, and that is a warning.
-            result
-                .map_err(|error| error.render(&compiler.src.sources))
-                .unwrap();
+            // The overload is not in scope through the facade.
+            let error = result.expect_err("the facade hides the overload");
+
             assert!(
-                compiler
-                    .diag
-                    .warnings
-                    .iter()
-                    .any(|w| w.message.contains("`operator *[]` is not in scope here")),
-                "{:?}",
-                compiler.diag.warnings
+                error
+                    .message
+                    .contains("`operator *[]` is not in scope here"),
+                "{}",
+                error.render(&compiler.src.sources)
             );
         }
     }

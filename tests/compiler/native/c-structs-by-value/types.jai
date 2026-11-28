@@ -61,8 +61,7 @@ apply_narrow_tail :: (f: (a: s64, b: s64, c: s64, d: s64, e: s64, f: s64, g: s64
 // two-float struct, so it travels in floating-point registers like V2.
 Placed :: struct {
     x, y: float;
-    #place x;
-    component: [2] float = ---;
+    #overlay(x) component: [2] float = ---;
 }
 
 add_placed :: (p: Placed, q: Placed) -> Placed #foreign structs "add_v2";

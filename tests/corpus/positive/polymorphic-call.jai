@@ -1,2 +1,4 @@
 twice :: (x: $T) -> T { return x+x; }
-main :: () -> int { return twice(9); }
+program_result :: () -> int { return twice(9); }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

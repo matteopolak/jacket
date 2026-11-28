@@ -433,7 +433,7 @@ impl Compiler {
         }
     }
 
-    fn warn_lenient_binary(
+    fn reject_lenient_binary(
         &mut self,
         scope: ScopeId,
         node: Binary<'_>,
@@ -448,7 +448,7 @@ impl Compiler {
         };
         let rewrite = self.operator_rewrite(node, span, negate, swapped);
 
-        self.warn_lenient_operator(scope, span, text, used, Some(rewrite));
+        self.reject_lenient_operator(scope, span, text, used, Some(rewrite));
     }
 
     /// Call the `operator` overloads of `op` with checked `args` by the first attempt that
@@ -480,7 +480,7 @@ impl Compiler {
             if let Some(used) = attempt.lenient {
                 let shape = (attempt.negate, attempt.swapped);
 
-                self.warn_lenient_binary(scope, node, span, shape, used);
+                self.reject_lenient_binary(scope, node, span, shape, used);
             }
 
             if !attempt.negate {
@@ -639,7 +639,7 @@ impl Compiler {
                 args: self.src.sources.snippet(operand_span).to_string(),
             };
 
-            self.warn_lenient_operator(scope, span, text, used, Some(rewrite));
+            self.reject_lenient_operator(scope, span, text, used, Some(rewrite));
         }
 
         let args = vec![CallArg {
@@ -684,7 +684,7 @@ impl Compiler {
         }
 
         if let Some(used) = lenient {
-            self.warn_lenient_operator(scope, span, text, used, None);
+            self.reject_lenient_operator(scope, span, text, used, None);
         }
 
         let args = vec![

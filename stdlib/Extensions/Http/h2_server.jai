@@ -524,7 +524,7 @@ h2_next_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
 
             array_add(*frame.held, piece);
 
-            stream.recv = .{};
+            stream.recv = type_of(stream.recv).{};
 
             h2_consumed(stream, piece.count);
 

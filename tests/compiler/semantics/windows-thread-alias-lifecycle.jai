@@ -4,6 +4,7 @@ crt :: #system_library "ucrtbase";
 CreateThread :: (security: *void, stack: u64, entry: *void, data: *void, flags: u32, id: *u32) -> *void #foreign kernel;
 begin_thread :: (security: *void, stack: u32, entry: *void, data: *void, flags: u32, id: *u32) -> *void #foreign crt "_beginthreadex";
 GetCurrentProcess :: () -> *void #foreign kernel;
+ExitProcess :: (code: u32) #foreign kernel;
 DuplicateHandle :: (source_process: *void, source: *void, target_process: *void, target: **void, access: u32, inherit: s32, flags: u32) -> s32 #foreign kernel;
 GetExitCodeThread :: (thread: *void, code: *u32) -> s32 #foreign kernel;
 WaitForSingleObject :: (handle: *void, milliseconds: u32) -> u32 #foreign kernel;
@@ -78,6 +79,6 @@ check :: () -> s32 #no_context {
     return 0;
 }
 
-main :: () -> s32 #no_context {
-    return check();
+main :: () #no_context {
+    ExitProcess(cast(u32) check());
 }

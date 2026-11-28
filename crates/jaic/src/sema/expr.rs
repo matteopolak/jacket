@@ -564,7 +564,7 @@ impl Compiler {
                     && (matches!(op, Operand::Procs(_))
                         || matches!(self.ty.types.kind(op.ty()), TypeKind::Proc(_)))
                 {
-                    self.warn_procedure_cast_to_integer(scope, span, target);
+                    self.reject_procedure_cast_to_integer(span, target);
                 }
 
                 let op = if flags.no_check || flags.truncate || flags.force {
@@ -814,7 +814,7 @@ impl Compiler {
                 self.location_operand(f, loc_span)
             }
             E::CallerLocation => {
-                self.warn_caller_location_outside_default(scope, span);
+                self.reject_caller_location_outside_default(span);
                 self.location_operand(f, span)
             }
             // `#file` is the full path of the file, as loaded.

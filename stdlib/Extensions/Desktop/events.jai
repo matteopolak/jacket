@@ -55,7 +55,7 @@ detach_text_input :: (window: WT.Window_Type) {
 
     if !composition_events.count {
         array_free(composition_events);
-        composition_events = .{};
+        composition_events = type_of(composition_events).{};
     }
 
     for pending_composition if it.window == window {
@@ -65,7 +65,7 @@ detach_text_input :: (window: WT.Window_Type) {
 
     if !pending_composition.count {
         array_free(pending_composition);
-        pending_composition = .{};
+        pending_composition = type_of(pending_composition).{};
     }
 }
 
@@ -89,7 +89,7 @@ begin_desktop_events :: () {
     }
 
     array_free(pending_composition);
-    pending_composition = .{};
+    pending_composition = type_of(pending_composition).{};
     pumping_events = true;
 }
 

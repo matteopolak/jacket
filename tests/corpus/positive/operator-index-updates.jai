@@ -19,9 +19,11 @@ operator *[] :: (box: *Box, index: int) -> *int {
     return *box.value;
 }
 
-main :: () -> int {
+program_result :: () -> int {
     storage.value = 5;
     base()[key()] += operand();
     if trace != 12345 return 0;
     return storage.value;
 }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

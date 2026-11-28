@@ -1,14 +1,14 @@
 // rules: macro.5 macro.6
 #import "Basic";
 
-log: [..] int;
+seen: [..] int;
 
 open_thing :: () #expand {
     `thing := New(int);
     `thing.* = 5;
 
     `defer {
-        array_add(*log, `thing.*);
+        array_add(*seen, `thing.*);
         free(`thing);
     }
 }
@@ -19,6 +19,6 @@ main :: () {
         thing.* = 9;
     }
 
-    assert(log.count == 1 && log[0] == 9);
+    assert(seen.count == 1 && seen[0] == 9);
     print("ok\n");
 }

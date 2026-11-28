@@ -117,7 +117,7 @@ resize_grid :: (g: *Grid, cols: int, rows: int) {
     array_free(g.cells);
     array_free(g.saved);
     array_free(g.history); // old history rows have the old width; no reflow yet
-    g.history = .{};
+    g.history = type_of(g.history).{};
     g.history_head = 0;
     g.cells = cells;
     g.saved = saved;

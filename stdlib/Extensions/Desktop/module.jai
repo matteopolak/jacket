@@ -120,7 +120,7 @@ unregister_menu :: (menu: *Native_Menu) {
 
     if !menus.count {
         array_free(menus);
-        menus = .{};
+        menus = type_of(menus).{};
     }
 
     array_free(menu.pending);

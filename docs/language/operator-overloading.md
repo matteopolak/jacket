@@ -21,9 +21,9 @@ With these, `a + b` {#opov.3}, `a == b` {#opov.4} and `v[0]` {#opov.5} call the 
 - `enum_flags` values have builtin `&`, `|` and `~` that keep the enum type {#opov.10}, and compare with a literal zero {#opov.11}.
 - An untyped `.{...}` as one operand (`.{6.0, 6.0} * f`, `v += .{1, 2}`, `v == .{1, 2}`) is typed by the chosen overload, like a literal call argument. Two equally good overloads are an ambiguity error; with no overload of that name the literal still needs `Type.{...}`.
 
-## Leniency: operators through a namespaced import
+## Operators through a namespaced import
 
-Operators are also looked up in the module that declares an operand's struct, so `u + v` works for `Math.Vector2` behind `Math :: #import "Math"`. Overloads in scope are tried first, so this never makes a call ambiguous. It warns (`operator-out-of-scope`, see [leniencies](leniencies.md)) and suggests `Math.operator +(u, v)` or `using Math;`. When nothing matches, the error points at an alias that has the overload, else at a stdlib module that declares it.
+Only the overloads in scope are used. `u + v` on `Math.Vector2` behind `Math :: #import "Math"` is `operator-out-of-scope` ([unsupported constructs](rejected-constructs.md)): the error suggests `Math.operator +(u, v)` or `using Math;`. When no overload exists at all, the error points at an alias that has one, else at a stdlib module that declares it.
 
 ## How to change it
 

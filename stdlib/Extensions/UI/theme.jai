@@ -3,6 +3,7 @@
 // Light or dark defaults for `default_theme`.
 //
 // ```jai
+// #import "Math";
 // light := default_theme(.LIGHT);
 // dark := default_theme(.DARK);
 // assert(light.background != dark.background);
@@ -45,6 +46,7 @@ Theme :: struct {
 // - mode: dark or light colours.
 //
 // ```jai
+// #import "Math";
 // ui := headless(.{ theme = .LIGHT });
 // defer free_ui(*ui);
 // assert(ui.theme.background == default_theme(.LIGHT).background);
@@ -92,6 +94,7 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
 // - theme: the theme to use from now on.
 //
 // ```jai
+// #import "Math";
 // ui := headless();
 // defer free_ui(*ui);
 // push_ui(*ui);

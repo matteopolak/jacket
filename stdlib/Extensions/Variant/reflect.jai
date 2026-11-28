@@ -239,7 +239,7 @@ value_free_code :: (T: Type) -> string {
 
             if array.array_type == .FIXED return elements;
 
-            return tprint("if p.data {\n%    if p.allocator.proc free(p.data,, p.allocator);\n    else free(p.data);\n}\n\np.* = .{};", elements);
+            return tprint("if p.data {\n%    if p.allocator.proc free(p.data,, p.allocator);\n    else free(p.data);\n}\n\np.data = null;\np.count = 0;\np.allocated = 0;\np.allocator = .{};", elements);
 
         case .STRUCT;
             if is_variant_type(info) return "variant_free(p);";

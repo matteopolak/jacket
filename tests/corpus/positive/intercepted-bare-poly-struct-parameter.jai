@@ -24,6 +24,8 @@ DONE
     compiler_end_intercept(w);
 }
 
-main :: () -> int {
+program_result :: () -> int {
     return 17;
 }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

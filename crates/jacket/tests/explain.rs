@@ -63,11 +63,11 @@ fn a_code_without_an_explanation_still_has_its_summary() {
 
 #[test]
 fn a_rejected_construct_explains_what_to_write_instead() {
-    let output = explain(&["place-directive"]);
+    let output = explain(&["declaration-hides-import"]);
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stdout(&output).contains("Replace it with"),
+        stdout(&output).contains("Rename yours"),
         "{}",
         stdout(&output)
     );
@@ -95,7 +95,7 @@ fn a_mistyped_code_suggests_the_nearest() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         stderr(&output),
-        "error: no diagnostic code `type-mismtach`\nhelp: did you mean `type-mismatch`?\n"
+        "jacket: error: no diagnostic code `type-mismtach`\nhelp: did you mean `type-mismatch`?\n"
     );
     let far = explain(&["zzzzzzzzzz"]);
 

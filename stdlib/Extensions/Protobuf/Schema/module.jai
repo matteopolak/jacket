@@ -148,3 +148,5 @@ proto_generate_schema :: () -> string {
 Sorting :: #import "Sort";
 
 proto_symbols :: #import "Extensions/Hash_Map";
+
+using proto_symbols;

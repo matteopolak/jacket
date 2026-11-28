@@ -2,7 +2,7 @@
 source: crates/jaic/tests/ide_facts_golden.rs
 ---
 ## errors (0)
-## refs (63)
+## refs (67)
 tests/compiler/regressions/baked-default-uses-poly.jai:114..117 Entity(E(arr@tests/compiler/regressions/baked-default-uses-poly.jai:114)) [] *s64 decl=true
 tests/compiler/regressions/baked-default-uses-poly.jai:123..124 Entity(E(T@tests/compiler/regressions/baked-default-uses-poly.jai:123)) Type decl=false
 tests/compiler/regressions/baked-default-uses-poly.jai:123..124 Entity(E(T@tests/compiler/regressions/baked-default-uses-poly.jai:123)) Type decl=true
@@ -52,21 +52,25 @@ tests/compiler/regressions/baked-default-uses-poly.jai:383..390 Procs([P(lambda@
 tests/compiler/regressions/baked-default-uses-poly.jai:408..417 Procs([P(array_add@stdlib/internal/basic/arrays.jai#1), P(array_add@stdlib/internal/basic/arrays.jai#2), P(array_add@stdlib/internal/basic/arrays.jai#3)]) (compile-time entity) decl=false
 tests/compiler/regressions/baked-default-uses-poly.jai:418..421 Entity(E(arr@tests/compiler/regressions/baked-default-uses-poly.jai:273)) *[..] *s64 decl=false
 tests/compiler/regressions/baked-default-uses-poly.jai:423..427 Entity(E(item@tests/compiler/regressions/baked-default-uses-poly.jai:288)) *s64 decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:479..483 Entity(E(main@tests/compiler/regressions/baked-default-uses-poly.jai:479)) (compile-time entity) decl=true
-tests/compiler/regressions/baked-default-uses-poly.jai:493..496 Type(T(s64)) Type decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:503..504 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:503)) [..] *s64 decl=true
-tests/compiler/regressions/baked-default-uses-poly.jai:512..515 Type(T(s64)) Type decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:521..522 Entity(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:521)) s64 decl=true
-tests/compiler/regressions/baked-default-uses-poly.jai:534..545 Procs([P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)]) (compile-time entity) decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:547..548 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:503)) [..] *s64 decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:551..552 Entity(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:521)) s64 decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:559..570 Procs([P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)]) (compile-time entity) decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:572..573 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:503)) [..] *s64 decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:576..577 Entity(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:521)) s64 decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:596..597 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:503)) [..] *s64 decl=false
-tests/compiler/regressions/baked-default-uses-poly.jai:598..603 Member(`count`) s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:479..493 Entity(E(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:479)) (compile-time entity) decl=true
+tests/compiler/regressions/baked-default-uses-poly.jai:503..506 Type(T(s64)) Type decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:513..514 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:513)) [..] *s64 decl=true
+tests/compiler/regressions/baked-default-uses-poly.jai:522..525 Type(T(s64)) Type decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:531..532 Entity(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)) s64 decl=true
+tests/compiler/regressions/baked-default-uses-poly.jai:544..555 Procs([P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)]) (compile-time entity) decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:557..558 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:513)) [..] *s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:561..562 Entity(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)) s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:569..580 Procs([P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)]) (compile-time entity) decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:582..583 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:513)) [..] *s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:586..587 Entity(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)) s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:606..607 Entity(E(a@tests/compiler/regressions/baked-default-uses-poly.jai:513)) [..] *s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:608..613 Member(`count`) s64 decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:637..641 Entity(E(main@tests/compiler/regressions/baked-default-uses-poly.jai:637)) (compile-time entity) decl=true
+tests/compiler/regressions/baked-default-uses-poly.jai:654..658 Procs([P(exit@stdlib/internal/basic/filesystem.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:664..667 Type(T(s32)) Type decl=false
+tests/compiler/regressions/baked-default-uses-poly.jai:669..683 Procs([P(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:497)]) (compile-time entity) decl=false
 tests/compiler/regressions/baked-default-uses-poly.jai:99..109 Entity(E(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:99)) (compile-time entity) decl=true
-## scopes (8)
+## scopes (9)
 tests/compiler/regressions/baked-default-uses-poly.jai:187..255 S(tests/compiler/regressions/baked-default-uses-poly.jai:187..255)
 tests/compiler/regressions/baked-default-uses-poly.jai:193..238 S(tests/compiler/regressions/baked-default-uses-poly.jai:193..238)
 tests/compiler/regressions/baked-default-uses-poly.jai:201..238 S(tests/compiler/regressions/baked-default-uses-poly.jai:201..238)
@@ -74,25 +78,29 @@ tests/compiler/regressions/baked-default-uses-poly.jai:222..238 S(tests/compiler
 tests/compiler/regressions/baked-default-uses-poly.jai:334..340 S(tests/compiler/regressions/baked-default-uses-poly.jai:334..340)
 tests/compiler/regressions/baked-default-uses-poly.jai:350..477 S(tests/compiler/regressions/baked-default-uses-poly.jai:350..477)
 tests/compiler/regressions/baked-default-uses-poly.jai:398..456 S(tests/compiler/regressions/baked-default-uses-poly.jai:398..456)
-tests/compiler/regressions/baked-default-uses-poly.jai:497..625 S(tests/compiler/regressions/baked-default-uses-poly.jai:497..625)
-## calls (5)
+tests/compiler/regressions/baked-default-uses-poly.jai:507..635 S(tests/compiler/regressions/baked-default-uses-poly.jai:507..635)
+tests/compiler/regressions/baked-default-uses-poly.jai:648..689 S(tests/compiler/regressions/baked-default-uses-poly.jai:648..689)
+## calls (7)
 IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 204, end: 221 }, candidates: [P(lambda@tests/compiler/regressions/baked-default-uses-poly.jai:324)], chosen: P(lambda@tests/compiler/regressions/baked-default-uses-poly.jai:324), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 212, end: 214 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 216, end: 220 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
 IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 359, end: 391 }, candidates: [P(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:113)], chosen: P(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:113), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 370, end: 375 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T([..] *s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 377, end: 381 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 383, end: 390 }, param: 2, named: false, variadic: false, spread: false, ty: Some(T((compile-time entity))) }] }
 IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 408, end: 428 }, candidates: [P(array_add@stdlib/internal/basic/arrays.jai#1), P(array_add@stdlib/internal/basic/arrays.jai#2), P(array_add@stdlib/internal/basic/arrays.jai#3)], chosen: P(array_add@stdlib/internal/basic/arrays.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 418, end: 421 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] *s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 423, end: 427 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 534, end: 553 }, candidates: [P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)], chosen: P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 546, end: 548 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] *s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 550, end: 552 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 559, end: 578 }, candidates: [P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)], chosen: P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 571, end: 573 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] *s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 575, end: 577 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 544, end: 563 }, candidates: [P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)], chosen: P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 556, end: 558 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] *s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 560, end: 562 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 569, end: 588 }, candidates: [P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)], chosen: P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 581, end: 583 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] *s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 585, end: 587 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 654, end: 686 }, candidates: [P(exit@stdlib/internal/basic/filesystem.jai)], chosen: P(exit@stdlib/internal/basic/filesystem.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 659, end: 685 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s32)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/baked-default-uses-poly.jai, start: 669, end: 685 }, candidates: [P(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:497)], chosen: P(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:497), ambiguous: false, args: [] }
 ## expansions (0)
 ## skipped (0)
 ## static_branches (2)
-tests/compiler/regressions/baked-default-uses-poly.jai:614..615 true
-tests/compiler/regressions/baked-default-uses-poly.jai:621..622 true
-## body_evals (4)
+tests/compiler/regressions/baked-default-uses-poly.jai:624..625 true
+tests/compiler/regressions/baked-default-uses-poly.jai:631..632 true
+## body_evals (5)
 tests/compiler/regressions/baked-default-uses-poly.jai:187..255 1
 tests/compiler/regressions/baked-default-uses-poly.jai:334..340 1
 tests/compiler/regressions/baked-default-uses-poly.jai:350..477 1
-tests/compiler/regressions/baked-default-uses-poly.jai:497..625 1
+tests/compiler/regressions/baked-default-uses-poly.jai:507..635 1
+tests/compiler/regressions/baked-default-uses-poly.jai:648..689 1
 ## dead_runs (0)
-## exprs (70)
+## exprs (76)
 tests/compiler/regressions/baked-default-uses-poly.jai:119..124 Type false false
 tests/compiler/regressions/baked-default-uses-poly.jai:122..124 Type false false
 tests/compiler/regressions/baked-default-uses-poly.jai:132..133 Type false false
@@ -139,36 +147,43 @@ tests/compiler/regressions/baked-default-uses-poly.jai:418..421 *[..] *s64 false
 tests/compiler/regressions/baked-default-uses-poly.jai:423..427 *s64 false false
 tests/compiler/regressions/baked-default-uses-poly.jai:445..449 bool true false
 tests/compiler/regressions/baked-default-uses-poly.jai:469..474 bool true false
-tests/compiler/regressions/baked-default-uses-poly.jai:493..496 Type false false
-tests/compiler/regressions/baked-default-uses-poly.jai:506..515 Type false false
-tests/compiler/regressions/baked-default-uses-poly.jai:511..515 Type false false
-tests/compiler/regressions/baked-default-uses-poly.jai:512..515 Type false false
-tests/compiler/regressions/baked-default-uses-poly.jai:526..527 s64 true false
-tests/compiler/regressions/baked-default-uses-poly.jai:534..545 (compile-time entity) false false
-tests/compiler/regressions/baked-default-uses-poly.jai:534..553 bool false false
-tests/compiler/regressions/baked-default-uses-poly.jai:546..548 *[..] *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:547..548 [..] *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:550..552 *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:551..552 s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:559..570 (compile-time entity) false false
-tests/compiler/regressions/baked-default-uses-poly.jai:559..578 bool false false
-tests/compiler/regressions/baked-default-uses-poly.jai:571..573 *[..] *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:572..573 [..] *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:575..577 *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:576..577 s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:592..622 s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:596..597 [..] *s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:596..603 s64 false false
-tests/compiler/regressions/baked-default-uses-poly.jai:596..608 bool false false
-tests/compiler/regressions/baked-default-uses-poly.jai:607..608 s64 true false
-tests/compiler/regressions/baked-default-uses-poly.jai:614..615 s64 true false
-tests/compiler/regressions/baked-default-uses-poly.jai:621..622 s64 true false
-## casts (0)
-## used (14)
+tests/compiler/regressions/baked-default-uses-poly.jai:503..506 Type false false
+tests/compiler/regressions/baked-default-uses-poly.jai:516..525 Type false false
+tests/compiler/regressions/baked-default-uses-poly.jai:521..525 Type false false
+tests/compiler/regressions/baked-default-uses-poly.jai:522..525 Type false false
+tests/compiler/regressions/baked-default-uses-poly.jai:536..537 s64 true false
+tests/compiler/regressions/baked-default-uses-poly.jai:544..555 (compile-time entity) false false
+tests/compiler/regressions/baked-default-uses-poly.jai:544..563 bool false false
+tests/compiler/regressions/baked-default-uses-poly.jai:556..558 *[..] *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:557..558 [..] *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:560..562 *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:561..562 s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:569..580 (compile-time entity) false false
+tests/compiler/regressions/baked-default-uses-poly.jai:569..588 bool false false
+tests/compiler/regressions/baked-default-uses-poly.jai:581..583 *[..] *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:582..583 [..] *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:585..587 *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:586..587 s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:602..632 s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:606..607 [..] *s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:606..613 s64 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:606..618 bool false false
+tests/compiler/regressions/baked-default-uses-poly.jai:617..618 s64 true false
+tests/compiler/regressions/baked-default-uses-poly.jai:624..625 s64 true false
+tests/compiler/regressions/baked-default-uses-poly.jai:631..632 s64 true false
+tests/compiler/regressions/baked-default-uses-poly.jai:654..658 (compile-time entity) false false
+tests/compiler/regressions/baked-default-uses-poly.jai:654..686 void false false
+tests/compiler/regressions/baked-default-uses-poly.jai:659..685 s32 false false
+tests/compiler/regressions/baked-default-uses-poly.jai:664..667 Type false false
+tests/compiler/regressions/baked-default-uses-poly.jai:669..683 (compile-time entity) false false
+tests/compiler/regressions/baked-default-uses-poly.jai:669..685 s64 false false
+## casts (1)
+tests/compiler/regressions/baked-default-uses-poly.jai:659..685 s32 s64 false false
+## used (15)
 E(T@tests/compiler/regressions/baked-default-uses-poly.jai:123)
 E(T@tests/compiler/regressions/baked-default-uses-poly.jai:285)
 E(a@tests/compiler/regressions/baked-default-uses-poly.jai:325)
-E(a@tests/compiler/regressions/baked-default-uses-poly.jai:503)
+E(a@tests/compiler/regressions/baked-default-uses-poly.jai:513)
 E(arr@tests/compiler/regressions/baked-default-uses-poly.jai:114)
 E(arr@tests/compiler/regressions/baked-default-uses-poly.jai:273)
 E(b@tests/compiler/regressions/baked-default-uses-poly.jai:328)
@@ -177,14 +192,15 @@ E(compare@tests/compiler/regressions/baked-default-uses-poly.jai:298)
 E(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:99)
 E(item@tests/compiler/regressions/baked-default-uses-poly.jai:126)
 E(item@tests/compiler/regressions/baked-default-uses-poly.jai:288)
+E(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:479)
 E(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:257)
-E(x@tests/compiler/regressions/baked-default-uses-poly.jai:521)
+E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)
 ## used_imports (3)
 (S(File), 0)
 (S(Module), 0)
 (S(Module), 1)
 ## receivers (1)
-tests/compiler/regressions/baked-default-uses-poly.jai:598..603 [..] *s64
+tests/compiler/regressions/baked-default-uses-poly.jai:608..613 [..] *s64
 ## instances (0)
 ## fields (0)
 ## member_uses (0)

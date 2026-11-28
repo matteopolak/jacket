@@ -68,7 +68,7 @@ fn custom_iteration_remove_and_operator_values_preserve_semantics() {
 }
 
 #[test]
-fn a_qualified_namespace_does_not_import_operators_but_the_type_module_supplies_them() {
+fn a_qualified_namespace_does_not_import_operators_so_using_the_type_module_one_is_an_error() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let dir = TempDir::new("operator-namespace-visibility");
     let source = dir.join("main.jai");
@@ -86,10 +86,9 @@ fn a_qualified_namespace_does_not_import_operators_but_the_type_module_supplies_
         .arg(root.join("tests/compiler/semantics/modules"))
         .output()
         .unwrap();
-    // Not in scope through `Probe`, but found with the type: accepted, with a warning.
     let error = String::from_utf8_lossy(&output.stderr);
 
-    assert!(output.status.success(), "{error}");
+    assert!(!output.status.success(), "{error}");
     assert!(
         error.contains("`operator -` is not in scope here"),
         "{error}"

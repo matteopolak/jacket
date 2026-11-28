@@ -31,6 +31,7 @@ Working entry points are cases in `tools/upstream-cases.json`, run by the sweep 
 - `disabled` with a reason: the case's own source has a genuine error. It is skipped and counted separately.
 - `why_check`: one line on why a `check` case isn't promoted to `run`.
 - `JAIC_UPSTREAM_CASES=<file>` reads cases from another file, for triage.
+- A case that uses `#target_features` passes with a warning ([unsupported constructs](../language/rejected-constructs.md)).
 
 ## Smoke tests
 

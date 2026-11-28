@@ -18,4 +18,6 @@ name :: (c: Color) -> int {
     return 0;
 }
 
-main :: () -> int { return name(.RED); }
+program_result :: () -> int { return name(.RED); }
+main :: () { exit(cast(s32) program_result()); }
+#import "Basic";

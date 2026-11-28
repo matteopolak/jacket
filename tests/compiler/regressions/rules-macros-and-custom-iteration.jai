@@ -27,7 +27,7 @@ exchange :: (a: *int, b: *int) #expand {
 }
 
 // macro.3: a Code argument is inserted where the macro says, as often as it says.
-log: [..] string;
+events: [..] string;
 
 run_twice :: (c: Code) #expand {
     #insert c;
@@ -89,11 +89,11 @@ main :: () {
     assert(x == 2 && y == 1, "macro swapping through pointers");
 
     // macro.3
-    run_twice(array_add(*log, "expr"));
+    run_twice(array_add(*events, "expr"));
     run_twice({
-        array_add(*log, "block");
+        array_add(*events, "block");
     });
-    assert(log.count == 4 && log[0] == "expr" && log[3] == "block", "inserted Code");
+    assert(events.count == 4 && events[0] == "expr" && events[3] == "block", "inserted Code");
 
     // macro.8
     b: Bag;

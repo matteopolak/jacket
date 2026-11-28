@@ -162,6 +162,12 @@ catalog! {
     }
 
     "leniencies" => {
+        OperatorOutOfScope = "operator-out-of-scope", Error,
+            "an operator overload found through the module of an operand's type";
+        HidesImport = "declaration-hides-import", Error,
+            "a declaration of the program that an import of the program also provides",
+            explain = "The program declares a name that a module it imports also exports. The note points at the declaration that is hidden. Rename yours, or import the module under a name and write `M.name` for the imported one.",
+            example = "#import \"Math\";\nPI :: 3;   // Math exports PI too";
         NamespacedForExpansion = "namespaced-for-expansion", Error,
             "`for x` over a type whose `for_expansion` only its module's namespace holds";
         PlaceDirective = "place-directive", Error,
@@ -171,16 +177,12 @@ catalog! {
         LooseEnum = "loose-enum", Error,
             "`Enum.loose` as a type",
             explain = "`Enum.loose` as a type is not supported. Write the enum's integer type and `cast(Enum)` instead.";
-        ForeignLibrary = "foreign-library-directive", Warning,
-            "`#foreign_library` and `#foreign_system_library`, the older spellings of `#library` and `#system_library`",
-            explain = "`#foreign_library` and `#foreign_system_library` are deprecated spellings of `#library` and `#system_library`. They still compile and mean the same. `jacket migrate` rewrites them.",
-            example = "libc :: #foreign_system_library \"libc\";\nmain :: () { }";
-        LibraryNotAtTopLevel = "library-not-at-top-level", Error,
-            "a library directive inside a struct",
-            explain = "`#library` and `#system_library` name a library for the whole program, so they go at the top level of a file, next to the foreign procedures that use them.",
-            example = "Holder :: struct {\n    libc :: #system_library \"libc\";\n}";
+        ForeignLibrary = "foreign-library-directive", Error,
+            "`#foreign_library` and `#foreign_system_library`";
         UnnamedLibrary = "unnamed-library-directive", Error,
             "`#library,link_always \"x\";` written without a name";
+        MustAfterReturnType = "must-after-return-type", Error,
+            "`#must` after a return type";
         IfxThenSemicolon = "ifx-then-semicolon", Error,
             "`#ifx c then a; else b;`";
         AddressOfLiteral = "address-of-struct-literal", Error,
@@ -213,14 +215,8 @@ catalog! {
             "`*x` of a macro parameter that the call binds to a number or bool constant";
         PositionalLiteralDefaults = "positional-literal-defaults", Error,
             "`.{1, 2}` that leaves trailing members with defaults to those defaults";
-        BareProcedureType = "bare-procedure-type", Error,
-            "`F :: (s32) -> s32;`, a procedure type that is a constant's value without `#type`";
         NoteWithSpaces = "note-with-spaces", Warning,
             "a note with whitespace inside its parentheses: `@skip_on(.MACOS, reason = \"x y\")`";
-        DeprecatedBacktick = "deprecated-backtick", Warning,
-            "a backtick form in a macro that has a replacement: `` `return ``, `` `defer ``, `` `push_context,defer_pop `` or `` `name ``",
-            explain = "A backtick in front of `return`, `defer`, `push_context,defer_pop` or a name reaches into the procedure that called the macro. Each has a spelling that says so in words: `return,invoker`, `defer,scope(caller)`, `push_context,defer_pop(caller)` and `caller.name`, where `caller` is a parameter `caller := #scope_caller` of the macro. The backtick forms still compile and mean the same. A backtick that declares a name in the caller (`` `it := x ``) has no replacement and does not warn. `jacket migrate` rewrites the forms that have one.",
-            example = "leave :: (ok: bool) #expand {\n    if !ok `return;\n}\nmain :: () { leave(true); }";
     }
 
     "checks" => {
@@ -236,10 +232,6 @@ catalog! {
             "a local used where only its runtime value would exist: in a compile-time expression or an inner procedure";
         TooManyInstances = "too-many-instances", Error,
             "a polymorphic procedure or struct instantiated more times than the compiler allows";
-        DeprecatedUse = "deprecated-use", Warning,
-            "a use of a declaration carrying the note `@deprecated`, or a call passing a parameter that carries it",
-            explain = "A declaration, struct member or parameter with the note `@deprecated` is kept so existing code still compiles, but new code should not use it. The warning points at the use, or for a parameter at the argument. Read the declaration's doc comment for what replaces it. Allow the warning with `-A deprecated-use` while migrating.",
-            example = "old_name :: () -> s64 { return 1; } @deprecated\nmain :: () { x := old_name(); }   // warning: `old_name` is deprecated";
         CastShiftPrecedence = "cast-shift-precedence", Warning,
             "a cast whose operand is a shift, which happens first in the operand's own, narrower type",
             explain = "In Jai a cast binds more loosely than a shift, so `cast(u16) low << 8` shifts `low` first and casts the result. If `low` is a `u8`, the shift happens in eight bits and everything it moves past bit 7 is already gone when the cast widens it. The usual intent is the other order. Widen the value in parentheses before shifting: `(cast(u16) low) << 8`. If the narrow shift really is what you want, say so by parenthesizing the shift: `cast(u16) (low << 8)`.",
@@ -288,10 +280,6 @@ catalog! {
     }
 
     "build" => {
-        UnappliedBuildProfile = "unapplied-build-profile", Warning,
-            "a build profile that no workspace writing output received",
-            explain = "jaic was given a build profile (`jacket build --release`, or `-build_settings`), but the program it wrote was built by a metaprogram in a workspace of its own, and that workspace never received the profile. jaic applies the profile only to the main file's workspace, through `apply_build_profile`; a workspace a metaprogram creates starts from the defaults. Import `Extensions/Build_Profile` in the metaprogram and call `apply_build_profile(*options)` on the options of the workspace that builds the program, before `set_build_options`.",
-            example = "#import \"Compiler\";\n#run {\n    set_build_options_dc(.{do_output = false});\n    w := compiler_create_workspace(\"program\");\n    options := get_build_options(w);   // no apply_build_profile(*options)\n    set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n}";
         ApiCompilerOperation = "api-compiler-operation", Error,
             "compiler operation needs a `<name>` record";
         ApiCompilerOperationFinds = "api-compiler-operation-finds", Error,
@@ -448,35 +436,11 @@ catalog! {
         ArraySize = "array-size", Error,
             "array size must be a non-negative constant, found <…>";
         InsertScope = "insert-scope", Error,
-            "#insert,scope(...) needs a Code or a Scope value";
+            "#insert,scope(...) needs a Code value";
         BacktickNames = "backtick-names", Error,
             "backtick names are only valid inside macros";
         CallerCode = "caller-code", Error,
             "#caller_code is only valid as a parameter default";
-        ScopeCaller = "scope-caller", Error,
-            "#scope_caller used anywhere but as the default of a macro parameter",
-            explain = "`#scope_caller` stands for the scope a macro is called from, so it only has a value as the default of a parameter of an `#expand` procedure. Give the macro a parameter such as `caller := #scope_caller` and read names through it.",
-            example = "main :: () {\n    here := #scope_caller;\n}";
-        ScopeMemberUnknown = "scope-member-unknown", Error,
-            "`scope.name` where neither the scope nor any scope enclosing it declares `name`",
-            explain = "A member of a `Scope` value is looked up like an identifier written in that scope: in the scope itself, then in each scope around it, out to the file, the module and the builtins. None of them declares the name. The message lists the scopes searched.",
-            example = "peek :: (caller := #scope_caller) #expand {\n    x := caller.missing;\n}\nmain :: () { peek(); }";
-        ScopeParameterNotMacro = "scope-parameter-not-macro", Error,
-            "a `Scope` parameter on a procedure that is not an `#expand` macro",
-            explain = "A `Scope` names a scope of the procedure a macro expands into, so only a macro can take one. Mark the procedure `#expand`.",
-            example = "where :: (caller := #scope_caller) {}";
-        ScopeAtRuntime = "scope-at-runtime", Error,
-            "a `Scope` value stored, returned or used where a runtime value is needed",
-            explain = "A `Scope` is a compile-time value: it names a scope of the program being checked. It can be kept in a constant, passed to a macro and its members read, but it cannot be kept in a variable, a struct or an array, returned, printed or passed to a procedure that is not a macro.",
-            example = "keep :: (caller := #scope_caller) #expand {\n    saved := caller;\n}";
-        ScopeExpected = "scope-expected", Error,
-            "a `Scope` operand that is some other value",
-            explain = "`defer,scope(s)`, `push_context,defer_pop(s)`, `#scope_bind(s)`, `#scope_make(s)` and `#scope_parent(s)` take a `Scope`: a parameter defaulted to `#scope_caller`, a macro's `Scope` parameter, or a `#scope_*` directive. `#scope_parent` also takes a `Code`.",
-            example = "main :: () {\n    x := 1;\n    defer,scope(x) print(\"done\");\n}";
-        ScopeNotOpen = "scope-not-open", Error,
-            "`defer,scope(s)` or `push_context,defer_pop(s)` where `s` is not open at that point",
-            explain = "The deferred statement runs when the scope `s` ends, so `s` must still be open: a block of the same procedure that encloses the statement, or a scope enclosing the call of a macro the statement is expanded from.",
-            example = "later :: (s: Scope) #expand {\n    defer,scope(s) print(\"done\");\n}\nmain :: () {\n    inner :: #scope_make(#scope_current);\n    later(inner);\n}";
         DirectiveNotSupported = "directive-not-supported", Error,
             "directive `#<…>` is not supported in this position";
         RunHostUnsupported = "run-host-unsupported", Error,
@@ -786,8 +750,6 @@ catalog! {
             "cannot cast <…> to <…>";
         ConvertCannotTo = "convert-cannot-to", Error,
             "cannot convert <…> to <…>";
-        ConvertAmbiguousMember = "convert-ambiguous-member", Error,
-            "<…> has more than one member that converts to <…>";
         ConvertNoOverloadMatches = "convert-no-overload-matches", Error,
             "no overload matches procedure type <…>";
         ConvertLiteralFloat32 = "convert-literal-float32", Warning,
@@ -823,10 +785,6 @@ catalog! {
             "the branches of `ifx` have different types";
         OperatorMustReturn = "operator-must-return", Error,
             "operator *[] must return a pointer";
-        OperatorNotBool = "operator-not-bool", Error,
-            "operator ! must return bool";
-        OperatorNotOverloadable = "operator-not-overloadable", Error,
-            "the operator `<symbol>` cannot be overloaded";
         ArrayIndex = "array-index", Error,
             "array index must be an integer, found <…>";
         CannotIndexValue = "cannot-index-value", Error,
@@ -837,8 +795,6 @@ catalog! {
             "cannot take the address of a number or bool constant: it has no storage (assign it to a variable first)";
         CannotNegate = "cannot-negate", Error,
             "cannot negate <…>";
-        CannotNegateUnsigned = "cannot-negate-unsigned", Error,
-            "unary minus only applies to signed numbers";
         CannotBitComplement = "cannot-bit-complement", Error,
             "cannot bit-complement <…>";
         ValueType = "value-type", Error,
@@ -879,8 +835,6 @@ catalog! {
             "<…> is not a procedure type";
         ProcMacro = "proc-macro", Error,
             "macro `<…>` cannot be used as a procedure value";
-        ProcMacroForeign = "proc-macro-foreign", Error,
-            "macro `<…>` cannot be `#foreign`";
         ProcMust = "proc-must", Error,
             "`<name>` must not take parameters";
         ProcMustBody = "proc-must-body", Error,
@@ -937,14 +891,6 @@ catalog! {
             "`#overlay` is only allowed in a struct body";
         AddContext = "add-context", Error,
             "#add_context is only allowed at file scope";
-        NoResetMember = "no-reset-member", Error,
-            "`#no_reset` marks a global variable, not a struct member",
-            explain = "`#no_reset` keeps what compile-time code stored in a global when the program starts. A struct member has no storage of its own to keep, so the directive can only go on a global.",
-            example = "Holder :: struct {\n    value: int #no_reset;\n}";
-        ReturnInDefer = "return-in-defer", Error,
-            "`return` is not allowed in a deferred statement",
-            explain = "A deferred statement runs while its scope is already being left, so it cannot leave the procedure by itself. Move the `return` out of the `defer`.",
-            example = "main :: () {\n    defer return;\n}";
         ModuleParametersOnlyAllowed = "module-parameters-only-allowed", Error,
             "#module_parameters is only allowed at file scope";
         StatementsNotSupport = "statements-not-support", Error,
@@ -1046,8 +992,6 @@ catalog! {
             "not enough values in this struct literal";
         StructTooManyValues = "struct-too-many-values", Error,
             "too many values for `<name>`";
-        StructUnionMembersOverlap = "struct-union-members-overlap", Error,
-            "two values of a union literal share storage";
         StructCannotInferType = "struct-cannot-infer-type", Error,
             "cannot infer the type of `.<…>` here; write `Type.<…>`";
         StructCannotUseLiteral = "struct-cannot-use-literal", Error,

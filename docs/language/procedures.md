@@ -24,6 +24,7 @@ The calls give the commented results: defaults and named arguments {#proc.1}, mu
 - A candidate is ranked by the conversion cost of its arguments, then by how well its parameters fit untyped literals (see [casts](casts-and-conversions.md)). For struct parameters, a named member the type lacks, too many positional values, or too few for members without initializers rule it out.
 - A tie is `Procedure call matches N possible overloads.`. `.{}`, `null`, `.[..]` and two equally polymorphic headers have no better reading. An untyped number fits every numeric parameter alike, so the first declared wins.
 - Among equal candidates, fixed arity beats variadic, and an inner scope beats an outer one.
+- A procedure the calling module declares itself beats an imported one that fits equally well, unless a `using` at or around the call brings the import in (that `using` is nearer). In the program's own files the pair is rejected, so the declaration is an error (`declaration-hides-import`, see [unsupported constructs](rejected-constructs.md)).
 - An overloaded name used as a value (`v := over;`) is ``error: ambiguous overloaded procedure used as a value``, or ``N overloads fit procedure type ..`` when a type is wanted (`ambiguous-procedure-value`, in modules too) {#proc.14}. A target type only one overload fits picks it.
 
 ## Parameters

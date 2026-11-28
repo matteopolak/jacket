@@ -19,9 +19,15 @@ Mode :: enum {
     disabled :: 2;
 }
 
-main :: () -> int {
+program_result :: () -> int {
     word := "😀漢é";
     healthy := 42;
     result := healthy + 1;
     return result + word.count;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

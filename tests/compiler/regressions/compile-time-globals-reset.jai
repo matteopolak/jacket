@@ -27,7 +27,7 @@ once :: () -> int {
 
 value := #run once();
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     if counter != 0 return 1;
     if kept != 7 return 2;
     if table[2] != 0 return 3;
@@ -38,3 +38,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

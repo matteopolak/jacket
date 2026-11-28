@@ -1,12 +1,13 @@
 //! Declarations of the program that a module it imports also exports.
 //!
-//! unless both are procedures whose parameters differ (an overload set). Jacket lets the
-//! program's own declaration win, which is what a library module relies on and the official
-//! compiler allows there. This sweep warns once per declaration of the program's own files, after
+//! A program may not declare a name one of its own imports exports, unless both are procedures
+//! whose parameters differ (an overload set). In a library the module's own declaration wins.
+//! This sweep reports each such declaration of the program's own files, after
 //! the program has settled, so it does not depend on the name being used.
 use crate::diagnostics::Code;
 use crate::sema::scope::{EntityId, Found, Resolved, ScopeId, ScopeKind, filter_name};
 use crate::sema::{Compiler, Diagnostic, HashSet, ModuleId, Sym, Value, ast};
+use crate::source::Span;
 use crate::types::TypeId;
 
 /// What a procedure declaration is told apart by.
@@ -15,7 +16,7 @@ type Parameters = (Vec<TypeId>, bool);
 impl Compiler {
     /// Warn at each declaration of the program's own files that an import of the program also
     /// exports (see the module comment).
-    pub(in crate::sema) fn warn_declarations_hiding_imports(&mut self) {
+    pub(in crate::sema) fn reject_declarations_hiding_imports(&mut self) {
         let Some(main) = self.ns.main_module else {
             return;
         };
@@ -84,7 +85,7 @@ impl Compiler {
                     self.entity(id).kind,
                     crate::sema::scope::EntityKind::Decl { .. }
                         | crate::sema::scope::EntityKind::Const { .. }
-                )
+                ) && !self.is_module_root_stub(self.entity(id).span)
             })
             .collect();
         let Some(&first) = own.first() else {
@@ -107,6 +108,16 @@ impl Compiler {
             let Ok(Found::Entities(theirs)) = self.module_lookup(module, target) else {
                 continue;
             };
+            // `#poke_name M name;` adds the program's own declaration to the module's scope.
+            let theirs: Vec<EntityId> = theirs
+                .into_iter()
+                .filter(|&id| {
+                    let span = self.entity(id).span;
+
+                    !own.iter()
+                        .any(|&mine| self.is_same_declaration(self.entity(mine).span, span))
+                })
+                .collect();
             let Some(&their) = theirs.first() else {
                 continue;
             };
@@ -141,18 +152,13 @@ impl Compiler {
     ) {
         let at = self.entity(own).span;
         let their_span = self.entity(their).span;
-        let scope = self.entity(own).scope;
         let module_name = self.ns.modules[module.0 as usize].name.clone();
         let message = if procedures {
             format!("`{name}` has the same parameters as the one `{module_name}` exports")
         } else {
             format!("`{name}` is also exported by `{module_name}`, which this program imports")
         };
-        let Some(d) =
-            self.leniency_warning(self.scope(scope).module, at, Code::HidesImport, message)
-        else {
-            return;
-        };
+        let d = Diagnostic::new(Code::HidesImport, at, message);
         let alias = if self.module_name(module).is_some() {
             "M"
         } else {
@@ -165,7 +171,28 @@ impl Compiler {
                 "rename it, or import the module under a name (`{alias} :: #import \"{module_name}\";`) and write `{alias}.{name}` for the imported one"
             ));
 
-        self.warn(d);
+        self.reject(d);
+    }
+
+    /// Is `span` in the empty `main` a tool adds to check a module as a program? The module's
+    /// own files may declare a `main` of their own beside it.
+    fn is_module_root_stub(&self, span: Span) -> bool {
+        self.src.sources.try_get(span.file).is_some_and(|file| {
+            file.path.is_virtual() && &*file.text == super::driver::MODULE_ROOT_STUB
+        })
+    }
+
+    /// Do the spans stand at the same place of the same text? A file the program also imports
+    /// as a module (a library's test program, which is compiled as the program and as a module
+    /// of the library) is read twice, under two file ids.
+    fn is_same_declaration(&self, a: Span, b: Span) -> bool {
+        if a.file == b.file {
+            return a == b;
+        }
+
+        let text = |span: Span| self.src.sources.try_get(span.file).map(|f| f.text.clone());
+
+        a.start == b.start && a.end == b.end && text(a).is_some() && text(a) == text(b)
     }
 
     /// Is the entity a procedure, or an alias of one?

@@ -1,5 +1,5 @@
-// A positional struct literal that leaves off trailing defaulted members still works when its
-// type comes from a polymorphic parameter (`array_add`) or an ordinary procedure argument.
+// A positional struct literal takes its type from a polymorphic parameter (`array_add`) or an
+// ordinary procedure argument.
 #import "Basic";
 
 Span :: struct {
@@ -16,13 +16,13 @@ total :: (span: Span) -> int {
 main :: () {
     spans: [..] Span;
 
-    array_add(*spans, .{ 1, 2, 3 });
+    array_add(*spans, .{ 1, 2, 3, 7 });
     array_add(*spans, .{ 4, 5, 6, 8 });
 
     assert(spans.count == 2);
     assert(spans[0].weight == 7);
     assert(spans[1].weight == 8);
-    assert(total(.{ 1, 2, 3 }) == 13);
+    assert(total(.{ 1, 2, 3, 7 }) == 13);
 
     print("ok\n");
 }

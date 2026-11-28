@@ -14,7 +14,7 @@ scaled :: (x: $T = 2.5, factor := 2) -> T {
     return x * cast(T) factor;
 }
 
-main :: () -> s64 {
+program_result :: () -> s64 {
     defaulted := error(3);
     if defaulted.code != 3 || defaulted.platform != 0 || defaulted.size != 8 return 1;
 
@@ -26,3 +26,9 @@ main :: () -> s64 {
 
     return 0;
 }
+
+main :: () {
+    exit(cast(s32) program_result());
+}
+
+#import "Basic";

@@ -59,7 +59,10 @@ fn reviewed_public_symbols_select_each_operator_family() {
         (">=", "return a>=b && a>=a;"),
         ("[]", "v:M.Index; v.data[1]=8; return v[1]==8;"),
         ("[]=", "v:M.Index; v[1]=9; return v.data[1]==9;"),
-        ("*[]", "v:M.Index; v.data[1]=11; return v[1]==11;"),
+        (
+            "*[]",
+            "v:M.Index; p := *v[1]; p.* = 11; return v.data[1]==11;",
+        ),
     ] {
         let source = format!(
             r#"M :: #import "Operators"; using,only(.[{symbol:?}]) M;
@@ -79,8 +82,8 @@ fn internal_spelling_is_not_a_public_filter_alias() {
             main :: () {{ a:=M.Value.{{7}}; b:=M.Value.{{2}}; v:=a-b; }}"#
         );
 
-        // Not selected by the filter, but found in the type's own module (with a warning).
-        compile(&source, None).unwrap();
+        // Not selected by the filter, so out of scope.
+        compile(&source, None).expect_err("the operator is out of scope");
     }
 
     // An unknown exclusion does not hide the actual public operator symbol.
@@ -100,8 +103,8 @@ fn excludes_and_unselected_overloads_stay_hidden() {
             main :: () {{ a:=M.Value.{{7}}; b:=M.Value.{{2}}; v:=a-b; }}"#
         );
 
-        // The filter keeps minus out of scope; the type's module still supplies it.
-        compile(&source, None).unwrap();
+        // The filter keeps minus out of scope.
+        compile(&source, None).expect_err("the operator is out of scope");
     }
 }
 
@@ -132,13 +135,10 @@ fn each_reviewed_symbol_can_be_excluded_through_a_filtered_reexport() {
             check :: ()->bool {{ a:=M.Value.{{12}}; b:=M.Value.{{3}}; {body} }}
             main :: () {{}}"#
         );
-        // Excluded operators stay out of scope: a named call fails. The
-        // others are still found in the type's own module (with a warning).
-        let hidden = body.contains("operator ");
 
-        assert_eq!(
+        // Excluded operators stay out of scope, named or not.
+        assert!(
             compile(&source, Some(&facade)).is_err(),
-            hidden,
             "excluded {symbol}"
         );
     }

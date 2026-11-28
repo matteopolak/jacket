@@ -68,7 +68,7 @@ fn editor_diagnostics_from_deferred_attempts_do_not_survive_successful_binding()
         .ed
         .record(jaic::ide::IdeFacts::new(vec![jaic::ide::IdeRoot::Virtual]));
     compiler.begin_sources(&[ProgramSource::String(
-        "#placeholder Body; delayed :: () -> int { #insert Body; } main :: () -> int { return delayed(); }".into()
+        "#placeholder Body; delayed :: () -> int { #insert Body; } main :: () { result := delayed(); }".into()
     )]).unwrap();
     let entity = compiler
         .ns
