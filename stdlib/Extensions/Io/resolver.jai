@@ -492,11 +492,11 @@ helper_main :: (thread: *Thread.Thread) -> s64 {
     }
 } else {
     address_info :: (host: *u8, hints: *Addrinfo, found: **Addrinfo) -> s32 {
-        return win_get_address_info(host, null, hints, found);
+        return Winsock.getaddrinfo(host, null, cast(*Winsock.ADDRINFOA) hints, cast(**Winsock.addrinfo) found);
     }
 
     free_address_info :: (found: *Addrinfo) {
-        win_free_address_info(found);
+        Winsock.freeaddrinfo(cast(*Winsock.addrinfo) found);
     }
 }
 
