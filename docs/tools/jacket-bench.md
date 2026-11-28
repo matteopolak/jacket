@@ -17,6 +17,7 @@ Exit status: 0; 1 when a benchmark failed or regressed past `--max-regression`; 
   4. Retake the samples (up to three times) if they do not lie on a line (R² under 0.99).
   5. Count allocations in one extra batch.
   6. Print a `bench` record (JSON) with the raw samples.
+- **Colour.** The report is coloured as `jacket test`'s is (`report.rs`: `paint`, `color_enabled`): bold names, a highlighted estimate, `change:` and the verdict green, red or dim, dim outliers. `NO_COLOR`, `FORCE_COLOR` and the terminal decide; JSON output is never coloured.
 - **Statistics** (`crates/jacket/src/test/bench_stats.rs`, seeded, so one record gives one report): time is the least-squares slope through the origin; intervals are 95% bootstrap intervals; outliers use Tukey's fences. A baseline comparison is *regressed* or *improved* when p is below `--significance` and the whole interval lies beyond `--noise-threshold`, *within noise* when only p passes, and *no change* otherwise.
 - The clock and the allocation count start at the first iteration of `for b` and stop when the loop ends, so setup before the loop runs once per sample and is not timed. `pause_timer(b)` and `resume_timer(b)` leave per-iteration setup and teardown out; the report says `clock paused per iteration`, and the record carries `"paused": true`.
 
