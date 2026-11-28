@@ -1622,7 +1622,7 @@ finish_error :: (r: *Json_Reader) -> Json_Error {
     return error;
 }
 
-// Unaligned little-endian loads for the generated key matchers.
+// Unaligned loads in the target's byte order for the generated key matchers.
 json_load64 :: inline (p: *u8) -> u64 {
     return (cast(*u64) p).*;
 }

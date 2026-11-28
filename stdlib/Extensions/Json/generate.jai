@@ -633,8 +633,10 @@ skip_condition :: (g: *Gen, leaf: *Leaf, value: string) -> string {
 }
 
 // The condition that `key` equals `text`: a length test, then whole words compared against
-// constants built here, so no bytes are walked at run time. (Little-endian loads, which every
-// supported target uses.)
+// constants built here, so no bytes are walked at run time. The words are in the byte order the
+// target loads them in.
+BIG_ENDIAN :: ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64;
+
 key_match :: (text: string, key := "key") -> string {
     builder: String_Builder;
 
@@ -651,7 +653,11 @@ key_match :: (text: string, key := "key") -> string {
 
         word: u64 = 0;
 
-        for 0..step - 1 word |= (cast(u64) text[at + it]) << (8 * it);
+        for 0..step - 1 {
+            place := ifx BIG_ENDIAN then step - 1 - it else it;
+
+            word |= (cast(u64) text[at + it]) << (8 * place);
+        }
 
         print(*builder, " && json_load%(%.data + %) == %", step * 8, key, at, word);
 
