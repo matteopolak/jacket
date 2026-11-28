@@ -12,6 +12,8 @@
 // head) is read plainly: nobody else writes
 // it. One thread at a time may use a Ring; nothing here locks.
 
+// One io_uring instance: its file descriptor and the two queues mapped from the kernel. Set it up
+// with [ring_init] and release it with [ring_deinit]; the fields are read-only to callers.
 Ring :: struct {
     fd: s32 = -1;
     flags: u32; // IORING_SETUP_* the ring was created with
@@ -354,6 +356,8 @@ prep_rw :: (sqe: *io_uring_sqe, opcode: io_uring_op, fd: s32, address: *void, le
     sqe.off = offset;
 }
 
+// Makes `sqe` an operation that does nothing and completes with result 0; for waking a waiter or
+// testing the ring.
 prep_nop :: (sqe: *io_uring_sqe) {
     sqe.opcode = cast(u8) io_uring_op.NOP;
 }
@@ -392,6 +396,7 @@ probe_ops :: (ring: *Ring, probe: *Probe) -> s32 {
     return 0;
 }
 
+// Whether the kernel that filled `probe` (see [probe_ops]) supports `opcode`.
 supports :: (probe: *Probe, opcode: io_uring_op) -> bool {
     return probe.supported[cast(u8) opcode];
 }
@@ -400,10 +405,11 @@ supports :: (probe: *Probe, opcode: io_uring_op) -> bool {
 
 libc :: #system_library "libc"; @native(external)
 
+#import "internal/libc";
+
 mmap :: (address: *void, length: u64, protection: s32, flags: s32, descriptor: s32, offset: s64) -> *void #foreign libc;
 munmap :: (address: *void, length: u64) -> s32 #foreign libc; @MaybeFreesArgument
 close :: (descriptor: s32) -> s32 #foreign libc; @FreesArgument
-errno_location :: () -> *s32 #foreign libc "__errno_location";
 
 PROT_READ_WRITE :: 3;
 MAP_SHARED :: 0x01;
@@ -411,7 +417,7 @@ MAP_POPULATE :: 0x8000;
 MAP_FAILED :: cast(*void) -1;
 
 errno_value :: () -> s32 {
-    return errno_location().*;
+    return c_errno_address().*;
 }
 
 byte_offset :: (base: *void, bytes: $T) -> *void {
