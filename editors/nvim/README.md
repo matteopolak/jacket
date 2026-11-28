@@ -169,4 +169,4 @@ The `neovim` job of `.github/workflows/release.yml` pushes this directory to `ma
 
 ## Licence
 
-AGPL-3.0-or-later, as the rest of the repository.
+MIT OR Apache-2.0, at your option (`LICENSE.md`, texts in `LICENSE-MIT` and `LICENSE-APACHE`).
