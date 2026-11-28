@@ -15,7 +15,7 @@ Context :: struct {
     copyDescription: CopyDescription;
 }
 
-create :: (allocator: *void, callback: Callback, context: *Context, paths: *void, since: u64, latency: float64, flags: u32) -> *void #foreign library "FSEventStreamCreate";
+create :: (allocator: *void, callback: Callback, _context: *Context, paths: *void, since: u64, latency: float64, flags: u32) -> *void #foreign library "FSEventStreamCreate";
 
 #scope_file
 library :: #library,system "CoreServices"; @native(external)

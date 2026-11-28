@@ -921,11 +921,11 @@ SDL_RendererInfo :: struct {
 }
 
 SDL_RWops :: struct {
-    size: #type (context: *SDL_RWops) -> s64 #c_call;
-    seek: #type (context: *SDL_RWops, offset: s64, whence: s32) -> s64 #c_call;
-    read: #type (context: *SDL_RWops, ptr: *void, size: u64, maxnum: u64) -> u64 #c_call;
-    write: #type (context: *SDL_RWops, ptr: *void, size: u64, num: u64) -> u64 #c_call;
-    close: #type (context: *SDL_RWops) -> s32 #c_call;
+    size: #type (_context: *SDL_RWops) -> s64 #c_call;
+    seek: #type (_context: *SDL_RWops, offset: s64, whence: s32) -> s64 #c_call;
+    read: #type (_context: *SDL_RWops, ptr: *void, size: u64, maxnum: u64) -> u64 #c_call;
+    write: #type (_context: *SDL_RWops, ptr: *void, size: u64, num: u64) -> u64 #c_call;
+    close: #type (_context: *SDL_RWops) -> s32 #c_call;
     type: u32;
     hidden: union {
         #if OS == .WINDOWS {

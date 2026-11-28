@@ -470,7 +470,12 @@ impl<'a> Parser<'a> {
         let in_if = matches!(word, "then" | "else");
         let literal = !self.in_aggregate_body && matches!(word, "null" | "true" | "false");
 
-        if !literal && (backticked || (keyword.is_none() && !in_if)) {
+        // The other reserved words (`struct`, `cast`, `xx`, `size_of`, `context`, ...) are read as
+        // syntax or intrinsics wherever they appear, so a declaration of one could not be read
+        // back. A member is reached as `x.word`, which does not read them.
+        let reserved = !self.in_aggregate_body && !backticked && crate::lexicon::is_reserved(word);
+
+        if !literal && !reserved && (backticked || (keyword.is_none() && !in_if)) {
             return Ok(name);
         }
 
@@ -480,6 +485,8 @@ impl<'a> Parser<'a> {
             format!("`{word}` always starts a statement; use another name")
         } else if in_if {
             format!("`{word}` is read as part of an `if`; use another name")
+        } else if keyword.is_none() {
+            format!("`{word}` is reserved; use another name")
         } else {
             format!("`{word}` always starts an expression; use another name")
         };

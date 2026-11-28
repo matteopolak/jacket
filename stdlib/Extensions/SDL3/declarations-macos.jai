@@ -1716,11 +1716,11 @@ SDL_GetDayOfYear :: (year: s32, month: s32, day: s32) -> s32 #foreign SDL3;
 
 SDL_GetDaysInMonth :: (year: s32, month: s32) -> s32 #foreign SDL3;
 
-SDL_GetIOProperties :: (context: *SDL_IOStream) -> SDL_PropertiesID #foreign SDL3;
+SDL_GetIOProperties :: (_context: *SDL_IOStream) -> SDL_PropertiesID #foreign SDL3;
 
-SDL_GetIOSize :: (context: *SDL_IOStream) -> Sint64 #foreign SDL3;
+SDL_GetIOSize :: (_context: *SDL_IOStream) -> Sint64 #foreign SDL3;
 
-SDL_GetIOStatus :: (context: *SDL_IOStream) -> SDL_IOStatus #foreign SDL3;
+SDL_GetIOStatus :: (_context: *SDL_IOStream) -> SDL_IOStatus #foreign SDL3;
 
 SDL_GetPathInfo :: (path: *u8, info: *SDL_PathInfo) -> bool #foreign SDL3;
 
@@ -1762,7 +1762,7 @@ SDL_GetUserFolder :: (folder: SDL_Folder) -> *u8 #foreign SDL3;
 
 SDL_ReadAsyncIO :: (asyncio: *SDL_AsyncIO, ptr: *void, offset: Uint64, size: Uint64, queue: *SDL_AsyncIOQueue, userdata: *void) -> bool #foreign SDL3;
 
-SDL_ReadIO :: (context: *SDL_IOStream, ptr: *void, size: u64) -> u64 #foreign SDL3;
+SDL_ReadIO :: (_context: *SDL_IOStream, ptr: *void, size: u64) -> u64 #foreign SDL3;
 
 SDL_ReadProcess :: (process: *SDL_Process, datasize: *u64, exitcode: *s32) -> *void #foreign SDL3;
 
@@ -1820,7 +1820,7 @@ SDL_EnumerateDirectory :: (path: *u8, callback: SDL_EnumerateDirectoryCallback, 
 
 SDL_EnumerateStorageDirectory :: (storage: *SDL_Storage, path: *u8, callback: SDL_EnumerateDirectoryCallback, userdata: *void) -> bool #foreign SDL3;
 
-SDL_FlushIO :: (context: *SDL_IOStream) -> bool #foreign SDL3;
+SDL_FlushIO :: (_context: *SDL_IOStream) -> bool #foreign SDL3;
 
 SDL_GlobDirectory :: (path: *u8, pattern: *u8, flags: SDL_GlobFlags, count: *s32) -> **u8 #foreign SDL3;
 
@@ -1834,7 +1834,7 @@ SDL_IOFromFile :: (file: *u8, mode: *u8) -> *SDL_IOStream #foreign SDL3;
 
 SDL_IOFromMem :: (mem: *void, size: u64) -> *SDL_IOStream #foreign SDL3;
 
-SDL_IOprintf :: (context: *SDL_IOStream, fmt: *u8, args: ..Any) -> u64 #foreign SDL3;
+SDL_IOprintf :: (_context: *SDL_IOStream, fmt: *u8, args: ..Any) -> u64 #foreign SDL3;
 
 SDL_KillProcess :: (process: *SDL_Process, force: bool) -> bool #foreign SDL3;
 
@@ -1858,7 +1858,7 @@ SDL_SaveFile :: (file: *u8, data: *void, datasize: u64) -> bool #foreign SDL3;
 
 SDL_SaveFile_IO :: (src: *SDL_IOStream, data: *void, datasize: u64, closeio: bool) -> bool #foreign SDL3;
 
-SDL_SeekIO :: (context: *SDL_IOStream, offset: Sint64, whence: SDL_IOWhence) -> Sint64 #foreign SDL3;
+SDL_SeekIO :: (_context: *SDL_IOStream, offset: Sint64, whence: SDL_IOWhence) -> Sint64 #foreign SDL3;
 
 SDL_ShouldInit :: (state: *SDL_InitState) -> bool #foreign SDL3;
 
@@ -1872,7 +1872,7 @@ SDL_SignalSemaphore :: (sem: *SDL_Semaphore) -> void #foreign SDL3;
 
 SDL_StorageReady :: (storage: *SDL_Storage) -> bool #foreign SDL3;
 
-SDL_TellIO :: (context: *SDL_IOStream) -> Sint64 #foreign SDL3;
+SDL_TellIO :: (_context: *SDL_IOStream) -> Sint64 #foreign SDL3;
 
 SDL_TimeFromWindows :: (dwLowDateTime: Uint32, dwHighDateTime: Uint32) -> SDL_Time #foreign SDL3;
 
@@ -1908,7 +1908,7 @@ SDL_WaitThread :: (thread: *SDL_Thread, status: *s32) -> void #foreign SDL3;
 
 SDL_WriteAsyncIO :: (asyncio: *SDL_AsyncIO, ptr: *void, offset: Uint64, size: Uint64, queue: *SDL_AsyncIOQueue, userdata: *void) -> bool #foreign SDL3;
 
-SDL_WriteIO :: (context: *SDL_IOStream, ptr: *void, size: u64) -> u64 #foreign SDL3;
+SDL_WriteIO :: (_context: *SDL_IOStream, ptr: *void, size: u64) -> u64 #foreign SDL3;
 
 SDL_WriteS16BE :: (dst: *SDL_IOStream, value: Sint16) -> bool #foreign SDL3;
 
@@ -1942,7 +1942,7 @@ SDL_WriteU8 :: (dst: *SDL_IOStream, value: Uint8) -> bool #foreign SDL3;
 
 SDL_CloseAsyncIO :: (asyncio: *SDL_AsyncIO, flush: bool, queue: *SDL_AsyncIOQueue, userdata: *void) -> bool #foreign SDL3;
 
-SDL_CloseIO :: (context: *SDL_IOStream) -> bool #foreign SDL3;
+SDL_CloseIO :: (_context: *SDL_IOStream) -> bool #foreign SDL3;
 
 SDL_CloseStorage :: (storage: *SDL_Storage) -> bool #foreign SDL3;
 
@@ -5749,7 +5749,7 @@ SDL_FlushRenderer :: (renderer: *SDL_Renderer) -> bool #foreign SDL3;
 
 SDL_GL_CreateContext :: (window: *SDL_Window) -> SDL_GLContext #foreign SDL3;
 
-SDL_GL_DestroyContext :: (context: SDL_GLContext) -> bool #foreign SDL3;
+SDL_GL_DestroyContext :: (_context: SDL_GLContext) -> bool #foreign SDL3;
 
 SDL_GL_ExtensionSupported :: (extension: *u8) -> bool #foreign SDL3;
 
@@ -5765,7 +5765,7 @@ SDL_GL_GetSwapInterval :: (interval: *s32) -> bool #foreign SDL3;
 
 SDL_GL_LoadLibrary :: (path: *u8) -> bool #foreign SDL3;
 
-SDL_GL_MakeCurrent :: (window: *SDL_Window, context: SDL_GLContext) -> bool #foreign SDL3;
+SDL_GL_MakeCurrent :: (window: *SDL_Window, _context: SDL_GLContext) -> bool #foreign SDL3;
 
 SDL_GL_ResetAttributes :: () -> void #foreign SDL3;
 

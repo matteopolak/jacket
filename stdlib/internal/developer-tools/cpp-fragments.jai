@@ -325,7 +325,7 @@ cpp_expression :: (builder: *String_Builder, expression: *Expression, scope: *De
         node := cast(*Binary_Operator) expression;
         valid := false;
 
-        for operator: string.["+", "-", "*", "/", "%", "<<", ">>", "&", "|", "^", "&&", "||", "==", "!=", "<", ">", "<=", ">="] if node.op == operator valid = true;
+        for candidate: string.["+", "-", "*", "/", "%", "<<", ">>", "&", "|", "^", "&&", "||", "==", "!=", "<", ">", "<=", ">="] if node.op == candidate valid = true;
         if !valid return false;
 
         append(builder, "(");

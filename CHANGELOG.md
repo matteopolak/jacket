@@ -38,6 +38,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - `-z stack-size=N` in linker arguments must be a number of bytes.
 - A compile-fail test with no `.stderr` fails; `jacket test --create-missing` writes it. `CI` no longer decides.
 - The cost-lens settings are `costLensSteps` and `cost_lens_steps`; `-profile_runs` and the lens count steps, not blocks.
+- Naming a variable, constant or parameter `cast`, `xx`, `operator`, `context` or `size_of`, like other reserved words, is an error.
 
 ### Fixes
 

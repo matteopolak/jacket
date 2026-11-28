@@ -97,6 +97,6 @@ ole :: #library,system "ole32"; @native(external)
 automation :: #library,system "oleaut32"; @native(external)
 CoInitializeEx :: (reserved: *void, mode: u32) -> s32 #foreign ole;
 CoUninitialize :: () #foreign ole;
-CoCreateInstance :: (class_id: *W.GUID, outer: *W.IUnknown, context: u32, interface_id: *W.GUID, result: **void) -> s32 #foreign ole;
+CoCreateInstance :: (class_id: *W.GUID, outer: *W.IUnknown, _context: u32, interface_id: *W.GUID, result: **void) -> s32 #foreign ole;
 SysFreeString :: (text: *u16) #foreign automation;
 SysStringLen :: (text: *u16) -> u32 #foreign automation;

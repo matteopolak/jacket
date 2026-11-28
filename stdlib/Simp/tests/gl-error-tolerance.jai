@@ -6,7 +6,7 @@ W :: #import "Window_Creation";
 
 probe :: #library "window_gl_probe";
 begin_context :: () -> *void #foreign probe "window_gl_probe_begin";
-end_context :: (context: *void) #foreign probe "window_gl_probe_end";
+end_context :: (_context: *void) #foreign probe "window_gl_probe_end";
 
 // An invalid GL call leaves GL_INVALID_VALUE pending, as a host program's own mistakes would.
 leave_error_pending :: () {

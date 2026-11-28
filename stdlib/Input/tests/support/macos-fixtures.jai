@@ -73,7 +73,7 @@ native_key :: (window: W.Window_Type, down: bool) {
     defer native_message(pool, "release");
     // NSEventTypeKeyDown/Up, physical A, NSString character payload, BOOL repeat.
     Make :: #type (receiver: *void, selector: O.Selector, type: u64, point: O.NSPoint,
-                   flags: u64, time: float64, number: s64, context: *void,
+                   flags: u64, time: float64, number: s64, _context: *void,
                    characters: *void, unmodified: *void, repeat: O.BOOL, code: u16) -> *void #c_call;
     make := cast(Make) O.objc_msgSend;
     text := O.NSString.getTempString("a");

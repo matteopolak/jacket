@@ -6,7 +6,7 @@ W :: #import "Window_Creation";
 
 probe :: #library "window_gl_probe";
 begin_context :: () -> *void #foreign probe "window_gl_probe_begin";
-end_context :: (context: *void) #foreign probe "window_gl_probe_end";
+end_context :: (_context: *void) #foreign probe "window_gl_probe_end";
 
 main :: () {
     W.init_mac_app();

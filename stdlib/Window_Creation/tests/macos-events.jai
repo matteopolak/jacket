@@ -6,7 +6,7 @@ WC :: #import "Window_Creation";
 
 post_key :: (window: *void, down: bool, characters: string, repeat := false) {
     Create :: #type (receiver: *void, selector: O.Selector, type: u64, location: O.NSPoint,
-                     modifiers: u64, timestamp: float64, window_number: s64, context: *void,
+                     modifiers: u64, timestamp: float64, window_number: s64, _context: *void,
                      characters: *void, unmodified: *void, repeat: s8, code: u16) -> *void #c_call;
     create := cast(Create) native_send;
     number := result_message(window, "windowNumber", s64);

@@ -7,7 +7,7 @@ application :: (value: *AppKit.NSApplication) -> *Same.NSApplication {
     return value;
 }
 
-context :: (value: *AppKit.NSOpenGLContext) -> *Same.NSOpenGLContext {
+same_context :: (value: *AppKit.NSOpenGLContext) -> *Same.NSOpenGLContext {
     return value;
 }
 

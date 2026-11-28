@@ -2,7 +2,7 @@
 AppKit :: #import "Objective_C/AppKit";
 Same :: #import "Objective_C/AppKit";
 
-context :: (value: *AppKit.NSOpenGLContext) -> *Same.NSOpenGLContext {
+same_context :: (value: *AppKit.NSOpenGLContext) -> *Same.NSOpenGLContext {
     return value;
 }
 
