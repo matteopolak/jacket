@@ -45,10 +45,20 @@ Stack :: struct {
 } else {
     libc :: #system_library "libc"; @native(external)
     getpagesize :: () -> s32 #foreign libc;
-    mmap :: (address: *void, length: u64, protection: s32, flags: s32, descriptor: s32, offset: s64) -> *void #foreign libc;
-    mprotect :: (address: *void, length: u64, protection: s32) -> s32 #foreign libc;
-    munmap :: (address: *void, length: u64) -> s32 #foreign libc; @MaybeFreesArgument
-    madvise :: (address: *void, length: u64, advice: s32) -> s32 #foreign libc;
+
+    // `size_t` and `off_t` follow the pointer size: C's `mmap` takes a 32-bit offset on a 32-bit CPU.
+    #if size_of(*void) == 8 {
+        Length :: u64;
+        Offset :: s64;
+    } else {
+        Length :: u32;
+        Offset :: s32;
+    }
+
+    mmap :: (address: *void, length: Length, protection: s32, flags: s32, descriptor: s32, offset: Offset) -> *void #foreign libc;
+    mprotect :: (address: *void, length: Length, protection: s32) -> s32 #foreign libc;
+    munmap :: (address: *void, length: Length) -> s32 #foreign libc; @MaybeFreesArgument
+    madvise :: (address: *void, length: Length, advice: s32) -> s32 #foreign libc;
 
     page_bytes :: () -> s64 {
         return cast(s64) getpagesize();
@@ -58,11 +68,11 @@ Stack :: struct {
         // MAP_PRIVATE | MAP_ANONYMOUS, not reserving swap (MAP_NORESERVE); Linux also gets MAP_STACK.
         #if OS == .MACOS flags: s32 = 0x1002 | 0x40;
         else flags: s32 = 0x22 | 0x4000 | 0x20000;
-        base := mmap(null, cast(u64) size, 3, flags, -1, 0);
+        base := mmap(null, cast(Length) size, 3, flags, -1, 0);
         if base == cast(*void) -1 return null;
 
-        if mprotect(base, cast(u64) guard, 0) != 0 {
-            munmap(base, cast(u64) size);
+        if mprotect(base, cast(Length) guard, 0) != 0 {
+            munmap(base, cast(Length) size);
             return null;
         }
 
@@ -70,15 +80,15 @@ Stack :: struct {
     }
 
     unmap_stack :: (base: *void, size: s64) {
-        munmap(base, cast(u64) size);
+        munmap(base, cast(Length) size);
     }
 
     // The pages stay mapped and read back as zeros; the system takes their memory back at once.
     discard_pages :: (address: *void, size: s64) {
         // macOS keeps the pages of a madvise range resident until it is short of memory, so a fresh
         // zero-fill mapping goes over the old one instead.
-        #if OS == .MACOS mmap(address, cast(u64) size, 3, 0x1002 | 0x40 | 0x10, -1, 0);
-        else madvise(address, cast(u64) size, 4); // MADV_DONTNEED
+        #if OS == .MACOS mmap(address, cast(Length) size, 3, 0x1002 | 0x40 | 0x10, -1, 0);
+        else madvise(address, cast(Length) size, 4); // MADV_DONTNEED
     }
 }
 
