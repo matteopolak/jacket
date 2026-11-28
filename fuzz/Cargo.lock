@@ -69,7 +69,6 @@ name = "argdef"
 version = "0.40.0"
 dependencies = [
  "argdef-derive",
- "jacket-config",
 ]
 
 [[package]]

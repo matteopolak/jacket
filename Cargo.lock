@@ -81,7 +81,6 @@ name = "argdef"
 version = "0.40.0"
 dependencies = [
  "argdef-derive",
- "jacket-config",
 ]
 
 [[package]]
@@ -720,6 +719,7 @@ dependencies = [
 name = "jaic-native"
 version = "0.40.0"
 dependencies = [
+ "argdef",
  "jacket-config",
  "jaic",
  "jaic-toolchain",

@@ -4,7 +4,7 @@
 //! ```
 //! use std::ffi::{OsStr, OsString};
 //!
-//! use jacket_config::os_text;
+//! use argdef::os_text;
 //! assert_eq!(
 //!     os_text::strip_prefix(OsStr::new("-Wl,-rpath,/x"), "-Wl,"),
 //!     Some(OsString::from("-rpath,/x"))
