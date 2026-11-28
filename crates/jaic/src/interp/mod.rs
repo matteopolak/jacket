@@ -57,6 +57,20 @@ mod window;
 mod windows;
 mod windows_memory;
 mod windows_native;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+#[cfg(target_os = "macos")]
+pub use native::main_thread;
+pub use native::{
+    add_library_dir, extra_library_dirs, homebrew_lib_dir, library_dirs, missing_library,
+    set_library_dirs, set_missing_libraries,
+};
+pub use sandbox::{SandboxHost, SharedHost};
+#[cfg(not(target_arch = "wasm32"))]
+pub use threads::DEADLOCK_GRACE;
+
 use self::addresses::AddressMap;
 pub(super) use self::arith::{bin_total, cmp_shifted, divides, shift_of};
 use self::arith::{conv, int_bin, mask};
@@ -72,18 +86,6 @@ use crate::fxhash::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ir::Ty;
 use crate::ir::{self, FuncId, GlobalId, Program};
-#[cfg(target_os = "macos")]
-pub use native::main_thread;
-pub use native::{
-    add_library_dir, extra_library_dirs, homebrew_lib_dir, library_dirs, missing_library,
-    set_library_dirs, set_missing_libraries,
-};
-pub use sandbox::{SandboxHost, SharedHost};
-use std::collections::BTreeMap;
-use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
-pub use threads::DEADLOCK_GRACE;
 
 /// Tag bits marking an interpreted procedure address.
 pub const FUNC_TAG: u64 = 0xFEED_0000_0000_0000;
@@ -358,10 +360,14 @@ impl Interp {
     /// interp.eval_steps = Some(10);
     /// interp.begin_evaluation();
     /// interp.end_compile_time_budget();
-    /// assert_eq!((interp.eval_steps, interp.block_budget), (None, Some(u64::MAX)));
+    /// assert_eq!(
+    ///     (interp.eval_steps, interp.block_budget),
+    ///     (None, Some(u64::MAX))
+    /// );
     /// ```
     pub fn end_compile_time_budget(&mut self) {
         self.eval_steps = None;
+
         if self.block_budget.is_some() {
             self.block_budget = Some(u64::MAX);
         }
@@ -375,6 +381,7 @@ impl Interp {
         {
             self.block_budget = Some(limit);
         }
+
         self.block_budget
     }
 
@@ -398,6 +405,7 @@ impl Interp {
         if let Some(window) = &self.window {
             host.attach_window(window);
         }
+
         self.host = host;
     }
 
@@ -412,16 +420,20 @@ impl Interp {
         if host.native_linking() {
             native::waits::prepare();
         }
+
         let window = (usize::from(layout.pointer_size) < std::mem::size_of::<usize>()).then(|| {
             Window::shared(layout.pointer_size).expect(
                 "cannot reserve address space for a program with narrow pointers: it needs 3 GiB of virtual memory",
             )
         });
+
         if let Some(window) = &window {
             host.attach_window(window);
         }
+
         let read_only = read_only_in(window.as_ref());
         let addresses = window.as_ref().map_or(AddressMap::HOST, |w| w.addresses());
+
         Self {
             layout,
             window,
@@ -543,6 +555,7 @@ impl Interp {
             .into_iter()
             .chain(self.calls.iter().rev().filter_map(|c| c.1))
             .collect();
+
         if let Some(watch) = self.note_watch.as_mut() {
             watch.read(addr, len, &stack);
         }
@@ -558,11 +571,13 @@ impl Interp {
         self.retired = Vec::new();
         self.globals = Vec::new();
         self.ranges = BTreeMap::new();
+
         if self.window.is_some() {
             self.read_only.clear();
         } else {
             self.read_only = read_only::ReadOnlyData::default();
         }
+
         self.ct_type_table = (0, 0);
         self.stack = ValueStack::default();
         self.sp = 0;
@@ -579,12 +594,12 @@ impl Interp {
         }
     }
 
-
     /// Merge this interpreter's `-profile` counts into the process table (see `profile`).
     pub fn flush_profile(&mut self) {
         if let Some(lines) = self.lines.as_mut() {
             lines.flush();
         }
+
         if let Some(counts) = self.profile.as_mut() {
             counts.flush();
         }
@@ -598,6 +613,7 @@ fn exit_forked_child(code: i32) -> ! {
         unsafe extern "C" {
             fn _exit(code: i32) -> !;
         }
+
         // SAFETY: `_exit` ends the process at once, without unwinding, and accepts any status.
         unsafe { _exit(code) }
     }
@@ -611,6 +627,7 @@ impl Interp {
     /// forever, while a native program's exit just ends it.
     pub fn stop_for_exit(&mut self) {
         self.flush_profile();
+
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(shared) = &self.shared {
             shared.stop();
@@ -622,12 +639,14 @@ impl Interp {
     /// again does nothing more.
     pub fn shutdown(&mut self) {
         self.flush_profile();
+
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(shared) = self.shared.take() {
             #[cfg(windows)]
             threads::release_own_windows();
             shared.close();
             let gate: std::sync::Arc<dyn native::Gate> = shared;
+
             native::release_callbacks(&gate);
         }
     }

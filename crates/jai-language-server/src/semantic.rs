@@ -8,6 +8,17 @@ mod parses;
 mod queries;
 mod shift;
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use jaic::ide::IdeLayout;
+use jaic::sema::{Compiler, FileSystem, Options};
+use jaic::source::FileId;
+use jaic::target::TargetOs;
+
 pub use self::cache::Cache;
 pub use self::overlay::Reads;
 pub(crate) use self::parses::text_key;
@@ -16,15 +27,6 @@ pub(crate) use self::queries::CheckFinding;
 pub use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
 pub use self::shift::Shift;
-use jaic::ide::IdeLayout;
-use jaic::sema::{Compiler, FileSystem, Options};
-use jaic::source::FileId;
-use jaic::target::TargetOs;
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::sync::Arc;
 
 /// Where the language server finds modules: a file system for everything that is not an open
 /// document, and compiler options for a main file (import paths, Preload, target).
@@ -63,6 +65,7 @@ impl SemanticPath {
     fn observed(path: PathBuf) -> Self {
         use std::hash::{Hash, Hasher};
         let mut hash = jaic::fxhash::FxHasher::default();
+
         "semantic-path".hash(&mut hash);
         path.hash(&mut hash);
         Self {
@@ -98,6 +101,7 @@ pub struct SemanticAnalysisContext {
 pub(crate) fn text_hash(bytes: &[u8]) -> u64 {
     use std::hash::Hasher;
     let mut h = jaic::fxhash::FxHasher::default();
+
     h.write(bytes);
     h.finish()
 }
@@ -231,15 +235,19 @@ mod tests {
     fn parse_results_are_remembered_by_text() {
         let good = "main :: () { x := 1; }\n";
         let bad = "main :: () { x := ; }\n";
+
         assert_eq!(parse_error(good), None);
         let at = parse_error(bad);
+
         assert!(at.is_some());
         // Both are answered from memory now, and more texts than are kept push the oldest out.
         assert_eq!(parse_error(good), None);
         assert_eq!(parse_error(bad), at);
+
         for n in 0..=PARSES_KEPT {
             assert_eq!(parse_error(&format!("f{n} :: () {{}}\n")), None);
         }
+
         assert_eq!(parse_error(bad), at);
     }
 }

@@ -1,6 +1,7 @@
 //! Module names and ranks for auto-import.
-use jaic::target::TargetOs;
 use std::path::Path;
+
+use jaic::target::TargetOs;
 
 /// Whether a module asserting `only_os` builds for `os`.
 pub(super) fn builds_for(only_os: Option<&[String]>, os: TargetOs) -> bool {
@@ -17,6 +18,7 @@ pub(super) fn module_of(file: &Path, dir: &Path) -> Option<String> {
         .iter()
         .map(|c| c.to_string_lossy().into_owned())
         .collect();
+
     match parts.as_slice() {
         [extensions, name, _, ..] if extensions == jaic::STDLIB_EXTENSIONS_DIR => {
             Some(format!("{extensions}/{name}"))

@@ -1,8 +1,9 @@
 //! The machine's tools, found by `jaic-toolchain`, as commands to run.
+use std::process::Command;
+
 use jaic::target::Target;
 use jaic_toolchain::linker::host_target;
 use jaic_toolchain::{Found, Lookup, System};
-use std::process::Command;
 
 static SYSTEM: System = System;
 
@@ -23,6 +24,7 @@ pub(crate) fn lookup() -> Result<Lookup<'static>, String> {
 /// A command that starts `found` with the arguments and variables its lookup chose.
 pub(crate) fn command(found: &Found) -> Command {
     let mut command = Command::new(&found.program);
+
     command.args(&found.args).envs(found.env.iter().cloned());
     command
 }
@@ -35,7 +37,9 @@ pub(crate) fn command(found: &Found) -> Command {
 /// ```
 pub(crate) fn report(verb: &str, found: &Found, lookup: &Lookup, target: Option<Target>) {
     let cross = target.is_some_and(|target| target != host_target(lookup.host));
+
     jaic::progress::tool(verb, &found.describe(lookup), cross);
+
     if let Some(sysroot) = &found.sysroot {
         jaic::progress::tool("Sysroot", &sysroot.describe(lookup), cross);
     }

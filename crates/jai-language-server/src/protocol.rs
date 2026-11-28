@@ -9,11 +9,11 @@ mod request_id;
 mod requests;
 mod wire;
 
-pub use self::helpers::{message_too_large, oversized_replies};
-use crate::{MarkupKind, Session};
 use std::collections::VecDeque;
 
+pub use self::helpers::{message_too_large, oversized_replies};
 pub use self::request_id::RequestId;
+use crate::{MarkupKind, Session};
 
 #[derive(Clone, Debug)]
 pub enum ProtocolError {
@@ -90,27 +90,32 @@ pub struct JsonSession {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::methods::{Notification, Request};
     use crate::SemanticTokenKind;
-    use std::collections::BTreeSet;
 
     #[test]
     fn token_types_are_listed_in_wire_order() {
         for (index, kind) in SemanticTokenKind::ALL.iter().enumerate() {
             assert_eq!(*kind as usize, index, "{kind:?} is out of legend order");
         }
+
         let names: BTreeSet<&str> = SemanticTokenKind::ALL.iter().map(|k| k.name()).collect();
+
         assert_eq!(names.len(), SemanticTokenKind::ALL.len());
     }
 
     #[test]
     fn method_tables_have_no_duplicates() {
         let requests: BTreeSet<&str> = Request::METHODS.iter().map(|(name, _)| *name).collect();
+
         assert_eq!(requests.len(), Request::METHODS.len());
         let notifications: BTreeSet<&str> = Notification::METHODS
             .iter()
             .map(|(name, _)| *name)
             .collect();
+
         assert_eq!(notifications.len(), Notification::METHODS.len());
         assert!(requests.is_disjoint(&notifications));
     }
@@ -127,6 +132,7 @@ mod tests {
                 { "uri": "file://localhost/w", "name": "w2" },
             ] },
         });
+
         session.handle_json(&init.to_string()).unwrap();
         assert_eq!(session.session().workspace_folders.len(), 1);
     }

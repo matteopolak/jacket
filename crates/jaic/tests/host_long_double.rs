@@ -1,10 +1,11 @@
 //! A `long double` computed by compile-time code has the host's format; the program being built
 //! gets the same number in the target's format. The host is replaced (`Options::host`) so the two
 //! formats differ whatever machine runs the test.
+use std::{path::Path, rc::Rc};
+
 use jaic::sema::{Compiler, HostPlatform, Options, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
 use jaic::wide_float::WideFloat;
-use std::{path::Path, rc::Rc};
 
 const PRELUDE: &str = "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }";
 
@@ -12,9 +13,11 @@ const PRELUDE: &str = "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS;
 /// running on a host whose `long double` is `host`.
 fn compile(source: &str, host: Option<WideFloat>, target: Option<WideFloat>) -> Result<(), String> {
     let mut fs = VirtualFs::default();
+
     fs.insert("/main.jai", source.as_bytes());
     fs.insert("/prelude/module.jai", PRELUDE.as_bytes());
     let mut options = Options::host();
+
     options.runtime_support = false;
     options.preload = Some("/prelude/module.jai".into());
     options.host = HostPlatform {
@@ -28,6 +31,7 @@ fn compile(source: &str, host: Option<WideFloat>, target: Option<WideFloat>) -> 
     options.cpu = TargetCpu::Arm64;
     options.long_double = target;
     let mut compiler = Compiler::new(options, Rc::new(fs));
+
     compiler
         .compile_program(Path::new("/main.jai"))
         .map_err(|error| error.render(&compiler.src.sources))
@@ -100,5 +104,6 @@ main :: () {}
         Some(WideFloat::Binary128),
     )
     .expect_err("the struct holds the host's format");
+
     assert!(error.contains("different format"), "{error}");
 }

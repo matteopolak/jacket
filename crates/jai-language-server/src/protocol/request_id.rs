@@ -1,6 +1,7 @@
+use std::cmp::Ordering;
+
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Number;
-use std::cmp::Ordering;
 
 /// A JSON-RPC request id: a string or a JSON number. A number is an integer, or a float
 /// with no fraction such as `1.0`, which some clients send; a response echoes the id in the
@@ -62,12 +63,14 @@ impl<'de> Deserialize<'de> for RequestId {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         use serde::de::Error;
         const MESSAGE: &str = "request id must be a string or a whole number";
+
         match serde_json::Value::deserialize(deserializer)? {
             serde_json::Value::String(text) => Ok(Self::String(text)),
             serde_json::Value::Number(number) => {
                 if let Some(n) = number.as_i64() {
                     return Ok(Self::Number(n));
                 }
+
                 // 2^63 is the first float an `i64` cannot hold.
                 number
                     .as_f64()
@@ -82,8 +85,9 @@ impl<'de> Deserialize<'de> for RequestId {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use serde_json::json;
+
+    use super::*;
 
     fn parse(text: &str) -> Option<RequestId> {
         serde_json::from_str(text).ok()
@@ -124,6 +128,7 @@ mod tests {
     fn echoes_the_form_it_received() {
         for text in ["7", "-3", "1.0", "2000.0", "\"abc\"", "\"1\""] {
             let id = parse(text).unwrap();
+
             assert_eq!(serde_json::to_string(&id).unwrap(), text);
             assert_eq!(json!(id).to_string(), text);
         }

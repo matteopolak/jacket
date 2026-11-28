@@ -1,11 +1,12 @@
 //! What this compile produces: the IR program, the constant data pooled into its globals, and
 //! the output compile-time code printed.
+use std::sync::Arc;
+
 use super::body_probe::{Probed, W};
 use crate::fxhash::HashMap;
 use crate::ir;
 use crate::sema::{PackKey, driver, runtime_config};
 use crate::types::TypeId;
-use std::sync::Arc;
 
 /// A constant's type, bytes and relocations: what a constant global is interned by.
 pub type ConstAddrKey = (TypeId, Vec<u8>, Vec<ir::Reloc>);
@@ -53,6 +54,7 @@ impl Output {
         cpu: crate::target::TargetCpu,
     ) -> Self {
         let mut out = Self::default();
+
         out.program.cross_target = cross_target;
         out.program.target_os = Some(os);
         out.program.target_cpu = Some(cpu);
@@ -70,10 +72,12 @@ impl Output {
             func.trusted = Vec::new();
             func.debug = None;
         }
+
         for global in &mut self.program.globals {
             global.init = Vec::new();
             global.relocs = Vec::new();
         }
+
         self.program.debug_types = HashMap::default();
         self.program.debug_globals = Vec::new();
     }

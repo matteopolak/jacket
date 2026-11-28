@@ -4,10 +4,12 @@
 //! `[lint]` is checked here too, so a rule typo is one problem reported once, whichever feature
 //! reads the file first. A file with a problem gives no settings (`Broken`): what depends on them
 //! is left out until it is fixed, never run with defaults in their place.
+use std::path::Path;
+
+use jacket_config::{Files, Loaded};
+
 use crate::auto_import::Index;
 use crate::session::Session;
-use jacket_config::{Files, Loaded};
-use std::path::Path;
 
 /// A `jacket.toml` that does not read, or whose checks found a problem. The problems are the
 /// file's diagnostics (`Session::manifest_diagnostics`).
@@ -24,13 +26,16 @@ pub(crate) fn load(
         return Ok(None);
     };
     let stamp = crate::auto_import::hash(&files.read(&location.file()).unwrap_or_default());
+
     if let Some((seen, loaded)) = index.configs.get(&location.dir)
         && *seen == stamp
     {
         return loaded.clone().map(Some).ok_or(Broken);
     }
+
     let dir = location.dir.clone();
     let loaded = read(files, index, location);
+
     index.configs.insert(dir, (stamp, loaded.clone()));
     loaded.map(Some).ok_or(Broken)
 }
@@ -44,10 +49,12 @@ fn read(files: &dyn Files, index: &mut Index, location: jacket_config::Location)
             return None;
         }
     };
+
     if let Some(problem) = loaded.problems.first() {
         index.bad_config(&file, problem);
         return None;
     }
+
     index.good_config(&file);
     Some(loaded)
 }
@@ -76,10 +83,12 @@ impl Files for SessionFiles<'_> {
             if let Some(text) = self.0.saved_configs.get(&uri) {
                 return Ok(text.clone());
             }
+
             if let Some(doc) = self.0.documents.get(&uri) {
                 return Ok(doc.text.clone());
             }
         }
+
         self.0.read_config_on_disk(path)
     }
 }

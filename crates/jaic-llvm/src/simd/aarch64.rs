@@ -2,9 +2,10 @@
 //! the 16-byte table form is what `byte_lookup` needs. A scalable-vector path would test
 //! `Feature::Sve` here before the NEON one.
 
+use inkwell::values::{PointerValue, VectorValue};
+
 use super::features::{Family, Feature};
 use super::{Cx, R};
-use inkwell::values::{PointerValue, VectorValue};
 
 pub fn byte_lookup<'ctx>(
     cx: &Cx<'_, 'ctx>,
@@ -16,7 +17,9 @@ pub fn byte_lookup<'ctx>(
     if cx.target.family != Family::Aarch64 || !cx.target.has(Feature::Neon) {
         return Ok(false);
     }
+
     let ty = cx.ctx.i8_type().vec_type(16);
+
     // tbl already gives 0 for an index of 16 or more.
     cx.map_blocks(width, 16, idx, dst, |indices| {
         cx.call(

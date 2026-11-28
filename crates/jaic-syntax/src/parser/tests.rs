@@ -4,10 +4,11 @@ mod headers_and_types;
 mod recovery;
 mod statements;
 
+use std::sync::Arc;
+
 use super::parse_file;
 use crate::ast::*;
 use crate::source::FileId;
-use std::sync::Arc;
 
 fn parse(src: &str) -> Vec<Stmt> {
     match parse_file(FileId(0), src) {
@@ -36,6 +37,7 @@ fn decl(stmt: &Stmt) -> &Arc<Decl> {
 /// The value of the first declaration in `src`.
 fn value(src: &str) -> Expr {
     let stmts = parse(src);
+
     decl(&stmts[0])
         .value
         .clone()
@@ -52,6 +54,7 @@ fn proc_of(expr: &Expr) -> &ProcLit {
 /// Statements of the body of `f :: () { ... }`.
 fn body_of(src: &str) -> Vec<Stmt> {
     let stmts = parse(&format!("f :: () {{\n{src}\n}}"));
+
     proc_of(decl(&stmts[0]).value.as_ref().unwrap())
         .body
         .clone()

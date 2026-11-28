@@ -1,9 +1,11 @@
 //! Command-line errors, what a command line asks for, and how the options read their values.
-use super::cli::{Added, Cli};
+use std::path::PathBuf;
+
 use argdef::{Error, Shell};
 use jaic::flags::{self, FlagError, Shared, SharedFlag};
 use jaic::target::{TargetCpu, TargetOs};
-use std::path::PathBuf;
+
+use super::cli::{Added, Cli};
 
 /// A build's exit status when the program has no `main` (its work is all `#run`s), so
 /// tools can tell "nothing to build" from a failed compile.
@@ -115,6 +117,7 @@ pub fn set_color(cli: &mut Cli, name: &str, text: &str) -> Result<(), Error> {
         Shared::Color(choice) => cli.no_color = choice == jaic::render::ColorChoice::Never,
         _ => unreachable!("`--color` reads a choice"),
     }
+
     Ok(())
 }
 
@@ -135,6 +138,7 @@ pub fn store_level(cli: &mut Cli, option: &str, code: &str) -> Result<(), Error>
         "-W" => jaic::diagnostics::Level::Warn,
         _ => jaic::diagnostics::Level::Deny,
     };
+
     cli.level_flags.push((code.to_string(), level));
     Ok(())
 }
@@ -150,6 +154,7 @@ pub fn add_sanitizer(cli: &mut Cli, option: &str, list: &str) -> Result<(), Erro
                 .help("use address, undefined, fuzzer or a list: `-sanitize address,fuzzer`"),
         );
     }
+
     cli.sanitize.push(list.to_string());
     Ok(())
 }

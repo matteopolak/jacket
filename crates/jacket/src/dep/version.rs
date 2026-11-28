@@ -1,8 +1,9 @@
 //! Version schemes, tag parsing and ranges live in [`jacket_config::version`]; this adds the
 //! tags a remote offers.
+pub use jacket_config::version::*;
+
 use super::git::RemoteTag;
 use super::types::CommitId;
-pub use jacket_config::version::*;
 
 /// A tag read as a version.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +26,7 @@ pub fn versions(scheme: Scheme, prefix: Option<&str>, tags: &[RemoteTag]) -> Vec
             })
         })
         .collect();
+
     found.sort_by(|a, b| b.version.cmp(&a.version));
     found
 }
@@ -46,6 +48,7 @@ mod tests {
             .into_iter()
             .map(|t| t.tag)
             .collect();
+
         assert_eq!(names, ["v1.10.0", "1.10.0-rc.1", "v1.9.1", "v1.2.0"]);
     }
 }

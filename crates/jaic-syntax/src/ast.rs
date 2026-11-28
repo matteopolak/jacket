@@ -15,11 +15,12 @@ pub use parens::Parens;
 mod spelling;
 mod sync_check;
 pub mod walk;
-pub use flags::{CallHintFlag, CheckBits, ProcBits, ProcFlags, StructBits, StructFlags};
-pub use spelling::Spelling;
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+
+pub use flags::{CallHintFlag, CheckBits, ProcBits, ProcFlags, StructBits, StructFlags};
+pub use spelling::Spelling;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AstId(pub u32);
@@ -41,14 +42,17 @@ impl AstId {
     pub fn fresh() -> AstId {
         AST_IDS.with(|ids| {
             let (mut next, mut end) = ids.get();
+
             if next == end {
                 next = NEXT_AST_BLOCK.fetch_add(AST_BLOCK, Ordering::Relaxed);
                 end = next + AST_BLOCK;
+
                 // Under `JAIC_ID_SCRAMBLE`, each block starts after a seeded gap.
                 if let Some(seed) = crate::knobs::id_scramble() {
                     next += crate::knobs::scramble_gap(seed, u64::from(next), 64);
                 }
             }
+
             ids.set((next + 1, end));
             AstId(next)
         })
@@ -94,6 +98,7 @@ impl Notes {
 
     pub fn extend(&mut self, notes: impl IntoIterator<Item = Note>) {
         let mut all = self.0.take().map_or_else(Vec::new, |notes| *notes);
+
         all.extend(notes);
         *self = Notes::from(all);
     }
@@ -121,8 +126,8 @@ impl std::ops::Deref for Notes {
 }
 
 impl<'a> IntoIterator for &'a Notes {
-    type Item = &'a Note;
     type IntoIter = std::slice::Iter<'a, Note>;
+    type Item = &'a Note;
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter()
@@ -1158,8 +1163,9 @@ pub struct ParsedLeniency {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::mem::size_of;
+
+    use super::*;
 
     /// The language server keeps the syntax tree of every file of a compile alive, so the size of
     /// these nodes is a memory budget (a 132k-line project has about a million of them). Rare or

@@ -6,11 +6,12 @@
 //! recorded file (so a read inside a library helper lands on the user's call). A note and the
 //! code that read it are usually in different workspace compilers, so `share_note_reads`
 //! gives every compiler of a check the readers all of them found.
+use std::sync::Arc;
+
 use crate::fxhash::HashSet;
 use crate::interp::note_watch::{NotePlace, NoteRead};
 use crate::sema::Compiler;
 use crate::source::{FileId, Span};
-use std::sync::Arc;
 
 /// Compile-time code that read a note.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +49,7 @@ impl Compiler {
             return;
         };
         let reads = watch.take();
+
         for read in reads {
             if let Some(reader) = self.note_reader(&read)
                 && let Some(ide) = self.ed.facts_mut()
@@ -63,15 +65,19 @@ impl Compiler {
     fn note_reader(&mut self, read: &NoteRead) -> Option<NoteReader> {
         let files = self.src.sources.len();
         let mut site = None;
+
         for &loc in read.stack.iter().filter(|l| (l.0 as usize) < files) {
             site.get_or_insert(loc);
+
             if self.ide_wants(FileId(loc.0)) {
                 site = Some(loc);
                 break;
             }
         }
+
         let (file, line, col) = site?;
         let source = self.src.sources.get(FileId(file));
+
         Some(NoteReader {
             note: read.note.clone(),
             path: source.path.to_string(),
@@ -86,10 +92,13 @@ impl Compiler {
             return Vec::new();
         };
         let source = self.src.sources.get(file);
+
         if source.path.as_file().is_none() {
             return Vec::new();
         }
+
         let path = crate::paths::program_path(&source.path.to_string());
+
         ide.note_readers
             .iter()
             .filter(|r| *r.note.path == *path)
@@ -119,6 +128,7 @@ impl Compiler {
 pub fn share_note_reads(compilers: &mut [&mut Compiler]) {
     let mut keys = HashSet::default();
     let mut all: Vec<NoteReader> = Vec::new();
+
     for c in compilers.iter() {
         if let Some(ide) = c.ed.facts() {
             for reader in &ide.note_readers {
@@ -128,6 +138,7 @@ pub fn share_note_reads(compilers: &mut [&mut Compiler]) {
             }
         }
     }
+
     for c in compilers.iter_mut() {
         if let Some(ide) = c.ed.facts_mut() {
             ide.note_readers.clone_from(&all);

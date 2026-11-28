@@ -1,11 +1,14 @@
 //! A variable is never a constant: only `::` and `: T :` declarations name constants.
-use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use std::rc::Rc;
+
+use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 
 fn compile(source: &str) -> Result<(), String> {
     let mut options = Options::host();
+
     options.runtime_support = false;
     let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+
     c.compile_sources(&[ProgramSource::String(source.into())])
         .map_err(|error| error.render(&c.src.sources))
 }

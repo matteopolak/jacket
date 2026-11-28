@@ -4,8 +4,9 @@
 //! allocator releases what `h` owns. `h` stays valid and can be filled again, so this is
 //! kept apart from a whole-argument release (`free(p)`), which ends `p` itself. The body says
 //! it: no declaration note is needed.
-use super::{Kind, Path, Root, Step, Summary, descriptor_storage};
 use jaic::intern::Sym;
+
+use super::{Kind, Path, Root, Step, Summary, descriptor_storage};
 
 /// Storage owned through one parameter that every normal return has freed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,10 +43,13 @@ impl Summary {
                     && !descriptor_storage(&p.steps)
             })
             .collect();
+
         if freed.is_empty() {
             return None;
         }
+
         let mut fields = Some(Vec::new());
+
         for path in &freed {
             let chain: Vec<Sym> = path
                 .steps
@@ -55,6 +59,7 @@ impl Summary {
                     _ => None,
                 })
                 .collect();
+
             match &mut fields {
                 Some(chains) if !chain.is_empty() => {
                     if !chains.contains(&chain) {
@@ -64,6 +69,7 @@ impl Summary {
                 _ => fields = None,
             }
         }
+
         let written: Vec<&Path> = self
             .overwrites
             .iter()
@@ -72,6 +78,7 @@ impl Summary {
         let reset = freed
             .iter()
             .all(|path| written.iter().any(|w| path.steps.starts_with(&w.steps)));
+
         Some(Contents {
             fields,
             reset,
@@ -88,6 +95,7 @@ impl Summary {
                 _ => None,
             })
             .collect();
+
         formals.sort_unstable();
         formals.dedup();
         formals

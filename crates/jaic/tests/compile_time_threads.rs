@@ -1,9 +1,10 @@
 //! Compiler hooks called from a thread a compile-time run started see the same symbols and record
 //! names as the compiling thread.
 #![cfg(unix)]
+use std::{path::Path, rc::Rc};
+
 use jaic::build::{BuildEnv, Workspaces};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
-use std::{path::Path, rc::Rc};
 
 const PROGRAM: &str = r#"
 #import "Basic";
@@ -56,6 +57,7 @@ fn code_parsed_on_a_started_thread_keeps_its_names() {
         .canonicalize()
         .unwrap();
     let mut options = Options::host();
+
     options.set_stdlib(&jaic::sema::NativeFs, &library);
     options.import_paths = vec![library];
     let fs = Rc::new(NativeFs);
@@ -70,7 +72,9 @@ fn code_parsed_on_a_started_thread_keeps_its_names() {
         observer: None,
     });
     let mut compiler = Compiler::new(options, fs);
+
     compiler.attach_workspaces(workspaces);
+
     if let Err(error) = compiler.compile_sources(&[ProgramSource::String(PROGRAM.into())]) {
         panic!("{}", error.render(&compiler.src.sources));
     }

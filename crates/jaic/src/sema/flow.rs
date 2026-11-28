@@ -5,9 +5,10 @@
 //! Both follow the structure of the code, not the values in it: `if true return 1;` can still
 //! fall through, `while true {}` ends the body, and a `while` counts as returning when its body
 //! does. Only `#if` is decided, by the branch the checker took (`FnCtx::static_taken`).
-use super::{Compiler, ast, lower};
 use ast::StmtKind as S;
 use lower::FnCtx;
+
+use super::{Compiler, ast, lower};
 
 impl Compiler {
     /// Whether leaving the end of `stmts` is impossible because one of them returns.
@@ -37,6 +38,7 @@ impl Compiler {
                     complete,
                     ..
                 } = &**boxed;
+
                 !cases.is_empty()
                     && (*complete || cases.iter().any(|c| c.values.is_empty()))
                     && cases
@@ -51,6 +53,7 @@ impl Compiler {
                     else_branch,
                     ..
                 } = &**boxed;
+
                 match f.static_taken.get(&stmt.span) {
                     Some(true) => self.stmts_return(f, then_branch),
                     Some(false) => self.stmts_return(f, else_branch),

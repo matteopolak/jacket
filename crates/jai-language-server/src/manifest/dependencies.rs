@@ -2,10 +2,12 @@
 //! are newer. Looking that up asks git and the forges, so the server never does it while a
 //! request waits: a [`Source`] answers from what it has and fetches the rest in the background,
 //! then says it has news ([`Source::take_arrivals`]) so the hints are asked for again.
+use std::path::PathBuf;
+
+use jacket_config::{Dependency, Resolver};
+
 use crate::Position;
 use crate::model::InlayHint;
-use jacket_config::{Dependency, Resolver};
-use std::path::PathBuf;
 
 /// The dependency to look up.
 #[derive(Clone, Debug, PartialEq)]
@@ -43,27 +45,32 @@ impl Standing {
             tooltip: Some(tooltip.to_string()),
         };
         let mut hints = Vec::new();
+
         if let Some(problem) = &self.problem {
             hints.push(hint("can't check for updates".into(), problem));
         }
+
         if let Some(pinned) = &self.pinned {
             hints.push(hint(
                 format!("pinned {pinned}"),
                 "What the submodule is checked out at.",
             ));
         }
+
         if let Some(newer) = &self.newer {
             hints.push(hint(
                 format!("{newer} available"),
                 "The newest release the version range and `min-release-age` accept. `jacket dep update` moves to it.",
             ));
         }
+
         if let Some((tag, wait)) = &self.waiting {
             hints.push(hint(
                 format!("{tag} in {wait}"),
                 "A newer release that is inside the release-age window; it is accepted when the wait is over.",
             ));
         }
+
         hints
     }
 }

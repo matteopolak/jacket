@@ -26,8 +26,9 @@ pub(super) fn granularity() -> usize {
 
 #[cfg(unix)]
 mod sys {
-    use super::Access;
     use std::ffi::c_void;
+
+    use super::Access;
 
     unsafe extern "C" {
         fn mmap(
@@ -88,6 +89,7 @@ mod sys {
         // SAFETY: the caller owns `base..base + len`, a page-aligned range of a reservation; a
         // fixed mapping over it replaces only those pages.
         let at = unsafe { mmap(base as *mut c_void, len, 0, FLAGS | FIXED, -1, 0) };
+
         crate::interp::probe::invalidate();
         at as usize == base
     }
@@ -102,8 +104,9 @@ mod sys {
 
 #[cfg(windows)]
 mod sys {
-    use super::Access;
     use std::ffi::c_void;
+
+    use super::Access;
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -151,6 +154,7 @@ mod sys {
     pub(in crate::interp) fn decommit(base: usize, len: usize) -> bool {
         // SAFETY: a page-aligned range inside a reservation the caller owns.
         let ok = unsafe { VirtualFree(base as *mut c_void, len, DECOMMIT) } != 0;
+
         crate::interp::probe::invalidate();
         ok
     }

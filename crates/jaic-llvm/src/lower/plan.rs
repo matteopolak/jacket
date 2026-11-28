@@ -1,13 +1,15 @@
 //! Lowering a whole program: the plan, its shards and how signatures are passed.
-use super::Backend;
-use crate::debuginfo::{DebugFormat, DebugInfo};
+use std::cell::{OnceCell, RefCell};
+
 use inkwell::context::Context;
 use inkwell::module::Module;
 use inkwell::types::FunctionType;
 use jaic::abi::{Arch, Passing, Piece};
 use jaic::fxhash::HashMap;
 use jaic::ir::{AggLayout, Linkage as IrLinkage, Program, Ty};
-use std::cell::{OnceCell, RefCell};
+
+use super::Backend;
+use crate::debuginfo::{DebugFormat, DebugInfo};
 
 /// How the program is divided among modules when codegen is split (`partition.rs`).
 pub struct Plan {
@@ -85,16 +87,20 @@ pub fn lower_program<'ctx>(
         shard,
         imported: shard.map_or_else(Vec::new, |s| {
             let mut flags = vec![false; program.funcs.len()];
+
             for &i in &s.plan.imports[s.index as usize] {
                 flags[i as usize] = true;
             }
+
             flags
         }),
         imported_globals: shard.map_or_else(Vec::new, |s| {
             let mut flags = vec![false; program.globals.len()];
+
             for &i in &s.plan.global_imports[s.index as usize] {
                 flags[i as usize] = true;
             }
+
             flags
         }),
         funcs: cells(program.funcs.len()),
@@ -111,6 +117,7 @@ pub fn lower_program<'ctx>(
         simd,
         features: features.to_string(),
     };
+
     backend.run().map_err(|e| e.0)
 }
 
@@ -176,6 +183,7 @@ fn cells<T>(n: usize) -> Vec<OnceCell<T>> {
 /// Program function ids by exported symbol name (the first of a repeated name).
 fn export_names(program: &Program) -> HashMap<&str, usize> {
     let mut names = HashMap::default();
+
     for (i, func) in program.funcs.iter().enumerate() {
         if let Some(func) = func
             && let IrLinkage::Export(name) = &func.linkage
@@ -183,14 +191,17 @@ fn export_names(program: &Program) -> HashMap<&str, usize> {
             names.entry(name.as_str()).or_insert(i);
         }
     }
+
     names
 }
 
 /// The first foreign id of each symbol.
 pub(super) fn foreign_ids(program: &Program) -> HashMap<&str, usize> {
     let mut ids = HashMap::default();
+
     for (i, foreign) in program.foreigns.iter().enumerate() {
         ids.entry(foreign.symbol.as_str()).or_insert(i);
     }
+
     ids
 }

@@ -1,10 +1,9 @@
 //! The call plan of a foreign signature: its C ABI classification, made once.
 #![cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use super::SRET_WORDS;
 use crate::abi::{self, Arch, Passing, Piece, PieceTy};
 use crate::ir::Sig;
 use crate::layout::DataLayout;
-
-use super::SRET_WORDS;
 
 /// How a foreign procedure's signature maps onto the host C ABI, worked out once (`Plan::new`)
 /// and reused by every call: what is left per call is marshalling the arguments and the call.
@@ -52,6 +51,7 @@ impl Plan {
             (None, false, false, false, false);
         let mut general_only = false;
         let mut params = Vec::new();
+
         if let Some(arch) = arch {
             ret_pieces = ret_layout
                 .filter(|_| !forced_sret)
@@ -78,6 +78,7 @@ impl Plan {
                 })
                 .unwrap_or_default();
         }
+
         let wide_ret = ret_pieces.as_ref().is_some_and(|p| {
             p.iter()
                 .any(|p| matches!(p.ty, PieceTy::X87 | PieceTy::F128))
@@ -86,6 +87,7 @@ impl Plan {
             && ret_layout.is_none()
             && params.iter().all(Option::is_none)
             && !(sig.c_varargs && super::VARARGS_ON_STACK);
+
         Plan {
             arch,
             host,

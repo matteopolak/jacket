@@ -1,9 +1,10 @@
 //! The file system a root is compiled over.
-use jaic::paths::CanonCache;
-use jaic::sema::{FileSystem, NativeFs};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use jaic::paths::CanonCache;
+use jaic::sema::{FileSystem, NativeFs};
 
 /// The native file system with relative paths taken from `base` (the root's directory), as if
 /// the compiler ran there: metaprograms name files relative to where they are built from.
@@ -31,6 +32,7 @@ impl RootedFs {
         if self.overlay.is_empty() {
             return None;
         }
+
         self.overlay.get(path).or_else(|| {
             let canonical = self.resolved.canonicalize(path).ok()?;
             self.overlay.get(&canonical)
@@ -41,9 +43,11 @@ impl RootedFs {
 impl FileSystem for RootedFs {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
         let path = self.at(path);
+
         if let Some(text) = self.overlaid(&path) {
             return Some(text.to_vec());
         }
+
         NativeFs.read(&path)
     }
 
@@ -58,6 +62,7 @@ impl FileSystem for RootedFs {
 
     fn canonical(&self, path: &Path) -> PathBuf {
         let path = self.at(path);
+
         // Not there: the compiler's lexical form, asked for again next time.
         self.resolved
             .canonicalize(&path)

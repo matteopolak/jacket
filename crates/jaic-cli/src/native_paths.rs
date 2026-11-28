@@ -1,7 +1,9 @@
 //! The library folders the interpreter searches by name, from `jaic-toolchain`'s lookups.
-use super::crash_runtime;
-use jaic_toolchain::{System, apple, native_libs};
 use std::path::{Path, PathBuf};
+
+use jaic_toolchain::{System, apple, native_libs};
+
+use super::crash_runtime;
 
 /// The crash runtime's folder, the built third-party libraries (`JAIC_NATIVE_LIBS`) and, on a
 /// Mac, the selected toolchain's `libclang.dylib` folder. When the crash runtime cannot be
@@ -19,6 +21,7 @@ pub(super) fn native_lib_dirs(stdlib: &Path) -> Vec<PathBuf> {
             Vec::new()
         }
     };
+
     match native_libs::host_lib_dirs(&System, stdlib) {
         Ok(found) => dirs.extend(found),
         // A misnamed folder is a mistake in the environment, reported before anything runs.
@@ -27,11 +30,13 @@ pub(super) fn native_lib_dirs(stdlib: &Path) -> Vec<PathBuf> {
             std::process::exit(1);
         }
     }
+
     if cfg!(target_os = "macos")
         && let Err(why) = apple::libclang_dir(&System).map(|dir| dirs.push(dir))
     {
         missing.push(("clang".into(), why.to_string()));
     }
+
     jaic::interp::set_missing_libraries(missing);
     dirs
 }
