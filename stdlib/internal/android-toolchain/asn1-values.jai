@@ -85,7 +85,7 @@ asn1_decode_object_identifier :: (data: string) -> ASN1_Object_Identifier {
     return result;
 }
 
-// Returns `oid` in dotted form, with a trailing dot after the last arc (`1.3.6.1.`).
+// Returns `oid` in dotted form, such as `1.3.6.1`.
 //
 // The result is allocated; the caller frees it. An identifier with fewer than two arcs, or whose first two
 // arcs are out of range, returns an empty string with a logged error that also fails an assertion.
@@ -112,8 +112,9 @@ asn1_to_string :: (oid: ASN1_Object_Identifier) -> string {
             if value == 0 break;
         }
 
+        if index > 0 append(*builder, ".");
+
         append(*builder, digits.data + cursor, digits.count - cursor);
-        append(*builder, ".");
     }
 
     return builder_to_string(*builder);

@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- `asn1_to_string` prints object identifiers in plain dotted form (`1.3.6`), without a trailing period.
 - `accumulate_stream` returns true once a non-repeating stream has played past its end; it always returned false.
 - `Sound_Player` pans a source straight above or below the listener to the center instead of producing NaN audio.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.

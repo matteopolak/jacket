@@ -63,13 +63,13 @@ main :: () {
     oid := A.asn1_decode_object_identifier("\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01");
     text := A.asn1_to_string(oid);
 
-    assert(text == "1.2.840.113549.1.1.1.");
+    assert(text == "1.2.840.113549.1.1.1");
     free(text);
     // First combined value is 2^64+79: arc2 is UINT64_MAX, not a wrapped byte.
     oid = A.asn1_decode_object_identifier("\x82\x80\x80\x80\x80\x80\x80\x80\x80\x4f");
     assert(oid.parts_count == 2 && oid.parts[0] == 2 && oid.parts[1] == 0xffffffffffffffff);
     text = A.asn1_to_string(oid);
-    assert(text == "2.18446744073709551615.");
+    assert(text == "2.18446744073709551615");
     free(text);
     bytes = "\x34\x12\xfe\xfftail";
     first := A.read(u16, *bytes);

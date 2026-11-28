@@ -62,7 +62,7 @@ def asn1_vectors():
     ]
     for parts in arcs:
         encoded = base128(40 * parts[0] + parts[1]) + b"".join(base128(arc) for arc in parts[2:])
-        text = "".join(f"{arc}." for arc in parts).encode()
+        text = ".".join(str(arc) for arc in parts).encode()
         identifiers.append((encoded, parts, text))
 
     out = struct.pack("<I", len(integers))
