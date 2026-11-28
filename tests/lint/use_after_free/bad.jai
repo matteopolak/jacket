@@ -137,3 +137,63 @@ swapped_old_pointer :: () {
     print("%\n", old.*);
     free(h.p);
 }
+
+refresh :: (h: *Slot) {
+    swap_in(h);
+}
+
+// The wrapper's free and replacement are the callee's, in the callee's order.
+refreshed_old_pointer :: () {
+    h: Slot;
+    h.p = New(int);
+    old := h.p;
+
+    refresh(*h);
+    print("%\n", old.*);
+    free(h.p);
+}
+
+Cell :: struct {
+    storage: *int;
+}
+
+peek :: (cell: *Cell) -> int {
+    return cell.storage.*;
+}
+
+install_and_release :: (cell: *Cell, value: *int) {
+    cell.storage = value;
+    peek(cell);
+    free(cell.storage);
+}
+
+// A call that writes nothing in between leaves `cell.storage` holding `value`, which is freed.
+installed_then_freed :: () {
+    value := New(int);
+    cell: Cell;
+
+    install_and_release(*cell, value);
+    print("%\n", value.*);
+}
+
+// A struct copied before one of its pointers is freed still holds that pointer.
+copied_then_freed :: () {
+    original: Slot;
+    original.p = New(int);
+    copy := original;
+
+    free(original.p);
+    print("%\n", copy.p.*);
+}
+
+release_later :: (value: *int) #expand {
+    free(value);
+}
+
+// A macro's release counts like a call's.
+released_by_macro :: () {
+    value := New(int);
+
+    release_later(value);
+    print("%\n", value.*);
+}
