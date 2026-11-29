@@ -220,7 +220,6 @@ def backend(bin_dir: Path) -> None:
         probe = run(
             [jaic, "hello.jai", "-exe", "probe", "-verbose"],
             cwd=work,
-            env=dict(os.environ, JAIC_PROGRESS="plain"),
         )
         backend = next(
             (line.split(None, 2)[1:] for line in probe.stderr.splitlines() if line.split()[:1] == ["Backend"]),
