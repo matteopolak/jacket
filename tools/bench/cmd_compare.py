@@ -135,6 +135,14 @@ class Observed:
     program: dict | None = None
 
 
+def compares_compiler_output(mode: Mode, compare_output: bool) -> bool:
+    """Whether a job's compiler output must match: only when it writes no executable, where output of
+    compile-time code is the only behaviour to compare. A build compares the program it wrote instead,
+    since a compiler's own messages (the reference's Visual Studio warnings in Windows Sandbox) say
+    nothing about it."""
+    return compare_output and not mode.writes_executable
+
+
 def compare_outputs(a: Observed, b: Observed, compare_compile_output: bool) -> str:
     """'' when the two binaries built the job and agree, otherwise why the job is not timed."""
     for name, seen in zip(NAMES, (a, b)):
@@ -428,7 +436,7 @@ class Comparison:
         warm_file_cache(*(c.path for c in self.compilers.values()))
         names = list(self.compilers)
         seen = {n: self.observe(job, n, workdir) for n in names}
-        reason = compare_outputs(seen[names[0]], seen[names[1]], workload.compare_output)
+        reason = compare_outputs(seen[names[0]], seen[names[1]], compares_compiler_output(job.mode, workload.compare_output))
         if reason:
             self.blocks.append(skipped_block(job, 'both', 'skipped', reason, source))
             return
