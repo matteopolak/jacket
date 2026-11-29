@@ -158,7 +158,7 @@ pub fn publishing_modules(file: &Path, stdlib: &Path, name: &str) -> Vec<String>
         else {
             continue;
         };
-        let module: &str = &module;
+        let module: &str = module;
         let Some(entry) = stdlib_module_entry(stdlib, module) else {
             continue;
         };
