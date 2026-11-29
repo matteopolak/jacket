@@ -19,7 +19,7 @@ import time
 from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT, cargo_target_dir
 from repo_output import output_dir
-from toolkit.cli import add_jaic_argument
+from toolkit.cli import add_jaic_argument, utf8_output
 from toolkit.hashing import sha256_bytes
 
 
@@ -291,6 +291,7 @@ def run_wasm_contract(compiler, source, output, env, attempt):
 
 
 def main():
+    utf8_output()  # the fault tests print the Unicode text a program wrote to the console
     parser = argparse.ArgumentParser(description=__doc__)
     add_jaic_argument(parser, required=True)
     parser.add_argument("--stdlib", type=Path, required=True)

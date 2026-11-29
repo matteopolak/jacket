@@ -121,6 +121,8 @@ rustPlatform.buildRustPackage {
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
+    # jaic unpacks its crash runtime into a cache folder on first use; the build's HOME is read-only.
+    export JAIC_CACHE_DIR=$TMPDIR/jaic-cache
     work=$(mktemp -d)
     cp examples/compile-time-record/main.jai $work/record.jai
     printf '#import "Basic";\nmain :: () { print("hello from nix\\n"); }\n' > $work/hello.jai

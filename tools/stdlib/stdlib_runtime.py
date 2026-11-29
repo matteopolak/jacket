@@ -28,7 +28,7 @@ from stdlib.stdlib_test_catalog import (
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from repo_output import host_platform
 from pathlib import Path
-from toolkit.cli import add_jaic_argument
+from toolkit.cli import add_jaic_argument, utf8_output
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
@@ -388,9 +388,7 @@ def modes_given_cross(args):
 
 
 def main():
-    # Test output may hold any Unicode text; the Windows console codec cannot print it.
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_jaic_argument(ap, type=str)
     ap.add_argument(
