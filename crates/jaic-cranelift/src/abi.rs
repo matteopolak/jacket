@@ -4,6 +4,12 @@
 //! does after it (an `AArch64` aggregate that does not fit in the registers left goes wholly on
 //! the stack, Apple's variadic arguments always go on the stack) is done here by consuming the
 //! registers with padding arguments, which is what the ABIs do to the following arguments too.
+//!
+//! Microsoft x64 needs nothing of the kind: an aggregate of 1, 2, 4 or 8 bytes is one integer
+//! piece and any other is the address of a caller copy (`jaic::abi`), Cranelift's
+//! `WindowsFastcall` assigns registers by position and reserves the 32-byte shadow space, and
+//! returns the hidden result pointer in `rax`. A variadic `float` argument goes in the general
+//! register of its position, where the callee's `va_arg` reads it.
 use cranelift_codegen::ir::{self, AbiParam, ArgumentPurpose, types};
 use cranelift_codegen::isa::CallConv;
 use jaic::abi::{self, Arch, Passing, Piece, PieceTy};
@@ -261,6 +267,12 @@ pub(crate) fn lower_sig(
                 };
             }
 
+            // Microsoft x64 has a variadic callee read every argument from the general registers
+            // (spilled to the shadow space); a `float` there is its `float64` bits.
+            if variadic && arch == Arch::Win64 && cty.is_float() {
+                cty = types::I64;
+            }
+
             budget.scalar(ty);
             b.push(
                 cty,
@@ -358,4 +370,141 @@ pub(crate) fn lower_sig(
         ret,
         args,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use cranelift_codegen::ir::{ArgumentPurpose, types};
+    use cranelift_codegen::isa::CallConv;
+    use jaic::abi::Arch;
+    use jaic::ir::{AggLayout, CAbi, Conv, Sig, Ty};
+
+    use super::{ParamPlan, RetPlan, lower_sig};
+
+    fn agg(size: u64) -> AggLayout {
+        AggLayout {
+            size,
+            align: size.clamp(1, 8),
+            fields: (0..size / 4).map(|k| (4 * k, Ty::F32)).collect(),
+        }
+    }
+
+    /// A C signature taking `params` (`None`: a pointer) and, with `ret`, returning that
+    /// aggregate through the IR's last parameter.
+    fn c_sig(params: &[Option<AggLayout>], ret: Option<AggLayout>) -> Sig {
+        let mut abi_params = params.to_vec();
+
+        if ret.is_some() {
+            abi_params.push(None);
+        }
+
+        Sig {
+            params: vec![Ty::Ptr; abi_params.len()],
+            returns: Vec::new(),
+            conv: Conv::C,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: Some(Box::new(CAbi {
+                params: abi_params,
+                ret,
+                ret_indirect: false,
+                ret_after_this: false,
+            })),
+        }
+    }
+
+    fn win64(sig: &Sig) -> super::Lowered {
+        let data = "x86_64-pc-windows-msvc"
+            .parse::<jaic::target::Target>()
+            .unwrap()
+            .data_layout();
+
+        lower_sig(sig, Arch::Win64, false, CallConv::WindowsFastcall, &data).unwrap()
+    }
+
+    /// Microsoft x64: 1, 2, 4 and 8 bytes go in one general register, even all floats; 3, 12 and
+    /// 16 bytes go by reference to a caller copy.
+    #[test]
+    fn microsoft_x64_passes_small_power_of_two_aggregates_in_one_register() {
+        let sig = c_sig(
+            &[Some(agg(4)), Some(agg(8)), Some(agg(12)), Some(agg(16))],
+            None,
+        );
+        let l = win64(&sig);
+
+        assert!(matches!(&l.params[0], ParamPlan::Pieces(_, p) if p.len() == 1));
+        assert!(matches!(&l.params[1], ParamPlan::Pieces(_, p) if p.len() == 1));
+        assert!(matches!(l.params[2], ParamPlan::Indirect(_)));
+        assert!(matches!(l.params[3], ParamPlan::Indirect(_)));
+        assert_eq!(l.sig.call_conv, CallConv::WindowsFastcall);
+        assert!(l.sig.params.iter().all(|p| p.value_type == types::I64));
+        assert_eq!(l.sig.params.len(), 4);
+
+        let odd = win64(&c_sig(
+            &[Some(AggLayout {
+                size: 3,
+                align: 1,
+                fields: vec![(0, Ty::I8), (1, Ty::I8), (2, Ty::I8)],
+            })],
+            None,
+        ));
+
+        assert!(matches!(odd.params[0], ParamPlan::Indirect(_)));
+    }
+
+    /// A result of 8 bytes comes back in `rax`; a larger one through the hidden pointer, which is
+    /// the first parameter.
+    #[test]
+    fn microsoft_x64_returns_larger_aggregates_through_the_hidden_pointer() {
+        let small = win64(&c_sig(&[], Some(agg(8))));
+
+        assert!(matches!(&small.ret, RetPlan::Pieces(_, p) if p.len() == 1));
+        assert_eq!(small.sig.returns.len(), 1);
+        assert_eq!(small.sig.returns[0].value_type, types::I64);
+
+        let large = win64(&c_sig(&[Some(agg(4))], Some(agg(16))));
+
+        assert!(matches!(large.ret, RetPlan::Sret));
+        assert_eq!(large.sig.params[0].purpose, ArgumentPurpose::StructReturn);
+        assert!(large.sig.returns.is_empty());
+        assert!(matches!(large.params[1], ParamPlan::Dropped));
+    }
+
+    /// A variadic `float64` is passed in the general register of its position.
+    #[test]
+    fn microsoft_x64_passes_variadic_floats_as_integers() {
+        let sig = Sig {
+            params: vec![Ty::Ptr, Ty::F64, Ty::I32],
+            returns: vec![Ty::I32],
+            conv: Conv::C,
+            c_varargs: true,
+            c_fixed: 1,
+            c_abi: None,
+        };
+        let l = win64(&sig);
+        let tys: Vec<_> = l.sig.params.iter().map(|p| p.value_type).collect();
+
+        assert_eq!(tys, [types::I64, types::I64, types::I32]);
+
+        let fixed = win64(&Sig {
+            c_varargs: false,
+            ..sig
+        });
+
+        assert_eq!(fixed.sig.params[1].value_type, types::F64);
+    }
+
+    /// What `abi.rs` does not cover is refused, so that LLVM builds it.
+    #[test]
+    fn microsoft_cxx_member_results_stay_unsupported() {
+        let mut sig = c_sig(&[None], Some(agg(16)));
+
+        sig.c_abi.as_mut().unwrap().ret_after_this = true;
+        let data = jaic::target::Target::host().data_layout();
+
+        assert!(matches!(
+            lower_sig(&sig, Arch::Win64, false, CallConv::WindowsFastcall, &data),
+            Err(crate::Error::Unsupported { .. })
+        ));
+    }
 }
