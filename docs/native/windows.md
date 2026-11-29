@@ -11,6 +11,8 @@ jacket build main.jai -os windows -cpu arm64   # Windows on Arm
 
 **Target.** `Cli::target_triple` (`crates/jaic-cli/src/main.rs`): no flags means the host triple. `-os windows` off Windows gives `x86_64-pc-windows-gnu` (MinGW-w64), or `aarch64-pc-windows-gnu` with `-cpu arm64`; x64 is the default even on an arm64 Mac. `-cpu` on a Windows host picks the other CPU's MSVC triple. `-target <triple>` is taken as given.
 
+**Backend.** Unoptimized `x86_64-pc-windows-msvc` builds are written by Cranelift, with CodeView and `.pdata` unwind tables ([Cranelift backend](cranelift-backend.md#how-it-works)); MinGW, arm64 and optimized builds are written by LLVM.
+
 `Target::arch` maps x86-64 to `Arch::Win64` and aarch64 to `Arch::Win64Arm` ([C ABI](c-abi.md)). Lowering differences are small: `#program_export` is `dllexport`, `CompilerWrite` calls `_write`, and `#asm` is lowered to portable IR so x64 `#asm` works on arm64 ([#asm](../compiler/asm.md)).
 
 With the Microsoft toolchain a `#program_export` name that is not ASCII is not marked in the object: it goes to the linker as a `/EXPORT:` argument (`Target::exports_through_linker`). link.exe reads an object's directives in the ANSI code page unless they start with a UTF-8 byte order mark, lld-link rejects that mark, and the command line reaches both as UTF-16. An object file or static library cannot carry such an export, so jaic refuses to write one. `Basic/tests/export-windows.jai` exports `export_ж_é` and calls it through `GetProcAddress`.
@@ -58,4 +60,4 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 ## Dependencies
 
-`jaic::abi`, `jaic::toolchain`, `jaic-llvm`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs; `windows-native` also runs all of `jaic`'s unit tests (`cargo nextest run -p jaic --lib`) on x64 and arm64.
+`jaic::abi`, `jaic::toolchain`, `jaic-llvm`, `jaic-cranelift`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs; `windows-native` also runs all of `jaic`'s unit tests (`cargo nextest run -p jaic --lib`) on x64 and arm64.

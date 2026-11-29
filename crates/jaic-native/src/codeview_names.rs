@@ -16,7 +16,7 @@
 /// [] Table(s64, s64)::Entry  jai::Array_View<Table<s64,s64>::Entry>
 /// (s64) -> bool          jai::Procedure
 /// ```
-pub(crate) fn codeview_name(name: &str) -> String {
+pub fn codeview_name(name: &str) -> String {
     let name = name.trim();
 
     if let Some(rest) = name.strip_prefix("[] ") {

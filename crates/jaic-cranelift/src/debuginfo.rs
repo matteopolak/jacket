@@ -55,6 +55,8 @@ pub(crate) struct FuncDebug {
     /// rather than the variable.
     pub(crate) vars: Vec<Option<(i64, bool)>>,
     pub(crate) size: u32,
+    /// Bytes from the stack pointer after the prologue up to the frame pointer.
+    pub(crate) frame_size: u32,
 }
 
 impl FuncDebug {
@@ -73,6 +75,7 @@ impl FuncDebug {
             .filter(|r| !r.loc.is_default() && r.start < r.end)
             .map(|r| (r.start, r.end, r.loc.bits()))
             .collect();
+        let frame_size = buffer.frame_layout().map_or(0, |f| f.frame_to_fp_offset);
         let vars = match buffer.frame_layout() {
             Some(frame) => homes
                 .iter()
@@ -97,6 +100,7 @@ impl FuncDebug {
             ranges,
             vars,
             size: buffer.data().len() as u32,
+            frame_size,
         }
     }
 }
@@ -119,7 +123,7 @@ pub(crate) struct Patch {
 /// The DWARF register that holds the frame pointer.
 fn frame_register(arch: jaic::abi::Arch) -> gimli::Register {
     match arch {
-        jaic::abi::Arch::X86_64 => gimli::X86_64::RBP,
+        jaic::abi::Arch::X86_64 | jaic::abi::Arch::Win64 => gimli::X86_64::RBP,
         _ => gimli::AArch64::X29,
     }
 }
@@ -1028,7 +1032,7 @@ impl RelocateWriter for SectionWriter {
     }
 }
 
-fn absolute_path(program: &Program, id: u32) -> PathBuf {
+pub(crate) fn absolute_path(program: &Program, id: u32) -> PathBuf {
     let path = program
         .file_paths
         .get(id as usize)
@@ -1037,7 +1041,7 @@ fn absolute_path(program: &Program, id: u32) -> PathBuf {
 }
 
 /// Line of the first statement of a function (blocks are not in source order).
-fn first_line(func: &Func) -> Option<u32> {
+pub(crate) fn first_line(func: &Func) -> Option<u32> {
     func.blocks
         .iter()
         .flat_map(|b| &b.insts)

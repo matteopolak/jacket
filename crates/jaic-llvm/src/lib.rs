@@ -4,7 +4,6 @@
 //! object file ([`emit_objects`] splits large unoptimized builds across threads). Linking, the
 //! build options and the loader for this backend as a library live in `jaic-native`, which this
 //! crate re-exports so a caller that links LLVM directly needs only this one.
-mod codeview_names;
 mod debuginfo;
 mod emit;
 mod green;

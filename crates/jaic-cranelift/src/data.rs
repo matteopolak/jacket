@@ -16,6 +16,9 @@ use super::{R, unsupported};
 pub(crate) enum ForeignSym {
     Func(FuncId),
     Data(DataId),
+    /// Data a Windows DLL exports: `__imp_<name>`, the import address table entry that holds
+    /// its address (import libraries define no `<name>` for data).
+    DllData(DataId),
     /// `#intrinsic "llvm.<name>"`: lowered as the operation it names (`intrinsics::llvm`).
     Llvm(String),
 }
@@ -120,23 +123,55 @@ impl Helper {
             0xc3, // ret
         ];
 
+        // The Microsoft x64 versions: arguments in rcx, rdx, r8.
+        const WIN64_CPUID: [u8; 24] = [
+            0x53, // push rbx
+            0x89, 0xc8, // mov eax, ecx
+            0x89, 0xd1, // mov ecx, edx
+            0x0f, 0xa2, // cpuid
+            0x41, 0x89, 0x00, // mov [r8], eax
+            0x41, 0x89, 0x58, 0x04, // mov [r8 + 4], ebx
+            0x41, 0x89, 0x48, 0x08, // mov [r8 + 8], ecx
+            0x41, 0x89, 0x50, 0x0c, // mov [r8 + 12], edx
+            0x5b, // pop rbx
+            0xc3, // ret
+        ];
+
+        const WIN64_XGETBV: [u8; 14] = [
+            0x49, 0x89, 0xd0, // mov r8, rdx
+            0x0f, 0x01, 0xd0, // xgetbv
+            0x41, 0x89, 0x10, // mov [r8], edx
+            0x41, 0x89, 0x40, 0x04, // mov [r8 + 4], eax
+            0xc3, // ret
+        ];
+
         const X64_VARIADIC_CALL: [u8; 8] = [
             0xb8, 8, 0, 0, 0, // mov eax, 8
             0x41, 0xff, 0xe7, // jmp r15
         ];
 
-        match (self, arch.is_aarch64()) {
-            (Helper::CycleCounter, true) => Some(&AARCH64_CYCLES),
-            (Helper::CycleCounter, false) => Some(&X64_CYCLES),
-            (Helper::Pause, true) => Some(&AARCH64_YIELD),
-            (Helper::Pause, false) => Some(&X64_PAUSE),
-            (Helper::CpuId, false) => Some(&X64_CPUID),
-            (Helper::Xgetbv, false) => Some(&X64_XGETBV),
-            (Helper::VariadicCall, false) => Some(&X64_VARIADIC_CALL),
-            (Helper::FiberSwitch, true) => Some(&jaic::fiber::code::AARCH64_SWITCH),
-            (Helper::FiberSwitch, false) => Some(&jaic::fiber::code::X86_64_SWITCH),
-            (Helper::FiberPrepare, true) => Some(&jaic::fiber::code::AARCH64_PREPARE),
-            (Helper::FiberPrepare, false) => Some(&jaic::fiber::code::X86_64_PREPARE),
+        use jaic::fiber::code;
+
+        let aarch64 = arch.is_aarch64();
+        let win64 = arch == Arch::Win64;
+
+        match self {
+            Helper::CycleCounter if aarch64 => Some(&AARCH64_CYCLES),
+            Helper::CycleCounter => Some(&X64_CYCLES),
+            Helper::Pause if aarch64 => Some(&AARCH64_YIELD),
+            Helper::Pause => Some(&X64_PAUSE),
+            Helper::CpuId if win64 => Some(&WIN64_CPUID),
+            Helper::CpuId if !aarch64 => Some(&X64_CPUID),
+            Helper::Xgetbv if win64 => Some(&WIN64_XGETBV),
+            Helper::Xgetbv if !aarch64 => Some(&X64_XGETBV),
+            // Only System V needs `%al` set (`Helper::VariadicCall`).
+            Helper::VariadicCall if arch == Arch::X86_64 => Some(&X64_VARIADIC_CALL),
+            Helper::FiberSwitch if aarch64 => Some(&code::AARCH64_SWITCH),
+            Helper::FiberSwitch if win64 => Some(&code::WIN64_SWITCH),
+            Helper::FiberSwitch => Some(&code::X86_64_SWITCH),
+            Helper::FiberPrepare if aarch64 => Some(&code::AARCH64_PREPARE),
+            Helper::FiberPrepare if win64 => Some(&code::WIN64_PREPARE),
+            Helper::FiberPrepare => Some(&code::X86_64_PREPARE),
             _ => None,
         }
     }
@@ -200,6 +235,9 @@ pub(crate) struct Symbols {
     /// Whether the function or data id is defined in this module (a direct, PC-relative
     /// reference) rather than imported.
     local_funcs: Vec<bool>,
+    /// COFF: every reference is PC-relative, since the linker resolves an imported function
+    /// to a thunk in the image and imported data is reached through `__imp_` (`DllData`).
+    pub(crate) coff: bool,
 }
 
 impl Symbols {
@@ -270,18 +308,32 @@ impl Symbols {
             }
 
             if foreign.is_data {
-                let id = if let Some(&id) = data_by_name.get(symbol) {
+                // The toolchain says which libraries are DLLs.
+                let dll = foreign
+                    .library
+                    .and_then(|l| program.libraries.get(l))
+                    .is_some_and(|l| target.toolchain().imports_data(&l.name, l.system));
+                let name = if dll {
+                    format!("__imp_{symbol}")
+                } else {
+                    symbol.to_string()
+                };
+                let id = if let Some(&id) = data_by_name.get(&name) {
                     id
                 } else {
                     let id = module
-                        .declare_data(symbol, Linkage::Import, true, false)
+                        .declare_data(&name, Linkage::Import, !dll, false)
                         .map_err(err)?;
 
-                    data_by_name.insert(symbol.to_string(), id);
+                    data_by_name.insert(name, id);
                     id
                 };
 
-                foreigns.push(ForeignSym::Data(id));
+                foreigns.push(if dll {
+                    ForeignSym::DllData(id)
+                } else {
+                    ForeignSym::Data(id)
+                });
                 foreign_sigs.push(None);
 
                 continue;
@@ -392,12 +444,13 @@ impl Symbols {
             helpers,
             check_files,
             local_funcs,
+            coff: target.os == jaic::target::TargetOs::Windows,
         })
     }
 
     /// Whether function `id` is defined in this object.
     pub(crate) fn is_local(&self, id: FuncId) -> bool {
-        self.local_funcs[id.as_u32() as usize]
+        self.coff || self.local_funcs[id.as_u32() as usize]
     }
 
     /// Give every program global and source file name its contents.
@@ -456,6 +509,12 @@ impl Symbols {
                     RelocTarget::Foreign(id) => match &self.foreigns[id.0 as usize] {
                         ForeignSym::Func(f) => func(&mut d, *f)?,
                         ForeignSym::Data(id) => data(&mut d, *id),
+                        ForeignSym::DllData(_) => {
+                            return Err(unsupported(format!(
+                                "the address of the DLL variable `{}` in a global",
+                                program.foreigns[id.0 as usize].symbol
+                            )));
+                        }
                         ForeignSym::Llvm(name) => {
                             return Err(unsupported(format!(
                                 "the address of the intrinsic `llvm.{name}`"
@@ -559,8 +618,8 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 }),
                 Intrinsic::CycleCounter => add(Helper::CycleCounter),
                 Intrinsic::Pause => add(Helper::Pause),
-                Intrinsic::CpuId if arch == Arch::X86_64 => add(Helper::CpuId),
-                Intrinsic::X86Xgetbv if arch == Arch::X86_64 => add(Helper::Xgetbv),
+                Intrinsic::CpuId if arch.is_x86_64() => add(Helper::CpuId),
+                Intrinsic::X86Xgetbv if arch.is_x86_64() => add(Helper::Xgetbv),
                 _ => {}
             }
         }

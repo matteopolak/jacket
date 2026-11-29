@@ -2,20 +2,21 @@
 use cranelift_codegen::isa::OwnedTargetIsa;
 use cranelift_codegen::settings::{self, Configurable};
 use jaic::abi::Arch;
-use jaic::target::{Target, TargetCpu, TargetOs};
+use jaic::target::{Target, TargetAbi, TargetCpu, TargetOs};
 use jaic_native::Options;
 
 use super::{R, unsupported};
 
 /// The calling-convention family of `target`, which must be one this backend compiles for:
-/// x86-64 or `AArch64`, on Linux or macOS.
+/// x86-64 or `AArch64` on Linux or macOS, or x86-64 Windows with the Microsoft toolchain.
 pub(crate) fn arch(target: Target) -> R<Arch> {
-    match (target.cpu, target.os) {
-        (TargetCpu::X64 | TargetCpu::Arm64, TargetOs::Linux | TargetOs::MacOS) => target
+    match (target.cpu, target.os, target.abi) {
+        (TargetCpu::X64 | TargetCpu::Arm64, TargetOs::Linux | TargetOs::MacOS, _)
+        | (TargetCpu::X64, TargetOs::Windows, TargetAbi::Msvc) => target
             .arch()
             .ok_or_else(|| unsupported(format!("the target `{target}`"))),
         _ => Err(unsupported(format!(
-            "the target `{target}` (only x86-64 and arm64 Linux and macOS)"
+            "the target `{target}` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)"
         ))),
     }
 }
@@ -36,22 +37,38 @@ fn triple(target: Target, options: &Options) -> R<String> {
             format!("{arch}-apple-macosx{version}")
         }
         TargetOs::Linux => format!("{arch}-unknown-linux-gnu"),
+        // COFF objects and the Microsoft x64 convention (`WindowsFastcall`), Cranelift's default
+        // for this triple.
+        TargetOs::Windows => format!("{arch}-pc-windows-msvc"),
         _ => return Err(unsupported(format!("the target `{target}`"))),
     })
 }
 
 /// The target ISA with the flags of an unoptimized build: no optimization, the single-pass
-/// register allocator (half the compile time of the default one), position-independent code, frame records in every function (Apple's ABI needs them, and stack walks follow them),
-/// and several scalar results returned however many registers they need.
+/// register allocator (half the compile time of the default one), position-independent code
+/// (outside Windows),
+/// frame records in every function (Apple's ABI needs them, and stack walks follow them), and
+/// several scalar results returned however many registers they need. Windows frames larger than
+/// a page probe each page as they grow, since the stack is committed one guard page at a time.
 pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa> {
     arch(target)?;
     let triple = triple(target, options)?;
+    let windows = target.os == TargetOs::Windows;
     let mut flags = settings::builder();
 
     for (name, value) in [
         ("opt_level", "none"),
         ("regalloc_algorithm", "single_pass"),
-        ("is_pic", "true"),
+        // Position independence through a GOT is ELF's and Mach-O's. A PE image is rebased by
+        // its base relocations, and every COFF reference is PC-relative (`Symbols::coff`).
+        (
+            "is_pic",
+            if windows {
+                "false"
+            } else {
+                "true"
+            },
+        ),
         ("preserve_frame_pointers", "true"),
         (
             "enable_verifier",
@@ -62,16 +79,25 @@ pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa>
             },
         ),
         ("enable_multi_ret_implicit_sret", "true"),
-        // Linux objects carry `.eh_frame` (`unwind.rs`); the others unwind by frame pointers.
+        // Linux objects carry `.eh_frame` and Windows ones `.pdata`/`.xdata` (`unwind.rs`);
+        // macOS unwinds by frame pointers.
         (
             "unwind_info",
-            if target.os == TargetOs::Linux {
+            if windows || target.os == TargetOs::Linux {
                 "true"
             } else {
                 "false"
             },
         ),
-        ("enable_probestack", "false"),
+        (
+            "enable_probestack",
+            if windows {
+                "true"
+            } else {
+                "false"
+            },
+        ),
+        ("probestack_strategy", "inline"),
         // x86-64 C-variadic calls pass their callee in it (`Helper::VariadicCall`).
         (
             "enable_pinned_reg",

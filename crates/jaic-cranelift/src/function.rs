@@ -616,7 +616,7 @@ impl<'a, 'f> Cx<'a, 'f> {
 
                 match &self.sh.symbols.foreigns[id.0 as usize] {
                     ForeignSym::Llvm(name) => self.llvm_intrinsic(name, &argv)?,
-                    ForeignSym::Data(_) => {
+                    ForeignSym::Data(_) | ForeignSym::DllData(_) => {
                         return Err(format!("call to the variable '{}'", foreign.symbol).into());
                     }
                     &ForeignSym::Func(fid) => {
@@ -782,12 +782,15 @@ impl<'a, 'f> Cx<'a, 'f> {
     }
 
     /// An argument as the parameter type: Apple's variadic arguments are widened to 8 bytes
-    /// (integers sign-extended, `float32` to `float64`, as C's promotions do).
+    /// (integers sign-extended, `float32` to `float64`, as C's promotions do), and a Microsoft
+    /// x64 variadic float is passed as the bits of its `float64`.
     fn coerce_arg(&mut self, v: Value, want: ir::Type) -> Value {
         let have = self.b.func.dfg.value_type(v);
 
-        if have == types::F32 && want == types::F64 {
-            return self.b.ins().fpromote(types::F64, v);
+        if have == types::F32 && (want == types::F64 || want == types::I64) {
+            let wide = self.b.ins().fpromote(types::F64, v);
+
+            return self.coerce(wide, want);
         }
 
         if have.is_int() && want.is_int() && have.bits() < want.bits() {
