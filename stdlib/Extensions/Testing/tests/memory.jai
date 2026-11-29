@@ -57,3 +57,21 @@ temporary_storage_starts_empty :: () {
 temporary_storage_starts_empty_again :: () {
     expect_equal(context.temporary_storage.total_bytes_occupied, 0);
 } @test
+
+#scope_file
+
+unused_allocator :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
+    return null;
+}
+
+#scope_export
+
+an_allocator_the_body_installs_does_not_reach_the_cleanups :: (t: *Test) {
+    // A body may switch `context.allocator` to something that dies with its own frame; the cleanups
+    // and the array that holds them must still run with the allocator the test started with.
+    cleanup(t, (data: *void) {
+        expect(context.allocator.proc != unused_allocator);
+    }, null);
+
+    context.allocator = .{ unused_allocator, null };
+} @test
