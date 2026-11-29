@@ -66,6 +66,8 @@ mod enum_using;
 mod features;
 #[path = "file_uris.rs"]
 mod file_uris;
+#[path = "fix_all_after_publication.rs"]
+mod fix_all_after_publication;
 #[path = "for_expansion_names.rs"]
 mod for_expansion_names;
 #[path = "formatting.rs"]
