@@ -26,7 +26,6 @@ help: copy it first: `copy := x;` and take `*copy`
 | `loose-enum` | `Enum.loose` as a type | the enum's integer type, and `cast(Enum)` |
 | `foreign-library-directive` | `#foreign_library`, `#foreign_system_library` | `#library`, `#system_library` |
 | `unnamed-library-directive` | `#library,link_always "x";` without a name | `lib :: #library,link_always "x";` |
-| `must-after-return-type` | `-> T #must` | remove it and use the result at every call |
 | `ifx-then-semicolon` | `#ifx c then a; else b;` | `#ifx c then a else b;` |
 | `address-of-struct-literal` | `*T.{..}` | `*(T.{..})` |
 | `float-exponent-without-fraction` | `1e20` | `1.0e20` |

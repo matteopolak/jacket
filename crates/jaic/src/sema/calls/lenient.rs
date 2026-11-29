@@ -314,15 +314,6 @@ impl Compiler {
                     )),
                     None,
                 ),
-                Code::MustAfterReturnType => (
-                    "`#must` after a return type is not a directive here".to_string(),
-                    "requires every call to use this result",
-                    Some(
-                        "remove `#must` and use the result at every call: there is no supported spelling"
-                            .to_string(),
-                    ),
-                    Some((String::new(), Applicability::MaybeIncorrect)),
-                ),
                 Code::IfxThenSemicolon => (
                     "`;` before `else` ends the `#ifx`".to_string(),
                     "the `else` has nothing to belong to",

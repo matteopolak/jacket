@@ -622,9 +622,7 @@ impl Parser<'_> {
         let must = self.at_directive("must");
 
         if must {
-            let at = self.bump();
-
-            self.note_lenient(crate::diagnostics::Code::MustAfterReturnType, at);
+            self.bump();
         }
 
         Ok(Return {

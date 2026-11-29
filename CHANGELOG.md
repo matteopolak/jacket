@@ -40,7 +40,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - A compile-fail test with no `.stderr` fails; `jacket test --create-missing` writes it. `CI` no longer decides.
 - The cost-lens settings are `costLensSteps` and `cost_lens_steps`; `-profile_runs` and the lens count steps, not blocks.
 - Naming a variable, constant or parameter `cast`, `xx`, `operator`, `context` or `size_of`, like other reserved words, is an error.
-- Constructs `jaic` used to accept with a warning are errors (`operator-out-of-scope` and 22 more); `#target_features` and `note-with-spaces` stay warnings.
+- Constructs `jaic` used to accept with a warning are errors (`operator-out-of-scope` and 21 more); `#target_features` and `note-with-spaces` stay warnings.
 - `leniencies` is no longer a warning group for `-A`, `-W`, `-D` or `jacket.toml`.
 
 ### Fixes

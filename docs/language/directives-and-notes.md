@@ -34,6 +34,7 @@ _, ok := only();   // fine
 assert :: (cond: bool, #discard msg := "") { ... }   // msg is type-checked, never evaluated
 ```
 
+- `#must` is a jacket extension.
 - `#must` on a result makes discarding it a compile error {#note.6} {#must.1}. It is per result: `-> int, bool #must` marks the second {#must.5}.
 - The check runs when code is generated, not during type checking. A call passed as `Code` to a macro that never runs it doesn't violate `#must` {#must.6}.
 - `a := f();` uses only the declared names, so results beyond them may not be `#must` {#must.7}. `_ := f();` counts as use {#must.8}.

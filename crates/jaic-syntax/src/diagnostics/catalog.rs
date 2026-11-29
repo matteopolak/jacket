@@ -181,8 +181,6 @@ catalog! {
             "`#foreign_library` and `#foreign_system_library`";
         UnnamedLibrary = "unnamed-library-directive", Error,
             "`#library,link_always \"x\";` written without a name";
-        MustAfterReturnType = "must-after-return-type", Error,
-            "`#must` after a return type";
         IfxThenSemicolon = "ifx-then-semicolon", Error,
             "`#ifx c then a; else b;`";
         AddressOfLiteral = "address-of-struct-literal", Error,
