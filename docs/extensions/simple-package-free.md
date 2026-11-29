@@ -1,10 +1,10 @@
 # Simple_Package
 
-`#import "Extensions/Simple_Package"` adds `free_package` for `Simple_Package`'s `Load_Package`, which has no deinitializer of its own.
+`#import "Extensions/Simple_Package_Free"` adds `free_package` for `Simple_Package`'s `Load_Package`, which has no deinitializer of its own.
 
 ```jai
 #import "Simple_Package";
-#import "Extensions/Simple_Package";
+#import "Extensions/Simple_Package_Free";
 
 pack: Load_Package;
 assert(init_from_file(*pack, "assets.pack"));
@@ -19,7 +19,7 @@ free_package(*pack);
 
 ## How to change it
 
-- The implementation is `free_package` in `stdlib/internal/simple-package/read.jai`. `Extensions/Simple_Package` only exports it, because `Simple_Package` lists exactly the names its spec records (`tools/portable/portable_data/api_inventory.py` checks that).
+- The implementation is `free_package` in `stdlib/internal/simple-package/read.jai`. `Extensions/Simple_Package_Free` only exports it, because `Simple_Package` lists exactly the names its spec records (`tools/portable/portable_data/api_inventory.py` checks that).
 - `Load_Package.owns_data` is set by the readers in the same folder; a new reader that allocates `data` must set it.
 
 ## Dependencies

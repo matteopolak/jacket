@@ -1,9 +1,9 @@
 // Releasing a package that `Simple_Package` read. `Simple_Package` has no deinitializer for a
 // `Load_Package`; `free_package` is the one this module adds.
 //
-// ```jai
+// ```jai,no_run
 // #import "Simple_Package";
-// #import "Extensions/Simple_Package";
+// #import "Extensions/Simple_Package_Free";
 //
 // pack: Load_Package;
 // assert(init_from_file(*pack, "assets.pack"));

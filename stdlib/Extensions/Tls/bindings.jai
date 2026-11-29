@@ -41,10 +41,17 @@ X509_BADCERT_FUTURE :: 0x200;
 VERSION_TLS_1_2 :: 0x0303;
 VERSION_TLS_1_3 :: 0x0304;
 
-Bio_Send :: #type (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call;
-Bio_Receive :: #type (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call;
-Export_Keys_Callback :: #type (data: *void, type: s32, secret: *u8, secret_length: u64, client_random: *u8, server_random: *u8, prf: s32) #c_call;
-Sni_Callback :: #type (data: *void, ssl: *void, name: *u8, length: u64) -> s32 #c_call;
+// C's `size_t`, as wide as a pointer.
+#if size_of(*void) == 8 {
+    Size :: u64;
+} else {
+    Size :: u32;
+}
+
+Bio_Send :: #type (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call;
+Bio_Receive :: #type (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call;
+Export_Keys_Callback :: #type (data: *void, type: s32, secret: *u8, secret_length: Size, client_random: *u8, server_random: *u8, prf: s32) #c_call;
+Sni_Callback :: #type (data: *void, ssl: *void, name: *u8, length: Size) -> s32 #c_call;
 
 jai_tls_init :: () -> s32 #foreign libmbedtls;
 jai_tls_ssl_new :: () -> *void #foreign libmbedtls;
@@ -55,15 +62,15 @@ jai_tls_conf_new :: (is_client: s32, min_version: s32, max_version: s32, status:
 jai_tls_conf_free :: (conf: *void) #foreign libmbedtls;
 jai_tls_crt_new :: () -> *void #foreign libmbedtls;
 jai_tls_crt_free :: (crt: *void) #foreign libmbedtls;
-jai_tls_crt_parse :: (crt: *void, data: *u8, length: u64) -> s32 #foreign libmbedtls;
-jai_tls_crt_der :: (crt: *void, length: *u64) -> *u8 #foreign libmbedtls;
+jai_tls_crt_parse :: (crt: *void, data: *u8, length: Size) -> s32 #foreign libmbedtls;
+jai_tls_crt_der :: (crt: *void, length: *Size) -> *u8 #foreign libmbedtls;
 jai_tls_crt_next :: (crt: *void) -> *void #foreign libmbedtls;
 jai_tls_pk_new :: () -> *void #foreign libmbedtls;
 jai_tls_pk_free :: (pk: *void) #foreign libmbedtls;
-jai_tls_pk_parse :: (pk: *void, data: *u8, length: u64, password: *u8, password_length: u64) -> s32 #foreign libmbedtls;
+jai_tls_pk_parse :: (pk: *void, data: *u8, length: Size, password: *u8, password_length: Size) -> s32 #foreign libmbedtls;
 jai_tls_crl_new :: () -> *void #foreign libmbedtls;
 jai_tls_crl_free :: (crl: *void) #foreign libmbedtls;
-jai_tls_crl_parse :: (crl: *void, data: *u8, length: u64) -> s32 #foreign libmbedtls;
+jai_tls_crl_parse :: (crl: *void, data: *u8, length: Size) -> s32 #foreign libmbedtls;
 jai_tls_conf_verify :: (conf: *void, roots: *void, crl: *void, ignore_name: s32, anchored: s32) #foreign libmbedtls;
 jai_tls_ssl_alert :: (ssl: *void) -> s32 #foreign libmbedtls;
 jai_tls_system_roots :: () -> *void #foreign libmbedtls;
@@ -79,16 +86,16 @@ mbedtls_ssl_set_bio :: (ssl: *void, context_data: *void, send: Bio_Send, receive
 mbedtls_ssl_set_export_keys_cb :: (ssl: *void, callback: Export_Keys_Callback, data: *void) #foreign libmbedtls;
 mbedtls_ssl_set_hostname :: (ssl: *void, hostname: *u8) -> s32 #foreign libmbedtls;
 mbedtls_ssl_handshake :: (ssl: *void) -> s32 #foreign libmbedtls;
-mbedtls_ssl_read :: (ssl: *void, buffer: *u8, length: u64) -> s32 #foreign libmbedtls;
-mbedtls_ssl_write :: (ssl: *void, buffer: *u8, length: u64) -> s32 #foreign libmbedtls;
+mbedtls_ssl_read :: (ssl: *void, buffer: *u8, length: Size) -> s32 #foreign libmbedtls;
+mbedtls_ssl_write :: (ssl: *void, buffer: *u8, length: Size) -> s32 #foreign libmbedtls;
 mbedtls_ssl_close_notify :: (ssl: *void) -> s32 #foreign libmbedtls;
 mbedtls_ssl_check_pending :: (ssl: *void) -> s32 #foreign libmbedtls;
-mbedtls_ssl_get_bytes_avail :: (ssl: *void) -> u64 #foreign libmbedtls;
+mbedtls_ssl_get_bytes_avail :: (ssl: *void) -> Size #foreign libmbedtls;
 mbedtls_ssl_get_alpn_protocol :: (ssl: *void) -> *u8 #foreign libmbedtls;
 mbedtls_ssl_get_version :: (ssl: *void) -> *u8 #foreign libmbedtls;
 mbedtls_ssl_get_ciphersuite :: (ssl: *void) -> *u8 #foreign libmbedtls;
 mbedtls_ssl_get_verify_result :: (ssl: *void) -> u32 #foreign libmbedtls;
 mbedtls_ssl_get_peer_cert :: (ssl: *void) -> *void #foreign libmbedtls;
 
-mbedtls_x509_crt_verify_info :: (buffer: *u8, size: u64, prefix: *u8, flags: u32) -> s32 #foreign libmbedtls;
-mbedtls_strerror :: (code: s32, buffer: *u8, size: u64) #foreign libmbedtls;
+mbedtls_x509_crt_verify_info :: (buffer: *u8, size: Size, prefix: *u8, flags: u32) -> s32 #foreign libmbedtls;
+mbedtls_strerror :: (code: s32, buffer: *u8, size: Size) #foreign libmbedtls;

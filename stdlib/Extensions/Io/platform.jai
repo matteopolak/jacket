@@ -175,17 +175,36 @@ MAX_TRANSFER :: 0x4000_0000;
     c_setsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: u32) -> s32 #foreign libc "setsockopt";
     c_getsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: *u32) -> s32 #foreign libc "getsockopt";
     c_shutdown :: (fd: s32, how: s32) -> s32 #foreign libc "shutdown";
-    c_send :: (fd: s32, buffer: *void, length: u64, flags: s32) -> s64 #foreign libc "send";
-    c_recv :: (fd: s32, buffer: *void, length: u64, flags: s32) -> s64 #foreign libc "recv";
-    c_pread :: (fd: s32, buffer: *void, length: u64, offset: s64) -> s64 #foreign libc "pread";
-    c_pwrite :: (fd: s32, buffer: *void, length: u64, offset: s64) -> s64 #foreign libc "pwrite";
+
+    // C's `size_t` and `ssize_t` (also `long`) follow the pointer size, and so does its 32-bit `off_t`: a
+    // 32-bit CPU gets the 64-bit file offsets from the `64` variants of `pread`, `pwrite` and `lseek`.
+    #if size_of(*void) == 8 {
+        Size :: u64;
+        Signed_Size :: s64;
+    } else {
+        Size :: u32;
+        Signed_Size :: s32;
+    }
+
+    c_send :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "send";
+    c_recv :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "recv";
+
+    #if size_of(*void) == 8 || OS == .MACOS {
+        c_pread :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pread";
+        c_pwrite :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pwrite";
+        c_lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc "lseek";
+    } else {
+        c_pread :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pread64";
+        c_pwrite :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pwrite64";
+        c_lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc "lseek64";
+    }
+
     // open and fcntl are variadic in C, which matters on Apple arm64 (variadic arguments go on the stack).
     c_open :: (path: *u8, flags: s32, args: ..Any) -> s32 #foreign libc "open";
     c_unlink :: (path: *u8) -> s32 #foreign libc "unlink";
     c_fcntl :: (fd: s32, command: s32, args: ..Any) -> s32 #foreign libc "fcntl";
     c_pipe :: (fds: *s32) -> s32 #foreign libc "pipe";
-    c_sysconf :: (name: s32) -> s64 #foreign libc "sysconf";
-    c_lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc "lseek";
+    c_sysconf :: (name: s32) -> Signed_Size #foreign libc "sysconf";
 
     #if OS != .MACOS {
         c_accept4 :: (fd: s32, address: *void, length: *u32, flags: s32) -> s32 #foreign libc "accept4";
@@ -395,7 +414,7 @@ MAX_TRANSFER :: 0x4000_0000;
 
     sys_recv :: (fd: s64, buffer: *void, length: s64) -> s64 {
         while true {
-            result := c_recv(cast(s32) fd, buffer, cast(u64) min(length, MAX_TRANSFER), 0);
+            result := c_recv(cast(s32) fd, buffer, cast(Size) min(length, MAX_TRANSFER), 0);
             if result >= 0 return result;
             if errno_now() != E_INTR return -cast(s64) errno_now();
         }
@@ -426,7 +445,7 @@ MAX_TRANSFER :: 0x4000_0000;
         while true {
             #if OS == .MACOS flags: s32 = 0;
             else flags: s32 = 0x4000; // MSG_NOSIGNAL
-            result := c_send(cast(s32) fd, buffer, cast(u64) min(length, MAX_TRANSFER), flags);
+            result := c_send(cast(s32) fd, buffer, cast(Size) min(length, MAX_TRANSFER), flags);
             if result >= 0 return result;
             if errno_now() != E_INTR return -cast(s64) errno_now();
         }
@@ -437,7 +456,7 @@ MAX_TRANSFER :: 0x4000_0000;
     // Reads at `offset`, or at the current position when it is negative.
     sys_read :: (fd: s64, buffer: *void, length: s64, offset: s64) -> s64 {
         while true {
-            count := cast(u64) min(length, MAX_TRANSFER);
+            count := cast(Size) min(length, MAX_TRANSFER);
             result: s64;
 
             if offset >= 0 result = c_pread(cast(s32) fd, buffer, count, offset);
@@ -452,7 +471,7 @@ MAX_TRANSFER :: 0x4000_0000;
 
     sys_write :: (fd: s64, buffer: *void, length: s64, offset: s64) -> s64 {
         while true {
-            count := cast(u64) min(length, MAX_TRANSFER);
+            count := cast(Size) min(length, MAX_TRANSFER);
             result: s64;
 
             if offset >= 0 result = c_pwrite(cast(s32) fd, buffer, count, offset);
