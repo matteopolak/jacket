@@ -1254,7 +1254,7 @@ Only names visible through the module’s exported scope are listed. Declaration
 - [OS == .WINDOWS] `ADDRESS64 :: struct`
 - [OS == .WINDOWS] `KDHELP64 :: struct`
 - [OS == .WINDOWS] `STACKFRAME64 :: struct`
-- [OS == .WINDOWS] `M128A :: struct #align 16`
+- [OS == .WINDOWS] `M128A :: struct`
 - [OS == .WINDOWS] `XSAVE_FORMAT :: struct`
 - [OS == .WINDOWS] `CONTEXT_i386 :: 0x00010000`
 - [OS == .WINDOWS] `CONTEXT_AMD64 :: 0x00100000`
@@ -1265,7 +1265,7 @@ Only names visible through the module’s exported scope are listed. Declaration
 - [OS == .WINDOWS] `CONTEXT_FLOATING_POINT :: #ifx CPU == .ARM64 then (CONTEXT_ARM64 | 0x00000004) else (CONTEXT_AMD64 | 0x00000008)`
 - [OS == .WINDOWS] `CONTEXT_DEBUG_REGISTERS :: #ifx CPU == .ARM64 then (CONTEXT_ARM64 | 0x00000008) else (CONTEXT_AMD64 | 0x00000010)`
 - [OS == .WINDOWS] `CONTEXT_FULL :: (CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_FLOATING_POINT)`
-- [OS == .WINDOWS] `CONTEXT :: struct #type_info_none #align 16`
+- [OS == .WINDOWS] `CONTEXT :: struct #type_info_none`
 - [OS == .WINDOWS] `IMAGEHLP_SYMBOL64 :: struct`
 - [OS == .WINDOWS] `IMAGEHLP_LINE64 :: struct`
 - [OS == .WINDOWS] `IMAGEHLP_LINEW64 :: struct`
@@ -1698,8 +1698,8 @@ CONSOLE_SCREEN_BUFFER_INFO :: struct {
 The arm64 thread context (`ARM64_NT_CONTEXT`), 912 bytes.
 
 ```jai
-CONTEXT :: struct #type_info_none #align 16 {
-    ContextFlags: u32;
+CONTEXT :: struct #type_info_none {
+    ContextFlags: u32 #align 16;
     Cpsr: u32;
 
     union {
@@ -1756,8 +1756,8 @@ CONTEXT :: struct #type_info_none #align 16 {
 ### `CONTEXT` [CPU == .X64]
 
 ```jai
-CONTEXT :: struct #type_info_none #align 16 {
-    P1Home: u64;
+CONTEXT :: struct #type_info_none {
+    P1Home: u64 #align 16;
     P2Home: u64;
     P3Home: u64;
     P4Home: u64;
@@ -2465,8 +2465,8 @@ LUID :: struct {
 ### `M128A`
 
 ```jai
-M128A :: struct #align 16 {
-    Low: u64;
+M128A :: struct {
+    Low: u64 #align 16;
     High: s64;
 }
 ```

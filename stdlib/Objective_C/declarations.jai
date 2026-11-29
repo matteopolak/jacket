@@ -5,7 +5,6 @@
 ptrdiff_t :: s64;
 
 Native :: #import "internal/bindings/native";
-
 Binding_Objc :: #import "internal/objc-runtime";
 
 binding_objc_class :: Binding_Objc.objc_getClass;

@@ -3,7 +3,6 @@
 
 #scope_file
 #import "Objective_C";
-
 Binding_Objc :: #import "internal/objc-runtime";
 
 binding_objc_class :: Binding_Objc.objc_getClass;
@@ -31,7 +30,6 @@ IOSurfaceRef :: *__IOSurface;
 
 binding_abort :: c_abort;
 Metal :: #library,system "Metal"; @native(external)
-libc :: #library,system "c"; @native(external)
 libobjc :: #library,system "objc"; @native(external)
 #scope_export
 

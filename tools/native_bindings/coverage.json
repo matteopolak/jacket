@@ -25694,7 +25694,7 @@
     },
     "SDL": {
       "spec": "docs/specs/stdlib/modules/sdl.md",
-      "spec_sha256": "fa5dcfd08cd40fad0e15874fe054bf64dc5ee99ec3760aa5ce88e9ff67798e42",
+      "spec_sha256": "e29da3a0996fd879217878ce96ac567d02bdd06337632f32c4454ba10c7044a0",
       "counts": {
         "declared": 523,
         "implemented": 17,
@@ -29818,7 +29818,7 @@
     },
     "Windows": {
       "spec": "docs/specs/stdlib/modules/windows.md",
-      "spec_sha256": "1e70fccaf07de697761371a5fdcfe00103b5c15653b043f010c2353de27c2b10",
+      "spec_sha256": "f0cad9a2b150d3c944e104f88e9015aae729f8e1cc8e31570b5b3c2c88f936df",
       "counts": {
         "declared": 1549,
         "implemented": 9,
@@ -31077,7 +31077,7 @@
         {"name": "ADDRESS64", "signature": "ADDRESS64 :: struct", "condition": "OS == .WINDOWS", "spec_line": 1254, "status": "declared"},
         {"name": "KDHELP64", "signature": "KDHELP64 :: struct", "condition": "OS == .WINDOWS", "spec_line": 1255, "status": "declared"},
         {"name": "STACKFRAME64", "signature": "STACKFRAME64 :: struct", "condition": "OS == .WINDOWS", "spec_line": 1256, "status": "declared"},
-        {"name": "M128A", "signature": "M128A :: struct #align 16", "condition": "OS == .WINDOWS", "spec_line": 1257, "status": "declared"},
+        {"name": "M128A", "signature": "M128A :: struct", "condition": "OS == .WINDOWS", "spec_line": 1257, "status": "declared"},
         {"name": "XSAVE_FORMAT", "signature": "XSAVE_FORMAT :: struct", "condition": "OS == .WINDOWS", "spec_line": 1258, "status": "declared"},
         {"name": "CONTEXT_i386", "signature": "CONTEXT_i386 :: 0x00010000", "condition": "OS == .WINDOWS", "spec_line": 1259, "status": "declared"},
         {"name": "CONTEXT_AMD64", "signature": "CONTEXT_AMD64 :: 0x00100000", "condition": "OS == .WINDOWS", "spec_line": 1260, "status": "declared"},
@@ -31088,7 +31088,7 @@
         {"name": "CONTEXT_FLOATING_POINT", "signature": "CONTEXT_FLOATING_POINT :: #ifx CPU == .ARM64 then (CONTEXT_ARM64 | 0x00000004) else (CONTEXT_AMD64 | 0x00000008)", "condition": "OS == .WINDOWS", "spec_line": 1265, "status": "declared"},
         {"name": "CONTEXT_DEBUG_REGISTERS", "signature": "CONTEXT_DEBUG_REGISTERS :: #ifx CPU == .ARM64 then (CONTEXT_ARM64 | 0x00000008) else (CONTEXT_AMD64 | 0x00000010)", "condition": "OS == .WINDOWS", "spec_line": 1266, "status": "declared"},
         {"name": "CONTEXT_FULL", "signature": "CONTEXT_FULL :: (CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_FLOATING_POINT)", "condition": "OS == .WINDOWS", "spec_line": 1267, "status": "declared"},
-        {"name": "CONTEXT", "signature": "CONTEXT :: struct #type_info_none #align 16", "condition": "OS == .WINDOWS", "spec_line": 1268, "status": "declared"},
+        {"name": "CONTEXT", "signature": "CONTEXT :: struct #type_info_none", "condition": "OS == .WINDOWS", "spec_line": 1268, "status": "declared"},
         {"name": "IMAGEHLP_SYMBOL64", "signature": "IMAGEHLP_SYMBOL64 :: struct", "condition": "OS == .WINDOWS", "spec_line": 1269, "status": "declared"},
         {"name": "IMAGEHLP_LINE64", "signature": "IMAGEHLP_LINE64 :: struct", "condition": "OS == .WINDOWS", "spec_line": 1270, "status": "declared"},
         {"name": "IMAGEHLP_LINEW64", "signature": "IMAGEHLP_LINEW64 :: struct", "condition": "OS == .WINDOWS", "spec_line": 1271, "status": "declared"},

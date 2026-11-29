@@ -260,6 +260,14 @@ def shape(ctx, name):
     return name + ' :: ' + record_body(ctx, ctx.records[key], '')
 
 
+def aligned_member(first, align):
+    """The record's first member line carrying the record's alignment, as Jai spells it: a `#align`
+    on the struct itself is rejected, and a first member at offset 0 aligns the whole record."""
+    if not first or not re.fullmatch(r'\s*\w+: [^{}]*;', first[0]) or '#overlay' in first[0]:
+        raise Unsupported('aligned record whose first member is not a plain field')
+    return first[0][:-1] + ' #align %d;' % align
+
+
 def record_body(ctx, node, indent):
     union = node['tagUsed'] == 'union'
     align = None
@@ -268,8 +276,7 @@ def record_body(ctx, node, indent):
             align = int(child['inner'][0]['value'])
         elif child['kind'] in ('PackedAttr', 'AlignedAttr', 'MaxFieldAlignmentAttr'):
             raise Unsupported('record attribute ' + child['kind'])
-    header = 'struct #align %d {' % align if align else 'struct {'
-    lines, pending, first, last, padded = [header], [], None, None, None
+    lines, pending, first, last, padded = ['struct {'], [], None, None, None
     for child in node.get('inner', []):
         kind = child['kind']
         if kind == 'RecordDecl' and not child.get('name'):
@@ -322,6 +329,8 @@ def record_body(ctx, node, indent):
                 lines.append('%s    %s: %s;' % (indent, member, text))
                 first = member if first is None else first
             last = (member, text)
+    if align:
+        lines[1:2] = [aligned_member(lines[1:2], align)]
     lines.append(indent + '}')
     return '\n'.join(lines)
 

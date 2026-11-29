@@ -5,7 +5,6 @@
 
 #scope_file
 Binding_Arrays :: #import "internal/bindings/arrays";
-
 #import "internal/libc";
 
 binding_abort :: c_abort;
@@ -62,7 +61,6 @@ binding_abort :: c_abort;
     binding_vkGetQueueCheckpointDataNV :: (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointDataNV) -> void #foreign libvulkan "vkGetQueueCheckpointDataNV";
 }
 
-libc :: #library,system "c"; @native(external)
 libvulkan :: #library,system "vulkan"; @native(external)
 #scope_export
 

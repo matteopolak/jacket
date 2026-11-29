@@ -15,7 +15,6 @@ binding_XXH64_digest :: (state: *XXH64_state_t) -> u64 #foreign xxh_vendor "XXH6
 #import "internal/libc";
 
 binding_abort :: c_abort;
-libc :: #library,system "c"; @native(external)
 xxh_vendor :: #library,system "xxhash070";
 #scope_export
 
