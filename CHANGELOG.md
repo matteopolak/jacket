@@ -1,19 +1,5 @@
 # Changelog
 
-## [Unreleased]
-
-Intercepted builds compile faster, and `jailint`, `jacket doc` and the VS Code fix-all get fixes.
-
-### Highlights
-
-- A metaprogram that intercepts compiler messages no longer makes the build resolve every declaration.
-
-### Fixes
-
-- VS Code's fix-all for `jailint` findings works when no compile of the file is cached.
-- `jailint`'s `broken_doc_link` accepts links to what `Windows`, `POSIX`, `Objective_C` and `Curl` re-export for another target.
-- An extension's doc link may name a declaration of the base module it builds on, found through its imports.
-
 ## [0.41.0] - 2026-11-29
 
 Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvis, and `jacket.toml` and the compiler reject more invalid input. `jailint`, `jailsp` and cross builds also get fixes.
@@ -179,6 +165,7 @@ Fixes in `jacket dep`, `test`, `doc`, `bench`, `migrate` and `upgrade`.
 - Doc and test HTML replace control characters instead of writing invalid XML.
 - `jacket upgrade --version 0.22` means `v0.22.0`.
 - `jacket doc` checks and reads modules on every core.
+- `jacket test` type-checks roots in parallel, and `--partition` splits that checking between the parts.
 
 </details>
 
@@ -214,6 +201,9 @@ Lint rules, language-server behaviour, formatter configuration and editor suppor
 - Renaming a global in `jailsp` also renames the `using` line that names it.
 - The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
 - The VS Code extension debugs a Jai file under CodeLLDB; the Neovim README has an nvim-dap setup.
+- VS Code's fix-all for `jailint` findings works when no compile of the file is cached.
+- `jailint`'s `broken_doc_link` accepts links to what `Windows`, `POSIX`, `Objective_C` and `Curl` re-export for another target.
+- An extension's doc link may name a declaration of the base module it builds on, found through its imports.
 
 </details>
 
