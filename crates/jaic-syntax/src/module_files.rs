@@ -23,14 +23,28 @@ pub struct Declaration {
 /// top-level `#if`, `entry` included and in path order. A file is followed only when `follow`
 /// accepts its canonical path.
 ///
+/// A module that re-exports one of the standard library's `internal/` modules
+/// (`using Api :: #import "internal/api"`) is its facade: the internal module's entry is read
+/// from `stdlib` and so are the internal modules it imports, and the files they load count as the
+/// module's own when `follow` accepts them. The internal entries are not in the result.
+///
 /// ```ignore
-/// let files = reached_files(Path::new("Basic/module.jai"), |_| true);
+/// let files = reached_files(Path::new("Basic/module.jai"), None, |_| true);
 /// ```
-pub fn reached_files(entry: &Path, follow: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
-    let mut queue = vec![canonical(entry)];
+pub fn reached_files(
+    entry: &Path,
+    stdlib: Option<&Path>,
+    follow: impl Fn(&Path) -> bool,
+) -> Vec<PathBuf> {
+    let mut queue = vec![(canonical(entry), true)];
     let mut seen = BTreeSet::new();
+    let mut kept = BTreeSet::new();
 
-    while let Some(file) = queue.pop() {
+    while let Some((file, own)) = queue.pop() {
+        if own {
+            kept.insert(file.clone());
+        }
+
         if !seen.insert(file.clone()) {
             continue;
         }
@@ -42,23 +56,46 @@ pub fn reached_files(entry: &Path, follow: impl Fn(&Path) -> bool) -> Vec<PathBu
         let base = file.parent().unwrap_or(Path::new("."));
 
         for item in ide_facts::top_level(&parsed.file) {
-            let path = match item.kind {
-                TopLevelKind::Load(path, _) => path,
+            let reached = match item.kind {
+                TopLevelKind::Load(path, _) => base.join(path),
                 TopLevelKind::Import(crate::ast::Import {
                     source: crate::ast::ImportSource::File(path),
                     ..
-                }) => path,
+                }) => base.join(AsRef::<str>::as_ref(&path)),
+                TopLevelKind::Import(crate::ast::Import {
+                    source: crate::ast::ImportSource::Module(name),
+                    ..
+                }) if name.starts_with("internal/") => {
+                    let Some(stdlib) = stdlib else {
+                        continue;
+                    };
+                    let module = stdlib.join(&**name);
+                    let found = [
+                        module.with_extension("jai"),
+                        crate::paths::module_entry(&module),
+                    ]
+                    .into_iter()
+                    .find(|p| p.is_file());
+
+                    if let Some(found) = found {
+                        queue.push((canonical(&found), false));
+                    }
+
+                    continue;
+                }
                 _ => continue,
             };
-            let reached = canonical(&base.join(path));
+            let reached = canonical(&reached);
 
             if follow(&reached) {
-                queue.push(reached);
+                queue.push((reached, true));
+            } else if !own {
+                queue.push((reached, false));
             }
         }
     }
 
-    seen.into_iter().filter(|f| f.is_file()).collect()
+    kept.into_iter().filter(|f| f.is_file()).collect()
 }
 
 /// Every top-level declaration of the module whose entry is `entry`: those of each file it
@@ -70,7 +107,7 @@ pub fn reached_files(entry: &Path, follow: impl Fn(&Path) -> bool) -> Vec<PathBu
 pub fn declarations(entry: &Path) -> Vec<Declaration> {
     let mut out = Vec::new();
 
-    for file in reached_files(entry, |_| true) {
+    for file in reached_files(entry, None, |_| true) {
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };

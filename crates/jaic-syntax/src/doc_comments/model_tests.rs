@@ -849,6 +849,32 @@ fn files_the_entry_never_loads_are_not_part_of_the_module() {
 }
 
 #[test]
+fn files_an_internal_module_loads_from_the_folder_are_part_of_the_module() {
+    let dir = library(
+        "facade",
+        &[
+            (
+                "std/Facade/module.jai",
+                "Api :: #import \"internal/api\";\nuse :: () -> Handle { return 0; }\n",
+            ),
+            ("std/Facade/declarations.jai", "Handle :: s32;\n"),
+            ("std/Facade/unreached.jai", "Unreached :: s32;\n"),
+            (
+                "std/internal/api/module.jai",
+                "#load \"../../Facade/declarations.jai\";\nHidden :: s32;\n",
+            ),
+        ],
+    );
+    let model = module(&dir.join("std/Facade"), &dir.join("std"));
+    let names: Vec<&str> = model.items.iter().map(|i| i.name.as_str()).collect();
+
+    assert!(names.contains(&"Handle"), "{names:?}");
+    assert!(!names.contains(&"Unreached"), "{names:?}");
+    assert!(!names.contains(&"Hidden"), "{names:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn directives_are_not_same_spelled_declaration_references() {
     assert_eq!(type_paths("*#Context"), Vec::<Vec<String>>::new());
     assert_eq!(

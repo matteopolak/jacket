@@ -41,11 +41,12 @@ pub struct LibraryDoc {
 }
 
 /// The files of the module in `dir`: its entry and the files of the folder it reaches through
-/// `#load` and `#import,file`, in either branch of a top-level `#if`, in path order. Files in
-/// `tests/`, `benches/`, hidden folders and nested modules are left out. A file in the folder that
+/// `#load` and `#import,file` (and through the standard library's `internal/` modules it
+/// re-exports, whose files in the folder count), in either branch of a top-level `#if`, in path
+/// order. Files in `tests/`, `benches/`, hidden folders and nested modules are left out. A file in the folder that
 /// nothing reaches is not part of the module: the compiler never reads it, so the language
 /// server, `jailint` and the docs all see none of its names.
-fn own_files(dir: &Path) -> Vec<PathBuf> {
+fn own_files(dir: &Path, stdlib: &Path) -> Vec<PathBuf> {
     let root = canonical(dir);
     let inside = |file: &Path| {
         let Ok(relative) = file.strip_prefix(&root) else {
@@ -74,14 +75,14 @@ fn own_files(dir: &Path) -> Vec<PathBuf> {
         !crate::paths::is_hidden(file)
     };
 
-    crate::module_files::reached_files(&crate::paths::module_entry(dir), inside)
+    crate::module_files::reached_files(&crate::paths::module_entry(dir), Some(stdlib), inside)
 }
 
 /// Every doc comment of the library in `dir`, in the order its files are reached. `stdlib` is
 /// where the `internal/` modules are. Imports are found in the library, then `import_dirs`, then
 /// `stdlib`.
 pub fn library_docs(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<LibraryDoc> {
-    let own = own_files(dir);
+    let own = own_files(dir, stdlib);
     let module_file = canonical(&crate::paths::module_entry(dir));
     let mut queue: VecDeque<PathBuf> = own.into_iter().collect();
     let mut seen = BTreeSet::new();
