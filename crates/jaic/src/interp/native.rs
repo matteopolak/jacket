@@ -163,13 +163,13 @@ mod sys {
     pub(super) const RTLD_DEFAULT: *mut c_void = -2isize as *mut c_void;
 
     #[cfg(not(target_os = "macos"))]
-    pub const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
+    pub(super) const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
 }
 
 /// Make the Linux x86-64 system call `args[0]` with `args[1..7]` and return the kernel's raw
 /// result (`-errno` on failure). `None` on any other host.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-pub fn syscall(args: &[u64]) -> Option<i64> {
+pub(super) fn syscall(args: &[u64]) -> Option<i64> {
     unsafe extern "C" {
         fn syscall(number: i64, ...) -> i64;
     }
@@ -201,7 +201,7 @@ pub fn syscall(args: &[u64]) -> Option<i64> {
 /// errno (the carry flag, which a caller cannot see through `#asm`, is set then). `None` for any
 /// other class.
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
-pub fn syscall(args: &[u64]) -> Option<i64> {
+pub(super) fn syscall(args: &[u64]) -> Option<i64> {
     const CLASS_MASK: u64 = 0xff00_0000;
     const UNIX_CLASS: u64 = 0x0200_0000;
     let arg = |i: usize| crate::interp::word_or_zero(args, i);
@@ -420,7 +420,7 @@ impl Library {
 
     /// Windows: `LoadLibraryW` of `name.dll` (see `windows::open`).
     #[cfg(all(test, windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
-    pub fn open(name: &str, system: bool, base_dir: &str) -> Option<Library> {
+    pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Option<Library> {
         windows::open(name, system, base_dir)
             .ok()
             .map(|windows| Library {
@@ -453,7 +453,7 @@ impl Library {
         unix,
         all(windows, any(target_arch = "x86_64", target_arch = "aarch64"))
     )))]
-    pub fn open(_name: &str, _system: bool, _base_dir: &str) -> Option<Library> {
+    pub(super) fn open(_name: &str, _system: bool, _base_dir: &str) -> Option<Library> {
         None
     }
 }
@@ -476,7 +476,7 @@ pub(super) fn lookup(lib: Option<&Library>, symbol: &str) -> Option<u64> {
 }
 
 #[cfg(all(test, windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub fn lookup(lib: Option<&Library>, symbol: &str) -> Option<u64> {
+pub(super) fn lookup(lib: Option<&Library>, symbol: &str) -> Option<u64> {
     lookup_checked(lib, symbol).ok().flatten()
 }
 
@@ -496,7 +496,7 @@ pub(super) fn lookup_checked(lib: Option<&Library>, symbol: &str) -> Result<Opti
     unix,
     all(windows, any(target_arch = "x86_64", target_arch = "aarch64"))
 )))]
-pub fn lookup(_lib: Option<&Library>, _symbol: &str) -> Option<u64> {
+pub(super) fn lookup(_lib: Option<&Library>, _symbol: &str) -> Option<u64> {
     None
 }
 
@@ -1238,23 +1238,28 @@ fn mask_int(t: Ty, r: u64) -> u64 {
 }
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub fn call(_addr: u64, _args: &[u64], _sig: &Sig) -> Result<Rets, String> {
+pub(super) fn call(_addr: u64, _args: &[u64], _sig: &Sig) -> Result<Rets, String> {
     Err("native foreign calls are not available on this platform".into())
 }
 
 /// Nothing to precompute where native calls are unavailable.
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub struct Plan;
+pub(super) struct Plan;
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
 impl Plan {
-    pub fn new(_sig: &Sig) -> Plan {
+    pub(super) fn new(_sig: &Sig) -> Plan {
         Plan
     }
 }
 
 #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-pub fn call_planned(addr: u64, args: &[u64], sig: &Sig, _plan: &Plan) -> Result<Rets, String> {
+pub(super) fn call_planned(
+    addr: u64,
+    args: &[u64],
+    sig: &Sig,
+    _plan: &Plan,
+) -> Result<Rets, String> {
     call(addr, args, sig)
 }
 

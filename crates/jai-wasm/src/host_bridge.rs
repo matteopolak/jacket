@@ -25,7 +25,7 @@ mod imports {
     unsafe extern "C" {
         /// Call the page's host function named by the UTF-8 bytes at `name`: it reads `nargs`
         /// u64 slots at `args` and writes up to `nresults` at `results`.
-        pub safe fn call(
+        pub(super) safe fn call(
             name: usize,
             name_len: usize,
             args: usize,
@@ -35,15 +35,15 @@ mod imports {
         ) -> i32;
 
         /// Suspend until the promise of the last `call` settles; writes its results.
-        pub safe fn wait(results: usize, nresults: usize) -> i32;
+        pub(super) safe fn wait(results: usize, nresults: usize) -> i32;
 
         /// Write the last failure's message (at most `capacity` bytes) to `buffer`.
-        pub safe fn error(buffer: usize, capacity: usize) -> usize;
+        pub(super) safe fn error(buffer: usize, capacity: usize) -> usize;
 
         /// Hand the page `len` bytes of program output.
-        pub safe fn output(data: usize, len: usize, to_stderr: i32);
+        pub(super) safe fn output(data: usize, len: usize, to_stderr: i32);
 
-        pub safe fn now_ms() -> f64;
+        pub(super) safe fn now_ms() -> f64;
     }
 }
 

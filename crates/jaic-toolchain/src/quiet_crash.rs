@@ -81,7 +81,7 @@ mod imp {
 mod imp {
     use std::process::Command;
 
-    pub fn quiet(command: &mut Command) -> &mut Command {
+    pub(super) fn quiet(command: &mut Command) -> &mut Command {
         command
     }
 }
