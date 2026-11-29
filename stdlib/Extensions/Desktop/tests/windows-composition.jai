@@ -7,7 +7,7 @@ previous_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: W.LPAR
 
 main :: () {
     begin_desktop_events();
-    array_add(*window_hooks, .{ null, cast(s64) previous_proc, true });
+    array_add(*window_hooks, .{ null, cast(s64) cast(*void) previous_proc, true });
     assert(desktop_window_proc(null, W.WM_IME_ENDCOMPOSITION, 0, 0) == 0);
     assert(composition_events.count == 1 && composition_events[0].cancel);
     assert(I.events_this_frame.count == 0);
