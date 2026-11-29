@@ -1,27 +1,20 @@
 //! Declaration discovery and configuration phase controls.
-use std::{path::Path, rc::Rc};
-
-use jaic::sema::{Compiler, Options, VirtualFs};
+use jaic::sema::Compiler;
+use test_support::compiler::compile_virtual;
 
 fn check(files: &[(&str, &str)]) -> Result<Compiler, String> {
-    let mut fs = VirtualFs::default();
+    let prelude = "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }";
+    let mut files = files.to_vec();
 
-    for (path, source) in files {
-        fs.insert(*path, source.as_bytes());
-    }
+    files.push(("/prelude.jai", prelude));
+    let (compiler, result) = compile_virtual(&files, "/main.jai", |options| {
+        options.preload = Some("/prelude.jai".into());
+        options.import_paths = vec!["/lib".into()];
+    });
 
-    let mut options = Options::host();
-
-    options.runtime_support = false;
-    options.preload = Some("/prelude.jai".into());
-    fs.insert("/prelude.jai", b"Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }".as_slice());
-    options.import_paths = vec!["/lib".into()];
-    let mut compiler = Compiler::new(options, Rc::new(fs));
-
-    compiler
-        .compile_program(Path::new("/main.jai"))
-        .map_err(|error| error.render(&compiler.src.sources))?;
-    Ok(compiler)
+    result
+        .map_err(|error| error.render(&compiler.src.sources))
+        .map(|()| compiler)
 }
 
 #[test]

@@ -1,10 +1,9 @@
 //! Each rejected construct is an error with a code of its own
 //! (`docs/language/rejected-constructs.md`), in the program and in an imported module alike.
-use std::{path::Path, rc::Rc};
-
 use jaic::diagnostics::Code;
 use jaic::diagnostics::Diagnostic;
-use jaic::sema::{Compiler, Options, VirtualFs};
+use jaic::sema::Compiler;
+use test_support::compiler::compile_virtual;
 
 /// The types the compiler wants from the preload file: a dynamic array carries an `Allocator`
 /// and `#caller_location` has a `Source_Code_Location`.
@@ -13,22 +12,23 @@ Source_Code_Location :: struct { fully_pathed_filename: string; line_number: s64
 
 /// A compile of `main` (`/main.jai`) with `modules` (name, source) importable.
 fn compile(main: &str, modules: &[(&str, &str)]) -> (Result<(), Box<Diagnostic>>, Compiler) {
-    let mut fs = VirtualFs::default();
+    let paths: Vec<String> = modules
+        .iter()
+        .map(|(name, _)| format!("/modules/{name}/module.jai"))
+        .collect();
+    let mut files: Vec<(&str, &str)> = paths
+        .iter()
+        .zip(modules)
+        .map(|(path, (_, source))| (path.as_str(), *source))
+        .collect();
 
-    for (name, source) in modules {
-        fs.insert(format!("/modules/{name}/module.jai"), source.as_bytes());
-    }
-
-    fs.insert("/prelude.jai", PRELUDE.as_bytes());
-    fs.insert("/main.jai", main.as_bytes());
-    let mut options = Options::host();
-
-    options.runtime_support = false;
-    options.preload = Some(Path::new("/prelude.jai").to_path_buf());
-    options.import_paths = vec![Path::new("/modules").to_path_buf()];
-    options.preload_stdlib = Some(Path::new("/modules").to_path_buf());
-    let mut compiler = Compiler::new(options, Rc::new(fs));
-    let result = compiler.compile_program(Path::new("/main.jai"));
+    files.push(("/prelude.jai", PRELUDE));
+    files.push(("/main.jai", main));
+    let (compiler, result) = compile_virtual(&files, "/main.jai", |options| {
+        options.preload = Some("/prelude.jai".into());
+        options.import_paths = vec!["/modules".into()];
+        options.preload_stdlib = Some("/modules".into());
+    });
 
     (result, compiler)
 }

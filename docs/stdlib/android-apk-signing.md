@@ -54,6 +54,14 @@ When it is missing, signing logs the library name and an install hint and fails.
 PYTHONPATH=tools python3 tools/developer_checks/check_android_apk_signing.py
 ```
 
+- `stdlib/Android/tests/driven/apk-signing/` checks the framing, the content digest, the readers' accepted and rejected blocks, and signing with a PKCS#8 key and with a JKS keystore. `main.jai` calls the module's internal procedures, so its check copies the standard library (internal modules can only be imported from inside it), loads `main.jai` into the copy's `Android/Toolchain` and builds `run.jai` with `JAIC_STDLIB` set to the copy; `crypto.jai` uses the public API. The check writes every fixture first, without the Jai code: the v2 block and digest from its own Python encoding of the scheme, the keys, certificate and ECDSA signature with `openssl`, and the keystore with `keytool`. It then compares the signer, signed data and APK that `crypto.jai` wrote with its own encoding and verifies their signatures with `openssl`:
+
+```bash
+PYTHONPATH=tools python3 tools/developer_checks/check_android_apk_signing_driven.py
+```
+
+It finds the JDK through `JAVA_HOME` (or `java_home` on macOS). To add a case, append it to the matching list in `reader_cases`, `structure_cases` or `digest_vectors`; each `.bin` fixture is `u32` counts and `u32`-length-prefixed values in the order the tests read them.
+
 ## Dependencies
 
 - OpenSSL 3's libcrypto, loaded at run time by handmade builds and the signing procedures; nothing in the repository ships it.

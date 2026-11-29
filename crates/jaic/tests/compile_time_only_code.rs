@@ -1,27 +1,19 @@
 //! Code and data that only compile-time code uses are not part of the compiled output.
-use std::{path::Path, rc::Rc};
-
-use jaic::sema::{Compiler, Options, VirtualFs};
+use jaic::sema::Compiler;
+use test_support::compiler::compile_virtual;
 
 const PRELUDE: &str = "Allocator :: struct { proc: *void; data: *void; }
 Source_Code_Location :: struct { fully_pathed_filename: string; line_number: s64; character_number: s64; }";
 
 /// Compile `main` and prepare its output, as writing an executable does.
 fn prepared(main: &str) -> Compiler {
-    let mut fs = VirtualFs::default();
+    let (mut compiler, result) = compile_virtual(
+        &[("/prelude.jai", PRELUDE), ("/main.jai", main)],
+        "/main.jai",
+        |options| options.preload = Some("/prelude.jai".into()),
+    );
 
-    fs.insert("/prelude.jai", PRELUDE.as_bytes());
-    fs.insert("/main.jai", main.as_bytes());
-    let mut options = Options::host();
-
-    options.runtime_support = false;
-    options.preload = Some(Path::new("/prelude.jai").to_path_buf());
-    let mut compiler = Compiler::new(options, Rc::new(fs));
-
-    compiler
-        .compile_program(Path::new("/main.jai"))
-        .map_err(|e| e.render(&compiler.src.sources))
-        .unwrap();
+    result.map_err(|e| e.render(&compiler.src.sources)).unwrap();
     compiler
         .prepare_compiled_output()
         .map_err(|e| e.render(&compiler.src.sources))

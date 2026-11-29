@@ -89,6 +89,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_action_pins.py` | Check the SHA-pinned GitHub Actions in `.github/workflows` and `.github/actions` and update them. | CI, hook, tools |
 | `check_android_wire_vectors.py` | Android ASN.1, SHA and CRC wire vectors from Python's own code, read by the Jai tests. | tools |
 | `check_android_apk_signing.py` | Android APK signing: `apk_verify` against handmade-mode APKs and changed copies, with OpenSSL's libcrypto (needs OpenSSL). Not part of `check_developer_tools`. | tools |
+| `check_android_apk_signing_driven.py` | Android APK signing: the framing, digest, reader and signing tests in `stdlib/Android/tests/driven/apk-signing/`, on fixtures made by Python's v2 encoding, `openssl` and `keytool`; OpenSSL verifies what the Jai signer makes (needs OpenSSL 3 and a JDK). Not part of `check_developer_tools`. | tools |
 | `check_android_jks.py` | Android JKS generation with a real JDK's `keytool`; OpenSSL verifies the signatures (needs `JAVA_HOME` or a JDK, and OpenSSL). Not part of `check_developer_tools`. | tools |
 | `check_changelog.py` | Fail when CHANGELOG.md's unreleased notes are too long to read at a glance. | tools |
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |

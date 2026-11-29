@@ -1,7 +1,6 @@
 //! Binding-time interface validation independent of particular library modules.
-use std::{path::Path, rc::Rc};
-
-use jaic::sema::{Compiler, Options, VirtualFs};
+use jaic::sema::Compiler;
+use test_support::compiler::compile_virtual;
 
 const MODULE: &str = r"
 #module_parameters(HOOKS: $I/interface Required = Required) {
@@ -11,18 +10,14 @@ touch :: () -> int { return 7; }
 ";
 
 fn compile(body: &str) -> (Compiler, jaic::sema::Result<()>) {
-    let mut fs = VirtualFs::default();
-
-    fs.insert("/lib/Contract/module.jai", MODULE.as_bytes());
-    fs.insert("/app/main.jai", body.as_bytes());
-    let mut options = Options::host();
-
-    options.runtime_support = false;
-    options.import_paths = vec!["/lib".into()];
-    let mut c = Compiler::new(options, Rc::new(fs));
-    let result = c.compile_program(Path::new("/app/main.jai"));
-
-    (c, result)
+    compile_virtual(
+        &[
+            ("/lib/Contract/module.jai", MODULE),
+            ("/app/main.jai", body),
+        ],
+        "/app/main.jai",
+        |options| options.import_paths = vec!["/lib".into()],
+    )
 }
 
 #[test]

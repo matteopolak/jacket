@@ -1,24 +1,16 @@
 //! Two instances of one parameterized module declare distinct types with the same name; a
 //! mismatch between them names the instance each one comes from.
-use std::{path::Path, rc::Rc};
-
-use jaic::sema::{Compiler, Options, VirtualFs};
+use test_support::compiler::compile_virtual;
 
 fn message(main: &str) -> String {
-    let mut fs = VirtualFs::default();
-
-    fs.insert(
-        "/lib/Shape/module.jai",
-        b"#module_parameters (KIND := 0); Shape :: struct { x: s64; }".as_slice(),
+    let shape = "#module_parameters (KIND := 0); Shape :: struct { x: s64; }";
+    let (_, result) = compile_virtual(
+        &[("/lib/Shape/module.jai", shape), ("/main.jai", main)],
+        "/main.jai",
+        |options| options.import_paths = vec!["/lib".into()],
     );
-    fs.insert("/main.jai", main.as_bytes());
-    let mut options = Options::host();
 
-    options.runtime_support = false;
-    options.import_paths = vec!["/lib".into()];
-    let mut compiler = Compiler::new(options, Rc::new(fs));
-
-    match compiler.compile_program(Path::new("/main.jai")) {
+    match result {
         Err(d) => d.message.clone(),
         Ok(()) => panic!("expected a type mismatch"),
     }
