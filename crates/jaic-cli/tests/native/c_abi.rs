@@ -1188,8 +1188,12 @@ fn msvc_cpp_methods_take_the_result_pointer_after_this() {
             .lines()
             .find(|l| l.starts_with("define") && l.contains("@start"))
             .unwrap_or_else(|| panic!("{target}: no definition of start\n{ir}"));
+        // The program's `main` (`@main.N`, beside the C entry `@main`): other indirect calls
+        // in the standard library come earlier or later depending on how the IR is ordered.
         let call = ir
             .lines()
+            .skip_while(|l| !(l.starts_with("define") && l.contains("@main.")))
+            .take_while(|l| *l != "}")
             .find(|l| l.contains("call") && l.contains("(ptr %") && !l.contains('@'))
             .unwrap_or_else(|| panic!("{target}: no call through the vtable\n{ir}"));
 
