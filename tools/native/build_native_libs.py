@@ -59,15 +59,53 @@ def wanted(lib: dict, plat: str) -> bool:
     return plat.split('-')[0] in lib.get('platforms', [plat.split('-')[0]])
 
 
+# The scripts a `builder` library is built by, besides this one.
+BUILDER_SCRIPTS = {
+    'rpmalloc': Path(__file__).resolve().parent.parent / 'native_bindings' / 'build_rpmalloc.py',
+    'sdl3': Path(__file__).resolve().parent.parent / 'bindings' / 'sdl3_native.py',
+}
+KEYS = '.keys'
+
+
+def library_key(name: str, manifest: dict) -> str:
+    """A hash of everything library `name` is built from: its manifest entry, its pinned source, the
+    repository files of a `local` folder, and the build scripts. Worktrees share one output folder
+    (tools/repo_output.py), so one at another revision must not take another's build for its own."""
+    lib = manifest['libraries'][name]
+    sources = sorted({lib['source'], *(p['source'] for p in lib.get('prebuilt', {}).values())})
+    local = {}
+    if 'local' in lib:
+        folder = ROOT / lib['local']
+        local = {path.relative_to(folder).as_posix(): sha256_file(path)
+                 for path in sorted(folder.rglob('*')) if path.is_file()}
+    scripts = [Path(__file__).resolve(), *([BUILDER_SCRIPTS[lib['builder']]] if 'builder' in lib else [])]
+    record = {'library': lib, 'sources': {s: manifest['sources'].get(s) for s in sources}, 'local': local,
+              'scripts': [sha256_file(script) for script in scripts]}
+    return sha256_bytes(json.dumps(record, sort_keys=True).encode())
+
+
+def record_key(name: str, out: Path) -> None:
+    """Note in `out` what library `name` was just built from (`library_key`)."""
+    keys = out / KEYS
+    keys.mkdir(exist_ok=True)
+    (keys / name).write_text(library_key(name, json.loads(MANIFEST.read_text())))
+
+
 def missing(plat: str | None = None) -> list[str]:
-    """Libraries whose complete shipped package has not been built for `plat`."""
+    """Libraries whose complete shipped package has not been built for `plat` from this checkout's
+    sources: a file is absent, or the build was made from other sources (`library_key`)."""
     plat = plat or host_platform()
-    libraries = json.loads(MANIFEST.read_text())['libraries']
     out = output_dir(plat)
     manifest = json.loads(MANIFEST.read_text())
-    return sorted(name for name, lib in libraries.items()
-                  if wanted(lib, plat) and any(not (out / file).is_file() for file in
-                      shipped_files({'libraries': {name: lib}, 'sources': manifest['sources']}, plat)))
+
+    def stale(name: str, lib: dict) -> bool:
+        files = shipped_files({'libraries': {name: lib}, 'sources': manifest['sources']}, plat)
+        if any(not (out / file).is_file() for file in files):
+            return True
+        key = out / KEYS / name
+        return not key.is_file() or key.read_text() != library_key(name, manifest)
+
+    return sorted(name for name, lib in manifest['libraries'].items() if wanted(lib, plat) and stale(name, lib))
 
 
 def download(url: str, digest: str) -> bytes:
@@ -512,12 +550,16 @@ def main() -> None:
     # Downloaded sources stay in the shared cache, never in --out (which may be a package).
     cache = repo_output_dir('sdl3') if sdl3_only else output_dir(plat).parent / 'sources'
     licensed = set()
+    # Keys are kept only in the shared folder, which `missing()` reads; a package (`--out`) ships none.
+    shared = out == output_dir(plat).resolve()
     for name in names:
         lib = manifest['libraries'].get(name)
         if lib is None:
             sys.exit(f'unknown library {name!r}')
         if lib.get('builder') == 'sdl3':
             build(name, lib, ROOT, out, plat)
+            if shared:
+                record_key(name, out)
             print(f'built {name} -> {out}')
             continue
         # A library with official binaries (`prebuilt`) names its source per platform.
@@ -525,6 +567,8 @@ def main() -> None:
         if source_name == 'repo':
             # Written in this repository (the audio output, the callback context): no download.
             build(name, lib, ROOT, out, plat)
+            if shared:
+                record_key(name, out)
             print(f'built {name} -> {out}')
             continue
         src = fetch(manifest['sources'][source_name], cache / source_name)
@@ -532,6 +576,8 @@ def main() -> None:
         if source_name not in licensed:
             licensed.add(source_name)
             copy_licenses(source_name, manifest['sources'][source_name], src, out)
+        if shared:
+            record_key(name, out)
         print(f'built {name} -> {out}')
     if not args.names:
         absent = [f for f in shipped_files(manifest, plat) if not (out / f).exists()]
