@@ -149,7 +149,7 @@ def tools_page():
     jaifmt = subprocess.run([str(build_jaifmt()), "--help"], check=True, capture_output=True, text=True).stdout
     jaifmt = "\n".join(line.rstrip() for line in jaifmt.strip().splitlines())
     own = [n for n in jacket_commands(jacket) if n not in PASSTHROUGH and n != "help"]
-    expected = {"new", "init", "test", "bench", "doc", "config", "toolchain", "dep", "clean", "explain", "migrate", "completions", "version", "upgrade"}
+    expected = {"new", "init", "test", "bench", "doc", "config", "toolchain", "dep", "clean", "explain", "migrate", "debugger", "completions", "version", "upgrade"}
     if set(own) != expected:
         raise SystemExit(f"jacket commands changed ({sorted(set(own) ^ expected)}): place them in tools_page()")
 
@@ -201,6 +201,10 @@ def tools_page():
         "### Explaining diagnostics\n",
         "Every diagnostic carries a code; `jacket explain <code>` says what it means and how to fix it.\n",
         sub("explain"),
+        "### Debugger visualizers\n",
+        "`jacket debugger` prints where the LLDB, GDB and natvis visualizers are and the line that loads each. "
+        "[Debugger visualizers](../tools/debugger-visualizers.md) shows what they display.\n",
+        sub("debugger"),
         "### Migrating old code\n",
         "`jacket migrate` rewrites code written for an older Jai to the current language. It prints "
         "the diff, and `--apply` writes it when git could give every file back. "

@@ -49,6 +49,8 @@ rustPlatform.buildRustPackage {
       ../examples
       # A workspace member: cargo reads its manifest even though no build here uses it.
       ../tools/rust-spacing
+      # jaic-native embeds the natvis file in every PDB it links.
+      ../editors/debugger/jai.natvis
       # jailint embeds each rule's `bad.jai` to show on its documentation page.
       (lib.fileset.fileFilter (file: file.name == "bad.jai") ../tests/lint)
     ];

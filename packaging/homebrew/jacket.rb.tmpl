@@ -43,6 +43,8 @@ class Jacket < Formula
     libexec.install "jacket", "jaic", "jailsp", "jailint", "jaifmt", "stdlib"
     libexec.install Dir["libjaic_backend.*"]
     libexec.install "native-libs"
+    # `jacket debugger` prints the paths of the visualizers beside the real file.
+    libexec.install "debugger"
     bin.install_symlink libexec/"jacket", libexec/"jaic", libexec/"jailsp", libexec/"jailint", libexec/"jaifmt"
     doc.install "README.md", "CHANGELOG.md"
   end

@@ -11,7 +11,11 @@ cp examples/compile-time-record/main.jai "$work/main.jai"
 jaic="$PWD/$PACKAGE_DIR/jaic$exe"
 jailint="$PWD/$PACKAGE_DIR/jailint$exe"
 jaifmt="$PWD/$PACKAGE_DIR/jaifmt$exe"
+jacket="$PWD/$PACKAGE_DIR/jacket$exe"
 cd "$work"
+# `jacket debugger` finds the archive's debugger visualizers (docs/tools/debugger-visualizers.md).
+"$jacket" debugger | tee debugger.out
+grep -q "jai_lldb.py" debugger.out
 # Input without a final newline, as Homebrew's formula test sends it; the exit status
 # is checked too (a crash prints nothing, which an output check alone could miss).
 set +e

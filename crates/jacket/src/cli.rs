@@ -103,6 +103,8 @@ pub(crate) enum Command {
     },
     /// Print the version of jacket and of every tool it fronts
     Version,
+    /// Print where the debugger visualizers are and the line that loads each (LLDB, GDB, natvis)
+    Debugger,
     /// Print a shell completion script for jacket, or for the flags of `jaic`
     Completions {
         /// The shell to complete in: bash, zsh or fish

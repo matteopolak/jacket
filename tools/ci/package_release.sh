@@ -29,6 +29,9 @@ cp "$out/jaic$exe" "$out/jailsp$exe" "$out/jailint$exe" "$out/jacket$exe" "$out/
 # Bootstrap definitions are packaged with the standard library.
 cp -R stdlib "$dir/stdlib"
 cp README.md CHANGELOG.md "$dir/"
+# The debugger visualizers; `jacket debugger` prints how to load them (docs/tools/debugger-visualizers.md).
+cp -R editors/debugger "$dir/debugger"
+rm -rf "$dir/debugger/__pycache__"
 # The native libraries the packaged stdlib binds, as tools/native/native-libs.json declares them
 # (docs/tools/native-libs.md), in the archive's native-libs/<platform>, where jaic looks:
 # the Windows crash runtime built into stdlib/ (the DLL is what `jaic -interp` and a metaprogram

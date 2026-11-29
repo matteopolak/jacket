@@ -46,16 +46,16 @@ By default jaic builds a native executable. Options may come before or after the
 
 | Option | Meaning |
 | --- | --- |
-| `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
-| `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
-| `-add "code"` | add the code to the target program (repeatable) |
 | `-run "code"` | run the code at compile time, as a `#run` (repeatable) |
-| `-os <os>` | target OS: linux, windows, macos or wasm |
-| `-cpu <cpu>` | target CPU: x64 or arm64 |
-| `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-no_dce` | type-check unreferenced module code too |
 | `-no_check` | accepted and ignored: jaic does not run the Check plugin unless asked |
 | `-no_check_bindings` | set CHECK_BINDINGS=false on a +Check plugin, if there is one |
+| `-os <os>` | target OS: linux, windows, macos or wasm |
+| `-cpu <cpu>` | target CPU: x64 or arm64 |
+| `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
+| `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
+| `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
+| `-add "code"` | add the code to the target program (repeatable) |
 
 ##### Output (building only)
 
@@ -84,7 +84,6 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
 | `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it) |
 | `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
-| `-j, --jobs <n>` | run n compiles (or tests) at once (default: one per CPU) |
 | `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
 | `-serial_parse` | parse every file on the checking thread |
 
@@ -102,7 +101,6 @@ By default jaic builds a native executable. Options may come before or after the
 | --- | --- |
 | `-timings` | report the wall time of each phase on stderr |
 | `-no_color` | no colour in diagnostics |
-| `--color <when>` | colour in diagnostics: auto, always or never |
 | `-msvc_format` | one `path(line,col): error: message` line per diagnostic |
 | `-A <code>` | allow a warning: print nothing (`warnings` for all; `jacket explain` lists the codes) |
 | `-W <code>` | warn about a code (the default) |
@@ -117,9 +115,16 @@ By default jaic builds a native executable. Options may come before or after the
 | `-doc_gaps <dir>` | print which public declarations of the library in &lt;dir&gt; have docs and an example; -import_dir folders are searched for the modules it imports |
 | `-doc_model <dir>` | print the documentation of the library in &lt;dir&gt; (items, signatures, docs) as JSON, with what its public top-level `#insert`s declare (compiled once with default module parameters), for `jacket doc` |
 | `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
+| `--color <when>` | colour in diagnostics: auto, always or never |
 | `-profile` | count what the interpreter runs per procedure and print the busiest |
 | `-profile_runs` | print the compile-time runs (#run, constants, metaprograms) by the work they did |
 | `-run_budget <steps>` | steps (loop iterations and calls) one compile-time run may execute before it fails (default 1000000000; 0: no limit) |
+
+##### Performance
+
+| Option | Meaning |
+| --- | --- |
+| `-j, --jobs <n>` | run n compiles (or tests) at once (default: one per CPU) |
 
 ##### Environment
 
@@ -200,17 +205,11 @@ jacket init [OPTIONS]
 
 `jacket lint` runs `jailint` with the project's `[lint]` settings; its flags are those of `jailint`. [Lint rules](lint-rules.md) lists every rule, and [jailint](../tools/jailint.md) says how to configure and silence them.
 
-Lints the current project's inclusion graph, or the files under explicit paths.
+jailint 0.40.0: Lints the current project's inclusion graph, or the files under explicit paths.
 
 ```text
-jailint [OPTIONS] [paths]...
+jailint [options] [paths...]
 ```
-
-#### Arguments
-
-| Argument | Meaning |
-| --- | --- |
-| `[paths]...` | Files or folders to scan explicitly; without paths, use the project's entrypoints |
 
 #### Options
 
@@ -219,8 +218,8 @@ jailint [OPTIONS] [paths]...
 | `--fix` | Apply the fixes that are safe to apply automatically |
 | `--config <file>` | Settings file (default: the nearest jacket.toml) |
 | `-A <rule>` | Allow a rule or a compiler warning (repeatable; `all` for every rule) |
-| `-W <rule>` | Warn on a rule or a compiler warning |
-| `-D <rule>` | Deny a rule; `-D warnings` makes every warning an error |
+| `-W <rule>` | warn on a rule or a compiler warning |
+| `-D <rule>` | deny a rule; `-D warnings` makes every warning an error |
 | `--max-nesting <n>` | Blocks `excessive_nesting` allows (default: `[lint] max-nesting` in `jacket.toml`, else 6) |
 | `--lifetime-mode <must\|strict>` | Lifetime proof mode (default: [lint.lifetimes] mode, else must) |
 | `--compile-time-budget <steps>` | Steps (loop iterations and calls) one compile-time evaluation may run before it fails (default: 100000000; 0: no limit) |
@@ -231,10 +230,10 @@ jailint [OPTIONS] [paths]...
 | `--allow-incomplete` | Count programs that do not compile on this target without failing the run |
 | `--list` | List the rules and their default levels |
 | `-v, --verbose` | Show each program as it is compiled |
-| `-h, --help` | Print help |
-| `-V, --version` | Print version |
+| `-h, --help` | print this help |
+| `-V, --version` | print the version Files or folders to scan explicitly; without paths, use the project's entrypoints |
 
-#### Options shared with jaic
+#### Program
 
 | Option | Meaning |
 | --- | --- |
@@ -242,16 +241,26 @@ jailint [OPTIONS] [paths]...
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
-| `-package_import_dir <package>=<dir>also look for modules in <dir>, for the files under <package> only (repeatable)` |  |
+| `-package_import_dir <package>=<dir>` | also look for modules in &lt;dir&gt;, for the files under &lt;package&gt; only (repeatable) |
 | `-add "code"` | add the code to the target program (repeatable) |
+
+#### Performance
+
+| Option | Meaning |
+| --- | --- |
 | `-j, --jobs <n>` | run n compiles (or tests) at once (default: one per CPU) |
+
+#### Diagnostics and output
+
+| Option | Meaning |
+| --- | --- |
 | `--color <when>` | colour in diagnostics: auto, always or never |
 
 Exit status: 0 when nothing at level `deny` was found, 1 when something was, 2 on a usage or configuration error.
 
 ### Formatting
 
-`jacket fmt` runs `jaifmt` with the arguments as written, and with no path jaifmt formats the project; its flags are those of `jaifmt`. [Format rules](../tools/jaifmt-rules.md) shows what each setting does.
+`jacket fmt` runs `jaifmt` on the project with its `[format]` settings; its flags are those of `jaifmt`. [Format rules](../tools/jaifmt-rules.md) shows what each setting does.
 
 Formats Jai source files in place. Directories are searched recursively for *.jai files.
 
@@ -320,6 +329,22 @@ jacket explain [CODE]
 | Argument | Meaning |
 | --- | --- |
 | `[CODE]` | The code in `error[code]` |
+
+#### Options
+
+| Option | Meaning |
+| --- | --- |
+| `-h, --help` | Print help |
+
+### Debugger visualizers
+
+`jacket debugger` prints where the LLDB, GDB and natvis visualizers are and the line that loads each. [Debugger visualizers](../tools/debugger-visualizers.md) shows what they display.
+
+Print where the debugger visualizers are and the line that loads each (LLDB, GDB, natvis)
+
+```text
+jacket debugger
+```
 
 #### Options
 
@@ -652,6 +677,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_STDLIB_TARGETS_PART` | `K/N`: the stdlib-by-target check takes every Nth module and target pair from the Kth, so CI can split it. | `1/1` | tests |
 | `JACKET_TEST_CHANGED` | A JSON list of changed paths for the CI test-selection helper (`tools/ci/select_tests.py`); narrows stdlib tests before partitioning. | unset: the full test catalogue | tests |
 | `JACKET_TEST_CODEGEN_UNITS` | Passes `-codegen_units N` to the native build tests, to run them split into several modules. | unset | tests |
+| `JACKET_TEST_REQUIRE_DEBUGGERS` | When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it. | unset: a visualizer test whose debugger is missing skips | tests |
 | `JACKET_TEST_REQUIRE_TOOLS` | When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it. | unset: a test whose tool is missing skips | tests |
 | `JAIC_ABI_CLANG` | The `clang` the C ABI tests compare against. | `clang` | tests |
 | `JAIC_ABI_CROSS` | Cross targets the C ABI tests also compile for, as a comma list of specs. | unset | tests |

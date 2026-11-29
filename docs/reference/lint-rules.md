@@ -2,7 +2,7 @@
 
 The 109 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
-A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`cast-shift-precedence`) or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
+A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
 
 | Category | Default | What |
 | --- | --- | --- |
@@ -5222,7 +5222,7 @@ warning[platform_leak]: POSIX is not available on windows
   | ^^^^^^^^^^^^^^^^^^^^ only builds on linux and macos
   |
   = help: guard the import with an `#if OS ==` check, or list this file under `[lint.portability.platforms]`
-  = note: the `#assert` at stdlib/POSIX/module.jai:1:9 fails on windows: POSIX requires its documented native platform
+  = note: the `#assert` at stdlib/POSIX/module.jai:6:9 fails on windows: POSIX requires its documented native platform
 ```
 
 Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`), found only when someone builds for that system.

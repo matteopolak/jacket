@@ -173,6 +173,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
     report("Linker", &linker_found, &lookup, target);
     let mut coverage_source = None;
+    let mut natvis = None;
     // The driver is told by the program's name, which is ASCII when it is one jaic knows.
     let driver =
         link_options::driver_for_command(&linker_found.program.to_string_lossy(), extra_args);
@@ -239,6 +240,15 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         };
 
         cmd.args(pdb_args(output).iter().map(|a| format!("{prefix}{a}")));
+
+        // The debugger visualizers go into the PDB, where Visual Studio, WinDbg and cdb load them
+        // (docs/tools/debugger-visualizers.md).
+        let file = natvis_file();
+
+        std::fs::write(&file, NATVIS)
+            .map_err(|e| format!("could not write `{}`: {e}", file.display()))?;
+        cmd.arg(format!("{prefix}/NATVIS:{}", file.display()));
+        natvis = Some(file);
     }
 
     for arg in seen.concat() {
@@ -294,8 +304,8 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
     let out = crate::linker::run_captured(&mut cmd);
 
-    if let Some(source) = coverage_source {
-        let _ = std::fs::remove_file(source);
+    for file in [coverage_source, natvis].into_iter().flatten() {
+        let _ = std::fs::remove_file(file);
     }
 
     let out = out.map_err(|e| linker_not_run(&linker_found, &e))?;
@@ -305,6 +315,17 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     } else {
         Err(link_failure(&linker_found.program, &out))
     }
+}
+
+/// The natvis file every PDB carries (`editors/debugger/jai.natvis`).
+const NATVIS: &str = include_str!("../../../editors/debugger/jai.natvis");
+
+/// A temporary path for the natvis file of one link: links can run at once in one process.
+fn natvis_file() -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+    std::env::temp_dir().join(format!("jaic-{}-{n}.natvis", std::process::id()))
 }
 
 /// The C runtime a `-coverage` build links (`runtime/coverage.c`).
