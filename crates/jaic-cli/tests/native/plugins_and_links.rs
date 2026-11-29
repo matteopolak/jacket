@@ -604,6 +604,28 @@ fn library_search_directory_added_by_a_metaprogram() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout), "4242 4242\n");
+
+    // The built program finds the library again at run time, without the loader's search path.
+    let built = jaic()
+        .args(["probe.jai", "-exe", "probe"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let run = Command::new(dir.join("probe"))
+        .current_dir(&dir)
+        .env_remove("LD_LIBRARY_PATH")
+        .env_remove("DYLD_LIBRARY_PATH")
+        .output()
+        .unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "4242 4242\n");
 }
 
 /// `function_sections` puts each function of an ELF program in a `.text.<name>` section; an
