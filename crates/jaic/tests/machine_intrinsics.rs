@@ -8,6 +8,8 @@ mod cpuid {
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
+    #[cfg(target_arch = "x86_64")]
+    use test_support::compiler::bare_compiler;
 
     const SOURCE: &str = include_str!("../../../tests/compiler/semantics/cpuid.jai");
 
