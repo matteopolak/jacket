@@ -205,7 +205,7 @@ jacket init [OPTIONS]
 
 `jacket lint` runs `jailint` with the project's `[lint]` settings; its flags are those of `jailint`. [Lint rules](lint-rules.md) lists every rule, and [jailint](../tools/jailint.md) says how to configure and silence them.
 
-jailint 0.40.0: Lints the current project's inclusion graph, or the files under explicit paths.
+jailint 0.41.0: Lints the current project's inclusion graph, or the files under explicit paths.
 
 ```text
 jailint [options] [paths...]

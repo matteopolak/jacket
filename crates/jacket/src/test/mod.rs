@@ -1207,7 +1207,7 @@ fn execute(
 /// The cases of `selected` that this part of a split keeps.
 fn keep_part(
     selected: Vec<Case>,
-    in_part: Option<&dyn Fn(usize, &str) -> bool>,
+    in_part: Option<&partition::InPart>,
     time_share: Option<&partition::TimeShare>,
 ) -> Vec<Case> {
     let mut selected = match in_part {
