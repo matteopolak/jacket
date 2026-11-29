@@ -3,7 +3,6 @@
 use cranelift_codegen::ir::{
     self, AtomicRmwOp, InstBuilder, MemFlagsData, Value, condcodes::IntCC, types,
 };
-use jaic::abi::Arch;
 use jaic::ir::{AtomicOp, CheckReason, Intrinsic, Ty, Val};
 
 use super::R;
@@ -63,7 +62,7 @@ impl Cx<'_, '_> {
 
         // Baseline x86-64 has no `pshufb` (SSSE3), and `swizzle` there is a call to a library
         // routine nothing links: look the bytes up one at a time.
-        if self.sh.arch == Arch::X86_64 {
+        if self.sh.arch.is_x86_64() {
             let zero = self.b.ins().iconst(types::I8, 0);
 
             for k in 0..i32::from(width) {
@@ -408,7 +407,7 @@ impl Cx<'_, '_> {
     /// (index: edx, eax) through helpers that store their results in a stack slot to read back;
     /// the others are not compiled.
     fn x86_machine(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<Value>> {
-        if self.sh.arch != Arch::X86_64 || !matches!(op, Intrinsic::CpuId | Intrinsic::X86Xgetbv) {
+        if !self.sh.arch.is_x86_64() || !matches!(op, Intrinsic::CpuId | Intrinsic::X86Xgetbv) {
             return Err(self.unsupported(format!("the `#asm` instruction {op:?}")));
         }
 

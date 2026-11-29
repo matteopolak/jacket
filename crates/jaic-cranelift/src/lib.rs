@@ -114,6 +114,12 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
     check_options(options)?;
     let target = options.target.unwrap_or_else(jaic::target::Target::host);
 
+    if options.debug_info && target.os == jaic::target::TargetOs::Windows {
+        return Err(unsupported(
+            "CodeView debug information (Windows with debug info)",
+        ));
+    }
+
     check_program(program, isa::arch(target)?)?;
     let isa = isa::target_isa(target, options)?;
     let mut builder = ObjectBuilder::new(
@@ -190,6 +196,11 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         .collect();
 
     unwind::emit(&mut product.object, &*isa, &frames)?;
+
+    if target.os == jaic::target::TargetOs::Windows {
+        dll_exports(&mut product.object, program, target);
+    }
+
     let patches = if options.debug_info {
         let funcs: Vec<_> = debug
             .into_iter()
@@ -233,6 +244,40 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         )
     })?;
     Ok(vec![path.to_path_buf()])
+}
+
+/// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
+/// (harmless in an executable), as LLVM's `dllexport` does. A name the directives cannot carry
+/// goes to the linker as an argument instead (`Target::exports_through_linker`).
+fn dll_exports(
+    object: &mut object::write::Object<'static>,
+    program: &Program,
+    target: jaic::target::Target,
+) {
+    let mut directives = String::new();
+    let mut seen: jaic::fxhash::HashSet<&str> = jaic::fxhash::HashSet::default();
+
+    for func in program.funcs.iter().flatten() {
+        if let jaic::ir::Linkage::Export(name) = &func.linkage
+            && !target.exports_through_linker(name)
+            && seen.insert(name.as_str())
+        {
+            directives.push_str(" /EXPORT:");
+            directives.push_str(name);
+        }
+    }
+
+    if directives.is_empty() {
+        return;
+    }
+
+    let section = object.add_section(
+        Vec::new(),
+        b".drectve".to_vec(),
+        object::SectionKind::Linker,
+    );
+
+    object.set_section_data(section, directives.into_bytes(), 1);
 }
 
 /// Build options this backend cannot honour.
@@ -308,7 +353,7 @@ fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
                 Intrinsic::StringCompare(..) => {
                     format!("the `#asm` SIMD operation {:?}", call.op)
                 }
-                Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch == jaic::abi::Arch::X86_64 => {
+                Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch.is_x86_64() => {
                     continue;
                 }
                 Intrinsic::CpuId

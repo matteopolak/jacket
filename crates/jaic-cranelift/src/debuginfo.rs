@@ -119,7 +119,7 @@ pub(crate) struct Patch {
 /// The DWARF register that holds the frame pointer.
 fn frame_register(arch: jaic::abi::Arch) -> gimli::Register {
     match arch {
-        jaic::abi::Arch::X86_64 => gimli::X86_64::RBP,
+        jaic::abi::Arch::X86_64 | jaic::abi::Arch::Win64 => gimli::X86_64::RBP,
         _ => gimli::AArch64::X29,
     }
 }

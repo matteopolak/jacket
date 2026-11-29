@@ -84,12 +84,14 @@ fn cpuid_runs_and_matches_the_c_driver() {
     let c = program(include_str!("../../../tests/compiler/semantics/cpuid.jai"));
     let target = if cfg!(target_os = "macos") {
         "x86_64-apple-darwin"
+    } else if cfg!(windows) {
+        "x86_64-pc-windows-msvc"
     } else {
         "x86_64-unknown-linux-gnu"
     };
     let dir = TempDir::new("cranelift-cpuid");
     let obj = dir.join("cpuid.o");
-    let exe = dir.join("cpuid");
+    let exe = dir.join(format!("cpuid{}", std::env::consts::EXE_SUFFIX));
 
     object(&c, target, &obj);
     let mut driver = toolchain::command("clang");

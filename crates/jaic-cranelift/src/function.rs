@@ -616,7 +616,7 @@ impl<'a, 'f> Cx<'a, 'f> {
 
                 match &self.sh.symbols.foreigns[id.0 as usize] {
                     ForeignSym::Llvm(name) => self.llvm_intrinsic(name, &argv)?,
-                    ForeignSym::Data(_) => {
+                    ForeignSym::Data(_) | ForeignSym::DllData(_) => {
                         return Err(format!("call to the variable '{}'", foreign.symbol).into());
                     }
                     &ForeignSym::Func(fid) => {

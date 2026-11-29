@@ -145,7 +145,17 @@ impl Cx<'_, '_> {
             } => {
                 let v = match &self.sh.symbols.foreigns[foreign.0 as usize] {
                     &ForeignSym::Func(id) => self.func_addr(id),
-                    &ForeignSym::Data(id) => self.data_addr(id, false),
+                    &ForeignSym::Data(id) => self.data_addr(id, self.sh.symbols.coff),
+                    &ForeignSym::DllData(id) => {
+                        let entry = self.data_addr(id, true);
+
+                        self.b.ins().load(
+                            types::I64,
+                            MemFlagsData::trusted().with_readonly(),
+                            entry,
+                            0,
+                        )
+                    }
                     ForeignSym::Llvm(name) => {
                         return Err(
                             self.unsupported(format!("the address of the intrinsic `llvm.{name}`"))
