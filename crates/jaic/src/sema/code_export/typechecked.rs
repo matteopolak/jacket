@@ -3,8 +3,8 @@ use super::constants::message_kind;
 use super::procs::export_code_in;
 use super::{Exporter, Typechecked};
 use crate::records::{Item, Record, RecordTag, Records};
-use crate::sema::scope::{EntityKind, Resolved, ScopeId, ScopeKind};
-use crate::sema::{Compiler, EntityId, ProcId, procs};
+use crate::sema::scope::{EntityKind, EntityState, Resolved, ScopeId, ScopeKind};
+use crate::sema::{Arc, Compiler, EntityId, ProcId, ast, procs};
 
 /// What a TYPECHECKED message carries, by what the metaprogram can read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -19,6 +19,9 @@ pub enum Contents {
     Everything,
 }
 
+/// A module-level declaration to export: entity, syntax, name index, home scope, file-private.
+type Declaration = (EntityId, Arc<ast::Decl>, usize, ScopeId, bool);
+
 impl Compiler {
     /// A TYPECHECKED message for eligible declarations and ready bodies, or `None`.
     pub fn export_typechecked(&mut self, r: &mut Records) -> Option<i64> {
@@ -30,8 +33,8 @@ impl Compiler {
     /// when it would be with contents, but no node record is built (see `TYPECHECKED_NAMED` in `crate::source`:
     /// nothing in the metaprogram can read them).
     pub fn export_typechecked_with(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
-        let full = contents != Contents::Nothing;
-        let mut decls = Vec::new();
+        // Declarations skipped earlier that something has resolved since.
+        let mut decls = self.take_resolved_deferred();
 
         while self.meta.export.next_entity < self.ns.entities.len() {
             let id = EntityId(self.meta.export.next_entity as u32);
@@ -45,28 +48,32 @@ impl Compiler {
             else {
                 continue;
             };
-            let (decl, index, home, file_private) =
-                (decl.clone(), *index, entity.home, entity.file_private);
             let scope = self.scope(entity.scope);
 
             if !matches!(scope.kind, ScopeKind::Module | ScopeKind::File)
-                || index >= decl.names.len()
+                || *index >= decl.names.len()
             {
                 continue;
             }
 
             let module = scope.module;
-            // Do not force the entire library to resolve for an interception.
-            // Already resolved library declarations, including called procedures,
-            // have the same canonical records as declarations in user modules.
-            let resolved = matches!(entity.state, crate::sema::scope::EntityState::Done(_));
 
-            if self.is_system_module(module) && !resolved {
+            // A declaration in a library is exported once something resolves it, as in a
+            // build without a metaprogram, where only what is reached is checked (called
+            // procedures, used constants). The program's own declarations are checked
+            // whether or not they are used, so they are all exported.
+            if !self.declaration_resolved(id)
+                && (self.is_system_module(module) || !self.checks_unreferenced_in(module))
+            {
+                self.meta.export.deferred.push(id);
                 continue;
             }
 
-            decls.push((id, decl, index, home, file_private));
+            decls.push(self.exportable_declaration(id));
         }
+
+        // Creation order, as a scan of all declarations would give.
+        decls.sort_unstable_by_key(|(id, ..)| *id);
 
         let mut out = Typechecked::default();
         // Bodies lowered since their header was reported.
@@ -76,49 +83,14 @@ impl Compiler {
             return None;
         }
 
-        for (id, decl, index, home, file_private) in decls {
-            let Ok(resolved) = self.resolve_entity(id) else {
-                continue;
-            };
-
-            // Jai only reports what typechecked: a procedure whose signature fails is an
-            // error there, not a message.
-            if let Resolved::Proc(p) = resolved
-                && !self.proc(p).is_poly
-                && self.signature(p, decl.span).is_err()
-            {
-                continue;
+        // Exporting a declaration can resolve deferred ones (a library constant it uses), which
+        // go out in the same message.
+        while !decls.is_empty() {
+            for declaration in std::mem::take(&mut decls) {
+                self.export_declaration(r, &mut out, contents, declaration);
             }
 
-            if !full {
-                if let Resolved::Proc(p) = resolved {
-                    self.track_body(p, home);
-                }
-
-                continue;
-            }
-
-            self.meta.export.omit_bodies = contents == Contents::WithoutBodies;
-            let (rec, sub) = {
-                let mut ex = Exporter {
-                    c: Some(self),
-                    r,
-                    scope: home,
-                    sub: Vec::new(),
-                    locals: Vec::new(),
-                    procedure: None,
-                    code: None,
-                    compound_members: Vec::new(),
-                    own: false,
-                    out: &mut out,
-                };
-                let rec = ex.global_decl(&decl, index, &resolved, file_private);
-
-                (rec, ex.sub)
-            };
-
-            self.meta.export.omit_bodies = false;
-            out.declarations.push((rec, sub));
+            decls = self.take_resolved_deferred();
         }
 
         // Newly reported calls can schedule ordinary callees or polymorph instances.
@@ -300,6 +272,92 @@ impl Compiler {
         };
 
         exporter.resolved_header(p)
+    }
+
+    /// Declarations skipped by an earlier message that something has resolved since.
+    fn take_resolved_deferred(&mut self) -> Vec<Declaration> {
+        let mut resolved = Vec::new();
+
+        for id in std::mem::take(&mut self.meta.export.deferred) {
+            if self.declaration_resolved(id) {
+                resolved.push(self.exportable_declaration(id));
+            } else {
+                self.meta.export.deferred.push(id);
+            }
+        }
+
+        resolved
+    }
+
+    /// Resolve declaration `decl` and add its record to `out`, unless it does not typecheck.
+    fn export_declaration(
+        &mut self,
+        r: &mut Records,
+        out: &mut Typechecked,
+        contents: Contents,
+        (id, decl, index, home, file_private): Declaration,
+    ) {
+        let full = contents != Contents::Nothing;
+        let Ok(resolved) = self.resolve_entity(id) else {
+            return;
+        };
+
+        // Jai only reports what typechecked: a procedure whose signature fails is an
+        // error there, not a message.
+        if let Resolved::Proc(p) = resolved
+            && !self.proc(p).is_poly
+            && self.signature(p, decl.span).is_err()
+        {
+            return;
+        }
+
+        if !full {
+            if let Resolved::Proc(p) = resolved {
+                self.track_body(p, home);
+            }
+
+            return;
+        }
+
+        self.meta.export.omit_bodies = contents == Contents::WithoutBodies;
+        let (rec, sub) = {
+            let mut ex = Exporter {
+                c: Some(self),
+                r,
+                scope: home,
+                sub: Vec::new(),
+                locals: Vec::new(),
+                procedure: None,
+                code: None,
+                compound_members: Vec::new(),
+                own: false,
+                out,
+            };
+            let rec = ex.global_decl(&decl, index, &resolved, file_private);
+
+            (rec, ex.sub)
+        };
+
+        self.meta.export.omit_bodies = false;
+        out.declarations.push((rec, sub));
+    }
+
+    fn declaration_resolved(&self, id: EntityId) -> bool {
+        matches!(self.entity(id).state, EntityState::Done(_))
+    }
+
+    /// What `export_typechecked_with` needs of declaration entity `id`.
+    fn exportable_declaration(&self, id: EntityId) -> Declaration {
+        let entity = self.entity(id);
+        let EntityKind::Decl {
+            decl,
+            index,
+        } = &entity.kind
+        else {
+            unreachable!("only declarations are exported");
+        };
+
+        (id, decl.clone(), *index, entity.home, entity.file_private)
     }
 
     /// Export the bodies of reported headers that are lowered by now, into `out`. Returns how
