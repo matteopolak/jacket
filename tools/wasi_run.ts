@@ -29,6 +29,12 @@ const guestPath = (text: string) => {
   return text.slice(2).replaceAll('\\', '/');
 };
 const args = rawArgs.map(guestPath);
+// The temporary directory as a plain path. Tools that pass canonical Windows paths (`\\?\C:\tmp`) set
+// TMPDIR that way, and `realpathSync` cannot resolve through the prefix: it fails on the drive, `C:`.
+const hostTemporary = () => {
+  const directory = tmpdir();
+  return realpathSync(process.platform === 'win32' ? directory.replace(/^\\\\\?\\(?=[A-Za-z]:)/, '') : directory);
+};
 if (!path) {
   console.error('usage: node tools/wasi_run.ts [--unknown-imports-trap] module.wasm [args...]');
   process.exit(2);
@@ -37,7 +43,7 @@ const wasi = new WASI({
   version: 'preview1',
   args: [path, ...args],
   env: { ...process.env, PWD: guestPath(process.cwd()) },
-  preopens: { '/': '/', '/tmp': realpathSync(tmpdir()) },
+  preopens: { '/': '/', '/tmp': hostTemporary() },
   returnOnExit: true,
 });
 const module = await WebAssembly.compile(readFileSync(path));
