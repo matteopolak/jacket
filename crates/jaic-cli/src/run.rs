@@ -301,6 +301,7 @@ fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
         .map(|(package, dir)| (absolute(package), absolute(dir)))
         .collect();
     cli.output_path = cli.output_path.as_ref().map(absolute);
+    cli.intermediate_path = cli.intermediate_path.as_ref().map(absolute);
     cli.sysroot = cli.sysroot.as_ref().map(absolute);
     cli.compiler_rt = cli.compiler_rt.as_ref().map(absolute);
 

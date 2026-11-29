@@ -478,6 +478,7 @@ mod tests {
         for option in [
             "-exe",
             "-output_path",
+            "-intermediate_path",
             "-threads",
             "-D",
             "-add",
@@ -559,6 +560,10 @@ mod tests {
 
         assert_eq!(c.exe.as_deref(), Some("build/app.exe"));
         assert_eq!(c.output_path, Some(PathBuf::from("out")));
+        assert_eq!(
+            cli(&["a.jai", "-intermediate_path", "objects"]).intermediate_path,
+            Some(PathBuf::from("objects"))
+        );
     }
 
     #[test]

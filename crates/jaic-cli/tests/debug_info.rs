@@ -341,6 +341,29 @@ fn macos_debug_builds_keep_objects_and_optimized_builds_write_a_dsym() {
     assert!(!exe.parent().unwrap().join(".build").exists());
 }
 
+/// `-intermediate_path` moves the objects an unoptimized macOS build keeps out of the
+/// executable's directory, so nothing but the program lands beside it.
+#[test]
+fn intermediate_path_holds_the_kept_objects() {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+
+    let dir = TempDir::new("debug-info-intermediate");
+    let objects = dir.join("objects");
+    let exe = build_in(
+        &dir,
+        "prog",
+        &["-intermediate_path", objects.to_str().unwrap()],
+        None,
+        false,
+    );
+
+    assert!(objects.join("prog.o").exists());
+    assert!(!exe.parent().unwrap().join(".build").exists());
+    assert!(!exe.with_extension("o").exists());
+}
+
 /// How long lldb gets to run the debug session; without permission to debug it can wait forever.
 const LLDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
