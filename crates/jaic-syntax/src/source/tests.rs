@@ -381,6 +381,33 @@ fn readers_of_procedure_bodies_are_found_in_every_map_of_the_build() {
 }
 
 #[test]
+fn a_workspace_is_not_read_by_its_own_sources() {
+    let usage = TypecheckedUse::default();
+    let mut host = SourceMap::default();
+    let mut workspace = SourceMap::default();
+    let outside = |map: &SourceMap| map.typechecked_use_outside();
+
+    host.share_typechecked_use(usage.clone());
+    workspace.share_typechecked_use(usage);
+    // A library the program imports (`Program_Print`) names the message and reads bodies, but no
+    // code of the workspace itself can receive the workspace's messages.
+    workspace.add(
+        "/lib/Program_Print/module.jai",
+        "m: *Message_Typechecked; for m.procedure_bodies {}".into(),
+    );
+    assert_eq!(outside(&workspace), 0);
+    // The metaprogram that intercepts it can, and what it reads decides what is exported.
+    assert_ne!(outside(&host), 0);
+    host.add(
+        "/app/build.jai",
+        "m: *Message_Typechecked; m.declarations;".into(),
+    );
+    assert_eq!(outside(&workspace), TYPECHECKED_NAMED);
+    host.add("/app/bodies.jai", "h.body_or_null".into());
+    assert_eq!(outside(&workspace), TYPECHECKED_NAMED | TYPECHECKED_BODIES);
+}
+
+#[test]
 fn line_breaks_are_found_in_every_position() {
     use super::find_line_break;
 

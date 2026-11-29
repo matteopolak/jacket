@@ -49,8 +49,9 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 
 Language, diagnostics and `jaic` command-line fixes.
 
-<details><summary>25 changes</summary>
+<details><summary>26 changes</summary>
 
+- An intercepted build no longer exports every declaration because the program imports a library naming `Message_Typechecked`; `jails` front end halves.
 - A named `#import` inside a procedure body no longer leaves `context.io_scheduler` garbage in `jacket test` doc examples.
 - On Windows, a build in a developer prompt without `VSCMD_ARG_TGT_ARCH` no longer starts `cl.exe` before linking.
 - `-verbose` prints its tool lines (`Backend`, `Linker`) when stderr is a pipe or a log too.

@@ -54,6 +54,8 @@ mod host_runs;
 mod http_routes;
 #[path = "insert_scope.rs"]
 mod insert_scope;
+#[path = "intercepted_front_end.rs"]
+mod intercepted_front_end;
 #[path = "interp_counters.rs"]
 mod interp_counters;
 #[path = "interpreter_assertions.rs"]

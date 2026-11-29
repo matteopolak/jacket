@@ -236,10 +236,13 @@ fn advance(
 
 /// What `TYPECHECKED` records carry: nothing unless a source names the message, and no
 /// procedure bodies unless a source can read one.
-fn typechecked_contents(shared: &SharedWorkspaces, compiler: &Compiler) -> Contents {
-    if shared.borrow().typechecked_use.get() & crate::source::TYPECHECKED_NAMED == 0 {
+fn typechecked_contents(compiler: &Compiler) -> Contents {
+    // Only the sources of the build's other workspaces can read this one's messages.
+    let outside = compiler.src.sources.typechecked_use_outside();
+
+    if outside & crate::source::TYPECHECKED_NAMED == 0 {
         Contents::Nothing
-    } else if compiler.src.sources.reads_procedure_bodies() {
+    } else if outside & crate::source::TYPECHECKED_BODIES != 0 {
         Contents::Everything
     } else {
         Contents::WithoutBodies
@@ -282,7 +285,7 @@ fn export_checked_events(
         file_events.push(file_event(kind, record));
     }
 
-    let contents = typechecked_contents(shared, compiler);
+    let contents = typechecked_contents(compiler);
 
     // After the final lowering too: procedure bodies are reported once lowered.
     if matches!(result, Ok(Stage::Checked | Stage::Done))
@@ -324,7 +327,7 @@ fn finish_lowering(
             // Checking what nothing reaches lowered more bodies: they are reported too, as the
             // last TYPECHECKED message.
             if finished.is_ok() && intercepted {
-                let contents = typechecked_contents(shared, compiler);
+                let contents = typechecked_contents(compiler);
                 let mut records = Records::lend(&mut shared.borrow_mut().records);
 
                 if let Some(message) = compiler.export_typechecked_with(&mut records, contents) {
