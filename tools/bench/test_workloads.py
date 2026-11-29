@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -65,6 +66,50 @@ class SetupToolTests(unittest.TestCase):
             with mock.patch.object(workloads, 'CORPUS', Path(folder)), mock.patch('shutil.which', return_value='/bin/x'):
                 (Path(folder) / project.project).mkdir()
                 self.assertEqual(project.available(), '')
+
+
+class NativeLibraryTests(unittest.TestCase):
+    """A project that links built native libraries gets what the upstream smoke gives it
+    (tools/corpus/upstream-smoke.json): the library folder, and the platform's prebuilt files."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name).resolve()
+        self.corpus = self.base / 'upstream'
+        (self.corpus / 'app' / 'modules').mkdir(parents=True)
+        self.libs = self.base / 'native-libs' / 'windows-x64'
+        self.smoke = self.base / 'smoke.json'
+        self.smoke.write_text(json.dumps({'checks': [{'id': 'app', 'project': 'app', 'platform_files': {
+            'windows-x64': {'app/modules/bin/freetype.lib': '{native_libs}/freetype.lib'}}}]}))
+        self.project = workloads.CorpusProject('app', native_libs=True)
+        for patch in (mock.patch.object(workloads, 'CORPUS', self.corpus),
+                      mock.patch.object(workloads, 'UPSTREAM_SMOKE', self.smoke),
+                      mock.patch.object(workloads, 'native_libs_dir', return_value=self.libs),
+                      mock.patch.object(workloads, 'host_platform', return_value='windows-x64')):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_missing_libraries_name_the_command_that_builds_them(self):
+        self.assertIn('build_native_libs.py', self.project.available())
+        self.libs.mkdir(parents=True)
+        self.assertIn('freetype.lib', self.project.available())
+        self.assertIn('build_native_libs.py', self.project.available())
+
+    def test_the_platform_files_are_staged_into_the_copy(self):
+        self.libs.mkdir(parents=True)
+        (self.libs / 'freetype.lib').write_text('lib')
+        self.assertEqual(self.project.available(), '')
+        copy = self.project.materialize(self.base / 'scratch')
+        self.assertEqual((copy / 'modules' / 'bin' / 'freetype.lib').read_text(), 'lib')
+
+    def test_the_compilers_find_the_libraries(self):
+        env = self.project.environment({'PATH': 'C:/Windows'})
+        self.assertEqual(env['JAIC_NATIVE_LIBS'], str(self.libs))
+        with mock.patch.object(workloads.sys, 'platform', 'win32'):
+            env = self.project.environment({'PATH': 'C:/Windows'})
+        self.assertEqual(env['PATH'], os.pathsep.join([str(self.libs), 'C:/Windows']))
+        self.assertEqual(workloads.CorpusProject('app').environment({'PATH': 'x'}), {'PATH': 'x'})
 
 
 if __name__ == '__main__':

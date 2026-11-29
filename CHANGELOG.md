@@ -53,6 +53,7 @@ Language, diagnostics and `jaic` command-line fixes.
 
 - On Windows, a build in a developer prompt without `VSCMD_ARG_TGT_ARCH` no longer starts `cl.exe` before linking.
 - `-verbose` prints its tool lines (`Backend`, `Linker`) when stderr is a pipe or a log too.
+- `build_native_libs.py --missing` rebuilds a shared native library built from other sources, such as by a worktree at another revision.
 - `jacket test` no longer lets a stdlib library's siblings hide base modules: `#import "X"` in `Extensions/X` tests finds `stdlib/X`.
 - Unoptimized Linux builds link when they use `ByteLookup`, and keep `Debug.backtrace` frames.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.

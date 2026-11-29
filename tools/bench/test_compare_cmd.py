@@ -11,8 +11,8 @@ from bench import cmd_compare
 from bench import pairing
 from bench import provenance
 from bench import quiet
-from bench.cmd_compare import Observed, compare_outputs, plan_jobs, stage_seconds, summarize_samples
-from bench.dialects import Compiler, JaicDialect, PlainDialect
+from bench.cmd_compare import Observed, compare_outputs, compares_compiler_output, plan_jobs, stage_seconds, summarize_samples
+from bench.dialects import Compiler, JaicDialect, Mode, PlainDialect
 from bench.measure import Run
 from bench.workloads import RUNTIME_PROGRAMS
 
@@ -89,6 +89,14 @@ class OutputEqualityTests(unittest.TestCase):
         reason = compare_outputs(self.seen(), self.seen(error='exit 1: bad flag'), True)
         self.assertEqual(reason, 'candidate: exit 1: bad flag')
         self.assertTrue(compare_outputs(self.seen(error='x'), self.seen(), True).startswith('baseline:'))
+
+    def test_a_build_compares_the_program_and_not_the_compiler(self):
+        # path!" in Windows Sandbox) that say nothing about the program it built.
+        warned = self.seen(compile_stdout=['FAILURE to find Visual Studio runtime library path!', 'ok'])
+        self.assertEqual(compare_outputs(self.seen(), warned, compares_compiler_output(Mode.BUILD, True)), '')
+        self.assertIn('compiler output differs',
+                      compare_outputs(self.seen(), warned, compares_compiler_output(Mode.CHECK, True)))
+        self.assertFalse(compares_compiler_output(Mode.CHECK, False))
 
     def test_compiler_output_is_compared_only_when_asked(self):
         other = self.seen(compile_stdout=['different'])

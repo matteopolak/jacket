@@ -27,7 +27,7 @@ Not shipped (the OS's or the user's to install): SDL2 on most platforms, libcurl
 - The interpreter loads `<dir>/lib<name>.<dylib|so>` before the system search. The linker links `<dir>/lib<name>.a` by path, so executables are self-contained.
 - C++ libraries (meshoptimizer, ImGui) build without exceptions, RTTI or the C++ runtime. `check_no_cxx_runtime` fails the build if an object needs it.
 - mbedTLS is one library (crypto, X.509, TLS) with our config and glue in `tools/native/mbedtls/`. SDL3 is built by CMake. SDL2 on Windows x64 is the official release.
-- Output goes to the main checkout's `target/` even from a worktree, and `jaic` looks there too.
+- Output goes to the main checkout's `target/` even from a worktree, and `jaic` looks there too. Each library's build writes a key of its sources to `.keys/<name>`: its manifest entry, its pinned source, the files of its `local` folder and the build scripts. `--missing` (and `dev.py setup`, the stdlib runner and the upstream smoke) rebuilds a library whose key differs, so a worktree at another revision does not use another's build. `jaic` does not check keys: after switching revisions, run `build_native_libs.py --missing`.
 
 ### `@native` notes
 

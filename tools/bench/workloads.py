@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -22,6 +23,14 @@ MICRO_PROGRAMS = ROOT / 'benchmarks'
 RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 # Entry files that make an upstream library do real work; each is copied into its project.
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
+# The upstream smoke's checks: the prebuilt files (`platform_files`) a project needs on a platform.
+UPSTREAM_SMOKE = ROOT / 'tools' / 'corpus' / 'upstream-smoke.json'
+BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native/build_native_libs.py'
+
+
+def native_libs_dir() -> Path:
+    """Where tools/native/build_native_libs.py puts this host's libraries."""
+    return shared_output_dir('native-libs') / host_platform()
 
 
 # Programs worth looking for inside a `sh -c` setup script.
@@ -49,6 +58,9 @@ class Source(Protocol):
 
     def measured(self, directory: Path, entry: str) -> Path:
         """What to count lines in: the part of `directory` that is the workload's own code."""
+
+    def environment(self, env: dict[str, str]) -> dict[str, str]:
+        """`env` with what the compilers need to build this source."""
 
 
 def is_link(path: Path) -> bool:
@@ -112,6 +124,9 @@ class RepoDirectory:
     def available(self) -> str:
         return '' if self.directory.is_dir() else f'{self.directory} is missing'
 
+    def environment(self, env: dict[str, str]) -> dict[str, str]:
+        return env
+
     def measured(self, directory: Path, entry: str) -> Path:
         return directory / entry  # the directory holds many unrelated programs
 
@@ -143,7 +158,39 @@ class CorpusProject:
         copy = copy_in(self.directory, scratch, CORPUS / Path(self.project).parts[0])
         if self.driver:
             shutil.copy(self.driver, copy / self.driver.name)
+        # The corpus has a project's text, not its prebuilt binaries; they come from the built native
+        # libraries, as in the upstream smoke. Their paths start at the corpus folder.
+        top = copy
+        for _ in Path(self.project).parts[1:]:
+            top = top.parent
+        for dest, source in self.platform_files().items():
+            target = top / Path(dest).relative_to(Path(self.project).parts[0])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
         return copy
+
+    def platform_files(self) -> dict[str, Path]:
+        """The files this host needs copied into the project, from the upstream smoke's check of it."""
+        if not self.native_libs:
+            return {}
+        checks = json.loads(UPSTREAM_SMOKE.read_text(encoding='utf-8'))['checks']
+        files = {}
+        for check in checks:
+            if check.get('project') == self.project:
+                for dest, source in check.get('platform_files', {}).get(host_platform(), {}).items():
+                    files[dest] = Path(source.replace('{native_libs}', str(native_libs_dir())))
+        return files
+
+    def environment(self, env: dict[str, str]) -> dict[str, str]:
+        """`env` with the built native libraries where the compilers look: `JAIC_NATIVE_LIBS` for jaic, and on
+        Windows `PATH`, which is where a compiler loads a DLL from at compile time."""
+        if not self.native_libs:
+            return env
+        libs = str(native_libs_dir())
+        env = {**env, 'JAIC_NATIVE_LIBS': env.get('JAIC_NATIVE_LIBS') or libs}
+        if sys.platform == 'win32':
+            env['PATH'] = os.pathsep.join([libs, env['PATH']]) if env.get('PATH') else libs
+        return env
 
     def setup_cases(self) -> list[dict]:
         if not self.setup_ids:
@@ -169,9 +216,10 @@ class CorpusProject:
         tools = self.missing_tools()
         if tools:
             return f'setup needs {", ".join(tools)}, which {"is" if len(tools) == 1 else "are"} not installed'
-        libs = shared_output_dir('native-libs') / host_platform()
-        if self.native_libs and not libs.is_dir():
-            return f'{libs} is missing; run python3 tools/native/build_native_libs.py'
+        if self.native_libs:
+            for needed in (native_libs_dir(), *self.platform_files().values()):
+                if not needed.exists():
+                    return f'{needed} is missing; run {BUILD_NATIVE_LIBS}'
         return ''
 
     def measured(self, directory: Path, entry: str) -> Path:
@@ -195,6 +243,9 @@ class Generated:
 
     def available(self) -> str:
         return ''
+
+    def environment(self, env: dict[str, str]) -> dict[str, str]:
+        return env
 
     def measured(self, directory: Path, entry: str) -> Path:
         return directory
