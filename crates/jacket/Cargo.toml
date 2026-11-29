@@ -21,6 +21,7 @@ path = "src/main.rs"
 argdef = { path = "../argdef" }
 jailint = { path = "../jailint" }
 jacket-config = { path = "../jacket-config" }
+jacket-output = { path = "../jacket-output" }
 jaic = { path = "../jaic" }
 jaic-cli-args = { path = "../jaic-cli-args" }
 jaic-toolchain = { path = "../jaic-toolchain" }

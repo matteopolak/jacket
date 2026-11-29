@@ -34,11 +34,12 @@ fn jacket(root: &TempDir, bin: &std::path::Path, args: &[&str]) -> (Output, Vec<
         .env("TARGET_LOG", &log)
         .output()
         .unwrap();
-    let seen = std::fs::read_to_string(&log)
-        .unwrap_or_default()
-        .lines()
-        .map(String::from)
-        .collect();
+    let seen = crate::compiler_args::without_output_folder(
+        std::fs::read_to_string(&log)
+            .unwrap_or_default()
+            .lines()
+            .map(String::from),
+    );
 
     (output, seen)
 }

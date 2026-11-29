@@ -13,6 +13,8 @@
 //! - the build profile (`--profile`, `--release`) becomes `-o`, `-O<n>`, `-no_debug_info`,
 //!   `-backend` and its `jaic-flags`, each setting only when the arguments do not already choose
 //!   it. The built-in `debug` adds nothing.
+//! - a build that writes output gets `-output_path` and `-intermediate_path` in the project's
+//!   output folder, unless the arguments place it ([`placement`], `crate::output`).
 //!
 //! `check` is `jaic -check <args>`. `run` is `jaic <args>` followed by the program (arguments
 //! after `--` go to it); with `-interp` the whole command line, `--` included, is jaic's.
@@ -185,7 +187,13 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
 
 /// The jaic flags whose value is a path. jacket runs jaic in a folder of its own, so a relative
 /// value would be read from there.
-const PATH_FLAGS: [&str; 4] = ["-import_dir", "-I", "-output_path", "-emit_ir"];
+const PATH_FLAGS: [&str; 5] = [
+    "-import_dir",
+    "-I",
+    "-output_path",
+    "-intermediate_path",
+    "-emit_ir",
+];
 
 /// Makes the path values among the jaic `flags` absolute from `cwd`. A malformed sequence is
 /// left as written: jaic diagnoses it when it is started.
@@ -262,49 +270,38 @@ pub(crate) fn jaic_argv(
     Ok(argv)
 }
 
-/// Where `jaic argv` writes the executable (`docs/tools/cli.md`, "Where the executable goes").
-pub(crate) fn executable(argv: &[OsString], cwd: &Path) -> Option<PathBuf> {
-    let source = Path::new(named_input(argv)?);
+/// Where a build's output may go into the project's output folder: whether jacket places the
+/// executable (`-output_path`) and the intermediates (`-intermediate_path`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Placement {
+    pub output: bool,
+    pub intermediate: bool,
+}
+
+/// What jacket may place for the jaic command line `argv`: nothing for a command that writes no
+/// output (`-check`, `-interp`, `-deps`, `-help`), nothing when the arguments choose the
+/// executable's folder (`-output_path`, or `-exe` with a folder), and no intermediates when they
+/// name `-intermediate_path`.
+pub(crate) fn placement(argv: &[OsString]) -> Placement {
     let region = flag_region(argv);
-    let value = |name: &str| {
-        region
+    let writes = !asks_about_jaic(argv)
+        && !["-check", "-interp", "-deps", "-output_path"]
             .iter()
-            .position(|a| a == name)
-            .and_then(|i| region.get(i + 1))
-            .map(PathBuf::from)
-    };
-    let absolute = |p: PathBuf| {
-        if p.is_absolute() {
-            p
-        } else {
-            cwd.join(p)
-        }
-    };
-    let dir = match value("-output_path") {
-        Some(dir) => absolute(dir),
-        None => absolute(source.parent().unwrap_or(Path::new("")).to_path_buf()),
-    };
-    let mut path = match value("-exe") {
-        Some(exe) if exe.components().count() > 1 || exe.is_absolute() => {
-            if value("-output_path").is_some() && exe.is_relative() {
-                dir.join(exe)
-            } else {
-                absolute(exe)
-            }
-        }
-        Some(name) => dir.join(name),
-        None => dir.join(source.file_stem()?),
-    };
-    let suffix = std::env::consts::EXE_SUFFIX;
+            .any(|flag| has_flag(region, flag));
+    let exe_dir = region
+        .iter()
+        .position(|a| a == "-exe")
+        .and_then(|i| region.get(i + 1))
+        .is_some_and(|exe| {
+            let exe = Path::new(exe);
+            exe.is_absolute() || exe.components().count() > 1
+        });
+    let output = writes && !exe_dir;
 
-    if !suffix.is_empty() && path.extension().is_none_or(|e| e != &suffix[1..]) {
-        let mut name = path.into_os_string();
-
-        name.push(suffix);
-        path = PathBuf::from(name);
+    Placement {
+        output,
+        intermediate: output && !has_flag(region, "-intermediate_path"),
     }
-
-    Some(path)
 }
 
 /// `jacket run`'s arguments split into jaic's and the program's.
@@ -703,25 +700,33 @@ mod tests {
     }
 
     #[test]
-    fn executable_follows_the_cli_rules() {
-        let at = |args: &[&str]| {
-            executable(&os(args), Path::new("/w")).map(|p| p.to_string_lossy().into_owned())
+    fn the_output_folder_is_used_only_where_nothing_else_places_the_output() {
+        let at = |args: &[&str]| placement(&os(args));
+        let both = Placement {
+            output: true,
+            intermediate: true,
         };
-        let suffix = std::env::consts::EXE_SUFFIX;
+        let none = Placement {
+            output: false,
+            intermediate: false,
+        };
 
-        assert_eq!(at(&["src/m.jai"]), Some(format!("/w/src/m{suffix}")));
+        assert_eq!(at(&["m.jai"]), both);
+        assert_eq!(at(&["m.jai", "-exe", "app"]), both);
+        assert_eq!(at(&["m.jai", "-exe", "bin/app"]), none);
+        assert_eq!(at(&["m.jai", "-output_path", "bin"]), none);
+        assert_eq!(at(&["-check", "m.jai"]), none);
+        assert_eq!(at(&["m.jai", "-interp"]), none);
+        assert_eq!(at(&["m.jai", "-deps"]), none);
+        assert_eq!(at(&["-help"]), none);
         assert_eq!(
-            at(&["m.jai", "-exe", "app"]),
-            Some(format!("/w/app{suffix}"))
+            at(&["m.jai", "-intermediate_path", "objs"]),
+            Placement {
+                output: true,
+                intermediate: false,
+            }
         );
-        assert_eq!(
-            at(&["m.jai", "-exe", "build/app"]),
-            Some(format!("/w/build/app{suffix}"))
-        );
-        assert_eq!(
-            at(&["m.jai", "-output_path", "out", "-exe", "app"]),
-            Some(format!("/w/out/app{suffix}"))
-        );
-        assert_eq!(at(&["-o"]), None);
+        // A metaprogram's or the program's arguments are not jaic's.
+        assert_eq!(at(&["m.jai", "-", "-output_path", "x"]), both);
     }
 }

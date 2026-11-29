@@ -70,6 +70,16 @@ pub fn user_cache_dir() -> Result<PathBuf, String> {
     }))
 }
 
+/// The folder of jaic's own cache (the helpers it unpacks): `JAIC_CACHE_DIR`, else `jaic` in the
+/// user cache folder. Shared by every project.
+pub fn jaic_cache_dir() -> Result<PathBuf, String> {
+    if let Some(dir) = env::CACHE_DIR.non_empty() {
+        return Ok(PathBuf::from(dir));
+    }
+
+    user_cache_dir().map(|root| root.join("jaic"))
+}
+
 /// `path` with every `\` written `/`: the spelling paths take in program text, module keys,
 /// golden output and generated sources, so they read the same on every host.
 pub fn to_slash(path: &str) -> String {

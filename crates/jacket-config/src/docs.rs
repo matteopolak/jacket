@@ -58,6 +58,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ("", "lint", "`jailint` settings."),
     ("", "format", "`jaifmt` settings."),
     ("", "experimental", "Compiler switches that may change."),
+    (
+        "",
+        "output",
+        "The folder jacket writes build output to, and its size limit.",
+    ),
     ("", "postgres", "Typed-query settings."),
     ("", "test", "How `jacket test` finds and runs tests."),
     ("", "doc", "`jacket doc` site settings."),
@@ -406,6 +411,16 @@ const DOCS: &[(&str, &str, &str)] = &[
         "experimental",
         "codegen-units",
         "Object files a native build is split into (`-codegen_units`).",
+    ),
+    (
+        "output",
+        "dir",
+        "The output folder, relative to this file (default `target`).",
+    ),
+    (
+        "output",
+        "max-size",
+        "The size the output folder is kept under (`5 GiB`; `0`: no limit).",
     ),
     (
         "postgres",

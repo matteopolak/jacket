@@ -17,6 +17,7 @@ jacket lint --fix src           # jailint --fix src
 jacket fmt --check              # jaifmt --check on the project's files
 jacket doc                      # API reference site (see jacket-doc.md)
 jacket explain type-mismatch    # what a diagnostic code means
+jacket clean --dry-run          # what the output folder holds (see output-folder.md)
 jacket migrate                  # rewrite old Jai code (prints the diff; --apply writes)
 jacket debugger                 # how to load the debugger visualizers (see debugger-visualizers.md)
 jacket upgrade                  # install the latest release
@@ -29,12 +30,13 @@ What `jacket` adds is the project:
 - `[experimental]` settings become the matching jaic flags unless you passed them.
 - The [build profile](build-profiles.md) (`--profile NAME`, `--release`; `debug` by default) becomes jaic flags, each setting unless you passed a flag that chooses it. `--print-profile` prints it instead of building.
 - `jacket fmt` with no path formats the whole project.
+- In a project, `build` and `run` write into the [output folder](output-folder.md): the executable to `target/out/<platform>/<profile>/`, object files to `target/cache/build/<key>/`. Arguments that place the output (`-output_path`, `-exe dir/name`) keep it where they say.
 
-`run` is `jaic <args>` followed by starting the executable ([where it goes](cli.md#where-the-executable-goes)); arguments after `--` go to the program. With `-interp`, `jaic` runs the program itself.
+`run` is `jaic <args>` followed by starting the executable; arguments after `--` go to the program. With `-interp`, `jaic` runs the program itself.
 
 ## Commands
 
-`build`, `check`, `run`, `lint`, `fmt` and `lsp` front the tool of the same name. `test`, `bench`, `doc` and `migrate` are [jacket test](jacket-test.md), [jacket bench](jacket-bench.md), [jacket doc](jacket-doc.md) and [jacket migrate](jacket-migrate.md). `dep` manages [git dependencies](dependencies.md). `new`, `init`, `config`, `toolchain`, `clean`, `explain`, `version` and `upgrade` are `jacket`'s own and use `--long` flags. `jacket jaic|jailint|jailsp|jaifmt <args>` runs that tool verbatim, and any other command runs `jacket-<command>` from `PATH`. Every flag is in the [tools reference](../reference/tools.md).
+`build`, `check`, `run`, `lint`, `fmt` and `lsp` front the tool of the same name. `test`, `bench`, `doc` and `migrate` are [jacket test](jacket-test.md), [jacket bench](jacket-bench.md), [jacket doc](jacket-doc.md) and [jacket migrate](jacket-migrate.md). `dep` manages [git dependencies](dependencies.md). `new`, `init`, `config`, `toolchain`, `clean` ([output folder](output-folder.md#jacket-clean)), `explain`, `version` and `upgrade` are `jacket`'s own and use `--long` flags. `jacket jaic|jailint|jailsp|jaifmt <args>` runs that tool verbatim, and any other command runs `jacket-<command>` from `PATH`. Every flag is in the [tools reference](../reference/tools.md).
 
 ### Targets
 

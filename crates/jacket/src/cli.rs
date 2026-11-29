@@ -36,6 +36,24 @@ pub(crate) struct Cli {
     pub command: Command,
 }
 
+/// `jacket clean`.
+#[derive(clap::Args, Debug)]
+pub(crate) struct CleanArgs {
+    /// Print what would be removed and its size, without removing anything
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Also remove `keep/` (bench baselines)
+    #[arg(long)]
+    pub all: bool,
+    /// Only entries of this kind: `out`, `build`, `run` or `keep` (repeatable)
+    #[arg(long, value_name = "KIND")]
+    pub kind: Vec<String>,
+    /// Also remove the caches shared by every project: the jaic cache and jacket's user cache
+    /// (test inputs, the doc theme)
+    #[arg(long)]
+    pub user_cache: bool,
+}
+
 #[derive(Subcommand, Debug)]
 pub(crate) enum Command {
     /// Compile a program: `jaic <args>`, flags untouched
@@ -97,8 +115,15 @@ pub(crate) enum Command {
         #[command(subcommand)]
         action: crate::dep::Action,
     },
-    /// Remove the executable `jacket build` writes
-    Clean,
+    /// Remove the project's output folder (`target/`); `--dry-run` shows what it holds
+    Clean(CleanArgs),
+    /// Delete the files of removed output-folder entries; jacket starts it detached after it
+    /// evicts, so the evicting command need not wait
+    #[command(name = "internal-empty-trash", hide = true)]
+    EmptyTrash {
+        /// The output folder
+        folder: std::path::PathBuf,
+    },
     /// Explain a diagnostic code such as `type-mismatch`; without one, list them all
     Explain {
         /// The code in `error[code]`
@@ -395,9 +420,9 @@ pub(crate) struct DocArgs {
     /// `jacket.toml`, else the standard library]
     #[arg(value_name = "PATH")]
     pub path: Option<std::path::PathBuf>,
-    /// Where to write the site
-    #[arg(long, value_name = "DIR", default_value = "target/doc-site")]
-    pub out: std::path::PathBuf,
+    /// Where to write the site [default: `out/doc` in the project's output folder]
+    #[arg(long, value_name = "DIR")]
+    pub out: Option<std::path::PathBuf>,
     /// Also write the resolved JSON view model (including with --check)
     #[arg(long, value_name = "DIR")]
     pub emit_input: Option<std::path::PathBuf>,

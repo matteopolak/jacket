@@ -267,6 +267,7 @@ fn known_keys_match_the_structs() {
              platforms = [\"macos\"]\nimport-path = [\"x\"]\n",
         ),
         ("postgres", "managed = true\nmanaged-version = \"17.6.0\"\n"),
+        ("output", "dir = \"t\"\nmax-size = \"1 GiB\"\n"),
         (
             "test",
             "paths = [\"a\"]\njobs = 2\ntimeout = 5\nslow = 1\nretries = 1\nfail-fast = true\n\

@@ -42,11 +42,12 @@ fn seen(files: &[(&str, &str)], args: &[&str]) -> (TempDir, Vec<String>) {
 
     assert!(output.status.success(), "{output:?}");
     let log = root.join("args.txt");
-    let lines = std::fs::read_to_string(&log)
-        .unwrap()
-        .lines()
-        .map(String::from)
-        .collect();
+    let lines = crate::compiler_args::without_output_folder(
+        std::fs::read_to_string(&log)
+            .unwrap()
+            .lines()
+            .map(String::from),
+    );
 
     (root, lines)
 }

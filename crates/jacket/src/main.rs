@@ -12,6 +12,7 @@ mod debugger;
 mod doc;
 mod markup;
 mod migrate;
+mod output;
 mod parallel;
 mod profile;
 mod project;
@@ -77,7 +78,10 @@ fn main() -> ExitCode {
         Command::Dep {
             action,
         } => dep::run(action, &cwd),
-        Command::Clean => commands::clean(&cwd),
+        Command::Clean(args) => commands::clean(&args, &cwd),
+        Command::EmptyTrash {
+            folder,
+        } => output::empty_trash(&folder),
         Command::Version => commands::version(),
         Command::Debugger => debugger::run(),
         Command::Completions {
@@ -197,12 +201,64 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
         Ok(expansion) => expansion,
         Err(error) => return commands::fail(error),
     };
-    let argv = match compile::jaic_argv(check, &expansion.args, ctx) {
+    let mut argv = match compile::jaic_argv(check, &expansion.args, ctx) {
         Ok(argv) => argv,
         Err(error) => return commands::fail(error),
     };
+    let env = project_name_env(ctx);
+    let session = match open_output(&argv, ctx) {
+        Ok(Some(session)) => session,
+        Ok(None) => return tools::exec_with_env(jaic.as_os_str(), &argv, &env),
+        Err(error) => return commands::fail(error),
+    };
+    let build = match place_output(&session, &jaic, &expansion, ctx, &mut argv) {
+        Ok(build) => build,
+        Err(error) => return commands::fail(error),
+    };
+    let code = match tools::status(jaic.as_os_str(), &argv, &env) {
+        Ok(code) => ExitCode::from(code),
+        Err(error) => {
+            eprintln!("jacket: could not start `jaic`: {error}");
+            ExitCode::from(127)
+        }
+    };
 
-    tools::exec_with_env(jaic.as_os_str(), &argv, &project_name_env(ctx))
+    drop(build);
+    session.finish();
+    code
+}
+
+/// The project's output folder, open, when this build writes output jacket places there: a
+/// project build whose arguments name no output folder of their own.
+fn open_output(
+    argv: &[OsString],
+    ctx: &compile::Context,
+) -> Result<Option<output::Session>, String> {
+    let Some(loaded) = ctx.loaded else {
+        return Ok(None);
+    };
+
+    if !compile::placement(argv).output {
+        return Ok(None);
+    }
+
+    output::Session::open(loaded.dir(), Some(&loaded.config), ctx.cwd).map(Some)
+}
+
+/// Claims the build's entries in `session` and adds the flags that send jaic's output there.
+fn place_output<'a>(
+    session: &'a output::Session,
+    jaic: &Path,
+    expansion: &target::Expansion,
+    ctx: &compile::Context,
+    argv: &mut Vec<OsString>,
+) -> Result<output::Build<'a>, String> {
+    let placement = compile::placement(argv);
+    let platform = output::platform(expansion.target.as_ref(), argv);
+    let build = session.build(jaic, &platform, &ctx.profile.name, argv)?;
+
+    argv.splice(0..0, build.flags(placement.intermediate));
+    Ok(build)
 }
 
 /// `JACKET_PROJECT`: the name jaic's build status gives the project (its directory's).
@@ -246,7 +302,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         Ok(expansion) => expansion,
         Err(error) => return commands::fail(error),
     };
-    let argv = match compile::jaic_argv(false, &expansion.args, ctx) {
+    let mut argv = match compile::jaic_argv(false, &expansion.args, ctx) {
         Ok(argv) => argv,
         Err(error) => return commands::fail(error),
     };
@@ -262,8 +318,24 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
     }
 
+    let session = match open_output(&argv, ctx) {
+        Ok(session) => session,
+        Err(error) => return commands::fail(error),
+    };
+    let build = match session
+        .as_ref()
+        .map(|session| place_output(session, &jaic, &expansion, ctx, &mut argv))
+        .transpose()
+    {
+        Ok(build) => build,
+        Err(error) => return commands::fail(error),
+    };
+
     // The build may be a metaprogram that names its own executable, so ask jaic what it wrote.
-    let report = std::env::temp_dir().join(format!("jacket-exe-{}.txt", std::process::id()));
+    let report = match &build {
+        Some(build) => build.cache.dir().join("exe.txt"),
+        None => std::env::temp_dir().join(format!("jacket-exe-{}.txt", std::process::id())),
+    };
     let _ = std::fs::remove_file(&report);
 
     env.push((
@@ -273,6 +345,22 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let started = tools::status(jaic.as_os_str(), &argv, &env);
     let reported = compile::reported_executable(&report);
     let _ = std::fs::remove_file(&report);
+
+    // The intermediates are done with; the products stay claimed while the program runs.
+    let out = build.map(|build| {
+        drop(build.cache);
+        build.out
+    });
+
+    if let Some(out) = &out
+        && let Err(error) = out.record()
+    {
+        eprintln!("jacket: warning: {error}");
+    }
+
+    if let Some(session) = &session {
+        session.finish();
+    }
 
     match started {
         Ok(0) => {}
@@ -294,8 +382,11 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         status::print("Running", &format!("`{}`", shown.display()), color);
     }
 
+    let start = |program: &std::ffi::OsStr, args: &[OsString]| {
+        start_program(program, args, session.as_ref())
+    };
     let Some(target) = expansion.target else {
-        return tools::exec(exe.as_os_str(), program_args);
+        return start(exe.as_os_str(), program_args);
     };
     let target = match target.with_sysroot() {
         Ok(target) => target,
@@ -303,7 +394,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     };
     let Some(command) = target.command(&exe) else {
         if target.triple.is_none() && target.board.is_none() {
-            return tools::exec(exe.as_os_str(), program_args);
+            return start(exe.as_os_str(), program_args);
         }
 
         return commands::fail(no_runner(&target, &exe, ctx.cwd));
@@ -316,5 +407,29 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         ));
     }
 
-    tools::exec(&command[0], &command[1..])
+    let code = start(&command[0], &command[1..]);
+
+    drop(out);
+    code
+}
+
+/// Starts the program `jacket run` built. On Unix it replaces this process, and the output
+/// folder's lock goes with it, so the folder the program runs from stays claimed until it ends;
+/// on Windows this process waits for it, holding the claim itself.
+fn start_program(
+    program: &std::ffi::OsStr,
+    args: &[OsString],
+    session: Option<&output::Session>,
+) -> ExitCode {
+    #[cfg(unix)]
+    if let Some(session) = session
+        && let Err(error) = session.keep_across_exec()
+    {
+        return commands::fail(error);
+    }
+
+    #[cfg(not(unix))]
+    let _ = session;
+
+    tools::exec(program, args)
 }
