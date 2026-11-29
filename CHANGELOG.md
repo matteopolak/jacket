@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- The Windows `toggle_fullscreen` names its first result `success`.
 - `parse_plugin_arguments` honours `starting_index` when no plugin is given.
 - The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
 - `jailint` on a lone file lints a module's shared part outside its folder as the module that loads it.
