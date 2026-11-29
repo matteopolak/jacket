@@ -916,7 +916,7 @@ pub(super) fn module_expanding(
     import_dirs: &[PathBuf],
     expand: Expander,
 ) -> Module {
-    let mut own = super::own_files(dir);
+    let mut own = super::own_files(dir, stdlib);
     let module_file = super::canonical(&crate::paths::module_entry(dir));
     let mut reader = Reader {
         files: Files::new(stdlib).with_import_dirs(import_dirs),
