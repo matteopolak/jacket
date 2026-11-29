@@ -6,7 +6,7 @@
 // - [is_debugger_present], [attach_to_debugger], [breakpoint] and [break_once] work with a debugger.
 // - [write_minidump] and [set_minidump_state] write crash dumps on Windows; elsewhere they do nothing.
 //
-// ```jai,no_run
+// ```jai,only(linux, macos, windows) no_run
 // init();
 // trace := backtrace();
 // defer free_backtrace(trace);
