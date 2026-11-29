@@ -50,15 +50,98 @@ static SRWLOCK lifecycle_lock = SRWLOCK_INIT;
 // if it interrupted a thread already inside the symbol engine.
 static SRWLOCK symbol_lock = SRWLOCK_INIT;
 
+// Stops the process when stderr itself has failed: diagnostics cannot continue.
+static void write_failed(void) {
+    if (!TerminateProcess(GetCurrentProcess(), ERROR_WRITE_FAULT)) ExitProcess(ERROR_WRITE_FAULT);
+    ExitProcess(ERROR_WRITE_FAULT);
+}
+
+// The character a console write left half done, as in internal/runtime/utf16-stream: the code
+// point so far, the continuation bytes still needed and the range the next one must fall in.
+static struct { uint32_t code; uint8_t needed, lower, upper; } console_decoder = {0, 0, 0x80, 0xbf};
+
+// Converts UTF-8 to UTF-16 into `wide` (room for `capacity` units, at least 2) and returns the
+// bytes read; a character cut at the end stays in `console_decoder`, and each maximal invalid
+// part becomes one U+FFFD.
+static DWORD utf8_to_utf16(const unsigned char *bytes, DWORD count, WCHAR *wide, DWORD capacity, DWORD *units) {
+    DWORD consumed = 0, made = 0;
+    while (consumed < count) {
+        unsigned char byte = bytes[consumed];
+        DWORD room = console_decoder.needed == 0 && byte < 0x80 ? 1 : 2;
+        if (capacity - made < room) break;
+        ++consumed;
+        if (console_decoder.needed == 0) {
+            if (byte < 0x80) {
+                wide[made++] = byte;
+            } else if (byte >= 0xc2 && byte <= 0xdf) {
+                console_decoder.needed = 1;
+                console_decoder.code = byte & 0x1f;
+            } else if (byte >= 0xe0 && byte <= 0xef) {
+                if (byte == 0xe0) console_decoder.lower = 0xa0;
+                if (byte == 0xed) console_decoder.upper = 0x9f;
+                console_decoder.needed = 2;
+                console_decoder.code = byte & 0x0f;
+            } else if (byte >= 0xf0 && byte <= 0xf4) {
+                if (byte == 0xf0) console_decoder.lower = 0x90;
+                if (byte == 0xf4) console_decoder.upper = 0x8f;
+                console_decoder.needed = 3;
+                console_decoder.code = byte & 0x07;
+            } else {
+                wide[made++] = 0xfffd;
+            }
+            continue;
+        }
+        if (byte < console_decoder.lower || byte > console_decoder.upper) {
+            // The sequence so far is one invalid part; `byte` starts over.
+            console_decoder.code = 0;
+            console_decoder.needed = 0;
+            console_decoder.lower = 0x80;
+            console_decoder.upper = 0xbf;
+            wide[made++] = 0xfffd;
+            --consumed;
+            continue;
+        }
+        console_decoder.lower = 0x80;
+        console_decoder.upper = 0xbf;
+        console_decoder.code = (console_decoder.code << 6) | (byte & 0x3f);
+        if (--console_decoder.needed != 0) continue;
+        uint32_t code = console_decoder.code;
+        console_decoder.code = 0;
+        if (code < 0x10000) {
+            wide[made++] = (WCHAR)code;
+        } else {
+            code -= 0x10000;
+            wide[made++] = (WCHAR)(0xd800 | (code >> 10));
+            wide[made++] = (WCHAR)(0xdc00 | (code & 0x3ff));
+        }
+    }
+    *units = made;
+    return consumed;
+}
+
+// Writes to stderr: a console gets UTF-16 through WriteConsoleW, so UTF-8 shows in any code page;
+// a pipe or file gets the bytes unchanged.
 static void write_bytes(const char *data, DWORD count) {
     HANDLE output = GetStdHandle(STD_ERROR_HANDLE);
+    DWORD mode = 0;
+    if (GetConsoleMode(output, &mode)) {
+        while (count != 0) {
+            WCHAR wide[512];
+            DWORD units = 0;
+            DWORD consumed = utf8_to_utf16((const unsigned char *)data, count, wide, 512, &units);
+            for (DWORD done = 0; done < units;) {
+                DWORD written = 0;
+                if (!WriteConsoleW(output, wide + done, units - done, &written, NULL) || written == 0) write_failed();
+                done += written;
+            }
+            data += consumed;
+            count -= consumed;
+        }
+        return;
+    }
     while (count != 0) {
         DWORD written = 0;
-        if (!WriteFile(output, data, count, &written, NULL) || written == 0) {
-            // Diagnostics cannot continue if stderr itself has failed.
-            if (!TerminateProcess(GetCurrentProcess(), ERROR_WRITE_FAULT)) ExitProcess(ERROR_WRITE_FAULT);
-            ExitProcess(ERROR_WRITE_FAULT);
-        }
+        if (!WriteFile(output, data, count, &written, NULL) || written == 0) write_failed();
         data += written;
         count -= written;
     }

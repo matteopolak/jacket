@@ -55,6 +55,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
 - `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
+- Windows consoles show UTF-8 such as `─` in any code page; pipes and files get the exact bytes (#91, @AregevDev).
 - A foreign call into a `#library,system` that is not installed names the library and where it looked.
 - Executables leave out procedures and variables only compile-time code uses: smaller files, faster `-O0` builds.
 - The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
