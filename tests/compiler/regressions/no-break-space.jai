@@ -3,6 +3,6 @@
 
 main :: () {
     x: [..][..] int;
-    array_add(*x, .{});
+    array_add(*x, ([..] int).{});
     assert(x.count == 1);
 }

@@ -92,6 +92,9 @@ pub struct LinkRequest<'a> {
     pub debug_info: bool,
     /// Where libraries built for `target` are, for a cross build.
     pub cross_library_dirs: &'a [PathBuf],
+    /// `#program_export` names the objects do not mark, passed as `/EXPORT:` arguments
+    /// (`Target::exports_through_linker`).
+    pub exports: &'a [String],
 }
 
 /// Link object files into an executable (or shared library) for `target` (`None`: the
@@ -109,6 +112,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         sanitize,
         debug_info,
         cross_library_dirs,
+        exports,
     } = *request;
     let toolchain = toolchain_for(target);
     let linker = toolchain.linker;
@@ -239,6 +243,17 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
     for arg in seen.concat() {
         render_link_arg(&mut cmd, &arg, msvc_style);
+    }
+
+    // As arguments, not in a response file: link.exe reads one in the ANSI code page too.
+    for name in exports {
+        let prefix = if msvc_style {
+            ""
+        } else {
+            "-Wl,"
+        };
+
+        cmd.arg(format!("{prefix}/EXPORT:{name}"));
     }
 
     if driver == Driver::C {

@@ -40,7 +40,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - A compile-fail test with no `.stderr` fails; `jacket test --create-missing` writes it. `CI` no longer decides.
 - The cost-lens settings are `costLensSteps` and `cost_lens_steps`; `-profile_runs` and the lens count steps, not blocks.
 - Naming a variable, constant or parameter `cast`, `xx`, `operator`, `context` or `size_of`, like other reserved words, is an error.
-- Constructs `jaic` used to accept with a warning are errors (`operator-out-of-scope` and 22 more); `#target_features` and `note-with-spaces` stay warnings.
+- Constructs `jaic` used to accept with a warning are errors (`operator-out-of-scope` and 21 more); `#target_features` and `note-with-spaces` stay warnings.
 - `leniencies` is no longer a warning group for `-A`, `-W`, `-D` or `jacket.toml`.
 
 ### Fixes
@@ -55,7 +55,10 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
 - `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
+- On Windows, a `#program_export` whose name is not ASCII links with link.exe and lld-link.
+- Windows crash stacks keep procedure names outside the ANSI code page, such as `unicode_fault_─_é`.
 - Windows consoles show UTF-8 such as `─` in any code page; pipes and files get the exact bytes (#91, @AregevDev).
+- On x86-64, programs using the standard library's CPU feature checks build with Cranelift instead of falling back to LLVM.
 - A foreign call into a `#library,system` that is not installed names the library and where it looked.
 - Executables leave out procedures and variables only compile-time code uses: smaller files, faster `-O0` builds.
 - The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.

@@ -4,7 +4,7 @@
 F :: #import "Extensions/Jai_Format";
 
 main :: () {
-    doc, error := parse_toml("[format]\nindent_width = 0x2\n[other]\nnegative = -0.0\nminimum = 5e-324\nat = 2024-02-29T12:34:56.123456789012-00:00\n", .{ record_statements = true });
+    doc, error := parse_toml("[format]\nindent-width = 0x2\n[other]\nnegative = -0.0\nminimum = 5e-324\nat = 2024-02-29T12:34:56.123456789012-00:00\n", .{ record_statements = true });
 
     assert(error.kind == .NONE, error.message);
     defer free_toml(*doc);

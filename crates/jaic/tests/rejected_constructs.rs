@@ -217,22 +217,6 @@ fn an_unnamed_library_statement_is_rejected() {
 }
 
 #[test]
-fn must_after_a_return_type_is_rejected() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::MustAfterReturnType,
-        "f :: () -> int #must { return 1; }
-        main :: () { x := f(); }",
-        "f :: () -> int #must { return 1; }
-        go :: () { x := f(); }",
-    );
-
-    assert!(
-        text.contains("`#must` after a return type is not a directive here"),
-        "{text}"
-    );
-}
-
-#[test]
 fn a_semicolon_before_else_in_a_static_ifx_is_rejected() {
     let text = rejected_in_the_program_and_in_a_module(
         Code::IfxThenSemicolon,
@@ -267,7 +251,6 @@ fn the_portable_spellings_are_accepted() {
         Code::PlaceDirective,
         Code::ForeignLibrary,
         Code::UnnamedLibrary,
-        Code::MustAfterReturnType,
         Code::IfxThenSemicolon,
         Code::AddressOfLiteral,
     ] {
@@ -670,6 +653,14 @@ fn exists_on_an_expression_is_rejected() {
     );
 
     assert!(found.is_empty(), "{found:?}");
+    let found = rejections(
+        "once :: () #expand { #if !#exists(`seen) { `seen := 1; } }
+        main :: () { once(); }",
+        &[],
+        Code::ExistsOnExpression,
+    );
+
+    assert!(found.is_empty(), "a backtick name is a name: {found:?}");
 }
 
 #[test]

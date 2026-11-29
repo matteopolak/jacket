@@ -3,7 +3,7 @@
 #import "Basic";
 
 compare_of :: (x: $T, $compare: (T, T) -> bool = (a, b) => a == b) -> u64 {
-    return cast(u64) compare;
+    return cast(u64) cast(*void) compare;
 }
 
 count_equal :: (arr: [] $T, item: T, $compare: (T, T) -> bool = (a, b) => a == b) -> s64 {

@@ -102,6 +102,85 @@ def nullguard_failures(result):
     return failed
 
 
+UNICODE_SYMBOL = "unicode_fault_\u2500_\u00e9"
+
+
+def console_stderr_text(command, env):
+    """Runs `command` with stderr on a fresh console screen buffer at code page 437 and returns
+    the buffer's cells as text, one line per row."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class Coord(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short)]
+
+    class Attributes(ctypes.Structure):
+        _fields_ = [
+            ("length", wintypes.DWORD),
+            ("descriptor", ctypes.c_void_p),
+            ("inherit", wintypes.BOOL),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateConsoleScreenBuffer.restype = wintypes.HANDLE
+    kernel32.CreateConsoleScreenBuffer.argtypes = [
+        wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p,
+    ]
+    kernel32.SetConsoleScreenBufferSize.argtypes = [wintypes.HANDLE, Coord]
+    kernel32.ReadConsoleOutputCharacterW.argtypes = [
+        wintypes.HANDLE, ctypes.c_wchar_p, wintypes.DWORD, Coord, ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    width, height = 240, 300
+    # Fails when this process already has a console, which then serves as well.
+    kernel32.AllocConsole()
+    page = kernel32.GetConsoleOutputCP()
+    if not kernel32.SetConsoleOutputCP(437):
+        raise OSError(ctypes.get_last_error(), "SetConsoleOutputCP")
+    attributes = Attributes(ctypes.sizeof(Attributes), None, True)
+    buffer = kernel32.CreateConsoleScreenBuffer(0xC0000000, 3, ctypes.byref(attributes), 1, None)
+    if not buffer or buffer == wintypes.HANDLE(-1).value:
+        raise OSError(ctypes.get_last_error(), "CreateConsoleScreenBuffer")
+    descriptor = None
+    try:
+        if not kernel32.SetConsoleScreenBufferSize(buffer, Coord(width, height)):
+            raise OSError(ctypes.get_last_error(), "SetConsoleScreenBufferSize")
+        descriptor = msvcrt.open_osfhandle(buffer, 0)
+        subprocess.run(
+            command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=descriptor, timeout=60,
+        )
+        cells = ctypes.create_unicode_buffer(width * height)
+        read = wintypes.DWORD()
+        if not kernel32.ReadConsoleOutputCharacterW(buffer, cells, width * height, Coord(0, 0), ctypes.byref(read)):
+            raise OSError(ctypes.get_last_error(), "ReadConsoleOutputCharacterW")
+        text = cells[: read.value]
+        return "\n".join(text[i : i + width].rstrip() for i in range(0, len(text), width)).rstrip()
+    finally:
+        # Closing the descriptor closes the buffer handle it owns.
+        if descriptor is None:
+            kernel32.CloseHandle(buffer)
+        else:
+            os.close(descriptor)
+        kernel32.SetConsoleOutputCP(page)
+
+
+def unicode_fault_failures(command, env):
+    """The crash provider's stack names `unicode_fault_─_é`: a pipe must get its exact UTF-8
+    bytes and a code page 437 console the characters."""
+    failed = []
+    piped = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, timeout=60)
+    if piped.returncode == 0:
+        failed.append("pipe_run_did_not_fault")
+    if UNICODE_SYMBOL.encode() not in piped.stderr:
+        failed.append("pipe_missing_symbol")
+    shown = console_stderr_text(command, env)
+    if UNICODE_SYMBOL not in shown:
+        failed.append("console_missing_symbol")
+    return failed, piped.stderr, shown
+
+
 def save_result(directory, result, failed=()):
     """Only original own-fixture output; no environment, auth, or vendor logs."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -816,6 +895,7 @@ def main():
                     "Runtime_Support_Crash_Handler/tests/driven/windows-fault",
                     "Runtime_Support_Crash_Handler/tests/driven/windows-symbol-fault",
                     "Runtime_Support_Crash_Handler/tests/driven/windows-stack-overflow",
+                    "Runtime_Support_Crash_Handler/tests/driven/windows-unicode-fault",
                 ]
                 if not optimized:
                     children.append(
@@ -892,13 +972,31 @@ def main():
                             / "internal/runtime/crash-native/platform_io_windows_crash.dll",
                             crash_output / "platform_io_windows_crash.dll",
                         )
-                    if child_name.endswith(("windows-fault", "windows-symbol-fault")):
+                    if child_name.endswith(("windows-fault", "windows-symbol-fault", "windows-unicode-fault")):
                         shutil.copy2(fault_sdk_dll, crash_output / fault_sdk_dll.name)
                     if os.name == "nt":
                         if child_name.endswith("startup-arguments"):
                             before = len(failures)
                             attempt([crash_output / "startup-crash.exe"], env, "ok\n")
                             report(before, "native Windows startup option", label)
+                            continue
+                        if child_name.endswith("windows-unicode-fault"):
+                            # With the provider off nothing names the frame.
+                            if not enabled:
+                                continue
+                            try:
+                                failed, piped, shown = unicode_fault_failures(
+                                    [str(crash_output / "startup-crash.exe")], env
+                                )
+                            except (OSError, subprocess.SubprocessError) as error:
+                                failed, piped, shown = [f"execution: {error}"], b"", ""
+                            print("unicode fault", label, "pipe:", repr(piped), flush=True)
+                            print("unicode fault", label, "console:", shown, sep="\n", flush=True)
+                            if failed:
+                                failures.append(f"Windows non-ASCII crash output ({label}): {failed}")
+                                print("FAILED", failures[-1], file=sys.stderr, flush=True)
+                            else:
+                                print("passed Windows non-ASCII crash output", label, flush=True)
                             continue
                         try:
                             result = subprocess.run(

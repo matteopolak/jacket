@@ -28,7 +28,7 @@ The IR maps directly: an IR value is defined once and blocks are in reverse post
 
 **Debug information** (`debuginfo.rs`). Each `Inst::Loc` becomes an `ir::SourceLoc` that indexes the function's table of (file, line, column, scope). After compilation, Cranelift's source-location ranges give the line table and the code of each lexical scope. A named variable at a slot's address is that stack slot, found at its frame-pointer offset (`MachBufferFrameLayout`); any other address (an aggregate parameter's pointer, an over-aligned slot) is copied to a pointer slot of its own when it is defined and described with `DW_OP_deref`. Types follow `jaic-llvm`'s mapping. `gimli` writes DWARF 4 with relocations against sections. Mach-O debug sections stay in the objects, where lldb and `dsymutil` read each address as its value in place, so offsets between debug sections are written directly and addresses get the target section's address once the object is laid out (`patch_macho`).
 
-**Helpers.** Instructions Cranelift has no operation for (`rdtsc`, `cntvct_el0`, `pause`, `yield`) are small functions written as bytes (`data::Helper::machine_code`). Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `sin`, `cos` and `round` call libc.
+**Helpers.** Instructions Cranelift has no operation for (`rdtsc`, `cntvct_el0`, `pause`, `yield`, `cpuid`, `xgetbv`) are small functions written as bytes (`data::Helper::machine_code`). Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `cpuid` and `xgetbv` take an output pointer (`jaic.cpuid(leaf, subleaf, out)`, `jaic.xgetbv(index, out)`) because they return several values and `cpuid` overwrites `rbx`; the call site reads the results back from a stack slot. `sin`, `cos` and `round` call libc.
 
 ## Speed
 
@@ -38,7 +38,7 @@ On the generated 100,000-line benchmark (`bench compare --modes build --sizes 10
 
 - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features
 - targets other than x86-64 and arm64 on Linux and macOS
-- `#asm` instructions with no portable lowering (`StringCompare`, `cpuid`, `syscall`, x86 timestamp and random instructions), `long double`, runtime-sized stack allocations, `@Section` on procedures
+- `#asm` instructions with no portable lowering (`StringCompare`, `syscall`, x86 timestamp and random instructions), `long double`, runtime-sized stack allocations, `@Section` on procedures
 - Microsoft C++ member results
 
 Each of these is an `Error::Unsupported`. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:

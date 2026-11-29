@@ -481,6 +481,27 @@ impl Target {
         self.os == TargetOs::Windows
     }
 
+    /// Whether a `#program_export` named `name` reaches the linker as a `/EXPORT:` argument
+    /// instead of a directive in the object. link.exe reads an object's directives in the ANSI
+    /// code page unless they start with a UTF-8 byte order mark, and lld-link rejects the mark,
+    /// so a name that is not ASCII has no directive both read; the command line (UTF-16) does.
+    ///
+    /// ```
+    /// use jaic::target::Target;
+    ///
+    /// let msvc = Target::parse("x86_64-pc-windows-msvc").unwrap();
+    /// assert!(msvc.exports_through_linker("export_\u{436}"));
+    /// assert!(!msvc.exports_through_linker("export"));
+    /// assert!(
+    ///     !Target::parse("x86_64-pc-windows-gnu")
+    ///         .unwrap()
+    ///         .exports_through_linker("export_\u{436}")
+    /// );
+    /// ```
+    pub fn exports_through_linker(self, name: &str) -> bool {
+        self.is_windows() && self.abi == TargetAbi::Msvc && !name.is_ascii()
+    }
+
     /// Whether the OS is WebAssembly.
     pub fn is_wasm(self) -> bool {
         self.os == TargetOs::Wasm

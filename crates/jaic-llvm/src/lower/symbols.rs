@@ -81,8 +81,12 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
             let shared = self.shard.is_some_and(|s| s.plan.func_shared[i]);
 
             self.internal_linkage(f.as_global_value(), self.owns_func(i), shared);
-        } else if self.arch.is_windows() && self.owns_func(i) {
-            // `#program_export`: in a DLL's export table (harmless in an executable).
+        } else if self.arch.is_windows()
+            && self.owns_func(i)
+            && !self.target.exports_through_linker(&name)
+        {
+            // `#program_export`: in a DLL's export table (harmless in an executable). A name
+            // the object's directives cannot carry goes to the linker instead (`LinkRequest::exports`).
             f.as_global_value()
                 .set_dll_storage_class(DLLStorageClass::Export);
         } else if self.arch.is_wasm() && self.owns_func(i) && !self.is_wasi_library(func, &name) {
