@@ -87,14 +87,11 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `announce_release.py` | Post a release to Zulip (.github/workflows/zulip-release.yml, docs/tools/community-chat.md). | CI |
 | `check_action_pins.py` | Check the SHA-pinned GitHub Actions in `.github/workflows` and `.github/actions` and update them. | CI, hook, tools |
-| `check_android_wire_vectors.py` | Android ASN.1, SHA and CRC wire vectors from Python's own code, read by the Jai tests. | tools |
-| `check_android_apk_signing.py` | Android APK signing: `apk_verify` against handmade-mode APKs and changed copies, with OpenSSL's libcrypto (needs OpenSSL). Not part of `check_developer_tools`. | tools |
-| `check_android_apk_signing_driven.py` | Android APK signing: the framing, digest, reader and signing tests in `stdlib/Android/tests/driven/apk-signing/`, on fixtures made by Python's v2 encoding, `openssl` and `keytool`; OpenSSL verifies what the Jai signer makes (needs OpenSSL 3 and a JDK). Not part of `check_developer_tools`. | tools |
-| `check_android_jks.py` | Android JKS generation with a real JDK's `keytool`; OpenSSL verifies the signatures (needs `JAVA_HOME` or a JDK, and OpenSSL). Not part of `check_developer_tools`. | tools |
 | `check_changelog.py` | Fail when CHANGELOG.md's unreleased notes are too long to read at a glance. | tools |
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (docs/tools/diagnostic-coverage.md). | CI |
+| `check_guide_files.py` | Check that a guide's `jai` block headed `// <path>.jai` is a stretch of that file in the guide's examples. | tools |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI |
 | `check_native_libs.py` | Every native library the shipped standard library binds must come with the release archive. | tools |
 | `check_native_python.py` | Fail when Python on a Windows runner is emulated or the runner's CPU is not the expected one. | CI |
@@ -102,6 +99,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_repo_paths.py` | Fail when a doc or a tool/config header names a repo path that does not exist. | tools |
 | `check_source_style.py` | Fail when a tracked Rust file is too long or a Rust or Python file carries a banner comment. | tools |
 | `check_stdlib_docs.py` | Fail when a public standard-library declaration has no doc comment (docs/tools/stdlib-doc-gaps.md). | tools |
+| `check_unused_exports.py` | Fail when a `pub` item of a workspace library crate is referenced nowhere in the workspace. | CI |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
 | `job_inputs.py` | The files each CI job reads, computed from the workflow instead of listed by hand. | tools |
@@ -144,6 +142,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `build_pgo.py` | Build jaic, jailsp and jailint with profile-guided optimisation, and optionally BOLT. | CI |
+| `build_slot.py` | A machine-wide build slot: at most N heavy cargo jobs run at once, across every checkout and session. | tools |
 | `check_rule_coverage.py` | Rule-to-test traceability for the language docs. | CI |
 | `check_rust_format.py` | Check Cargo-managed authored Rust sources and present standalone packages. | tools |
 | `dev.py` | Developer commands behind the Justfile: build, format, lint and test the repository. | CI, just, hook, tools |
@@ -163,6 +162,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_developer_check.py` | Source-build the owned Check demangler adapter against configured official LLVM. | tools |
 | `build_developer_debug.py` | Build only this worker's independent native Debug helper in this worktree. | CI, tools |
 | `build_generator_platform.py` | Build the independently authored generator host operations from this checkout. | CI, tools |
+| `check_android_apk_signing.py` | Run the Android APK signing tests against OpenSSL's libcrypto, with keys made by `openssl`. | tools |
+| `check_android_apk_signing_driven.py` | Run the APK signing tests in `stdlib/Android/tests/driven/apk-signing/` on fixtures made without the Jai code. | tools |
+| `check_android_jks.py` | Run the Android JKS generation tests against a real JDK's `keytool`, with OpenSSL as the signature verifier. | tools |
+| `check_android_wire_vectors.py` | Write the Android wire vectors from Python's own integer, hashlib and zlib code, then run the tests that read them. | tools |
 | `check_developer_anonymous_types.py` | Reviewed anonymous typedef normalization and real C ABI consumers. | tools |
 | `check_developer_bindings.py` | Build and validate the private, staged libclang C binding pipeline. | tools |
 | `check_developer_bitfield_layout.py` | Generated bitfield storage and accessors against the C compiler's layout of the same header. | tools |
@@ -347,7 +350,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_audio_output.py` | Check what the stdlib runner's rows cannot say: real devices and multichannel formats. | tools |
 | `check_file_watcher_platforms.py` | File_Watcher source proof, and opt-in real Linux/Windows CI execution. | CI |
 | `check_float_power_sweep.py` | Verify every normal IEEE power-of-two interval using independent exact rationals. | tools |
-| `check_guide_files.py` | Fail when a guide's `jai` block headed with a file name is not a run of lines of that file in docs/examples. | tools |
 | `check_io_burst_diagnostics.py` | Source-only local checks, or one Linux execution with bounded resource evidence. | tools |
 | `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. | CI, tools |
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
