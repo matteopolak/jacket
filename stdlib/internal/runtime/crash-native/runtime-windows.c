@@ -162,16 +162,21 @@ static void write_hex(uint64_t value) {
 static void write_frame(HANDLE process, DWORD64 address) {
     WRITE_TEXT("  ");
     write_hex(address);
-    _Alignas(SYMBOL_INFO) unsigned char storage[sizeof(SYMBOL_INFO) + 1024] = {0};
-    SYMBOL_INFO *symbol = (SYMBOL_INFO *)storage;
-    symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+    // The wide lookup: the narrow one gives the name in the ANSI code page, which loses any
+    // character outside it.
+    _Alignas(SYMBOL_INFOW) unsigned char storage[sizeof(SYMBOL_INFOW) + 1024 * sizeof(WCHAR)] = {0};
+    SYMBOL_INFOW *symbol = (SYMBOL_INFOW *)storage;
+    symbol->SizeOfStruct = sizeof(SYMBOL_INFOW);
     symbol->MaxNameLen = 1024;
     DWORD64 displacement = 0;
-    if (SymFromAddr(process, address, &displacement, symbol)) {
+    if (SymFromAddrW(process, address, &displacement, symbol)) {
         WRITE_TEXT(" ");
-        DWORD length = symbol->NameLen;
+        int length = (int)symbol->NameLen;
         if (length > 1023) length = 1023;
-        write_bytes(symbol->Name, length);
+        // A UTF-16 unit takes at most 3 UTF-8 bytes; a lone surrogate becomes U+FFFD.
+        char name[1023 * 3];
+        int bytes = WideCharToMultiByte(CP_UTF8, 0, symbol->Name, length, name, (int)sizeof(name), NULL, NULL);
+        write_bytes(name, (DWORD)bytes);
         WRITE_TEXT(" + ");
         write_hex(displacement);
     }
