@@ -10,7 +10,7 @@ use jaic::ir::{Linkage as IrLinkage, Program, RelocTarget};
 use jaic::target::Target;
 
 use super::abi::{Lowered, lower_sig};
-use super::{R, unsupported};
+use super::{Error, R, unsupported};
 
 /// What a foreign symbol is to the code that uses it.
 pub(crate) enum ForeignSym {
@@ -21,6 +21,8 @@ pub(crate) enum ForeignSym {
     DllData(DataId),
     /// `#intrinsic "llvm.<name>"`: lowered as the operation it names (`intrinsics::llvm`).
     Llvm(String),
+    /// Nothing refers to it (`Program::referenced_foreigns`), so the object does not declare it.
+    Unreferenced,
 }
 
 /// A C library function lowering calls (`memcmp` for `Memcmp`, `write` for `CompilerWrite`...).
@@ -297,8 +299,17 @@ impl Symbols {
         let mut foreigns = Vec::with_capacity(program.foreigns.len());
         let mut foreign_sigs = Vec::with_capacity(program.foreigns.len());
 
-        for foreign in &program.foreigns {
+        let referenced = program.referenced_foreigns();
+
+        for (foreign, referenced) in program.foreigns.iter().zip(referenced) {
             let symbol = foreign.symbol.as_str();
+
+            if !referenced {
+                foreigns.push(ForeignSym::Unreferenced);
+                foreign_sigs.push(None);
+
+                continue;
+            }
 
             if let Some(name) = symbol.strip_prefix("llvm.") {
                 foreigns.push(ForeignSym::Llvm(name.to_string()));
@@ -520,6 +531,7 @@ impl Symbols {
                                 "the address of the intrinsic `llvm.{name}`"
                             )));
                         }
+                        ForeignSym::Unreferenced => return Err(unreferenced(program, id)),
                     },
                 }
             }
@@ -629,6 +641,16 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
 }
 
 /// Whether a call to `callee` is a C-variadic one.
+/// A reference to a foreign symbol that `Program::referenced_foreigns` missed: a fault, since the
+/// symbol was never declared.
+pub(crate) fn unreferenced(program: &Program, id: jaic::ir::ForeignId) -> Error {
+    format!(
+        "'{}' is referenced but was not declared",
+        program.foreigns[id.0 as usize].symbol
+    )
+    .into()
+}
+
 pub(crate) fn callee_is_variadic(program: &Program, callee: &jaic::ir::Callee) -> bool {
     match callee {
         jaic::ir::Callee::Foreign(id) => program.foreigns[id.0 as usize].sig.c_varargs,

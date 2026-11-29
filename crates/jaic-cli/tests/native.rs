@@ -782,8 +782,8 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
     // `#asm` string compares lower to `StringCompare`, which Cranelift does not compile.
     let asm = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
 
-    // Cranelift builds for Linux and macOS only; on Windows LLVM writes every build.
-    let unoptimized = if cfg!(windows) {
+    // Cranelift builds for Linux, macOS and x64 Windows; LLVM writes arm64 Windows builds.
+    let unoptimized = if cfg!(all(windows, not(target_arch = "x86_64"))) {
         "llvm"
     } else {
         "cranelift"

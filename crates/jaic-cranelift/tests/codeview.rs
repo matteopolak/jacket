@@ -96,14 +96,15 @@ fn windows_objects_carry_codeview_sections() {
 
 #[test]
 fn codeview_describes_procedures_variables_lines_and_types() {
-    if !toolchain::require_all(&["llvm-readobj"]) {
+    // Older `llvm-readobj` releases print `S_DEFRANGE_REGISTER_REL_INDIR` as an unknown symbol.
+    let Some(readobj) = toolchain::require_pinned_llvm("llvm-readobj") else {
         return;
-    }
+    };
 
     let dir = TempDir::new("cranelift-codeview-read");
     let object = emit(&dir);
     let text = checked(
-        toolchain::command("llvm-readobj")
+        std::process::Command::new(readobj)
             .arg("--codeview")
             .arg(&object),
     );
@@ -148,7 +149,17 @@ fn codeview_describes_procedures_variables_lines_and_types() {
         .find(|t| t.trim_start().starts_with("LinkageName: helper"))
         .expect("helper's line table");
 
-    assert!(lines.contains("Filename: /app/main.jai"), "{lines}");
+    // `C:\\app\\main.jai` on Windows, where the absolute path gets the current drive.
+    let file = lines
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Filename: "))
+        .map(|f| f.rsplit_once(" (").map_or(f, |(name, _)| name))
+        .expect("a file name");
+
+    assert!(
+        file.replace('\\', "/").ends_with("/app/main.jai"),
+        "{lines}"
+    );
 
     for line in [9, 11, 12, 14, 15] {
         assert!(
@@ -186,9 +197,13 @@ fn codeview_describes_procedures_variables_lines_and_types() {
 
 #[test]
 fn the_codeview_merges_into_a_pdb() {
-    if !toolchain::require_all(&["lld-link", "llvm-pdbutil"]) {
+    if !toolchain::require_all(&["lld-link"]) {
         return;
     }
+
+    let Some(pdbutil) = toolchain::require_pinned_llvm("llvm-pdbutil") else {
+        return;
+    };
 
     let dir = TempDir::new("cranelift-codeview-pdb");
     let object = emit(&dir);
@@ -209,7 +224,7 @@ fn the_codeview_merges_into_a_pdb() {
             .arg(&object),
     );
     let dump = checked(
-        toolchain::command("llvm-pdbutil")
+        std::process::Command::new(pdbutil)
             .args(["dump", "-symbols", "-types"])
             .arg(&pdb),
     );

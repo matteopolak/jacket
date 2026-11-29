@@ -161,6 +161,9 @@ impl Cx<'_, '_> {
                             self.unsupported(format!("the address of the intrinsic `llvm.{name}`"))
                         );
                     }
+                    ForeignSym::Unreferenced => {
+                        return Err(super::data::unreferenced(self.sh.program, *foreign));
+                    }
                 };
 
                 self.checks.address(*dst);

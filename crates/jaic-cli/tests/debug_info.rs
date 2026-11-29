@@ -91,6 +91,7 @@ fn dsym(exe: &Path) -> PathBuf {
 }
 
 /// The actual DWARF payload, excluding filesystem metadata beside it in a bundle.
+#[cfg(not(windows))]
 fn debug_file(exe: &Path) -> PathBuf {
     if cfg!(target_os = "macos") {
         dsym(exe)
@@ -134,6 +135,7 @@ fn run_dwarfdump(tool: &Path, args: &[&str], file: &Path) -> (bool, String) {
 /// NUL. gcc's own output never trips it: it refers to strings with `DW_FORM_strp`, which
 /// that check does not cover. Any other diagnostic, including an offset past the end of
 /// `.debug_str`, still fails.
+#[cfg(not(windows))]
 fn verify(tool: &Path, file: &Path) -> Result<(), String> {
     let (ok, text) = run_dwarfdump(tool, &["--verify"], file);
 
@@ -162,18 +164,25 @@ fn verify(tool: &Path, file: &Path) -> Result<(), String> {
     }
 }
 
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
 #[test]
 fn dwarf_describes_procedures_variables_and_types() {
     dwarf_describes("debug-info-dwarf", "llvm");
 }
 
 /// The same for the Cranelift code generator's DWARF.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
 #[test]
 #[cfg(feature = "llvm")]
 fn cranelift_dwarf_describes_procedures_variables_and_types() {
     dwarf_describes("debug-info-dwarf-cranelift", "cranelift");
 }
 
+#[cfg(not(windows))]
 fn dwarf_describes(dir: &str, backend: &str) {
     let Some(tool) = dwarfdump() else {
         eprintln!("skipped: llvm-dwarfdump not found");
@@ -217,6 +226,9 @@ fn dwarf_describes(dir: &str, backend: &str) {
 }
 
 /// Split codegen writes one compile unit per object; each must be complete on its own.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
 #[test]
 fn dwarf_is_valid_with_split_codegen() {
     let Some(tool) = dwarfdump() else {
@@ -244,6 +256,9 @@ fn dwarf_is_valid_with_split_codegen() {
 /// Files with the same name in different folders each get a line table entry of their own, also
 /// when one of them is the file of `main`: DWARF 5 on ELF folds a file named like the compile
 /// unit's into entry 0, and the lines of every `module.jai` would read as the main file's.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
 #[test]
 fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
     let Some(tool) = dwarfdump() else {

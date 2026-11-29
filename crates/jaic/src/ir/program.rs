@@ -1,6 +1,6 @@
 //! Globals, foreigns, libraries and the program that owns them.
 use super::func::{DebugGlobal, DebugType, Func};
-use super::insts::Sig;
+use super::insts::{Callee, Inst, Sig};
 use super::{ForeignId, FuncId, GlobalId};
 
 /// Where a global variable lives.
@@ -200,5 +200,45 @@ impl Program {
     pub fn add_foreign(&mut self, foreign: Foreign) -> ForeignId {
         self.foreigns.push(foreign);
         ForeignId(self.foreigns.len() as u32 - 1)
+    }
+
+    /// Which foreign symbols a function calls or takes the address of, or a global's initializer
+    /// points at. A backend declares only these: the Microsoft linkers fail on an undefined
+    /// symbol nothing refers to when no library defines it.
+    pub fn referenced_foreigns(&self) -> Vec<bool> {
+        let mut used = vec![false; self.foreigns.len()];
+        let mut mark = |id: ForeignId| {
+            if let Some(u) = used.get_mut(id.0 as usize) {
+                *u = true;
+            }
+        };
+
+        for inst in self
+            .funcs
+            .iter()
+            .flatten()
+            .flat_map(|f| &f.blocks)
+            .flat_map(|b| &b.insts)
+        {
+            match inst {
+                Inst::Call(call) => {
+                    if let Callee::Foreign(id) = call.callee {
+                        mark(id);
+                    }
+                }
+                Inst::ForeignAddr {
+                    foreign, ..
+                } => mark(*foreign),
+                _ => {}
+            }
+        }
+
+        for reloc in self.globals.iter().flat_map(|g| &g.relocs) {
+            if let RelocTarget::Foreign(id) = reloc.target {
+                mark(id);
+            }
+        }
+
+        used
     }
 }
