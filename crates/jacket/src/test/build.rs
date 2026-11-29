@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex};
 
 use super::deps_store::{Program, Store};
 use super::exec::{self, Demux, Invocation, Piece, Started};
+use super::listing_cache;
 
 pub(super) const PLUGIN: &str = "+Extensions/Testing/Discovery";
 
@@ -379,6 +380,25 @@ fn interpreted(
     warm: bool,
 ) -> Result<Built, String> {
     let list = listing.is_some();
+    // A listing does not depend on the target or the part of a split, so what an earlier run
+    // found is used while no file it read has changed. A run that measures coverage needs the
+    // compile to happen.
+    let cache = (list && !toolchain.coverage && toolchain.coverage_dir.is_none())
+        .then(|| toolchain.deps_entry(Program::Text(loads), root_flags, true));
+
+    if let Some(found) = cache
+        .as_deref()
+        .and_then(|entry| listing_cache::load(entry, root))
+    {
+        return Ok(Built {
+            entries: manifest(&found),
+            program: PathBuf::new(),
+            cases: cases(&found),
+            warm: Mutex::new(None),
+        });
+    }
+
+    let started = std::time::SystemTime::now();
     // A process can wait for its arguments only if what it prints reaches jacket before it ends
     // and it can read the file: neither holds for a wasm target, whose program runs in the
     // interpreter's sandbox. That one, a listing and a run that measures coverage (each run
@@ -436,7 +456,12 @@ fn interpreted(
     };
 
     if list {
+        if let Some(entry) = &cache {
+            listing_cache::store(entry, root, &found, started);
+        }
+
         result.cases = cases(&found);
+
         return Ok(result);
     }
 
