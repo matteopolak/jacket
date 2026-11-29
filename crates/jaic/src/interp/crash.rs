@@ -564,7 +564,7 @@ mod sys {
         fn Sleep(milliseconds: u32);
     }
 
-    pub fn install() {
+    pub(super) fn install() {
         // SAFETY: registers a handler with the documented signature.
         unsafe {
             AddVectoredExceptionHandler(1, on_exception);
@@ -609,7 +609,7 @@ mod sys {
         EXCEPTION_CONTINUE_SEARCH
     }
 
-    pub fn write_stderr(bytes: &[u8]) {
+    pub(super) fn write_stderr(bytes: &[u8]) {
         let mut written = 0u32;
 
         // SAFETY: writes the initialized bytes of a live slice to the standard error handle.
@@ -624,10 +624,10 @@ mod sys {
         }
     }
 
-    pub fn skip_core_dump() {
+    pub(super) fn skip_core_dump() {
     }
 
-    pub fn exit_now(status: i32) -> ! {
+    pub(super) fn exit_now(status: i32) -> ! {
         // SAFETY: ends this process.
         unsafe {
             TerminateProcess(GetCurrentProcess(), status as u32);
@@ -636,7 +636,7 @@ mod sys {
     }
 
     /// Block this thread until the process ends.
-    pub fn wait_forever() -> ! {
+    pub(super) fn wait_forever() -> ! {
         loop {
             // SAFETY: suspends the calling thread (0xFFFFFFFF is INFINITE).
             unsafe { Sleep(u32::MAX) }
