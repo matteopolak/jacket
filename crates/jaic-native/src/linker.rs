@@ -451,11 +451,21 @@ pub(super) fn library_args(
         }
     }
 
-    // Directories a metaprogram added (`compiler_add_library_search_directory`).
+    // Directories a metaprogram added (`compiler_add_library_search_directory`). A shared library
+    // found there is loaded from there at run time too, so the program records them as rpaths.
     let mut args: Vec<LinkArg> = jaic::interp::extra_library_dirs()
         .iter()
         .map(|d| LinkArg::SearchDir(d.display().to_string()))
         .collect();
+
+    if linker == Linker::Unix && !cross {
+        args.extend(
+            jaic::interp::extra_library_dirs()
+                .iter()
+                .map(|d| LinkArg::Rpath(d.display().to_string())),
+        );
+    }
+
     let homebrew = jaic::interp::homebrew_lib_dir();
 
     if cfg!(target_os = "macos") && !cross && Path::new(homebrew).exists() {
