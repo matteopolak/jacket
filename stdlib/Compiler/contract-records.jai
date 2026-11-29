@@ -1212,6 +1212,11 @@ Bytecode_Report :: struct {
 }
 
 // A name paired with a pin string.
+//
+// ```jai
+// pin := Compiler_Pin.{ name = "Basic", pin = "stable" };
+// assert(pin.name == "Basic" && pin.pin == "stable");
+// ```
 Compiler_Pin :: struct {
     name: string;
     pin: string;
