@@ -36,7 +36,7 @@ def main():
             if leaf == group:
                 lines.append(f"    {name} :: {leaves[leaf] * 32 + int(bit)};")
     lines += ["}", "Prefetch_Hint :: enum { T0 :: 0; T1 :: 1; T2 :: 2; NTA :: 3; }", ""]
-    emit_generated(ROOT / "stdlib/internal/machine/x64-types.jai", "\n".join(lines), args.formatter, args.check)
+    emit_generated(ROOT / "stdlib/internal/machine/x64-types.jai", "\n".join(lines), args.formatter, args.check, keep_doc_comments=True)
     print(f"{'Verified' if args.check else 'Generated'} {len(flags)} explicit feature values")
 
 

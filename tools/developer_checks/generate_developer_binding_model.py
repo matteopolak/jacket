@@ -216,7 +216,7 @@ def main():
         source += '\n' + name + ' :: [2] string.[' + ', '.join('string.["' + c + '", "' + jai + '"]' for c, jai in pairs) + '];\n'
     outputs["compatibility-tokens.jai"] = source
     for filename, source in outputs.items():
-        emit_generated(ROOT / "stdlib/Bindings_Generator" / filename, source, args.formatter, args.check)
+        emit_generated(ROOT / "stdlib/Bindings_Generator" / filename, source, args.formatter, args.check, keep_doc_comments=True)
     print(f"{'Verified' if args.check else 'Generated'} {len(outputs)} public model and compatibility files")
 
 

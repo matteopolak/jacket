@@ -34,14 +34,69 @@ def write_or_check(path, text, check=False):
         path.write_text(text)
 
 
-def emit_generated(path, source, formatter=DEFAULT_FORMATTER, check=False):
-    """Format `source` and write it to `path`, or with `check` exit if `path` differs."""
+def split_comment(line):
+    """(code, comment) of a line; `comment` is the trailing `// ...` outside any string, or ''."""
+    quoted = False
+    for index, char in enumerate(line):
+        if char == '"' and line[index - 1:index] != "\\":
+            quoted = not quoted
+        elif not quoted and line.startswith(" // ", index):
+            return line[:index].rstrip(), line[index:]
+    return line.rstrip(), ""
+
+
+def comment_slots(text):
+    """Map (code line, occurrence) to (comment lines above it, trailing comment) for every code line of `text`."""
+    slots, seen, above = {}, {}, []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            above.append(line)
+            continue
+        if stripped:
+            code, trailing = split_comment(line)
+            count = seen[code.strip()] = seen.get(code.strip(), 0) + 1
+            slots[code.strip(), count] = (above, trailing)
+        above = []
+    return slots
+
+
+def keep_comments(old, new):
+    """`new` with the comments `old` has on lines that `new` also has, so doc comments written in a generated
+    file survive regeneration. A line is matched by its code and how many equal lines precede it."""
+    slots, seen, above, out = comment_slots(old), {}, [], []
+    for line in new.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            above.append(line)
+            continue
+        if not stripped:
+            out += above + [line]
+            above = []
+            continue
+        code, trailing = split_comment(line)
+        count = seen[code.strip()] = seen.get(code.strip(), 0) + 1
+        old_above, old_trailing = slots.get((code.strip(), count), ([], ""))
+        if old_above and (not above or old_above[-len(above):] == above):
+            above = old_above
+        out += above + [code + (trailing or old_trailing)]
+        above = []
+    return "\n".join(out + above) + "\n"
+
+
+def emit_generated(path, source, formatter=DEFAULT_FORMATTER, check=False, keep_doc_comments=False):
+    """Format `source` and write it to `path`, or with `check` exit if `path` differs.
+
+    With `keep_doc_comments`, comments in the checked-in file that sit on lines the output also has are kept,
+    for generated files whose declarations carry hand-written documentation."""
     formatter = Path(formatter).resolve(strict=True)
     command = [str(formatter), "--stdin", "--config", str(ROOT / "jacket.toml")]
     formatted = subprocess.run(command, input=source, text=True, capture_output=True, check=True).stdout
     repeated = subprocess.run(command, input=formatted, text=True, capture_output=True, check=True).stdout
     if repeated != formatted:
         raise ValueError(f"repository formatter is not idempotent for {path}")
+    if keep_doc_comments and Path(path).is_file():
+        formatted = keep_comments(Path(path).read_text(), formatted)
     write_or_check(path, formatted, check)
 
 
