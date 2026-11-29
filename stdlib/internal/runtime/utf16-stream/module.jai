@@ -16,7 +16,9 @@ Utf8_To_Utf16 :: struct {
 // how many units it wrote. It reads every byte unless `wide` fills, and then stops between
 // characters. Bytes of an unfinished character at the end are read but give no units yet.
 //
-// ```jai
+// No public module exports this, so the example is not run; `Basic/tests/console-utf16.jai` tests the same cases.
+//
+// ```jai,ignore
 // decoder: Utf8_To_Utf16;
 // wide: [4] u16;
 // first := "\xe2\x94";
