@@ -532,6 +532,14 @@ jobs:
             wasm=(--wasm target/ci-wasm)
           fi
           python3 tools/differential/jaic_diff.py --jaic target/debug/jaic --backends "$backends" "${wasm[@]}" corpus gen:1:40
+      - name: Training sweep
+        id: training-sweep
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',diff,') }}
+        # The check-and-run sweep `tools/dev/build_pgo.py` trains the release compiler with. A
+        # program the compiler now rejects fails it here, not when a release is built.
+        run: |
+          cargo build --locked -p jaic-cli
+          python3 tools/differential/jaic_sweep.py --jaic target/debug/jaic --allow-stale --headless --jobs 4 --timeout 300 corpus negative regressions examples
       - name: WebAssembly target
         id: wasm-target
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',diff,') && runner.os == 'Linux' && matrix.architecture == 'x86_64' }}
