@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- `Json` reads a document nested to the default limit of 256 levels inside an `Extensions/Io` fiber in unoptimized builds; before, it overflowed the fiber's stack.
+
 ## [0.41.0] - 2026-11-29
 
 Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvis, and `jacket.toml` and the compiler reject more invalid input. `jailint`, `jailsp` and cross builds also get fixes.
