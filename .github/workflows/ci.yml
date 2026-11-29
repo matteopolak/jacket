@@ -335,11 +335,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/ci/check_dependency_age.py
-      - name: Validate public checkout compilation inputs
-        if: ${{ matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
-        run: |
-          just repo-checks
-          python3 tools/ci/check_diagnostics_covered.py
       - name: Verify native host and LLVM
         run: |
           uname -sm
@@ -355,6 +350,12 @@ jobs:
           bash tools/native/ci_native_deps.sh developer
       # Each check runs even when an earlier one failed (once setup has
       # succeeded), so every failure shows as its own red step and fails the job.
+      # After setup, so a failed repository check does not skip the checks that need setup.
+      - name: Validate public checkout compilation inputs
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
+        run: |
+          just repo-checks
+          python3 tools/ci/check_diagnostics_covered.py
       # `just fmt`, `just lint` and the jailint they run use every core instead of the local default of 3.
       - name: Use every core for fmt and lint
         run: echo "JAI_JOBS=$(getconf _NPROCESSORS_ONLN)" >> "$GITHUB_ENV"
