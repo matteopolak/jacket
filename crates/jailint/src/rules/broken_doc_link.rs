@@ -13,16 +13,40 @@
 //! `[sic]`, `[keys]`) unless it is a close misspelling of a name in scope (`[prnt]`). Names resolve from the scope of the
 //! documented declaration, with `Compiler::ide_resolve_path`, as hover does.
 //!
+//! The compile sees only the `#if` branches of the target it builds for, so a name declared for
+//! another OS is in none of its scopes. A link the compile cannot resolve is also looked up in
+//! the module's declarations on every target (`module_files::declarations`, as `jacket doc`
+//! reads the module): `[name]` and `[name.member]` when the documented file's module declares
+//! `name` where that file can see it, and `[Module.name]` when that module exports `name`.
+//!
 //! When exactly one name in scope (or one member of what the path leads to) is a close
 //! misspelling of the link's last segment, the fix replaces it. That is a guess, so it is
 //! never machine applicable.
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
+use std::path::{Path, PathBuf};
+
 use jaic::docs;
+use jaic::fxhash::HashMap;
 use jaic::ide::IdeReceiver;
 use jaic::intern::Sym;
+use jaic::module_files::{self, Declaration};
+use jaic::parser::ide_facts::Visibility;
 use jaic::sema::Compiler;
 use jaic::source::FileId;
+
+use crate::syntax::Cx;
+use crate::{Edit, Finding, Fix};
+
+/// Each module's declarations on every target, by entry file, read once per lint run.
+#[derive(Default)]
+pub(crate) struct Branches(HashMap<PathBuf, Vec<Declaration>>);
+
+impl Branches {
+    fn of(&mut self, entry: PathBuf) -> &[Declaration] {
+        self.0
+            .entry(entry)
+            .or_insert_with_key(|entry| module_files::declarations(entry))
+    }
+}
 
 /// A link that does not resolve.
 pub(crate) struct Broken {
@@ -37,8 +61,15 @@ pub(crate) struct Broken {
     suggestion: Option<String>,
 }
 
-/// Find the broken links in the doc comments of `file` (resolving needs the compiler mutably).
-pub(crate) fn prepare(compiler: &mut Compiler, file: FileId, text: &str) -> Vec<Broken> {
+/// Find the broken links in the doc comments of `file`, whose canonical path is `path`
+/// (resolving needs the compiler mutably).
+pub(crate) fn prepare(
+    compiler: &mut Compiler,
+    branches: &mut Branches,
+    file: FileId,
+    path: &Path,
+    text: &str,
+) -> Vec<Broken> {
     let mut out = Vec::new();
 
     // Most files have no comment with a link in it.
@@ -56,7 +87,9 @@ pub(crate) fn prepare(compiler: &mut Compiler, file: FileId, text: &str) -> Vec<
         };
         let names: Vec<Sym> = site.names.iter().map(|n| Sym::intern(n)).collect();
 
-        if !compiler.ide_resolve_path(scope, &names).is_empty() {
+        if !compiler.ide_resolve_path(scope, &names).is_empty()
+            || declared_for_another_target(compiler, branches, file, path, scope, &site.names)
+        {
             continue;
         }
 
@@ -118,6 +151,60 @@ pub(crate) fn prepare(compiler: &mut Compiler, file: FileId, text: &str) -> Vec<
     }
 
     out
+}
+
+/// Whether `names` names a declaration that only another target's `#if` branch makes: `name`
+/// (or `name.member`) declared by the module of `file` where `path` can see it, or `Module.name`
+/// exported by that module.
+fn declared_for_another_target(
+    compiler: &mut Compiler,
+    branches: &mut Branches,
+    file: FileId,
+    path: &Path,
+    scope: jaic::sema::scope::ScopeId,
+    names: &[String],
+) -> bool {
+    let Some((first, rest)) = names.split_first() else {
+        return false;
+    };
+    let visible = |d: &Declaration| d.visibility != Visibility::File || d.file == path;
+    let head = [Sym::intern(first)];
+    // `[Type.missing]` where the compile knows `Type` is a link gone wrong, not another target's.
+    let unknown_here = rest.is_empty()
+        || compiler.ide_resolve_path(scope, &head).is_empty()
+            && compiler.ide_receiver(scope, &head).is_none();
+
+    if unknown_here
+        && let Some(entry) = compiler.ide_module_entry_of_file(file)
+        && branches
+            .of(entry)
+            .iter()
+            .any(|d| d.name == *first && visible(d))
+    {
+        return true;
+    }
+
+    let Some((last, receiver)) = names.split_last() else {
+        return false;
+    };
+
+    if rest.is_empty() {
+        return false;
+    }
+
+    let receiver: Vec<Sym> = receiver.iter().map(|n| Sym::intern(n)).collect();
+
+    let Some(IdeReceiver::Module(module)) = compiler.ide_receiver(scope, &receiver) else {
+        return false;
+    };
+    let Some(entry) = compiler.ide_module_entry(module) else {
+        return false;
+    };
+
+    branches
+        .of(entry)
+        .iter()
+        .any(|d| d.name == *last && d.visibility == Visibility::Export)
 }
 
 /// The rule's name, group and one-line summary, and its check.

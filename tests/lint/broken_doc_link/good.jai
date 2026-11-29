@@ -52,3 +52,15 @@ Ring :: struct(Item: Type, CAPACITY: int) {
 
 // Fields and parameters of a polymorphic struct: [Ring.items], [Ring.CAPACITY].
 ring_docs :: () {}
+
+#if OS == .WINDOWS {
+    // Opens the console on Windows.
+    windows_only :: () {}
+} else {
+    // Opens the console elsewhere.
+    elsewhere_only :: () {}
+}
+
+// Calls [windows_only] on Windows and [elsewhere_only] everywhere else: each names the other
+// target's branch on one of them.
+open_console :: () {}

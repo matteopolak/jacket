@@ -20,6 +20,7 @@ pub use model::{
     module_platforms, print_expanding as model_json_expanding,
 };
 
+use crate::module_files::canonical;
 use crate::parser::ide_facts::{self, TopLevelKind};
 use crate::source::FileId;
 
@@ -72,42 +73,8 @@ fn own_files(dir: &Path) -> Vec<PathBuf> {
 
         !crate::paths::is_hidden(file)
     };
-    let mut queue = vec![canonical(&crate::paths::module_entry(dir))];
-    let mut seen = BTreeSet::new();
 
-    while let Some(file) = queue.pop() {
-        if !seen.insert(file.clone()) {
-            continue;
-        }
-
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            continue;
-        };
-        let parsed = crate::parser::parse_file_ide(FileId(0), &text);
-        let base = file.parent().unwrap_or(Path::new("."));
-
-        for item in ide_facts::top_level(&parsed.file) {
-            let path = match item.kind {
-                TopLevelKind::Load(path, _) => path,
-                TopLevelKind::Import(crate::ast::Import {
-                    source: crate::ast::ImportSource::File(path),
-                    ..
-                }) => path,
-                _ => continue,
-            };
-            let reached = canonical(&base.join(path));
-
-            if inside(&reached) {
-                queue.push(reached);
-            }
-        }
-    }
-
-    seen.into_iter().filter(|f| f.is_file()).collect()
-}
-
-fn canonical(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+    crate::module_files::reached_files(&crate::paths::module_entry(dir), inside)
 }
 
 /// Every doc comment of the library in `dir`, in the order its files are reached. `stdlib` is
