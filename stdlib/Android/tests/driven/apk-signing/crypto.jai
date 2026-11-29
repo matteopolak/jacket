@@ -120,7 +120,7 @@ main :: () {
 
     assert(!unknown_keystore && unknown_bytes.count == 0);
 
-    // The reviewed verifier logs mismatches and still returns true.
+    // A changed signature, content byte or certificate key is logged and fails verification.
     apk := A.apk_load(native_path);
 
     defer A.apk_deinit(*apk);
@@ -169,9 +169,9 @@ main :: () {
     certificate_messages := crypto_messages - signature_messages - digest_messages;
 
     context.logger = logger;
-    assert(signature_result && signature_messages >= 1);
-    assert(digest_result && digest_messages >= 1);
-    assert(certificate_result && certificate_messages >= 1);
+    assert(!signature_result && signature_messages >= 1);
+    assert(!digest_result && digest_messages >= 1);
+    assert(!certificate_result && certificate_messages >= 1);
     assert(A.apk_verify(apk));
 
     // Unsupported key kinds and structural preconditions assert, not success.

@@ -81,11 +81,12 @@ apk_signing_test_main :: () {
     spki := fixture_block(*cursor);
 
     assert(cursor.count == 0);
-    ok, model := apk_v2_read_container(container);
+    ok, signers := apk_v2_read_container(container);
 
-    assert(ok);
-    defer apk_v2_free_arrays(*model);
-    assert(model.signers_count == 1);
+    assert(ok && signers.count == Apk_Signing_Block_V2.signers_count);
+    defer apk_signers_free(*signers);
+    model := signers[0];
+
     assert(model.digests.count == 1 && model.signatures.count == 1 && model.certificates.count == 1);
     assert(model.digests[0].signature_algorithm_id == .ECDSA_SHA256);
     assert(model.signatures[0].algorithm_id == .ECDSA_SHA256);
@@ -113,17 +114,18 @@ apk_signing_test_main :: () {
     defer free(serialized);
     assert(serialized == container);
 
-    // Arrays remember the active allocator; borrowed wire strings remain alive.
+    // Arrays remember the active allocator: the signer list and the signer's three lists. Borrowed wire strings
+    // remain alive.
     allocation_state := Apk_Test_Allocation_State.{ original = context.allocator };
 
     context.allocator = .{ apk_test_allocator, *allocation_state };
     allocation_ok, allocated := apk_v2_read_container(container);
 
     context.allocator = allocation_state.original;
-    assert(allocation_ok && allocation_state.live == 3);
-    apk_v2_free_arrays(*allocated);
+    assert(allocation_ok && allocation_state.live == 4);
+    apk_signers_free(*allocated);
     assert(allocation_state.live == 0 && container.count > 0);
-    apk_v2_free_arrays(*allocated);
+    apk_signers_free(*allocated);
     assert(allocation_state.live == 0);
 
     unsigned_path := sprint("%/unsigned.zip", args[1]);
@@ -179,10 +181,12 @@ apk_signing_test_main :: () {
     native_spki := fixture_block(*cursor);
 
     assert(cursor.count == 0);
-    native_ok, native_model := apk_v2_read_container(native_block);
+    native_ok, native_signers := apk_v2_read_container(native_block);
 
-    assert(native_ok);
-    defer apk_v2_free_arrays(*native_model);
+    assert(native_ok && native_signers.count == 1);
+    defer apk_signers_free(*native_signers);
+    native_model := native_signers[0];
+
     assert(native_model.signed_data == native_data && native_model.digests[0].data == native_digest);
     assert(native_model.certificates[0].data == native_certificate && native_model.signatures[0].data == native_signature);
     assert(native_model.subject_public_key_info == native_spki);
@@ -220,17 +224,16 @@ apk_signing_test_main :: () {
         input := fixture_block(*cursor);
         valid, parsed := apk_v2_read_container(input);
 
-        assert(valid);
-        apk_v2_free_arrays(*parsed);
-        assert(parsed.digests.count == 0 && parsed.signatures.count == 0 && parsed.certificates.count == 0);
+        assert(valid && parsed.count > 0);
+        apk_signers_free(*parsed);
+        assert(parsed.count == 0);
     }
 
     bad_count := fixture_count(*cursor);
     for 0..cast(s64) bad_count - 1 {
         input := fixture_block(*cursor);
         valid, parsed := apk_v2_read_container(input);
-        assert(!valid);
-        assert(parsed.digests.count == 0 && parsed.signatures.count == 0 && parsed.certificates.count == 0);
+        assert(!valid && parsed.count == 0);
     }
 
     bad_payload_count := fixture_count(*cursor);
@@ -238,8 +241,7 @@ apk_signing_test_main :: () {
         input := fixture_block(*cursor);
         valid, parsed := apk_v2_read_payload(input);
 
-        assert(!valid);
-        assert(parsed.digests.count == 0 && parsed.signatures.count == 0 && parsed.certificates.count == 0);
+        assert(!valid && parsed.count == 0);
         logger := context.logger;
         original_assertion := context.assertion_failed;
         before_assertions := apk_test_assertions;
@@ -305,15 +307,15 @@ apk_signing_test_main :: () {
         accepted, accepted_model := apk_v2_read_container(input, verify_structure = true);
 
         context.logger = logger;
-        assert(accepted);
-        apk_v2_free_arrays(*accepted_model);
+        assert(accepted && accepted_model.count > 0);
+        apk_signers_free(*accepted_model);
     }
 
     rejected_count := fixture_count(*cursor);
     for 0..cast(s64) rejected_count - 1 {
         input := fixture_block(*cursor);
         accepted, rejected_model := apk_v2_read_container(input, verify_structure = true);
-        assert(!accepted && rejected_model.digests.count == 0);
+        assert(!accepted && rejected_model.count == 0);
     }
 
     assert(cursor.count == 0);
