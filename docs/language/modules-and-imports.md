@@ -21,6 +21,7 @@ The comments hold for the plain {#import.2}, named {#import.3}, `using` {#import
 - `#load` and `#import,file` resolve relative to the file that wrote them {#import.11}. Loading a file twice into one module is an error: `` `part.jai` is already loaded into this module `` {#import.12}.
 - An instance is keyed by canonical entry path plus parameter values, so two plain `#import "M"` share one {#import.13}. See [module parameters](module-parameters.md).
 - Imports resolve eagerly, so a module's top-level `#run`s and `#add_context`s are known before they matter {#import.14}.
+- A named `#import` written in a procedure body loads with its file, like an unnamed one, though it binds its name only in that body. Its `#add_context`s are in the Context before any body is lowered; a body lowered first would copy a Context without them.
 - Qualified `M.name` sees module-scope and exported declarations (see [scoping](scoping.md)). File-scope ones don't: `P.secret` on a `#scope_file` name fails with `` module `Plain` has no exported member `secret` `` {#import.15}. Plain imports and `using` expose only exports.
 - `using,only(a, b) M;` brings in just those names {#import.16}; `except` and `map` also exist.
 - `using,only(a, b) #import "M";` filters an import: excluded names aren't found by fallback lookup {#import.17}, and excluded procedures don't join overload sets {#import.18}. A named alias still gives qualified access.

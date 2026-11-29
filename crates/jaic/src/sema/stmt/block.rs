@@ -843,6 +843,28 @@ impl Compiler {
                         );
                     }
                 }
+                // A named import binds its name in the body only, but its module is loaded
+                // with the file's, so the `#add_context`s it brings are in the Context before
+                // any body is lowered: a body lowered earlier (`run_case` of `Extensions/Testing`)
+                // would otherwise copy a Context without them.
+                S::Import(import) => {
+                    if self.src.hoisted_imports.insert(import.span) {
+                        let module = self.scope(file_scope).module;
+                        let target = self.ns.modules[module.0 as usize].scope;
+
+                        self.push_import(
+                            target,
+                            scope::ImportEntry {
+                                import: import.clone(),
+                                module: None,
+                                loading: false,
+                                failed: None,
+                                from_scope: file_scope,
+                                filter: ast::UsingFilter::Only(Vec::new()),
+                            },
+                        );
+                    }
+                }
                 _ if !nested => {}
                 S::Block(block) => self.hoist_body_imports(file_scope, &block.stmts, true),
                 S::If {
