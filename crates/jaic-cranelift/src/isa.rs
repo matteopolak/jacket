@@ -79,10 +79,11 @@ pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa>
             },
         ),
         ("enable_multi_ret_implicit_sret", "true"),
-        // Linux objects carry `.eh_frame` (`unwind.rs`); the others unwind by frame pointers.
+        // Linux objects carry `.eh_frame` and Windows ones `.pdata`/`.xdata` (`unwind.rs`);
+        // macOS unwinds by frame pointers.
         (
             "unwind_info",
-            if target.os == TargetOs::Linux {
+            if windows || target.os == TargetOs::Linux {
                 "true"
             } else {
                 "false"

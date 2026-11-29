@@ -1,10 +1,12 @@
-//! `.eh_frame` for Linux objects: the call frame information glibc's `backtrace` and the
-//! unwinders read to walk the stack (macOS's `backtrace` follows frame pointers instead).
+//! Unwind tables: `.eh_frame` for Linux objects, the call frame information glibc's
+//! `backtrace` and the unwinders read to walk the stack, and `.pdata`/`.xdata` for Windows ones,
+//! which `RtlVirtualUnwind`, `StackWalk64` and structured exception handling read (macOS's
+//! `backtrace` follows frame pointers instead).
 //!
-//! Cranelift reports each function's unwind information; this module writes it as one
-//! `.eh_frame` section whose entries point at the functions by relocation.
+//! Cranelift reports each function's unwind information; this module writes it as sections
+//! whose entries point at the functions by relocation.
 use cranelift_codegen::isa::TargetIsa;
-use cranelift_codegen::isa::unwind::systemv::UnwindInfo;
+use cranelift_codegen::isa::unwind::UnwindInfo;
 use gimli::RunTimeEndian;
 use gimli::constants::{DW_EH_PE_pcrel, DW_EH_PE_sdata4};
 use gimli::write::{Address, EhFrame, EndianVec, FrameTable, RelocationTarget};
@@ -14,12 +16,107 @@ use object::{RelocationEncoding, RelocationFlags, RelocationKind, SectionKind};
 use super::R;
 use super::debuginfo::SectionWriter;
 
-/// Add the `.eh_frame` section covering `frames`, each a function's symbol and its unwind
+/// One function's unwind information.
+pub(crate) struct Frame {
+    pub(crate) symbol: SymbolId,
+    /// The function's code size in bytes.
+    pub(crate) size: u32,
+    pub(crate) info: UnwindInfo,
+}
+
+/// Add the unwind sections covering `frames`: `.eh_frame` for System V information, `.pdata` and
+/// `.xdata` for Windows x64 information.
+pub(crate) fn emit(object: &mut Object<'static>, isa: &dyn TargetIsa, frames: &[Frame]) -> R<()> {
+    let mut systemv = Vec::new();
+    let mut windows = Vec::new();
+
+    for f in frames {
+        match &f.info {
+            UnwindInfo::SystemV(info) => systemv.push((f.symbol, info)),
+            UnwindInfo::WindowsX64(info) => windows.push((f.symbol, f.size, info)),
+            _ => return Err("unwind information of an unexpected kind".into()),
+        }
+    }
+
+    eh_frame(object, isa, &systemv)?;
+    pdata(object, &windows)
+}
+
+/// `.xdata` holds each function's `UNWIND_INFO`, 4-byte aligned; `.pdata` one `RUNTIME_FUNCTION`
+/// per function (start, end and unwind information, each an image-relative address), in code
+/// order, as the loader's binary search needs. The linker sorts entries of different objects.
+fn pdata(
+    object: &mut Object<'static>,
+    frames: &[(
+        SymbolId,
+        u32,
+        &cranelift_codegen::isa::unwind::winx64::UnwindInfo,
+    )],
+) -> R<()> {
+    use object::pe::IMAGE_REL_AMD64_ADDR32NB;
+
+    if frames.is_empty() {
+        return Ok(());
+    }
+
+    let mut xdata = Vec::new();
+    let mut offsets = Vec::with_capacity(frames.len());
+
+    for (_, _, info) in frames {
+        let at = xdata.len();
+
+        xdata.resize(at + info.emit_size(), 0);
+        info.emit(&mut xdata[at..]);
+        offsets.push(at as u32);
+    }
+
+    let xsection = object.add_section(Vec::new(), b".xdata".to_vec(), SectionKind::ReadOnlyData);
+
+    object.set_section_data(xsection, xdata, 4);
+    let xsymbol = object.section_symbol(xsection);
+    let psection = object.add_section(Vec::new(), b".pdata".to_vec(), SectionKind::ReadOnlyData);
+    let mut pdata = Vec::with_capacity(12 * frames.len());
+    let mut relocs: Vec<(u64, SymbolId, i64)> = Vec::with_capacity(3 * frames.len());
+
+    for (k, &(symbol, size, _)) in frames.iter().enumerate() {
+        let at = pdata.len() as u64;
+
+        pdata.extend_from_slice(&[0; 12]);
+        relocs.push((at, symbol, 0));
+        relocs.push((at + 4, symbol, i64::from(size)));
+        relocs.push((at + 8, xsymbol, i64::from(offsets[k])));
+    }
+
+    object.set_section_data(psection, pdata, 4);
+
+    for (offset, symbol, addend) in relocs {
+        object
+            .add_relocation(
+                psection,
+                ObjReloc {
+                    offset,
+                    symbol,
+                    addend,
+                    flags: RelocationFlags::Coff {
+                        typ: IMAGE_REL_AMD64_ADDR32NB,
+                    },
+                },
+            )
+            .map_err(|e| format!("could not write unwind information: {e}"))?;
+    }
+
+    Ok(())
+}
+
+/// The `.eh_frame` section covering `frames`, each a function's symbol and its System V unwind
 /// information.
-pub(crate) fn emit(
+fn eh_frame(
     object: &mut Object<'static>,
     isa: &dyn TargetIsa,
-    frames: &[(SymbolId, UnwindInfo)],
+    frames: &[(
+        SymbolId,
+        &cranelift_codegen::isa::unwind::systemv::UnwindInfo,
+    )],
 ) -> R<()> {
     if frames.is_empty() {
         return Ok(());

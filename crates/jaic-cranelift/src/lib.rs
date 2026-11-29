@@ -184,7 +184,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         }
 
         if let Some(u) = unit.unwind {
-            unwind.push((unit.id, u));
+            unwind.push((unit.id, unit.code.len() as u32, u));
         }
     }
 
@@ -192,7 +192,11 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
     let mut product = module.finish();
     let frames: Vec<_> = unwind
         .into_iter()
-        .map(|(id, info)| (product.function_symbol(id), info))
+        .map(|(id, size, info)| unwind::Frame {
+            symbol: product.function_symbol(id),
+            size,
+            info,
+        })
         .collect();
 
     unwind::emit(&mut product.object, &*isa, &frames)?;
@@ -403,7 +407,7 @@ struct Compiled {
     code: Vec<u8>,
     relocs: Vec<ModuleReloc>,
     debug: Option<debuginfo::FuncDebug>,
-    unwind: Option<cranelift_codegen::isa::unwind::systemv::UnwindInfo>,
+    unwind: Option<cranelift_codegen::isa::unwind::UnwindInfo>,
 }
 
 /// IR instructions per compile task: enough to keep the threads' queues short, few enough to
@@ -514,14 +518,10 @@ fn finish(
         debuginfo::FuncDebug::new(index, name.clone(), locs, &homes, compiled)
     });
 
-    let unwind = if shared.target.os == jaic::target::TargetOs::Linux {
-        match compiled
+    let unwind = if shared.isa.flags().unwind_info() {
+        compiled
             .create_unwind_info(shared.isa)
             .map_err(|e| format!("in '{name}': unwind information: {e:?}"))?
-        {
-            Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) => Some(info),
-            _ => None,
-        }
     } else {
         None
     };
