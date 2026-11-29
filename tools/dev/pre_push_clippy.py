@@ -113,7 +113,7 @@ def stdlib_roots(files: list[str]) -> list[str]:
 
 
 def required(files: set[str]) -> list[str]:
-    """What a passing `check` must have covered for `files`: the packages to lint, and STDLIB_TESTS."""
+    """What a passing `check` must have covered for `files`: the packages to lint and STDLIB_TESTS."""
     return packages(files) + ([STDLIB_TESTS] if stdlib_files(files) else [])
 
 
