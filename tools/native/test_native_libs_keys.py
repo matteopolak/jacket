@@ -59,6 +59,13 @@ class Keys(unittest.TestCase):
         (self.root / 'native' / 'glue.c').write_text('int glue(void) { return 2; }\n')
         self.assertEqual(builder.missing('linux-x64'), ['glue'])
 
+    def test_a_prebuilt_only_library_has_a_key(self):
+        manifest = {'sources': {'sdl2': {'revision': '1'}},
+                    'libraries': {'sdl2': {'prebuilt': {'windows-x64': {'source': 'sdl2', 'files': {}}}}}}
+        key = builder.library_key('sdl2', manifest)
+        manifest['sources']['sdl2']['revision'] = '2'
+        self.assertNotEqual(builder.library_key('sdl2', manifest), key)
+
 
 if __name__ == '__main__':
     unittest.main()
