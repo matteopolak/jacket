@@ -519,3 +519,71 @@ fn a_live_lookup_answers_at_once_and_announces_what_it_found() {
     assert!(found.problem.is_some(), "{found:?}");
     assert!(!live.take_arrivals(), "a kept answer starts no new fetch");
 }
+
+/// The client sends an open `jacket.toml` every request its document selector registers;
+/// those the file has no answer for get an empty one, not an error.
+#[test]
+fn requests_a_config_file_has_no_answer_for_reply_empty() {
+    use jai_language_server::{JsonSession, Limits};
+    use serde_json::{Value, json};
+
+    let mut s =
+        JsonSession::with_environment(Limits::default(), test_support::lsp::lean_environment());
+    let mut send = |message: Value| -> Vec<Value> {
+        s.handle_json(&message.to_string())
+            .unwrap()
+            .iter()
+            .map(|m| serde_json::from_str(m).unwrap())
+            .collect()
+    };
+
+    send(
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "capabilities": {} } }),
+    );
+    send(json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
+    let uri = "file:///jacket-toml-requests/jacket.toml";
+
+    send(
+        json!({ "jsonrpc": "2.0", "method": "textDocument/didOpen", "params": { "textDocument": {
+        "uri": uri, "languageId": "toml", "version": 1, "text": "[lint]\nmax-nesting = 3\n" } } }),
+    );
+    let document = json!({ "uri": uri });
+    let range =
+        json!({ "start": { "line": 0, "character": 0 }, "end": { "line": 1, "character": 0 } });
+    let requests = [
+        (
+            "textDocument/documentSymbol",
+            json!({ "textDocument": document }),
+        ),
+        (
+            "textDocument/foldingRange",
+            json!({ "textDocument": document }),
+        ),
+        (
+            "textDocument/semanticTokens/full",
+            json!({ "textDocument": document }),
+        ),
+        (
+            "textDocument/semanticTokens/range",
+            json!({ "textDocument": document, "range": range }),
+        ),
+        ("textDocument/codeLens", json!({ "textDocument": document })),
+        (
+            "textDocument/documentLink",
+            json!({ "textDocument": document }),
+        ),
+        (
+            "textDocument/codeAction",
+            json!({ "textDocument": document, "range": range, "context": { "diagnostics": [] } }),
+        ),
+    ];
+
+    for (id, (method, params)) in (2..).zip(requests) {
+        let replies =
+            send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        let reply = replies.iter().find(|m| m["id"] == json!(id)).unwrap();
+
+        assert!(reply.get("error").is_none(), "{method}: {reply}");
+        assert_eq!(reply["result"], Value::Null, "{method}");
+    }
+}
