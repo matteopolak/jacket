@@ -229,6 +229,7 @@ Platform-specific fixes.
 - Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
 - A named `#import "Android/Toolchain"` no longer reaches the module's file-local helpers.
+- On Windows, a fiber that overflows its stack prints which fiber and exits 139, instead of crashing silently.
 
 </details>
 

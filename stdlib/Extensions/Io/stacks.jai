@@ -1,5 +1,6 @@
 // Fiber stacks: one anonymous mapping each, with the lowest pages made inaccessible so that a fiber
-// that overflows its stack faults instead of writing into its neighbour's memory.
+// that overflows its stack faults instead of writing into its neighbour's memory. Windows adds
+// pages for the exception dispatcher (see `map_stack`).
 
 #scope_module
 
@@ -22,12 +23,27 @@ Stack :: struct {
         return 4096;
     }
 
+    // Windows delivers an exception on the stack of the faulting code, so a fault that finds no
+    // writable memory below the stack pointer ends the process with the bare access violation. The
+    // guard region is therefore three parts: inaccessible pages at the very bottom, `DISPATCH_RESERVE`
+    // bytes of ordinary memory above them for the exception dispatcher, and one `PAGE_GUARD` page on
+    // top. Running into that page raises `STATUS_GUARD_PAGE_VIOLATION` with the reserve still below,
+    // which is where overflow.jai reports it.
+    DISPATCH_RESERVE :: 128 * 1024;
+
+    // Bytes of the guard region that no access may touch.
+    GUARD_NO_ACCESS :: 16384;
+
     map_stack :: (size: s64, guard: s64) -> *void {
         base := Win32.VirtualAlloc(null, cast(u64) size, Win32.MEM_RESERVE | Win32.MEM_COMMIT, Win32.PAGE_READWRITE);
         if !base return null;
 
         previous: u32;
-        if Win32.VirtualProtect(base, cast(u64) guard, Win32.PAGE_NOACCESS, *previous) == .FALSE {
+        page := page_bytes();
+        ok := Win32.VirtualProtect(base, cast(u64) GUARD_NO_ACCESS, Win32.PAGE_NOACCESS, *previous) != .FALSE;
+        ok = ok && Win32.VirtualProtect(base + guard - page, cast(u64) page, Win32.PAGE_READWRITE | Win32.PAGE_GUARD, *previous) != .FALSE;
+
+        if !ok {
             Win32.VirtualFree(base, 0, Win32.MEM_RELEASE);
             return null;
         }
@@ -99,6 +115,13 @@ stack_allocate :: (bytes: s64) -> Stack {
     guard = (guard + page - 1) / page * page;
 
     size := (max(bytes, guard + page * 4) + page - 1) / page * page;
+
+    // The room the exception dispatcher needs is added on top, so the usable stack stays `bytes`.
+    #if OS == .WINDOWS {
+        guard += DISPATCH_RESERVE + page;
+        size += DISPATCH_RESERVE + page;
+    }
+
     base := map_stack(size, guard);
 
     stack: Stack;

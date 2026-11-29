@@ -2,21 +2,122 @@
 // (stacks.jai). Touching one is a SIGSEGV or SIGBUS, which the handler here recognises by the
 // address and answers with a message that names the problem, instead of the bare "fatal runtime
 // signal" the crash handler gives for any fault. A fault anywhere else is handed back to whatever
-// handler was installed before. Windows reports the access violation through the runtime's own
-// exception filter, so nothing is installed there.
+// handler was installed before.
 //
 // The handler must not run on the overflowing stack, so each scheduler thread gets an alternate
 // signal stack. Its first word is the thread's Scheduler, which is how the handler, knowing
-// nothing else, finds the running fiber and its guard.
+// nothing else, finds the running fiber and its guard. Windows runs a vectored exception handler
+// on the overflowing stack itself, which stacks.jai leaves room for; the handler finds the
+// Scheduler in a thread-local slot.
 
 #scope_module
 
 #if OS == .WINDOWS {
-    // Does nothing: Windows reports a stack overflow itself.
-    guard_overflow :: (scheduler: *Scheduler) {}
+    // The page that ends the usable part of a fiber stack is a `PAGE_GUARD` page (stacks.jai), and
+    // touching it raises this exception on the fiber's own stack, with room left to run a handler.
+    STATUS_GUARD_PAGE_VIOLATION :: 0x80000001;
+    STATUS_ACCESS_VIOLATION :: 0xC0000005;
+    STATUS_STACK_OVERFLOW :: 0xC00000FD;
 
-    // Does nothing: Windows reports a stack overflow itself.
-    unguard_overflow :: (scheduler: *Scheduler) {}
+    EXCEPTION_CONTINUE_SEARCH :: 0;
+
+    // The index of the thread-local slot that holds the thread's Scheduler, once the handler is
+    // installed: 0 before anyone started, 1 while a thread installs it, 2 after.
+    handler_state: s32;
+    scheduler_slot: u32;
+
+    // Slot values are `*void`.
+    TlsAlloc :: () -> u32 #foreign kernel32;
+    TlsSetValue :: (index: u32, value: *void) -> s32 #foreign kernel32;
+    TlsGetValue :: (index: u32) -> *void #foreign kernel32;
+    AddVectoredExceptionHandler :: (first: u32, handler: (info: *Win32.EXCEPTION_POINTERS) -> s32 #c_call) -> *void #foreign kernel32;
+
+    // Installs the stack-overflow handler once and tells it which Scheduler runs on the calling thread.
+    guard_overflow :: (scheduler: *Scheduler) {
+        if compare_and_swap(*handler_state, 0, 1) {
+            scheduler_slot = TlsAlloc();
+            AddVectoredExceptionHandler(1, overflow_handler);
+            handler_state = 2;
+        } else {
+            while handler_state != 2 {}
+        }
+
+        TlsSetValue(scheduler_slot, scheduler);
+    }
+
+    // Forgets the calling thread's Scheduler.
+    unguard_overflow :: (scheduler: *Scheduler) {
+        TlsSetValue(scheduler_slot, null);
+    }
+
+    // Reports a fault in a fiber's guard region as a fiber stack overflow and ends the process; any
+    // other exception goes on to the handlers behind this one.
+    overflow_handler :: (info: *Win32.EXCEPTION_POINTERS) -> s32 #c_call {
+        record := info.ExceptionRecord;
+
+        code := record.ExceptionCode;
+
+        if code != STATUS_GUARD_PAGE_VIOLATION && code != STATUS_ACCESS_VIOLATION && code != STATUS_STACK_OVERFLOW {
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        scheduler := cast(*Scheduler) TlsGetValue(scheduler_slot);
+
+        if scheduler && scheduler.current {
+            fiber := scheduler.current;
+            low := cast(u64) fiber.stack.base;
+            high := low + cast(u64) fiber.stack.size;
+            hit := false;
+
+            if code == STATUS_STACK_OVERFLOW {
+                // The kernel gives no address for a guard page it takes for a stack that cannot grow.
+                #if CPU == .X64 stack_pointer := info.ContextRecord.Rsp;
+                else stack_pointer := info.ContextRecord.Sp;
+
+                hit = stack_pointer >= low && stack_pointer < high;
+            } else if record.NumberParameters >= 2 {
+                address := record.ExceptionInformation[1];
+
+                hit = address >= low && address < low + cast(u64) fiber.stack.guard;
+            }
+
+            if hit {
+                write_text("fatal: fiber stack overflow: fiber ");
+                write_number(fiber.id);
+                write_text(" used up its ");
+                write_number(cast(u64) (fiber.stack.size - fiber.stack.guard));
+                write_text(" byte stack (the STACK_BYTES parameter of the Extensions/Io import sets it)\n");
+                Win32.TerminateProcess(Win32.GetCurrentProcess(), 139);
+            }
+        }
+
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    // Writes `text` to standard error.
+    write_text :: (text: string) #c_call {
+        written: u32;
+
+        Win32.WriteFile(Win32.GetStdHandle(-12), text.data, cast(u32) text.count, *written, null);
+    }
+
+    // Writes `number` in decimal to standard error.
+    write_number :: (number: u64) #c_call {
+        digits: [20] u8;
+        position := digits.count;
+        value := number;
+
+        while true {
+            position -= 1;
+            digits[position] = cast(u8) (#char "0" + value % 10);
+            value /= 10;
+            if value == 0 break;
+        }
+
+        written: u32;
+
+        Win32.WriteFile(Win32.GetStdHandle(-12), digits.data + position, cast(u32) (digits.count - position), *written, null);
+    }
 } else {
     POSIX :: #import "POSIX";
 
