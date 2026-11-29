@@ -6,12 +6,12 @@
 
 ### Highlights
 
-- Build profiles: `--profile NAME` and `--release` on build, run and test; `[profile.<name>]` overrides defaults; `--print-profile` explains them.
-- `jacket bench` builds with the built-in `bench` profile, which `[profile.bench]` or `--profile` changes.
+- Build profiles: `--profile NAME` and `--release` on build, run, test and bench; `[profile.<name>]` overrides defaults; `--print-profile` explains them.
 - `jaic -no_runtime_checks` turns off checks and stack traces as `-o` does, at any optimization level.
 - Project builds, docs, coverage and baselines go into `target/`; `[output] max-size` (default 5 GiB) evicts least recently used entries.
 - `jacket clean` empties `target/` (`--dry-run` prints sizes; `--kind`, `--all`, `--user-cache`); `jaic -intermediate_path DIR` places object files.
 - [The book](docs/book/README.md) teaches Jai and Jacket in order; `jacket doc` builds such books from `[doc.book]`, with runnable examples.
+- `Extensions/Build_Profile`: `build_profile()` reads the profile, `apply_build_profile` gives it to a workspace a metaprogram builds.
 
 ### Breaking changes
 
@@ -20,6 +20,7 @@
 - `jacket build` and `run` in a project write the executable to `target/out/<platform>/<profile>/`, not beside the source.
 - `jacket doc` writes `target/out/doc`, coverage `target/out/coverage`, bench baselines `target/keep/bench-baselines`.
 - `Extensions/Simple_Package_Free` is now `Extensions/Simple_Package`.
+- jacket hands jaic the profile as `-build_profile` data; a metaprogram builds without it, warning `unapplied-build-profile` unless applied.
 
 ### Fixes
 

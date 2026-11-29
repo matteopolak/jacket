@@ -91,7 +91,7 @@ impl Compiler {
             let fail = f.b.new_block();
             let cont = f.b.new_block();
 
-            f.b.branch(bad, fail, cont);
+            f.b.check_branch(bad, fail, cont, ir::CheckKind::Cast);
             f.b.switch_to(fail);
             let value = if t == Ty::I64 {
                 x

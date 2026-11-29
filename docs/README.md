@@ -10,7 +10,7 @@ Generated from the code by `tools/generators/generate_reference_docs.py`: [tools
 
 ## Tools and editors
 
-- [jacket](tools/jacket.md), [build profiles](tools/build-profiles.md), [jaic command line](tools/cli.md), [jacket test](tools/jacket-test.md), [jacket bench](tools/jacket-bench.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [jacket migrate](tools/jacket-migrate.md), [dependencies](tools/dependencies.md), [output folder and `jacket clean`](tools/output-folder.md).
+- [jacket](tools/jacket.md), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), [jaic command line](tools/cli.md), [jacket test](tools/jacket-test.md), [jacket bench](tools/jacket-bench.md), [jacket doc](tools/jacket-doc.md) ([site assets](tools/doc-site-assets.md)), [jacket migrate](tools/jacket-migrate.md), [dependencies](tools/dependencies.md), [output folder and `jacket clean`](tools/output-folder.md).
 - [jaifmt](tools/jaifmt.md) ([rules](tools/jaifmt-rules.md)), [jailint](tools/jailint.md), [argdef](tools/argdef.md) (option parsing, help and completions).
 - Editors: [VS Code](tools/vscode-extension.md), [Neovim](tools/neovim-plugin.md), [workspace trust](tools/workspace-trust.md), [`jacket.toml` in the editor](tools/jacket-toml-in-the-editor.md).
 - [Environment variables](tools/environment.md), [prerequisites](tools/prerequisites.md), [community chat](tools/community-chat.md).
@@ -24,7 +24,7 @@ One page per topic in [language/](language/), describing what jaic does: [module
 - [Compile-time execution, `#code` and `#insert`](metaprogramming/compile-time-execution.md)
 - [Compiler module and checked AST types](metaprogramming/compiler-module.md)
 - [Workspaces and plugins](metaprogramming/workspaces.md)
-- [Build options](metaprogramming/build-options.md)
+- [Build options](metaprogramming/build-options.md), [build profiles in a metaprogram](extensions/build-profile.md)
 - [Reflection and type info](metaprogramming/reflection-and-type-info.md)
 
 ## Compiler

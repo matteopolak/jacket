@@ -221,11 +221,12 @@ pub(super) fn write_now(
         backend.write_output(&compiler.out.program, &settings, &output)
     };
 
-    if let Err(message) = &written {
-        (shared.borrow_mut().env.report)(
+    match &written {
+        Ok(()) => shared.borrow_mut().profile.outputs += 1,
+        Err(message) => (shared.borrow_mut().env.report)(
             ReportSeverity::Error,
             &format!("error: writing {}: {message}", output.display()),
-        );
+        ),
     }
 
     events.push(Event {
@@ -247,7 +248,10 @@ pub(super) fn finish_custom_link(shared: &SharedWorkspaces, id: i64) -> Result<(
         (ws.link.take().expect("a pending link"), ws.compiler.take())
     };
     let failed = match link.exit_code {
-        Some(0) => false,
+        Some(0) => {
+            shared.borrow_mut().profile.outputs += 1;
+            false
+        }
         Some(code) => {
             (shared.borrow_mut().env.report)(
                 ReportSeverity::Error,

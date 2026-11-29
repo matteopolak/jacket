@@ -17,6 +17,7 @@ set_build_options(options, w);
 - **Rejected** with a `require` error: `interactive_bytecode_debugger`, raw `llvm_options.command_line`, `disable_mem2reg`, memory breakpoints, `developer_debug`, another workspace's `get_runtime_info`, and `add_build_string` with another workspace's message.
 - **Accepted and ignored:** options with no meaning here (the bytecode inliner, `write_added_strings`, `use_natvis_compatible_types`: CodeView names are always natvis-compatible, see [debugger visualizers](../tools/debugger-visualizers.md)).
 - Before `set_build_options`, a workspace reports the command line's options (`-o`, `-O0..-O3`, `-no_debug_info`, `-no_dce`, ...) and builds with them. This holds for the top-level program and for the first workspace plugins compile; other workspaces start at defaults. A plugin that gets, edits and sets keeps the command line; one that sets a field overrides it. See `requested_settings` in `crates/jaic-cli/src/run.rs`.
+- A build profile (`-build_profile`, which `jacket build --release` passes) is not part of those options. The top-level program gets it only when its code is generated and it writes output, so `get_build_options` in its compile-time code reports the defaults. A workspace the metaprogram creates gets the profile from `apply_build_profile` ([Build_Profile](../extensions/build-profile.md)); without it the build may end with `unapplied-build-profile` ([build profiles](../tools/build-profiles.md#how-jaic-gets-the-profile)).
 
 ### Custom link commands
 

@@ -420,15 +420,28 @@ const LOCATION: &[(&str, Need)] = &[
 
 const FILE: &[(&str, Need)] = &[("fully_pathed_filename", Need::Text)];
 
+/// The record `jaic_build_profile` fills (`stdlib/Extensions/Build_Profile`).
+const PROFILE: &[(&str, Need)] = &[
+    ("name", Need::Text),
+    ("opt_level", Need::Scalar),
+    ("runtime_checks", Need::Scalar),
+    ("debug_info", Need::Scalar),
+    ("backend", Need::Scalar),
+    ("jaic_flags", Need::Texts),
+    ("output_path", Need::Text),
+    ("intermediate_path", Need::Text),
+];
+
 /// The slots each operation reads and writes.
 fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static [Slot]) {
     use Operation::{
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
-        BasePath, BeginIntercept, CommandLine, CreateWorkspace, CurrentWorkspace,
-        CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept, GetCode, GetNodes,
-        GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name, ProvideImport,
-        RemapImport, Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile,
-        SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
+        BasePath, BeginIntercept, BuildProfile, BuildProfileApplied, CommandLine, CreateWorkspace,
+        CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
+        GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
+        ProvideImport, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
+        SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
+        Version, WaitForMessage,
     };
     use Slot::{
         Address, Boolean, Bytes, Code, DuringCompile, Number, Options, Record, Records, Text,
@@ -457,6 +470,8 @@ fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static 
             &[Text],
         ),
         CommandLine => (&[], &[Texts]),
+        BuildProfile => (&[To(PROFILE)], &[Boolean]),
+        BuildProfileApplied => (&[], &[]),
         BasePath => (&[], &[Text]),
         AddLibraryDirectory => (&[Text], &[]),
         SetTypeInfoFlags => (&[Type, Number], &[]),

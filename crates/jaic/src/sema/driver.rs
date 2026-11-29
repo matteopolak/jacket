@@ -913,6 +913,35 @@ impl Compiler {
         })
     }
 
+    /// Leaves the runtime checks `off` names out of the program this compiler writes, after its
+    /// bodies were lowered with them, and with `stack_trace` its stack traces too. A build
+    /// profile reaches the top-level program this way when its code is generated
+    /// (`docs/tools/build-profiles.md`).
+    pub fn turn_off_runtime_checks(&mut self, off: ir::Checks, stack_trace: bool) {
+        if off.bounds {
+            self.options.array_bounds_check = false;
+        }
+
+        if off.null_pointer {
+            self.options.null_pointer_check = false;
+        }
+
+        if off.cast {
+            self.options.cast_bounds_check = 0;
+        }
+
+        if off.overflow {
+            self.options.arithmetic_overflow_check = 0;
+        }
+
+        if stack_trace {
+            self.options.stack_trace = false;
+            self.out.program.stack_trace = None;
+        }
+
+        ir::turn_off_checks(&mut self.out.program, off);
+    }
+
     /// Before a backend writes the program: compiled code keeps `context.stack_trace` itself
     /// (`stack_trace::instrument`; the interpreter does it at run time). Idempotent.
     pub fn prepare_compiled_output(&mut self) -> Result<()> {

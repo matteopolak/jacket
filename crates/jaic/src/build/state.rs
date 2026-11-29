@@ -176,6 +176,8 @@ pub struct Workspaces {
     /// as each step ends because a finished workspace drops its compiler.
     pub(super) record_files: bool,
     pub(super) read_files: std::collections::BTreeSet<std::path::PathBuf>,
+    /// The build profile (`-build_profile`) and whether it reached a workspace.
+    pub(super) profile: super::profile::ProfileState,
 }
 
 pub(super) struct DataSegment {

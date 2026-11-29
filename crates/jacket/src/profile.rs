@@ -198,7 +198,7 @@ mod tests {
         let ci = for_tests(Some("ci"), false, false, Some(&config)).unwrap();
 
         assert_eq!(ci.name, "ci");
-        assert!(ci.flags().is_empty());
+        assert!(!ci.data().changes_settings());
         assert_eq!(
             name(Some("cii"), false, false).unwrap_err(),
             "no profile `cii`\nhelp: did you mean `ci`?"

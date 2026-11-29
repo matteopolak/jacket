@@ -418,7 +418,7 @@ impl Compiler {
         let fail = f.b.new_block();
         let cont = f.b.new_block();
 
-        f.b.branch(overflowed, fail, cont);
+        f.b.check_branch(overflowed, fail, cont, ir::CheckKind::Overflow);
         f.b.switch_to(fail);
         let widen = if signed {
             ir::ConvOp::SExt

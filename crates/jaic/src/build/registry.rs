@@ -55,6 +55,7 @@ impl Workspaces {
             typechecked_use: Rc::default(),
             record_files: false,
             read_files: std::collections::BTreeSet::new(),
+            profile: super::profile::ProfileState::default(),
         }))
     }
 

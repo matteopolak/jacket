@@ -26,6 +26,29 @@ fn run_starts_the_program_a_new_project_builds() {
     );
 }
 
+/// The new project's metaprogram gives its program the build profile and the profile's output
+/// folder, so `--release` reaches it without a warning.
+#[test]
+fn a_new_project_builds_its_program_with_the_profile() {
+    let root = scratch("new-release");
+    let Some(exe) = archive(&root) else {
+        return;
+    };
+    let made = jacket(&exe, &root, &["new", "demo"]);
+
+    assert!(made.status.success(), "{made:?}");
+    let out = jacket(&exe, &root.join("demo"), &["run", "--release"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(out.status.success(), "{stderr}");
+    assert!(!stderr.contains("unapplied-build-profile"), "{stderr}");
+    assert!(
+        root.join("demo/target/out/host/release/demo").is_file()
+            || root.join("demo/target/out/host/release/demo.exe").is_file(),
+        "{stderr}"
+    );
+}
+
 #[test]
 fn run_starts_a_program_built_from_one_file() {
     let root = scratch("file");

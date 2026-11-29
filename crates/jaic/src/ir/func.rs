@@ -51,6 +51,9 @@ pub struct Func {
     /// Native code checks every load, store and copy through a pointer that may be null
     /// (`Build_Options.null_pointer_check`, off for `#no_abc` procedures).
     pub null_checks: bool,
+    /// The blocks reached only when a cast or overflow check failed, so the check can be turned
+    /// off after lowering (`ir::turn_off_checks`).
+    pub check_failures: Vec<(super::BlockId, super::CheckKind)>,
     /// Values known to hold a real (never null) address: the context pointer, the addresses
     /// of the stack trace bookkeeping, and the incoming addresses of aggregate parameters and
     /// results. Native code does not null-check loads and stores through

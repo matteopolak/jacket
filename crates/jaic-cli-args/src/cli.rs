@@ -253,6 +253,20 @@ pub struct Cli {
         hint = "dir"
     )]
     pub intermediate_path: Option<PathBuf>,
+    // A build profile as data (`docs/tools/build-profiles.md`); `build_profile` is what it says.
+    /// a build profile as a TOML inline table (`{ name = "release", opt-level = 2 }`): the
+    /// program jaic writes gets its settings, and a metaprogram reads it with
+    /// `Extensions/Build_Profile`
+    #[arg(
+        name = "-build_profile",
+        value = "table",
+        needs = "a TOML inline table"
+    )]
+    pub build_profile_text: Option<String>,
+    /// The profile `-build_profile` gives, with the command line's own flags in place of the
+    /// settings they choose; set by [`Cli::finish`].
+    #[arg(skip)]
+    pub build_profile: Option<jacket_config::profile::Data>,
     // `-o`, `-od` and `-very_debug` each pick a flavor, so they exclude one another.
     /// optimized build (LLVM O2) without stack traces or runtime checks
     #[arg(name = "-o", name = "-optimized", set = Flavor::Optimized, conflict = FLAVOR_CONFLICT)]
@@ -528,12 +542,77 @@ impl Cli {
             ));
         }
 
+        self.take_build_profile()?;
         self.build_for =
             self.build_target()
                 .map_err(|message| match message.split_once("\nhelp: ") {
                     Some((message, help)) => CliError::new(message).help(help),
                     None => CliError::new(message),
                 })?;
+        Ok(())
+    }
+
+    /// Reads `-build_profile` into [`Cli::build_profile`]. The command line's flags win, setting
+    /// by setting: `-O<n>` and the flavors over `opt-level`, the flavors and `-no_runtime_checks`
+    /// over `runtime-checks`, `-no_debug_info` over `debug-info` and `-backend` over `backend`.
+    /// The profile's backend holds for the whole build, as `-backend` does. Without code
+    /// generation (`-check`, `-interp`) the top-level program is what runs, so it takes the
+    /// profile from the start, as if its settings were flags.
+    fn take_build_profile(&mut self) -> Result<(), CliError> {
+        use jacket_config::profile::{Backend, Data, OptLevel};
+
+        let Some(text) = &self.build_profile_text else {
+            return Ok(());
+        };
+        let mut data = Data::parse(text).map_err(CliError::new)?;
+
+        if let Some(level) = self.opt_level.or(self.flavor.map(Flavor::level)) {
+            data.opt_level = OptLevel(match level {
+                BitcodeOptimization::O1 => 1,
+                BitcodeOptimization::O2 => 2,
+                BitcodeOptimization::O3 => 3,
+                _ => 0,
+            });
+        }
+
+        if let Some(flavor) = self.flavor {
+            data.runtime_checks = flavor != Flavor::Optimized;
+        }
+
+        if self.no_runtime_checks {
+            data.runtime_checks = false;
+        }
+
+        if self.no_debug_info {
+            data.debug_info = false;
+        }
+
+        match self.backend {
+            Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
+            Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
+            None => {
+                self.backend = match data.backend {
+                    Backend::Auto => None,
+                    Backend::Llvm => Some(CodegenBackend::Llvm),
+                    Backend::Cranelift => Some(CodegenBackend::Cranelift),
+                };
+            }
+        }
+
+        if self.mode != Mode::Build && self.flavor.is_none() {
+            if self.opt_level.is_none() && data.opt_level.0 != 0 {
+                self.opt_level = Some(match data.opt_level.0 {
+                    1 => BitcodeOptimization::O1,
+                    2 => BitcodeOptimization::O2,
+                    _ => BitcodeOptimization::O3,
+                });
+            }
+
+            self.no_runtime_checks |= !data.runtime_checks;
+            self.no_debug_info |= !data.debug_info;
+        }
+
+        self.build_profile = Some(data);
         Ok(())
     }
 

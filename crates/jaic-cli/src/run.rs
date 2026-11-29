@@ -185,7 +185,13 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
     }
 
-    let settings = workspaces.borrow().top_level_settings();
+    let mut settings = workspaces.borrow().top_level_settings();
+
+    if cli.mode == Mode::Build
+        && !apply_profile_to_top_level(&mut compiler, &cli, &workspaces, &mut settings)
+    {
+        return ExitCode::from(1);
+    }
 
     if let Err(diagnostic) = compiler.finalize_runtime_configuration() {
         eprintln!("{}", compiler.render(&diagnostic));
@@ -246,6 +252,49 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             code
         }
     }
+}
+
+/// A build's profile (`-build_profile`) at code generation: the top-level program gets it when
+/// it writes output, in every setting it left unset, and its runtime checks come out of the
+/// lowered code. When it writes nothing it was a metaprogram, and a profile no created workspace
+/// received is the `unapplied-build-profile` warning. Returns false when that warning is denied.
+fn apply_profile_to_top_level(
+    compiler: &mut Compiler,
+    cli: &Cli,
+    workspaces: &jaic::build::SharedWorkspaces,
+    settings: &mut BuildSettings,
+) -> bool {
+    let Some(data) = &cli.build_profile else {
+        return true;
+    };
+
+    if settings.do_output && settings.output_type != OutputType::NoOutput {
+        let (off, traces) = jaic::build::profile::fill_unset(settings, data);
+
+        compiler.turn_off_runtime_checks(off, traces);
+
+        if settings.emit_debug_info == Some(false) {
+            compiler.options.debug_info = false;
+        }
+
+        Workspaces::mark_build_profile_applied(workspaces);
+
+        return true;
+    }
+
+    let Some(warning) = workspaces.borrow().unapplied_build_profile() else {
+        return true;
+    };
+    let Some(warning) = cli.levels.apply(warning) else {
+        return true;
+    };
+    let denied = warning.severity == jaic::diagnostics::Severity::Error;
+
+    if !cli.quiet || denied {
+        eprintln!("{}", compiler.render(&warning));
+    }
+
+    !denied
 }
 
 /// The build status (`jaic::progress`): `   Compiling hello (hello.jai)` now, a status line on
@@ -437,8 +486,25 @@ fn create_workspaces(
     });
     let requested = requested_settings(cli, options);
 
+    Workspaces::set_build_profile(&workspaces, cli.build_profile.clone());
+
+    if cli.mode != Mode::Build {
+        // Without code generation the top-level program took the profile from the start
+        // (`Cli::finish`).
+        Workspaces::mark_build_profile_applied(&workspaces);
+    }
+
     if !cli.plugins.is_empty() {
-        Workspaces::start_first_created_from(&workspaces, requested.clone());
+        // The plugins compile the program in the first workspace they create, so it is the one
+        // the profile is for.
+        let mut program = requested.clone();
+
+        if let Some(data) = &cli.build_profile {
+            jaic::build::profile::apply(&mut program, data);
+            Workspaces::mark_build_profile_applied(&workspaces);
+        }
+
+        Workspaces::start_first_created_from(&workspaces, program);
     }
 
     Workspaces::start_from(&workspaces, requested);

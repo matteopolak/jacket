@@ -20,6 +20,7 @@ mod meta_op;
 mod option_snapshot;
 mod output;
 mod plugin_program;
+pub mod profile;
 pub(crate) mod public_api;
 mod registry;
 mod settings;
