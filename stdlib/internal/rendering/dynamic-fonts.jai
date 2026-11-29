@@ -268,7 +268,7 @@ append_prepare_text :: (using font: *Dynamic_Font, s: string, effect_flags: Font
 // Closes the run and lays its glyphs out as `font.current_quads`, with the pen at the origin and the
 // baseline at `y = 0`. `draw_prepared_text` draws the same run wherever you like.
 end_prepare_text :: (font: *Dynamic_Font) {
-    generate_quads_for_prepared_text(font, 0, 0, 0);
+    lay_out_prepared_glyphs(font, 0, 0, 0, false);
 }
 
 // Copies the glyph table entries of `source` into `dest`, replacing those with the same key.
@@ -282,7 +282,22 @@ accumulate_glyphs_from_font :: (source: *Dynamic_Font, dest: *Dynamic_Font) {
 // baseline at `y`, both in drawing units.
 //
 // Quad corners are in drawing units; texture coordinates address the glyph's atlas page.
+//
+// - effect_flags: `Font_Effects` flags. Each glyph is drawn as the font makes its character with these effects, so a run
+//   prepared plain is drawn in small capitals or lining figures with `.SMALLCAPS` or `.LINING_FIGURES`, and the reverse.
+//   The pen moves by the advances of the glyphs drawn. `.NO_KERNING` and `.LEFT_JUSTIFIED` change nothing.
+//
+// ```jai,no_run,skip_on(wasm)
+// font := load_font("", "Roboto-Regular.ttf", 24);
+// prepare_text(font, "Total 1234");
+// generate_quads_for_prepared_text(font, 20, 40, .SMALLCAPS | .LINING_FIGURES);
+// ```
 generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects) {
+    lay_out_prepared_glyphs(font, x, y, effect_flags, true);
+}
+
+// `apply_effects` false lays out the glyphs as `prepare_text` and `append_prepare_text` made them.
+lay_out_prepared_glyphs :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects, apply_effects: bool) {
     persistent := font_context();
 
     push_context, defer_pop persistent;
@@ -292,7 +307,16 @@ generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect
     pen := cast(s64) (x * scale + 0.5);
     baseline := cast(s64) (y * scale + (ifx y < 0 then -0.5 else 0.5));
 
-    for glyph: font.temporary_glyphs {
+    conversion_failed := font.glyph_conversion_failed;
+
+    for prepared: font.temporary_glyphs {
+        glyph := prepared;
+
+        if apply_effects {
+            resolved := font_glyph(font, prepared.utf32, effect_flags);
+            if resolved glyph = resolved;
+        }
+
         x0 := cast(float) (pen + glyph.offset_x) * inverse;
         y1 := cast(float) (baseline + glyph.offset_y) * inverse;
         x1 := x0 + cast(float) glyph.width * inverse;
@@ -315,6 +339,8 @@ generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect
         Basic.array_add(*font.current_quads, quad);
         pen += glyph.advance;
     }
+
+    font.glyph_conversion_failed = conversion_failed;
 }
 
 #scope_module

@@ -499,7 +499,7 @@ draw_text :: (font: *Dynamic_Font, x: s64, y: s64, text: string, color := Vector
 // - x: where the text starts.
 // - y: the baseline of the text.
 // - color: white by default.
-// - effects: the same flags the text was prepared with.
+// - effects: `Font_Effects` flags. The text is drawn with the glyphs the font makes for these effects, whatever it was prepared with.
 //
 // ```jai,no_run,skip_on(wasm)
 // font := load_font("", "Roboto-Regular.ttf", 24);

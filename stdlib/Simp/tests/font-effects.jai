@@ -42,6 +42,30 @@ main :: () {
         assert(font.current_quads.count == 2 && font.current_quads[0].glyph == font.temporary_glyphs[0]);
     }
 
+    // The effects given when drawing choose the glyphs, whatever the text was prepared with.
+    S.prepare_text(font, "a1");
+
+    for item: cases {
+        S.generate_quads_for_prepared_text(font, 4, 20, item.effects);
+
+        assert(font.current_quads.count == 2);
+        assert(font.current_quads[0].glyph.glyph_index_within_font == item.first);
+        assert(font.current_quads[1].glyph.glyph_index_within_font == item.second);
+        assert(font.temporary_glyphs[0].glyph_index_within_font == 2 && font.temporary_glyphs[1].glyph_index_within_font == 4);
+    }
+
+    S.prepare_text(font, "a1", .SMALLCAPS);
+    S.generate_quads_for_prepared_text(font, 4, 20, 0);
+
+    assert(font.current_quads[0].glyph.glyph_index_within_font == 2 && font.current_quads[1].glyph.glyph_index_within_font == 4);
+
+    // Ending a run keeps the glyphs it was prepared with.
+    S.begin_prepare_text(font);
+    S.append_prepare_text(font, "a", .SMALLCAPS);
+    S.append_prepare_text(font, "1", .LINING_FIGURES);
+    S.end_prepare_text(font);
+
+    assert(font.current_quads[0].glyph.glyph_index_within_font == 8 && font.current_quads[1].glyph.glyph_index_within_font == 5);
     assert(font.feature_smallcaps.expanded && font.feature_lining_numbers.expanded);
     assert(font.feature_smallcaps.lookup_tables.count == 2);
     assert(font.feature_smallcaps.lookup_tables[0].lookup_type == 7);
