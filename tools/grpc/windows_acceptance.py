@@ -165,6 +165,7 @@ def main(argv=None):
             with diagnostic.open("a", encoding="utf-8") as log:
                 log.write("\nacceptance report error: " + str(error) + "\n")
             row["report_error"] = type(error).__name__
+            print(name, "report error:", error, flush=True)
         report["suites"].append(row)
         (args.output / "result.json").write_text(
             json.dumps(report, indent=2) + "\n", encoding="utf-8"

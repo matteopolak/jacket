@@ -25,7 +25,7 @@ A test is a file-level procedure taking nothing or a `*Test` (or the arguments o
 
 - **Checks** (`checks.jai`) take `loc := #caller_location`, report at the line they're written on and return whether they held: `expect`, `expect_equal`, `expect_near`, `expect_null`, `expect_not_null`, `assert_that`, `expect_snapshot`. The `require_` forms then `return` from the calling procedure (they are macros).
 - `expect_equal` compares by value (`compare.jai`): numbers by value, strings by bytes, arrays and structs element by element, pointers by address. Failures show what differs: the first differing byte, a line diff for multi-line strings, differing indexes, or the path of the first differing member.
-- **`*Test`** has `log` (shown on failure), `skip`, `fail`, `temp_dir`, `cleanup(callback, data)` and `run(t, name, body)` for subtests. `jacket test parses_each_case/-7` runs one subtest.
+- **`*Test`** has `log` (shown on failure), `skip`, `fail`, `temp_dir`, `cleanup(callback, data)` and `run(t, name, body)` for subtests. `jacket test parses_each_case/-7` runs one subtest. Cleanups run in the context the test started with, so a body that sets `context.allocator` to something local does not affect them.
 - **`@cases(LIST)`** (`cases.jai`) runs a test once per list entry as a subtest; struct entries are spread over the arguments. Names are the values joined with `,`. The list must be reachable from file level and can't contain spaces, so give a table a name. `all_values(T)` lists an enum's members. `run_cases` does the same by hand.
 
 ```jai

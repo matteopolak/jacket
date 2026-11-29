@@ -457,7 +457,15 @@ run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
         new_context.allocator = tracking_allocator(tracker);
         new_context.assertion_failed = assertion_failed;
         push_context new_context {
-            test_case.body(test);
+            // The body may replace `context.allocator` or other fields with values that die with its
+            // own frame, so the cleanups run in the context the case started with.
+            {
+                body_context := context;
+                push_context body_context {
+                    test_case.body(test);
+                }
+            }
+
             run_cleanups(test);
         }
     }

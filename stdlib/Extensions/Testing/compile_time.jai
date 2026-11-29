@@ -47,7 +47,14 @@ run_compile_time :: (cases: [] Compile_Time_Case) -> string {
         new_context := context;
         new_context.assertion_failed = assertion_in_compile_time;
         push_context new_context {
-            it.body(test);
+            // The cleanups run in the context the case started with, whatever the body installed.
+            {
+                body_context := context;
+                push_context body_context {
+                    it.body(test);
+                }
+            }
+
             run_cleanups(test);
         }
 

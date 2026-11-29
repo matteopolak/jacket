@@ -120,6 +120,8 @@ Fixes in `Simp`, `GetRect`, `Http`, `Tls`, `Postgres`, `Toml` and other modules.
 - `load_system_fonts` returns an error naming `JAI_UI_FONT` when no font is found, instead of adding blank fonts.
 - `Extensions/Utf8` adds strict `decode`, `encode` and `is_valid`; Json, Regex, Postgres, Archive and UI use it; it replaces `Protobuf.valid_utf8`.
 - `Regex` no longer exposes its engine internals, and `replace` with `$` groups no longer leaks per match.
+- `Testing` runs a test's cleanups in the context the test started with, so an allocator the test installs never frees them.
+- `Bindings_Generator` calls the caller's logger in the caller's context, not with the generator's temporary allocator.
 
 </details>
 
@@ -230,6 +232,7 @@ Platform-specific fixes.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
 - A named `#import "Android/Toolchain"` no longer reaches the module's file-local helpers.
 - On Windows, a fiber that overflows its stack prints which fiber and exits 139, instead of crashing silently.
+- The nix package links through the store's `cc` on macOS, so it builds without Xcode.
 
 </details>
 
