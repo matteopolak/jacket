@@ -3069,7 +3069,7 @@ main :: () {
 }
 ```
 
-Only comments directly above a declaration (or trailing a field or parameter) are read, and links resolve like the language server's.
+Only comments directly above a declaration (or trailing a field or parameter) are read, and links resolve like the language server's. A name declared only in another target's `#if` branch is in no scope of this compile, so a link the compile cannot resolve is also looked up in the module's declarations on every target, read by parsing the files its entry reaches in both branches of each `#if` (`jaic::module_files::declarations`, the same files `jacket doc` reads): `[name]` and `[name.member]` when the documented file's module declares `name` where that file can see it, and `[Module.name]` when that module exports `name`. Members of such a declaration are not checked.
 
 ### enum_member_prefix
 
