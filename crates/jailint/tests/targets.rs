@@ -657,3 +657,35 @@ fn manifest_records_real_checked_contexts_and_unvisited_conditional_loads() {
     );
     assert!(!manifest["incomplete"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn doc_links_name_what_a_facade_module_re_exports_for_another_target() {
+    let root = fixture("facade-doc-link");
+
+    std::fs::create_dir_all(root.join("stdlib/internal/facade-api")).unwrap();
+    std::fs::create_dir_all(root.join("stdlib/Facade")).unwrap();
+    std::fs::write(
+        root.join("stdlib/internal/facade-api/module.jai"),
+        "#load \"calls.jai\";",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/internal/facade-api/calls.jai"),
+        "#if OS == .WINDOWS { windows_call :: () {} }",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/Facade/module.jai"),
+        "using Api :: #import \"internal/facade-api\";",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("app/main.jai"),
+        "F :: #import \"Facade\";\n// Wraps [F.windows_call].\nwrap :: () {}\nmain :: () { wrap(); }\n",
+    )
+    .unwrap();
+
+    let (stdout, stderr) = expect(lint(&root, &["-Dbroken_doc_link"], "app/main.jai"), 0);
+
+    assert!(!stdout.contains("windows_call"), "{stdout}\n{stderr}");
+}

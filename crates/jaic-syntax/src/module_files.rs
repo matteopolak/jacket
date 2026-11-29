@@ -99,15 +99,16 @@ pub fn reached_files(
 }
 
 /// Every top-level declaration of the module whose entry is `entry`: those of each file it
-/// reaches (`reached_files`), in every `#if` branch, with the visibility its scope directive gives.
+/// reaches (`reached_files`, which reads the `internal/` modules it re-exports from `stdlib`), in
+/// every `#if` branch, with the visibility its scope directive gives.
 ///
 /// ```ignore
-/// let windows_only = declarations(Path::new("Windows_Registry/module.jai"));
+/// let windows_only = declarations(Path::new("Windows_Registry/module.jai"), Some(stdlib));
 /// ```
-pub fn declarations(entry: &Path) -> Vec<Declaration> {
+pub fn declarations(entry: &Path, stdlib: Option<&Path>) -> Vec<Declaration> {
     let mut out = Vec::new();
 
-    for file in reached_files(entry, None, |_| true) {
+    for file in reached_files(entry, stdlib, |_| true) {
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
