@@ -18,13 +18,25 @@ main :: () {
     for index: 0..plain.count {
         ok, plugins, remaining := M.parse_plugin_arguments(plain, index);
         assert(ok && plugins.count == 0);
-        assert(remaining.count == plain.count && remaining.data == plain.data);
+        assert(remaining.count == plain.count - index && remaining.data == plain.data + index);
     }
 
     stopped: [3] string = .["-", "+ignored", "value"];
     ok, plugins, remaining := M.parse_plugin_arguments(stopped);
 
     assert(ok && plugins.count == 0 && remaining.data == stopped.data && remaining.count == stopped.count);
+
+    skipped: [4] string = .["+Before", "-", "source.jai", "-o"];
+
+    ok, plugins, remaining = M.parse_plugin_arguments(skipped, 1);
+
+    assert(ok && plugins.count == 0 && remaining.count == 3 && remaining.data == skipped.data + 1);
+
+    plus_after: [3] string = .["a", "b", "+P"];
+
+    ok, plugins, remaining = M.parse_plugin_arguments(plus_after, 3);
+
+    assert(ok && plugins.count == 0 && remaining.count == 0);
     args: [10] string = .["source.jai", "-o", "+First", "-arg", "", "+Second(VALUE=7)", "yes", "-", "+literal", "-target"];
 
     ok, plugins, remaining = M.parse_plugin_arguments(args);
