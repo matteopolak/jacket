@@ -45,5 +45,5 @@ Load_Package :: struct {
     table_of_contents: Table_Of_Contents;
     entries: [] Entry_Info;
     lookup: HT.Table(string, *Entry_Info);
-    owns_data: bool; // `data` was allocated by a reader and `free_package` (Extensions/Simple_Package_Free) frees it
+    owns_data: bool; // `data` was allocated by a reader and `free_package` (Extensions/Simple_Package) frees it
 }

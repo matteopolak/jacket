@@ -18,6 +18,7 @@
 - `jacket test --profile NAME` also selects build profile NAME; a name matching neither table is an error naming the nearest.
 - `jacket build` and `run` in a project write the executable to `target/out/<platform>/<profile>/`, not beside the source.
 - `jacket doc` writes `target/out/doc`, coverage `target/out/coverage`, bench baselines `target/keep/bench-baselines`.
+- `Extensions/Simple_Package_Free` is now `Extensions/Simple_Package`.
 
 ### Fixes
 

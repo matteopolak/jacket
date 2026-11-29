@@ -1,7 +1,7 @@
 // A package written sorted and in add order, read back from memory and from a file, with every payload compared byte for byte.
 #import "Basic";
 P :: #import "Simple_Package";
-E :: #import "Extensions/Simple_Package_Free";
+E :: #import "Extensions/Simple_Package";
 F :: #import "File";
 H :: #import "Hash_Table";
 
