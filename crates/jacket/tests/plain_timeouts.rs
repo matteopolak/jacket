@@ -12,10 +12,10 @@ source = pathlib.Path(args[0])
 slow = source.stem == 'slow'
 if '-exe' in args:
     binary = pathlib.Path(args[args.index('-exe') + 1])
-    binary.write_text('#!/usr/bin/env python3\nimport time\n' + ('time.sleep(2)\n' if slow else "print('quick')\n"))
+    binary.write_text('#!/usr/bin/env python3\nimport time\n' + ('time.sleep(30)\n' if slow else "print('quick')\n"))
     binary.chmod(0o755)
 elif '-interp' in args:
-    if slow: time.sleep(2)
+    if slow: time.sleep(30)
     else: print('quick')
 "#;
 
@@ -32,7 +32,7 @@ fn declared_golden_timeout_is_enforced_in_native_and_interpreter_modes() {
         for (name, expected) in [("slow", ""), ("quick", "quick\n")] {
             std::fs::write(
                 project.join(format!("tests/{name}.jai")),
-                "// test: timeout(1)\nmain :: () {}\n",
+                "// test: timeout(3)\nmain :: () {}\n",
             )
             .unwrap();
             std::fs::write(project.join(format!("tests/{name}.stdout")), expected).unwrap();
