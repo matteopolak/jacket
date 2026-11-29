@@ -150,8 +150,8 @@ mod generate {
     }
 }
 
-/// Write the top-level program. `-exe`, `-output_path` and the optimization options override
-/// what the metaprogram set.
+/// Write the top-level program. `-exe`, `-output_path`, `-intermediate_path` and the
+/// optimization options override what the metaprogram set.
 pub(super) fn build(
     compiler: &mut Compiler,
     cli: &Cli,
@@ -174,6 +174,10 @@ pub(super) fn build(
         .clone()
         .unwrap_or_else(|| PathBuf::from(&settings.output_path));
     let output = dir.join(name);
+
+    if let Some(intermediate) = &cli.intermediate_path {
+        settings.intermediate_path = intermediate.to_string_lossy().into_owned();
+    }
 
     if let Some(level) = cli.opt_level.or(cli.flavor.map(Flavor::level)) {
         // `-O` and the flavors stand for a whole build: the metaprogram's code generation

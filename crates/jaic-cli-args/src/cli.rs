@@ -243,6 +243,16 @@ pub struct Cli {
         hint = "dir"
     )]
     pub output_path: Option<PathBuf>,
+    // The target workspace's `intermediate_path`.
+    /// the directory object files (and IR or bitcode) are written to, instead of beside the
+    /// executable
+    #[arg(
+        name = "-intermediate_path",
+        value = "dir",
+        needs = "a directory",
+        hint = "dir"
+    )]
+    pub intermediate_path: Option<PathBuf>,
     // `-o`, `-od` and `-very_debug` each pick a flavor, so they exclude one another.
     /// optimized build (LLVM O2) without stack traces or runtime checks
     #[arg(name = "-o", name = "-optimized", set = Flavor::Optimized, conflict = FLAVOR_CONFLICT)]
