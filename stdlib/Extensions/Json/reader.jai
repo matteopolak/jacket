@@ -1451,72 +1451,88 @@ take_members :: (r: *Json_Reader, base: int) -> [..] Json_Member {
 json_read_value :: (r: *Json_Reader, out: *Json_Value) -> bool {
     c := json_peek(r);
 
+    // The recursion runs through the two container readers only. Each keeps its frame small, so
+    // a document at the nesting limit fits a fiber's stack even in a build without optimizations.
+    if c == #char "{" return read_object_value(r, out);
+    if c == #char "[" return read_array_value(r, out);
+
+    return read_scalar_value(r, out, c);
+}
+
+#scope_module
+
+read_object_value :: (r: *Json_Reader, out: *Json_Value) -> bool {
+    if !json_begin_object(r) return false;
+
+    out.kind = .OBJECT;
+
+    base := r.members.count;
+    first := true;
+    ok := true;
+
+    while true {
+        key, status := json_object_next(r, *first);
+
+        if status == .ERROR {
+            ok = false;
+
+            break;
+        }
+
+        if status == .END break;
+
+        member: Json_Member;
+        // Empty decoded strings use static empty storage throughout Json.
+        member.key = json_keep_key(r, key);
+        ok = json_read_value(r, *member.value);
+
+        array_add(*r.members, member);
+
+        if !ok break;
+    }
+
+    out.members = take_members(r, base);
+
+    return ok;
+}
+
+read_array_value :: (r: *Json_Reader, out: *Json_Value) -> bool {
+    if !json_begin_array(r) return false;
+
+    out.kind = .ARRAY;
+
+    base := r.values.count;
+    first := true;
+    ok := true;
+
+    while true {
+        status := json_array_next(r, *first);
+
+        if status == .ERROR {
+            ok = false;
+
+            break;
+        }
+
+        if status == .END break;
+
+        item: Json_Value;
+
+        ok = json_read_value(r, *item);
+
+        array_add(*r.values, item);
+
+        if !ok break;
+    }
+
+    out.items = take_values(r, base);
+
+    return ok;
+}
+
+// A string, number, `true`, `false` or `null`; `c` is the next byte.
+read_scalar_value :: (r: *Json_Reader, out: *Json_Value, c: u8) -> bool {
     if c == {
-        case #char "{";
-            if !json_begin_object(r) return false;
-
-            out.kind = .OBJECT;
-
-            base := r.members.count;
-            first := true;
-            ok := true;
-
-            while true {
-                key, status := json_object_next(r, *first);
-
-                if status == .ERROR {
-                    ok = false;
-
-                    break;
-                }
-
-                if status == .END break;
-
-                member: Json_Member;
-                // Empty decoded strings use static empty storage throughout Json.
-                member.key = json_keep_key(r, key);
-                ok = json_read_value(r, *member.value);
-
-                array_add(*r.members, member);
-
-                if !ok break;
-            }
-
-            out.members = take_members(r, base);
-
-            return ok;
-        case #char "[";
-            if !json_begin_array(r) return false;
-
-            out.kind = .ARRAY;
-
-            base := r.values.count;
-            first := true;
-            ok := true;
-
-            while true {
-                status := json_array_next(r, *first);
-
-                if status == .ERROR {
-                    ok = false;
-
-                    break;
-                }
-
-                if status == .END break;
-
-                item: Json_Value;
-
-                ok = json_read_value(r, *item);
-
-                array_add(*r.values, item);
-
-                if !ok break;
-            }
-
-            out.items = take_values(r, base);
-
-            return ok;
         case #char "\"";
             text, ok := json_read_string(r);
 
