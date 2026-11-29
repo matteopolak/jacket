@@ -24,7 +24,7 @@ from bench.sizes import facts_of
 from bench.stages import Bucket, Stages, with_total
 from bench.stats import Stat
 from toolkit.process import output
-from bench.workloads import Workload, all_workloads
+from bench.workloads import Source, Workload, all_workloads
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.10, min_seconds=0.10, timeout=900)
 
@@ -105,6 +105,8 @@ class JobRunner:
             reads=[*(r for c in compilers for r in install_reads(c)), *(Path(p).resolve() for p in args.sandbox_read)],
             writes=[scratch])
         self.env = environment(scratch) if self.sandbox else None
+        # The source of the job being run, which adds what its compiles need (built native libraries).
+        self.source: Source | None = None
 
     def close(self) -> None:
         """Release what the sandbox set up outside the process (Windows: the container and its grants)."""
@@ -115,7 +117,9 @@ class JobRunner:
         """Run a compiler or a built program, inside the sandbox unless `--no-sandbox`."""
         if self.sandbox:
             command = self.sandbox.wrap(command)
-            env = {**self.env, **(env or {})}
+        env = {**(self.env if self.sandbox else os.environ), **(env or {})}
+        if self.source:
+            env = self.source.environment(env)
         return run_measured(command, cwd=cwd, env=env, timeout=self.args.timeout)
 
     def request(self, job: Job, compiler: Compiler, workdir: Path) -> Request:
@@ -184,6 +188,7 @@ class JobRunner:
         """Results keyed `<workload>/<mode>/<compiler>` (and `<workload>/run-<mode>/<compiler>` for the
         generated program's own runtime)."""
         workload = job.workload
+        self.source = workload.source
         missing = workload.source.available()
         if missing:
             return {f'{job.key}/{c.name}': Result.skipped(missing) for c in self.compilers}

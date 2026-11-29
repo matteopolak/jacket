@@ -26,7 +26,7 @@ from bench.sandbox import Sandbox
 from bench.results import ROOT
 from bench.stages import with_total
 from bench.stats import Stat
-from bench.workloads import ALL_BUILD_MODES, Category, Generated, Workload, all_workloads, single
+from bench.workloads import ALL_BUILD_MODES, Category, Generated, Source, Workload, all_workloads, single
 
 NAMES = ('baseline', 'candidate')
 DEFAULT_SIZES = '10000,100000,250000,500000'
@@ -305,13 +305,13 @@ class Comparison:
 
     # one process --------------------------------------------------------------------------------
 
-    def environment(self, name: str, tag: str) -> dict[str, str]:
+    def environment(self, name: str, tag: str, source: Source) -> dict[str, str]:
         state = self.scratch / 'state' / tag / name
         (state / 'cache').mkdir(parents=True, exist_ok=True)
         (state / 'tmp').mkdir(exist_ok=True)
         temporary = {'TEMP': str(state / 'tmp'), 'TMP': str(state / 'tmp')} if sys.platform == 'win32' else {}
-        return {**(self.runner.env or os.environ), 'JAIC_CACHE_DIR': str(state / 'cache'),
-                'TMPDIR': str(state / 'tmp'), **temporary, **self.envs[name]}
+        return source.environment({**(self.runner.env or os.environ), 'JAIC_CACHE_DIR': str(state / 'cache'),
+                                   'TMPDIR': str(state / 'tmp'), **temporary, **self.envs[name]})
 
     def invocation(self, job: Job, name: str, workdir: Path, tag: str):
         plan = job.workload.plans[job.mode]
@@ -336,7 +336,7 @@ class Comparison:
         invocation = self.invocation(job, name, workdir, tag)
         if invocation.executable:
             invocation.executable.unlink(missing_ok=True)
-        return self.runner.measure(invocation.command, invocation.cwd, self.environment(name, tag)), invocation
+        return self.runner.measure(invocation.command, invocation.cwd, self.environment(name, tag, job.workload.source)), invocation
 
     def observe(self, job: Job, name: str, workdir: Path) -> Observed:
         run, invocation = self.run_once(job, name, workdir, 'check')
@@ -348,14 +348,14 @@ class Comparison:
             if not executable or not executable.exists():
                 seen.error = 'the build wrote no executable'
                 return seen
-            program = self.runner.measure([str(executable)], invocation.cwd, self.environment(name, 'check'))
+            program = self.runner.measure([str(executable)], invocation.cwd, self.environment(name, 'check', job.workload.source))
             if program.timed_out:
                 seen.error = 'the program timed out'
             seen.program_exit, seen.program_stdout = program.returncode, normalized(program.stdout)
         if job.mode.writes_executable and executable and executable.exists():
             seen.program = program_facts.static_facts(executable)
             if job.workload.compare_output and not seen.error:
-                seen.program.update(self.count(executable, invocation.cwd, self.environment(name, 'check')))
+                seen.program.update(self.count(executable, invocation.cwd, self.environment(name, 'check', job.workload.source)))
         return seen
 
     def count(self, executable: Path, cwd: Path | None, env: dict[str, str]) -> dict[str, int]:
