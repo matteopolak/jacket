@@ -116,7 +116,7 @@ def test_matrix(full):
     Jai lint and the backend agreement, which share one debug build of jaic). Full Intel
     shares target checks and docs through `targets_part`, independently of native Rust's `shard`."""
     legs = [leg(X64, "rust", s) for s in shards(6)]
-    legs += [leg(X64, "targets", s) for s in shards(3)]
+    legs += [leg(X64, "targets", s) for s in shards(4)]
     parts = ("jai", "lint", "portability", "lint-windows", "lint-macos", "diff")
     legs += [leg(X64, part) for part in parts]
     if not full:
