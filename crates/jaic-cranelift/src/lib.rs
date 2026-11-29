@@ -8,6 +8,7 @@
 //! (`docs/native/cranelift-backend.md`).
 mod abi;
 mod checks;
+mod codeview;
 mod data;
 mod debuginfo;
 mod function;
@@ -114,12 +115,6 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
     check_options(options)?;
     let target = options.target.unwrap_or_else(jaic::target::Target::host);
 
-    if options.debug_info && target.os == jaic::target::TargetOs::Windows {
-        return Err(unsupported(
-            "CodeView debug information (Windows with debug info)",
-        ));
-    }
-
     check_program(program, isa::arch(target)?)?;
     let isa = isa::target_isa(target, options)?;
     let mut builder = ObjectBuilder::new(
@@ -223,14 +218,21 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
             })
             .collect();
 
-        debuginfo::emit(
-            &mut product.object,
-            program,
-            shared.arch,
-            &funcs,
-            &globals,
-            &shared.layout,
-        )?
+        // Windows debuggers read CodeView (`DebugFormat::for_target` in `jaic-llvm`), the
+        // others DWARF.
+        if target.os == jaic::target::TargetOs::Windows {
+            codeview::emit(&mut product.object, program, &funcs, &globals)?;
+            Vec::new()
+        } else {
+            debuginfo::emit(
+                &mut product.object,
+                program,
+                shared.arch,
+                &funcs,
+                &globals,
+                &shared.layout,
+            )?
+        }
     } else {
         Vec::new()
     };

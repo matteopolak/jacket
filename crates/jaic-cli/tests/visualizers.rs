@@ -71,17 +71,8 @@ fn fixture() -> Fixture {
     }
 }
 
-/// The backends each debugger test builds with. Cranelift writes DWARF only, so the `CodeView`
-/// test builds with LLVM.
-fn backends(codeview: bool) -> Vec<&'static str> {
-    let mut list = vec!["llvm"];
-
-    if !codeview {
-        list.push("cranelift");
-    }
-
-    list
-}
+/// The backends each debugger test builds with: both write DWARF, and `CodeView` on Windows.
+const BACKENDS: [&str; 2] = ["llvm", "cranelift"];
 
 /// Build the fixture with `backend` into `dir`; returns the executable.
 fn build(dir: &Path, backend: &str) -> PathBuf {
@@ -104,6 +95,13 @@ fn build(dir: &Path, backend: &str) -> PathBuf {
         out.status.success(),
         "build with {backend} failed: {}",
         String::from_utf8_lossy(&out.stderr)
+    );
+    // A build that went to the other backend would test that backend's debug information.
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(
+        stderr.contains(&format!("Backend {backend}")),
+        "{backend} did not write the build:\n{stderr}"
     );
     exe
 }
@@ -212,7 +210,7 @@ fn lldb_formatters() {
     let fixture = fixture();
     let dir = TempDir::new("visualizers-lldb");
 
-    for backend in backends(false) {
+    for backend in BACKENDS {
         let exe = build(&dir, backend);
         let mut command = Command::new(&lldb);
 
@@ -273,7 +271,7 @@ fn gdb_pretty_printers() {
     let fixture = fixture();
     let dir = TempDir::new("visualizers-gdb");
 
-    for backend in backends(false) {
+    for backend in BACKENDS {
         let exe = build(&dir, backend);
         let mut command = Command::new(&gdb);
 
@@ -350,7 +348,7 @@ fn cdb_natvis() {
     let dir = TempDir::new("visualizers-cdb");
     let natvis = script("jai.natvis");
 
-    for backend in backends(true) {
+    for backend in BACKENDS {
         let exe = build(&dir, backend);
 
         // `.nvload` the checked-in file, then the same commands with only what jaic embedded in

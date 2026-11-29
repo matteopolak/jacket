@@ -25,8 +25,7 @@ use inkwell::module::{FlagBehavior, Module};
 use inkwell::values::{AsValueRef, BasicValueEnum, FunctionValue, GlobalValue, PointerValue};
 use jaic::fxhash::HashMap;
 use jaic::ir::{DebugGlobal, DebugTypeKind, Func, Inst, Program, Term, Val};
-
-use crate::codeview_names::codeview_name;
+use jaic_native::codeview_names::codeview_name;
 
 type Md = LLVMMetadataRef;
 

@@ -7,6 +7,7 @@
 #[cfg(target_os = "macos")]
 mod apple_ld;
 pub mod backend;
+pub mod codeview_names;
 mod freestanding;
 mod link;
 mod link_options;
