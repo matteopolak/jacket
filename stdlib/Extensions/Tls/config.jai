@@ -270,7 +270,7 @@ parse_certificates :: (text: string, what: string) -> *void, Tls_Error {
 
     if !crt return null, make_error(.CONFIG, "out of memory");
 
-    status := jai_tls_crt_parse(crt, text.data, cast(u64) text.count);
+    status := jai_tls_crt_parse(crt, text.data, cast(Size) text.count);
 
     if status != 0 {
         jai_tls_crt_free(crt);
@@ -303,7 +303,7 @@ build_native :: (config: *Tls_Config, native: *Tls_Native) -> Tls_Error {
 
         if !native.own_key return make_error(.CONFIG, "out of memory");
 
-        status := jai_tls_pk_parse(native.own_key, config.private_key_pem.data, cast(u64) config.private_key_pem.count, config.private_key_password.data, cast(u64) config.private_key_password.count);
+        status := jai_tls_pk_parse(native.own_key, config.private_key_pem.data, cast(Size) config.private_key_pem.count, config.private_key_password.data, cast(Size) config.private_key_password.count);
 
         if status != 0 {
             error = make_error(.CONFIG, tprint("the private key: %", library_message(status)), status);
@@ -320,7 +320,7 @@ build_native :: (config: *Tls_Config, native: *Tls_Native) -> Tls_Error {
 
         if !native.crl return make_error(.CONFIG, "out of memory");
 
-        status := jai_tls_crl_parse(native.crl, config.crl_pem.data, cast(u64) config.crl_pem.count);
+        status := jai_tls_crl_parse(native.crl, config.crl_pem.data, cast(Size) config.crl_pem.count);
 
         if status != 0 return make_error(.CONFIG, tprint("the revocation lists could not be read: %", library_message(status)), status);
     }

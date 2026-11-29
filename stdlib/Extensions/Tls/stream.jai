@@ -232,7 +232,7 @@ peer_certificate_der :: (stream: *Tls_Stream) -> [] u8 {
     certificate := mbedtls_ssl_get_peer_cert(stream.ssl);
     if !certificate return .[];
 
-    length: u64;
+    length: Size;
     der := jai_tls_crt_der(certificate, *length);
 
     return .{ cast(s64) length, der };
@@ -361,7 +361,7 @@ read :: (stream: *Tls_Stream, buffer: [] u8) -> s64, Io.Io_Error {
         if stream.broken != .NONE return 0, stream.broken;
         if stream.peer_closed return 0, .NONE;
 
-        result, error := call_library(stream, .READ, buffer.data, cast(u64) buffer.count);
+        result, error := call_library(stream, .READ, buffer.data, cast(Size) buffer.count);
 
         if error != .NONE return 0, error;
 
@@ -422,7 +422,7 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
             return 0, stream.broken;
         }
 
-        result, error := call_library(stream, .WRITE, bytes.data + taken, cast(u64) (bytes.count - taken));
+        result, error := call_library(stream, .WRITE, bytes.data + taken, cast(Size) (bytes.count - taken));
 
         if error != .NONE {
             // What the library already made is on its way: report it, the next call meets the error.
@@ -747,7 +747,7 @@ leave :: (stream: *Tls_Stream) {
 
 // One call into the library, with the stream locked and the fiber's context saved for the
 // callbacks. Returns the library's result, or the error of waiting for the lock.
-call_library :: (stream: *Tls_Stream, call: Library_Call, buffer: *u8, length: u64) -> s32, Io.Io_Error {
+call_library :: (stream: *Tls_Stream, call: Library_Call, buffer: *u8, length: Size) -> s32, Io.Io_Error {
     // A close does not queue behind a fiber that is in the middle of a send: closing the
     // connection is what ends that send.
     if call == .CLOSE_NOTIFY {
@@ -817,7 +817,7 @@ fail :: (stream: *Tls_Stream, result: s32) -> Io.Io_Error {
 // fiber that made the call (`stream.fiber_context`). The send callback takes the bytes at once and
 // `flush` writes them after the call; the receive callback may park the fiber only for a source
 // that cannot say when it is readable.
-bio_send :: (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call {
+bio_send :: (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call {
     stream := cast(*Tls_Stream) context_data;
 
     push_context stream.fiber_context {
@@ -843,7 +843,7 @@ KEY_LOG_LABELS :: string.[
     "CLIENT_TRAFFIC_SECRET_0", "SERVER_TRAFFIC_SECRET_0",
 ];
 
-log_key :: (data: *void, type: s32, secret: *u8, secret_length: u64, client_random: *u8, server_random: *u8, prf: s32) #c_call {
+log_key :: (data: *void, type: s32, secret: *u8, secret_length: Size, client_random: *u8, server_random: *u8, prf: s32) #c_call {
     stream := cast(*Tls_Stream) data;
 
     push_context stream.fiber_context {
@@ -870,7 +870,7 @@ append_hex :: (builder: *String_Builder, bytes: *u8, count: s64) {
     }
 }
 
-bio_receive :: (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call {
+bio_receive :: (context_data: *void, buffer: *u8, length: Size) -> s32 #c_call {
     stream := cast(*Tls_Stream) context_data;
     result: s32;
 
@@ -942,7 +942,7 @@ READ_AHEAD_MIN :: 16 * 1024;
 READ_AHEAD_MAX :: 64 * 1024;
 
 // Hands the library up to `length` of the bytes read ahead, and frees the buffer when they are used up.
-serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: u64) -> s32 {
+serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: Size) -> s32 {
     count := min(stream.ahead_end - stream.ahead_start, cast(s64) length);
 
     memcpy(buffer, stream.ahead.data + stream.ahead_start, count);
@@ -963,7 +963,7 @@ serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: u64) -> s32 {
 
 // Records the name a client sent (the library tells the server before it picks a certificate) and
 // accepts every name.
-sni_callback :: (data: *void, ssl: *void, name: *u8, length: u64) -> s32 #c_call {
+sni_callback :: (data: *void, ssl: *void, name: *u8, length: Size) -> s32 #c_call {
     stream := cast(*Tls_Stream) jai_tls_ssl_user(ssl);
 
     count := cast(s64) length;
@@ -1138,7 +1138,7 @@ verify_externally :: (stream: *Tls_Stream, native: *Tls_Native, server_name: str
     certificate := mbedtls_ssl_get_peer_cert(stream.ssl);
 
     while certificate {
-        length: u64;
+        length: Size;
         der := jai_tls_crt_der(certificate, *length);
 
         array_add(*chain, .{ cast(s64) length, der });
