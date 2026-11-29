@@ -23,6 +23,9 @@ pub struct ExportState {
     pub(super) files_announced: usize,
     /// Entities before this index were considered for TYPECHECKED messages.
     pub(super) next_entity: usize,
+    /// Declarations considered but not exported yet because nothing resolved them. Each
+    /// TYPECHECKED message exports those resolved since (see `export_typechecked_with`).
+    pub(super) deferred: Vec<EntityId>,
     /// Directory of the system modules (`None` inside: not known).
     pub(super) system_dir: Option<Option<PathBuf>>,
     pub(super) system_modules: HashMap<ModuleId, bool>,
