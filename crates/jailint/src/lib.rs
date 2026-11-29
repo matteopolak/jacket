@@ -183,6 +183,7 @@ pub(crate) fn lint_each_with(
     sink: &mut dyn FnMut(FileId, Vec<Lint>),
 ) -> bool {
     let mut module_facts = rules::unused_import::ModuleFacts::default();
+    let mut branches = rules::broken_doc_link::Branches::default();
     let mut run = rules::RunState::with_lifetime_entry(entry.and_then(|id| {
         compiler
             .src
@@ -258,7 +259,7 @@ pub(crate) fn lint_each_with(
             Vec::new()
         };
         let doc_links = if complete && wanted.iter().any(|(r, _)| r.name == "broken_doc_link") {
-            rules::broken_doc_link::prepare(compiler, file, &text)
+            rules::broken_doc_link::prepare(compiler, &mut branches, file, at, &text)
         } else {
             Vec::new()
         };

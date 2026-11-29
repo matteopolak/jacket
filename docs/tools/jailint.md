@@ -43,6 +43,8 @@ jailint .                   # scan the directory as independent roots
 jailint --context first.jai src/draw.jai  # one file in its build context
 ```
 
+A file passed on its own is linted inside what loads it: the module whose folder holds it, else a module of the same import folder that `#load`s it from outside its folder (`stdlib/internal/android-toolchain/x.jai` is linted as part of `Android/Toolchain`; `jaic::project::loading_module`), else a nearby program that loads it, else as a program of its own. The pre-commit hook lints staged files this way.
+
 `--context <program>` checks a module inside a real enclosing program (so module parameters are real) and reports only the requested paths. `--manifest <file>` writes JSON listing each compiler context, `unvisited_files` (target-inactive conditional loads) and incomplete roots. A file seen only in an incomplete context is not coverage, so run one invocation per target and merge the manifests:
 
 ```sh
@@ -159,7 +161,7 @@ Only when the other side is a non-constant `bool`.
 Off by default, since many read the `ifx` more easily than the cast.
 
 ### broken_doc_link
-Only comments directly above a declaration (or trailing a field or parameter) are read, and links resolve like the language server's.
+Only comments directly above a declaration (or trailing a field or parameter) are read, and links resolve like the language server's. A name declared only in another target's `#if` branch is in no scope of this compile, so a link the compile cannot resolve is also looked up in the module's declarations on every target, read by parsing the files its entry reaches in both branches of each `#if` (`jaic::module_files::declarations`, the same files `jacket doc` reads): `[name]` and `[name.member]` when the documented file's module declares `name` where that file can see it, and `[Module.name]` when that module exports `name`. Members of such a declaration are not checked.
 
 ### cognitive_complexity
 Off by default. Scores how hard a procedure is to follow.

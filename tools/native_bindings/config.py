@@ -79,8 +79,8 @@ PARAMETERS = {
 )();''',
     'telemetry3': '#module_parameters(ENABLED := false)();',
 }
-CXX_RUNTIME = f'''#if OS == .MACOS {{ #library,system,link_always "c++"; {EXTERNAL} }}
-else #if OS == .LINUX {{ #library,system,link_always "stdc++"; {EXTERNAL} }}'''
+CXX_RUNTIME = f'''#if OS == .MACOS {{ link_cpp :: #library,system,link_always "c++"; {EXTERNAL} }}
+else #if OS == .LINUX {{ link_stdcxx :: #library,system,link_always "stdc++"; {EXTERNAL} }}'''
 
 PRIVATE = {
     'd3d12': 'Binding_Math :: #import "internal/bindings/graphics-math";',

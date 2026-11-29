@@ -460,6 +460,32 @@ impl Compiler {
             .collect()
     }
 
+    /// The entry file of the module `file` belongs to (`module.jai`, or the program's first file),
+    /// or `None` for a file that was loaded without one. Doc comment links that name a
+    /// declaration of another target's `#if` branch read the module from it again.
+    pub fn ide_module_entry_of_file(&self, file: FileId) -> Option<std::path::PathBuf> {
+        let info = self.src.files.iter().find(|f| f.id == file)?;
+
+        self.ide_module_entry(info.module)
+    }
+
+    /// The entry file of `module`: the file it was imported from, or for the program (which is
+    /// made without a path) the first file it read. `None` for a module with neither.
+    pub fn ide_module_entry(&self, module: ModuleId) -> Option<std::path::PathBuf> {
+        let module = self.ns.modules.get(module.0 as usize)?;
+
+        if let Some(path) = &module.path {
+            return Some(path.clone());
+        }
+
+        let first = *module.files.first()?;
+
+        match &self.src.files.iter().find(|f| f.id == first)?.path {
+            crate::source::SourcePath::File(path) => Some(path.clone()),
+            crate::source::SourcePath::Virtual(_) => None,
+        }
+    }
+
     /// The declarations `names` (`print`, `Basic.print`, `Type.field`, `Enum.MEMBER`) name
     /// from `scope`, as the name spans `ide_definition` gives. Doc comment links use it.
     pub fn ide_resolve_path(&mut self, scope: ScopeId, names: &[Sym]) -> Vec<Span> {
