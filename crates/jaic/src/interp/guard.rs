@@ -321,12 +321,12 @@ mod imp {
 mod imp {
     use super::Fault;
 
-    pub fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, Fault> {
+    pub(crate) fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, Fault> {
         Ok(f())
     }
 
     #[cfg(all(unix, any(target_os = "macos", target_os = "linux")))]
-    pub fn redirect(_address: usize, _context: *mut std::ffi::c_void) -> bool {
+    pub(crate) fn redirect(_address: usize, _context: *mut std::ffi::c_void) -> bool {
         false
     }
 }

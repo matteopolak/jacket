@@ -300,7 +300,7 @@ mod sys {
 
     /// Transfer through kernel buffers; a protection change yields EFAULT, never
     /// an unchecked userspace dereference. Chunks fit the minimum pipe capacity.
-    pub fn copy(mut src: u64, mut dst: u64, mut len: usize, _write: bool) -> bool {
+    pub(super) fn copy(mut src: u64, mut dst: u64, mut len: usize, _write: bool) -> bool {
         let Some((from, to)) = pipe_fds() else {
             return false;
         };
@@ -338,14 +338,14 @@ mod sys {
     /// Query our mapping permissions without reading or writing the allocation.
     /// A write-back permission probe can corrupt a concurrent atomic update.
     #[cfg(target_os = "linux")]
-    pub fn region(at: u64, write: bool) -> Option<(u64, u64)> {
+    pub(super) fn region(at: u64, write: bool) -> Option<(u64, u64)> {
         let maps = std::fs::read("/proc/self/maps").ok()?;
         super::maps::region(&maps, at, write)
     }
 
     /// The page of `at`, if its byte can be read (and, if asked, written).
     #[cfg(not(target_os = "linux"))]
-    pub fn region(at: u64, write: bool) -> Option<(u64, u64)> {
+    pub(super) fn region(at: u64, write: bool) -> Option<(u64, u64)> {
         let mut byte = 0u8;
         let local = (&raw mut byte) as u64;
 
@@ -508,7 +508,7 @@ mod sys {
     /// Protections that allow writing: read-write, write-copy and their executable forms.
     const WRITABLE: u32 = 0x04 | 0x08 | 0x40 | 0x80;
 
-    pub fn copy(src: u64, dst: u64, len: usize, write: bool) -> bool {
+    pub(super) fn copy(src: u64, dst: u64, len: usize, write: bool) -> bool {
         let mut copied = 0;
         // SAFETY: these APIs validate program addresses in the kernel and report faults.
         let status = unsafe {
@@ -537,7 +537,7 @@ mod sys {
     }
 
     /// The pages around `at` that are committed, readable and (if asked) writable like it is.
-    pub fn region(at: u64, write: bool) -> Option<(u64, u64)> {
+    pub(super) fn region(at: u64, write: bool) -> Option<(u64, u64)> {
         // SAFETY: an all-zero struct of plain fields is valid; VirtualQuery fills it.
         let mut info: MemoryBasicInformation = unsafe { std::mem::zeroed() };
         let size = std::mem::size_of::<MemoryBasicInformation>();
@@ -558,7 +558,7 @@ mod sys {
 
 #[cfg(target_arch = "wasm32")]
 mod sys {
-    pub fn copy(src: u64, dst: u64, len: usize, _write: bool) -> bool {
+    pub(super) fn copy(src: u64, dst: u64, len: usize, _write: bool) -> bool {
         let end = core::arch::wasm32::memory_size(0) as u64 * 65536;
 
         if src.checked_add(len as u64).is_none_or(|x| x > end)
@@ -573,7 +573,7 @@ mod sys {
     }
 
     /// The linear memory, if `at` is inside it.
-    pub fn region(at: u64, _write: bool) -> Option<(u64, u64)> {
+    pub(super) fn region(at: u64, _write: bool) -> Option<(u64, u64)> {
         let end = core::arch::wasm32::memory_size(0) as u64 * 65536;
         (at < end).then_some((0, end))
     }
