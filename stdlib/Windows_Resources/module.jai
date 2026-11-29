@@ -9,7 +9,7 @@
     // Sets the icon of the executable `exe_filename` from the `.ico` file `icon_filename`.
     //
     // Returns false when the icon file can't be read, when `resource_id` is outside 0 to 65535, or when the
-    // executable can't be updated. See `set_icon_by_data` for the resource layout and the other arguments.
+    // executable can't be updated. See [set_icon_by_data] for the resource layout and the other arguments.
     set_icon_by_filename :: Impl.set_icon_by_filename;
 
     // Sets the icon of the executable `exe_filename` from the contents of an `.ico` file.
@@ -31,7 +31,7 @@
     // active code page, and lists the supported Windows versions. The caller frees the result.
     generate_manifest :: Impl.generate_manifest;
 
-    // Embeds the manifest that `generate_manifest` makes for `options` into the executable `exe_filename`.
+    // Embeds the manifest that [generate_manifest] makes for `options` into the executable `exe_filename`.
     //
     // Returns false and logs when `resource_id` is outside 0 to 65535 or the update fails. Other resources
     // of the executable are kept. The default `resource_id` is 1.
@@ -69,7 +69,7 @@
     // One image entry that follows the [ICONDIR] header in an `.ico` file.
     ICONDIRENTRY :: Impl.ICONDIRENTRY;
 
-    // What `generate_manifest` puts in the manifest.
+    // What [generate_manifest] puts in the manifest.
     //
     // - dpi_aware: declares per-monitor DPI awareness; when false the program is declared DPI unaware.
     // - require_administrator: asks Windows to run the program elevated instead of as the invoking user.

@@ -15,7 +15,7 @@
     // Returns the path of the iPhone Simulator SDK, as `xcrun --sdk iphonesimulator --show-sdk-path`
     // reports it.
     //
-    // Failure and ownership are as for `get_ios_sdk_path`.
+    // Failure and ownership are as for [get_ios_sdk_path].
     get_ios_simulator_sdk_path :: () -> string {
         return Toolchain.simulator_sdk_path();
     }

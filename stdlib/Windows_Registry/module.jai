@@ -1,8 +1,8 @@
 // Bindings to the Windows registry functions in `advapi32`, and their constants.
 //
-// Only available on Windows. The functions return an `LSTATUS`, 0 on success, and do no string
+// Only available on Windows. The functions return an [LSTATUS], 0 on success, and do no string
 // conversion or buffer resizing: the caller passes buffers of the right size and closes every key it
-// opens with `RegCloseKey`.
+// opens with [RegCloseKey].
 
 #if OS == .WINDOWS {
     // The status the registry functions return; 0 means success, anything else is a Win32 error code.
@@ -11,10 +11,10 @@
     // A set of `KEY_*` access rights.
     REGSAM :: ABI.REGSAM;
 
-    // Closes a key opened with `RegOpenKeyExA` or `RegOpenKeyExW`. Returns an `LSTATUS`.
+    // Closes a key opened with [RegOpenKeyExA] or [RegOpenKeyExW]. Returns an [LSTATUS].
     RegCloseKey :: ABI.RegCloseKey;
 
-    // Reads the name of one subkey of `hKey`, the one at `dwIndex`. Returns an `LSTATUS`.
+    // Reads the name of one subkey of `hKey`, the one at `dwIndex`. Returns an [LSTATUS].
     //
     // Start at index 0 and increase it until the call fails. `lpcchName` holds the capacity of `lpName` in
     // characters on entry and the length of the name on return. `lpReserved` must be null; `lpClass`,
@@ -22,36 +22,36 @@
     RegEnumKeyExA :: ABI.RegEnumKeyExA;
 
     // Reads a value of the key `hkey`, or of its subkey `lpSubKey`, checking its type. Returns an
-    // `LSTATUS`.
+    // [LSTATUS].
     //
     // `dwFlags` holds the `RRF_RT_*` types the value may have; a value of any other type makes the call fail.
     // `pcbData` holds the size of `pvData` in bytes on entry and the size of the data on return. `pdwType`,
     // `pvData` and `pcbData` may be null.
     RegGetValueA :: ABI.RegGetValueA;
 
-    // Opens the subkey `lpSubKey` of `hKey` for the access in `samDesired`. Returns an `LSTATUS`.
+    // Opens the subkey `lpSubKey` of `hKey` for the access in `samDesired`. Returns an [LSTATUS].
     //
-    // On success `phkResult` receives the key, which the caller closes with `RegCloseKey`. `lpSubKey` is a
-    // zero-terminated ANSI string; `RegOpenKeyExW` takes a UTF-16 one. `ulOptions` is normally 0.
+    // On success `phkResult` receives the key, which the caller closes with [RegCloseKey]. `lpSubKey` is a
+    // zero-terminated ANSI string; [RegOpenKeyExW] takes a UTF-16 one. `ulOptions` is normally 0.
     RegOpenKeyExA :: ABI.RegOpenKeyExA;
 
     // Opens the subkey `lpSubKey` of `hKey` for the access in `samDesired`, with a UTF-16 name. Returns an
-    // `LSTATUS`.
+    // [LSTATUS].
     //
-    // On success `phkResult` receives the key, which the caller closes with `RegCloseKey`. See
-    // `RegOpenKeyExA` for the ANSI form.
+    // On success `phkResult` receives the key, which the caller closes with [RegCloseKey]. See
+    // [RegOpenKeyExA] for the ANSI form.
     RegOpenKeyExW :: ABI.RegOpenKeyExW;
 
-    // Reads the value `lpValueName` of the open key `hkey`. Returns an `LSTATUS`.
+    // Reads the value `lpValueName` of the open key `hkey`. Returns an [LSTATUS].
     //
     // `lpType` receives the value's type. `lpcbData` holds the size of `lpData` in bytes on entry and the
     // size of the data on return; with a null `lpData` it only reports the size needed. `lpReserved` must
     // be null.
     RegQueryValueExA :: ABI.RegQueryValueExA;
 
-    // Reads the value `lpValueName`, given as UTF-16, of the open key `hkey`. Returns an `LSTATUS`.
+    // Reads the value `lpValueName`, given as UTF-16, of the open key `hkey`. Returns an [LSTATUS].
     //
-    // Takes the same arguments as `RegQueryValueExA`; `lpcbData` still counts bytes.
+    // Takes the same arguments as [RegQueryValueExA]; `lpcbData` still counts bytes.
     RegQueryValueExW :: ABI.RegQueryValueExW;
 
     // Access right: create subkeys.
@@ -60,7 +60,7 @@
     // Access right: list subkeys.
     KEY_ENUMERATE_SUB_KEYS :: ABI.KEY_ENUMERATE_SUB_KEYS;
 
-    // Access right: the same as `KEY_READ`.
+    // Access right: the same as [KEY_READ].
     KEY_EXECUTE :: ABI.KEY_EXECUTE;
 
     // Access right: ask for change notifications.
@@ -85,16 +85,16 @@
     // Access right: write values and create subkeys, with write access to the key's security.
     KEY_WRITE :: ABI.KEY_WRITE;
 
-    // `RegGetValueA` flag: accept a 32-bit integer or binary value.
+    // [RegGetValueA] flag: accept a 32-bit integer or binary value.
     RRF_RT_DWORD :: ABI.RRF_RT_DWORD;
 
-    // `RegGetValueA` flag: accept a 64-bit integer or binary value.
+    // [RegGetValueA] flag: accept a 64-bit integer or binary value.
     RRF_RT_QWORD :: ABI.RRF_RT_QWORD;
 
-    // `RegGetValueA` flag: accept a 32-bit integer value.
+    // [RegGetValueA] flag: accept a 32-bit integer value.
     RRF_RT_REG_DWORD :: ABI.RRF_RT_REG_DWORD;
 
-    // `RegGetValueA` flag: accept a string value.
+    // [RegGetValueA] flag: accept a string value.
     RRF_RT_REG_SZ :: ABI.RRF_RT_REG_SZ;
 
     // Predefined key: file type and class registrations.
