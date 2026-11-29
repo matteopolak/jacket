@@ -428,6 +428,33 @@ def vsix_store(tag: str, dest: Path) -> None:
     )
 
 
+def run_published(jobs: list[dict]) -> bool:
+    """Whether the jobs of a release run include a `publish` that succeeded: a forced tag update
+    or a tag that is not the current version succeeds with `publish` skipped."""
+    return any(
+        job.get("name") == "publish" and job.get("conclusion") == "success"
+        for job in jobs
+    )
+
+
+def release_published(run_id: str) -> bool:
+    """`run_published` for the jobs of the release workflow run `run_id`."""
+    out = subprocess.run(
+        [
+            "gh",
+            "api",
+            "--paginate",
+            "--jq",
+            ".jobs[] | {name, conclusion}",
+            f"repos/matteopolak/jacket/actions/runs/{run_id}/jobs?per_page=100",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return run_published([json.loads(line) for line in out.splitlines() if line.strip()])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -440,6 +467,8 @@ def main() -> int:
     for name in ("project", "bindings", "backend"):
         p = sub.add_parser(name)
         p.add_argument("--bin", type=Path, required=True)
+    p = sub.add_parser("published")
+    p.add_argument("--run", required=True)
     p = sub.add_parser("version")
     p.add_argument("--tag", required=True)
     p.add_argument("--bin", type=Path, required=True)
@@ -452,6 +481,8 @@ def main() -> int:
         bindings(args.bin)
     elif args.command == "backend":
         backend(args.bin)
+    elif args.command == "published":
+        print(f"published={str(release_published(args.run)).lower()}")
     elif args.command == "vsix":
         vsix(args.tag, args.dest)
     elif args.command == "vsix-store":
