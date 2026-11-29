@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- `Json` reads a document nested to the default limit of 256 levels inside an `Extensions/Io` fiber in unoptimized builds; before, it overflowed the fiber's stack.
+- `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29
 
