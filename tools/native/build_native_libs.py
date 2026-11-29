@@ -72,7 +72,8 @@ def library_key(name: str, manifest: dict) -> str:
     repository files of a `local` folder, and the build scripts. Worktrees share one output folder
     (tools/repo_output.py), so one at another revision must not take another's build for its own."""
     lib = manifest['libraries'][name]
-    sources = sorted({lib['source'], *(p['source'] for p in lib.get('prebuilt', {}).values())})
+    sources = sorted({*([lib['source']] if 'source' in lib else []),
+                      *(p['source'] for p in lib.get('prebuilt', {}).values())})
     local = {}
     if 'local' in lib:
         folder = ROOT / lib['local']
