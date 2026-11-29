@@ -1234,3 +1234,33 @@ fn a_type_of_a_module_in_an_import_dir_resolves() {
     assert!(found[0].ends_with("more/Shapes/module.jai"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_doc_link_names_what_an_imported_internal_module_declares_for_its_base_module() {
+    let dir = library(
+        "extension-link",
+        &[
+            ("stdlib/internal/base-api/module.jai", "read_it :: () {}\n"),
+            (
+                "stdlib/Base/module.jai",
+                "#scope_file\nImpl :: #import \"internal/base-api\";\n#scope_export\nread_it :: Impl.read_it;\n",
+            ),
+            (
+                "stdlib/Extensions/Base_Extra/module.jai",
+                "#scope_file\nImpl :: #import \"internal/base-api\";\n#scope_export\n// Undoes [read_it], not [other_thing].\nundo_it :: () {}\n",
+            ),
+        ],
+    );
+    let stdlib = dir.join("stdlib");
+    let json = print_expanding(
+        &stdlib.join("Extensions/Base_Extra"),
+        &stdlib,
+        &[],
+        &mut |_, _| Err(String::new()),
+    );
+
+    assert!(json.contains("jaidoc:Base/read_it"), "{json}");
+    assert!(json.contains("\"text\":\"[other_thing]\""), "{json}");
+    assert!(!json.contains("\"text\":\"[read_it]\""), "{json}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

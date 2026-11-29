@@ -96,6 +96,7 @@ Examples in a library's doc comments are tests (`crates/jacket/src/test/doctest.
 - `only(...)` and `skip_on(...)` notes on a fence, and the `// test:` header of `module.jai`, are matched against `--os`, not the host.
 - Every example is checked as `no_run` is: a `compile_fail` example must still not compile and a `should_fail` example must compile. Mark a limit of the target with a note (in the module header when the whole module lacks the target); otherwise fix the example.
 - A unit test root is checked as a whole with every procedure kept (`-no_dce`). `--doc` limits the check to examples.
+- With `--partition`, each unit test file is checked by the part that keeps its first test, so the parts split the checking instead of each repeating it. Roots are checked `-j` (at most 4) at a time.
 - A golden test's `#run` code still runs, so a check that fails is held to its `should_fail` or `xfail`. A test whose `#run` builds and runs a program says `skip_on(mode = .CHECK, reason = "...")`, since `-check` writes no output for the workspaces a metaprogram creates.
 
 CI runs it for the four OSes in the stdlib type-check job ([testing](testing.md)).

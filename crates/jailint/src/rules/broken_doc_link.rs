@@ -52,6 +52,13 @@ impl Branches {
         }
     }
 
+    /// Whether a module that `file` imports exports `name`.
+    fn imported_declares(&self, file: &Path, name: &str) -> bool {
+        self.stdlib
+            .as_deref()
+            .is_some_and(|stdlib| !module_files::publishing_modules(file, stdlib, name).is_empty())
+    }
+
     fn of(&mut self, entry: PathBuf) -> &[Declaration] {
         let stdlib = self.stdlib.as_deref();
 
@@ -194,6 +201,10 @@ fn declared_for_another_target(
             .iter()
             .any(|d| d.name == *first && visible(d))
     {
+        return true;
+    }
+
+    if unknown_here && branches.imported_declares(path, first) {
         return true;
     }
 

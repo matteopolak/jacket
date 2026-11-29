@@ -2,7 +2,17 @@
 
 ## [Unreleased]
 
-- `jailint`'s `broken_doc_link` accepts links to what a facade module (`Windows`, `POSIX`, `Objective_C`, `Curl`) re-exports from its `internal/` module for another target.
+Intercepted builds compile faster, and `jailint`, `jacket doc` and the VS Code fix-all get fixes.
+
+### Highlights
+
+- A metaprogram that intercepts compiler messages no longer makes the build resolve every declaration.
+
+### Fixes
+
+- VS Code's fix-all for `jailint` findings works when no compile of the file is cached.
+- `jailint`'s `broken_doc_link` accepts links to what `Windows`, `POSIX`, `Objective_C` and `Curl` re-export for another target.
+- An extension's doc link may name a declaration of the base module it builds on, found through its imports.
 
 ## [0.41.0] - 2026-11-29
 

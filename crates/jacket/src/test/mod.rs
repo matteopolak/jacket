@@ -29,7 +29,7 @@ mod review;
 pub(crate) mod stdlib;
 mod watch;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicUsize};
@@ -716,18 +716,15 @@ fn run_once(
         };
     }
 
-    if let Some(in_part) = &in_part {
-        selected = selected
-            .into_iter()
-            .enumerate()
-            .filter(|(i, c)| in_part(*i, &c.name))
-            .map(|(_, c)| c)
-            .collect();
-    }
+    // `--check-only` checks each unit test file once across the parts of a split: in the part
+    // that keeps the file's first test, not in every part that keeps any of its tests.
+    let owned = args.check_only.then(|| {
+        let kept = keep_part(selected.clone(), in_part.as_deref(), time_share.as_ref());
 
-    if let Some(share) = &time_share {
-        share.keep(&mut selected);
-    }
+        checked_files(&selected, &kept)
+    });
+
+    selected = keep_part(selected, in_part.as_deref(), time_share.as_ref());
 
     let mut reporter = report::Reporter::new(
         args.format,
@@ -775,7 +772,16 @@ fn run_once(
     }
 
     // The files of the selected tests only, so a filter or a partition shares the check too.
-    if args.check_only && !bench && !check_roots(&roots, &selected, &root_flags, &work, &toolchain)
+    if args.check_only
+        && !bench
+        && !check_roots(
+            &roots,
+            owned.as_ref().expect("set under --check-only"),
+            &root_flags,
+            &work,
+            &toolchain,
+            settings.jobs.min(4),
+        )
     {
         let _ = std::fs::remove_dir_all(&work);
         return ExitCode::from(2);
@@ -1198,46 +1204,86 @@ fn execute(
     }
 }
 
-/// Type-checks the unit test files of the `selected` cases, a root at a time, for the target of
-/// `toolchain`, printing each root that does not. Whether all of them passed.
+/// The cases of `selected` that this part of a split keeps.
+fn keep_part(
+    selected: Vec<Case>,
+    in_part: Option<&dyn Fn(usize, &str) -> bool>,
+    time_share: Option<&partition::TimeShare>,
+) -> Vec<Case> {
+    let mut selected = match in_part {
+        Some(in_part) => selected
+            .into_iter()
+            .enumerate()
+            .filter(|(i, c)| in_part(*i, &c.name))
+            .map(|(_, c)| c)
+            .collect(),
+        None => selected,
+    };
+
+    if let Some(share) = time_share {
+        share.keep(&mut selected);
+    }
+
+    selected
+}
+
+/// The unit test files (root and path) to type-check in the part that keeps `kept`: those whose
+/// first test in `selected` is in `kept`. Every part names its files from the same `selected`
+/// list, so each file is checked by exactly one part.
+fn checked_files(selected: &[Case], kept: &[Case]) -> BTreeSet<(usize, PathBuf)> {
+    let kept: BTreeSet<&str> = kept.iter().map(|case| case.name.as_str()).collect();
+    let mut seen = BTreeSet::new();
+    let mut owned = BTreeSet::new();
+
+    for case in selected.iter().filter(|case| case.kind == Kind::Test) {
+        let file = (case.root, case.file.clone());
+
+        if seen.insert(file.clone()) && kept.contains(case.name.as_str()) {
+            owned.insert(file);
+        }
+    }
+
+    owned
+}
+
+/// Type-checks the unit test `owned` files, a root's at a time and `jobs` roots at once, for the
+/// target of `toolchain`, printing each root that does not. Whether all of them passed.
 fn check_roots(
     roots: &[discover::Root],
-    selected: &[Case],
+    owned: &BTreeSet<(usize, PathBuf)>,
     root_flags: &[Vec<String>],
     work: &Path,
     toolchain: &Toolchain,
+    jobs: usize,
 ) -> bool {
-    let mut passed = true;
-
-    for (i, root) in roots.iter().enumerate() {
+    let passed = crate::parallel::map(roots, jobs, |i, root| {
         let files: Vec<PathBuf> = root
             .unit
             .iter()
-            .filter(|file| {
-                selected
-                    .iter()
-                    .any(|c| c.root == i && c.kind == Kind::Test && &c.file == *file)
-            })
+            .filter(|file| owned.contains(&(i, (*file).clone())))
             .cloned()
             .collect();
 
         if files.is_empty() {
-            continue;
+            return true;
         }
 
         let work = work.join(format!("check-{i}"));
 
-        if let Err(output) = build::check_unit(&files, &root_flags[i], &work, toolchain) {
-            eprintln!(
-                "jacket: error: the tests in {} do not compile for {}\n{output}",
-                root.dir.join("tests").display(),
-                toolchain.os
-            );
-            passed = false;
+        match build::check_unit(&files, &root_flags[i], &work, toolchain) {
+            Ok(()) => true,
+            Err(output) => {
+                eprintln!(
+                    "jacket: error: the tests in {} do not compile for {}\n{output}",
+                    root.dir.join("tests").display(),
+                    toolchain.os
+                );
+                false
+            }
         }
-    }
+    });
 
-    passed
+    passed.into_iter().all(|passed| passed)
 }
 
 /// A root's build: nothing to build, the built program, or the compile errors.
