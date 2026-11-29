@@ -33,7 +33,9 @@ const args = rawArgs.map(guestPath);
 // TMPDIR that way, and `realpathSync` cannot resolve through the prefix: it fails on the drive, `C:`.
 const hostTemporary = () => {
   const directory = tmpdir();
-  return realpathSync(process.platform === 'win32' ? directory.replace(/^\\\\\?\\(?=[A-Za-z]:)/, '') : directory);
+  return realpathSync(
+    process.platform === 'win32' ? directory.replace(/^\\\\\?\\(?=[A-Za-z]:)/, '') : directory,
+  );
 };
 if (!path) {
   console.error('usage: node tools/wasi_run.ts [--unknown-imports-trap] module.wasm [args...]');
