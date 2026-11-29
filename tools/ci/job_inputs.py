@@ -293,6 +293,13 @@ def const_runs(tree):
     return runs
 
 
+def _is_message_call(func):
+    """Whether a call to `func` prints a message or exits with one: `print`, `sys.exit`, `exit`."""
+    if isinstance(func, ast.Name):
+        return func.id in ("print", "exit", "SystemExit")
+    return isinstance(func, ast.Attribute) and func.attr == "exit" and isinstance(func.value, ast.Name) and func.value.id == "sys"
+
+
 def python_refs(repo, path):
     """Files a Python script imports, and the repo paths its string literals name."""
     text = repo.read(path)
@@ -322,6 +329,14 @@ def python_refs(repo, path):
         and isinstance(n.body[0], ast.Expr)
         and isinstance(n.body[0].value, ast.Constant)
     }
+    # A path in an error or progress message tells a person what to run or read; the script
+    # does not read it.
+    messages = {
+        id(inner)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Raise) or (isinstance(n, ast.Call) and _is_message_call(n.func))
+        for inner in ast.walk(n)
+    }
     found, strings = set(), []
     for node in ast.walk(tree):
         names = []
@@ -335,6 +350,7 @@ def python_refs(repo, path):
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
             and id(node) not in docstrings
+            and id(node) not in messages
         ):
             strings.append(node.value)
         for name in names:

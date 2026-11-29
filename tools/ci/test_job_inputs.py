@@ -227,6 +227,21 @@ class ScriptClosure(Fake):
         for name in ("tools/pin.json", "tools/LICENSE-fixture", "tools/adapter.jai"):
             self.assertIn(name, got)
 
+    def test_paths_named_only_in_messages_are_not_inputs(self):
+        text = (
+            "import sys\n"
+            "def check(ok):\n"
+            "    if not ok:\n"
+            "        sys.exit(\"stale: rerun tools/helper.py\")\n"
+            "    if ok is None:\n"
+            "        raise SystemExit(f\"see tools/lib/util.py for {ok}\")\n"
+            "    print(\"wrote tools/data.json\")\n"
+        )
+        (Path(self.tmp.name) / "tools/build.py").write_text(text)
+        got = self.inputs()
+        for path in ("tools/helper.py", "tools/lib/util.py", "tools/data.json"):
+            self.assertNotIn(path, got)
+
     def test_const_runs_join_path_pieces(self):
         files = dict(FILES) | {
             "tools/build.py": 'from pathlib import Path\nX = Path(__file__) / "tools" / "data.json"\n'
