@@ -3,7 +3,7 @@
 //
 // ```jai,no_run
 // #import "Simple_Package";
-// #import "Extensions/Simple_Package_Free";
+// #import "Extensions/Simple_Package";
 //
 // pack: Load_Package;
 // assert(init_from_file(*pack, "assets.pack"));

@@ -41,7 +41,7 @@
 | `Tlsf` | constant-time two-level segregated fit allocator over memory you provide, with an optional lock | [tlsf](tlsf.md) |
 | `Frame_Arena` | fixed-capacity per-frame bump arena, and a double-frame pair that keeps the previous frame alive | [frame-arena](frame-arena.md) |
 | `Stack_Allocator` | LIFO allocator with `mark` and `rewind` | [stack-allocator](stack-allocator.md) |
-| `Simple_Package_Free` | `free_package` for a read `Load_Package` | [simple-package-free](simple-package-free.md) |
+| `Simple_Package` | `free_package` for a read `Load_Package` | [simple-package](simple-package.md) |
 | `Hash_Map` | opt-in SwissTable hash map: single-key, 16-slot SIMD group probing | [hash-map](hash-map.md) |
 | `Utf8` | strict UTF-8 decode, encode and validation | — |
 | `Byte_Search` | vectorized `memchr`/`memmem` | [byte-search](byte-search.md) |

@@ -3,8 +3,9 @@
 B :: #import "Basic";
 F :: #import "File";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
+// Resolves to the base module (`P.Create_Package`), not to this extension of the same name.
 P :: #import "Simple_Package";
-E :: #import "Extensions/Simple_Package_Free";
+E :: #import "Extensions/Simple_Package";
 
 main :: () {
     creator: P.Create_Package;
@@ -13,7 +14,7 @@ main :: () {
     P.add(*creator, "one", cast([] u8) "1");
     P.add(*creator, "two", cast([] u8) "22");
 
-    path := "simple-package-free.simp";
+    path := "simple-package.simp";
 
     B.assert(P.write(*creator, path));
     P.deinit(*creator);

@@ -139,7 +139,7 @@ pub fn declarations(entry: &Path, stdlib: Option<&Path>) -> Vec<Declaration> {
 /// stand for it, those that export `name` from it.
 ///
 /// ```ignore
-/// // Extensions/Simple_Package_Free imports internal/simple-package, which declares
+/// // Extensions/Simple_Package (the extension) imports internal/simple-package, which declares
 /// // `init_from_file`, and Simple_Package re-exports it.
 /// assert_eq!(publishing_modules(free_module, stdlib, "init_from_file"), ["Simple_Package"]);
 /// ```
