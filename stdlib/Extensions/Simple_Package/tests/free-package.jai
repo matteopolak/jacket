@@ -4,6 +4,7 @@ B :: #import "Basic";
 F :: #import "File";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
 P :: #import "Simple_Package";
+E :: #import "Extensions/Simple_Package";
 
 main :: () {
     creator: P.Create_Package;
@@ -22,13 +23,13 @@ main :: () {
 
     B.assert(P.init_from_file(*whole, path));
     B.assert(whole.entries.count == 2);
-    P.free_package(*whole);
+    E.free_package(*whole);
     B.assert(whole.entries.count == 0);
 
     ok, table := P.load_table_of_contents_only(path);
 
     B.assert(ok && table.entries.count == 2);
-    P.free_package(*table);
+    E.free_package(*table);
 
     F.file_delete(path);
 

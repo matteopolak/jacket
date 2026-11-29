@@ -1,6 +1,7 @@
 // A package written sorted and in add order, read back from memory and from a file, with every payload compared byte for byte.
 #import "Basic";
 P :: #import "Simple_Package";
+E :: #import "Extensions/Simple_Package";
 F :: #import "File";
 H :: #import "Hash_Table";
 
@@ -79,7 +80,7 @@ main :: () {
 
     assert(P.init_from_file(*file_package, sorted_path));
     all_ok &= check_entries("file", *file_package);
-    P.free_package(*file_package);
+    E.free_package(*file_package);
 
     ordered_bytes, ordered_ok := F.read_entire_file(ordered_path);
 
