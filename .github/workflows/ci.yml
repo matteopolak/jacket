@@ -300,10 +300,10 @@ jobs:
           font: 'false'
           # QEMU for the freestanding tests (qemu-system-misc has the AVR one), and llvm-ar for
           # the compiler-rt build below.
-          apt-packages: ${{ matrix.runner == 'ubuntu-24.04' && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && 'qemu-system-arm qemu-system-misc llvm' || '' }}
+          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && 'qemu-system-arm qemu-system-misc llvm' || '' }}
       # The builds depend only on the pinned source list and the host, so a cache hit skips the
       # download and the compile.
-      - if: ${{ (matrix.runner == 'ubuntu-24.04' && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
+      - if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/cache/jacket
@@ -313,7 +313,7 @@ jobs:
         # compiler finds them in the cache. macOS has no QEMU for the boards, but the AVR image
         # size test still links the Uno program. Only the legs that run the Rust tests or the
         # board tests need them.
-        if: ${{ (matrix.runner == 'ubuntu-24.04' && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
+        if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
         run: cargo run --locked -q -p jacket -- toolchain add aarch64-none-elf thumbv7em-none-eabihf thumbv8m.main-none-eabihf avr-none-elf
       # The format and lint steps below run the Justfile's recipes (docs/tools/development.md).
       - uses: ./.github/actions/install-tool
@@ -324,11 +324,11 @@ jobs:
       # Names every missing tool with its install command, before a test fails on it. Only the
       # legs that run the Rust tests or the board tests have QEMU (installed above).
       - name: Check the tools the target tests use
-        if: ${{ (matrix.runner == 'ubuntu-24.04' && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
+        if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
         run: >
           cargo run --locked -q -p jacket -- toolchain check
           --tool node
-          ${{ matrix.runner == 'ubuntu-24.04' && '--tool qemu-system-aarch64 --tool qemu-system-arm --tool qemu-system-avr' || '' }}
+          ${{ startsWith(matrix.runner, 'ubuntu-24.04') && '--tool qemu-system-aarch64 --tool qemu-system-arm --tool qemu-system-avr' || '' }}
       # Platform-neutral checks run once, on the Linux x64 `jai` leg.
       - name: Validate dependency ages before building
         if: ${{ matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',jai,') }}
