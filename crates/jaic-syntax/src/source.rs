@@ -427,6 +427,9 @@ struct FileTable {
     files: std::cell::UnsafeCell<Vec<Rc<SourceFile>>>,
     /// How far `SourceMap::reads_procedure_bodies` has looked, and what it found.
     scanned: std::cell::Cell<usize>,
+    /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
+    /// cannot receive its messages, so the build-wide bits are too coarse for its export.
+    bits: std::cell::Cell<u8>,
 }
 
 impl FileTable {
@@ -484,6 +487,7 @@ impl Clone for SourceMap {
         unsafe {
             (*copy.files.get()).extend(files.iter().cloned());
         }
+        copy.bits.set(self.table.bits.get());
         Self {
             table: Rc::new(copy),
             typechecked_use: self.typechecked_use.clone(),
@@ -655,8 +659,8 @@ fn can_read_procedure_bodies(text: &str) -> bool {
         || (names_message && code.match_indices("all").any(|(at, _)| word(at, 3)))
 }
 
-fn note_typechecked_name(usage: &TypecheckedUse, path: &SourcePath, text: &str) {
-    if usage.get() & TYPECHECKED_NAMED != 0 || !text.contains("Message_Typechecked") {
+fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &SourcePath, text: &str) {
+    if table.bits.get() & TYPECHECKED_NAMED != 0 || !text.contains("Message_Typechecked") {
         return;
     }
 
@@ -670,6 +674,7 @@ fn note_typechecked_name(usage: &TypecheckedUse, path: &SourcePath, text: &str) 
         return;
     }
 
+    table.bits.set(table.bits.get() | TYPECHECKED_NAMED);
     usage.set(usage.get() | TYPECHECKED_NAMED);
 }
 
@@ -679,13 +684,49 @@ impl SourceMap {
     /// appear, so ask only when a metaprogram names the message. The record definition and the
     /// `Compiler` module's declarations do not count.
     pub fn reads_procedure_bodies(&self) -> bool {
-        let usage = &self.typechecked_use;
+        self.scan_for_body_readers();
 
-        usage.register(&self.table);
+        let usage = &self.typechecked_use;
 
         if usage.get() & TYPECHECKED_BODIES != 0 {
             return true;
         }
+
+        if usage
+            .tables
+            .borrow()
+            .iter()
+            .any(|table| table.bits.get() & TYPECHECKED_BODIES != 0)
+        {
+            usage.set(usage.get() | TYPECHECKED_BODIES);
+            return true;
+        }
+
+        false
+    }
+
+    /// What the sources of the build's other maps say about reading this map's TYPECHECKED
+    /// messages: `TYPECHECKED_NAMED` when one names the message, `TYPECHECKED_BODIES` when one
+    /// can read a procedure body. This map's own files do not count: its workspace is the one
+    /// intercepted, and code in it cannot take that workspace's messages (a library the program
+    /// imports may name the message without ever being run by the metaprogram).
+    pub fn typechecked_use_outside(&self) -> u8 {
+        self.scan_for_body_readers();
+
+        self.typechecked_use
+            .tables
+            .borrow()
+            .iter()
+            .filter(|table| !Rc::ptr_eq(table, &self.table))
+            .fold(0, |bits, table| bits | table.bits.get())
+    }
+
+    /// Look at the files added since the last call, in every map of the build, and mark the
+    /// tables that hold a reader of procedure bodies.
+    fn scan_for_body_readers(&self) {
+        let usage = &self.typechecked_use;
+
+        usage.register(&self.table);
 
         for table in usage.tables.borrow().iter() {
             let upto = table.len();
@@ -704,15 +745,12 @@ impl SourceMap {
                 }
 
                 if can_read_procedure_bodies(&file.text) {
-                    usage.set(usage.get() | TYPECHECKED_BODIES);
-                    return true;
+                    table.bits.set(table.bits.get() | TYPECHECKED_BODIES);
                 }
             }
 
             table.scanned.set(upto);
         }
-
-        false
     }
 
     /// Report this map's sources to `usage` (the build's) from now on.
@@ -726,13 +764,13 @@ impl SourceMap {
     pub fn add(&mut self, path: impl Into<SourcePath>, text: Arc<str>) -> FileId {
         let path = path.into();
 
-        note_typechecked_name(&self.typechecked_use, &path, &text);
+        note_typechecked_name(&self.typechecked_use, &self.table, &path, &text);
         self.table.push(SourceFile::new(path, text))
     }
 
     /// Adds a source that is already built and returns its id.
     pub fn add_file(&mut self, file: SourceFile) -> FileId {
-        note_typechecked_name(&self.typechecked_use, &file.path, &file.text);
+        note_typechecked_name(&self.typechecked_use, &self.table, &file.path, &file.text);
         self.table.push(file)
     }
 
