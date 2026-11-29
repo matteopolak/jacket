@@ -201,7 +201,7 @@ function checkLanguageServer(lsp: NonNullable<Engine['lsp']>) {
   assert.equal(initialized.capabilities.hoverProvider, true);
   assert(initialized.capabilities.completionProvider);
   lsp({ jsonrpc: '2.0', method: 'initialized', params: {} });
-  const text = 'answer :: () -> int { return 42; }\nmain :: () -> int { return answer(); }';
+  const text = 'answer :: () -> int { return 42; }\nmain :: () { answer(); }';
   lsp({
     jsonrpc: '2.0',
     method: 'textDocument/didOpen',
@@ -287,33 +287,33 @@ export async function checkRelease(
   const engine = await createEngine(await readFile(path.join(directory, 'jai_wasm.wasm')));
   const play = (source: string, files: PlayFiles = {}, options?: PlayOptions) =>
     engine.play({ ...files, 'main.jai': source }, 'main.jai', options);
-  assert.equal(play('main :: () -> int { return 42; }').exitCode, 42);
+  assert.equal(play('#import "Basic"; main :: () { exit(42); }').exitCode, 42);
   assert.equal(
-    play('main :: () -> int { if OS == .WASM return 42; return 1; }').exitCode,
+    play('#import "Basic"; main :: () { if OS == .WASM exit(42); exit(1); }').exitCode,
     42,
     'Browser builds target WASM',
   );
   assert.equal(
     play(
-      'seed :: #run answer(); answer :: () -> int { if #compile_time return 40; return 900; } main :: () -> int { if #compile_time return 700; return seed + 2; }',
+      '#import "Basic"; seed :: #run answer(); answer :: () -> int { if #compile_time return 40; return 900; } main :: () { if #compile_time exit(700); exit(cast(s32) seed + 2); }',
     ).exitCode,
     42,
   );
   assert.equal(
-    play('#load "nested/helper.jai"; main :: () -> int { return answer; }', {
+    play('#import "Basic"; #load "nested/helper.jai"; main :: () { exit(answer); }', {
       'nested/helper.jai': 'answer :: 42;',
     }).exitCode,
     42,
   );
   assert.equal(
-    play('#load "lib/one.jai"; main :: () -> int { return answer; }', {
+    play('#import "Basic"; #load "lib/one.jai"; main :: () { exit(answer); }', {
       'lib/one.jai': '#load "../two.jai"; answer :: result;',
       'two.jai': 'result :: 42;',
     }).exitCode,
     42,
     'Nested parent paths stay inside the virtual root',
   );
-  const missing = play('main :: () -> int { return missing; }');
+  const missing = play('main :: () { x := missing; }');
   assert.equal(missing.exitCode, null);
   assert(missing.diagnostics.some((item) => /missing/.test(item.message)));
   // The staged WebGPU host loads and builds its table of host functions; without a GPU, a
@@ -416,7 +416,7 @@ export async function checkRelease(
   if (engine.lsp) {
     checkLanguageServer(engine.lsp.bind(engine));
     assert.equal(
-      play('main :: () -> int { return 42; }').exitCode,
+      play('#import "Basic"; main :: () { exit(42); }').exitCode,
       42,
       'LSP document state must not replace runtime source',
     );
