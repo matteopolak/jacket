@@ -4,7 +4,9 @@
 The notes under `## [Unreleased]` (or `## Unreleased`) become the GitHub release, so they are held to
 fixed limits: a summary of at most SUMMARY_SENTENCES sentences and SUMMARY_WORDS words before the
 first `###` heading, only the SECTIONS headings in that order, at most MAX_HIGHLIGHTS highlights, and
-at most BULLET_WORDS words per bullet (TABLE_CELL_WORDS per table cell). Link targets and a trailing
+at most BULLET_WORDS words per bullet (TABLE_CELL_WORDS per table cell). Breaking changes and Fixes may
+split into `#### Name` groups, each with an optional one-sentence summary and its list in a
+`<details><summary>N changes</summary>` block. Link targets and a trailing
 attribution such as `(#84, @someone)` are not counted, nor are images (`![...](...)` or HTML tags such as an
 `<img>` table). Released sections are left alone.
 `tools/bump_version.py` runs the same check before it names the section.
@@ -23,11 +25,14 @@ BULLET_WORDS = 20
 TABLE_CELL_WORDS = 15
 MAX_HIGHLIGHTS = 6
 SECTIONS = ("Highlights", "Breaking changes", "Fixes")
+GROUP_SUMMARY_SENTENCES = 1
 
 IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>")
 LINK_TARGET = re.compile(r"\]\([^)]*\)")
 ATTRIBUTION = re.compile(r"\s*\((?:#\d+|@[\w-]+)(?:,\s*(?:#\d+|@[\w-]+))*\)\s*$")
 SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
+# A line of only `<details>`, `<summary>...</summary>` and `</details>` tags.
+DETAILS = re.compile(r"^(?:</?details>|<summary>[^<]*</summary>)+$")
 
 
 def unreleased(text):
@@ -75,16 +80,48 @@ def problems(text):
         bullets = [line for line in content.splitlines() if re.match(r"^[-*] ", line)]
         if title == "Highlights" and len(bullets) > MAX_HIGHLIGHTS:
             found.append(f"Highlights has {len(bullets)} bullets, the limit is {MAX_HIGHLIGHTS}")
-        for bullet in bullets:
-            if words(bullet[2:]) > BULLET_WORDS:
-                found.append(f"{title}: a bullet has {words(bullet[2:])} words, the limit is {BULLET_WORDS}: {preview(bullet)}")
-        for line in content.splitlines():
-            if line.startswith("|"):
-                for cell in line.strip().strip("|").split("|"):
-                    if words(cell) > TABLE_CELL_WORDS:
-                        found.append(f"{title}: a table cell has {words(cell)} words, the limit is {TABLE_CELL_WORDS}: {preview(cell)}")
-            elif line.strip() and not re.match(r"^[-*] ", line):
-                found.append(f"{title}: write bullets or a table, not paragraphs: {preview(line)}")
+        found += section_problems(title, content)
+    return found
+
+
+def section_problems(title, content):
+    """Bullets, tables and groups in one section. A group is a `#### Name` heading, an optional
+    one-sentence summary, and its list, which may sit in a `<details><summary>...</summary>` block."""
+    found = []
+    open_details = 0
+    summary_allowed = None
+    for line in content.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        group = re.match(r"^####[ \t]+(.+?)[ \t]*$", line)
+        if group:
+            if title == "Highlights":
+                found.append("Highlights: no #### groups; keep it to one list")
+            summary_allowed = group.group(1)
+            continue
+        if DETAILS.match(stripped):
+            open_details += stripped.count("<details>") - stripped.count("</details>")
+            summary_allowed = None
+            continue
+        if re.match(r"^[-*] ", line):
+            if words(line[2:]) > BULLET_WORDS:
+                found.append(f"{title}: a bullet has {words(line[2:])} words, the limit is {BULLET_WORDS}: {preview(line)}")
+        elif line.startswith("|"):
+            for cell in stripped.strip("|").split("|"):
+                if words(cell) > TABLE_CELL_WORDS:
+                    found.append(f"{title}: a table cell has {words(cell)} words, the limit is {TABLE_CELL_WORDS}: {preview(cell)}")
+        elif summary_allowed:
+            sentences = len(SENTENCE_END.findall(stripped))
+            if sentences > GROUP_SUMMARY_SENTENCES:
+                found.append(f"{title}: the summary of `#### {summary_allowed}` has {sentences} sentences, the limit is {GROUP_SUMMARY_SENTENCES}")
+            if words(stripped) > BULLET_WORDS:
+                found.append(f"{title}: the summary of `#### {summary_allowed}` has {words(stripped)} words, the limit is {BULLET_WORDS}")
+        else:
+            found.append(f"{title}: write bullets or a table, not paragraphs: {preview(line)}")
+        summary_allowed = None
+    if open_details:
+        found.append(f"{title}: a <details> block is not closed")
     return found
 
 

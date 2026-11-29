@@ -68,6 +68,31 @@ class Notes(unittest.TestCase):
         text = GOOD.replace("| `size()` |", "| " + " ".join(["w"] * 16) + " |")
         self.assertEqual(cc.problems(text), ["Breaking changes: a table cell has 16 words, the limit is 15: w w w w w w ..."])
 
+    def test_grouped_fixes_pass(self):
+        grouped = (
+            "### Fixes\n\n#### Compiler\n\nLanguage and diagnostics fixes.\n\n"
+            "<details><summary>2 changes</summary>\n\n- One fix.\n- Two fix.\n\n</details>\n\n"
+            "#### Windows\n\n<details>\n<summary>1 change</summary>\n\n- Three fix. (#84, @someone)\n\n</details>\n"
+        )
+        text = GOOD.replace("### Fixes\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n", grouped)
+        self.assertEqual(cc.problems(text), [])
+
+    def test_group_limits(self):
+        base = "### Fixes\n\n#### Compiler\n\n{summary}\n\n<details><summary>1 change</summary>\n\n- " + " ".join(["w"] * 21) + "\n\n{close}"
+        text = GOOD.replace("### Fixes\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n",
+                            base.format(summary="One. Two.", close=""))
+        self.assertEqual(cc.problems(text), [
+            "Fixes: the summary of `#### Compiler` has 2 sentences, the limit is 1",
+            "Fixes: a bullet has 21 words, the limit is 20: - w w w w w ...",
+            "Fixes: a <details> block is not closed",
+        ])
+        stray = GOOD.replace("- Sound_Player", "A paragraph.\n- Sound_Player")
+        self.assertEqual(cc.problems(stray), ["Fixes: write bullets or a table, not paragraphs: A paragraph. ..."])
+
+    def test_groups_stay_out_of_highlights(self):
+        text = GOOD.replace("### Highlights\n\n", "### Highlights\n\n#### Group\n\n")
+        self.assertEqual(cc.problems(text), ["Highlights: no #### groups; keep it to one list"])
+
 
 if __name__ == "__main__":
     unittest.main()
