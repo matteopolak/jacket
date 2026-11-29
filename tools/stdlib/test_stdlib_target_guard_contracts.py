@@ -54,12 +54,17 @@ class ReviewedTargetGuards(unittest.TestCase):
     def test_public_name_and_facade_guard_come_from_current_canonical_sources(self):
         for module in SUPPORTED_OS:
             self.assertTrue((ROOT / "stdlib" / module / "module.jai").is_file())
-            first_line = (
-                (ROOT / "stdlib" / module / "module.jai").read_text().splitlines()[0]
-            )
-            self.assertTrue(first_line.startswith("#assert OS == "))
+            # The module comment comes first; the guard is the first code line.
+            code = [
+                line
+                for line in (ROOT / "stdlib" / module / "module.jai")
+                .read_text()
+                .splitlines()
+                if line.strip() and not line.startswith("//")
+            ]
+            self.assertTrue(code[0].startswith("#assert OS == "))
             self.assertIn(
-                f'"{module} requires its documented native platform"', first_line
+                f'"{module} requires its documented native platform"', code[0]
             )
         # Probe actual names, not case-insensitive host filesystem lookup.
         names = {path.name for path in (ROOT / "stdlib").iterdir()}
