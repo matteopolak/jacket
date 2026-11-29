@@ -76,6 +76,40 @@ fn an_example_in_the_browser_is_stopped_at_its_own_timeout() {
     assert_eq!(failures[1].message, "it failed");
 }
 
+/// Removes a folder made below the working directory when the test ends.
+struct LocalDir(std::path::PathBuf);
+
+impl Drop for LocalDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn a_relative_runtime_folder_is_found_from_the_working_directory() {
+    let bundle = runtime();
+    let relative = std::path::PathBuf::from(format!("doc-runtime-test-{}", std::process::id()));
+    let _local = LocalDir(relative.clone());
+
+    std::fs::create_dir(&relative).unwrap();
+
+    for file in ["engine.mjs", "jai_wasm.wasm"] {
+        std::fs::copy(bundle.join(file), relative.join(file)).unwrap();
+    }
+
+    let failures = run(
+        &Engine::Browser {
+            node: "node".into(),
+            runtime: &relative,
+            modules: None,
+        },
+        &[program("fails", "fail", None)],
+    )
+    .unwrap();
+
+    assert_eq!(failures[0].message, "it failed");
+}
+
 #[test]
 fn the_modules_of_a_library_are_supplied_to_the_browser_compiler() {
     let runtime = runtime();
