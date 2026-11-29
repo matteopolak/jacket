@@ -56,9 +56,31 @@ pub(crate) fn library_dirs(arch: &str) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+/// The process environment as the finder reads it, minus `VCINSTALLDIR` when no
+/// `VSCMD_ARG_TGT_ARCH` says which CPU the prompt targets: with only the former, the finder
+/// starts the `cl.exe` on `PATH` to learn its target, and a process that compiles nothing is
+/// not worth that. The installation is found without it.
+struct WithoutCompilerProbe;
+
+/// Whether the finder is told that `name` is unset.
+fn hidden(name: &str, target_arch_set: bool) -> bool {
+    name == "VCINSTALLDIR" && !target_arch_set
+}
+
+impl find_msvc_tools::EnvGetter for WithoutCompilerProbe {
+    #[allow(clippy::disallowed_methods)]
+    fn get_env(&self, name: &'static str) -> Option<find_msvc_tools::Env> {
+        if hidden(name, std::env::var_os("VSCMD_ARG_TGT_ARCH").is_some()) {
+            return None;
+        }
+
+        std::env::var_os(name).map(find_msvc_tools::Env::Owned)
+    }
+}
+
 /// Microsoft's `tool` (`link.exe`, `lib.exe`) from a Visual Studio installation, for `arch`.
 pub fn find_tool(tool: &str, arch: &str) -> Option<Tool> {
-    let found = find_msvc_tools::find_tool(arch, tool)?;
+    let found = find_msvc_tools::find_tool_with_env(arch, tool, &WithoutCompilerProbe)?;
     let env = if lib_is_set() {
         Vec::new()
     } else {
@@ -74,6 +96,13 @@ pub fn find_tool(tool: &str, arch: &str) -> Option<Tool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_prompt_marker_is_hidden_only_without_a_target_architecture() {
+        assert!(hidden("VCINSTALLDIR", false));
+        assert!(!hidden("VCINSTALLDIR", true));
+        assert!(!hidden("PATH", false));
+    }
 
     #[test]
     fn cpu_folders_are_named_as_msvc_names_them() {

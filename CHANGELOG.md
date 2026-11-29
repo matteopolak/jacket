@@ -51,6 +51,8 @@ Language, diagnostics and `jaic` command-line fixes.
 
 <details><summary>24 changes</summary>
 
+- On Windows, a build in a developer prompt without `VSCMD_ARG_TGT_ARCH` no longer starts `cl.exe` before linking.
+- `-verbose` prints its tool lines (`Backend`, `Linker`) when stderr is a pipe or a log too.
 - Unoptimized Linux builds link when they use `ByteLookup`, and keep `Debug.backtrace` frames.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.
 - A `#scope_file` declaration may share a name with an import, and an unnamed `#library` inside a static `#if` is accepted.

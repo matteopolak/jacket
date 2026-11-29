@@ -40,7 +40,7 @@ std::thread_local! {
 }
 
 /// Publish an error from an emulated Win32 call to the native foreign-call path too.
-pub fn set_last_error(code: u32) {
+pub(in crate::interp) fn set_last_error(code: u32) {
     LAST_ERROR.set(code);
     // SAFETY: this only writes the calling thread's last-error value.
     unsafe { SetLastError(code) };
@@ -51,7 +51,7 @@ pub fn set_last_error(code: u32) {
 /// The thread's last-error value belongs to the interpreted program, but the interpreter's own
 /// work between two foreign calls (loading the library of the next one, for instance) sets it
 /// too. It is put back before the call and kept after it.
-pub fn keeping_last_error<R>(call: impl FnOnce() -> R) -> R {
+pub(super) fn keeping_last_error<R>(call: impl FnOnce() -> R) -> R {
     // SAFETY: this only writes the calling thread's last-error value.
     unsafe { SetLastError(LAST_ERROR.get()) };
     let result = call();
@@ -124,7 +124,7 @@ pub(super) enum Library {
 }
 
 /// Resolve real provider metadata using the same SDK LIB directories as linking.
-pub fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, String> {
+pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, String> {
     use super::windows_imports::{Candidate, archive, candidates};
     let lower = name.to_ascii_lowercase();
 
@@ -254,7 +254,7 @@ pub fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, String>
     Err(failure)
 }
 
-pub fn lookup_library(lib: Option<&Library>, symbol: &str) -> Result<Option<u64>, String> {
+pub(super) fn lookup_library(lib: Option<&Library>, symbol: &str) -> Result<Option<u64>, String> {
     use super::windows_imports::ImportTarget;
 
     match lib {
@@ -315,7 +315,7 @@ pub fn lookup_library(lib: Option<&Library>, symbol: &str) -> Result<Option<u64>
 }
 
 /// Resolve `symbol` in `lib`, then in the default modules and everything opened so far.
-pub fn lookup(lib: Option<usize>, symbol: &str) -> Option<u64> {
+pub(super) fn lookup(lib: Option<usize>, symbol: &str) -> Option<u64> {
     let name: Vec<u8> = symbol.bytes().chain(Some(0)).collect();
     let find = |module: usize| {
         // SAFETY: `module` is a loaded module handle and `name` is NUL-terminated.
@@ -521,7 +521,7 @@ mod stdio {
     entry!(vfprintf_entry => vfprintf);
 
     /// The stand-in for `symbol`, when it is one of the inline-only printf functions.
-    pub fn inline_only(symbol: &str) -> Option<u64> {
+    pub(super) fn inline_only(symbol: &str) -> Option<u64> {
         type Entry = unsafe extern "C" fn(
             u64,
             u64,
@@ -679,7 +679,7 @@ unsafe fn call_slots<R>(addr: u64, slots: &[u64; SLOTS], first_float: bool) -> R
 
 /// `super::call_with` for the Microsoft x64 convention.
 #[cfg(target_arch = "x86_64")]
-pub fn call(addr: u64, args: &[u64], sig: &Sig) -> Result<Rets, String> {
+pub(super) fn call(addr: u64, args: &[u64], sig: &Sig) -> Result<Rets, String> {
     let cabi = sig.c_abi.as_deref();
     let ret_layout = cabi.and_then(|c| c.ret.as_ref());
     let forced_sret = cabi.is_some_and(|c| c.ret_indirect);

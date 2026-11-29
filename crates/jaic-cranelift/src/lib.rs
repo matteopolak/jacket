@@ -112,8 +112,9 @@ pub const VERSION: &str = cranelift_object::VERSION;
 /// does not compile.
 pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {
     check_options(options)?;
-    check_program(program)?;
     let target = options.target.unwrap_or_else(jaic::target::Target::host);
+
+    check_program(program, isa::arch(target)?)?;
     let isa = isa::target_isa(target, options)?;
     let mut builder = ObjectBuilder::new(
         isa.clone(),
@@ -288,9 +289,50 @@ fn check_options(options: &Options) -> R<()> {
 }
 
 /// Program-wide constructs this backend cannot compile.
-fn check_program(program: &Program) -> R<()> {
+fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
+    use jaic::ir::{Inst, Intrinsic};
+
     if !program.module_asm.is_empty() {
         return Err(unsupported("module assembly (`@Module_Asm`)"));
+    }
+
+    // The intrinsics lowering never compiles, found before any function is: each is reported at
+    // its function, as lowering would, but without the work of the functions before it.
+    for func in program.funcs.iter().flatten() {
+        for inst in func.blocks.iter().flat_map(|b| &b.insts) {
+            let Inst::Intrinsic(call) = inst else {
+                continue;
+            };
+            let what = match call.op {
+                Intrinsic::Wide(..) => "`long double` arithmetic".to_string(),
+                Intrinsic::StringCompare(..) => {
+                    format!("the `#asm` SIMD operation {:?}", call.op)
+                }
+                Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch == jaic::abi::Arch::X86_64 => {
+                    continue;
+                }
+                Intrinsic::CpuId
+                | Intrinsic::X86Xgetbv
+                | Intrinsic::X86Timestamp {
+                    ..
+                }
+                | Intrinsic::X86Random {
+                    ..
+                }
+                | Intrinsic::X86Fence(_)
+                | Intrinsic::X86Pause
+                | Intrinsic::X86Prefetch(_)
+                | Intrinsic::Syscall => format!("the `#asm` instruction {:?}", call.op),
+                _ => continue,
+            };
+            let name = if func.name.is_empty() {
+                func.origin.thunk_name().to_string()
+            } else {
+                func.name.clone()
+            };
+
+            return Err(unsupported(what).at(|| format!("in '{name}'")));
+        }
     }
 
     Ok(())

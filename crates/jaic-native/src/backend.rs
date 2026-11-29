@@ -369,9 +369,9 @@ mod sys {
     const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 8;
 
     #[derive(Clone, Copy)]
-    pub struct Library(*mut c_void);
+    pub(super) struct Library(*mut c_void);
 
-    pub fn open(path: &Path) -> Result<Library, String> {
+    pub(super) fn open(path: &Path) -> Result<Library, String> {
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
         // SAFETY: `wide` is a NUL-terminated path.
         let handle = unsafe {
@@ -389,7 +389,7 @@ mod sys {
         }
     }
 
-    pub fn symbol(library: Library, name: &str) -> Result<*mut c_void, String> {
+    pub(super) fn symbol(library: Library, name: &str) -> Result<*mut c_void, String> {
         let mut bytes = name.as_bytes().to_vec();
 
         bytes.push(0);
