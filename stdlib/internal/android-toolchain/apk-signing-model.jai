@@ -14,7 +14,7 @@ Algorithm_Id :: enum u32 {
     DSA_SHA256 :: 0x0301;
 }
 
-// Lists the hashes `apk_compute_digest_libressl` can be asked for; only `SHA256` is implemented.
+// Lists the hashes [apk_compute_digest_libressl] can be asked for; only `SHA256` is implemented.
 Digest_Hash_Algorithm :: enum {
     SHA256;
     SHA512;
@@ -43,7 +43,7 @@ Certificiate :: struct {
 // The first certificate is the signer's; any others are its chain. The strings point into the data that was
 // parsed.
 Apk_Signing_Block_V2 :: struct {
-    // How many signers `apk_read_signing_block_v2` accepts.
+    // How many signers [apk_read_signing_block_v2] accepts.
     signers_count :: 1;
     digests: [..] Digest;
     signatures: [..] Signature;

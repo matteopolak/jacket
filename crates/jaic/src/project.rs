@@ -648,15 +648,17 @@ pub fn resolve_root(
     cache: &mut LoadCache,
 ) -> Root {
     if let Some(import_dirs) = &options.import_dirs
-        && let Some(module) = enclosing_module(fs, file, import_dirs, cache).or_else(|| {
-            // Only a workspace's main program may set program parameters, so a file that
-            // does is a program wherever it lives (a test beside the module it imports).
-            let program = !crate::paths::is_module_entry(file)
-                && fs
-                    .read(file)
-                    .is_some_and(|text| sets_program_parameters(&text));
-            module_of(fs, file, import_dirs).filter(|_| !program)
-        })
+        && let Some(module) = enclosing_module(fs, file, import_dirs, cache)
+            .or_else(|| loading_module(fs, file, import_dirs, cache))
+            .or_else(|| {
+                // Only a workspace's main program may set program parameters, so a file that
+                // does is a program wherever it lives (a test beside the module it imports).
+                let program = !crate::paths::is_module_entry(file)
+                    && fs
+                        .read(file)
+                        .is_some_and(|text| sets_program_parameters(&text));
+                module_of(fs, file, import_dirs).filter(|_| !program)
+            })
     {
         return module;
     }
@@ -775,6 +777,65 @@ pub fn enclosing_module(
         } else {
             None
         };
+    }
+
+    None
+}
+
+/// The module under one of `import_dirs` that reaches `file` through `#load`, for a file in no
+/// module's folder: a module can load shared parts from elsewhere in its library
+/// (`stdlib/internal/android-toolchain/x.jai`, loaded by `stdlib/Android/Toolchain/module.jai`).
+/// The first such module entry in path order wins.
+pub fn loading_module(
+    fs: &dyn ProjectFs,
+    file: &Path,
+    import_dirs: &[PathBuf],
+    cache: &mut LoadCache,
+) -> Option<Root> {
+    for dir in import_dirs {
+        let dir = fs.key(dir);
+
+        if !file.starts_with(&dir) {
+            continue;
+        }
+
+        let enclosed = file
+            .parent()?
+            .ancestors()
+            .take_while(|at| at.starts_with(&dir))
+            .any(|at| fs.is_file(&crate::paths::module_entry(at)));
+
+        if enclosed {
+            return None;
+        }
+
+        let mut entries = Vec::new();
+        let mut pending = vec![dir.clone()];
+
+        while let Some(at) = pending.pop() {
+            for (name, is_dir) in fs.list_dir(&at) {
+                if !is_dir || name.starts_with('.') {
+                    continue;
+                }
+
+                let sub = at.join(&name);
+                let entry = crate::paths::module_entry(&sub);
+
+                if fs.is_file(&entry) {
+                    entries.push(fs.key(&entry));
+                }
+
+                pending.push(sub);
+            }
+        }
+
+        entries.sort();
+
+        for entry in entries {
+            if cache.reached(fs, &entry).contains(file) {
+                return module_of(fs, &entry, import_dirs);
+            }
+        }
     }
 
     None
@@ -1023,6 +1084,34 @@ mod tests {
         assert!(!reachable_loads(&DiskFs, &dir.join("other.jai"), 100).contains(&a));
         // The limit counts the root.
         assert_eq!(load_closure(&DiskFs, &main, 2).len(), 2);
+    }
+
+    #[test]
+    fn a_shared_part_outside_its_module_folder_lints_as_that_module() {
+        let dir = fixture(
+            "loading-module",
+            &[
+                ("Tool/module.jai", "#load \"../internal/tool/part.jai\";"),
+                ("Other/module.jai", ""),
+                ("internal/tool/part.jai", "part :: () {}"),
+                ("internal/tool/orphan.jai", ""),
+            ],
+        );
+        let options = RootOptions::linter(vec![dir.clone()]);
+        let mut cache = LoadCache::default();
+        let root = |file: &str, cache: &mut LoadCache| {
+            resolve_root(&DiskFs, &DiskFs.key(&dir.join(file)), &options, cache)
+        };
+
+        assert!(matches!(
+            root("internal/tool/part.jai", &mut cache),
+            Root::Module { name, .. } if name == "Tool"
+        ));
+        // Nothing loads it, so it stays a module of its own.
+        assert!(matches!(
+            root("internal/tool/orphan.jai", &mut cache),
+            Root::Module { name, .. } if name == "internal/tool/orphan"
+        ));
     }
 
     #[test]
