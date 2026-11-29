@@ -1790,6 +1790,53 @@
           "markdownDescription": "Split code generation into this many units (`-codegen_units`)."
         }
       }
+    },
+    "profile": {
+      "type": "object",
+      "markdownDescription": "Build profiles that `--profile NAME` selects. `debug`, `release` and `bench` are built in; a table for one changes only the keys it sets. [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/build-profiles.md)",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inherits": {
+            "type": "string",
+            "markdownDescription": "The profile this one starts from. Default: `debug`. Not allowed on `debug`, `release` or `bench`."
+          },
+          "opt-level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "markdownDescription": "The optimization level (`-O<n>`). Built in: 0 for `debug`, 2 for `release` and `bench`."
+          },
+          "runtime-checks": {
+            "type": "boolean",
+            "markdownDescription": "Bounds, null-pointer, overflow and cast checks, and stack traces; `false` is `-no_runtime_checks`. Built in: on for `debug`, off for `release` and `bench`."
+          },
+          "debug-info": {
+            "type": "boolean",
+            "markdownDescription": "Native debug information; `false` is `-no_debug_info`. Built in: on, off for `bench`."
+          },
+          "backend": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "llvm",
+              "cranelift"
+            ],
+            "markdownDescription": "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized."
+          },
+          "jaic-flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "markdownDescription": "More jaic flags, added as written before the command line's own. A set list replaces the inherited one."
+          }
+        }
+      }
     }
   }
 }

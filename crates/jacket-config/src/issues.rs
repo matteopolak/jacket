@@ -60,9 +60,11 @@ fn unreadable(text: &str) -> Issue {
 }
 
 fn check(text: &str, config: &Config, dir: &Path, checks: &[Check]) -> Vec<Issue> {
-    checks
-        .iter()
-        .filter_map(|check| check(config, dir).err())
+    let profiles = crate::profile::validate(&config.profile, config).err();
+
+    profiles
+        .into_iter()
+        .chain(checks.iter().filter_map(|check| check(config, dir).err()))
         .map(|message| Issue {
             span: named_key(text, &message),
             message,

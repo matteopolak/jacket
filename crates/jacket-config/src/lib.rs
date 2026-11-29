@@ -16,6 +16,7 @@ pub mod issues;
 pub mod llvm;
 pub mod packages;
 pub mod pattern;
+pub mod profile;
 pub mod schema;
 pub mod test_roots;
 pub mod tools;
@@ -251,7 +252,10 @@ pub fn parse(text: &str) -> Result<Config, String> {
     let (config, unknown) = parse_lenient(text)?;
 
     match unknown.first() {
-        None => Ok(config),
+        None => {
+            profile::validate(&config.profile, &config)?;
+            Ok(config)
+        }
         Some(first) => {
             let key = first.rsplit('.').next().unwrap_or(first);
             let mut message = unknown_note(first);

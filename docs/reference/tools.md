@@ -467,7 +467,9 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
 | `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`) |
-| `--profile <NAME>` | Use `[test.profile.NAME]` from jacket.toml |
+| `--profile <NAME>` | Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket bench`] |
+| `--release` | Build with the `release` profile: `--profile release` |
+| `--print-profile` | Print the build profile's settings and the jaic flags they become, and run nothing |
 | `--path <DIR>` | Test the `tests/` of these folders instead of the project's |
 | `--doc` | Run only the doc tests: the `jai` code blocks in a library's doc comments |
 | `--check-only` | Only type-check the tests and doc examples, without building or running them: with `--os`, those for that target from any machine |
@@ -536,7 +538,9 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
 | `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`) |
-| `--profile <NAME>` | Use `[test.profile.NAME]` from jacket.toml |
+| `--profile <NAME>` | Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket bench`] |
+| `--release` | Build with the `release` profile: `--profile release` |
+| `--print-profile` | Print the build profile's settings and the jaic flags they become, and run nothing |
 | `--path <DIR>` | Test the `tests/` of these folders instead of the project's |
 | `--doc` | Run only the doc tests: the `jai` code blocks in a library's doc comments |
 | `--check-only` | Only type-check the tests and doc examples, without building or running them: with `--os`, those for that target from any machine |

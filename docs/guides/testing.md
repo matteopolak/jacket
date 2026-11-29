@@ -557,7 +557,7 @@ retries = 2
 fail-fast = true
 ```
 
-Flags win over the profile, and the profile over `[test]`.
+Flags win over the profile, and the profile over `[test]`. The same `--profile` picks the [build profile](../tools/build-profiles.md) the tests compile with.
 
 ## Related
 

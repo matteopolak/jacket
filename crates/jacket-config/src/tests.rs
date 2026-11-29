@@ -330,6 +330,24 @@ fn known_keys_match_the_structs() {
     known.sort_unstable();
     assert_eq!(keys, known, "[dependencies.<name>]");
     tops.push("dependencies");
+    let config = parse(
+        "[profile.ci]\ninherits = \"release\"\nopt-level = 3\nruntime-checks = true\n\
+         debug-info = false\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\"]\n",
+    )
+    .unwrap();
+    let value = toml::Value::try_from(&config).unwrap();
+    let mut keys: Vec<&str> = value["profile"]["ci"]
+        .as_table()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let mut known = schema::known_keys("profile.ci").to_vec();
+
+    keys.sort_unstable();
+    known.sort_unstable();
+    assert_eq!(keys, known, "[profile.<name>]");
+    tops.push("profile");
     let mut known = schema::known_keys("").to_vec();
 
     tops.sort_unstable();
@@ -620,5 +638,7 @@ fn a_description_is_found_through_a_table_name_that_stands_for_many() {
     assert!(schema::describe("dependencies.jaison", "git").is_some());
     assert!(schema::describe("test.profile.ci", "jobs").is_some());
     assert!(schema::describe("target.pico", "triple").is_some());
+    assert!(schema::describe("profile.release", "opt-level").is_some());
+    assert!(schema::describe_table("profile.lto").is_some());
     assert!(schema::describe("lint", "no-such-key").is_none());
 }

@@ -9,6 +9,7 @@
 ```sh
 jacket new app                  # create a project
 jacket build main.jai -o        # jaic main.jai -o
+jacket build --release          # jaic <entry> -O2 -no_runtime_checks (the release profile)
 jacket check                    # jaic -check <entry>
 jacket run -- --port 8080       # build <entry>, then run it with --port 8080
 jacket test                     # jacket test (see jacket-test.md)
@@ -26,6 +27,7 @@ What `jacket` adds is the project:
 - With no `.jai` file named, the entry file goes first: `[project] entry`, else the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai`, `module.jai`.
 - `[project] import_path` becomes `-import_dir`, before your own flags.
 - `[experimental]` settings become the matching jaic flags unless you passed them.
+- The [build profile](build-profiles.md) (`--profile NAME`, `--release`; `debug` by default) becomes jaic flags, each setting unless you passed a flag that chooses it. `--print-profile` prints it instead of building.
 - `jacket fmt` with no path formats the whole project.
 
 `run` is `jaic <args>` followed by starting the executable ([where it goes](cli.md#where-the-executable-goes)); arguments after `--` go to the program. With `-interp`, `jaic` runs the program itself.
@@ -104,6 +106,9 @@ timeout = 120                   # seconds per test
 
 [test.profile.ci]               # jacket test --profile ci
 retries = 2
+
+[profile.release]               # jacket build --release; see build-profiles.md
+debug-info = false              # unset keys keep the built-in release values
 
 [target.pico]                   # jacket build --target pico; see Targets above
 triple = "thumbv6m-none-eabi"

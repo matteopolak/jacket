@@ -46,6 +46,10 @@ pub struct Config {
     /// What this project is, when other projects depend on it.
     #[serde(default, skip_serializing_if = "Package::is_empty")]
     pub package: Package,
+    /// Build profiles (`[profile.release]`) that `--profile` selects. The built-in ones exist
+    /// without a table (`crate::profile`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub profile: BTreeMap<String, crate::profile::Profile>,
 }
 
 /// One `[dependencies]` entry: where the module comes from and what was asked for. The
@@ -928,6 +932,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "dependencies",
             "resolver",
             "package",
+            "profile",
         ],
         "resolver" => &["min-release-age", "release-age-jitter", "seed", "dedupe"],
         "package" => &[
@@ -1016,6 +1021,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         "doc.page" => &["file", "name"],
         "doc.section" => &["file", "name"],
         profile if profile.starts_with("test.profile.") => TEST_RUN_KEYS,
+        profile if profile.starts_with("profile.") => crate::profile::KEYS,
         target if target.starts_with("target.") => &["triple", "board", "runner"],
         _ => &[],
     }
@@ -1157,6 +1163,7 @@ pub fn tables() -> Vec<String> {
         "dependencies.<name>",
         "resolver",
         "package",
+        "profile.<name>",
     ]
     .map(String::from)
     .to_vec()
