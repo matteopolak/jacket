@@ -25,6 +25,7 @@ Extensions/Environment
 Extensions/Fuzz
 Extensions/Gltf
 Extensions/Hash_Map
+Extensions/Io
 Extensions/Io_Uring
 Extensions/Iprof_Trace
 Extensions/Jai_Format

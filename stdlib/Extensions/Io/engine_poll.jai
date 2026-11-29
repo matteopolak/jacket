@@ -445,9 +445,10 @@ KQ_WRITE :: -2;
 
 // epoll
 
-// The kernel's `struct epoll_event` is packed on x86-64 (12 bytes) and naturally aligned
-// elsewhere (16 bytes); the 64-bit user data is used as the descriptor.
-#if CPU == .X64 {
+// The kernel's `struct epoll_event` is 12 bytes on x86-64 (packed) and on i386 (where a 64-bit
+// integer is 4-aligned) and naturally aligned elsewhere (16 bytes); the 64-bit user data is used as
+// the descriptor.
+#if CPU == .X64 || ARCHITECTURE == .X86 {
     Epoll_Event :: struct {
         events: u32;
         fd: u32;
@@ -478,7 +479,7 @@ KQ_WRITE :: -2;
 
     // `epoll_pwait2` (Linux 5.11) takes the timeout in nanoseconds; `epoll_wait` rounds it up to a
     // whole millisecond, which delays a timer 100 us away by up to 1 ms. The raw system call: libc
-    // before 2.35 has no wrapper. The number is the same on x86-64 and arm64.
+    // before 2.35 has no wrapper. The number is the same on x86-64, arm64, i386 and arm.
     SYS_epoll_pwait2 :: 441;
 
     Poll_Timespec :: struct {
@@ -486,7 +487,14 @@ KQ_WRITE :: -2;
         nanoseconds: s64;
     }
 
-    raw_syscall :: (number: s64, a1: s64, a2: s64, a3: s64, a4: s64, a5: s64, a6: s64) -> s64 #foreign libc "syscall";
+    // C's `long`, which `syscall` takes for the number and every argument.
+    #if size_of(*void) == 8 {
+        Long :: s64;
+    } else {
+        Long :: s32;
+    }
+
+    raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long #foreign libc "syscall";
 
     // Set when the kernel answers ENOSYS (or a sandbox refuses the call): `epoll_wait` from then on.
     epoll_pwait2_missing: bool;
@@ -556,7 +564,7 @@ KQ_WRITE :: -2;
             limit.seconds = timeout / 1_000_000_000;
             limit.nanoseconds = timeout % 1_000_000_000;
 
-            result := raw_syscall(SYS_epoll_pwait2, engine.poll_fd, cast(s64) events.data, 64, cast(s64) *limit, 0, 0);
+            result := raw_syscall(SYS_epoll_pwait2, engine.poll_fd, cast(Long) events.data, 64, cast(Long) *limit, 0, 0);
 
             if result < 0 {
                 code := errno_now();
