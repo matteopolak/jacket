@@ -2,11 +2,19 @@
 
 import argparse
 from pathlib import Path
+import sys
 
 
 from toolkit.repo import cargo_binary
 
-__all__ = ["add_jaic_argument", "default_jaic"]
+__all__ = ["add_jaic_argument", "default_jaic", "utf8_output"]
+
+
+def utf8_output() -> None:
+    """Print any Unicode text: the Windows console codec (cp1252) raises on characters such as box drawing."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
 def default_jaic(profile: str = "debug") -> Path:
