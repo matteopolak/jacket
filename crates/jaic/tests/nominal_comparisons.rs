@@ -1,10 +1,7 @@
 //! Nominal inheritance controls; dispatch never depends on type names.
-use std::{path::Path, rc::Rc};
-
-use jaic::sema::{Compiler, Options, VirtualFs};
+use test_support::compiler::compile_virtual_rendered;
 
 fn compile(source: &str, private: bool) -> Result<(), String> {
-    let mut fs = VirtualFs::default();
     let scope = if private {
         "#scope_file"
     } else {
@@ -29,17 +26,14 @@ fn compile(source: &str, private: bool) -> Result<(), String> {
     "
     );
 
-    fs.insert("/lib/Definition/module.jai", module.as_bytes());
-    fs.insert("/main.jai", source.as_bytes());
-    let mut options = Options::host();
-
-    options.runtime_support = false;
-    options.import_paths = vec!["/lib".into()];
-    let mut compiler = Compiler::new(options, Rc::new(fs));
-
-    compiler
-        .compile_program(Path::new("/main.jai"))
-        .map_err(|e| e.render(&compiler.src.sources))
+    compile_virtual_rendered(
+        &[
+            ("/lib/Definition/module.jai", &module),
+            ("/main.jai", source),
+        ],
+        "/main.jai",
+        |options| options.import_paths = vec!["/lib".into()],
+    )
 }
 
 #[test]

@@ -1,18 +1,10 @@
 //! Raw pointer values are not requests to read/freeze their pointees.
-use std::rc::Rc;
-
-use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
+use jaic::sema::Compiler;
 use jaic::target::TargetCpu;
+use test_support::compiler::compile_for_cpu;
 
 fn compile(source: &str, cpu: TargetCpu) -> (Compiler, jaic::sema::Result<()>) {
-    let mut options = Options::host();
-
-    options.cpu = cpu;
-    options.runtime_support = false;
-    let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
-    let result = c.compile_sources(&[ProgramSource::String(source.into())]);
-
-    (c, result)
+    compile_for_cpu(cpu, source)
 }
 
 #[test]
