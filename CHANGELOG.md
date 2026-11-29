@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
 - `jailint` on a lone file lints a module's shared part outside its folder as the module that loads it.
 - `jailint`'s `broken_doc_link` accepts links to declarations in another target's `#if` branch, as `jacket doc` does.
 - `asn1_to_string` prints object identifiers in plain dotted form (`1.3.6`), without a trailing period.
