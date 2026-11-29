@@ -88,7 +88,7 @@ class PaletteTests(unittest.TestCase):
     def test_categories(self):
         config = tomllib.loads((ROOT / "jacket.toml").read_text())
         for category in config["doc"]["category"]:
-            for dark, key in enumerate(("color", "color_dark")):
+            for dark, key in enumerate(("color", "color-dark")):
                 color = category.get(key, category.get("color"))
                 if not color:
                     continue
