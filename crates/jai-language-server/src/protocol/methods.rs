@@ -144,6 +144,19 @@ impl Request {
     pub(super) fn pulls_diagnostics(self) -> bool {
         matches!(self, Self::DocumentDiagnostic | Self::WorkspaceDiagnostic)
     }
+
+    /// Answered for a `jacket.toml`. The client sends one every request its document selector
+    /// registers; any other request about it gets an empty answer.
+    pub(super) fn serves_config(self) -> bool {
+        matches!(
+            self,
+            Self::Hover
+                | Self::Completion
+                | Self::CompletionResolve
+                | Self::InlayHint
+                | Self::DocumentDiagnostic
+        )
+    }
 }
 
 /// The notifications the server acts on; any other is ignored.

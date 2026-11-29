@@ -31,6 +31,14 @@ impl JsonSession {
         let request = request
             .filter(|r| self.pull_diagnostics || !r.pulls_diagnostics())
             .ok_or_else(|| fail(ErrorCode::MethodNotFound, "Method not supported"))?;
+
+        if !request.serves_config()
+            && let Some(target) = params["textDocument"]["uri"].as_str()
+            && uri(target).is_ok_and(|target| crate::lints::is_config(&target))
+        {
+            return Ok(Reply::Value(Value::Null));
+        }
+
         let result = match request {
             Request::Initialize => self.initialize(params)?,
             Request::Shutdown => {
