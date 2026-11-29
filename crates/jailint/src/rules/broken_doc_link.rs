@@ -36,15 +36,28 @@ use jaic::source::FileId;
 use crate::syntax::Cx;
 use crate::{Edit, Finding, Fix};
 
-/// Each module's declarations on every target, by entry file, read once per lint run.
+/// Each module's declarations on every target, by entry file, read once per lint run. `stdlib`
+/// is where the `internal/` modules that a facade module re-exports are read from.
 #[derive(Default)]
-pub(crate) struct Branches(HashMap<PathBuf, Vec<Declaration>>);
+pub(crate) struct Branches {
+    stdlib: Option<PathBuf>,
+    modules: HashMap<PathBuf, Vec<Declaration>>,
+}
 
 impl Branches {
+    pub(crate) fn new(stdlib: Option<&Path>) -> Self {
+        Self {
+            stdlib: stdlib.map(Path::to_path_buf),
+            modules: HashMap::default(),
+        }
+    }
+
     fn of(&mut self, entry: PathBuf) -> &[Declaration] {
-        self.0
+        let stdlib = self.stdlib.as_deref();
+
+        self.modules
             .entry(entry)
-            .or_insert_with_key(|entry| module_files::declarations(entry))
+            .or_insert_with_key(|entry| module_files::declarations(entry, stdlib))
     }
 }
 

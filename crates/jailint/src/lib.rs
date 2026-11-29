@@ -183,7 +183,7 @@ pub(crate) fn lint_each_with(
     sink: &mut dyn FnMut(FileId, Vec<Lint>),
 ) -> bool {
     let mut module_facts = rules::unused_import::ModuleFacts::default();
-    let mut branches = rules::broken_doc_link::Branches::default();
+    let mut branches = rules::broken_doc_link::Branches::new(compiler.options.stdlib_root());
     let mut run = rules::RunState::with_lifetime_entry(entry.and_then(|id| {
         compiler
             .src
