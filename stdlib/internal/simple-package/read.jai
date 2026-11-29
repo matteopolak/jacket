@@ -39,8 +39,8 @@ init_from_file :: (package: *Load_Package, filename: string) -> bool {
 }
 
 // Frees what reading `package` allocated: its entries, its lookup table and, for a package read
-// by `init_from_file` or `load_table_of_contents_only`, the bytes in `package.data`. The package
-// is empty afterwards. Bytes passed to `init_from_memory` stay the caller's.
+// by [init_from_file] or [load_table_of_contents_only], the bytes in `package.data`. The package
+// is empty afterwards. Bytes passed to [init_from_memory] stay the caller's.
 //
 // ```jai,no_run
 // #import "Simple_Package";

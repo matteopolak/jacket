@@ -9,6 +9,8 @@
 use super::forward::Files;
 #[path = "model_declaration.rs"]
 mod declaration;
+#[path = "model_links.rs"]
+mod links;
 #[path = "model_json.rs"]
 mod output;
 #[path = "model_overloads.rs"]
@@ -1296,58 +1298,7 @@ pub fn print_expanding(
 ) -> String {
     let (dir, stdlib) = (&super::canonical(dir), &super::canonical(stdlib));
     let model = module_expanding(dir, stdlib, import_dirs, expand);
-    let key = {
-        let canonical = super::canonical(dir);
-        let root = super::canonical(stdlib);
-
-        canonical.strip_prefix(&root).map_or_else(
-            |_| {
-                canonical
-                    .file_name()
-                    .map_or(String::new(), |n| n.to_string_lossy().into_owned())
-            },
-            crate::paths::module_key,
-        )
-    };
-    let own: BTreeSet<&str> = model
-        .items
-        .iter()
-        .filter(|i| !i.private)
-        .map(|i| i.name.as_str())
-        .collect();
-    let resolve = |names: &[String]| -> Option<String> {
-        let first = names.first()?;
-
-        if own.contains(first.as_str()) {
-            return Some(match names.get(1) {
-                Some(member) => format!("jaidoc:{key}/{first}#{member}"),
-                None => format!("jaidoc:{key}/{first}"),
-            });
-        }
-
-        let other = names.get(1)?;
-
-        // Another library's module is named by its folder alone, as the compiler finds it.
-        if import_dirs
-            .iter()
-            .any(|dir| crate::paths::module_entry(&dir.join(first)).is_file())
-        {
-            return Some(format!("jaidoc:{first}/{other}"));
-        }
-
-        let module_dir = stdlib.join(first);
-        let ext_dir = stdlib.join("Extensions").join(first);
-
-        if crate::paths::module_entry(&module_dir).is_file() {
-            return Some(format!("jaidoc:{first}/{other}"));
-        }
-
-        if crate::paths::module_entry(&ext_dir).is_file() {
-            return Some(format!("jaidoc:Extensions/{first}/{other}"));
-        }
-
-        None
-    };
+    let resolve = links::resolver(&model, dir, stdlib, import_dirs);
 
     to_json(&model, &resolve)
 }

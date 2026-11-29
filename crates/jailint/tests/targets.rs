@@ -689,3 +689,38 @@ fn doc_links_name_what_a_facade_module_re_exports_for_another_target() {
 
     assert!(!stdout.contains("windows_call"), "{stdout}\n{stderr}");
 }
+
+#[test]
+fn doc_links_name_what_an_imported_internal_module_declares_for_its_base_module() {
+    let root = fixture("extension-doc-link");
+
+    std::fs::create_dir_all(root.join("stdlib/internal/base-api")).unwrap();
+    std::fs::create_dir_all(root.join("stdlib/Base")).unwrap();
+    std::fs::create_dir_all(root.join("stdlib/Extensions/Base_Extra")).unwrap();
+    std::fs::write(
+        root.join("stdlib/internal/base-api/module.jai"),
+        "read_it :: () {}",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/Base/module.jai"),
+        "#scope_file\nImpl :: #import \"internal/base-api\";\n#scope_export\nread_it :: Impl.read_it;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/Extensions/Base_Extra/module.jai"),
+        "#scope_file\nImpl :: #import \"internal/base-api\";\n#scope_export\n// Undoes [read_it].\nundo_it :: () {}\n",
+    )
+    .unwrap();
+
+    let (stdout, stderr) = expect(
+        lint(
+            &root,
+            &["-Dbroken_doc_link"],
+            "stdlib/Extensions/Base_Extra/module.jai",
+        ),
+        0,
+    );
+
+    assert!(!stdout.contains("read_it"), "{stdout}\n{stderr}");
+}

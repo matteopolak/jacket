@@ -2,7 +2,12 @@
 
 ## [Unreleased]
 
-- `jailint`'s `broken_doc_link` accepts links to what a facade module (`Windows`, `POSIX`, `Objective_C`, `Curl`) re-exports from its `internal/` module for another target.
+`jailint` and `jacket doc` resolve more doc links.
+
+### Fixes
+
+- `jailint`'s `broken_doc_link` accepts links to what `Windows`, `POSIX`, `Objective_C` and `Curl` re-export for another target.
+- An extension's doc link may name a declaration of the base module it builds on, found through its imports.
 
 ## [0.41.0] - 2026-11-29
 
