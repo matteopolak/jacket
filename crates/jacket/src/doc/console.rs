@@ -773,7 +773,10 @@ pub(super) fn ansi_html(text: &str) -> String {
         let codes: Vec<u8> = if params.is_empty() {
             vec![0]
         } else {
-            params.split(';').filter_map(|p| p.parse().ok()).collect()
+            params
+                .split(';')
+                .filter_map(|p| p.parse::<u8>().ok())
+                .collect()
         };
 
         for code in codes {
