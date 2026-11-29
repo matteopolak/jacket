@@ -2,6 +2,20 @@
 #import "Basic";
 Binding_Pool :: #import "Pool";
 
+Outer_Logger :: struct {
+    outer: #Context;
+}
+
+// The `context.logger` of a generation: passes each message to the caller's logger, in the caller's context.
+forward_to_outer_logger :: (text: string, data: *void, info: Log_Info) {
+    forwarding := cast(*Outer_Logger) data;
+    outer := forwarding.outer;
+
+    push_context outer {
+        outer.logger(text, outer.logger_data, info);
+    }
+}
+
 binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, bridge: bool) -> String_Builder, bool {
     result: String_Builder;
     result.allocator = context.allocator;
@@ -15,8 +29,14 @@ binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, bri
     Binding_Pool.set_allocators(*model_pool, context.allocator);
     defer Binding_Pool.release(*model_pool);
 
+    // The model pool dies with this call, so the caller's logger runs in the caller's context: a
+    // logger that keeps the message (or grows an array of messages) must not allocate from the pool.
+    forwarding := Outer_Logger.{ context };
+
     push_context, defer_pop;
     push_allocator(Binding_Pool.pool_allocator_proc, *model_pool);
+    context.logger = forward_to_outer_logger;
+    context.logger_data = *forwarding;
     generator: Generator;
 
     init_generator(*generator, state.options);
