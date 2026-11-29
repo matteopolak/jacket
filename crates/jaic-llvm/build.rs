@@ -22,23 +22,29 @@ const OPTIONAL: [(&str, &str); 3] = [
 /// crashes in `free` the first time native code is written: a string LLVM allocated is freed by the other
 /// runtime. The target features come from `CARGO_CFG_TARGET_FEATURE`, which includes what RUSTFLAGS sets.
 fn require_static_crt_for_static_llvm() {
-    let env = |name: &str| std::env::var(name).unwrap_or_default();
+    let var = |name: &str| std::env::var(name).unwrap_or_default();
 
-    if env("CARGO_FEATURE_STATIC").is_empty() || env("CARGO_CFG_TARGET_ENV") != "msvc" {
+    if var("CARGO_FEATURE_STATIC").is_empty() || var("CARGO_CFG_TARGET_ENV") != "msvc" {
         return;
     }
 
-    if env("CARGO_CFG_TARGET_FEATURE").split(',').any(|f| f == "crt-static") {
+    if var("CARGO_CFG_TARGET_FEATURE")
+        .split(',')
+        .any(|f| f == "crt-static")
+    {
         return;
     }
 
-    let variable = format!("CARGO_TARGET_{}_RUSTFLAGS", env("TARGET").to_uppercase().replace('-', "_"));
+    let variable = format!(
+        "CARGO_TARGET_{}_RUSTFLAGS",
+        var("TARGET").to_uppercase().replace('-', "_")
+    );
 
     panic!(
         "linking the static LLVM on Windows needs the static C runtime: set {variable}=\"-C target-feature=+crt-static\" \
          and pass --target {}; without it the build links but crashes in free on the first native build. \
          See docs/native/windows.md.",
-        env("TARGET")
+        var("TARGET")
     );
 }
 
