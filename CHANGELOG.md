@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+`jaic` can turn off runtime checks at any optimization level, and `Json` reads deep documents inside fibers.
+
+### Highlights
+
+- `jaic -no_runtime_checks` turns off checks and stack traces as `-o` does, at any optimization level.
+
+### Fixes
+
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29

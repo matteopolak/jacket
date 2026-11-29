@@ -379,7 +379,7 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
         options.backtrace_on_crash = false;
     }
 
-    if cli.flavor == Some(Flavor::Optimized) {
+    if cli.flavor == Some(Flavor::Optimized) || cli.no_runtime_checks {
         // What `set_optimization(*o, .OPTIMIZED)` does besides the LLVM levels, and no stack trace.
         options.stack_trace = false;
         options.array_bounds_check = false;
@@ -462,7 +462,7 @@ fn requested_settings(cli: &Cli, options: &Options) -> BuildSettings {
         settings.optimization = level;
     }
 
-    if cli.flavor == Some(Flavor::Optimized) {
+    if cli.flavor == Some(Flavor::Optimized) || cli.no_runtime_checks {
         settings.array_bounds_check = Some(false);
         settings.null_pointer_check = Some(false);
         settings.arithmetic_overflow_check = Some(0);

@@ -72,7 +72,7 @@ fn a_plugin_starts_from_the_options_of_the_command_line() {
     let (_dir, source) = setup("cli-plugin-build-options");
     let default =
         "before: llvm=UNSET debug=DEFAULT stack=true array=ON null=ON cast=FATAL crash=ON\n";
-    let cases: [(&[&str], &str); 7] = [
+    let cases: [(&[&str], &str); 9] = [
         (&[], default),
         (
             &["-O2"],
@@ -89,6 +89,14 @@ fn a_plugin_starts_from_the_options_of_the_command_line() {
         (
             &["-optimized"],
             "before: llvm=O2 debug=DEFAULT stack=false array=OFF null=OFF cast=OFF crash=ON\n",
+        ),
+        (
+            &["-O3", "-no_runtime_checks"],
+            "before: llvm=O3 debug=DEFAULT stack=false array=OFF null=OFF cast=OFF crash=ON\n",
+        ),
+        (
+            &["-no_runtime_checks"],
+            "before: llvm=UNSET debug=DEFAULT stack=false array=OFF null=OFF cast=OFF crash=ON\n",
         ),
         (
             &["-very_debug", "-no_debug_info"],
