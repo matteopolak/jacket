@@ -34,6 +34,7 @@ nix develop     # then cargo build -p jaic-cli --locked
 - The layout matches the archives: real binaries in `libexec/jaic/` beside `stdlib/`, with `makeWrapper` scripts in `bin/`. Rust comes from `rust-toolchain.toml` via `rust-overlay`; LLVM is nixpkgs' `llvmPackages_23`.
 - **Change it:** `nix flake update` (the `nix` job fails if `flake.lock` is stale); a new LLVM major changes `llvmPackages_NN` and the prefix name in both nix files; anything `jaic` reads at run time must be in the `fileset` in `nix/jaic.nix` and copied in `postInstall`.
 - Programs built by the Nix `jaic` use the store's glibc, so they aren't portable to non-Nix systems.
+- On macOS the wrapper sets `JAIC_LINKER` to the store's `cc`: jaic would otherwise run the selected Xcode's `ld`, and the build sandbox has an SDK but no Xcode.
 
 ## How a release is built
 
