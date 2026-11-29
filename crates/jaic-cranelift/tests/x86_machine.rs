@@ -141,3 +141,32 @@ fn linux_objects_carry_call_frame_information() {
         }
     }
 }
+
+/// An instruction the target lacks is reported as unsupported, at its function, so the build goes
+/// to LLVM.
+#[test]
+fn cpuid_is_unsupported_off_x86_64() {
+    let c = program(include_str!("../../../tests/compiler/semantics/cpuid.jai"));
+    let dir = TempDir::new("cranelift-cpuid-arm");
+    let error = jaic_cranelift::emit_objects(
+        &c.out.program,
+        &jaic_native::Options {
+            target: Some("aarch64-unknown-linux-gnu".parse().unwrap()),
+            ..Default::default()
+        },
+        &dir.join("cpuid.o"),
+    )
+    .expect_err("arm64 has no cpuid");
+
+    assert!(
+        matches!(
+            error,
+            jaic_cranelift::Error::Unsupported {
+                place: Some(_),
+                ..
+            }
+        ),
+        "{error}"
+    );
+    assert!(error.to_string().contains("CpuId"), "{error}");
+}
