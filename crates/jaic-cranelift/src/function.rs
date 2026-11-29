@@ -619,6 +619,9 @@ impl<'a, 'f> Cx<'a, 'f> {
                     ForeignSym::Data(_) | ForeignSym::DllData(_) => {
                         return Err(format!("call to the variable '{}'", foreign.symbol).into());
                     }
+                    ForeignSym::Unreferenced => {
+                        return Err(super::data::unreferenced(self.sh.program, *id));
+                    }
                     &ForeignSym::Func(fid) => {
                         if let Some(lowered) = &self.sh.symbols.foreign_sigs[id.0 as usize] {
                             let r = self.func_ref(fid, &lowered.sig);

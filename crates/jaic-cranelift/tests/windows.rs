@@ -22,6 +22,10 @@ const EXPORTS: [&str; 5] = [
 ];
 
 fn emit(dir: &Path) -> PathBuf {
+    emit_program(dir, &compile(SOURCE).out.program)
+}
+
+fn compile(source: &str) -> Compiler {
     let mut options = Options::host();
 
     options.os = TargetOs::Windows;
@@ -30,14 +34,18 @@ fn emit(dir: &Path) -> PathBuf {
     options.stack_trace = false;
     let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
 
-    if let Err(error) = compiler.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
+    if let Err(error) = compiler.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", error.render(&compiler.src.sources));
     }
 
+    compiler
+}
+
+fn emit_program(dir: &Path, program: &jaic::ir::Program) -> PathBuf {
     let path = dir.join("frames.obj");
 
     jaic_cranelift::emit_objects(
-        &compiler.out.program,
+        program,
         &jaic_native::Options {
             target: Some(TRIPLE.parse().unwrap()),
             ..Default::default()
@@ -46,6 +54,43 @@ fn emit(dir: &Path) -> PathBuf {
     )
     .unwrap_or_else(|e| panic!("{e}"));
     path
+}
+
+/// The Microsoft linkers fail on an undefined symbol that no input defines, referenced or not.
+/// The program may list a foreign procedure that no compiled code calls, with a library that is
+/// not linked; the object must not declare it.
+#[test]
+fn foreign_symbols_nothing_refers_to_are_not_declared() {
+    let dir = TempDir::new("cranelift-windows-foreigns");
+    let mut compiler = compile(SOURCE);
+    let program = &mut compiler.out.program;
+
+    program.add_foreign(jaic::ir::Foreign {
+        symbol: "jaic_test_never_called".into(),
+        library: None,
+        sig: jaic::ir::Sig {
+            params: Vec::new(),
+            returns: Vec::new(),
+            conv: jaic::ir::Conv::C,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        },
+        is_data: false,
+    });
+    let path = emit_program(&dir, program);
+    let bytes = std::fs::read(&path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let undefined: Vec<&str> = file
+        .symbols()
+        .filter(object::ObjectSymbol::is_undefined)
+        .filter_map(|s| s.name().ok())
+        .collect();
+
+    assert!(
+        !undefined.contains(&"jaic_test_never_called"),
+        "{undefined:?}"
+    );
 }
 
 fn hex_address(text: &str) -> u64 {
