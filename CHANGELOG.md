@@ -21,6 +21,7 @@
 
 ### Fixes
 
+- `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29
