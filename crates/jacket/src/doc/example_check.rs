@@ -225,6 +225,9 @@ fn browser(
     startup: Duration,
 ) -> Result<Vec<Failure>, String> {
     let script = dir.join("run_examples.mjs");
+    // Node runs in `dir`, so a relative `--runtime` must be resolved here first.
+    let runtime = std::path::absolute(runtime)
+        .map_err(|e| format!("cannot resolve {}: {e}", runtime.display()))?;
 
     std::fs::write(&script, SCRIPT)
         .map_err(|e| format!("cannot write {}: {e}", script.display()))?;
