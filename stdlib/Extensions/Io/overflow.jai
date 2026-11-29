@@ -37,9 +37,10 @@
         if compare_and_swap(*handler_state, 0, 1) {
             scheduler_slot = TlsAlloc();
             AddVectoredExceptionHandler(1, overflow_handler);
-            handler_state = 2;
+            atomic_store(*handler_state, cast(s32) 2);
         } else {
-            while handler_state != 2 {}
+            // An atomic read: a plain one in a loop may be read once and the loop never end.
+            while atomic_load(*handler_state) != 2 {}
         }
 
         TlsSetValue(scheduler_slot, scheduler);
