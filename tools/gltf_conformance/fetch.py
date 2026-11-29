@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models."""
+import os
 import shutil
 import sys
 import tarfile
@@ -32,7 +33,9 @@ def fetch(samples=False):
                 parts = member.name.split("/")[1:]
                 selected = (len(parts) >= 4 and parts[0] == "Models" and parts[2] in ("glTF", "glTF-Binary")) if folder == "samples" else parts[:3] == ["test", "base", "data"]
                 if selected:
-                    member.name = "/".join(parts)
+                    # The platform's separator: a `\\?\` output folder (the canonical paths `jacket test`
+                    # passes) does not treat `/` as one, so a member named with it cannot be listed there.
+                    member.name = os.sep.join(parts)
                     members.append(member)
             tar.extractall(target, members=members, filter="data")
         stamp.write_text(commit)
