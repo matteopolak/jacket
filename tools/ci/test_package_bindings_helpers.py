@@ -22,7 +22,11 @@ class Packaging(unittest.TestCase):
             else:
                 Path(argv[-2]).write_text("archive")
 
-        with mock.patch.object(helpers.subprocess, "run", side_effect=fake):
+        # The tools are faked too: the archive's name is under test, not finding clang.
+        with (
+            mock.patch.object(helpers.subprocess, "run", side_effect=fake),
+            mock.patch.object(helpers.build_generator_platform, "sdk_tool", lambda prefix, name, xcode: name),
+        ):
             linux = helpers.build_static(self.root, "linux-x64", out)
             windows = helpers.build_static(self.root, "windows-x64", out)
         self.assertEqual(linux.name, "libgenerator_platform.a")
