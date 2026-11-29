@@ -18,6 +18,8 @@ stdenv.mkDerivation {
 
   buildPhase = ''
     runHook preBuild
+    # jaic unpacks its crash runtime into a cache folder on first use; the build's HOME is read-only.
+    export JAIC_CACHE_DIR=$TMPDIR/jaic-cache
     # The source directory is named jaifmt too, so the binary is written inside it.
     jaic jaifmt/main.jai -O2 -no_debug_info -exe jaifmt/jaifmt
     runHook postBuild
