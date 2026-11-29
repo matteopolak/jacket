@@ -146,12 +146,14 @@ def records(*groups):
 
 
 def openssl_command(libdir):
-    """The `openssl` command of the OpenSSL whose libcrypto the toolchain loads, in the `bin` beside its `lib`."""
-    command = libdir.parent / "bin" / "openssl"
-    if not command.exists():
-        raise RuntimeError(f"Android APK signing driven needs the `openssl` command beside {libdir}: install OpenSSL 3 "
-                           "(for example `brew install openssl@3` or `apt install openssl`)")
-    return command
+    """The `openssl` command of the OpenSSL whose libcrypto the toolchain loads, in the `bin` beside its `lib`.
+    A multiarch `lib` (`/usr/lib/x86_64-linux-gnu`) sits one folder deeper, so its `bin` is two levels up."""
+    for prefix in (libdir.parent, libdir.parent.parent):
+        command = prefix / "bin" / "openssl"
+        if command.exists():
+            return command
+    raise RuntimeError(f"Android APK signing driven needs the `openssl` command beside {libdir}: install OpenSSL 3 "
+                       "(for example `brew install openssl@3` or `apt install openssl`)")
 
 
 class Tools:
