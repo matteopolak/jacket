@@ -46,7 +46,8 @@ main :: () {
         array_add(*names, "epoll");
     } else #if OS == .WINDOWS {
         array_add(*names, "iocp");
-        array_add(*names, "ioring");
+
+        if default_backend == "ioring" array_add(*names, "ioring");
     } else {
         array_add(*names, "kqueue");
     }
