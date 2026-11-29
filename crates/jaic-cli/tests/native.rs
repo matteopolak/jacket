@@ -782,8 +782,15 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
     // `#asm` string compares lower to `StringCompare`, which Cranelift does not compile.
     let asm = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
 
+    // Cranelift builds for Linux and macOS only; on Windows LLVM writes every build.
+    let unoptimized = if cfg!(windows) {
+        "llvm"
+    } else {
+        "cranelift"
+    };
+
     for (source, args, backend) in [
-        (&hello, &[][..], "cranelift"),
+        (&hello, &[][..], unoptimized),
         (&hello, &["-o"][..], "llvm"),
         (&asm, &[][..], "llvm"),
     ] {
@@ -833,6 +840,11 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
 /// `Backend` line shows only under `-verbose`.
 #[test]
 fn unoptimized_builds_default_to_cranelift() {
+    // Windows builds are LLVM's, so there is no default to show; the fallback test covers its line.
+    if cfg!(windows) {
+        return;
+    }
+
     let dir = TempDir::new("native-default-backend");
     let hello = dir.join("hello.jai");
 

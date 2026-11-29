@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- Unoptimized Linux builds link when they use `ByteLookup`, and keep `Debug.backtrace` frames.
 - Simp's `draw_prepared_text` and `generate_quads_for_prepared_text` apply small-caps and lining-figure effects.
 - Simp's `get_font_at_size` no longer mixes up fonts that share a file name in different folders.
 - The Windows `toggle_fullscreen` names its first result `success`.
