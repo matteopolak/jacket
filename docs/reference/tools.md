@@ -21,7 +21,7 @@ A command `jacket` does not know runs `jacket-<command>` from `PATH`, as `cargo`
 | `jacket build` | Compile a program: `jaic <args>`, flags untouched |
 | `jacket check` | Type-check without writing anything: `jaic -check <args>` |
 | `jacket run` | Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic) |
-| `jacket clean` | Remove the executable `jacket build` writes |
+| `jacket clean` | Remove the project's output folder (`target/`); `--dry-run` shows what it holds |
 | `jacket jaic` | Run `jaic` with exactly these arguments |
 
 #### jaic
@@ -63,6 +63,7 @@ By default jaic builds a native executable. Options may come before or after the
 | --- | --- |
 | `-exe <name>` | the executable's name; it may include a directory and extension (`-exe build/app.exe`). A bare name goes in the current directory |
 | `-output_path <dir>` | the directory the executable is written to |
+| `-intermediate_path <dir>` | the directory object files (and IR or bitcode) are written to, instead of beside the executable |
 | `-o, -optimized` | optimized build (LLVM O2) without stack traces or runtime checks |
 | `-od, -optimized_debug` | lightly optimized build (LLVM O1) that keeps stack traces and checks |
 | `-very_debug` | unoptimized build with every runtime check on |
@@ -584,7 +585,7 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 | --- | --- |
 | `--site-url <URL>` | Canonical site origin, over `[doc] url` |
 | `--og-image <IMAGE>` | Social preview image URL or file, over `[doc] og_image` |
-| `--out <DIR>` | Where to write the site [default: target/doc-site] |
+| `--out <DIR>` | Where to write the site [default: `out/doc` in the project's output folder] |
 | `--emit-input <DIR>` | Also write the resolved JSON view model (including with --check) |
 | `--theme <DIR>` | Theme source overrides, over `[doc] theme`; relative to the current directory |
 | `--timings` | Print time spent building models, views, compiling the theme, rendering and writing |
@@ -640,6 +641,8 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | --- | --- | --- | --- |
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | 10 seconds for jailsp; none for jailint | jailint, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
+| `JACKET_TARGET_DIR` | The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory. | `[output] dir`, else `target/` beside `jacket.toml` | jacket |
+| `JACKET_TARGET_MAX_SIZE` | The size the output folder is kept under (`5 GiB`, `500 MB`; `0`: no limit). Least recently used entries go first. | `[output] max-size`, else `5 GiB` | jacket |
 | `JACKET_TEST_DEPS_DIR` | The folder where `jacket test` keeps the source files each test program read, which `--changed` consults instead of compiling programs again. Point it at a cached folder in CI. | `jacket/test-deps` in the user cache folder | jacket |
 | `JACKET_TEST_DLLS` | A path list of directories whose `.dll` files `jacket test` links next to each Windows test executable. | unset | jacket |
 | `JAIC_AR` | The program that archives object files into a static library. | the system `ar`, or `llvm-ar`, a MinGW `ar` or `lib.exe` where that is needed | jaic |

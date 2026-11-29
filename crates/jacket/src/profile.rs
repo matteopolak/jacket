@@ -21,7 +21,8 @@ pub(crate) fn resolve(config: Option<&Config>, name: &str) -> Result<Resolved, S
     profile::resolve(config.unwrap_or(&empty), name)
 }
 
-/// The built-in `debug`, for what never builds a program.
+/// The built-in `debug`, for tests that need a profile.
+#[cfg(test)]
 pub(crate) fn debug() -> Resolved {
     resolve(None, profile::DEFAULT).expect("`debug` is built in")
 }

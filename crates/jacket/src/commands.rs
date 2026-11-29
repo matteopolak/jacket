@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use jacket_config::{Disk, FILE_NAME};
+use jacket_config::FILE_NAME;
 
 use crate::cli::{CompletionTool, ConfigAction, ToolchainAction};
 use crate::{project, tools};
@@ -244,32 +244,137 @@ fn config_show(cwd: &Path) -> ExitCode {
 
 // ---- clean -----------------------------------------------------------------------------------
 
-pub(crate) fn clean(cwd: &Path) -> ExitCode {
+/// `jacket clean`: removes the project's output folder (`docs/tools/output-folder.md`), and with
+/// `--user-cache` the caches every project shares.
+pub(crate) fn clean(args: &crate::cli::CleanArgs, cwd: &Path) -> ExitCode {
     let loaded = match project::load(cwd) {
         Ok(loaded) => loaded,
         Err(error) => return fail(error),
     };
-    let fs = Disk;
-    let debug = crate::profile::debug();
-    let ctx = crate::compile::Context {
-        loaded: loaded.as_ref(),
-        cwd,
-        fs: &fs,
-        profile: &debug,
-    };
-    let Some(entry) = crate::compile::entry(&ctx) else {
-        println!("nothing to clean: no entry file found");
-        return ExitCode::SUCCESS;
-    };
-    let argv = [entry.into_os_string()];
-    let Some(exe) = crate::compile::executable(&argv, cwd) else {
-        return ExitCode::SUCCESS;
+    let project_dir = loaded.as_ref().map_or(cwd, |l| l.dir());
+    let config = loaded.as_ref().map(|l| &l.config);
+    let mut kinds = Vec::new();
+
+    for name in &args.kind {
+        match jacket_output::Kind::from_name(name) {
+            Some(kind) => kinds.push(kind),
+            None => {
+                return fail(format!(
+                    "`--kind {name}` is not a kind of output\nhelp: the kinds are `out`, `build`, `run` and `keep`"
+                ));
+            }
+        }
+    }
+
+    let folder = crate::output::folder(project_dir, config, cwd);
+    let shown = crate::shown::path(&folder, cwd);
+    let options = jacket_output::CleanOptions {
+        kinds: (!kinds.is_empty()).then_some(kinds),
+        keep: args.all,
+        dry_run: args.dry_run,
     };
 
-    match std::fs::remove_file(&exe) {
-        Ok(()) => println!("removed {}", exe.display()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => println!("nothing to clean"),
-        Err(e) => return fail(format!("could not remove {}: {e}", exe.display())),
+    if folder.join(jacket_output::INDEX_FILE).is_file() {
+        let index = match jacket_output::Index::open(&folder) {
+            Ok(index) => index,
+            Err(error) => return fail(error),
+        };
+        let cleaned = match index.clean(&options) {
+            Ok(cleaned) => cleaned,
+            Err(error) => return fail(error),
+        };
+
+        report_cleaned(&cleaned, &shown, args.dry_run);
+    } else {
+        println!("{shown}: no jacket output");
+    }
+
+    if args.user_cache {
+        return clean_user_caches(args.dry_run);
+    }
+
+    ExitCode::SUCCESS
+}
+
+/// Prints what a clean of the folder `shown` removed (or would): one line per kind, then the
+/// total, from the index's recorded sizes.
+fn report_cleaned(cleaned: &jacket_output::Cleaned, shown: &str, dry_run: bool) {
+    use jacket_output::size::show;
+
+    let mut total = 0;
+
+    for kind in jacket_output::Kind::ALL {
+        let (entries, bytes) = cleaned
+            .removed
+            .iter()
+            .filter(|(_, k, _)| *k == kind)
+            .fold((0, 0), |(n, b), (_, _, bytes)| (n + 1, b + bytes));
+
+        if entries > 0 {
+            total += bytes;
+            println!(
+                "{:>10}  {:<24} {entries} entr{}",
+                show(bytes),
+                format!("{shown}/{}/", kind.dir()),
+                if entries == 1 {
+                    "y"
+                } else {
+                    "ies"
+                }
+            );
+        }
+    }
+
+    let verb = if dry_run {
+        "would remove"
+    } else {
+        "removed"
+    };
+
+    println!("{:>10}  {verb} from {shown}", show(total));
+
+    for path in &cleaned.in_use {
+        println!("      kept  {shown}/{path} (another jacket is using it)");
+    }
+}
+
+/// `--user-cache`: jaic's cache and jacket's (test inputs, the doc theme), shared by every
+/// project. Their sizes come from walking them, since no index covers them.
+fn clean_user_caches(dry_run: bool) -> ExitCode {
+    use jacket_output::size::show;
+
+    let mut dirs = Vec::new();
+
+    match jacket_config::jaic_cache_dir() {
+        Ok(dir) => dirs.push(dir),
+        Err(error) => return fail(format!("cannot find jaic's cache folder: {error}")),
+    }
+
+    match jacket_config::user_cache_dir() {
+        Ok(root) => dirs.push(root.join("jacket")),
+        Err(error) => return fail(format!("cannot find jacket's cache folder: {error}")),
+    }
+
+    if let Some(dir) = jacket_config::env::TEST_DEPS_DIR.non_empty() {
+        dirs.push(PathBuf::from(dir));
+    }
+
+    for dir in dirs {
+        if !dir.exists() {
+            continue;
+        }
+
+        let bytes = jacket_output::measure(&dir);
+
+        if dry_run {
+            println!("{:>10}  would remove {}", show(bytes), dir.display());
+            continue;
+        }
+
+        match std::fs::remove_dir_all(&dir) {
+            Ok(()) => println!("{:>10}  removed {}", show(bytes), dir.display()),
+            Err(error) => return fail(format!("cannot remove {}: {error}", dir.display())),
+        }
     }
 
     ExitCode::SUCCESS

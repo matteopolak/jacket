@@ -27,6 +27,19 @@ const SCHEMA: u32 = 2;
 /// The seed of the bootstrap, so the same measurements always give the same report.
 const SEED: u64 = 0x6a61_636b_6574;
 
+/// The folder bench baselines live in (`keep/bench-baselines` of the output folder), held for
+/// the run when a baseline flag reads or writes one.
+pub(super) fn baselines(
+    args: &BenchArgs,
+    output: &crate::output::Session,
+) -> Result<PathBuf, String> {
+    if args.baseline.is_some() || args.save_baseline.is_some() {
+        output.hold(jacket_output::Kind::Keep, "keep/bench-baselines")
+    } else {
+        Ok(output.root().join("keep").join("bench-baselines"))
+    }
+}
+
 /// What a run needs from the planning in `test/mod.rs`.
 pub(super) struct Run<'a> {
     pub cases: &'a [Case],
@@ -37,6 +50,8 @@ pub(super) struct Run<'a> {
     pub target: &'a Target,
     pub needs: &'a [String],
     pub project_dir: &'a Path,
+    /// The folder of saved baselines: `keep/bench-baselines` in the output folder.
+    pub baselines: &'a Path,
     pub args: &'a BenchArgs,
 }
 
@@ -231,20 +246,34 @@ fn read_baseline(path: &Path) -> Result<Vec<(String, Samples)>, String> {
         .collect()
 }
 
-pub(super) fn baseline_path(project_dir: &Path, name: &str) -> PathBuf {
-    project_dir
-        .join("target")
-        .join("bench-baselines")
-        .join(format!("{name}.json"))
+/// The baseline called `name` in the folder of baselines.
+pub(super) fn baseline_path(baselines: &Path, name: &str) -> PathBuf {
+    baselines.join(format!("{name}.json"))
 }
 
 /// Runs the benchmarks of the plan and reports them.
 pub(super) fn run(run: &Run) -> ExitCode {
     let args = run.args;
     let baseline = match &args.baseline {
-        Some(name) => match read_baseline(&baseline_path(run.project_dir, name)) {
+        Some(name) => match read_baseline(&baseline_path(run.baselines, name)) {
             Ok(results) => Some(results),
-            Err(error) => return super::fail(error),
+            Err(error) => {
+                let old = run
+                    .project_dir
+                    .join("target")
+                    .join("bench-baselines")
+                    .join(format!("{name}.json"));
+
+                return super::fail(if old.is_file() {
+                    format!(
+                        "{error}\nnote: baselines moved to {}; move {} there",
+                        run.baselines.display(),
+                        old.display()
+                    )
+                } else {
+                    error
+                });
+            }
         },
         None => None,
     };
@@ -308,7 +337,7 @@ pub(super) fn run(run: &Run) -> ExitCode {
     }
 
     if let Some(name) = &args.save_baseline {
-        let path = baseline_path(run.project_dir, name);
+        let path = baseline_path(run.baselines, name);
         let saved = path
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
@@ -834,10 +863,10 @@ mod tests {
     }
 
     #[test]
-    fn baselines_live_under_target() {
+    fn baselines_live_in_the_kept_folder() {
         assert_eq!(
-            baseline_path(Path::new("/p"), "main"),
-            PathBuf::from("/p/target/bench-baselines/main.json")
+            baseline_path(Path::new("/p/target/keep/bench-baselines"), "main"),
+            PathBuf::from("/p/target/keep/bench-baselines/main.json")
         );
     }
 

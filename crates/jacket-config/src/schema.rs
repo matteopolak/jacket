@@ -25,6 +25,9 @@ pub struct Config {
     /// `[experimental]`: performance and debugging knobs.
     #[serde(default, skip_serializing_if = "Experimental::is_empty")]
     pub experimental: Experimental,
+    /// `[output]`: the folder jacket writes build output to, and its size limit.
+    #[serde(default, skip_serializing_if = "Output::is_empty")]
+    pub output: Output,
     /// `[postgres]`: settings of the Postgres module.
     #[serde(default, skip_serializing_if = "Postgres::is_empty")]
     pub postgres: Postgres,
@@ -647,6 +650,19 @@ pub struct Experimental {
     pub codegen_units: Option<usize>,
 }
 
+/// The project's output folder (`docs/tools/output-folder.md`).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct Output {
+    /// The folder, relative to the file (default `target`). `JACKET_TARGET_DIR` overrides it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<String>,
+    /// The size the folder is kept under (`5 GiB`, `500 MB`; `0`: no limit).
+    /// `JACKET_TARGET_MAX_SIZE` overrides it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_size: Option<String>,
+}
+
 /// The site `jacket doc` writes. Paths and patterns are relative to the file.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -909,6 +925,7 @@ is_empty!(
     Lint,
     Format,
     Experimental,
+    Output,
     Portability,
     Postgres,
     Test,
@@ -925,6 +942,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "lint",
             "format",
             "experimental",
+            "output",
             "postgres",
             "test",
             "doc",
@@ -978,6 +996,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         "lint.portability" => &["targets", "portable", "platforms"],
         "format" => FORMAT_KEYS,
         "experimental" => &["parse-threads", "serial-parse", "codegen-units"],
+        "output" => &["dir", "max-size"],
         "postgres" => &["managed", "managed-version"],
         "test" => &[
             "paths",
@@ -1063,6 +1082,7 @@ pub(crate) fn misplaced_home(key: &str) -> Option<(&'static str, &'static str)> 
         "lint",
         "format",
         "experimental",
+        "output",
         "postgres",
         "test",
         "doc",
@@ -1150,6 +1170,7 @@ pub fn tables() -> Vec<String> {
         "lint.portability",
         "format",
         "experimental",
+        "output",
         "postgres",
         "test",
         "test.profile.<name>",

@@ -1,0 +1,24 @@
+[package]
+name = "jacket-output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The project output folder jacket writes: its layout, its SQLite index, the size cap and cleaning."
+publish = false
+
+[dependencies]
+# SQLite compiled in (`bundled`), so the shipped jacket needs no system library.
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+
+# Clearing close-on-exec on the holder's lock file, so a program jacket execs keeps its claims.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
+
+[[bench]]
+name = "contention"
+harness = false
+
+[lints]
+workspace = true

@@ -207,7 +207,7 @@ A pattern that matches no module, a module in no group (once there are groups) a
 ## Building and checking
 
 ```sh
-jacket doc                    # the [doc] library, into target/doc-site
+jacket doc                    # the [doc] library, into target/out/doc
 jacket doc --check            # build in memory and check links; writes nothing
 jacket doc --module Slugs     # only this module, for a quick look
 jacket doc --base-url /kit/ --version 1.2.0
@@ -221,7 +221,7 @@ jacket doc --base-url /kit/ --version 1.2.0
 
 ## Publishing
 
-The output is static files. Upload `target/doc-site` to any host, for example GitHub Pages from a workflow that runs `jacket doc --base-url /kit/ --version $TAG`. Set `url` so pages carry canonical links and the build writes `sitemap.xml`.
+The output is static files. Upload `target/out/doc` to any host, for example GitHub Pages from a workflow that runs `jacket doc --base-url /kit/ --version $TAG`. Set `url` so pages carry canonical links and the build writes `sitemap.xml`.
 
 ## Related
 

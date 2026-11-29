@@ -244,6 +244,16 @@ vars! {
         default: "`target/` in the project",
         summary: "Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory.",
     }
+    TARGET_DIR {
+        name: "JACKET_TARGET_DIR", group: Settings, readers: [Jacket],
+        default: "`[output] dir`, else `target/` beside `jacket.toml`",
+        summary: "The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory.",
+    }
+    TARGET_MAX_SIZE {
+        name: "JACKET_TARGET_MAX_SIZE", group: Settings, readers: [Jacket],
+        default: "`[output] max-size`, else `5 GiB`",
+        summary: "The size the output folder is kept under (`5 GiB`, `500 MB`; `0`: no limit). Least recently used entries go first.",
+    }
     CHECK_TIME_LIMIT {
         name: "JACKET_CHECK_TIME_LIMIT", group: Settings, readers: [Jailint, Jailsp],
         default: "10 seconds for jailsp; none for jailint",

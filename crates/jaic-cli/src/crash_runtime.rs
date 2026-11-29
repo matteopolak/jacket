@@ -19,12 +19,7 @@ const FIX: &str = "note: set JAIC_CACHE_DIR to a writable folder";
 
 /// Where unpacked helpers live: `JAIC_CACHE_DIR`, else `jaic` in the user cache.
 fn cache_root() -> Result<PathBuf, String> {
-    if let Some(dir) = jacket_config::env::CACHE_DIR.non_empty() {
-        return Ok(PathBuf::from(dir));
-    }
-
-    jacket_config::user_cache_dir()
-        .map(|root| root.join("jaic"))
+    jacket_config::jaic_cache_dir()
         .map_err(|why| format!("cannot find a cache folder for the crash runtime: {why}\n{FIX}"))
 }
 

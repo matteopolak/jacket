@@ -164,7 +164,7 @@ fn fail(message: impl std::fmt::Display) -> ExitCode {
     ExitCode::from(2)
 }
 
-fn host_os() -> &'static str {
+pub(crate) fn host_os() -> &'static str {
     match std::env::consts::OS {
         "macos" => "macos",
         "windows" => "windows",
@@ -172,7 +172,7 @@ fn host_os() -> &'static str {
     }
 }
 
-fn host_cpu() -> &'static str {
+pub(crate) fn host_cpu() -> &'static str {
     match std::env::consts::ARCH {
         "aarch64" => "arm64",
         _ => "x64",
@@ -573,7 +573,16 @@ fn run_once(
         ));
     }
 
-    let work = std::env::temp_dir().join(format!("jacket-test-{}", std::process::id()));
+    // The run's builds go in this process's scratch folder of the project's output folder.
+    let output =
+        match crate::output::Session::open(&project_dir, loaded.as_ref().map(|l| &l.config), cwd) {
+            Ok(output) => output,
+            Err(error) => return fail(error),
+        };
+    let work = match output.scratch() {
+        Ok(scratch) => scratch.join("test"),
+        Err(error) => return fail(error),
+    };
     let _ = std::fs::remove_dir_all(&work);
     let root_flags: Vec<_> = roots
         .iter()
@@ -585,7 +594,15 @@ fn run_once(
     }
 
     let list = args.list;
-    let coverage = match coverage_for(args, cross, &roots, &toolchain, &work, &project_dir) {
+    let coverage = match coverage_for(
+        args,
+        cross,
+        &roots,
+        &toolchain,
+        &work,
+        &project_dir,
+        &output,
+    ) {
         Ok(coverage) => coverage,
         Err(error) => {
             let _ = std::fs::remove_dir_all(&work);
@@ -808,6 +825,10 @@ fn run_once(
     }
 
     if let Some(bench_args) = bench_args {
+        let baselines = match bench::baselines(bench_args, &output) {
+            Ok(dir) => dir,
+            Err(error) => return fail(error),
+        };
         let code = bench::run(&bench::Run {
             cases: &selected,
             roots: &roots,
@@ -817,6 +838,7 @@ fn run_once(
             target: &target,
             needs: &settings.needs,
             project_dir: &project_dir,
+            baselines: &baselines,
             args: bench_args,
         });
         let _ = std::fs::remove_dir_all(&work);

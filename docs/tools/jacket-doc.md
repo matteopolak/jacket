@@ -8,7 +8,7 @@ jacket doc --module String --module Basic   # just these, for a quick look
 jacket doc --check                          # build in memory and check links only
 ```
 
-Flags are in the [command-line reference](../reference/tools.md#documentation). Without `--runtime` the Run buttons are disabled; hovering one says why. Serve the output with a static server that finds `/api/Basic/print` in `api/Basic/print.html` (`npx serve target/doc-site`; in this repository `python3 tools/dev/doc_serve.py`); `python3 -m http.server` does not. Links are absolute from `--base-url`, so opening files from disk won't style.
+Flags are in the [command-line reference](../reference/tools.md#documentation). Without `--runtime` the Run buttons are disabled; hovering one says why. Serve the output with a static server that finds `/api/Basic/print` in `api/Basic/print.html` (`npx serve target/out/doc`; in this repository `python3 tools/dev/doc_serve.py`); `python3 -m http.server` does not. Links are absolute from `--base-url`, so opening files from disk won't style.
 
 ## How it works
 
@@ -240,7 +240,7 @@ The implicit `#Context` reference is a configured Markdown guide at `guides/cont
 
 | Flag | Default | |
 | --- | --- | --- |
-| `--out` | `target/doc-site` | replaced each run, only if `jacket doc` made it |
+| `--out` | `out/doc` in the [output folder](output-folder.md) | replaced each run, only if `jacket doc` made it |
 | `--base-url` | `/` | where the site is served, with both slashes |
 | `--runtime` | none | folder with `jai_wasm.wasm` and `engine.mjs` |
 | `PATH` | `[doc] path`, else the stdlib | the library to document |

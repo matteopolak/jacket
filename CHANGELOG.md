@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-`jacket` gets build profiles: `--profile` and `--release` select built-in or `[profile.<name>]` compiler settings.
+`jacket` gets build profiles (`--profile`, `--release`, `[profile.<name>]`) and one `target/` output folder with `jacket clean` and a size limit.
 
 ### Highlights
 
@@ -10,10 +10,14 @@
 - `--print-profile` prints the resolved build profile, where each setting came from, and the jaic flags it becomes.
 - `jacket bench` builds with the built-in `bench` profile, which `[profile.bench]` or `--profile` changes.
 - `jaic -no_runtime_checks` turns off checks and stack traces as `-o` does, at any optimization level.
+- Project builds, docs, coverage and baselines go into `target/`; `[output] max-size` (default 5 GiB) evicts least recently used entries.
+- `jacket clean` empties `target/` (`--dry-run` prints sizes; `--kind`, `--all`, `--user-cache`); `jaic -intermediate_path DIR` places object files.
 
 ### Breaking changes
 
 - `jacket test --profile NAME` also selects build profile NAME; a name matching neither table is an error naming the nearest.
+- `jacket build` and `run` in a project write the executable to `target/out/<platform>/<profile>/`, not beside the source.
+- `jacket doc` writes `target/out/doc`, coverage `target/out/coverage`, bench baselines `target/keep/bench-baselines`.
 
 ### Fixes
 

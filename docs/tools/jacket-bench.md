@@ -25,7 +25,7 @@ The helpers (`black_box`, `set_bytes`, `set_items`, `pause_timer`, `resume_timer
 
 ### Baselines and JSON
 
-`--save-baseline NAME` writes `target/bench-baselines/NAME.json`; `--baseline NAME` compares by benchmark name, and a baseline with another `schema` is refused. `--format json` writes the same object to standard output, with progress on standard error. `schema` changes when a field is removed or changes meaning; the fields are listed in the [guide](../guides/benchmarking.md#json). Times are ns per iteration; `change` is a fraction.
+`--save-baseline NAME` writes `NAME.json` into `keep/bench-baselines/` of the [output folder](output-folder.md) (`target/` by default), which eviction and a plain `jacket clean` leave alone; `--baseline NAME` compares by benchmark name, and a baseline with another `schema` is refused. `--format json` writes the same object to standard output, with progress on standard error. `schema` changes when a field is removed or changes meaning; the fields are listed in the [guide](../guides/benchmarking.md#json). Times are ns per iteration; `change` is a fraction.
 
 ## How to change it
 

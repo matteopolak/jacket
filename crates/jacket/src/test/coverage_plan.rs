@@ -6,12 +6,13 @@ use super::build::Toolchain;
 use super::{coverage, discover, watch};
 use crate::cli::{CoverageFormat, TestArgs};
 
-/// The folder a coverage report goes to without `--coverage-out`: `JACKET_OUTPUT_DIR` (a
-/// relative one is below the checkout the standard library is in, as everywhere else), else
-/// `target/` in the project.
-fn report_dir(project_dir: &Path, stdlib: &Path, over: Option<std::ffi::OsString>) -> PathBuf {
-    jacket_config::env::output_dir_below(stdlib.parent().unwrap_or(project_dir), over)
-        .unwrap_or_else(|| project_dir.join("target"))
+/// The report `--coverage` writes without `--coverage-out`, in the output folder's
+/// `out/coverage` (`dir`).
+fn default_report(dir: &Path, format: CoverageFormat) -> PathBuf {
+    dir.join(match format {
+        CoverageFormat::Lcov => "lcov.info",
+        CoverageFormat::Html => "coverage.html",
+    })
 }
 
 /// What `--coverage` records and where it goes, or why this run cannot.
@@ -22,6 +23,7 @@ pub(super) fn coverage_for(
     toolchain: &Toolchain,
     work: &Path,
     project_dir: &Path,
+    output: &crate::output::Session,
 ) -> Result<Option<coverage::Coverage>, String> {
     if !args.coverage {
         return Ok(None);
@@ -33,19 +35,13 @@ pub(super) fn coverage_for(
         return Err("`--coverage` records programs that run on this machine; it does not work with another `-os` or `-cpu`".into());
     }
 
-    let out = args.coverage_out.clone().unwrap_or_else(|| {
-        let name = match args.coverage_format {
-            CoverageFormat::Lcov => "lcov.info",
-            CoverageFormat::Html => "coverage.html",
-        };
-
-        report_dir(
-            project_dir,
-            &toolchain.stdlib,
-            jacket_config::env::OUTPUT_DIR.os(),
-        )
-        .join(name)
-    });
+    let out = match args.coverage_out.clone() {
+        Some(out) => out,
+        None => default_report(
+            &output.hold(jacket_output::Kind::Out, "out/coverage")?,
+            args.coverage_format,
+        ),
+    };
     let canonical = |dir: &Path| watch::canonical(dir);
     let include = roots
         .iter()
@@ -81,12 +77,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_relative_output_dir_puts_the_coverage_report_below_the_checkout() {
-        let (project, stdlib) = (Path::new("/work/app"), Path::new("/opt/jacket/stdlib"));
-        let dir = |over: Option<&str>| report_dir(project, stdlib, over.map(Into::into));
+    fn the_report_is_named_by_its_format() {
+        let dir = Path::new("/p/target/out/coverage");
 
-        assert_eq!(dir(None), Path::new("/work/app/target"));
-        assert_eq!(dir(Some("out")), Path::new("/opt/jacket/out"));
-        assert_eq!(dir(Some("/elsewhere")), Path::new("/elsewhere"));
+        assert_eq!(
+            default_report(dir, CoverageFormat::Lcov),
+            Path::new("/p/target/out/coverage/lcov.info")
+        );
+        assert_eq!(
+            default_report(dir, CoverageFormat::Html),
+            Path::new("/p/target/out/coverage/coverage.html")
+        );
     }
 }

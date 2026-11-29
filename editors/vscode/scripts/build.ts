@@ -371,6 +371,15 @@ const jacket = {
         dedupe: { type: "boolean", markdownDescription: "Solve every package's ranges together and share one copy per compatible version group (default `true`)." },
       },
     },
+    output: {
+      type: "object",
+      additionalProperties: false,
+      markdownDescription: "The folder jacket writes builds, docs and coverage into (docs/tools/output-folder.md).",
+      properties: {
+        dir: { type: "string", markdownDescription: "The output folder, relative to `jacket.toml` (default `target`). `JACKET_TARGET_DIR` overrides it." },
+        "max-size": { type: "string", markdownDescription: "The size the folder is kept under by removing the least recently used entries (`5 GiB`, `500 MB`; `0`: no limit). Default `5 GiB`. `JACKET_TARGET_MAX_SIZE` overrides it." },
+      },
+    },
     doc: {
       type: "object",
       // Only `format` is described here; the other keys configure the `jacket doc` site.

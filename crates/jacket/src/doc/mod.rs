@@ -36,13 +36,37 @@ use crate::{test::stdlib::stdlib_dir, tools};
 const MARKER: &str = ".jacket-doc";
 
 pub(crate) fn run(args: &DocArgs, cwd: &Path) -> ExitCode {
-    match build(args, cwd) {
+    let result = match &args.out {
+        Some(out) => build(args, &cwd.join(out), cwd),
+        None => in_output_folder(args, cwd),
+    };
+
+    match result {
         Ok(code) => code,
         Err(message) => {
             eprintln!("jacket: error: {message}");
             ExitCode::from(2)
         }
     }
+}
+
+/// [`build`] into `out/doc` of the output folder of the project at hand (the nearest
+/// `jacket.toml`, else the current directory), claimed while the site is written.
+fn in_output_folder(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
+    let loaded = crate::project::load(cwd).map_err(|error| error.to_string())?;
+    let project_dir = loaded.as_ref().map_or(cwd, |l| l.dir());
+    let config = loaded.as_ref().map(|l| &l.config);
+
+    if args.check {
+        let folder = crate::output::folder(project_dir, config, cwd);
+
+        return build(args, &folder.join("out").join("doc"), cwd);
+    }
+
+    let session = crate::output::Session::open(project_dir, config, cwd)?;
+    let out = session.hold(jacket_output::Kind::Out, "out/doc")?;
+
+    build(args, &out, cwd)
 }
 
 /// The libraries below `dir`: folders with a `module.jai`, without the library's own internals.
@@ -602,7 +626,8 @@ fn test_examples(
     Ok(true)
 }
 
-fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
+/// Builds the site into `out`.
+fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
     let total_start = std::time::Instant::now();
     let mut accounted = std::time::Duration::ZERO;
     let result = (|| {
@@ -864,10 +889,10 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         let render_start = std::time::Instant::now();
 
         if !args.check {
-            write_site(&args.out, &files, &bundle)?;
+            write_site(out, &files, &bundle)?;
         }
 
-        let rendered = prepared.run(&stdlib, &input_dir.path, &cwd.join(&args.out), args.check)?;
+        let rendered = prepared.run(&stdlib, &input_dir.path, out, args.check)?;
 
         accounted += timing(args, "render and write", render_start);
 
@@ -876,7 +901,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
         }
 
         if !args.check {
-            write_published(&cwd.join(&args.out), &published)?;
+            write_published(out, &published)?;
         }
 
         eprintln!(
@@ -886,7 +911,7 @@ fn build(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
             if args.check {
                 String::new()
             } else {
-                format!(", written to {}", args.out.display())
+                format!(", written to {}", crate::shown::path(out, cwd))
             }
         );
         Ok(link_status(args, &broken, &unlinked, filtered))

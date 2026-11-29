@@ -10,6 +10,8 @@ mod board_tests;
 mod build_profiles;
 #[path = "compile_coverage.rs"]
 mod compile_coverage;
+#[path = "compiler_args.rs"]
+mod compiler_args;
 #[path = "completions.rs"]
 mod completions;
 #[path = "crash_output.rs"]
@@ -61,6 +63,8 @@ mod migrate;
 mod named_targets;
 #[path = "new_golden.rs"]
 mod new_golden;
+#[path = "output_folder.rs"]
+mod output_folder;
 #[path = "plain_timeouts.rs"]
 mod plain_timeouts;
 #[path = "prerequisites.rs"]

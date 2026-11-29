@@ -145,7 +145,7 @@ many_titles             time:   [11.84 12.12 12.42 µs]
 Found 2 outliers among 50 measurements (4.00%)
   2 (4.00%) high mild
 
-jacket: saved the baseline target/bench-baselines/main.json
+jacket: saved the baseline target/keep/bench-baselines/main.json
 ```
 
 Change the code, then compare. Here `slugify` was changed to copy every character into a string of its own:

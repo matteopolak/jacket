@@ -16,6 +16,7 @@ members = [
     "crates/argdef-derive",
     "crates/jailint",
     "crates/jacket-config",
+    "crates/jacket-output",
     "crates/jacket",
     "crates/test-support",
     "tools/rust-spacing",

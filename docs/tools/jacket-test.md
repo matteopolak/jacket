@@ -145,7 +145,7 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 
 ### Coverage
 
-`jacket test --coverage` reports which lines of the code under test ran. It writes lcov (`--coverage-out FILE`, default `target/lcov.info`, or in `JACKET_OUTPUT_DIR`; a relative `JACKET_OUTPUT_DIR` is below the checkout the standard library is in) or, with `--coverage-format html`, one self-contained page. `--coverage-by file|module` groups the table and `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library). Files under `tests` or `benches` are not reported.
+`jacket test --coverage` reports which lines of the code under test ran. It writes lcov (`--coverage-out FILE`, default `out/coverage/lcov.info` in the [output folder](output-folder.md)) or, with `--coverage-format html`, one self-contained page. `--coverage-by file|module` groups the table and `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library). Files under `tests` or `benches` are not reported.
 
 Every program the run executes is built with `jaic -coverage` ([coverage](coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`); with `--interp` every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run.
 
