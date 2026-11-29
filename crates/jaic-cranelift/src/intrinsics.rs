@@ -10,6 +10,20 @@ use super::clif_ty;
 use super::data::Helper;
 use super::function::Cx;
 
+/// Whether `llvm_intrinsic` compiles `#intrinsic "llvm.<name>"`; keep it in step with that
+/// match, which `check_program` relies on to find the unsupported ones before lowering.
+pub(crate) fn llvm_intrinsic_supported(name: &str) -> bool {
+    let (op, ty) = name.rsplit_once('.').unwrap_or((name, ""));
+    let float = matches!(ty, "f32" | "f64");
+
+    match op {
+        "trap" => ty.is_empty(),
+        "debugtrap" | "ctpop" => true,
+        "sqrt" | "floor" | "ceil" | "trunc" | "fabs" | "nearbyint" | "rint" | "roundeven" => float,
+        _ => false,
+    }
+}
+
 impl Cx<'_, '_> {
     /// Trap, and go on lowering in a block nothing reaches (a trap ends a Cranelift block, an IR
     /// intrinsic does not).

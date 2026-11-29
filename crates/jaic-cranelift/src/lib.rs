@@ -341,52 +341,73 @@ fn check_options(options: &Options) -> R<()> {
 
 /// Program-wide constructs this backend cannot compile.
 fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
-    use jaic::ir::{Inst, Intrinsic};
-
     if !program.module_asm.is_empty() {
         return Err(unsupported("module assembly (`@Module_Asm`)"));
     }
 
-    // The intrinsics lowering never compiles, found before any function is: each is reported at
-    // its function, as lowering would, but without the work of the functions before it.
+    // What lowering never compiles, found before any function is: each is reported at its
+    // function, as lowering would, but without the work of the functions before it.
     for func in program.funcs.iter().flatten() {
         for inst in func.blocks.iter().flat_map(|b| &b.insts) {
-            let Inst::Intrinsic(call) = inst else {
-                continue;
-            };
-            let what = match call.op {
-                Intrinsic::Wide(..) => "`long double` arithmetic".to_string(),
-                Intrinsic::StringCompare(..) => {
-                    format!("the `#asm` SIMD operation {:?}", call.op)
-                }
-                Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch.is_x86_64() => {
-                    continue;
-                }
-                Intrinsic::CpuId
-                | Intrinsic::X86Xgetbv
-                | Intrinsic::X86Timestamp {
-                    ..
-                }
-                | Intrinsic::X86Random {
-                    ..
-                }
-                | Intrinsic::X86Fence(_)
-                | Intrinsic::X86Pause
-                | Intrinsic::X86Prefetch(_)
-                | Intrinsic::Syscall => format!("the `#asm` instruction {:?}", call.op),
-                _ => continue,
-            };
-            let name = if func.name.is_empty() {
-                func.origin.thunk_name().to_string()
-            } else {
-                func.name.clone()
-            };
+            if let Some(what) = uncompilable(program, arch, inst) {
+                let name = if func.name.is_empty() {
+                    func.origin.thunk_name().to_string()
+                } else {
+                    func.name.clone()
+                };
 
-            return Err(unsupported(what).at(|| format!("in '{name}'")));
+                return Err(unsupported(what).at(|| format!("in '{name}'")));
+            }
         }
     }
 
     Ok(())
+}
+
+/// What lowering `inst` would reject as unsupported, if anything: the same constructs `Cx`
+/// reports as it reaches them.
+fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst) -> Option<String> {
+    use jaic::ir::{Callee, Inst, Intrinsic};
+
+    let llvm =
+        |id: &jaic::ir::ForeignId| program.foreigns[id.0 as usize].symbol.strip_prefix("llvm.");
+
+    Some(match inst {
+        Inst::StackAlloc {
+            ..
+        } => "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)"
+            .to_string(),
+        Inst::ForeignAddr {
+            foreign, ..
+        } => format!("the address of the intrinsic `llvm.{}`", llvm(foreign)?),
+        Inst::Call(call) => match &call.callee {
+            Callee::Foreign(id) => {
+                let name = llvm(id).filter(|name| !intrinsics::llvm_intrinsic_supported(name))?;
+
+                format!("the intrinsic `llvm.{name}`")
+            }
+            _ => return None,
+        },
+        Inst::Intrinsic(call) => match call.op {
+            Intrinsic::Wide(..) => "`long double` arithmetic".to_string(),
+            Intrinsic::StringCompare(..) => format!("the `#asm` SIMD operation {:?}", call.op),
+            Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch.is_x86_64() => return None,
+            Intrinsic::CpuId
+            | Intrinsic::X86Xgetbv
+            | Intrinsic::X86Timestamp {
+                ..
+            }
+            | Intrinsic::X86Random {
+                ..
+            }
+            | Intrinsic::X86Fence(_)
+            | Intrinsic::X86Pause
+            | Intrinsic::X86Prefetch(_)
+            | Intrinsic::Syscall => format!("the `#asm` instruction {:?}", call.op),
+            _ => return None,
+        },
+        _ => return None,
+    })
 }
 
 /// What every function's lowering reads; shared by the worker threads.
@@ -551,4 +572,79 @@ pub(crate) fn clif_ty(ty: jaic::ir::Ty) -> R<ir::Type> {
         Ty::F64 => ir::types::F64,
         Ty::F80 | Ty::F128 => return Err(unsupported("`long double` values")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use jaic::diagnostics::Code;
+    use test_support::compiler::compile_virtual;
+
+    use super::{Error, check_program, isa};
+
+    /// The types the compiler wants from the preload file.
+    const PRELUDE: &str = "Allocator :: struct { proc: *void; data: *void; }
+Source_Code_Location :: struct { fully_pathed_filename: string; line_number: s64; character_number: s64; }";
+
+    /// What `check_program` finds in `go` of a module `User` (`main` calls it): the construct it
+    /// names, or nothing.
+    fn found(user: &str) -> Option<String> {
+        let (c, result) = compile_virtual(
+            &[
+                ("/modules/User/module.jai", user),
+                ("/prelude.jai", PRELUDE),
+                ("/main.jai", "#import \"User\"; main :: () { go(); }"),
+            ],
+            "/main.jai",
+            |options| {
+                options.preload = Some("/prelude.jai".into());
+                options.import_paths = vec!["/modules".into()];
+                options.preload_stdlib = Some("/modules".into());
+            },
+        );
+
+        // The mixed spread is a rejected construct, which fails the compile after the program is
+        // generated; any other error is the test's own.
+        if let Err(e) = result
+            && e.code != Code::SpreadWithOtherArguments
+        {
+            panic!("{}", e.render(&c.src.sources));
+        }
+
+        let arch = isa::arch(jaic::target::Target::host()).unwrap();
+
+        match check_program(&c.out.program, arch) {
+            Ok(()) => None,
+            Err(Error::Unsupported {
+                what, ..
+            }) => Some(what),
+            Err(e) => panic!("{e}"),
+        }
+    }
+
+    /// What lowering would reject is found by the scan, before any function is compiled, so
+    /// LLVM takes the build without the Cranelift work being wasted. A spread next to other
+    /// variadic arguments is the one source of a runtime-sized stack allocation, and only a
+    /// module may write it.
+    #[test]
+    fn runtime_sized_stack_allocations_are_found_before_lowering() {
+        let what = found(
+            "f :: (xs: ..s64) {}
+            go :: () { a := s64.[1, 2]; f(0, ..a); }",
+        );
+
+        assert!(what.is_some_and(|w| w.contains("runtime-sized stack allocations")));
+    }
+
+    #[test]
+    fn llvm_intrinsics_lowering_does_not_compile_are_named_up_front() {
+        use super::intrinsics::llvm_intrinsic_supported as supported;
+
+        assert!(supported("sqrt.f64") && supported("ctpop.i32") && supported("trap"));
+        assert!(!supported("sqrt.i32") && !supported("bswap.i32") && !supported("trap.x"));
+    }
+
+    #[test]
+    fn programs_lowering_accepts_pass_the_scan() {
+        assert_eq!(found("go :: () { x := 1 + 2; }"), None);
+    }
 }
