@@ -262,6 +262,10 @@ fn command_line_mistakes_explain_themselves() {
             ],
         ),
         (
+            &["ok.jai", "-very_debug", "-no_runtime_checks"],
+            &["error[cli-usage]: `-no_runtime_checks` and `-very_debug` contradict each other"],
+        ),
+        (
             &["ok.jai", "-interp", "extra"],
             &[
                 "error[cli-usage]: unexpected argument `extra`",

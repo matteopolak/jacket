@@ -69,6 +69,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-O0, -O1, -O2, -O3` | pick the LLVM optimization level directly |
 | `-emit_ir <file.ll>` | also write the LLVM IR |
 | `-no_debug_info` | leave out native debug information |
+| `-no_runtime_checks` | leave out stack traces and the bounds, null-pointer, overflow and cast checks, as -o does, at any optimization level (`-O3 -no_runtime_checks`) |
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
 | `-backend <name>` | the code generator: cranelift (the default for unoptimized builds) or llvm (the default for optimized ones); what cranelift cannot build goes to llvm (docs/native/cranelift-backend.md) |

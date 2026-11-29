@@ -267,6 +267,10 @@ pub struct Cli {
     /// leave out native debug information
     #[arg(name = "-no_debug_info")]
     pub no_debug_info: bool,
+    /// leave out stack traces and the bounds, null-pointer, overflow and cast checks, as -o
+    /// does, at any optimization level (`-O3 -no_runtime_checks`)
+    #[arg(name = "-no_runtime_checks")]
+    pub no_runtime_checks: bool,
     /// do not inline procedures
     #[arg(name = "-no_inline")]
     pub no_inline: bool,
@@ -500,6 +504,12 @@ impl Cli {
                 "`-O0`..`-O3` and `-o`, `-od` or `-very_debug` both set the optimization",
             )
             .help("use one of them"));
+        }
+
+        if self.no_runtime_checks && self.flavor == Some(Flavor::VeryDebug) {
+            return Err(CliError::new(
+                "`-no_runtime_checks` and `-very_debug` contradict each other",
+            ));
         }
 
         if self.quiet && self.verbose {
