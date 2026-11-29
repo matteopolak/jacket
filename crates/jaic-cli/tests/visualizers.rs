@@ -86,6 +86,8 @@ fn build(dir: &Path, backend: &str) -> PathBuf {
         .arg("-exe")
         .arg(&exe)
         .args(["-O0", "-backend", backend])
+        // The `Backend` line checked below shows only when progress is on.
+        .env("JAIC_PROGRESS", "plain")
         .env("JAIC_STDLIB", repo().join("stdlib"))
         .current_dir(fixture_dir())
         .output()
