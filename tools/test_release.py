@@ -169,9 +169,15 @@ class Published(unittest.TestCase):
     def test_published_release(self):
         self.assertEqual(self.check(fake_gh()), (True, None))
 
-    def test_formula_needs_the_jacket_binary_in_the_archive(self):
-        self.assertEqual(self.check(fake_gh(), "linux-x64"), (True, True))
+    def test_formula_needs_everything_it_installs_in_the_archive(self):
+        entries = rel.formula_entries()
+        self.assertIn("jacket", entries)
+        self.assertIn("debugger", entries)
+        every = tuple(f"jacket-linux-x64/{entry}" for entry in entries)
+        self.assertEqual(self.check(fake_gh(archive_members=every), "linux-x64"), (True, True))
         self.assertEqual(self.check(fake_gh(archive_members=("jacket-linux-x64/jaic",)), "linux-x64"), (True, False))
+        older = tuple(name for name in every if not name.endswith("/debugger"))
+        self.assertEqual(self.check(fake_gh(archive_members=older), "linux-x64"), (True, False))
 
     def test_platform_names(self):
         self.assertEqual(rel.PLATFORMS["macOS-ARM64"], "macos-arm64")
