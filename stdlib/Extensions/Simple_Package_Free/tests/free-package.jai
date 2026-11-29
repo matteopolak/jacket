@@ -4,7 +4,7 @@ B :: #import "Basic";
 F :: #import "File";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
 P :: #import "Simple_Package";
-E :: #import "Extensions/Simple_Package";
+E :: #import "Extensions/Simple_Package_Free";
 
 main :: () {
     creator: P.Create_Package;

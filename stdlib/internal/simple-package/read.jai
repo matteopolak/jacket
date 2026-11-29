@@ -43,6 +43,8 @@ init_from_file :: (package: *Load_Package, filename: string) -> bool {
 // is empty afterwards. Bytes passed to [init_from_memory] stay the caller's.
 //
 // ```jai,no_run
+// #import "Simple_Package";
+//
 // pack: Load_Package;
 // assert(init_from_file(*pack, "assets.pack"));
 // free_package(*pack);
