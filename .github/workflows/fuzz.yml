@@ -14,6 +14,8 @@ on:
 permissions:
   contents: read
 env:
+  # The compilers these jobs build have no stdlib beside them; they use the checkout's.
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
 jobs:

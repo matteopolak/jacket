@@ -53,6 +53,8 @@ concurrency:
   group: docs-pages-${{ inputs.ref || github.ref_name }}
   cancel-in-progress: false
 env:
+  # The compilers these jobs build have no stdlib beside them; they use the checkout's.
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
   PYTHONPATH: ${{ github.workspace }}/tools
   CARGO_INCREMENTAL: '0'
 jobs:
