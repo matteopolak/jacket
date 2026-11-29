@@ -993,7 +993,7 @@ int main(int argc, char **argv) {
   append(&generator.output,
          "// Independently generated with the public libclang C API.\n");
   if (!generator.no_library && !generator.bridge_source) {
-    append(&generator.output, "%s :: #foreign_library \"",
+    append(&generator.output, "%s :: #library \"",
            generator.library_id);
     for (const char *p = argv[3]; *p; ++p) {
       if (*p == '"' || *p == '\\')
