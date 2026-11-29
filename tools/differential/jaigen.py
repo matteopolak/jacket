@@ -184,11 +184,11 @@ class Gen:
             s = self.pick(
                 [
                     "0.1",
-                    "1e10",
+                    "1.0e10",
                     "3.0e-5",
                     "123456.789",
                     "0.333333",
-                    "1e-30",
+                    "1.0e-30",
                     "6.02e23",
                     "2.5",
                     "0.5",
@@ -202,7 +202,7 @@ class Gen:
                     "2147483647.5",
                     "4294967295.0",
                     "0.49999999999999994",
-                    "1e300",
+                    "1.0e300",
                 ]
             )
         return f"cast({t}) ({s})" if s.startswith("-") else f"cast({t}) {s}"
@@ -1511,7 +1511,7 @@ class Gen:
         for f in FLOATS:
             o.append(f"opaque_{f} :: (v: {f}) -> {f} {{ return v; }}")
             o.append(
-                f"clamp_f_{f} :: (v: {f}) -> {f} {{ if v != v return 0.5; if v > 1e6 return 1e6; if v < -1e6 return -1e6; return v; }}"
+                f"clamp_f_{f} :: (v: {f}) -> {f} {{ if v != v return 0.5; if v > 1.0e6 return 1.0e6; if v < -1.0e6 return -1.0e6; return v; }}"
             )
         o.append("")
 
