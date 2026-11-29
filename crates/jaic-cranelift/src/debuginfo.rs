@@ -1007,9 +1007,9 @@ fn macho_name(id: gimli::SectionId) -> &'static str {
 
 /// A debug section's bytes and the relocations they need.
 #[derive(Clone)]
-struct SectionWriter {
-    data: EndianVec<RunTimeEndian>,
-    relocs: Vec<Relocation>,
+pub(crate) struct SectionWriter {
+    pub(crate) data: EndianVec<RunTimeEndian>,
+    pub(crate) relocs: Vec<Relocation>,
 }
 
 impl RelocateWriter for SectionWriter {

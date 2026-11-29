@@ -60,6 +60,27 @@ impl Cx<'_, '_> {
     /// of 16 or more gives 0, as `swizzle` does.
     fn byte_lookup(&mut self, width: u8, dst: Value, table: Value, indices: Value) {
         let flags = MemFlagsData::new();
+
+        // Baseline x86-64 has no `pshufb` (SSSE3), and `swizzle` there is a call to a library
+        // routine nothing links: look the bytes up one at a time.
+        if self.sh.arch == Arch::X86_64 {
+            let zero = self.b.ins().iconst(types::I8, 0);
+
+            for k in 0..i32::from(width) {
+                let byte = self.b.ins().load(types::I8, flags, indices, k);
+                let index = self.b.ins().uextend(types::I64, byte);
+                let low = self.b.ins().band_imm_s(index, 15);
+                let at = self.b.ins().iadd(table, low);
+                let found = self.b.ins().load(types::I8, flags, at, 0);
+                let inside = self.b.ins().icmp_imm_s(IntCC::UnsignedLessThan, index, 16);
+                let out = self.b.ins().select(inside, found, zero);
+
+                self.b.ins().store(flags, out, dst, k);
+            }
+
+            return;
+        }
+
         let table = self.b.ins().load(types::I8X16, flags, table, 0);
 
         for k in 0..i32::from(width) / 16 {

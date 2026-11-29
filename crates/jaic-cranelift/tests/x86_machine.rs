@@ -107,3 +107,37 @@ fn cpuid_runs_and_matches_the_c_driver() {
     checked(&mut driver);
     assert!(checked(&mut std::process::Command::new(exe)).contains("CPUID hardware registers"));
 }
+
+/// Linux objects carry `.eh_frame`, which glibc's `backtrace` reads to walk the stack; macOS ones
+/// do not (its `backtrace` follows frame pointers).
+#[test]
+fn linux_objects_carry_call_frame_information() {
+    if !toolchain::require_all(&["llvm-objdump"]) {
+        return;
+    }
+
+    let c = program(include_str!("../../../tests/compiler/semantics/cpuid.jai"));
+    let dir = TempDir::new("cranelift-eh-frame");
+
+    for (target, has) in [
+        ("x86_64-unknown-linux-gnu", true),
+        ("x86_64-apple-darwin", false),
+    ] {
+        let path = dir.join(format!("{target}.o"));
+
+        object(&c, target, &path);
+        let sections = checked(toolchain::command("llvm-objdump").arg("-h").arg(&path));
+
+        assert_eq!(sections.contains(".eh_frame"), has, "{target}: {sections}");
+
+        // Entries find their functions by relative relocation, as a PIE link needs.
+        if has && toolchain::require_all(&["llvm-readelf"]) {
+            let relocs = checked(toolchain::command("llvm-readelf").arg("-r").arg(&path));
+
+            assert!(
+                relocs.contains(".rela.eh_frame") && relocs.contains("R_X86_64_PC32"),
+                "{target}: {relocs}"
+            );
+        }
+    }
+}

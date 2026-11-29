@@ -14,6 +14,7 @@ mod function;
 mod inst;
 mod intrinsics;
 mod isa;
+mod unwind;
 
 use std::path::{Path, PathBuf};
 
@@ -158,11 +159,13 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
                 code: code.to_vec(),
                 relocs: Vec::new(),
                 debug: None,
+                unwind: None,
             });
         }
     }
 
     let mut debug = Vec::new();
+    let mut unwind = Vec::new();
 
     for unit in compiled {
         module
@@ -172,10 +175,20 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         if let Some(d) = unit.debug {
             debug.push((unit.id, d));
         }
+
+        if let Some(u) = unit.unwind {
+            unwind.push((unit.id, u));
+        }
     }
 
     symbols.define_data(&mut module, program, target.is_apple())?;
     let mut product = module.finish();
+    let frames: Vec<_> = unwind
+        .into_iter()
+        .map(|(id, info)| (product.function_symbol(id), info))
+        .collect();
+
+    unwind::emit(&mut product.object, &*isa, &frames)?;
     let patches = if options.debug_info {
         let funcs: Vec<_> = debug
             .into_iter()
@@ -303,6 +316,7 @@ struct Compiled {
     code: Vec<u8>,
     relocs: Vec<ModuleReloc>,
     debug: Option<debuginfo::FuncDebug>,
+    unwind: Option<cranelift_codegen::isa::unwind::systemv::UnwindInfo>,
 }
 
 /// IR instructions per compile task: enough to keep the threads' queues short, few enough to
@@ -413,6 +427,18 @@ fn finish(
         debuginfo::FuncDebug::new(index, name.clone(), locs, &homes, compiled)
     });
 
+    let unwind = if shared.target.os == jaic::target::TargetOs::Linux {
+        match compiled
+            .create_unwind_info(shared.isa)
+            .map_err(|e| format!("in '{name}': unwind information: {e:?}"))?
+        {
+            Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) => Some(info),
+            _ => None,
+        }
+    } else {
+        None
+    };
+
     Ok(Compiled {
         id,
         name,
@@ -420,6 +446,7 @@ fn finish(
         code,
         relocs,
         debug,
+        unwind,
     })
 }
 

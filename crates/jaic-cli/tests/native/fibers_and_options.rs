@@ -268,6 +268,11 @@ fn fibers_switch_stacks_like_the_interpreter() {
     ];
 
     for &(flags, name) in builds {
+        // Cranelift builds for Linux and macOS only.
+        if cfg!(windows) && flags.contains(&"cranelift") {
+            continue;
+        }
+
         let exe = exe_path(&dir, name);
         let build = jaic()
             .arg(&source)
