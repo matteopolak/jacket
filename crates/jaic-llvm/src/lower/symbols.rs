@@ -357,7 +357,15 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                 gv.set_linkage(Linkage::AvailableExternally);
             }
 
-            gv.set_alignment(g.align.max(1) as u32);
+            // A narrow target's ABI aligns 64-bit integers to 4, but a 64-bit atomic needs 8: a
+            // variable of 8 bytes or more takes the preferred alignment, as a stack slot does.
+            let align = if self.layout.is_narrow() && g.size >= 8 {
+                g.align.max(8)
+            } else {
+                g.align
+            };
+
+            gv.set_alignment(align.max(1) as u32);
             gv.set_constant(g.read_only);
             gv
         })
