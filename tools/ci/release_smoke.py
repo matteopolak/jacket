@@ -189,8 +189,8 @@ def backend(bin_dir: Path) -> None:
 
     `-timings` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
     not print one, and must still work with the library missing; an LLVM build must print one, and
-    fails with a message naming the library when it is missing. An unoptimized build uses Cranelift,
-    which is in `jaic`, so it works with the library missing.
+    fails with a message naming the library when it is missing. Where an unoptimized build uses
+    Cranelift, which is in `jaic`, it works with the library missing.
     """
     jaic = bin_dir / exe("jaic")
     home = jaic.resolve().parent
@@ -215,10 +215,28 @@ def backend(bin_dir: Path) -> None:
                 run([jaic, "hello.jai", flag], cwd=work, env=missing),
                 f"jaic {flag} with the backend missing",
             )
-        need(
-            run([jaic, "hello.jai", "-exe", "cranelift"], cwd=work, env=missing),
-            "an unoptimized build with the backend missing",
+        # Hosts Cranelift does not cover (such as arm64 Windows) build unoptimized code with LLVM,
+        # so ask jaic which backend an unoptimized build takes here.
+        probe = run(
+            [jaic, "hello.jai", "-exe", "probe", "-verbose"],
+            cwd=work,
+            env=dict(os.environ, JAIC_PROGRESS="plain"),
         )
+        backend = next(
+            (line.split(None, 2)[1:] for line in probe.stderr.splitlines() if line.split()[:1] == ["Backend"]),
+            None,
+        )
+        if probe.returncode or not backend:
+            raise SystemExit(
+                f"an unoptimized build must name its backend ({probe.returncode}):\n{probe.stderr}"
+            )
+        if backend[0] == "cranelift":
+            need(
+                run([jaic, "hello.jai", "-exe", "cranelift"], cwd=work, env=missing),
+                "an unoptimized build with the backend missing",
+            )
+        else:
+            print(f"backend: unoptimized builds here use {' '.join(backend)}: Cranelift check skipped")
         result = run(
             [jaic, "hello.jai", "-backend", "llvm", "-exe", "gone"], cwd=work, env=missing
         )
