@@ -23,6 +23,8 @@ let
   };
   # What `jaic` runs: `cc` as the linker driver, `ar` for static libraries and, on
   # macOS, `dsymutil` for debug information. Appended to PATH so a user's own `cc` wins.
+  # On macOS the wrapper also sets `JAIC_LINKER` to that `cc`: without it jaic runs the `ld` of the
+  # selected Xcode, and the nix build has an SDK in `DEVELOPER_DIR` but no Xcode.
   toolPath = lib.makeBinPath (
     [
       stdenv.cc
@@ -112,6 +114,7 @@ rustPlatform.buildRustPackage {
     find $dir/stdlib -type d -name tests -prune -exec rm -rf {} +
     makeWrapper $dir/jaic $out/bin/jaic \
       --set-default JAI_LIBCLANG ${libclang} \
+      ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
       --suffix PATH : ${toolPath}
     makeWrapper $dir/jailsp $out/bin/jailsp
     makeWrapper $dir/jailint $out/bin/jailint
