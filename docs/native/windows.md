@@ -13,6 +13,8 @@ jacket build main.jai -os windows -cpu arm64   # Windows on Arm
 
 `Target::arch` maps x86-64 to `Arch::Win64` and aarch64 to `Arch::Win64Arm` ([C ABI](c-abi.md)). Lowering differences are small: `#program_export` is `dllexport`, `CompilerWrite` calls `_write`, and `#asm` is lowered to portable IR so x64 `#asm` works on arm64 ([#asm](../compiler/asm.md)).
 
+With the Microsoft toolchain a `#program_export` name that is not ASCII is not marked in the object: it goes to the linker as a `/EXPORT:` argument (`Target::exports_through_linker`). link.exe reads an object's directives in the ANSI code page unless they start with a UTF-8 byte order mark, lld-link rejects that mark, and the command line reaches both as UTF-16. An object file or static library cannot carry such an export, so jaic refuses to write one. `Basic/tests/export-windows.jai` exports `export_ж_é` and calls it through `GetProcAddress`.
+
 **Linking** (`link` in `crates/jaic-native/src/link.rs`, `Toolchain` in `crates/jaic/src/toolchain/`):
 
 | Linker | Triple | Tool |
