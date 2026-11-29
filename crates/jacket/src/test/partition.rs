@@ -132,8 +132,11 @@ impl TimeShare {
     }
 }
 
+/// Whether a part keeps the test at an index with a name.
+pub(super) type InPart = dyn Fn(usize, &str) -> bool;
+
 /// A `--partition` split: a per-test filter (`hash`, `count`) or a share of the recorded time.
-pub(super) type Filter = Box<dyn Fn(usize, &str) -> bool>;
+pub(super) type Filter = Box<InPart>;
 
 /// The split `spec` names, with the seconds file `time:` ones read.
 pub(super) fn parse(
