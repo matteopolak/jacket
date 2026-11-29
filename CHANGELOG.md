@@ -45,6 +45,7 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+- Simp's `get_font_at_size` no longer mixes up fonts that share a file name in different folders.
 - The Windows `toggle_fullscreen` names its first result `success`.
 - `parse_plugin_arguments` honours `starting_index` when no plugin is given.
 - The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.

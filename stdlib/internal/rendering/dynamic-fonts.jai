@@ -22,14 +22,26 @@ isLegalUTF8 :: (source: *u8, length: s64) -> bool {
     return result == .CONVERSION_OK && consumed == length;
 }
 
-// Loads a font file at a size, reusing the font if it was loaded at that size before. Returns null if the file can't be read.
+// Loads a font file at a size, reusing the font if that file was loaded at that size before. Returns null if the file can't be read.
+//
+// Files are told apart by their `path` and `name` together, so two fonts with the same `name` in different folders are two fonts.
 //
 // Sizes are in drawing units. With `pixel_scale` above 1 (a Retina window) the glyphs are made at `pixel_height * pixel_scale`
 // device pixels and drawn at 1/`pixel_scale`, so text stays sharp.
 get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
-    for entry: dynamic_fonts if entry.key == name && entry.font.character_height == device_height && same_scale(entry.font.pixel_scale, pixel_scale) return entry.font;
+    filename := font_file_name(path, name);
+
+    defer Basic.free(filename);
+    for entry: dynamic_fonts if entry.key == filename && entry.font.character_height == device_height && same_scale(entry.font.pixel_scale, pixel_scale) return entry.font;
+
     return load_font(path, name, pixel_height, pixel_scale);
+}
+
+// The path of a font file: `basename` in the folder `path`, or `basename` alone for an empty `path`. The caller frees it.
+font_file_name :: (path: string, basename: string) -> string {
+    if path.count == 0 return Basic.copy_string(basename);
+    return Basic.sprint("%/%", path, basename);
 }
 
 SCALE_TOLERANCE :: 0.001;
@@ -62,12 +74,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
     persistent := font_context();
 
     push_context, defer_pop persistent;
-    filename := Basic.sprint("%/%", path, basename);
-
-    if path.count == 0 {
-        Basic.free(filename);
-        filename = Basic.copy_string(basename);
-    }
+    filename := font_file_name(path, basename);
 
     defer Basic.free(filename);
     loaded := make_loaded_font(filename);
@@ -82,7 +89,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
     }
 
     result.pixel_scale = pixel_scale;
-    Basic.array_add(*dynamic_fonts, Dynamic_Storage.{ result, loaded, Basic.copy_string(basename) });
+    Basic.array_add(*dynamic_fonts, Dynamic_Storage.{ result, loaded, Basic.copy_string(filename) });
 
     return result;
 }
