@@ -67,7 +67,8 @@ SOURCE_READ :: #run own_source_mentions_marker();
 echo_output :: () -> string {
     // `echo` is a command of the Windows shell, not a program.
     #if OS == .WINDOWS {
-        result, output := run_command("cmd", "/c", "echo", "from child", capture_and_return_output = true);
+        // cmd.exe echoes quotes verbatim, so pass the words separately: an argument with a space is quoted.
+        result, output := run_command("cmd", "/c", "echo", "from", "child", capture_and_return_output = true);
     } else {
         result, output := run_command("echo", "from child", capture_and_return_output = true);
     }
