@@ -567,7 +567,7 @@ fn run_once(
     let _ = std::fs::remove_dir_all(&work);
     let root_flags: Vec<_> = roots
         .iter()
-        .map(|r| build::root_flags(&r.dir, r.library))
+        .map(|r| build::root_flags(&r.dir, r.library, &toolchain.stdlib))
         .collect();
 
     if args.watch {

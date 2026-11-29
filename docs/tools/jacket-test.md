@@ -21,7 +21,7 @@ Other files below `tests/` are for what the tests `#load` or `#import`. All unit
 
 Two layouts:
 
-- **A library** (`Name/module.jai`, `Name/tests/`): the parent folder is an import folder, so tests `#import "Name"`. Only a library root has doc tests.
+- **A library** (`Name/module.jai`, `Name/tests/`): the parent folder is an import folder, so tests `#import "Name"`. A library inside the standard library gets no extra import folder: `stdlib/Extensions/Name` tests write `#import "Extensions/Name"`, and `#import "Name"` finds `stdlib/Name`. Only a library root has doc tests.
 - **A project** (`tests/` beside the code, no `module.jai` in the root): `[project] import_path` folders are passed as `-import_dir`, so `import-path = ["src"]` with `src/Name/module.jai` lets tests `#import "Name"`.
 
 Roots are the `--path DIR` folders, else the folders `[test] paths` in `jacket.toml` names (only those the current directory is inside, when it is inside some; of nested roots, the innermost), else the nearest folder from the current directory up to (not including) the project folder that has a `tests/` folder or a `module.jai`, else the project folder. So `jacket test` in `examples/kvdb` tests `kvdb` when only `examples/` has a `jacket.toml`. With several roots, test names get the root's folder as a prefix (`Bit_Array::finds_the_first_set`). `--list` prints the roots that have tests; `--roots` prints every root and runs nothing, for scripts.
