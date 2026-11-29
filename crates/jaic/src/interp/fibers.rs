@@ -29,13 +29,15 @@ use super::{Interp, Program, Res, ir};
 use crate::fiber::Context;
 
 /// Native stack for the interpreter's own frames in a fiber: address space the OS commits as the
-/// fiber touches it, with an inaccessible guard at the low end. Windows commits it up front, so
-/// it is smaller there and fibers nest less deeply.
+/// fiber touches it, with an inaccessible guard at the low end. Windows commits it up front, which
+/// costs commit charge but no memory until a page is touched, so a debug build keeps it small
+/// there; a release build gets the same depth as everywhere else (a JSON document 256 levels deep
+/// in a fiber needs about a thousand interpreted calls).
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const NATIVE_STACK: usize = if cfg!(windows) {
+const NATIVE_STACK: usize = if cfg!(debug_assertions) && cfg!(windows) {
     1 << 20
 } else if cfg!(debug_assertions) {
     32 << 20
