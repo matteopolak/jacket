@@ -6,7 +6,7 @@
 // [generate_bridge] writes C-linkage C++ adapter source for the bound functions instead; compiling
 // and linking it is up to the caller.
 //
-// ```jai,no_run
+// ```jai,only(linux, macos, windows) no_run
 // options: Generate_Bindings_Options;
 // array_add(*options.source_files, "mylib.h");
 // array_add(*options.libraries, .{ filename = "mylib" });

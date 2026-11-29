@@ -5,7 +5,7 @@
 //
 // A failure the system reports fails an `assert`.
 //
-// ```jai,no_run
+// ```jai,only(linux, macos, windows) no_run
 // os_clipboard_set_text("copied");
 // text := os_clipboard_get_text();
 // assert(text == "copied");
