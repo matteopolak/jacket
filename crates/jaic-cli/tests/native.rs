@@ -836,6 +836,42 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
     }
 }
 
+/// `-verbose` prints the tool lines whatever the progress mode, so a pipe or a log sees them;
+/// without it nothing is printed there.
+#[test]
+fn verbose_tool_lines_do_not_depend_on_progress() {
+    let dir = TempDir::new("native-verbose-pipe");
+    let hello = dir.join("hello.jai");
+
+    std::fs::write(
+        &hello,
+        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
+    )
+    .unwrap();
+
+    for (args, shown) in [(&["-verbose"][..], true), (&[][..], false)] {
+        let output = Command::new(JAIC)
+            .env("JAIC_PROGRESS", "off")
+            .args(args)
+            .arg(&hello)
+            .arg("-exe")
+            .arg(exe_path(&dir, "program"))
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        assert!(output.status.success(), "{args:?}: {stderr}");
+        assert_eq!(
+            stderr
+                .lines()
+                .any(|l| l.trim_start().starts_with("Backend ")),
+            shown,
+            "{args:?}: {stderr}"
+        );
+    }
+}
+
 /// Without `-backend`, unoptimized builds use Cranelift and optimized builds LLVM, and the
 /// `Backend` line shows only under `-verbose`.
 #[test]

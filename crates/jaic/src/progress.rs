@@ -569,11 +569,14 @@ pub fn set_verbose(on: bool) {
 ///       Linker /opt/homebrew/bin/ld.lld 21.1.8
 /// ```
 ///
-/// Cross and bare-metal builds pass `always`; a host build shows it only under `-verbose`.
+/// Cross and bare-metal builds pass `always`; a host build shows it only under `-verbose`, which
+/// prints it whatever the progress mode (a pipe, a log).
 pub fn tool(verb: &str, text: &str, always: bool) {
     let mode = lock().mode;
+    let verbose = VERBOSE.load(Ordering::Relaxed);
 
-    if mode == Mode::Off || !(always || VERBOSE.load(Ordering::Relaxed)) {
+    // `-verbose` asked for the line, so a pipe gets it too; `always` lines follow the progress mode.
+    if !(verbose || always && mode != Mode::Off) {
         return;
     }
 
