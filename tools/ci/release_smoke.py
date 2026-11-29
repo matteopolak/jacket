@@ -190,7 +190,7 @@ def backend(bin_dir: Path) -> None:
     `-timings` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
     not print one, and must still work with the library missing; an LLVM build must print one, and
     fails with a message naming the library when it is missing. An unoptimized build uses Cranelift,
-    which is in `jaic`, so outside Windows it works with the library missing.
+    which is in `jaic`, so it works with the library missing.
     """
     jaic = bin_dir / exe("jaic")
     home = jaic.resolve().parent
@@ -215,11 +215,10 @@ def backend(bin_dir: Path) -> None:
                 run([jaic, "hello.jai", flag], cwd=work, env=missing),
                 f"jaic {flag} with the backend missing",
             )
-        if sys.platform != "win32":
-            need(
-                run([jaic, "hello.jai", "-exe", "cranelift"], cwd=work, env=missing),
-                "an unoptimized build with the backend missing",
-            )
+        need(
+            run([jaic, "hello.jai", "-exe", "cranelift"], cwd=work, env=missing),
+            "an unoptimized build with the backend missing",
+        )
         result = run(
             [jaic, "hello.jai", "-backend", "llvm", "-exe", "gone"], cwd=work, env=missing
         )

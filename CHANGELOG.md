@@ -11,11 +11,11 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - `jaic -completions bash|zsh|fish` and `jacket completions bash|zsh|fish` print shell completion scripts; `jacket completions SHELL --tool jaic` prints jaic's.
 - `jailsp` checks, completes and describes `jacket.toml`, hints dependency releases, and holds back Jai diagnostics while it is broken.
 - Debugger visualizers for LLDB, GDB and natvis show Jai strings, arrays, `Any`, enums and tables; `jacket debugger` prints the setup.
-- Unoptimized Linux and macOS builds use Cranelift: faster code generation, identical debug information. Windows and optimized builds use LLVM.
+- Unoptimized Linux, macOS and x64 Windows (MSVC) builds use Cranelift: faster code generation, identical debug information (DWARF, or CodeView on Windows), and unwind tables on Linux and Windows. Optimized, MinGW and arm64 Windows builds use LLVM.
 
 ### Breaking changes
 
-- `jaic` builds unoptimized programs with Cranelift; `-backend llvm` keeps LLVM. Optimized builds still use LLVM, and `-backend` prints which ran.
+- `jaic` builds unoptimized programs for Linux, macOS and x64 Windows (MSVC) with Cranelift; `-backend llvm` keeps LLVM. Optimized builds still use LLVM, and `-backend` prints which ran.
 - `Extensions/Time` follows jiff 1.0: `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
 - `jacket dep` shares one copy per compatible version group by default; incompatible ranges no longer conflict.
 - `jacket test` fails when a test-driver probe library is missing; `--allow-missing-prerequisites` skips those tests. `CI` no longer decides.
