@@ -29,7 +29,7 @@ A big compile is hundreds of MiB, so `semantic::Cache` keeps two compiles plus a
 - Typing in a file a program never loaded does not recompile it (`OverlayFs` records every path a compile reads).
 - Completion reuses a compile whose text matches up to the cursor expression.
 - Diagnostics are debounced in `jailsp`, and the check stops when input arrives (`jaic::interrupt`).
-- A request never compiles (`Session::defer_compiles`, on in `jailsp`). With no compile for the text it answers from the last one, offsets moved past the edit (`semantic::Shift`), or leaves out what needs one, and queues the text for `warm_pending`, which compiles while input is quiet. Completion marks such answers `is_incomplete`; the client is asked to fetch inlay hints and semantic tokens again once the compile exists. Rename and a diagnostics pull are the exceptions: their answer is the exact result.
+- A request never compiles (`Session::defer_compiles`, on in `jailsp`). With no compile for the text it answers from the last one, offsets moved past the edit (`semantic::Shift`), or leaves out what needs one, and queues the text for `warm_pending`, which compiles while input is quiet. Completion marks such answers `is_incomplete`; the client is asked to fetch inlay hints and semantic tokens again once the compile exists. Rename, a diagnostics pull and a code action request that names `source.fixAll.jailint` in `only` are the exceptions: their answer is the exact result (the lightbulb, which names no kind, never compiles).
 - Lints run after every compile, so a rule that reads other files must cache them.
 - `jailsp` returns large blocks to the OS and trims after each compile; that is the crate's only `unsafe`.
 

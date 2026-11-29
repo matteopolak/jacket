@@ -242,6 +242,12 @@ impl Session {
         end: usize,
         context: &ActionContext,
     ) -> Vec<CodeAction> {
+        // A request for the source action by name (actions on save, the command) is the one
+        // that may compile: with no kept compile of this text the lints would be empty, and the
+        // action would be missing although the client shows the findings it fixes. The compile
+        // is kept for the next request. The lightbulb (no `only`) never compiles.
+        let _background =
+            (context.only.is_some() && context.wants(FIX_ALL_KIND)).then(|| self.background());
         let lints = self.lints(uri);
         let mut actions = Vec::new();
 
