@@ -6,6 +6,7 @@ actual OS behavior. Cross source checks never count as Windows execution.
 """
 
 import argparse
+import atexit
 import json
 import os
 import platform
@@ -455,6 +456,16 @@ def main():
             env,
         )
     if os.name == "nt" or args.windows_build or args.windows_crash:
+        # The checks link the DLL's import library, which this build writes under the name of the
+        # static archive that programs link. Put the archive back when the run ends: left as the import
+        # library, every program built later needs the DLL beside it to start (0xC0000135).
+        archive = (
+            args.stdlib.resolve()
+            / "internal/runtime/crash-native/platform_io_windows_crash.lib"
+        )
+        if os.name == "nt" and archive.exists():
+            kept = archive.read_bytes()
+            atexit.register(archive.write_bytes, kept)
         subprocess.run(
             [
                 sys.executable,
