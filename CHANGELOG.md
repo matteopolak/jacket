@@ -45,6 +45,12 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 
 ### Fixes
 
+#### Compiler
+
+Language, diagnostics and `jaic` command-line fixes.
+
+<details><summary>24 changes</summary>
+
 - Unoptimized Linux builds link when they use `ByteLookup`, and keep `Debug.backtrace` frames.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.
 - A `#scope_file` declaration may share a name with an import, and an unnamed `#library` inside a static `#if` is accepted.
@@ -69,6 +75,15 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - A `main` with parameters, no body or a non-integer result is reported as such, not as never lowered.
 - An unwritable cache folder, a missing `dsymutil` or a missing standard library each give an error with the next step.
 - A compile-time `#if` case follows `#through;`, and takes `case;` only when nothing matches (#89, @ElectronPie).
+
+</details>
+
+#### Standard library and Extensions
+
+Fixes in `Simp`, `GetRect`, `Http`, `Tls`, `Postgres`, `Toml` and other modules.
+
+<details><summary>30 changes</summary>
+
 - Simp's `draw_prepared_text` and `generate_quads_for_prepared_text` apply small-caps and lining-figure effects.
 - Simp's `get_font_at_size` no longer mixes up fonts that share a file name in different folders.
 - `parse_plugin_arguments` honours `starting_index` when no plugin is given.
@@ -99,6 +114,15 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - `load_system_fonts` returns an error naming `JAI_UI_FONT` when no font is found, instead of adding blank fonts.
 - `Extensions/Utf8` adds strict `decode`, `encode` and `is_valid`; Json, Regex, Postgres, Archive and UI use it; it replaces `Protobuf.valid_utf8`.
 - `Regex` no longer exposes its engine internals, and `replace` with `$` groups no longer leaks per match.
+
+</details>
+
+#### jacket
+
+Fixes in `jacket dep`, `test`, `doc`, `bench`, `migrate` and `upgrade`.
+
+<details><summary>36 changes</summary>
+
 - `jacket dep add` and `update` note a newer version skipped by `min-release-age`, with its age.
 - The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
 - `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
@@ -135,6 +159,15 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - Doc and test HTML replace control characters instead of writing invalid XML.
 - `jacket upgrade --version 0.22` means `v0.22.0`.
 - `jacket doc` checks and reads modules on every core.
+
+</details>
+
+#### jailint, jailsp, jaifmt and editors
+
+Lint rules, language-server behaviour, formatter configuration and editor support.
+
+<details><summary>26 changes</summary>
+
 - `jailint` on a lone file lints a module's shared part outside its folder as the module that loads it.
 - `jailint`'s `broken_doc_link` accepts links to declarations in another target's `#if` branch, as `jacket doc` does.
 - `jailint` reads the members used after a release from the program's events, not its source text.
@@ -161,6 +194,15 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - Renaming a global in `jailsp` also renames the `using` line that names it.
 - The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
 - The VS Code extension debugs a Jai file under CodeLLDB; the Neovim README has an nvim-dap setup.
+
+</details>
+
+#### Windows, macOS and Android
+
+Platform-specific fixes.
+
+<details><summary>16 changes</summary>
+
 - The Windows `toggle_fullscreen` names its first result `success`.
 - `reader_create_channel` on Windows logs the call that failed, as it does on Unix.
 - On Windows, a `#program_export` whose name is not ASCII links with link.exe and lld-link.
@@ -177,6 +219,15 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
 - `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
 - A named `#import "Android/Toolchain"` no longer reaches the module's file-local helpers.
+
+</details>
+
+#### Cross and bare-metal targets
+
+Fixes for compile-time code, runners and linking on other targets.
+
+<details><summary>17 changes</summary>
+
 - On 32- and 16-bit targets, interpreted pointer arithmetic and integer-to-pointer casts wrap at the pointer width; faults name program addresses.
 - A cross build runs a top-level `#insert #run` once, on the host, and reports its error once.
 - Compile-time code for Linux on macOS, or the reverse, gets `stat`, `open`, `readdir` and `errno` in the target's ABI.
@@ -194,6 +245,8 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 - Integers cast to procedures or pointers at compile time, like `SIG_ERR`, keep their values on 32-bit targets.
 - `GetCommandLineW` in compile-time code for 32-bit Windows programs returns an address in the program's memory.
 - `jacket test --target BOARD` reports golden tests and running doc examples as skipped, and runs compile-fail tests.
+
+</details>
 
 ## [0.40.0] - 2026-11-24
 
