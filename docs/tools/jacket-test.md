@@ -205,7 +205,11 @@ An entry is named by a hash of the `jaic` binary's contents, the standard librar
 
 `--changed` reads the store first. A program with no entry is compiled with `jaic -check -deps_file`, `-j` programs at a time; this covers compile-fail tests and doc examples through a stand-in program of their imports. A compile that fails leaves no entry, and a program with no list is always kept.
 
-A stored list can be older than the files, which is sound for selection: a program starts reading a new file only if a file it already read changed to import or load it, and that file is in the old list. A new file that shadows module resolution is the unlisted file of a root, which `--changed` selects. This holds within one checkout; cache one store per checkout history, not across unrelated branches. Entries not used for 30 days are deleted when the store is opened; remove the folder to start over.
+A stored list can be older than the files, which is sound for selection: a program starts reading a new file only if a file it already read changed to import or load it, and that file is in the old list. A new file that shadows module resolution is the unlisted file of a root, which `--changed` selects. This holds within one checkout; cache one store per checkout history, not across unrelated branches. Entries (dependency lists and listings) not used for 30 days are deleted when the store is opened; remove the folder to start over.
+
+### Listing cache
+
+Listing a root compiles it in the interpreter, and its result does not depend on the target OS or the part of a split. `--list` and `--check-only` keep what the Discovery plugin found in the store, as a `.listing` file named like the root's dependency entry, so a second `--check-only --os <os>` (or another `--partition`) over unchanged sources finds the tests without compiling. The entry holds the tests and cases and a SHA-256 of every source file the compile read. It is used only while the dependency entry exists and every one of those files hashes the same. A changed compiler, standard library path, flag or test file list names another entry. A file modified within two seconds of the compile's start is not trusted, and no entry is written. A run that measures coverage always compiles. A listing that is wrong after a change that adds a file the compile never read (a module that now shadows an earlier import folder) is cleared by removing the store's `.listing` files.
 
 ## How to change it
 

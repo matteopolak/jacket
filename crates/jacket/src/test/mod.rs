@@ -19,6 +19,7 @@ pub(crate) mod exec;
 mod filter;
 mod golden;
 mod jobs;
+mod listing_cache;
 mod outcome;
 mod partition;
 pub(crate) use outcome::{Outcome, Status};

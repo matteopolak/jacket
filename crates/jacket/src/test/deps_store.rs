@@ -105,7 +105,9 @@ impl Store {
         for entry in entries {
             let entry = entry.map_err(|error| store_error(&self.dir, &error))?;
             let path = entry.path();
-            let old = path.extension().is_some_and(|ext| ext == "deps")
+            let old = path
+                .extension()
+                .is_some_and(|ext| ext == "deps" || ext == super::listing_cache::EXTENSION)
                 && std::fs::File::options().write(true).open(&path).is_ok()
                 && entry
                     .metadata()
