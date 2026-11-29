@@ -346,7 +346,6 @@ fn fiber_stack_overflow_names_the_problem() {
     let native = build_and_run(&source, &dir, "overflow").unwrap();
 
     assert!(!native.status.success());
-    #[cfg(unix)]
     assert!(
         String::from_utf8_lossy(&native.stderr).contains("fiber stack overflow"),
         "{}",

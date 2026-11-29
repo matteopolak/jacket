@@ -31,7 +31,7 @@ Everything that waits must run on a fiber inside `io_run`; it blocks only that f
 
 ## Fibers
 
-- Each fiber has its own stack with a guard page. The scheduler lives in `context.io_scheduler` and runs on the thread's own stack. `io_run(proc)` returns when the root fiber returns, canceling and draining the rest. Fibers never move between threads.
+- Each fiber has its own stack with a guard region, and a fiber that overflows it ends the program with `fatal: fiber stack overflow` (exit code 139). On POSIX a signal handler on an alternate stack reports it. On Windows the exception is delivered on the overflowing stack, so the guard region holds 128 KiB of ordinary memory for the dispatcher below a `PAGE_GUARD` page, and a vectored exception handler (`overflow.jai`) reports it; without that room the process ended with a bare `0xC0000005`. The scheduler lives in `context.io_scheduler` and runs on the thread's own stack. `io_run(proc)` returns when the root fiber returns, canceling and draining the rest. Fibers never move between threads.
 - With nothing ready the thread waits in the engine until the next timer. Nothing ready, no timers and nothing pending prints a deadlock message and exits 1.
 - `.CANCELED` after `cancel(handle)` is sticky for that fiber; `.CLOSED` is a closed channel. A stale `Fiber_Handle` is ignored.
 - Each fiber gets a copy of the spawner's `context` with its own temporary storage. `in_scheduler()` tells code whether it runs on a fiber.
