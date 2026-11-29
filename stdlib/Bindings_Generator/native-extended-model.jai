@@ -1371,6 +1371,7 @@ CXVersion :: struct {
 }
 
 #if OS == .WINDOWS {
+    // A binary operator's kind, as `clang_Cursor_getBinaryOpcode` reports it for a binary operator cursor.
     CX_BinaryOperatorKind :: enum s32 {
         Invalid :: 0;
         PtrMemD :: 1;
@@ -1409,6 +1410,7 @@ CXVersion :: struct {
         LAST :: 33; // the name [CX_BinaryOperatorKind] gives it
     }
 } else {
+    // A binary operator's kind, as `clang_Cursor_getBinaryOpcode` reports it for a binary operator cursor.
     CX_BinaryOperatorKind :: enum u32 {
         Invalid :: 0;
         PtrMemD :: 1;
