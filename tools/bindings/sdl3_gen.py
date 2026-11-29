@@ -69,9 +69,9 @@ BUILTINS = {
 }
 
 
-# C parameter names that are type names in Jai; a parameter named
-# `string` is rejected, so the binding calls it `text` (the C name is only documentation).
-RENAMED_PARAMETERS = {"string": "text"}
+# C parameter names the binding cannot keep (the C name is only documentation): a parameter named
+# `string` is rejected, so it is `text`, and `context` is a reserved word, so it gains an underscore.
+RENAMED_PARAMETERS = {"string": "text", "context": "_context"}
 
 
 def jai_parameter(name):
