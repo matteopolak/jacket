@@ -611,7 +611,7 @@ impl Parser<'_> {
 fn is_name_chain(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Ident(_) => true,
-        ExprKind::Member(base, _) => is_name_chain(base),
+        ExprKind::Member(base, _) | ExprKind::Backtick(base) => is_name_chain(base),
         _ => false,
     }
 }

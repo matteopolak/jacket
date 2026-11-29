@@ -670,6 +670,14 @@ fn exists_on_an_expression_is_rejected() {
     );
 
     assert!(found.is_empty(), "{found:?}");
+    let found = rejections(
+        "once :: () #expand { #if !#exists(`seen) { `seen := 1; } }
+        main :: () { once(); }",
+        &[],
+        Code::ExistsOnExpression,
+    );
+
+    assert!(found.is_empty(), "a backtick name is a name: {found:?}");
 }
 
 #[test]
