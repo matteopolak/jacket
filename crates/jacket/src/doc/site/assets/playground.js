@@ -644,7 +644,13 @@ export function mount() {
       w.addEventListener('message', onMessage);
       w.addEventListener('error', onError);
       if (request.files) abort = stop;
-      w.postMessage({ id, engine: known.engine, wasm: known.wasm, modules: known.modules, ...request });
+      w.postMessage({
+        id,
+        engine: known.engine,
+        wasm: known.wasm,
+        modules: known.modules,
+        ...request,
+      });
     });
   }
 

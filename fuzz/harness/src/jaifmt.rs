@@ -26,7 +26,7 @@ const DRIVER: &str = r#"
 #import "String";
 #import "Extensions/Jai_Format";
 
-main :: () -> s32 {
+run :: () -> s32 {
     source, read := read_entire_file("/workspace/input.jai", log_errors = false);
     if !read return 1;
     toml := read_entire_file("/workspace/jacket.toml", log_errors = false);
@@ -42,6 +42,10 @@ main :: () -> s32 {
     write_string(once);
     if twice != once return 4;
     return 0;
+}
+
+main :: () {
+    exit(run());
 }
 "#;
 

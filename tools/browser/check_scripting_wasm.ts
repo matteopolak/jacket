@@ -10,21 +10,25 @@ const path = process.argv[2];
 if (!path) throw new Error('usage: node tools/browser/check_scripting_wasm.ts <jai_wasm.wasm>');
 const engine: Engine = await createEngine(await readFile(path));
 const fixtures: [string, PlayFiles, number, string?][] = [
-  ['integer entry', { 'main.jai': 'main :: () -> int { return 42; }' }, 42],
-  ['negative result', { 'main.jai': 'main :: () -> int { return -7; }' }, -7],
+  ['integer entry', { 'main.jai': '#import "Basic"; main :: () { exit(42); }' }, 42],
+  ['negative result', { 'main.jai': '#import "Basic"; main :: () { exit(-7); }' }, -7],
   [
     'runtime phase and compile-time source run',
     {
       'main.jai':
-        'seed :: #run answer(); answer :: () -> int { if #compile_time return 40; return 900; } main :: () -> int { if #compile_time return 700; return seed + 2; }',
+        '#import "Basic"; seed :: #run answer(); answer :: () -> int { if #compile_time return 40; return 900; } main :: () { if #compile_time exit(700); exit(cast(s32) seed + 2); }',
     },
     42,
   ],
-  ['wasm target', { 'main.jai': 'main :: () -> int { if OS == .WASM return 42; return 1; }' }, 42],
+  [
+    'wasm target',
+    { 'main.jai': '#import "Basic"; main :: () { if OS == .WASM exit(42); exit(1); }' },
+    42,
+  ],
   [
     'source bundle',
     {
-      'main.jai': '#load "helper.jai"; main :: () -> int { return answer; }',
+      'main.jai': '#import "Basic"; #load "helper.jai"; main :: () { exit(answer); }',
       'helper.jai': 'answer :: 42;',
     },
     42,
@@ -32,7 +36,7 @@ const fixtures: [string, PlayFiles, number, string?][] = [
   [
     'nested source import',
     {
-      'main.jai': '#load "lib/one.jai"; main :: () -> int { return answer; }',
+      'main.jai': '#import "Basic"; #load "lib/one.jai"; main :: () { exit(answer); }',
       'lib/one.jai': '#load "../two.jai"; answer :: result;',
       'two.jai': 'result :: 42;',
     },
@@ -40,7 +44,10 @@ const fixtures: [string, PlayFiles, number, string?][] = [
   ],
   [
     'isolated globals',
-    { 'main.jai': 'counter: int = 41; main :: () -> int { counter += 1; return counter; }' },
+    {
+      'main.jai':
+        '#import "Basic"; counter: int = 41; main :: () { counter += 1; exit(cast(s32) counter); }',
+    },
     42,
   ],
   ['void entry', { 'main.jai': 'main :: () {}' }, 0],
@@ -54,17 +61,12 @@ const fixtures: [string, PlayFiles, number, string?][] = [
 for (const [name, files, expected, stdout] of fixtures) {
   for (const label of [name, `${name}, repeat run`]) {
     const result = engine.play(files, 'main.jai');
-    // An `int` entry point is how these fixtures return an exit code; the compiler warns about it.
-    assert.deepEqual(
-      result.diagnostics.filter((item) => item.code !== 'main-returns-value'),
-      [],
-      label,
-    );
+    assert.deepEqual(result.diagnostics, [], label);
     assert.equal(result.exitCode, expected, label);
     if (stdout !== undefined) assert.equal(result.stdout, stdout, label);
   }
 }
-const missing = engine.play({ 'main.jai': 'main :: () -> int { return missing; }' }, 'main.jai');
+const missing = engine.play({ 'main.jai': 'main :: () { x := missing; }' }, 'main.jai');
 assert.equal(missing.exitCode, null);
 assert(
   missing.diagnostics.some((item) => /missing/.test(item.message)),
