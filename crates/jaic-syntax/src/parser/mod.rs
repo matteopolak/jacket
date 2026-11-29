@@ -200,6 +200,8 @@ pub(crate) struct Parser<'a> {
     /// are file level too, anything else (a block, a struct body) is not, since a name such as
     /// `OS` may be declared there.
     file_level_depth: usize,
+    /// How many static `#if` branches enclose the statement being parsed.
+    static_if_depth: usize,
     /// Constructs the parser reads although `jaic` rejects them.
     lenient: Vec<crate::ast::ParsedLeniency>,
     /// Asked every `STOP_POLL_STATEMENTS` statements (`parse_file_stoppable`).
@@ -235,6 +237,7 @@ impl<'a> Parser<'a> {
             ide_call_callees: crate::fxhash::HashMap::default(),
             platform: None,
             file_level_depth: 1,
+            static_if_depth: 0,
             lenient: Vec::new(),
             stop: None,
             stop_countdown: STOP_POLL_STATEMENTS,

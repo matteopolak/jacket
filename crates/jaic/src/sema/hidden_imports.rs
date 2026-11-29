@@ -1,6 +1,7 @@
 //! Declarations of the program that a module it imports also exports.
 //!
-//! A program may not declare a name one of its own imports exports, unless both are procedures
+//! A program may not declare a name one of its own imports exports (in a scope other files see;
+//! a `#scope_file` declaration may), unless both are procedures
 //! whose parameters differ (an overload set). In a library the module's own declaration wins.
 //! This sweep reports each such declaration of the program's own files, after
 //! the program has settled, so it does not depend on the name being used.
@@ -29,6 +30,12 @@ impl Compiler {
             .collect();
 
         for &scope in &scopes {
+            // A declaration confined to its file (`#scope_file`) may share a name with an import:
+            // the program's other files never see it.
+            if self.scope(scope).kind == ScopeKind::File {
+                continue;
+            }
+
             let reaching: Vec<ScopeId> = if self.scope(scope).kind == ScopeKind::Module {
                 scopes.clone()
             } else {
