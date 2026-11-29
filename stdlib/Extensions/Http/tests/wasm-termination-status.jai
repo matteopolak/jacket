@@ -1,6 +1,4 @@
-// Distinguish an explicit C exit status from main's return and from a host trap.
-#if OS == .WASM exit :: (status: s32) #foreign;
-
+// Distinguish an explicit exit status from main's return and from a host trap.
 #import "Basic";
 
 main :: () {
