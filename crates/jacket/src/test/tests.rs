@@ -205,3 +205,41 @@ fn a_board_skips_the_cases_that_run_a_host_program() {
     assert!(skip(Kind::CompileFail).is_none());
     assert!(case("A::x", Kind::Golden).board_skip(&[], true).is_none());
 }
+
+#[test]
+fn each_unit_test_file_is_type_checked_by_one_part() {
+    let in_file = |name: &str, file: &str| Case {
+        file: PathBuf::from(file),
+        ..case(name, Kind::Test)
+    };
+    let selected: Vec<Case> = (0..6)
+        .map(|i| {
+            in_file(
+                &format!("t{i}"),
+                if i % 2 == 0 {
+                    "/a.jai"
+                } else {
+                    "/b.jai"
+                },
+            )
+        })
+        .collect();
+
+    for how in ["hash", "count"] {
+        let mut checked = Vec::new();
+
+        for k in 1..=3 {
+            let in_part = partition(&format!("{how}:{k}/3")).unwrap();
+            let kept = keep_part(selected.clone(), Some(&in_part), None);
+
+            checked.extend(checked_files(&selected, &kept));
+        }
+
+        checked.sort();
+        assert_eq!(
+            checked,
+            [(0, PathBuf::from("/a.jai")), (0, PathBuf::from("/b.jai"))],
+            "{how}"
+        );
+    }
+}
