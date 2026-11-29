@@ -215,11 +215,13 @@ def select_windows_toolchain(instances, generators, plat, env):
 
 
 def windows_toolchain(plat, env=None):
-    env = dict(os.environ if env is None else env)
+    # Windows variable names are case-insensitive, and os.environ there uppercases them, so
+    # every lookup below uses the uppercase name.
+    env = {key.upper(): value for key, value in (os.environ if env is None else env).items()}
     # Microsoft's installer location is stable; PATH supports custom installations.
     candidates = [
         Path(env[key]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        for key in ("ProgramFiles(x86)", "ProgramFiles")
+        for key in ("PROGRAMFILES(X86)", "PROGRAMFILES")
         if env.get(key)
     ]
     vswhere = next((str(p) for p in candidates if p.is_file()), None) or shutil.which(

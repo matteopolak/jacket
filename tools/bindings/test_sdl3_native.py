@@ -251,6 +251,37 @@ class WindowsDiscovery(unittest.TestCase):
                     run.call_args_list[1].args[0], ["cmake", "-E", "capabilities"]
                 )
 
+    def test_vswhere_is_found_whatever_the_environment_spelling(self):
+        # Windows names are case-insensitive: os.environ on Windows uppercases them, and a
+        # caller's mapping may use any case.
+        root = Path("C:/Program Files (x86)")
+        vswhere = root / "Microsoft Visual Studio/Installer/vswhere.exe"
+        for key in ("ProgramFiles(x86)", "PROGRAMFILES(X86)", "programfiles"):
+            with (
+                patch.object(sdl.Path, "is_file", lambda path: path == vswhere),
+                patch.object(sdl.shutil, "which", return_value=None),
+                patch.object(sdl, "select_windows_toolchain", return_value=[]),
+                patch.object(sdl.subprocess, "run") as run,
+            ):
+                run.side_effect = [
+                    type("Result", (), {"stdout": "[]"})(),
+                    type("Result", (), {"stdout": '{"generators": []}'})(),
+                ]
+                sdl.windows_toolchain("windows-x64", {key: str(root)})
+                self.assertEqual(run.call_args_list[0].args[0][0], str(vswhere), key)
+
+    def test_toolchain_overrides_are_read_whatever_the_environment_spelling(self):
+        with self.assertRaisesRegex(RuntimeError, "CMAKE_GENERATOR_PLATFORM conflicts"):
+            with (
+                patch.object(sdl.shutil, "which", return_value="vswhere.exe"),
+                patch.object(sdl.subprocess, "run") as run,
+            ):
+                run.side_effect = [
+                    type("Result", (), {"stdout": "[]"})(),
+                    type("Result", (), {"stdout": '{"generators": []}'})(),
+                ]
+                sdl.windows_toolchain("windows-x64", {"Cmake_Generator_Platform": "Win32"})
+
     def test_missing_discovery_tool_is_actionable(self):
         with patch.object(sdl.shutil, "which", return_value=None):
             with self.assertRaisesRegex(RuntimeError, "vswhere"):
