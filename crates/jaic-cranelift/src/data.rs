@@ -42,6 +42,12 @@ pub(crate) enum Helper {
     /// after setting `%al`, which System V has a variadic call pass as an upper bound on the
     /// vector registers its arguments use, and which Cranelift does not set.
     VariadicCall,
+    /// x86-64 `cpuid`: `jaic.cpuid(leaf, subleaf, out)` stores eax, ebx, ecx and edx at `out`
+    /// (Cranelift has no `cpuid`, and it returns four values, one of them in `rbx`, which the
+    /// code must keep).
+    CpuId,
+    /// x86-64 `xgetbv`: `jaic.xgetbv(index, out)` stores edx then eax at `out`.
+    Xgetbv,
     /// `jaic::fiber`'s `jaic_fiber_switch(from, to)`.
     FiberSwitch,
     /// `jaic::fiber`'s `jaic_fiber_prepare(top, entry, arg) -> sp`.
@@ -62,6 +68,8 @@ impl Helper {
             Helper::NullFail => "jaic.null_fail",
             Helper::CycleCounter => "jaic.cycle_counter",
             Helper::Pause => "jaic.pause",
+            Helper::CpuId => "jaic.cpuid",
+            Helper::Xgetbv => "jaic.xgetbv",
             Helper::VariadicCall => "jaic.variadic_call",
             Helper::FiberSwitch => "jaic.fiber_switch",
             Helper::FiberPrepare => "jaic.fiber_prepare",
@@ -90,6 +98,28 @@ impl Helper {
 
         const X64_PAUSE: [u8; 3] = [0xf3, 0x90, 0xc3]; // pause; ret
 
+        const X64_CPUID: [u8; 27] = [
+            0x53, // push rbx
+            0x89, 0xf8, // mov eax, edi
+            0x89, 0xf1, // mov ecx, esi
+            0x49, 0x89, 0xd0, // mov r8, rdx
+            0x0f, 0xa2, // cpuid
+            0x41, 0x89, 0x00, // mov [r8], eax
+            0x41, 0x89, 0x58, 0x04, // mov [r8 + 4], ebx
+            0x41, 0x89, 0x48, 0x08, // mov [r8 + 8], ecx
+            0x41, 0x89, 0x50, 0x0c, // mov [r8 + 12], edx
+            0x5b, // pop rbx
+            0xc3, // ret
+        ];
+
+        const X64_XGETBV: [u8; 11] = [
+            0x89, 0xf9, // mov ecx, edi
+            0x0f, 0x01, 0xd0, // xgetbv
+            0x89, 0x16, // mov [rsi], edx
+            0x89, 0x46, 0x04, // mov [rsi + 4], eax
+            0xc3, // ret
+        ];
+
         const X64_VARIADIC_CALL: [u8; 8] = [
             0xb8, 8, 0, 0, 0, // mov eax, 8
             0x41, 0xff, 0xe7, // jmp r15
@@ -100,6 +130,8 @@ impl Helper {
             (Helper::CycleCounter, false) => Some(&X64_CYCLES),
             (Helper::Pause, true) => Some(&AARCH64_YIELD),
             (Helper::Pause, false) => Some(&X64_PAUSE),
+            (Helper::CpuId, false) => Some(&X64_CPUID),
+            (Helper::Xgetbv, false) => Some(&X64_XGETBV),
             (Helper::VariadicCall, false) => Some(&X64_VARIADIC_CALL),
             (Helper::FiberSwitch, true) => Some(&jaic::fiber::code::AARCH64_SWITCH),
             (Helper::FiberSwitch, false) => Some(&jaic::fiber::code::X86_64_SWITCH),
@@ -116,6 +148,8 @@ impl Helper {
             Helper::NullFail
                 | Helper::CycleCounter
                 | Helper::Pause
+                | Helper::CpuId
+                | Helper::Xgetbv
                 | Helper::VariadicCall
                 | Helper::FiberSwitch
                 | Helper::FiberPrepare
@@ -132,6 +166,8 @@ impl Helper {
             Helper::Sinf | Helper::Cosf | Helper::Roundf => (&[F32], &[F32]),
             Helper::NullFail => (&[I64, I64, I64], &[]),
             Helper::CycleCounter => (&[], &[I64]),
+            Helper::CpuId => (&[I32, I32, I64], &[]),
+            Helper::Xgetbv => (&[I32, I64], &[]),
             Helper::FiberSwitch => (&[I64, I64], &[]),
             Helper::FiberPrepare => (&[I64, I64, I64], &[I64]),
             // Declared bare: each call site gives the signature of the function it calls.
@@ -523,6 +559,8 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 }),
                 Intrinsic::CycleCounter => add(Helper::CycleCounter),
                 Intrinsic::Pause => add(Helper::Pause),
+                Intrinsic::CpuId if arch == Arch::X86_64 => add(Helper::CpuId),
+                Intrinsic::X86Xgetbv if arch == Arch::X86_64 => add(Helper::Xgetbv),
                 _ => {}
             }
         }

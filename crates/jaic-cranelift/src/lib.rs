@@ -379,10 +379,9 @@ fn compile_one(
     let id = shared.symbols.funcs[index].expect("declared");
 
     ctx.clear();
-    let lowered =
-        function::lower(shared, index, fb).map_err(|e| e.at(|| format!("in '{name}'")))?;
+    let lowered = function::lower(shared, index, &mut ctx.func, fb)
+        .map_err(|e| e.at(|| format!("in '{name}'")))?;
 
-    ctx.func = lowered.func;
     let debug = shared
         .debug_info
         .then_some((index, lowered.locs, lowered.homes));

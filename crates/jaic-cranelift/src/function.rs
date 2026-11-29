@@ -60,15 +60,15 @@ pub(crate) struct Cx<'a, 'f> {
 
 /// A lowered function and what its debug information needs.
 pub(crate) struct LoweredFunc {
-    pub(crate) func: ir::Function,
     pub(crate) locs: Vec<SrcLoc>,
     pub(crate) homes: Vec<Option<Home>>,
 }
 
-/// Lower program function `index` to a Cranelift function.
+/// Lower program function `index` into `f`, a Cranelift function whose storage is reused.
 pub(crate) fn lower(
     shared: &Shared,
     index: usize,
+    f: &mut ir::Function,
     fb: &mut FunctionBuilderContext,
 ) -> R<LoweredFunc> {
     let func = shared.program.funcs[index]
@@ -77,8 +77,10 @@ pub(crate) fn lower(
     let lowered = shared.symbols.func_sigs[index]
         .as_ref()
         .ok_or("function has no signature")?;
-    let mut f = ir::Function::with_name_signature(ir::UserFuncName::default(), lowered.sig.clone());
-    let b = FunctionBuilder::new(&mut f, fb);
+
+    f.clear();
+    f.signature.clone_from(&lowered.sig);
+    let b = FunctionBuilder::new(f, fb);
     let mut cx = Cx::new(shared, func, b);
 
     cx.body(lowered)?;
@@ -87,7 +89,6 @@ pub(crate) fn lower(
     let (locs, homes) = (cx.locs, cx.homes);
 
     Ok(LoweredFunc {
-        func: f,
         locs,
         homes,
     })

@@ -3,6 +3,7 @@
 use cranelift_codegen::ir::{
     self, AtomicRmwOp, InstBuilder, MemFlagsData, Value, condcodes::IntCC, types,
 };
+use jaic::abi::Arch;
 use jaic::ir::{AtomicOp, CheckReason, Intrinsic, Ty, Val};
 
 use super::R;
@@ -378,10 +379,40 @@ impl Cx<'_, '_> {
             | Intrinsic::X86Fence(_)
             | Intrinsic::X86Pause
             | Intrinsic::X86Prefetch(_)
-            | Intrinsic::Syscall => {
-                return Err(self.unsupported(format!("the `#asm` instruction {op:?}")));
-            }
+            | Intrinsic::Syscall => return self.x86_machine(op, args),
         })
+    }
+
+    /// The x86-64 machine instructions: `cpuid` (leaf, subleaf: eax, ebx, ecx, edx) and `xgetbv`
+    /// (index: edx, eax) through helpers that store their results in a stack slot to read back;
+    /// the others are not compiled.
+    fn x86_machine(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<Value>> {
+        if self.sh.arch != Arch::X86_64 || !matches!(op, Intrinsic::CpuId | Intrinsic::X86Xgetbv) {
+            return Err(self.unsupported(format!("the `#asm` instruction {op:?}")));
+        }
+
+        let (helper, count) = if op == Intrinsic::CpuId {
+            (Helper::CpuId, 4)
+        } else {
+            (Helper::Xgetbv, 2)
+        };
+        let out = self.call_temp(16, 4);
+        let mut call = Vec::with_capacity(3);
+
+        for &a in args {
+            call.push(self.get(a)?);
+        }
+
+        call.push(out);
+        self.call_helper(helper, &call);
+
+        Ok((0..count)
+            .map(|i| {
+                self.b
+                    .ins()
+                    .load(types::I32, MemFlagsData::new(), out, 4 * i)
+            })
+            .collect())
     }
 
     fn unary(

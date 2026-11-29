@@ -704,6 +704,7 @@ dependencies = [
  "jaic",
  "jaic-native",
  "object",
+ "test-support",
 ]
 
 [[package]]
