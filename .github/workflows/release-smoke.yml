@@ -22,9 +22,38 @@ env:
   NVIM_VERSION: v0.12.4
   NVIM_SHA256: 012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628
 jobs:
-  meta:
+  published:
     # A finished release run counts only for a tag push that succeeded (head_branch is the tag then).
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    name: was a release published
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      # A run that publishes nothing (a forced tag update, or a tag that is not the current version)
+      # succeeds with its `publish` job skipped: there is no release to test then.
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 tools/ci/release_smoke.py published --run "$RUN_ID" | tee -a "$GITHUB_OUTPUT"
+            if grep -q '^published=false$' "$GITHUB_OUTPUT"; then
+              echo "::notice::release run $RUN_ID published no release; nothing to test"
+            fi
+          fi
+  meta:
+    needs: published
+    if: ${{ needs.published.outputs.published == 'true' }}
     name: which release
     runs-on: ubuntu-24.04
     timeout-minutes: 5

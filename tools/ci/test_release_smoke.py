@@ -18,5 +18,23 @@ class Names(unittest.TestCase):
         self.assertEqual(smoke.asset_name("macos-x64"), "jacket-macos-x64.tar.gz")
 
 
+class Published(unittest.TestCase):
+    def test_a_successful_publish_job_means_a_release_exists(self):
+        jobs = [
+            {"name": "build (linux-x64)", "conclusion": "success"},
+            {"name": "publish", "conclusion": "success"},
+        ]
+        self.assertTrue(smoke.run_published(jobs))
+
+    def test_a_run_whose_publish_was_skipped_has_no_release(self):
+        # A forced tag update: the build jobs ran, `publish` did not.
+        jobs = [
+            {"name": "build (linux-x64)", "conclusion": "success"},
+            {"name": "publish", "conclusion": "skipped"},
+        ]
+        self.assertFalse(smoke.run_published(jobs))
+        self.assertFalse(smoke.run_published([]))
+
+
 if __name__ == "__main__":
     unittest.main()

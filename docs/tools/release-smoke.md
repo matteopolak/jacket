@@ -4,6 +4,8 @@
 
 ## How it works
 
+A release run that publishes nothing (a forced tag update, or a tag that is not the current version) finishes successfully with its `publish` job skipped. The `published` job reads that run's jobs (`release_smoke.py published --run <id>`) and, when `publish` did not succeed, posts a notice and leaves every other job skipped. A manual run skips this check.
+
 `tools/ci/release_smoke.py` holds the shared pieces. Every install job ends with the same checks on the installed `bin` folder:
 
 - `version`: `jacket version` lists jacket and each tool it fronts, all at the release's version.
