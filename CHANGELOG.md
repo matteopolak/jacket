@@ -7,6 +7,7 @@ Intercepted builds compile faster, and `jailint`, `jacket doc` and the VS Code f
 ### Highlights
 
 - A metaprogram that intercepts compiler messages no longer makes the build resolve every declaration.
+- `jacket test` type-checks roots in parallel, and `--partition` splits that checking between the parts.
 
 ### Fixes
 
