@@ -50,7 +50,7 @@ On the generated 100,000-line benchmark (`bench compare --modes build --sizes 10
 - Microsoft C++ member results
 - the address of a DLL's variable in a global's initializer
 
-Each of these is an `Error::Unsupported`. Options and the intrinsics lowering never compiles (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; other constructs are found when their function is lowered. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
+Each of these is an `Error::Unsupported`. Options, the intrinsics lowering never compiles, `llvm.*` operations it does not know and runtime-sized stack allocations (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; other constructs are found when their function is lowered. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
 
 ```text
    Compiling hello (hello.jai)
