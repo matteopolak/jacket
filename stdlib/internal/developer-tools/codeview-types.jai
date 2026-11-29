@@ -67,14 +67,6 @@ get_type :: (types: [] *Codeview_Type, type: Type_Id) -> *Codeview_Type, success
 // One [Codeview_Builtin] per index below `0x1000`, shared by every [get_type] call.
 builtin_types := #run make_builtin_types();
 
-make_builtin_types :: () -> [0x1000] Codeview_Builtin {
-    result: [0x1000] Codeview_Builtin;
-
-    for 0..0xfff result[it].id = cast(Type_Id) it;
-
-    return result;
-}
-
 // Like `get_type`, but a `type` with the top bit set is looked up in `ids` (without the bit), and any other in `types`.
 get_id_type :: (types: [] *Codeview_Type, ids: [] *Codeview_Type, type: Type_Id) -> *Codeview_Type, success: bool {
     id := cast(u32) type;
@@ -196,6 +188,15 @@ is_procedure :: (symbol: *Codeview_Symbol) -> bool {
 }
 
 #scope_module
+
+make_builtin_types :: () -> [0x1000] Codeview_Builtin {
+    result: [0x1000] Codeview_Builtin;
+
+    for 0..0xfff result[it].id = cast(Type_Id) it;
+
+    return result;
+}
+
 #import "Basic";
 
 cv_u8 :: (input: *Line_Wire_Input) -> u8 {
