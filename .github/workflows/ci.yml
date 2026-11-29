@@ -237,6 +237,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -285,6 +286,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout || 45 }}
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -632,6 +634,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -775,6 +778,7 @@ jobs:
       run:
         shell: bash
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_BUILD_JOBS: '2'
       GRPC_PEER_PYTHON: '3.14.3'
     steps:
@@ -867,6 +871,7 @@ jobs:
     runs-on: ${{ fromJSON('{"macos-arm64":"macos-15","macos-x64":"macos-15-intel","linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.platform] }}
     timeout-minutes: 45
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -909,6 +914,7 @@ jobs:
     runs-on: ${{ fromJSON('{"macos-arm64":"macos-15","macos-x64":"macos-15-intel","linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.platform] }}
     timeout-minutes: ${{ matrix.timeout || 60 }}
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
       # TOML1.1 independent reader; managed separately from the tools Python pin.
       TOML_ORACLE_PYTHON: '3.15.0'
@@ -1244,6 +1250,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1312,6 +1319,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1665,6 +1673,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_TARGET_DIR: target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1752,6 +1761,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       JAIC: target/${{ matrix.triple }}/debug/jaic.exe
       JAILINT: target/${{ matrix.triple }}/debug/jailint.exe
       MESA_DIR: ${{ matrix.mesa_dir }}
@@ -1914,6 +1924,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
     env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
       # A release build: the interpreter runs the tests' programs, and a debug build of it is
       # about six times slower on Windows (docs/tools/testing.md).
       JAIC: target/${{ matrix.triple }}/release/jaic.exe
@@ -2018,6 +2029,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
