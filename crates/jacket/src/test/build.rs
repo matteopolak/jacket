@@ -162,10 +162,24 @@ impl Drop for Warm {
     }
 }
 
-/// Flags of a root: its import folder when it is a library.
-pub(super) fn root_flags(dir: &Path, library: bool) -> Vec<String> {
+/// Flags of a root: its import folder when it is a library outside `stdlib`.
+///
+/// A library inside the standard library is found through it already. Adding its parent would
+/// let a sibling hide a base module: in the tests of `stdlib/Extensions/Simple_Package`,
+/// `#import "Simple_Package"` would find the extension instead of `stdlib/Simple_Package`.
+///
+/// ```ignore
+/// assert!(root_flags(Path::new("/s/Extensions/X"), true, Path::new("/s")).is_empty());
+/// assert_eq!(root_flags(Path::new("/p/lib/X"), true, Path::new("/s")), ["-import_dir", "/p/lib"]);
+/// ```
+pub(super) fn root_flags(dir: &Path, library: bool, stdlib: &Path) -> Vec<String> {
+    let canonical =
+        |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+
     match dir.parent() {
-        Some(parent) if library => vec!["-import_dir".into(), path_text(parent)],
+        Some(parent) if library && !canonical(dir).starts_with(canonical(stdlib)) => {
+            vec!["-import_dir".into(), path_text(parent)]
+        }
         _ => Vec::new(),
     }
 }
@@ -706,6 +720,18 @@ mod tests {
 
     fn record(fields: &[&str]) -> Vec<String> {
         fields.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn a_library_inside_the_stdlib_does_not_import_its_siblings() {
+        let stdlib = Path::new("/s");
+
+        assert!(root_flags(Path::new("/s/Extensions/Simple_Package"), true, stdlib).is_empty());
+        assert_eq!(
+            root_flags(Path::new("/p/lib/Simple_Package"), true, stdlib),
+            ["-import_dir", "/p/lib"]
+        );
+        assert!(root_flags(Path::new("/p/app"), false, stdlib).is_empty());
     }
 
     #[test]
