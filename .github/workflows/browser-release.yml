@@ -28,6 +28,8 @@ jobs:
       CARGO_BUILD_JOBS: '1'
       RUSTC_WRAPPER: ''
       CARGO_TARGET_DIR: ${{ github.workspace }}/target/browser-release
+      # The compiler and language server tests find the standard library only through this.
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
     steps:
       - name: Require an immutable compiler revision
         run: |
@@ -76,8 +78,6 @@ jobs:
           PINNED_TOOLCHAIN: ${{ steps.toolchain.outputs.channel }}
         run: rustup run "$PINNED_TOOLCHAIN" cargo build --offline --locked -p jaic-cli
       - name: Build the native formatter
-        env:
-          JAIC_STDLIB: ${{ github.workspace }}/stdlib
         run: '"$CARGO_TARGET_DIR/debug/jaic" jaifmt/main.jai -exe "$CARGO_TARGET_DIR/jaifmt"'
       - name: Test the Wasm boundary and language server without LLVM
         env:
