@@ -2,16 +2,16 @@
 
 ## [Unreleased]
 
-The guides show real terminal output for cross builds, toolchains and benchmarks.
+Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvis, and `jacket.toml` and the compiler reject more invalid input. `jailint`, `jailsp` and cross builds also get fixes.
 
 ### Highlights
 
 - `jailint` reports top-level declarations that nothing reachable from the program's roots uses (`unreachable_declaration`, off by default).
 - `Gltf` adds `gltf_world_matrices` (every node's world matrix) and `gltf_decompose` (a matrix into translation, rotation and scale).
 - `jaic -completions bash|zsh|fish` and `jacket completions bash|zsh|fish` print shell completion scripts; `jacket completions SHELL --tool jaic` prints jaic's.
-- `jacket dep add` and `update` note a newer version skipped by `min-release-age`, with its age.
 - `jailsp` checks, completes and describes `jacket.toml`, hints dependency releases, and holds back Jai diagnostics while it is broken.
-- Unoptimized builds use Cranelift: code generation twice as fast, the same debug information. LLVM builds the rest.
+- Debugger visualizers for LLDB, GDB and natvis show Jai strings, arrays, `Any`, enums and tables; `jacket debugger` prints the setup.
+- Unoptimized Linux and macOS builds use Cranelift: faster code generation, identical debug information. Windows and optimized builds use LLVM.
 
 ### Breaking changes
 
@@ -45,131 +45,99 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 
 ### Fixes
 
+#### Compiler
+
+Language, diagnostics and `jaic` command-line fixes.
+
+<details><summary>24 changes</summary>
+
 - Unoptimized Linux builds link when they use `ByteLookup`, and keep `Debug.backtrace` frames.
-- Simp's `draw_prepared_text` and `generate_quads_for_prepared_text` apply small-caps and lining-figure effects.
-- Simp's `get_font_at_size` no longer mixes up fonts that share a file name in different folders.
-- The Windows `toggle_fullscreen` names its first result `success`.
-- `parse_plugin_arguments` honours `starting_index` when no plugin is given.
-- The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
-- `jailint` on a lone file lints a module's shared part outside its folder as the module that loads it.
-- `jailint`'s `broken_doc_link` accepts links to declarations in another target's `#if` branch, as `jacket doc` does.
-- `asn1_to_string` prints object identifiers in plain dotted form (`1.3.6`), without a trailing period.
-- `accumulate_stream` returns true once a non-repeating stream has played past its end; it always returned false.
-- `Sound_Player` pans a source straight above or below the listener to the center instead of producing NaN audio.
 - CodeView type errors report the right type index, and builtin type lookups no longer allocate a record each.
-- The Android zip writer's `.DEFLATE` entries are compressed; they were stored uncompressed.
-- `apk_verify` fails on any signature, digest or certificate mismatch, checks every signer, and validates the certificate.
-- Android's handmade build mode signs its APK with the module's own signer; it loads OpenSSL 3's libcrypto at run time.
-- Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
-- `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
-- `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
-- On Windows, a `#program_export` whose name is not ASCII links with link.exe and lld-link.
-- Windows crash stacks keep procedure names outside the ANSI code page, such as `unicode_fault_─_é`.
-- Windows consoles show UTF-8 such as `─` in any code page; pipes and files get the exact bytes (#91, @AregevDev).
 - A `#scope_file` declaration may share a name with an import, and an unnamed `#library` inside a static `#if` is accepted.
 - On x86-64, programs using the standard library's CPU feature checks build with Cranelift instead of falling back to LLVM.
 - A foreign call into a `#library,system` that is not installed names the library and where it looked.
 - Executables leave out procedures and variables only compile-time code uses: smaller files, faster `-O0` builds.
-- The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
-- `jacket bench` colours its report like `jacket test`: bold names, a highlighted estimate, green, red or dim `change:`. `NO_COLOR` applies.
-- `GetRect`'s open dropdown lists keep drawing after the first frame, and `z` orders overlapping ones. `append_text` never replaces a selection.
-- `GetRect` Tab keeps cycling the typed text's completions, and a keyframe on a wrapping color animation takes the wrapped color.
-- `Elf_Endianness.MSB` in `executable_formats` is 2, the value big-endian ELF files carry.
 - `jaic -doc_gaps` follows every branch of an `#if OS` implementation import, so host-only aliases count as documented.
-- `jailint` reads the members used after a release from the program's events, not its source text.
-- `jailint` keeps a value a body stored in caller memory across calls that write no memory.
-- Go to definition and related notes open generated code (`add_build_string`) as read-only `jai-generated:` documents.
-- Go to definition on a note finds a reader that only a skipped library body's generic instance has.
+- The Jai lexer parses a `#string` here-string that `peek_token` reaches ahead of the next token, instead of asserting.
+- `jaic -help` is in capitalised sections (`Usage:`, `Modes:`, `Exit status:`), bold when colour is on.
+- `jaic -print_stdlib` fails when there is no standard library.
+- An invalid `-target` is a command-line error, read once, so no step builds for the host instead.
+- `jaic -interp` no longer stops a long-running program with "execution budget exhausted": `-run_budget` bounds compile-time runs only.
+- `Module.operator *[]` parses as the name of that operator, like `Module.operator []`.
+- A procedure only an unrun `#run` branch calls is type-checked, also in a program with no `main`.
+- A parameter or multi-declaration named `case`, `if`, `for` or another statement keyword is an error.
+- Declaring a name `ifx`, `then`, `else` or `using` is an error; backtick it to use the word.
+- `jaic -target T app.jai +Plugin` compiles the plugins' metaprogram for the host and only the program for `T`.
+- `jaic -check` sends no `PRE_WRITE_EXECUTABLE`, and a board plugin writes its linker script only for a build.
+- A created workspace with no `main` fails with a clear error instead of a linker's `_main` undefined.
+- `jaic` passes linker arguments and paths that are not UTF-8 through unchanged, and reports other such arguments instead of crashing.
+- A failed `assert` in a test or doc example shows its line, not a crash and stack trace.
+- A `main` with parameters, no body or a non-integer result is reported as such, not as never lowered.
+- An unwritable cache folder, a missing `dsymutil` or a missing standard library each give an error with the next step.
+- A compile-time `#if` case follows `#through;`, and takes `case;` only when nothing matches (#89, @ElectronPie).
+
+</details>
+
+#### Standard library and Extensions
+
+Fixes in `Simp`, `GetRect`, `Http`, `Tls`, `Postgres`, `Toml` and other modules.
+
+<details><summary>30 changes</summary>
+
+- Simp's `draw_prepared_text` and `generate_quads_for_prepared_text` apply small-caps and lining-figure effects.
+- Simp's `get_font_at_size` no longer mixes up fonts that share a file name in different folders.
+- `parse_plugin_arguments` honours `starting_index` when no plugin is given.
+- `asn1_to_string` prints object identifiers in plain dotted form (`1.3.6`), without a trailing period.
+- `accumulate_stream` returns true once a non-repeating stream has played past its end; it always returned false.
+- `Sound_Player` pans a source straight above or below the listener to the center instead of producing NaN audio.
+- `GetRect`'s open dropdown lists keep drawing after the first frame, and `z` orders overlapping ones.
+- `GetRect` Tab keeps cycling completions, `append_text` never replaces a selection, and a wrapping color keyframe takes the wrapped color.
+- `Elf_Endianness.MSB` in `executable_formats` is 2, the value big-endian ELF files carry.
 - `Http`'s `release_tls_config` works from any thread: other schedulers close their pooled connections, and the setup is freed after.
 - `Tls` adds `tls_config_detach` and `tls_detached_free`, which let a config's setup outlive the config.
 - `Gltf` adds `gltf_remove_extensions`, which strips an extension from many objects in one pass over the document.
 - `Testing`'s leak tracker caches which files are library code, which halves the cost of each tracked allocation.
 - `Extensions/Simple_Package_Free` adds `free_package`, which frees a `Simple_Package` `Load_Package`'s entries, lookup and file bytes.
-- `Image`'s JPEG decoder, `Postgres`'s wire, SCRAM, startup and managed-server code, and `Wasi_Runtime`'s thread scheduler are no longer public.
-- `Postgres` keeps its schema-database, describe, diff, cache and entry internals, and types no caller names, module-private.
+- `Image`'s JPEG decoder, `Postgres` internals, `Wasi_Runtime`'s thread scheduler, `Regex`'s engine and `Io`'s backend are no longer public.
 - `Basic` parses its leak-report and memory-viewer code only with `MEMORY_DEBUGGER` on, which shortens every compile's front end.
-- `Testing`'s tracking allocator answers capability queries made without a name buffer, as the memory debugger makes them.
+- `Testing`'s tracking allocator answers capability queries without a name buffer and reports no heap, so `jacket test` no longer crashes.
 - A ZIP written with ZIP64 records marks its classic end record, so readers find them. `Archive_Limits.zip64_from` lowers the ZIP64 cut-off.
 - `Toml`'s `range=`, `message=`, `as_number` and `rename_all=` on a `Table(string, V)` field apply to its values.
-- The Jai lexer parses a `#string` here-string that `peek_token` reaches ahead of the next token, instead of asserting.
-- `jailint` reports a pointer used after a call freed and replaced its field (`free(h.p); h.p = New(int)`).
-- `jailint` and `jailsp` finish a failing module import in seconds and stop its audit at the time limit.
-- `jaic -help` is in capitalised sections (`Usage:`, `Modes:`, `Exit status:`), bold when colour is on.
-- The VS Code extension debugs a Jai file under CodeLLDB; the Neovim README has an nvim-dap setup.
-- On macOS a failed `ld` link reports `ld`'s error, with no retry through `cc`; `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` apply.
-- `jaic -print_stdlib` fails when there is no standard library.
-- An invalid `-target` is a command-line error, read once, so no step builds for the host instead.
-- `jailsp` runs compile-time services with the `jaic` beside its real path, through symlinks.
-- `jacket toolchain add` and jaic's progress lines follow the diagnostics' colour rule, so `FORCE_COLOR` colours them.
-- `jaic -interp` no longer stops a long-running program with "execution budget exhausted": `-run_budget` bounds compile-time runs only.
-- `Module.operator *[]` parses as the name of that operator, like `Module.operator []`.
-- On 32- and 16-bit targets, interpreted pointer arithmetic and integer-to-pointer casts wrap at the pointer width; faults name program addresses.
-- `jacket migrate` drops a migration that would add errors and applies the rest; it skips non-UTF-8 files.
-- `jacket migrate` rewrites `f(allocator = a)` to `f(,, allocator = a)`.
-- An error inside an `ifx` branch is reported by `jailint` and `jacket migrate`, not hidden by editor recovery.
 - A typed `[..] Toml_Value` field reads `[[x]]` headers.
 - Sound_Player on macOS counts only the unplayed part of a half-played buffer, so it refills on time.
 - The C-backed `Default_Allocator` refuses a free or resize whose `old_size` exceeds the block, as the x64 heap does.
-- `jailsp` keeps showing lints, moved with the text, while it checks an edit, instead of clearing them.
-- `jailsp` lints the open files of a program in one pass, building its lifetime summaries once.
-- `jailsp` workspace symbols find names a file gained when it changed on disk without a notification.
-- `jailsp` places workspace symbols and fallback completions right while a file is too deeply nested to parse.
-- `jailsp` keeps hover and highlighting between two separate edits made since the last check.
-- A procedure only an unrun `#run` branch calls is type-checked, also in a program with no `main`.
-- `jailint` treats a failed fatal cast, variadic-size or atomic-alignment check as the end of its path.
-- A parameter or multi-declaration named `case`, `if`, `for` or another statement keyword is an error.
-- Declaring a name `ifx`, `then`, `else` or `using` is an error; backtick it to use the word.
-- `jaic -target T app.jai +Plugin` compiles the plugins' metaprogram for the host and only the program for `T`.
-- A named `#import "Android/Toolchain"` no longer reaches the module's file-local helpers.
-- `jaic -check` sends no `PRE_WRITE_EXECUTABLE`, and a board plugin writes its linker script only for a build.
-- A created workspace with no `main` fails with a clear error instead of a linker's `_main` undefined.
-- `reader_create_channel` on Windows logs the call that failed, as it does on Unix.
-- A cross build reports an `#insert #run` error once, from the host, instead of rerunning it for the target.
-- Compile-time code for Linux on macOS, or the reverse, gets `stat`, `open`, `readdir` and `errno` in the target's ABI.
-- Compile-time code for Linux on macOS, or the reverse, fails clearly on other calls the two C libraries make differently.
-- Compile-time code for Windows on Linux or macOS refuses C runtime calls that differ from the host's, such as `fopen`.
-- The sandbox gives macOS programs Darwin's `open` flags and error numbers.
-- A cross build runs a top-level `#insert #run` once, not again for the target.
-- `jailint` treats a freed field as usable again only when the call overwrites it on every path.
-- `skip_on(.CHECK)` skips a test under `jacket test --check-only`, for a `#run` that builds and runs a program.
-- `union_read` no longer counts `v.kind == .X` as a check for a member other than the one `X` names.
-- `jailint` and `jailsp` resolve a library's own name from its `tests` folder, as `jacket test` does.
-- The `float32` literal warning also covers typed constants, and `jailint --fix` writes the `float32` spelling (replaces `lossy_float_literal`).
-- On a Mac, `jaic` takes libclang only from the selected developer folder, and says how to select another when missing.
-- A freestanding link with a trailing `-T` reports the missing linker script instead of failing inside `ld.lld`.
-- `jaic` passes linker arguments and paths that are not UTF-8 through unchanged, and reports other such arguments instead of crashing.
 - Generated Windows C++ virtual slots that return a record keep the natural signature, without a hidden result parameter.
 - `Bindings_Generator` refuses virtual slots that pass or return a record with a user-provided constructor.
 - `Bindings_Generator` binds every listed source, including one that marks itself a system header, when given several.
 - `Bindings_Generator` omits an `extern` variable of a record the headers never define, instead of failing generation.
+- `JAI_IO_BACKEND` naming an unavailable or unknown backend stops the program with the reason, instead of falling back to epoll.
+- `load_system_fonts` returns an error naming `JAI_UI_FONT` when no font is found, instead of adding blank fonts.
+- `Extensions/Utf8` adds strict `decode`, `encode` and `is_valid`; Json, Regex, Postgres, Archive and UI use it; it replaces `Protobuf.valid_utf8`.
+- `Regex` no longer exposes its engine internals, and `replace` with `$` groups no longer leaks per match.
+
+</details>
+
+#### jacket
+
+Fixes in `jacket dep`, `test`, `doc`, `bench`, `migrate` and `upgrade`.
+
+<details><summary>36 changes</summary>
+
+- `jacket dep add` and `update` note a newer version skipped by `min-release-age`, with its age.
+- The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
+- `jacket doc` resolves doc links from the files a module loads, as `jailint` and the editor do.
+- `jacket bench` colours its report like `jacket test`: bold names, a highlighted estimate, green, red or dim `change:`. `NO_COLOR` applies.
+- `jacket toolchain add` and `jaic`'s progress lines, `JAIC_PROGRESS=plain` included, follow the diagnostics' colour rule, so `FORCE_COLOR` colours them.
+- `jacket migrate` drops a migration that would add errors and applies the rest; it skips non-UTF-8 files.
+- `jacket migrate` rewrites `f(allocator = a)` to `f(,, allocator = a)`.
+- `skip_on(.CHECK)` skips a test under `jacket test --check-only`, for a `#run` that builds and runs a program.
 - `jacket bench` writes paths relative to the project in baselines and JSON, and prints the saved baseline's relative path.
-- `JAIC_PROGRESS=plain` status lines are coloured when `FORCE_COLOR` is set.
-- A failed `assert` in a test or doc example shows its line, not a crash and stack trace.
-- `jailsp` analyses test files as programs of their own and no longer notes them `not-in-program` (#87, @zhylmzr).
-- `jacket run --target TRIPLE` for another machine says to add a runner instead of starting the program on the host.
-- `jacket test --target TRIPLE` for another machine asks for a runner instead of running the tests on the host.
-- `jailint` lifetime rules scale linearly with procedure size, and `jailsp` keeps finished files when indexing is interrupted (#88, @ctzcs).
-- A `main` with parameters, no body or a non-integer result is reported as such, not as never lowered.
 - A missing `git`, `curl`, `tar`, `python3`, `node`, `jaifmt`, `jailint` or runner stops the command first and names the install command.
-- An unwritable cache folder, a missing `dsymutil` or a missing standard library each give an error with the next step.
-- `jailint` runs have no wall-clock check limit unless asked, so the diagnostics do not vary with machine load.
 - `jacket test --check-only` type-checks tests, not only doc examples, for another OS.
-- Renaming a global in `jailsp` also renames the `using` line that names it.
 - `jacket test --partition time:K/N` splits tests into parts of equal recorded time.
-- A compile-time `#if` case follows `#through;`, and takes `case;` only when nothing matches (#89, @ElectronPie).
 - `jacket doc -- -os X` no longer changes the check of which modules build for wasm.
 - `jacket test` deletes dependency-store entries unused for 30 days.
 - A compile-fail `.stderr` writes files under an `-import_dir` as `$IMPORT1/...`, not as absolute paths.
-- Compile-time code for 32-bit targets stores a pointer in a local without overwriting the next member.
-- Atomic operations in compile-time code for s390x and powerpc64 use the program's byte order.
-- `stat`, `lstat` and `fstat` fill the right record on armv7 Linux and work at compile time on s390x and powerpc64.
-- Compile-time C library calls on 32-bit and big-endian targets fill `stat`, `tm`, `timespec` and end pointers at the program's layout.
-- On 32-bit targets the runtime and `Wasi_Runtime` pass `size_t` at C's width, so linked C code sees the right sizes.
-- Threads in wasm32 programs no longer trap: the green-thread runtime finds its control record's pointers at 4 bytes.
-- Compile-time `mmap`, `mprotect` and `munmap` work when the compiler runs on Windows.
-- Compile-time code finds its files when the compiler runs from a Windows network share (`\\server\share`).
-- Integers cast to procedures or pointers at compile time, like `SIG_ERR`, keep their values on 32-bit targets.
-- `GetCommandLineW` in compile-time code for 32-bit Windows programs returns an address in the program's memory.
 - `jacket dep` checks for `git`, and `curl` when an age policy applies, before changing anything, and names the install command.
 - A project outside a git repository, an unreachable remote and a refused login each say what to do.
 - `jacket dep add`, `update` and `remove` undo their changes on failure, and `update` changes nothing unless all resolve.
@@ -178,7 +146,6 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - A relative local repository path given to `jacket dep add` is made absolute once.
 - A dependency whose `path` leaves the project, or that sets two of `version`, `tag`, `rev`, is refused.
 - `jacket test` and `jacket doc` read a relative `JAIC_STDLIB` from the working directory and hand every `jaic` the absolute path.
-- `jacket test --target BOARD` reports golden tests and running doc examples as skipped, and runs compile-fail tests.
 - `jacket test --coverage` writes its report below the checkout for a relative `JACKET_OUTPUT_DIR`, not the working directory.
 - A test-driver probe that does not build shows the failed `cc` or `ar` command and its output.
 - `jacket run` and `jacket test` fail when `jaic` reports no executable, instead of guessing its path.
@@ -186,20 +153,100 @@ The guides show real terminal output for cross builds, toolchains and benchmarks
 - `jacket test --changed` reports a compiler it could not start instead of running every test.
 - `jacket upgrade` rejects a release answer without an asset list.
 - `jacket migrate` reports a file it cannot read instead of skipping it.
-- On Windows, jacket errors when `SystemRoot` is unset instead of assuming `C:\Windows`.
 - A doc example that times out stops every process it started.
 - Golden-file diffs of long outputs show the changed lines.
 - `jacket test --coverage` finds `llvm-dwarfdump` where the other LLVM tools are found.
 - Doc and test HTML replace control characters instead of writing invalid XML.
 - `jacket upgrade --version 0.22` means `v0.22.0`.
 - `jacket doc` checks and reads modules on every core.
-- `JAI_IO_BACKEND` naming an unavailable or unknown backend stops the program with the reason, instead of falling back to epoll.
-- `load_system_fonts` returns an error naming `JAI_UI_FONT` when no font is found, instead of adding blank fonts.
-- `Extensions/Utf8` adds strict `decode`, `encode` and `is_valid`; Json, Regex, Postgres, Archive and UI use it; it replaces `Protobuf.valid_utf8`.
-- `Regex` no longer exposes its engine internals, and `replace` with `$` groups no longer leaks per match.
-- `Io` no longer exposes its backend internals.
+
+</details>
+
+#### jailint, jailsp, jaifmt and editors
+
+Lint rules, language-server behaviour, formatter configuration and editor support.
+
+<details><summary>26 changes</summary>
+
+- `jailint` on a lone file lints a module's shared part outside its folder as the module that loads it.
+- `jailint`'s `broken_doc_link` accepts links to declarations in another target's `#if` branch, as `jacket doc` does.
+- `jailint` reads the members used after a release from the program's events, not its source text.
+- `jailint` keeps a value a body stored in caller memory across calls that write no memory.
+- `jailint` reports a pointer used after a call freed and replaced its field (`free(h.p); h.p = New(int)`).
+- `jailint` and `jailsp` finish a failing module import in seconds and stop its audit at the time limit.
+- An error inside an `ifx` branch is reported by `jailint` and `jacket migrate`, not hidden by editor recovery.
+- `jailint` treats a failed fatal cast, variadic-size or atomic-alignment check as the end of its path.
+- `jailint` treats a freed field as usable again only when the call overwrites it on every path.
+- `union_read` no longer counts `v.kind == .X` as a check for a member other than the one `X` names.
+- `jailint` and `jailsp` resolve a library's own name from its `tests` folder, as `jacket test` does.
+- The `float32` literal warning also covers typed constants, and `jailint --fix` writes the `float32` spelling (replaces `lossy_float_literal`).
+- `jailint` lifetime rules scale linearly with procedure size, and `jailsp` keeps finished files when indexing is interrupted (#88, @ctzcs).
+- `jailint` runs have no wall-clock check limit unless asked, so the diagnostics do not vary with machine load.
 - `jaifmt` and `parse_config` reject an unknown `[format]` key like the Rust tools; `unknown_keys` and `format_unknown_setting_note` are removed.
-- `Testing`'s tracking allocator reports no heap support, so `get_capabilities` and `create_heap` no longer crash under `jacket test`.
+- Go to definition and related notes open generated code (`add_build_string`) as read-only `jai-generated:` documents.
+- Go to definition on a note finds a reader that only a skipped library body's generic instance has.
+- `jailsp` runs compile-time services with the `jaic` beside its real path, through symlinks.
+- `jailsp` keeps showing lints, moved with the text, while it checks an edit, instead of clearing them.
+- `jailsp` lints the open files of a program in one pass, building its lifetime summaries once.
+- `jailsp` workspace symbols find names gained on disk and are placed right in files too deeply nested to parse.
+- `jailsp` keeps hover and highlighting between two separate edits made since the last check.
+- `jailsp` analyses test files as programs of their own and no longer notes them `not-in-program` (#87, @zhylmzr).
+- Renaming a global in `jailsp` also renames the `using` line that names it.
+- The editor grammars, Neovim plugin, `argdef` crates and `rust-spacing` are now MIT OR Apache-2.0.
+- The VS Code extension debugs a Jai file under CodeLLDB; the Neovim README has an nvim-dap setup.
+
+</details>
+
+#### Windows, macOS and Android
+
+Platform-specific fixes.
+
+<details><summary>16 changes</summary>
+
+- The Windows `toggle_fullscreen` names its first result `success`.
+- `reader_create_channel` on Windows logs the call that failed, as it does on Unix.
+- On Windows, a `#program_export` whose name is not ASCII links with link.exe and lld-link.
+- Windows crash stacks keep procedure names outside the ANSI code page, such as `unicode_fault_─_é`.
+- Windows consoles show UTF-8 such as `─` in any code page; pipes and files get the exact bytes (#91, @AregevDev).
+- Compile-time `mmap`, `mprotect` and `munmap` work when the compiler runs on Windows.
+- Compile-time code finds its files when the compiler runs from a Windows network share (`\\server\share`).
+- On Windows, jacket errors when `SystemRoot` is unset instead of assuming `C:\Windows`.
+- On macOS a failed `ld` link reports `ld`'s error, with no retry through `cc`; `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` apply.
+- On a Mac, `jaic` takes libclang only from the selected developer folder, and says how to select another when missing.
+- The Android zip writer's `.DEFLATE` entries are compressed; they were stored uncompressed.
+- `apk_verify` fails on any signature, digest or certificate mismatch, checks every signer, and validates the certificate.
+- Android's handmade build mode signs its APK with the module's own signer; it loads OpenSSL 3's libcrypto at run time.
+- Android keystore passwords reach `keytool` and `apksigner` through the environment, not their command lines.
+- `Android/Toolchain` loads its build and loader procedures: `android_generate_apk` with options, `Android_Build_Options` and the loader app.
+- A named `#import "Android/Toolchain"` no longer reaches the module's file-local helpers.
+
+</details>
+
+#### Cross and bare-metal targets
+
+Fixes for compile-time code, runners and linking on other targets.
+
+<details><summary>17 changes</summary>
+
+- On 32- and 16-bit targets, interpreted pointer arithmetic and integer-to-pointer casts wrap at the pointer width; faults name program addresses.
+- A cross build runs a top-level `#insert #run` once, on the host, and reports its error once.
+- Compile-time code for Linux on macOS, or the reverse, gets `stat`, `open`, `readdir` and `errno` in the target's ABI.
+- Compile-time code for Linux on macOS, or the reverse, fails clearly on other calls the two C libraries make differently.
+- Compile-time code for Windows on Linux or macOS refuses C runtime calls that differ from the host's, such as `fopen`.
+- The sandbox gives macOS programs Darwin's `open` flags and error numbers.
+- A freestanding link with a trailing `-T` reports the missing linker script instead of failing inside `ld.lld`.
+- `jacket run` and `jacket test` with `--target TRIPLE` for another machine ask for a runner instead of using the host.
+- Compile-time code for 32-bit targets stores a pointer in a local without overwriting the next member.
+- Atomic operations in compile-time code for s390x and powerpc64 use the program's byte order.
+- `stat`, `lstat` and `fstat` fill the right record on armv7 Linux and work at compile time on s390x and powerpc64.
+- Compile-time C library calls on 32-bit and big-endian targets fill `stat`, `tm`, `timespec` and end pointers at the program's layout.
+- On 32-bit targets the runtime and `Wasi_Runtime` pass `size_t` at C's width, so linked C code sees the right sizes.
+- Threads in wasm32 programs no longer trap: the green-thread runtime finds its control record's pointers at 4 bytes.
+- Integers cast to procedures or pointers at compile time, like `SIG_ERR`, keep their values on 32-bit targets.
+- `GetCommandLineW` in compile-time code for 32-bit Windows programs returns an address in the program's memory.
+- `jacket test --target BOARD` reports golden tests and running doc examples as skipped, and runs compile-fail tests.
+
+</details>
 
 ## [0.40.0] - 2026-11-24
 

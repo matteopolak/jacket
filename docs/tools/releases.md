@@ -87,6 +87,7 @@ When it expires, make a new one and set the secret again. The other jobs use the
    | table cell | 15 words |
    | highlights | 6 bullets |
    | sections | only Highlights, Breaking changes, Fixes, in that order |
+   | groups | `#### Name` in Breaking changes or Fixes: one summary sentence, then the list in `<details><summary>N changes</summary>` |
 
    Put the details in the linked docs. Use `###` or lower for subsections: the next level-two heading ends the extracted notes. Fenced examples do not define release sections. Inline code on its own line does not start a fence.
 2. Alternatively, prepare notes under `## Unreleased` or `## [Unreleased]` (trailing whitespace is allowed; suffixes are not). Run `just bump-version X.Y.Z`; either heading becomes `## [X.Y.Z] - YYYY-MM-DD`. A prewritten section for that exact version is kept, including its date and notes. It edits the workspace version in `Cargo.toml`, the lock files and `CHANGELOG.md`, and regenerates `jaifmt/version.jai` and `editors/nvim/lua/jai/version.lua`. Leave `editors/vscode/package.json` alone: the workflow stamps it.
