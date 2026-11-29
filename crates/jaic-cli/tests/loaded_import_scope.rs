@@ -34,6 +34,26 @@ fn anonymous_loaded_import_runs_in_interpreter_and_compile_time() {
 }
 
 #[test]
+fn named_import_in_a_body_adds_its_context_before_earlier_bodies_copy_it() {
+    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .arg(fixture("named-body-context.jai"))
+        .arg("-interp")
+        .env(
+            "JAIC_STDLIB",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
+        )
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n");
+}
+
+#[test]
 fn named_aliases_constants_and_absent_imports_stay_private_or_unknown() {
     for (name, identifier) in [
         ("named-private-negative.jai", "File"),

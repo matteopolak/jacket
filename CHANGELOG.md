@@ -49,8 +49,9 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 
 Language, diagnostics and `jaic` command-line fixes.
 
-<details><summary>24 changes</summary>
+<details><summary>25 changes</summary>
 
+- A named `#import` inside a procedure body no longer leaves `context.io_scheduler` garbage in `jacket test` doc examples.
 - On Windows, a build in a developer prompt without `VSCMD_ARG_TGT_ARCH` no longer starts `cl.exe` before linking.
 - `-verbose` prints its tool lines (`Backend`, `Linker`) when stderr is a pipe or a log too.
 - `build_native_libs.py --missing` rebuilds a shared native library built from other sources, such as by a worktree at another revision.

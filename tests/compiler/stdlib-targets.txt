@@ -32,7 +32,7 @@ Android/EGL macos-x64: Android/EGL/module.jai: #assert failed: Android/EGL requi
 Android/EGL wasm: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-x64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
-Android/Toolchain wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+Android/Toolchain wasm: System/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Autorun wasm: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
 Bindings_Generator wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 BuildCpp wasm: BuildCpp/module.jai: #assert failed: BuildCpp currently supports native host toolchains
