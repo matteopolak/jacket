@@ -250,10 +250,12 @@ pub(crate) fn clean(cwd: &Path) -> ExitCode {
         Err(error) => return fail(error),
     };
     let fs = Disk;
+    let debug = crate::profile::debug();
     let ctx = crate::compile::Context {
         loaded: loaded.as_ref(),
         cwd,
         fs: &fs,
+        profile: &debug,
     };
     let Some(entry) = crate::compile::entry(&ctx) else {
         println!("nothing to clean: no entry file found");

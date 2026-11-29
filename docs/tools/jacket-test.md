@@ -237,7 +237,7 @@ retries = 2
 fail-fast = true
 ```
 
-Flags win over the profile, the profile over `[test]`. Environment: `JAIC_STDLIB`, `TMPDIR` (the work folder), and `JACKET_TEST_DEPS_DIR` (the [dependency store](#dependency-store)), and `JACKET_TEST_DLLS`, a path list of folders whose `.dll` files are hard-linked next to every native test program (how a Windows test finds `SDL3.dll`, or a replacement `opengl32.dll`).
+Flags win over the profile, the profile over `[test]`. `--profile NAME` also picks the [build profile](build-profiles.md) the tests are compiled with (`debug` by default, `--release` for `release`); a name with only a `[test.profile.NAME]` builds as `debug`. Environment: `JAIC_STDLIB`, `TMPDIR` (the work folder), and `JACKET_TEST_DEPS_DIR` (the [dependency store](#dependency-store)), and `JACKET_TEST_DLLS`, a path list of folders whose `.dll` files are hard-linked next to every native test program (how a Windows test finds `SDL3.dll`, or a replacement `opengl32.dll`).
 
 ## Dependencies
 

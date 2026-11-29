@@ -389,6 +389,21 @@ fn run_once(
         Ok(loaded) => loaded,
         Err(error) => return fail(error),
     };
+    let build_profile = match crate::profile::for_tests(
+        args.profile.as_deref(),
+        args.release,
+        bench,
+        loaded.as_ref().map(|l| &l.config),
+    ) {
+        Ok(profile) => profile,
+        Err(error) => return fail(error),
+    };
+
+    if args.print_profile {
+        print!("{}", build_profile.show());
+        return ExitCode::SUCCESS;
+    }
+
     let config = loaded.as_ref().map(|l| &l.config.test);
     let config_dir = loaded.as_ref().map(jacket_config::Loaded::dir);
     let (target_flags, target_runner) = match args
@@ -400,14 +415,14 @@ fn run_once(
         Some(Err(error)) => return fail(error),
         None => (Vec::new(), None),
     };
-    let (settings, runner) =
-        match settings(args, config, cwd, config_dir).and_then(|(settings, runner)| {
+    let (settings, runner) = match settings(args, &build_profile.name, config, cwd, config_dir)
+        .and_then(|(settings, runner)| {
             let runner = choose_runner(args, runner, target_runner, config_dir.unwrap_or(cwd));
             crate::prerequisite::runner(&runner, "jacket test").map(|()| (settings, runner))
         }) {
-            Ok(found) => found,
-            Err(error) => return fail(error),
-        };
+        Ok(found) => found,
+        Err(error) => return fail(error),
+    };
     let project_dir = loaded.as_ref().map_or(cwd, |l| l.dir()).to_path_buf();
     let ignore = loaded.as_ref().map_or_else(Vec::new, |l| {
         jacket_config::test_roots::ignore_patterns(&l.config)
@@ -458,11 +473,11 @@ fn run_once(
         flags.extend(["-cpu".to_string(), cpu.clone()]);
     }
 
-    // The project's import folders and `[experimental]` settings reach tests as they reach
-    // `jacket build`, and the user's own flags come last.
+    // The project's import folders, `[experimental]` settings and build profile reach tests as
+    // they reach `jacket build`, and the user's own flags come last and win.
     let user_flags: Vec<std::ffi::OsString> = args.jaic_args.iter().map(Into::into).collect();
 
-    match crate::compile::project_flags(&user_flags, loaded.as_ref()) {
+    match crate::compile::project_flags(&user_flags, loaded.as_ref(), &build_profile) {
         Ok(project) => flags.extend(
             project
                 .into_iter()
@@ -498,11 +513,6 @@ fn run_once(
 
     if bench && !args.list && (args.interp || os == "wasm") {
         return fail("`jacket bench` measures native builds: drop `--interp` and `-os wasm`");
-    }
-
-    // Benchmarks are optimized, without runtime checks, unless a flag after `--` chooses.
-    if bench && !args.list && !args.jaic_args.iter().any(|flag| sets_optimization(flag)) {
-        flags.extend(["-o".to_string(), "-no_debug_info".to_string()]);
     }
 
     let Some(jaic) = tools::require(tools::JAIC, "jacket test") else {
@@ -832,16 +842,6 @@ fn run_once(
     execute(&plan, &target, cross_skip.as_deref(), &mut reporter)
 }
 
-/// Whether a jaic flag chooses how much the build is optimized.
-fn sets_optimization(flag: &str) -> bool {
-    matches!(
-        flag,
-        "-o" | "-optimized" | "-od" | "-optimized_debug" | "-very_debug"
-    ) || flag
-        .strip_prefix("-O")
-        .is_some_and(|level| level.len() == 1 && level.bytes().all(|b| b.is_ascii_digit()))
-}
-
 /// A seed for a run that was not given one: the clock mixed with the process id.
 fn random_seed() -> u64 {
     let nanos = std::time::SystemTime::now()
@@ -853,20 +853,19 @@ fn random_seed() -> u64 {
     mixed.wrapping_mul(0x9e37_79b9_7f4a_7c15) % 1_000_000_000
 }
 
-/// The run's settings from the flags over `[test]` (and the chosen profile), and the runner.
+/// The run's settings from the flags over `[test]` (and `[test.profile.<profile>]`, when there is
+/// one), and the runner.
 fn settings(
     args: &TestArgs,
+    profile: &str,
     config: Option<&jacket_config::Test>,
     cwd: &Path,
     config_dir: Option<&Path>,
 ) -> Result<(Settings, Vec<String>), String> {
     let mut run_settings = config.map(jacket_config::Test::run).unwrap_or_default();
 
-    if let Some(name) = &args.profile {
-        match config.and_then(|c| c.profile.get(name)) {
-            Some(profile) => run_settings = run_settings.overlaid(profile),
-            None => return Err(format!("no `[test.profile.{name}]` in jacket.toml")),
-        }
+    if let Some(over) = config.and_then(|c| c.profile.get(profile)) {
+        run_settings = run_settings.overlaid(over);
     }
 
     let threads = std::thread::available_parallelism().map_or(1, usize::from);

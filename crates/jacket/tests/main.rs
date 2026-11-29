@@ -6,6 +6,8 @@
 mod assert_output;
 #[path = "board_tests.rs"]
 mod board_tests;
+#[path = "build_profiles.rs"]
+mod build_profiles;
 #[path = "compile_coverage.rs"]
 mod compile_coverage;
 #[path = "completions.rs"]

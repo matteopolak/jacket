@@ -9,13 +9,17 @@
 //!   becomes `-package_import_dir <dependency>=<folder>`;
 //! - `[experimental]` becomes `-parse_threads`, `-serial_parse` and `-codegen_units`, each only
 //!   when the arguments do not already carry that flag ([`project_flags`], which `jacket test`
-//!   uses too).
+//!   uses too);
+//! - the build profile (`--profile`, `--release`) becomes `-o`, `-O<n>`, `-no_debug_info`,
+//!   `-backend` and its `jaic-flags`, each setting only when the arguments do not already choose
+//!   it. The built-in `debug` adds nothing.
 //!
 //! `check` is `jaic -check <args>`. `run` is `jaic <args>` followed by the program (arguments
 //! after `--` go to it); with `-interp` the whole command line, `--` included, is jaic's.
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use jacket_config::profile::Resolved;
 use jacket_config::{Files, Loaded};
 
 /// What the project contributes to a command line.
@@ -23,6 +27,8 @@ pub(crate) struct Context<'a> {
     pub loaded: Option<&'a Loaded>,
     pub cwd: &'a Path,
     pub fs: &'a dyn Files,
+    /// The build profile the command selected.
+    pub profile: &'a Resolved,
 }
 
 fn text(arg: &OsStr) -> &str {
@@ -83,11 +89,29 @@ pub(crate) fn entry(ctx: &Context) -> Option<PathBuf> {
 
 /// A flag the project supplies.
 struct Supplied {
-    flag: &'static str,
+    flag: String,
     value: Option<String>,
     /// The user's arguments override it: any of these (or the flag itself) among them drops it.
     /// `None` for a flag that is repeatable and always added.
     unless: Option<&'static [&'static str]>,
+}
+
+/// What the build profile asks of the compiler: each setting yields to a command-line flag that
+/// chooses it, and `jaic-flags` are always added.
+fn profile_supplied(profile: &Resolved) -> Vec<Supplied> {
+    profile
+        .flags()
+        .into_iter()
+        .map(|flag| {
+            let mut args = flag.args.into_iter();
+
+            Supplied {
+                flag: args.next().unwrap_or_default(),
+                value: args.next(),
+                unless: (!flag.yields_to.is_empty()).then_some(flag.yields_to),
+            }
+        })
+        .collect()
 }
 
 /// What `[project]` and `[experimental]` ask of the compiler, in command-line order.
@@ -98,7 +122,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
         .import_dirs(loaded.dir())
         .into_iter()
         .map(|dir| Supplied {
-            flag: "-import_dir",
+            flag: "-import_dir".into(),
             value: Some(dir.to_string_lossy().into_owned()),
             unless: None,
         })
@@ -114,7 +138,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
 
     for dir in roots.modules {
         out.push(Supplied {
-            flag: "-import_dir",
+            flag: "-import_dir".into(),
             value: Some(dir.to_string_lossy().into_owned()),
             unless: None,
         });
@@ -123,7 +147,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
     for (package, dirs) in roots.packages {
         for dir in dirs {
             out.push(Supplied {
-                flag: "-package_import_dir",
+                flag: "-package_import_dir".into(),
                 value: Some(format!("{}={}", package.display(), dir.display())),
                 unless: None,
             });
@@ -134,7 +158,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
 
     if let Some(n) = experimental.parse_threads {
         out.push(Supplied {
-            flag: "-parse_threads",
+            flag: "-parse_threads".into(),
             value: Some(n.to_string()),
             unless: Some(&[]),
         });
@@ -142,7 +166,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
 
     if experimental.serial_parse == Some(true) {
         out.push(Supplied {
-            flag: "-serial_parse",
+            flag: "-serial_parse".into(),
             value: None,
             unless: Some(&[]),
         });
@@ -150,7 +174,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
 
     if let Some(n) = experimental.codegen_units {
         out.push(Supplied {
-            flag: "-codegen_units",
+            flag: "-codegen_units".into(),
             value: Some(n.to_string()),
             unless: Some(&["-no_split"]),
         });
@@ -177,23 +201,28 @@ pub(crate) fn absolute_flag_paths(flags: &mut [String], cwd: &Path) {
 }
 
 /// The flags the project adds in front of `args` (jaic's arguments, user-written): its import
-/// folders, and each `[experimental]` setting the arguments do not already carry. `build`,
-/// `check`, `run` and `test` all take their compiler flags from here.
+/// folders, each `[experimental]` setting the arguments do not already carry, then each setting
+/// of `profile` they do not choose themselves. `build`, `check`, `run` and `test` all take their
+/// compiler flags from here.
 ///
 /// Fails when a dependency's `jacket.toml` cannot be read.
 pub(crate) fn project_flags(
     args: &[OsString],
     loaded: Option<&Loaded>,
+    profile: &Resolved,
 ) -> Result<Vec<OsString>, String> {
-    let Some(loaded) = loaded else {
-        return Ok(Vec::new());
-    };
     let region = flag_region(args);
+    let mut all = match loaded {
+        Some(loaded) => supplied(loaded)?,
+        None => Vec::new(),
+    };
     let mut out: Vec<OsString> = Vec::new();
 
-    for supplied in supplied(loaded)? {
+    all.extend(profile_supplied(profile));
+
+    for supplied in all {
         let given = supplied.unless.is_some_and(|others| {
-            has_flag(region, supplied.flag) || others.iter().any(|o| has_flag(region, o))
+            has_flag(region, &supplied.flag) || others.iter().any(|o| has_flag(region, o))
         });
 
         if !given {
@@ -228,7 +257,7 @@ pub(crate) fn jaic_argv(
         argv.push(entry.into_os_string());
     }
 
-    argv.extend(project_flags(args, ctx.loaded)?);
+    argv.extend(project_flags(args, ctx.loaded, ctx.profile)?);
     argv.extend(args.iter().cloned());
     Ok(argv)
 }
@@ -381,11 +410,24 @@ mod tests {
         loaded: Option<&Loaded>,
         files: Vec<&'static str>,
     ) -> Vec<String> {
+        argv_in(check, args, loaded, files, "debug")
+    }
+
+    /// [`argv`], building with profile `profile` of `loaded`.
+    fn argv_in(
+        check: bool,
+        args: &[&str],
+        loaded: Option<&Loaded>,
+        files: Vec<&'static str>,
+        profile: &str,
+    ) -> Vec<String> {
         let fs = Mem(files);
+        let profile = crate::profile::resolve(loaded.map(|l| &l.config), profile).unwrap();
         let ctx = Context {
             loaded,
             cwd: Path::new("/w"),
             fs: &fs,
+            profile: &profile,
         };
 
         jaic_argv(check, &os(args), &ctx)
@@ -520,8 +562,9 @@ mod tests {
         let with = loaded(
             "[project]\nimport-path = [\"vendor\"]\n[experimental]\nparse-threads = 2\ncodegen-units = 4\n",
         );
+        let debug = crate::profile::debug();
         let flags = |args: &[&str]| -> Vec<String> {
-            project_flags(&os(args), Some(&with))
+            project_flags(&os(args), Some(&with), &debug)
                 .unwrap()
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
@@ -543,7 +586,106 @@ mod tests {
             flags(&["-parse_threads=8", "-no_split"]),
             ["-import_dir", "/w/vendor"]
         );
-        assert!(project_flags(&os(&["-O2"]), None).unwrap().is_empty());
+        assert!(
+            project_flags(&os(&["-O2"]), None, &debug)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn the_profile_becomes_jaic_flags_after_the_projects() {
+        let with = loaded(
+            "[project]\nentry = [\"m.jai\"]\nimport-path = [\"vendor\"]\n\
+             [profile.release]\ndebug-info = false\n\
+             [profile.lto]\ninherits = \"release\"\nopt-level = 3\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\"]\n",
+        );
+        let files = || vec!["/w/m.jai"];
+
+        // The built-in debug adds nothing: `jacket build` is still jaic's own command line.
+        assert_eq!(
+            argv_in(false, &["-x64"], None, vec!["/w/main.jai"], "debug"),
+            ["/w/main.jai", "-x64"]
+        );
+        assert_eq!(
+            argv_in(false, &[], None, vec!["/w/main.jai"], "release"),
+            ["/w/main.jai", "-O2", "-no_runtime_checks"]
+        );
+        assert_eq!(
+            argv_in(false, &[], Some(&with), files(), "release"),
+            [
+                "/w/m.jai",
+                "-import_dir",
+                "/w/vendor",
+                "-O2",
+                "-no_runtime_checks",
+                "-no_debug_info"
+            ]
+        );
+        assert_eq!(
+            argv_in(false, &[], Some(&with), files(), "lto"),
+            [
+                "/w/m.jai",
+                "-import_dir",
+                "/w/vendor",
+                "-O3",
+                "-no_runtime_checks",
+                "-no_debug_info",
+                "-backend",
+                "llvm",
+                "-no_inline"
+            ]
+        );
+    }
+
+    #[test]
+    fn command_line_flags_win_over_the_profile() {
+        let with = loaded(
+            "[project]\nentry = [\"m.jai\"]\n\
+             [profile.lto]\ninherits = \"release\"\nopt-level = 3\ndebug-info = false\nbackend = \"llvm\"\n",
+        );
+        let build = |args: &[&str]| argv_in(false, args, Some(&with), vec!["/w/m.jai"], "lto");
+
+        // A flavor replaces the level and the checks; a level replaces only the level.
+        assert_eq!(
+            build(&["-od"]),
+            ["/w/m.jai", "-no_debug_info", "-backend", "llvm", "-od"]
+        );
+        assert_eq!(
+            build(&["-O1"]),
+            [
+                "/w/m.jai",
+                "-no_runtime_checks",
+                "-no_debug_info",
+                "-backend",
+                "llvm",
+                "-O1"
+            ]
+        );
+        assert_eq!(
+            build(&["-backend=cranelift", "-no_debug_info"]),
+            [
+                "/w/m.jai",
+                "-O3",
+                "-no_runtime_checks",
+                "-backend=cranelift",
+                "-no_debug_info"
+            ]
+        );
+        // Flags for the metaprogram or the program are not the build's.
+        assert_eq!(
+            build(&["-", "-O1"]),
+            [
+                "/w/m.jai",
+                "-O3",
+                "-no_runtime_checks",
+                "-no_debug_info",
+                "-backend",
+                "llvm",
+                "-",
+                "-O1"
+            ]
+        );
     }
 
     #[test]

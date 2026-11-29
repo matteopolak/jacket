@@ -442,7 +442,11 @@ fn target(
         eprintln!("{note}");
     }
 
-    let mut project = crate::compile::project_flags(&user, loaded.as_ref())?;
+    let debug = crate::profile::resolve(
+        loaded.as_ref().map(|l| &l.config),
+        jacket_config::profile::DEFAULT,
+    )?;
+    let mut project = crate::compile::project_flags(&user, loaded.as_ref(), &debug)?;
 
     project.extend(user);
     let found = loaded.filter(|l| !l.config.doc.is_empty()).map(|l| {

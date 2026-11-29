@@ -13,6 +13,7 @@ mod doc;
 mod markup;
 mod migrate;
 mod parallel;
+mod profile;
 mod project;
 mod shown;
 mod status;
@@ -141,20 +142,35 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         return ExitCode::from(2);
     }
 
+    match command {
+        "lint" => return run_tool(tools::JAILINT, "lint", args),
+        "fmt" => return run_tool(tools::JAIFMT, "fmt", args),
+        "lsp" => return run_tool(tools::JAILSP, "lsp", args),
+        _ => {}
+    }
+
+    let (args, selected) = match profile::take(args, loaded.as_ref().map(|l| &l.config)) {
+        Ok(taken) => taken,
+        Err(error) => return commands::fail(error),
+    };
+
+    if selected.print {
+        print!("{}", selected.resolved.show());
+        return ExitCode::SUCCESS;
+    }
+
     let fs = Disk;
     let ctx = compile::Context {
         loaded: loaded.as_ref(),
         cwd,
         fs: &fs,
+        profile: &selected.resolved,
     };
 
     match command {
-        "build" => run_jaic(false, args, &ctx),
-        "check" => run_jaic(true, args, &ctx),
-        "run" => run_program(args, &ctx),
-        "lint" => run_tool(tools::JAILINT, "lint", args),
-        "fmt" => run_tool(tools::JAIFMT, "fmt", args),
-        _ => run_tool(tools::JAILSP, "lsp", args),
+        "build" => run_jaic(false, &args, &ctx),
+        "check" => run_jaic(true, &args, &ctx),
+        _ => run_program(&args, &ctx),
     }
 }
 

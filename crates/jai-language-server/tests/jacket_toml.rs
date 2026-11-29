@@ -215,6 +215,45 @@ fn a_named_table_offers_the_keys_of_its_kind() {
 }
 
 #[test]
+fn build_profile_tables_are_checked_completed_and_described() {
+    let items = complete("[prof|]\n", &[]);
+
+    assert!(labels(&items).contains(&"profile"));
+    let items = complete("[profile.release]\ndebug-info = false\n|\n", &[]);
+
+    assert!(labels(&items).contains(&"opt-level"));
+    assert!(labels(&items).contains(&"jaic-flags"));
+    assert!(!labels(&items).contains(&"debug-info"));
+    assert!(!labels(&items).contains(&"jobs"));
+    let (_dir, s, uri) = open(&[], "[profile.lto]\ninherits = \"relase\"\nopt-levle = 3\n");
+    let found = config_diagnostics(&s, &uri);
+
+    assert_eq!(found[0].0, "opt-levle");
+    assert!(found[0].1.contains("did you mean `profile.lto.opt-level`?"));
+    let (_dir, s, uri) = open(&[], "[profile.lto]\ninherits = \"relase\"\n");
+    let found = config_diagnostics(&s, &uri);
+
+    assert_eq!(found[0].0, "inherits");
+    assert!(found[0].1.contains("did you mean `release`?"), "{found:?}");
+    let hover = |line, character| {
+        s.hover(
+            &uri,
+            Position {
+                line,
+                character,
+            },
+        )
+        .unwrap()
+        .unwrap()
+        .contents
+        .value
+    };
+
+    assert!(hover(1, 3).contains("starts from"));
+    assert!(hover(0, 3).contains("built in"));
+}
+
+#[test]
 fn entries_are_completed_from_the_jai_files_of_the_project() {
     let items = complete(
         "[project]\nentry = [\"ma|\"]\n",

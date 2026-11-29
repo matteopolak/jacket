@@ -21,6 +21,9 @@ const AFTER_HELP: &str = "\
 compiler's own help. What `jacket` adds is the project: with no .jai file named, `build` and
 `check` use `[project] entry` from the nearest jacket.toml (else build.jai, first.jai, main.jai,
 src/main.jai or module.jai), and `[experimental]` settings become jaic flags unless you pass them.
+`--profile NAME` (`--release` for `--profile release`) picks a build profile, `debug` by default;
+its settings become jaic flags unless you pass flags that choose them. `--print-profile` prints
+the profile's settings instead of building. These three are jacket's and never reach jaic.
 
 A command that is none of these runs `jacket-<command>` from PATH, as `cargo` does.
 
@@ -332,9 +335,17 @@ pub(crate) struct TestArgs {
     /// Capabilities this machine has, for tests with `@needs` (`network,gpu`)
     #[arg(long, value_delimiter = ',', value_name = "LIST")]
     pub needs: Vec<String>,
-    /// Use `[test.profile.NAME]` from jacket.toml
+    /// Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay
+    /// `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket
+    /// bench`]
     #[arg(long, value_name = "NAME")]
     pub profile: Option<String>,
+    /// Build with the `release` profile: `--profile release`
+    #[arg(long)]
+    pub release: bool,
+    /// Print the build profile's settings and the jaic flags they become, and run nothing
+    #[arg(long)]
+    pub print_profile: bool,
     /// Test the `tests/` of these folders instead of the project's
     #[arg(long, value_name = "DIR")]
     pub path: Vec<std::path::PathBuf>,

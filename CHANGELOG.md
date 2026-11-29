@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
-`jaic` can turn off runtime checks at any optimization level, and `Json` reads deep documents inside fibers.
+`jacket` gets build profiles: `--profile` and `--release` select built-in or `[profile.<name>]` compiler settings.
 
 ### Highlights
 
+- Build profiles: `--profile NAME` and `--release` on `jacket build`, `run` and `test`; `[profile.<name>]` overrides built-in defaults.
+- `--print-profile` prints the resolved build profile, where each setting came from, and the jaic flags it becomes.
+- `jacket bench` builds with the built-in `bench` profile, which `[profile.bench]` or `--profile` changes.
 - `jaic -no_runtime_checks` turns off checks and stack traces as `-o` does, at any optimization level.
+
+### Breaking changes
+
+- `jacket test --profile NAME` also selects build profile NAME; a name matching neither table is an error naming the nearest.
 
 ### Fixes
 

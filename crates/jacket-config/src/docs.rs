@@ -9,6 +9,8 @@ pub(crate) fn describe(table: &str, key: &str) -> Option<&'static str> {
         "test.profile.<name>"
     } else if table.starts_with("target.") {
         "target.<name>"
+    } else if table.starts_with("profile.") {
+        "profile.<name>"
     } else {
         table
     };
@@ -25,10 +27,16 @@ pub(crate) fn describe_table(table: &str) -> Option<&'static str> {
         None => ("", table),
     };
 
-    if parent == "dependencies" || parent == "target" || parent == "test.profile" {
+    if matches!(
+        parent,
+        "dependencies" | "target" | "test.profile" | "profile"
+    ) {
         return Some(match parent {
             "dependencies" => "A git dependency, pinned by the commit of its submodule.",
             "target" => "A named build target that `--target` selects.",
+            "profile" => {
+                "A build profile that `--profile` selects. `debug`, `release` and `bench` are built in; a table for one changes only the keys it sets."
+            }
             _ => "A named set of test settings that `--profile` lays over `[test]`.",
         });
     }
@@ -68,6 +76,41 @@ const DOCS: &[(&str, &str, &str)] = &[
         "",
         "package",
         "What this project is, when other projects depend on it.",
+    ),
+    (
+        "",
+        "profile",
+        "Build profiles (`[profile.release]`) that `--profile` selects; `debug`, `release` and `bench` are built in.",
+    ),
+    (
+        "profile.<name>",
+        "inherits",
+        "The profile this one starts from. Default: `debug`. Not allowed on `debug`, `release` or `bench`.",
+    ),
+    (
+        "profile.<name>",
+        "opt-level",
+        "The optimization level, 0 to 3 (`-O<n>`). Built in: 0 for `debug`, 2 for `release` and `bench`.",
+    ),
+    (
+        "profile.<name>",
+        "runtime-checks",
+        "Bounds, null-pointer, overflow and cast checks, and stack traces; `false` is `-no_runtime_checks`. Built in: on for `debug`, off for `release` and `bench`.",
+    ),
+    (
+        "profile.<name>",
+        "debug-info",
+        "Native debug information; `false` is `-no_debug_info`. Built in: on, off for `bench`.",
+    ),
+    (
+        "profile.<name>",
+        "backend",
+        "The code generator: `auto` (jaic's choice: cranelift unoptimized, llvm optimized), `llvm` or `cranelift`.",
+    ),
+    (
+        "profile.<name>",
+        "jaic-flags",
+        "More jaic flags, added as written before the command line's own. A set list replaces the inherited one.",
     ),
     (
         "project",

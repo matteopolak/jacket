@@ -9,7 +9,7 @@ Exit status: 0; 1 when a benchmark failed or regressed past `--max-regression`; 
 ## How it works
 
 - **Where.** A `@bench` procedure (taking nothing or a `*Bench`) sits at file level in a root's `benches/*.jai`, or in a `tests/*.jai` file that contains `@bench`. `jacket test` ignores `benches/`.
-- **Build.** The Discovery build as for tests, with `-o -no_debug_info`: LLVM O2, no checks, no debug info. A flag after `--` that picks an optimization level overrides it. `--interp` and `-os wasm` are refused.
+- **Build.** The Discovery build as for tests, with the built-in `bench` [build profile](build-profiles.md) (`-O2 -no_runtime_checks -no_debug_info`: LLVM O2, no checks, no debug info). `--profile NAME` or `--release` picks another, `[profile.bench]` changes it, and a flag after `--` that picks a level or flavor replaces those settings. `--interp` and `-os wasm` are refused.
 - **Run.** One benchmark at a time, each as `PROGRAM --bench NAME` (`stdlib/Extensions/Testing/bench.jai`, `run_bench`):
   1. Pin to the current core (Linux only).
   2. Warm up until the last five batches agree within 2%.
