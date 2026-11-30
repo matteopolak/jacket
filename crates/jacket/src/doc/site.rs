@@ -43,6 +43,8 @@ pub(super) struct Site {
     pub pages_href: Option<String>,
     /// Sidebar headings of the extra pages, after the modules'.
     pub extra_nav: Vec<super::view::NavCategory>,
+    /// The `[doc.book]` header link: its label and the contents page.
+    pub book_link: Option<(String, String)>,
     /// The first breadcrumb, linking to the front page.
     pub breadcrumb: String,
     /// Whether the site carries a browser compiler.
@@ -174,6 +176,7 @@ impl Site {
             pages_title: String::new(),
             pages_href: None,
             extra_nav: Vec::new(),
+            book_link: None,
             breadcrumb: String::new(),
             runtime,
             by_id,

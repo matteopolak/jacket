@@ -293,7 +293,7 @@ pub(crate) fn fenced(lines: &[&str]) -> Vec<(usize, Block)> {
 }
 
 /// Whether `code` has a file-level `main`.
-fn has_main(code: &str) -> bool {
+pub(crate) fn has_main(code: &str) -> bool {
     code.lines()
         .any(|l| !l.starts_with([' ', '\t']) && declared(l) == Some("main"))
 }

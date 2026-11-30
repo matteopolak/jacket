@@ -340,6 +340,13 @@ pub(super) struct Example {
     pub id: Option<String>,
     pub note: Option<String>,
     pub playground_url: Option<String>,
+    /// The output pane's caption when the site build ran the example (`Output`, `No output`,
+    /// `Error`); empty when it did not run, and the pane waits for the reader's Run.
+    pub output_label: String,
+    /// What the example printed when the site was built, as HTML.
+    pub output_html: String,
+    /// The build's run failed, as the example meant it to.
+    pub output_failed: bool,
 }
 
 #[derive(Serialize)]

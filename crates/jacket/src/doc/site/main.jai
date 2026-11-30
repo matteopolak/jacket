@@ -95,7 +95,7 @@ main :: () {
     }
     site := read_view(Site_View, tprint("%/site.json", args[1]));
     defer free_json(*site);
-    if site.format != 9 {
+    if site.format != 10 {
         print("unsupported site format %\n", site.format);
         exit(2);
     }

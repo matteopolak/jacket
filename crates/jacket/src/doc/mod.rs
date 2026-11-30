@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use jacket_config::schema::Doc;
+use jaic::fxhash::HashMap;
 use model::{Kind, Module};
 use site::Site;
 
@@ -344,7 +345,7 @@ fn git_state_or_warn(dir: &Path, lost: &str) -> Option<GitState> {
 /// The config folder's path in its checkout, which the guides' links resolve from; empty when
 /// there are no guides or no checkout (said on stderr).
 fn guide_prefix(doc: &Doc, config_dir: &Path) -> String {
-    if doc.home.is_none() && doc.page.is_empty() && doc.section.is_empty() {
+    if doc.home.is_none() && doc.page.is_empty() && doc.section.is_empty() && doc.book.is_none() {
         return String::new();
     }
 
@@ -588,6 +589,83 @@ fn engine<'a>(
     })
 }
 
+/// The engine `--runtime` picks, with `node` looked for on `PATH`.
+fn site_engine<'a>(
+    args: &'a DocArgs,
+    (jaic, stdlib): (&'a Path, &'a Path),
+    root: &'a Path,
+    project: &[std::ffi::OsString],
+) -> Result<example_check::Engine<'a>, String> {
+    let has_node = Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success());
+
+    engine(
+        args.runtime.as_deref(),
+        root,
+        stdlib,
+        jaic,
+        project,
+        has_node,
+    )
+}
+
+/// Runs the pages' editor blocks the way the browser would and returns what each printed, by
+/// program text; `None` when one did not do what it meant to (reported on stderr). Nothing runs
+/// with `--check` or `--no-test-examples`, and the blocks then wait for the reader's Run.
+fn run_page_blocks(
+    args: &DocArgs,
+    guides: &view::guide::Guides,
+    tools: (&Path, &Path),
+    root: &Path,
+    project: &[std::ffi::OsString],
+) -> Result<Option<HashMap<String, example_check::Ran>>, String> {
+    let mut programs = Vec::new();
+    let mut ok = true;
+
+    for program in guides.programs() {
+        match program {
+            Ok(program) => programs.push(program),
+            Err(problem) => {
+                eprintln!("jacket: error: {problem}");
+                ok = false;
+            }
+        }
+    }
+
+    if !ok {
+        return Ok(None);
+    }
+
+    if args.check || args.no_test_examples || programs.is_empty() {
+        return Ok(Some(HashMap::default()));
+    }
+
+    let engine = site_engine(args, tools, root, project)?;
+    let ran = example_check::capture(&engine, &programs)?;
+    let failed = example_check::failures(&programs, &ran);
+
+    if !failed.is_empty() {
+        eprint!("{}", example_check::report(&failed));
+        eprintln!(
+            "jacket: error: {} of {} editor blocks failed; mark one meant to fail `compile_fail` or `should_fail`, and one the browser cannot run `skip_on(wasm)`",
+            failed.len(),
+            programs.len()
+        );
+
+        return Ok(None);
+    }
+
+    Ok(Some(
+        programs
+            .into_iter()
+            .zip(ran)
+            .map(|(p, r)| (p.text, r))
+            .collect(),
+    ))
+}
+
 /// Runs every example with a Run button the way the browser would; false when one fails.
 fn test_examples(
     args: &DocArgs,
@@ -598,18 +676,7 @@ fn test_examples(
     project: &[std::ffi::OsString],
 ) -> Result<bool, String> {
     let programs = site.runnable();
-    let has_node = Command::new("node")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    let engine = engine(
-        args.runtime.as_deref(),
-        root,
-        stdlib,
-        jaic,
-        project,
-        has_node,
-    )?;
+    let engine = site_engine(args, (jaic, stdlib), root, project)?;
     let failed = example_check::run(&engine, &programs)?;
 
     if !failed.is_empty() {
@@ -757,6 +824,13 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
 
         site.pages_href = extra.first_href(&site);
         site.extra_nav.clone_from(&extra.nav);
+        site.book_link.clone_from(&extra.book_link);
+        let started = std::time::Instant::now();
+        let Some(ran) = run_page_blocks(args, &extra, (&jaic, &stdlib), &root, &project)? else {
+            return Ok(ExitCode::from(1));
+        };
+
+        accounted += timing(args, "editor blocks", started);
         link_sources(&mut site, &root, args.source_ref.is_none());
 
         let overrides = args
@@ -769,7 +843,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         let view_start = std::time::Instant::now();
         let mut shared = view::site(&site);
         let mut input = Vec::new();
-        let mut guides = extra.pages(&site, &shared.nav);
+        let mut guides = extra.pages(&site, &shared.nav, &ran);
 
         guides.push(playground::page(&site, &shared.nav));
         use_home(&mut guides, &mut shared.index);
@@ -991,11 +1065,13 @@ fn check_consoles(
         jaic,
         stdlib,
     };
+    let book = view::guide::book_files(config_dir, doc)?;
     let files = doc
         .home
         .iter()
         .chain(doc.page.iter().map(|p| &p.file))
-        .chain(doc.section.iter().map(|s| &s.file));
+        .chain(doc.section.iter().map(|s| &s.file))
+        .chain(&book);
     let mut ok = true;
 
     for file in files {

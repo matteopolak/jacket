@@ -531,8 +531,9 @@ pub(super) fn diagnostic(text: &str) -> String {
         let mut html = String::new();
         let trimmed = line.trim_start();
         let indent = &line[..line.len() - trimmed.len()];
+        let (place, header) = located(trimmed);
         let kind = ["error", "warning"].into_iter().find(|k| {
-            trimmed
+            header
                 .strip_prefix(k)
                 .is_some_and(|r| r.starts_with(['[', ':']))
         });
@@ -543,10 +544,14 @@ pub(super) fn diagnostic(text: &str) -> String {
             } else {
                 "dw"
             };
-            let colon = trimmed.find(':').unwrap_or(trimmed.len());
+            let colon = header.find(':').unwrap_or(header.len());
 
-            span(&mut html, level, &trimmed[..colon]);
-            html.push_str(&escape(&trimmed[colon..]));
+            if !place.is_empty() {
+                span(&mut html, "dm", place);
+            }
+
+            span(&mut html, level, &header[..colon]);
+            html.push_str(&escape(&header[colon..]));
         } else if let Some(place) = trimmed.strip_prefix("--> ") {
             html.push_str(&escape(indent));
             span(&mut html, "dm", "-->");
@@ -567,6 +572,25 @@ pub(super) fn diagnostic(text: &str) -> String {
     }
 
     out.join("\n")
+}
+
+/// Splits a compiler message's `file:line:col: ` place from the `error[...]` that follows it.
+/// A line without one comes back whole, with an empty place.
+fn located(line: &str) -> (&str, &str) {
+    let Some(at) = line.find(": ") else {
+        return ("", line);
+    };
+    let place = &line[..at];
+    let numbered = place
+        .rsplit(':')
+        .next()
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+
+    if numbered && !place.contains(' ') {
+        line.split_at(at + 2)
+    } else {
+        ("", line)
+    }
 }
 
 /// A line of the snippet: `  5 | code`, `    |   ^^^ label`, or a fix line `  5 ~ code`.
@@ -639,5 +663,17 @@ mod diagnostic_tests {
         assert!(diagnostic(" 4 -     x = x;").contains("<span class=\"dd\">-</span>"));
         // Code that starts with `-` is not a marker.
         assert!(!diagnostic(" 2 |     -x").contains("dk"));
+    }
+
+    #[test]
+    fn a_compiler_message_keeps_its_place_muted_before_the_coloured_header() {
+        let html = diagnostic("main.jai:1:23: error[type-mismatch]: expected `s64`");
+
+        assert!(html.starts_with(
+            "<span class=\"dm\">main.jai:1:23: </span><span class=\"de\">error[type-mismatch]</span>: "
+        ));
+        // Prose that only happens to contain `: ` is left alone.
+        assert_eq!(diagnostic("note: x"), "<span class=\"dh\">note:</span> x");
+        assert!(!diagnostic("the rule: error[x]").contains("de"));
     }
 }

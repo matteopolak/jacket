@@ -1,6 +1,6 @@
 # jacket doc
 
-`jacket doc` writes the API reference for a Jai library as a static website: one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`. Every doc-comment example gets a Run button that compiles and runs it in the browser with the playground's compiler build. Nothing it makes is committed; a release builds it, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com. Writing docs and examples is in the [documenting guide](../guides/documenting.md); this page is the reference and how the site is built.
+`jacket doc` writes the API reference for a Jai library as a static website: one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`. Every doc-comment example gets a Run button that compiles and runs it in the browser with the playground's compiler build. Nothing it makes is committed; a release builds it, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com. Writing docs and examples is in the [documenting chapter](../book/documenting.md); this page is the reference and how the site is built.
 
 ```sh
 jacket doc                                  # the [doc] library of the nearest jacket.toml, else the standard library
@@ -34,6 +34,7 @@ Pages are linked without a trailing slash: `/api/Basic/print` is the file `api/B
 | `api/<Module>.html`, `api/<Module>/<name>.html` | a module; an item |
 | `<pages_title>/<page>.html` | the `[[doc.page]]` pages |
 | `<section>.html`, `<section>/<heading>.html` | a `[[doc.section]]`: its overview and one page per `###` |
+| `<book>.html`, `<book>/<chapter>.html` | the `[doc.book]`: its contents page and chapters |
 | `examples/<id>.json` | the parts of each example's program, for Run and the playground link |
 | `runtime/`, `runtime.json` | the browser compiler (`--runtime`) and where pages look for it |
 | `assets/` | `site.css`, `site.js`, `run-worker.js`, `icons.svg` (the icon sprite), `categories.css`, `favicon.svg`, the logo, the social image. Pages link the CSS, scripts and sprite with `?v=<content hash>`, so they can be cached for a long time |
@@ -161,11 +162,27 @@ $ jacket test
 ````
 
 - **What runs.** `jacket` (this one), `jaic` and `cat`, without a shell: quotes group words, and `|`, `>`, `$` and globs are errors. Commands run in `cwd=` (from the guide's folder; the guide's own folder without it), in turn, with stdout and stderr merged in order, colour forced, `JAIC_PROGRESS=plain` (the `Compiling`, `Linker` and `Finished` lines a terminal shows, without the redrawn status line), and `CI`, `NO_COLOR`, `JAIC_DIAGNOSTICS` and `COLUMNS` unset. Files they make are removed afterwards; changing a file that was there is an error.
-- **Comparing.** Line ends, trailing spaces and blank lines at the end are ignored, and times in brackets (`[   0.057s]`) match any time. The diff names the guide's line.
+- **Comparing.** Line ends, trailing spaces and blank lines at the end are ignored, and times in brackets (`[   0.057s]`) and in a build status (`Finished debug [unoptimized] in 0.21s`) match any time. The diff names the guide's line.
 - **Colours.** The markdown holds plain text. What the commands printed, escapes and all, is kept beside the guide in `<guide>.console.json`; the site renders its SGR colours (bold, dim, the 16 colours) as `ansi-*` spans under a "Terminal" caption. A block whose capture is missing or stale is an error, and renders as plain text: colours never come from guessing.
 - **`cache`.** ```` ```console cwd=... cache ```` is run only when its capture is missing or no longer matches its text, so `jacket doc` keeps what it printed once. Use it for output that depends on the machine: timings, installed cross tools, the toolchain cache. To run one again, edit its text or delete its capture.
 - **`jacket doc --accept`** writes what the commands printed into the guides and the captures. A block whose text still matches, apart from times, is left alone.
-- **Example projects.** The folders the guides run in live in `docs/examples/`. Set `[test] jobs = 1` in their `jacket.toml` so tests print in a fixed order.
+- **Example projects.** The folders the guides and the book run in live in `docs/examples/<page>/`. Set `[test] jobs = 1` in their `jacket.toml` so tests print in a fixed order.
+
+**Books.** `[doc.book]` makes a book of Markdown files: a header link (before the pages link), a contents page, and chapters, all under one folder. Nothing appears without it.
+
+```toml
+[doc.book]
+file = "docs/book/README.md"   # the contents page, relative to jacket.toml
+name = "Learn"                 # header link, sidebar heading and folder; default: Learn
+```
+
+The contents file lists the chapters: on each list line, the first link to a local `.md` file is a chapter, in order, and the `##` heading above it is its part. A chapter's page is `<folder>/<file stem>` (`learn/procedures`) and the contents page is `<folder>` (`learn`). Book pages show the book's sidebar (Contents, then one open group per part) instead of the modules; every other page keeps the module sidebar, which does not list the book. A chapter's `##` and `###` headings are its outline. Links between the book's files, and from other pages to them, go to their pages. A chapter listed twice, or also a `[[doc.page]]` or `[[doc.section]]`, is an error. `console` blocks in the book run as in the other pages (`view/guide.rs`, `collect_book`).
+
+**Editor blocks.** On a book page every ```` ```jai ```` fence is an editor block; on other pages a fence opts in with ```` ```jai editor ````. ```` ```jai fragment ```` keeps a block as plain code (part of a program, a file of a project), and `jai example`, `jai fixed`, `jai before` and `jai after` keep their own meaning. An editor block is a whole program with a `main`: it runs as written, with nothing added. It shows the code, Copy, the playground link, Run, and an output pane under the code.
+
+- **Run while building.** `jacket doc` runs every editor block before it renders, with the engine that tests examples (`--runtime`: the bundle under Node; otherwise `jaic -interp -os wasm`), and writes what it printed into the pane: "Output" and the text, "No output", or "Error" and the message. The page shows it without JavaScript and without the bundle. A block that fails stops the build with its file and line, unless its fence marks it: `compile_fail` (the output is the compiler's message, coloured as a diagnostic) or `should_fail` (a failure at run time). One marked to fail that runs is an error too. A block without a `main` is an error that asks for `fragment`.
+- **Not run.** `skip_on(wasm)` (code the browser can't run: files, threads, sockets), `no_run` and `ignore` show the block with a disabled Run button that says why, and no pane. Show such a program's output with a `console` block that runs it from `docs/examples/`. `--check` and `--no-test-examples` run nothing, and the panes wait for Run.
+- **In the page.** The editor is made when the pointer comes over the code, on a touch, or when the code gets focus (it is a focusable block labelled "Example code, editable"); the compiler loads on the first Run. Run, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the editor, replaces the pane with the reader's own run. Without `--runtime`, Run is disabled and the panes keep the build's output. The pane is a `role="status"` region (`ExampleOutput` in `site/examples.jai`).
 
 ## Page metadata
 
@@ -201,7 +218,7 @@ Repository settings: Pages source "GitHub Actions", custom domain `jacket.matteo
 
 A successful build does not show that the public site serves it. To check a deployment, compare `gh api 'repos/matteopolak/jacket/deployments?environment=github-pages'` with the run's `headSha`, then fetch the public home, a guide, a module and an item at their slashless URLs. A nonexistent nested path must return HTTP 404 with the custom page, and an old trailing-slash item URL must recover to its slashless page. `sitemap.xml` (and every shard of an index) must use the configured origin, and `robots.txt` must reference it. The 404 page has no canonical or `og:url`. Never deploy a development branch over production to check.
 
-The implicit `#Context` reference is a configured Markdown guide at `guides/context`, linked from the home page. Directive identifiers such as `#Context` are not declaration names, so the doc model does not resolve them to a same-spelled user type.
+The implicit `#Context` reference is a configured Markdown section at `implicit-context`, linked from the home page. Directive identifiers such as `#Context` are not declaration names, so the doc model does not resolve them to a same-spelled user type.
 
 ## How to change it
 

@@ -26,6 +26,16 @@ pub(super) struct Program {
     pub text: String,
     /// Seconds, from `timeout(n)` on the fence.
     pub timeout: Option<u64>,
+    /// The program is meant to fail (`compile_fail`, `should_fail`): it passes when it does.
+    pub expect_failure: bool,
+}
+
+/// What a program did: whether it compiled and exited 0, and what it printed (or why it was
+/// stopped).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Ran {
+    pub ok: bool,
+    pub output: String,
 }
 
 /// How the programs are run.
@@ -64,8 +74,13 @@ fn scratch() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Runs `programs` and returns the ones that fail, in order.
+/// Runs `programs` and returns the ones that did not do what they meant to, in order.
 pub(super) fn run(engine: &Engine, programs: &[Program]) -> Result<Vec<Failure>, String> {
+    Ok(failures(programs, &capture(engine, programs)?))
+}
+
+/// Runs `programs` and returns what each did, in order.
+pub(super) fn capture(engine: &Engine, programs: &[Program]) -> Result<Vec<Ran>, String> {
     let dir = scratch()?;
     let result = match engine {
         Engine::Interpreter {
@@ -125,16 +140,20 @@ pub(super) fn module_files(
     Ok(found)
 }
 
-fn failures(programs: &[Program], mut outcomes: Vec<Option<String>>) -> Vec<Failure> {
-    outcomes.resize(programs.len(), None);
+/// The programs whose run went another way than they meant: a failure, or a success of one
+/// meant to fail.
+pub(super) fn failures(programs: &[Program], ran: &[Ran]) -> Vec<Failure> {
     programs
         .iter()
-        .zip(outcomes)
-        .filter_map(|(p, message)| {
-            message.map(|message| Failure {
-                label: p.label.clone(),
-                message,
-            })
+        .zip(ran)
+        .filter(|(p, r)| r.ok == p.expect_failure)
+        .map(|(p, r)| Failure {
+            label: p.label.clone(),
+            message: if p.expect_failure {
+                "The example is marked to fail, but it ran.".into()
+            } else {
+                r.output.clone()
+            },
         })
         .collect()
 }
@@ -145,14 +164,16 @@ fn interpreted(
     import_dir: &[std::ffi::OsString],
     programs: &[Program],
     dir: &Path,
-) -> Result<Vec<Failure>, String> {
-    let outcomes = crate::parallel::map(programs, crate::parallel::threads(), |i, program| {
-        interpret(jaic, stdlib, import_dir, program, dir, i)
-    });
-    Ok(failures(programs, outcomes))
+) -> Result<Vec<Ran>, String> {
+    Ok(crate::parallel::map(
+        programs,
+        crate::parallel::threads(),
+        |i, program| interpret(jaic, stdlib, import_dir, program, dir, i),
+    ))
 }
 
-/// `None` when the program ran and exited 0, else what it printed.
+/// What the program printed, and whether it ran and exited 0. Each program is `main.jai` in a
+/// folder of its own, so its messages name the file the browser names.
 fn interpret(
     jaic: &Path,
     stdlib: &Path,
@@ -160,14 +181,21 @@ fn interpret(
     program: &Program,
     dir: &Path,
     n: usize,
-) -> Option<String> {
-    let file = dir.join(format!("{n}.jai"));
+) -> Ran {
+    let failed = |output: String| Ran {
+        ok: false,
+        output,
+    };
+    let folder = dir.join(n.to_string());
+    let file = folder.join("main.jai");
 
-    if let Err(e) = std::fs::write(&file, &program.text) {
-        return Some(format!("cannot write {}: {e}", file.display()));
+    if let Err(e) =
+        std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&file, &program.text))
+    {
+        return failed(format!("cannot write {}: {e}", file.display()));
     }
 
-    let mut args = vec![file.to_string_lossy().into_owned()];
+    let mut args = vec!["main.jai".to_owned()];
 
     args.extend(["-interp", "-quiet", "-os", "wasm"].map(String::from));
     args.extend(
@@ -178,7 +206,7 @@ fn interpret(
     let invocation = Invocation {
         program: jaic.to_path_buf(),
         args,
-        cwd: dir.to_path_buf(),
+        cwd: folder.clone(),
         env: vec![(
             jacket_config::env::STDLIB.name.to_string(),
             stdlib.to_string_lossy().into_owned(),
@@ -187,10 +215,10 @@ fn interpret(
     };
     let limit = program.timeout.map_or(DEFAULT_TIMEOUT, Duration::from_secs);
     let ran = run_bounded(&invocation, Some(limit));
-    let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_dir_all(&folder);
     let ran = match ran {
         Ok(ran) => ran,
-        Err(e) => return Some(format!("could not run `{}`: {e}", jaic.display())),
+        Err(e) => return failed(format!("could not run `{}`: {e}", jaic.display())),
     };
     let printed = format!(
         "{}{}",
@@ -199,13 +227,16 @@ fn interpret(
     );
 
     match ran.status {
-        Some(status) if status.success() => None,
-        Some(status) => Some(if printed.trim().is_empty() {
+        Some(status) if status.success() => Ran {
+            ok: true,
+            output: printed,
+        },
+        Some(status) => failed(if printed.trim().is_empty() {
             format!("The example exited with {status}.")
         } else {
             printed.trim().to_owned()
         }),
-        None => Some(format!("Stopped after {} seconds.", limit.as_secs())),
+        None => failed(format!("Stopped after {} seconds.", limit.as_secs())),
     }
 }
 
@@ -223,7 +254,7 @@ fn browser(
     programs: &[Program],
     dir: &Path,
     startup: Duration,
-) -> Result<Vec<Failure>, String> {
+) -> Result<Vec<Ran>, String> {
     let script = dir.join("run_examples.mjs");
     // Node runs in `dir`, so a relative `--runtime` must be resolved here first.
     let runtime = std::path::absolute(runtime)
@@ -282,7 +313,7 @@ fn browser(
         }
 
         let mut seen = 0;
-        let mut failed = Vec::new();
+        let mut found = Vec::new();
 
         for line in String::from_utf8_lossy(&output.stdout).lines() {
             let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else {
@@ -297,8 +328,20 @@ fn browser(
 
             seen += 1;
 
-            if !ok && i < programs.len() {
-                failed.push((i, value["message"].as_str().unwrap_or("").to_owned()));
+            if i < programs.len() {
+                let text = if ok {
+                    &value["output"]
+                } else {
+                    &value["message"]
+                };
+
+                found.push((
+                    i,
+                    Ran {
+                        ok,
+                        output: text.as_str().unwrap_or("").to_owned(),
+                    },
+                ));
             }
         }
 
@@ -311,15 +354,21 @@ fn browser(
             ));
         }
 
-        Ok(failed)
+        Ok(found)
     })?;
-    let mut outcomes = vec![None; programs.len()];
+    let mut outcomes = vec![
+        Ran {
+            ok: false,
+            output: "The browser compiler gave no result.".into(),
+        };
+        programs.len()
+    ];
 
-    for (i, message) in found.into_iter().flatten() {
-        outcomes[i] = Some(message);
+    for (i, ran) in found.into_iter().flatten() {
+        outcomes[i] = ran;
     }
 
-    Ok(failures(programs, outcomes))
+    Ok(outcomes)
 }
 
 /// The failures as a report, each with where its example is and what it printed (cut to 15 lines).

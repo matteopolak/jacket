@@ -1037,6 +1037,33 @@
     });
   }
   window.jacketHighlight = highlight;
+  // A page can hold many examples, so each one's editor is made when a reader reaches for it:
+  // the pointer coming over it (before a click lands, so the caret goes where they click), a
+  // touch, or focus. Until then the code is a focusable block that becomes the editor on focus.
+  /** @param {AbortSignal} signal */
+  function lazyEditors(signal) {
+    Array.prototype.forEach.call(document.querySelectorAll('figure.ex'), function (figure) {
+      var wrap = figure.querySelector('.ed');
+      var pre = /** @type {HTMLElement | null} */ (wrap && wrap.querySelector('pre.code'));
+      if (!wrap || !pre || !figure.querySelector('button[data-act="run"][data-program]')) return;
+      var block = pre;
+      block.tabIndex = 0;
+      block.setAttribute('aria-label', 'Example code, editable');
+      /** @param {Event} e */
+      function start(e) {
+        if (wrap.querySelector('textarea')) return;
+        editable(figure);
+        block.removeAttribute('aria-label');
+        block.removeAttribute('tabindex');
+        var area = wrap.querySelector('textarea');
+        if (area && e.type === 'focus') area.focus();
+      }
+      ['pointerover', 'pointerdown'].forEach(function (type) {
+        wrap.addEventListener(type, start, { signal: signal, once: true });
+      });
+      block.addEventListener('focus', start, { signal: signal, once: true });
+    });
+  }
   /** @param {Element} figure */
   function editable(figure) {
     var runButton = /** @type {HTMLButtonElement} */ (
@@ -1483,9 +1510,9 @@
     if (page) page.abort();
     page = new AbortController();
     outline(page.signal);
-    Array.prototype.forEach.call(document.querySelectorAll('figure.ex'), editable);
+    lazyEditors(page.signal);
     scrollRegions = /** @type {NodeListOf<HTMLElement>} */ (
-      document.querySelectorAll('main pre, main table, main .defs')
+      document.querySelectorAll('main pre:not(.ed > pre), main table, main .defs')
     );
     scrollable();
     folds();

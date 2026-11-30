@@ -187,6 +187,32 @@ examples_and_legacy_escaping :: () {
     expect_equal(to_string(*out), "<figure class=\"ex plain\"><pre class=\"code\"><code><b>x</b></code></pre></figure>");
 } @test
 
+an_example_shows_what_the_build_printed_until_the_reader_runs_it :: () {
+    out: Out;
+    defer deinit(*out);
+    id := "abc";
+    e := Example.{ code_html = "x", id = *id };
+    ExampleBlock(*out, *e);
+    expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\" hidden></div>"));
+    reset(*out);
+    e.output_label = "Output";
+    e.output_html = "1 &lt; 2";
+    ExampleBlock(*out, *e);
+    expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\"><div>Output</div><pre>1 &lt; 2</pre></div>"));
+    reset(*out);
+    e.output_label = "No output";
+    e.output_html = "";
+    ExampleBlock(*out, *e);
+    expect(contains(to_string(*out), "<div>No output</div></div>"));
+    expect(!contains(to_string(*out), "<pre></pre>"));
+    reset(*out);
+    e.output_label = "Error";
+    e.output_html = "<span class=\"de\">error</span>";
+    e.output_failed = true;
+    ExampleBlock(*out, *e);
+    expect(contains(to_string(*out), "<div class=\"ex-out bad\" role=\"status\"><div>Error</div><pre><span class=\"de\">error</span></pre></div>"));
+} @test
+
 sidebar_windows_and_toc :: () {
     site := fixture(Site_View, "site");
     moving := fixture(Module_View, "moving");
