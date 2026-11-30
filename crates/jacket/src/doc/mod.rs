@@ -20,6 +20,7 @@ mod theme;
 mod type_links;
 mod view;
 mod wasm;
+mod world;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -9,16 +9,12 @@ The `slugs` library is useful to more than one program. Instead of copying its f
 
 Your project has to be a git repository. Then:
 
-```sh
-jacket dep add someone/library
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world
+$ jacket dep add someone/library
+$ cat jacket.toml
 ```
 
-This clones `github.com/someone/library` into `modules/library`, checks out its newest stable release, and adds an entry to `jacket.toml`:
-
-```toml
-[dependencies]
-library = { git = "github.com/someone/library", version = "^1.2.0" }
-```
+This clones `github.com/someone/library` into `modules/library`, checks out its newest stable release that is old enough (see [waiting before taking a new release](#waiting-before-taking-a-new-release)), and adds an entry to `jacket.toml`, as `cat` shows above.
 
 `modules/` next to your program is already searched by `#import`, so the module works with no other setting:
 
@@ -42,10 +38,18 @@ SSH keys and git credential helpers work as they do for any clone.
 
 Add `@` and a version, tag or commit:
 
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world
+$ jacket dep add someone/library@^1.2
+```
+
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world
+$ jacket dep add someone/library@1.2.0
+```
+
+`^1.2` is a range: the newest 1.x from 1.2 up. `1.2.0` is exactly that release. A commit, for projects with no releases, is written the same way and needs `--min-release-age 0` (see below):
+
 ```sh
-jacket dep add someone/library@^1.2      # a range: the newest 1.x from 1.2 up
-jacket dep add someone/library@1.3.0     # exactly the 1.3.0 release
-jacket dep add someone/library@3f9c2a1   # a commit, for projects with no releases
+jacket dep add someone/library@3f9c2a1 --min-release-age 0
 ```
 
 Version ranges: `^1.2`, `~1.2.3`, `>=1.0, <2.0`, `=1.4.0`, `*`. Tags such as `v1.2.3`, `1.2.3` and two-part `0.8` are understood. For other tag forms, pass `--scheme calendar` (`2024.05.01`), `--scheme integer` (`r42`), or `--tag-prefix alpha-` (`alpha-0.0.1`).
@@ -54,11 +58,13 @@ A repository with no version tags is pinned by commit, and `jacket dep update` m
 
 ## Day to day
 
-```sh
-jacket dep list               # each dependency, its pin, and newer versions its range allows
-jacket dep update             # move every dependency to the newest version its range allows
-jacket dep update library      # just one
-jacket dep remove library
+`list` shows each dependency, its pin, and newer versions its range allows. `update` moves every dependency to the newest version its range allows, or just one if you name it. `remove` drops it.
+
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world
+$ jacket dep add someone/library
+$ jacket dep list
+$ jacket dep update library
+$ jacket dep remove library
 ```
 
 After cloning a project that has dependencies, check them out with:
@@ -71,8 +77,9 @@ A build never downloads anything. If a dependency isn't checked out, the build f
 
 ### In CI
 
-```sh
-jacket dep check
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world
+$ jacket dep add someone/library
+$ jacket dep check
 ```
 
 It fails when `jacket.toml` and the pinned commits disagree, when a submodule isn't checked out, or when a release tag on the remote now points at a different commit than the one you pinned.
@@ -98,11 +105,8 @@ seed = "k3v9q2xh"
 
 The check applies to versions you name yourself too:
 
-```
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@v1.3.0
-error: library v1.3.0 was published 20 hours ago; min-release-age is 3d
-note: to accept it, pass `--min-release-age 0`, which records this on its entry:
-      library = { git = "github.com/someone/library", tag = "v1.3.0", min-release-age = "0" }
 ```
 
 Publish times come from the releases on GitHub, GitLab and Codeberg, never from commit dates, which whoever made the commit can set. A dependency hosted elsewhere, or a commit pin, has no publish time, so it needs `min-release-age = "0"` on its entry while the policy is on: `jacket dep add someone/library --min-release-age 0` writes it. Set `GITHUB_TOKEN` or `GITLAB_TOKEN` if you hit a rate limit; each token is sent only to its own host.
