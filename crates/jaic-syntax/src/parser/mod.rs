@@ -280,6 +280,16 @@ impl<'a> Parser<'a> {
 
     /// Run `f` one nesting level deeper, failing past `MAX_NESTING`.
     fn nested<T>(&mut self, f: impl FnOnce(&mut Self) -> PResult<T>) -> PResult<T> {
+        self.deepen()?;
+
+        let result = f(self);
+
+        self.depth -= 1;
+        result
+    }
+
+    /// One nesting level deeper, failing past `MAX_NESTING`. The caller restores `depth`.
+    fn deepen(&mut self) -> PResult<()> {
         if self.depth >= MAX_NESTING {
             return Err(self.error(
                 Code::NestingLimit,
@@ -288,10 +298,7 @@ impl<'a> Parser<'a> {
         }
 
         self.depth += 1;
-        let result = f(self);
-
-        self.depth -= 1;
-        result
+        Ok(())
     }
 
     fn parse_file_stmts(&mut self) -> PResult<Vec<Stmt>> {
