@@ -68,8 +68,7 @@ impl Compiler {
             .ed
             .facts()
             .map(|ide| {
-                ide.calls
-                    .iter()
+                ide.calls()
                     .filter(|c| c.span.file == file)
                     .cloned()
                     .collect()
@@ -88,8 +87,7 @@ impl Compiler {
 
         let ide = self.ed.facts()?;
         let call = ide
-            .calls
-            .iter()
+            .calls()
             .filter(|c| {
                 c.span.file == name.file
                     && c.span.start <= name.start

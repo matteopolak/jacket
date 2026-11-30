@@ -339,7 +339,7 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "calls",
-            ide.calls.iter().map(|call| format!("{call:?}")).collect(),
+            ide.calls().map(|call| format!("{call:?}")).collect(),
         ),
         (
             "expansions",

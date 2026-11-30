@@ -107,15 +107,23 @@ pub struct IdeFacts {
     pub insert_sources: HashMap<Span, (Span, String)>,
     /// Position in `expansions` of each (span, kind), so recording one is not a scan.
     pub(crate) expansion_index: HashMap<(Span, crate::ide::meta::IdeExpansionKind), usize>,
-    /// Calls and the procedure and parameters they resolved to.
-    pub calls: Vec<crate::ide::meta::IdeCall>,
+    /// Calls and the procedure and parameters they resolved to, as each owner checked them: a
+    /// call is recorded once per owner (a polymorphic body's calls once per instance), and
+    /// `calls()` lists the first of each span.
+    calls: OwnedLog<crate::ide::meta::IdeCall>,
+    /// The (owner, call span) pairs in `calls`, so an owner records a call once.
+    call_owned: HashSet<(Owner, Span)>,
+    /// How many entries of `calls` are at each span; its length is how many spans have one.
+    call_counts: HashMap<Span, u32>,
+    /// The indices in `calls` of the first call at each span, up to `MAX_CALLS` of them; worked
+    /// out on first use after `calls` changes.
+    visible_calls: std::cell::OnceCell<Vec<u32>>,
     /// String literals read for `@Interpolates` holes.
     pub interpolations: Vec<crate::ide::meta::IdeInterpolation>,
     /// Compile-time code that read notes, this compiler's and (after `share_note_reads`) the
     /// other workspaces' of the check.
     pub note_readers: Vec<crate::ide::note_readers::NoteReader>,
     pub(crate) note_reader_keys: HashSet<(crate::interp::note_watch::NotePlace, String, u32)>,
-    pub(crate) call_spans: HashSet<Span>,
     /// The procedure each direct call expression resolved to, in any file (`None`: checks of it
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
     pub(crate) callees: HashMap<Span, Option<ProcId>>,
@@ -332,6 +340,38 @@ impl IdeFacts {
         );
     }
 
+    /// The calls recorded, one per span: the first owner's, in the order checking reached them,
+    /// and no more than `MAX_CALLS` spans.
+    pub fn calls(&self) -> impl Iterator<Item = &crate::ide::meta::IdeCall> {
+        let visible = self.visible_calls.get_or_init(|| {
+            let mut seen = HashSet::default();
+
+            (0..self.calls.len() as u32)
+                .filter(|&i| seen.insert(self.calls[i as usize].span))
+                .take(crate::ide::meta::MAX_CALLS)
+                .collect()
+        });
+
+        visible.iter().map(|&i| &self.calls[i as usize])
+    }
+
+    /// Records a call for the running owner, unless it already has one at that span or
+    /// `MAX_CALLS` other spans are held.
+    pub(crate) fn record_call(&mut self, call: crate::ide::meta::IdeCall) {
+        let span = call.span;
+
+        if self.call_counts.len() >= crate::ide::meta::MAX_CALLS
+            && !self.call_counts.contains_key(&span)
+            || !self.call_owned.insert((self.owner, span))
+        {
+            return;
+        }
+
+        *self.call_counts.entry(span).or_default() += 1;
+        self.calls.push(self.owner, call);
+        self.visible_calls.take();
+    }
+
     /// Records `r` for the running owner.
     pub(crate) fn push_ref(&mut self, r: IdeRef) {
         self.refs.push(self.owner, r);
@@ -344,6 +384,20 @@ impl IdeFacts {
         if self.refs.has(owner) {
             self.refs.retract(owner);
             *self.by_position.get_mut() = RefIndex::default();
+        }
+
+        for call in self.calls.retract(owner) {
+            self.call_owned.remove(&(owner, call.span));
+
+            if let Some(n) = self.call_counts.get_mut(&call.span) {
+                *n -= 1;
+
+                if *n == 0 {
+                    self.call_counts.remove(&call.span);
+                }
+            }
+
+            self.visible_calls.take();
         }
     }
 

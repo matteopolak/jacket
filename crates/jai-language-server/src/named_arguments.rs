@@ -192,7 +192,7 @@ fn resolved(
     ctx: &CallSite,
 ) -> Option<Vec<Callable>> {
     let ide = compiler.ed.facts()?;
-    let selected = ide.calls.iter().find(|call| {
+    let selected = ide.calls().find(|call| {
         call.span.file == file
             && !call.ambiguous
             && call.span.start <= ctx.callee.start

@@ -285,3 +285,52 @@ fn retracting_a_body_removes_its_facts_only() {
         assert!(ide.refs_at(file, gone.start).iter().all(|r| r.span != gone));
     });
 }
+
+/// Calls are kept per owner too: retracting `main` takes back the call it makes and no other.
+#[test]
+fn retracting_a_body_removes_its_calls() {
+    use jaic::ide::Owner;
+    use jaic::sema::ProcId;
+
+    big_stack(|| {
+        let entry = repo().join("examples/type-variants/main.jai");
+        let (mut compiler, _) = compile(&entry, &entry);
+        let main = (0..compiler.pr.procs.len() as u32)
+            .map(ProcId)
+            .find(|&p| {
+                compiler.proc(p).name.as_str() == "main"
+                    && compiler
+                        .src
+                        .sources
+                        .get(compiler.proc(p).span.file)
+                        .path
+                        .as_file()
+                        == Some(entry.as_path())
+            })
+            .unwrap();
+        let from = compiler.proc(main).span;
+        let calls = |c: &Compiler| -> Vec<String> {
+            c.ed.facts()
+                .unwrap()
+                .calls()
+                .filter(|call| call.span.file == from.file)
+                .map(|call| format!("{call:?}"))
+                .collect()
+        };
+        let before = calls(&compiler);
+
+        compiler.ed.facts_mut().unwrap().retract(Owner::Body(main));
+        let after = calls(&compiler);
+
+        assert!(after.len() < before.len(), "{before:?}");
+        assert!(after.iter().all(|c| before.contains(c)));
+        assert!(
+            compiler
+                .ed
+                .facts()
+                .unwrap()
+                .calls()
+                .all(|c| c.span.file != from.file || c.span.start < from.start)
+        );
+    });
+}

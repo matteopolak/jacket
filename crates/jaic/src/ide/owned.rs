@@ -80,10 +80,12 @@ impl<T> OwnedLog<T> {
         }
     }
 
-    /// Removes the facts `owner` recorded; the others keep their order.
-    pub fn retract(&mut self, owner: Owner) {
+    /// Removes the facts `owner` recorded and returns them; the others keep their order.
+    pub fn retract(&mut self, owner: Owner) -> Vec<T> {
+        let mut removed = Vec::new();
+
         if self.runs.iter().all(|&(o, _)| o != owner) {
-            return;
+            return removed;
         }
 
         let mut kept_items = Vec::with_capacity(self.items.len());
@@ -95,7 +97,7 @@ impl<T> OwnedLog<T> {
             let run = items.by_ref().take(end.saturating_sub(start));
 
             if o == owner {
-                run.for_each(drop);
+                removed.extend(run);
                 continue;
             }
 
@@ -108,6 +110,7 @@ impl<T> OwnedLog<T> {
 
         self.items = kept_items;
         self.runs = kept_runs;
+        removed
     }
 
     /// Whether `owner` recorded anything.
@@ -210,7 +213,7 @@ mod tests {
         log.push(Owner::Top, 'e');
         assert_eq!(&log[..], ['a', 'b', 'c', 'd', 'e']);
 
-        log.retract(body(1));
+        assert_eq!(log.retract(body(1)), ['a', 'b', 'd']);
         assert_eq!(&log[..], ['c', 'e']);
         assert!(!log.has(body(1)));
 
