@@ -229,10 +229,10 @@ pub struct IdeFacts {
     pub used_imports: HashSet<(ScopeId, usize)>,
     /// The value type left of each `a.b` of the recorded files, by the span of `b` (`None`
     /// when checking it several times gave different types).
-    pub receivers: HashMap<Span, Option<TypeId>>,
+    pub(crate) receivers: Contributions<Span, Option<TypeId>>,
     /// Every value, type or module left of a `.b` of the recorded files, by the span of `b`
     /// (a polymorphic body is checked once per instance, and once with stand-in types).
-    pub receiver_sets: HashMap<Span, Vec<IdeReceiver>>,
+    pub(crate) receiver_sets: Contributions<Span, Vec<IdeReceiver>>,
     /// The struct each `Poly(args)` of the recorded files instantiated, by the span of `Poly`.
     pub instances: HashMap<Span, Option<TypeId>>,
     /// The struct each field name of the recorded files was laid out in, by the name's span
@@ -326,6 +326,69 @@ impl IdeFacts {
         self.exprs.keys().copied()
     }
 
+    /// The value type left of the `.b` whose `b` is at `span`: `Some(None)` when checks of it
+    /// gave different types, `None` when nothing was recorded.
+    pub fn receiver(&self, span: Span) -> Option<Option<TypeId>> {
+        agreed(self.receivers.contributions(&span).copied())
+    }
+
+    /// The value type left of the `.b` at `span`, when it was recorded and every check agreed.
+    pub fn receiver_type(&self, span: Span) -> Option<TypeId> {
+        self.receiver(span).flatten()
+    }
+
+    /// The spans of the member names that have a receiver recorded.
+    pub fn receiver_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.receivers.keys().copied()
+    }
+
+    /// Every value, type or module left of the `.b` at `span`, over all owners, without
+    /// repeats, in the order they were first seen.
+    pub fn receiver_set(&self, span: Span) -> Option<Vec<IdeReceiver>> {
+        let mut all: Option<Vec<IdeReceiver>> = None;
+
+        for set in self.receiver_sets.contributions(&span) {
+            let seen = all.get_or_insert_with(Vec::new);
+
+            for r in set {
+                if !seen.contains(r) {
+                    seen.push(*r);
+                }
+            }
+        }
+
+        all
+    }
+
+    /// The receivers of the member name starting at `offset` of `file`.
+    pub fn receiver_set_at(&self, file: FileId, offset: u32) -> Option<Vec<IdeReceiver>> {
+        let span = self
+            .receiver_sets
+            .keys()
+            .find(|s| s.file == file && s.start == offset)?;
+
+        self.receiver_set(*span)
+    }
+
+    /// Records that the running owner saw `receiver` left of the `.b` at `span`.
+    pub(crate) fn note_receiver_set(&mut self, span: Span, receiver: IdeReceiver) {
+        self.receiver_sets
+            .record(self.owner, span, vec![receiver], |seen, new| {
+                if !seen.contains(&new[0]) {
+                    seen.push(new[0]);
+                }
+            });
+    }
+
+    /// Records that the running owner saw a value of type `ty` left of the `.b` at `span`.
+    pub(crate) fn note_receiver(&mut self, span: Span, ty: TypeId) {
+        self.receivers.record(self.owner, span, Some(ty), |t, new| {
+            if *t != new {
+                *t = None;
+            }
+        });
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -401,6 +464,8 @@ impl IdeFacts {
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
         self.casts.retract(owner);
+        self.receivers.retract(owner);
+        self.receiver_sets.retract(owner);
 
         if self.refs.has(owner) {
             self.refs.retract(owner);
@@ -719,4 +784,18 @@ pub(super) fn same_what(a: &IdeWhat, b: &IdeWhat) -> bool {
         (IdeWhat::Module(x), IdeWhat::Module(y)) => x == y,
         _ => false,
     }
+}
+
+/// What the checks of one thing agree on: `None` when there were none, `Some(None)` when two
+/// gave different answers (or one did not know).
+fn agreed<T: PartialEq>(mut all: impl Iterator<Item = Option<T>>) -> Option<Option<T>> {
+    let mut answer = all.next()?;
+
+    for next in all {
+        if answer != next {
+            answer = None;
+        }
+    }
+
+    Some(answer)
 }

@@ -416,9 +416,9 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "receivers",
-            ide.receivers
-                .iter()
-                .map(|(s, t)| format!("{} {}", span(s), opt_ty(t)))
+            ide.receiver_spans()
+                .filter_map(|s| ide.receiver(s).map(|t| (s, t)))
+                .map(|(s, t)| format!("{} {}", span(&s), opt_ty(&t)))
                 .collect(),
         ),
         (
@@ -446,7 +446,8 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         (
             "receiver_sets",
             ide.receiver_sets
-                .iter()
+                .keys()
+                .filter_map(|s| ide.receiver_set(*s).map(|r| (s, r)))
                 .map(|(s, r)| format!("{} {r:?}", span(s)))
                 .collect(),
         ),

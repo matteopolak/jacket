@@ -124,12 +124,7 @@ impl Compiler {
                             .is_some_and(|id| self.entity(*id).span != Span::NONE)
                         && builtin_type(*ty)
                 }
-                IdeWhat::Member(_) => ide
-                    .receivers
-                    .get(&r.span)
-                    .copied()
-                    .flatten()
-                    .is_some_and(builtin_type),
+                IdeWhat::Member(_) => ide.receiver_type(r.span).is_some_and(builtin_type),
                 IdeWhat::Entity(id) => self.entity(*id).span == Span::NONE,
                 IdeWhat::Procs(ids) => {
                     !ids.is_empty() && ids.iter().all(|id| self.proc(*id).span == Span::NONE)

@@ -492,7 +492,7 @@ impl Compiler {
 
     /// The field `name` of the value left of the `.` at `span`.
     fn ide_member_layout(&mut self, span: Span, name: Sym) -> Option<IdeLayout> {
-        let mut ty = (*self.ed.facts()?.receivers.get(&span)?)?;
+        let mut ty = self.ed.facts()?.receiver(span)??;
 
         while let Some(p) = self.ty.types.pointee(ty) {
             ty = p;

@@ -171,10 +171,7 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Oracl
                 Resolved::Entity(place.into_iter().collect())
             }
             IdeWhat::Member(_) => Resolved::Member(
-                ide.receivers
-                    .get(&r.span)
-                    .copied()
-                    .flatten()
+                ide.receiver_type(r.span)
                     .is_some_and(|t| declared(&compiler, t)),
             ),
             IdeWhat::Type(t) => Resolved::Type(declared(&compiler, *t)),
