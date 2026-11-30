@@ -1,13 +1,18 @@
 //! A call whose argument and parameter types print the same (two copies of one module, say) says
 //! where each type is declared.
 use jaic::diagnostics::Diagnostic;
-use test_support::compiler::compile_virtual;
+use test_support::compiler::{compile_virtual, compile_virtual_rendered};
 
 fn error_of(files: &[(&str, &str)]) -> Diagnostic {
     match compile_virtual(files, "/main.jai", |_| {}).1 {
         Err(d) => *d,
         Ok(()) => panic!("expected an error"),
     }
+}
+
+/// The error of `files` as printed, notes and their locations included.
+fn printed(files: &[(&str, &str)]) -> String {
+    compile_virtual_rendered(files, "/main.jai", |_| {}).expect_err("expected an error")
 }
 
 /// The text of every note of `d`.
@@ -45,16 +50,39 @@ fn two_types_with_one_name_are_told_apart_by_where_they_are_declared() {
     let notes = notes(&d);
 
     assert!(
-        notes.contains(
-            "the argument's `Vec2` is declared in /one/module.jai, the parameter's `Vec2` in /two/module.jai"
-        ),
+        notes.contains("the argument's `Vec2` is declared here")
+            && notes.contains("the parameter's `Vec2` is declared here"),
         "{notes}"
+    );
+}
+
+/// The notes point at each declaration, so they print its file and line like any location.
+#[test]
+fn each_declaration_is_shown_at_its_file_and_line() {
+    let rendered = printed(&[
+        (
+            "/main.jai",
+            "A :: #import,file \"/one/module.jai\";\nB :: #import,file \"/two/module.jai\";\nmain :: () {\n    v := A.make();\n    B.take(v);\n}\n",
+        ),
+        (
+            "/one/module.jai",
+            "Vec2 :: struct { x: s64; }\nmake :: () -> Vec2 { v: Vec2; return v; }\n",
+        ),
+        (
+            "/two/module.jai",
+            "\nVec2 :: struct { x: s64; }\ntake :: (v: Vec2) {}\n",
+        ),
+    ]);
+
+    assert!(
+        rendered.contains("one/module.jai:1:") && rendered.contains("two/module.jai:2:"),
+        "{rendered}"
     );
 }
 
 #[test]
 fn a_pointer_to_each_is_told_apart_the_same_way() {
-    let d = error_of(&[
+    let printed = printed(&[
         (
             "/main.jai",
             "A :: #import,file \"/one/module.jai\";\nB :: #import,file \"/two/module.jai\";\nmain :: () {\n    v := A.make();\n    B.take(*v);\n}\n",
@@ -68,11 +96,10 @@ fn a_pointer_to_each_is_told_apart_the_same_way() {
             "Vec2 :: struct { x: s64; }\ntake :: (v: *Vec2) {}\n",
         ),
     ]);
-    let notes = notes(&d);
 
     assert!(
-        notes.contains("/one/module.jai") && notes.contains("/two/module.jai"),
-        "{notes}"
+        printed.contains("one/module.jai:1:") && printed.contains("two/module.jai:1:"),
+        "{printed}"
     );
 }
 
@@ -83,17 +110,18 @@ fn types_with_different_names_get_no_such_note() {
         "P :: struct { x: s64; }\nQ :: struct { x: s64; }\ntake :: (q: Q) {}\nmain :: () {\n    p: P;\n    take(p);\n}\n",
     )]);
 
-    assert!(!notes(&d).contains("is declared in"), "{}", notes(&d));
+    assert!(!notes(&d).contains("`Q` is declared here"), "{}", notes(&d));
 }
 
-/// `main`'s body `body`, after two modules that each declare `Vec2` and `Id` and make one.
-fn between_modules(body: &str) -> Diagnostic {
+/// The printed error of `main`'s body `body`, after two modules that each declare `Vec2` and
+/// `Id` and make one.
+fn between_modules(body: &str) -> String {
     let main = format!(
         "A :: #import,file \"/one/module.jai\";\nB :: #import,file \"/two/module.jai\";\nHolder :: struct {{ v: B.Vec2; }}\nmain :: () {{\n{body}\n}}\n"
     );
     let module = "Vec2 :: struct { x: s64; }\nId :: #type,distinct s64;\nmake :: () -> Vec2 { v: Vec2; return v; }\nmake_id :: () -> Id { return 1; }\n";
 
-    error_of(&[
+    printed(&[
         ("/main.jai", &main),
         ("/one/module.jai", module),
         ("/two/module.jai", module),
@@ -102,13 +130,11 @@ fn between_modules(body: &str) -> Diagnostic {
 
 #[track_caller]
 fn names_both_files(body: &str) {
-    let d = between_modules(body);
-    let notes = notes(&d);
+    let printed = between_modules(body);
 
     assert!(
-        notes.contains("/one/module.jai") && notes.contains("/two/module.jai"),
-        "{}\n{notes}",
-        d.message
+        printed.contains("one/module.jai:") && printed.contains("two/module.jai:"),
+        "{printed}"
     );
 }
 

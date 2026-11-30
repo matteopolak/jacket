@@ -183,6 +183,11 @@ pub(super) struct ExecState {
     pub(super) stack: ValueStack,
     pub(super) sp: u64,
     pub(super) depth: usize,
+    /// How far below `MAX_DEPTH` calls must stop for now: a fiber whose native stack is not all
+    /// committed yet (Windows) may only go as deep as that part holds. Zero for everything else.
+    pub(super) depth_deficit: usize,
+    /// Address of the fiber's `Region` that `grow_native_stack` commits more of; zero without one.
+    pub(super) native_growth: usize,
     pub(super) calls: Vec<Call>,
     pub(super) loc: Option<(u32, u32, u32)>,
     pub(super) trace_loc: Option<Option<(u32, u32, u32)>>,
@@ -304,6 +309,8 @@ impl Interp {
             stack: std::mem::take(&mut self.stack),
             sp: self.sp,
             depth: self.depth,
+            depth_deficit: self.depth_deficit,
+            native_growth: self.native_growth,
             calls: std::mem::take(&mut self.calls),
             loc: self.loc,
             trace_loc: self.trace_loc,
@@ -323,6 +330,8 @@ impl Interp {
 
         self.sp = state.sp;
         self.depth = state.depth;
+        self.depth_deficit = state.depth_deficit;
+        self.native_growth = state.native_growth;
         self.calls = state.calls;
         self.loc = state.loc;
         self.trace_loc = state.trace_loc;

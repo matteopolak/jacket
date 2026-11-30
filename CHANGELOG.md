@@ -22,6 +22,7 @@
 
 ### Fixes
 
+- Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - A front end run through a metaprogram checks library declarations only once used, with 19% fewer allocations.
@@ -33,7 +34,7 @@
 - A first `jacket dep add` refused for a version's age keeps its seed, so later commands print the same wait.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
-- A type mismatch between two same-named types names the file declaring each, in calls, assignments, operands and casts.
+- A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29

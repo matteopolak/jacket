@@ -415,6 +415,47 @@ fn memory_limit_stops_unbounded_allocation() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "10000\n");
 }
 
+/// Without `JAIC_MEMORY_LIMIT`, compile-time code that asks for more memory than the machine has
+/// stops with the memory-limit error at once, instead of growing until the system swaps.
+#[test]
+fn compile_time_allocation_past_physical_memory_stops_without_a_limit() {
+    let dir = TempDir::new("cli-memory-default");
+    let source = dir.join("huge.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n#run { a := NewArray(1000000000000, int); };\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let mut child = Command::new(JAIC)
+        .arg("-check")
+        .arg(&source)
+        .env_remove("JAIC_MEMORY_LIMIT")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let start = std::time::Instant::now();
+
+    // A broken limit makes jaic fill memory, so it is stopped after a few seconds, not waited on.
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() > std::time::Duration::from_secs(10) {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("jaic kept allocating past physical memory");
+        }
+
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+
+    let output = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert_eq!(output.status.code(), Some(120), "{stderr}");
+    assert!(stderr.contains("error[memory-limit]"), "{stderr}");
+}
+
 /// A plugin that prints each hook as it is called, tagged with its module parameter.
 const ORDER_PLUGIN: &str = r#"#module_parameters(TAG := "default");
 #import "Basic";

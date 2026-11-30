@@ -21,6 +21,7 @@
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 use super::{ExecState, FuncId, MAX_DEPTH, Trap, ValueStack};
+use super::trap::TrapKind;
 use super::{Interp, Program, Res, ir};
 #[cfg(all(
     any(unix, windows),
@@ -70,6 +71,20 @@ const BYTES_PER_CALL: usize = if cfg!(debug_assertions) {
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 const FIBER_DEPTH: usize = (NATIVE_STACK - GUARD) / BYTES_PER_CALL;
+
+/// Native stack committed when a fiber starts, where the host charges for committed memory.
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+const INITIAL_NATIVE: usize = 256 << 10;
+
+/// Native stack committed each time a fiber's calls get past the committed part.
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+const GROW_STEP: usize = 512 << 10;
 
 /// Value stack for interpreted frames, in the same mapping as the native stack.
 #[cfg(all(
@@ -128,6 +143,9 @@ impl FiberRec {
 struct Region {
     base: *mut u8,
     len: usize,
+    /// Lowest address of the native stack that is committed. Everything from here up to the value
+    /// stack is usable; below it, down to the guard, is address space not yet backed (Windows).
+    committed_low: usize,
 }
 
 #[cfg(all(
@@ -139,6 +157,7 @@ impl Region {
         Region {
             base: std::ptr::null_mut(),
             len: 0,
+            committed_low: 0,
         }
     }
 }
@@ -153,8 +172,16 @@ impl Region {
     fn new(len: usize) -> Option<Self> {
         use super::host_pages::{self, Access};
         let base = host_pages::reserve(len)?;
+        // Windows charges committed memory against the system limit whether or not it is touched,
+        // so only the top of the native stack is committed up front there and `grow` does the rest
+        // as calls get deeper. Other hosts back pages when they are first used.
+        let committed_low = if cfg!(windows) {
+            (base + len - VALUE_STACK - INITIAL_NATIVE).max(base + GUARD)
+        } else {
+            base + GUARD
+        };
 
-        if !host_pages::commit(base + GUARD, len - GUARD, Access::ReadWrite) {
+        if !host_pages::commit(committed_low, base + len - committed_low, Access::ReadWrite) {
             host_pages::release(base, len);
             return None;
         }
@@ -162,7 +189,44 @@ impl Region {
         Some(Region {
             base: base as *mut u8,
             len,
+            committed_low,
         })
+    }
+
+    /// Lowest address the native stack may grow to: just above the guard.
+    fn floor(&self) -> usize {
+        self.base as usize + GUARD
+    }
+
+    /// Address the native stack grows down from: where the value stack starts.
+    fn top(&self) -> usize {
+        self.base as usize + self.len - VALUE_STACK
+    }
+
+    /// How many interpreted calls fit in the committed native stack, with `GUARD` bytes spare, as
+    /// `FIBER_DEPTH` counts them. A fully committed stack gives `FIBER_DEPTH`.
+    fn capacity(&self) -> usize {
+        ((self.top() - self.committed_low).saturating_sub(GUARD) / BYTES_PER_CALL).min(FIBER_DEPTH)
+    }
+
+    /// Commits `GROW_STEP` more bytes of native stack, or all that is left. `false` when there is
+    /// nothing left or the system refuses.
+    fn grow(&mut self) -> bool {
+        use super::host_pages::{self, Access};
+        let floor = self.floor();
+
+        if self.committed_low <= floor {
+            return false;
+        }
+
+        let low = self.committed_low.saturating_sub(GROW_STEP).max(floor);
+
+        if !host_pages::commit(low, self.committed_low - low, Access::ReadWrite) {
+            return false;
+        }
+
+        self.committed_low = low;
+        true
     }
 }
 
@@ -192,6 +256,14 @@ impl Interp {
     ) -> Res<()> {
         self.trap("fibers are not supported by the interpreter on this host")
     }
+
+    /// The call depth reached its limit: a stack overflow.
+    pub(super) fn depth_exhausted(&mut self) -> Res<()> {
+        self.trap_of(
+            TrapKind::StackOverflow,
+            "stack overflow (recursion too deep)",
+        )
+    }
 }
 
 #[cfg(all(
@@ -199,6 +271,27 @@ impl Interp {
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 impl Interp {
+    /// The call depth reached the limit of what is committed (or `MAX_DEPTH`). In a fiber whose
+    /// native stack is not all committed yet this commits more and goes on; otherwise it is a
+    /// stack overflow.
+    pub(super) fn depth_exhausted(&mut self) -> Res<()> {
+        if self.native_growth != 0 {
+            // SAFETY: the address is of the running fiber's region, in its boxed record, which the
+            // map keeps while the fiber runs (`fiber_init`).
+            let region = unsafe { &mut *(self.native_growth as *mut Region) };
+
+            if region.grow() {
+                self.depth_deficit = FIBER_DEPTH - region.capacity();
+                return Ok(());
+            }
+        }
+
+        self.trap_of(
+            TrapKind::StackOverflow,
+            "stack overflow (recursion too deep)",
+        )
+    }
+
     /// `Intrinsic::FiberInit` `(context, stack, size, entry, data)` and `Intrinsic::FiberSwitch`
     /// `(from, to)`.
     pub(super) fn fiber_intrinsic(
@@ -273,6 +366,16 @@ impl Interp {
             stack_high: top,
             stack_dealloc: low,
         };
+        // The fiber's calls count against what is committed; `grow_native_stack` commits more.
+        let growth = &raw mut rec.native;
+        // SAFETY: `rec` is boxed, so the region keeps its address until the fiber is initialised again.
+        let deficit = FIBER_DEPTH - unsafe { (*growth).capacity() };
+
+        if let Some(exec) = rec.exec.as_mut() {
+            exec.native_growth = growth as usize;
+            exec.depth_deficit = deficit;
+        }
+
         self.fibers.insert(key, rec);
         Ok(())
     }
@@ -386,4 +489,42 @@ extern "C" fn fiber_main(rec: u64) -> ! {
     };
 
     interp.fiber_died(key, trap)
+}
+
+#[cfg(all(
+    test,
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod tests {
+    use super::*;
+
+    /// A fiber's region commits only part of its native stack on Windows, so a thousand fibers do
+    /// not need a thousand full stacks of commit charge; `grow` commits the rest as calls go deeper,
+    /// and a fully grown stack holds `FIBER_DEPTH` calls.
+    #[test]
+    fn a_native_stack_grows_to_its_full_depth() {
+        let mut region = Region::new(GUARD + NATIVE_STACK + VALUE_STACK).unwrap();
+        let initial = region.capacity();
+
+        assert!(initial > 0, "a new fiber must be able to call");
+
+        if cfg!(windows) {
+            assert!(initial < FIBER_DEPTH, "Windows commits the native stack as it is used");
+        }
+
+        let mut steps = 0;
+
+        while region.grow() {
+            steps += 1;
+            assert!(region.capacity() >= initial);
+        }
+
+        assert_eq!(region.capacity(), FIBER_DEPTH);
+        assert_eq!(region.committed_low, region.floor());
+        assert_eq!(steps > 0, cfg!(windows));
+
+        // SAFETY: the lowest usable byte of the native stack is committed now.
+        unsafe { (region.floor() as *mut u8).write(1) };
+    }
 }

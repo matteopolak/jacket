@@ -189,6 +189,9 @@ pub struct Interp {
     pub(crate) public_api_state: crate::build::public_api::State,
     pub(crate) host: Box<dyn Host>,
     depth: usize,
+    /// See `ExecState::depth_deficit` and `native_growth`.
+    depth_deficit: usize,
+    native_growth: usize,
     /// The procedures running, outermost first, each with the location it was called from:
     /// what a crash in native code reports (`crash.rs`).
     calls: Vec<Call>,
@@ -463,6 +466,8 @@ impl Interp {
             public_api_state: crate::build::public_api::State::default(),
             host,
             depth: 0,
+            depth_deficit: 0,
+            native_growth: 0,
             calls: Vec::new(),
             loc: None,
             trace_loc: None,
