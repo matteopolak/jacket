@@ -29,9 +29,10 @@ test('a note after its place gets the place muted and the label coloured', () =>
 });
 
 // The same strings are expected from `ExampleOutput` in tests/suite.jai.
+const status = (label: string) =>
+  `<span class="ex-st" role="img" aria-label="${label}" title="${label}"></span>`;
+
 test('the pane has the markup the site build prints', () => {
-  const status = (label: string) =>
-    `<span class="ex-st" role="img" aria-label="${label}" title="${label}"></span>`;
   assert.equal(paneClass('ok'), 'ex-out');
   assert.equal(paneClass('bad'), 'ex-out bad');
   assert.equal(paneClass('busy'), 'ex-out busy');
