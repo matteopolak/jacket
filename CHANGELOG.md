@@ -1,18 +1,5 @@
 # Changelog
 
-## [Unreleased]
-
-Fixes to the docs' editors.
-
-### Fixes
-
-- Book editors tint the caret's line from where the code starts, not under the line-number column.
-- The playground's caret keeps its full width at the start of a line.
-- Error icons beside editor line numbers sit clear of the edge and of the numbers.
-- The playground editor uses the book's code background.
-- `jailsp` reports a bad `#char`, escape or number on the literal and keeps the declaration it initializes.
-- An example opened in the playground no longer shows unstyled first; a reload no longer flashes the default layout.
-
 ## [0.42.0] - 2026-11-30
 
 `jacket` gets build profiles, one size-limited `target/` folder and `jacket clean`. A book teaches Jai and Jacket, and doc examples get language-server hovers and error marks.
@@ -43,13 +30,18 @@ Fixes to the docs' editors.
 
 Example editors, highlighting and the playground in `jacket doc` sites.
 
-<details><summary>5 changes</summary>
+<details><summary>10 changes</summary>
 
 - Doc editors show line numbers, error underlines and gutter icons at load, and hover types start the language server.
 - Doc examples use floating icon buttons and a plain output pane; run errors are coloured and name `main.jai`.
 - `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
 - The book, guide and playground editors draw a 2px caret, wider than a textarea's own.
 - The playground runs a program without the checks its `.OFF` options turn off, as `jaic -run` does.
+- Book editors tint the caret's line from where the code starts, not under the line-number column.
+- The playground's caret keeps its full width at the start of a line.
+- Error icons beside editor line numbers sit clear of the edge and of the numbers.
+- The playground editor uses the book's code background.
+- An example opened in the playground no longer shows unstyled first; a reload no longer flashes the default layout.
 
 </details>
 
@@ -99,7 +91,7 @@ Fixes in `jacket dep`, `test`, `bench` and the command-line output.
 
 Language-server, formatter and VS Code fixes, including linear-time handling of huge broken files.
 
-<details><summary>9 changes</summary>
+<details><summary>10 changes</summary>
 
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
@@ -110,6 +102,7 @@ Language-server, formatter and VS Code fixes, including linear-time handling of 
 - `jailsp` recovers from tens of thousands of unterminated statements in linear time, not quadratic.
 - `jailsp` reports tens of thousands of syntax errors in linear time, not quadratic.
 - `jailsp` finds the parenthesis closing each `(` once, so thousands of unclosed ones no longer take quadratic time.
+- `jailsp` reports a bad `#char`, escape or number on the literal and keeps the declaration it initializes.
 
 </details>
 
