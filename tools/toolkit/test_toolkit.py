@@ -297,6 +297,17 @@ class Fetch(unittest.TestCase):
                 download.fetch("https://example.invalid/f")
         sleep.assert_not_called()
 
+    def test_an_expired_signed_download_link_is_retried(self):
+        import urllib.error
+
+        # GitHub answers 618 when the signed storage URL a release asset redirected to has expired;
+        # asking the original URL again gets a fresh one.
+        expired = urllib.error.HTTPError("https://example.invalid/f", 618, "jwt:expired", {}, None)
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"ok"
+        with mock.patch("urllib.request.urlopen", side_effect=[expired, response]), mock.patch("time.sleep"):
+            self.assertEqual(download.fetch("https://example.invalid/f"), b"ok")
+
 
 class StreamedResponse(io.BytesIO):
     """What `urlopen` returns, for a body that is streamed: a file with headers and context management."""

@@ -20,7 +20,8 @@ from toolkit.hashing import sha256_bytes, sha256_file
 __all__ = ["cache_dir", "fetch", "fetch_to", "pinned", "pinned_archive", "pinned_to", "request"]
 
 ATTEMPTS = 6
-TRANSIENT = {408, 429, 500, 502, 503, 504}
+# 618 is GitHub's answer for an expired signed asset URL; the next request gets a fresh one.
+TRANSIENT = {408, 429, 500, 502, 503, 504, 618}
 
 
 def cache_dir() -> Path:
@@ -137,7 +138,7 @@ urllib.request.install_opener(urllib.request.build_opener(GitHubRedirect))
 
 
 def _retrying(url: str, consume, *, timeout: float, attempts: int, headers: Mapping[str, str] | None):
-    """`consume(response)` for `url`, opened again after a rate limit, a 5xx answer, a dropped connection or a
+    """`consume(response)` for `url`, opened again after a rate limit, a 5xx answer, an expired signed link, a dropped connection or a
     truncated body, with a growing pause (honouring `Retry-After`); other 4xx answers (a wrong pin) fail at once."""
     prepared = request(url, headers)
     for attempt in range(1, attempts + 1):

@@ -162,9 +162,11 @@ def project(bin_dir: Path) -> None:
             need(run([jacket, "new", "smoke"], cwd=work), "jacket new")
             app = work / "smoke"
             need(run([jacket, "build"], cwd=app), "jacket build")
-            # The template's build program names the executable after the project.
+            # The template names the program after the project; `jacket build` writes it to
+            # target/out/<platform>/<profile>/.
             built = need(
-                run([app / exe("smoke")], cwd=app), "the program `jacket build` made"
+                run([app / "target" / "out" / "host" / "debug" / exe("smoke")], cwd=app),
+                "the program `jacket build` made",
             )
             if "Hello from smoke!" not in built:
                 raise SystemExit(f"the built program printed {built!r}")

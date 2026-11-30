@@ -91,8 +91,14 @@ jobs:
       - name: Build the browser compiler
         run: python3 tools/browser/build_scripting_wasm.py --release --output target/doc-runtime
       - uses: ./.github/actions/setup-llvm
-      - name: Build jacket and jaic
-        run: cargo build --release --locked --offline -p jacket -p jaic-cli
+      # The book's console blocks run `jacket fmt` and `jacket lint`, which find `jaifmt` and
+      # `jailint` next to `jacket`.
+      - name: Build jacket, jaic, jailint and jaifmt
+        env:
+          JAIC_STDLIB: ${{ github.workspace }}/stdlib
+        run: |
+          cargo build --release --locked --offline -p jacket -p jaic-cli -p jailint
+          target/release/jaic jaifmt/main.jai -O2 -exe target/release/jaifmt
       - name: Build the site
         env:
           VERSION: ${{ steps.pick.outputs.version }}
