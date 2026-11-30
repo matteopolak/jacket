@@ -131,8 +131,10 @@ The project's `jacket.toml` names `build.jai` as its entry, so `jacket run` buil
 
 ```console cwd=../examples/metaprograms/commands
 $ jacket run
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling commands (build.jai)
-    Finished debug [unoptimized] in 0.07s
+     Backend cranelift 0.134.4
+    Finished debug [unoptimized] in 0.20s
      Running `commands`
 greet: hello
 count: 1 2 3 

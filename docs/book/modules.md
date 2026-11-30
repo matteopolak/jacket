@@ -79,8 +79,10 @@ squared :: (x: float) -> float {
 
 ```console cwd=../examples/modules/shapes
 $ jacket run main.jai
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling shapes (main.jai)
-    Finished debug [unoptimized] in 0.06s
+     Backend cranelift 0.134.4
+    Finished debug [unoptimized] in 0.11s
      Running `target/out/host/debug/main`
 CIRCLE of size 1: area 3.14159
 SQUARE of size 2: area 4
@@ -102,6 +104,7 @@ main :: () {
 
 ```console cwd=../examples/modules/shapes
 $ jacket run private.jai
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling shapes (private.jai)
 private.jai:5:18: error[unknown-identifier]: unknown identifier `squared`
         print("%\n", squared(3));
@@ -146,8 +149,10 @@ main :: () {
 
 ```console cwd=../examples/modules/greet
 $ jacket run main.jai
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling greet (main.jai)
-    Finished debug [unoptimized] in 0.06s
+     Backend cranelift 0.134.4
+    Finished debug [unoptimized] in 0.11s
      Running `target/out/host/debug/main`
 HELLO, you!
 hello, you

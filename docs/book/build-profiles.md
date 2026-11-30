@@ -24,16 +24,20 @@ main :: () {
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling primes (main.jai)
-    Finished debug [unoptimized] in 0.05s
+     Backend cranelift 0.134.4
+    Finished debug [unoptimized] in 0.10s
      Running `target/out/host/debug/main`
 2262 primes below 20000
 ```
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run --release
+   Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
    Compiling primes (main.jai)
-    Finished optimized in 0.38s
+     Backend llvm 23.1.6
+    Finished optimized in 0.29s
      Running `target/out/host/release/main`
 2262 primes below 20000
 ```

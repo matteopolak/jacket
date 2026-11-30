@@ -230,14 +230,20 @@ pub(super) fn strip(text: &str) -> String {
 
 /// What two outputs are compared as: line breaks as `\n`, no spaces at line ends, and times
 /// (`[   0.057s]`, `[  12ms]`, a build status's `Finished ... in 0.32s`) as `[time]`, since they
-/// differ from run to run. The `slowest:` list `jacket test` prints for tests over a second is
-/// left out for the same reason.
+/// differ from run to run. The `Toolchain` and `Backend` status lines keep only their verb
+/// (`   Toolchain [machine]`): they name the target and versions of the machine that ran them.
+/// The `slowest:` list `jacket test` prints for tests over a second is left out for the same
+/// reason.
 pub(super) fn normal(text: &str) -> String {
     static TIME: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
         regex_lite::Regex::new(
             r"\[ *[0-9]+(\.[0-9]+)?m?s\]|^( +Finished .* in )[0-9]+(\.[0-9]+)?m?s$",
         )
         .expect("valid pattern")
+    });
+
+    static MACHINE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(r"^( +(?:Toolchain|Backend) ).*$").expect("valid pattern")
     });
 
     static SLOW: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
@@ -257,7 +263,9 @@ pub(super) fn normal(text: &str) -> String {
             !in_slowest
         })
         .map(|l| {
-            TIME.replace_all(l.trim_end(), |c: &regex_lite::Captures| {
+            let l = MACHINE.replace(l.trim_end(), "${1}[machine]");
+
+            TIME.replace_all(&l, |c: &regex_lite::Captures| {
                 format!("{}[time]", c.get(2).map_or("", |m| m.as_str()))
             })
             .into_owned()

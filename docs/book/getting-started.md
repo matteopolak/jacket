@@ -90,8 +90,10 @@ That file, `build.jai`, is itself a small Jai program, which the compiler runs w
 
 ```console cwd=../examples/getting-started/hello
 $ jacket run
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling hello (build.jai)
-    Finished debug [unoptimized] in 0.20s
+     Backend cranelift 0.134.4
+    Finished debug [unoptimized] in 0.22s
      Running `target/out/host/debug/hello`
 Hello from hello!
 ```

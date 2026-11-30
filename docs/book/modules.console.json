@@ -3,19 +3,19 @@
     [
       {
         "command": "jacket run main.jai",
-        "output": "\u001b[1;32m   Compiling\u001b[0m shapes (main.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.06s\n\u001b[1;32m     Running\u001b[0m `target/out/host/debug/main`\nCIRCLE of size 1: area 3.14159\nSQUARE of size 2: area 4"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m shapes (main.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.11s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/main`\nCIRCLE of size 1: area 3.14159\nSQUARE of size 2: area 4"
       }
     ],
     [
       {
         "command": "jacket run private.jai",
-        "output": "\u001b[1;32m   Compiling\u001b[0m shapes (private.jai)\nprivate.jai:5:18: \u001b[1;31merror[unknown-identifier]\u001b[0m\u001b[1m: unknown identifier `squared`\u001b[0m\n        print(\"%\\n\", squared(3));\n                     \u001b[1;31m^^^^^^^\u001b[0m"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m shapes (private.jai)\nprivate.jai:5:18: \u001b[1;31merror[unknown-identifier]\u001b[0m\u001b[1m: unknown identifier `squared`\u001b[0m\n        print(\"%\\n\", squared(3));\n                     \u001b[1;31m^^^^^^^\u001b[0m"
       }
     ],
     [
       {
         "command": "jacket run main.jai",
-        "output": "\u001b[1;32m   Compiling\u001b[0m greet (main.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.06s\n\u001b[1;32m     Running\u001b[0m `target/out/host/debug/main`\nHELLO, you!\nhello, you\nplain"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m greet (main.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.11s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/main`\nHELLO, you!\nhello, you\nplain"
       }
     ]
   ]
