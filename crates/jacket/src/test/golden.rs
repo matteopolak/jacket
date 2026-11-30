@@ -519,8 +519,8 @@ pub(super) fn golden(
     checked
 }
 
-/// `text` with `dir` written `$DIR`, `stdlib` `$STDLIB`, `project` (the folder with
-/// `jacket.toml`) `$ROOT` and the `imports` folders `$IMPORT1`, `$IMPORT2`, ... in the order given,
+/// `text` with `dir` written `$DIR`, `stdlib` (and the compiler's `<stdlib>`) `$STDLIB`, `project`
+/// (the folder with `jacket.toml`) `$ROOT` and the `imports` folders `$IMPORT1`, `$IMPORT2`, ... in the order given,
 /// separators as `/`. Paths outside all of them stay as printed.
 pub(super) fn normalize_paths(
     text: &str,
@@ -529,7 +529,8 @@ pub(super) fn normalize_paths(
     project: &Path,
     imports: &[PathBuf],
 ) -> String {
-    let mut text = text.replace("\r\n", "\n");
+    // `jaic` names files of the library `jacket test` gave it `<stdlib>/...`.
+    let mut text = text.replace("\r\n", "\n").replace("<stdlib>/", "$STDLIB/");
     let imports: Vec<(&Path, String)> = imports
         .iter()
         .enumerate()
@@ -781,6 +782,24 @@ mod tests {
                 &[]
             ),
             "$STDLIB/B/m.jai:1: e\n$ROOT/src/lib.jai:2: e\n"
+        );
+    }
+
+    #[test]
+    fn the_compilers_short_library_path_is_stdlib_too() {
+        // `jaic` names library files `<stdlib>/...`, the library `jacket test` gives it.
+        let text =
+            "<stdlib>/internal/basic/scalar.jai:129:10: note: x\n/s/Basic/module.jai:9: note\n";
+
+        assert_eq!(
+            normalize_paths(
+                text,
+                Path::new("/r/t"),
+                Path::new("/s"),
+                Path::new("/r"),
+                &[]
+            ),
+            "$STDLIB/internal/basic/scalar.jai:129:10: note: x\n$STDLIB/Basic/module.jai:9: note\n"
         );
     }
 
