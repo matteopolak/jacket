@@ -34,7 +34,7 @@ from toolkit.repo import ROOT
 import compare_grid
 import compare_rewrite
 import jaigen
-from bench.sandbox import Sandbox, environment
+from bench.sandbox import Sandbox, environment, share_with_launchers
 from bench.cmd_compile import install_reads
 from compare_core import (CLASSES, CRASH, OK,
                           REJECTED, RUNTIME, TIMEOUT, Outcome, Program, Record, cluster_by_error, cluster_by_tag, cluster_rejections, error_line, first_error, has_diagnostic, looks_crashed,
@@ -400,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
                         args.keep_work)
     shutil.rmtree(settings.out, ignore_errors=True)
     settings.out.mkdir(parents=True)
+    share_with_launchers([a.compiler.path, b.compiler.path], settings.out)
     programs = build_programs(args.sets, args)
     if not programs:
         sys.exit('compare: no programs')

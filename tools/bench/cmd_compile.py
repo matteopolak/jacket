@@ -6,7 +6,6 @@ import os
 import re
 import shutil
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,7 +18,7 @@ from bench.measure import Run, run_measured, warm_file_cache
 from bench.provenance import binary_facts
 from repo_output import shared_output_dir
 from bench.results import ROOT, Report, Result
-from bench.sandbox import Sandbox, environment
+from bench.sandbox import Sandbox, environment, scratch_folder
 from bench.sizes import facts_of
 from bench.stages import Bucket, Stages, with_total
 from bench.stats import Stat
@@ -381,7 +380,7 @@ def run(args: argparse.Namespace) -> int:
         warm_file_cache(compiler.path)
     report = Report('compile', {'repeat': args.repeat, 'warmup': args.warmup, 'modes': args.modes},
                     {c.name: compiler_info(c) for c in compilers})
-    scratch = Path(tempfile.mkdtemp(prefix='bench-compile-'))
+    scratch = scratch_folder('bench-compile-', [c.path for c in compilers])
     runner = JobRunner(compilers, scratch, args)
     try:
         for job in jobs:

@@ -8,7 +8,6 @@ import os
 import shutil
 import statistics
 import sys
-import tempfile
 import zlib
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,7 +21,7 @@ from bench import quiet
 from bench.cmd_compile import JobRunner, first_difference, normalized
 from bench.dialects import Compiler, Mode, PlainDialect, Request, parse_compiler
 from bench.measure import Run, run_measured, warm_file_cache
-from bench.sandbox import Sandbox
+from bench.sandbox import Sandbox, scratch_folder
 from bench.results import ROOT
 from bench.stages import with_total
 from bench.stats import Stat
@@ -570,7 +569,7 @@ def run(args: argparse.Namespace) -> int:
     binaries = {name: {'path': str(c.path), 'dialect': c.dialect.name, 'env': envs[name],
                        **provenance.binary_facts(c.path, {**os.environ, **envs[name]})}
                 for name, c in compilers.items()}
-    scratch = Path(tempfile.mkdtemp(prefix='bench-compare-'))
+    scratch = scratch_folder('bench-compare-', [c.path for c in compilers.values()])
     comparison = None
     try:
         comparison = Comparison(compilers, envs, scratch, args)

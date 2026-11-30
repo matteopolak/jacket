@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,7 +16,7 @@ from bench.cmd_compile import install_reads
 from bench.dialects import Compiler, PlainDialect
 from bench.measure import run_measured
 from bench.results import ROOT
-from bench.sandbox import Sandbox, environment
+from bench.sandbox import Sandbox, environment, scratch_folder
 
 # The reference cannot link on every machine, so a program runs at compile time: the wrapper loads the
 # file, turns output off and (in the run phase) runs `main`. Both sides get the same wrappers and the same
@@ -184,7 +183,7 @@ def run(args: argparse.Namespace) -> int:
     missing = [f for f in args.files if not f.is_file()]
     if missing:
         sys.exit(f'not a file: {missing[0]}')
-    scratch = Path(tempfile.mkdtemp(prefix='bench-probe-'))
+    scratch = scratch_folder('bench-probe-', [c.path for c in compilers.values()])
     try:
         probes = [probe_file(f, compilers, scratch, args) for f in args.files]
     finally:

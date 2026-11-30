@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import os
 import platform
 import subprocess
 from pathlib import Path
@@ -42,7 +43,10 @@ def version_of(binary: Path, env: dict[str, str] | None = None) -> str:
 def binary_facts(binary: Path, env: dict[str, str] | None = None) -> dict:
     if not binary.exists():
         return {}
-    facts = {'sha256': sha256_file(binary), 'size_bytes': binary.stat().st_size}
+    facts = {'size_bytes': binary.stat().st_size}
+    # A set-user-ID launcher (sandbox.is_launcher) may be execute-only: run, but not read.
+    if os.access(binary, os.R_OK):
+        facts['sha256'] = sha256_file(binary)
     if version := version_of(binary, env):
         facts['version'] = version
     return facts
