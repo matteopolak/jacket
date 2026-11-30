@@ -4,7 +4,9 @@
 //! host's library declared first.
 //!
 //! Library locations are written as the file alone (a procedure also gets `#n` among its
-//! same-named siblings in that file), so editing the library never rewrites a dump.
+//! same-named siblings in that file), so editing the library never rewrites a dump. Facts
+//! located in the library are left out: which library files a compile reads depends on the
+//! host (each system has its own default allocator), so they would differ between machines.
 //!
 //! The dumps are `insta` snapshots in `tests/snapshots/`. After an intended change to what is
 //! recorded, rewrite them with `INSTA_UPDATE=always cargo test -p jaic --test integration ide_facts_golden::`
@@ -60,7 +62,21 @@ fn dump(c: &Compiler, errors: Vec<String>) -> String {
         library: Some(repo().join("stdlib")),
     };
 
-    verify::facts_digest(c, &naming, errors).render()
+    let mut digest = verify::facts_digest(c, &naming, errors);
+
+    for (_, lines) in &mut digest.sections {
+        lines.retain(|line| !in_library(line));
+    }
+
+    digest.render()
+}
+
+/// Whether a digest line is about something in the library: its first word, the place or the
+/// entity the fact is recorded for, names a library file.
+fn in_library(line: &str) -> bool {
+    let subject = line.split(' ').next().unwrap_or_default();
+
+    subject.starts_with("stdlib/") || subject.contains("@stdlib/")
 }
 
 fn check(name: &str, entry: &str, root: &str) {
@@ -78,6 +94,19 @@ fn big_stack(body: impl FnOnce() + Send + 'static) {
         .unwrap()
         .join()
         .unwrap();
+}
+
+#[test]
+fn library_facts_are_left_out_of_dumps() {
+    assert!(in_library(
+        "stdlib/internal/allocation/default-c.jai Some(P(assert@stdlib/internal/basic/scalar.jai))"
+    ));
+    assert!(in_library(
+        "E(heap@stdlib/internal/allocation/default-heaps.jai) stdlib/internal/allocation/default-heaps.jai"
+    ));
+    assert!(!in_library(
+        "examples/type-variants/main.jai:105..110 Some(P(print@stdlib/internal/basic/print.jai))"
+    ));
 }
 
 #[test]
