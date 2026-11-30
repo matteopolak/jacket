@@ -392,7 +392,7 @@ impl Sources<'_> {
                     if self.is_dir(&target) {
                         pending.extend(self.project_files(index, &target));
                     } else if self.is_file(&target) {
-                        pending.extend(self.closure(index, &target));
+                        pending.extend(self.closure(index, &target).iter().cloned());
                     }
                 }
             }

@@ -2,6 +2,7 @@
 //! modules (ranked, cached) and the project's own.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use jaic::fxhash::HashMap;
@@ -14,8 +15,27 @@ use crate::project;
 
 impl Sources<'_> {
     /// `root` and every file its `#load`s reach (and the files a build metaprogram compiles).
-    pub(super) fn closure(&self, index: &mut Index, root: &Path) -> BTreeSet<PathBuf> {
-        project::load_closure(&IndexFs::new(self, index), root, MAX_LOADED)
+    /// Worked out once per `Sources`: a module's exports ask for the same closure again for
+    /// each of its aliases.
+    pub(super) fn closure(&self, index: &mut Index, root: &Path) -> Rc<BTreeSet<PathBuf>> {
+        let key = self.key(root);
+
+        if let Some(known) = self.closures.borrow().get(&key) {
+            return known.clone();
+        }
+
+        let closure = Rc::new(project::load_closure(
+            &IndexFs::new(self, index),
+            &key,
+            MAX_LOADED,
+        ));
+
+        // A stopped walk is partial.
+        if !self.stopped() {
+            self.closures.borrow_mut().insert(key, closure.clone());
+        }
+
+        closure
     }
 
     /// `closure` of `root`, plus every file of the modules in `module_dirs` (the project's own,
@@ -42,7 +62,7 @@ impl Sources<'_> {
 
             let files = self.closure(index, &entry);
 
-            for file in &files {
+            for file in files.iter() {
                 for import in &self.scan(index, file).imports {
                     let found = module_dirs.iter().find_map(|dir| {
                         [
@@ -59,7 +79,7 @@ impl Sources<'_> {
                 }
             }
 
-            seen.extend(files);
+            seen.extend(files.iter().cloned());
         }
 
         seen
@@ -131,7 +151,7 @@ impl Sources<'_> {
     ) -> Module {
         let mut only_os = self.scan(index, &file).only_os.clone();
         let mut imports = BTreeSet::new();
-        let mut files = self.closure(index, &file);
+        let mut files = (*self.closure(index, &file)).clone();
 
         for part in &files {
             let scan = self.scan(index, part);
@@ -195,12 +215,12 @@ impl Sources<'_> {
     ) -> Vec<(Decl, bool)> {
         let mut decls = Vec::new();
 
-        for part in self.closure(index, entry) {
+        for part in self.closure(index, entry).iter() {
             if self.stopped() {
                 break;
             }
 
-            let scan = self.scan(index, &part);
+            let scan = self.scan(index, part);
 
             for decl in scan
                 .decls
@@ -208,7 +228,7 @@ impl Sources<'_> {
                 .filter(|d| d.visibility == Visibility::Export)
             {
                 decls.extend(
-                    self.alias_documentation(index, entry, &part, decl, dir)
+                    self.alias_documentation(index, entry, part, decl, dir)
                         .into_iter()
                         .map(|d| (d, false)),
                 );
@@ -223,7 +243,7 @@ impl Sources<'_> {
                     continue;
                 }
 
-                let Some(target) = self.find_module(&import.path, &part, import_dirs) else {
+                let Some(target) = self.find_module(&import.path, part, import_dirs) else {
                     continue;
                 };
 
@@ -231,7 +251,7 @@ impl Sources<'_> {
                     continue;
                 }
 
-                files.extend(self.closure(index, &target));
+                files.extend(self.closure(index, &target).iter().cloned());
                 reexported_os.push(self.scan(index, &target).only_os.clone());
                 let inner = self.exports_of(
                     index,
@@ -361,6 +381,8 @@ impl Sources<'_> {
 
         // Scans this session already holds are reused: each carries the stamp from when it was
         // read, so the list is shared with the stamps of what it was really made from.
+        // Closures worked out before are not part of what is recorded.
+        self.closures.borrow_mut().clear();
         let outer = self.recording.replace(Some(Recorded::default()));
         let modules = self.read_stdlib(index, dir);
         let recorded = self.recording.replace(outer).unwrap_or_default();
