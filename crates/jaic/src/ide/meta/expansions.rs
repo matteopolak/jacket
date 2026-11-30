@@ -182,8 +182,7 @@ impl Compiler {
             && ide.keep_insert_text
         {
             ide.insert_sources
-                .entry(value.span)
-                .or_insert_with(|| (span, text.clone()));
+                .record(ide.owner, value.span, (span, text.clone()), |_, _| {});
         }
 
         self.ide_note_expansion(

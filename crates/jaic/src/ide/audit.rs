@@ -311,7 +311,7 @@ impl Compiler {
         let span = first.span.to(last.span);
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.skipped.push(span);
+            ide.skipped.push(ide.owner, span);
         }
     }
 }

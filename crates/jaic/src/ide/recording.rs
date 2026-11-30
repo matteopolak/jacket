@@ -246,7 +246,7 @@ impl Compiler {
                         if let Some(e) = entity
                             && let Some(ide) = self.ed.facts_mut()
                         {
-                            ide.type_names.insert(span, e);
+                            ide.note_type_name(span, e);
                         }
 
                         IdeWhat::Type(*t)

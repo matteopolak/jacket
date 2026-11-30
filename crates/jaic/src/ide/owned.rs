@@ -253,6 +253,16 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
         self.notes.record(owner, item, (), |(), ()| {});
     }
 
+    /// `owner` notes `item`; true when no owner had noted it before. For work that is done once
+    /// however many owners reach it: an owner that was not first holds the note too, but the
+    /// work stays with the first.
+    pub fn insert_first(&mut self, owner: Owner, item: T) -> bool {
+        let first = !self.contains(&item);
+
+        self.insert(owner, item);
+        first
+    }
+
     /// Whether any owner noted `item`.
     pub fn contains(&self, item: &T) -> bool {
         self.notes.by_key.contains_key(item)

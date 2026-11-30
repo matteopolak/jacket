@@ -504,6 +504,43 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
                 .collect(),
         ),
         (
+            "type_names",
+            ide.type_names
+                .keys()
+                .filter_map(|s| ide.type_name(*s).map(|e| (s, e)))
+                .map(|(s, e)| format!("{} {e:?}", span(s)))
+                .collect(),
+        ),
+        ("param_names", ide.param_names.iter().map(span).collect()),
+        (
+            "failed_runs",
+            ide.failed_run_sites()
+                .map(|(s, t)| format!("{} {}", span(&s), ty(&t)))
+                .collect(),
+        ),
+        (
+            "insert_sources",
+            ide.insert_source_list()
+                .map(|(s, (at, text))| format!("{} {} {text:?}", span(&s), span(at)))
+                .collect(),
+        ),
+        ("stand_ins", ide.stand_ins.iter().map(&ty).collect()),
+        (
+            "stand_in_members",
+            ide.stand_in_members
+                .keys()
+                .filter_map(|&(b, n)| ide.stand_in_member(b, n).map(|t| (b, n, t)))
+                .map(|(b, n, t)| format!("{} {} {}", ty(&b), n.as_str(), ty(&t)))
+                .collect(),
+        ),
+        (
+            "sketch_signatures",
+            ide.sketch_signatures
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
             "addr_taken",
             ide.addr_taken.iter().map(|e| format!("{e:?}")).collect(),
         ),
