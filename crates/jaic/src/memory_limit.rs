@@ -50,6 +50,10 @@ static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 /// Bytes requested by those.
 static ALLOCATED: AtomicU64 = AtomicU64::new(0);
 
+/// Blocks and bytes requested while lowering procedure bodies (`note_body`).
+static BODY_ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
+static BODY_ALLOCATED: AtomicU64 = AtomicU64::new(0);
+
 /// What the allocator has been asked for since tallying started; subtract two to measure a span.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tally {
@@ -78,6 +82,21 @@ pub fn tally() -> Tally {
     Tally {
         allocations: ALLOCATIONS.load(Relaxed),
         bytes: ALLOCATED.load(Relaxed),
+    }
+}
+
+/// Charges `spent`, the allocations of one outermost body lowering (bodies lowered inside it
+/// are part of it), to the bodies' total.
+pub fn note_body(spent: Tally) {
+    BODY_ALLOCATIONS.fetch_add(spent.allocations, Relaxed);
+    BODY_ALLOCATED.fetch_add(spent.bytes, Relaxed);
+}
+
+/// What lowering procedure bodies requested so far, as charged by [`note_body`].
+pub fn body_tally() -> Tally {
+    Tally {
+        allocations: BODY_ALLOCATIONS.load(Relaxed),
+        bytes: BODY_ALLOCATED.load(Relaxed),
     }
 }
 
