@@ -186,8 +186,8 @@ vars! {
     }
     MEMORY_LIMIT {
         name: "JAIC_MEMORY_LIMIT", group: Settings, readers: [Jaic],
-        default: "no limit",
-        summary: "Stop with exit status 120 once this much memory is allocated: bytes, or a number with a `K`, `M` or `G` suffix. Child processes inherit it.",
+        default: "unset: the program's own `malloc` calls stop at the machine's physical memory",
+        summary: "Stop with exit status 120 once this much memory is allocated: bytes, or a number with a `K`, `M` or `G` suffix; `0` turns every limit off. Child processes inherit it.",
     }
     TCP_LISTEN {
         name: "JAIC_TCPLISTEN", group: Settings, readers: [Jaic],

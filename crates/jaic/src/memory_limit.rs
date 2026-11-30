@@ -30,6 +30,14 @@ static LIMIT: AtomicUsize = AtomicUsize::new(0);
 /// slightly low, hence signed.
 static LIVE: AtomicIsize = AtomicIsize::new(0);
 
+/// Without `JAIC_MEMORY_LIMIT`, the cap on what the compiled program's own `malloc` family holds
+/// (the machine's physical memory; 0 for none). Compile-time code that asks for more could only
+/// swap, so it stops instead. Rust allocations are not counted for it.
+static PROGRAM_LIMIT: AtomicUsize = AtomicUsize::new(0);
+
+/// Bytes the program's `malloc` family holds, counted only for [`PROGRAM_LIMIT`].
+static PROGRAM_LIVE: AtomicIsize = AtomicIsize::new(0);
+
 /// Set by the first allocation over the limit, so the report itself is not limited.
 static TRIPPED: AtomicBool = AtomicBool::new(false);
 
@@ -87,10 +95,12 @@ pub fn arm(bytes: usize) {
     LIMIT.store(bytes, Relaxed);
 }
 
-/// Reads `JAIC_MEMORY_LIMIT` (bytes; a `K`, `M` or `G` suffix scales it) and arms the limit it names. An unset variable leaves the limit off; a
-/// malformed one is an error message for the caller to print.
+/// Reads `JAIC_MEMORY_LIMIT` (bytes; a `K`, `M` or `G` suffix scales it) and arms the limit it
+/// names; `0` turns every limit off. Unset, only the program's own `malloc` family is capped, at
+/// the machine's physical memory. A malformed value is an error message for the caller to print.
 pub fn arm_from_env() -> Result<(), String> {
     let Some(value) = jacket_config::env::MEMORY_LIMIT.os() else {
+        PROGRAM_LIMIT.store(sys::physical_memory(), Relaxed);
         return Ok(());
     };
     let text = value.to_string_lossy();
@@ -144,7 +154,37 @@ fn charge(size: usize) {
     let now = LIVE.fetch_add(size as isize, Relaxed) + size as isize;
 
     if now > limit as isize && !TRIPPED.swap(true, Relaxed) {
-        exceeded(limit);
+        exceeded(limit, false);
+    }
+}
+
+/// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
+/// it is set, else against [`PROGRAM_LIMIT`].
+#[inline]
+fn charge_program(size: usize) {
+    if LIMIT.load(Relaxed) != 0 {
+        return charge(size);
+    }
+
+    let limit = PROGRAM_LIMIT.load(Relaxed);
+
+    if limit == 0 {
+        return;
+    }
+
+    let now = PROGRAM_LIVE.fetch_add(size as isize, Relaxed) + size as isize;
+
+    if now > limit as isize && !TRIPPED.swap(true, Relaxed) {
+        exceeded(limit, true);
+    }
+}
+
+#[inline]
+fn refund_program(size: usize) {
+    if LIMIT.load(Relaxed) != 0 {
+        refund(size);
+    } else if PROGRAM_LIMIT.load(Relaxed) != 0 {
+        PROGRAM_LIVE.fetch_sub(size as isize, Relaxed);
     }
 }
 
@@ -159,11 +199,11 @@ fn refund(size: usize) {
 /// stack buffer and written straight to descriptor 2, and the exit skips `atexit` handlers,
 /// which could wait on a lock another thread holds mid-allocation.
 #[cold]
-fn exceeded(limit: usize) -> ! {
+fn exceeded(limit: usize, physical: bool) -> ! {
     use std::fmt::Write;
 
     struct Buf {
-        bytes: [u8; 128],
+        bytes: [u8; 256],
         len: usize,
     }
 
@@ -179,7 +219,7 @@ fn exceeded(limit: usize) -> ! {
     }
 
     let mut buf = Buf {
-        bytes: [0; 128],
+        bytes: [0; 256],
         len: 0,
     };
     let _ = if limit.is_multiple_of(1 << 20) {
@@ -194,6 +234,13 @@ fn exceeded(limit: usize) -> ! {
             "error[memory-limit]: memory limit of {limit} bytes exceeded"
         )
     };
+
+    if physical {
+        let _ = writeln!(
+            buf,
+            "note: the program asked for more memory than this machine has; JAIC_MEMORY_LIMIT sets another limit"
+        );
+    }
 
     sys::write_stderr(&buf.bytes[..buf.len]);
     sys::exit_now(EXIT_CODE as i32)
@@ -250,7 +297,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
 /// replacements return real libc blocks, so C code may still free them, and libc blocks they
 /// did not hand out are freed normally.
 pub fn foreign_override(symbol: &str) -> Option<u64> {
-    if LIMIT.load(Relaxed) == 0 {
+    if LIMIT.load(Relaxed) == 0 && PROGRAM_LIMIT.load(Relaxed) == 0 {
         return None;
     }
 
@@ -261,7 +308,7 @@ pub fn foreign_override(symbol: &str) -> Option<u64> {
 mod sys {
     use std::ffi::c_void;
 
-    use super::{charge, refund};
+    use super::{charge_program as charge, refund_program as refund};
 
     unsafe extern "C" {
         fn malloc(size: usize) -> *mut c_void;
@@ -275,6 +322,18 @@ mod sys {
         #[cfg(target_vendor = "apple")]
         fn malloc_size(ptr: *const c_void) -> usize;
 
+        #[cfg(target_vendor = "apple")]
+        fn sysctlbyname(
+            name: *const std::ffi::c_char,
+            old: *mut c_void,
+            old_len: *mut usize,
+            new: *mut c_void,
+            new_len: usize,
+        ) -> i32;
+
+        #[cfg(target_os = "linux")]
+        fn sysconf(name: i32) -> isize;
+
         #[cfg(not(target_vendor = "apple"))]
         fn malloc_usable_size(ptr: *mut c_void) -> usize;
     }
@@ -283,6 +342,55 @@ mod sys {
         // SAFETY: `bytes` is a live buffer of `bytes.len()` readable bytes; descriptor 2 is
         // stderr (a failed write is ignored).
         unsafe { write(2, bytes.as_ptr().cast(), bytes.len()) };
+    }
+
+    /// Bytes of physical memory, or 0 when the system does not say.
+    pub(super) fn physical_memory() -> usize {
+        #[cfg(target_vendor = "apple")]
+        {
+            let mut bytes: u64 = 0;
+            let mut len = size_of::<u64>();
+
+            // SAFETY: `hw.memsize` is a NUL-terminated name; `bytes` and `len` describe a
+            // writable `u64`, which is the type the kernel stores for it.
+            let status = unsafe {
+                sysctlbyname(
+                    c"hw.memsize".as_ptr(),
+                    (&raw mut bytes).cast(),
+                    &raw mut len,
+                    std::ptr::null_mut(),
+                    0,
+                )
+            };
+
+            if status == 0 {
+                bytes as usize
+            } else {
+                0
+            }
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            // `_SC_PHYS_PAGES` and `_SC_PAGESIZE` in glibc and musl.
+            const PHYS_PAGES: i32 = 85;
+            const PAGE_SIZE: i32 = 30;
+
+            // SAFETY: `sysconf` takes any name and returns -1 for one it does not know.
+            let (pages, page) = unsafe { (sysconf(PHYS_PAGES), sysconf(PAGE_SIZE)) };
+
+            if pages > 0 && page > 0 {
+                (pages as usize).saturating_mul(page as usize)
+            } else {
+                0
+            }
+        }
+
+        // Other systems leave the program's memory uncapped.
+        #[cfg(not(any(target_vendor = "apple", target_os = "linux")))]
+        {
+            0
+        }
     }
 
     pub(super) fn exit_now(code: i32) -> ! {
@@ -426,6 +534,11 @@ mod sys {
 
     pub(super) fn exit_now(code: i32) -> ! {
         std::process::exit(code)
+    }
+
+    /// Not needed: nothing is counted without the wrappers.
+    pub(super) fn physical_memory() -> usize {
+        0
     }
 
     /// Windows programs allocate through the CRT or `HeapAlloc`, which are not counted.
