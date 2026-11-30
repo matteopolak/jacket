@@ -65,6 +65,7 @@ Build it with an argument:
 
 ```console cwd=../examples/build-programs/first/greeter
 $ jacket run - loud
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling greeter (build.jai)
 build.jai:19:73: error[unknown-identifier]: unknown identifier `join`
         add_build_string(tprint("LOUD :: %;\nBUILT_WITH :: \"%\";\n", loud, join(..arguments, " ",, temp)), w);
@@ -83,9 +84,11 @@ A build program is compiled like any other program, so its mistakes are reported
 
 ```console cwd=../examples/build-programs/greeter
 $ jacket run - loud fast
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
    Compiling greeter (build.jai)
+     Backend cranelift 0.134.4
 build.jai: wrote bin/greeter
-    Finished debug [unoptimized] in 0.07s
+    Finished debug [unoptimized] in 0.24s
      Running `bin/greeter`
 HELLO!
 built with: loud fast
@@ -99,13 +102,15 @@ built with: loud fast
 
 ```console cwd=../examples/build-programs/greeter
 $ jacket run --release - loud
+   Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
    Compiling greeter (build.jai)
+     Backend cranelift 0.134.4
 build.jai: wrote bin/greeter
 warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
 note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
 help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
 
-    Finished optimized in 0.19s
+    Finished optimized in 0.23s
      Running `bin/greeter`
 HELLO!
 built with: loud
@@ -153,9 +158,11 @@ report_written :: (message: *Message_Phase, data: *void) {
 
 ```console cwd=../examples/build-programs/release/greeter
 $ jacket run --release - loud
+   Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
    Compiling greeter (build.jai)
+     Backend llvm 23.1.6
 build.jai: wrote bin/greeter
-    Finished optimized in 0.38s
+    Finished optimized in 0.43s
      Running `bin/greeter`
 HELLO!
 built with: loud

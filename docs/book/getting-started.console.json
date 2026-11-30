@@ -9,7 +9,7 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1;32m   Compiling\u001b[0m hello (build.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.20s\n\u001b[1;32m     Running\u001b[0m `target/out/host/debug/hello`\nHello from hello!"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m hello (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.22s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\nHello from hello!"
       }
     ]
   ]

@@ -3,13 +3,13 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.05s\n\u001b[1;32m     Running\u001b[0m `target/out/host/debug/main`\n2262 primes below 20000"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.10s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/main`\n2262 primes below 20000"
       }
     ],
     [
       {
         "command": "jacket run --release",
-        "output": "\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;32m    Finished\u001b[0m optimized in 0.38s\n\u001b[1;32m     Running\u001b[0m `target/out/host/release/main`\n2262 primes below 20000"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, release profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;36m     Backend\u001b[0m llvm 23.1.6\n\u001b[1;32m    Finished\u001b[0m optimized in 0.29s\n\u001b[1;35m     Running\u001b[0m `target/out/host/release/main`\n2262 primes below 20000"
       }
     ],
     [

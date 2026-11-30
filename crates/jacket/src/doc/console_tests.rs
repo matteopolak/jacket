@@ -104,6 +104,20 @@ fn escapes_are_stripped_and_times_masked() {
 }
 
 #[test]
+fn toolchain_and_backend_lines_keep_only_their_verb() {
+    assert_eq!(
+        normal(
+            "   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin\n     Backend cranelift 0.134.4"
+        ),
+        normal(
+            "   Toolchain jaic 0.43.0, debug profile, x86_64-unknown-linux-gnu\n     Backend llvm 23.1.6"
+        ),
+    );
+    assert_eq!(normal("     Backend llvm 23.1.6"), "     Backend [machine]");
+    assert_ne!(normal("   Compiling a"), normal("   Compiling b"));
+}
+
+#[test]
 fn the_slowest_tests_list_is_left_out() {
     assert_eq!(
         normal("PASS [   1.2s] a\nslowest:\n     1.143s a\n    12.000s b\nSummary [ 1.2s] b"),
