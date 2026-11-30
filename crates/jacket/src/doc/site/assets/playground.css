@@ -4,13 +4,21 @@
 
 /* The page is the tool: the sidebar column gives way to the drawer. */
 body > .wrap.wide {
-  max-width: var(--pg-max, 1480px);
+  max-width: 1480px;
   gap: 0;
   padding: 0 20px;
   min-height: 0;
   overflow: hidden;
   flex-wrap: nowrap;
   align-items: stretch;
+}
+
+/* Placed by dragging its edges: each side keeps its own gap from the window. */
+body > .wrap.wide.pg-placed {
+  width: auto;
+  max-width: none;
+  margin-left: var(--pg-l);
+  margin-right: var(--pg-r);
 }
 
 .wide > main {
@@ -42,7 +50,7 @@ body > .wrap.wide {
   gap: 12px;
   flex: 1 1 0;
   min-height: 0;
-  padding: 4px 0 14px;
+  padding: 12px 0;
 }
 
 .pg :where(button) {
@@ -90,6 +98,7 @@ body > .wrap.wide {
   height: 34px;
   padding: 0 11px;
   font-size: 13.5px;
+  white-space: nowrap;
   color: var(--fg);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -120,22 +129,15 @@ body > .wrap.wide {
   color: var(--fg);
 }
 
-.pg-act .pg-label {
-  display: none;
-}
-
-@media (width >= 900px) {
-  .pg-act {
-    width: auto;
-    padding: 0 11px;
-    color: var(--fg);
-    background: var(--surface);
-    border-color: var(--border);
-  }
-
-  .pg-act .pg-label {
-    display: inline;
-  }
+/* With room, each action shows its label in a bordered button. When the labels would not fit on
+   one line, the script sets .pg-tight and only the icons remain (their aria-label and title keep
+   the names). */
+.pg-bar:not(.pg-tight) .pg-act {
+  width: auto;
+  padding: 0 11px;
+  color: var(--fg);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .pg-icon {
@@ -178,6 +180,7 @@ body > .wrap.wide {
   height: 34px;
   padding: 0 14px 0 12px;
   font-size: 13.5px;
+  white-space: nowrap;
   font-weight: 600;
   color: white;
   background: var(--pg-blue);
@@ -224,6 +227,11 @@ body > .wrap.wide {
   .pg-run kbd {
     display: none;
   }
+}
+
+.pg-tight .pg-tool > .pg-label,
+.pg-tight .pg-run kbd {
+  display: none;
 }
 
 /* Menus: a panel under its button. */
@@ -576,7 +584,7 @@ body > .wrap.wide {
   max-width: min(540px, calc(100% - 16px));
   max-height: 340px;
   overflow: auto;
-  padding: 4px 14px;
+  padding: 0 12px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--fg);
@@ -686,18 +694,6 @@ body > .wrap.wide {
   color: var(--muted);
 }
 
-/* Status bar */
-.pg-foot {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  justify-content: flex-end;
-  flex: none;
-  padding: 0 4px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
 .pg-status {
   flex: 1 1 0;
   min-width: 0;
@@ -716,29 +712,6 @@ body > .wrap.wide {
 
 .pg-status.bad {
   color: var(--err);
-}
-
-.pg-pos,
-.pg-spaces,
-.pg-lang {
-  text-align: right;
-}
-
-.pg-pos {
-  min-width: 10ch;
-}
-
-.pg-spaces {
-  min-width: 10ch;
-}
-
-.pg-lang {
-  min-width: 9ch;
-}
-
-.pg-foot > span:not(.pg-status) {
-  flex: none;
-  white-space: nowrap;
 }
 
 .sr {
@@ -798,13 +771,6 @@ body > .wrap.wide {
 
   .pg[data-view='output'] .pg-res {
     flex: 1 1 0;
-  }
-
-  .pg-pos,
-  .pg-spaces,
-  .pg-lang,
-  .pg-target {
-    display: none;
   }
 
   .pg-views {
@@ -877,19 +843,6 @@ body > .wrap.wide {
 
 .pg-toast.bad {
   color: var(--err);
-}
-
-button.pg-spaces {
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
-button.pg-spaces:hover {
-  color: var(--fg);
 }
 
 /* The underline under a name that Ctrl or Cmd would follow to its definition. */
@@ -1259,7 +1212,7 @@ body > .wrap.wide.pg-free {
 
 /* Hover text: each declaration is a block with its signature, facts and notes. */
 .pg-tip section {
-  padding: 10px 0;
+  padding: 8px 0;
 }
 
 .pg-tip section + section,
@@ -1294,36 +1247,32 @@ body > .wrap.wide.pg-free {
   margin: 2px 0;
 }
 
+/* Code in the popover sits in the popover itself, with no card of its own. */
 .pg-tip pre {
-  margin: 8px 0;
-  padding: 8px 10px;
-  background: var(--pg-hover);
-  border-radius: 6px;
-}
-
-.pg-tip pre.pg-sig {
+  margin: 4px 0;
   padding: 0;
   background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+/* A diagnostic in the popover: its text in the severity's colour, with no card around it. */
 .pg-tip-note {
-  margin: 8px 0 0;
-  padding: 6px 10px;
-  font-size: 12.5px;
-  border-radius: 6px;
+  padding: 8px 0;
   color: var(--err);
-  background: var(--errbg);
+}
+
+.pg-tip-note + .pg-tip-note {
+  padding-top: 0;
 }
 
 .pg-tip-note.warning {
   color: var(--warn);
-  background: var(--warnbg);
 }
 
 .pg-tip-note.information,
 .pg-tip-note.hint {
-  color: var(--fg);
-  background: var(--pg-hover);
+  color: var(--fg2);
 }
 
 .pg button:focus-visible {

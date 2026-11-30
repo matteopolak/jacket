@@ -9,6 +9,7 @@ The compiler keeps each program it builds in a workspace. A metaprogram creates 
 ```jai fragment
 // The build metaprogram: `jacket build` compiles this file, and its #run builds the program.
 #import "Compiler";
+#import "Extensions/Build_Profile";
 
 build :: () {
     // This workspace only runs the build; the program gets one of its own.
@@ -16,6 +17,8 @@ build :: () {
 
     w := compiler_create_workspace("hello");
     options := get_build_options(w);
+    // The settings of `--release` or `--profile NAME`, and the project's output folder.
+    apply_build_profile(*options);
     options.output_executable_name = "hello";
     set_build_options(options, w);
 
@@ -25,7 +28,7 @@ build :: () {
 #run build();
 ```
 
-`jacket build` compiles `build.jai`. Its `#run build()` creates a second workspace for the real program, names the executable and adds `main.jai`. `set_build_options_dc` with `do_output = false` stops the compiler from also writing `build.jai` out as a program. The `Build_Options` a metaprogram can set include the optimization level, the output folder, the import path and the target. [Build options](../metaprogramming/build-options.md) lists them.
+`jacket build` compiles `build.jai`. Its `#run build()` creates a second workspace for the real program, gives it the build profile's settings, names the executable and adds `main.jai`. `set_build_options_dc` with `do_output = false` stops the compiler from also writing `build.jai` out as a program. The `Build_Options` a metaprogram can set include the optimization level, the output folder, the import path and the target. [Build options](../metaprogramming/build-options.md) lists them.
 
 ## Reading the program as it compiles
 
