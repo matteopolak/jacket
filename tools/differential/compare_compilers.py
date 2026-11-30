@@ -37,7 +37,8 @@ import jaigen
 from bench.sandbox import Sandbox, environment
 from bench.cmd_compile import install_reads
 from compare_core import (CLASSES, CRASH, OK,
-                          REJECTED, RUNTIME, TIMEOUT, Outcome, Program, Record, cluster_by_error, cluster_by_tag, cluster_rejections, first_error, has_diagnostic, looks_crashed,
+                          REJECTED, RUNTIME, TIMEOUT, Outcome, Program, Record, cluster_by_error, cluster_by_tag, cluster_rejections, error_line, first_error, has_diagnostic, looks_crashed,
+                          normalise_output, Expected, apply_expected, load_expected,
                           reduce_lines, summarise)
 from bench.dialects import Compiler, Mode, Request, detect_dialect
 from bench.measure import run_measured
@@ -75,13 +76,17 @@ def make_side(label: str, binary: str, mode: str, extra: str) -> Side:
 
 
 def prepare(program: Program, workdir: Path) -> Path:
-    """Write the program into `workdir` and link the entries of its `root` beside it."""
+    """Write the program into `workdir` and link the entries of its `root` beside it. Hidden entries
+    (`.build/` from an earlier compile there) are left out: a compiler writing through such a link would
+    write outside the sandbox's writable folders."""
     shutil.rmtree(workdir, ignore_errors=True)
     workdir.mkdir(parents=True)
     entry = workdir / program.filename
     entry.write_text(program.source)
     if program.root:
         for item in program.root.iterdir():
+            if item.name.startswith('.'):
+                continue
             link = workdir / item.name
             if not link.exists():
                 link.symlink_to(item.resolve())
@@ -104,16 +109,18 @@ def run_side(side: Side, entry: Path, scratch: Path, settings: Settings, reads: 
     try:
         request = Request(entry, workdir, side.mode, (), scratch)
         invocation = side.compiler.dialect.invocation(side.compiler.path, request)
-        reads = [*reads, *install_reads(side.compiler), workdir, scratch, *settings.sandbox_reads]
+        # The compiler reads its install; the program it builds does not.
+        reads = [*reads, workdir, scratch, *settings.sandbox_reads]
         writes = [workdir, scratch]
-        build = run_command([*invocation.command, *side.extra], invocation.cwd, scratch, reads, writes, settings)
-        return judge(side, build, invocation.executable, workdir, scratch, settings, reads, writes)
+        build = run_command([*invocation.command, *side.extra], invocation.cwd, scratch,
+                            [*reads, *install_reads(side.compiler)], writes, settings)
+        return judge(side, build, invocation.executable, entry.name, workdir, scratch, settings, reads, writes)
     except OSError as error:
         return Outcome(CRASH, error=f'cannot run: {error}')
 
 
-def judge(side: Side, build, executable: Path | None, workdir: Path, scratch: Path, settings: Settings,
-          reads: list[Path], writes: list[Path]) -> Outcome:
+def judge(side: Side, build, executable: Path | None, filename: str, workdir: Path, scratch: Path,
+          settings: Settings, reads: list[Path], writes: list[Path]) -> Outcome:
     error = first_error(build.stderr, build.stdout)
     if build.timed_out:
         return Outcome(TIMEOUT, error='timeout while compiling')
@@ -124,7 +131,8 @@ def judge(side: Side, build, executable: Path | None, workdir: Path, scratch: Pa
     if build.returncode != 0:
         if side.mode is Mode.INTERP and not has_diagnostic(build.stderr):
             return Outcome(RUNTIME, build.returncode, build.stdout[:MAX_STDOUT], error)
-        return Outcome(REJECTED, build.returncode, '', error)
+        return Outcome(REJECTED, build.returncode, '', error,
+                       error_line=error_line(build.stderr, build.stdout, filename))
     if executable is None:
         return Outcome(OK, 0, build.stdout[:MAX_STDOUT])
     if not executable.exists():
@@ -133,7 +141,8 @@ def judge(side: Side, build, executable: Path | None, workdir: Path, scratch: Pa
     if ran.timed_out:
         return Outcome(TIMEOUT, error='timeout while running')
     status = OK if ran.returncode == 0 else RUNTIME
-    return Outcome(status, ran.returncode, ran.stdout[:MAX_STDOUT], first_error(ran.stderr) if status != OK else '')
+    return Outcome(status, ran.returncode, ran.stdout[:MAX_STDOUT], first_error(ran.stderr) if status != OK else '',
+                   stderr=normalise_output(ran.stderr)[:MAX_STDOUT])
 
 
 def run_pair(program: Program, a: Side, b: Side, settings: Settings) -> Record:
@@ -253,7 +262,7 @@ def describe_outcome(o: Outcome) -> str:
 
 
 def write_report(records: list[Record], a: Side, b: Side, settings: Settings, problems: list[tuple[str, str]],
-                 elapsed: float) -> dict:
+                 elapsed: float, stale: list[Expected] = ()) -> dict:
     out = settings.out
     summary = summarise(records)
     errors = cluster_by_error(records)
@@ -276,7 +285,8 @@ def write_report(records: list[Record], a: Side, b: Side, settings: Settings, pr
         'rejection_clusters': [{'message': c.key, 'count': len(c.records), 'smallest': c.smallest.program.name,
                                 'programs': [r.program.name for r in c.records]} for c in rejections],
         'tag_clusters': [{'tag': t, 'disagreements': len(found), 'programs': total} for t, found, total in tags],
-        'records': [r.to_json() for r in records if r.disagrees or r.diagnostics_differ],
+        'records': [r.to_json() for r in records if r.disagrees or r.diagnostics_differ or r.expected],
+        'stale_expected': [{'program': list(e.program), 'verdict': e.verdict, 'reason': e.reason} for e in stale],
     }
     (out / 'results.json').write_text(json.dumps(data, indent=1) + '\n')
 
@@ -317,6 +327,14 @@ def write_report(records: list[Record], a: Side, b: Side, settings: Settings, pr
         if len(disagreements) > 400:
             md.append(f'| … {len(disagreements) - 400} more in results.json | | | |')
         md.append('')
+    if stale:
+        md += ['## Stale expected differences', '',
+               'Entries whose programs ran but no longer disagree that way; remove or update them.', '']
+        md += [f'- `{e.label}` ({e.verdict}): {e.reason}' for e in stale] + ['']
+    expected = [r for r in records if r.expected]
+    if expected:
+        md += ['## Expected differences', '', '| program | class | reason |', '| --- | --- | --- |']
+        md += [f'| `{r.program.name}` | {r.found_verdict} | {cell(r.expected.reason)} |' for r in expected] + ['']
     if rejections:
         md += ['## Both reject, not a near miss', '',
                'Not disagreements. A generator template may be wrong, or both compilers share a gap.', '',
@@ -365,6 +383,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--rewrites', help='comma-separated rewrite names (default all: ' + ', '.join(compare_rewrite.REWRITES) + ')')
     p.add_argument('--rewrite-sites', type=int, default=3, help='sites rewritten per file and rewrite (default 3)')
     p.add_argument('--gen-size', type=float, default=1.0, help='jaigen --size for gen: sets')
+    p.add_argument('--expected', type=Path, metavar='FILE',
+                   help='known disagreements (JSON list of {program, verdict, reason[, message]}); covered ones '
+                        'are classed expected and do not fail the run, entries that no longer apply do')
     p.add_argument('--keep-work', action='store_true', help='keep each program\'s working folder under OUT/work')
     return p
 
@@ -412,15 +433,18 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(args.jobs) as pool:
         records = list(pool.map(work, programs))
 
+    stale = apply_expected(records, load_expected(args.expected)) if args.expected else []
     if args.reduce:
         for cluster in cluster_by_error(records)[:args.reduce]:
             target = cluster.smallest
             target.reduced = reduce_record(target, a, b, settings, args.reduce_budget)
-    data = write_report(records, a, b, settings, problems, time.time() - started)
+    data = write_report(records, a, b, settings, problems, time.time() - started, stale)
     summary = data['summary']
     print(' '.join(f'{name}={summary[name]}' for name in CLASSES), file=sys.stderr)
+    for entry in stale:
+        print(f'stale expected difference: {entry.label} ({entry.verdict})', file=sys.stderr)
     print(f'report: {settings.out / "report.md"}', file=sys.stderr)
-    return 1 if any(r.disagrees for r in records) else 0
+    return 1 if stale or any(r.disagrees for r in records) else 0
 
 
 if __name__ == '__main__':

@@ -2,6 +2,8 @@
 how diagnostics are normalised, how disagreements are clustered, and a line-based reducer."""
 from __future__ import annotations
 
+import fnmatch
+import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -21,9 +23,11 @@ BOTH_REJECT = 'both_reject'
 A_ONLY = 'a_only'
 B_ONLY = 'b_only'
 OUTPUT_DIFFERS = 'output_differs'
+LOCATION_DIFFERS = 'location_differs'   # both reject, but the first error is on different lines of the program
 FAILURE = 'failure'      # either side timed out or crashed
-CLASSES = (A_ONLY, B_ONLY, OUTPUT_DIFFERS, FAILURE, BOTH_REJECT, AGREE)
-DISAGREEMENTS = (A_ONLY, B_ONLY, OUTPUT_DIFFERS, FAILURE)
+EXPECTED = 'expected'    # a disagreement listed in the expected-differences file
+CLASSES = (A_ONLY, B_ONLY, OUTPUT_DIFFERS, LOCATION_DIFFERS, FAILURE, EXPECTED, BOTH_REJECT, AGREE)
+DISAGREEMENTS = (A_ONLY, B_ONLY, OUTPUT_DIFFERS, LOCATION_DIFFERS, FAILURE)
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,8 @@ class Outcome:
     stdout: str = ''
     error: str = ''   # first error line, normalised
     raw_error: str = ''
+    error_line: int | None = None   # line of the program the first error points at, when it names the program
+    stderr: str = ''  # what a run program wrote to stderr, normalised (`normalise_output`)
 
     @property
     def compiled(self) -> bool:
@@ -51,11 +57,11 @@ class Outcome:
 
     def to_json(self) -> dict:
         return {'status': self.status, 'compiled': self.compiled, 'exit': self.exit_code,
-                'stdout': self.stdout, 'error': self.error}
+                'stdout': self.stdout, 'stderr': self.stderr, 'error': self.error, 'error_line': self.error_line}
 
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
-LOCATION_PREFIX = re.compile(r'^\s*(?:[^\s:]|:(?!\d))*?:\d+(?::\d+)?:\s*')    # `path:12:5: `
+LOCATION_PREFIX = re.compile(r'^\s*(?:[^\s:]|:(?!\d))*?:\d+(?:[:,]\d+)?:\s*')    # `path:12:5: ` or `path:12,5: `
 PATHS = re.compile(r'(?:[A-Za-z]:)?[/\\]?(?:[\w.@+-]+[/\\])+[\w.@+-]+|\b[\w.-]+\.jai\b')
 LINE_COL = re.compile(r'\b\d+:\d+\b|\(\d+,\d+\)')
 DIAGNOSTIC = re.compile(r'\berror\b|\bpanicked at\b|\bInternal compiler error\b', re.IGNORECASE)
@@ -96,6 +102,24 @@ def first_error(stderr: str, stdout: str = '') -> str:
     return ''
 
 
+def error_line(stderr: str, stdout: str, filename: str) -> int | None:
+    """The line number in the first diagnostic that names `filename` (`.../prog.jai:12:5: error: ...` or
+    `prog.jai(12,5)`), or None when no error line names it."""
+    location = re.compile(rf'(?:^|[/\\\s(]){re.escape(filename)}[:(](\d+)')
+    for text in (stderr, stdout):
+        for line in lines_of(text):
+            if DIAGNOSTIC.search(line):
+                match = location.search(line)
+                return int(match[1]) if match else None
+    return None
+
+
+def normalise_output(text: str) -> str:
+    """Program output without colour, with paths replaced, so a message naming its own file compares
+    equal wherever the program ran."""
+    return '\n'.join(PATHS.sub('FILE', strip_colour(line)).rstrip() for line in text.splitlines())
+
+
 def has_diagnostic(stderr: str, stdout: str = '') -> bool:
     return any(DIAGNOSTIC.search(line) for text in (stderr, stdout) for line in lines_of(text))
 
@@ -105,11 +129,11 @@ def looks_crashed(stderr: str) -> bool:
 
 
 def same_result(a: Outcome, b: Outcome) -> bool:
-    """Both compiled: the output must match; a non-zero exit is compared only as a fact, because backends
-    word failures (and number their exit codes) differently."""
+    """Both compiled: stdout must match, and stderr too when both exited 0; a failure is compared only as a
+    fact, because compilers word failures (and number their exit codes) differently."""
     if a.status != b.status or a.stdout != b.stdout:
         return False
-    return a.status != OK or a.exit_code == b.exit_code
+    return a.status != OK or (a.exit_code == b.exit_code and a.stderr == b.stderr)
 
 
 def classify(a: Outcome, b: Outcome) -> str:
@@ -121,6 +145,8 @@ def classify(a: Outcome, b: Outcome) -> str:
         return A_ONLY
     if b.compiled:
         return B_ONLY
+    if a.status == b.status == REJECTED and None not in (a.error_line, b.error_line) and a.error_line != b.error_line:
+        return LOCATION_DIFFERS
     return BOTH_REJECT
 
 
@@ -131,9 +157,15 @@ class Record:
     b: Outcome
     verdict: str = ''
     reduced: str | None = None
+    expected: 'Expected | None' = None   # the expected-differences entry that covers this disagreement
 
     def __post_init__(self) -> None:
         self.verdict = classify(self.a, self.b)
+
+    @property
+    def found_verdict(self) -> str:
+        """The class the outcomes give, before the expected-differences file is applied."""
+        return classify(self.a, self.b) if self.verdict == EXPECTED else self.verdict
 
     @property
     def disagrees(self) -> bool:
@@ -154,12 +186,72 @@ class Record:
             bad = [f'{side} {o.status}' for side, o in (('A', self.a), ('B', self.b)) if o.status in (TIMEOUT, CRASH)]
             return ', '.join(bad)
         if self.verdict == OUTPUT_DIFFERS:
-            return 'output differs' if self.a.status == self.b.status else f'{self.a.status} vs {self.b.status}'
+            if self.a.status != self.b.status:
+                return f'{self.a.status} vs {self.b.status}'
+            return 'stderr differs' if self.a.stdout == self.b.stdout else 'output differs'
+        if self.verdict == LOCATION_DIFFERS:
+            return self.b.error
         return ''
 
     def to_json(self) -> dict:
-        return {'name': self.program.name, 'tags': list(self.program.tags), 'verdict': self.verdict,
+        data = {'name': self.program.name, 'tags': list(self.program.tags), 'verdict': self.verdict,
                 'a': self.a.to_json(), 'b': self.b.to_json(), 'lines': self.program.source.count('\n')}
+        if self.expected:
+            data |= {'found': self.found_verdict, 'expected_reason': self.expected.reason}
+        return data
+
+
+@dataclass(frozen=True)
+class Expected:
+    """One known disagreement: programs whose name matches one of the globs in `program`, classified
+    `verdict`, and (when given) whose characteristic message matches the regex `message`. `reason` says why
+    it is kept."""
+    program: tuple[str, ...]
+    verdict: str
+    reason: str
+    message: str = ''
+
+    @property
+    def label(self) -> str:
+        return ', '.join(self.program)
+
+    def names(self, record: 'Record') -> bool:
+        return any(fnmatch.fnmatchcase(record.program.name, glob) for glob in self.program)
+
+    def covers(self, record: 'Record') -> bool:
+        return (record.verdict == self.verdict and self.names(record)
+                and (not self.message or re.search(self.message, record.key_text()) is not None))
+
+
+def load_expected(path: Path) -> list[Expected]:
+    """Read an expected-differences file: a JSON list of `{program, verdict, reason[, message]}`, where
+    `program` is a glob or a list of globs."""
+    entries = []
+    for item in json.loads(path.read_text()):
+        program = item['program']
+        globs = (program,) if isinstance(program, str) else tuple(program)
+        entry = Expected(globs, item['verdict'], item['reason'], item.get('message', ''))
+        if entry.verdict not in DISAGREEMENTS:
+            raise ValueError(f'{path}: {entry.label}: verdict {entry.verdict!r} is not a disagreement')
+        entries.append(entry)
+    return entries
+
+
+def apply_expected(records: list[Record], entries: list[Expected]) -> list[Expected]:
+    """Mark each disagreement an entry covers as EXPECTED. Returns the stale entries: those whose program
+    pattern matched a program that was run, yet covered none of them (the difference went away)."""
+    used: set[Expected] = set()
+    ran: set[Expected] = set()
+    for record in records:
+        for entry in entries:
+            if entry.names(record):
+                ran.add(entry)
+                if record.disagrees and entry.covers(record):
+                    record.expected = entry
+                    record.verdict = EXPECTED
+                    used.add(entry)
+                    break
+    return [e for e in entries if e in ran and e not in used]
 
 
 @dataclass

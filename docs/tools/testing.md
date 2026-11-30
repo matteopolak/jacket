@@ -78,7 +78,30 @@ Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs 
 PYTHONPATH=tools python3 tools/differential/compare_compilers.py --a OLD --b target/release/jaic --mode interp --jobs 4 grid
 ```
 
-Sets: `grid` (tables in `compare_grid.py`), `rewrite:PATHS` (text edits of existing programs), `gen:SEED:COUNT`, files and folders. `--mode` is `check`, `interp`, `run` or `run-opt`, per side with `--mode-a`/`--mode-b`. `--sandbox` runs without network. `--reduce` shrinks each cluster. The report is `target/compare/report.md`. To add a grid axis, write a `Program(name, source, tags)` generator in `compare_grid.py` and list it in `AXES`.
+Sets: `grid` (tables in `compare_grid.py`), `rewrite:PATHS` (text edits of existing programs), `gen:SEED:COUNT`, files and folders. `--mode` is `check`, `interp`, `run` or `run-opt`, per side with `--mode-a`/`--mode-b`. `--sandbox` runs without network; the compiler may read its install, the program it built may not. `--reduce` shrinks each cluster. The report is `target/compare/report.md`. To add a grid axis, write a `Program(name, source, tags)` generator in `compare_grid.py` and list it in `AXES`.
+
+Classes of a pair:
+
+| class | meaning |
+| --- | --- |
+| `a_only`, `b_only` | only that side compiled the program |
+| `output_differs` | both compiled; stdout differs, or the exit status, or stderr when both exited 0 |
+| `location_differs` | both rejected, but their first errors are on different lines of the program |
+| `failure` | a side timed out or crashed |
+| `expected` | a disagreement listed in `--expected FILE` |
+| `both_reject`, `agree` | not disagreements |
+
+Error text is compared only for clustering, never for the class. A runtime failure is compared as a fact, not by its message or exit code.
+
+`--expected FILE` is a JSON list of known disagreements. A covered one is classed `expected` and does not fail the run. An entry whose programs ran but no longer disagree that way is reported as stale and fails the run, so the list stays current.
+
+```json
+[{"program": "gen_*", "verdict": "b_only", "message": "constant-expression cast", "reason": "B rejects truncating a negative constant on purpose"}]
+```
+
+`program` is a glob over program names or a list of globs (`["gen_31", "gen_124"]`), `message` an optional regex over the rejecting side's first error, and `reason` says why the difference is kept.
+
+When a side is a launcher from [`tools/lockdown`](lockdown.md), `--out` must be a folder every account can open, such as one under `/private/tmp`.
 
 ## Fuzzing
 

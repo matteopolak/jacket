@@ -10,9 +10,10 @@ import compare_compilers as compare
 from toolkit.repo import cargo_binary
 import compare_grid as grid
 import compare_rewrite as rewrite
-from compare_core import (A_ONLY, AGREE, B_ONLY, BOTH_REJECT, CRASH, FAILURE, OK, OUTPUT_DIFFERS, REJECTED, RUNTIME,
-                          TIMEOUT, Outcome, Program, Record, classify, cluster_by_error, cluster_by_tag,
-                          cluster_rejections, first_error, normalise_error, reduce_lines, summarise)
+from compare_core import (A_ONLY, AGREE, B_ONLY, BOTH_REJECT, CRASH, EXPECTED, FAILURE, LOCATION_DIFFERS, OK,
+                          OUTPUT_DIFFERS, REJECTED, RUNTIME, TIMEOUT, Expected, Outcome, Program, Record,
+                          apply_expected, classify, cluster_by_error, cluster_by_tag, cluster_rejections, error_line,
+                          first_error, load_expected, normalise_error, normalise_output, reduce_lines, summarise)
 
 
 
@@ -34,6 +35,9 @@ class NormalisationTests(unittest.TestCase):
     def test_drops_location_colour_and_paths(self):
         raw = '\x1b[1;31m/tmp/work/prog.jai:12:5: error: type mismatch in /tmp/x/y.jai at 3:4\x1b[0m'
         self.assertEqual(normalise_error(raw), 'error: type mismatch in FILE at L:C')
+
+    def test_drops_a_comma_separated_location(self):
+        self.assertEqual(normalise_error('/tmp/w/prog.jai:80,5: Error: Redeclaration.'), 'Error: Redeclaration.')
 
     def test_same_complaint_elsewhere_compares_equal(self):
         self.assertEqual(normalise_error('a/b.jai:1:2: error: cannot infer'), normalise_error('c.jai:90:7: error: cannot infer'))
@@ -70,6 +74,60 @@ class ClassificationTests(unittest.TestCase):
         record = Record(Program('p', 'x'), rejected('error: a'), rejected('error: b'))
         self.assertFalse(record.disagrees)
         self.assertTrue(record.diagnostics_differ)
+
+
+class LocationAndStderrTests(unittest.TestCase):
+    def test_error_line_reads_the_first_diagnostic_naming_the_program(self):
+        self.assertEqual(error_line('/tmp/w/prog.jai:7:3: error: bad\nprog.jai:9:1: error: worse\n', '', 'prog.jai'), 7)
+        self.assertEqual(error_line('C:\\w\\prog.jai(12,5) Error: bad\n', '', 'prog.jai'), 12)
+        self.assertIsNone(error_line('/m/Basic.jai:3:1: error: in a module\n', '', 'prog.jai'))
+        self.assertIsNone(error_line('/tmp/w/myprog.jai:3:1: error: another file\n', '', 'prog.jai'))
+
+    def test_both_rejecting_on_different_lines_is_a_disagreement(self):
+        a = Outcome(REJECTED, 1, '', 'error: a', error_line=4)
+        self.assertEqual(classify(a, Outcome(REJECTED, 1, '', 'error: b', error_line=9)), LOCATION_DIFFERS)
+        self.assertEqual(classify(a, Outcome(REJECTED, 1, '', 'error: b', error_line=4)), BOTH_REJECT)
+        self.assertEqual(classify(a, Outcome(REJECTED, 1, '', 'error: b')), BOTH_REJECT)
+
+    def test_stderr_of_successful_runs_must_match(self):
+        self.assertEqual(classify(Outcome(OK, 0, 'x\n', stderr='w'), Outcome(OK, 0, 'x\n', stderr='w')), AGREE)
+        self.assertEqual(classify(Outcome(OK, 0, 'x\n', stderr='w'), Outcome(OK, 0, 'x\n')), OUTPUT_DIFFERS)
+        self.assertEqual(classify(Outcome(RUNTIME, 1, '', stderr='w'), Outcome(RUNTIME, 1, '')), AGREE)
+
+    def test_output_normalisation_hides_paths_and_colour(self):
+        self.assertEqual(normalise_output('\x1b[31mat /tmp/a/prog.jai \nok'), 'at FILE\nok')
+
+
+class ExpectedTests(unittest.TestCase):
+    def test_covered_disagreements_are_expected_and_unused_entries_are_stale(self):
+        records = [Record(Program('gen_1', 'x'), ok(), rejected('error: no')),
+                   Record(Program('gen_2', 'x'), ok(), ok()),
+                   Record(Program('gen_3', 'x'), ok(), rejected('error: other'))]
+        entries = [Expected(('gen_1',), A_ONLY, 'known bug'), Expected(('gen_2',), B_ONLY, 'fixed since'),
+                   Expected(('gen_3',), A_ONLY, 'needs the message', message='^error: no$'),
+                   Expected(('grid_*',), A_ONLY, 'not run')]
+        stale = apply_expected(records, entries)
+        self.assertEqual([r.verdict for r in records], [EXPECTED, AGREE, A_ONLY])
+        self.assertEqual(records[0].found_verdict, A_ONLY)
+        self.assertEqual([e.label for e in stale], ['gen_2', 'gen_3'])
+
+    def test_load_takes_a_glob_or_a_list_of_globs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'e.json'
+            path.write_text(json.dumps([{'program': 'gen_*', 'verdict': 'a_only', 'reason': 'r'},
+                                        {'program': ['gen_1', 'gen_3'], 'verdict': 'a_only', 'reason': 'r'}]))
+            single, listed = load_expected(path)
+        self.assertEqual((single.program, listed.program), (('gen_*',), ('gen_1', 'gen_3')))
+        record = Record(Program('gen_3', 'x'), ok(), rejected('error: no'))
+        self.assertTrue(listed.covers(record))
+        self.assertFalse(listed.covers(Record(Program('gen_2', 'x'), ok(), rejected('error: no'))))
+
+    def test_load_rejects_a_verdict_that_is_not_a_disagreement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'e.json'
+            path.write_text(json.dumps([{'program': 'p', 'verdict': 'agree', 'reason': 'r'}]))
+            with self.assertRaises(ValueError):
+                load_expected(path)
 
 
 class ClusterTests(unittest.TestCase):
