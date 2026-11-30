@@ -43,7 +43,7 @@ fn new_library_points_at_check_and_force_color_paints_the_verbs() {
     assert!(made.status.success(), "{made:?}");
     assert_eq!(
         String::from_utf8_lossy(&made.stderr),
-        "\x1b[1;32m    Creating\x1b[0m library `slugs`\n\x1b[1;32m     Created\x1b[0m jacket.toml, module.jai\n\x1b[1;36m        Next\x1b[0m \x1b[1;36mcd slugs && jacket check\x1b[0m\n"
+        "\x1b[1;32m    Creating\x1b[0m library `slugs`\n\x1b[1;32m     Created\x1b[0m jacket.toml, module.jai\n\x1b[1;36m        Next\x1b[0m cd slugs && jacket check\n"
     );
 }
 

@@ -21,7 +21,11 @@ pub(super) fn pinned(url: &str, sha256: &str, dest: &Path) -> Result<(), String>
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
 
-    let partial = dest.with_extension("part");
+    // Appended, not swapped: `llvm-18.1` would otherwise download to `llvm-18.part`.
+    let mut partial = dest.as_os_str().to_os_string();
+
+    partial.push(".part");
+    let partial = std::path::PathBuf::from(partial);
 
     if let Err(error) = curl.output(&partial).run() {
         let _ = std::fs::remove_file(&partial);
