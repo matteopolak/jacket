@@ -19,7 +19,7 @@ jaifmt gives the same output however the input was spaced. It puts one statement
 
 It keeps what you chose on purpose: your comments, your blank lines (up to a limit) and where you broke a long expression. It never re-wraps long lines.
 
-It can't change what your program means. Before writing a file, jaifmt lexes its own output and compares it with the input. If any token or comment differs, it leaves the file alone and reports an error. A file that doesn't lex or has unbalanced brackets is also left alone.
+It can't change what your program means. Before writing a file, jaifmt lexes its own output and compares it with the input. If any token or comment differs, it leaves the file alone and reports an error. A file that doesn't lex, has unbalanced brackets or nests brackets more than 1000 deep is also left alone.
 
 To keep a region exactly as written, put it between `// jaifmt: off` and `// jaifmt: on`. Strings, here-strings and `#asm` blocks are always kept byte for byte.
 
