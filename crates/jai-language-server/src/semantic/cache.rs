@@ -17,6 +17,10 @@ use super::{
 
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
+    /// Compiles taken out of `entries` and not freed yet: dropping a large one takes tens of
+    /// milliseconds, which should not delay the check that replaces it. `free_retired` drops
+    /// them when the server is idle, and the next compile does when it never got to.
+    retired: Vec<Analysis>,
     /// Canonical forms of the paths asked about, by requests and by every compile (their file
     /// systems share it), so the file system is not asked again; `forget_paths` empties it.
     canonical: Rc<jaic::paths::CanonCache>,
@@ -47,6 +51,7 @@ impl Default for Cache {
     fn default() -> Self {
         Cache {
             entries: Vec::new(),
+            retired: Vec::new(),
             canonical: Rc::default(),
             compiles: 0,
             parses: shared_parses(),
@@ -190,7 +195,7 @@ impl Cache {
     /// stopping point were those of the other limits.
     pub(crate) fn set_limits(&mut self, limits: CheckLimits) {
         if self.limits != limits {
-            self.entries.clear();
+            self.retire(|_, _| true);
             self.limits = limits;
         }
     }
@@ -209,6 +214,32 @@ impl Cache {
         (self.compiles, self.entries.len())
     }
 
+    /// Compiles taken out of the cache and waiting to be freed (`free_retired`).
+    pub(crate) fn retired(&self) -> usize {
+        self.retired.len()
+    }
+
+    /// Free the compiles taken out of the cache. Called when the server is idle, so that the
+    /// publication of a check does not wait for the compile it replaced to be dropped.
+    pub(crate) fn free_retired(&mut self) {
+        self.retired.clear();
+    }
+
+    /// Take the compiles `gone` picks (by position and compile) out of `entries`, to be freed
+    /// later.
+    fn retire(&mut self, mut gone: impl FnMut(usize, &Analysis) -> bool) {
+        let mut at = 0;
+        let (out, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|a| {
+                at += 1;
+                gone(at - 1, a)
+            });
+
+        self.entries = kept;
+        self.retired.extend(out);
+    }
+
     /// Files appeared or went away: canonical paths are asked for again.
     pub(crate) fn forget_paths(&mut self) {
         self.canonical.clear();
@@ -216,14 +247,13 @@ impl Cache {
 
     /// Disk or buffer contents changed; opening identical disk text does not call this.
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
-        self.entries
-            .retain(|a| !topology && !a.reads.borrow().reads_content(path));
+        self.retire(|_, a| topology || a.reads.borrow().reads_content(path));
     }
 
     /// Drop every compile (answers they were made without have arrived); recorded build runs
     /// stay.
     pub(crate) fn forget_compiles(&mut self) {
-        self.entries.clear();
+        self.retire(|_, _| true);
     }
 
     /// Drop the lints found so far (their settings changed); the compiles stay.
@@ -266,7 +296,7 @@ impl Cache {
                     return;
                 };
 
-                self.entries.remove(victim);
+                self.retire(|at, _| at == victim);
             }
         }
 
@@ -276,7 +306,7 @@ impl Cache {
                 break;
             };
 
-            self.entries.remove(victim);
+            self.retire(|at, _| at == victim);
         }
 
         loop {
@@ -316,7 +346,7 @@ impl Cache {
                 })
                 .unwrap_or(0);
 
-            self.entries.remove(victim);
+            self.retire(|at, _| at == victim);
         }
     }
 
@@ -380,6 +410,9 @@ impl Cache {
         let at = match self.lookup(env, root, dirs, &files, os, true) {
             Ok(at) => at,
             Err(inputs) => {
+                // Idle time did not come between the edits: what was retired then goes now,
+                // rather than piling up beside the compile this one makes.
+                self.free_retired();
                 // A compile of the same program from text that parses will check, and
                 // everything the older one can answer (completion after an unchanged prefix) it
                 // answers too, so the older one goes now instead of staying alive through the
@@ -391,16 +424,14 @@ impl Cache {
                 });
 
                 if replaces && !jaic::interrupt::armed() {
-                    self.entries
-                        .retain(|a| !(a.root == root && a.dirs == dirs && a.os == os));
+                    self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
                 }
 
                 self.make_room(os, root);
                 let analysis = self.build(env, root, dirs, files, inputs, os)?;
 
                 if replaces {
-                    self.entries
-                        .retain(|a| !(a.root == root && a.dirs == dirs && a.os == os));
+                    self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
                 }
 
                 self.entries.push(analysis);
@@ -453,14 +484,8 @@ impl Cache {
                 .entries
                 .iter()
                 .rposition(|a| a.usable && a.os.is_none() && a.root == root);
-            let mut at = 0;
 
-            self.entries.retain(|a| {
-                let keep = a.os.is_some() || at == active || Some(at) == checked;
-
-                at += 1;
-                keep
-            });
+            self.retire(|at, a| a.os.is_none() && at != active && Some(at) != checked);
         }
 
         self.build(env, root, dirs, files, inputs, None)

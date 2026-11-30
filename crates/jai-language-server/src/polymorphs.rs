@@ -216,7 +216,9 @@ impl Session {
 
     /// Whether `background_work` has something to do.
     pub fn has_background_work(&self) -> bool {
-        self.indexing_pending() || self.polymorph_index.borrow().has_pending()
+        self.indexing_pending()
+            || self.polymorph_index.borrow().has_pending()
+            || self.semantic.borrow().retired() > 0
     }
 
     /// Summarize one stale program a lens request left for later, for a transport to call
@@ -224,6 +226,9 @@ impl Session {
     /// summary changed, so lenses are worth asking for again; false when nothing was waiting.
     /// The queue is rechecked first, so work an edit made pointless is dropped unstarted.
     pub fn background_work(&self) -> bool {
+        // Compiles a check replaced are freed now, after its diagnostics went out.
+        self.semantic.borrow_mut().free_retired();
+
         if self.environment.is_none() {
             self.polymorph_index.borrow_mut().pending.clear();
             return false;

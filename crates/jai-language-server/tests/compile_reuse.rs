@@ -212,3 +212,21 @@ fn a_compile_does_not_ask_the_file_system_again_for_paths_an_earlier_one_resolve
 
     assert_eq!(again, Vec::<std::path::PathBuf>::new());
 }
+
+#[test]
+fn a_replaced_compile_is_freed_when_the_server_is_idle() {
+    let main = "main :: () { x := 1; }\n";
+    let dir = project("reuse-retire", &[("main.jai", main)]);
+    let um = uri_of(&dir.join("main.jai"));
+    let mut s = session();
+
+    s.open(um.clone(), 1, main.into()).unwrap();
+    assert!(messages(&s, &um).is_empty());
+    assert_eq!(s.retired_compiles(), 0);
+    replace(&mut s, &um, 2, "main :: () { x := 2; }\n");
+    assert!(messages(&s, &um).is_empty());
+    assert_eq!(s.retired_compiles(), 1, "the check did not wait to drop it");
+    s.background_work();
+    assert_eq!(s.retired_compiles(), 0);
+    assert_eq!(s.compile_counts().1, 1);
+}

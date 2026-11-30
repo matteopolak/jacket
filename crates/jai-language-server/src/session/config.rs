@@ -98,6 +98,11 @@ impl Session {
         self.semantic.borrow().counts()
     }
 
+    /// How many replaced compiles wait to be freed by `background_work` (for tests).
+    pub fn retired_compiles(&self) -> usize {
+        self.semantic.borrow().retired()
+    }
+
     /// Coverage for the current open buffer and its real analysis context. A lack
     /// of file-local diagnostics is not proof that the compiler reached the file.
     pub fn semantic_coverage(

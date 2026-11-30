@@ -12,6 +12,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - `jailsp` no longer re-checks programs that never read the file you are typing in, though they listed its folder.
 - `jailsp` builds a program's lifetime summaries once per edit, not again for the workspace pass.
 - `jailsp` asks the file system for a path's real location once per session, not once per check.
+- `jailsp` publishes a check's diagnostics before freeing the compile the check replaced.
 - `jailint` library: `lint_files` and `lint_each` take a `ProgramSummaries` so passes over one compile can share it.
 
 ## [0.42.0] - 2026-11-30
