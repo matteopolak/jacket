@@ -182,6 +182,8 @@ mod refactor;
 mod refresh_coalescing;
 #[path = "rename.rs"]
 mod rename;
+#[path = "replay.rs"]
+mod replay;
 #[path = "resilience.rs"]
 mod resilience;
 #[path = "sandbox_unavailable.rs"]

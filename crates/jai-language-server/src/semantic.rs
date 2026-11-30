@@ -3,6 +3,7 @@
 //! Compilation happens on demand and is cached per source text.
 mod cache;
 mod compile;
+mod digest;
 mod overlay;
 mod parses;
 mod queries;

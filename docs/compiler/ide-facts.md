@@ -36,4 +36,4 @@ With lint facts on (`IdeFacts::lint`), each checked body also records a compact 
 - Prefer a lookup here over a map in a feature; the second copy forgets the sketch mark.
 - For cursor positions use `refs_at` / `member_use_at` in `facts.rs`, which match by offset instead of exact span.
 
-Tests: `crates/jaic/tests/ide_span_index.rs`.
+Tests: `crates/jaic/tests/ide_span_index.rs`. `ide::verify` renders the facts and the hover and definition answers as a sorted digest, for comparing two analyses of one text ([edit replay](../tools/lsp-replay.md)).
