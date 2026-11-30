@@ -288,13 +288,43 @@ fn truncate(mut line: String, width: usize) -> String {
     line
 }
 
-/// A finished line such as `    Finished debug [unoptimized] in 2.31s`, coloured when `color`.
-pub fn message_line(verb: &str, text: &str, color: bool) -> String {
-    if color {
-        format!("\x1b[1;32m{}\x1b[0m {text}", columns(verb))
-    } else {
-        format!("{} {text}", columns(verb))
+/// What a right-aligned verb line says, which decides the verb's colour. jacket's status lines
+/// use the same kinds (`crates/jacket/src/status.rs`), so both programs paint alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verb {
+    /// Work done or under way: `Compiling`, `Checking`, `Finished`, `Creating`. Bold green.
+    Progress,
+    /// What is being used: `Toolchain`, `Backend`, `Linker`. Bold cyan.
+    Info,
+    /// Handing off to the user's program: `Running`. Bold magenta.
+    Run,
+    /// A suggestion: `Next`. Cyan.
+    Hint,
+}
+
+impl Verb {
+    /// The SGR parameters of the verb's colour.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Verb::Progress => "1;32",
+            Verb::Info | Verb::Hint => "1;36",
+            Verb::Run => "1;35",
+        }
     }
+
+    /// `verb` right-aligned in 12 columns, painted when `color`.
+    pub fn paint(self, verb: &str, color: bool) -> String {
+        if color {
+            format!("\x1b[{}m{}\x1b[0m", self.code(), columns(verb))
+        } else {
+            columns(verb)
+        }
+    }
+}
+
+/// A verb line such as `    Finished debug [unoptimized] in 2.31s`, coloured when `color`.
+pub fn message_line(kind: Verb, verb: &str, text: &str, color: bool) -> String {
+    format!("{} {text}", kind.paint(verb, color))
 }
 
 /// The terminal side, behind one lock that only output and the ticker take.
@@ -352,7 +382,12 @@ pub fn start(mode: Mode, verb: &str, name: &str, shown: &str) {
     }
     write_err(&format!(
         "{}\n",
-        message_line(verb, &format!("{name} ({shown})"), mode.colored())
+        message_line(
+            Verb::Progress,
+            verb,
+            &format!("{name} ({shown})"),
+            mode.colored()
+        )
     ));
 
     if mode == Mode::Live {
@@ -457,10 +492,12 @@ mod ticker {
             return true;
         }
 
-        // The verb in bold cyan, as cargo shows work in progress.
         let (verb, rest) = line.split_at(12.min(line.len()));
 
-        write_err(&format!("\r\x1b[1;36m{verb}\x1b[0m{rest}\x1b[K"));
+        write_err(&format!(
+            "\r\x1b[{}m{verb}\x1b[0m{rest}\x1b[K",
+            super::Verb::Progress.code()
+        ));
         term.drawn = true;
         *last = line;
         true
@@ -551,7 +588,12 @@ pub fn finish(summary: &str) {
 
     write_err(&format!(
         "{}\n",
-        message_line("Finished", &format!("{summary} in {text}"), text_color())
+        message_line(
+            Verb::Progress,
+            "Finished",
+            &format!("{summary} in {text}"),
+            text_color()
+        )
     ));
 }
 
@@ -581,15 +623,21 @@ pub fn tool(verb: &str, text: &str, always: bool) {
     }
 
     before_output();
-    write_err(&format!("{}\n", message_line(verb, text, mode.colored())));
+    write_err(&format!(
+        "{}\n",
+        message_line(Verb::Info, verb, text, mode.colored())
+    ));
 }
 
-/// A line after `Finished`, such as `     Running hello`.
-pub fn announce(verb: &str, text: &str) {
+/// A line after `Finished`, such as `     Running hello`, in the colour of `kind`.
+pub fn announce(kind: Verb, verb: &str, text: &str) {
     let mode = lock().mode;
 
     if mode != Mode::Off {
-        write_err(&format!("{}\n", message_line(verb, text, mode.colored())));
+        write_err(&format!(
+            "{}\n",
+            message_line(kind, verb, text, mode.colored())
+        ));
     }
 }
 
@@ -694,12 +742,26 @@ mod tests {
     #[test]
     fn message_lines_align_like_cargo() {
         assert_eq!(
-            message_line("Compiling", "hello (hello.jai)", false),
+            message_line(Verb::Progress, "Compiling", "hello (hello.jai)", false),
             "   Compiling hello (hello.jai)"
         );
         assert_eq!(
-            message_line("Finished", "check in 0.31s", true),
+            message_line(Verb::Progress, "Finished", "check in 0.31s", true),
             "\x1b[1;32m    Finished\x1b[0m check in 0.31s"
+        );
+    }
+
+    #[test]
+    fn each_kind_of_line_has_its_own_colour() {
+        let line = |kind| message_line(kind, "Verb", "text", true);
+
+        assert_eq!(line(Verb::Progress), "\x1b[1;32m        Verb\x1b[0m text");
+        assert_eq!(line(Verb::Info), "\x1b[1;36m        Verb\x1b[0m text");
+        assert_eq!(line(Verb::Run), "\x1b[1;35m        Verb\x1b[0m text");
+        assert_eq!(line(Verb::Hint), "\x1b[1;36m        Verb\x1b[0m text");
+        assert_eq!(
+            message_line(Verb::Run, "Verb", "text", false),
+            "        Verb text"
         );
     }
 
