@@ -83,9 +83,11 @@ pub(crate) fn take(
         }
     }
 
-    rest.extend(args[end..].iter().cloned());
+    let flags: Vec<&str> = rest.iter().filter_map(|a| a.to_str()).collect();
     let name = chosen(name.as_deref(), release, profile::DEFAULT)?;
-    let resolved = resolve(config, name)?;
+    let resolved = with_flags(resolve(config, name)?, &flags);
+
+    rest.extend(args[end..].iter().cloned());
 
     Ok((
         rest,
@@ -94,6 +96,17 @@ pub(crate) fn take(
             print,
         },
     ))
+}
+
+/// `resolved` with what its own `jaic-flags`, then the command line's jaic `flags`, choose in place
+/// of its settings, as jaic reads them: the settings jacket passes and `--print-profile` shows.
+pub(crate) fn with_flags(resolved: Resolved, flags: &[&str]) -> Resolved {
+    let own = resolved.jaic_flags.value.clone();
+    let from = resolved.jaic_flags.from.clone();
+
+    resolved
+        .with_flags(&own, &from)
+        .with_flags(flags, &profile::Origin::CommandLine)
 }
 
 /// The profile `jacket test` (`bench` when `bench`) builds with. A name with only a

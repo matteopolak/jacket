@@ -1,6 +1,7 @@
 //! Writing a workspace's output, custom link steps and finishing all workspaces.
 use std::path::PathBuf;
 
+use super::Workspaces;
 use super::drive::{performance_event, step};
 use super::meta_op::TOP_LEVEL_WORKSPACE;
 use super::registry::phase;
@@ -157,6 +158,7 @@ pub(super) fn write_now(
     let output = output_path(&settings, compiler);
     let name = output.display().to_string().into_bytes();
 
+    super::profile::turn_off_checks(compiler, &settings);
     // Output preparation prunes checked-but-unreferenced bodies and freezes runtime globals for
     // emission.
     compiler
@@ -222,7 +224,7 @@ pub(super) fn write_now(
     };
 
     match &written {
-        Ok(()) => shared.borrow_mut().profile.outputs += 1,
+        Ok(()) => Workspaces::note_output_written(shared, id),
         Err(message) => (shared.borrow_mut().env.report)(
             ReportSeverity::Error,
             &format!("error: writing {}: {message}", output.display()),
@@ -249,7 +251,7 @@ pub(super) fn finish_custom_link(shared: &SharedWorkspaces, id: i64) -> Result<(
     };
     let failed = match link.exit_code {
         Some(0) => {
-            shared.borrow_mut().profile.outputs += 1;
+            Workspaces::note_output_written(shared, id);
             false
         }
         Some(code) => {

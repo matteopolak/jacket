@@ -165,7 +165,10 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
         Operation::GetOptions => {
             get(cx, interp, ws, cx.result(0)?.0)?;
         }
-        Operation::SetOptions => set(cx, interp, ws, cx.arg(0), cx.binding.parameters[0])?,
+        Operation::SetOptions => {
+            set(cx, interp, ws, cx.arg(0), cx.binding.parameters[0])?;
+            super::super::Workspaces::note_options_set(&cx.shared, ws);
+        }
         Operation::SetOptionsDuringCompile => {
             let layout = cx.schema().get(options_record(cx)?.0)?;
             let options = interp.register_data_global(

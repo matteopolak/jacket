@@ -420,12 +420,13 @@ const LOCATION: &[(&str, Need)] = &[
 
 const FILE: &[(&str, Need)] = &[("fully_pathed_filename", Need::Text)];
 
-/// The record `jaic_build_profile` fills (`stdlib/Extensions/Build_Profile`).
+/// The record `jaic_build_settings` fills (`stdlib/Extensions/Build_Profile`).
 const PROFILE: &[(&str, Need)] = &[
-    ("name", Need::Text),
+    ("profile", Need::Text),
     ("opt_level", Need::Scalar),
     ("runtime_checks", Need::Scalar),
     ("debug_info", Need::Scalar),
+    ("strip", Need::Scalar),
     ("backend", Need::Scalar),
     ("jaic_flags", Need::Texts),
     ("output_path", Need::Text),
@@ -436,10 +437,10 @@ const PROFILE: &[(&str, Need)] = &[
 fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static [Slot]) {
     use Operation::{
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
-        BasePath, BeginIntercept, BuildProfile, BuildProfileApplied, CommandLine, CreateWorkspace,
+        BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
         GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
-        ProvideImport, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
+        ProvideImport, ReadBuildSettings, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
         SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
         Version, WaitForMessage,
     };
@@ -470,8 +471,8 @@ fn slots(operation: Operation, parameters: usize) -> (&'static [Slot], &'static 
             &[Text],
         ),
         CommandLine => (&[], &[Texts]),
-        BuildProfile => (&[To(PROFILE)], &[Boolean]),
-        BuildProfileApplied => (&[], &[]),
+        ReadBuildSettings => (&[To(PROFILE)], &[Boolean]),
+        BuildSettingsApplied => (&[], &[]),
         BasePath => (&[], &[Text]),
         AddLibraryDirectory => (&[Text], &[]),
         SetTypeInfoFlags => (&[Type, Number], &[]),

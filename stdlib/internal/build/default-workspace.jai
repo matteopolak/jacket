@@ -15,8 +15,12 @@ execute_default_build :: () {
 
     arguments := C.get_toplevel_command_line();
 
-    // Compiler queries return borrowed views that live for the compilation.
-    request := parse_build_arguments(arguments, C.get_build_options(w));
+    // Compiler queries return borrowed views that live for the compilation. The build profile
+    // goes in first, so the options on the command line win over it.
+    target_options := C.get_build_options(w);
+
+    P.apply_build_profile(*target_options);
+    request := parse_build_arguments(arguments, target_options);
 
     defer free_build_request(*request);
 
@@ -56,7 +60,8 @@ execute_default_build :: () {
 
         source_directory = S.path_strip_filename(absolute_source);
         if !request.explicit_exe request.options.output_executable_name = S.basename(absolute_source);
-        if !request.explicit_path request.options.output_path = source_directory;
+        // The profile's output folder stands unless `-output_path` names one.
+        if !request.explicit_path && P.build_settings().output_path == "" request.options.output_path = source_directory;
     }
 
     defer if absolute_source.data free(absolute_source);

@@ -1,6 +1,6 @@
 # Build profiles
 
-A build profile is a named set of compiler settings that `jacket build`, `check`, `run`, `test` and `bench` hand to jaic as data. `debug`, `release` and `bench` are built in and never written into `jacket.toml`; `[profile.<name>]` tables change them or add more. Source: `crates/jacket-config/src/profile.rs` (settings, resolution, the `-build_profile` data), `crates/jacket/src/profile.rs` (the command-line flags) and `crates/jaic/src/build/profile.rs` (what jaic does with it).
+A build profile is a named set of compiler settings that `jacket build`, `check`, `run`, `test` and `bench` hand to jaic as data. `debug`, `release` and `bench` are built in and never written into `jacket.toml`; `[profile.<name>]` tables change them or add more. Source: `crates/jacket-config/src/profile.rs` (settings, resolution, the `-build_settings` data), `crates/jacket/src/profile.rs` (the command-line flags) and `crates/jaic/src/build/profile.rs` (what jaic does with it).
 
 ## Selecting one
 
@@ -29,6 +29,7 @@ Without a flag, `build`, `check`, `run` and `test` use `debug`, and `bench` uses
 | `opt-level` | 0 | 2 | 2 |
 | `runtime-checks` | true | false | false |
 | `debug-info` | true | true | false |
+| `strip` | false | false | false |
 | `backend` | `"auto"` | `"auto"` | `"auto"` |
 | `jaic-flags` | `[]` | `[]` | `[]` |
 
@@ -42,6 +43,7 @@ Without a flag, `build`, `check`, `run` and `test` use `debug`, and `bench` uses
 | `opt-level` | 0 to 3 | `-O<n>` |
 | `runtime-checks` | bool | `false` is `-no_runtime_checks`: no bounds, null, overflow or cast checks, no stack traces |
 | `debug-info` | bool | `false` is `-no_debug_info` |
+| `strip` | bool | no jaic flag: `true` leaves symbols and debug information out of the linked program (`strip_symbols`); it wins over `debug-info` |
 | `backend` | `"auto"`, `"llvm"`, `"cranelift"` | `-backend <name>`; `auto` is cranelift unoptimized, llvm optimized |
 | `jaic-flags` | list of strings | passed to jaic as flags, as written |
 
@@ -67,70 +69,88 @@ opt-level = 1
 - Profile names may hold letters, digits, `-` and `_`. The name is the build folder's name.
 - For `jacket test`, a name with only a `[test.profile.NAME]` table builds with `debug`'s settings. A name with both uses `[profile.NAME]` for the build and `[test.profile.NAME]` for the run.
 
-## How jaic gets the profile
+## The build's settings
 
-jacket passes the resolved profile as one `-build_profile` flag whose value is a TOML inline table, then the profile's `jaic-flags`, then the command line's own flags:
+What jaic holds is the build's settings: the profile they started from, then jaic's own flags on top. jacket passes the resolved profile as one `-build_settings` flag whose value is a TOML inline table, then the profile's `jaic-flags`, then the command line's own flags:
 
 ```console
 $ jacket build --release
-jaic main.jai -build_profile '{ name = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [], output-path = "/p/target/out/host/release", intermediate-path = "/p/target/cache/build/1f0c..." }' -output_path ...
+jaic main.jai -build_settings '{ profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [], output-path = "/p/target/out/host/release", intermediate-path = "/p/target/cache/build/1f0c..." }' -output_path ...
 ```
 
-Every build gets it, `debug` included, so a metaprogram can always read the profile. In a project build, `output-path` and `intermediate-path` are the folders jacket sends the build to ([output folder](output-folder.md)). A `-build_profile` among the arguments replaces jacket's. Raw `jaic` users can pass one too; keys left out have `debug`'s values, `name` is required, and `inherits` is not a key here.
+- Every jacket build passes it, `debug` included. A `-build_settings` among the arguments replaces jacket's.
+- In a project build, `output-path` and `intermediate-path` are the folders jacket sends the build to ([output folder](output-folder.md)). The output folder is named after the profile; the intermediate folder is keyed by a hash of the settings.
+- Raw `jaic` users can pass one too. Keys left out have `debug`'s values, `profile` may be left out, and `inherits` is not a key here.
+- Without `-build_settings`, jaic starts from `debug`'s values with an empty `profile` and puts its flags in. `jaic main.jai -o` has opt-level 2 and no runtime checks, and no profile name.
 
-What jaic does with it:
+### Flags on top
 
-- **A program that writes output itself** gets the profile when its code is generated: the optimization level, debug information and the folders, in every setting it did not choose itself. Its bodies are lowered with every runtime check, so its compile-time code runs with them, and the checks the profile turns off are taken out of the lowered code before code generation (`ir::turn_off_checks`).
-- **A metaprogram** (a top-level program that turned its output off) is never built with the profile. The workspaces it creates start from the defaults; [`Extensions/Build_Profile`](../extensions/build-profile.md)'s `apply_build_profile` gives one the profile.
-- **The plugins' program** (`jaic file.jai +Plugin`) is the first workspace the plugins create, and gets the profile from the start.
-- **`-check` and `-interp`** generate no code, so the top-level program takes the profile from the start, as if its settings were flags.
-- **The backend** holds for the whole build, as `-backend` does.
-- **A profile that reached nothing**: when the profile changes a setting (anything but an unchanged `debug`), the top-level program wrote nothing, created workspaces wrote output and no `apply_build_profile` ran, the build ends with:
+The command line's flags win, setting by setting, and keep the profile's name: `jacket build --release -- -O3` is `release` with opt-level 3. jaic puts them in when it reads the settings, so `build_settings()` reports the result:
 
-  ```
-  warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
-  note: the metaprogram turned its own output off, so the program it builds starts from the default settings
-  help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
-  ```
-
-  `-D unapplied-build-profile` makes it an error; `-A` hides it.
-
-## Precedence
-
-Flags on the command line win, setting by setting. jaic applies this when it reads `-build_profile`, so `build_profile()` reports the result:
-
-| the command line has | it replaces the profile's |
+| the command line has | it replaces |
 |---|---|
 | `-o`, `-optimized`, `-od`, `-optimized_debug`, `-very_debug` | `opt-level` and `runtime-checks` |
 | `-O0` to `-O3` | `opt-level` |
 | `-no_runtime_checks` | `runtime-checks` |
 | `-no_debug_info` | `debug-info` |
 | `-backend` | `backend` |
+| `-output_path`, `-intermediate_path` | `output-path`, `intermediate-path` |
 
-For `jacket test` and `bench`, the flags after `--` are the command line.
+For `jacket test` and `bench`, the flags after `--` are the command line. The source files, `-add`, `-run`, `+Plugin` and `-import_dir` are the build's inputs, not settings.
+
+### Where the settings go
+
+jaic applies none of the settings itself. They go into a workspace's `Build_Options` through one Jai procedure, `apply_build_profile` from [`Extensions/Build_Profile`](../extensions/build-profile.md):
+
+- **The main file.** jaic compiles a prelude before the main file, in the same workspace. Its `#run` writes the settings into that workspace's options before the main file's own compile-time code runs, with the procedure behind `apply_build_profile` (`write_build_settings`, which does not count the workspace as one that applied them). The prelude imports only `Compiler` and `Extensions/Build_Settings`.
+- **`+Plugin`.** jaic's generated metaprogram creates the target workspace, calls `apply_build_profile` on its options and then names the program after `-exe`.
+- **`Default_Metaprogram`.** Its `build` calls `apply_build_profile` on the target workspace's options before reading its own arguments, the same as `+Plugin` does.
+- **A build program that writes its own output** is that main file, so its options already hold the settings. It changes them with `set_build_options_dc` or `set_build_options` and the module's procedures.
+- **A build program that creates workspaces** turns its own output off. A new workspace starts from the defaults until the build program calls `apply_build_profile(*options)` on its options.
+- **`-check` and `-interp`** compile the prelude too, so the checked or interpreted program has the settings.
+- **The backend** holds for the whole build, as `-backend` does; jaic reads it from the settings.
+
+### Runtime checks at compile time
+
+Compile-time code always runs with the bounds, null-pointer, cast and overflow checks and stack traces: `#run` code, build programs and the compile-time code of every workspace. `runtime-checks = false` (and `-no_runtime_checks`, or `.OFF` in `Build_Options`) applies only to the code a workspace writes out, or runs as the program under `-interp`. Lowering keeps every check, and jaic takes the ones the workspace's options turn off out of the program before it is written (`ir::turn_off_checks`, called from `profile::turn_off_checks`).
+
+### Settings that reached no output
+
+A workspace receives the settings when its options are set from a workspace that called `apply_build_profile`. The main file's workspace has them from the prelude, so a build whose main file writes output never warns. When the settings change something (anything but `debug`'s values), workspaces wrote output and none of them received the settings, the build ends with:
+
+```
+warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
+note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
+help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
+```
+
+For settings without a profile the first line reads `the build settings the command line chose reached no workspace that wrote output`. `-D unapplied-build-profile` makes it an error; `-A` hides it.
 
 ## Printing the resolved profile
 
-`--print-profile` prints every setting, where it came from, and what jaic is given:
+`--print-profile` prints every setting, where it came from, and what jaic is given. A setting a jaic flag chose shows `command line` (or the profile whose `jaic-flags` hold the flag):
 
 ```console
-$ jacket build --profile lto --print-profile
+$ jacket build --profile lto --print-profile -no_debug_info
 [profile.lto]
 opt-level = 3                # [profile.lto]
 runtime-checks = false       # built-in release
-debug-info = false           # [profile.release]
+debug-info = false           # command line
+strip = false                # built-in release
 backend = "llvm"             # [profile.lto]
 jaic-flags = ["-no_inline"]  # [profile.lto]
-# jaic flags: -build_profile '{ name = "lto", opt-level = 3, runtime-checks = false, debug-info = false, backend = "llvm", jaic-flags = ["-no_inline"] }' -no_inline
+# jaic flags: -build_settings '{ profile = "lto", opt-level = 3, runtime-checks = false, debug-info = false, backend = "llvm", jaic-flags = ["-no_inline"] }' -no_inline
 ```
 
 The output folders are added when the build runs.
 
 ## How to change it
 
-- **A new key:** a field on `Profile`, `Resolved` and `Data`, `KEYS`, `Resolved::layer`, `data`, `Data::to_flag` and `show` in `crates/jacket-config/src/profile.rs`; what jaic does with it in `crates/jaic/src/build/profile.rs` (`fill_unset`, `apply`), `Cli::take_build_profile` and `Extensions/Build_Profile`; a description in `docs.rs`; the `profile` entry of `editors/vscode/scripts/build.ts`, then `node scripts/build.ts schemas`. The `known_keys_match_the_structs` and `every_key_has_a_description` tests fail until each is done.
-- **Which command-line flags replace a setting:** `Cli::take_build_profile` in `crates/jaic-cli-args/src/cli.rs`.
-- **When the top-level program gets it:** `apply_profile_to_top_level` in `crates/jaic-cli/src/run.rs`. A new runtime check that lowering adds must be recorded for `ir::turn_off_checks` (`Builder::check_branch`, or a case in `crates/jaic/src/ir/checks_off.rs`), or a profile cannot turn it off.
+- **A new key:** a field on `Profile`, `Resolved` and `Data`, `KEYS`, `Resolved::layer`, `data`, `Data::to_flag` and `show` in `crates/jacket-config/src/profile.rs`; the `Build_Settings` field and what `apply_build_profile` does with it in `stdlib/Extensions/Build_Profile`, the `PROFILE` field list in `crates/jaic/src/build/public_api/binding.rs` and the `build_settings` operation that fills it; a jaic flag that replaces it in `Cli::take_build_settings` and `Resolved::with_flags`; a description in `docs.rs`; the `profile` entry of `editors/vscode/scripts/build.ts`, then `node scripts/build.ts schemas`. The `known_keys_match_the_structs` and `every_key_has_a_description` tests fail until each is done.
+- **Which command-line flags replace a setting:** `Cli::take_build_settings` in `crates/jaic-cli-args/src/cli.rs` (what jaic does) and `Resolved::with_flags` in `crates/jacket-config/src/profile.rs` (what jacket passes and prints); keep the two alike.
+- **How the main file gets it:** the prelude (`SETTINGS_PRELUDE` in `crates/jaic/src/build/registry.rs`, added in `compile_front_end` in `crates/jaic-cli/src/run.rs`), `plugin_metaprogram` in `crates/jaic/src/build/plugin_program.rs` for `+Plugin`, and `execute_default_build` in `stdlib/internal/build/default-workspace.jai` for `Default_Metaprogram`.
+- **The procedures themselves** are in `stdlib/Extensions/Build_Settings/module.jai`, which imports only `Compiler` so the prelude stays cheap. `Extensions/Build_Profile` re-exports them under the same names with their documentation.
+- **The warning:** `crates/jaic/src/build/profile.rs` records who called `apply_build_profile`, whose options they set and which workspaces wrote output.
 - **A new built-in profile:** `BUILT_IN` and a case in `resolve_from`.
 - **Where the profile is read:** `profile::take` for `build`/`check`/`run` (in `main.rs`), `profile::for_tests` for `test` and `bench`.
 
@@ -140,4 +160,4 @@ The output folders are added when the build runs.
 
 ## Dependencies
 
-`jacket-config` (schema, resolution and `profile::Data`, which jaic parses too) and jaic's `-build_profile` ([tools reference](../reference/tools.md)).
+`jacket-config` (schema, resolution and `profile::Data`, which jaic parses too) and jaic's `-build_settings` ([tools reference](../reference/tools.md)).

@@ -5,11 +5,10 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 use jaic::build::{BuildEnv, BuildSettings, OutputBackend, OutputType, Workspaces};
-use jaic::builtin_keys::BitcodeOptimization;
 use jaic::interp::{NativeHost, SandboxHost, SharedHost};
 use jaic::sema::{Compiler, DeadCode, FileSystem, NativeFs, Options, ProgramSource};
 use jaic::target::TargetOs;
-use jaic_cli_args::cli::{Cli, Flavor, Mode};
+use jaic_cli_args::cli::{Cli, Mode};
 use jaic_cli_args::options::NO_MAIN_STATUS;
 use jaic_cli_args::tuning;
 
@@ -74,6 +73,8 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         Ok(located) => located,
         Err(code) => return code,
     };
+
+    cli.settle_paths();
     let options = match compiler_options(&cli, &stdlib, &path) {
         Ok(options) => options,
         Err(code) => return code,
@@ -185,10 +186,14 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
     }
 
-    let mut settings = workspaces.borrow().top_level_settings();
+    let settings = workspaces.borrow().top_level_settings();
+
+    // The prelude gave the top-level program the settings, so its own output always has them.
+    let top_level_writes = settings.do_output && settings.output_type != OutputType::NoOutput;
 
     if cli.mode == Mode::Build
-        && !apply_profile_to_top_level(&mut compiler, &cli, &workspaces, &mut settings)
+        && !top_level_writes
+        && !report_unapplied_profile(&compiler, &cli, &workspaces)
     {
         return ExitCode::from(1);
     }
@@ -220,6 +225,9 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             jaic::progress::announce("Running", &shown(&path));
 
             if cli.plugins.is_empty() {
+                // The written code's checks, as the build's settings left them; compile-time
+                // code kept them all.
+                jaic::build::profile::turn_off_checks(&mut compiler, &settings);
                 interpret(&mut compiler, &cli, &path, &main_dir, sandbox.as_ref())
             } else if let Some(program) = Workspaces::take_program_to_run(&workspaces) {
                 let mut program = LeakOnExit::new(*program, |c| c.ct.interp.stop_for_exit());
@@ -230,12 +238,9 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             }
         }
         Mode::Build => {
-            let optimized = !matches!(
-                cli.opt_level
-                    .or(cli.flavor.map(Flavor::level))
-                    .unwrap_or(settings.optimization),
-                BitcodeOptimization::Unset | BitcodeOptimization::O0
-            );
+            // The status line names the build's level, which the command line's flags already
+            // set.
+            let optimized = cli.build_settings.opt_level.0 > 0;
 
             jaic::progress::set_optimized(optimized);
             let created = workspaces.borrow().created_workspaces();
@@ -254,34 +259,14 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     }
 }
 
-/// A build's profile (`-build_profile`) at code generation: the top-level program gets it when
-/// it writes output, in every setting it left unset, and its runtime checks come out of the
-/// lowered code. When it writes nothing it was a metaprogram, and a profile no created workspace
-/// received is the `unapplied-build-profile` warning. Returns false when that warning is denied.
-fn apply_profile_to_top_level(
-    compiler: &mut Compiler,
+/// The `unapplied-build-profile` warning, once every workspace has written its output: the
+/// build has a profile and no output came from a workspace that received it. Returns false when
+/// `-D` made the warning an error.
+fn report_unapplied_profile(
+    compiler: &Compiler,
     cli: &Cli,
     workspaces: &jaic::build::SharedWorkspaces,
-    settings: &mut BuildSettings,
 ) -> bool {
-    let Some(data) = &cli.build_profile else {
-        return true;
-    };
-
-    if settings.do_output && settings.output_type != OutputType::NoOutput {
-        let (off, traces) = jaic::build::profile::fill_unset(settings, data);
-
-        compiler.turn_off_runtime_checks(off, traces);
-
-        if settings.emit_debug_info == Some(false) {
-            compiler.options.debug_info = false;
-        }
-
-        Workspaces::mark_build_profile_applied(workspaces);
-
-        return true;
-    }
-
     let Some(warning) = workspaces.borrow().unapplied_build_profile() else {
         return true;
     };
@@ -419,7 +404,7 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     };
     options.eval_step_flag = Some("-run_budget");
     // Only native output has a use for variable and type descriptions.
-    options.debug_info = cli.mode == Mode::Build && !cli.no_debug_info;
+    options.debug_info = cli.mode == Mode::Build;
 
     if cli.backtrace_on_crash && options.os != TargetOs::Wasm {
         options.backtrace_on_crash = true;
@@ -427,15 +412,6 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
 
     if cli.no_backtrace_on_crash {
         options.backtrace_on_crash = false;
-    }
-
-    if cli.flavor == Some(Flavor::Optimized) || cli.no_runtime_checks {
-        // What `set_optimization(*o, .OPTIMIZED)` does besides the LLVM levels, and no stack trace.
-        options.stack_trace = false;
-        options.array_bounds_check = false;
-        options.null_pointer_check = false;
-        options.arithmetic_overflow_check = 0;
-        options.cast_bounds_check = 0;
     }
 
     options
@@ -486,25 +462,11 @@ fn create_workspaces(
     });
     let requested = requested_settings(cli, options);
 
-    Workspaces::set_build_profile(&workspaces, cli.build_profile.clone());
-
-    if cli.mode != Mode::Build {
-        // Without code generation the top-level program took the profile from the start
-        // (`Cli::finish`).
-        Workspaces::mark_build_profile_applied(&workspaces);
-    }
+    Workspaces::set_build_settings(&workspaces, Some(cli.build_settings.clone()));
 
     if !cli.plugins.is_empty() {
-        // The plugins compile the program in the first workspace they create, so it is the one
-        // the profile is for.
-        let mut program = requested.clone();
-
-        if let Some(data) = &cli.build_profile {
-            jaic::build::profile::apply(&mut program, data);
-            Workspaces::mark_build_profile_applied(&workspaces);
-        }
-
-        Workspaces::start_first_created_from(&workspaces, program);
+        // The plugins compile the program in the first workspace they create.
+        Workspaces::start_first_created_from(&workspaces, requested.clone());
     }
 
     Workspaces::start_from(&workspaces, requested);
@@ -518,28 +480,12 @@ fn create_workspaces(
     workspaces
 }
 
-/// The build options the command line asks for, which the top-level program and the program the
-/// plugins compile start from (`get_build_options` reports them, and a plugin or metaprogram that
-/// sets its own options replaces them): the optimization level, what `-o` turns off, and the
-/// debug information, crash handler and dead code switches.
+/// The build options the command line asks for beyond the build's settings, which the top-level
+/// program and the program it compiles start from: the crash handler and dead code switches. The
+/// optimization level, checks and debug information are the build's settings, which
+/// `apply_build_profile` gives the program.
 fn requested_settings(cli: &Cli, options: &Options) -> BuildSettings {
     let mut settings = BuildSettings::default();
-
-    if let Some(level) = cli.opt_level.or(cli.flavor.map(Flavor::level)) {
-        settings.optimization = level;
-    }
-
-    if cli.flavor == Some(Flavor::Optimized) || cli.no_runtime_checks {
-        settings.array_bounds_check = Some(false);
-        settings.null_pointer_check = Some(false);
-        settings.arithmetic_overflow_check = Some(0);
-        settings.cast_bounds_check = Some(0);
-        settings.stack_trace = Some(false);
-    }
-
-    if cli.no_debug_info {
-        settings.emit_debug_info = Some(false);
-    }
 
     if cli.backtrace_on_crash {
         settings.backtrace_on_crash = Some(true);
@@ -662,7 +608,12 @@ fn compile_front_end(
     shared_sandbox: &Rc<RefCell<SandboxHost>>,
 ) -> bool {
     let compiled = if cli.plugins.is_empty() {
-        let mut sources = vec![ProgramSource::File(path.to_path_buf())];
+        // The settings prelude first, so the build's settings are in place before the program's
+        // own compile-time code changes them.
+        let mut sources = vec![
+            ProgramSource::String(jaic::build::SETTINGS_PRELUDE.into()),
+            ProgramSource::File(path.to_path_buf()),
+        ];
 
         sources.extend(cli.added_sources().into_iter().map(ProgramSource::String));
 
@@ -823,6 +774,12 @@ fn write_program(
 
     if let Some(code) = missing_main(compiler, path, &settings, created) {
         return code;
+    }
+
+    jaic::build::profile::turn_off_checks(compiler, &settings);
+
+    if settings.emit_debug_info == Some(false) {
+        compiler.options.debug_info = false;
     }
 
     match build(compiler, cli, path, settings) {

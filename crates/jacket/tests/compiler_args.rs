@@ -3,10 +3,10 @@ use jacket_config::profile::Data;
 
 /// `lines` without what jacket adds to every project build: the `-output_path` and
 /// `-intermediate_path` of the project's output folder (`docs/tools/output-folder.md`, which
-/// `output_folder.rs` tests), those folders in the `-build_profile` data, and the data of the
+/// `output_folder.rs` tests), those folders in the `-build_settings` data, and the data of the
 /// built-in `debug` profile (`build_profiles.rs` tests the rest).
 pub(crate) fn without_build_defaults(lines: impl Iterator<Item = String>) -> Vec<String> {
-    let debug = Data::parse(r#"{ name = "debug" }"#).unwrap();
+    let debug = Data::parse(r#"{ profile = "debug" }"#).unwrap();
     let mut seen = Vec::new();
     let mut lines = lines.peekable();
 
@@ -15,7 +15,7 @@ pub(crate) fn without_build_defaults(lines: impl Iterator<Item = String>) -> Vec
 
         if (line == "-output_path" || line == "-intermediate_path") && placed {
             lines.next();
-        } else if line == "-build_profile"
+        } else if line == "-build_settings"
             && let Some(Ok(mut data)) = lines.peek().map(|value| Data::parse(value))
         {
             lines.next();

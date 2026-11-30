@@ -199,10 +199,10 @@ pub(crate) fn call(
 
     use Operation::{
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
-        BasePath, BeginIntercept, BuildProfile, BuildProfileApplied, CommandLine, CreateWorkspace,
+        BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
         GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
-        ProvideImport, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
+        ProvideImport, ReadBuildSettings, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
         SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
         Version, WaitForMessage,
     };
@@ -394,9 +394,9 @@ pub(crate) fn call(
             put_strings(interp, cx.result(0)?.0, &values)?;
             Ok(Rets::default())
         }
-        BuildProfile => build_profile(&cx, interp),
-        BuildProfileApplied => {
-            Workspaces::mark_build_profile_applied(&cx.shared);
+        ReadBuildSettings => build_settings(&cx, interp),
+        BuildSettingsApplied => {
+            Workspaces::note_build_settings_applied(&cx.shared);
             Ok(Rets::default())
         }
         StructLocation => {
@@ -440,10 +440,10 @@ fn bytes_of(interp: &Interp, at: u64) -> Result<Vec<u8>, Trap> {
 }
 
 /// Store `text` as a `string` at `at`, its bytes owned by the registry for the whole build.
-/// `jaic_build_profile`: fills the `Build_Profile` record with the build's profile and returns
+/// `jaic_build_settings`: fills the `Build_Profile` record with the build's profile and returns
 /// whether there is one (`stdlib/Extensions/Build_Profile`).
-fn build_profile(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
-    let Some(data) = cx.shared.borrow().build_profile().cloned() else {
+fn build_settings(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
+    let Some(data) = cx.shared.borrow().build_settings().cloned() else {
         return Ok(Rets::one(0));
     };
     let at = cx.arg(0);
@@ -455,7 +455,7 @@ fn build_profile(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
     };
 
     for (name, text) in [
-        ("name", Some(&data.name)),
+        ("profile", Some(&data.profile)),
         ("output_path", data.output_path.as_ref()),
         ("intermediate_path", data.intermediate_path.as_ref()),
     ] {
@@ -473,6 +473,7 @@ fn build_profile(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
         u64::from(data.runtime_checks),
     )?;
     cx.set_number(interp, ty, at, "debug_info", u64::from(data.debug_info))?;
+    cx.set_number(interp, ty, at, "strip", u64::from(data.strip))?;
     cx.set_number(interp, ty, at, "backend", backend)?;
     put_strings(interp, cx.field(ty, at, "jaic_flags")?.0, &data.jaic_flags)?;
     Ok(Rets::one(1))

@@ -253,20 +253,22 @@ pub struct Cli {
         hint = "dir"
     )]
     pub intermediate_path: Option<PathBuf>,
-    // A build profile as data (`docs/tools/build-profiles.md`); `build_profile` is what it says.
-    /// a build profile as a TOML inline table (`{ name = "release", opt-level = 2 }`): the
-    /// program jaic writes gets its settings, and a metaprogram reads it with
-    /// `Extensions/Build_Profile`
+    // The build's settings as data (`docs/tools/build-profiles.md`); `build_settings` is what
+    // they come to with the flags.
+    /// the build's settings as a TOML inline table (`{ profile = "release", opt-level = 2 }`),
+    /// which the flags below then change; `apply_build_profile` from `Extensions/Build_Profile`
+    /// gives them to a workspace
     #[arg(
-        name = "-build_profile",
+        name = "-build_settings",
         value = "table",
         needs = "a TOML inline table"
     )]
-    pub build_profile_text: Option<String>,
-    /// The profile `-build_profile` gives, with the command line's own flags in place of the
-    /// settings they choose; set by [`Cli::finish`].
+    pub build_settings_text: Option<String>,
+    /// The build's settings: `-build_settings` (else `debug`'s values with no profile name), with
+    /// the command line's own flags in place of the settings they choose; set by [`Cli::finish`]
+    /// and, for the folders, [`Cli::settle_paths`].
     #[arg(skip)]
-    pub build_profile: Option<jacket_config::profile::Data>,
+    pub build_settings: jacket_config::profile::Data,
     // `-o`, `-od` and `-very_debug` each pick a flavor, so they exclude one another.
     /// optimized build (LLVM O2) without stack traces or runtime checks
     #[arg(name = "-o", name = "-optimized", set = Flavor::Optimized, conflict = FLAVOR_CONFLICT)]
@@ -542,7 +544,7 @@ impl Cli {
             ));
         }
 
-        self.take_build_profile()?;
+        self.take_build_settings()?;
         self.build_for =
             self.build_target()
                 .map_err(|message| match message.split_once("\nhelp: ") {
@@ -552,19 +554,21 @@ impl Cli {
         Ok(())
     }
 
-    /// Reads `-build_profile` into [`Cli::build_profile`]. The command line's flags win, setting
+    /// Reads `-build_settings` (or `debug`'s values without it) into [`Cli::build_settings`]. The
+    /// command line's flags win, setting
     /// by setting: `-O<n>` and the flavors over `opt-level`, the flavors and `-no_runtime_checks`
     /// over `runtime-checks`, `-no_debug_info` over `debug-info` and `-backend` over `backend`.
-    /// The profile's backend holds for the whole build, as `-backend` does. Without code
-    /// generation (`-check`, `-interp`) the top-level program is what runs, so it takes the
-    /// profile from the start, as if its settings were flags.
-    fn take_build_profile(&mut self) -> Result<(), CliError> {
+    /// The profile's backend holds for the whole build, as `-backend` does. jaic applies nothing
+    /// else itself: `apply_build_profile` (`Extensions/Build_Profile`) writes the settings into
+    /// a workspace's options, from jaic's settings prelude, the `+Plugin` metaprogram or
+    /// from the program's own build metaprogram.
+    fn take_build_settings(&mut self) -> Result<(), CliError> {
         use jacket_config::profile::{Backend, Data, OptLevel};
 
-        let Some(text) = &self.build_profile_text else {
-            return Ok(());
+        let mut data = match &self.build_settings_text {
+            Some(text) => Data::parse(text).map_err(CliError::new)?,
+            None => Data::base(),
         };
-        let mut data = Data::parse(text).map_err(CliError::new)?;
 
         if let Some(level) = self.opt_level.or(self.flavor.map(Flavor::level)) {
             data.opt_level = OptLevel(match level {
@@ -599,21 +603,22 @@ impl Cli {
             }
         }
 
-        if self.mode != Mode::Build && self.flavor.is_none() {
-            if self.opt_level.is_none() && data.opt_level.0 != 0 {
-                self.opt_level = Some(match data.opt_level.0 {
-                    1 => BitcodeOptimization::O1,
-                    2 => BitcodeOptimization::O2,
-                    _ => BitcodeOptimization::O3,
-                });
-            }
+        self.build_settings = data;
+        Ok(())
+    }
 
-            self.no_runtime_checks |= !data.runtime_checks;
-            self.no_debug_info |= !data.debug_info;
+    /// Puts `-output_path` and `-intermediate_path` into [`Cli::build_settings`], once they are
+    /// absolute paths.
+    pub fn settle_paths(&mut self) {
+        let shown = |p: &PathBuf| p.to_string_lossy().into_owned();
+
+        if let Some(path) = &self.output_path {
+            self.build_settings.output_path = Some(shown(path));
         }
 
-        self.build_profile = Some(data);
-        Ok(())
+        if let Some(path) = &self.intermediate_path {
+            self.build_settings.intermediate_path = Some(shown(path));
+        }
     }
 
     /// What to build for, `None` for the host. `-os windows` on another host cross-compiles

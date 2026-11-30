@@ -46,7 +46,7 @@ Warnings about the build as a whole have no source location. They take `-A`, `-W
 
 | Code | When |
 | --- | --- |
-| `unapplied-build-profile` | a build profile changed a setting, but the top-level program wrote nothing and no workspace that wrote output received it ([build profiles](../tools/build-profiles.md#how-jaic-gets-the-profile)) |
+| `unapplied-build-profile` | a build profile changed a setting, workspaces wrote output, and none of them received the profile through `apply_build_profile` ([build profiles](../tools/build-profiles.md#the-builds-settings)) |
 
 ### Exit status
 

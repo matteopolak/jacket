@@ -109,6 +109,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "profile.<name>",
+        "strip",
+        "Leave symbols and debug information out of the linked program; wins over `debug-info`. Built in: off.",
+    ),
+    (
+        "profile.<name>",
         "backend",
         "The code generator: `auto` (jaic's choice: cranelift unoptimized, llvm optimized), `llvm` or `cranelift`.",
     ),

@@ -1834,6 +1834,10 @@
             "type": "boolean",
             "markdownDescription": "Native debug information; `false` is `-no_debug_info`. Built in: on, off for `bench`."
           },
+          "strip": {
+            "type": "boolean",
+            "markdownDescription": "Leave symbols and debug information out of the linked program; wins over `debug-info`. Built in: off."
+          },
           "backend": {
             "type": "string",
             "enum": [

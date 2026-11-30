@@ -18,7 +18,7 @@ No public aggregate fields or enum members were identified.
 
 ## Behavioral contract and constraints
 
-`build` creates a target workspace, parses command-line arguments, initializes requested plugins, applies build options, adds requested source/code, and intercepts compiler messages. It passes each message to every plugin that has a `message` callback until `COMPLETE`, ends interception, then calls plugin `finish` callbacks followed by `shutdown` callbacks. An invalid or unknown command-line option exits with status 1. A plugin initialization failure is logged and stops further build work through the source's `exit(0)` path. Workspace creation failure is logged and returns.
+`build` creates a target workspace, applies the build profile to its options with `apply_build_profile` from `Extensions/Build_Profile` (a no-op without `-build_settings`), parses command-line arguments (which win over the profile), initializes requested plugins, applies build options, adds requested source/code, and intercepts compiler messages. It passes each message to every plugin that has a `message` callback until `COMPLETE`, ends interception, then calls plugin `finish` callbacks followed by `shutdown` callbacks. An invalid or unknown command-line option exits with status 1. A plugin initialization failure is logged and stops further build work through the source's `exit(0)` path. Workspace creation failure is logged and returns.
 
 ### Command-line behavior
 

@@ -87,8 +87,12 @@ impl Workspaces {
     pub fn take_program_to_run(shared: &SharedWorkspaces) -> Option<Box<Compiler>> {
         let mut reg = shared.borrow_mut();
         let id = reg.run_target.filter(|_| reg.run_ready)?;
+        let ws = reg.ws(id).ok()?;
+        let mut compiler = ws.compiler.take()?;
 
-        reg.ws(id).ok()?.compiler.take()
+        // The program runs as it would be written: without the checks its options turn off.
+        super::profile::turn_off_checks(&mut compiler, &ws.settings);
+        Some(compiler)
     }
 
     /// Settings of the top-level program (workspace 2).
@@ -372,6 +376,20 @@ impl Workspaces {
     }
 }
 
+/// The source jaic compiles before the main file of a build without `+Plugin`: it writes the
+/// build's settings into the main file's workspace with `write_build_settings`
+/// (`Extensions/Build_Settings`), before the program's own compile-time code runs
+/// (`docs/tools/build-profiles.md#where-the-settings-go`).
+pub const SETTINGS_PRELUDE: &str = "#scope_file
+__jaic_compiler :: #import \"Compiler\";
+__jaic_settings :: #import \"Extensions/Build_Settings\";
+#run {
+    options := __jaic_compiler.get_build_options();
+    __jaic_settings.write_build_settings(*options);
+    __jaic_compiler.set_build_options(options);
+}
+";
+
 /// The module that makes a wasm program a WASI command (`_start`, the C library subset the
 /// stdlib calls, an allocator); see `docs/native/wasm-target.md`.
 pub const WASI_RUNTIME_IMPORT: &str =
@@ -531,24 +549,27 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
         options.temporary_storage_size = size;
     }
 
-    if let Some(check) = settings.array_bounds_check {
-        options.array_bounds_check = check;
+    // Compile-time code always runs with the runtime checks and stack traces: a check the
+    // options turn off is taken out of the written code only (`profile::turn_off_checks`). A
+    // check level the options raise or keep on is lowered as asked.
+    if settings.array_bounds_check == Some(true) {
+        options.array_bounds_check = true;
     }
 
-    if let Some(check) = settings.null_pointer_check {
-        options.null_pointer_check = check;
+    if settings.null_pointer_check == Some(true) {
+        options.null_pointer_check = true;
     }
 
-    if let Some(check) = settings.arithmetic_overflow_check {
+    if let Some(check) = settings.arithmetic_overflow_check.filter(|&c| c != 0) {
         options.arithmetic_overflow_check = check;
     }
 
-    if let Some(check) = settings.cast_bounds_check {
+    if let Some(check) = settings.cast_bounds_check.filter(|&c| c != 0) {
         options.cast_bounds_check = check;
     }
 
-    if let Some(trace) = settings.stack_trace {
-        options.stack_trace = trace;
+    if settings.stack_trace == Some(true) {
+        options.stack_trace = true;
     }
 
     if let Some(debug) = settings.emit_debug_info {

@@ -37,8 +37,9 @@ is_absolute_path :: (path: string) -> bool {
     return path[0] == #char "/" || path[0] == #char "\\" || (path.count >= 3 && path[1] == #char ":");
 }
 
-// Runs the default build: creates the target workspace, applies the command-line options, loads the requested
-// plugins, adds the sources and processes compiler messages until the build completes.
+// Runs the default build: creates the target workspace, applies the build profile (`apply_build_profile` from
+// `Extensions/Build_Profile`) and then the command-line options, loads the requested plugins, adds the sources
+// and processes compiler messages until the build completes.
 //
 // Prints help or version information and returns when `-help` or `-version` is given without sources. An
 // invalid option exits with status 1; a plugin that fails to start exits with status 0 after logging.
@@ -84,6 +85,7 @@ using #import "Basic";
 C :: #import "Compiler";
 S :: #import "String";
 F :: #import "File";
+P :: #import "Extensions/Build_Profile";
 #load "../internal/build/default-options.jai";
 #load "../internal/build/default-workspace.jai";
 #load "../internal/build/default-plugins.jai";

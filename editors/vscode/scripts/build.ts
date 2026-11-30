@@ -413,6 +413,7 @@ const jacket = {
           "opt-level": { type: "integer", minimum: 0, maximum: 3, markdownDescription: "The optimization level (`-O<n>`). Built in: 0 for `debug`, 2 for `release` and `bench`." },
           "runtime-checks": { type: "boolean", markdownDescription: "Bounds, null-pointer, overflow and cast checks, and stack traces; `false` is `-no_runtime_checks`. Built in: on for `debug`, off for `release` and `bench`." },
           "debug-info": { type: "boolean", markdownDescription: "Native debug information; `false` is `-no_debug_info`. Built in: on, off for `bench`." },
+          strip: { type: "boolean", markdownDescription: "Leave symbols and debug information out of the linked program; wins over `debug-info`. Built in: off." },
           backend: { type: "string", enum: ["auto", "llvm", "cranelift"], markdownDescription: "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized." },
           "jaic-flags": { type: "array", items: { type: "string" }, markdownDescription: "More jaic flags, added as written before the command line's own. A set list replaces the inherited one." },
         },

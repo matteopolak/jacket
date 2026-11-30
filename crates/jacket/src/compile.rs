@@ -10,7 +10,7 @@
 //! - `[experimental]` becomes `-parse_threads`, `-serial_parse` and `-codegen_units`, each only
 //!   when the arguments do not already carry that flag ([`project_flags`], which `jacket test`
 //!   uses too);
-//! - the build profile (`--profile`, `--release`) becomes `-build_profile` with its settings as
+//! - the build profile (`--profile`, `--release`) becomes `-build_settings` with its settings as
 //!   data, and its `jaic-flags` as written. jaic gives the settings to the program it writes and
 //!   lets the command line's own flags win ([`project_flags`]).
 //! - a build that writes output gets `-output_path` and `-intermediate_path` in the project's
@@ -99,11 +99,11 @@ struct Supplied {
     unless: Option<&'static [&'static str]>,
 }
 
-/// What the build profile asks of the compiler: its settings as `-build_profile` data (unless the
+/// What the build profile asks of the compiler: its settings as `-build_settings` data (unless the
 /// arguments give a profile of their own), then its `jaic-flags`, always.
 fn profile_supplied(profile: &Resolved) -> Vec<Supplied> {
     let mut out = vec![Supplied {
-        flag: "-build_profile".into(),
+        flag: "-build_settings".into(),
         value: Some(profile.data().to_flag()),
         unless: Some(&[]),
     }];
@@ -116,7 +116,7 @@ fn profile_supplied(profile: &Resolved) -> Vec<Supplied> {
     out
 }
 
-/// Names the build's output folders in the `-build_profile` data jacket gave `argv`, so a
+/// Names the build's output folders in the `-build_settings` data jacket gave `argv`, so a
 /// metaprogram's `apply_build_profile` sends its program where `-output_path` sends the
 /// top-level one. A profile the arguments gave themselves stays as written.
 pub(crate) fn place_profile(
@@ -129,7 +129,7 @@ pub(crate) fn place_profile(
     let text = ours.to_flag();
     let Some(at) = flag_region(argv)
         .windows(2)
-        .position(|pair| pair[0] == "-build_profile" && pair[1] == text.as_str())
+        .position(|pair| pair[0] == "-build_settings" && pair[1] == text.as_str())
     else {
         return;
     };
@@ -437,7 +437,7 @@ mod tests {
         // Every build hands jaic its profile; these tests are about the rest.
         if let Some(at) = argv
             .windows(2)
-            .position(|pair| pair[0] == "-build_profile" && pair[1] == debug)
+            .position(|pair| pair[0] == "-build_settings" && pair[1] == debug)
         {
             argv.drain(at..at + 2);
         }
@@ -603,7 +603,7 @@ mod tests {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
 
-            assert_eq!(flags[flags.len() - 2..], ["-build_profile", data.as_str()]);
+            assert_eq!(flags[flags.len() - 2..], ["-build_settings", data.as_str()]);
             flags.truncate(flags.len() - 2);
             flags
         };
@@ -625,7 +625,7 @@ mod tests {
         );
         assert_eq!(
             project_flags(&os(&["-O2"]), None, &debug).unwrap(),
-            [OsString::from("-build_profile"), OsString::from(&data)]
+            [OsString::from("-build_settings"), OsString::from(&data)]
         );
     }
 
@@ -648,8 +648,8 @@ mod tests {
             argv_in(false, &["-x64"], None, vec!["/w/main.jai"], "debug"),
             [
                 "/w/main.jai",
-                "-build_profile",
-                r#"{ name = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = [] }"#,
+                "-build_settings",
+                r#"{ profile = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = [] }"#,
                 "-x64"
             ]
         );
@@ -659,7 +659,7 @@ mod tests {
                 "/w/m.jai",
                 "-import_dir",
                 "/w/vendor",
-                "-build_profile",
+                "-build_settings",
                 &data("release")
             ]
         );
@@ -670,7 +670,7 @@ mod tests {
                 "/w/m.jai",
                 "-import_dir",
                 "/w/vendor",
-                "-build_profile",
+                "-build_settings",
                 &data("lto"),
                 "-no_inline",
                 "-O1"
@@ -681,20 +681,20 @@ mod tests {
     #[test]
     fn a_profile_on_the_command_line_wins() {
         let release = crate::profile::resolve(None, "release").unwrap();
-        let own = r#"{ name = "mine" }"#;
+        let own = r#"{ profile = "mine" }"#;
         let argv = argv_in(
             false,
-            &["-build_profile", own],
+            &["-build_settings", own],
             None,
             vec!["/w/main.jai"],
             "release",
         );
 
-        assert_eq!(argv, ["/w/main.jai", "-build_profile", own]);
+        assert_eq!(argv, ["/w/main.jai", "-build_settings", own]);
         // Flags for the metaprogram are not the build's.
         let argv = argv_in(
             false,
-            &["-", "-build_profile", own],
+            &["-", "-build_settings", own],
             None,
             vec!["/w/main.jai"],
             "release",
@@ -702,14 +702,14 @@ mod tests {
 
         assert_eq!(
             argv[1..3],
-            ["-build_profile".to_string(), release.data().to_flag()]
+            ["-build_settings".to_string(), release.data().to_flag()]
         );
     }
 
     #[test]
     fn the_profile_names_the_output_folders() {
         let release = crate::profile::resolve(None, "release").unwrap();
-        let mut argv = os(&["/w/main.jai", "-build_profile", &release.data().to_flag()]);
+        let mut argv = os(&["/w/main.jai", "-build_settings", &release.data().to_flag()]);
 
         place_profile(
             &mut argv,
@@ -728,8 +728,8 @@ mod tests {
             Some("/w/target/cache/build/k")
         );
         // A profile the user gave stays as written.
-        let own = r#"{ name = "mine" }"#;
-        let mut argv = os(&["/w/main.jai", "-build_profile", own]);
+        let own = r#"{ profile = "mine" }"#;
+        let mut argv = os(&["/w/main.jai", "-build_settings", own]);
 
         place_profile(&mut argv, &release, Path::new("/o"), None);
         assert_eq!(argv[2], own);
