@@ -310,7 +310,15 @@ impl Recorder for Editor {
     fn errors<'a>(&mut self, errors: impl IntoIterator<Item = (ProcId, &'a Diagnostic)>) {
         if let Some(facts) = &mut self.facts {
             for (body, error) in errors {
-                facts.errors.push(Owner::Body(body), error.clone());
+                // The block that failed already recorded the error it returned.
+                let known = facts
+                    .errors
+                    .iter()
+                    .any(|e| e.span == error.span && e.message == error.message);
+
+                if !known {
+                    facts.errors.push(Owner::Body(body), error.clone());
+                }
             }
         }
     }

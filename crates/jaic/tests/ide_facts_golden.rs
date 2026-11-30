@@ -427,11 +427,9 @@ fn a_rechecked_body_reports_its_errors_once() {
             .map(ProcId)
             .find(|&p| compiler.proc(p).name.as_str() == "main")
             .unwrap();
-        let mut first = messages(&compiler);
+        let first = messages(&compiler);
 
-        // The queue's report repeats an error it already had.
-        first.dedup();
-        assert!(!first.is_empty());
+        assert_eq!(first.len(), 1, "{first:?}");
         compiler.ed.facts_mut().unwrap().retract(Owner::Body(main));
         assert!(messages(&compiler).is_empty());
         let _ = compiler.ide_recheck_body(main);
