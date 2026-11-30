@@ -146,6 +146,8 @@ impl Compiler {
                         self.ty.types.name(rt)
                     ),
                 );
+
+                d = self.with_declaration_notes(d, (lt, "left operand"), (rt, "right operand"));
                 // `c * "2"`: a one-character string where a character code was meant (`+` and `-`
                 // take it as the byte).
                 let one_char = |o: &Operand| match o {

@@ -192,6 +192,8 @@ mod run_result_constants;
 mod runtime_config;
 #[path = "runtime_contract.rs"]
 mod runtime_contract;
+#[path = "same_name_types.rs"]
+mod same_name_types;
 #[path = "same_named_types.rs"]
 mod same_named_types;
 #[path = "sema_version_drift.rs"]

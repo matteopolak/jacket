@@ -632,6 +632,8 @@ impl Compiler {
                 self.ty.types.name(to)
             ),
         );
+
+        d = self.with_declaration_notes(d, (from, "source"), (to, "target"));
         // Aggregates of one size can be reinterpreted when the author asks for it.
         let same_size = self.ir_ty(fr).is_none()
             && self.ir_ty(tr).is_none()
