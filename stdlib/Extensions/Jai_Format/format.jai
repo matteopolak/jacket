@@ -36,6 +36,15 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
     f.case_indent = resolved_case_indent(config);
     f.case_body_indent = resolved_case_body_indent(config);
     f.newline = ifx uses_crlf(src) then "\r\n" else "\n";
+
+    too_deep := nesting_limit_offset(*f);
+
+    if too_deep >= 0 {
+        line, column := line_and_column(src, too_deep);
+        result.error = tprint("%:%: code is nested too deeply (more than % levels)", line, column, MAX_NESTING);
+        return result;
+    }
+
     init_string_builder(*f.out, src.count + src.count / 8 + 64);
     defer free_buffers(*f.out);
 
@@ -70,6 +79,31 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
     result.ok = true;
 
     return result;
+}
+
+// Most brackets that may be open at once. Planning the blank lines between statements recurses
+// into every block, so deeper input would overflow the stack; the compiler refuses nesting past
+// the same depth.
+MAX_NESTING :: 1000;
+
+// Where the bracket that opens level `MAX_NESTING + 1` starts, or -1 when the input is shallower.
+nesting_limit_offset :: (f: *Formatter) -> int {
+    depth := 0;
+
+    for *f.tokens {
+        if it.kind != .PUNCT continue;
+
+        text := text_of(f, it_index);
+
+        if is_opener(text) {
+            depth += 1;
+            if depth > MAX_NESTING return it.start;
+        } else if depth > 0 && (text == "}" || text == ")" || text == "]") {
+            depth -= 1;
+        }
+    }
+
+    return -1;
 }
 
 // Lexes both texts and compares them: identical tokens (kind and text) in the same order, the

@@ -5,6 +5,19 @@
 #import "String";
 #import "Extensions/Jai_Format";
 
+// `f :: () { { ... } }` with `depth` blocks in all.
+nested_blocks :: (depth: int) -> string {
+    builder: String_Builder;
+
+    append(*builder, "f :: () ");
+    for 1..depth append(*builder, "{ ");
+    for 1..depth append(*builder, "}");
+
+    append(*builder, "\n");
+
+    return builder_to_string(*builder,, temp);
+}
+
 SOURCE :: #string JAI
 main :: ()
 {
@@ -51,6 +64,15 @@ main :: () {
     refused, refused_ok, refused_error := format_source("f :: () { x := (1; }\n");
 
     assert(!refused_ok && refused == "" && contains(refused_error, "unbalanced"), refused_error);
+
+    // Input nested past the compiler's limit is refused, not formatted by recursing without bound.
+    refused_deep, refused_deep_ok, refused_deep_error := format_source(nested_blocks(1100));
+
+    assert(!refused_deep_ok && refused_deep == "" && contains(refused_deep_error, "nested too deeply"), refused_deep_error);
+
+    _, shallow_ok, shallow_error := format_source(nested_blocks(900));
+
+    assert(shallow_ok, shallow_error);
 
     assert(format_count_long_lines("short\nthis line is long\n", 10) == 1);
 
