@@ -222,6 +222,8 @@ mod typed_nodes;
 mod typed_program_config;
 #[path = "unit_test_policy.rs"]
 mod unit_test_policy;
+#[path = "unsigned_negation.rs"]
+mod unsigned_negation;
 #[path = "unused_struct_defaults.rs"]
 mod unused_struct_defaults;
 #[path = "use_before_declaration.rs"]

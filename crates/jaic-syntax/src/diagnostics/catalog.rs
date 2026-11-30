@@ -797,6 +797,8 @@ catalog! {
             "cannot take the address of a number or bool constant: it has no storage (assign it to a variable first)";
         CannotNegate = "cannot-negate", Error,
             "cannot negate <…>";
+        CannotNegateUnsigned = "cannot-negate-unsigned", Error,
+            "unary minus only applies to signed numbers";
         CannotBitComplement = "cannot-bit-complement", Error,
             "cannot bit-complement <…>";
         ValueType = "value-type", Error,

@@ -24,7 +24,7 @@ Tightest first. Every binary level is left associative (`8 / 2 / 2` is 2, `1 << 
 - The cast doesn't type its operand's literals: `cast(float32) (0 - w)` with `w: u16` subtracts in `u16`, because an untyped operand takes the other operand's type, never the context's ([numbers](numbers.md)) {#ops.17}.
 - Parenthesize shifts combined with `|`: `b | a << 8` means `(b | a) << 8` {#ops.15}.
 - A procedure name compared with `null` (`proc != null`) is the procedure's own address, so it is never null {#ops.18}.
-- Prefix `-` and `~` need an integer, enum or float operand, or an `operator -`/`operator ~` overload. On `Type`, `bool`, pointers or strings they are errors (`cannot negate Type`); use `!` for `bool` {#ops.16}.
+- Prefix `-` and `~` need an integer, enum or float operand, or an `operator -`/`operator ~` overload. On `Type`, `bool`, pointers or strings they are errors (`cannot negate Type`); use `!` for `bool`. Prefix `-` also rejects an unsigned operand, variable or constant (`-x` with `x: u32`): cast it to a signed type first, or write `~x + 1` for the wrapped value. A number literal (`-5`) is untyped and stays legal {#ops.16}.
 
 ## How to change it
 
