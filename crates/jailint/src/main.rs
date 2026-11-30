@@ -154,6 +154,7 @@ fn run() -> Result<ExitCode, String> {
         return Err(message);
     }
 
+    jaic::set_display_stdlib(&stdlib);
     let stdlib = jaic::canonicalize(&stdlib).unwrap_or(stdlib);
     // A whole stdlib scan includes modules for other operating systems. Keep their notes,
     // while actual lint findings still determine failure below. Explicit files stay strict.

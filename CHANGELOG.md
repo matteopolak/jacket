@@ -43,6 +43,7 @@
 - `tools/bench compare --linker PATH` links both compilers with one linker and records it in `summary.md`.
 - A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
+- Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
 
 ## [0.41.0] - 2026-11-29
 

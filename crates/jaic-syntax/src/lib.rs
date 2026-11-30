@@ -156,13 +156,63 @@ pub fn set_display_base(dir: std::path::PathBuf) {
     let _ = DISPLAY_BASE.set(dir);
 }
 
-/// `path` as the user would type it: relative to the display base when inside it or up to two
-/// directories above it.
-pub fn display_path(path: &std::path::Path) -> String {
-    match DISPLAY_BASE.get() {
-        Some(base) => display_path_from(base, path),
-        None => path.display().to_string(),
+/// The standard library roots in use (as configured and as resolved through links), so
+/// messages can name its files without the machine's layout.
+static DISPLAY_STDLIB: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
+
+/// Set the standard library root that messages abbreviate to `<stdlib>` (once per process).
+pub fn set_display_stdlib(root: &std::path::Path) {
+    let mut roots = vec![root.to_path_buf()];
+
+    if let Ok(real) = canonicalize(root)
+        && real != root
+    {
+        roots.push(real);
     }
+
+    let _ = DISPLAY_STDLIB.set(roots);
+}
+
+/// `path` as `<stdlib>/internal/basic/arrays.jai` when it is inside the root given to
+/// [`set_display_stdlib`].
+pub fn display_stdlib_path(path: &std::path::Path) -> Option<String> {
+    stdlib_display_in(DISPLAY_STDLIB.get()?, path)
+}
+
+fn stdlib_display_in(roots: &[std::path::PathBuf], path: &std::path::Path) -> Option<String> {
+    roots.iter().find_map(|root| {
+        let rest = path.strip_prefix(root).ok()?;
+
+        (!rest.as_os_str().is_empty()).then(|| {
+            let parts: Vec<_> = rest
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect();
+
+            format!("<stdlib>/{}", parts.join("/"))
+        })
+    })
+}
+
+/// `path` as the user would type it: relative to the display base when inside it or up to two
+/// directories above it; else `<stdlib>/...` for a file of the standard library; else as it
+/// is. A file under the display base shows relative even when the library is there too.
+pub fn display_path(path: &std::path::Path) -> String {
+    display_path_in(
+        DISPLAY_BASE.get().map(std::path::PathBuf::as_path),
+        DISPLAY_STDLIB.get().map_or(&[], Vec::as_slice),
+        path,
+    )
+}
+
+fn display_path_in(
+    base: Option<&std::path::Path>,
+    stdlib: &[std::path::PathBuf],
+    path: &std::path::Path,
+) -> String {
+    base.and_then(|base| relative_from(base, path))
+        .or_else(|| stdlib_display_in(stdlib, path))
+        .unwrap_or_else(|| path.display().to_string())
 }
 
 /// `path` as shown from `base`: relative when inside it or up to two directories above it
@@ -182,8 +232,12 @@ pub fn display_path(path: &std::path::Path) -> String {
 /// );
 /// ```
 pub fn display_path_from(base: &std::path::Path, path: &std::path::Path) -> String {
+    relative_from(base, path).unwrap_or_else(|| path.display().to_string())
+}
+
+fn relative_from(base: &std::path::Path, path: &std::path::Path) -> Option<String> {
     if path == base {
-        return ".".to_string();
+        return Some(".".to_string());
     }
 
     for (up, dir) in base
@@ -201,11 +255,11 @@ pub fn display_path_from(base: &std::path::Path, path: &std::path::Path) -> Stri
                 shown.push("..");
             }
 
-            return shown.join(relative).display().to_string();
+            return Some(shown.join(relative).display().to_string());
         }
     }
 
-    path.display().to_string()
+    None
 }
 
 /// An I/O error as a lowercase phrase, without Rust's `(os error N)` suffix.
@@ -266,6 +320,47 @@ mod tests {
         enclosing_stdlib_with, find_preload_with, missing_stdlib_message, stdlib_root_with,
     };
     use crate::filesystem::VirtualFs;
+
+    #[test]
+    fn stdlib_files_show_under_the_stdlib_marker() {
+        use std::path::PathBuf;
+
+        use super::display_path_in;
+
+        let stdlib = [PathBuf::from("/opt/jacket/stdlib")];
+        let file = Path::new("/opt/jacket/stdlib/internal/basic/arrays.jai");
+        let work = Path::new("/work/app");
+
+        assert_eq!(
+            display_path_in(Some(work), &stdlib, file),
+            "<stdlib>/internal/basic/arrays.jai"
+        );
+        assert_eq!(
+            display_path_in(None, &stdlib, file),
+            "<stdlib>/internal/basic/arrays.jai"
+        );
+        // The root itself and unrelated or sibling-named paths are not library files.
+        assert_eq!(
+            display_path_in(None, &stdlib, Path::new("/opt/jacket/stdlib")),
+            "/opt/jacket/stdlib"
+        );
+        assert_eq!(
+            display_path_in(None, &stdlib, Path::new("/opt/jacket/stdlib2/a.jai")),
+            "/opt/jacket/stdlib2/a.jai"
+        );
+        // A file under the display base is relative even when the library is there too.
+        let inside = Path::new("/opt/jacket/stdlib/a.jai");
+
+        assert_eq!(
+            display_path_in(Some(Path::new("/opt/jacket")), &stdlib, inside),
+            "stdlib/a.jai"
+        );
+        // Without a library set, paths are unchanged.
+        assert_eq!(
+            display_path_in(Some(work), &[], file),
+            file.display().to_string()
+        );
+    }
 
     #[test]
     fn candidate_order_and_both_layouts_share_root_detection() {

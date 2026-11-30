@@ -204,6 +204,25 @@ fn secondary_labels_and_other_files() {
 }
 
 #[test]
+fn another_files_header_names_its_topmost_label() {
+    let mut report = Report::new(Code::TypeMismatch, "mismatch");
+
+    report.primary = Some(label(SOURCE, "countr)", None));
+    let text = "a :: 1;\nb :: 2;\nc :: 3;\n";
+    // Pushed outermost first, as a call chain is: the later line comes before the earlier.
+    let mut late = label(text, "c ::", Some("late"));
+    let mut early = label(text, "a ::", Some("early"));
+
+    late.path = leak_path("other.jai");
+    early.path = leak_path("other.jai");
+    report.secondary.push(late);
+    report.secondary.push(early);
+    let shown = report.render_with(ASCII_STYLE);
+
+    assert!(shown.contains("::: other.jai:1:1\n"), "{shown}");
+}
+
+#[test]
 fn multi_line_spans_get_a_connector() {
     let source = "f :: () {\n    a := 1;\n    b := 2;\n}\nmain :: () {}\n";
     let mut report = Report::new(Code::ShadowsBuiltinType, "`f` is never used");

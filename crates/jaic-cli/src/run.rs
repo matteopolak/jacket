@@ -60,6 +60,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         return ExitCode::from(1);
     }
 
+    jaic::set_display_stdlib(&stdlib);
     jaic::interp::set_library_dirs(native_lib_dirs(&stdlib));
 
     if let Err(error) = check_input(&cli.file) {

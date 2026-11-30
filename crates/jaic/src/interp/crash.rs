@@ -178,16 +178,19 @@ impl<const N: usize> std::fmt::Write for Report<N> {
     }
 }
 
-/// `path` relative to the directory jaic was started in, when it is inside it.
-fn shown_path(path: &str) -> &str {
-    let Some(base) = crate::display_base().and_then(|b| b.to_str()) else {
-        return path;
-    };
+/// `path` relative to the directory jaic was started in when it is inside it, else
+/// `<stdlib>/...` for a standard library file.
+fn shown_path(path: &str) -> std::borrow::Cow<'_, str> {
+    let inside = crate::display_base()
+        .and_then(|b| b.to_str())
+        .and_then(|base| path.strip_prefix(base))
+        .filter(|rest| rest.starts_with(['/', '\\']) && rest.len() > 1);
 
-    match path.strip_prefix(base) {
-        Some(rest) if rest.starts_with(['/', '\\']) && rest.len() > 1 => &rest[1..],
-        _ => path,
+    if let Some(rest) = inside {
+        return rest[1..].into();
     }
+
+    crate::display_stdlib_path(std::path::Path::new(path)).map_or(path.into(), Into::into)
 }
 
 /// The report for a fault while `current` was in progress: `what` names the fault.

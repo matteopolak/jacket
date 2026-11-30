@@ -690,7 +690,14 @@ impl Renderer {
                 .copied()
                 .filter(|(l, _)| l.path == *path)
                 .collect();
-            let (first, _) = in_file[0];
+            // The primary label's place heads its file; any other file is headed by its
+            // topmost label, since the snippet lists the lines in source order.
+            let (first, _) = in_file
+                .iter()
+                .copied()
+                .find(|(_, primary)| *primary)
+                .or_else(|| in_file.iter().copied().min_by_key(|(l, _)| l.start))
+                .unwrap_or(in_file[0]);
             let (line, col) = first.index().line_col(first.text, first.start);
             let path = shown(path);
 
