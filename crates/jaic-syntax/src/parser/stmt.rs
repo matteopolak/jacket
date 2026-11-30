@@ -12,6 +12,9 @@ use crate::diagnostics::Diagnostic;
 use crate::lexer::{P, Tok};
 use crate::lexicon::is_using_filter;
 
+/// Tokens `tagged_member_ahead` reads before it decides a statement has no union tag.
+const TAG_LOOKAHEAD: usize = 256;
+
 /// A word that starts a statement of its own kind (`parse_keyword_stmt`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Keyword {
@@ -348,11 +351,13 @@ impl Parser<'_> {
     }
 
     /// `TAG ,, member: T;` inside a tagged union: an expression (`.A`, `4`, `-12`, `u16`)
-    /// followed by two commas before the statement ends.
+    /// followed by two commas before the statement ends. A tag is a few tokens, so the look
+    /// stops after `TAG_LOOKAHEAD`; without that, a run of statements that never end (text being
+    /// typed, recovered from one statement at a time) is read through to its end by each one.
     fn tagged_member_ahead(&self) -> bool {
         let mut depth = 0usize;
 
-        for n in 0.. {
+        for n in 0..TAG_LOOKAHEAD {
             match self.tok_at(n) {
                 Tok::Eof => return false,
                 Tok::Punct(P::LParen | P::LBracket | P::DotBracket) => depth += 1,

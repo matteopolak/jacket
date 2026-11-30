@@ -286,3 +286,25 @@ fn dead_platform_branches_are_skipped_for_a_library_target() {
     collect(&file.stmts, &mut names, true);
     assert_eq!(names, ["kept", "here", "nested_kept"]);
 }
+
+#[test]
+fn recovery_from_statements_without_terminators_takes_time_in_proportion_to_their_number() {
+    // Found by fuzzing the language server: every statement looked ahead for a `,,` through all
+    // the statements after it, so 20,000 lines of `[[a]]` took tens of seconds. Twenty times the
+    // lines should take about twenty times as long; the lookahead took about four hundred.
+    let time = |count: usize| {
+        let text = "[[a]]\n".repeat(count);
+        let start = std::time::Instant::now();
+        let parsed = crate::parser::parse_file_ide(FileId(0), &text);
+
+        assert!(!parsed.diagnostics.is_empty());
+        start.elapsed()
+    };
+    let small = time(1_000);
+    let large = time(20_000);
+
+    assert!(
+        large < std::time::Duration::from_secs(1) || large < small * 60,
+        "1000 lines took {small:?}, 20000 took {large:?}"
+    );
+}
