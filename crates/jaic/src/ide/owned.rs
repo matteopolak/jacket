@@ -149,6 +149,22 @@ impl<T> OwnedLog<T> {
     pub fn has(&self, owner: Owner) -> bool {
         self.runs.iter().any(|&(o, _)| o == owner)
     }
+
+    /// The facts `owner` recorded, in order.
+    pub fn of(&self, owner: Owner) -> impl Iterator<Item = &T> {
+        self.runs
+            .iter()
+            .enumerate()
+            .filter(move |(_, (o, _))| *o == owner)
+            .flat_map(move |(i, &(_, start))| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |&(_, next)| next);
+
+                self.items[start..end].iter()
+            })
+    }
 }
 
 /// One fact per key and owner, merged by the caller as the owner records the key again. A key

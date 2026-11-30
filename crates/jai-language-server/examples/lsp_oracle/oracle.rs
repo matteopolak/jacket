@@ -231,7 +231,7 @@ fn read_notes(compiler: &Compiler, path: &Path, text: &str) -> Vec<ReadNote> {
     };
     let mut notes: Vec<ReadNote> = Vec::new();
 
-    for r in &ide.note_readers {
+    for r in ide.note_readers() {
         if !same(Path::new(&*r.note.path), path) {
             continue;
         }

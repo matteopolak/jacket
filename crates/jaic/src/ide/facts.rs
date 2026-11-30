@@ -98,15 +98,18 @@ pub struct IdeFacts {
     /// Each scope with the source span it covers.
     pub scopes: Vec<(Span, ScopeId)>,
     /// What `#insert`, `#run`, `#if` and macro calls produced (see `ide::meta`).
-    pub expansions: Vec<crate::ide::meta::IdeExpansion>,
+    pub(crate) expansion_notes: Contributions<
+        (Span, crate::ide::meta::IdeExpansionKind),
+        (u64, crate::ide::meta::IdeExpansion),
+    >,
+    /// Counts the first notes of `expansion_notes`, to list expansions in the order they began.
+    pub(crate) expansion_clock: u64,
     /// Keep the whole text of each `#insert` in `insert_sources`: `expansions` cuts long texts
     /// for display, which a reader that parses the text cannot accept.
     pub keep_insert_text: bool,
     /// Each `#insert`'s operand, with the span from the directive and the whole text it produced.
     /// Only while `keep_insert_text` is set.
     pub(crate) insert_sources: Contributions<Span, (Span, String)>,
-    /// Position in `expansions` of each (span, kind), so recording one is not a scan.
-    pub(crate) expansion_index: HashMap<(Span, crate::ide::meta::IdeExpansionKind), usize>,
     /// Calls and the procedure and parameters they resolved to, as each owner checked them: a
     /// call is recorded once per owner (a polymorphic body's calls once per instance), and
     /// `calls()` lists the first of each span.
@@ -119,11 +122,10 @@ pub struct IdeFacts {
     /// out on first use after `calls` changes.
     visible_calls: std::cell::OnceCell<Vec<u32>>,
     /// String literals read for `@Interpolates` holes.
-    pub interpolations: Vec<crate::ide::meta::IdeInterpolation>,
+    pub(crate) interpolation_notes: OwnedLog<crate::ide::meta::IdeInterpolation>,
     /// Compile-time code that read notes, this compiler's and (after `share_note_reads`) the
     /// other workspaces' of the check.
-    pub note_readers: Vec<crate::ide::note_readers::NoteReader>,
-    pub(crate) note_reader_keys: HashSet<(crate::interp::note_watch::NotePlace, String, u32)>,
+    pub(crate) note_reader_notes: OwnedLog<crate::ide::note_readers::NoteReader>,
     /// The procedure each direct call expression resolved to, in any file (`None`: checks of it
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
     pub(crate) callees: Contributions<Span, Option<ProcId>>,
@@ -705,6 +707,29 @@ impl IdeFacts {
         self.stand_ins.insert(self.owner, t);
     }
 
+    /// The literals read for `@Interpolates` holes, once each, in the order they were first read.
+    pub fn interpolations(&self) -> Vec<crate::ide::meta::IdeInterpolation> {
+        let mut seen: Vec<crate::ide::meta::IdeInterpolation> = Vec::new();
+
+        for fact in &self.interpolation_notes {
+            if !seen.contains(fact) {
+                seen.push(*fact);
+            }
+        }
+
+        seen
+    }
+
+    /// The compile-time code that read notes, once for each note and place, in the order they
+    /// were found.
+    pub fn note_readers(&self) -> impl Iterator<Item = &crate::ide::note_readers::NoteReader> {
+        let mut keys = HashSet::default();
+
+        self.note_reader_notes
+            .iter()
+            .filter(move |r| keys.insert(r.key()))
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -792,6 +817,9 @@ impl IdeFacts {
         self.macro_returners.retract(owner);
         self.selected_polymorphs.retract(owner);
         self.errors.retract(owner);
+        self.expansion_notes.retract(owner);
+        self.interpolation_notes.retract(owner);
+        self.note_reader_notes.retract(owner);
         self.type_names.retract(owner);
         self.param_names.retract(owner);
         self.failed_runs.retract(owner);

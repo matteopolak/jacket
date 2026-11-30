@@ -2,11 +2,78 @@
 use super::text::{bounded, dedent};
 use super::{IdeExpansion, IdeExpansionKind, MAX_EXPANSIONS, MAX_VARIANTS};
 use crate::ast;
+use crate::ide::IdeFacts;
 use crate::lexer::{QuoteMode, quote};
 use crate::sema::lower::Operand;
 use crate::sema::value::CodeId;
 use crate::sema::{Compiler, Value};
 use crate::source::Span;
+
+impl IdeFacts {
+    /// Every expansion recorded, in the order each site was first seen. A site several owners
+    /// expanded lists the distinct results of all of them (up to `MAX_VARIANTS`) and the first
+    /// output that was not empty.
+    pub fn expansions(&self) -> Vec<IdeExpansion> {
+        let mut sites: Vec<(u64, IdeExpansion)> = self
+            .expansion_notes
+            .keys()
+            .filter_map(|key| {
+                let mut notes = self.expansion_notes.contributions(key);
+                let (at, first) = notes.next()?;
+                let mut merged = first.clone();
+
+                for (_, more) in notes {
+                    for text in &more.texts {
+                        if !merged.texts.contains(text) && merged.texts.len() < MAX_VARIANTS {
+                            merged.texts.push(text.clone());
+                        }
+                    }
+
+                    if merged.output.is_empty() {
+                        merged.output.clone_from(&more.output);
+                    }
+                }
+
+                Some((*at, merged))
+            })
+            .collect();
+
+        sites.sort_by_key(|(at, _)| *at);
+        sites.into_iter().map(|(_, e)| e).collect()
+    }
+
+    /// How many sites have an expansion.
+    pub fn expansion_count(&self) -> usize {
+        self.expansion_notes.len()
+    }
+
+    /// The running owner expanded the site `new` describes.
+    pub(crate) fn note_expansion(&mut self, new: IdeExpansion) {
+        let key = (new.span, new.kind);
+
+        if self.expansion_notes.len() >= MAX_EXPANSIONS
+            && self.expansion_notes.contributions(&key).next().is_none()
+        {
+            return;
+        }
+
+        self.expansion_clock += 1;
+        let at = self.expansion_clock;
+
+        self.expansion_notes
+            .record(self.owner, key, (at, new), |(_, old), (_, new)| {
+                for text in new.texts {
+                    if !old.texts.contains(&text) && old.texts.len() < MAX_VARIANTS {
+                        old.texts.push(text);
+                    }
+                }
+
+                if old.output.is_empty() {
+                    old.output = new.output;
+                }
+            });
+    }
+}
 
 impl Compiler {
     // Recording
@@ -25,27 +92,7 @@ impl Compiler {
             return;
         };
 
-        if let Some(&at) = ide.expansion_index.get(&(span, kind)) {
-            let e = &mut ide.expansions[at];
-
-            if !e.texts.contains(&text) && e.texts.len() < MAX_VARIANTS {
-                e.texts.push(text);
-            }
-
-            if e.output.is_empty() {
-                e.output = output;
-            }
-
-            return;
-        }
-
-        if ide.expansions.len() >= MAX_EXPANSIONS {
-            return;
-        }
-
-        ide.expansion_index
-            .insert((span, kind), ide.expansions.len());
-        ide.expansions.push(IdeExpansion {
+        ide.note_expansion(IdeExpansion {
             span,
             kind,
             texts: vec![text],

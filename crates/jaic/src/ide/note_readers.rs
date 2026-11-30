@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use crate::fxhash::HashSet;
+use crate::ide::Owner;
 use crate::interp::note_watch::{NotePlace, NoteRead};
 use crate::sema::Compiler;
 use crate::source::{FileId, Span};
@@ -26,7 +27,7 @@ pub struct NoteReader {
 
 impl NoteReader {
     /// What tells two readers apart (the text goes with the path).
-    fn key(&self) -> (NotePlace, String, u32) {
+    pub(crate) fn key(&self) -> (NotePlace, String, u32) {
         (self.note.clone(), self.path.clone(), self.offset)
     }
 }
@@ -53,10 +54,13 @@ impl Compiler {
         for read in reads {
             if let Some(reader) = self.note_reader(&read)
                 && let Some(ide) = self.ed.facts_mut()
-                && ide.note_readers.len() < MAX_READERS
-                && ide.note_reader_keys.insert(reader.key())
+                && ide.note_reader_notes.len() < MAX_READERS
+                && !ide
+                    .note_reader_notes
+                    .of(ide.owner)
+                    .any(|r| r.key() == reader.key())
             {
-                ide.note_readers.push(reader);
+                ide.note_reader_notes.push(ide.owner, reader);
             }
         }
     }
@@ -99,8 +103,7 @@ impl Compiler {
 
         let path = crate::paths::program_path(&source.path.to_string());
 
-        ide.note_readers
-            .iter()
+        ide.note_readers()
             .filter(|r| *r.note.path == *path)
             .map(|r| {
                 let span = Span {
@@ -131,7 +134,7 @@ pub fn share_note_reads(compilers: &mut [&mut Compiler]) {
 
     for c in compilers.iter() {
         if let Some(ide) = c.ed.facts() {
-            for reader in &ide.note_readers {
+            for reader in ide.note_readers() {
                 if keys.insert(reader.key()) {
                     all.push(reader.clone());
                 }
@@ -141,8 +144,13 @@ pub fn share_note_reads(compilers: &mut [&mut Compiler]) {
 
     for c in compilers.iter_mut() {
         if let Some(ide) = c.ed.facts_mut() {
-            ide.note_readers.clone_from(&all);
-            ide.note_reader_keys.clone_from(&keys);
+            let known: HashSet<_> = ide.note_readers().map(NoteReader::key).collect();
+
+            for reader in &all {
+                if !known.contains(&reader.key()) {
+                    ide.note_reader_notes.push(Owner::Top, reader.clone());
+                }
+            }
         }
     }
 }

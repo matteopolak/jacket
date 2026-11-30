@@ -304,6 +304,105 @@ fn at_span(c: &Compiler, naming: &Naming, s: Span) -> String {
     format!("{}:{}", file_name(c, naming, s.file), s.start)
 }
 
+/// The sections of the facts several checks add to: sets and per-name folds.
+fn accumulator_sections<'a>(
+    c: &Compiler,
+    naming: &Naming,
+    ide: &'a crate::ide::IdeFacts,
+) -> Vec<(&'a str, Vec<String>)> {
+    let span = |s: &Span| span_name(c, naming, *s);
+    let ty = |t: &TypeId| c.ty.types.name(*t);
+
+    vec![
+        (
+            "expanded_macros",
+            ide.expanded_macros
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "macro_returners",
+            ide.macro_returners
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "selected_polymorphs",
+            ide.selected_polymorphs
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "assigned",
+            ide.assigned_sites()
+                .map(|(e, spans)| {
+                    let mut spans: Vec<String> = spans.iter().map(span).collect();
+
+                    spans.sort_unstable();
+                    format!("{e:?} {}", spans.join(","))
+                })
+                .collect(),
+        ),
+        (
+            "type_names",
+            ide.type_names
+                .keys()
+                .filter_map(|s| ide.type_name(*s).map(|e| (s, e)))
+                .map(|(s, e)| format!("{} {e:?}", span(s)))
+                .collect(),
+        ),
+        ("param_names", ide.param_names.iter().map(span).collect()),
+        (
+            "failed_runs",
+            ide.failed_run_sites()
+                .map(|(s, t)| format!("{} {}", span(&s), ty(&t)))
+                .collect(),
+        ),
+        (
+            "insert_sources",
+            ide.insert_source_list()
+                .map(|(s, (at, text))| format!("{} {} {text:?}", span(&s), span(at)))
+                .collect(),
+        ),
+        ("stand_ins", ide.stand_ins.iter().map(&ty).collect()),
+        (
+            "stand_in_members",
+            ide.stand_in_members
+                .keys()
+                .filter_map(|&(b, n)| ide.stand_in_member(b, n).map(|t| (b, n, t)))
+                .map(|(b, n, t)| format!("{} {} {}", ty(&b), n.as_str(), ty(&t)))
+                .collect(),
+        ),
+        (
+            "sketch_signatures",
+            ide.sketch_signatures
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "interpolations",
+            ide.interpolations()
+                .iter()
+                .map(|i| format!("{} {:?}", span(&i.string), i.mode))
+                .collect(),
+        ),
+        (
+            "note_readers",
+            ide.note_readers()
+                .map(|r| format!("{:?} {} {}", r.note, r.path, r.offset))
+                .collect(),
+        ),
+        (
+            "addr_taken",
+            ide.addr_taken.iter().map(|e| format!("{e:?}")).collect(),
+        ),
+    ]
+}
+
 /// The sorted facts `compiler` recorded, and the `errors` given.
 pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Digest {
     let Some(ide) = c.ed.facts() else {
@@ -343,7 +442,7 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "expansions",
-            ide.expansions.iter().map(|e| format!("{e:?}")).collect(),
+            ide.expansions().iter().map(|e| format!("{e:?}")).collect(),
         ),
         ("skipped", ide.skipped.iter().map(span).collect()),
         (
@@ -471,80 +570,9 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
                 .map(|(s, a)| format!("{} {a:?}", span(&s)))
                 .collect(),
         ),
-        (
-            "expanded_macros",
-            ide.expanded_macros
-                .iter()
-                .map(|p| format!("{p:?}"))
-                .collect(),
-        ),
-        (
-            "macro_returners",
-            ide.macro_returners
-                .iter()
-                .map(|p| format!("{p:?}"))
-                .collect(),
-        ),
-        (
-            "selected_polymorphs",
-            ide.selected_polymorphs
-                .iter()
-                .map(|p| format!("{p:?}"))
-                .collect(),
-        ),
-        (
-            "assigned",
-            ide.assigned_sites()
-                .map(|(e, spans)| {
-                    let mut spans: Vec<String> = spans.iter().map(span).collect();
-
-                    spans.sort_unstable();
-                    format!("{e:?} {}", spans.join(","))
-                })
-                .collect(),
-        ),
-        (
-            "type_names",
-            ide.type_names
-                .keys()
-                .filter_map(|s| ide.type_name(*s).map(|e| (s, e)))
-                .map(|(s, e)| format!("{} {e:?}", span(s)))
-                .collect(),
-        ),
-        ("param_names", ide.param_names.iter().map(span).collect()),
-        (
-            "failed_runs",
-            ide.failed_run_sites()
-                .map(|(s, t)| format!("{} {}", span(&s), ty(&t)))
-                .collect(),
-        ),
-        (
-            "insert_sources",
-            ide.insert_source_list()
-                .map(|(s, (at, text))| format!("{} {} {text:?}", span(&s), span(at)))
-                .collect(),
-        ),
-        ("stand_ins", ide.stand_ins.iter().map(&ty).collect()),
-        (
-            "stand_in_members",
-            ide.stand_in_members
-                .keys()
-                .filter_map(|&(b, n)| ide.stand_in_member(b, n).map(|t| (b, n, t)))
-                .map(|(b, n, t)| format!("{} {} {}", ty(&b), n.as_str(), ty(&t)))
-                .collect(),
-        ),
-        (
-            "sketch_signatures",
-            ide.sketch_signatures
-                .iter()
-                .map(|p| format!("{p:?}"))
-                .collect(),
-        ),
-        (
-            "addr_taken",
-            ide.addr_taken.iter().map(|e| format!("{e:?}")).collect(),
-        ),
     ];
+
+    sections.extend(accumulator_sections(c, naming, ide));
 
     Digest {
         sections: sections
