@@ -2,9 +2,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::facts::{
-    IdeCast, IdeExprFact, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeWhat,
-};
+use super::facts::{IdeCast, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeWhat};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::ide::Recorder;
@@ -199,14 +197,7 @@ impl Compiler {
             let constant = matches!(op, Operand::Const { .. });
 
             if let Some(ide) = self.ed.facts_mut() {
-                ide.exprs
-                    .entry(expr.span)
-                    .and_modify(|f| f.conflicting |= f.ty != ty || f.constant != constant)
-                    .or_insert(IdeExprFact {
-                        ty,
-                        constant,
-                        conflicting: false,
-                    });
+                ide.note_expr(expr.span, ty, constant);
             }
         }
 
@@ -284,7 +275,7 @@ impl Compiler {
         let ty = op.ty();
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span,
                 what,
                 ty,
@@ -301,7 +292,7 @@ impl Compiler {
         }
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span: name.span,
                 what: IdeWhat::Procs(procs.to_vec()),
                 ty: TypeId::COMPILE_TIME,
@@ -399,7 +390,7 @@ impl Compiler {
         };
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span,
                 what: IdeWhat::Entity(id),
                 ty,
@@ -430,7 +421,7 @@ impl Compiler {
         };
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span,
                 what: IdeWhat::Entity(id),
                 ty,
@@ -447,7 +438,7 @@ impl Compiler {
         }
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span,
                 what: IdeWhat::Entity(id),
                 ty,

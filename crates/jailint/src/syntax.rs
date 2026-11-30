@@ -713,7 +713,7 @@ pub trait Recorded {
 
 impl Recorded for Compiler {
     fn expr_fact(&self, span: Span) -> Option<IdeExprFact> {
-        self.ed.facts()?.exprs.get(&span).copied()
+        self.ed.facts()?.expr(span)
     }
 
     fn cast_fact(&self, span: Span) -> Option<IdeCast> {

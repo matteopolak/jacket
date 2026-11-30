@@ -192,7 +192,7 @@ fn resolved(
     ctx: &CallSite,
 ) -> Option<Vec<Callable>> {
     let ide = compiler.ed.facts()?;
-    let selected = ide.calls.iter().find(|call| {
+    let selected = ide.calls().find(|call| {
         call.span.file == file
             && !call.ambiguous
             && call.span.start <= ctx.callee.start
@@ -225,13 +225,12 @@ fn resolved(
 
             let value = arg.value?;
 
-            ide.exprs
-                .get(&jaic::source::Span {
-                    file,
-                    ..value
-                })
-                .filter(|fact| !fact.conflicting)
-                .map(|fact| (fact.ty, fact.constant))
+            ide.expr(jaic::source::Span {
+                file,
+                ..value
+            })
+            .filter(|fact| !fact.conflicting)
+            .map(|fact| (fact.ty, fact.constant))
         })
         .collect();
 

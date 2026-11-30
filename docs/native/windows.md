@@ -27,7 +27,7 @@ With the Microsoft toolchain a `#program_export` name that is not ASCII is not m
 GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) and append its `bin/` to `PATH`.
 
 - Clang's driver finds the MSVC and SDK libraries itself. `link.exe` and `lld-link` need `LIB`; `jaic/src/toolchain/discover.rs` gets it via the `find-msvc-tools` crate when there is no developer prompt. A prompt that sets `VCINSTALLDIR` but not `VSCMD_ARG_TGT_ARCH` would make the crate start the `cl.exe` on `PATH` to learn its target; `discover.rs` hides `VCINSTALLDIR` from it then, and the installation is found as without a prompt. A `link` on `PATH` counts only if it prints Microsoft's banner (Git for Windows ships a coreutils `link`; `jaic-toolchain/src/msvc.rs`).
-- MSVC links use the DLL CRT, so `/MD` libraries link as they are. The Clang path also passes `/NODEFAULTLIB:libcmt`. Executables reserve an 8 MiB stack. Outputs get `.exe`, `.dll` or `.lib`.
+- MSVC links use the DLL CRT, so `/MD` libraries link as they are. The Clang path also passes `/NODEFAULTLIB:libcmt`. Executables reserve an 8 MiB stack. Outputs get `.exe`, `.dll` or `.lib` appended unless the name already ends in it (`jaic_native::with_output_extension`); the PDB is named after the output, `app.exe` → `app.pdb`.
 - `#system_library "kernel32"` becomes `-lkernel32`/`kernel32.lib`; CRT and POSIX names (`libc`, `msvcrt`, `m`, `pthread`, ...) are dropped. `#library "foo"` beside the source is `foo.lib`/`libfoo.lib`, and for MinGW also `foo.a`, `libfoo.a`, `foo.dll.a`, `foo.dll`. A DLL must be next to the executable or on `PATH`.
 - A member's `#align N` sets alignment even below natural, like `#pragma pack`.
 

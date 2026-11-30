@@ -225,7 +225,7 @@ impl Compiler {
                 && let [lib_id] = ids[..]
                 && let Some(ide) = self.ed.facts_mut()
             {
-                ide.refs.push(IdeRef {
+                ide.push_ref(IdeRef {
                     span: lib.span,
                     what: IdeWhat::Entity(lib_id),
                     ty: TypeId::VOID,

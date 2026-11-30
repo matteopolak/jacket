@@ -269,6 +269,7 @@ mod tokens;
 #[cfg(test)]
 #[path = "uri_alias_tests.rs"]
 mod uri_alias_tests;
+mod verify;
 mod workspace_diagnostics;
 
 /// Where the top-level declaration around `byte` starts: the last line before it that begins in

@@ -229,7 +229,7 @@ impl Compiler {
         };
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span: label.span,
                 what: IdeWhat::Entity(id),
                 ty,
@@ -314,7 +314,7 @@ impl Compiler {
         }
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span,
                 what: IdeWhat::Member(name),
                 ty,
@@ -418,7 +418,7 @@ impl Compiler {
             };
 
             if let Some(ide) = self.ed.facts_mut() {
-                ide.refs.push(IdeRef {
+                ide.push_ref(IdeRef {
                     span,
                     what,
                     ty,

@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use super::editor::StmtRecovery;
 use super::interval::Interval;
+use super::owned::Owner;
 use super::values::Narrowing;
 use crate::ast::{self, BinOp};
 use crate::diagnostics::{Code, Diagnostic};
@@ -19,6 +20,13 @@ use crate::source::{FileId, Span};
 use crate::types::TypeId;
 
 pub(crate) trait Recorder {
+    /// `owner` is the unit of checking that runs now: the facts recorded until `leave` are
+    /// its own. Returns the owner it replaces, to give back to `leave`.
+    fn enter(&mut self, owner: Owner) -> Owner;
+
+    /// The unit entered ends; `previous` (what `enter` returned) is running again.
+    fn leave(&mut self, previous: Owner);
+
     /// An expression was checked: a failed one is not checked again by the recovery of an
     /// enclosing expression until it succeeds.
     fn expr_checked(&mut self, span: Span, ok: bool);

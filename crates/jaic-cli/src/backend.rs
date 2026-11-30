@@ -175,6 +175,17 @@ pub(super) fn build(
         .unwrap_or_else(|| PathBuf::from(&settings.output_path));
     let output = dir.join(name);
 
+    // `-exe` names a file: an extension written there is kept as it is (`-exe bin/app.out`).
+    // A program name (the source's stem, `output_executable_name`) never carries one, so
+    // `21.3_check` still gets the platform's.
+    if cli
+        .exe
+        .as_deref()
+        .is_some_and(|exe| Path::new(exe).extension().is_some())
+    {
+        settings.append_extension = false;
+    }
+
     if let Some(intermediate) = &cli.intermediate_path {
         settings.intermediate_path = intermediate.to_string_lossy().into_owned();
     }
@@ -377,8 +388,9 @@ impl NativeBackend {
         let target = self.workspace_target(settings)?;
         let non_empty = |s: &String| (!s.is_empty()).then(|| s.clone());
 
-        // Windows wants `.exe`/`.dll`/`.lib`; a name without an extension gets the platform's,
-        // unless the metaprogram turned `append_executable_filename_extension` off.
+        // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's
+        // (`21.3_check` becomes `21.3_check.exe`), unless `append_executable_filename_extension`
+        // is off (by the metaprogram, or by an `-exe` path with its own extension).
         use jaic_native::OutputKind;
         let kind = match settings.output_type {
             OutputType::Executable => Some(OutputKind::Executable),
@@ -389,10 +401,9 @@ impl NativeBackend {
         let mut output = output.to_path_buf();
 
         if settings.append_extension
-            && output.extension().is_none()
             && let Some(ext) = kind.and_then(|k| jaic_native::output_extension(target, k))
         {
-            output.set_extension(ext);
+            output = jaic_native::with_output_extension(&output, ext);
         }
 
         if output.is_dir() {

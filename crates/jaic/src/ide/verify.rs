@@ -1,0 +1,462 @@
+//! A digest of what an editor analysis recorded and answers, for comparing two analyses of the
+//! same text: one reached by patching or reusing an earlier compile, and one from scratch.
+//! Everything is written as what it names and sorted, so the order facts were recorded in and
+//! the numbers ids happened to get do not count; only what an editor can observe does.
+//!
+//! ```ignore
+//! let fresh = verify::digest(&mut compiler, &naming, errors, &[file]);
+//! assert_eq!(patched, fresh);
+//! ```
+use std::fmt::Write;
+use std::path::PathBuf;
+
+use crate::fxhash::HashMap;
+use crate::sema::Compiler;
+use crate::sema::scope::{EntityId, ScopeId};
+use crate::sema::value::ProcId;
+use crate::source::{FileId, Span};
+use crate::types::{StructId, TypeId};
+
+/// How locations are written. Library code (under `library`) is named by its file alone, so a
+/// digest does not move when the library is edited; every other path is written relative to `root`.
+#[derive(Clone, Debug, Default)]
+pub struct Naming {
+    pub root: PathBuf,
+    pub library: Option<PathBuf>,
+}
+
+/// What a compile recorded and answers: the sorted lines of each section of facts, and the
+/// hover and definition answers at every name of the asked files. Compare with `==`; `diff`
+/// says where two differ.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Digest {
+    pub sections: Vec<(String, Vec<String>)>,
+}
+
+impl Digest {
+    /// The first section whose lines differ from `other`'s, with a few of the lines that are in
+    /// only one of them; empty when they are equal.
+    pub fn diff(&self, other: &Self) -> String {
+        let mut out = String::new();
+
+        for (name, lines) in &self.sections {
+            let theirs: &[String] = other
+                .sections
+                .iter()
+                .find(|(n, _)| n == name)
+                .map_or(&[], |(_, l)| l);
+
+            if lines == theirs {
+                continue;
+            }
+
+            let only = |a: &[String], b: &[String]| -> Vec<String> {
+                a.iter()
+                    .filter(|l| !b.contains(l))
+                    .take(6)
+                    .cloned()
+                    .collect()
+            };
+
+            let _ = writeln!(
+                out,
+                "section `{name}`:\n  only in the first: {:#?}\n  only in the second: {:#?}",
+                only(lines, theirs),
+                only(theirs, lines)
+            );
+        }
+
+        out
+    }
+
+    /// The digest as the lines of a snapshot.
+    pub fn render(&self) -> String {
+        let mut out = String::new();
+
+        for (name, lines) in &self.sections {
+            let _ = writeln!(out, "## {name} ({})", lines.len());
+
+            for line in lines {
+                let _ = writeln!(out, "{line}");
+            }
+        }
+
+        out
+    }
+}
+
+/// The digest of `compiler`'s facts (and the `errors` it is given, which the caller collected)
+/// and of the hover and definition answers at every reference recorded in `files`.
+pub fn digest(
+    compiler: &mut Compiler,
+    naming: &Naming,
+    errors: Vec<String>,
+    files: &[FileId],
+) -> Digest {
+    let mut digest = facts_digest(compiler, naming, errors);
+    let hovers = answers(compiler, naming, files);
+
+    digest.sections.extend(hovers);
+    digest
+}
+
+/// The hover and definition answers at the start of every distinct reference in `files`.
+fn answers(c: &mut Compiler, naming: &Naming, files: &[FileId]) -> Vec<(String, Vec<String>)> {
+    let mut starts: Vec<(FileId, u32)> =
+        c.ed.facts()
+            .map(|ide| {
+                ide.refs
+                    .iter()
+                    .filter(|r| files.contains(&r.span.file))
+                    .map(|r| (r.span.file, r.span.start))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+    starts.sort_unstable_by_key(|&(f, s)| (f.0, s));
+    starts.dedup();
+    let scopes = scope_spans(c);
+    let (mut hovers, mut definitions) = (Vec::new(), Vec::new());
+
+    for (file, at) in starts {
+        let place = format!("{}:{at}", file_name(c, naming, file));
+
+        if let Some(h) = c.ide_hover(file, at) {
+            let line = format!(
+                "{place} {}..{} {:?} {}",
+                h.span.start, h.span.end, h.layout, h.text
+            );
+
+            hovers.push(symbolic(c, naming, &scopes, &line));
+        }
+
+        let spans: Vec<String> = c
+            .ide_definition(file, at)
+            .into_iter()
+            .map(|s| span_name(c, naming, s))
+            .collect();
+
+        if !spans.is_empty() {
+            definitions.push(format!("{place} {}", spans.join(" ")));
+        }
+    }
+
+    vec![
+        ("hovers".into(), hovers),
+        ("definitions".into(), definitions),
+    ]
+}
+
+fn scope_spans(c: &Compiler) -> HashMap<ScopeId, Span> {
+    c.ed.facts()
+        .map(|ide| ide.scopes.iter().map(|(s, id)| (*id, *s)).collect())
+        .unwrap_or_default()
+}
+
+/// `FileId(n)`, `EntityId(n)` and the other numbered ids in `line`, as what they name.
+fn symbolic(c: &Compiler, naming: &Naming, scopes: &HashMap<ScopeId, Span>, line: &str) -> String {
+    const IDS: [&str; 6] = [
+        "FileId", "EntityId", "ProcId", "TypeId", "ScopeId", "StructId",
+    ];
+
+    let mut out = String::new();
+    let mut rest = line;
+
+    while let Some((at, kind)) = IDS
+        .iter()
+        .filter_map(|kind| {
+            rest.match_indices(&format!("{kind}("))
+                .find(|(i, _)| !rest[..*i].ends_with(|ch: char| ch.is_alphanumeric()))
+                .map(|(i, _)| (i, *kind))
+        })
+        .min()
+    {
+        let digits = &rest[at + kind.len() + 1..];
+        let len = digits
+            .find(|ch: char| !ch.is_ascii_digit())
+            .unwrap_or(digits.len());
+
+        if len == 0 || !digits[len..].starts_with(')') {
+            out.push_str(&rest[..=at + kind.len()]);
+            rest = digits;
+
+            continue;
+        }
+
+        let n: u32 = digits[..len].parse().unwrap();
+
+        out.push_str(&rest[..at]);
+        out.push_str(&match kind {
+            "FileId" => file_name(c, naming, FileId(n)),
+            "EntityId" => {
+                let e = c.entity(EntityId(n));
+
+                format!(
+                    "E({}@{})",
+                    e.name.to_string().escape_debug(),
+                    at_span(c, naming, e.span)
+                )
+            }
+            "ProcId" => {
+                let p = c.proc(ProcId(n));
+
+                format!(
+                    "P({}@{})",
+                    p.name.to_string().escape_debug(),
+                    proc_at(c, naming, ProcId(n))
+                )
+            }
+            "TypeId" => format!("T({})", c.ty.types.name(TypeId(n))),
+            "ScopeId" => scopes.get(&ScopeId(n)).map_or_else(
+                || format!("S({:?})", c.scope(ScopeId(n)).kind),
+                |s| format!("S({})", span_name(c, naming, *s)),
+            ),
+            _ => {
+                let s = c.ty.types.struct_info(StructId(n));
+
+                format!(
+                    "St({}@{})",
+                    s.name.to_string().escape_debug(),
+                    at_span(c, naming, s.span)
+                )
+            }
+        });
+        rest = &digits[len + 1..];
+    }
+
+    out.push_str(rest);
+    out
+}
+
+/// A file as its path under `naming.root`.
+fn file_name(c: &Compiler, naming: &Naming, f: FileId) -> String {
+    match c.src.sources.try_get(f).and_then(|s| s.path.as_file()) {
+        Some(path) => path
+            .strip_prefix(&naming.root)
+            .unwrap_or(path)
+            .display()
+            .to_string(),
+        None => "virtual".into(),
+    }
+}
+
+/// Whether `f` is a library file: where something sits in one moves whenever the library is
+/// edited, so digests pin it no further than the file.
+fn is_library(c: &Compiler, naming: &Naming, f: FileId) -> bool {
+    naming.library.as_ref().is_some_and(|library| {
+        c.src
+            .sources
+            .try_get(f)
+            .and_then(|s| s.path.as_file())
+            .is_some_and(|p| p.starts_with(library))
+    })
+}
+
+/// Where a procedure is declared. A library one is its file and, when the file declares other
+/// procedures of that name, `#n`: its rank among them by position, so an overload set stays
+/// distinguishable (and in a stable order) without pinning any offset.
+fn proc_at(c: &Compiler, naming: &Naming, id: ProcId) -> String {
+    let p = c.proc(id);
+
+    if p.span == Span::NONE || !is_library(c, naming, p.span.file) {
+        return at_span(c, naming, p.span);
+    }
+
+    let mut starts: Vec<u32> = (0..c.pr.procs.len() as u32)
+        .map(|i| c.proc(ProcId(i)))
+        .filter(|q| q.name == p.name && q.span.file == p.span.file)
+        .map(|q| q.span.start)
+        .collect();
+
+    starts.sort_unstable();
+    starts.dedup();
+    let file = file_name(c, naming, p.span.file);
+
+    if starts.len() < 2 {
+        return file;
+    }
+
+    let rank = starts.iter().position(|&s| s == p.span.start).unwrap() + 1;
+    format!("{file}#{rank}")
+}
+
+fn span_name(c: &Compiler, naming: &Naming, s: Span) -> String {
+    if s == Span::NONE {
+        return "-".into();
+    }
+
+    if is_library(c, naming, s.file) {
+        return file_name(c, naming, s.file);
+    }
+
+    format!("{}:{}..{}", file_name(c, naming, s.file), s.start, s.end)
+}
+
+fn at_span(c: &Compiler, naming: &Naming, s: Span) -> String {
+    if s == Span::NONE {
+        return "-".into();
+    }
+
+    if is_library(c, naming, s.file) {
+        return file_name(c, naming, s.file);
+    }
+
+    format!("{}:{}", file_name(c, naming, s.file), s.start)
+}
+
+/// The sorted facts `compiler` recorded, and the `errors` given.
+pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Digest {
+    let Some(ide) = c.ed.facts() else {
+        return Digest::default();
+    };
+    let scopes = scope_spans(c);
+    let span = |s: &Span| span_name(c, naming, *s);
+    let ty = |t: &TypeId| c.ty.types.name(*t);
+    let opt_ty = |t: &Option<TypeId>| t.as_ref().map_or("-".into(), ty);
+    let mut sections: Vec<(&str, Vec<String>)> = vec![
+        ("errors", errors),
+        (
+            "refs",
+            ide.refs
+                .iter()
+                .map(|r| {
+                    format!(
+                        "{} {:?} {} decl={}",
+                        span(&r.span),
+                        r.what,
+                        ty(&r.ty),
+                        r.decl
+                    )
+                })
+                .collect(),
+        ),
+        (
+            "scopes",
+            ide.scopes
+                .iter()
+                .map(|(s, id)| format!("{} {id:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "calls",
+            ide.calls().map(|call| format!("{call:?}")).collect(),
+        ),
+        (
+            "expansions",
+            ide.expansions.iter().map(|e| format!("{e:?}")).collect(),
+        ),
+        ("skipped", ide.skipped.iter().map(span).collect()),
+        (
+            "static_branches",
+            ide.static_branches
+                .iter()
+                .map(|(s, ran)| format!("{} {ran}", span(s)))
+                .collect(),
+        ),
+        (
+            "body_evals",
+            ide.body_evals
+                .iter()
+                .map(|(s, n)| format!("{} {n}", span(s)))
+                .collect(),
+        ),
+        (
+            "dead_runs",
+            ide.dead_runs
+                .iter()
+                .map(|((body, run), n)| format!("{} {} {n}", span(body), span(run)))
+                .collect(),
+        ),
+        (
+            "exprs",
+            ide.expr_spans()
+                .filter_map(|s| ide.expr(s).map(|e| (s, e)))
+                .map(|(s, e)| {
+                    format!(
+                        "{} {} {} {}",
+                        span(&s),
+                        ty(&e.ty),
+                        e.constant,
+                        e.conflicting
+                    )
+                })
+                .collect(),
+        ),
+        (
+            "casts",
+            ide.casts
+                .iter()
+                .map(|(s, e)| {
+                    let (target, from) = (ty(&e.target), ty(&e.from));
+                    format!(
+                        "{} {target} {from} {} {}",
+                        span(s),
+                        e.from_constant,
+                        e.conflicting
+                    )
+                })
+                .collect(),
+        ),
+        // Entities of the recorded files that something used (the library's are not listed).
+        (
+            "used",
+            ide.used
+                .iter()
+                .filter(|&&e| {
+                    ide.refs
+                        .iter()
+                        .any(|r| r.decl && matches!(r.what, super::IdeWhat::Entity(d) if d == e))
+                })
+                .map(|e| format!("{e:?}"))
+                .collect(),
+        ),
+        (
+            "used_imports",
+            ide.used_imports.iter().map(|u| format!("{u:?}")).collect(),
+        ),
+        (
+            "receivers",
+            ide.receivers
+                .iter()
+                .map(|(s, t)| format!("{} {}", span(s), opt_ty(t)))
+                .collect(),
+        ),
+        (
+            "instances",
+            ide.instances
+                .iter()
+                .map(|(s, t)| format!("{} {}", span(s), opt_ty(t)))
+                .collect(),
+        ),
+        (
+            "fields",
+            ide.fields
+                .iter()
+                .map(|(s, f)| format!("{} {f:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "member_uses",
+            ide.member_uses
+                .iter()
+                .map(|(a, b)| format!("{} {}", span(a), span(b)))
+                .collect(),
+        ),
+        ("refused", ide.refused.iter().map(span).collect()),
+    ];
+
+    Digest {
+        sections: sections
+            .iter_mut()
+            .map(|(name, lines)| {
+                for line in lines.iter_mut() {
+                    *line = symbolic(c, naming, &scopes, line);
+                }
+
+                lines.sort_unstable();
+                lines.dedup();
+                ((*name).to_owned(), std::mem::take(lines))
+            })
+            .collect(),
+    }
+}

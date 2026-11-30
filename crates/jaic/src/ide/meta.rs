@@ -25,7 +25,7 @@ use crate::types::TypeId;
 const MAX_EXPANSIONS: usize = 4096;
 
 /// Calls kept per analysis.
-const MAX_CALLS: usize = 16384;
+pub(crate) const MAX_CALLS: usize = 16384;
 
 /// Distinct results kept for one site (a polymorphic body can expand differently per instance).
 const MAX_VARIANTS: usize = 4;

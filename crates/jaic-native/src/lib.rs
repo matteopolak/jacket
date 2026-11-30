@@ -27,7 +27,7 @@ pub use self::freestanding::{FreestandingLink, link_freestanding};
 pub use self::link::{LinkInputs, LinkRequest, link, link_inputs};
 pub use self::linker::{
     OutputKind, archive, check_sanitizer_target, link_failure, linker_not_run, output_extension,
-    require_dsymutil, write_dsym,
+    require_dsymutil, with_output_extension, write_dsym,
 };
 pub use self::options::{
     Codegen, OptLevel, Options, SANCOV_PASS, Sanitize, macos_deployment_target,
@@ -139,6 +139,30 @@ mod tests {
             output_extension(cross, OutputKind::DynamicLibrary),
             Some("dll")
         );
+    }
+
+    #[test]
+    fn a_dotted_program_name_gets_the_platform_extension() {
+        use std::path::Path;
+
+        let named = |name: &str| with_output_extension(Path::new(name), "exe");
+
+        assert_eq!(
+            named("21.3_allocators_check"),
+            Path::new("21.3_allocators_check.exe")
+        );
+        assert_eq!(named("game"), Path::new("game.exe"));
+        assert_eq!(named("game.exe"), Path::new("game.exe"));
+        assert_eq!(named("GAME.EXE"), Path::new("GAME.EXE"));
+    }
+
+    #[test]
+    fn each_dotted_program_gets_its_own_pdb() {
+        let pdb = |output: &str| linker::pdb_args(std::path::Path::new(output))[1].clone();
+
+        assert_eq!(pdb("21.3_alloc.exe"), "/PDB:21.3_alloc.pdb");
+        assert_eq!(pdb("21.3_alloc"), "/PDB:21.3_alloc.pdb");
+        assert_eq!(pdb("plugin.dll"), "/PDB:plugin.pdb");
     }
 
     #[test]

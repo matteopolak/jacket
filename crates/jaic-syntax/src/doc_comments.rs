@@ -151,7 +151,7 @@ pub fn library_docs(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<L
                     {
                         let base = stdlib.join(&**name);
                         let found = [
-                            base.with_extension("jai"),
+                            crate::paths::module_file(&base),
                             crate::paths::module_entry(&base),
                         ]
                         .into_iter()

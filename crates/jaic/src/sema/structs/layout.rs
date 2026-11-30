@@ -4,7 +4,7 @@ use super::model::{
     StructMembers, StructSource, UsingFilters,
 };
 use crate::diagnostics::Code;
-use crate::ide::Recorder;
+use crate::ide::{Owner, Recorder};
 use crate::sema::{
     Arc, Compiler, Diagnostic, HashMap, Result, ScopeId, Span, Sym, TypeId, ast, err, scope,
 };
@@ -136,7 +136,10 @@ impl Compiler {
 
         crate::sema::body_probe::bump(crate::sema::body_probe::C::Layout);
         self.ty.types.struct_info_mut(s).layout = LayoutState::InProgress;
+        let frame = self.ed.enter(Owner::Layout(s));
         let result = self.layout_struct_inner(s);
+
+        self.ed.leave(frame);
 
         if let Err(error) = &result {
             self.ty.types.struct_info_mut(s).layout = LayoutState::Pending;

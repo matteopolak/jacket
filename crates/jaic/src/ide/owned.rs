@@ -1,0 +1,251 @@
+//! Editor facts that know whose they are. A fact is recorded by the unit of checking that was
+//! running: a procedure body, a declaration being resolved, a struct being laid out. Each unit
+//! can then take its facts back (`retract`) and check again, and readers see the facts of all
+//! units together, as they would had nothing been tagged.
+use std::hash::Hash;
+use std::ops::Deref;
+
+use crate::fxhash::HashMap;
+use crate::sema::scope::EntityId;
+use crate::sema::value::ProcId;
+use crate::types::StructId;
+
+/// The unit of checking a fact was recorded under.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Owner {
+    /// No unit is running: the audits that walk every declaration, and anything recorded outside
+    /// a frame.
+    #[default]
+    Top,
+    /// The body of a procedure (each instance of a polymorphic one is its own procedure).
+    Body(ProcId),
+    /// A declaration being resolved: a constant's initializer, a variable's type.
+    Entity(EntityId),
+    /// A struct being laid out: member types and field defaults.
+    Layout(StructId),
+}
+
+/// An ordered list of facts, each recorded by an owner. Derefs to the facts in the order they
+/// were recorded, so readers need not know about owners; `retract` removes an owner's.
+#[derive(Debug)]
+pub struct OwnedLog<T> {
+    items: Vec<T>,
+    /// Where each stretch of `items` by one owner begins; consecutive facts of one owner are one
+    /// stretch, so the cost is a stretch per change of owner, not a word per fact.
+    runs: Vec<(Owner, usize)>,
+}
+
+impl<T> Default for OwnedLog<T> {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            runs: Vec::new(),
+        }
+    }
+}
+
+impl<T> Deref for OwnedLog<T> {
+    type Target = [T];
+
+    fn deref(&self) -> &[T] {
+        &self.items
+    }
+}
+
+impl<'a, T> IntoIterator for &'a OwnedLog<T> {
+    type IntoIter = std::slice::Iter<'a, T>;
+    type Item = &'a T;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.iter()
+    }
+}
+
+impl<T> OwnedLog<T> {
+    /// Records `item` for `owner`, after everything recorded so far.
+    pub fn push(&mut self, owner: Owner, item: T) {
+        if self.runs.last().is_none_or(|&(o, _)| o != owner) {
+            self.runs.push((owner, self.items.len()));
+        }
+
+        self.items.push(item);
+    }
+
+    /// Keeps the first `len` facts (a sketch's are dropped this way).
+    pub fn truncate(&mut self, len: usize) {
+        self.items.truncate(len);
+
+        while self.runs.last().is_some_and(|&(_, start)| start >= len) {
+            self.runs.pop();
+        }
+    }
+
+    /// Removes the facts `owner` recorded and returns them; the others keep their order.
+    pub fn retract(&mut self, owner: Owner) -> Vec<T> {
+        let mut removed = Vec::new();
+
+        if self.runs.iter().all(|&(o, _)| o != owner) {
+            return removed;
+        }
+
+        let mut kept_items = Vec::with_capacity(self.items.len());
+        let mut kept_runs: Vec<(Owner, usize)> = Vec::new();
+        let mut items = std::mem::take(&mut self.items).into_iter();
+
+        for (i, &(o, start)) in self.runs.iter().enumerate() {
+            let end = self.runs.get(i + 1).map_or(usize::MAX, |&(_, next)| next);
+            let run = items.by_ref().take(end.saturating_sub(start));
+
+            if o == owner {
+                removed.extend(run);
+                continue;
+            }
+
+            if kept_runs.last().is_none_or(|&(last, _)| last != o) {
+                kept_runs.push((o, kept_items.len()));
+            }
+
+            kept_items.extend(run);
+        }
+
+        self.items = kept_items;
+        self.runs = kept_runs;
+        removed
+    }
+
+    /// Whether `owner` recorded anything.
+    pub fn has(&self, owner: Owner) -> bool {
+        self.runs.iter().any(|&(o, _)| o == owner)
+    }
+}
+
+/// One fact per key and owner, merged by the caller as the owner records the key again. A key
+/// recorded by several owners (a polymorphic body checked once per instance) has one
+/// contribution from each; `contributions` yields them in the order the owners first recorded
+/// the key, which is the order the facts arrived in.
+#[derive(Debug)]
+pub struct Contributions<K, V> {
+    by_key: HashMap<K, Vec<(Owner, V)>>,
+    /// The keys each owner has a contribution to, to take them back.
+    by_owner: HashMap<Owner, Vec<K>>,
+}
+
+impl<K, V> Default for Contributions<K, V> {
+    fn default() -> Self {
+        Self {
+            by_key: HashMap::default(),
+            by_owner: HashMap::default(),
+        }
+    }
+}
+
+impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
+    /// `owner` records `new` for `key`: its first contribution to it, or `merge(old, new)` of
+    /// the one it made before.
+    pub fn record(&mut self, owner: Owner, key: K, new: V, merge: impl FnOnce(&mut V, V)) {
+        let list = self.by_key.entry(key).or_default();
+
+        if let Some((_, old)) = list.iter_mut().find(|(o, _)| *o == owner) {
+            merge(old, new);
+        } else {
+            list.push((owner, new));
+            self.by_owner.entry(owner).or_default().push(key);
+        }
+    }
+
+    /// What each owner that recorded `key` contributed, in the order they began to.
+    pub fn contributions(&self, key: &K) -> impl Iterator<Item = &V> {
+        self.by_key
+            .get(key)
+            .into_iter()
+            .flat_map(|list| list.iter().map(|(_, v)| v))
+    }
+
+    /// Every key with a contribution.
+    pub fn keys(&self) -> impl Iterator<Item = &K> {
+        self.by_key.keys()
+    }
+
+    /// How many keys have a contribution.
+    pub fn len(&self) -> usize {
+        self.by_key.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.by_key.is_empty()
+    }
+
+    /// Removes the contributions `owner` made.
+    pub fn retract(&mut self, owner: Owner) {
+        for key in self.by_owner.remove(&owner).unwrap_or_default() {
+            if let Some(list) = self.by_key.get_mut(&key) {
+                list.retain(|(o, _)| *o != owner);
+
+                if list.is_empty() {
+                    self.by_key.remove(&key);
+                }
+            }
+        }
+    }
+
+    /// Whether `owner` has a contribution to any key.
+    pub fn has(&self, owner: Owner) -> bool {
+        self.by_owner.contains_key(&owner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(n: u32) -> Owner {
+        Owner::Body(ProcId(n))
+    }
+
+    #[test]
+    fn a_log_reads_in_recording_order_and_gives_an_owners_facts_back() {
+        let mut log = OwnedLog::default();
+
+        log.push(body(1), 'a');
+        log.push(body(1), 'b');
+        log.push(body(2), 'c');
+        log.push(body(1), 'd');
+        log.push(Owner::Top, 'e');
+        assert_eq!(&log[..], ['a', 'b', 'c', 'd', 'e']);
+
+        assert_eq!(log.retract(body(1)), ['a', 'b', 'd']);
+        assert_eq!(&log[..], ['c', 'e']);
+        assert!(!log.has(body(1)));
+
+        // What is recorded after keeps going in order, and truncating drops a tail.
+        log.push(body(1), 'f');
+        log.push(body(1), 'g');
+        assert_eq!(&log[..], ['c', 'e', 'f', 'g']);
+        log.truncate(3);
+        assert_eq!(&log[..], ['c', 'e', 'f']);
+        log.retract(body(1));
+        assert_eq!(&log[..], ['c', 'e']);
+    }
+
+    #[test]
+    fn contributions_are_kept_per_owner_and_retracted_whole() {
+        let mut facts: Contributions<u32, u32> = Contributions::default();
+        let add = |old: &mut u32, new: u32| *old += new;
+
+        facts.record(body(1), 7, 10, add);
+        facts.record(body(2), 7, 20, add);
+        facts.record(body(1), 7, 1, add);
+        facts.record(body(2), 8, 5, add);
+        assert_eq!(
+            facts.contributions(&7).copied().collect::<Vec<_>>(),
+            [11, 20]
+        );
+        assert_eq!(facts.len(), 2);
+
+        facts.retract(body(1));
+        assert_eq!(facts.contributions(&7).copied().collect::<Vec<_>>(), [20]);
+        facts.retract(body(2));
+        assert!(facts.is_empty());
+        assert!(!facts.has(body(2)));
+    }
+}

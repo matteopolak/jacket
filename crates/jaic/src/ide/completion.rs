@@ -327,7 +327,7 @@ impl Compiler {
                             if ids.len() > 1 {
                                 ide.filter_targets.insert(name.span, ids);
                             } else {
-                                ide.refs.push(IdeRef {
+                                ide.push_ref(IdeRef {
                                     span: name.span,
                                     what: IdeWhat::Entity(ids[0]),
                                     ty: TypeId::COMPILE_TIME,

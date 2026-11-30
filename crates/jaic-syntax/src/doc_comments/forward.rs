@@ -92,7 +92,12 @@ impl<'a> Files<'a> {
 
                 std::iter::once(local)
                     .chain(roots.chain([self.stdlib]).map(|root| root.join(&**name)))
-                    .flat_map(|at| [at.with_extension("jai"), crate::paths::module_entry(&at)])
+                    .flat_map(|at| {
+                        [
+                            crate::paths::module_file(&at),
+                            crate::paths::module_entry(&at),
+                        ]
+                    })
                     .collect()
             }
             ImportSource::Dir(_) | ImportSource::String(_) => return None,

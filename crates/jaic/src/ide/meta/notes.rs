@@ -185,11 +185,7 @@ impl Compiler {
             return;
         };
 
-        if ide.calls.len() >= MAX_CALLS || !ide.call_spans.insert(span) {
-            return;
-        }
-
-        ide.calls.push(IdeCall {
+        ide.record_call(IdeCall {
             span,
             candidates: candidates.to_vec(),
             chosen,
@@ -362,7 +358,7 @@ impl Compiler {
                 return;
             };
 
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span: at,
                 what: IdeWhat::Member(name.name),
                 ty,

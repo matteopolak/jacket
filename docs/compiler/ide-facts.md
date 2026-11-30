@@ -17,6 +17,20 @@ List answers are `Found<T>`, a cheap shared slice view that stays valid across f
 - **Files.** Names are indexed wherever references were recorded; locals, headers and bodies only for recorded roots (`IdeRoot`, open documents).
 - **Cache.** Dropped when reference, entity or procedure counts change, a sketch begins, or recording starts or stops. Ask after `ide_check_all`, not during a compile.
 
+## Owners
+
+Facts are recorded by the unit of checking that is running (`Owner`: a procedure body, a declaration being resolved, a struct being laid out, or `Top` for the audits). `Recorder::enter` and `leave` bracket a unit (`lower_body`, `resolve_entity`, `layout_struct`); a nested unit takes over until it ends, so a body that resolves a constant does not own the constant's facts. Code outside those frames records under whichever frame is running.
+
+Converted families keep each owner's contribution apart, and `IdeFacts::retract(owner)` takes one owner's back so its unit can be checked again. Readers go through accessors that fold the contributions, so they see what they saw before:
+
+| Family | Storage | Reader |
+| --- | --- | --- |
+| `exprs` | `Contributions<Span, IdeExprFact>`: one fact per span and owner | `IdeFacts::expr(span)`, `expr_spans()`. The first owner's type, `conflicting` when any two checks disagreed. |
+| `refs` | `OwnedLog<IdeRef>`, in recording order | `IdeFacts::refs` derefs to a slice, so readers iterate, index and slice it as before; `push_ref` records for the running owner. |
+| `calls` | `OwnedLog<IdeCall>`, one entry per owner and span | `IdeFacts::calls()` lists the first entry at each span, up to `MAX_CALLS` spans, as before; `record_call` skips a span the running owner already has. A polymorphic body's calls are stored once per instance. |
+
+An `OwnedLog` is a list that derefs to its items in recording order, with each owner's stretches marked; it is for families whose order or position matters (the sketch marks are lengths of `refs`). The other families are not converted yet: several still merge several checks of one span into a single `Option` or `conflicting` value, and the whole-compile accumulators (`used`, `member_uses`, `expanded_macros`, `assigned`) have no single owner. Convert one family at a time and compare `ide::verify` digests of the examples and regressions before and after (`ide_facts_golden::sweep`).
+
 ## Lifetime sidecar
 
 With lint facts on (`IdeFacts::lint`), each checked body also records a compact event list for `pointer_lifetime` (`ide/lifetimes.rs`, `IdeFacts::lifetime_bodies`, per file through `lifetime_bodies_in`). It holds per-instance local identities, typed loads, stores and memory reads, index and field projections, view conversions, pointer copies (offsets, casts), returns and call results, selected callees with argument-to-parameter mapping, `#if` choices, macro and `#insert` output, and the final control edges from IR lowering (branches, switch, labelled jumps, short circuits, `defer` cleanup). No IR or second syntax tree is kept.
@@ -36,4 +50,4 @@ With lint facts on (`IdeFacts::lint`), each checked body also records a compact 
 - Prefer a lookup here over a map in a feature; the second copy forgets the sketch mark.
 - For cursor positions use `refs_at` / `member_use_at` in `facts.rs`, which match by offset instead of exact span.
 
-Tests: `crates/jaic/tests/ide_span_index.rs`.
+Tests: `crates/jaic/tests/ide_span_index.rs`. `ide::verify` renders the facts and the hover and definition answers as a sorted digest, for comparing two analyses of one text ([edit replay](../tools/lsp-replay.md)).
