@@ -513,7 +513,7 @@ pub(crate) struct BenchArgs {
     /// A change counts when its p-value is below this
     #[arg(long, value_name = "P", default_value_t = 0.05)]
     pub significance: f64,
-    /// Write the results to `target/bench-baselines/NAME.json`
+    /// Write the results to `target/keep/bench-baselines/NAME.json`
     #[arg(long, value_name = "NAME")]
     pub save_baseline: Option<String>,
     /// Compare with the results saved as NAME and show the change per benchmark

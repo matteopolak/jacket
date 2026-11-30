@@ -200,7 +200,7 @@ long_title              time:   [1.574 1.637 1.699 µs]
 jacket: regression: long_title is +508.8% slower than the baseline (limit 10%)
 ```
 
-Commit baselines if you want CI to compare against them, or save one in the job before the change under test. Numbers from different machines don't compare; keep the baseline and the run on the same one.
+`target/` is ignored by git. To keep a baseline for CI, commit a copy of `target/keep/bench-baselines/NAME.json` and copy it back to that folder before the run, or save one in the job before the change under test. Numbers from different machines don't compare; keep the baseline and the run on the same one.
 
 ## JSON
 
