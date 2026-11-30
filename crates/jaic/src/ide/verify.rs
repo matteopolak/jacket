@@ -423,16 +423,15 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "instances",
-            ide.instances
-                .iter()
-                .map(|(s, t)| format!("{} {}", span(s), opt_ty(t)))
+            ide.instance_spans()
+                .filter_map(|s| ide.instance(s).map(|t| (s, t)))
+                .map(|(s, t)| format!("{} {}", span(&s), opt_ty(&t)))
                 .collect(),
         ),
         (
             "fields",
-            ide.fields
-                .iter()
-                .map(|(s, f)| format!("{} {f:?}", span(s)))
+            ide.field_sites()
+                .map(|(s, f)| format!("{} {f:?}", span(&s)))
                 .collect(),
         ),
         (

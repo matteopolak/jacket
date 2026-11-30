@@ -68,14 +68,7 @@ impl Compiler {
         for (span, site) in sites {
             let site = (!instance).then_some(site);
 
-            ide.fields
-                .entry(span)
-                .and_modify(|old| {
-                    if *old != site {
-                        *old = None;
-                    }
-                })
-                .or_insert(site);
+            ide.note_field(span, site);
         }
 
         for (inner, base) in absorbed {

@@ -627,7 +627,9 @@ impl Analysis {
                 i.refs.iter().filter(|r| Some(r.span.file) == file).count()
             }),
             recorded_fields: ide.map_or(0, |i| {
-                i.fields.keys().filter(|s| Some(s.file) == file).count()
+                i.field_sites()
+                    .filter(|(s, _)| Some(s.file) == file)
+                    .count()
             }),
             program_complete: self.complete,
             program_errors: self.errors.len(),

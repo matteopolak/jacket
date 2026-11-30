@@ -203,7 +203,7 @@ impl Compiler {
                 self.entity(e).state,
                 EntityState::Done(Resolved::PolyStruct(_))
             )
-            && let Some(&Some(t)) = self.ed.facts()?.instances.get(&r.span)
+            && let Some(Some(t)) = self.ed.facts()?.instance(r.span)
         {
             let name = self.ty.types.name(t);
             let text = self.ide_type_hover(&name, t);
@@ -283,10 +283,9 @@ impl Compiler {
 
         let Some((r, _)) = self.ide_hover_ref(file, offset) else {
             let Some(site) = self.ed.facts().and_then(|ide| {
-                ide.fields
-                    .iter()
+                ide.field_sites()
                     .find(|(s, _)| s.file == file && s.start <= offset && offset <= s.end)
-                    .and_then(|(_, site)| *site)
+                    .and_then(|(_, site)| site)
             }) else {
                 return Vec::new();
             };
@@ -349,10 +348,8 @@ impl Compiler {
         let (span, site) = self
             .ed
             .facts()?
-            .fields
-            .iter()
-            .find(|(s, _)| s.file == file && s.start <= offset && offset <= s.end)
-            .map(|(s, site)| (*s, *site))?;
+            .field_sites()
+            .find(|(s, _)| s.file == file && s.start <= offset && offset <= s.end)?;
         // A polymorphic struct's field: its declaration as written (`items: [N] T`).
         let Some(site) = site else {
             let file = &self.src.sources.try_get(span.file)?.text;

@@ -161,6 +161,13 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
             .flat_map(|list| list.iter().map(|(_, v)| v))
     }
 
+    /// Every contribution, for a change that applies to all of them.
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
+        self.by_key
+            .values_mut()
+            .flat_map(|list| list.iter_mut().map(|(_, v)| v))
+    }
+
     /// Every key with a contribution.
     pub fn keys(&self) -> impl Iterator<Item = &K> {
         self.by_key.keys()

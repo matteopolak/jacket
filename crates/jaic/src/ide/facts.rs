@@ -234,10 +234,10 @@ pub struct IdeFacts {
     /// (a polymorphic body is checked once per instance, and once with stand-in types).
     pub(crate) receiver_sets: Contributions<Span, Vec<IdeReceiver>>,
     /// The struct each `Poly(args)` of the recorded files instantiated, by the span of `Poly`.
-    pub instances: HashMap<Span, Option<TypeId>>,
+    pub(crate) instances: Contributions<Span, Option<TypeId>>,
     /// The struct each field name of the recorded files was laid out in, by the name's span
     /// (`None` when several structs share it: the instances of a polymorphic struct).
-    pub fields: HashMap<Span, Option<IdeFieldSite>>,
+    pub(crate) fields: Contributions<Span, Option<IdeFieldSite>>,
     /// Every use of a struct field or enum member of the recorded files, as (the member's
     /// name, the name where it is declared). Declarations map to themselves.
     pub member_uses: HashSet<(Span, Span)>,
@@ -389,6 +389,49 @@ impl IdeFacts {
         });
     }
 
+    /// Where the field named at `span` was laid out: `Some(None)` when several structs share
+    /// the name (the instances of a polymorphic struct), `None` when nothing was recorded.
+    pub fn field(&self, span: Span) -> Option<Option<IdeFieldSite>> {
+        agreed(self.fields.contributions(&span).copied())
+    }
+
+    /// Every field name with a layout recorded, and where.
+    pub fn field_sites(&self) -> impl Iterator<Item = (Span, Option<IdeFieldSite>)> + '_ {
+        self.fields
+            .keys()
+            .filter_map(|&s| self.field(s).map(|site| (s, site)))
+    }
+
+    /// Records that the running owner laid the field named at `span` out at `site`.
+    pub(crate) fn note_field(&mut self, span: Span, site: Option<IdeFieldSite>) {
+        self.fields.record(self.owner, span, site, |old, new| {
+            if *old != new {
+                *old = None;
+            }
+        });
+    }
+
+    /// The struct the `Poly(args)` whose `Poly` is at `span` made: `Some(None)` when checks
+    /// made different ones, `None` when nothing was recorded.
+    pub fn instance(&self, span: Span) -> Option<Option<TypeId>> {
+        agreed(self.instances.contributions(&span).copied())
+    }
+
+    /// The spans of the polymorphic struct names that were instantiated.
+    pub fn instance_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.instances.keys().copied()
+    }
+
+    /// Records that the running owner made the struct `t` from `Poly(args)` at `span`.
+    pub(crate) fn note_instance(&mut self, span: Span, t: TypeId) {
+        self.instances
+            .record(self.owner, span, Some(t), |old, new| {
+                if *old != new {
+                    *old = None;
+                }
+            });
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -465,6 +508,8 @@ impl IdeFacts {
         self.exprs.retract(owner);
         self.casts.retract(owner);
         self.receivers.retract(owner);
+        self.fields.retract(owner);
+        self.instances.retract(owner);
         self.receiver_sets.retract(owner);
 
         if self.refs.has(owner) {

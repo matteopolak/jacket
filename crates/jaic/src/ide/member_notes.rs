@@ -618,14 +618,7 @@ impl Compiler {
     /// `Poly(args)` with `Poly` at `span` gave the struct `t`.
     pub(super) fn ide_note_instance(&mut self, span: Span, t: TypeId) {
         if let Some(ide) = self.ed.facts_mut() {
-            ide.instances
-                .entry(span)
-                .and_modify(|old| {
-                    if *old != Some(t) {
-                        *old = None;
-                    }
-                })
-                .or_insert(Some(t));
+            ide.note_instance(span, t);
         }
     }
 }
