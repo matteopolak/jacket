@@ -140,3 +140,51 @@ fn changing_the_workspace_folders_changes_the_module_folders_served() {
     session.set_workspace_folders(vec![dir.to_path_buf()]);
     assert!(served(&mut session).contains(&up));
 }
+
+#[test]
+fn a_dependency_folder_is_searched_for_an_entry_in_a_subfolder() {
+    let dir = project(
+        "import-agreement-entry",
+        &[
+            (
+                "jacket.toml",
+                "[project]\nentry = \"src/main.jai\"\n[dependencies]\nvec_math = { git = \"x/vec_math\", tag = \"v1.0.0\" }\n",
+            ),
+            ("src/main.jai", "main :: () {}\n"),
+            ("modules/vec_math/module.jai", "length :: 1;\n"),
+        ],
+    );
+    let deps = existing([dir.join("modules")]);
+
+    assert_eq!(deps.len(), 1);
+    let main = dir.join("src/main.jai");
+
+    // The linter.
+    let mut options = linter_options(&dir);
+
+    options.paths = vec![main.clone()];
+    let linted = existing(root_import_paths(&options, &main));
+
+    assert!(linted.contains(&deps[0]), "{linted:?}");
+
+    // The language server.
+    let mut session = Session::with_environment(Limits::default(), modules_environment(None));
+
+    session.set_workspace_folders(vec![dir.to_path_buf()]);
+    let uri = uri_of(&main);
+
+    session
+        .open(uri.clone(), 1, "main :: () {}\n".into())
+        .unwrap();
+    let coverage = session.semantic_coverage(&uri).unwrap().unwrap();
+    let served = existing(
+        coverage
+            .analysis
+            .import_dirs
+            .unwrap()
+            .into_iter()
+            .map(|p| p.path),
+    );
+
+    assert!(served.contains(&deps[0]), "{served:?}");
+}
