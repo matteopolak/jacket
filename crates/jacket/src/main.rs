@@ -207,6 +207,10 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
     };
     let env = project_name_env(ctx);
 
+    if !check {
+        toolchain::line::print(&jaic, &argv, ctx.profile);
+    }
+
     let session = match open_output(&argv, ctx) {
         Ok(Some(session)) => session,
         Ok(None) => return tools::exec_with_env(jaic.as_os_str(), &argv, &env),
@@ -324,6 +328,8 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     if runs_itself {
         return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
     }
+
+    toolchain::line::print(&jaic, &argv, ctx.profile);
 
     let session = match open_output(&argv, ctx) {
         Ok(session) => session,

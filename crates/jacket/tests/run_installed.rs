@@ -89,7 +89,11 @@ fn run_shows_the_build_status() {
     assert!(out.status.success(), "{stderr}");
     let lines: Vec<&str> = stderr.lines().collect();
 
-    assert!(lines[0].starts_with("   Compiling demo ("), "{stderr}");
+    assert!(
+        lines[0].starts_with("   Toolchain jaic ") && lines[0].contains(", cranelift (debug), "),
+        "{stderr}"
+    );
+    assert!(lines[1].starts_with("   Compiling demo ("), "{stderr}");
     assert!(
         lines
             .iter()
@@ -103,4 +107,82 @@ fn run_shows_the_build_status() {
         "{stderr}"
     );
     assert!(!stderr.contains('\x1b'), "{stderr}");
+}
+
+/// Each kind of status line has its own colour: the toolchain in cyan, the work in green, and
+/// the hand-off to the program in magenta. `--quiet` hides them all.
+#[test]
+fn run_paints_each_kind_of_status_line() {
+    let root = scratch("colours");
+    let Some(exe) = archive(&root) else {
+        return;
+    };
+    let made = jacket(&exe, &root, &["new", "demo"]);
+
+    assert!(made.status.success(), "{made:?}");
+    let run = |args: &[&str]| {
+        Command::new(&exe)
+            .args(args)
+            .current_dir(root.join("demo"))
+            .env("JAIC_STDLIB", stdlib())
+            .env("JAIC_PROGRESS", "plain")
+            .env("FORCE_COLOR", "1")
+            .output()
+            .expect("start jacket")
+    };
+    let out = run(&["run"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(out.status.success(), "{stderr}");
+    assert!(
+        stderr.starts_with("\x1b[1;36m   Toolchain\x1b[0m jaic "),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("\x1b[1;32m   Compiling\x1b[0m demo ("),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("\x1b[1;32m    Finished\x1b[0m "),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("\x1b[1;35m     Running\x1b[0m `"),
+        "{stderr}"
+    );
+
+    let quiet = run(&["run", "--quiet"]);
+    let stderr = String::from_utf8_lossy(&quiet.stderr);
+
+    assert!(quiet.status.success(), "{stderr}");
+    assert!(!stderr.contains("Toolchain"), "{stderr}");
+    assert!(!stderr.contains("Running"), "{stderr}");
+}
+
+/// `jacket build` prints the toolchain line too, naming LLVM for a release build.
+#[test]
+fn build_names_the_toolchain_before_compiling() {
+    let root = scratch("build-toolchain");
+    let Some(exe) = archive(&root) else {
+        return;
+    };
+    let made = jacket(&exe, &root, &["new", "demo"]);
+
+    assert!(made.status.success(), "{made:?}");
+    let out = Command::new(&exe)
+        .args(["build", "--release"])
+        .current_dir(root.join("demo"))
+        .env("JAIC_STDLIB", stdlib())
+        .env("JAIC_PROGRESS", "plain")
+        .output()
+        .expect("start jacket");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(out.status.success(), "{stderr}");
+    assert!(
+        stderr.lines().next().is_some_and(
+            |l| l.starts_with("   Toolchain jaic ") && l.contains(", llvm (release), ")
+        ),
+        "{stderr}"
+    );
 }

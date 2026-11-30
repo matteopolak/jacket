@@ -55,11 +55,26 @@ A board adds `+Extensions/Embedded/Boards/<board>` to jaic's command line, so th
 
 Tools are found next to the `jacket` executable (symlinks followed), else on `PATH`.
 
-`jacket explain` reads the catalog in `crates/jaic-syntax/src/diagnostics/catalog.rs`; see [diagnostics](../compiler/diagnostics.md). `build`, `check` and `run` show jaic's [build status](cli.md#output), and `jacket run` adds a `Running` line (`crates/jacket/src/status.rs`; keep it in step with jaic's rules). `jacket run` and `jacket test` start the executable jaic reports writing through `JAIC_REPORT_EXE` (a metaprogram can rename it); a build that reports none is the error `jaic did not report the executable it wrote`.
+`jacket explain` reads the catalog in `crates/jaic-syntax/src/diagnostics/catalog.rs`; see [diagnostics](../compiler/diagnostics.md). `build`, `check` and `run` show jaic's [build status](cli.md#output), and `jacket run` adds a `Toolchain` line before compiling and a `Running` line after (`crates/jacket/src/status.rs`; keep it in step with jaic's rules). `jacket run` and `jacket test` start the executable jaic reports writing through `JAIC_REPORT_EXE` (a metaprogram can rename it); a build that reports none is the error `jaic did not report the executable it wrote`.
 
 ## Output style
 
-Status goes to standard error through `crates/jacket/src/status.rs`: a verb right-aligned in 12 columns in bold green (`Creating`, `Running`, `Saved`), `error:` in bold red, `warning:` in bold yellow, and `help:`, `note:` and `Next` hints in cyan.
+Status goes to standard error through `crates/jacket/src/status.rs`: a verb right-aligned in 12 columns, coloured by what the line says (`Verb`, defined in `crates/jaic/src/progress.rs` so jaic's lines match), `error:` in bold red, `warning:` in bold yellow, and `help:` and `note:` in green and cyan.
+
+| Kind | Colour | Verbs |
+| --- | --- | --- |
+| `Verb::Progress` | bold green | `Creating`, `Created`, `Compiling`, `Checking`, `Finished`, `Saved` |
+| `Verb::Info` | bold cyan | `Toolchain`, `Backend`, `Linker`, `Sysroot` |
+| `Verb::Run` | bold magenta | `Running` |
+| `Verb::Hint` | cyan | `Next` (the verb only; the text stays plain) |
+
+`jacket build` and `jacket run` print a `Toolchain` line before compiling: jaic's version, the code generator, the profile and the target. `--quiet` hides it.
+
+```text
+   Toolchain jaic 0.42.0, cranelift (debug), aarch64-apple-darwin
+```
+
+The generator is the profile's `backend`, or for `auto` Cranelift at `opt-level = 0` and LLVM above it, as jaic chooses (`docs/compiler/lazy-backend.md`). A build Cranelift cannot write falls back to LLVM; jaic's `Backend` line under `-verbose` says so. The line is built in `crates/jacket/src/toolchain/line.rs` from the profile and arguments jacket passes, and the version comes from `jaic -version`.
 
 ```text
     Creating program `hello`
@@ -69,7 +84,7 @@ Status goes to standard error through `crates/jacket/src/status.rs`: a verb righ
 
 Colour follows the rule `jaic` uses (`jaic::render::color_with`): on for a terminal, off for `NO_COLOR`, `TERM=dumb` and pipes, forced by `FORCE_COLOR`. The text is the same either way. Data stays on standard output, uncoloured: `--format json`, `--print-*`, `jacket version`, `jacket upgrade --check`.
 
-To add a line, build it with `Style::stderr()` (`line`, `error`, `warning`, `tagged`) or call `status::progress`, `status::error` and `status::warning`; do not print `error:` by hand. `jacket dep` still prints plain text.
+To add a line, pick its `Verb` and build it with `Style::stderr()` (`line`, `error`, `warning`, `tagged`) or call `status::print`, `status::progress`, `status::error` and `status::warning`; do not print `error:` by hand. `jacket dep` still prints plain text.
 
 ## Upgrading
 
