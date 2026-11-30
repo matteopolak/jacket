@@ -236,9 +236,19 @@ impl Drop for World {
 }
 
 fn answer(mut stream: TcpStream, releases: &Mutex<Releases>) {
-    let mut request = [0u8; 4096];
-    let n = stream.read(&mut request).unwrap_or(0);
-    let request = String::from_utf8_lossy(&request[..n]);
+    // Read the whole head: a request can arrive in several writes, and closing with bytes unread
+    // resets the connection before the client reads the answer.
+    let mut request = Vec::new();
+    let mut chunk = [0u8; 4096];
+
+    while !request.windows(4).any(|w| w == b"\r\n\r\n") && request.len() < 64 * 1024 {
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => request.extend_from_slice(&chunk[..n]),
+        }
+    }
+
+    let request = String::from_utf8_lossy(&request);
     let target = request.split_whitespace().nth(1).unwrap_or("");
     let path = target.split('?').next().unwrap_or("");
     let repo = path
