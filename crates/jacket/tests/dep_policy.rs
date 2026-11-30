@@ -570,3 +570,58 @@ fn the_first_add_computes_the_wait_with_the_seed_it_writes() {
     assert_eq!(later.code, 0, "{}{}", later.out, later.err);
     assert_eq!(wait(&first.err), wait(&later.err));
 }
+
+#[test]
+fn update_with_the_flag_records_it_on_a_dependency_that_stays_put() {
+    let world = World::new("min-release-age = \"3d\"\n", &[("v1.2.0", 10 * DAY)]);
+
+    assert_eq!(world.run(&["dep", "add", "someone/lib@^1.0"]).code, 0);
+    let before = world.project.commit_count();
+    let run = world.run(&["dep", "update", "lib", "--min-release-age", "5d"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(
+        run.out.contains("lib is up to date")
+            && run.out.contains("recorded min-release-age = 5d on lib"),
+        "{}",
+        run.out
+    );
+    assert!(
+        world
+            .project
+            .toml()
+            .contains("version = \"^1.0\", min-release-age = \"5d\""),
+        "{}",
+        world.project.toml()
+    );
+    assert_eq!(world.project.commit_count(), before, "nothing is committed");
+    // The same value again changes nothing.
+    let again = world.run(&["dep", "update", "lib", "--min-release-age", "5d"]);
+
+    assert!(!again.out.contains("recorded"), "{}", again.out);
+}
+
+#[test]
+fn a_first_add_refused_for_its_age_keeps_the_seed_its_wait_was_worked_out_with() {
+    let world = World::new(
+        "min-release-age = \"3d\"\nrelease-age-jitter = \"2d\"\n",
+        &[("v1.0.0", 2 * DAY)],
+    );
+    let wait = |err: &str| {
+        let at = err.find("this version waits ").expect(err);
+
+        err[at..].split(')').next().unwrap().to_string()
+    };
+    let first = world.run(&["dep", "add", "someone/lib@^1.0"]);
+
+    assert_eq!(first.code, 2, "{}{}", first.out, first.err);
+    let toml = world.project.toml();
+
+    assert!(
+        toml.contains("seed = \"") && !toml.contains("[dependencies]"),
+        "only the seed is kept: {toml}"
+    );
+    let second = world.run(&["dep", "add", "someone/lib@^1.0"]);
+
+    assert_eq!(wait(&first.err), wait(&second.err));
+}

@@ -29,9 +29,11 @@
 - `[resolver] min-release-age = "0"` turns the release-age policy off even when `release-age-jitter` is set.
 - `jacket dep add` and `init` write `[resolver] seed` before working out the jitter, so printed waits match later commands.
 - `jacket dep update --to` refuses a version that is too new with the override note.
+- `jacket dep update NAME --min-release-age AGE` records the key even when the dependency is already up to date.
+- A first `jacket dep add` refused for a version's age keeps its seed, so later commands print the same wait.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
-- A call whose argument and parameter types print the same says where each type is declared.
+- A type mismatch between two same-named types names the file declaring each, in calls, assignments, operands and casts.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29
