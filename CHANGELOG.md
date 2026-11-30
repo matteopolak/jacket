@@ -44,6 +44,8 @@
 - A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 - Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
+- `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
+- VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
 
 ## [0.41.0] - 2026-11-29
 

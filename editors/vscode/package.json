@@ -443,6 +443,23 @@
       "[jai]": {
         "editor.defaultFormatter": "matteopolak.jacket",
         "editor.semanticHighlighting.enabled": true
+      },
+      "editor.tokenColorCustomizations": {
+        "textMateRules": [
+          {
+            "scope": "markup.fenced_code.block.jai",
+            "settings": {
+              "fontStyle": "italic"
+            }
+          }
+        ]
+      },
+      "editor.semanticTokenColorCustomizations": {
+        "rules": {
+          "*.documentation:jai": {
+            "italic": true
+          }
+        }
       }
     },
     "taskDefinitions": [

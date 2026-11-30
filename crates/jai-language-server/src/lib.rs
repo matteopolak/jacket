@@ -166,8 +166,9 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {
 }
 
-/// `macro` marks a procedure declared `#expand`.
-pub const TOKEN_MODIFIERS: &[&str] = &["declaration", "readonly", "macro"];
+/// `macro` marks a procedure declared `#expand`; `documentation` marks code in a comment's Jai
+/// code block.
+pub const TOKEN_MODIFIERS: &[&str] = &["declaration", "readonly", "macro", "documentation"];
 
 /// Hand the pages a compile freed back to the system: `large_alloc` on Unix, mimalloc on Windows.
 pub fn release_free_memory() {
