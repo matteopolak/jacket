@@ -1126,7 +1126,12 @@ fn update(
                 // Newer versions exist but are not old enough yet: the pin stays. A version the
                 // user named is refused instead, with the override.
                 Err(error) if error.too_new && pinned.is_some() && to.is_none() => {
+                    if flagged {
+                        recorded.push((name.clone(), entry.clone()));
+                    }
+
                     say(ctx, format!("{name}: {}", error.message));
+
                     continue;
                 }
                 Err(error) => return Err(error),

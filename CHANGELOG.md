@@ -30,7 +30,7 @@
 - `[resolver] min-release-age = "0"` turns the release-age policy off even when `release-age-jitter` is set.
 - `jacket dep add` and `init` write `[resolver] seed` before working out the jitter, so printed waits match later commands.
 - `jacket dep update --to` refuses a version that is too new with the override note.
-- `jacket dep update NAME --min-release-age AGE` records the key even when the dependency is already up to date.
+- `jacket dep update NAME --min-release-age AGE` records the key when the pin stays, up to date or held back.
 - A first `jacket dep add` refused for a version's age keeps its seed, so later commands print the same wait.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
