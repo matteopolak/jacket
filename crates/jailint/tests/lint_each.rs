@@ -107,3 +107,82 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
         }
     }
 }
+
+/// A file system that answers every path outside the standard library with a spelling under
+/// `root/lib`.
+struct Relocated {
+    root: std::path::PathBuf,
+    stdlib: std::path::PathBuf,
+}
+
+impl jaic::sema::FileSystem for Relocated {
+    fn read(&self, path: &std::path::Path) -> Option<Vec<u8>> {
+        NativeFs.read(path)
+    }
+
+    fn is_file(&self, path: &std::path::Path) -> bool {
+        NativeFs.is_file(path)
+    }
+
+    fn is_dir(&self, path: &std::path::Path) -> bool {
+        NativeFs.is_dir(path)
+    }
+
+    fn canonical(&self, path: &std::path::Path) -> std::path::PathBuf {
+        if path.starts_with(&self.stdlib) {
+            return NativeFs.canonical(path);
+        }
+
+        self.root
+            .join("lib")
+            .join(path.file_name().unwrap_or_default())
+    }
+}
+
+/// Settings are matched against the path the compiler's file system gives a file, so a pass
+/// does not canonicalize every linted file again.
+#[test]
+fn a_files_settings_follow_the_compilers_canonical_path() {
+    let dir = test_support::tmp::TempDir::new("lint-canonical");
+    let toml = dir.write(
+        "jacket.toml",
+        "[[lint.overrides]]\npaths = [\"lib/**\"]\nrules = { unused_variable = \"allow\" }\n",
+    );
+    let config = jailint::config::Config::load(&toml).unwrap();
+    let stdlib = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    let fs = Relocated {
+        root: dir.path().to_path_buf(),
+        stdlib: stdlib.clone(),
+    };
+    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
+
+    facts.lint = true;
+    c.ed.record(facts);
+    c.begin_sources(&[ProgramSource::String(SOURCE.into())])
+        .unwrap();
+    c.finish_program().unwrap();
+    let _ = c.ide_check_all();
+    let file = c
+        .src
+        .files
+        .iter()
+        .map(|f| f.id)
+        .find(|&id| c.src.sources.get(id).text.as_ref() == SOURCE)
+        .expect("the program's own file");
+    let found = jailint::lint_files(
+        &mut c,
+        jailint::Pass::new(&jailint::ProgramSummaries::new(), true),
+        &[file],
+        &jailint::config::Configs::new(&config),
+    );
+
+    assert!(
+        found.iter().all(|l| l.rule != "unused_variable"),
+        "the override for `lib/**` applies: {found:?}"
+    );
+}

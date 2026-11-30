@@ -200,7 +200,7 @@ impl<'a> Cx<'a> {
     /// and when the process ends.
     pub(crate) fn in_module(&self) -> bool {
         let path = self.compiler.src.sources.get(self.file).path.to_string();
-        let path = std::fs::canonicalize(&path).unwrap_or_else(|_| path.into());
+        let path = self.compiler.src.fs.canonical(std::path::Path::new(&path));
         let Some(root) = path
             .ancestors()
             .skip(1)
