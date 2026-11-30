@@ -66,7 +66,7 @@ debug-info = false      # [profile.release]
 strip = false           # built-in release
 backend = "auto"        # built-in release
 jaic-flags = []         # built-in release
-# jaic flags: -build_settings '{ profile = "fast", opt-level = 3, runtime-checks = false, debug-info = false, backend = "auto", jaic-flags = [] }'
+# jaic flags: -build_settings 'profile = "fast", opt-level = 3, runtime-checks = false, debug-info = false, backend = "auto", jaic-flags = []'
 ```
 
 A misspelled name is an error that suggests the nearest one:
