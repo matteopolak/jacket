@@ -30,6 +30,35 @@ fn jailint(dir: &Path, args: &[&str]) -> (String, Option<i32>) {
     )
 }
 
+/// Standard library files named in a finding show as `<stdlib>/...`, never as the path of the
+/// machine's installation.
+#[test]
+fn standard_library_files_are_not_shown_by_absolute_path() {
+    let dir = TempDir::new("stdlib-paths");
+
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\n\nshow :: (verbose: bool) {\n    names: [..] string;\n    \
+         array_add(*names, \"ada\");\n    first := *names[0];\n    \
+         if verbose  array_add(*names, \"grace\");\n    print(\"%\\n\", first.*);\n}\n",
+    )
+    .unwrap();
+    // Findings go to stdout, the summary to stderr.
+    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .args(["--lifetime-mode", "strict", "main.jai"])
+        .current_dir(dir.path())
+        .env_remove("NO_COLOR")
+        .env_remove("FORCE_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let stdlib = std::env::var("JAIC_STDLIB").unwrap();
+
+    assert!(text.contains("::: <stdlib>/internal/basic/"), "{text}");
+    assert!(!text.contains(&stdlib), "{text}");
+}
+
 #[test]
 fn command_line_mistakes_explain_themselves() {
     let dir = scratch("args");

@@ -361,6 +361,8 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::FAILURE;
     }
 
+    jaic::set_display_stdlib(&stdlib);
+
     // Type checking recurses on the syntax tree: give it the compiler's stack (as `jaic` does),
     // not the main thread's 8 MiB.
     let worker = std::thread::Builder::new()
