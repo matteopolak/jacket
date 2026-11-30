@@ -9,6 +9,7 @@ use jaic::fxhash::HashMap;
 use jaic::sema::ModuleRanking;
 
 use super::index_fs::IndexFs;
+use super::stdlib_store;
 use super::{AskedOptions, Index, MAX_LOADED, Module, ModuleCache, Modules, Recorded, Sources};
 use crate::exports::{Decl, Visibility};
 use crate::project;
@@ -356,11 +357,11 @@ impl Sources<'_> {
         modules
     }
 
-    /// The stdlib's modules as another session of this process read them, if nothing they were
-    /// read from has changed since and no open document stands in for one of those files;
-    /// otherwise read here, and kept for other sessions when only the file system went in.
+    /// The stdlib's modules as another session of this process, or an earlier run of the
+    /// server (`stdlib_store`), read them, if nothing they were read from has changed since and
+    /// no open document stands in for one of those files; otherwise read here, and kept for
+    /// later when only the file system went in.
     fn shared_stdlib(&self, index: &mut Index, dir: &Path) -> Modules {
-        static KEPT_STDLIBS: Mutex<Vec<(PathBuf, Arc<SharedStdlib>)>> = Mutex::new(Vec::new());
         let candidates: Vec<Arc<SharedStdlib>> = KEPT_STDLIBS
             .lock()
             .map(|kept| {
@@ -379,6 +380,17 @@ impl Sources<'_> {
             return found.modules.clone();
         }
 
+        if let Some(store) = self.store
+            && let Some(stored) = stdlib_store::load(store, dir)
+            && stored.is_current(self)
+        {
+            let modules = stored.modules.clone();
+
+            keep_stdlib(dir, self, Arc::new(stored));
+
+            return modules;
+        }
+
         // Scans this session already holds are reused: each carries the stamp from when it was
         // read, so the list is shared with the stamps of what it was really made from.
         // Closures worked out before are not part of what is recorded.
@@ -389,14 +401,17 @@ impl Sources<'_> {
 
         if !self.stopped()
             && let Some(shared) = SharedStdlib::new(modules.clone(), recorded)
-            && let Ok(mut kept) = KEPT_STDLIBS.lock()
         {
-            kept.retain(|(root, old)| root != dir || old.is_current(self));
-            kept.push((dir.to_path_buf(), Arc::new(shared)));
-
-            if kept.len() > KEPT {
-                kept.remove(0);
+            if let Some(store) = self.store
+                && let Err(problem) = stdlib_store::save(store, dir, &shared)
+            {
+                index.log(&format!(
+                    "jailsp: could not keep the stdlib index in {}: {problem}",
+                    store.display()
+                ));
             }
+
+            keep_stdlib(dir, self, Arc::new(shared));
         }
 
         modules
@@ -479,12 +494,27 @@ impl Sources<'_> {
 /// Stdlib module lists kept for the sessions of this process.
 const KEPT: usize = 4;
 
+pub(super) static KEPT_STDLIBS: Mutex<Vec<(PathBuf, Arc<SharedStdlib>)>> = Mutex::new(Vec::new());
+
+/// Keeps `shared`, the list of the stdlib folder `dir`, for the sessions of this process in
+/// place of the lists of `dir` that are not current.
+fn keep_stdlib(dir: &Path, sources: &Sources, shared: Arc<SharedStdlib>) {
+    if let Ok(mut kept) = KEPT_STDLIBS.lock() {
+        kept.retain(|(root, old)| root != dir || old.is_current(sources));
+        kept.push((dir.to_path_buf(), shared));
+
+        if kept.len() > KEPT {
+            kept.remove(0);
+        }
+    }
+}
+
 /// A stdlib module list and what it was read from: each path's stamp and the options asked for.
-struct SharedStdlib {
-    modules: Modules,
-    stamps: Vec<(PathBuf, u64)>,
-    paths: BTreeSet<PathBuf>,
-    options: Vec<(PathBuf, AskedOptions)>,
+pub(super) struct SharedStdlib {
+    pub(super) modules: Modules,
+    pub(super) stamps: Vec<(PathBuf, u64)>,
+    pub(super) paths: BTreeSet<PathBuf>,
+    pub(super) options: Vec<(PathBuf, AskedOptions)>,
 }
 
 impl SharedStdlib {

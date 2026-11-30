@@ -36,6 +36,7 @@ mod items;
 mod module_index;
 mod names;
 mod programs;
+mod stdlib_store;
 
 /// The most auto-import items one completion offers.
 pub(crate) const MAX_ITEMS: usize = 50;
@@ -320,6 +321,8 @@ pub(crate) struct Sources<'a> {
     pub(crate) open: HashMap<PathBuf, &'a str>,
     /// `canonical_key` of the paths asked about, each a few file system calls.
     keys: jaic::paths::CanonCache,
+    /// Where the stdlib's module list is kept between runs of the server, when it is.
+    store: Option<&'a Path>,
     /// `closure` of the files asked about; see `Sources::closure`.
     closures: RefCell<HashMap<PathBuf, Rc<BTreeSet<PathBuf>>>>,
     /// While the stdlib's modules are read for sharing: what they were read from.
@@ -360,6 +363,7 @@ impl Session {
             env,
             open,
             keys,
+            store: self.index_store.as_deref(),
             closures: RefCell::default(),
             recording: RefCell::default(),
         }
@@ -424,10 +428,10 @@ impl Sources<'_> {
 
     /// While recording, `key` was read as of `stamp`.
     fn note_stamp(&self, key: &Path, stamp: Option<u64>) {
-        if let Some(recorded) = self.recording.borrow_mut().as_mut() {
-            if !recorded.stamps.contains_key(key) {
-                recorded.stamps.insert(key.to_path_buf(), stamp);
-            }
+        if let Some(recorded) = self.recording.borrow_mut().as_mut()
+            && !recorded.stamps.contains_key(key)
+        {
+            recorded.stamps.insert(key.to_path_buf(), stamp);
         }
     }
 

@@ -103,6 +103,9 @@ pub struct Session {
     pub(crate) closing_brace_min_lines: usize,
     /// `jaifmt` as the client names it (`jai.formatter.path`); unset, it is looked for.
     pub(crate) formatter_path: Option<PathBuf>,
+    /// The folder the stdlib's auto-import index is kept in between runs (see
+    /// `auto_import::stdlib_store`); none keeps it in memory only.
+    pub(crate) index_store: Option<PathBuf>,
     /// "Run test" and "Debug test" lenses are offered (`jai.tests.codeLens`).
     pub(crate) test_lenses: bool,
     /// The client's workspace folders: projects without a `jacket.toml` are inferred in them.
@@ -186,6 +189,7 @@ impl Session {
             snippet_support: false,
             closing_brace_min_lines: crate::closing_hints::DEFAULT_MIN_LINES,
             formatter_path: None,
+            index_store: None,
             test_lenses: true,
             workspace_folders: Vec::new(),
             index: RefCell::default(),

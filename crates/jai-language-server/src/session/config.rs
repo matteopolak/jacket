@@ -390,6 +390,12 @@ impl Session {
         Ok(self.document(uri)?.version)
     }
 
+    /// Keeps the stdlib's auto-import index in `dir` between runs, so a start while the stdlib
+    /// is unchanged does not read it again.
+    pub fn set_index_store(&mut self, dir: Option<PathBuf>) {
+        self.index_store = dir;
+    }
+
     /// Where the dependency hints of a `jacket.toml` come from (see `DependencySource`).
     pub fn set_dependency_source(&mut self, source: Rc<dyn crate::manifest::dependencies::Source>) {
         self.dependency_source = Some(source);

@@ -15,6 +15,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - `jailsp` publishes a check's diagnostics before freeing the compile the check replaced.
 - `jailsp` opens a document with many syntax errors in linear time instead of quadratic.
 - `jailint` library: `lint_files` and `lint_each` take a `ProgramSummaries` so passes over one compile can share it.
+- `jailsp` starts faster: the stdlib's auto-import index is kept in the jaic cache until a stdlib file changes.
 
 ## [0.42.0] - 2026-11-30
 
