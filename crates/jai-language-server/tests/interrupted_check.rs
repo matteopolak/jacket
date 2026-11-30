@@ -1,12 +1,10 @@
 //! A check that input interrupts leaves nothing behind, and requests are never interrupted.
 //!
-//! The interrupt state is process-wide, so every test here takes `LOCK`, and nothing else
+//! The interrupt state is process-wide, so every test here takes the shared `LOCK`, and nothing else
 //! runs in this binary.
-use std::sync::Mutex;
-
 use test_support::lsp::{file_uri, lean_session};
 
-static LOCK: Mutex<()> = Mutex::new(());
+use crate::LOCK;
 
 const SOURCE: &str = "\
 helper :: (a: int) -> int { return a + 1; }

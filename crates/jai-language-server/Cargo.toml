@@ -40,6 +40,10 @@ name = "integration"
 path = "tests/main.rs"
 
 [[test]]
+name = "interrupts"
+path = "tests/interrupts.rs"
+
+[[test]]
 name = "postgres_typed_queries"
 path = "tests/postgres_typed_queries.rs"
 
