@@ -649,7 +649,7 @@ mod tests {
             [
                 "/w/main.jai",
                 "-build_settings",
-                r#"{ profile = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = [] }"#,
+                r#"profile = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = []"#,
                 "-x64"
             ]
         );

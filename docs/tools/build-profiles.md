@@ -75,7 +75,7 @@ What jaic holds is the build's settings: the profile they started from, then jai
 
 ```console
 $ jacket build --release
-jaic main.jai -build_settings '{ profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [], output-path = "/p/target/out/host/release", intermediate-path = "/p/target/cache/build/1f0c..." }' -output_path ...
+jaic main.jai -build_settings 'profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [], output-path = "/p/target/out/host/release", intermediate-path = "/p/target/cache/build/1f0c..."' -output_path ...
 ```
 
 - Every jacket build passes it, `debug` included. A `-build_settings` among the arguments replaces jacket's.
@@ -139,7 +139,7 @@ debug-info = false           # command line
 strip = false                # built-in release
 backend = "llvm"             # [profile.lto]
 jaic-flags = ["-no_inline"]  # [profile.lto]
-# jaic flags: -build_settings '{ profile = "lto", opt-level = 3, runtime-checks = false, debug-info = false, backend = "llvm", jaic-flags = ["-no_inline"] }' -no_inline
+# jaic flags: -build_settings 'profile = "lto", opt-level = 3, runtime-checks = false, debug-info = false, backend = "llvm", jaic-flags = ["-no_inline"]' -no_inline
 ```
 
 The output folders are added when the build runs.

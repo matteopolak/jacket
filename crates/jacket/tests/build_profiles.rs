@@ -149,7 +149,7 @@ fn print_profile_prints_the_settings_and_builds_nothing() {
          strip = false           # built-in release\n\
          backend = \"llvm\"        # [profile.lto]\n\
          jaic-flags = []         # built-in release\n\
-         # jaic flags: -build_settings '{ profile = \"lto\", opt-level = 3, runtime-checks = false, debug-info = false, backend = \"llvm\", jaic-flags = [] }'\n"
+         # jaic flags: -build_settings 'profile = \"lto\", opt-level = 3, runtime-checks = false, debug-info = false, backend = \"llvm\", jaic-flags = []'\n"
     );
     let (output, _) = jacket(&root, &bin, &["test", "--profile", "ci", "--print-profile"]);
     let text = String::from_utf8_lossy(&output.stdout);
@@ -157,7 +157,7 @@ fn print_profile_prints_the_settings_and_builds_nothing() {
     assert!(output.status.success(), "{output:?}");
     assert!(text.starts_with("[profile.ci]\n"), "{text}");
     assert!(
-        text.ends_with("# jaic flags: -build_settings '{ profile = \"ci\", opt-level = 0, runtime-checks = true, debug-info = true, backend = \"auto\", jaic-flags = [] }'\n"),
+        text.ends_with("# jaic flags: -build_settings 'profile = \"ci\", opt-level = 0, runtime-checks = true, debug-info = true, backend = \"auto\", jaic-flags = []'\n"),
         "{text}"
     );
     let (output, _) = jacket(&root, &bin, &["bench", "--print-profile"]);
@@ -165,7 +165,7 @@ fn print_profile_prints_the_settings_and_builds_nothing() {
 
     assert!(text.starts_with("[profile.bench]\n"), "{text}");
     assert!(
-        text.ends_with("# jaic flags: -build_settings '{ profile = \"bench\", opt-level = 2, runtime-checks = false, debug-info = false, backend = \"auto\", jaic-flags = [] }'\n"),
+        text.ends_with("# jaic flags: -build_settings 'profile = \"bench\", opt-level = 2, runtime-checks = false, debug-info = false, backend = \"auto\", jaic-flags = []'\n"),
         "{text}"
     );
 }

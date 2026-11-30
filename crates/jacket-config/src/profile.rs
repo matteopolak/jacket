@@ -277,7 +277,7 @@ impl Resolved {
     /// let release = jacket_config::profile::resolve(&config, "release").unwrap();
     /// assert_eq!(
     ///     release.data().to_flag(),
-    ///     r#"{ profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [] }"#
+    ///     r#"profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = []"#
     /// );
     /// ```
     pub fn data(&self) -> Data {
@@ -307,7 +307,7 @@ impl Resolved {
     ///     "{text}"
     /// );
     /// assert!(
-    ///     text.contains("# jaic flags: -build_settings '{ profile = \"release\", opt-level = 2, runtime-checks = false, debug-info = false,"),
+    ///     text.contains("# jaic flags: -build_settings 'profile = \"release\", opt-level = 2, runtime-checks = false, debug-info = false,"),
     ///     "{text}"
     /// );
     /// ```
@@ -422,19 +422,29 @@ impl Data {
             profile: Data,
         }
 
-        if !text.trim_start().starts_with('{') {
-            return Err(
-                "`-build_settings` takes a TOML inline table, such as `{ profile = \"release\", opt-level = 2 }`"
-                    .into(),
-            );
-        }
+        let body = text.trim();
+        let table = if body.starts_with('{') {
+            body.to_string()
+        } else {
+            format!("{{ {body} }}")
+        };
 
-        toml::from_str::<Wrapped>(&format!("profile = {text}"))
+        toml::from_str::<Wrapped>(&format!("profile = {table}"))
             .map(|wrapped| wrapped.profile)
-            .map_err(|error| format!("`-build_settings`: {}", error.message()))
+            .map_err(|error| {
+                if body.contains('=') {
+                    format!("`-build_settings`: {}", error.message())
+                } else {
+                    "`-build_settings` takes a TOML inline table, such as `{ profile = \"release\", opt-level = 2 }`, braces optional"
+                        .into()
+                }
+            })
     }
 
-    /// The data as one `-build_settings` value, every key written out.
+    /// The data as one `-build_settings` value, every key written out, without the table's braces.
+    /// On macOS AppKit reads a process's `-key value` arguments as user defaults and parses a
+    /// value starting with `{` as a property list, printing an error into the program's stderr
+    /// when a program run by `jaic -run` uses AppKit; a value starting with a key is a plain string.
     pub fn to_flag(&self) -> String {
         let flags: Vec<String> = self.jaic_flags.iter().map(|f| quote(f)).collect();
         let strip = if self.strip {
@@ -443,7 +453,7 @@ impl Data {
             ""
         };
         let mut out = format!(
-            "{{ profile = {}, opt-level = {}, runtime-checks = {}, debug-info = {}{strip}, backend = \"{}\", jaic-flags = [{}]",
+            "profile = {}, opt-level = {}, runtime-checks = {}, debug-info = {}{strip}, backend = \"{}\", jaic-flags = [{}]",
             quote(&self.profile),
             self.opt_level.0,
             self.runtime_checks,
@@ -461,7 +471,6 @@ impl Data {
             }
         }
 
-        out.push_str(" }");
         out
     }
 
@@ -758,7 +767,7 @@ mod tests {
              strip = false                # built-in release\n\
              backend = \"auto\"             # built-in release\n\
              jaic-flags = [\"-no_inline\"]  # [profile.ci]\n\
-             # jaic flags: -build_settings '{ profile = \"ci\", opt-level = 2, runtime-checks = false, debug-info = true, backend = \"auto\", jaic-flags = [\"-no_inline\"] }' -no_inline\n"
+             # jaic flags: -build_settings 'profile = \"ci\", opt-level = 2, runtime-checks = false, debug-info = true, backend = \"auto\", jaic-flags = [\"-no_inline\"]' -no_inline\n"
         );
     }
 
