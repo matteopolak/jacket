@@ -577,6 +577,13 @@ impl Compiler {
             return Ok(());
         }
 
+        self.first_use(crate::sema::speculative::FirstUse::CheckHandler, |c| {
+            c.resolve_check_handler(span)
+        })
+    }
+
+    /// The first run of [`Compiler::note_check_handler`].
+    pub(crate) fn resolve_check_handler(&mut self, span: Span) -> Result<()> {
         crate::sema::body_probe::write(crate::sema::body_probe::W::NsCheckHandlerResolved);
         self.ns.check_handler_resolved = true;
         let result = (|| {

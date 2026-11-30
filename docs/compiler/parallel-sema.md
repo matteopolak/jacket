@@ -25,6 +25,10 @@ The prototype shows the commit protocol keeps output identical. It also shows wh
 
 Keep `Probed` table writes inside the hooks in `body_probe.rs`; a new shared table the speculative path must intercept needs a `Probed` wrapper. A new field in the frozen world must pass `sync_world.rs`.
 
+Work every body may do for the first time (resolving an entity, a procedure's target or signature, the native check reporter) goes through `Compiler::first_use` with a `FirstUse` variant, so a body that stops inside it is checked again after the step runs at its turn. A step that is not one, and is written by most bodies, abandons every body of a batch.
+
+What every body asks, such as `check_not_stopped`, must borrow the compiler state shared (`Host::stop_requested` takes `&self`): a mutable borrow of `ct.interp` counts as a write to it. The tests in `speculative_tests.rs` (feature `speculative-bodies`) fail when that happens. Their programs export `main`, since a program with no entry point checks every procedure as unreferenced code in one batch, with no first calls.
+
 ## Dependencies
 
 `crates/jaic/Cargo.toml` features `body-probe` and `speculative-bodies`.

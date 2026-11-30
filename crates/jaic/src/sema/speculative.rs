@@ -34,6 +34,8 @@ pub(super) enum FirstUse {
     Target(ProcId),
     /// Working out a procedure's signature.
     Signature(ProcId),
+    /// Looking up the native check reporter, which the first check any body emits needs.
+    CheckHandler,
 }
 
 /// Whether this build can intercept writes at all.
@@ -897,6 +899,11 @@ impl Compiler {
                 }
 
                 self.proc(p).sig.is_some()
+            }
+            FirstUse::CheckHandler => {
+                let _ = self.note_check_handler(Span::NONE);
+
+                self.ns.check_handler_resolved
             }
         };
 
