@@ -805,7 +805,10 @@ impl Compiler {
                 .blocks
                 .resize_with(f.b.func.blocks.len(), Default::default);
             let constants: HashMap<_, _> =
-                f.b.insts()
+                f.b.func
+                    .blocks
+                    .iter()
+                    .flat_map(|b| &b.insts)
                     .filter_map(|inst| match inst {
                         ir::Inst::IConst {
                             dst,
