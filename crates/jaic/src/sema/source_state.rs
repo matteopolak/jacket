@@ -23,6 +23,9 @@ pub struct SourceState {
     pub fs: Rc<dyn FileSystem>,
     /// Real paths already worked out (see [`SourceState::canon`]).
     pub(in crate::sema) canon_cache: Probed<CanonCache, { W::SrcCanonCache as usize }>,
+    /// The regular files in each canonical folder asked about (`None`: not listable), so the
+    /// real path of a file in it is known without walking its path (see [`SourceState::canon`]).
+    pub(in crate::sema) dir_files: RefCell<HashMap<PathBuf, Option<HashSet<std::ffi::OsString>>>>,
     /// Worker threads lexing and parsing the files this compile will load (`parse_ahead`).
     pub(in crate::sema) ahead: Probed<Option<ParseAhead>, { W::SrcAhead as usize }>,
     pub sources: Probed<SourceMap, { W::SrcSources as usize }>,
@@ -73,6 +76,7 @@ impl SourceState {
         Self {
             fs,
             canon_cache: CanonCache::new().into(),
+            dir_files: RefCell::default(),
             ahead: None.into(),
             sources: Probed::default(),
             files: Probed::default(),
@@ -90,5 +94,87 @@ impl SourceState {
             twin_outbox: Probed::default(),
             import_trace: super::ImportTrace::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::path::Path;
+
+    use super::*;
+    use crate::filesystem::NativeFs;
+
+    /// [`NativeFs`] that counts the paths it resolves the slow way.
+    struct Counting(Cell<usize>);
+
+    impl modules::FileSystem for Counting {
+        fn read(&self, path: &Path) -> Option<Vec<u8>> {
+            NativeFs.read(path)
+        }
+
+        fn is_file(&self, path: &Path) -> bool {
+            NativeFs.is_file(path)
+        }
+
+        fn is_dir(&self, path: &Path) -> bool {
+            NativeFs.is_dir(path)
+        }
+
+        fn canonical_exact(&self, path: &Path) -> Option<PathBuf> {
+            self.0.set(self.0.get() + 1);
+            NativeFs.canonical_exact(path)
+        }
+
+        fn plain_files(&self, dir: &Path) -> Option<Vec<std::ffi::OsString>> {
+            NativeFs.plain_files(dir)
+        }
+    }
+
+    /// The files of one folder are resolved from one resolution of the folder, and the answers
+    /// are what `canonicalize` gives, links and a differently spelled name included.
+    #[test]
+    fn files_in_a_folder_share_one_resolution() {
+        let root = std::env::temp_dir().join(format!("jaic-canon-{}", std::process::id()));
+        let dir = root.join("lib");
+
+        std::fs::create_dir_all(&dir).unwrap();
+        let names = ["a.jai", "b.jai", "c.jai", "d.jai"];
+
+        for name in names {
+            std::fs::write(dir.join(name), "").unwrap();
+        }
+
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join("a.jai"), dir.join("link.jai")).unwrap();
+
+        let counting = Rc::new(Counting(Cell::new(0)));
+        let src = SourceState::new(counting.clone());
+        let dir = crate::paths::canonicalize(&dir).unwrap();
+
+        for name in names {
+            let path = dir.join(name);
+
+            assert_eq!(src.canon(&path), crate::paths::canonicalize(&path).unwrap());
+        }
+
+        assert_eq!(counting.0.get(), 1, "only the folder is resolved");
+
+        let spelled = dir.join("A.JAI");
+
+        assert_eq!(
+            src.canon(&spelled),
+            crate::paths::canonicalize(&spelled)
+                .unwrap_or_else(|_| crate::paths::normalize(&spelled))
+        );
+        #[cfg(unix)]
+        {
+            let link = dir.join("link.jai");
+
+            assert_eq!(src.canon(&link), crate::paths::canonicalize(&link).unwrap());
+            assert_eq!(src.canon(&link), dir.join("a.jai"));
+        }
+
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
