@@ -88,3 +88,21 @@ fn the_open_files_of_a_program_share_one_lint_pass() {
     );
     assert!(s.diagnostics(&uri).is_ok());
 }
+
+/// The editor's own lint pass and the workspace diagnostics pass lint the same compile: its
+/// lifetime summaries are built once for both.
+#[test]
+fn the_workspace_pass_reuses_the_summaries_the_editor_lint_built() {
+    let dir = project("shared-summaries", &[("main.jai", CALLED)]);
+    let (s, uri, _) = open_file(&dir, "main.jai");
+    let before = jailint::summaries_built();
+
+    s.enable_workspace_diagnostics();
+    assert!(s.diagnostics(&uri).is_ok());
+
+    while s.indexing_pending() {
+        s.index_workspace();
+    }
+
+    assert_eq!(jailint::summaries_built() - before, 1);
+}

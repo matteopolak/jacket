@@ -480,7 +480,7 @@ impl Proof<'_> {
 
         // Temporary allocations remain live until reset. A root run's readable
         // stack result is frozen immediately, before another activation reuses it.
-        if cx.run.lifetimes.get().is_some_and(|s| {
+        if cx.run.lifetimes.built().is_some_and(|s| {
             matches!(kind, Origin::Temporary)
                 && state[cell] & DEAD == 0
                 && s.compile_time_only.contains(&body.procedure)
@@ -971,12 +971,10 @@ fn inferred_temporary_return(cx: &Cx, body: &LifetimeBody, model: &Model, op: &C
     else {
         return false;
     };
-    let Some(summary) = cx
-        .run
-        .lifetimes
-        .get()
-        .and_then(|s| s.procs.get(&body.procedure))
-    else {
+    let Some(summaries) = cx.run.lifetimes.built() else {
+        return false;
+    };
+    let Some(summary) = summaries.procs.get(&body.procedure) else {
         return false;
     };
 
@@ -1157,7 +1155,7 @@ fn entrypoint_activation(cx: &Cx, body: &LifetimeBody) -> bool {
     let Some(facts) = cx.compiler.ed.facts() else {
         return false;
     };
-    let summaries = cx.run.lifetimes.get().unwrap();
+    let summaries = cx.run.lifetimes.built().unwrap();
 
     !facts.lifetime_bodies.values().any(|caller| {
         caller

@@ -1,6 +1,6 @@
 //! Follow selected cursor edges. A break/return cannot reach the step, while an explicit
 //! user index write repairs (or makes unknown) the cursor before its next advance.
-use super::{BodyState, Cx, Finding, HashSet, Op, Span, Summaries, VecDeque, finding, shared};
+use super::{BodyState, Cx, Finding, HashSet, Op, Span, VecDeque, finding, shared};
 use crate::rules::lifetime_movement::Action;
 use crate::rules::lifetime_summary::Prepared;
 
@@ -8,13 +8,7 @@ pub(in crate::rules) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     let Some(facts) = cx.compiler.ed.facts() else {
         return;
     };
-    let summaries = cx.run.lifetimes.get_or_init(|| {
-        Summaries::build_for(
-            cx.compiler,
-            &cx.run.lifetime_files,
-            cx.run.lifetime_entry_module,
-        )
-    });
+    let summaries = &*cx.run.summaries(cx.compiler);
     let mut bodies: Vec<_> = facts.lifetime_bodies_in(cx.file).collect();
 
     bodies.sort_by_key(|b| b.procedure.0);

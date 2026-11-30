@@ -400,6 +400,7 @@ pub(super) fn compile(
                 complete: errors.is_empty(),
                 errors,
                 lints: BTreeMap::new(),
+                summaries: jailint::ProgramSummaries::new(),
                 enriched: None,
             }
         })

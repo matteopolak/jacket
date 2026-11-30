@@ -1,5 +1,8 @@
 //! Compilation-local, parameter-relative effects. Only checked instances enter the call
 //! graph; SCCs are solved from callees upwards and recursion starts without guarantees.
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::lifetimes::{
     LifetimeArgument, LifetimeBody, LifetimeEvent as Event, LifetimeOperand,
@@ -885,8 +888,6 @@ thread_local! {
     static BUILT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// How many times this thread built the lifetime summaries of a program (see
-/// [`crate::summaries_built`]).
 /// Whether `proc` is the program's entry point: the procedure named by `entry_point_name`
 /// (`main`) in the main module, or in `entry_module`, the module whose program the lint checks
 /// when the linted file is not part of the main one.
@@ -900,8 +901,97 @@ pub(crate) fn is_entry_point(
             .contains(&Some(compiler.ns.scopes[proc.scope.0 as usize].module))
 }
 
+/// How many times this thread built the lifetime summaries of a program (see
+/// [`crate::summaries_built`]).
 pub(crate) fn built() -> u64 {
     BUILT.get()
+}
+
+/// The lifetime summaries of one compile, the costly part of a lint pass, built when a rule
+/// first needs them. Give every pass over a compile the same value (clones share) and the
+/// summaries are built once: they cover the whole program, so they answer for any file of it.
+/// They are built again when the program's procedures changed since, as lowering library
+/// bodies adds some.
+#[derive(Clone)]
+pub struct ProgramSummaries(Rc<Shared>);
+
+struct Shared {
+    /// Cover only the files of the pass that builds them: cheaper for a pass that runs once.
+    whole: bool,
+    held: RefCell<Option<(Built, Rc<Summaries>)>>,
+}
+
+/// What the summaries held were built from.
+#[derive(PartialEq)]
+struct Built {
+    procedures: usize,
+    entry_module: Option<jaic::sema::ModuleId>,
+}
+
+impl ProgramSummaries {
+    /// Summaries for the whole program, to share between passes.
+    pub fn new() -> Self {
+        Self(Rc::new(Shared {
+            whole: true,
+            held: RefCell::default(),
+        }))
+    }
+
+    /// Summaries for one pass over `files` only; not for sharing with a pass over others.
+    pub(crate) fn for_one_pass() -> Self {
+        Self(Rc::new(Shared {
+            whole: false,
+            held: RefCell::default(),
+        }))
+    }
+
+    /// The summaries of `compiler`'s program, built now unless held. A build that an interrupt
+    /// cut short is returned to the pass that will be discarded, but not held.
+    pub(super) fn get(
+        &self,
+        compiler: &Compiler,
+        files: &HashSet<jaic::source::FileId>,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Rc<Summaries> {
+        let now = Built {
+            procedures: compiler.pr.procs.len(),
+            entry_module,
+        };
+
+        if let Some((built, held)) = &*self.0.held.borrow()
+            && *built == now
+        {
+            return held.clone();
+        }
+
+        let none = HashSet::default();
+        let built = Rc::new(Summaries::build_for(
+            compiler,
+            if self.0.whole {
+                &none
+            } else {
+                files
+            },
+            entry_module,
+        ));
+
+        if !jaic::interrupt::fired() {
+            *self.0.held.borrow_mut() = Some((now, built.clone()));
+        }
+
+        built
+    }
+
+    /// The summaries if a rule already built them.
+    pub(super) fn built(&self) -> Option<Rc<Summaries>> {
+        self.0.held.borrow().as_ref().map(|(_, held)| held.clone())
+    }
+}
+
+impl Default for ProgramSummaries {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Summaries {

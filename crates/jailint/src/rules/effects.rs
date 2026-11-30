@@ -93,13 +93,7 @@ pub(super) fn calls(cx: &Cx, callee: &Expr, effect: Effect) -> bool {
         ExprKind::Member(_, name) => name.span,
         _ => callee.span,
     };
-    let summaries = cx.run.lifetimes.get_or_init(|| {
-        lifetime_summary::Summaries::build_for(
-            cx.compiler,
-            &cx.run.lifetime_files,
-            cx.run.lifetime_entry_module,
-        )
-    });
+    let summaries = cx.run.summaries(cx.compiler);
     let matches = |proc: ProcId| {
         if let Some(summary) = summaries.procs.get(&proc) {
             return effect.matches(cx, proc, summary);

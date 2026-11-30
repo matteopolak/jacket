@@ -10,6 +10,8 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - `jaic` resolves each source file's real path from its folder's, so a check spends less time in path lookups.
 - Unoptimized native builds write their DWARF in several compile units, built in parallel.
 - `jailsp` no longer re-checks programs that never read the file you are typing in, though they listed its folder.
+- `jailsp` builds a program's lifetime summaries once per edit, not again for the workspace pass.
+- `jailint` library: `lint_files` and `lint_each` take a `ProgramSummaries` so passes over one compile can share it.
 
 ## [0.42.0] - 2026-11-30
 

@@ -679,6 +679,7 @@ impl Cache {
             complete: errors.is_empty() && !stopped,
             errors,
             lints: BTreeMap::new(),
+            summaries: jailint::ProgramSummaries::new(),
             enriched: None,
             found: RefCell::default(),
             others,
