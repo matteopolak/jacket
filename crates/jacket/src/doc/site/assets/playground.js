@@ -184,9 +184,6 @@ export function mount() {
   const fileList = find('#pg-files');
   const exampleList = find('#pg-examples');
   const status = find('.pg-status');
-  const position = find('.pg-pos');
-  const spaces = find('.pg-spaces');
-  const language = find('.pg-lang');
   const output = find('.pg-output');
   const problems = find('.pg-problems');
   const count = find('.pg-count');
@@ -311,6 +308,15 @@ export function mount() {
       handle.addEventListener('pointercancel', up);
     });
   }
+
+  // The toolbar drops its labels, leaving the icons, when they would not fit on one line.
+  const toolbar = find('.pg-bar');
+  const fitToolbar = () => {
+    toolbar.classList.remove('pg-tight');
+    toolbar.classList.toggle('pg-tight', toolbar.scrollWidth > toolbar.clientWidth);
+  };
+  const toolbarWatch = new ResizeObserver(fitToolbar);
+  toolbarWatch.observe(toolbar);
 
   page.dataset.layout = 'ready';
 
@@ -442,7 +448,7 @@ export function mount() {
       .map((d) => `${d.severity}: ${d.message}`);
   }
 
-  /** Puts the current-line bar under the caret and says where it is. */
+  /** Puts the current-line bar under the caret. */
   function cursor() {
     const before = area.value.slice(0, area.selectionStart).split('\n');
     const at = before.length;
@@ -453,7 +459,6 @@ export function mount() {
     line.hidden = document.activeElement !== area;
     for (const [n, row] of [...gutter.children].entries())
       row.classList.toggle('now', n + 1 === at);
-    position.textContent = `Ln ${at}, Col ${before[at - 1].length + 1}`;
   }
 
   /** Puts the active file's text in the editor. */
@@ -499,14 +504,6 @@ export function mount() {
       libraryTab.append(icon(viewing.name), viewing.name.replace(/^stdlib\//, ''), lockIcon());
       fileTabs.append(libraryTab);
     }
-    const shown = viewing ? viewing.name : work.active;
-    language.textContent = shown.endsWith('.md')
-      ? 'Markdown'
-      : shown.endsWith('.toml')
-        ? 'TOML'
-        : shown.endsWith('.jai')
-          ? 'Jai'
-          : 'Plain text';
     markExample();
   }
 
@@ -1489,7 +1486,6 @@ export function mount() {
       const field = /** @type {HTMLInputElement} */ (el);
       field.value = options[/** @type {keyof Options} */ (field.dataset.opt)] ?? '';
     }
-    spaces.textContent = `Spaces: ${options.indent}`;
   }
 
   page.addEventListener('change', (e) => {
@@ -1501,7 +1497,6 @@ export function mount() {
       listProblems(marks());
       paint();
     }
-    spaces.textContent = `Spaces: ${options.indent}`;
     changed();
   });
 
@@ -1556,10 +1551,6 @@ export function mount() {
       } catch {
         // Nothing was kept.
       }
-    } else if (act === 'spaces') {
-      options.indent = options.indent === '4' ? '8' : options.indent === '8' ? '2' : '4';
-      syncOptions();
-      changed();
     } else if (act === 'clear') {
       output.textContent = '';
       say('');
@@ -1701,6 +1692,7 @@ export function mount() {
     document.removeEventListener('selectionchange', moved);
     window.removeEventListener('popstate', popped);
     docking.destroy();
+    toolbarWatch.disconnect();
     wrap?.classList.remove('pg-free');
     placeWorkspace(null);
     clearTimeout(bulbTimer);
