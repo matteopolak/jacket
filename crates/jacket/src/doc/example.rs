@@ -305,10 +305,10 @@ pub(super) fn page_view(
             } else {
                 escape(text)
             };
-            let label = match (ran.ok, text.is_empty()) {
-                (false, _) => "Error",
-                (true, true) => "No output",
-                (true, false) => "Output",
+            let label = if ran.ok {
+                "Ran"
+            } else {
+                "Failed"
             };
 
             (label.to_owned(), html, !ran.ok)

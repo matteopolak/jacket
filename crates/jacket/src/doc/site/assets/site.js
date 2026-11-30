@@ -1209,13 +1209,69 @@
       w.postMessage(request);
     });
   }
-  /** @param {HTMLElement} out @param {string} state @param {string} status @param {string} [text] */
-  function report(out, state, status, text) {
+  /** @type {Promise<typeof import('./output.mjs')> | null} */
+  var panes = null;
+  function paneModule() {
+    if (!panes) panes = import('./output.mjs');
+    return panes;
+  }
+  /**
+   * Puts `inner` in the pane and grows or shrinks the pane from its height now to its new one.
+   * @param {HTMLElement} out @param {string} cls @param {string} inner
+   */
+  function swapPane(out, cls, inner) {
+    var from = out.hidden ? 0 : out.getBoundingClientRect().height;
     out.hidden = false;
-    out.className = 'ex-out' + (state ? ' ' + state : '');
-    out.textContent = '';
-    out.appendChild(el('div', '', status));
-    if (text) out.appendChild(el('pre', '', text));
+    out.style.transition = 'none';
+    out.style.height = '';
+    out.className = cls;
+    out.innerHTML = inner;
+    var to = out.getBoundingClientRect().height;
+    if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      out.style.transition = '';
+      return;
+    }
+    out.style.height = from + 'px';
+    void out.offsetHeight;
+    out.style.transition = 'height 180ms ease-out';
+    out.style.height = to + 'px';
+    var settle = function () {
+      out.style.transition = '';
+      out.style.height = '';
+      out.removeEventListener('transitionend', settle);
+    };
+    out.addEventListener('transitionend', settle);
+    setTimeout(settle, 260);
+  }
+  /**
+   * A run is under way: the last output stays, dimmed, at its height with a spinner in the
+   * corner. With none yet, the pane opens with `message`.
+   * @param {HTMLElement} out @param {string} message
+   */
+  function busyPane(out, message) {
+    paneModule().then(function (m) {
+      var st = out.hidden ? null : out.querySelector('.ex-st');
+      if (!st) {
+        var note = '<span class="ex-none">' + message + '</span>';
+        swapPane(out, m.paneClass('busy'), m.statusHtml(message) + note);
+        return;
+      }
+      out.style.height = out.getBoundingClientRect().height + 'px';
+      out.classList.add('busy');
+      out.classList.remove('bad');
+      st.setAttribute('aria-label', message);
+      st.setAttribute('title', message);
+    });
+  }
+  /**
+   * The result of a run, in the markup the site build prints (`ExampleOutput` in examples.jai).
+   * @param {HTMLElement} out @param {boolean} failed @param {string} label @param {string} text
+   */
+  function resultPane(out, failed, label, text) {
+    return paneModule().then(function (m) {
+      var html = failed ? m.diagnosticHtml(text) : m.escapeHtml(text);
+      swapPane(out, m.paneClass(failed ? 'bad' : 'ok'), m.paneHtml(label, html));
+    });
   }
   /**
    * The code in an example as it is now, with any edits.
@@ -1233,9 +1289,8 @@
     var out = /** @type {HTMLElement} */ (figure.querySelector('.ex-out'));
     var id = /** @type {string} */ (button.getAttribute('data-program'));
     button.disabled = true;
-    report(
+    busyPane(
       out,
-      'busy',
       worker ? 'Compiling...' : 'Loading the compiler (the first run takes a moment)...',
     );
     var text = exampleText(figure);
@@ -1261,7 +1316,7 @@
             return d.severity === 'error';
           })
         ) {
-          report(out, '', '✓ Ran in ' + ms + ' ms', printed.trim() ? printed : '');
+          return resultPane(out, false, 'Ran in ' + ms + ' ms', printed.trimEnd());
         } else {
           var why =
             r.rendered ||
@@ -1269,25 +1324,31 @@
             (r.exitCode !== null
               ? 'The example exited with status ' + r.exitCode + '.'
               : 'The example did not compile.');
-          report(out, 'bad', '✗ Failed', why.trim());
+          return resultPane(out, true, 'Failed', why.trimEnd());
         }
       })
       .catch(function (error) {
-        report(out, 'bad', '✗ Could not run', String(error.message || error));
+        return resultPane(out, true, 'Failed', String(error.message || error));
       })
-      .then(function () {
-        button.disabled = false;
-      });
+      .then(enable, enable);
+    function enable() {
+      button.disabled = false;
+    }
   }
   /** @param {HTMLButtonElement} button */
   function copy(button) {
     var figure = /** @type {HTMLElement} */ (button.closest('figure'));
     var text = exampleText(figure);
+    // The icon turns into a check for a moment and a screen reader hears "Copied".
     var done = function () {
-      var label = button.textContent;
-      button.textContent = 'Copied';
+      var live = figure.querySelector('.ex-live');
+      button.classList.add('done');
+      button.title = 'Copied';
+      if (live) live.textContent = 'Copied';
       setTimeout(function () {
-        button.textContent = label;
+        button.classList.remove('done');
+        button.title = 'Copy';
+        if (live) live.textContent = '';
       }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {

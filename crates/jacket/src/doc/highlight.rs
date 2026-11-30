@@ -632,9 +632,14 @@ pub(super) fn diagnostic(text: &str) -> String {
             html.push_str(&escape(place));
         } else if let Some((label, rest)) = ["= note:", "= help:", "help:", "note:"]
             .into_iter()
-            .find_map(|l| trimmed.strip_prefix(l).map(|r| (l, r)))
+            .find_map(|l| header.strip_prefix(l).map(|r| (l, r)))
         {
             html.push_str(&escape(indent));
+
+            if !place.is_empty() {
+                span(&mut html, "dm", place);
+            }
+
             span(&mut html, "dh", label);
             html.push_str(&escape(rest));
         } else {
@@ -677,7 +682,24 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
         .next()
         .filter(|c| matches!(c, '|' | '~' | '+' | '-'))
     else {
+        if number == 0 && body.starts_with('^') {
+            // The marker line of a message without a gutter.
+            let run = body.len() - body.trim_start_matches('^').len();
+            let label = body[run..].trim_start();
+
+            html.push_str(&escape(&line[..line.len() - body.len()]));
+            span(html, level, &body[..run]);
+
+            if !label.is_empty() {
+                html.push(' ');
+                span(html, level, label);
+            }
+
+            return;
+        }
+
         html.push_str(&escape(line));
+
         return;
     };
     let frame_end = line.len() - bar.len();
@@ -748,5 +770,32 @@ mod diagnostic_tests {
         // Prose that only happens to contain `: ` is left alone.
         assert_eq!(diagnostic("note: x"), "<span class=\"dh\">note:</span> x");
         assert!(!diagnostic("the rule: error[x]").contains("de"));
+    }
+
+    #[test]
+    fn a_note_keeps_its_place_muted_and_its_label_coloured() {
+        assert_eq!(
+            diagnostic("main.jai:4:12: note: expected because of this type"),
+            "<span class=\"dm\">main.jai:4:12: </span><span class=\"dh\">note:</span> expected because of this type"
+        );
+        assert_eq!(
+            diagnostic("error: x\n   ^^^ here"),
+            "<span class=\"de\">error</span>: x\n   <span class=\"de\">^^^</span> <span class=\"de\">here</span>"
+        );
+    }
+
+    /// The same cases `site/assets/output.mjs` is checked against.
+    #[test]
+    fn matches_the_browser_colouring() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("site/tests/fixtures/output.json")).unwrap();
+
+        assert!(!cases.is_empty());
+
+        for case in cases {
+            let text = case["text"].as_str().unwrap();
+
+            assert_eq!(diagnostic(text), case["html"].as_str().unwrap(), "{text}");
+        }
     }
 }

@@ -26,6 +26,7 @@
 
 ### Fixes
 
+- Doc examples use floating icon buttons and a plain output pane; run errors are coloured and name `main.jai`.
 - Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
