@@ -233,6 +233,40 @@ fn the_flags_make_the_settings_without_a_profile() {
     );
 }
 
+/// A build that keeps the default settings compiles no settings prelude, so the main file's
+/// workspace must start with the options `write_build_settings` would give it, and with the
+/// command line's output folder. The prelude would write `O0` where a fresh workspace has
+/// `UNSET`; both build unoptimized.
+#[test]
+fn default_settings_are_the_options_a_workspace_starts_with() {
+    let dir = TempDir::new("build-profile-default-options");
+    let source = r#"#import "Basic";
+#import "Compiler";
+Settings :: #import "Extensions/Build_Settings";
+#run {
+    o := get_build_options();
+    w := o;
+    Settings.write_build_settings(*w);
+    level := o.llvm_options.bitcode_optimization_setting;
+    assert(level == .UNSET || level == .O0);
+    assert(o.array_bounds_check == w.array_bounds_check && o.null_pointer_check == w.null_pointer_check);
+    assert(o.cast_bounds_check == w.cast_bounds_check && o.arithmetic_overflow_check == w.arithmetic_overflow_check);
+    assert(o.stack_trace == w.stack_trace && o.emit_debug_info == w.emit_debug_info);
+    assert(o.additional_linker_arguments.count == w.additional_linker_arguments.count);
+    print("%\n", o.output_path);
+}
+main :: () {}
+"#;
+
+    std::fs::write(dir.join("main.jai"), source).unwrap();
+    let output = jaic(&dir, &["main.jai", "-exe", "out/app"]);
+    let stderr = succeeded(&output);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(stdout.trim_end().ends_with("out"), "{stdout}{stderr}");
+    assert!(dir.join("out/app").is_file());
+}
+
 /// Compile-time code keeps every runtime check; the settings turn them off in the written
 /// program only.
 #[test]

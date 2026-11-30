@@ -16,12 +16,12 @@
 //! started the chain it belongs to, whose `fiber_switch` returns it as an error.
 #![allow(unsafe_code)]
 
+use super::trap::TrapKind;
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 use super::{ExecState, FuncId, MAX_DEPTH, Trap, ValueStack};
-use super::trap::TrapKind;
 use super::{Interp, Program, Res, ir};
 #[cfg(all(
     any(unix, windows),
@@ -510,7 +510,10 @@ mod tests {
         assert!(initial > 0, "a new fiber must be able to call");
 
         if cfg!(windows) {
-            assert!(initial < FIBER_DEPTH, "Windows commits the native stack as it is used");
+            assert!(
+                initial < FIBER_DEPTH,
+                "Windows commits the native stack as it is used"
+            );
         }
 
         let mut steps = 0;

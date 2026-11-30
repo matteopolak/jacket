@@ -1,17 +1,17 @@
 // Build_Options.cast_bounds_check: an integer cast checks that the value fits the target, whether
 // it narrows or changes sign. .FATAL (the default) stops the program, .NONFATAL reports on stderr
-// and continues with the low bits, .OFF keeps the low bits silently. `trunc` and `no_check` skip
-// the check, and so does a cast to a type that holds every value. Programs that must fail are in
-// tests/corpus/negative/cast-check-*.jai.
+// and continues with the low bits. `trunc` and `no_check` skip the check, and so does a cast to a
+// type that holds every value. .OFF, which takes the check out of the written program only, is in
+// cast-bounds-check-off.jai. Programs that must fail are in tests/corpus/negative/cast-check-*.jai.
 // rules: cast.2 cast.32 cast.33 cast.34
 #import "Basic";
 #import "Compiler";
 
-build_with :: (body: string, mode: type_of(Build_Options.cast_bounds_check)) {
+build_nonfatal :: (body: string) {
     w := compiler_create_workspace();
     options := get_build_options(w);
     options.output_type = .NO_OUTPUT;
-    options.cast_bounds_check = mode;
+    options.cast_bounds_check = .NONFATAL;
     set_build_options(options, w);
     compiler_begin_intercept(w);
     add_build_string(tprint("#import \"Basic\";\nwork :: () {\n%\n}\n#run work();\n", body), w);
@@ -25,8 +25,8 @@ build_with :: (body: string, mode: type_of(Build_Options.cast_bounds_check)) {
 }
 
 run_cases :: () {
-    // cast.33: off, and nonfatal (a warning on stderr), keep the low bits; a failing assert would
-    // fail the workspace's compile and so this test.
+    // cast.33: nonfatal reports on stderr and keeps the low bits, in compile-time code too; a
+    // failing check or assert would fail the workspace's compile and so this test.
     narrowing := "w := 300; c := cast(u8) w; assert(c == 44);";
     signed := "n: s32 = -1; c := cast(u16) n; assert(c == 65535);";
     // cast.34: `xx` to a narrower type is checked like `cast`.
@@ -38,8 +38,7 @@ run_cases :: () {
     to_signed := "u: u64 = 0xffff_ffff_ffff_fff4; c := cast(s64) u; assert(c == -12);";
 
     for body: string.[narrowing, signed, implicit, same_width, widening, to_signed] {
-        build_with(body, .OFF);
-        build_with(body, .NONFATAL);
+        build_nonfatal(body);
     }
 }
 

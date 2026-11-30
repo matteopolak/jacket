@@ -731,10 +731,6 @@
     "interpreter_only": true
   },
   {
-    "name": "rules-pointers-bounds-option",
-    "interpreter_only": true
-  },
-  {
     "name": "rules-workspaces",
     "interpreter_only": true
   },

@@ -352,6 +352,16 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
                 cx.set_number(interp, ty, at, name, value)?;
             }
         }
+
+        // The folders the command line named (`-exe`, `-output_path`, `-intermediate_path`).
+        for (name, value) in [
+            ("output_path", &asked.output_path),
+            ("intermediate_path", &asked.intermediate_path),
+        ] {
+            if !value.is_empty() {
+                super::abi::put_string(interp, cx.field(ty, at, name)?.0, value.as_bytes())?;
+            }
+        }
     }
 
     if !saved && ws == cx.shared.borrow().current_id() {

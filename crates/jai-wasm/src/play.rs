@@ -353,6 +353,11 @@ fn run_styled(
             Ok(()) if limits.compile_only => Ok(None),
             Ok(()) => {
                 ran_program = true;
+                // The program runs as it would be written: without the checks its options turn
+                // off. Compile-time code kept them all.
+                let settings = workspaces.borrow().top_level_settings();
+
+                jaic::build::profile::turn_off_checks(&mut compiler, &settings);
                 compiler.run_program_with_args(&io.args).map(Some)
             }
         },
@@ -558,6 +563,25 @@ mod tests {
                 result.stderr
             );
         }
+    }
+
+    /// A check the program's options turn off is left out of `main`, as in the written program;
+    /// its compile-time code keeps it.
+    #[test]
+    fn checks_the_options_turn_off_are_left_out_of_the_program() {
+        let r = single(concat!(
+            "#import \"Basic\";\n",
+            "#import \"Compiler\";\n",
+            "#run {\n",
+            "    options := get_build_options();\n",
+            "    options.cast_bounds_check = .OFF;\n",
+            "    set_build_options(options);\n",
+            "}\n",
+            "main :: () { big := 300; print(\"%\\n\", cast(u8) big); }\n",
+        ));
+
+        assert_eq!(r.exit_code, Some(0), "{}{}", r.rendered, r.stderr);
+        assert_eq!(r.stdout, "44\n");
     }
 
     /// The rendered message names the file as the workspace does, not by its absolute path.
