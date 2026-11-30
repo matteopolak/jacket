@@ -215,24 +215,32 @@ impl Change {
     }
 }
 
+/// `path` as messages show it: relative to the current folder when it is near it.
+fn shown(path: &Path) -> String {
+    std::env::current_dir().map_or_else(
+        |_| path.display().to_string(),
+        |cwd| jaic::display_path_from(&cwd, path),
+    )
+}
+
 /// The samples of the benchmarks of an earlier run.
 fn read_baseline(path: &Path) -> Result<Vec<(String, Samples)>, String> {
+    let shown_path = shown(path);
     let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot read the baseline {}: {e}", path.display()))?;
+        .map_err(|e| format!("cannot read the baseline {shown_path}: {e}"))?;
     let value: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("the baseline {} is not JSON: {e}", path.display()))?;
+        .map_err(|e| format!("the baseline {shown_path} is not JSON: {e}"))?;
 
     if value["schema"].as_u64() != Some(u64::from(SCHEMA)) {
         return Err(format!(
             "the baseline {} was saved by an older jacket (schema {}, this is {SCHEMA}); save it again",
-            path.display(),
-            value["schema"]
+            shown_path, value["schema"]
         ));
     }
 
     let results = value["results"]
         .as_array()
-        .ok_or_else(|| format!("the baseline {} has no `results`", path.display()))?;
+        .ok_or_else(|| format!("the baseline {shown_path} has no `results`"))?;
 
     results
         .iter()
@@ -267,8 +275,8 @@ pub(super) fn run(run: &Run) -> ExitCode {
                 return super::fail(if old.is_file() {
                     format!(
                         "{error}\nnote: baselines moved to {}; move {} there",
-                        run.baselines.display(),
-                        old.display()
+                        shown(run.baselines),
+                        shown(&old)
                     )
                 } else {
                     error
