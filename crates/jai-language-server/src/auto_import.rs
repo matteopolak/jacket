@@ -319,8 +319,9 @@ pub(crate) struct Sources<'a> {
     stoppable: bool,
     pub(crate) env: &'a Environment,
     pub(crate) open: HashMap<PathBuf, &'a str>,
-    /// `canonical_key` of the paths asked about, each a few file system calls.
-    keys: jaic::paths::CanonCache,
+    /// `canonical_key` of the paths asked about, each a few file system calls: the session's,
+    /// kept between requests (`Session::keys`).
+    keys: &'a jaic::paths::CanonCache,
     /// Where the stdlib's module list is kept between runs of the server, when it is.
     store: Option<&'a Path>,
     /// `closure` of the files asked about; see `Sources::closure`.
@@ -345,7 +346,7 @@ struct Recorded {
 impl Session {
     /// The open documents and lint configurations over the file system of `env`.
     pub(crate) fn sources<'a>(&'a self, env: &'a Environment) -> Sources<'a> {
-        let keys = jaic::paths::CanonCache::new();
+        let keys = &self.keys;
         let open = self
             .documents
             .iter()
@@ -355,7 +356,7 @@ impl Session {
                     .iter()
                     .map(|(u, text)| (u, text.as_str())),
             )
-            .map(|(u, text)| (memo_key(&keys, env, Path::new(u.path())), text))
+            .map(|(u, text)| (memo_key(keys, env, Path::new(u.path())), text))
             .collect();
 
         Sources {

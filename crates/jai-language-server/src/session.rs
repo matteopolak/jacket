@@ -112,6 +112,10 @@ pub struct Session {
     pub(crate) workspace_folders: Vec<PathBuf>,
     /// What modules and project files declare, for auto-import completion.
     pub(crate) index: RefCell<crate::auto_import::Index>,
+    /// What `auto_import::canonical_key` answered for each path asked about, so a file is
+    /// resolved once, not once per request. Paths keep their identity until a file is created
+    /// or deleted (`inputs_changed`), which empties it, as it does the folder listings.
+    pub(crate) keys: jaic::paths::CanonCache,
     /// The text of each generated source (`add_build_string`, `#import,string`) a location
     /// pointed into, by the `jai-generated:` URI it was given (`generated_uri`).
     generated: RefCell<std::collections::BTreeMap<String, std::sync::Arc<str>>>,
@@ -193,6 +197,7 @@ impl Session {
             test_lenses: true,
             workspace_folders: Vec::new(),
             index: RefCell::default(),
+            keys: jaic::paths::CanonCache::new(),
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
             inputs: RefCell::default(),

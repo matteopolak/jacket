@@ -315,6 +315,7 @@ impl Session {
 
         if created_or_deleted {
             self.semantic.borrow_mut().forget_paths();
+            self.keys.clear();
         }
 
         let path = self.environment.as_ref().map_or_else(
