@@ -472,6 +472,12 @@ body > .wrap.wide.pg-placed {
   display: none;
 }
 
+/* Until `mount` has put in the saved layout and the saved or linked files, the playground stays
+   hidden, so a reload doesn't show the default panels and program for a frame. */
+.js #pg:not([data-ready]) {
+  visibility: hidden;
+}
+
 /* The editor: a transparent textarea over the coloured code, beside the line numbers, on the
    same sunken ground as the book's code. */
 .pg-ed {
