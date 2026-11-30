@@ -24,6 +24,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
 - A struct-typed global names the struct's constant members, such as types, in a type position (`Sys.Window`).
 - An argument that does not fit a polymorphic parameter such as `[] $T` is reported at the argument.
+- A constant literal setting a string, `Type` or procedure over another union member's default no longer corrupts the pointer.
 
 ## [0.42.0] - 2026-11-30
 
