@@ -1091,6 +1091,102 @@ html:not(.mac) .key-mac {
   margin-bottom: 14px;
 }
 
+.dg-tip {
+  position: fixed;
+  z-index: 30;
+  max-width: min(540px, calc(100vw - 16px));
+  max-height: 340px;
+  overflow: auto;
+  padding: 0 12px;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px color-mix(in oklch, black, transparent 82%);
+}
+
+.dg-tip[hidden] {
+  display: none;
+}
+
+.dg-tip .dg-c {
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  background: color-mix(in oklch, var(--fg), transparent 93%);
+  border-radius: 4px;
+}
+
+/* Hover text: each declaration is a block with its signature, facts and notes. */
+.dg-tip .dg-s {
+  padding: 8px 0;
+}
+
+.dg-tip .dg-s + .dg-s,
+.dg-tip .dg-tip-note + .dg-s {
+  border-top: 1px solid var(--border);
+}
+
+.dg-tip .dg-sig {
+  margin: 0 0 6px;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dg-tip .dg-facts {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dg-tip .dg-p {
+  margin: 6px 0;
+}
+
+.dg-tip .dg-ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+.dg-tip .dg-li {
+  margin: 2px 0;
+}
+
+/* Code in the popover sits in the popover itself, with no card of its own. */
+.dg-tip .dg-pre {
+  margin: 4px 0;
+  padding: 0;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A message in the popover: its text in the severity's colour, with no card around it. */
+.dg-tip-note {
+  padding: 8px 0;
+  color: var(--err);
+}
+
+.dg-tip-note + .dg-tip-note {
+  padding-top: 0;
+}
+
+.dg-tip-note.warning {
+  color: var(--warn);
+}
+
+.dg-tip-note.information,
+.dg-tip-note.hint {
+  color: var(--fg2);
+}
+
 .nav-cat {
   margin: 0;
 }
@@ -1940,6 +2036,112 @@ pre {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* The language server's messages on code, drawn alike in the playground and the book's editors
+   (editor-lsp.mjs): a wavy line under the text, an icon beside the line number, and the hover
+   popover. */
+.dg-flag {
+  position: relative;
+}
+
+.dg-flag.dg-error {
+  --mark: var(--err);
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6M9 9l6 6'/%3E%3C/svg%3E");
+}
+
+.dg-flag.dg-warning {
+  --mark: var(--warn);
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h0'/%3E%3C/svg%3E");
+}
+
+.dg-flag.dg-information {
+  --mark: oklch(62% 0.16 255deg);
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h0'/%3E%3C/svg%3E");
+}
+
+.dg-flag::before {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  background: var(--mark);
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.dg-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dg-marks > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.dg-sq {
+  position: absolute;
+  background: var(--mark, var(--err));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 1.5 0.5 3 2.5 4.5 0.5 6 2.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E")
+    repeat-x left bottom / 6px 3px;
+}
+
+.dg-sq.warning {
+  --mark: var(--warn);
+}
+
+.dg-sq.information {
+  --mark: oklch(62% 0.16 255deg);
+}
+
+.dg-sq.hint {
+  --mark: var(--muted);
+
+  opacity: 0.6;
+}
+
+/* An editor with line numbers: the numbers are a column of their own, and the editor's layers
+   (the textarea, the underlines) cover the code's column. */
+.ed.num {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.ed.num > .gut {
+  position: relative;
+  grid-column: 1;
+  padding: calc(16px + var(--tools-top)) 0 16px 22px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+  text-align: right;
+  white-space: pre;
+  color: color-mix(in oklch, var(--muted), transparent 35%);
+  user-select: none;
+}
+
+.ed.num > .col,
+.ed.num > .dg-marks {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/* The icons sit in the numbers' left padding, as in the playground. */
+.ed.num .gut .dg-flag {
+  position: absolute;
+  left: 16px;
+  right: 0;
+}
+
+@media (width <= 599px) {
+  .ed.num > .gut {
+    padding: calc(14px + var(--tools-top)) 0 14px 20px;
+  }
 }
 
 .ed textarea {

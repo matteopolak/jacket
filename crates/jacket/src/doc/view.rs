@@ -347,6 +347,11 @@ pub(super) struct Example {
     pub output_html: String,
     /// The build's run failed, as the example meant it to.
     pub output_failed: bool,
+    /// The line numbers of an editor block, one per line; empty for a block with no editor.
+    pub gutter: String,
+    /// What the language server says about the block, as JSON (`Mark` in `example_check.rs`);
+    /// empty when it says nothing.
+    pub marks: String,
 }
 
 #[derive(Serialize)]

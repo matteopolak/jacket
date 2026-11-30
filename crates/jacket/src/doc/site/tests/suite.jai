@@ -183,6 +183,12 @@ examples_and_legacy_escaping :: () {
     ExampleBlock(*out, *e);
     expect(contains(to_string(*out), "<div class=\"ed\"><pre class=\"code\"><code><b>x</b></code></pre></div>"));
     reset(*out);
+    e.gutter = "1\n2";
+    e.marks = "[[0,1,0,2,1,\"x\"]]";
+    ExampleBlock(*out, *e);
+    expect(contains(to_string(*out), "<figure class=\"ex\" data-marks=\"[[0,1,0,2,1,&quot;x&quot;]]\">"));
+    expect(contains(to_string(*out), "<div class=\"ed num\"><div class=\"gut\" aria-hidden=\"true\">1\n2</div><pre class=\"code col\">"));
+    reset(*out);
     e.plain = true;
     ExampleBlock(*out, *e);
     expect_equal(to_string(*out), "<figure class=\"ex plain\"><pre class=\"code\"><code><b>x</b></code></pre></figure>");

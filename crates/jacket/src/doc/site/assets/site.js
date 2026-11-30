@@ -1243,6 +1243,62 @@
       block.addEventListener('focus', start, { signal: signal, once: true });
     });
   }
+  /** @type {Promise<typeof import('./doc-lsp.mjs')> | null} */
+  var docModule = null;
+  // The code of the editors' language-server messages (doc-lsp.mjs), loaded when a page has
+  // messages to draw or a reader reaches for an editor.
+  function docLsp() {
+    if (!docModule)
+      docModule = import('./doc-lsp.mjs').then(function (m) {
+        m.setup({
+          available: function () {
+            return runtimeUrls().then(
+              function (c) {
+                // The server would not see the modules a library site supplies to its programs.
+                return !c.modules;
+              },
+              function () {
+                return false;
+              },
+            );
+          },
+          ask: function (request, limit) {
+            return runtimeUrls().then(function (c) {
+              return ask(Object.assign({ engine: c.engine, wasm: c.wasm }, request), limit);
+            });
+          },
+          program: function (figure, text) {
+            var id = /** @type {string} */ (
+              /** @type {Element} */ (
+                figure.querySelector('button[data-act="run"][data-program]')
+              ).getAttribute('data-program')
+            );
+            return parts(id).then(function (p) {
+              return fill(p.run, text);
+            });
+          },
+          busy: function () {
+            return running > 0;
+          },
+          highlight: highlight,
+          onLost: function (hook) {
+            lostHooks.push(hook);
+          },
+        });
+        return m;
+      });
+    return docModule;
+  }
+  /** Draws what the page carries of the language server's messages on its examples. */
+  function docMarks() {
+    if (!document.querySelector('figure.ex[data-marks]')) return;
+    docLsp().then(
+      function (m) {
+        m.mark(document);
+      },
+      function () {},
+    );
+  }
   /** @param {Element} figure */
   function editable(figure) {
     var runButton = /** @type {HTMLButtonElement} */ (
@@ -1266,7 +1322,7 @@
     );
     var open = /** @type {HTMLAnchorElement | null} */ (figure.querySelector('a.btn[href]'));
     var openHref = open && open.getAttribute('href');
-    var area = el('textarea');
+    var area = el('textarea', wrap.classList.contains('num') ? 'col' : undefined);
     area.value = original;
     area.spellcheck = false;
     area.wrap = 'off';
@@ -1280,6 +1336,7 @@
       var edited = text !== original;
       code.innerHTML = edited ? highlight(text) + (text.endsWith('\n') ? ' ' : '') : originalHtml;
       if (reset) reset.hidden = !edited;
+      if (marks) marks.edited();
       if (open) {
         var link = open;
         if (!edited) link.setAttribute('href', /** @type {string} */ (openHref));
@@ -1306,6 +1363,17 @@
       pre.scrollTop = area.scrollTop * k;
     });
     drawCaret(area, pre, undefined, true);
+    // The language server's messages, once their code is in; it asks the server only when the
+    // reader edits or rests the pointer on a name.
+    /** @type {{ edited: () => void } | null} */
+    var marks = null;
+    docLsp().then(
+      function (m) {
+        marks = m.attach(figure, area, original);
+        if (marks && area.value !== original) marks.edited();
+      },
+      function () {},
+    );
     area.addEventListener('keydown', function (e) {
       var plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
       if (e.key === 'Tab' && plain && !escaped) {
@@ -1340,39 +1408,66 @@
     });
   }
   /**
-   * @param {{ program: string, engine: string, wasm: string, modules?: string }} request
+   * One request of the compile worker: a program to run or messages for the language server,
+   * with where the compiler is.
+   * @param {Record<string, unknown>} request
    * @param {number} limit Milliseconds before the worker is stopped.
-   * @returns {Promise<Ran>}
+   * @returns {Promise<Ran & { lsp?: import('./editor-lsp.mjs').LspMessage[] }>}
    */
   function ask(request, limit) {
     return new Promise(function (resolve, reject) {
       if (!worker) worker = new Worker(base + 'assets/run-worker.js', { type: 'module' });
       var w = worker;
+      var id = ++asked;
       var timer = setTimeout(function () {
+        done();
         w.terminate();
-        if (worker === w) worker = null;
+        if (worker === w) lose();
         reject(new Error('Stopped after ' + limit / 1000 + ' seconds.'));
       }, limit);
-      w.addEventListener('message', function (e) {
+      function done() {
         clearTimeout(timer);
+        w.removeEventListener('message', onMessage);
+        w.removeEventListener('error', onError);
+      }
+      /** @param {MessageEvent} e */
+      function onMessage(e) {
+        if (e.data.id !== id) return;
+        done();
         if (e.data.error) {
           if (e.data.crashed && worker === w) {
             w.terminate();
-            worker = null;
+            lose();
           }
           reject(new Error(e.data.error));
         } else {
           resolve(e.data);
         }
-      });
-      w.addEventListener('error', function (e) {
-        clearTimeout(timer);
-        if (worker === w) worker = null;
+      }
+      /** @param {ErrorEvent} e */
+      function onError(e) {
+        done();
+        if (worker === w) lose();
         reject(new Error(e.message || 'The compiler could not start in this browser.'));
-      });
-      w.postMessage(request);
+      }
+      w.addEventListener('message', onMessage);
+      w.addEventListener('error', onError);
+      w.postMessage(Object.assign({ id: id }, request));
     });
   }
+  // The worker is gone (stopped, or the compiler crashed in it), and so is the language server
+  // that ran in it.
+  /** @type {(() => void)[]} */
+  var lostHooks = [];
+  function lose() {
+    worker = null;
+    lostHooks.forEach(function (hook) {
+      hook();
+    });
+  }
+  var asked = 0;
+  // How many runs are waiting for the worker; the language server leaves it alone meanwhile.
+  var running = 0;
   /** @type {Promise<typeof import('./output.mjs')> | null} */
   var panes = null;
   function paneModule() {
@@ -1453,6 +1548,7 @@
     var out = /** @type {HTMLElement} */ (figure.querySelector('.ex-out'));
     var id = /** @type {string} */ (button.getAttribute('data-program'));
     button.disabled = true;
+    running++;
     busyPane(
       out,
       worker ? 'Compiling...' : 'Loading the compiler (the first run takes a moment)...',
@@ -1496,6 +1592,7 @@
       })
       .then(enable, enable);
     function enable() {
+      running--;
       button.disabled = false;
     }
   }
@@ -1752,6 +1849,7 @@
     page = new AbortController();
     outline(page.signal);
     lazyEditors(page.signal);
+    docMarks();
     scrollRegions = /** @type {NodeListOf<HTMLElement>} */ (
       document.querySelectorAll('main pre:not(.ed > pre), main table, main .defs')
     );

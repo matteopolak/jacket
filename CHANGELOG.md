@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-`jacket` gets build profiles (`--profile`, `--release`, `[profile.<name>]`) and one `target/` output folder with `jacket clean` and a size limit.
+`jacket` gets build profiles, one size-limited `target/` folder and `jacket clean`. A book teaches Jai and Jacket, and doc examples get language-server hovers and error marks.
 
 ### Highlights
 
@@ -26,12 +26,40 @@
 
 ### Fixes
 
+#### Docs site, playground and editors
+
+Example editors, highlighting and the playground in `jacket doc` sites.
+
+<details><summary>5 changes</summary>
+
+- Doc editors show line numbers, error underlines and gutter icons at load, and hover types start the language server.
 - Doc examples use floating icon buttons and a plain output pane; run errors are coloured and name `main.jai`.
+- `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
+- The book, guide and playground editors draw a 2px caret, wider than a textarea's own.
+- The playground runs a program without the checks its `.OFF` options turn off, as `jaic -run` does.
+
+</details>
+
+#### Compiler
+
+Diagnostics, memory limits and front-end speed.
+
+<details><summary>4 changes</summary>
+
 - Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
-- `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
-- `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
-- `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - A front end run through a metaprogram checks library declarations only once used, with 19% fewer allocations.
+- A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
+- Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
+
+</details>
+
+#### jacket
+
+Fixes in `jacket dep`, `test`, `bench` and the command-line output.
+
+<details><summary>10 changes</summary>
+
+- `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - `jacket dep add` and `update` take `--min-release-age AGE` to waive the release-age policy for one entry.
 - `[resolver] min-release-age = "0"` turns the release-age policy off even when `release-age-jitter` is set.
 - `jacket dep add` and `init` write `[resolver] seed` before working out the jitter, so printed waits match later commands.
@@ -40,15 +68,40 @@
 - A first `jacket dep add` refused for a version's age keeps its seed, so later commands print the same wait.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
+- `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
+
+</details>
+
+#### Standard library
+
+<details><summary>1 change</summary>
+
+- `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
+
+</details>
+
+#### jailsp and editors
+
+Language-server and VS Code fixes.
+
+<details><summary>3 changes</summary>
+
+- `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
+- `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
+- VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
+
+</details>
+
+#### Repository tools
+
+Fixes for contributors.
+
+<details><summary>2 changes</summary>
+
 - The pre-commit hook no longer waits for a build slot while `git commit -- <paths>` holds the index lock.
 - `tools/bench compare --linker PATH` links both compilers with one linker and records it in `summary.md`.
-- A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
-- `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
-- Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
-- `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
-- The book, guide and playground editors draw a 2px caret, wider than a textarea's own.
-- VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
-- `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
+
+</details>
 
 ## [0.41.0] - 2026-11-29
 

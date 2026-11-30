@@ -35,6 +35,21 @@ fn runtime() -> TempDir {
         : { exitCode: 1, stderr: 'Util was not supplied' };
     }
     return { exitCode: 0 };
+  },
+  // A language server that finds `bad` in a program, as the page's would.
+  lsp(message) {
+    if (message.method === 'initialize') return [{ id: message.id, result: { capabilities: {} } }];
+    const doc = message.params && message.params.textDocument;
+    if (message.method !== 'textDocument/didOpen' && message.method !== 'textDocument/didChange')
+      return [];
+    const text = doc.text ?? message.params.contentChanges[0].text;
+    const at = text.indexOf('bad');
+    const diagnostics = at < 0 ? [] : [{
+      range: { start: { line: 0, character: at }, end: { line: 0, character: at + 3 } },
+      severity: 1,
+      message: 'it is bad',
+    }];
+    return [{ method: 'textDocument/publishDiagnostics', params: { uri: doc.uri, version: doc.version, diagnostics } }];
   } };
 }",
     )
@@ -210,14 +225,16 @@ fn a_run_keeps_what_each_program_printed_and_a_failure_meant_to_happen_passes() 
         ran[0],
         Ran {
             ok: true,
-            output: "hi\n".into()
+            output: "hi\n".into(),
+            marks: vec![]
         }
     );
     assert_eq!(
         ran[1],
         Ran {
             ok: false,
-            output: "it failed".into()
+            output: "it failed".into(),
+            marks: vec![]
         }
     );
     assert!(failures(&programs, &ran).is_empty());
@@ -241,4 +258,45 @@ fn a_shard_may_take_its_programs_limits_and_the_startup() {
         shard_limit(programs.iter(), Duration::from_secs(10)),
         Duration::from_secs(10 + 5) + DEFAULT_TIMEOUT
     );
+}
+
+#[test]
+fn a_run_keeps_what_the_language_server_says_about_each_program() {
+    let runtime = runtime();
+    let engine = Engine::Browser {
+        node: "node".into(),
+        runtime: &runtime,
+        modules: None,
+    };
+    let programs = [
+        program("fine", "hello", None),
+        program("flawed", "x := bad;", None),
+        // The server answers only for text that changed; the same text gets the same marks.
+        program("again", "x := bad;", None),
+        program("then fine", "ok", None),
+    ];
+    let ran = capture(&engine, &programs).unwrap();
+    let flaw = Mark(0, 5, 0, 8, 1, "it is bad".into());
+
+    assert_eq!(ran[0].marks, vec![]);
+    assert_eq!(ran[1].marks, vec![flaw.clone()]);
+    assert_eq!(ran[2].marks, vec![flaw]);
+    assert_eq!(ran[3].marks, vec![]);
+}
+
+#[test]
+fn a_library_site_has_no_marks_because_the_server_would_not_see_its_modules() {
+    let runtime = runtime();
+    let library = TempDir::new("doc-example-marks-library");
+
+    std::fs::create_dir_all(library.join("Util")).unwrap();
+    std::fs::write(library.join("Util/module.jai"), "answer :: 42;\n").unwrap();
+    let engine = Engine::Browser {
+        node: "node".into(),
+        runtime: &runtime,
+        modules: Some(&library),
+    };
+    let ran = capture(&engine, &[program("flawed", "x := bad;", None)]).unwrap();
+
+    assert!(ran[0].marks.is_empty());
 }

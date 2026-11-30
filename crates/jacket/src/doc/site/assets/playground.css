@@ -528,14 +528,6 @@ body > .wrap.wide.pg-placed {
   display: none;
 }
 
-.pg-tip code {
-  padding: 0 4px;
-  font-family: var(--mono);
-  font-size: 12px;
-  background: var(--pg-hover);
-  border-radius: 4px;
-}
-
 .pg-body-ed .code code {
   font: inherit;
   letter-spacing: inherit;
@@ -581,25 +573,11 @@ body > .wrap.wide.pg-placed {
   color: transparent;
 }
 
-/* Hover information from the language server. */
+/* Hover information from the language server; the popover itself is `.dg-tip` in site.css. */
 .pg-tip {
   position: absolute;
   z-index: 3;
   max-width: min(540px, calc(100% - 16px));
-  max-height: 340px;
-  overflow: auto;
-  padding: 0 12px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--fg);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px color-mix(in oklch, black, transparent 82%);
-}
-
-.pg-tip[hidden] {
-  display: none;
 }
 
 /* Results */
@@ -895,69 +873,6 @@ body > .wrap.wide.pg-placed {
   gap: 8px;
 }
 
-/* Gutter marks and squiggles by severity: an icon beside the number, a wavy line under the text. */
-.pg-gutter .pg-error {
-  --mark: var(--err);
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6M9 9l6 6'/%3E%3C/svg%3E");
-}
-
-.pg-gutter .pg-warning {
-  --mark: var(--warn);
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h0'/%3E%3C/svg%3E");
-}
-
-.pg-gutter .pg-information {
-  --mark: var(--pg-blue);
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h0'/%3E%3C/svg%3E");
-}
-
-.pg-gutter .pg-error::before,
-.pg-gutter .pg-warning::before,
-.pg-gutter .pg-information::before {
-  content: '';
-  position: absolute;
-  left: -16px;
-  top: calc(50% - 7px);
-  width: 14px;
-  height: 14px;
-  background: var(--mark);
-  mask: var(--icon) center / contain no-repeat;
-}
-
-.pg-marks {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.pg-marks > div {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
-.pg-sq {
-  position: absolute;
-  background: var(--mark, var(--err));
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 1.5 0.5 3 2.5 4.5 0.5 6 2.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E")
-    repeat-x left bottom / 6px 3px;
-}
-
-.pg-sq.warning {
-  --mark: var(--warn);
-}
-
-.pg-sq.information {
-  --mark: var(--pg-blue);
-}
-
-.pg-sq.hint {
-  --mark: var(--muted);
-
-  opacity: 0.6;
-}
-
 /* The light bulb offered beside a line that has fixes, and its menu. */
 .pg-bulb {
   position: absolute;
@@ -1212,71 +1127,6 @@ body > .wrap.wide.pg-free {
   .pg-reach {
     display: none;
   }
-}
-
-/* Hover text: each declaration is a block with its signature, facts and notes. */
-.pg-tip section {
-  padding: 8px 0;
-}
-
-.pg-tip section + section,
-.pg-tip .pg-tip-note + section {
-  border-top: 1px solid var(--border);
-}
-
-.pg-tip .pg-sig {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.pg-tip .pg-facts {
-  margin: 0 0 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.pg-tip p {
-  margin: 6px 0;
-}
-
-.pg-tip ul {
-  margin: 6px 0;
-  padding-left: 18px;
-}
-
-.pg-tip li {
-  margin: 2px 0;
-}
-
-/* Code in the popover sits in the popover itself, with no card of its own. */
-.pg-tip pre {
-  margin: 4px 0;
-  padding: 0;
-  background: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* A diagnostic in the popover: its text in the severity's colour, with no card around it. */
-.pg-tip-note {
-  padding: 8px 0;
-  color: var(--err);
-}
-
-.pg-tip-note + .pg-tip-note {
-  padding-top: 0;
-}
-
-.pg-tip-note.warning {
-  color: var(--warn);
-}
-
-.pg-tip-note.information,
-.pg-tip-note.hint {
-  color: var(--fg2);
 }
 
 .pg button:focus-visible {
