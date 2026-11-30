@@ -58,6 +58,8 @@ mod edit_corpus;
 mod editor_audit;
 #[path = "editor_mode_waits.rs"]
 mod editor_mode_waits;
+#[path = "entry_probes.rs"]
+mod entry_probes;
 #[path = "entry_traversals.rs"]
 mod entry_traversals;
 #[path = "enum_using.rs"]
