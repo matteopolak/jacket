@@ -130,6 +130,8 @@ mod loaded_import_scope;
 mod machine_intrinsics;
 #[path = "meta_op_names.rs"]
 mod meta_op_names;
+#[path = "mixed_comparisons.rs"]
+mod mixed_comparisons;
 #[path = "module_written_defaults.rs"]
 mod module_written_defaults;
 #[path = "modules.rs"]

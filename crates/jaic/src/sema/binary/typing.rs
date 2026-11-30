@@ -1,5 +1,5 @@
 //! Literal fitting and the type a binary expression takes.
-use super::{is_comparison, is_shift};
+use super::is_shift;
 use crate::ast::{BinOp, Expr};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
@@ -103,12 +103,11 @@ impl Compiler {
                     return Ok(rt);
                 }
 
-                // An integer meeting a float in arithmetic becomes that float. A comparison
-                // has no such conversion: integer and float variables compare only after a cast.
+                // An integer meeting a float becomes that float, in a comparison as in arithmetic.
                 let mixed = (self.ty.types.is_float(lt) && self.ty.types.is_integer(rt))
                     || (self.ty.types.is_integer(lt) && self.ty.types.is_float(rt));
 
-                if mixed && !is_comparison(op) {
+                if mixed {
                     return Ok(if self.ty.types.is_float(lt) {
                         lt
                     } else {
