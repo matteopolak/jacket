@@ -101,22 +101,29 @@ class JobRunner:
         self.compilers = compilers
         self.scratch = scratch
         self.args = args
-        self.sandbox = None if args.no_sandbox else Sandbox(
-            reads=[*(r for c in compilers for r in install_reads(c)), *(Path(p).resolve() for p in args.sandbox_read)],
-            writes=[scratch])
+        self.sandbox = self.program_sandbox = None
+        if not args.no_sandbox:
+            extra = [Path(p).resolve() for p in args.sandbox_read]
+            # A compiler reads its own install (its modules); a program it built gets only the extra paths.
+            self.sandbox = Sandbox(reads=[*(r for c in compilers for r in install_reads(c)), *extra], writes=[scratch])
+            self.program_sandbox = Sandbox(reads=extra, writes=[scratch])
         self.env = environment(scratch) if self.sandbox else None
         # The source of the job being run, which adds what its compiles need (built native libraries).
         self.source: Source | None = None
 
     def close(self) -> None:
         """Release what the sandbox set up outside the process (Windows: the container and its grants)."""
-        if self.sandbox:
-            self.sandbox.close()
+        for sandbox in (self.sandbox, self.program_sandbox):
+            if sandbox:
+                sandbox.close()
 
-    def measure(self, command: list[str], cwd: Path | None, env: dict[str, str] | None = None) -> Run:
-        """Run a compiler or a built program, inside the sandbox unless `--no-sandbox`."""
-        if self.sandbox:
-            command = self.sandbox.wrap(command)
+    def measure(self, command: list[str], cwd: Path | None, env: dict[str, str] | None = None,
+                program: bool = False) -> Run:
+        """Run a compiler, or with `program` a program a compiler built, inside its sandbox unless
+        `--no-sandbox`."""
+        sandbox = self.program_sandbox if program else self.sandbox
+        if sandbox:
+            command = sandbox.wrap(command)
         env = {**(self.env if self.sandbox else os.environ), **(env or {})}
         if self.source:
             env = self.source.environment(env)
@@ -153,7 +160,7 @@ class JobRunner:
     def execute(self, invocation: Invocation) -> Run | None:
         """Run the executable a build wrote (None when there is none)."""
         if invocation.executable and invocation.executable.exists():
-            return self.measure([str(invocation.executable)], invocation.cwd)
+            return self.measure([str(invocation.executable)], invocation.cwd, program=True)
         return None
 
     def attempt(self, job: Job, compiler: Compiler, invocation: Invocation) -> Attempt:

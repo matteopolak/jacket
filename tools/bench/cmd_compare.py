@@ -386,7 +386,8 @@ class Comparison:
             if not executable or not executable.exists():
                 seen.error = 'the build wrote no executable'
                 return seen
-            program = self.runner.measure([str(executable)], invocation.cwd, self.environment(name, 'check', job.workload.source))
+            program = self.runner.measure([str(executable)], invocation.cwd,
+                                          self.environment(name, 'check', job.workload.source), program=True)
             if program.timed_out:
                 seen.error = 'the program timed out'
             seen.program_exit, seen.program_stdout = program.returncode, normalized(program.stdout)
@@ -404,8 +405,8 @@ class Comparison:
         return program_facts.subtract(self.counters([str(executable)], cwd, env), self.launch_cost)
 
     def counters(self, command: list[str], cwd: Path | None, env: dict[str, str]) -> dict[str, int]:
-        if self.runner.sandbox:
-            command = self.runner.sandbox.wrap(command)
+        if self.runner.program_sandbox:
+            command = self.runner.program_sandbox.wrap(command)
         counted = program_facts.counter_command(command)
         if not counted or self.args.program_runs < 1:
             return {}

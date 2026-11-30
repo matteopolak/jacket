@@ -3,7 +3,8 @@
 A compiler under test runs compile-time code from the workloads, and a downloaded build is a binary
 we did not just compile: neither gets the network, the home directory or the
 repository. Reads are allowed from the system, the developer tools, the compiler's own install and
-the paths given; writes only to the given paths (the run's scratch directory). Every compiler gets
+the paths given; writes only to the given paths (the run's scratch directory). A program a compiler built
+runs in a second sandbox without the compiler's install, so it cannot read the compiler's modules. Every compiler gets
 the same sandbox, so its small start-up cost is shared equally.
 
 macOS uses `sandbox-exec` (Seatbelt), Linux `bwrap` (bubblewrap), Windows an AppContainer
