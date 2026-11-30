@@ -171,6 +171,11 @@ type InputsMemo = (u64, DocumentUri, Option<String>, CompileInputs);
 type Completions = (String, Vec<IdeName>, BTreeMap<u32, String>);
 
 impl Session {
+    /// `auto_import::canonical_key` of `path`, from the session's cache of them.
+    pub(crate) fn key(&self, env: &Environment, path: &std::path::Path) -> PathBuf {
+        crate::auto_import::memo_key(&self.keys, env, path)
+    }
+
     /// A session that answers from syntax alone, with no type checking.
     pub fn new(limits: Limits) -> Self {
         Self {

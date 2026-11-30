@@ -587,18 +587,13 @@ impl Session {
         }
 
         let env = self.environment.as_ref()?;
-        let want = crate::auto_import::canonical_key(env, path);
+        let want = self.key(env, path);
         let mut identities = self.open_file_identities.borrow_mut();
         let known = identities.get_or_insert_with(|| {
             self.documents
                 .keys()
                 .chain(self.lint_configs.keys())
-                .map(|uri| {
-                    (
-                        crate::auto_import::canonical_key(env, Path::new(uri.path())),
-                        uri.clone(),
-                    )
-                })
+                .map(|uri| (self.key(env, Path::new(uri.path())), uri.clone()))
                 .collect()
         });
 
