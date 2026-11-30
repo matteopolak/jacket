@@ -160,6 +160,8 @@ mod parser_hints;
 mod placeholder_dependencies;
 #[path = "pointer_subscript.rs"]
 mod pointer_subscript;
+#[path = "poly_default_check.rs"]
+mod poly_default_check;
 #[path = "poly_inference_errors.rs"]
 mod poly_inference_errors;
 #[path = "polymorph_hints.rs"]
