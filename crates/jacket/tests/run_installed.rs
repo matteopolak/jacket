@@ -90,7 +90,7 @@ fn run_shows_the_build_status() {
     let lines: Vec<&str> = stderr.lines().collect();
 
     assert!(
-        lines[0].starts_with("   Toolchain jaic ") && lines[0].contains(", cranelift (debug), "),
+        lines[0].starts_with("   Toolchain jaic ") && lines[0].contains(", debug profile, "),
         "{stderr}"
     );
     assert!(lines[1].starts_with("   Compiling demo ("), "{stderr}");
@@ -181,8 +181,12 @@ fn build_names_the_toolchain_before_compiling() {
     assert!(out.status.success(), "{stderr}");
     assert!(
         stderr.lines().next().is_some_and(
-            |l| l.starts_with("   Toolchain jaic ") && l.contains(", llvm (release), ")
+            |l| l.starts_with("   Toolchain jaic ") && l.contains(", release profile, ")
         ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.lines().any(|l| l.starts_with("     Backend llvm ")),
         "{stderr}"
     );
 }

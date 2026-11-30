@@ -41,8 +41,8 @@ mod generate {
 
     /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
     /// one object). Cranelift writes unoptimized builds unless `-backend llvm` was given; a
-    /// build it cannot write goes to LLVM, and the `Backend` line says why. That line shows
-    /// when `-backend` was given, and under `-verbose` otherwise.
+    /// build it cannot write goes to LLVM, and the `Backend` line marks it `(fallback: ...)`.
+    /// The line shows with the other status lines, and under `-verbose` everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
         program: &Program,
@@ -50,7 +50,6 @@ mod generate {
         path: &Path,
         whole: bool,
     ) -> Result<Vec<PathBuf>, String> {
-        let asked = backend.is_some();
         let chosen = backend.unwrap_or(if options.opt_level == OptLevel::O0 {
             CodegenBackend::Cranelift
         } else {
@@ -63,7 +62,7 @@ mod generate {
                     jaic::progress::tool(
                         "Backend",
                         &format!("cranelift {}", cranelift_version()),
-                        asked,
+                        true,
                     );
                     return Ok(objects);
                 }
@@ -76,11 +75,11 @@ mod generate {
             objects(program, options, path)?
         };
         let text = match reason {
-            Some(reason) => format!("llvm {}, since {reason}", llvm_version()?),
+            Some(reason) => format!("llvm {} (fallback: {reason})", llvm_version()?),
             None => format!("llvm {}", llvm_version()?),
         };
 
-        jaic::progress::tool("Backend", &text, asked);
+        jaic::progress::tool("Backend", &text, true);
         Ok(objects)
     }
 

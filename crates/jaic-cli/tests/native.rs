@@ -821,7 +821,7 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
 
         if backend == "llvm" {
             assert!(
-                text.contains(", since Cranelift does not support "),
+                text.contains(" (fallback: Cranelift does not support "),
                 "{line}"
             );
         }
@@ -873,7 +873,7 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
 }
 
 /// Without `-backend`, unoptimized builds use Cranelift and optimized builds LLVM, and the
-/// `Backend` line shows only under `-verbose`.
+/// `Backend` line shows with the other status lines.
 #[test]
 fn unoptimized_builds_default_to_cranelift() {
     // Windows builds are LLVM's, so there is no default to show; the fallback test covers its line.
@@ -892,8 +892,8 @@ fn unoptimized_builds_default_to_cranelift() {
 
     for (args, backend) in [
         (&["-verbose"][..], Some("cranelift")),
-        (&["-verbose", "-o"][..], Some("llvm")),
-        (&[][..], None),
+        (&["-o"][..], Some("llvm")),
+        (&[][..], Some("cranelift")),
     ] {
         let exe = exe_path(&dir, "program");
         let output = Command::new(JAIC)
@@ -918,7 +918,7 @@ fn unoptimized_builds_default_to_cranelift() {
                 let line = line.unwrap_or_else(|| panic!("{args:?}: no Backend line: {stderr}"));
 
                 assert!(
-                    line.starts_with(&format!("Backend {backend} ")) && !line.contains("since"),
+                    line.starts_with(&format!("Backend {backend} ")) && !line.contains("fallback"),
                     "{args:?}: {line}"
                 );
             }

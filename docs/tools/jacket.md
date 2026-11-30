@@ -68,13 +68,16 @@ Status goes to standard error through `crates/jacket/src/status.rs`: a verb righ
 | `Verb::Run` | bold magenta | `Running` |
 | `Verb::Hint` | cyan | `Next` (the verb only; the text stays plain) |
 
-`jacket build` and `jacket run` print a `Toolchain` line before compiling: jaic's version, the code generator, the profile and the target. `--quiet` hides it.
+`jacket build` and `jacket run` print a `Toolchain` line before compiling (jaic's version, the profile and the target), and jaic prints a `Backend` line once it has chosen the code generator. `--quiet` hides both.
 
 ```text
-   Toolchain jaic 0.42.0, cranelift (debug), aarch64-apple-darwin
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
+   Compiling demo (build.jai)
+     Backend cranelift 0.134.4
+    Finished debug [unoptimized] in 0.21s
 ```
 
-The generator is the profile's `backend`, or for `auto` Cranelift at `opt-level = 0` and LLVM above it, as jaic chooses (`docs/compiler/lazy-backend.md`). A build Cranelift cannot write falls back to LLVM; jaic's `Backend` line under `-verbose` says so. The line is built in `crates/jacket/src/toolchain/line.rs` from the profile and arguments jacket passes, and the version comes from `jaic -version`.
+A build Cranelift cannot write goes to LLVM, shown as `Backend llvm 23.1.6 (fallback: Cranelift does not support ...)` ([Cranelift backend](../native/cranelift-backend.md)). The `Toolchain` line is built in `crates/jacket/src/toolchain/line.rs` from the profile and arguments jacket passes, and the version comes from `jaic -version`.
 
 ```text
     Creating program `hello`

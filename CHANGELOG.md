@@ -6,7 +6,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 ### Fixes
 
-- `jacket build` and `jacket run` print a `Toolchain` line; status verbs are green, cyan or magenta by kind.
+- `jacket build` and `jacket run` show the toolchain and code generator, marking LLVM fallbacks; verbs are coloured by kind.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 - `jaic` resolves each source file's real path from its folder's, so a check spends less time in path lookups.
 - Unoptimized native builds write their DWARF in several compile units, built in parallel.
