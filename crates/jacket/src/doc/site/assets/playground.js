@@ -6,14 +6,25 @@
 
 import { createLayout } from './playground-layout.js';
 import { DEFAULTS, STEPS, decode, encode, formatConfig, words } from './playground-state.mjs';
+import {
+  ROOT,
+  createServer,
+  flagged,
+  fromLsp,
+  messagesAt as messagesIn,
+  metrics,
+  pointAt as nameAt,
+  renderTip as renderHover,
+  squiggles as drawSquiggles,
+} from './editor-lsp.mjs';
 
 /**
  * @typedef {{ name: string, title: string, summary: string, main: string, files: string[], assets: string[] }} Example
- * @typedef {{ severity: string, file: string, line: number, column: number, message: string, end?: { line: number, column: number }, raw?: any }} Diagnostic
+ * @typedef {import('./editor-lsp.mjs').Diagnostic} Diagnostic
+ * @typedef {import('./editor-lsp.mjs').LspMessage} LspMessage
  * @typedef {{ exitCode: number | null, stdout: string, stderr: string, rendered: string, output: { stream: string, text: string }[], diagnostics: Diagnostic[], failurePhase?: string | null }} Played
  * @typedef {import('./playground-state.mjs').Options} Options
  * @typedef {import('./playground-state.mjs').Workspace} Workspace
- * @typedef {{ id?: number, method?: string, result?: any, error?: unknown, params?: any }} LspMessage
  */
 
 const STORE = 'jacket-playground';
@@ -22,7 +33,6 @@ const EDGES = 'jacket-playground-edges';
 const HELLO = '#import "Basic";\n\nmain :: () {\n    print("Hello, world!\\n");\n}\n';
 /** How long a run may take before its worker is stopped, in milliseconds. */
 const WALL = 120_000;
-const ROOT = 'file:///workspace/';
 
 /** @param {string} s */
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -142,21 +152,6 @@ function glyph(kind) {
   return svg;
 }
 
-/** @param {string} name */
-const uriOf = (name) => ROOT + name;
-
-/** Text with `code` spans as elements. @param {HTMLElement} into @param {string} text */
-function inlineCode(into, text) {
-  for (const [n, part] of text.split('`').entries()) {
-    if (!part) continue;
-    if (n % 2) {
-      const code = document.createElement('code');
-      code.innerHTML = window.jacketHighlight(part);
-      into.append(code);
-    } else into.append(part);
-  }
-}
-
 /** Ends the page that is mounted, if any. @type {(() => void) | null} */
 let dispose = null;
 
@@ -176,7 +171,7 @@ export function mount() {
   const gutter = find('.pg-gutter');
   const pre = find('.pg-ed .code');
   const line = find('.pg-line');
-  const marksIn = find('.pg-marks > div');
+  const marksIn = find('.dg-marks > div');
   const bulb = find('.pg-bulb');
   const actionsMenu = find('.pg-actions');
   const tip = find('.pg-tip');
@@ -381,21 +376,14 @@ export function mount() {
     code.innerHTML =
       colour(viewing ? viewing.name : work.active, text) + (text.endsWith('\n') ? ' ' : '');
     const lines = text.split('\n').length;
-    /** @type {Map<number, string>} */
-    const flagged = new Map();
-    const rank = ['hint', 'information', 'warning', 'error'];
-    for (const d of marks())
-      if (!viewing && d.file === work.active && d.line > 0 && d.severity !== 'hint') {
-        const had = flagged.get(d.line);
-        if (!had || rank.indexOf(d.severity) > rank.indexOf(had)) flagged.set(d.line, d.severity);
-      }
+    const flags = viewing ? new Map() : flagged(marks(), work.active);
     gutter.textContent = '';
     const frag = document.createDocumentFragment();
     for (let n = 1; n <= lines; n++) {
       const row = document.createElement('span');
       row.textContent = String(n);
-      const flag = flagged.get(n);
-      if (flag) row.className = 'pg-' + flag;
+      const flag = flags.get(n);
+      if (flag) row.className = 'dg-flag dg-' + flag;
       frag.append(row);
     }
     gutter.append(frag);
@@ -405,47 +393,13 @@ export function mount() {
 
   /** Underlines each message's text with a wavy line, coloured by how serious it is. */
   function squiggles() {
-    marksIn.textContent = '';
-    if (viewing || !measure) return;
-    const style = getComputedStyle(area);
-    measure.font = `${style.fontSize} ${style.fontFamily}`;
-    const width = measure.measureText('M').width;
-    const height = parseFloat(style.lineHeight) || 20;
-    const lines = area.value.split('\n');
-    for (const d of marks()) {
-      if (d.file !== work.active || d.line < 1) continue;
-      const text = lines[d.line - 1] ?? '';
-      const from = Math.max(d.column - 1, 0);
-      let to = from;
-      if (d.end && d.end.line === d.line) to = d.end.column - 1;
-      else if (d.end) to = text.length;
-      else while (to < text.length && /[A-Za-z0-9_]/.test(text[to])) to++;
-      if (to <= from) to = Math.min(from + 1, Math.max(text.length, from + 1));
-      const el = document.createElement('div');
-      el.className = 'pg-sq ' + d.severity;
-      el.style.left = parseFloat(style.paddingLeft) + from * width + 'px';
-      el.style.top = parseFloat(style.paddingTop) + (d.line - 1) * height + 'px';
-      el.style.width = (to - from) * width + 'px';
-      el.style.height = height + 'px';
-      marksIn.append(el);
-    }
-    marksIn.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`;
+    if (viewing) marksIn.textContent = '';
+    else drawSquiggles(marksIn, { diags: marks(), file: work.active, text: area.value, of: area });
   }
 
   /** The diagnostics at a position, as text. @param {number} row @param {number} column */
   function messagesAt(row, column) {
-    if (viewing) return [];
-    const lines = area.value.split('\n');
-    return marks()
-      .filter((d) => {
-        if (d.file !== work.active || d.line !== row + 1) return false;
-        const text = lines[row] ?? '';
-        const from = d.column - 1;
-        let to = d.end && d.end.line === d.line ? d.end.column - 1 : from;
-        if (!d.end) while (to < text.length && /[A-Za-z0-9_]/.test(text[to])) to++;
-        return column >= from && column < Math.max(to, from + 1);
-      })
-      .map((d) => `${d.severity}: ${d.message}`);
+    return viewing ? [] : messagesIn(marks(), work.active, area.value.split('\n'), row, column);
   }
 
   /** Puts the current-line bar under the caret. */
@@ -648,7 +602,7 @@ export function mount() {
         done();
         w.terminate();
         if (worker === w) worker = null;
-        lspReady = false;
+        server.reset();
         reject(new Error('Stopped.'));
       };
       const timer = setTimeout(stop, limit);
@@ -660,7 +614,7 @@ export function mount() {
           if (e.data.crashed && worker === w) {
             w.terminate();
             worker = null;
-            lspReady = false;
+            server.reset();
           }
           reject(new Error(e.data.error));
         } else resolve(e.data);
@@ -900,20 +854,15 @@ export function mount() {
 
   // The language server ------------------------------------------------------------------------
 
-  let lspReady = false;
-  let lspId = 100;
-  /** The version of each file the server has, and the text it was sent. @type {Map<string, { version: number, text: string }>} */
-  const served = new Map();
-  /** Library files the server has been given to read. @type {Set<string>} */
-  const opened = new Set();
   /** @type {number | undefined} */
   let syncing;
 
-  /** @param {Record<string, unknown>[]} messages @returns {Promise<LspMessage[]>} */
-  async function lsp(messages) {
+  /** The language server, in the compiler's worker: started on first use. */
+  const server = createServer(async (messages) => {
     const reply = await ask({ lsp: messages }, 30_000);
     return reply.lsp ?? [];
-  }
+  });
+  const uriOf = server.uriOf;
 
   /** Makes the server's copy of the files the editor's, and shows what it reports. */
   function syncServer() {
@@ -922,64 +871,11 @@ export function mount() {
     syncing = setTimeout(async () => {
       if (running) return syncServer();
       try {
-        /** @type {Record<string, unknown>[]} */
-        const out = [];
-        if (!lspReady) {
-          const start = await lsp([
-            {
-              jsonrpc: '2.0',
-              id: 1,
-              method: 'initialize',
-              params: {
-                processId: null,
-                rootUri: ROOT,
-                capabilities: {
-                  textDocument: { hover: { contentFormat: ['markdown', 'plaintext'] } },
-                },
-              },
-            },
-            { jsonrpc: '2.0', method: 'initialized', params: {} },
-          ]);
-          if (!start.some((m) => m.id === 1 && m.result)) return;
-          lspReady = true;
-          served.clear();
-          opened.clear();
-        }
-        const wanted = Object.entries(work.files).filter(([n]) => n.endsWith('.jai'));
-        for (const [name] of served) {
-          if (!wanted.some(([n]) => n === name)) {
-            out.push({
-              jsonrpc: '2.0',
-              method: 'textDocument/didClose',
-              params: { textDocument: { uri: uriOf(name) } },
-            });
-            served.delete(name);
-          }
-        }
-        for (const [name, text] of wanted) {
-          const had = served.get(name);
-          if (had && had.text === text) continue;
-          const version = (had?.version ?? 0) + 1;
-          served.set(name, { version, text });
-          out.push(
-            had
-              ? {
-                  jsonrpc: '2.0',
-                  method: 'textDocument/didChange',
-                  params: {
-                    textDocument: { uri: uriOf(name), version },
-                    contentChanges: [{ text }],
-                  },
-                }
-              : {
-                  jsonrpc: '2.0',
-                  method: 'textDocument/didOpen',
-                  params: { textDocument: { uri: uriOf(name), languageId: 'jai', version, text } },
-                },
-          );
-        }
-        if (!out.length) return;
-        showLive(await lsp(out));
+        const messages = await server.sync(
+          Object.fromEntries(Object.entries(work.files).filter(([n]) => n.endsWith('.jai'))),
+        );
+        if (!messages.length) return;
+        showLive(messages);
         refreshBulb();
       } catch {
         // No language server in this build, or the worker was stopped: editing still works.
@@ -990,20 +886,8 @@ export function mount() {
   /** @param {LspMessage[]} messages */
   function showLive(messages) {
     let any = false;
-    for (const m of messages) {
-      if (m.method !== 'textDocument/publishDiagnostics' || !m.params) continue;
-      const name = String(m.params.uri).replace(ROOT, '');
-      const sent = served.get(name);
-      if (!sent || (m.params.version !== undefined && m.params.version !== sent.version)) continue;
-      live[name] = /** @type {any[]} */ (m.params.diagnostics).map((d) => ({
-        severity: ['error', 'error', 'warning', 'information', 'hint'][d.severity ?? 1] ?? 'error',
-        file: name,
-        line: d.range.start.line + 1,
-        column: d.range.start.character + 1,
-        message: d.message,
-        end: { line: d.range.end.line + 1, column: d.range.end.character + 1 },
-        raw: d,
-      }));
+    for (const [name, list] of Object.entries(server.published(messages))) {
+      live[name] = list.map((d) => ({ ...fromLsp(name, d), raw: d }));
       any = true;
     }
     if (!any || found.length || running) return;
@@ -1015,7 +899,7 @@ export function mount() {
   const docUri = () => (viewing ? viewing.uri : uriOf(work.active));
   /** Whether the server has the text the editor shows. */
   const synced = () =>
-    viewing ? opened.has(viewing.uri) : served.get(work.active)?.text === area.value;
+    viewing ? server.opened.has(viewing.uri) : server.has(work.active, area.value);
 
   /** Shows a library file, read-only, and lets the server answer for it. @param {string} uri @param {string} text */
   async function viewSource(uri, text) {
@@ -1027,19 +911,10 @@ export function mount() {
     hideTip();
     paint();
     tabs();
-    if (!opened.has(uri)) {
-      opened.add(uri);
-      try {
-        await lsp([
-          {
-            jsonrpc: '2.0',
-            method: 'textDocument/didOpen',
-            params: { textDocument: { uri, languageId: 'jai', version: 1, text } },
-          },
-        ]);
-      } catch {
-        opened.delete(uri);
-      }
+    try {
+      await server.open(uri, text);
+    } catch {
+      // The server does not have the file; the text is still shown.
     }
   }
 
@@ -1050,19 +925,13 @@ export function mount() {
 
   /** Where the name at a position is declared, or null. @param {number} row @param {number} column */
   async function locate(row, column) {
-    if (!lspReady || !synced()) return null;
+    if (!server.ready || !synced()) return null;
     const key = `${docUri()}|${row}|${column}`;
     if (places.has(key)) return places.get(key) ?? null;
-    const id = ++lspId;
-    const answer = await lsp([
-      {
-        jsonrpc: '2.0',
-        id,
-        method: 'textDocument/definition',
-        params: { textDocument: { uri: docUri() }, position: { line: row, character: column } },
-      },
-    ]);
-    const result = answer.find((m) => m.id === id)?.result;
+    const result = await server.request('textDocument/definition', {
+      textDocument: { uri: docUri() },
+      position: { line: row, character: column },
+    });
     const target = Array.isArray(result) ? result[0] : result;
     const range = target && (target.range ?? target.targetSelectionRange ?? target.targetRange);
     const uri = target && (target.uri ?? target.targetUri);
@@ -1098,11 +967,7 @@ export function mount() {
     } else {
       let text = sources.get(place.uri);
       if (text === undefined) {
-        const sid = ++lspId;
-        const source = await lsp([
-          { jsonrpc: '2.0', id: sid, method: 'jai/source', params: { uri: place.uri } },
-        ]);
-        const got = source.find((m) => m.id === sid)?.result;
+        const got = await server.request('jai/source', { uri: place.uri });
         if (typeof got !== 'string') return say('That source is not available.', 'bad');
         text = got;
         sources.set(place.uri, text);
@@ -1115,7 +980,7 @@ export function mount() {
   /** Goes to where the name at a position is declared; Back returns to where you were. @param {number} row @param {number} column */
   async function definition(row, column) {
     if (!viewing && !work.active.endsWith('.jai')) return;
-    if (!lspReady || !synced()) return say('Definitions are not ready yet.', 'bad');
+    if (!server.ready || !synced()) return say('Definitions are not ready yet.', 'bad');
     try {
       const place = await locate(row, column);
       if (!place) return say('No definition found.');
@@ -1154,14 +1019,11 @@ export function mount() {
       place = null;
     }
     if (token !== linking || !place || !(e.ctrlKey || e.metaKey)) return hideLink();
-    const style = getComputedStyle(area);
-    if (measure) measure.font = `${style.fontSize} ${style.fontFamily}`;
-    const width = measure ? measure.measureText('M').width : 8;
-    const height = parseFloat(style.lineHeight) || 20;
-    link.style.left = parseFloat(style.paddingLeft) + at.from * width - area.scrollLeft + 'px';
-    link.style.top = parseFloat(style.paddingTop) + at.row * height - area.scrollTop + 'px';
-    link.style.width = (at.to - at.from) * width + 'px';
-    link.style.height = height + 'px';
+    const m = metrics(getComputedStyle(area));
+    link.style.left = m.left + at.from * m.width - area.scrollLeft + 'px';
+    link.style.top = m.top + at.row * m.height - area.scrollTop + 'px';
+    link.style.width = (at.to - at.from) * m.width + 'px';
+    link.style.height = m.height + 'px';
     link.hidden = false;
     area.classList.add('goto');
   }
@@ -1184,7 +1046,7 @@ export function mount() {
     clearTimeout(bulbTimer);
     bulb.hidden = true;
     bulbTimer = setTimeout(async () => {
-      if (viewing || !lspReady || !synced() || running) return;
+      if (viewing || !server.ready || !synced() || running) return;
       const token = ++bulbToken;
       const before = area.value.slice(0, area.selectionStart).split('\n');
       const row = before.length - 1;
@@ -1192,22 +1054,14 @@ export function mount() {
       const context = (live[work.active] ?? [])
         .filter((d) => d.raw && d.raw.range.start.line <= row && d.raw.range.end.line >= row)
         .map((d) => d.raw);
-      const id = ++lspId;
       try {
-        const answer = await lsp([
-          {
-            jsonrpc: '2.0',
-            id,
-            method: 'textDocument/codeAction',
-            params: {
-              textDocument: { uri: docUri() },
-              range: { start: { line: row, character }, end: { line: row, character } },
-              context: { diagnostics: context, only: ['quickfix'] },
-            },
-          },
-        ]);
+        const answer = await server.request('textDocument/codeAction', {
+          textDocument: { uri: docUri() },
+          range: { start: { line: row, character }, end: { line: row, character } },
+          context: { diagnostics: context, only: ['quickfix'] },
+        });
         if (token !== bulbToken) return;
-        const list = /** @type {any[]} */ (answer.find((m) => m.id === id)?.result ?? []);
+        const list = /** @type {any[]} */ (answer ?? []);
         actions = list.filter((a) => a.edit).map((a) => ({ title: String(a.title), edit: a.edit }));
         if (!actions.length) return;
         const style = getComputedStyle(area);
@@ -1263,117 +1117,12 @@ export function mount() {
 
   /** The hover text for a position, or null. @param {number} row @param {number} column */
   async function hover(row, column) {
-    if (!lspReady) return null;
-    const id = ++lspId;
-    if (!synced()) return null;
-    const answer = await lsp([
-      {
-        jsonrpc: '2.0',
-        id,
-        method: 'textDocument/hover',
-        params: { textDocument: { uri: docUri() }, position: { line: row, character: column } },
-      },
-    ]);
-    const contents = answer.find((m) => m.id === id)?.result?.contents;
-    if (!contents) return null;
-    const value = typeof contents === 'string' ? contents : (contents.value ?? '');
-    return String(value).trim() || null;
+    if (!server.ready || !synced()) return null;
+    return server.hover(docUri(), row, column);
   }
 
-  /**
-   * Hover text from the server: a declaration, a line of facts, then Markdown notes; several
-   * declarations (overloads) follow one another. Each is laid out as a block.
-   * @param {string} text
-   */
-  function renderTip(text) {
-    tip.textContent = '';
-    const lines = text.split('\n');
-    /** @type {HTMLElement | null} */
-    let entry = null;
-    /** @type {HTMLElement | null} */
-    let paragraph = null;
-    /** @type {HTMLElement | null} */
-    let list = null;
-    let fenced = false;
-    /** @type {string[]} */
-    let fence = [];
-    let afterSignature = false;
-    const start = () => {
-      entry = document.createElement('section');
-      tip.append(entry);
-      paragraph = list = null;
-    };
-    const host = () => {
-      if (!entry) start();
-      return /** @type {HTMLElement} */ (entry);
-    };
-    for (const raw of lines) {
-      const row = raw.trimEnd();
-      if (row.startsWith('```')) {
-        if (fenced) {
-          const block = document.createElement('pre');
-          block.innerHTML = window.jacketHighlight(fence.join('\n'));
-          host().append(block);
-          fence = [];
-        }
-        fenced = !fenced;
-        paragraph = list = null;
-        continue;
-      }
-      if (fenced) {
-        fence.push(raw);
-        continue;
-      }
-      const note = /^(error|warning|information|hint): (.*)$/.exec(row);
-      if (note) {
-        const div = document.createElement('div');
-        div.className = 'pg-tip-note ' + note[1];
-        inlineCode(div, note[2]);
-        tip.append(div);
-        entry = null;
-        continue;
-      }
-      if (/^[A-Za-z_$][\w.$]*\s*::?[^=]/.test(row) || /^[A-Za-z_][\w.]*\s*:=/.test(row)) {
-        start();
-        const sig = document.createElement('pre');
-        sig.className = 'pg-sig';
-        sig.innerHTML = window.jacketHighlight(row);
-        host().append(sig);
-        afterSignature = true;
-        continue;
-      }
-      if (!row.trim()) {
-        paragraph = list = null;
-        afterSignature = false;
-        continue;
-      }
-      if (afterSignature) {
-        const facts = document.createElement('div');
-        facts.className = 'pg-facts';
-        facts.textContent = row;
-        host().append(facts);
-        continue;
-      }
-      const item = /^\s*[-*]\s+(.*)$/.exec(row);
-      if (item) {
-        if (!list) {
-          list = document.createElement('ul');
-          host().append(list);
-          paragraph = null;
-        }
-        const li = document.createElement('li');
-        inlineCode(li, item[1]);
-        list.append(li);
-        continue;
-      }
-      list = null;
-      if (!paragraph) {
-        paragraph = document.createElement('p');
-        host().append(paragraph);
-      } else paragraph.append(' ');
-      inlineCode(paragraph, row.trim());
-    }
-  }
+  /** @param {string} text */
+  const renderTip = (text) => renderHover(tip, text, window.jacketHighlight);
 
   /** @type {number | undefined} */
   let dwell;
@@ -1385,30 +1134,8 @@ export function mount() {
     tip.hidden = true;
   }
 
-  const measure = document.createElement('canvas').getContext('2d');
-
   /** The name under a pointer: its row, column and where it starts, or null. @param {number} x @param {number} y */
-  function pointAt(x, y) {
-    const style = getComputedStyle(area);
-    const box = area.getBoundingClientRect();
-    if (!measure) return null;
-    measure.font = `${style.fontSize} ${style.fontFamily}`;
-    const width = measure.measureText('M').width;
-    const height = parseFloat(style.lineHeight) || 20;
-    const row = Math.floor((y - box.top - parseFloat(style.paddingTop) + area.scrollTop) / height);
-    const lineText = area.value.split('\n')[row];
-    if (lineText === undefined) return null;
-    const column = Math.floor(
-      (x - box.left - parseFloat(style.paddingLeft) + area.scrollLeft) / width,
-    );
-    if (column < 0 || column >= lineText.length || !/[A-Za-z0-9_#]/.test(lineText[column]))
-      return null;
-    let from = column;
-    while (from > 0 && /[A-Za-z0-9_#]/.test(lineText[from - 1])) from--;
-    let to = column + 1;
-    while (to < lineText.length && /[A-Za-z0-9_]/.test(lineText[to])) to++;
-    return { row, column, from, to };
-  }
+  const pointAt = (x, y) => nameAt(area, area.value, x, y);
 
   // Ctrl or Cmd with a click, or F12, goes to the definition.
   area.addEventListener('mousedown', (e) => {

@@ -14,6 +14,10 @@ const SHARD_STARTUP: Duration = Duration::from_secs(60);
 /// The Node script that runs programs in the browser bundle, as `run-worker.js` does.
 const SCRIPT: &str = include_str!("run_examples.mjs");
 
+/// The editors' language-server code, which the script loads so the marks it reports are the
+/// ones the page's own language server would (`site/assets/editor-lsp.mjs`).
+const EDITOR_LSP: &str = include_str!("site/assets/editor-lsp.mjs");
+
 #[cfg(test)]
 #[path = "example_check_tests.rs"]
 mod tests;
@@ -30,12 +34,20 @@ pub(super) struct Program {
     pub expect_failure: bool,
 }
 
-/// What a program did: whether it compiled and exited 0, and what it printed (or why it was
-/// stopped).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One message of the language server about a program: where it starts (line, character) and
+/// ends, its severity (1 error to 4 hint) and its text. The positions are the server's own, from
+/// zero. This is `compact` of `editor-lsp.mjs`, which the page reads back.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub(super) struct Mark(pub u32, pub u32, pub u32, pub u32, pub u8, pub String);
+
+/// What a program did: whether it compiled and exited 0, what it printed (or why it was
+/// stopped), and what the language server says about its text. Only the browser engine asks the
+/// server, so the marks of an interpreted program are empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Ran {
     pub ok: bool,
     pub output: String,
+    pub marks: Vec<Mark>,
 }
 
 /// How the programs are run.
@@ -185,6 +197,7 @@ fn interpret(
     let failed = |output: String| Ran {
         ok: false,
         output,
+        ..Ran::default()
     };
     let folder = dir.join(n.to_string());
     let file = folder.join("main.jai");
@@ -230,6 +243,7 @@ fn interpret(
         Some(status) if status.success() => Ran {
             ok: true,
             output: printed,
+            ..Ran::default()
         },
         Some(status) => failed(if printed.trim().is_empty() {
             format!("The example exited with {status}.")
@@ -262,6 +276,8 @@ fn browser(
 
     std::fs::write(&script, SCRIPT)
         .map_err(|e| format!("cannot write {}: {e}", script.display()))?;
+    std::fs::write(dir.join("editor-lsp.mjs"), EDITOR_LSP)
+        .map_err(|e| format!("cannot write editor-lsp.mjs: {e}"))?;
     let list = dir.join("programs.json");
     let json: Vec<_> = programs
         .iter()
@@ -340,6 +356,7 @@ fn browser(
                     Ran {
                         ok,
                         output: text.as_str().unwrap_or("").to_owned(),
+                        marks: serde_json::from_value(value["marks"].clone()).unwrap_or_default(),
                     },
                 ));
             }
@@ -360,6 +377,7 @@ fn browser(
         Ran {
             ok: false,
             output: "The browser compiler gave no result.".into(),
+            ..Ran::default()
         };
         programs.len()
     ];
