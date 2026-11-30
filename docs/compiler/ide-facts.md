@@ -26,8 +26,9 @@ Converted families keep each owner's contribution apart, and `IdeFacts::retract(
 | Family | Storage | Reader |
 | --- | --- | --- |
 | `exprs` | `Contributions<Span, IdeExprFact>`: one fact per span and owner | `IdeFacts::expr(span)`, `expr_spans()`. The first owner's type, `conflicting` when any two checks disagreed. |
+| `refs` | `OwnedLog<IdeRef>`, in recording order | `IdeFacts::refs` derefs to a slice, so readers iterate, index and slice it as before; `push_ref` records for the running owner. |
 
-`OwnedLog` (a list that derefs to its items in recording order, with each owner's stretches marked) is for families whose order or position matters. The other families are not converted yet: several still merge several checks of one span into a single `Option` or `conflicting` value, and the whole-compile accumulators (`used`, `member_uses`, `expanded_macros`, `assigned`) have no single owner. Convert one family at a time and compare `ide::verify` digests of the examples and regressions before and after (`ide_facts_golden::sweep`).
+An `OwnedLog` is a list that derefs to its items in recording order, with each owner's stretches marked; it is for families whose order or position matters (the sketch marks are lengths of `refs`). The other families are not converted yet: several still merge several checks of one span into a single `Option` or `conflicting` value, and the whole-compile accumulators (`used`, `member_uses`, `expanded_macros`, `assigned`) have no single owner. Convert one family at a time and compare `ide::verify` digests of the examples and regressions before and after (`ide_facts_golden::sweep`).
 
 ## Lifetime sidecar
 

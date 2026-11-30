@@ -52,6 +52,15 @@ impl<T> Deref for OwnedLog<T> {
     }
 }
 
+impl<'a, T> IntoIterator for &'a OwnedLog<T> {
+    type IntoIter = std::slice::Iter<'a, T>;
+    type Item = &'a T;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.items.iter()
+    }
+}
+
 impl<T> OwnedLog<T> {
     /// Records `item` for `owner`, after everything recorded so far.
     pub fn push(&mut self, owner: Owner, item: T) {

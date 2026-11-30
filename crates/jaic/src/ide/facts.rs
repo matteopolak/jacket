@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::owned::{Contributions, Owner};
+use super::owned::{Contributions, OwnedLog, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -90,7 +90,9 @@ pub struct IdeFacts {
     /// The exact body associated with an IDE-final lenient failure. Replacing a
     /// procedure's AST invalidates that failure even without another source load.
     pub(crate) failed_body_lits: HashMap<ProcId, Arc<ast::ProcLit>>,
-    pub refs: Vec<IdeRef>,
+    /// Every identifier recorded, in the order checking reached them (a polymorphic body's
+    /// each time it is checked), each under the owner that recorded it.
+    pub refs: OwnedLog<IdeRef>,
     /// Static filter selectors may denote an entire exported overload set.
     pub(super) filter_targets: HashMap<Span, Vec<EntityId>>,
     /// Each scope with the source span it covers.
@@ -330,9 +332,19 @@ impl IdeFacts {
         );
     }
 
+    /// Records `r` for the running owner.
+    pub(crate) fn push_ref(&mut self, r: IdeRef) {
+        self.refs.push(self.owner, r);
+    }
+
     /// Takes back everything `owner` recorded, so it can be checked again.
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
+
+        if self.refs.has(owner) {
+            self.refs.retract(owner);
+            *self.by_position.get_mut() = RefIndex::default();
+        }
     }
 
     /// Successful records for one source file, without scanning all imported instances.

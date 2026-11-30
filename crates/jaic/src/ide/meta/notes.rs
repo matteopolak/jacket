@@ -362,7 +362,7 @@ impl Compiler {
                 return;
             };
 
-            ide.refs.push(IdeRef {
+            ide.push_ref(IdeRef {
                 span: at,
                 what: IdeWhat::Member(name.name),
                 ty,

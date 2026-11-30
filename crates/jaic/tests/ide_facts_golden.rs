@@ -205,11 +205,13 @@ fn sweep() {
 }
 
 /// A body's facts can be taken back without touching anyone else's: after retracting `consume`,
-/// the expressions inside it are gone and every other one is as it was.
+/// the expressions and references it recorded are gone, inside its own text, and every other
+/// one is as it was.
 #[test]
-fn retracting_a_body_removes_its_expression_facts_only() {
+fn retracting_a_body_removes_its_facts_only() {
     use jaic::ide::Owner;
     use jaic::sema::ProcId;
+    use jaic::source::Span;
 
     big_stack(|| {
         let entry = repo().join("examples/type-variants/main.jai");
@@ -230,33 +232,56 @@ fn retracting_a_body_removes_its_expression_facts_only() {
             compiler.proc(main).span.start,
         );
         let file = compiler.proc(consume).span.file;
-        let exprs = |c: &Compiler| -> Vec<(jaic::source::Span, String)> {
+        let inside = |s: &Span| s.file == file && s.start >= from && s.end <= to;
+
+        type Facts = Vec<(Span, String)>;
+
+        let facts = |c: &Compiler| -> (Facts, Facts) {
             let ide = c.ed.facts().unwrap();
-            let mut all: Vec<_> = ide
+            let mut exprs: Vec<_> = ide
                 .expr_spans()
                 .map(|s| (s, format!("{:?}", ide.expr(s).unwrap())))
                 .collect();
+            let refs = ide
+                .refs
+                .iter()
+                .map(|r| (r.span, format!("{r:?}")))
+                .collect();
 
-            all.sort_by_key(|(s, _)| (s.file.0, s.start, s.end));
-            all
+            exprs.sort_by_key(|(s, _)| (s.file.0, s.start, s.end));
+            (exprs, refs)
         };
-        let all = exprs(&compiler);
+        let (exprs, refs) = facts(&compiler);
 
         compiler
             .ed
             .facts_mut()
             .unwrap()
             .retract(Owner::Body(consume));
-        let after = exprs(&compiler);
-        let removed: Vec<_> = all.iter().filter(|e| !after.contains(e)).collect();
+        let (exprs_after, refs_after) = facts(&compiler);
 
-        assert!(!removed.is_empty(), "nothing was recorded under the body");
-        assert!(
-            removed
-                .iter()
-                .all(|(s, _)| s.file == file && s.start >= from && s.end <= to),
-            "{removed:?}"
-        );
-        assert_eq!(all.len() - removed.len(), after.len());
+        for (before, after, what) in [
+            (&exprs, &exprs_after, "expression"),
+            (&refs, &refs_after, "reference"),
+        ] {
+            let removed: Vec<_> = before.iter().filter(|e| !after.contains(e)).collect();
+
+            assert!(!removed.is_empty(), "no {what} was recorded under the body");
+            assert!(
+                removed.iter().all(|(s, _)| inside(s)),
+                "{what}: {removed:?}"
+            );
+            assert_eq!(before.len() - removed.len(), after.len(), "{what}");
+        }
+
+        // The position index follows: a name inside the body is no longer found there.
+        let ide = compiler.ed.facts().unwrap();
+        let gone = refs
+            .iter()
+            .find(|(s, _)| inside(s) && !refs_after.iter().any(|(t, _)| t == s))
+            .unwrap()
+            .0;
+
+        assert!(ide.refs_at(file, gone.start).iter().all(|r| r.span != gone));
     });
 }
