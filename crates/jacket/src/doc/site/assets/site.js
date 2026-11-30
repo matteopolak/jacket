@@ -1968,9 +1968,14 @@
       }, 150);
       fetchPage(href)
         .then(function (doc) {
-          if (n !== going) return;
           if (doc.body.getAttribute('data-base') !== document.body.getAttribute('data-base'))
             throw new Error('another site');
+          return prepare(doc).then(function () {
+            return doc;
+          });
+        })
+        .then(function (doc) {
+          if (n !== going) return;
           if (push) {
             remember();
             history.pushState({ y: 0 }, '', href);
@@ -2034,6 +2039,49 @@
     document.body.setAttribute('data-shown', bare(location.href));
   }
 
+  // Loads what `doc`'s content needs before it is shown: the stylesheets it links (the
+  // playground's), which would otherwise apply a moment after the content appears, and its module
+  // script, so `swap` mounts it before the first frame. A sheet that fails to load is shown without.
+  /** @param {Document} doc @returns {Promise<unknown>} */
+  function prepare(doc) {
+    var main = doc.getElementById('main-content');
+    if (!main) return Promise.resolve();
+    var loaded = Array.prototype.map.call(document.styleSheets, function (sheet) {
+      return sheet.href;
+    });
+    var waits = Array.prototype.map.call(
+      main.querySelectorAll('link[rel="stylesheet"][href]'),
+      /** @param {HTMLLinkElement} link */
+      function (link) {
+        var href = new URL(/** @type {string} */ (link.getAttribute('href')), location.href).href;
+        if (loaded.indexOf(href) >= 0) return null;
+        return new Promise(function (done) {
+          var early = document.createElement('link');
+          early.rel = 'stylesheet';
+          early.href = href;
+          early.setAttribute('data-page-sheet', '');
+          early.onload = early.onerror = done;
+          document.head.appendChild(early);
+        });
+      },
+    );
+    var script = main.querySelector('script[type="module"][src]');
+    if (script) {
+      var src = new URL(/** @type {string} */ (script.getAttribute('src')), location.href).href;
+      waits.push(
+        import(src).then(
+          function (m) {
+            modules[src] = m;
+          },
+          function () {},
+        ),
+      );
+    }
+    return Promise.all(waits);
+  }
+  /** The module scripts `prepare` loaded, by address, for `swap` to mount at once. @type {Record<string, any>} */
+  var modules = {};
+
   // Puts `doc`'s page in place of this one, keeping the header and, where it is the same list,
   // the sidebar.
   /** @param {Document} doc */
@@ -2057,6 +2105,21 @@
     var main = /** @type {HTMLElement} */ (document.getElementById('main-content')),
       next = /** @type {HTMLElement} */ (doc.getElementById('main-content'));
     main.replaceWith(document.importNode(next, true));
+    // A sheet `prepare` loaded early stays only while the page that links it is shown.
+    var linked = Array.prototype.map.call(
+      next.querySelectorAll('link[rel="stylesheet"][href]'),
+      /** @param {HTMLLinkElement} link */
+      function (link) {
+        return new URL(/** @type {string} */ (link.getAttribute('href')), location.href).href;
+      },
+    );
+    Array.prototype.forEach.call(
+      document.head.querySelectorAll('link[data-page-sheet]'),
+      /** @param {HTMLLinkElement} link */
+      function (link) {
+        if (linked.indexOf(link.href) < 0) link.remove();
+      },
+    );
     var wrap = document.querySelector('body > .wrap'),
       nextWrap = doc.querySelector('body > .wrap');
     if (wrap && nextWrap) {
@@ -2075,12 +2138,19 @@
     setupPage();
     // A page's module script does not run when it is swapped in; this starts it.
     var script = document.querySelector('#main-content script[type="module"][src]');
-    if (script)
-      import(/** @type {string} */ (script.getAttribute('src')))
-        .then(function (m) {
-          if (m.mount) m.mount();
-        })
-        .catch(function () {});
+    if (script) {
+      var src = new URL(/** @type {string} */ (script.getAttribute('src')), location.href).href;
+      var ready = modules[src];
+      // Mounted in this frame when `prepare` has the module, so the page never shows its defaults.
+      if (ready) {
+        if (ready.mount) ready.mount();
+      } else
+        import(src)
+          .then(function (m) {
+            if (m.mount) m.mount();
+          })
+          .catch(function () {});
+    }
   }
 
   // The next page's sidebar replaces this one in the same frame, keeping the groups the reader
