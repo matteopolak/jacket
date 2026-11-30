@@ -38,18 +38,25 @@ impl Compiler {
         s: crate::types::StructId,
         as_only: bool,
     ) -> Vec<TypeId> {
-        let Some(src) = self.ty.struct_asts.get(&s).cloned() else {
+        // Only the body and its scope: the rest of the source (per-field initializers and
+        // default assignments) is large and not needed here.
+        let Some((lit, scope)) = self
+            .ty
+            .struct_asts
+            .get(&s)
+            .map(|src| (src.lit.clone(), src.scope))
+        else {
             return Vec::new();
         };
         let mut bases = Vec::new();
 
-        for stmt in &src.lit.body {
+        for stmt in &lit.body {
             if let ast::StmtKind::Decl(decl) = &stmt.kind
                 && decl.kind == ast::DeclKind::Const
                 && decl.using
                 && (decl.as_ || !as_only)
                 && let Some(value) = &decl.value
-                && let Ok(operand) = self.eval_const(src.scope, value, None)
+                && let Ok(operand) = self.eval_const(scope, value, None)
                 && let Some(base) = match operand {
                     Operand::Const {
                         ty, ..
