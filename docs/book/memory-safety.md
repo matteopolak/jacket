@@ -23,9 +23,13 @@ A helper returns an error whose text it built with `tprint`. The caller resets t
 // reset/main.jai
 #import "Basic";
 
-Err :: struct { message: string; }
+Err :: struct {
+    message: string;
+}
 
-check :: (n: int) -> Err { return .{ message = tprint("bad %", n) }; }
+check :: (n: int) -> Err {
+    return .{ message = tprint("bad %", n) };
+}
 
 main :: () {
     e := check(3);
@@ -37,13 +41,13 @@ main :: () {
 ```console cwd=../examples/memory-safety/reset
 $ jacket lint main.jai
 error[use_after_free]: `e.message` is used after its temporary storage was reset
-  --> main.jai:10:18
+  --> main.jai:14:18
    |
- 8 |     e := check(3);
+12 |     e := check(3);
    |          -------- storage derived here
- 9 |     reset_temporary_storage();
+13 |     reset_temporary_storage();
    |     ------------------------- storage invalidated here
-10 |     print("%\n", e.message);
+14 |     print("%\n", e.message);
    |                  ^^^^^^^^^
    |
    = help: use it before the reset, or copy it into owned storage before resetting
@@ -95,7 +99,7 @@ greeting :: (name: string) -> string {
 }
 
 main :: () {
-    if greeting("ada").count > 3  print("long\n");
+    if greeting("ada").count > 3 print("long\n");
 }
 ```
 
@@ -104,7 +108,7 @@ $ jacket lint main.jai
 warning[leaked_temporary]: the memory `greeting` allocates is only measured and never freed
   --> main.jai:8:8
    |
- 8 |     if greeting("ada").count > 3  print("long\n");
+ 8 |     if greeting("ada").count > 3 print("long\n");
    |        ^^^^^^^^^^^^^^^
    |
    = help: keep it in a local and `defer free` it, or use a temporary-storage procedure such as `tprint`
@@ -134,9 +138,12 @@ or `jacket lint --lifetime-mode strict`. Here `names` grows only when `verbose` 
 
 show :: (verbose: bool) {
     names: [..] string;
+
     array_add(*names, "ada");
     first := *names[0];
-    if verbose  array_add(*names, "grace");
+
+    if verbose array_add(*names, "grace");
+
     print("%\n", first.*);
 }
 ```
@@ -144,14 +151,16 @@ show :: (verbose: bool) {
 ```console cwd=../examples/memory-safety/strict
 $ jacket lint --lifetime-mode strict main.jai
 warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths)
-  --> main.jai:8:18
+  --> main.jai:11:18
    |
- 6 |     first := *names[0];
+ 7 |     first := *names[0];
    |              --------- pointer derived here
- 7 |     if verbose  array_add(*names, "grace");
+   ...
+ 9 |     if verbose array_add(*names, "grace");
    |        ------- shortest bad path takes this condition as true
-   |                 -------------------------- `names` storage invalidated here
- 8 |     print("%\n", first.*);
+   |                -------------------------- `names` storage invalidated here
+   ...
+11 |     print("%\n", first.*);
    |                  ^^^^^ pointer used here after its storage was invalidated
    |
   ::: <stdlib>/internal/basic/arrays.jai:30:15
