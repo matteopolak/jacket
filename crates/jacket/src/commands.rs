@@ -5,7 +5,7 @@ use std::process::{Command, ExitCode, Stdio};
 use jacket_config::FILE_NAME;
 
 use crate::cli::{CompletionTool, ConfigAction, ToolchainAction};
-use crate::status::Style;
+use crate::status::{Style, Verb};
 use crate::{project, tools};
 
 pub(crate) fn fail(message: impl std::fmt::Display) -> ExitCode {
@@ -145,7 +145,10 @@ fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
         "program"
     };
 
-    eprintln!("{}", style.line("Creating", &format!("{kind} `{name}`")));
+    eprintln!(
+        "{}",
+        style.line(Verb::Progress, "Creating", &format!("{kind} `{name}`"))
+    );
 
     match scaffold(dir, name, lib) {
         Ok(made) => {
@@ -160,9 +163,12 @@ fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
                 next.to_string()
             };
 
-            eprintln!("{}", style.line("Created", &made.join(", ")));
+            eprintln!(
+                "{}",
+                style.line(Verb::Progress, "Created", &made.join(", "))
+            );
             // Only the verb is painted, as on every status line; the command stays plain to copy.
-            eprintln!("{} {next}", style.hint_verb("Next"));
+            eprintln!("{} {next}", style.verb(Verb::Hint, "Next"));
             ExitCode::SUCCESS
         }
         Err(message) => fail(message),

@@ -7,6 +7,8 @@
 //! standard output, plain.
 use std::ffi::OsString;
 
+pub(crate) use jaic::progress::Verb;
+
 /// Whether status lines are printed for a jaic command line, and in colour: `None` for none.
 pub(crate) fn lines(argv: &[OsString]) -> Option<bool> {
     use std::io::IsTerminal;
@@ -35,15 +37,15 @@ fn lines_with(
     (mode != jaic::progress::Mode::Off).then(|| mode.colored())
 }
 
-const VERB: &str = "1;32";
 const WARNING: &str = "1;33";
 const ERROR: &str = "1;31";
 const HINT: &str = "1;36";
 const HELP: &str = "1;32";
 const DIM: &str = "2";
 
-/// How jacket's output is painted: bold green verbs, bold red `error:` and bold yellow
-/// `warning:` labels, cyan hints, dim detail. With colour off every method returns the plain
+/// How jacket's output is painted: verbs by what the line says ([`Verb`]: green progress, cyan
+/// information, magenta for handing off to the program, cyan hints), bold red `error:` and bold
+/// yellow `warning:` labels, dim detail. With colour off every method returns the plain
 /// text, so the lines read the same in logs and tests.
 #[derive(Clone, Copy)]
 pub(crate) struct Style {
@@ -99,14 +101,9 @@ impl Style {
         }
     }
 
-    /// A progress or success verb, right-aligned in 12 columns.
-    pub(crate) fn verb(self, verb: &str) -> String {
-        self.paint(VERB, &format!("{verb:>12}"))
-    }
-
-    /// A verb in the hint colour, such as `Next`.
-    pub(crate) fn hint_verb(self, verb: &str) -> String {
-        self.paint(HINT, &format!("{verb:>12}"))
+    /// `verb` right-aligned in 12 columns, in the colour of `kind`.
+    pub(crate) fn verb(self, kind: Verb, verb: &str) -> String {
+        kind.paint(verb, self.color)
     }
 
     pub(crate) fn dim(self, text: &str) -> String {
@@ -118,8 +115,8 @@ impl Style {
     }
 
     /// `verb` right-aligned, then `text`: `   Compiling hello (build.jai)`.
-    pub(crate) fn line(self, verb: &str, text: &str) -> String {
-        format!("{} {text}", self.verb(verb))
+    pub(crate) fn line(self, kind: Verb, verb: &str, text: &str) -> String {
+        format!("{} {text}", self.verb(kind, verb))
     }
 
     /// `error: message`, with the label in bold red and the `help:` and `note:` lines of
@@ -178,13 +175,13 @@ impl Style {
 }
 
 /// Prints `verb` right-aligned in 12 columns, then `text`, like jaic's status lines.
-pub(crate) fn print(verb: &str, text: &str, color: bool) {
-    eprintln!("{}", Style::colored(color).line(verb, text));
+pub(crate) fn print(kind: Verb, verb: &str, text: &str, color: bool) {
+    eprintln!("{}", Style::colored(color).line(kind, verb, text));
 }
 
 /// Prints a progress line to standard error, coloured when standard error is a terminal.
 pub(crate) fn progress(verb: &str, text: &str) {
-    eprintln!("{}", Style::stderr().line(verb, text));
+    eprintln!("{}", Style::stderr().line(Verb::Progress, verb, text));
 }
 
 /// Prints `error: message` to standard error.
@@ -250,12 +247,38 @@ mod tests {
         let off = Style::plain();
 
         assert_eq!(
-            on.line("Creating", "program `hello`"),
+            on.line(Verb::Progress, "Creating", "program `hello`"),
             "\x1b[1;32m    Creating\x1b[0m program `hello`"
         );
         assert_eq!(
-            off.line("Creating", "program `hello`"),
+            off.line(Verb::Progress, "Creating", "program `hello`"),
             "    Creating program `hello`"
+        );
+    }
+
+    #[test]
+    fn each_kind_of_line_has_its_own_colour() {
+        let on = Style::colored(true);
+
+        assert_eq!(
+            on.line(Verb::Progress, "Compiling", "a"),
+            "\x1b[1;32m   Compiling\x1b[0m a"
+        );
+        assert_eq!(
+            on.line(Verb::Info, "Toolchain", "a"),
+            "\x1b[1;36m   Toolchain\x1b[0m a"
+        );
+        assert_eq!(
+            on.line(Verb::Run, "Running", "a"),
+            "\x1b[1;35m     Running\x1b[0m a"
+        );
+        assert_eq!(
+            on.line(Verb::Hint, "Next", "a"),
+            "\x1b[1;36m        Next\x1b[0m a"
+        );
+        assert_eq!(
+            Style::plain().line(Verb::Run, "Running", "a"),
+            "     Running a"
         );
     }
 
