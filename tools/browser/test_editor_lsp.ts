@@ -20,6 +20,8 @@ type Diagnostic = {
   message: string;
 };
 
+type LspMessage = { id?: number; method?: string; result?: any; params?: any };
+
 const range = (line: number, from: number, to: number, endLine = line) => ({
   start: { line, character: from },
   end: { line: endLine, character: to },
@@ -27,10 +29,10 @@ const range = (line: number, from: number, to: number, endLine = line) => ({
 
 /** A server that reports an error on `bad` in a program, and records what it was sent. */
 function fake() {
-  const sent: any[] = [];
-  const send = async (messages: any[]) => {
+  const sent: LspMessage[] = [];
+  const send = async (messages: Record<string, any>[]): Promise<LspMessage[]> => {
     sent.push(...messages);
-    return messages.flatMap((m) => {
+    return messages.flatMap((m): LspMessage[] => {
       if (m.method === 'initialize') return [{ id: m.id, result: { capabilities: {} } }];
       if (m.method !== 'textDocument/didOpen' && m.method !== 'textDocument/didChange') return [];
       const doc = m.params.textDocument;
@@ -73,7 +75,7 @@ test('the server is started once and told only what changed', async () => {
   );
   sent.length = 0;
   assert.deepEqual(await server.sync({ 'main.jai': 'one' }), []);
-  assert.deepEqual(sent, []);
+  assert.equal(sent.length, 0);
   await server.sync({ 'main.jai': 'two' });
   assert.deepEqual(
     sent.map((m) => [m.method, m.params.textDocument.version]),
