@@ -304,6 +304,11 @@ vars! {
         default: "the system temporary directory",
         summary: "Where test scratch directories are made.",
     }
+    DIGEST_DIR {
+        name: "JAIC_DIGEST_DIR", group: Testing, readers: [Tests],
+        default: "unset: the sweep test refuses to run",
+        summary: "The folder `ide_facts_golden::sweep` writes the editor-fact digests of the examples and compiler regressions to, to compare two builds.",
+    }
     KEEP_TEST_TMP {
         name: "JAIC_KEEP_TEST_TMP", group: Testing, readers: [Tests],
         default: "unset: scratch directories are removed",
