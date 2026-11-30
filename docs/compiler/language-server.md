@@ -86,6 +86,7 @@ Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/
 
 - The checker never asks "am I in an editor"; it calls a policy method on the `Recorder` trait (`ide/recorder.rs`), which gives the build answer when not recording.
 - To record more facts, add an event to `Recorder` or an `ide_*` call guarded by `self.ed.is_live()`. Sema never reads `IdeFacts`.
+- Hover signatures: `hover::wrap_signatures` breaks a `Block::Code` header line wider than 80 columns into one parameter per line (trailing commas, then `)` and the results). It runs at render time, so every hover and overload line gets it; other code lines are untouched.
 - New hover content: a `hover::Block` kind. New block scope: call `ide_scope_span`. New expansion kind: add an `IdeExpansionKind` and handle it in `features.rs`.
 - New request: add it to `Request::METHODS` or `Notification::METHODS` and an arm in `JsonSession`.
 - Token legend: append a `SemanticTokenKind`, never reorder.

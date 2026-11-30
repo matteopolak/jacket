@@ -92,6 +92,8 @@ mod hover_modify;
 mod hover_multiline_headers;
 #[path = "hover_source_only.rs"]
 mod hover_source_only;
+#[path = "hover_wrapped_signature.rs"]
+mod hover_wrapped_signature;
 #[path = "ide_audit_regressions.rs"]
 mod ide_audit_regressions;
 #[path = "import_discovery.rs"]
