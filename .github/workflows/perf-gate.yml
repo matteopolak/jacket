@@ -59,8 +59,12 @@ jobs:
           font: 'false'
       - name: Install valgrind
         run: bash tools/ci/apt_install.sh valgrind
+      # The lazy pair release archives ship (docs/compiler/lazy-backend.md), so the gate counts
+      # what a release runs, including opening the backend library.
       - name: Build the release compiler
-        run: cargo build --locked --release -p jaic-cli
+        run: >-
+          cargo build --locked --release -p jaic-cli -p jaic-backend --no-default-features
+          --features jaic-cli/lazy-llvm,jaic-backend/dynamic
       - name: Compare with the baseline
         if: ${{ !inputs.update }}
         run: python3 tools/bench/gate.py --jaic target/release/jaic
