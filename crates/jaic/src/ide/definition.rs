@@ -186,7 +186,7 @@ impl Compiler {
                 let start = offset.checked_sub(delta)?;
                 let end = start.checked_add(3)?;
 
-                ide.for_expansions.get(&Span {
+                ide.for_expansion(Span {
                     file,
                     start,
                     end,

@@ -222,23 +222,8 @@ impl Compiler {
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
-        let selections = ide
-            .for_expansions
-            .entry(keyword)
-            .or_insert_with(|| Some(Vec::new()));
 
-        if ambiguous {
-            *selections = None;
-            return;
-        }
-
-        let Some(procs) = selections else {
-            return;
-        };
-
-        if !procs.contains(&chosen) {
-            procs.push(chosen);
-        }
+        ide.note_for_expansion(keyword, chosen, ambiguous);
     }
 
     /// A `for` that does not name its value or index declares `it` and `it_index` anyway:
@@ -275,16 +260,7 @@ impl Compiler {
             return;
         };
 
-        match ide.implicit_loop_names.entry(key) {
-            std::collections::hash_map::Entry::Vacant(slot) => {
-                slot.insert(Some(names));
-            }
-            std::collections::hash_map::Entry::Occupied(mut slot) => {
-                if slot.get().as_ref() != Some(&names) {
-                    slot.insert(None);
-                }
-            }
-        }
+        ide.note_implicit_loop_names(key, names);
     }
 
     /// Each `name = value` argument of a call to `chosen`: hovering `name` shows the

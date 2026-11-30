@@ -458,16 +458,14 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "for_expansions",
-            ide.for_expansions
-                .iter()
-                .map(|(s, p)| format!("{} {p:?}", span(s)))
+            ide.for_expansion_sites()
+                .map(|(s, p)| format!("{} {p:?}", span(&s)))
                 .collect(),
         ),
         (
             "implicit_loop_names",
-            ide.implicit_loop_names
-                .iter()
-                .map(|(s, n)| format!("{} {n:?}", span(s)))
+            ide.implicit_loop_sites()
+                .map(|(s, n)| format!("{} {n:?}", span(&s)))
                 .collect(),
         ),
         (

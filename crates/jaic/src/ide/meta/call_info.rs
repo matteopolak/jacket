@@ -33,8 +33,7 @@ impl Compiler {
             return Vec::new();
         };
 
-        ide.implicit_loop_names
-            .iter()
+        ide.implicit_loop_sites()
             .filter(|(at, _)| at.file == file)
             .filter_map(|(at, names)| {
                 let label = names

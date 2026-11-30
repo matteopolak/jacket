@@ -134,10 +134,10 @@ pub struct IdeFacts {
     pub(crate) macro_returners: HashSet<ProcId>,
     /// Actual custom-iteration selections per keyword, across real instantiations.
     /// `None` means an ambiguous selection; sketches never populate this map.
-    pub(crate) for_expansions: HashMap<Span, Option<Vec<ProcId>>>,
+    pub(crate) for_expansions: Contributions<Span, Option<Vec<ProcId>>>,
     /// The implicit `it` and `it_index` of loops that name neither, by the start of the iterated
     /// expression, with their types. `None`: instances of the loop disagree.
-    pub(crate) implicit_loop_names: HashMap<Span, Option<Vec<(&'static str, TypeId)>>>,
+    pub(crate) implicit_loop_names: Contributions<Span, Option<LoopNames>>,
     /// The compile-time output channel, to tell what each `#run` printed.
     pub output: Option<Rc<std::cell::RefCell<crate::interp::SandboxHost>>>,
     /// Entity the named expression being checked resolved to (set by identifier
@@ -255,6 +255,9 @@ pub struct IdeFacts {
     /// the name's span. Recorded whether or not the name exists, for completion.
     pub(crate) inferred_expected: HashMap<Span, Vec<TypeId>>,
 }
+
+/// The `it` and `it_index` a loop declares without naming them, with their types.
+pub(super) type LoopNames = Vec<(&'static str, TypeId)>;
 
 /// Where a declared field lives: `field` of `declaring`, at `offset` in `owner` (a struct
 /// that includes `declaring` as an anonymous `struct { ... }` member, or `declaring` itself).
@@ -454,6 +457,76 @@ impl IdeFacts {
             });
     }
 
+    /// The procedures the custom iteration keyword at `span` expanded through, over every owner:
+    /// `Some(None)` when any selection was ambiguous, `None` when nothing was recorded.
+    pub fn for_expansion(&self, span: Span) -> Option<Option<Vec<ProcId>>> {
+        let mut procs: Vec<ProcId> = Vec::new();
+        let mut any = false;
+
+        for selection in self.for_expansions.contributions(&span) {
+            any = true;
+
+            let Some(chosen) = selection else {
+                return Some(None);
+            };
+
+            for p in chosen {
+                if !procs.contains(p) {
+                    procs.push(*p);
+                }
+            }
+        }
+
+        any.then_some(Some(procs))
+    }
+
+    /// Every keyword with a selection recorded.
+    pub fn for_expansion_sites(&self) -> impl Iterator<Item = (Span, Option<Vec<ProcId>>)> + '_ {
+        self.for_expansions
+            .keys()
+            .filter_map(|&s| self.for_expansion(s).map(|p| (s, p)))
+    }
+
+    /// Records that the running owner expanded the keyword at `span` through `chosen`, or could
+    /// not tell which (`ambiguous`).
+    pub(crate) fn note_for_expansion(&mut self, span: Span, chosen: ProcId, ambiguous: bool) {
+        let first = (!ambiguous).then(|| vec![chosen]);
+
+        self.for_expansions
+            .record(self.owner, span, first, |old, _| {
+                if ambiguous {
+                    *old = None;
+                } else if let Some(procs) = old
+                    && !procs.contains(&chosen)
+                {
+                    procs.push(chosen);
+                }
+            });
+    }
+
+    /// The names the loop whose iterated expression starts at `span` declares without naming
+    /// them: `Some(None)` when its checks disagreed, `None` when nothing was recorded.
+    pub fn implicit_loop_name(&self, span: Span) -> Option<Option<LoopNames>> {
+        agreed(self.implicit_loop_names.contributions(&span).cloned())
+    }
+
+    /// Every loop with implicit names recorded.
+    pub fn implicit_loop_sites(&self) -> impl Iterator<Item = (Span, Option<LoopNames>)> + '_ {
+        self.implicit_loop_names
+            .keys()
+            .filter_map(|&s| self.implicit_loop_name(s).map(|n| (s, n)))
+    }
+
+    /// Records that the running owner saw the loop at `span` declare `names`.
+    pub(crate) fn note_implicit_loop_names(&mut self, span: Span, names: LoopNames) {
+        self.implicit_loop_names
+            .record(self.owner, span, Some(names.clone()), |old, new| {
+                if *old != new {
+                    *old = None;
+                }
+            });
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -532,6 +605,8 @@ impl IdeFacts {
         self.receivers.retract(owner);
         self.fields.retract(owner);
         self.callees.retract(owner);
+        self.for_expansions.retract(owner);
+        self.implicit_loop_names.retract(owner);
         self.instances.retract(owner);
         self.receiver_sets.retract(owner);
 
