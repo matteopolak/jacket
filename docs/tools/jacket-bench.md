@@ -2,7 +2,7 @@
 
 The benchmark runner for procedures with a `@bench` note. It builds them optimized, measures each in its own process, and reports in the manner of criterion: time per iteration with a bootstrap confidence interval, the change against a saved baseline with a p-value and a verdict, and outliers. Discovery, `-E` filters, notes such as `@only`, and `--format` are those of [`jacket test`](jacket-test.md).
 
-How to write and read benchmarks is in the [benchmarking guide](../guides/benchmarking.md); this page covers how the runner works.
+How to write and read benchmarks is in the [benchmarking chapter](../book/benchmarking.md); this page covers how the runner works.
 
 Exit status: 0; 1 when a benchmark failed or regressed past `--max-regression`; 2 for a usage error, a missing baseline or a build that does not compile.
 
@@ -21,11 +21,11 @@ Exit status: 0; 1 when a benchmark failed or regressed past `--max-regression`; 
 - **Statistics** (`crates/jacket/src/test/bench_stats.rs`, seeded, so one record gives one report): time is the least-squares slope through the origin; intervals are 95% bootstrap intervals; outliers use Tukey's fences. A baseline comparison is *regressed* or *improved* when p is below `--significance` and the whole interval lies beyond `--noise-threshold`, *within noise* when only p passes, and *no change* otherwise.
 - The clock and the allocation count start at the first iteration of `for b` and stop when the loop ends, so setup before the loop runs once per sample and is not timed. `pause_timer(b)` and `resume_timer(b)` leave per-iteration setup and teardown out; the report says `clock paused per iteration`, and the record carries `"paused": true`.
 
-The helpers (`black_box`, `set_bytes`, `set_items`, `pause_timer`, `resume_timer`) and the notes (`@samples`, `@min_time`, `@only`, `@skip_on`, `@needs`, `@timeout`) are in the [guide](../guides/benchmarking.md#writing-a-benchmark).
+The helpers (`black_box`, `set_bytes`, `set_items`, `pause_timer`, `resume_timer`) and the notes (`@samples`, `@min_time`, `@only`, `@skip_on`, `@needs`, `@timeout`) are in the [book chapter](../book/benchmarking.md#writing-a-benchmark).
 
 ### Baselines and JSON
 
-`--save-baseline NAME` writes `NAME.json` into `keep/bench-baselines/` of the [output folder](output-folder.md) (`target/` by default), which eviction and a plain `jacket clean` leave alone; `--baseline NAME` compares by benchmark name, and a baseline with another `schema` is refused. `--format json` writes the same object to standard output, with progress on standard error. `schema` changes when a field is removed or changes meaning; the fields are listed in the [guide](../guides/benchmarking.md#json). Times are ns per iteration; `change` is a fraction.
+`--save-baseline NAME` writes `NAME.json` into `keep/bench-baselines/` of the [output folder](output-folder.md) (`target/` by default), which eviction and a plain `jacket clean` leave alone; `--baseline NAME` compares by benchmark name, and a baseline with another `schema` is refused. `--format json` writes the same object to standard output, with progress on standard error. `schema` changes when a field is removed or changes meaning; the fields are listed in the [book chapter](../book/benchmarking.md#json). Times are ns per iteration; `change` is a fraction.
 
 ## How to change it
 

@@ -1,0 +1,97 @@
+# Build profiles
+
+Every program in this book has been built the same way: quickly, unoptimized, with checks that stop a bad array index or a null pointer at the line that caused it. That is what you want while writing code. A program you ship wants the opposite: optimized, with the checks gone. A build profile is a named set of those choices, and `jacket` turns it into compiler flags.
+
+## Debug builds check your work
+
+Here is a loop that writes one element too many:
+
+```jai should_fail
+#import "Basic";
+
+main :: () {
+    counts: [5] int;
+    for i: 0..5 counts[i] = i * i;
+    print("%\n", counts);
+}
+```
+
+`0..5` includes 5, and `counts` has room for indices 0 to 4. A debug build checks every index, so the program stops at the bad write with its line, instead of writing past the array into whatever memory comes next. Change the range to `0..4` and it prints the squares.
+
+## Debug and release
+
+`jacket run` builds with the `debug` profile. `--release` picks `release`. The status line says which one you got:
+
+```console cwd=../examples/build-profiles/primes
+$ jacket run
+   Compiling primes (main.jai)
+    Finished debug [unoptimized] in 0.05s
+     Running `target/out/host/debug/main`
+2262 primes below 20000
+```
+
+```console cwd=../examples/build-profiles/primes
+$ jacket run --release
+   Compiling primes (main.jai)
+    Finished optimized in 0.38s
+     Running `target/out/host/release/main`
+2262 primes below 20000
+```
+
+The release build took longer to compile and runs faster. It also has no bounds checks, so the bug from the last section would go unnoticed in it. Test with debug builds and ship release ones. `jacket test` uses `debug` and `jacket bench` uses a `bench` profile, which is `release` without debug information.
+
+Each profile builds into its own folder under `target/out/`, so switching between them never rebuilds the other.
+
+## Changing a profile
+
+A `[profile.<name>]` table in `jacket.toml` changes a built-in profile or defines a new one. This project turns off debug information in release builds and adds a `fast` profile on top:
+
+```toml
+[profile.release]
+debug-info = false
+
+[profile.fast]
+inherits = "release"
+opt-level = 3
+```
+
+`--print-profile` shows what a profile resolves to and where each setting came from, and builds nothing:
+
+```console cwd=../examples/build-profiles/primes
+$ jacket build --profile fast --print-profile
+[profile.fast]
+opt-level = 3           # [profile.fast]
+runtime-checks = false  # built-in release
+debug-info = false      # [profile.release]
+backend = "auto"        # built-in release
+jaic-flags = []         # built-in release
+# jaic flags: -O3 -no_runtime_checks -no_debug_info
+```
+
+A misspelled name is an error that suggests the nearest one:
+
+```console cwd=../examples/build-profiles/primes
+$ jacket build --profile fsat
+jacket: error: no profile `fsat`
+help: did you mean `fast`?
+```
+
+The [build profiles reference](../tools/build-profiles.md) lists every key, including `backend` and `jaic-flags`, and the `[test.profile.*]` tables that change a profile for tests only.
+
+## The output folder
+
+Builds write into `target/`: programs to `target/out/<platform>/<profile>/` and intermediate files to `target/cache/`. `jacket clean` removes them. With `--dry-run` it shows what it would remove:
+
+```console cwd=../examples/build-profiles/primes cache
+$ jacket build --release
+   Compiling primes (main.jai)
+    Finished optimized in 0.28s
+$ jacket clean --dry-run
+ 132.0 KiB  target/out/              1 entry
+       0 B  target/cache/build/      1 entry
+ 132.0 KiB  would remove from target
+```
+
+`[output] max-size` caps the cache, so an old checkout doesn't fill the disk. [The output folder](../tools/output-folder.md) has the details.
+
+A profile chooses compiler flags. A program that needs more control over its own build, such as a different executable name or a file copied next to it, writes a build program, the subject of [Build programs](build-programs.md).

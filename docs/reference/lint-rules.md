@@ -1578,7 +1578,7 @@ if verbose  array_add(*names, "grace");
 print("%\n", first.*);   // strict: `first` may outlive the storage it refers to
 ```
 
-See [Must and strict](../guides/memory-safety.md#must-and-strict) for the full example and output.
+See [Must and strict](../book/memory-safety.md#must-and-strict) for the full example and output.
 
 ### push_in_static_if
 

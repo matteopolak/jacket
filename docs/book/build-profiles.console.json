@@ -1,0 +1,38 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.05s\n\u001b[1;32m     Running\u001b[0m `target/out/host/debug/main`\n2262 primes below 20000"
+      }
+    ],
+    [
+      {
+        "command": "jacket run --release",
+        "output": "\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;32m    Finished\u001b[0m optimized in 0.38s\n\u001b[1;32m     Running\u001b[0m `target/out/host/release/main`\n2262 primes below 20000"
+      }
+    ],
+    [
+      {
+        "command": "jacket build --profile fast --print-profile",
+        "output": "[profile.fast]\nopt-level = 3           # [profile.fast]\nruntime-checks = false  # built-in release\ndebug-info = false      # [profile.release]\nbackend = \"auto\"        # built-in release\njaic-flags = []         # built-in release\n# jaic flags: -O3 -no_runtime_checks -no_debug_info"
+      }
+    ],
+    [
+      {
+        "command": "jacket build --profile fsat",
+        "output": "jacket: error: no profile `fsat`\nhelp: did you mean `fast`?"
+      }
+    ],
+    [
+      {
+        "command": "jacket build --release",
+        "output": "\u001b[1;32m   Compiling\u001b[0m primes (main.jai)\n\u001b[1;32m    Finished\u001b[0m optimized in 0.28s"
+      },
+      {
+        "command": "jacket clean --dry-run",
+        "output": " 132.0 KiB  target/out/              1 entry\n       0 B  target/cache/build/      1 entry\n 132.0 KiB  would remove from target"
+      }
+    ]
+  ]
+}

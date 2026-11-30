@@ -1,6 +1,6 @@
-# Catching memory bugs
+# Memory safety and the linter
 
-`jacket lint` follows pointers through your program and reports the ones used after their memory is gone: freed blocks, reset temporary storage, returned stack frames and arrays that moved when they grew. It also reports allocations nobody frees. The rules are in [jailint](../tools/jailint.md#lifetime-rules).
+[Memory and allocators](memory.md) left lifetimes in your hands, and with them the bugs: memory used after it was freed, temporary storage kept past a reset, an array that moved when it grew. `jacket lint` follows pointers through your program and reports the ones used after their memory is gone: freed blocks, reset temporary storage, returned stack frames and arrays that moved when they grew. It also reports allocations nobody frees. The rules are in [jailint](../tools/jailint.md#lifetime-rules).
 
 ## What it catches
 
@@ -19,7 +19,7 @@
 
 A helper returns an error whose text it built with `tprint`. The caller resets temporary storage and then prints the error:
 
-```jai
+```jai fragment
 #import "Basic";
 
 Err :: struct { message: string; }
@@ -54,7 +54,7 @@ Fix it by printing before the reset, or by building the message with `sprint` an
 
 ## Addresses of locals
 
-```jai
+```jai fragment
 first_char :: (s: string) -> *u8 {
     buffer: [16] u8;
     buffer[0] = s[0];
@@ -75,7 +75,7 @@ error[returned_local_address]: this returns the address of the local `buffer`, w
 
 ## Allocations nobody frees
 
-```jai
+```jai fragment
 #import "Basic";
 
 greeting :: (name: string) -> string {
@@ -111,7 +111,7 @@ mode = "strict"
 
 or `jacket lint --lifetime-mode strict`. Here `names` grows only when `verbose` is set, so the default mode is quiet and strict reports it:
 
-```jai
+```jai fragment
 #import "Basic";
 
 show :: (verbose: bool) {
@@ -142,7 +142,7 @@ A strict finding shows one shortest path to the bug, with each branch it takes, 
 
 The linter reads bodies, so a procedure without one has to say what it does. Put the note after the declaration:
 
-```jai
+```jai fragment
 ring_release :: (buffer: *void) #foreign ringlib; @FreesArgument
 make_label   :: (n: s32) -> *u8 #foreign ringlib; @Allocates
 ```
@@ -153,7 +153,7 @@ The notes are listed in [declaration notes](../tools/jailint.md#declaration-note
 
 Silence one finding with a comment and say why:
 
-```jai
+```jai fragment
 // jailint: allow(pointer_into_resizable)  names was reserved for 16 above
 print("%\n", first.*);
 ```

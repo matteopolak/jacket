@@ -1,12 +1,12 @@
 # Documenting a library
 
-`jacket doc` turns the comments above your declarations into a website: a page for every module and every item, search, and your own Markdown pages. The examples in those comments are checked by `jacket test` and can be run in the browser.
+A library is only as useful as its documentation, and documentation that lives apart from the code goes stale. `jacket doc` turns the comments above your declarations into a website: a page for every module and every item, search, and your own Markdown pages. The examples in those comments are checked by `jacket test` and can be run in the browser.
 
 ## A documented module
 
 Comments directly above a declaration are its documentation, written in Markdown. The comment at the top of `module.jai` documents the module.
 
-```jai
+```jai fragment
 // src/Slugs/module.jai
 
 // Slugs for URLs: `slugify` turns a title into lowercase words joined by `-`.
@@ -90,7 +90,7 @@ Markdown lists, tables and code all work.
 
 Fenced code is the best documentation, and every ```` ```jai ```` block runs as a test with `jacket test`:
 
-```jai
+```jai fragment
 // Counts the words in `text`.
 //
 // ```jai
@@ -112,7 +112,7 @@ The words after `jai` change what happens:
 
 Put `#import` lines inside the block when it needs more than `Basic`:
 
-```jai
+```jai fragment
 // ```jai,no_run
 // #import "File";
 // text := read_entire_file("title.txt");
@@ -122,7 +122,7 @@ Put `#import` lines inside the block when it needs more than `Basic`:
 
 Platform limits go after a comma: `jai,skip_on(wasm)`, `jai,only(linux, macos)`, `jai,needs(network)`, `jai,timeout(5)`. To apply one to every example in a library, put a `// test:` line in a comment of its own after the module docs at the top of `module.jai`, with a blank line on each side:
 
-```jai
+```jai fragment
 // Slugs for URLs.
 //
 // ```jai
@@ -186,6 +186,7 @@ Paths are relative to `jacket.toml`. A command-line flag (`--name`, `--repo`, `-
 - **Categories** group modules under headings. A module goes under the last category whose pattern matches its folder. Add `badge = "labs"` (and `tip`, `color`) to mark its modules and items.
 - **Groups** fold modules inside a heading. Once you have any, every module must be in one.
 - **Pages** are plain Markdown files. The header's link goes to the first. A relative link between pages and to `../api/Module/item/` works.
+- **A book** (`[doc.book] file = "notes/book/README.md"`) is a set of chapters read in order, with its own header link and sidebar, and programs the reader can edit and run on the page. This book is one. [jacket doc](../tools/jacket-doc.md) shows how the contents file lists the chapters.
 - **Sections** split one file into many pages: the text before the first `##` is the overview, each `##` is a folding group in the sidebar, and each `###` is a page titled with the heading. A link to `file.md#heading` goes to that heading's page.
 
   ```md

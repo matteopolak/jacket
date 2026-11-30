@@ -9,7 +9,7 @@ What jaic, its standard library and tools support, and what is missing.
 - **Errors.** Code excerpts with labels, notes and suggested fixes ([diagnostics](compiler/diagnostics.md)).
 - **Native executables** through LLVM with debug information, for macOS, Linux and Windows on x86-64 and arm64. `jacket build -sanitize address,undefined` adds ASan and bounds checks on macOS and Linux ([sanitizers](native/sanitizers.md)).
 - **WebAssembly** (wasm64 and wasm32): `jacket build -os wasm` writes a WASI command that runs under node, wasmtime or a Memory64 browser, with cooperative green threads ([wasm target](native/wasm-target.md)).
-- **Other targets** (experimental): 32-bit x86 and ARM Linux, big-endian s390x and powerpc64 Linux, and freestanding Cortex-M, AArch64 and AVR boards ([other targets](guides/other-targets.md)).
+- **Other targets** (experimental): 32-bit x86 and ARM Linux, big-endian s390x and powerpc64 Linux, and freestanding Cortex-M, AArch64 and AVR boards ([other targets](book/other-targets.md)).
 - **Standard library.** `stdlib/` (Basic, String, Hash_Table, File, Thread, Process, Compiler, Simp, GetRect, Sound_Player, Iprof and more) plus `Bindings_Generator` for C, C++ and Objective-C.
 - **Extensions** ([`stdlib/Extensions/`](extensions/README.md)): [`WebGPU`](extensions/webgpu.md), [`Long_Double`](language/long-double.md), [`Args`](extensions/args.md), `Jai_Format` (the formatter as a library), `Wasi_Runtime`, and more.
 - **Real projects** such as Focus, Jails, jaison, jai-xml, sgpu and *The Way to Jai* compile and run ([upstream corpus](tools/upstream-corpus.md)).

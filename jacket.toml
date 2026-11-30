@@ -219,7 +219,6 @@ logo = "docs/images/logo.svg"
 icon = "editors/vscode/images/icon.svg"
 repo = "https://github.com/matteopolak/jacket"
 since = "crates/jacket/src/doc/since.tsv"
-pages-title = "Guides"
 files = ["install.sh", "install.ps1"]
 
 # Doc comment examples are short; the extra blank lines make them airy.
@@ -242,37 +241,16 @@ tip = "Extension: not part of the standard library"
 color = "oklch(51.07% 0.0806 213.4deg)"
 color-dark = "oklch(77.12% 0.0876 210.7deg)"
 
-[[doc.page]]
-file = "docs/guides/testing.md"
-name = "Testing"
-
-[[doc.page]]
-file = "docs/guides/benchmarking.md"
-name = "Benchmarking"
-
-[[doc.page]]
-file = "docs/guides/documenting.md"
-name = "Documenting a library"
-
-[[doc.page]]
-file = "docs/guides/other-targets.md"
-name = "Other targets"
-
-[[doc.page]]
-file = "docs/guides/toolchains.md"
-name = "Toolchains"
-
-[[doc.page]]
-file = "docs/guides/dependencies.md"
-name = "Dependencies"
-
-[[doc.page]]
-file = "docs/language/context.md"
-name = "Implicit context"
+[doc.book]
+file = "docs/book/README.md"
 
 [[doc.section]]
 file = "docs/reference/tools.md"
 name = "Tools"
+
+[[doc.section]]
+file = "docs/language/context.md"
+name = "Implicit context"
 
 [[doc.section]]
 file = "docs/reference/lint-rules.md"

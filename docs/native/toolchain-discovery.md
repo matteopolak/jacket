@@ -32,11 +32,11 @@ Builtins for a freestanding target, in order: the override file; the LLVM instal
 
 A missing tool is an error whose `note:` names the package for the detected manager (`brew`, `apt`, `dnf`, `pacman`, `winget`), or the package and its download page when none is detected, or the `jacket toolchain add` command. The table is `Need` in `crates/jaic-toolchain/src/package.rs`; a test checks that every row has text for every manager.
 
-Cross and bare-metal builds print where each tool came from (`Linker`, `Builtins`, `Sysroot`, `Script`) in the style of `Compiling` and `Finished`. Host builds print them only with `-v`. An override is labelled; `-quiet` hides them. See [toolchains](../guides/toolchains.md) for the output.
+Cross and bare-metal builds print where each tool came from (`Linker`, `Builtins`, `Sysroot`, `Script`) in the style of `Compiling` and `Finished`. Host builds print them only with `-v`. An override is labelled; `-quiet` hides them. See [toolchains](../book/other-targets.md#toolchains) for the output.
 
 ## `jacket toolchain add`
 
-The commands are in [toolchains](../guides/toolchains.md). What `add` fetches:
+The commands are in [toolchains](../book/other-targets.md#toolchains). What `add` fetches:
 
 - **Sysroot** (`armv7-unknown-linux-gnueabihf`, `aarch64-unknown-linux-gnu`, `i686-...`, `x86_64-...`, `s390x-...`): a pinned set of Debian bookworm packages (`libc6`, `libc6-dev`, `linux-libc-dev`, `libcrypt`, `libgcc`) unpacked into `<cache>/jacket/toolchains/<triple>/sysroot`.
 - **Builtins** (`aarch64-none-elf`, `thumbv7em-none-eabihf`, `thumbv8m.main-none-eabihf`, `avr-none-elf`): compiler-rt's pinned source, compiled file by file with the installed `clang` and archived with `llvm-ar`. No cmake, ninja, git or bash, so it works on Windows. A build made from an older source list is rebuilt.

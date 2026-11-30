@@ -1,17 +1,12 @@
 # Testing
 
-Tests are procedures with a `@test` note. `jacket test` finds them, builds them once and runs each in its own process, in parallel.
+`slugify` from [Projects](projects.md) looks right, but the only way to know is to run it on titles and compare the results, and to do that again after every change. Tests are procedures with a `@test` note. `jacket test` finds them, builds them once and runs each in its own process, in parallel, so one test that crashes can't take the others with it.
 
-## A first project
+## A first test
 
-Make a library and give it a function worth testing:
+Here is the library again, as [Projects](projects.md) left it:
 
-```sh
-jacket new slugs --lib
-cd slugs
-```
-
-```jai
+```jai fragment
 // slugs/module.jai
 #import "Basic";
 
@@ -45,7 +40,7 @@ slugify :: (title: string) -> string {
 
 Put tests in `tests/`:
 
-```jai
+```jai fragment
 // slugs/tests/slugify.jai
 #import "Basic";
 #import "Extensions/Testing";
@@ -145,7 +140,7 @@ failures:
 
 `assert_that(value, matcher)` reads like a sentence and says what it wanted:
 
-```jai
+```jai fragment
 assert_that(count, is(3));
 assert_that(name, all_of(starts_with("jac"), has_length(6)));
 assert_that(ports, has_item(between(8000, 8999)));
@@ -191,7 +186,7 @@ failures:
 
 `@cases(LIST)` runs a test once per entry, each as a subtest named after its values. A struct entry is spread over the arguments. The list is a constant at file level whose name has no spaces:
 
-```jai
+```jai fragment
 Case :: struct {
     title: string;
     want: string;
@@ -245,7 +240,7 @@ failures:
 
 `@property` runs a test on generated arguments, 100 times by default (`@property(500)`). Integers, floats, bools, strings, enums, arrays and structs of those all work:
 
-```jai
+```jai fragment
 has_no_uppercase :: (title: string) {
     got := slugify(title);
     defer free(got);
@@ -283,7 +278,7 @@ failures:
 
 Notes after the body change how a test runs. Spaces inside a note's parentheses work (`@skip_on(.MACOS, reason = "needs a display")`), but `jaic` warns (`note-with-spaces`); write `reason="paths"` instead. The `// test:` line below takes spaces without a warning.
 
-```jai
+```jai fragment
 reads_the_registry :: () {
     // ...
 } @test @only(.WINDOWS) @timeout(30)
@@ -314,7 +309,7 @@ known_bug :: () {
 
 A `// test:` line at the top of a file gives the same options to every test in it:
 
-```jai
+```jai fragment
 // test: only(.LINUX, .MACOS) timeout(10)
 ```
 
@@ -344,7 +339,7 @@ Where `jacket test` looks is set by `[test] paths` in `jacket.toml`, else the ne
 
 A program that prints, or exits with a status, can be tested without any checks. Put a `.jai` file with a `main` in `tests/` and write the expected output beside it:
 
-```jai
+```jai fragment
 // slugs/tests/hello.jai
 #import "Basic";
 #import "slugs";
@@ -361,7 +356,7 @@ hello-golden-world
 
 The program is built and run alone. It passes when its exit status equals `hello.exit` (0 if there is none) and its standard output and error equal `hello.stdout` and `hello.stderr`. Only the files that exist are compared. `exits.exit` holds the status on one line, for a program that must fail:
 
-```jai
+```jai fragment
 // slugs/tests/exits.jai
 #import "Basic";
 
@@ -411,7 +406,7 @@ A bare `--accept` rewrites every golden file, so narrow it with a filter.
 
 A file in `tests/compile_fail/` must fail to type-check, with exactly the diagnostics in `name.stderr`:
 
-```jai
+```jai fragment
 // slugs/tests/compile_fail/needs_text.jai
 #import "slugs";
 
@@ -447,7 +442,7 @@ The folder of the test is written as `$DIR` and the standard library as `$STDLIB
 
 `expect_snapshot(t, value)` compares a value, printed one member per line, with a file next to the test:
 
-```jai
+```jai fragment
 snapshot_of_slug :: (t: *Test) {
     got := slugify("Snapshot Me");
     defer free(got);
@@ -528,7 +523,7 @@ The words after `jai` choose what is done with the block:
 
 `only(linux, macos)`, `skip_on(wasm)`, `needs(network)` and `timeout(5)` also work there, after a comma. To apply a note to every example of a library, put a `// test:` line in a comment of its own after the module docs at the top of `module.jai`, with a blank line on each side:
 
-```jai
+```jai fragment
 // test: skip_on(.WASM, reason = "uses the file system")
 ```
 

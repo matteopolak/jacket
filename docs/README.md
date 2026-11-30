@@ -4,16 +4,6 @@ Jacket is a toolchain for the Jai language. `jaic` is the compiler (lexer, parse
 
 To learn the language and the tools in order, read [the book](book/README.md). For what exists, start with [features](features.md), the [command line](tools/cli.md) and [install channels](tools/releases.md#install-channels). Contributors: [CONTRIBUTING.md](../CONTRIBUTING.md) and [development](tools/development.md).
 
-## Guides
-
-- [Testing](guides/testing.md): `@test` procedures, golden files, snapshots and doc tests.
-- [Benchmarking](guides/benchmarking.md): `@bench` procedures and baselines.
-- [Documenting a library](guides/documenting.md): doc comments, runnable examples and a docs site.
-- [Memory safety](guides/memory-safety.md): what `jacket lint` reports about freed, reset and moved memory.
-- [Dependencies](guides/dependencies.md): git dependencies with `jacket dep`.
-- [Other targets](guides/other-targets.md): WebAssembly, 32-bit and big-endian Linux, boards.
-- [Toolchains](guides/toolchains.md): linkers, sysroots and builtins for cross builds.
-
 ## Reference
 
 Generated from the code by `tools/generators/generate_reference_docs.py`: [tools](reference/tools.md) (every flag, and the environment variables declared in [the registry](tools/environment.md)) and [lint rules](reference/lint-rules.md). The docs site's [front page](reference/home.md).

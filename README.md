@@ -133,13 +133,13 @@ For editors, install the [VS Code extension](https://marketplace.visualstudio.co
 | --- | --- |
 | `jaic` | Compiles Jai to native executables and libraries through LLVM, or runs it in its interpreter (`-interp`). |
 | `jailsp` | Language server: errors and lints as you type, hover with types and layout, completion with auto-import, go to definition, rename, inlay hints, code actions. |
-| `jailint` | Reports mistakes, [memory bugs](docs/guides/memory-safety.md) and performance pitfalls; `jacket lint --fix` applies the safe fixes. |
+| `jailint` | Reports mistakes, [memory bugs](docs/book/memory-safety.md) and performance pitfalls; `jacket lint --fix` applies the safe fixes. |
 | `jaifmt` | Formats Jai code ([rules](docs/tools/jaifmt-rules.md)). |
-| `jacket` | Runs the tools, [tests](docs/guides/testing.md), [benchmarks](docs/guides/benchmarking.md), [API docs](docs/guides/documenting.md), [dependencies](docs/guides/dependencies.md) and `migrate` for older Jai code. |
+| `jacket` | Runs the tools, [tests](docs/book/testing.md), [benchmarks](docs/book/benchmarking.md), [API docs](docs/book/documenting.md), [dependencies](docs/book/dependencies.md) and `migrate` for older Jai code. |
 
 ### Platform support
 
-Jacket runs on macOS (arm64, x86-64), Linux (x86-64, arm64) and Windows (x86-64, arm64). Programs build for those, for WebAssembly, for 32-bit and big-endian Linux, and for boards with no operating system down to the 8-bit AVR ([other targets](docs/guides/other-targets.md)). Cross targets are experimental.
+Jacket runs on macOS (arm64, x86-64), Linux (x86-64, arm64) and Windows (x86-64, arm64). Programs build for those, for WebAssembly, for 32-bit and big-endian Linux, and for boards with no operating system down to the 8-bit AVR ([other targets](docs/book/other-targets.md)). Cross targets are experimental.
 
 ### Contributing
 

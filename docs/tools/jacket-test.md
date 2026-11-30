@@ -1,6 +1,6 @@
 # `jacket test`
 
-The test runner for Jai projects. It builds a folder's unit programs once, runs their cases and separate golden programs in parallel, and reports as text, JSON lines or JUnit XML. Tests are written with the [`Testing` module](../extensions/testing.md); golden-output and compile-fail files need no module. How to use it is in the [testing guide](../guides/testing.md); this page is the reference and how it works.
+The test runner for Jai projects. It builds a folder's unit programs once, runs their cases and separate golden programs in parallel, and reports as text, JSON lines or JUnit XML. Tests are written with the [`Testing` module](../extensions/testing.md); golden-output and compile-fail files need no module. How to use it is in the [testing chapter](../book/testing.md); this page is the reference and how it works.
 
 Exit status: 0 when every test passed (or was skipped, or failed under `@xfail`), 1 when a test failed, 2 when nothing matched, the tests didn't compile, or the command line or `jacket.toml` was wrong. Every flag is in the [command-line reference](../reference/tools.md#testing).
 
@@ -33,7 +33,7 @@ Doc examples of `stdlib/internal/*` modules are not run from there: a program ca
 
 ## Writing tests
 
-The [testing guide](../guides/testing.md) has examples of tests, checks, `@cases` and `@property`. Notes go after the body. A golden or compile-fail file, or every test of a unit file, takes the same options from `// test:` lines at the top of the file:
+The [testing chapter](../book/testing.md) has examples of tests, checks, `@cases` and `@property`. Notes go after the body. A golden or compile-fail file, or every test of a unit file, takes the same options from `// test:` lines at the top of the file:
 
 ```jai
 // test: only(.LINUX,.MACOS) timeout(10)
@@ -78,7 +78,7 @@ A compile-fail test with no `.stderr` fails. `jacket test --create-missing` writ
 
 ### Snapshots
 
-`expect_snapshot` stores `__snapshots__/NAME.snap` beside the test file; a differing or missing snapshot fails the test and writes `NAME.snap.new`. `--accept` replaces snapshots in place and `--review` (`review.rs`) goes through the `.snap.new` files. Usage is in the [guide](../guides/testing.md#snapshots).
+`expect_snapshot` stores `__snapshots__/NAME.snap` beside the test file; a differing or missing snapshot fails the test and writes `NAME.snap.new`. `--accept` replaces snapshots in place and `--review` (`review.rs`) goes through the `.snap.new` files. Usage is in the [book chapter](../book/testing.md#snapshots).
 
 ### Doc tests
 
@@ -86,7 +86,7 @@ Examples in a library's doc comments are tests (`crates/jacket/src/test/doctest.
 
 - Each block is a program importing `Basic` and the library. A block with a file-level `main` is used as is; otherwise its lines become a procedure body with `#import`/`#load` lines moved to file level.
 - A failed `assert`, `expect` or `require` fails the test and shows the example's line and code. The Testing module prints each as `FILE:LINE: MESSAGE` (later lines indented four spaces) and `doctest::reported_failures` reads them from the example's standard error. A failed `assert` ends its test with that report instead of the stack trace, and the tests after it run in a new program.
-- Only fences starting with `jai` are tests. The fence options (`no_run`, `compile_fail`, `should_fail`, `ignore`) are in the [guide](../guides/testing.md#doc-tests); the notes above also work as options without the `@`: ```` ```jai,only(linux, macos) ````, `skip_on(wasm)`, `needs(...)`, `timeout(...)`.
+- Only fences starting with `jai` are tests. The fence options (`no_run`, `compile_fail`, `should_fail`, `ignore`) are in the [book chapter](../book/testing.md#doc-tests); the notes above also work as options without the `@`: ```` ```jai,only(linux, macos) ````, `skip_on(wasm)`, `needs(...)`, `timeout(...)`.
 - A `// test:` line in its own comment run at the top of `module.jai` (after the module docs, with a blank line on each side) applies to every doc test of the library, so a module with no wasm target writes `// test: skip_on(.WASM, reason = "needs threads")` once. It is a header like a test file's and is not part of the module docs.
 - Doc tests are named `doc: Module.symbol#N`. `--doc` runs only doc tests, `--no-doc` leaves them out.
 
@@ -104,7 +104,7 @@ CI runs it for the four OSes in the stdlib type-check job ([testing](testing.md)
 
 ## Running
 
-Examples of every flag are in the [guide](../guides/testing.md#running-tests).
+Examples of every flag are in the [book chapter](../book/testing.md#running-tests).
 
 - Each unit test runs as `tests --run NAME` in its own process, `-j` at a time (default: the machine's threads). `@slow` tests start first, `@serial` ones run last, alone. With `--interp` or `--no-isolation`, tests are batched `-j` ways per process, because every `-interp` process compiles again; a crash fails that test and a new process picks up at the next one.
 - A test's output is captured and shown with its failure (`--no-capture` streams it, one test at a time). A test past its timeout has its process group killed and is `TIMEOUT`. Plain golden programs use their declared timeout from process launch, even without Testing records; framed unit programs retain a separate deadline for each test. Closing both output streams does not end supervision: Jacket waits for the process and checks its completion before declaring an expired deadline. A timeout of 0 disables that limit. `--quiet` prints only failures and the summary.
@@ -217,7 +217,7 @@ Listing a root compiles it in the interpreter, and its result does not depend on
 - **A note:** `TestOptions::apply` and `skip_reason` in `options.rs`, then `jobs.rs` (`resolve`, `expectations`); list it in the table above.
 - **A filter predicate:** `Parser::predicate` and `eval` in `filter.rs`, and `expr_selects`/`kinds_of` in `mod.rs`.
 - **A kind of file test:** `Root::read` (`discover.rs`), a `Kind`, and a runner in `golden.rs`.
-- **A matcher:** add a `Matcher_Kind`, a constructor, and a case each in `holds`, `phrase` and `failure_message` in `stdlib/Extensions/Testing/matchers.jai`, then a passing and a failing line in `tests/matchers.jai`; list it in the [guide](../guides/testing.md#matchers).
+- **A matcher:** add a `Matcher_Kind`, a constructor, and a case each in `holds`, `phrase` and `failure_message` in `stdlib/Extensions/Testing/matchers.jai`, then a passing and a failing line in `tests/matchers.jai`; list it in the [book chapter](../book/testing.md#matchers).
 - **Doc tests:** `crates/jaic-syntax/src/doc_comments.rs` decides what counts; fence options and the generated program are in `doctest.rs`.
 - **Coverage:** `coverage/` (`mod.rs`, `dwarf.rs`, `procedures.rs`, `report.rs`, `baseline.rs`, `html.rs`).
 - **Scheduling, processes, output:** `jobs.rs`, `exec.rs`, `report.rs`; watching is `watch.rs`; snapshot review is `review.rs`.
