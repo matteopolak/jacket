@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::Session;
+use super::documents::SyntaxErrors;
 use crate::analysis::{Analysis, Span};
 use crate::semantic::{Reads, text_hash};
 use crate::{
@@ -120,17 +121,14 @@ impl Session {
         let mut items = Vec::new();
 
         analysis.focus(path);
+        let syntax = SyntaxErrors::new(syntax);
 
         for finding in analysis.check_findings(path) {
             let Ok(range) = lines.range(text, Span::new(finding.start, finding.end)) else {
                 continue;
             };
 
-            if syntax.iter().any(|d| {
-                matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser)
-                    && d.range.start == range.start
-                    && d.message == finding.message
-            }) {
+            if syntax.say(&range, &finding.message) {
                 continue;
             }
 
