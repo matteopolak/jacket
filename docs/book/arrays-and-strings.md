@@ -1,7 +1,6 @@
 # Arrays and strings
 
-Most programs deal with many values of one kind: scores, pixels, lines of a file. Jai has three kinds of array for that, and a string is a close relative of one of them. This chapter goes through all four, and ends with building text a piece at a time.
-
+Most programs deal with many values of one kind: scores, pixels, lines of a file. Jai has three kinds of array for that, and a string is a close relative of one of them.
 ## Fixed arrays
 
 `[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, and `.count` is the length:
@@ -171,5 +170,4 @@ main :: () {
 }
 ```
 
-`builder_to_string` copies the pieces into a new string that belongs to the caller, hence the `free`. For a short-lived string, `tprint("Squares: %", ...)` formats straight into temporary memory that needs no `free`. The next chapter is about exactly this: who owns memory, and when it goes away.
-
+`builder_to_string` copies the pieces into a new string that belongs to the caller, hence the `free`. For a short-lived string, `tprint("Squares: %", ...)` formats straight into temporary memory that needs no `free`.

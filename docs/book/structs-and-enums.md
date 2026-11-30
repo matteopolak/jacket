@@ -1,6 +1,6 @@
 # Structs, enums and unions
 
-Numbers and strings only go so far. A game has players with a name, a position and health; a parser has tokens of several kinds. This chapter groups values into structs, names a fixed set of choices with enums, and shows unions, which store one of several types in the same place.
+A game has players with a name, a position and health; a parser has tokens of several kinds. Structs group values, enums name a fixed set of choices, and unions store one of several types in the same place.
 
 ## Structs
 

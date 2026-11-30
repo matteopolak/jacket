@@ -1,6 +1,6 @@
 # Memory safety and the linter
 
-[Memory and allocators](memory.md) left lifetimes in your hands, and with them the bugs: memory used after it was freed, temporary storage kept past a reset, an array that moved when it grew. `jacket lint` follows pointers through your program and reports the ones used after their memory is gone: freed blocks, reset temporary storage, returned stack frames and arrays that moved when they grew. It also reports allocations nobody frees. The rules are in [jailint](../tools/jailint.md#lifetime-rules).
+With [manual memory](memory.md), lifetimes are the program's to track. `jacket lint` follows pointers through your program and reports the ones used after their memory is gone: freed blocks, reset temporary storage, returned stack frames and arrays that moved when they grew. It also reports allocations nobody frees. The rules are in [jailint](../tools/jailint.md#lifetime-rules).
 
 ## What it catches
 
@@ -136,7 +136,7 @@ warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or
    |                  ^^^^^ pointer used here after its storage was invalidated
 ```
 
-A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. The full finding also lists the calls the effect was found through, down into `array_add`. Strict mode is noisier: use it on code you want held to a higher bar, or run it now and then and read what it says.
+A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. The full finding also lists the calls the effect was found through, down into `array_add`. Strict mode is noisier; use it on code that needs a higher bar, or run it now and then.
 
 ## When you still need a note
 

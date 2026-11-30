@@ -1,6 +1,6 @@
 # Metaprograms
 
-[The last chapter](compile-time.md) ran code inside one compilation. A metaprogram goes one step further: it is a program whose `#run` drives the compiler. It decides which files make up the program, sets the options they are built with, and watches every declaration as it is checked, so it can write more code in reply. The `build.jai` that `jacket new` wrote in [Getting started](getting-started.md) is a metaprogram.
+A metaprogram is a program whose `#run` drives the compiler, where [`#run`](compile-time.md) alone computes values inside one compilation. It decides which files make up the program, sets the options they are built with, and watches every declaration as it is checked, so it can write more code in reply. The `build.jai` that `jacket new` wrote in [Getting started](getting-started.md) is a metaprogram.
 
 ## Workspaces
 

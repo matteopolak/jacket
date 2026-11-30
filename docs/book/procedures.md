@@ -1,6 +1,6 @@
 # Procedures
 
-A procedure is a named piece of code that takes values and gives values back. `main` is one; this chapter writes others, and shows the features that keep calls short and clear: several results, default and named arguments, and overloading.
+A procedure is a named piece of code that takes values and gives values back. `main` is one. A procedure can return several results, take default and named arguments, and share its name with other procedures through overloading.
 
 ## Declaring and calling
 

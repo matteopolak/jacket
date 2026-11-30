@@ -1,6 +1,6 @@
 # Control flow
 
-A program that runs every line once, top to bottom, cannot do much. This chapter covers the ways a Jai program decides what to run and how often: `if`, loops, the `if ==` switch, and `defer`, which runs code when a block ends.
+A Jai program decides what to run with `if` and the `if ==` switch, and how often with loops. `defer` runs code when a block ends.
 
 ## if and else
 
@@ -68,7 +68,7 @@ main :: () {
 
 `for < 5..1` counts down. The same `for` walks the elements of an array, which [Arrays and strings](arrays-and-strings.md) shows; `it_index` then holds the position.
 
-Here is the classic first loop, using everything so far. Before running it, predict what it prints for 15:
+FizzBuzz uses everything so far. Predict what it prints for 15 before running it:
 
 ```jai
 #import "Basic";

@@ -1,6 +1,6 @@
 # Learn Jai with Jacket
 
-This book teaches the Jai language and the Jacket toolchain together, from installing them to writing programs that build other programs. Read it in order: each chapter uses only what the chapters before it showed.
+This book teaches the Jai language and the Jacket toolchain together, from installing them to writing programs that build other programs.
 
 Most chapters are made of small programs you can edit and run on the page. The ones that need a real machine (files, threads, a native linker) show what they printed when the docs were built. The [reference pages](../README.md) list everything; the book links to them instead of repeating them.
 

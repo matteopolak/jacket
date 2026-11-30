@@ -42,7 +42,7 @@ main :: () {
 
 ## Types as values
 
-A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Node)` from the last chapter knows what to make:
+A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Node)` from [Memory and allocators](memory.md) knows what to make:
 
 ```jai
 #import "Basic";

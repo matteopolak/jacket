@@ -1,6 +1,6 @@
 # Values and types
 
-Every value in a Jai program has a type the compiler knows before the program runs. This chapter covers how to name values, the types numbers and text come in, and how to turn one type into another.
+Every value in a Jai program has a type the compiler knows before the program runs.
 
 ## Variables
 
@@ -20,9 +20,9 @@ main :: () {
 }
 ```
 
-`:=` is the same as `: =` with nothing between the colon and the equals sign. You will write it far more often than the long form.
+`:=` is the same as `: =` with nothing between the colon and the equals sign. It is the form you will write most.
 
-Starting at zero is a choice the language makes for you, and it is almost always the one you want. When a large buffer is about to be filled anyway, `---` asks for no initial value at all: `pixels: [4096] u8 = ---;`. Reading such a variable before writing it gives whatever was in memory.
+When a large buffer is about to be filled anyway, `---` asks for no initial value at all: `pixels: [4096] u8 = ---;`. Reading such a variable before writing it gives whatever was in memory.
 
 ## Constants
 
@@ -135,7 +135,7 @@ main :: () {
 }
 ```
 
-The compiler's message already suggested this, and said what it costs: `cast(int)` drops the fraction, so `9.99` becomes `9` dollars.
+The compiler's message suggests this. `cast(int)` drops the fraction, so `9.99` becomes `9` dollars.
 
 Conversions that cannot lose anything, such as `u8` to `int` or `int` to `float64`, happen on their own. `xx` is a cast to whatever type the place needs, for when spelling the type out adds nothing: `small: u8 = xx some_int;`. A cast to a narrower integer is checked at run time in debug builds; [casts and conversions](../language/casts-and-conversions.md) has the rules.
 
