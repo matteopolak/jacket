@@ -91,8 +91,8 @@ That file, `build.jai`, is itself a small Jai program, which the compiler runs w
 ```console cwd=../examples/getting-started/hello
 $ jacket run
    Compiling hello (build.jai)
-    Finished debug [unoptimized] in 0.14s
-     Running `hello`
+    Finished debug [unoptimized] in 0.20s
+     Running `target/out/host/debug/hello`
 Hello from hello!
 ```
 

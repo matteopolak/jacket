@@ -63,9 +63,10 @@ $ jacket build --profile fast --print-profile
 opt-level = 3           # [profile.fast]
 runtime-checks = false  # built-in release
 debug-info = false      # [profile.release]
+strip = false           # built-in release
 backend = "auto"        # built-in release
 jaic-flags = []         # built-in release
-# jaic flags: -O3 -no_runtime_checks -no_debug_info
+# jaic flags: -build_settings '{ profile = "fast", opt-level = 3, runtime-checks = false, debug-info = false, backend = "auto", jaic-flags = [] }'
 ```
 
 A misspelled name is an error that suggests the nearest one:

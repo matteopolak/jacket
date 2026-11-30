@@ -9,7 +9,7 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1;32m   Compiling\u001b[0m hello (build.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.14s\n\u001b[1;32m     Running\u001b[0m `hello`\nHello from hello!"
+        "output": "\u001b[1;32m   Compiling\u001b[0m hello (build.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.20s\n\u001b[1;32m     Running\u001b[0m `target/out/host/debug/hello`\nHello from hello!"
       }
     ]
   ]

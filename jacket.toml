@@ -373,6 +373,7 @@ modules = [
     "stdlib/Generate_C_Header", "stdlib/Jai_Lexer", "stdlib/Project_Generator",
     "stdlib/MacOS_Bundler", "stdlib/Codex", "stdlib/Program_Print", "stdlib/Machine_X64",
     "stdlib/executable_formats", "stdlib/linux_build", "stdlib/Extensions/Service",
+    "stdlib/Extensions/Build_Profile", "stdlib/Extensions/Build_Settings",
 ]
 
 [[doc.group]]

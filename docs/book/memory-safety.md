@@ -20,6 +20,7 @@ With [manual memory](memory.md), lifetimes are the program's to track. `jacket l
 A helper returns an error whose text it built with `tprint`. The caller resets temporary storage and then prints the error:
 
 ```jai fragment
+// reset/main.jai
 #import "Basic";
 
 Err :: struct { message: string; }
@@ -33,9 +34,10 @@ main :: () {
 }
 ```
 
-```diagnostic
-error[use_after_free]: `e.message` is used after the call above freed it
-  --> example.jai:10:18
+```console cwd=../examples/memory-safety/reset
+$ jacket lint main.jai
+error[use_after_free]: `e.message` is used after its temporary storage was reset
+  --> main.jai:10:18
    |
  8 |     e := check(3);
    |          -------- storage derived here
@@ -44,8 +46,11 @@ error[use_after_free]: `e.message` is used after the call above freed it
 10 |     print("%\n", e.message);
    |                  ^^^^^^^^^
    |
-   = help: free it after its last use, or give it a new value before using it again
+   = help: use it before the reset, or copy it into owned storage before resetting
    = note: `use_after_free` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
+
+jailint: 1 error and 0 warnings in 1 file (1 program checked)
 ```
 
 Nothing says that `check` returns temporary storage: the linter read its body. That works through any number of calls, through struct fields and through wrappers. A `destroy :: (n: *Node) { free(n); }` frees its argument as far as the linter is concerned, with no note.
@@ -55,6 +60,7 @@ Fix it by printing before the reset, or by building the message with `sprint` an
 ## Addresses of locals
 
 ```jai fragment
+// locals/main.jai
 first_char :: (s: string) -> *u8 {
     buffer: [16] u8;
     buffer[0] = s[0];
@@ -62,20 +68,26 @@ first_char :: (s: string) -> *u8 {
 }
 ```
 
-```diagnostic
+```console cwd=../examples/memory-safety/locals
+$ jacket lint main.jai
 error[returned_local_address]: this returns the address of the local `buffer`, which is gone once the procedure returns
-  --> example.jai:4:12
+  --> main.jai:4:12
    |
  4 |     return *buffer[0];
    |            ^^^^^^^^^^
    |            ---------- stack storage borrowed here
    |
    = help: return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill
+   = note: `returned_local_address` is `deny` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/returned_local_address
+
+jailint: 1 error and 0 warnings in 1 file (1 program checked)
 ```
 
 ## Allocations nobody frees
 
 ```jai fragment
+// leaks/main.jai
 #import "Basic";
 
 greeting :: (name: string) -> string {
@@ -87,14 +99,19 @@ main :: () {
 }
 ```
 
-```diagnostic
+```console cwd=../examples/memory-safety/leaks
+$ jacket lint main.jai
 warning[leaked_temporary]: the memory `greeting` allocates is only measured and never freed
-  --> example.jai:8:8
+  --> main.jai:8:8
    |
  8 |     if greeting("ada").count > 3  print("long\n");
    |        ^^^^^^^^^^^^^^^
    |
    = help: keep it in a local and `defer free` it, or use a temporary-storage procedure such as `tprint`
+   = note: `leaked_temporary` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_temporary
+
+jailint: 0 errors and 1 warning in 1 file (1 program checked)
 ```
 
 `greeting` allocates because `sprint` does. Pass `,, temp` (`greeting("ada",, temp)`) when the result is only looked at.
@@ -112,6 +129,7 @@ mode = "strict"
 or `jacket lint --lifetime-mode strict`. Here `names` grows only when `verbose` is set, so the default mode is quiet and strict reports it:
 
 ```jai fragment
+// strict/main.jai
 #import "Basic";
 
 show :: (verbose: bool) {
@@ -123,9 +141,10 @@ show :: (verbose: bool) {
 }
 ```
 
-```diagnostic
+```console cwd=../examples/memory-safety/strict
+$ jacket lint --lifetime-mode strict main.jai
 warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths)
-  --> example.jai:8:18
+  --> main.jai:8:18
    |
  6 |     first := *names[0];
    |              --------- pointer derived here
@@ -134,9 +153,31 @@ warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or
    |                 -------------------------- `names` storage invalidated here
  8 |     print("%\n", first.*);
    |                  ^^^^^ pointer used here after its storage was invalidated
+   |
+  ::: <stdlib>/internal/basic/arrays.jai:30:15
+   |
+30 |     memory := allocator_call(array.allocator, .RESIZE, desired_items * element_size, array.allocated * element_size, array.data);
+   |               ------------------------------------------------------------------------------------------------------------------ invalidation inferred through this call
+   ...
+42 |     array_reserve(array, capacity, element_size);
+   |     -------------------------------------------- invalidation inferred through this call
+   ...
+84 |     maybe_grow(cast(*Resizable_Array) array, size_of(T));
+   |     ---------------------------------------------------- invalidation inferred through this call
+   |
+  ::: <stdlib>/internal/basic/allocator-call.jai:8:15
+   |
+ 8 |     result := allocator.proc(mode, size, old_size, old_memory, allocator.data);
+   |               ---------------------------------------------------------------- invalidation inferred through this call
+   |
+   = help: take the pointer again after the array has grown, or keep the index instead
+   = note: `pointer_into_resizable` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/pointer_into_resizable
+
+jailint: 0 errors and 1 warning in 1 file (1 program checked)
 ```
 
-A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. The full finding also lists the calls the effect was found through, down into `array_add`. Strict mode is noisier; use it on code that needs a higher bar, or run it now and then.
+A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. Below it are the calls the effect was found through, down into `array_add`. Strict mode is noisier; use it on code that needs a higher bar, or run it now and then.
 
 ## When you still need a note
 

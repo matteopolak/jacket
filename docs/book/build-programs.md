@@ -105,7 +105,7 @@ warning[unapplied-build-profile]: build profile `release` reached no workspace t
 note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
 help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
 
-    Finished optimized in 0.24s
+    Finished optimized in 0.19s
      Running `bin/greeter`
 HELLO!
 built with: loud
@@ -155,7 +155,7 @@ report_written :: (message: *Message_Phase, data: *void) {
 $ jacket run --release - loud
    Compiling greeter (build.jai)
 build.jai: wrote bin/greeter
-    Finished optimized in 0.51s
+    Finished optimized in 0.38s
      Running `bin/greeter`
 HELLO!
 built with: loud

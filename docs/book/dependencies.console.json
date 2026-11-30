@@ -1,0 +1,60 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket dep add someone/library",
+        "output": "note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)\nadded library v1.2.1 (^1.2.1) at modules/library (233e2c4)"
+      },
+      {
+        "command": "cat jacket.toml",
+        "output": "[project]\nentry = [\"main.jai\"]\n\n[resolver]\nmin-release-age = \"3d\"\nrelease-age-jitter = \"2d\"\nseed = \"k3v9q2xh\"\n\n[dependencies]\nlibrary = { git = \"someone/library\", version = \"^1.2.1\" }"
+      }
+    ],
+    [
+      {
+        "command": "jacket dep add someone/library@^1.2",
+        "output": "note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)\nadded library v1.2.1 (^1.2) at modules/library (233e2c4)"
+      }
+    ],
+    [
+      {
+        "command": "jacket dep add someone/library@1.2.0",
+        "output": "added library v1.2.0 at modules/library (7d10978)"
+      }
+    ],
+    [
+      {
+        "command": "jacket dep add someone/library",
+        "output": "note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)\nadded library v1.2.1 (^1.2.1) at modules/library (233e2c4)"
+      },
+      {
+        "command": "jacket dep list",
+        "output": "NAME     ASKED   RESOLVED  COMMIT   PATH             NEWER\nlibrary  ^1.2.1  v1.2.1    233e2c4  modules/library  v1.3.0 (too new)"
+      },
+      {
+        "command": "jacket dep update library",
+        "output": "note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)\nlibrary is up to date"
+      },
+      {
+        "command": "jacket dep remove library",
+        "output": "removed library (modules/library)"
+      }
+    ],
+    [
+      {
+        "command": "jacket dep add someone/library",
+        "output": "note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)\nadded library v1.2.1 (^1.2.1) at modules/library (233e2c4)"
+      },
+      {
+        "command": "jacket dep check",
+        "output": "1 dependencies agree with their pins"
+      }
+    ],
+    [
+      {
+        "command": "jacket dep add someone/library@v1.3.0",
+        "output": "error: library v1.3.0 was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)\nnote: to accept it, pass `--min-release-age 0`, which records this on its entry:\n      library = { git = \"someone/library\", tag = \"v1.3.0\", min-release-age = \"0\" }"
+      }
+    ]
+  ]
+}
