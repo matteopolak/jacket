@@ -41,7 +41,12 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
     let (mut c, file) = compile();
     let configs = jailint::config::Configs::new(&jailint::config::Config::default());
     let summaries = jailint::ProgramSummaries::new();
-    let all = jailint::lint_files(&mut c, &summaries, &[file], &configs, true);
+    let all = jailint::lint_files(
+        &mut c,
+        jailint::Pass::new(&summaries, true),
+        &[file],
+        &configs,
+    );
 
     assert!(
         all.iter().any(|l| l.rule == "unused_variable"),
@@ -52,11 +57,9 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
     let mut seen = Vec::new();
     let done = jailint::lint_each(
         &mut c,
-        &summaries,
+        jailint::Pass::new(&summaries, true),
         &[file],
         &configs,
-        true,
-        None,
         &|_| true,
         &mut |f, found| seen.push((f, found)),
     );
@@ -68,11 +71,9 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
     let mut seen = Vec::new();
     let done = jailint::lint_each(
         &mut c,
-        &summaries,
+        jailint::Pass::new(&summaries, true),
         &[file],
         &configs,
-        true,
-        None,
         &|_| false,
         &mut |f, found| seen.push((f, found)),
     );
@@ -88,11 +89,9 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
         jaic::interrupt::stop_after(polls);
         let done = jailint::lint_each(
             &mut c,
-            &summaries,
+            jailint::Pass::new(&summaries, true),
             &[file],
             &configs,
-            true,
-            None,
             &|_| true,
             &mut |f, found| seen.push((f, found)),
         );

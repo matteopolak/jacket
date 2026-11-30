@@ -103,37 +103,65 @@ pub fn summaries_built() -> u64 {
     rules::lifetime_summary::built()
 }
 
-/// Lint `files` of the program `compiler` checked (with lint facts enabled). Lints at level
-/// `allow`, and those an in-source `jailint: allow` covers, are left out. `complete` says the
-/// compile finished without errors; when it did not, rules that need to have seen every use
-/// (`unused_import` of an unnamed import) stay quiet.
-/// When `jaic::interrupt` is armed, polls between files, rules and lifetime bodies can stop
-/// this pass. The caller must discard the result when `disarm` reports an interruption.
-/// Passes over one compile that share `summaries` build its lifetime summaries once.
-pub fn lint_files(
-    compiler: &mut Compiler,
-    summaries: &ProgramSummaries,
-    files: &[FileId],
-    configs: &config::Configs,
+/// What a lint pass knows of the program it lints: the lifetime summaries passes over one compile
+/// share (so they are built once), whether the compile finished without errors, and the entry
+/// file of a metaprogram's program.
+///
+/// ```
+/// let summaries = jailint::ProgramSummaries::new();
+/// let _pass = jailint::Pass::new(&summaries, true);
+/// ```
+pub struct Pass<'a> {
+    summaries: &'a ProgramSummaries,
     complete: bool,
-) -> Vec<Lint> {
-    lint_files_with_entry(compiler, summaries, files, configs, (complete, None, None))
+    entry: Option<FileId>,
+    reach: Option<rules::unreachable_declaration::Reach>,
 }
 
-pub(crate) fn lint_files_with_entry(
+impl<'a> Pass<'a> {
+    /// A pass over a compile that shares `summaries`; `complete` says the compile finished
+    /// without errors. When it did not, rules that need to have seen every use
+    /// (`unused_import` of an unnamed import) stay quiet.
+    pub fn new(summaries: &'a ProgramSummaries, complete: bool) -> Self {
+        Self {
+            summaries,
+            complete,
+            entry: None,
+            reach: None,
+        }
+    }
+
+    /// The pass over a metaprogram's program, which starts at `entry`, with its unreachable
+    /// declarations when the caller already worked them out.
+    pub(crate) fn of_program(
+        self,
+        entry: Option<FileId>,
+        reach: Option<rules::unreachable_declaration::Reach>,
+    ) -> Self {
+        Self {
+            entry,
+            reach,
+            ..self
+        }
+    }
+}
+
+/// Lint `files` of the program `compiler` checked (with lint facts enabled). Lints at level
+/// `allow`, and those an in-source `jailint: allow` covers, are left out.
+/// When `jaic::interrupt` is armed, polls between files, rules and lifetime bodies can stop
+/// this pass. The caller must discard the result when `disarm` reports an interruption.
+pub fn lint_files(
     compiler: &mut Compiler,
-    summaries: &ProgramSummaries,
+    pass: Pass,
     files: &[FileId],
     configs: &config::Configs,
-    pass: Pass,
 ) -> Vec<Lint> {
     let mut out = Vec::new();
-    let done = lint_each_with(
+    let done = lint_each(
         compiler,
-        summaries,
+        pass,
         files,
         configs,
-        pass,
         &|_| true,
         &mut |_, found| out.extend(found),
     );
@@ -154,45 +182,19 @@ pub(crate) fn lint_files_with_entry(
 /// and lint the rest later.
 pub fn lint_each(
     compiler: &mut Compiler,
-    summaries: &ProgramSummaries,
+    pass: Pass,
     files: &[FileId],
     configs: &config::Configs,
-    complete: bool,
-    entry: Option<FileId>,
     pending: &dyn Fn(FileId) -> bool,
     sink: &mut dyn FnMut(FileId, Vec<Lint>),
 ) -> bool {
-    lint_each_with(
-        compiler,
+    let Pass {
         summaries,
-        files,
-        configs,
-        (complete, entry, None),
-        pending,
-        sink,
-    )
-}
+        complete,
+        entry,
+        reach,
+    } = pass;
 
-/// What a lint pass is told about the program: whether the compile finished without errors,
-/// the entry file of a metaprogram's program, and the program's unreachable declarations when
-/// the caller needed them for itself.
-pub(crate) type Pass = (
-    bool,
-    Option<FileId>,
-    Option<rules::unreachable_declaration::Reach>,
-);
-
-/// [`lint_each`] with the program's unreachable declarations already worked out, when the
-/// caller needed them for itself.
-pub(crate) fn lint_each_with(
-    compiler: &mut Compiler,
-    summaries: &ProgramSummaries,
-    files: &[FileId],
-    configs: &config::Configs,
-    (complete, entry, reach): Pass,
-    pending: &dyn Fn(FileId) -> bool,
-    sink: &mut dyn FnMut(FileId, Vec<Lint>),
-) -> bool {
     let mut module_facts = rules::unused_import::ModuleFacts::default();
     let mut branches = rules::broken_doc_link::Branches::new(compiler.options.stdlib_root());
     let mut run = rules::RunState::new(

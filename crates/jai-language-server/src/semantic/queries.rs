@@ -162,11 +162,9 @@ impl Analysis {
 
                 let done = jailint::lint_each(
                     compiler,
-                    summaries,
+                    jailint::Pass::new(summaries, complete),
                     &files,
                     &jailint::config::Configs::new(config),
-                    complete,
-                    None,
                     &|file| todo.contains(&file),
                     &mut |file, found| {
                         cache.insert(file, found);
@@ -315,10 +313,9 @@ impl Analysis {
 
         let found = jailint::lint_files(
             &mut self.compiler,
-            &self.summaries,
+            jailint::Pass::new(&self.summaries, self.complete),
             &[file],
             &jailint::config::Configs::new(config),
-            self.complete,
         );
 
         // A stopped lint pass must be retried even though the semantic compile is complete.

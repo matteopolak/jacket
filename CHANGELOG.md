@@ -14,7 +14,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - `jailsp` asks the file system for a path's real location once per session, not once per check.
 - `jailsp` publishes a check's diagnostics before freeing the compile the check replaced.
 - `jailsp` opens a document with many syntax errors in linear time instead of quadratic.
-- `jailint` library: `lint_files` and `lint_each` take a `ProgramSummaries` so passes over one compile can share it.
+- `jailint` library: `lint_files` and `lint_each` take a `Pass`, whose `ProgramSummaries` passes over one compile share.
 - `jailsp` starts faster: the stdlib's auto-import index is kept in the jaic cache until a stdlib file changes.
 - `jailsp` resolves each path once, not on every request, which speeds up workspace symbols and indexing in large projects.
 - `jailsp` scans a project's files on several threads when it indexes and searches workspace symbols.

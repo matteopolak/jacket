@@ -16,7 +16,7 @@ use super::plan::{Notes, canonical};
 use super::{CheckedContext, CompileError, Options};
 use crate::config::Configs;
 use crate::rules::unreachable_declaration as unreachable;
-use crate::{Edit, Fix, Level, Lint, ProgramSummaries, SecondaryLabel, lint_files_with_entry};
+use crate::{Edit, Fix, Level, Lint, Pass, ProgramSummaries, SecondaryLabel, lint_files};
 
 /// What linting one root found.
 pub(super) struct RootResult {
@@ -301,12 +301,12 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             } else {
                 None
             };
-            let mut found = lint_files_with_entry(
+            let summaries = ProgramSummaries::for_one_pass();
+            let mut found = lint_files(
                 &mut compiler,
-                &ProgramSummaries::for_one_pass(),
+                Pass::new(&summaries, complete).of_program(entry, reach),
                 &own,
                 configs,
-                (complete, entry, reach),
             );
 
             for l in &mut found {
