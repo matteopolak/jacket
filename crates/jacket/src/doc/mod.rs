@@ -694,6 +694,49 @@ fn test_examples(
 }
 
 /// Builds the site into `out`.
+/// An image file to write: its name and bytes.
+type Image = (String, Vec<u8>);
+
+/// The site's name, breadcrumb, description, repository link, logo and icon, from the flags first
+/// and then `[doc]`. Returns the logo and icon files to write.
+fn name_site(
+    site: &mut Site,
+    args: &DocArgs,
+    doc: &Doc,
+    (lib, config_dir, cwd): (&Path, &Path, &Path),
+    pick: &dyn Fn(&Option<String>, &Option<String>) -> String,
+) -> Result<(Option<Image>, Option<Image>), String> {
+    let folder = lib.file_name().map(|n| n.to_string_lossy().into_owned());
+    let folder = folder.unwrap_or_default();
+
+    site.name = (args.name.clone().or_else(|| doc.name.clone())).unwrap_or(folder.clone());
+    site.breadcrumb = doc.breadcrumb.clone().unwrap_or(folder);
+    site.description = doc
+        .description
+        .clone()
+        .unwrap_or_else(|| format!("API documentation for {}.", site.name));
+    site.repo = pick(&args.repo, &doc.repo);
+    let image = |what, arg: &Option<PathBuf>, key: &Option<String>| match (arg, key) {
+        (Some(file), _) => read_image(what, &cwd.join(file)).map(Some),
+        (None, Some(file)) => read_image(what, &config_dir.join(file)).map(Some),
+        (None, None) => Ok(None),
+    };
+    let logo = image("logo", &args.logo, &doc.logo)?;
+    let icon = image("icon", &args.icon, &doc.icon)?;
+
+    site.logo = logo.as_ref().map(|(name, _)| name.clone());
+    site.icon = icon
+        .as_ref()
+        .or(logo.as_ref())
+        .map(|(name, _)| name.clone());
+
+    if !doc.page.is_empty() {
+        site.pages_title = doc.pages_title.clone().unwrap_or_else(|| "Guides".into());
+    }
+
+    Ok((logo, icon))
+}
+
 fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
     let total_start = std::time::Instant::now();
     let mut accounted = std::time::Duration::ZERO;
@@ -781,33 +824,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         );
 
         site.categories = layout.categories;
-        let folder = lib.file_name().map(|n| n.to_string_lossy().into_owned());
-        let folder = folder.unwrap_or_default();
-
-        site.name = (args.name.clone().or_else(|| doc.name.clone())).unwrap_or(folder.clone());
-        site.breadcrumb = doc.breadcrumb.clone().unwrap_or(folder);
-        site.description = doc
-            .description
-            .clone()
-            .unwrap_or_else(|| format!("API documentation for {}.", site.name));
-        site.repo = pick(&args.repo, &doc.repo);
-        let image = |what, arg: &Option<PathBuf>, key: &Option<String>| match (arg, key) {
-            (Some(file), _) => read_image(what, &cwd.join(file)).map(Some),
-            (None, Some(file)) => read_image(what, &config_dir.join(file)).map(Some),
-            (None, None) => Ok(None),
-        };
-        let logo = image("logo", &args.logo, &doc.logo)?;
-        let icon = image("icon", &args.icon, &doc.icon)?;
-
-        site.logo = logo.as_ref().map(|(name, _)| name.clone());
-        site.icon = icon
-            .as_ref()
-            .or(logo.as_ref())
-            .map(|(name, _)| name.clone());
-
-        if !doc.page.is_empty() {
-            site.pages_title = doc.pages_title.clone().unwrap_or_else(|| "Guides".into());
-        }
+        let (logo, icon) = name_site(&mut site, args, &doc, (&lib, &config_dir, cwd), &pick)?;
 
         if !check_consoles(
             args,

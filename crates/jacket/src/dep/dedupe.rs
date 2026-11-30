@@ -904,7 +904,7 @@ pub(super) fn served(ctx: &Ctx, project: &Project) -> Result<Served> {
                 continue;
             };
             let copy = if key.contains('@') {
-                key.to_string()
+                String::clone(key)
             } else {
                 format!("shared {key}")
             };
