@@ -186,6 +186,20 @@ fn keys_already_written_are_not_offered_again() {
 }
 
 #[test]
+fn keys_are_offered_after_a_multibyte_character() {
+    // Found by fuzzing: the word being completed starts after a character of two or more bytes.
+    for config in [
+        "\u{ff}\u{fe}|\n",
+        "[lint]\n\u{a0}max-|\n",
+        "[lint]\n\u{1f600}max-|\n",
+    ] {
+        let items = complete(config, &[]);
+
+        assert!(!items.is_empty(), "{config:?}");
+    }
+}
+
+#[test]
 fn top_level_keys_are_the_tables() {
     let items = complete("|\n", &[]);
 
