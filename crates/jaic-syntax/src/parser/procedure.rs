@@ -77,9 +77,14 @@ fn new_header(start: crate::source::Span, inline: CallHintFlag) -> ProcHeader {
     }
 }
 
-/// For each token, the index of the `)` that closes it when it is a `(` that has one.
-fn paren_closes(toks: &[crate::lexer::Token]) -> Vec<Option<usize>> {
-    let mut closes = vec![None; toks.len()];
+/// How far `matching_paren` scans for a `)` before it builds the table of every match. Balanced
+/// code closes well inside this, so only unclosed or huge lists pay for the table.
+const PAREN_SCAN: usize = 256;
+
+/// For each token, the index of the `)` that closes it when it is a `(` that has one, else
+/// `u32::MAX`.
+fn paren_closes(toks: &[crate::lexer::Token]) -> Vec<u32> {
+    let mut closes = vec![u32::MAX; toks.len()];
     let mut open = Vec::new();
 
     for (i, token) in toks.iter().enumerate() {
@@ -87,7 +92,7 @@ fn paren_closes(toks: &[crate::lexer::Token]) -> Vec<Option<usize>> {
             Tok::Punct(P::LParen) => open.push(i),
             Tok::Punct(P::RParen) => {
                 if let Some(opener) = open.pop() {
-                    closes[opener] = Some(i);
+                    closes[opener] = i as u32;
                 }
             }
             _ => {}
@@ -120,19 +125,43 @@ impl Parser<'_> {
         self.interior_looks_like_params(self.pos + n + 1, close)
     }
 
-    /// Index of the `)` matching the `(` at offset `n`. The matches of every `(` are found once
-    /// per token list: a `(` that never closes would otherwise be read to the end by each
-    /// statement before the next, and recovery from text being typed reaches many of them.
+    /// Index of the `)` matching the `(` at offset `n`. A `)` further than `PAREN_SCAN` tokens
+    /// away comes from a table of every match, built once per token list: a `(` that never closes
+    /// would otherwise be read to the end by each statement before the next, and recovery from
+    /// text being typed reaches many of them.
     pub(super) fn matching_paren(&self, n: usize) -> Option<usize> {
         let start = self.pos + n;
-
-        if matches!(
+        let opens = matches!(
             self.toks.get(start).map(|t| &t.tok),
             Some(Tok::Punct(P::LParen))
-        ) {
+        );
+
+        if opens && self.paren_closes.get().is_none() {
+            let mut depth = 0usize;
+
+            for (i, token) in self.toks.iter().enumerate().skip(start).take(PAREN_SCAN) {
+                match &token.tok {
+                    Tok::Punct(P::LParen) => depth += 1,
+                    Tok::Punct(P::RParen) => {
+                        depth -= 1;
+
+                        if depth == 0 {
+                            return Some(i);
+                        }
+                    }
+                    Tok::Eof => return None,
+                    _ => {}
+                }
+            }
+        }
+
+        if opens {
             let closes = self.paren_closes.get_or_init(|| paren_closes(&self.toks));
 
-            return closes.get(start).copied().flatten();
+            return closes
+                .get(start)
+                .filter(|&&close| close != u32::MAX)
+                .map(|&close| close as usize);
         }
 
         let mut depth = 0usize;
