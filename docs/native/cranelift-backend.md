@@ -46,11 +46,11 @@ On the generated 100,000-line benchmark (`bench compare --modes build --sizes 10
 
 - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features
 - targets other than x86-64 and arm64 on Linux and macOS, and x86-64 Windows (MSVC)
-- `#asm` instructions with no portable lowering (`StringCompare`, `syscall`, x86 timestamp and random instructions), `long double`, runtime-sized stack allocations, `@Section` on procedures
+- `#asm` instructions with no portable lowering (`StringCompare`, `syscall`, x86 timestamp and random instructions), `long double`, `@Section` on procedures
 - Microsoft C++ member results
 - the address of a DLL's variable in a global's initializer
 
-Each of these is an `Error::Unsupported`. Options, the intrinsics lowering never compiles, `llvm.*` operations it does not know and runtime-sized stack allocations (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; other constructs are found when their function is lowered. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
+Each of these is an `Error::Unsupported`. Options, the intrinsics lowering never compiles and `llvm.*` operations it does not know (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; other constructs are found when their function is lowered. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
 
 ```text
    Compiling hello (hello.jai)
@@ -67,9 +67,8 @@ Measured on macOS arm64 by building every program with `-backend cranelift` and 
 | Programs | Builds | Written by LLVM | Why |
 | --- | --- | --- | --- |
 | `tools/differential/jaic_sweep.py --backend cranelift corpus regressions upstream examples` | 741 | 2 | `StringCompare` (the two `asm-string-compare` regressions) |
-| `jacket test -- -backend cranelift` in `stdlib/` | 2,880 | 1 | a runtime-sized stack allocation (`Autorun`'s `run_native` golden test) |
 
-Before fibers were supported they were the third corpus fallback (`http`). Both backends pass and fail the same corpus cases and stdlib tests.
+Before fibers were supported they were the third corpus fallback (`http`). A runtime-sized stack allocation (`StackAlloc`, from a `..` spread next to other arguments for one variadic parameter) is also refused, but jaic rejects that call in programs and in modules, so no build that succeeds reaches it. Both backends pass and fail the same corpus cases and stdlib tests.
 
 `-codegen_units` does not apply: there is one object. `#target_features` procedures are compiled for the baseline, since this backend emits no vector instructions that the features would allow.
 
