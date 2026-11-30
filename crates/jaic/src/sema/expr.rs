@@ -316,6 +316,82 @@ impl Compiler {
         }
     }
 
+    /// A struct's constant members (types, constants, procedures) are named through a variable
+    /// of that struct type without reading it: `Sys.Window` with `Sys: Lib;` is a type. `None`
+    /// when this is not a constant-only context or the member is not constant.
+    fn constant_member_of_variable(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        base: &ast::Expr,
+        member: &ast::Ident,
+    ) -> Option<Operand> {
+        if f.constant_only.is_none() || !names_variable_path(base) {
+            return None;
+        }
+
+        let saved = f.constant_only.take();
+        let named = self.check_expr(f, scope, base, None);
+
+        f.constant_only = saved;
+
+        let Ok(
+            op @ Operand::Place {
+                ..
+            },
+        ) = named
+        else {
+            return None;
+        };
+
+        self.member_access(f, scope, op, member.name, member.span)
+            .ok()
+            .filter(|found| {
+                matches!(
+                    found,
+                    Operand::Type(_) | Operand::Const { .. } | Operand::Procs(_)
+                )
+            })
+    }
+
+    /// A fixed array's count is part of its type, so `variable.count` is constant although the
+    /// variable is not: naming it reads no value.
+    fn fixed_count_of_variable(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        base: &ast::Expr,
+        member: &ast::Ident,
+    ) -> Option<Operand> {
+        if f.constant_only.is_none()
+            || member.name.as_str() != "count"
+            || !names_variable_path(base)
+        {
+            return None;
+        }
+
+        let saved = f.constant_only.take();
+        let named = self.check_expr(f, scope, base, None);
+
+        f.constant_only = saved;
+
+        let op = named.ok()?;
+        let TypeKind::Array {
+            kind: ArrayKind::Fixed(n),
+            ..
+        } = self.ty.types.kind(self.ty.types.repr(op.ty()))
+        else {
+            return None;
+        };
+
+        Some(Operand::Const {
+            ty: TypeId::S64,
+            value: Value::Int(*n as i128),
+            untyped: true,
+            origin: Origin::Computed,
+        })
+    }
+
     fn check_operator_expr(
         &mut self,
         f: &mut FnCtx,
@@ -398,30 +474,8 @@ impl Compiler {
                     });
                 }
 
-                // A fixed array's count is part of its type, so `variable.count` is constant
-                // although the variable is not: naming it reads no value.
-                if f.constant_only.is_some()
-                    && member.name.as_str() == "count"
-                    && names_variable_path(base)
-                {
-                    let saved = f.constant_only.take();
-                    let named = self.check_expr(f, scope, base, None);
-
-                    f.constant_only = saved;
-
-                    if let Ok(op) = named
-                        && let TypeKind::Array {
-                            kind: ArrayKind::Fixed(n),
-                            ..
-                        } = self.ty.types.kind(self.ty.types.repr(op.ty()))
-                    {
-                        return Ok(Operand::Const {
-                            ty: TypeId::S64,
-                            value: Value::Int(*n as i128),
-                            untyped: true,
-                            origin: Origin::Computed,
-                        });
-                    }
+                if let Some(count) = self.fixed_count_of_variable(f, scope, base, member) {
+                    return Ok(count);
                 }
 
                 // A fixed array's `data` is the address of its storage, constant although the
@@ -448,6 +502,12 @@ impl Compiler {
                     {
                         fixed_array_base = Some(op);
                     }
+                }
+
+                if fixed_array_base.is_none()
+                    && let Some(found) = self.constant_member_of_variable(f, scope, base, member)
+                {
+                    return Ok(found);
                 }
 
                 let checked = match fixed_array_base {
