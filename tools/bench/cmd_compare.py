@@ -44,6 +44,37 @@ def split_env(pairs: list[str]) -> dict[str, str]:
     return found
 
 
+def shared_linker(compilers: dict[str, Compiler], linker: str, reference: str | None):
+    """The environment that makes every binary link with the file `linker`, and what to record about it.
+
+    A jaic binary takes it as `JAIC_LINKER`. Any other binary has no such setting, so `reference` names the
+    file its own bundled linker is (a link to `linker` is enough) and both must be the same file."""
+    path = Path(linker).expanduser()
+    if not path.is_file():
+        sys.exit(f'--linker {linker}: not a file')
+    path = path.resolve()
+    envs: dict[str, dict[str, str]] = {name: {} for name in compilers}
+    plain = [name for name, c in compilers.items() if c.dialect.name != 'jaic']
+    bundled = None
+    if plain:
+        if not reference:
+            sys.exit(f'--reference-linker is required: {", ".join(plain)} cannot be told which linker to use, so name '
+                     f'the file its own linker is, and make it the same file as --linker')
+        bundled = Path(reference).expanduser()
+        if not bundled.is_file():
+            sys.exit(f'--reference-linker {reference}: not a file')
+        bundled = bundled.resolve()
+        if not os.path.samefile(bundled, path):
+            sys.exit(f'--reference-linker {bundled} is not the same file as --linker {path}; make the reference '
+                     f"compiler's bundled linker a link to --linker")
+    elif reference:
+        sys.exit('--reference-linker names the linker of a binary that is not jaic, and both binaries are')
+    for name, c in compilers.items():
+        if c.dialect.name == 'jaic':
+            envs[name]['JAIC_LINKER'] = str(path)
+    return envs, {'path': str(path), 'reference': str(bundled) if bundled else None}
+
+
 def default_out_dir() -> Path:
     return ROOT / 'playground' / 'bench' / datetime.now().strftime('%Y%m%d-%H%M%S')
 
@@ -72,6 +103,10 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--force', action='store_true',
                         help='start even though the machine is loaded or thermally limited (blocks stay flagged)')
     parser.add_argument('--no-purge', action='store_true', help='do not drop the OS file cache before cold runs')
+    parser.add_argument('--linker', metavar='PATH', default=None,
+                        help='link every binary with this file: jaic gets JAIC_LINKER, so only the compiling binary differs')
+    parser.add_argument('--reference-linker', metavar='PATH', default=None,
+                        help='where a binary that is not jaic has its bundled linker; with --linker, it must be the same file')
     parser.add_argument('--sandbox-read', action='append', metavar='PATH', default=[],
                         help='another path the sandboxed compilers may read (repeatable)')
     parser.add_argument('--no-sandbox', action='store_true', help='run without the sandbox (see sandbox.py)')
@@ -207,6 +242,9 @@ def render(results: dict) -> str:
         out.append(f"- {name}: `{b['path']}`, version `{b.get('version') or 'unknown'}`, sha256 `{b.get('sha256', '')[:16]}`, "
                    f"{b['dialect']} dialect")
     s = results['settings']
+    linker = results.get('linker')
+    out += ['', f"Linker: `{linker['path']}` for every binary." if linker
+            else "Linker: each binary's own (not made the same)."]
     out += ['', f"{s['rounds']} warm rounds and {s['cold_rounds']} cold rounds per block, order `{s['order']}`, seed "
             f"{s['seed']}. Seconds are medians over the rounds (±MAD, p95). The ratio is candidate / baseline: the "
             'median of the per-round ratios with a bootstrap 95% interval; below 1 the candidate is faster. '
@@ -500,6 +538,13 @@ def run(args: argparse.Namespace) -> int:
         if not compiler.path.exists():
             sys.exit(f'{compiler.path} ({name}) not found')
         compilers[name] = compiler
+    if args.reference_linker and not args.linker:
+        sys.exit('--reference-linker needs --linker')
+    linker = None
+    if args.linker:
+        linker_env, linker = shared_linker(compilers, args.linker, args.reference_linker)
+        envs = {name: {**linker_env[name], **envs[name]} for name in envs}
+        args.sandbox_read = [*args.sandbox_read, linker['path']]
     compilers = same_command_line(compilers)
     if not args.no_sandbox:
         why = Sandbox.available()
@@ -537,7 +582,7 @@ def run(args: argparse.Namespace) -> int:
                                 'programs_only': args.programs_only},
                    'purge': 'OS file cache purged before each cold run' if comparison.purge_ok
                             else f'file cache not purged: {comparison.purge_note}',
-                   'start': start, 'start_warnings': [*errors, *warnings], 'blocks': []}
+                   'linker': linker, 'start': start, 'start_warnings': [*errors, *warnings], 'blocks': []}
 
         def save(blocks, samples, programs):
             results['blocks'] = blocks

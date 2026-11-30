@@ -37,6 +37,7 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
 - **`lint` and `fmt`**: `jailint` and `jaifmt` on generated and repository inputs. `lint --only repo` runs the whole repository.
 - **`probe`**: runs files under `jaic` and a reference compiler (`--reference` or `$JAI_REFERENCE`) in a sandbox and diffs the outcome. Output is for reading; do not commit it.
 - **`compare`**: the fair A/B of two binaries. Generated programs of several sizes plus the corpus projects are built in check, build and optimized modes. Both binaries must succeed and agree before anything is timed: a build or optimized job compares the built programs' exit codes and output, and a check job compares the compilers' output, which is what its compile-time code printed. Warm rounds alternate which binary goes first; cold rounds use fresh output folders, an empty `JAIC_CACHE_DIR` and (on macOS, if `sudo -n /usr/sbin/purge` is allowed) a purged file cache. The ratio is candidate over baseline per round, with a bootstrap 95% interval, and the verdict is only given when the interval excludes 1. Build modes also record the executable's size, instruction count and hardware counters. Results go to `playground/bench/<timestamp>/` (`summary.md`, `results.json`, `raw.csv`, `inputs.json`, `command.txt`).
+  - **Same linker:** `--linker PATH` links every binary with one file, so only the compiling binary differs. A jaic binary gets it as `JAIC_LINKER`. Any other binary cannot be told, so `--reference-linker PATH` names the file its bundled linker is (make that a link to the shared linker); `compare` exits unless both are the same file. `summary.md` and `results.json` record the linker.
 - **Quiet machine** (`quiet.py`): refuses to start when the load is above `--max-load` or the CPU is throttled, unless `--force`.
 - **Sandbox**: binaries and the programs they build run through `tools/bench/sandbox.py` (no network, limited reads, writes only to scratch). `--no-sandbox` turns it off; `--sandbox-read PATH` adds a readable folder.
 - **Stages across binaries**: every binary builds through one metaprogram, `tools/bench/phase_timing.jai`, which times compiler messages, so different compilers give comparable buckets. It cannot split parsing from type checking.
@@ -79,7 +80,7 @@ python tools\bench\main.py compare --baseline C:\jai\bin\jai.exe --candidate C:\
 
 ## Configuration
 
-`CARGO_TARGET_DIR` locates the default binaries; `--compiler`, `--server`, `--jailint`, `--jaifmt` override. `JACKET_OUTPUT_DIR` moves `target/bench/`. `compare` also takes `--max-load`, `--force`, `--no-purge`, `--program-runs`, `--baseline-env`/`--candidate-env`, `--out-dir`. The `compile-bench.yml` workflow is a manual dispatch on `macos-15` and never fails a PR.
+`CARGO_TARGET_DIR` locates the default binaries; `--compiler`, `--server`, `--jailint`, `--jaifmt` override. `JACKET_OUTPUT_DIR` moves `target/bench/`. `compare` also takes `--max-load`, `--force`, `--no-purge`, `--program-runs`, `--baseline-env`/`--candidate-env`, `--linker`, `--reference-linker`, `--out-dir`. The `compile-bench.yml` workflow is a manual dispatch on `macos-15` and never fails a PR.
 
 ## Dependencies
 
