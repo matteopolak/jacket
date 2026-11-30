@@ -36,4 +36,6 @@ A program that uses an intrinsic Cranelift cannot compile is found before any fu
 - Thresholds: `THRESHOLDS`; `--threshold 2` doubles them for one run.
 - Another platform: add a job on its runner and its baseline entry.
 
+The workflow builds the lazy pair releases ship (`jaic-cli` with `lazy-llvm` and `libjaic_backend`, [lazy backend](../compiler/lazy-backend.md)), so the numbers include opening the library; its LLVM links dynamically, the archives' statically. Switching from a default `jaic-cli` build makes the baseline stale: run the update workflow once.
+
 Needs a release `jaic`, valgrind (Linux only) and `tools/benchgen.py`.
