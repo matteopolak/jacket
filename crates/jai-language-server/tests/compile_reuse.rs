@@ -1,6 +1,6 @@
 //! A compile is reused while only buffers it never read change.
 use jai_language_server::{DiagnosticSeverity, DocumentUri, Session, TextChange};
-use test_support::lsp::{project, session, uri_of};
+use test_support::lsp::{project, session, uri_of, workspace_session};
 
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
     s.change(
@@ -30,7 +30,7 @@ fn typing_in_one_program_does_not_recompile_another() {
     let a = "main :: () { x := 1; }\n";
     let b = "main :: () { y := 2; }\n";
     let dir = project("reuse-two", &[("a.jai", a), ("b.jai", b)]);
-    let (ua, ub) = (uri_of(&dir.join("a.jai")), uri_of(&dir.join("b.jai")));
+    let (ua, ub) = (uri_of(&dir.join("a.jai")), uri_of(&dir.join("main.jai")));
     let mut s = session();
 
     s.open(ua.clone(), 1, a.into()).unwrap();
@@ -93,4 +93,46 @@ fn a_buffer_compile_time_code_read_recompiles_the_program() {
             .any(|m| m.contains("#assert") || m.contains("assert")),
         "the edited data.txt must reach the `#run`: {after:?}"
     );
+}
+
+/// Index every entry until nothing is pending: the workspace diagnostics' programs checked.
+fn settle(s: &Session) {
+    while s.indexing_pending() {
+        s.index_workspace();
+    }
+}
+
+#[test]
+fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
+    // The missing module makes the compile list the folders it looked in.
+    let a = "#import \"missing_module\";\n";
+    let dir = project(
+        "reuse-folder-search",
+        &[
+            ("tests/a.jai", a),
+            ("main.jai", "#load \"util.jai\";\nmain :: () { util(); }\n"),
+            ("util.jai", "util :: () { y := 1; }\n"),
+        ],
+    );
+    let mut s = workspace_session(&dir);
+    let util = uri_of(&dir.join("util.jai"));
+
+    s.enable_workspace_diagnostics();
+    s.open(util.clone(), 1, "util :: () { y := 1; }\n".into())
+        .unwrap();
+    settle(&s);
+    let (compiled, _) = s.compile_counts();
+
+    for version in 2..5 {
+        replace(
+            &mut s,
+            &util,
+            version,
+            &format!("util :: () {{ y := {version}; }}\n"),
+        );
+        settle(&s);
+    }
+
+    // tests/a.jai looked for `helper` in util.jai's folder but never read util.jai.
+    assert_eq!(s.compile_counts().0, compiled + 3, "one compile per edit");
 }

@@ -24,14 +24,14 @@ struct FileRead {
 }
 
 impl Reads {
-    /// The compile checked only this file's existence, and every check found it present.
-    pub(crate) fn only_checked_present(&self, path: &Path) -> bool {
-        self.files
-            .get(path)
-            .is_some_and(|read| !read.content && read.exists == Some(true))
+    /// Whether the compile read this file's text: editing it can change the compile, where a
+    /// file the compile only tested for or sits beside (in a folder it listed) cannot.
+    pub(crate) fn reads_content(&self, path: &Path) -> bool {
+        self.files.get(path).is_some_and(|read| read.content)
     }
 
-    /// Whether a file appearing, going away or changing at `path` could change the compile.
+    /// Whether a file appearing, going away or changing at `path` could change the compile:
+    /// a folder the compile listed may have gained or lost the entry it looked for.
     pub(crate) fn concerns(&self, path: &Path) -> bool {
         self.files.contains_key(path) || path.ancestors().any(|dir| self.dirs.contains(dir))
     }

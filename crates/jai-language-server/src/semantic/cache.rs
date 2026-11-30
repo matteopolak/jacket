@@ -78,7 +78,9 @@ struct Inputs {
 }
 
 /// Whether `analysis` answers for `files` as well as for the texts it was compiled from: every
-/// changed buffer is unrelated, and opened or closed inputs still have their checked bytes.
+/// changed buffer is unrelated, and opened or closed inputs still have their checked bytes. A
+/// buffer is related when the compile read it, or when it stands for a file that is not on disk
+/// and the compile listed a folder it lies in: a buffer over a file on disk changes no listing.
 fn unaffected(
     analysis: &Analysis,
     files: &BTreeMap<PathBuf, Arc<[u8]>>,
@@ -86,9 +88,11 @@ fn unaffected(
 ) -> bool {
     let reads = analysis.reads.borrow();
     let same = |old: &Arc<[u8]>, new: &Arc<[u8]>| Arc::ptr_eq(old, new) || old == new;
+    let related =
+        |path: &Path| reads.reads_content(path) || reads.concerns(path) && !base.is_file(path);
 
     analysis.files.iter().all(|(path, old)| {
-        !reads.concerns(path)
+        !related(path)
             || match files.get(path) {
                 Some(new) => same(old, new),
                 None => base
@@ -97,7 +101,7 @@ fn unaffected(
             }
     }) && files.iter().all(|(path, text)| {
         analysis.files.contains_key(path)
-            || !reads.concerns(path)
+            || !related(path)
             || std::iter::once(&analysis.compiler)
                 .chain(analysis.others.iter().map(|p| &p.compiler))
                 .any(|compiler| {
@@ -106,11 +110,6 @@ fn unaffected(
                             && compiler.src.sources.get(file).text.as_bytes() == text.as_ref()
                     })
                 })
-            || reads.only_checked_present(path)
-                && base.is_file(path)
-                && base
-                    .read(path)
-                    .is_some_and(|bytes| bytes.as_slice() == text.as_ref())
     })
 }
 
@@ -217,7 +216,7 @@ impl Cache {
     /// Disk or buffer contents changed; opening identical disk text does not call this.
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
         self.entries
-            .retain(|a| !topology && !a.reads.borrow().concerns(path));
+            .retain(|a| !topology && !a.reads.borrow().reads_content(path));
     }
 
     /// Drop every compile (answers they were made without have arrived); recorded build runs

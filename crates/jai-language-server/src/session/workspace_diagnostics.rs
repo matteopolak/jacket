@@ -75,7 +75,7 @@ impl WorkspaceDiagnostics {
             in_program |= snapshot.files.remove(path).is_some();
             let hit = topology
                 || path.extension().is_some_and(|e| e == "toml")
-                || snapshot.dependencies.concerns(path);
+                || snapshot.dependencies.reads_content(path);
 
             snapshot.stale |= hit;
             reach |= hit;
@@ -269,7 +269,7 @@ impl Session {
     }
 
     /// Start closed-file diagnostics after the LSP client's initialized notification.
-    pub(crate) fn enable_workspace_diagnostics(&self) {
+    pub fn enable_workspace_diagnostics(&self) {
         self.workspace_diagnostics.borrow_mut().active = true;
     }
 
