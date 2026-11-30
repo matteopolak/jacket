@@ -384,13 +384,13 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "casts",
-            ide.casts
-                .iter()
+            ide.cast_spans()
+                .filter_map(|s| ide.cast(s).map(|e| (s, e)))
                 .map(|(s, e)| {
                     let (target, from) = (ty(&e.target), ty(&e.from));
                     format!(
                         "{} {target} {from} {} {}",
-                        span(s),
+                        span(&s),
                         e.from_constant,
                         e.conflicting
                     )

@@ -221,7 +221,7 @@ pub struct IdeFacts {
     /// it (`expr` folds them).
     pub(crate) exprs: Contributions<Span, IdeExprFact>,
     /// Each `cast(T) x` / `xx x` of the recorded files whose target was known, by span.
-    pub casts: HashMap<Span, IdeCast>,
+    pub(crate) casts: Contributions<Span, IdeCast>,
     /// Every entity a name resolved to, in any file (a macro body elsewhere can use a caller's
     /// local through a backtick name), and the variables a `using` member reached.
     pub used: HashSet<EntityId>,
@@ -326,6 +326,26 @@ impl IdeFacts {
         self.exprs.keys().copied()
     }
 
+    /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
+    pub fn cast(&self, span: Span) -> Option<IdeCast> {
+        let mut all = self.casts.contributions(&span).copied();
+        let mut cast = all.next()?;
+
+        for next in all {
+            cast.conflicting |= next.conflicting
+                || next.target != cast.target
+                || next.from != cast.from
+                || next.from_constant != cast.from_constant;
+        }
+
+        Some(cast)
+    }
+
+    /// The spans of the casts checked.
+    pub fn cast_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.casts.keys().copied()
+    }
+
     /// Records that the running owner checked the expression at `span` to `ty`.
     pub(crate) fn note_expr(&mut self, span: Span, ty: TypeId, constant: bool) {
         self.exprs.record(
@@ -380,6 +400,7 @@ impl IdeFacts {
     /// Takes back everything `owner` recorded, so it can be checked again.
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
+        self.casts.retract(owner);
 
         if self.refs.has(owner) {
             self.refs.retract(owner);

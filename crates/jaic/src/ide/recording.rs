@@ -311,18 +311,23 @@ impl Compiler {
         let from_constant = matches!(op, Operand::Const { .. });
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.casts
-                .entry(span)
-                .and_modify(|c| {
-                    c.conflicting |=
-                        c.target != target || c.from != from || c.from_constant != from_constant;
-                })
-                .or_insert(IdeCast {
+            let owner = ide.owner;
+
+            ide.casts.record(
+                owner,
+                span,
+                IdeCast {
                     target,
                     from,
                     from_constant,
                     conflicting: false,
-                });
+                },
+                |c, new| {
+                    c.conflicting |= c.target != new.target
+                        || c.from != new.from
+                        || c.from_constant != new.from_constant;
+                },
+            );
         }
     }
 
