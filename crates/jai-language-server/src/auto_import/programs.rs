@@ -197,7 +197,7 @@ impl Sources<'_> {
         self.project_files(index, base)
             .into_iter()
             .filter(|file| {
-                jaic::test_notes::test_program_root(file, &has_file)
+                jaic::test_notes::test_program_root(file, has_file)
                     .is_some_and(|root| jacket_config::test_roots::is_root(&config, base, &root))
             })
             .collect()

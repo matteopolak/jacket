@@ -412,7 +412,7 @@ impl Sources<'_> {
     }
 
     pub(crate) fn key(&self, path: &Path) -> PathBuf {
-        memo_key(&self.keys, self.env, path)
+        memo_key(self.keys, self.env, path)
     }
 
     /// While recording, `key` was read from the file system (`open`: from an open document).
