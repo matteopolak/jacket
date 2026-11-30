@@ -286,3 +286,29 @@ fn dead_platform_branches_are_skipped_for_a_library_target() {
     collect(&file.stmts, &mut names, true);
     assert_eq!(names, ["kept", "here", "nested_kept"]);
 }
+
+#[test]
+fn recovery_from_unfinished_statements_takes_time_in_proportion_to_their_number() {
+    // Found by fuzzing the language server: a statement looked ahead for its `,,` or its closing
+    // parenthesis through all the statements after it, and the diagnostics were deduplicated
+    // by comparing each with all the earlier ones, so 20,000 lines of `[[a]]` or `x := (` took
+    // tens of seconds. Forty times the lines should take about forty times as long; the
+    // quadratic scans took about sixteen hundred.
+    for line in ["[[a]]\n", "x := (\n"] {
+        let time = |count: usize| {
+            let text = line.repeat(count);
+            let start = std::time::Instant::now();
+            let parsed = crate::parser::parse_file_ide(FileId(0), &text);
+
+            assert!(!parsed.diagnostics.is_empty());
+            start.elapsed()
+        };
+        let small = time(1_000);
+        let large = time(40_000);
+
+        assert!(
+            large < std::time::Duration::from_millis(1_000) || large < small * 120,
+            "{line:?}: 1000 lines took {small:?}, 40000 took {large:?}"
+        );
+    }
+}

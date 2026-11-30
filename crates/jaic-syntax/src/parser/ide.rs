@@ -87,12 +87,10 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
     // Recovery can parse the same unfinished construct more than once (a cast or call whose
     // arguments run into the end of the file); it must not report it twice.
     let mut diagnostics: Vec<crate::diagnostics::Diagnostic> = Vec::new();
+    let mut seen: std::collections::HashSet<(Span, String)> = std::collections::HashSet::new();
 
     for d in parser.recovery.unwrap() {
-        if !diagnostics
-            .iter()
-            .any(|seen| seen.span == d.span && seen.message == d.message)
-        {
+        if seen.insert((d.span, d.message.clone())) {
             diagnostics.push(d);
         }
     }
@@ -340,6 +338,7 @@ impl Parser<'_> {
             }));
         self.toks.truncate(start);
         self.toks.extend(suffix);
+        self.paren_closes = std::cell::OnceCell::new();
         self.index_ide_braces();
         // The caller must resume at this token, not skip the next healthy line.
         self.pos = start;
