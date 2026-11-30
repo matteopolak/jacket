@@ -678,6 +678,20 @@ class Hook:
             self.fixes.append("export CARGO_TARGET_DIR=<a directory for this job>, then commit again")
         return False
 
+    def build(self, command: list[str]) -> tuple[int, str]:
+        """`run_captured(command)` in a build slot, held only for that command. Under a commit that holds git's
+        index lock (`commit -- <paths>`) it does not wait for a slot: the hook fails, so the lock is released
+        and other commits in the worktree are not blocked behind a long build elsewhere."""
+        try:
+            with build_slot.slot(wait=not build_slot.index_locked()):
+                return run_captured(command)
+        except build_slot.SlotBusy as busy:
+            message = (f"pre-commit: {busy}; waiting would hold .git/index.lock and block other commits in this "
+                       "worktree")
+            self.failed = True
+            self.fixes.append("commit again when a build slot is free")
+            return 1, message + "\n"
+
     def skipped(self, name: str) -> bool:
         return name in self.skip
 
@@ -708,10 +722,14 @@ def hook_jaic(hook: Hook) -> Path | None:
         return None
     if hook.need_cargo("build jaic"):
         hook.say("building jaic")
-        if run_captured(["cargo", "build", "--quiet", "-p", "jaic-cli"])[0] == 0:
+        status, output = hook.build(["cargo", "build", "--quiet", "-p", "jaic-cli"])
+        if status == 0:
             built = cargo_binary("jaic", "debug")
             return built if built.is_file() else newest_jaic()
-        hook_warn("could not build jaic; using an existing one, which may not be this checkout's")
+        if hook.failed:
+            sys.stderr.write(output)
+        else:
+            hook_warn("could not build jaic; using an existing one, which may not be this checkout's")
     return newest_jaic()
 
 
@@ -730,7 +748,14 @@ def hook_jaifmt(hook: Hook) -> str | None:
     jaic = hook_jaic(hook)
     if jaic is not None and stale_jaifmt(out, jaic):
         hook.say("rebuilding jaifmt")
-        if not rebuild_jaifmt(jaic, quiet=True):
+        try:
+            with build_slot.slot(wait=not build_slot.index_locked()):
+                rebuilt = rebuild_jaifmt(jaic, quiet=True)
+        except build_slot.SlotBusy as busy:
+            hook.fail("commit again when a build slot is free",
+                      f"pre-commit: {busy}; waiting would hold .git/index.lock and block other commits in this worktree")
+            return None
+        if not rebuilt:
             hook.fail(f"build jaifmt: `python3 tools/dev/dev.py build`; the hook will not use the stale {out}",
                       f"pre-commit: could not rebuild {out} with {jaic}")
             return None
@@ -749,7 +774,7 @@ def hook_jailint(hook: Hook) -> str | None:
     directory never keeps another checkout's binary under the name."""
     if not hook.no_build and hook.need_cargo("build jailint"):
         hook.say("building jailint")
-        status, output = run_captured(["cargo", "build", "--quiet", "-p", "jailint"])
+        status, output = hook.build(["cargo", "build", "--quiet", "-p", "jailint"])
         if status == 0:
             return str(cargo_binary("jailint", "debug"))
         hook.fail("cargo build -p jailint", output)
@@ -764,7 +789,7 @@ def hook_spacing(hook: Hook) -> str | None:
     its sources, else None."""
     if not hook.no_build and hook.need_cargo("build rust-spacing"):
         hook.say("building rust-spacing")
-        status, output = run_captured(["cargo", "build", "--quiet", "-p", "rust-spacing"])
+        status, output = hook.build(["cargo", "build", "--quiet", "-p", "rust-spacing"])
         if status == 0:
             return str(cargo_binary("rust-spacing", "debug"))
         hook.fail("cargo build -p rust-spacing", output)
@@ -909,8 +934,7 @@ def cmd_precommit(args) -> int:
     everything = tracked([f for f in listed[1].split("\n") if f]) if listed[0] == 0 else []
     if not everything:
         return 0
-    with build_slot.slot():
-        return precommit_checks(everything)
+    return precommit_checks(everything)
 
 
 def precommit_checks(everything: list[str]) -> int:

@@ -45,7 +45,7 @@ mod new_feature;
 
 Several agents and hooks building at once swap a 16 GiB machine. Heavy cargo jobs therefore take a machine-wide slot first: an `flock` on one of `slot-0` .. `slot-N-1` under `$XDG_CACHE_HOME/jacket/build-slots/` (default `~/.cache/jacket/build-slots/`), shared by every checkout and session. The default is 2 slots.
 
-The pre-commit hook, `tools/dev/pre_push_clippy.py check` and `tools/dev/cargo-slot` take one. Use the wrapper for any build, test or lint:
+The pre-commit hook (only around its builds), `tools/dev/pre_push_clippy.py check` and `tools/dev/cargo-slot` take one. Use the wrapper for any build, test or lint:
 
 ```bash
 tools/dev/cargo-slot nextest run -p jaic modules::
@@ -59,7 +59,7 @@ While every slot is held, a job prints one line, such as `waiting for a build sl
 | `JACKET_BUILD_SLOTS=N` | Number of slots (default 2); must be a positive number |
 | `JACKET_BUILD_SLOT_DIR=DIR` | Folder for the slot files; tests use it to stay off the machine's slots |
 
-To use a slot from Python: `with build_slot.slot(): ...` (`tools/dev/build_slot.py`). Tests: `python3 -m unittest test_build_slot` in `tools/dev`.
+To use a slot from Python: `with build_slot.slot(): ...` (`tools/dev/build_slot.py`); `slot(wait=False)` raises `SlotBusy` instead of waiting. Tests: `python3 -m unittest test_build_slot` in `tools/dev`.
 
 ## Tests that crash on purpose
 
@@ -67,7 +67,7 @@ On macOS each crash makes `ReportCrash` symbolicate and save a report. Test harn
 
 ## Pre-commit hook
 
-`.githooks/pre-commit` runs `python3 tools/dev/dev.py precommit`. Enable it with `just hooks`; skip once with `--no-verify`. It checks the staged contents exported to a temp directory, so a partly staged file is checked as staged. The hook path is relative, so each worktree runs its own hooks. Steps that build with cargo (`jaic`, `jailint`, `rust-spacing`) need a target directory only this checkout uses: `CARGO_TARGET_DIR`, or cargo's default `target/` inside the checkout. When cargo's configured `build.target-dir` lies outside the checkout and `CARGO_TARGET_DIR` is unset, the hook fails and asks for a per-job `CARGO_TARGET_DIR`, since a shared directory holds whichever checkout built last. It fails with an install hint when `python3` is missing; use `--no-verify` to skip it.
+`.githooks/pre-commit` runs `python3 tools/dev/dev.py precommit`. Enable it with `just hooks`; skip once with `--no-verify`. It checks the staged contents exported to a temp directory, so a partly staged file is checked as staged. The hook path is relative, so each worktree runs its own hooks. Steps that build with cargo (`jaic`, `jailint`, `rust-spacing`) need a target directory only this checkout uses: `CARGO_TARGET_DIR`, or cargo's default `target/` inside the checkout. When cargo's configured `build.target-dir` lies outside the checkout and `CARGO_TARGET_DIR` is unset, the hook fails and asks for a per-job `CARGO_TARGET_DIR`, since a shared directory holds whichever checkout built last. The hook takes a build slot only around its cargo and jaifmt builds. `git commit -- <paths>` holds `.git/index.lock` while the hook runs, so a build that finds every slot held fails the hook (`commit again when a build slot is free`) instead of waiting, and a second commit in the worktree is never blocked behind it. It fails with an install hint when `python3` is missing; use `--no-verify` to skip it.
 
 | Staged files | Check |
 | --- | --- |
