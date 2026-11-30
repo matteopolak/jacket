@@ -1981,6 +1981,24 @@ pre {
   display: none;
 }
 
+/* The caret's line, tinted under the code as in the playground; the code is positioned so it
+   paints over the tint. */
+.caret-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: color-mix(in oklch, var(--fg), transparent 93%);
+  pointer-events: none;
+}
+
+.caret-line[hidden] {
+  display: none;
+}
+
+.ed > pre.code {
+  position: relative;
+}
+
 .caret.blink {
   animation: caret-blink 1.06s steps(1) infinite;
 }

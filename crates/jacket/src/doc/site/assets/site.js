@@ -1057,6 +1057,52 @@
     return word === 'inline' || word === 'no_inline' || value.charAt(0) === '(' ? 'f' : 'v';
   }
   window.jacketHighlight = highlight;
+  /**
+   * The line height, tab width and character width of a code block's monospaced text.
+   * @param {CSSStyleDeclaration} style the block's computed style
+   */
+  function codeMetrics(style) {
+    var size = parseFloat(style.fontSize) || 13;
+    var canvas = document.createElement('canvas').getContext('2d');
+    if (canvas) canvas.font = style.fontSize + ' ' + style.fontFamily;
+    return {
+      height: parseFloat(style.lineHeight) || size * 1.6,
+      tab: parseInt(style.tabSize, 10) || 4,
+      width: canvas ? canvas.measureText('0000000000').width / 10 : size * 0.6,
+    };
+  }
+  /**
+   * The offset in `area`'s text of the character nearest a point over `pre`, which shows the same
+   * text with the same metrics.
+   * @param {HTMLTextAreaElement} area
+   * @param {HTMLElement} pre
+   * @param {number} x
+   * @param {number} y
+   */
+  function offsetAt(area, pre, x, y) {
+    var style = getComputedStyle(pre);
+    var m = codeMetrics(style);
+    var height = m.height;
+    var tab = m.tab;
+    var width = m.width;
+    var rect = pre.getBoundingClientRect();
+    var lines = area.value.split('\n');
+    var row = Math.floor((y - rect.top - parseFloat(style.paddingTop) + pre.scrollTop) / height);
+    row = Math.max(0, Math.min(lines.length - 1, row));
+    var want = (x - rect.left - parseFloat(style.paddingLeft) + pre.scrollLeft) / width;
+    var line = lines[row];
+    var column = 0;
+    var index = 0;
+    while (index < line.length) {
+      var next = line[index] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
+      if (want < (column + next) / 2) break;
+      column = next;
+      index++;
+    }
+    var offset = 0;
+    for (var i = 0; i < row; i++) offset += lines[i].length + 1;
+    return offset + index;
+  }
   // A textarea's native caret is one pixel wide and no CSS widens it, so the editors draw their
   // own over the coloured code: a bar at the caret's row and column in `pre`, which the textarea
   // lies over with the same font, padding and scroll. Lines never wrap, so the column is enough.
@@ -1064,33 +1110,34 @@
    * @param {HTMLTextAreaElement} area
    * @param {HTMLElement} pre
    * @param {AbortSignal} [signal]
+   * @param {boolean} [lineBar] also tint the caret's line, under the code
    */
-  function drawCaret(area, pre, signal) {
+  function drawCaret(area, pre, signal, lineBar) {
     var mark = el('span', 'caret');
     mark.setAttribute('aria-hidden', 'true');
     mark.hidden = true;
     (pre.parentElement || pre).appendChild(mark);
+    var lineMark = lineBar ? el('span', 'caret-line') : null;
+    if (lineMark) {
+      lineMark.setAttribute('aria-hidden', 'true');
+      lineMark.hidden = true;
+      pre.before(lineMark);
+    }
     area.classList.add('drawn-caret');
-    var canvas = document.createElement('canvas').getContext('2d');
     var frame = 0;
     function place() {
       frame = 0;
       var start = area.selectionStart;
-      if (
-        document.activeElement !== area ||
-        start !== area.selectionEnd ||
-        !canvas ||
-        !mark.offsetParent
-      ) {
+      if (document.activeElement !== area || start !== area.selectionEnd) {
         mark.hidden = true;
+        if (lineMark) lineMark.hidden = true;
         return;
       }
       var style = getComputedStyle(pre);
-      var size = parseFloat(style.fontSize) || 13;
-      var height = parseFloat(style.lineHeight) || size * 1.6;
-      var tab = parseInt(style.tabSize, 10) || 4;
-      canvas.font = style.fontSize + ' ' + style.fontFamily;
-      var width = canvas.measureText('0000000000').width / 10;
+      var m = codeMetrics(style);
+      var height = m.height;
+      var tab = m.tab;
+      var width = m.width;
       var before = area.value.slice(0, start);
       var row = before.split('\n').length - 1;
       var line = before.slice(before.lastIndexOf('\n') + 1);
@@ -1098,7 +1145,14 @@
       for (var i = 0; i < line.length; i++)
         column = line[i] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
       var frameBox = pre.getBoundingClientRect();
-      var origin = mark.offsetParent.getBoundingClientRect();
+      // A hidden mark has no offset parent, so it is shown before it is measured.
+      mark.hidden = false;
+      var parent = mark.offsetParent;
+      if (!parent) {
+        mark.hidden = true;
+        return;
+      }
+      var origin = parent.getBoundingClientRect();
       var left = parseFloat(style.paddingLeft) + column * width - pre.scrollLeft;
       var top = parseFloat(style.paddingTop) + row * height - pre.scrollTop;
       mark.hidden =
@@ -1107,6 +1161,17 @@
         top < -1 ||
         top + height > pre.clientHeight + 1;
       mark.style.height = height + 'px';
+      if (lineMark) {
+        lineMark.hidden = top < -1 || top + height > pre.clientHeight + 1;
+        lineMark.style.height = height + 'px';
+        lineMark.style.width = pre.clientWidth + 'px';
+        lineMark.style.transform =
+          'translate(' +
+          (frameBox.left - origin.left) +
+          'px,' +
+          (frameBox.top - origin.top + top) +
+          'px)';
+      }
       mark.style.transform =
         'translate(' +
         (frameBox.left - origin.left + left - 1) +
@@ -1130,6 +1195,7 @@
     if (signal)
       signal.addEventListener('abort', function () {
         mark.remove();
+        if (lineMark) lineMark.remove();
         area.classList.remove('drawn-caret');
       });
     later();
@@ -1153,8 +1219,23 @@
         editable(figure);
         block.removeAttribute('aria-label');
         block.removeAttribute('tabindex');
-        var area = wrap.querySelector('textarea');
+        var area = /** @type {HTMLTextAreaElement | null} */ (wrap.querySelector('textarea'));
         if (area && e.type === 'focus') area.focus();
+        // A press that began before the textarea existed lands on the code under it (a tap on a
+        // phone always does), so the click that ends it puts the caret where it landed.
+        if (area && e.type !== 'focus') {
+          var field = area;
+          wrap.addEventListener(
+            'click',
+            function (/** @type {MouseEvent} */ click) {
+              if (document.activeElement === field) return;
+              var at = offsetAt(field, block, click.clientX, click.clientY);
+              field.focus();
+              field.setSelectionRange(at, at);
+            },
+            { signal: signal, once: true },
+          );
+        }
       }
       ['pointerover', 'pointerdown'].forEach(function (type) {
         wrap.addEventListener(type, start, { signal: signal, once: true });
@@ -1224,7 +1305,7 @@
       pre.scrollLeft = area.scrollLeft * k;
       pre.scrollTop = area.scrollTop * k;
     });
-    drawCaret(area, pre);
+    drawCaret(area, pre, undefined, true);
     area.addEventListener('keydown', function (e) {
       var plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
       if (e.key === 'Tab' && plain && !escaped) {
