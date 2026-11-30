@@ -215,3 +215,55 @@ fn a_format_argument_count_mismatch_is_a_warning() {
             .contains("incorrect number of arguments supplied to `print`")
     );
 }
+
+#[test]
+fn a_bad_char_literal_is_reported_on_the_string_and_keeps_its_declaration() {
+    let mut s = session();
+    let text = "#import \"Basic\";\nmain :: () {\n    letter := #char \"Af\";\n    print(\"%\\n\", letter);\n}\n";
+
+    s.open(uri(), 1, text.into()).unwrap();
+    let found: Vec<_> = s
+        .diagnostics(&uri())
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.range.start.line, d.range.start.character, d.message))
+        .collect();
+
+    assert_eq!(
+        found,
+        [(
+            2,
+            20,
+            "`#char` needs a string of exactly one character, found 2 bytes".to_string()
+        )],
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_literal_with_a_bad_value_keeps_its_declaration() {
+    for (line, at, message) in [
+        ("value := \"a\\qb\";", 15, "unknown escape sequence '\\q'"),
+        (
+            "value := 99999999999999999999999;",
+            13,
+            "integer literal is too big: integer literals must fit in 64 bits",
+        ),
+        ("value := 0x;", 13, "expected digits after numeric prefix"),
+    ] {
+        let mut s = session();
+        let text = format!(
+            "#import \"Basic\";\nmain :: () {{\n    {line}\n    print(\"%\\n\", value);\n}}\n"
+        );
+
+        s.open(uri(), 1, text).unwrap();
+        let found: Vec<_> = s
+            .diagnostics(&uri())
+            .unwrap()
+            .into_iter()
+            .map(|d| (d.range.start.line, d.range.start.character, d.message))
+            .collect();
+
+        assert_eq!(found, [(2, at, message.to_string())], "{line}");
+    }
+}
