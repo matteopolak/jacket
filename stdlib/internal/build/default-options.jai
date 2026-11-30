@@ -14,8 +14,6 @@ Build_Request :: struct {
     target_arguments: [..] string;
     help: bool;
     version: bool;
-    check := true;
-    check_bindings := true;
     explicit_exe: bool;
     explicit_path: bool;
 }
@@ -83,9 +81,10 @@ parse_build_arguments :: (arguments: [] string, options: C.Build_Options, apply_
             case "-?"; request.help = true;
             case "-version"; request.version = true;
             case "-verbose"; if apply_actions verbose = true;
-            case "-no_check"; request.check = false;
-            case "-check_bindings"; request.check_bindings = true;
-            case "-no_check_bindings"; request.check_bindings = false;
+            // The Check plugin runs only when `+Check` asks for it; these are accepted and do nothing.
+            case "-no_check"; #through;
+            case "-check_bindings"; #through;
+            case "-no_check_bindings";
             case "-release";
                 if apply_actions print("-release is deprecated; use -o.\n");
 

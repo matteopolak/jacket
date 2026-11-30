@@ -23,7 +23,7 @@ Default build: source.jai [options] [+Plugin plugin-options] [- target-arguments
   -quiet -no_color -msvc_format -natvis -verbose
   -debug_for -debugger -no_backtrace_on_crash
   -context_size BYTES            set the maximum context allocation
-  -no_check -check_bindings -no_check_bindings
+  +Check                         run the Check plugin (off unless asked for)
   -help / -? / -version          display information
 DONE
 

@@ -22,6 +22,7 @@
 - `Extensions/Simple_Package_Free` is now `Extensions/Simple_Package`.
 - jaic's flags and `-build_settings` form the build's settings, applied through `apply_build_profile`; created workspaces need it explicitly.
 - Compile-time code always keeps runtime checks; `-o`, `-no_runtime_checks` and `.OFF` options remove them from written code only.
+- `Default_Metaprogram` runs the Check plugin only with `+Check`; `-no_check` and `-no_check_bindings` are accepted and ignored.
 
 ### Fixes
 

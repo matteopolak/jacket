@@ -38,7 +38,7 @@ Supported options:
 - `-quiet` suppresses compiler text output; `-no_color` disables ANSI color; `-msvc_format` selects Visual Studio diagnostic formatting; `-natvis` selects Natvis-compatible debug type names.
 - `-debug_for` enables stepping into `for` expansion macros. `-debugger` enables the interactive compile-time debugger in this and the target workspace.
 - `-no_backtrace_on_crash` sets crash backtrace handling off for the target workspace. `-backtrace_on_crash` sets it on (`jacket test` passes it); with both, off wins.
-- `-no_check` omits the `Check` plugin. `-no_check_bindings` configures that plugin not to check module bindings; `-check_bindings` explicitly enables that check. Binding checks are on by default when `Check` is loaded.
+- The `Check` plugin runs only when `+Check` asks for it, like any other plugin; `+Check(CHECK_BINDINGS=false)` leaves out the binding checks. `-no_check`, `-check_bindings` and `-no_check_bindings` are accepted and do nothing.
 - `-context_size N` sets the target context maximum when `N` parses as an integer, is at least `size_of(Context_Base)`, and is no greater than `0x40000` bytes. Invalid values are reported and ignored; the source does not mark these diagnostics as fatal.
 - `-verbose` enables additional argument, inferred-output, working-directory and build summaries. The public global `verbose` defaults to false.
 

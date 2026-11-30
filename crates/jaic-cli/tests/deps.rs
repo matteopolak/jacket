@@ -205,3 +205,36 @@ fn deps_file_is_not_written_for_a_failed_compile() {
     assert_eq!(output.status.code(), Some(1));
     assert!(!list.exists());
 }
+
+/// `Default_Metaprogram` runs the Check plugin only when `+Check` asks for it; `-no_check` is
+/// accepted and does nothing.
+#[test]
+fn default_metaprogram_loads_check_only_when_asked() {
+    let dir = TempDir::new("deps-default-check");
+
+    std::fs::write(
+        dir.join("meta.jai"),
+        "D :: #import \"Default_Metaprogram\";\n#run,stallable D.build();\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("hello.jai"), "main :: () {}\n").unwrap();
+    let listed = |after: &[&str]| {
+        let mut extra = vec!["-", "hello.jai"];
+
+        extra.extend_from_slice(after);
+        let output = deps(&dir.join("meta.jai"), &extra);
+
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        lines(&output)
+            .iter()
+            .any(|f| f.ends_with("Check/module.jai"))
+    };
+
+    assert!(!listed(&[]));
+    assert!(!listed(&["-no_check", "-no_check_bindings"]));
+    assert!(listed(&["+Check"]));
+}
