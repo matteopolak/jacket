@@ -15,14 +15,7 @@ impl Compiler {
     /// The members of what is left of the member name that starts at `offset`, by the types
     /// the check recorded for it: those of every instance together.
     pub fn ide_recorded_members(&mut self, file: FileId, offset: u32) -> Option<Vec<IdeName>> {
-        let all = self
-            .ed
-            .facts()?
-            .receiver_sets
-            .iter()
-            .find(|(span, _)| span.file == file && span.start == offset)?
-            .1
-            .clone();
+        let all = self.ed.facts()?.receiver_set_at(file, offset)?;
         let mut out: Vec<IdeName> = Vec::new();
 
         for receiver in all {
@@ -54,11 +47,7 @@ impl Compiler {
         if let Some(receiver) = receiver
             && let Some(ide) = self.ed.facts_mut()
         {
-            let seen = ide.receiver_sets.entry(span).or_default();
-
-            if !seen.contains(&receiver) {
-                seen.push(receiver);
-            }
+            ide.note_receiver_set(span, receiver);
         }
 
         if matches!(base, Operand::Module(_) | Operand::Type(_)) {
@@ -68,14 +57,7 @@ impl Compiler {
         let ty = base.ty();
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.receivers
-                .entry(span)
-                .and_modify(|t| {
-                    if *t != Some(ty) {
-                        *t = None;
-                    }
-                })
-                .or_insert(Some(ty));
+            ide.note_receiver(span, ty);
         }
     }
 
@@ -202,7 +184,7 @@ impl Compiler {
         };
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.member_uses.insert((span, decl));
+            ide.member_uses.insert(ide.owner, (span, decl));
         }
     }
 
@@ -247,7 +229,7 @@ impl Compiler {
         let decl = self.ide_name_span(decl, name);
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.member_uses.insert((span, decl));
+            ide.member_uses.insert(ide.owner, (span, decl));
         }
 
         self.ide_note_member_ref(span, name, ty);
@@ -628,7 +610,7 @@ impl Compiler {
             ide.enum_decls.insert((e, name), span);
 
             if wanted {
-                ide.member_uses.insert((span, span));
+                ide.member_uses.insert(ide.owner, (span, span));
             }
         }
     }
@@ -636,14 +618,7 @@ impl Compiler {
     /// `Poly(args)` with `Poly` at `span` gave the struct `t`.
     pub(super) fn ide_note_instance(&mut self, span: Span, t: TypeId) {
         if let Some(ide) = self.ed.facts_mut() {
-            ide.instances
-                .entry(span)
-                .and_modify(|old| {
-                    if *old != Some(t) {
-                        *old = None;
-                    }
-                })
-                .or_insert(Some(t));
+            ide.note_instance(span, t);
         }
     }
 }

@@ -717,7 +717,7 @@ impl Recorded for Compiler {
     }
 
     fn cast_fact(&self, span: Span) -> Option<IdeCast> {
-        self.ed.facts()?.casts.get(&span).copied()
+        self.ed.facts()?.cast(span)
     }
 
     fn is_used(&self, e: EntityId) -> bool {

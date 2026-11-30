@@ -69,11 +69,13 @@ pub(crate) trait Recorder {
     /// Errors recorded so far, to drop the ones a speculative check adds (`forget_errors`).
     fn error_count(&self) -> usize;
 
-    /// The errors recorded since `count` of them were.
-    fn errors_since(&self, count: usize) -> Vec<Diagnostic>;
+    /// The body `id` failed to lower: the errors recorded since `count` of them were are its
+    /// provisional errors, until it is lowered again.
+    fn body_failed(&mut self, id: ProcId, count: usize);
 
-    /// Drop one recorded copy of each of `errors`.
-    fn forget_matching(&mut self, errors: &[Diagnostic]);
+    /// The body `id` was lowered: the errors of its earlier failed attempt, if any, were
+    /// provisional (what it waited for was declared since), so they are forgotten.
+    fn body_lowered(&mut self, id: ProcId);
 
     fn forget_errors(&mut self, count: usize);
 
@@ -110,9 +112,9 @@ pub(crate) trait Recorder {
     /// applies.
     fn parse(&mut self, path: &Path, file: FileId, text: &Arc<str>) -> Option<Arc<SharedParse>>;
 
-    /// Errors reported along with the first: a batch compile stops at the first, an editor
-    /// shows them all.
-    fn errors<'a>(&mut self, errors: impl IntoIterator<Item = &'a Diagnostic>);
+    /// Errors of bodies reported along with the first: a batch compile stops at the first, an
+    /// editor shows them all. Each is its body's.
+    fn errors<'a>(&mut self, errors: impl IntoIterator<Item = (ProcId, &'a Diagnostic)>);
 
     // --- Policy: where an editor analysis checks differently from a build. A batch compile
     // (not recording) always gets the build's answer.

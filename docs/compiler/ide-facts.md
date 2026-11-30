@@ -19,17 +19,38 @@ List answers are `Found<T>`, a cheap shared slice view that stays valid across f
 
 ## Owners
 
-Facts are recorded by the unit of checking that is running (`Owner`: a procedure body, a declaration being resolved, a struct being laid out, or `Top` for the audits). `Recorder::enter` and `leave` bracket a unit (`lower_body`, `resolve_entity`, `layout_struct`); a nested unit takes over until it ends, so a body that resolves a constant does not own the constant's facts. Code outside those frames records under whichever frame is running.
+Facts are recorded by the unit of checking that is running (`Owner`). `Recorder::enter` and `leave` bracket a unit; a nested unit takes over until it ends, so a body that resolves a constant does not own the constant's facts. Code outside a frame records under `Top`.
 
-Converted families keep each owner's contribution apart, and `IdeFacts::retract(owner)` takes one owner's back so its unit can be checked again. Readers go through accessors that fold the contributions, so they see what they saw before:
-
-| Family | Storage | Reader |
+| Owner | Frame | Holds |
 | --- | --- | --- |
-| `exprs` | `Contributions<Span, IdeExprFact>`: one fact per span and owner | `IdeFacts::expr(span)`, `expr_spans()`. The first owner's type, `conflicting` when any two checks disagreed. |
-| `refs` | `OwnedLog<IdeRef>`, in recording order | `IdeFacts::refs` derefs to a slice, so readers iterate, index and slice it as before; `push_ref` records for the running owner. |
-| `calls` | `OwnedLog<IdeCall>`, one entry per owner and span | `IdeFacts::calls()` lists the first entry at each span, up to `MAX_CALLS` spans, as before; `record_call` skips a span the running owner already has. A polymorphic body's calls are stored once per instance. |
+| `Body(proc)` | `lower_body_uncached` | what one body checked, and the errors the queue reported for it |
+| `Signature(proc)` | `signature`, and the header of a new instance in `instantiate` | parameter and result types, kept apart because a signature is checked once and a body again |
+| `Entity(id)` | `resolve_entity` | a declaration's initializer or type |
+| `Layout(struct)` | `layout_struct`, `default_initializer` | member types and field defaults |
+| `PolyStruct(ps)` | creating an instance in `instantiate_struct` | binding the instance's parameters |
+| `Sketch(proc)` | `ide_sketch_polymorphs` | the stand-in check of a polymorphic procedure no call instantiated |
+| `Audit` | `ide_check_all` | what the audit reaches outside any other frame |
 
-An `OwnedLog` is a list that derefs to its items in recording order, with each owner's stretches marked; it is for families whose order or position matters (the sketch marks are lengths of `refs`). The other families are not converted yet: several still merge several checks of one span into a single `Option` or `conflicting` value, and the whole-compile accumulators (`used`, `member_uses`, `expanded_macros`, `assigned`) have no single owner. Convert one family at a time and compare `ide::verify` digests of the examples and regressions before and after (`ide_facts_golden::sweep`).
+Every family keeps each owner's contribution apart, and `IdeFacts::retract(owner)` takes one owner's back so its unit can be checked again: `Compiler::ide_recheck_body` retracts a body and lowers it again, and the digest then equals a fresh compile's (`rechecking_a_body_restores_the_facts` checks every body of several examples). Readers go through accessors that fold the contributions, so they see what a merged map showed:
+
+| Family | Storage | Fold |
+| --- | --- | --- |
+| `exprs`, `casts` | `Contributions<Span, _>` | the first owner's fact, `conflicting` when two checks differ |
+| `receivers`, `fields`, `instances`, `callees`, `implicit_loop_names` | `Contributions<Span, Option<_>>` | `Some(None)` when checks disagree |
+| `receiver_sets` | `Contributions<Span, Vec<_>>` | deduplicated concatenation |
+| `for_expansions` | `Contributions<Span, Option<Vec<ProcId>>>` | union; none when any selection was ambiguous |
+| `ainfo` | `Contributions<Span, (clock, Option<AInfo>)>` | the latest evaluation by any owner |
+| `static_branches` | `Contributions<Span, bool>` | ran in any owner |
+| `body_evals`, `dead_runs` | `Contributions<_, u32>` | sum over owners |
+| `assigned` | `Contributions<EntityId, Vec<Span>>` | every owner's writes |
+| `used`, `used_imports`, `member_uses`, `expanded_macros`, `macro_returners`, `selected_polymorphs`, `addr_taken` | `OwnedSet` | in the set while any owner noted it |
+| `refs`, `calls`, `errors` | `OwnedLog<_>` | recording order; derefs to a slice |
+| `failed_exprs` | `HashMap<Span, Owner>` | the owner whose check failed last |
+| `provisional_errors` | `HashMap<ProcId, _>` | a body's last failed attempt, dropped with the body |
+
+`calls` keeps one entry per owner and span (a polymorphic body's calls once per instance); `calls()` lists the first at each span, up to `MAX_CALLS`. An `OwnedLog` marks each owner's stretches; it is for families whose order or position matters (the sketch marks are lengths of `refs`).
+
+Not yet per owner: `expansions`, `interpolations`, `type_names`, `param_names`, `failed_runs`, `skipped`, `refused`, `insert_sources`, `note_readers`, `lifetime_bodies` and the lifetime sidecar, and `sketch_*`. A body's re-check re-records these, so they can repeat until converted. To convert a family, add the accessor, route the writer through it, retract it in `IdeFacts::retract`, and compare `ide::verify` digests of the examples and regressions before and after (`ide_facts_golden::sweep` with `JAIC_DIGEST_DIR`).
 
 ## Lifetime sidecar
 

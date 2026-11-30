@@ -2,6 +2,7 @@
 use super::literals::const_operand;
 use super::model::{PolyStruct, StructSource};
 use crate::diagnostics::Code;
+use crate::ide::{Owner, Recorder};
 use crate::sema::TypeState;
 use crate::sema::lower::{Operand, Origin};
 use crate::sema::scope::{EntityKind, ScopeKind};
@@ -555,7 +556,10 @@ impl Compiler {
             );
         }
 
+        let frame = self.ed.enter(Owner::PolyStruct(ps));
         let t = self.new_struct_type(name, lit, def_scope, bindings, Some((ps, key.clone())));
+
+        self.ed.leave(frame);
 
         if !cases.is_empty() {
             self.ty.variadic_cases.insert(t, cases);

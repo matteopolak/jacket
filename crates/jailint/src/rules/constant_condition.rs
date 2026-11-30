@@ -15,14 +15,15 @@
 //! Left alone: conditions that are compile-time constants or combine one with `&&`/`||` (`if DEBUG`,
 //! `while true`, `if flag && TARGET_OS != .WINDOWS`: written on purpose), tests inside code that is dead anyway, and comparisons with a literal that
 //! `absurd_comparison` already reports.
-use super::{finding, int_literal};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::walk;
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::ide::interval::{self, Interval};
 use jaic::source::Span;
 use jaic::types::TypeKind;
+
+use super::{finding, int_literal};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -43,12 +44,11 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         }
 
         // The runs of this body every analysis of it found dead.
-        let evals = ide.body_evals.get(&p.body.span).copied();
+        let evals = ide.evals_of(p.body.span);
         let dead: Vec<Span> = ide
-            .dead_runs
-            .iter()
-            .filter(|((body, _), n)| *body == p.body.span && Some(**n) == evals)
-            .map(|((_, run), _)| *run)
+            .dead_run_sites()
+            .filter(|((body, _), n)| *body == p.body.span && Some(*n) == evals)
+            .map(|((_, run), _)| run)
             .collect();
 
         if dead.is_empty() {

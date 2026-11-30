@@ -75,7 +75,7 @@ impl Compiler {
             if failed.is_empty() || !progress {
                 // Only the first is reported; an editor wants the others too.
                 failed.splice(0..0, final_failures);
-                self.ed.errors(failed.iter().map(|(_, e)| &**e));
+                self.ed.errors(failed.iter().map(|(id, e)| (*id, &**e)));
 
                 return Err(failed.into_iter().next().unwrap().1);
             }

@@ -83,12 +83,10 @@ impl Compiler {
 
         if self.ed.is_live() {
             if result.is_err() {
-                let recorded = self.ed.errors_since(error_mark);
-
-                self.pr.provisional_errors.insert(id, recorded);
-            } else if let Some(earlier) = self.pr.provisional_errors.remove(&id) {
-                // The body had failed before, waiting for a declaration made since.
-                self.ed.forget_matching(&earlier);
+                self.ed.body_failed(id, error_mark);
+            } else {
+                // A body that had failed before waited for a declaration made since.
+                self.ed.body_lowered(id);
             }
         }
 
@@ -702,7 +700,12 @@ impl Compiler {
         }
 
         if self.ed.is_live() {
+            let frame = self
+                .ed
+                .enter(Owner::Signature(ProcId(self.pr.procs.len() as u32)));
+
             self.ide_note_poly_header(&header, &bound, parent);
+            self.ed.leave(frame);
         }
 
         let p = self.proc(id);

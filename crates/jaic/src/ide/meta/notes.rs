@@ -204,14 +204,7 @@ impl Compiler {
             return;
         };
 
-        ide.callees
-            .entry(span)
-            .and_modify(|seen| {
-                if *seen != Some(chosen) {
-                    *seen = None;
-                }
-            })
-            .or_insert(Some(chosen));
+        ide.note_callee(span, chosen);
     }
 
     /// Associate only the custom-loop keyword with the actual overload selection,
@@ -229,23 +222,8 @@ impl Compiler {
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
-        let selections = ide
-            .for_expansions
-            .entry(keyword)
-            .or_insert_with(|| Some(Vec::new()));
 
-        if ambiguous {
-            *selections = None;
-            return;
-        }
-
-        let Some(procs) = selections else {
-            return;
-        };
-
-        if !procs.contains(&chosen) {
-            procs.push(chosen);
-        }
+        ide.note_for_expansion(keyword, chosen, ambiguous);
     }
 
     /// A `for` that does not name its value or index declares `it` and `it_index` anyway:
@@ -282,16 +260,7 @@ impl Compiler {
             return;
         };
 
-        match ide.implicit_loop_names.entry(key) {
-            std::collections::hash_map::Entry::Vacant(slot) => {
-                slot.insert(Some(names));
-            }
-            std::collections::hash_map::Entry::Occupied(mut slot) => {
-                if slot.get().as_ref() != Some(&names) {
-                    slot.insert(None);
-                }
-            }
-        }
+        ide.note_implicit_loop_names(key, names);
     }
 
     /// Each `name = value` argument of a call to `chosen`: hovering `name` shows the
@@ -366,7 +335,7 @@ impl Compiler {
             });
 
             if let Some(decl) = decl {
-                ide.member_uses.insert((at, decl));
+                ide.member_uses.insert(ide.owner, (at, decl));
             }
         }
     }

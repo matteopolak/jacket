@@ -3,6 +3,7 @@ use super::model::{
     BodyState, ParamInfo, ProcInfo, Signature, has_poly, validate_c_variadic_header,
 };
 use crate::diagnostics::Code;
+use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
 use crate::sema::SourceState;
 use crate::sema::lower::Operand;
@@ -214,7 +215,11 @@ impl Compiler {
             return Ok(sig.clone());
         }
 
-        self.first_use(FirstUse::Signature(id), |c| c.make_signature(id, span))
+        let frame = self.ed.enter(Owner::Signature(id));
+        let sig = self.first_use(FirstUse::Signature(id), |c| c.make_signature(id, span));
+
+        self.ed.leave(frame);
+        sig
     }
 
     /// The part of `signature` that runs once: the procedure has no signature yet.

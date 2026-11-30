@@ -62,20 +62,13 @@ impl Compiler {
         };
 
         for name in names {
-            ide.member_uses.insert((name, name));
+            ide.member_uses.insert(ide.owner, (name, name));
         }
 
         for (span, site) in sites {
             let site = (!instance).then_some(site);
 
-            ide.fields
-                .entry(span)
-                .and_modify(|old| {
-                    if *old != site {
-                        *old = None;
-                    }
-                })
-                .or_insert(site);
+            ide.note_field(span, site);
         }
 
         for (inner, base) in absorbed {
@@ -124,12 +117,7 @@ impl Compiler {
                             .is_some_and(|id| self.entity(*id).span != Span::NONE)
                         && builtin_type(*ty)
                 }
-                IdeWhat::Member(_) => ide
-                    .receivers
-                    .get(&r.span)
-                    .copied()
-                    .flatten()
-                    .is_some_and(builtin_type),
+                IdeWhat::Member(_) => ide.receiver_type(r.span).is_some_and(builtin_type),
                 IdeWhat::Entity(id) => self.entity(*id).span == Span::NONE,
                 IdeWhat::Procs(ids) => {
                     !ids.is_empty() && ids.iter().all(|id| self.proc(*id).span == Span::NONE)
@@ -198,7 +186,7 @@ impl Compiler {
                 let start = offset.checked_sub(delta)?;
                 let end = start.checked_add(3)?;
 
-                ide.for_expansions.get(&Span {
+                ide.for_expansion(Span {
                     file,
                     start,
                     end,

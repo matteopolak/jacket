@@ -348,23 +348,20 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ("skipped", ide.skipped.iter().map(span).collect()),
         (
             "static_branches",
-            ide.static_branches
-                .iter()
-                .map(|(s, ran)| format!("{} {ran}", span(s)))
+            ide.branch_sites()
+                .map(|(s, ran)| format!("{} {ran}", span(&s)))
                 .collect(),
         ),
         (
             "body_evals",
-            ide.body_evals
-                .iter()
-                .map(|(s, n)| format!("{} {n}", span(s)))
+            ide.eval_sites()
+                .map(|(s, n)| format!("{} {n}", span(&s)))
                 .collect(),
         ),
         (
             "dead_runs",
-            ide.dead_runs
-                .iter()
-                .map(|((body, run), n)| format!("{} {} {n}", span(body), span(run)))
+            ide.dead_run_sites()
+                .map(|((body, run), n)| format!("{} {} {n}", span(&body), span(&run)))
                 .collect(),
         ),
         (
@@ -384,13 +381,13 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "casts",
-            ide.casts
-                .iter()
+            ide.cast_spans()
+                .filter_map(|s| ide.cast(s).map(|e| (s, e)))
                 .map(|(s, e)| {
                     let (target, from) = (ty(&e.target), ty(&e.from));
                     format!(
                         "{} {target} {from} {} {}",
-                        span(s),
+                        span(&s),
                         e.from_constant,
                         e.conflicting
                     )
@@ -416,23 +413,22 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "receivers",
-            ide.receivers
-                .iter()
-                .map(|(s, t)| format!("{} {}", span(s), opt_ty(t)))
+            ide.receiver_spans()
+                .filter_map(|s| ide.receiver(s).map(|t| (s, t)))
+                .map(|(s, t)| format!("{} {}", span(&s), opt_ty(&t)))
                 .collect(),
         ),
         (
             "instances",
-            ide.instances
-                .iter()
-                .map(|(s, t)| format!("{} {}", span(s), opt_ty(t)))
+            ide.instance_spans()
+                .filter_map(|s| ide.instance(s).map(|t| (s, t)))
+                .map(|(s, t)| format!("{} {}", span(&s), opt_ty(&t)))
                 .collect(),
         ),
         (
             "fields",
-            ide.fields
-                .iter()
-                .map(|(s, f)| format!("{} {f:?}", span(s)))
+            ide.field_sites()
+                .map(|(s, f)| format!("{} {f:?}", span(&s)))
                 .collect(),
         ),
         (
@@ -443,6 +439,74 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
                 .collect(),
         ),
         ("refused", ide.refused.iter().map(span).collect()),
+        (
+            "receiver_sets",
+            ide.receiver_sets
+                .keys()
+                .filter_map(|s| ide.receiver_set(*s).map(|r| (s, r)))
+                .map(|(s, r)| format!("{} {r:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "callees",
+            ide.callee_sites()
+                .map(|(s, p)| format!("{} {p:?}", span(&s)))
+                .collect(),
+        ),
+        (
+            "for_expansions",
+            ide.for_expansion_sites()
+                .map(|(s, p)| format!("{} {p:?}", span(&s)))
+                .collect(),
+        ),
+        (
+            "implicit_loop_names",
+            ide.implicit_loop_sites()
+                .map(|(s, n)| format!("{} {n:?}", span(&s)))
+                .collect(),
+        ),
+        (
+            "ainfo",
+            ide.ainfo_sites()
+                .map(|(s, a)| format!("{} {a:?}", span(&s)))
+                .collect(),
+        ),
+        (
+            "expanded_macros",
+            ide.expanded_macros
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "macro_returners",
+            ide.macro_returners
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "selected_polymorphs",
+            ide.selected_polymorphs
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "assigned",
+            ide.assigned_sites()
+                .map(|(e, spans)| {
+                    let mut spans: Vec<String> = spans.iter().map(span).collect();
+
+                    spans.sort_unstable();
+                    format!("{e:?} {}", spans.join(","))
+                })
+                .collect(),
+        ),
+        (
+            "addr_taken",
+            ide.addr_taken.iter().map(|e| format!("{e:?}")).collect(),
+        ),
     ];
 
     Digest {

@@ -334,3 +334,108 @@ fn retracting_a_body_removes_its_calls() {
         );
     });
 }
+
+/// Checking a body again leaves the facts as a fresh compile did: retract it, lower it, and the
+/// digest (facts, hover and definition answers, errors) is the one it was.
+#[test]
+fn rechecking_a_body_restores_the_facts() {
+    use jaic::sema::ProcId;
+
+    big_stack(|| {
+        let naming = Naming {
+            root: repo(),
+            library: Some(repo().join("stdlib")),
+        };
+        let mut checked = 0;
+
+        for example in [
+            "examples/type-variants/main.jai",
+            "examples/polymorphism/main.jai",
+            "examples/using-records/main.jai",
+            "examples/basics/main.jai",
+            "examples/compile-time-record/main.jai",
+            "examples/memory/main.jai",
+        ] {
+            let entry = repo().join(example);
+            let (mut compiler, errors) = compile(&entry, &entry);
+            let before = verify::facts_digest(&compiler, &naming, errors.clone());
+            let bodies: Vec<ProcId> = (0..compiler.pr.procs.len() as u32)
+                .map(ProcId)
+                .filter(|&p| {
+                    let info = compiler.proc(p);
+
+                    !info.is_poly
+                        && info.lit.body.is_some()
+                        && compiler
+                            .src
+                            .sources
+                            .get(info.span.file)
+                            .path
+                            .as_file()
+                            .is_some_and(|f| f.starts_with(entry.parent().unwrap()))
+                })
+                .collect();
+
+            for id in bodies {
+                let name = compiler.proc(id).name.as_str().to_string();
+
+                compiler.ide_recheck_body(id).unwrap_or_else(|e| {
+                    panic!("{example}: `{name}` failed again: {}", e.message);
+                });
+                let after = verify::facts_digest(&compiler, &naming, errors.clone());
+
+                assert!(
+                    before == after,
+                    "{example}: `{name}` rechecked differs:\n{}",
+                    before.diff(&after)
+                );
+                checked += 1;
+            }
+        }
+
+        assert!(checked > 0, "no body was rechecked");
+    });
+}
+
+/// What a failed body reported goes with it: retracting the body takes its errors back, and
+/// checking it again reports them once.
+#[test]
+fn a_rechecked_body_reports_its_errors_once() {
+    use jaic::ide::Owner;
+    use jaic::sema::{ProcId, ProgramSource};
+    use test_support::compiler::bare_compiler;
+
+    big_stack(|| {
+        let mut compiler = bare_compiler();
+
+        compiler.ed.record(IdeFacts::new(vec![IdeRoot::Virtual]));
+        compiler
+            .begin_sources(&[ProgramSource::String(
+                "main :: () { x: int = \"text\"; y: int = 1; }\n".into(),
+            )])
+            .unwrap();
+        let _ = compiler.finish_program();
+        let messages = |c: &Compiler| -> Vec<String> {
+            c.ed.facts()
+                .unwrap()
+                .errors
+                .iter()
+                .map(|e| e.message.clone())
+                .collect()
+        };
+        let main = (0..compiler.pr.procs.len() as u32)
+            .map(ProcId)
+            .find(|&p| compiler.proc(p).name.as_str() == "main")
+            .unwrap();
+        let mut first = messages(&compiler);
+
+        // The queue's report repeats an error it already had.
+        first.dedup();
+        assert!(!first.is_empty());
+        compiler.ed.facts_mut().unwrap().retract(Owner::Body(main));
+        assert!(messages(&compiler).is_empty());
+        let _ = compiler.ide_recheck_body(main);
+
+        assert_eq!(messages(&compiler), first);
+    });
+}

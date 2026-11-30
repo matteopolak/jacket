@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::owned::{Contributions, OwnedLog, Owner};
+use super::owned::{Contributions, OwnedLog, OwnedSet, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -126,18 +126,18 @@ pub struct IdeFacts {
     pub(crate) note_reader_keys: HashSet<(crate::interp::note_watch::NotePlace, String, u32)>,
     /// The procedure each direct call expression resolved to, in any file (`None`: checks of it
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
-    pub(crate) callees: HashMap<Span, Option<ProcId>>,
+    pub(crate) callees: Contributions<Span, Option<ProcId>>,
     /// Actual selections, before per-site merging or display limits discard instances.
-    pub(crate) selected_polymorphs: HashSet<ProcId>,
+    pub(crate) selected_polymorphs: OwnedSet<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
-    pub(crate) macro_returners: HashSet<ProcId>,
+    pub(crate) macro_returners: OwnedSet<ProcId>,
     /// Actual custom-iteration selections per keyword, across real instantiations.
     /// `None` means an ambiguous selection; sketches never populate this map.
-    pub(crate) for_expansions: HashMap<Span, Option<Vec<ProcId>>>,
+    pub(crate) for_expansions: Contributions<Span, Option<Vec<ProcId>>>,
     /// The implicit `it` and `it_index` of loops that name neither, by the start of the iterated
     /// expression, with their types. `None`: instances of the loop disagree.
-    pub(crate) implicit_loop_names: HashMap<Span, Option<Vec<(&'static str, TypeId)>>>,
+    pub(crate) implicit_loop_names: Contributions<Span, Option<LoopNames>>,
     /// The compile-time output channel, to tell what each `#run` printed.
     pub output: Option<Rc<std::cell::RefCell<crate::interp::SandboxHost>>>,
     /// Entity the named expression being checked resolved to (set by identifier
@@ -162,7 +162,7 @@ pub struct IdeFacts {
     /// The stand-in for member `name` of stand-in type `t`.
     pub(crate) stand_in_members: HashMap<(TypeId, Sym), TypeId>,
     /// Macros (and instances of polymorphic ones) that were expanded somewhere.
-    pub(crate) expanded_macros: HashSet<ProcId>,
+    pub(crate) expanded_macros: OwnedSet<ProcId>,
     /// The sketch's own instance is being made, which binds stand-ins.
     pub(crate) sketch_root: bool,
     /// A sketch is being checked: an expression that fails on a stand-in becomes one.
@@ -173,7 +173,7 @@ pub struct IdeFacts {
     pub(crate) sketch_tried: HashSet<Span>,
     /// Expressions whose check failed and has not succeeded since: the recovery of an enclosing
     /// expression does not check them again (a chain of `n` failing operators would take `2^n`).
-    pub(crate) failed_exprs: HashSet<Span>,
+    pub(crate) failed_exprs: HashMap<Span, Owner>,
     /// Instances a sketch made with stand-ins for a call's types: only their signatures are
     /// needed, so their bodies are never checked (a body would call on, without end).
     pub(crate) sketch_signatures: HashSet<ProcId>,
@@ -181,18 +181,20 @@ pub struct IdeFacts {
     pub skipped: Vec<Span>,
     /// Each arm of the `#if`s (header included) and branch of the `ifx`s of the recorded files,
     /// and whether any evaluation ran it.
-    pub static_branches: HashMap<Span, bool>,
+    pub(crate) static_branches: Contributions<Span, bool>,
     /// What each checked integer or bool expression of the recorded files can evaluate to
     /// (see `reachability.rs`), for the last evaluation of it.
-    pub(crate) ainfo: HashMap<Span, super::AInfo>,
+    pub(crate) ainfo_notes: Contributions<Span, (u64, Option<super::AInfo>)>,
+    /// Counts the notes in `ainfo_notes`, so the latest one is known whoever made it.
+    ainfo_clock: u64,
     /// Where each local was assigned.
-    pub(crate) assigned: HashMap<EntityId, Vec<Span>>,
+    pub(crate) assigned: Contributions<EntityId, Vec<Span>>,
     /// Locals whose address was taken, or that a macro may write.
-    pub(crate) addr_taken: HashSet<EntityId>,
+    pub(crate) addr_taken: OwnedSet<EntityId>,
     /// How many times each procedure body (by span) was analysed for reachability, and for
     /// each run of dead code (body, run) how many of those found it dead.
-    pub body_evals: HashMap<Span, u32>,
-    pub dead_runs: HashMap<(Span, Span), u32>,
+    pub(crate) body_evals: Contributions<Span, u32>,
+    pub(crate) dead_runs: Contributions<(Span, Span), u32>,
     /// `refs` by file, sorted by start, for position lookups (`refs_at`). Built on first use
     /// and again whenever `refs` has changed since (its length and buffer are the key).
     by_position: std::cell::RefCell<RefIndex>,
@@ -221,31 +223,35 @@ pub struct IdeFacts {
     /// it (`expr` folds them).
     pub(crate) exprs: Contributions<Span, IdeExprFact>,
     /// Each `cast(T) x` / `xx x` of the recorded files whose target was known, by span.
-    pub casts: HashMap<Span, IdeCast>,
+    pub(crate) casts: Contributions<Span, IdeCast>,
     /// Every entity a name resolved to, in any file (a macro body elsewhere can use a caller's
     /// local through a backtick name), and the variables a `using` member reached.
-    pub used: HashSet<EntityId>,
+    pub used: OwnedSet<EntityId>,
     /// Imports (scope, index into its `imports`) a name lookup found something through.
-    pub used_imports: HashSet<(ScopeId, usize)>,
+    pub used_imports: OwnedSet<(ScopeId, usize)>,
     /// The value type left of each `a.b` of the recorded files, by the span of `b` (`None`
     /// when checking it several times gave different types).
-    pub receivers: HashMap<Span, Option<TypeId>>,
+    pub(crate) receivers: Contributions<Span, Option<TypeId>>,
     /// Every value, type or module left of a `.b` of the recorded files, by the span of `b`
     /// (a polymorphic body is checked once per instance, and once with stand-in types).
-    pub receiver_sets: HashMap<Span, Vec<IdeReceiver>>,
+    pub(crate) receiver_sets: Contributions<Span, Vec<IdeReceiver>>,
     /// The struct each `Poly(args)` of the recorded files instantiated, by the span of `Poly`.
-    pub instances: HashMap<Span, Option<TypeId>>,
+    pub(crate) instances: Contributions<Span, Option<TypeId>>,
     /// The struct each field name of the recorded files was laid out in, by the name's span
     /// (`None` when several structs share it: the instances of a polymorphic struct).
-    pub fields: HashMap<Span, Option<IdeFieldSite>>,
+    pub(crate) fields: Contributions<Span, Option<IdeFieldSite>>,
     /// Every use of a struct field or enum member of the recorded files, as (the member's
     /// name, the name where it is declared). Declarations map to themselves.
-    pub member_uses: HashSet<(Span, Span)>,
+    pub member_uses: OwnedSet<(Span, Span)>,
     /// `member_uses` by position (`member_use_at`), built on first use after they change.
     members_by_position: std::cell::RefCell<MemberIndex>,
     /// Errors of procedure bodies that failed while the program compiled, beyond the one the
     /// compile stopped at.
-    pub errors: Vec<Diagnostic>,
+    pub errors: OwnedLog<Diagnostic>,
+    /// The errors of each body's last failed attempt, until the body is lowered again: when a
+    /// later attempt succeeds (what it waited for was declared since), they were provisional
+    /// and are forgotten. Per owner, so retracting a body takes its record back too.
+    pub(crate) provisional_errors: HashMap<ProcId, Vec<Diagnostic>>,
     /// Original lexical/syntax errors. Bodies covering them may supply editor facts,
     /// but must not be executed by compile-time code after malformed statements vanish.
     pub parse_errors: Vec<Diagnostic>,
@@ -255,6 +261,9 @@ pub struct IdeFacts {
     /// the name's span. Recorded whether or not the name exists, for completion.
     pub(crate) inferred_expected: HashMap<Span, Vec<TypeId>>,
 }
+
+/// The `it` and `it_index` a loop declares without naming them, with their types.
+pub(super) type LoopNames = Vec<(&'static str, TypeId)>;
 
 /// Where a declared field lives: `field` of `declaring`, at `offset` in `owner` (a struct
 /// that includes `declaring` as an anonymous `struct { ... }` member, or `declaring` itself).
@@ -326,6 +335,344 @@ impl IdeFacts {
         self.exprs.keys().copied()
     }
 
+    /// The value type left of the `.b` whose `b` is at `span`: `Some(None)` when checks of it
+    /// gave different types, `None` when nothing was recorded.
+    pub fn receiver(&self, span: Span) -> Option<Option<TypeId>> {
+        agreed(self.receivers.contributions(&span).copied())
+    }
+
+    /// The value type left of the `.b` at `span`, when it was recorded and every check agreed.
+    pub fn receiver_type(&self, span: Span) -> Option<TypeId> {
+        self.receiver(span).flatten()
+    }
+
+    /// The spans of the member names that have a receiver recorded.
+    pub fn receiver_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.receivers.keys().copied()
+    }
+
+    /// Every value, type or module left of the `.b` at `span`, over all owners, without
+    /// repeats, in the order they were first seen.
+    pub fn receiver_set(&self, span: Span) -> Option<Vec<IdeReceiver>> {
+        let mut all: Option<Vec<IdeReceiver>> = None;
+
+        for set in self.receiver_sets.contributions(&span) {
+            let seen = all.get_or_insert_with(Vec::new);
+
+            for r in set {
+                if !seen.contains(r) {
+                    seen.push(*r);
+                }
+            }
+        }
+
+        all
+    }
+
+    /// The receivers of the member name starting at `offset` of `file`.
+    pub fn receiver_set_at(&self, file: FileId, offset: u32) -> Option<Vec<IdeReceiver>> {
+        let span = self
+            .receiver_sets
+            .keys()
+            .find(|s| s.file == file && s.start == offset)?;
+
+        self.receiver_set(*span)
+    }
+
+    /// Records that the running owner saw `receiver` left of the `.b` at `span`.
+    pub(crate) fn note_receiver_set(&mut self, span: Span, receiver: IdeReceiver) {
+        self.receiver_sets
+            .record(self.owner, span, vec![receiver], |seen, new| {
+                if !seen.contains(&new[0]) {
+                    seen.push(new[0]);
+                }
+            });
+    }
+
+    /// Records that the running owner saw a value of type `ty` left of the `.b` at `span`.
+    pub(crate) fn note_receiver(&mut self, span: Span, ty: TypeId) {
+        self.receivers.record(self.owner, span, Some(ty), |t, new| {
+            if *t != new {
+                *t = None;
+            }
+        });
+    }
+
+    /// Where the field named at `span` was laid out: `Some(None)` when several structs share
+    /// the name (the instances of a polymorphic struct), `None` when nothing was recorded.
+    pub fn field(&self, span: Span) -> Option<Option<IdeFieldSite>> {
+        agreed(self.fields.contributions(&span).copied())
+    }
+
+    /// Every field name with a layout recorded, and where.
+    pub fn field_sites(&self) -> impl Iterator<Item = (Span, Option<IdeFieldSite>)> + '_ {
+        self.fields
+            .keys()
+            .filter_map(|&s| self.field(s).map(|site| (s, site)))
+    }
+
+    /// Records that the running owner laid the field named at `span` out at `site`.
+    pub(crate) fn note_field(&mut self, span: Span, site: Option<IdeFieldSite>) {
+        self.fields.record(self.owner, span, site, |old, new| {
+            if *old != new {
+                *old = None;
+            }
+        });
+    }
+
+    /// The struct the `Poly(args)` whose `Poly` is at `span` made: `Some(None)` when checks
+    /// made different ones, `None` when nothing was recorded.
+    pub fn instance(&self, span: Span) -> Option<Option<TypeId>> {
+        agreed(self.instances.contributions(&span).copied())
+    }
+
+    /// The spans of the polymorphic struct names that were instantiated.
+    pub fn instance_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.instances.keys().copied()
+    }
+
+    /// Records that the running owner made the struct `t` from `Poly(args)` at `span`.
+    pub(crate) fn note_instance(&mut self, span: Span, t: TypeId) {
+        self.instances
+            .record(self.owner, span, Some(t), |old, new| {
+                if *old != new {
+                    *old = None;
+                }
+            });
+    }
+
+    /// The procedure the direct call at `span` resolved to, when every check of it agreed.
+    pub fn callee(&self, span: Span) -> Option<ProcId> {
+        agreed(self.callees.contributions(&span).copied()).flatten()
+    }
+
+    /// Every call span with a callee recorded, and the one procedure checks agreed on.
+    pub fn callee_sites(&self) -> impl Iterator<Item = (Span, Option<ProcId>)> + '_ {
+        self.callees
+            .keys()
+            .filter_map(|&s| agreed(self.callees.contributions(&s).copied()).map(|p| (s, p)))
+    }
+
+    /// Records that the running owner resolved the call at `span` to `chosen`.
+    pub(crate) fn note_callee(&mut self, span: Span, chosen: ProcId) {
+        self.callees
+            .record(self.owner, span, Some(chosen), |old, new| {
+                if *old != new {
+                    *old = None;
+                }
+            });
+    }
+
+    /// The procedures the custom iteration keyword at `span` expanded through, over every owner:
+    /// `Some(None)` when any selection was ambiguous, `None` when nothing was recorded.
+    pub fn for_expansion(&self, span: Span) -> Option<Option<Vec<ProcId>>> {
+        let mut procs: Vec<ProcId> = Vec::new();
+        let mut any = false;
+
+        for selection in self.for_expansions.contributions(&span) {
+            any = true;
+
+            let Some(chosen) = selection else {
+                return Some(None);
+            };
+
+            for p in chosen {
+                if !procs.contains(p) {
+                    procs.push(*p);
+                }
+            }
+        }
+
+        any.then_some(Some(procs))
+    }
+
+    /// Every keyword with a selection recorded.
+    pub fn for_expansion_sites(&self) -> impl Iterator<Item = (Span, Option<Vec<ProcId>>)> + '_ {
+        self.for_expansions
+            .keys()
+            .filter_map(|&s| self.for_expansion(s).map(|p| (s, p)))
+    }
+
+    /// Records that the running owner expanded the keyword at `span` through `chosen`, or could
+    /// not tell which (`ambiguous`).
+    pub(crate) fn note_for_expansion(&mut self, span: Span, chosen: ProcId, ambiguous: bool) {
+        let first = (!ambiguous).then(|| vec![chosen]);
+
+        self.for_expansions
+            .record(self.owner, span, first, |old, _| {
+                if ambiguous {
+                    *old = None;
+                } else if let Some(procs) = old
+                    && !procs.contains(&chosen)
+                {
+                    procs.push(chosen);
+                }
+            });
+    }
+
+    /// The names the loop whose iterated expression starts at `span` declares without naming
+    /// them: `Some(None)` when its checks disagreed, `None` when nothing was recorded.
+    pub fn implicit_loop_name(&self, span: Span) -> Option<Option<LoopNames>> {
+        agreed(self.implicit_loop_names.contributions(&span).cloned())
+    }
+
+    /// Every loop with implicit names recorded.
+    pub fn implicit_loop_sites(&self) -> impl Iterator<Item = (Span, Option<LoopNames>)> + '_ {
+        self.implicit_loop_names
+            .keys()
+            .filter_map(|&s| self.implicit_loop_name(s).map(|n| (s, n)))
+    }
+
+    /// Records that the running owner saw the loop at `span` declare `names`.
+    pub(crate) fn note_implicit_loop_names(&mut self, span: Span, names: LoopNames) {
+        self.implicit_loop_names
+            .record(self.owner, span, Some(names.clone()), |old, new| {
+                if *old != new {
+                    *old = None;
+                }
+            });
+    }
+
+    /// What the integer or bool expression at `span` can evaluate to: the latest evaluation of
+    /// it by any owner, none when that one could not tell.
+    pub(crate) fn ainfo(&self, span: Span) -> Option<super::AInfo> {
+        self.ainfo_notes
+            .contributions(&span)
+            .max_by_key(|(at, _)| *at)
+            .and_then(|(_, info)| *info)
+    }
+
+    /// Every expression with an evaluation to report.
+    pub(crate) fn ainfo_sites(&self) -> impl Iterator<Item = (Span, super::AInfo)> + '_ {
+        self.ainfo_notes
+            .keys()
+            .filter_map(|&s| self.ainfo(s).map(|info| (s, info)))
+    }
+
+    /// Records that the running owner evaluated the expression at `span` to `info` (`None`: it
+    /// could not), replacing what it and the other owners noted before.
+    pub(crate) fn note_ainfo(&mut self, span: Span, info: Option<super::AInfo>) {
+        self.ainfo_clock += 1;
+        self.ainfo_notes
+            .record(self.owner, span, (self.ainfo_clock, info), |old, new| {
+                *old = new;
+            });
+    }
+
+    /// Where `local` was assigned, over every owner.
+    pub(crate) fn assigned_writes(&self, local: EntityId) -> impl Iterator<Item = Span> + '_ {
+        self.assigned
+            .contributions(&local)
+            .flat_map(|spans| spans.iter().copied())
+    }
+
+    /// Every local assigned somewhere, with where.
+    pub(crate) fn assigned_sites(&self) -> impl Iterator<Item = (EntityId, Vec<Span>)> + '_ {
+        self.assigned
+            .keys()
+            .map(|&id| (id, self.assigned_writes(id).collect()))
+    }
+
+    /// Records that the running owner assigned `local` at `span`.
+    pub(crate) fn note_assigned(&mut self, local: EntityId, span: Span) {
+        self.assigned
+            .record(self.owner, local, vec![span], |spans, new| {
+                spans.extend(new);
+            });
+    }
+
+    /// Whether any evaluation ran the branch at `span`, when one was recorded.
+    pub fn branch_ran(&self, span: Span) -> Option<bool> {
+        let mut seen = self.static_branches.contributions(&span).peekable();
+
+        seen.peek()?;
+        Some(seen.any(|&ran| ran))
+    }
+
+    /// Every branch with an evaluation, and whether any ran it.
+    pub fn branch_sites(&self) -> impl Iterator<Item = (Span, bool)> + '_ {
+        self.static_branches
+            .keys()
+            .filter_map(|&s| self.branch_ran(s).map(|ran| (s, ran)))
+    }
+
+    /// Records that the running owner's evaluation of the branch at `span` did (`ran`) or did
+    /// not run it.
+    pub(crate) fn note_branch(&mut self, span: Span, ran: bool) {
+        self.static_branches
+            .record(self.owner, span, ran, |old, new| *old |= new);
+    }
+
+    /// How many times the body at `body` was analysed for reachability, over every owner.
+    pub fn evals_of(&self, body: Span) -> Option<u32> {
+        let mut seen = self.body_evals.contributions(&body).peekable();
+
+        seen.peek()?;
+        Some(seen.sum())
+    }
+
+    /// Every body analysed, and how many times.
+    pub fn eval_sites(&self) -> impl Iterator<Item = (Span, u32)> + '_ {
+        self.body_evals
+            .keys()
+            .filter_map(|&b| self.evals_of(b).map(|n| (b, n)))
+    }
+
+    /// In how many analyses of `body` the run of dead code `run` was dead.
+    pub fn dead_count(&self, body: Span, run: Span) -> u32 {
+        self.dead_runs.contributions(&(body, run)).sum()
+    }
+
+    /// Every (body, run) found dead, and in how many analyses.
+    pub fn dead_run_sites(&self) -> impl Iterator<Item = ((Span, Span), u32)> + '_ {
+        self.dead_runs
+            .keys()
+            .map(|&key| (key, self.dead_count(key.0, key.1)))
+    }
+
+    /// Records that the running owner's analysis of `body` found `dead` runs dead, and
+    /// analysed it once.
+    pub(crate) fn note_body_walk(&mut self, body: Span, dead: &[Span]) {
+        self.body_evals
+            .record(self.owner, body, 1, |old, new| *old += new);
+
+        for &run in dead {
+            self.dead_runs
+                .record(self.owner, (body, run), 1, |old, new| *old += new);
+        }
+    }
+
+    /// A run of dead code the rest of the analyses missed (the code after a call that never
+    /// returns): it counts as dead in all `evals` analyses of its body.
+    pub(crate) fn note_dead_in_all(&mut self, body: Span, run: Span, evals: u32) {
+        let missing = evals.saturating_sub(self.dead_count(body, run));
+
+        if missing > 0 {
+            self.dead_runs
+                .record(self.owner, (body, run), missing, |old, new| *old += new);
+        }
+    }
+
+    /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
+    pub fn cast(&self, span: Span) -> Option<IdeCast> {
+        let mut all = self.casts.contributions(&span).copied();
+        let mut cast = all.next()?;
+
+        for next in all {
+            cast.conflicting |= next.conflicting
+                || next.target != cast.target
+                || next.from != cast.from
+                || next.from_constant != cast.from_constant;
+        }
+
+        Some(cast)
+    }
+
+    /// The spans of the casts checked.
+    pub fn cast_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.casts.keys().copied()
+    }
+
     /// Records that the running owner checked the expression at `span` to `ty`.
     pub(crate) fn note_expr(&mut self, span: Span, ty: TypeId, constant: bool) {
         self.exprs.record(
@@ -380,6 +727,37 @@ impl IdeFacts {
     /// Takes back everything `owner` recorded, so it can be checked again.
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
+        self.casts.retract(owner);
+        self.receivers.retract(owner);
+        self.fields.retract(owner);
+        self.callees.retract(owner);
+        self.ainfo_notes.retract(owner);
+        self.assigned.retract(owner);
+        self.addr_taken.retract(owner);
+        self.used.retract(owner);
+        self.used_imports.retract(owner);
+        self.expanded_macros.retract(owner);
+        self.macro_returners.retract(owner);
+        self.selected_polymorphs.retract(owner);
+        self.errors.retract(owner);
+        self.static_branches.retract(owner);
+        self.body_evals.retract(owner);
+        self.dead_runs.retract(owner);
+        self.failed_exprs.retain(|_, by| *by != owner);
+
+        if let Owner::Body(id) = owner {
+            self.provisional_errors.remove(&id);
+        }
+
+        if self.member_uses.has(owner) {
+            self.member_uses.retract(owner);
+            *self.members_by_position.get_mut() = MemberIndex::default();
+        }
+
+        self.for_expansions.retract(owner);
+        self.implicit_loop_names.retract(owner);
+        self.instances.retract(owner);
+        self.receiver_sets.retract(owner);
 
         if self.refs.has(owner) {
             self.refs.retract(owner);
@@ -698,4 +1076,18 @@ pub(super) fn same_what(a: &IdeWhat, b: &IdeWhat) -> bool {
         (IdeWhat::Module(x), IdeWhat::Module(y)) => x == y,
         _ => false,
     }
+}
+
+/// What the checks of one thing agree on: `None` when there were none, `Some(None)` when two
+/// gave different answers (or one did not know).
+fn agreed<T: PartialEq>(mut all: impl Iterator<Item = Option<T>>) -> Option<Option<T>> {
+    let mut answer = all.next()?;
+
+    for next in all {
+        if answer != next {
+            answer = None;
+        }
+    }
+
+    Some(answer)
 }

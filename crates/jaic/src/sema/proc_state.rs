@@ -30,11 +30,6 @@ pub struct ProcState {
     /// Bodies the lenient drain failed to lower, with the `lower_epoch` of the failure.
     pub(crate) lenient_failures:
         Probed<HashMap<ProcId, (u64, Box<Diagnostic>)>, { W::PrLenientFailures as usize }>,
-    /// Errors an editor analysis recorded while a body failed to lower, until the body is
-    /// lowered again: when a later attempt succeeds (what it waited for was declared since),
-    /// they were provisional and are forgotten.
-    pub(in crate::sema) provisional_errors:
-        Probed<HashMap<ProcId, Vec<Diagnostic>>, { W::PrProvisionalErrors as usize }>,
     /// `$$x` variants: (procedure, which auto-bake params are baked) -> procedure.
     pub(in crate::sema) auto_bake_variants:
         Probed<HashMap<(ProcId, Vec<calls::AutoBake>), ProcId>, { W::PrAutoBakeVariants as usize }>,

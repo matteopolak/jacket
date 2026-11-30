@@ -111,10 +111,7 @@ impl IdeFacts {
     ) -> Option<bool> {
         let (ia, ib) = (self.eval(n, a)?, self.eval(n, b)?);
         let ide = self;
-        let (ua, ub) = (
-            ide.ainfo.get(&a.span)?.unsigned,
-            ide.ainfo.get(&b.span)?.unsigned,
-        );
+        let (ua, ub) = (ide.ainfo(a.span)?.unsigned, ide.ainfo(b.span)?.unsigned);
 
         if (ia.lo < 0 && ub) || (ib.lo < 0 && ua) {
             return None;
@@ -127,8 +124,8 @@ impl IdeFacts {
     /// of the branches around it.
     pub(super) fn eval(&self, n: &Narrowing, expr: &ast::Expr) -> Option<Interval> {
         let ide = self;
-        let info = *ide.ainfo.get(&expr.span)?;
-        let flags = |e: &ast::Expr| ide.ainfo.get(&e.span).map(|a| a.unsigned);
+        let info = ide.ainfo(expr.span)?;
+        let flags = |e: &ast::Expr| ide.ainfo(e.span).map(|a| a.unsigned);
         let tighter = match &expr.kind {
             E::Ident(_) => info.local.and_then(|l| n.narrowed(l)),
             E::Binary(op, a, b) => {
@@ -155,11 +152,9 @@ impl IdeFacts {
         let ide = self;
 
         !ide.addr_taken.contains(&local)
-            && ide.assigned.get(&local).is_none_or(|writes| {
-                writes.iter().all(|w| {
-                    w.file == region.file && (w.end <= region.start || w.start >= region.end)
-                })
-            })
+            && ide
+                .assigned_writes(local)
+                .all(|w| w.file == region.file && (w.end <= region.start || w.start >= region.end))
     }
 
     /// Enter `region`, which runs when `cond` is `holds`: narrow the locals it constrains.
@@ -201,9 +196,7 @@ impl IdeFacts {
             return;
         };
         let ide = self;
-        let (Some(info), Some(other_info)) =
-            (ide.ainfo.get(&side.span), ide.ainfo.get(&other.span))
-        else {
+        let (Some(info), Some(other_info)) = (ide.ainfo(side.span), ide.ainfo(other.span)) else {
             return;
         };
         let Some(local) = info.local else {
@@ -250,7 +243,7 @@ impl IdeFacts {
         let E::Ident(_) = value.kind else {
             return;
         };
-        let Some(local) = self.ainfo.get(&value.span).and_then(|a| a.local) else {
+        let Some(local) = self.ainfo(value.span).and_then(|a| a.local) else {
             return;
         };
 
@@ -292,14 +285,7 @@ impl Compiler {
         self.ide_note_macro_writes(expr);
 
         if let Some(ide) = self.ed.facts_mut() {
-            match info {
-                Some(info) => {
-                    ide.ainfo.insert(expr.span, info);
-                }
-                None => {
-                    ide.ainfo.remove(&expr.span);
-                }
-            }
+            ide.note_ainfo(expr.span, info);
         }
     }
 
@@ -349,7 +335,7 @@ impl Compiler {
             unsigned,
             local: None,
         };
-        let child = |e: &ast::Expr| ide.ainfo.get(&e.span).map(|a| (a.iv, a.unsigned));
+        let child = |e: &ast::Expr| ide.ainfo(e.span).map(|a| (a.iv, a.unsigned));
 
         match &expr.kind {
             E::Ident(_) => {
@@ -397,7 +383,7 @@ impl Compiler {
         };
         let id = match (
             &target.kind,
-            self.ed.facts().and_then(|i| i.ainfo.get(&target.span)),
+            self.ed.facts().and_then(|i| i.ainfo(target.span)),
         ) {
             (E::Ident(_), Some(info)) => info.local,
             (E::Ident(_), None) => self
@@ -412,7 +398,7 @@ impl Compiler {
         if let Some(id) = id
             && let Some(ide) = self.ed.facts_mut()
         {
-            ide.addr_taken.insert(id);
+            ide.addr_taken.insert(ide.owner, id);
         }
     }
 
@@ -434,7 +420,7 @@ impl Compiler {
                 && let Some(ide) = self.ed.facts_mut()
             {
                 for id in ids {
-                    ide.assigned.entry(id).or_default().push(span);
+                    ide.note_assigned(id, span);
                 }
             }
         }
@@ -454,7 +440,7 @@ impl Compiler {
         let truth = self
             .ed
             .facts()
-            .and_then(|i| i.ainfo.get(&cond.span))
+            .and_then(|i| i.ainfo(cond.span))
             .and_then(|a| a.iv.truth());
 
         if let Some(then) = then_value {
