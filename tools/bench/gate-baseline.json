@@ -3,34 +3,34 @@
   "platforms": {
     "linux-x86_64": {
       "gen-10k/check": {
-        "alloc_blocks": 604949,
-        "alloc_bytes": 110481478,
-        "instructions": 496986757
+        "alloc_blocks": 605562,
+        "alloc_bytes": 110195152,
+        "instructions": 483903526
       },
       "gen-2k/build": {
-        "alloc_blocks": 521683,
-        "alloc_bytes": 132133605,
-        "instructions": 742537857
+        "alloc_blocks": 522686,
+        "alloc_bytes": 132986371,
+        "instructions": 728545502
       },
       "gen-2k/check": {
-        "alloc_blocks": 381565,
-        "alloc_bytes": 86156874,
-        "instructions": 318476489
+        "alloc_blocks": 382440,
+        "alloc_bytes": 86004260,
+        "instructions": 302053008
       },
       "gen-2k/meta": {
-        "alloc_blocks": 864468,
-        "alloc_bytes": 196476675,
-        "instructions": 803561025
+        "alloc_blocks": 866174,
+        "alloc_bytes": 196564483,
+        "instructions": 820159745
       },
       "hello/build": {
-        "alloc_blocks": 293371,
-        "alloc_bytes": 93120833,
-        "instructions": 416165910
+        "alloc_blocks": 293827,
+        "alloc_bytes": 93638647,
+        "instructions": 398280317
       },
       "hello/check": {
-        "alloc_blocks": 213980,
-        "alloc_bytes": 66072918,
-        "instructions": 181222446
+        "alloc_blocks": 214333,
+        "alloc_bytes": 65938582,
+        "instructions": 163807267
       }
     }
   }
