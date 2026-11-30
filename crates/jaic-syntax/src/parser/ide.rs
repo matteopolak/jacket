@@ -340,6 +340,7 @@ impl Parser<'_> {
             }));
         self.toks.truncate(start);
         self.toks.extend(suffix);
+        self.paren_closes = std::cell::OnceCell::new();
         self.index_ide_braces();
         // The caller must resume at this token, not skip the next healthy line.
         self.pos = start;

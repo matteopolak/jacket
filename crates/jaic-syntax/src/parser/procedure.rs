@@ -77,6 +77,26 @@ fn new_header(start: crate::source::Span, inline: CallHintFlag) -> ProcHeader {
     }
 }
 
+/// For each token, the index of the `)` that closes it when it is a `(` that has one.
+fn paren_closes(toks: &[crate::lexer::Token]) -> Vec<Option<usize>> {
+    let mut closes = vec![None; toks.len()];
+    let mut open = Vec::new();
+
+    for (i, token) in toks.iter().enumerate() {
+        match &token.tok {
+            Tok::Punct(P::LParen) => open.push(i),
+            Tok::Punct(P::RParen) => {
+                if let Some(opener) = open.pop() {
+                    closes[opener] = Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    closes
+}
+
 impl Parser<'_> {
     // -- header detection -------------------------------------------------
 
@@ -100,9 +120,21 @@ impl Parser<'_> {
         self.interior_looks_like_params(self.pos + n + 1, close)
     }
 
-    /// Index of the `)` matching the `(` at offset `n`.
+    /// Index of the `)` matching the `(` at offset `n`. The matches of every `(` are found once
+    /// per token list: a `(` that never closes would otherwise be read to the end by each
+    /// statement before the next, and recovery from text being typed reaches many of them.
     pub(super) fn matching_paren(&self, n: usize) -> Option<usize> {
         let start = self.pos + n;
+
+        if matches!(
+            self.toks.get(start).map(|t| &t.tok),
+            Some(Tok::Punct(P::LParen))
+        ) {
+            let closes = self.paren_closes.get_or_init(|| paren_closes(&self.toks));
+
+            return closes.get(start).copied().flatten();
+        }
+
         let mut depth = 0usize;
 
         for (i, token) in self.toks.iter().enumerate().skip(start) {
