@@ -152,9 +152,9 @@ pub fn parse_expression(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Ex
 pub(crate) struct Parser<'a> {
     src: &'a str,
     toks: Vec<Token>,
-    /// The `)` closing each `(` of `toks`, found when first asked for (`matching_paren`); reset
-    /// whenever `toks` changes.
-    paren_closes: std::cell::OnceCell<Vec<Option<usize>>>,
+    /// The `)` closing each `(` of `toks` (`u32::MAX` for none), built when a match is far away
+    /// (`matching_paren`); reset whenever `toks` changes.
+    paren_closes: std::cell::OnceCell<Vec<u32>>,
     pos: usize,
     /// True inside argument and parameter lists, where a comma separates items
     /// instead of continuing a multi-value return list.
