@@ -1134,7 +1134,7 @@ export function mount() {
     tip.hidden = true;
   }
 
-  /** The name under a pointer: its row, column and where it starts, or null. @param {number} x @param {number} y */
+  /** The character under a pointer: its row, column and the name it is part of, or null. @param {number} x @param {number} y */
   const pointAt = (x, y) => nameAt(area, area.value, x, y);
 
   // Ctrl or Cmd with a click, or F12, goes to the definition.

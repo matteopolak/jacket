@@ -12,6 +12,8 @@ import {
   fromMark,
   marksOf,
   messagesAt,
+  pointAt,
+  renderTip,
 } from '../../crates/jacket/src/doc/site/assets/editor-lsp.mjs';
 
 type Diagnostic = {
@@ -161,4 +163,87 @@ test('a message is found by pointing at its range, or at the name it starts', ()
   const open = { severity: 'warning', file: 'main.jai', line: 2, column: 6, message: 'no bar' };
   assert.deepEqual(messagesAt([open], 'main.jai', lines, 1, 7), ['warning: no bar']);
   assert.deepEqual(messagesAt([open], 'main.jai', lines, 1, 9), []);
+});
+
+/** Just enough of an element for the popover's layout: tag, class, children and text. */
+class Node {
+  tagName: string;
+  className = '';
+  children: (Node | string)[] = [];
+  innerHTML = '';
+  constructor(tag: string) {
+    this.tagName = tag;
+  }
+  set textContent(text: string) {
+    this.children = text ? [text] : [];
+  }
+  get textContent(): string {
+    return this.children
+      .map((c) => (typeof c === 'string' ? c : c.textContent || c.innerHTML))
+      .join('');
+  }
+  append(...items: (Node | string | null)[]) {
+    // As in a page, `append(null)` adds the text "null".
+    for (const item of items) this.children.push(item instanceof Node ? item : String(item));
+  }
+}
+
+/** Runs `body` with `document` and `getComputedStyle` standing in for a page's. */
+function withPage<T>(style: Record<string, string>, body: () => T): T {
+  const g = globalThis as any;
+  const saved = { document: g.document, getComputedStyle: g.getComputedStyle };
+  g.document = {
+    createElement: (tag: string) => (tag === 'canvas' ? { getContext: () => null } : new Node(tag)),
+  };
+  g.getComputedStyle = () => style;
+  try {
+    return body();
+  } finally {
+    Object.assign(g, saved);
+  }
+}
+
+test('a message with a help line shows both lines in its note', () => {
+  withPage({}, () => {
+    const tip = new Node('div');
+    const text = 'warning: `3.14159` is an approximation of `PI`\nwrite `PI` from `Math`';
+    renderTip(tip as any, text, (code) => code);
+    assert.equal(tip.children.length, 1);
+    const note = tip.children[0] as Node;
+    assert.equal(note.className, 'dg-tip-note warning');
+    assert.match(note.textContent, /approximation of PI.*write PI from Math/s);
+    assert.doesNotMatch(tip.textContent, /null/);
+  });
+});
+
+test("a note then the server's types lay out as a note and a section", () => {
+  withPage({}, () => {
+    const tip = new Node('div');
+    renderTip(tip as any, 'error: no foo\nhelp: write bar\n\nfoo: int\nsome notes', (code) => code);
+    assert.deepEqual(
+      tip.children.map((c) => (c as Node).className),
+      ['dg-tip-note error', 'dg-s'],
+    );
+    assert.doesNotMatch(tip.textContent, /null/);
+  });
+});
+
+test('pointing anywhere in a line gives a position, and a name gives its span', () => {
+  // 10px cells, no padding: column n spans x in [10n, 10n + 10).
+  const style = {
+    fontSize: '10px',
+    fontFamily: 'mono',
+    lineHeight: '20px',
+    tabSize: '4',
+    paddingLeft: '0',
+    paddingTop: '0',
+  };
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0 }), scrollLeft: 0, scrollTop: 0 };
+  withPage(style, () => {
+    const at = (column: number) => pointAt(box as any, 'x := price * 100;', column * 6 + 1, 5);
+    assert.deepEqual(at(5), { row: 0, column: 5, from: 5, to: 10 });
+    assert.deepEqual(at(10), { row: 0, column: 10, from: 10, to: 11 });
+    assert.deepEqual(at(11), { row: 0, column: 11, from: 11, to: 12 });
+    assert.equal(pointAt(box as any, 'x := price * 100;', 30 * 6, 5), null);
+  });
 });

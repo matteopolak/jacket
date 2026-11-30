@@ -2060,7 +2060,8 @@
           early.rel = 'stylesheet';
           early.href = href;
           early.setAttribute('data-page-sheet', '');
-          early.onload = early.onerror = done;
+          early.addEventListener('load', done);
+          early.addEventListener('error', done);
           document.head.appendChild(early);
         });
       },
