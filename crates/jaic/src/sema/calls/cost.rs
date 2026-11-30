@@ -269,8 +269,42 @@ impl Compiler {
                     self.ty.types.name(param)
                 ),
             );
+            let d = self.with_declaration_notes(d, from, param);
+
             Box::new(self.with_conversion_hint(d, from, param, arg.site()))
         })
+    }
+
+    /// `d` with a note saying where each type is declared, when `from` and `param` are two
+    /// types that print the same (a module loaded twice has two `Vec2`s).
+    fn with_declaration_notes(&self, d: Diagnostic, from: TypeId, param: TypeId) -> Diagnostic {
+        let name = self.ty.types.name(from);
+
+        if from == param || name != self.ty.types.name(param) {
+            return d;
+        }
+
+        let declared = |ty| {
+            let span = self.ty.types.declaration(ty)?;
+
+            Some(self.src.sources.try_get(span.file)?.path.to_string())
+        };
+
+        match (declared(from), declared(param)) {
+            (Some(argument), Some(parameter)) if argument == parameter => d.with_note(
+                Span::NONE,
+                format!(
+                    "both `{name}` types are declared in {argument}, as separate copies of it"
+                ),
+            ),
+            (Some(argument), Some(parameter)) => d.with_note(
+                Span::NONE,
+                format!(
+                    "the argument's `{name}` is declared in {argument}, the parameter's `{name}` in {parameter}"
+                ),
+            ),
+            _ => d,
+        }
     }
 
     /// The cost of an `#asm` register operand argument, which only a macro takes.

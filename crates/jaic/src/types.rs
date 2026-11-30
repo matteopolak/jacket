@@ -524,6 +524,22 @@ impl Types {
         }
     }
 
+    /// Where the struct or enum `ty` is declared, looking through the pointers and arrays that
+    /// hold it; `None` for any other type.
+    pub fn declaration(&self, ty: TypeId) -> Option<Span> {
+        let span = match self.kind(ty) {
+            TypeKind::Struct(s) => self.structs[s.0 as usize].span,
+            TypeKind::Enum(e) => self.enums[e.0 as usize].span,
+            TypeKind::Pointer(inner) => return self.declaration(*inner),
+            TypeKind::Array {
+                elem, ..
+            } => return self.declaration(*elem),
+            _ => return None,
+        };
+
+        (span != Span::NONE).then_some(span)
+    }
+
     /// The spelling for diagnostics and the editor: like [`Self::full_name`], but a long string
     /// argument of a polymorphic struct (a typed query's row, say) is cut short, so the name stays
     /// on one readable line.
