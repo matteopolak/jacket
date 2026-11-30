@@ -372,7 +372,7 @@ impl Session {
     }
 }
 
-fn memo_key(keys: &jaic::paths::CanonCache, env: &Environment, path: &Path) -> PathBuf {
+pub(crate) fn memo_key(keys: &jaic::paths::CanonCache, env: &Environment, path: &Path) -> PathBuf {
     keys.get_or_insert_with(path, |path| canonical_key(env, path))
 }
 

@@ -60,11 +60,14 @@ pub(super) fn not_in_program(text: &str) -> Diagnostic {
 /// Add `more` to `all`, skipping what a program already reported: a file several programs
 /// include (`#load`ed by two entries) shows what any of them finds wrong with it.
 pub(super) fn merge(all: &mut Vec<Diagnostic>, more: &[Diagnostic]) {
-    for item in more {
-        if !all.contains(item) {
-            all.push(item.clone());
-        }
-    }
+    let mut seen: jaic::fxhash::HashSet<&Diagnostic> = all.iter().collect();
+    let fresh: Vec<Diagnostic> = more
+        .iter()
+        .filter(|item| seen.insert(item))
+        .cloned()
+        .collect();
+
+    all.extend(fresh);
 }
 
 impl WorkspaceDiagnostics {
@@ -536,5 +539,53 @@ impl Session {
                 })
                 .collect(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::position::{Position, Range};
+
+    fn at(line: u32, message: &str) -> Diagnostic {
+        let position = Position {
+            line,
+            character: 0,
+        };
+
+        Diagnostic {
+            range: Range {
+                start: position,
+                end: position,
+            },
+            severity: DiagnosticSeverity::Error,
+            code: DiagnosticCode::Check,
+            message: message.into(),
+            related: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn merge_keeps_the_first_of_equal_diagnostics_in_order() {
+        let mut all = vec![at(1, "a"), at(2, "b")];
+
+        merge(&mut all, &[at(2, "b"), at(3, "c"), at(3, "c"), at(1, "a")]);
+        assert_eq!(all, [at(1, "a"), at(2, "b"), at(3, "c")]);
+    }
+
+    #[test]
+    fn merging_a_large_file_is_not_quadratic() {
+        let many: Vec<Diagnostic> = (0..40_000).map(|i| at(i, "x")).collect();
+        let mut all = Vec::new();
+        let started = std::time::Instant::now();
+
+        merge(&mut all, &many);
+        merge(&mut all, &many);
+        assert_eq!(all.len(), many.len());
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }

@@ -234,3 +234,55 @@ fn locations_use_the_spelling_the_client_opened() {
         assert_eq!(&*location.uri, stored.as_str());
     }
 }
+
+/// [`AliasFs`] counting how often it is asked to resolve a path.
+struct CountingFs(std::rc::Rc<std::cell::Cell<usize>>);
+
+impl jaic::sema::FileSystem for CountingFs {
+    fn read(&self, path: &Path) -> Option<Vec<u8>> {
+        AliasFs.read(path)
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        AliasFs.is_file(path)
+    }
+
+    fn is_dir(&self, path: &Path) -> bool {
+        AliasFs.is_dir(path)
+    }
+
+    fn canonical(&self, path: &Path) -> PathBuf {
+        self.0.set(self.0.get() + 1);
+        AliasFs.canonical(path)
+    }
+}
+
+#[test]
+fn the_open_document_behind_a_path_is_resolved_once() {
+    let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+    let mut s = Session::with_environment(
+        Limits::default(),
+        Environment {
+            services: None,
+            fs: Rc::new(CountingFs(asked.clone())),
+            options: Box::new(|_| jaic::sema::Options::host()),
+        },
+    );
+    let stored = DocumentUri::parse("file:///alias/Helper.jai").unwrap();
+
+    s.open(stored.clone(), 1, "answer :: 42;".into()).unwrap();
+    let alias = Path::new("/alias/helper.jai");
+
+    assert_eq!(s.open_file_uri(alias), Some(stored.clone()));
+    let before = asked.get();
+
+    for _ in 0..3 {
+        assert_eq!(s.open_file_uri(alias), Some(stored.clone()));
+    }
+
+    assert_eq!(
+        asked.get(),
+        before,
+        "answers are kept in the session's key cache"
+    );
+}

@@ -14,7 +14,7 @@ pub struct Position {
 }
 
 /// A span of a document from `start` up to, not including, `end`.
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct Range {
     pub start: Position,
     pub end: Position,

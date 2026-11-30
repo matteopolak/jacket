@@ -320,7 +320,7 @@ impl Session {
 
         let path = self.environment.as_ref().map_or_else(
             || jaic::paths::identity_spelling(path),
-            |env| crate::auto_import::canonical_key(env, path),
+            |env| self.key(env, path),
         );
         let path = path.as_path();
 
