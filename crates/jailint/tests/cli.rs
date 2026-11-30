@@ -53,7 +53,7 @@ fn standard_library_files_are_not_shown_by_absolute_path() {
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
-    let stdlib = std::env::var("JAIC_STDLIB").unwrap();
+    let stdlib = jacket_config::env::STDLIB.get().unwrap();
 
     assert!(text.contains("::: <stdlib>/internal/basic/"), "{text}");
     assert!(!text.contains(&stdlib), "{text}");
