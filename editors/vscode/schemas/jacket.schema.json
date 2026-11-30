@@ -1622,7 +1622,7 @@
           },
           "min-release-age": {
             "type": "string",
-            "markdownDescription": "Replaces `[resolver] min-release-age` for this dependency. `\"0\"` waives the policy."
+            "markdownDescription": "Replaces `[resolver] min-release-age` for this dependency. `\"0\"` waives the policy and the jitter."
           },
           "shared": {
             "type": "boolean",
@@ -1675,11 +1675,11 @@
       "properties": {
         "min-release-age": {
           "type": "string",
-          "markdownDescription": "How long ago a version must have been published (`3d`, `12h`, `90m`, `2w`, `0`). Times come from the forge's release records."
+          "markdownDescription": "How long ago a version must have been published (`3d`, `12h`, `90m`, `2w`, `0`). Times come from the forge's release records. `0` turns the policy off, and the jitter with it."
         },
         "release-age-jitter": {
           "type": "string",
-          "markdownDescription": "Adds a per-version wait in `[0, jitter]`, hashed from `seed`, the dependency and the version, so a bad release reaches projects in stages."
+          "markdownDescription": "Adds a per-version wait in `[0, jitter]`, hashed from `seed`, the dependency and the version, so a bad release reaches projects in stages. Ignored when `min-release-age` is `0`."
         },
         "seed": {
           "type": "string",

@@ -85,7 +85,7 @@ pub struct Dependency {
     /// A fixed text stripped from tags before they are read (`alpha-`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tag_prefix: Option<String>,
-    /// Replaces `[resolver] min_release_age` for this entry (`"0"` waives it).
+    /// Replaces `[resolver] min_release_age` for this entry (`"0"` waives it and the jitter).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_release_age: Option<String>,
     /// Written by `jacket dep` under `[resolver] dedupe`: another package asks for this one and
@@ -99,11 +99,11 @@ pub struct Dependency {
 #[serde(rename_all = "kebab-case")]
 pub struct Resolver {
     /// How long ago a version must have been published (`3d`, `12h`, `0`). Default:
-    /// [`Resolver::DEFAULT_MIN_RELEASE_AGE`]; `0` turns the policy off.
+    /// [`Resolver::DEFAULT_MIN_RELEASE_AGE`]; `0` turns the policy off, and the jitter with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_release_age: Option<String>,
     /// Adds a per-version offset in `[0, jitter]` to the age, so a bad release reaches projects
-    /// in stages. Default: [`Resolver::DEFAULT_RELEASE_AGE_JITTER`], none when
+    /// in stages. Default: [`Resolver::DEFAULT_RELEASE_AGE_JITTER`]; ignored when
     /// `min-release-age` is `0`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_age_jitter: Option<String>,

@@ -37,7 +37,7 @@ Say what is wrong in the user's terms, point at the user's own code (the wrong a
 - An error found while expanding an `#expand` macro is reported at the macro call, with a note `in the expansion of `name`` at the place in the macro body (`at_macro_call` in `sema/calls/macro_expand.rs`). Nested expansions end at the outermost call. Errors in the arguments keep their own place. A macro that returns from its caller (`` `return ``) into a procedure that needs a value gets a `help:` saying so.
 - Code lexed or parsed from a substring (string interpolation) remaps spans afterwards; remap secondary labels too (`map_secondary_spans`).
 - Command-line mistakes are diagnostics with the codes `cli-usage` and `cli-failure`, with closest-match suggestions.
-- A call whose argument and parameter types print the same (two copies of a module each declare `Vec2`) gets a note naming the file that declares each (`with_declaration_notes` in `sema/calls/cost.rs`, from `Types::declaration`). It looks through pointers and arrays and covers structs and enums.
+- A type mismatch that names two types printing the same (two copies of a module each declare `Vec2`) gets a note naming the file that declares each: call arguments, assignments, initializers, returns, struct fields and array elements (`type mismatch`), operands, casts and conversions. Any diagnostic that names two types calls `with_declaration_notes` (`sema/calls/cost.rs`) with a role for each. It looks through pointers and arrays and covers structs, enums and distinct types.
 - `Types::name` shortens long string arguments of polymorphic structs; `Types::full_name` keeps them.
 
 ### Exit status

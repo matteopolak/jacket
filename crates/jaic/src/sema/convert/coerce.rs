@@ -3,7 +3,7 @@ use super::numeric_conv;
 use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Operand};
-use crate::sema::{Compiler, Result, Span, TypeId, Value, err, ir};
+use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, ir};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -221,7 +221,7 @@ impl Compiler {
                 });
             }
 
-            return err(
+            let d = Diagnostic::new(
                 Code::ConvertCannotTo,
                 span,
                 format!(
@@ -230,6 +230,12 @@ impl Compiler {
                     self.ty.types.name(to)
                 ),
             );
+
+            return Err(Box::new(self.with_declaration_notes(
+                d,
+                (from, "source"),
+                (to, "target"),
+            )));
         };
         let fsigned = self.ty.types.int_info(from).is_some_and(|(_, s)| s);
         let tsigned = self.ty.types.int_info(to).is_some_and(|(_, s)| s);

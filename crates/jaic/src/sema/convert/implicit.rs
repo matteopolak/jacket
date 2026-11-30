@@ -243,6 +243,8 @@ impl Compiler {
                 d = self.with_conversion_hint(d, from, to, at);
             }
 
+            let d = self.with_declaration_notes(d, (to, "expected"), (from, "found"));
+
             return Err(Box::new(d));
         }
 

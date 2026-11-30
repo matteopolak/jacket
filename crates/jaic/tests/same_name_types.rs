@@ -85,3 +85,61 @@ fn types_with_different_names_get_no_such_note() {
 
     assert!(!notes(&d).contains("is declared in"), "{}", notes(&d));
 }
+
+/// `main`'s body `body`, after two modules that each declare `Vec2` and `Id` and make one.
+fn between_modules(body: &str) -> Diagnostic {
+    let main = format!(
+        "A :: #import,file \"/one/module.jai\";\nB :: #import,file \"/two/module.jai\";\nHolder :: struct {{ v: B.Vec2; }}\nmain :: () {{\n{body}\n}}\n"
+    );
+    let module = "Vec2 :: struct { x: s64; }\nId :: #type,distinct s64;\nmake :: () -> Vec2 { v: Vec2; return v; }\nmake_id :: () -> Id { return 1; }\n";
+
+    error_of(&[
+        ("/main.jai", &main),
+        ("/one/module.jai", module),
+        ("/two/module.jai", module),
+    ])
+}
+
+#[track_caller]
+fn names_both_files(body: &str) {
+    let d = between_modules(body);
+    let notes = notes(&d);
+
+    assert!(
+        notes.contains("/one/module.jai") && notes.contains("/two/module.jai"),
+        "{}\n{notes}",
+        d.message
+    );
+}
+
+#[test]
+fn assignments_and_initializations_name_both_declarations() {
+    names_both_files("    w: B.Vec2;\n    w = A.make();");
+    names_both_files("    w: B.Vec2 = A.make();");
+}
+
+#[test]
+fn returns_name_both_declarations() {
+    names_both_files("    f :: () -> B.Vec2 { return A.make(); }\n    f();");
+}
+
+#[test]
+fn operands_name_both_declarations() {
+    names_both_files("    a := A.make();\n    b := B.make();\n    c := a == b;");
+}
+
+#[test]
+fn struct_literal_fields_and_array_elements_name_both_declarations() {
+    names_both_files("    h := Holder.{ v = A.make() };");
+    names_both_files("    xs: [1] B.Vec2 = .[A.make()];");
+}
+
+#[test]
+fn casts_name_both_declarations() {
+    names_both_files("    a := A.make();\n    b := cast(B.Vec2) a;");
+}
+
+#[test]
+fn distinct_types_name_both_declarations() {
+    names_both_files("    i: B.Id = A.make_id();");
+}

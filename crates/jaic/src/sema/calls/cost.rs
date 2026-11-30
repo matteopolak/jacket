@@ -269,42 +269,69 @@ impl Compiler {
                     self.ty.types.name(param)
                 ),
             );
-            let d = self.with_declaration_notes(d, from, param);
+            let d = self.with_declaration_notes(d, (from, "argument"), (param, "parameter"));
 
             Box::new(self.with_conversion_hint(d, from, param, arg.site()))
         })
     }
 
-    /// `d` with a note saying where each type is declared, when `from` and `param` are two
-    /// types that print the same (a module loaded twice has two `Vec2`s).
-    fn with_declaration_notes(&self, d: Diagnostic, from: TypeId, param: TypeId) -> Diagnostic {
-        let name = self.ty.types.name(from);
+    /// `d` with a note saying where each of two types is declared, when they print the same
+    /// (a module loaded twice has two `Vec2`s). Each type comes with how the message calls it
+    /// (`argument`, `expected`, ...). Used by every diagnostic that names two types.
+    pub(in crate::sema) fn with_declaration_notes(
+        &self,
+        d: Diagnostic,
+        (first, first_role): (TypeId, &str),
+        (second, second_role): (TypeId, &str),
+    ) -> Diagnostic {
+        let name = self.ty.types.name(first);
 
-        if from == param || name != self.ty.types.name(param) {
+        if first == second || name != self.ty.types.name(second) {
             return d;
         }
 
         let declared = |ty| {
-            let span = self.ty.types.declaration(ty)?;
+            let span = self.declaration_span(ty)?;
 
             Some(self.src.sources.try_get(span.file)?.path.to_string())
         };
 
-        match (declared(from), declared(param)) {
-            (Some(argument), Some(parameter)) if argument == parameter => d.with_note(
+        match (declared(first), declared(second)) {
+            (Some(a), Some(b)) if a == b => d.with_note(
                 Span::NONE,
-                format!(
-                    "both `{name}` types are declared in {argument}, as separate copies of it"
-                ),
+                format!("both `{name}` types are declared in {a}, as separate copies of it"),
             ),
-            (Some(argument), Some(parameter)) => d.with_note(
+            (Some(a), Some(b)) => d.with_note(
                 Span::NONE,
                 format!(
-                    "the argument's `{name}` is declared in {argument}, the parameter's `{name}` in {parameter}"
+                    "the {first_role}'s `{name}` is declared in {a}, the {second_role}'s `{name}` in {b}"
                 ),
             ),
             _ => d,
         }
+    }
+
+    /// Where the struct, enum or distinct type `ty` is declared, looking through the pointers
+    /// and arrays that hold it.
+    fn declaration_span(&self, ty: TypeId) -> Option<Span> {
+        let mut inner = ty;
+
+        loop {
+            match self.ty.types.kind(inner) {
+                TypeKind::Pointer(next) => inner = *next,
+                TypeKind::Array {
+                    elem, ..
+                } => inner = *elem,
+                _ => break,
+            }
+        }
+
+        let span = match self.ty.types.kind(inner) {
+            TypeKind::Distinct(_) => self.ty.nominal_origins.get(&inner)?.0,
+            _ => self.ty.types.declaration(inner)?,
+        };
+
+        (span != Span::NONE).then_some(span)
     }
 
     /// The cost of an `#asm` register operand argument, which only a macro takes.
