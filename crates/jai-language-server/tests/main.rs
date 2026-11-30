@@ -108,8 +108,6 @@ mod inactive_arm_hover;
 mod indexing_progress;
 #[path = "interpolates.rs"]
 mod interpolates;
-#[path = "interrupted_check.rs"]
-mod interrupted_check;
 #[path = "jacket_toml.rs"]
 mod jacket_toml;
 #[path = "lifetime_perf.rs"]
@@ -168,8 +166,6 @@ mod project_graph_indexed;
 mod protocol;
 #[path = "protocol_robustness.rs"]
 mod protocol_robustness;
-#[path = "pull_cancelled.rs"]
-mod pull_cancelled;
 #[path = "qualified_values.rs"]
 mod qualified_values;
 #[path = "quoted_code_probes.rs"]
@@ -202,8 +198,6 @@ mod silent_disk_edit;
 mod sketch_parameters;
 #[path = "source.rs"]
 mod source;
-#[path = "staged_diagnostics.rs"]
-mod staged_diagnostics;
 #[path = "stdio.rs"]
 mod stdio;
 #[path = "suggestion_actions.rs"]
@@ -228,6 +222,29 @@ mod using_filters;
 mod watch_registration;
 #[path = "workspace_trust.rs"]
 mod workspace_trust;
+
+/// The interrupt state is process-wide, so a test that sets it must not share this binary's
+/// threads with the rest: they live in `interrupts.rs`.
+#[test]
+fn no_test_here_touches_the_process_wide_interrupt_state() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let main = std::fs::read_to_string(dir.join("main.rs")).unwrap();
+    let offenders: Vec<_> = main
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("#[path = \""))
+        .filter_map(|rest| rest.strip_suffix("\"]"))
+        .filter(|file| {
+            std::fs::read_to_string(dir.join(file))
+                .unwrap()
+                .contains("interrupt::")
+        })
+        .collect();
+
+    assert!(
+        offenders.is_empty(),
+        "move these to interrupts.rs: {offenders:?}"
+    );
+}
 
 #[test]
 fn every_test_file_is_built() {

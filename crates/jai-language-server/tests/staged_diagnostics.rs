@@ -1,11 +1,10 @@
 //! An edit publishes the compiler's diagnostics first and the lints after them, without losing
 //! or reordering any. The interrupt state is process-wide, so every test takes `LOCK`.
-use std::sync::Mutex;
 
 use jai_language_server::{Diagnostic, DiagnosticCode, DocumentUri, Session, Stage};
 use test_support::lsp::{session, uri};
 
-static LOCK: Mutex<()> = Mutex::new(());
+use crate::LOCK;
 
 const SOURCE: &str = "#import \"Basic\";\nmain :: () {\n    xs: [..] int;\n    array_add(*xs, 1);\n    p := *xs[0];\n    array_add(*xs, 2);\n    print(\"%\\n\", p.*);\n    return;\n    never := 1;\n}\n";
 
