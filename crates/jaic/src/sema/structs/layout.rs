@@ -5,6 +5,7 @@ use super::model::{
 };
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
+use crate::sema::using::using_note;
 use crate::sema::{
     Arc, Compiler, Diagnostic, HashMap, Result, ScopeId, Span, Sym, TypeId, ast, err, scope,
 };
@@ -727,9 +728,10 @@ impl Compiler {
             return Ok(());
         }
 
-        // Where each name came from: the `using` member that brought it in. A field of the
-        // struct itself may share the name: the direct member shadows the promoted ones.
-        let mut seen: HashMap<Sym, (Span, Option<Sym>)> = HashMap::default();
+        // Where each name came from: its declaration and the `using` member that brought it in.
+        // A field of the struct itself may share the name: the direct member shadows the
+        // promoted ones.
+        let mut seen: HashMap<Sym, (Span, Span)> = HashMap::default();
 
         for (i, f) in fields.iter().enumerate() {
             if !f.using {
@@ -743,30 +745,33 @@ impl Compiler {
                 continue;
             }
 
-            for name in names {
+            for (name, declared) in names {
                 match seen.get(&name) {
-                    Some(&(first, via)) if first != f.span => {
-                        let how = match via {
-                            Some(m) => format!("through `using {m}`"),
-                            None => "through an earlier `using` member".to_string(),
-                        };
-                        let member = f.name.map_or("this `using` member".to_string(), |n| {
-                            format!("`using {n}`")
-                        });
+                    Some(&(first, first_using)) if first_using != f.span => {
+                        let mut d = Diagnostic::new(
+                            Code::StructNameBroughtTwice,
+                            declared,
+                            format!("the name `{name}` is brought in twice"),
+                        )
+                        .with_label("declared again here");
 
-                        return Err(Box::new(
-                            Diagnostic::new(Code::StructNameBroughtTwice,
-                                f.span,
-                                format!("the name `{name}` is brought in twice"),
-                            )
-                            .with_label(format!("{member} also brings in `{name}`"))
-                            .with_note(first, format!("`{name}` is already in this struct, {how}"))
-                            .with_help("a `using,only(...)` or `using,except(...)` can leave one of them out"),
-                        ));
+                        for (at, text) in [
+                            (first, format!("`{name}` is also declared here")),
+                            (first_using, using_note(name)),
+                            (f.span, using_note(name)),
+                        ] {
+                            if at != Span::NONE {
+                                d = d.with_note(at, text);
+                            }
+                        }
+
+                        return Err(Box::new(d.with_help(
+                            "a `using,only(...)` or `using,except(...)` can leave one of them out",
+                        )));
                     }
                     Some(_) => {}
                     None => {
-                        seen.insert(name, (f.span, f.name));
+                        seen.insert(name, (declared, f.span));
                     }
                 }
             }
@@ -775,14 +780,15 @@ impl Compiler {
         Ok(())
     }
 
-    /// The field names a `using` member of type `ty` brings in (through nested `using`s too).
-    /// False when they cannot be told: a filter that renames, or a type not laid out yet.
+    /// The field names a `using` member of type `ty` brings in (through nested `using`s too),
+    /// each with where it is declared. False when they cannot be told: a filter that renames,
+    /// or a type not laid out yet.
     fn exposed_names(
         &self,
         ty: TypeId,
         filter: Option<&ast::UsingFilter>,
         searched: &mut Vec<StructId>,
-        out: &mut Vec<Sym>,
+        out: &mut Vec<(Sym, Span)>,
     ) -> bool {
         let ty = self.ty.types.repr_struct(ty);
         let ty = self.ty.types.pointee(ty).unwrap_or(ty);
@@ -800,7 +806,7 @@ impl Compiler {
         let mut names = Vec::new();
 
         for (i, f) in info.fields.iter().enumerate() {
-            names.extend(f.name);
+            names.extend(f.name.map(|name| (name, f.span)));
 
             if f.using {
                 let inner = own_filters.and_then(|l| l.get(i));
@@ -814,10 +820,10 @@ impl Compiler {
         match filter {
             None | Some(ast::UsingFilter::None) => {}
             Some(ast::UsingFilter::Only(keep)) => {
-                names.retain(|n| keep.iter().any(|k| k.name == *n));
+                names.retain(|(n, _)| keep.iter().any(|k| k.name == *n));
             }
             Some(ast::UsingFilter::Except(drop)) => {
-                names.retain(|n| drop.iter().all(|k| k.name != *n));
+                names.retain(|(n, _)| drop.iter().all(|k| k.name != *n));
             }
             Some(_) => return false,
         }

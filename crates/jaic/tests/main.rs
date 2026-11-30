@@ -224,6 +224,8 @@ mod unit_test_policy;
 mod unused_struct_defaults;
 #[path = "use_before_declaration.rs"]
 mod use_before_declaration;
+#[path = "using_clash_spans.rs"]
+mod using_clash_spans;
 #[path = "using_parameter_writes.rs"]
 mod using_parameter_writes;
 #[path = "using_redeclaration.rs"]

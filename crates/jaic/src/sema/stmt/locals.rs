@@ -285,7 +285,7 @@ impl Compiler {
                     name.span,
                 )?;
 
-                self.push_variable_using(target, entry)?;
+                self.push_variable_using(target, entry, name.span)?;
             }
         }
 
@@ -329,7 +329,7 @@ impl Compiler {
             entity,
         };
 
-        self.push_variable_using(scope, entry)
+        self.push_variable_using(scope, entry, span)
     }
 
     /// Where the local `name` in `scope` was declared.
@@ -546,7 +546,7 @@ impl Compiler {
                             value.span,
                         )?;
 
-                        self.push_variable_using(scope, entry)?;
+                        self.push_variable_using(scope, entry, value.span)?;
                         self.ide_note_entity_use(value.span, id, ty);
 
                         return Ok(());
@@ -566,7 +566,7 @@ impl Compiler {
                                 value.span,
                             )?;
 
-                            self.push_variable_using(scope, entry)?;
+                            self.push_variable_using(scope, entry, value.span)?;
                             self.ide_note_entity_use(value.span, id, ty);
 
                             return Ok(());
@@ -663,7 +663,7 @@ impl Compiler {
         };
         let entry = self.filter_using_entry(scope, entry, filter, value.span)?;
 
-        self.push_variable_using(scope, entry)?;
+        self.push_variable_using(scope, entry, value.span)?;
         Ok(())
     }
 }

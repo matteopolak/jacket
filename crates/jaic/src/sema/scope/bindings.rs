@@ -35,6 +35,7 @@ impl Compiler {
             pending: Vec::new(),
             pending_done: 0,
             usings: Vec::new(),
+            using_sites: Vec::new(),
             proc_depth,
             proc: None,
             fallbacks: Vec::new(),
