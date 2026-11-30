@@ -238,13 +238,10 @@ impl Session {
             let first = doc.index.position(text, span.start)?.line as usize;
             let last = doc.index.position(text, span.end)?.line as usize;
 
-            for (_, (start, end)) in doc
-                .index
-                .lines()
-                .enumerate()
-                .skip(first)
-                .take(last - first + 1)
-            {
+            for line in first..=last {
+                let Some((start, end)) = doc.index.line_range(line) else {
+                    break;
+                };
                 let start = start.max(span.start);
                 let end = end.min(span.end);
 

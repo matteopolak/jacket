@@ -245,6 +245,37 @@ fn semantic_tokens_of_many_unchecked_calls_parse_the_file_once() {
     );
 }
 
+/// Turning the tokens of a document into line-relative positions took time in proportion to the
+/// square of its lines (40,000 lines took over a minute): each token walked the line table from
+/// its start.
+#[test]
+fn semantic_tokens_take_time_in_proportion_to_the_lines() {
+    // Twenty times the lines should take about twenty times as long; the walk took about four
+    // hundred. Comparing two sizes keeps the test steady on slow or busy machines.
+    let time = |count: usize| {
+        let text: String = (0..count)
+            .map(|i| format!("constant_{i} :: {i};\n"))
+            .collect();
+        let uri = file_uri(&format!("/lsp-scale-test/constants-{count}.jai"));
+        let mut s = session();
+
+        s.open(uri.clone(), 1, text).unwrap();
+        let start = Instant::now();
+        let tokens = s.semantic_tokens(&uri).unwrap();
+        let elapsed = start.elapsed();
+
+        assert!(tokens.len() >= count, "{} tokens", tokens.len());
+        elapsed
+    };
+    let small = time(1_000);
+    let large = time(20_000);
+
+    assert!(
+        large < Duration::from_secs(1) || large < small * 60,
+        "1000 lines took {small:?}, 20000 took {large:?}"
+    );
+}
+
 /// A `didOpen` message past the old 1 MiB cap is accepted, and later requests find the document.
 #[test]
 fn large_message_is_accepted_through_the_json_session() {
