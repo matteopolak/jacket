@@ -46,6 +46,7 @@
 - Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
 - `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
 - VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
+- `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
 
 ## [0.41.0] - 2026-11-29
 

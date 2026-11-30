@@ -91,7 +91,7 @@ pub(crate) fn run(options: &Options) -> ExitCode {
 }
 
 fn fail(message: impl std::fmt::Display) -> ExitCode {
-    eprintln!("jacket: error: {message}");
+    crate::status::error(message);
     ExitCode::from(2)
 }
 
@@ -211,7 +211,10 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
     let up_to_date = latest == current || (wanted.is_none() && latest < current);
 
     if up_to_date {
-        println!("jacket {} is already up to date", target.current);
+        crate::status::progress(
+            "Current",
+            &format!("jacket {} is already up to date", target.current),
+        );
         return Ok(Outcome::UpToDate);
     }
 
@@ -250,7 +253,7 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
     );
 
     if !(target.confirm)(&question) {
-        println!("not upgrading");
+        crate::status::progress("Skipped", "not upgrading");
         return Ok(Outcome::Declined);
     }
 
@@ -265,10 +268,13 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
     let _ = std::fs::remove_dir_all(&staging);
 
     result?;
-    println!(
-        "upgraded jacket {} -> {version} in {}",
-        target.current,
-        install.display()
+    crate::status::progress(
+        "Upgraded",
+        &format!(
+            "jacket {} -> {version} in {}",
+            target.current,
+            install.display()
+        ),
     );
     Ok(Outcome::Upgraded {
         to: version,
@@ -293,7 +299,7 @@ fn install_release(
     let archive = staging.join(target.asset);
     let sums = staging.join("SHA256SUMS");
 
-    println!("downloading {} ({tag})", target.asset);
+    crate::status::progress("Downloading", &format!("{} ({tag})", target.asset));
     target.source.download(sums_url, &sums)?;
     target.source.download(archive_url, &archive)?;
     let sums = std::fs::read_to_string(&sums)

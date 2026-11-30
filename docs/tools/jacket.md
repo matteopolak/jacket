@@ -57,6 +57,20 @@ Tools are found next to the `jacket` executable (symlinks followed), else on `PA
 
 `jacket explain` reads the catalog in `crates/jaic-syntax/src/diagnostics/catalog.rs`; see [diagnostics](../compiler/diagnostics.md). `build`, `check` and `run` show jaic's [build status](cli.md#output), and `jacket run` adds a `Running` line (`crates/jacket/src/status.rs`; keep it in step with jaic's rules). `jacket run` and `jacket test` start the executable jaic reports writing through `JAIC_REPORT_EXE` (a metaprogram can rename it); a build that reports none is the error `jaic did not report the executable it wrote`.
 
+## Output style
+
+Status goes to standard error through `crates/jacket/src/status.rs`: a verb right-aligned in 12 columns in bold green (`Creating`, `Running`, `Saved`), `error:` in bold red, `warning:` in bold yellow, and `help:`, `note:` and `Next` hints in cyan.
+
+```text
+    Creating program `hello`
+     Created jacket.toml, build.jai, main.jai
+        Next cd hello && jacket run
+```
+
+Colour follows the rule `jaic` uses (`jaic::render::color_with`): on for a terminal, off for `NO_COLOR`, `TERM=dumb` and pipes, forced by `FORCE_COLOR`. The text is the same either way. Data stays on standard output, uncoloured: `--format json`, `--print-*`, `jacket version`, `jacket upgrade --check`.
+
+To add a line, build it with `Style::stderr()` (`line`, `error`, `warning`, `tagged`) or call `status::progress`, `status::error` and `status::warning`; do not print `error:` by hand. `jacket dep` still prints plain text.
+
 ## Upgrading
 
 `jacket upgrade` installs the latest GitHub release over the installation that holds the running `jacket` (the whole folder, `stdlib/` and `native-libs/` included).

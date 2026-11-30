@@ -181,8 +181,8 @@ main :: () {
         for problems free(it);
         array_free(problems);
     }
-    for problem: problems print("jacket: error: %\n", problem);
-    for error: w.errors print("jacket: error: %\n", error);
+    for problem: problems print("error: %\n", problem);
+    for error: w.errors print("error: %\n", error);
     if problems.count || w.errors.count exit(1);
 }
 

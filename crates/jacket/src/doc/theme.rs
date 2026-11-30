@@ -325,7 +325,7 @@ impl Prepared {
             })?;
 
         if status.code().is_none() {
-            eprintln!("jacket: error: documentation theme terminated: {status}");
+            crate::status::error(format_args!("documentation theme terminated: {status}"));
         }
 
         Ok(ExitCode::from(

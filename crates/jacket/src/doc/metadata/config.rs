@@ -32,9 +32,9 @@ pub(crate) fn prepare(
         .to_owned();
 
     if origin.is_empty() {
-        eprintln!(
-            "jacket: warning: no [doc] url or --site-url; canonical URLs and sitemaps are omitted"
-        );
+        crate::status::warning(format_args!(
+            "no [doc] url or --site-url; canonical URLs and sitemaps are omitted"
+        ));
     } else if !valid_origin(&origin) {
         return Err("site URL must be an absolute HTTP(S) origin".into());
     }

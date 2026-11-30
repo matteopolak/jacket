@@ -46,7 +46,7 @@ pub(crate) fn run(args: &DocArgs, cwd: &Path) -> ExitCode {
     match result {
         Ok(code) => code,
         Err(message) => {
-            eprintln!("jacket: error: {message}");
+            crate::status::error(format_args!("{message}"));
             ExitCode::from(2)
         }
     }
@@ -216,7 +216,7 @@ fn report_undocumented_generated(modules: &[Module]) -> bool {
     let problems = undocumented_generated(modules);
 
     for problem in &problems {
-        eprintln!("jacket: error: {problem}");
+        crate::status::error(format_args!("{problem}"));
     }
 
     !problems.is_empty()
@@ -330,14 +330,14 @@ fn git_state_or_warn(dir: &Path, lost: &str) -> Option<GitState> {
     match git_state(dir) {
         Ok(Some(state)) => Some(state),
         Ok(None) => {
-            eprintln!(
-                "jacket: warning: {} is not in a git checkout; {lost}",
+            crate::status::warning(format_args!(
+                "{} is not in a git checkout; {lost}",
                 dir.display()
-            );
+            ));
             None
         }
         Err(e) => {
-            eprintln!("jacket: warning: {e}; {lost}");
+            crate::status::warning(format_args!("{e}; {lost}"));
             None
         }
     }
@@ -520,7 +520,7 @@ fn report_broken_links(site: &Site, lenient: bool) -> Vec<String> {
     let mut broken = site.broken_links();
 
     for link in &broken {
-        eprintln!("jacket: warning: intra-doc link to `{link}` leads nowhere");
+        crate::status::warning(format_args!("intra-doc link to `{link}` leads nowhere"));
     }
 
     let severity = if lenient {
@@ -541,15 +541,15 @@ fn report_broken_links(site: &Site, lenient: bool) -> Vec<String> {
 
 fn link_status(args: &DocArgs, broken: &[String], unlinked: &[String], filtered: bool) -> ExitCode {
     if !unlinked.is_empty() && !filtered {
-        eprintln!("jacket: error: {} unlinked type name(s)", unlinked.len());
+        crate::status::error(format_args!("{} unlinked type name(s)", unlinked.len()));
         return ExitCode::from(1);
     }
 
     if !broken.is_empty() && !args.allow_broken_links && !filtered {
-        eprintln!(
-            "jacket: error: {} broken intra-doc link(s); fix the doc comment or pass --allow-broken-links",
+        crate::status::error(format_args!(
+            "{} broken intra-doc link(s); fix the doc comment or pass --allow-broken-links",
             broken.len()
-        );
+        ));
         return ExitCode::from(1);
     }
 
@@ -629,7 +629,7 @@ fn run_page_blocks(
         match program {
             Ok(program) => programs.push(program),
             Err(problem) => {
-                eprintln!("jacket: error: {problem}");
+                crate::status::error(format_args!("{problem}"));
                 ok = false;
             }
         }
@@ -649,11 +649,11 @@ fn run_page_blocks(
 
     if !failed.is_empty() {
         eprint!("{}", example_check::report(&failed));
-        eprintln!(
-            "jacket: error: {} of {} editor blocks failed; mark one meant to fail `compile_fail` or `should_fail`, and one the browser cannot run `skip_on(wasm)`",
+        crate::status::error(format_args!(
+            "{} of {} editor blocks failed; mark one meant to fail `compile_fail` or `should_fail`, and one the browser cannot run `skip_on(wasm)`",
             failed.len(),
             programs.len()
-        );
+        ));
 
         return Ok(None);
     }
@@ -682,11 +682,11 @@ fn test_examples(
 
     if !failed.is_empty() {
         eprint!("{}", example_check::report(&failed));
-        eprintln!(
-            "jacket: error: {} of {} examples failed; mark one that cannot run in the browser (`skip_on(wasm)`, `no_run`, `ignore`), or pass --no-test-examples",
+        crate::status::error(format_args!(
+            "{} of {} examples failed; mark one that cannot run in the browser (`skip_on(wasm)`, `no_run`, `ignore`), or pass --no-test-examples",
             failed.len(),
             programs.len()
-        );
+        ));
 
         return Ok(false);
     }
@@ -933,7 +933,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         let problems = site.path_clashes();
 
         for problem in &problems {
-            eprintln!("jacket: error: {problem}");
+            crate::status::error(format_args!("{problem}"));
         }
 
         if !problems.is_empty() {
@@ -943,14 +943,14 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         let unlinked = site.unlinked_types();
 
         for name in &unlinked {
-            eprintln!("jacket: warning: unlinked type in {name}");
+            crate::status::warning(format_args!("unlinked type in {name}"));
         }
 
         let broken = report_broken_links(&site, args.allow_broken_links || filtered);
         let unfenced = indented_code_warnings(&site.modules);
 
         for warning in unfenced.iter().chain(&unexpanded_warnings(&site.modules)) {
-            eprintln!("jacket: warning: {warning}");
+            crate::status::warning(format_args!("{warning}"));
         }
 
         if report_undocumented_generated(&site.modules) {
@@ -1101,7 +1101,7 @@ fn check_consoles(
             .to_string();
 
         for problem in console::check(&path, &shown, &tools, args.accept)? {
-            eprintln!("jacket: error: {problem}");
+            crate::status::error(format_args!("{problem}"));
             ok = false;
         }
     }

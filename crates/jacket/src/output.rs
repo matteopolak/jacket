@@ -214,7 +214,7 @@ impl Session {
         match self.index.needs_reaper() {
             Ok(true) => spawn_reaper(self.root()),
             Ok(false) => {}
-            Err(error) => eprintln!("jacket: warning: {error}"),
+            Err(error) => crate::status::warning(error),
         }
     }
 
@@ -256,7 +256,9 @@ impl Session {
                 }
             }
             Err(error) => {
-                eprintln!("jacket: warning: could not keep the output folder small: {error}");
+                crate::status::warning(format_args!(
+                    "could not keep the output folder small: {error}"
+                ));
             }
         }
     }
@@ -276,7 +278,9 @@ fn spawn_reaper(root: &Path) {
     let program = match std::env::current_exe() {
         Ok(program) => program,
         Err(error) => {
-            eprintln!("jacket: warning: cannot start the deleter of removed output: {error}");
+            crate::status::warning(format_args!(
+                "cannot start the deleter of removed output: {error}"
+            ));
             return;
         }
     };
@@ -307,7 +311,9 @@ fn spawn_reaper(root: &Path) {
             std::thread::spawn(move || child.wait());
         }
         Err(error) => {
-            eprintln!("jacket: warning: cannot start the deleter of removed output: {error}");
+            crate::status::warning(format_args!(
+                "cannot start the deleter of removed output: {error}"
+            ));
         }
     }
 }
@@ -317,7 +323,7 @@ pub(crate) fn empty_trash(folder: &Path) -> std::process::ExitCode {
     match jacket_output::reaper(folder) {
         Ok(_) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("jacket: error: {error}");
+            crate::status::error(format_args!("{error}"));
             std::process::ExitCode::from(1)
         }
     }

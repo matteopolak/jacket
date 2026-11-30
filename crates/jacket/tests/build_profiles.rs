@@ -179,7 +179,7 @@ fn an_unknown_profile_is_an_error_naming_the_nearest() {
     assert!(seen.is_empty());
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "jacket: error: no profile `lot`\nhelp: did you mean `lto`?\n"
+        "error: no profile `lot`\nhelp: did you mean `lto`?\n"
     );
     let (output, _) = jacket(&root, &bin, &["test", "--profile", "cj", "--print-profile"]);
 

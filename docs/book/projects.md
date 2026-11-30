@@ -10,7 +10,9 @@ The library used in this part turns a title such as "Hello, World!" into a URL s
 
 ```console cwd=../examples/projects/new
 $ jacket new slugs --lib
-created library slugs in slugs: jacket.toml, module.jai
+    Creating library `slugs`
+     Created jacket.toml, module.jai
+        Next cd slugs && jacket check
 ```
 
 The `jacket.toml` it writes looks like this, apart from a `[toolchain]` table recording the Jacket version that made it:

@@ -56,7 +56,7 @@ fn lint_reports_an_unknown_setting_once() {
     let stderr = String::from_utf8_lossy(&out.stderr);
 
     assert_eq!(stderr.matches("max-nestng").count(), 1, "{stderr}");
-    assert!(stderr.starts_with("jacket: error:"), "{stderr}");
+    assert!(stderr.starts_with("error:"), "{stderr}");
     assert!(
         stderr.contains("did you mean `lint.max-nesting`?"),
         "{stderr}"
