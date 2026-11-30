@@ -11,7 +11,19 @@ Your project has to be a git repository. Then:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
+note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+added library v1.2.1 (^1.2.1) at modules/library (233e2c4)
 $ cat jacket.toml
+[project]
+entry = ["main.jai"]
+
+[resolver]
+min-release-age = "3d"
+release-age-jitter = "2d"
+seed = "k3v9q2xh"
+
+[dependencies]
+library = { git = "someone/library", version = "^1.2.1" }
 ```
 
 This clones `github.com/someone/library` into `modules/library`, checks out its newest stable release that is old enough (see [waiting before taking a new release](#waiting-before-taking-a-new-release)), and adds an entry to `jacket.toml`, as `cat` shows above.
@@ -40,10 +52,13 @@ Add `@` and a version, tag or commit:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@^1.2
+note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+added library v1.2.1 (^1.2) at modules/library (233e2c4)
 ```
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@1.2.0
+added library v1.2.0 at modules/library (7d10978)
 ```
 
 `^1.2` is a range: the newest 1.x from 1.2 up. `1.2.0` is exactly that release. A commit, for projects with no releases, is written the same way and needs `--min-release-age 0` (see below):
@@ -62,9 +77,16 @@ A repository with no version tags is pinned by commit, and `jacket dep update` m
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
+note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+added library v1.2.1 (^1.2.1) at modules/library (233e2c4)
 $ jacket dep list
+NAME     ASKED   RESOLVED  COMMIT   PATH             NEWER
+library  ^1.2.1  v1.2.1    233e2c4  modules/library  v1.3.0 (too new)
 $ jacket dep update library
+note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+library is up to date
 $ jacket dep remove library
+removed library (modules/library)
 ```
 
 After cloning a project that has dependencies, check them out with:
@@ -79,7 +101,10 @@ A build never downloads anything. If a dependency isn't checked out, the build f
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
+note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+added library v1.2.1 (^1.2.1) at modules/library (233e2c4)
 $ jacket dep check
+1 dependencies agree with their pins
 ```
 
 It fails when `jacket.toml` and the pinned commits disagree, when a submodule isn't checked out, or when a release tag on the remote now points at a different commit than the one you pinned.
@@ -107,6 +132,9 @@ The check applies to versions you name yourself too:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@v1.3.0
+error: library v1.3.0 was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
+note: to accept it, pass `--min-release-age 0`, which records this on its entry:
+      library = { git = "someone/library", tag = "v1.3.0", min-release-age = "0" }
 ```
 
 Publish times come from the releases on GitHub, GitLab and Codeberg, never from commit dates, which whoever made the commit can set. A dependency hosted elsewhere, or a commit pin, has no publish time, so it needs `min-release-age = "0"` on its entry while the policy is on: `jacket dep add someone/library --min-release-age 0` writes it. Set `GITHUB_TOKEN` or `GITLAB_TOKEN` if you hit a rate limit; each token is sent only to its own host.

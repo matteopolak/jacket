@@ -40,11 +40,11 @@ $ jacket bench short_title long_title
      Running long_title
 
 Benchmark    Time ± spread     Throughput  Allocs
-short_title  128.1 ns ± 3.650           -       1
-long_title   286.0 ns ± 7.000  209.8 MB/s       1
+short_title  114.7 ns ± 1.565           -       1
+long_title   253.0 ns ± 1.570  237.2 MB/s       1
 
-short_title: R² 0.965 after 3 attempts; 3 of 50 measurements are outliers (3 high mild)
-long_title: R² 0.983 after 3 attempts
+short_title: 4 of 50 measurements are outliers (3 high mild, 1 high severe)
+long_title: R² 0.999 after 2 attempts; 3 of 30 measurements are outliers (1 low severe, 2 high mild)
 ```
 
 A benchmark takes a `*Bench`, or nothing, and wraps the work it measures in `for b { ... }`. The runner picks how many times the body runs and `jacket bench` divides by it. `break` and `continue` work as in any `for`.
@@ -81,9 +81,9 @@ $ jacket bench many_titles
      Running many_titles
 
 Benchmark    Time ± spread     Throughput  Allocs
-many_titles  12.61 µs ± 0.405   7.932 M/s     100
+many_titles  11.71 µs ± 0.053   8.540 M/s     100
 
-many_titles: R² 0.962 after 3 attempts; 3 of 50 measurements are outliers (1 high mild, 2 high severe)
+many_titles: 2 of 50 measurements are outliers (2 high mild)
 ```
 
 | Call or note | Effect |
@@ -106,9 +106,9 @@ $ jacket bench --exact long_title
      Running long_title
 
 Benchmark   Time ± spread     Throughput  Allocs
-long_title  281.6 ns ± 9.700  213.0 MB/s       1
+long_title  263.4 ns ± 3.122  227.8 MB/s       1
 
-long_title: R² 0.979 after 3 attempts
+long_title: 1 of 30 measurements are outliers (1 high mild)
 ```
 
 One row per benchmark, sized to its content:
@@ -133,13 +133,13 @@ $ jacket bench --save-baseline main
      Running many_titles
 
 Benchmark    Time ± spread     Throughput  Allocs
-short_title  117.5 ns ± 2.300           -       1
-long_title   287.3 ns ± 7.300  208.8 MB/s       1
-many_titles  12.12 µs ± 0.290   8.253 M/s     100
+short_title  108.0 ns ± 0.573           -       1
+long_title   249.0 ns ± 2.797  240.9 MB/s       1
+many_titles  11.31 µs ± 0.060  8.844 M/s      100
 
-short_title: R² 0.985 after 3 attempts; 3 of 50 measurements are outliers (3 high mild)
-long_title: R² 0.987 after 3 attempts
-many_titles: R² 0.982 after 3 attempts; 2 of 50 measurements are outliers (2 high mild)
+short_title: R² 0.999 after 2 attempts; 1 of 50 measurements are outliers (1 low mild)
+long_title: 3 of 30 measurements are outliers (1 low mild, 2 high mild)
+many_titles: 2 of 50 measurements are outliers (2 low mild)
        Saved baseline target/keep/bench-baselines/main.json
 ```
 
@@ -150,9 +150,9 @@ $ jacket bench --baseline main long_title
      Running long_title
 
 Benchmark   Time ± spread     Throughput  Allocs  Change
-long_title  1.507 µs ± 0.042  39.81 MB/s      49  +460.7% slower
+long_title  1.397 µs ± 0.014  42.96 MB/s      49  +419.5% slower
 
-long_title: R² 0.983 after 3 attempts; 2 of 30 measurements are outliers (2 high mild)
+long_title: 1 of 30 measurements are outliers (1 high mild)
 ```
 
 The `Change` column is the estimated change against the baseline: red `slower`, green `faster`. The words come from a test with a p-value:
@@ -171,9 +171,9 @@ $ jacket bench --baseline main long_title
      Running long_title
 
 Benchmark   Time ± spread     Throughput  Allocs  Change
-long_title  289.3 ns ± 10.70  207.4 MB/s       1  +7.6% slower
+long_title  255.9 ns ± 1.913  234.5 MB/s       1  -4.8% faster
 
-long_title: R² 0.973 after 3 attempts; 1 of 30 measurements are outliers (1 high mild)
+long_title: 1 of 30 measurements are outliers (1 low mild)
 ```
 
 Close other programs before you compare, and compare runs from the same machine. A baseline written by another version of the format is refused; save it again.
@@ -185,10 +185,10 @@ $ jacket bench --baseline main --max-regression 10 long_title
      Running long_title
 
 Benchmark   Time ± spread     Throughput  Allocs  Change
-long_title  1.637 µs ± 0.062  36.66 MB/s      49  +508.8% slower
+long_title  1.333 µs ± 0.005  45.01 MB/s      49  +395.9% slower
 
-long_title: R² 0.973 after 3 attempts
-error: long_title is 508.8% slower than the baseline (limit 10%)
+long_title: 2 of 30 measurements are outliers (1 low severe, 1 high mild)
+error: long_title is 395.9% slower than the baseline (limit 10%)
 ```
 
 `target/` is ignored by git. To keep a baseline for CI, commit a copy of `target/keep/bench-baselines/NAME.json` and copy it back to that folder before the run, or save one in the job before the change under test. Numbers from different machines don't compare; keep the baseline and the run on the same one.
