@@ -472,10 +472,9 @@ body > .wrap.wide.pg-placed {
   display: none;
 }
 
-/* Until `mount` has put the saved or linked files in, the page's default program stays hidden, so
-   a reload doesn't show it for a frame. */
-.js #pg:not([data-ready]) .pg-edit > *,
-.js #pg:not([data-ready]) #pg-files {
+/* Until `mount` has put in the saved layout and the saved or linked files, the playground stays
+   hidden, so a reload doesn't show the default panels and program for a frame. */
+.js #pg:not([data-ready]) {
   visibility: hidden;
 }
 

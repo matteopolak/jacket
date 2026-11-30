@@ -10,7 +10,7 @@ Fixes to the docs' editors.
 - The playground's caret keeps its full width at the start of a line.
 - Error icons beside editor line numbers sit clear of the edge and of the numbers.
 - The playground editor uses the book's code background.
-- An example opened in the playground no longer shows unstyled first; a reload no longer flashes the default program.
+- An example opened in the playground no longer shows unstyled first; a reload no longer flashes the default layout.
 
 ## [0.42.0] - 2026-11-30
 
