@@ -246,8 +246,9 @@ pub fn lint_each(
             sink(file, Vec::new());
             continue;
         };
-        // Override globs are matched against the canonical path, as `exclude` is.
-        let at = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone().into());
+        // Override globs are matched against the canonical path, as `exclude` is. The
+        // compiler's file system remembers the answer from when it read the file.
+        let at = compiler.src.fs.canonical(std::path::Path::new(&path));
         let at = at.as_path();
         let config = &*configs.at(at);
         let wanted: Vec<(&RuleInfo, Level)> = RULES
