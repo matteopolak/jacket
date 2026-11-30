@@ -160,18 +160,47 @@ impl Compiler {
 
 impl SourceState {
     /// `self.fs.canonical(path)`, remembered for the rest of the run: the standard library's
-    /// modules are named over and over, and every uncached answer is a `realpath` walk.
+    /// modules are named over and over, and every uncached answer is a `realpath` walk. A
+    /// regular file is resolved from its folder's real path and the folder's listing, so a
+    /// folder is walked once however many files it holds.
     pub(super) fn canon(&self, path: &Path) -> PathBuf {
         if let Some(real) = self.canon_cache.get(path) {
             return real;
         }
 
-        match self.fs.canonical_exact(path) {
-            Some(real) => {
-                self.canon_cache.remember(path, real.clone());
-                real
-            }
-            None => normalize(path),
+        if let Some(real) = self.canon_in_listed_dir(path) {
+            self.canon_cache.remember(path, real.clone());
+            return real;
         }
+
+        self.canon_walked(path).unwrap_or_else(|| normalize(path))
+    }
+
+    /// The remembered real path of `path`, else what the file system works out by walking it.
+    fn canon_walked(&self, path: &Path) -> Option<PathBuf> {
+        if let Some(real) = self.canon_cache.get(path) {
+            return Some(real);
+        }
+
+        let real = self.fs.canonical_exact(path)?;
+
+        self.canon_cache.remember(path, real.clone());
+        Some(real)
+    }
+
+    /// The real path of `path` when it is a regular file the file system lists in its folder,
+    /// spelled as listed.
+    fn canon_in_listed_dir(&self, path: &Path) -> Option<PathBuf> {
+        let name = path.file_name()?;
+        let dir = path.parent().filter(|dir| !dir.as_os_str().is_empty())?;
+        let dir = self.canon_walked(dir)?;
+        let mut listings = self.dir_files.borrow_mut();
+        let listing = listings.entry(dir.clone()).or_insert_with(|| {
+            self.fs
+                .plain_files(&dir)
+                .map(|names| names.into_iter().collect())
+        });
+
+        listing.as_ref()?.contains(name).then(|| dir.join(name))
     }
 }

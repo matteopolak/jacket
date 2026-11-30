@@ -30,6 +30,13 @@ pub trait FileSystem {
         Some(self.canonical(path))
     }
 
+    /// The names of the regular files directly inside `dir`, as spelled on disk (links and
+    /// folders left out), or `None` when this file system cannot list a folder cheaply. A file
+    /// found here is its own real path inside the real path of `dir`, which saves resolving it.
+    fn plain_files(&self, _dir: &Path) -> Option<Vec<std::ffi::OsString>> {
+        None
+    }
+
     /// Whether this is the real filesystem, which worker threads may read directly.
     fn is_native(&self) -> bool {
         false
@@ -86,6 +93,17 @@ impl FileSystem for NativeFs {
 
     fn canonical_exact(&self, path: &Path) -> Option<PathBuf> {
         crate::paths::canonicalize(path).ok()
+    }
+
+    fn plain_files(&self, dir: &Path) -> Option<Vec<std::ffi::OsString>> {
+        let names = std::fs::read_dir(dir)
+            .ok()?
+            .filter_map(std::result::Result::ok)
+            .filter(|e| e.file_type().is_ok_and(|kind| kind.is_file()))
+            .map(|e| e.file_name())
+            .collect();
+
+        Some(names)
     }
 
     fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
