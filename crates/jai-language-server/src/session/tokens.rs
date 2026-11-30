@@ -207,6 +207,7 @@ impl Session {
 
         // Code in the Jai code blocks of comments.
         let fences = Self::fence_tokens(text);
+        let fenced: HashSet<usize> = fences.iter().map(|(span, _)| span.start).collect();
 
         if !fences.is_empty() {
             pieces.extend(
@@ -265,6 +266,7 @@ impl Session {
                     declaration,
                     readonly,
                     expand,
+                    documentation: fenced.contains(&span.start),
                 });
             }
         }

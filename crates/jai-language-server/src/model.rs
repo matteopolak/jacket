@@ -283,6 +283,8 @@ pub struct SemanticToken {
     pub readonly: bool,
     /// A procedure declared `#expand` (a macro).
     pub expand: bool,
+    /// Code in a Jai code block of a comment.
+    pub documentation: bool,
 }
 
 /// What an inlay hint shows.
