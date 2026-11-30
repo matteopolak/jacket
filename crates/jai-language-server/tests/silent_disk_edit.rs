@@ -60,22 +60,31 @@ fn workspace_symbols_find_a_name_a_silent_edit_added() {
 #[test]
 fn workspace_symbols_of_an_open_file_that_does_not_parse_are_where_they_are_now() {
     use jai_language_server::TextChange;
-    let dir = project("unparsed-open", &[("main.jai", "main :: () {}\n")]);
-    let mut s = workspace_session(&dir);
-    let main = uri_of(&dir.join("main.jai"));
-    let text = "main :: () {}\nwanted_name :: () {}\n";
+    // The server parses on a thread with a 1 GiB stack; a test thread's 2 MiB is too little for
+    // a debug build to parse even a few hundred nested brackets.
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(|| {
+            let dir = project("unparsed-open", &[("main.jai", "main :: () {}\n")]);
+            let mut s = workspace_session(&dir);
+            let main = uri_of(&dir.join("main.jai"));
+            let text = "main :: () {}\nwanted_name :: () {}\n";
 
-    s.open(main.clone(), 1, text.into()).unwrap();
-    // Three lines added above, the last of them too deeply nested to parse.
-    let edit = TextChange {
-        range: None,
-        range_length: None,
-        text: format!("// one\n// two\ndeep :: {};\n{text}", "(".repeat(200)),
-    };
+            s.open(main.clone(), 1, text.into()).unwrap();
+            // Three lines added above, the last of them too deeply nested to parse.
+            let edit = TextChange {
+                range: None,
+                range_length: None,
+                text: format!("// one\n// two\ndeep :: {};\n{text}", "(".repeat(1100)),
+            };
 
-    s.change(&main, 2, &[edit]).unwrap();
-    let found = s.workspace_symbols("wanted_name");
+            s.change(&main, 2, &[edit]).unwrap();
+            let found = s.workspace_symbols("wanted_name");
 
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].location.range.start.line, 4, "{found:?}");
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].location.range.start.line, 4, "{found:?}");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
