@@ -579,7 +579,7 @@ impl Compiler {
     }
 
     /// Whether unreferenced declarations of `module` are type-checked.
-    pub(in crate::sema) fn checks_unreferenced_in(&self, module: ModuleId) -> bool {
+    fn checks_unreferenced_in(&self, module: ModuleId) -> bool {
         match self.options.dead_code {
             DeadCode::None => true,
             DeadCode::ModulesOnly => Some(module) == self.ns.main_module,
