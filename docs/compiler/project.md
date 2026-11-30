@@ -26,7 +26,7 @@ The tools agree whenever one loader chain exists and differ only when several un
 | 1 | `modules/` next to the importing file | the file's folder |
 | 2 | the importing file's package folders, if it is inside a dependency | `-package_import_dir`, from the dependency's `[package] import_path` |
 | 3 | `<main_dir>/modules` | `import_paths` |
-| 4 | `[project] import_path` folders | `jacket.toml` (passed as `-import_dir`) |
+| 4 | `[project] import_path` folders, and the folders holding `[dependencies]` | `jacket.toml` (passed as `-import_dir`) |
 | 5 | `-import_dir` / `-I` folders and tool additions | the command line |
 | 6 | the standard library | `set_stdlib` |
 

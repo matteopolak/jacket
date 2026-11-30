@@ -57,11 +57,11 @@ fn a_named_version_that_is_too_new_is_refused_with_the_override_in_the_note() {
         run.err
     );
     assert!(
-        run.err
-            .contains("note: to accept it, add `min-release-age = \"0\"` to its entry:")
-            && run.err.contains(
-                "lib = { git = \"someone/lib\", tag = \"v1.3.0\", min-release-age = \"0\" }"
-            ),
+        run.err.contains(
+            "note: to accept it, pass `--min-release-age 0`, which records this on its entry:"
+        ) && run
+            .err
+            .contains("lib = { git = \"someone/lib\", tag = \"v1.3.0\", min-release-age = \"0\" }"),
         "{}",
         run.err
     );
@@ -459,4 +459,114 @@ fn a_zero_resolver_age_turns_the_default_policy_off() {
     let run = world.run(&["dep", "add", "someone/lib@v1.3.0"]);
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[test]
+fn a_zero_resolver_age_turns_the_policy_off_whatever_the_jitter() {
+    let world = World::new(
+        "min-release-age = \"0\"\nrelease-age-jitter = \"2d\"\n",
+        &[("v1.3.0", HOUR)],
+    );
+    let run = world.run(&["dep", "add", "someone/lib@v1.3.0"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(world.forge.log().is_empty(), "{:?}", world.forge.log());
+}
+
+#[test]
+fn add_can_waive_the_policy_for_one_entry_with_a_flag() {
+    // A commit has no release time, so under a policy it can only be added with a waiver.
+    let world = World::new("min-release-age = \"3d\"\n", &[]);
+    let refused = world.run(&["dep", "add", "someone/lib"]);
+
+    assert_eq!(refused.code, 2, "{}{}", refused.out, refused.err);
+    assert!(
+        refused.err.contains("`--min-release-age 0`"),
+        "the note names the flag: {}",
+        refused.err
+    );
+    let run = world.run(&["dep", "add", "someone/lib", "--min-release-age", "0"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let toml = world.project.toml();
+
+    assert!(
+        toml.contains("lib = { git = \"someone/lib\", rev = ")
+            && toml.contains("min-release-age = \"0\" }"),
+        "{toml}"
+    );
+    assert!(
+        toml.contains("min-release-age = \"3d\""),
+        "the resolver keeps its policy: {toml}"
+    );
+}
+
+#[test]
+fn a_flag_that_is_not_an_age_is_refused_before_anything_is_fetched() {
+    let world = World::new("min-release-age = \"3d\"\n", &[]);
+    let run = world.run(&["dep", "add", "someone/lib", "--min-release-age", "soon"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(!world.project.dir.join("modules/lib").exists());
+}
+
+#[test]
+fn update_to_a_version_that_is_too_new_is_an_error_with_the_override_note() {
+    let world = World::new(
+        "min-release-age = \"3d\"\n",
+        &[("v1.2.0", 10 * DAY), ("v1.3.0", 20 * HOUR)],
+    );
+
+    assert_eq!(world.run(&["dep", "add", "someone/lib@v1.2.0"]).code, 0);
+    let run = world.run(&["dep", "update", "lib", "--to", "v1.3.0"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(
+        run.err
+            .contains("error: lib v1.3.0 was published 20 hours ago; min-release-age is 3d")
+            && run.err.contains("`--min-release-age 0`")
+            && run.err.contains("min-release-age = \"0\" }"),
+        "{}",
+        run.err
+    );
+    let run = world.run(&[
+        "dep",
+        "update",
+        "lib",
+        "--to",
+        "v1.3.0",
+        "--min-release-age",
+        "0",
+    ]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(run.out.contains("v1.3.0"), "{}", run.out);
+    let toml = world.project.toml();
+
+    assert!(
+        toml.contains("lib = { git = \"someone/lib\", tag = \"v1.3.0\", min-release-age = \"0\" }"),
+        "{toml}"
+    );
+}
+
+#[test]
+fn the_first_add_computes_the_wait_with_the_seed_it_writes() {
+    // The figure in the first add's note is the one every later command shows.
+    let world = World::new(
+        "min-release-age = \"3d\"\nrelease-age-jitter = \"2d\"\n",
+        &[("v1.0.0", 30 * DAY), ("v1.1.0", 2 * DAY)],
+    );
+    let wait = |err: &str| {
+        let at = err.find("this version waits ").expect(err);
+
+        err[at..].split(')').next().unwrap().to_string()
+    };
+    let first = world.run(&["dep", "add", "someone/lib@^1.0"]);
+
+    assert_eq!(first.code, 0, "{}{}", first.out, first.err);
+    assert!(world.project.toml().contains("seed = \""));
+    let later = world.run(&["dep", "update", "lib"]);
+
+    assert_eq!(later.code, 0, "{}{}", later.out, later.err);
+    assert_eq!(wait(&first.err), wait(&later.err));
 }

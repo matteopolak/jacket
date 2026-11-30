@@ -84,6 +84,7 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
             module,
             scheme,
             tag_prefix,
+            min_release_age,
         } => add(
             ctx,
             &mut project,
@@ -94,6 +95,7 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
                 module,
                 scheme,
                 tag_prefix,
+                min_release_age,
             },
         )
         .map(|()| true),
@@ -103,11 +105,12 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
         Action::List {
             all_tags,
             offline,
-        } => list(ctx, &project, all_tags, offline).map(|()| true),
+        } => list(ctx, &project, all_tags, offline),
         Action::Update {
             name,
             to,
-        } => update(ctx, &mut project, name.as_deref(), to).map(|()| true),
+            min_release_age,
+        } => update(ctx, &mut project, name.as_deref(), to, min_release_age).map(|()| true),
         Action::Sync => sync(ctx, &project).map(|()| true),
         Action::Check {
             offline,
@@ -173,6 +176,8 @@ pub(super) struct Gate {
     entry: Dependency,
     policy: Policy,
     repo: Option<Repo>,
+    /// The command takes `--min-release-age`, so the override note names it.
+    flag: bool,
 }
 
 impl Gate {
@@ -203,7 +208,15 @@ impl Gate {
                 host,
                 path,
             }),
+            flag: false,
         })
+    }
+
+    /// For `add` and `update`, whose `--min-release-age` records the waiver.
+    #[must_use]
+    pub(super) fn with_flag(mut self) -> Self {
+        self.flag = true;
+        self
     }
 
     pub(super) fn active(&self) -> bool {
@@ -272,8 +285,13 @@ impl Gate {
         let mut waived = waived.clone();
 
         waived.min_release_age = Some("0".into());
+        let how = if self.flag {
+            "pass `--min-release-age 0`, which records this on its entry"
+        } else {
+            "add `min-release-age = \"0\"` to its entry"
+        };
         let mut error = DepError::new(message).note(format!(
-            "to accept it, add `min-release-age = \"0\"` to its entry:\n{}",
+            "to accept it, {how}:\n{}",
             manifest::line(&self.name, &waived)
         ));
 
@@ -485,6 +503,7 @@ fn scheme_name(reading: &Reading) -> &'static str {
 }
 
 struct AddOptions {
+    min_release_age: Option<String>,
     name: Option<String>,
     module: Option<String>,
     scheme: Option<Scheme>,
@@ -499,6 +518,7 @@ fn add(
     options: AddOptions,
 ) -> Result<()> {
     let AddOptions {
+        min_release_age,
         name,
         module,
         scheme,
@@ -545,10 +565,24 @@ fn add(
         scheme: scheme.map(|s| s.name().to_string()),
         tag_prefix,
         module,
+        min_release_age,
         ..Dependency::default()
     };
     let reading = Reading::of(&entry)?;
-    let gate = Gate::new(project, &name, &entry, &url)?;
+
+    // The seed is part of the policy: it is chosen before any wait is worked out and written
+    // with the entry, so the waits `add` prints are the ones every later command works out.
+    let seed = project
+        .config
+        .resolver
+        .seed
+        .clone()
+        .unwrap_or_else(fresh_seed);
+    let resolver = jacket_config::Resolver {
+        seed: Some(seed.clone()),
+        ..project.config.resolver.clone()
+    };
+    let gate = Gate::from_resolver(&resolver, &name, &entry, &url)?.with_flag();
     let tags = ctx.git.remote_tags(&url)?;
     let ask = resolve::classify(&reading, &tags, parsed.at.as_ref())?;
     let pin = pick(ctx, &gate, &url, &reading, &tags, ask)?;
@@ -609,7 +643,7 @@ fn add(
     };
 
     if project.config.resolver.seed.is_none() {
-        text = manifest::set_seed(&text, &fresh_seed());
+        text = manifest::set_seed(&text, &seed);
     }
 
     if let Err(error) = project.save(text) {
@@ -782,10 +816,11 @@ fn age_note(ctx: &Ctx, gate: &Gate, tag: &str, commit: &CommitId) -> &'static st
     }
 }
 
-fn list(ctx: &mut Ctx, project: &Project, all_tags: bool, offline: bool) -> Result<()> {
+/// Prints the dependencies; false when a requirement is not met by any copy.
+fn list(ctx: &mut Ctx, project: &Project, all_tags: bool, offline: bool) -> Result<bool> {
     if project.config.dependencies.is_empty() {
         say(ctx, "no dependencies".into());
-        return Ok(());
+        return Ok(true);
     }
 
     let known = ctx.git.submodules(&project.dir)?;
@@ -846,8 +881,24 @@ fn list(ctx: &mut Ctx, project: &Project, all_tags: bool, offline: bool) -> Resu
         say(ctx, cells.join("  ").trim_end().to_string());
     }
 
-    for line in requirements(ctx, project, &known)? {
-        say(ctx, line);
+    // Sharing routes each requirer to a copy, so what its own nested pins say does not apply.
+    let mut met = true;
+
+    if dedupe::enabled(project) {
+        let served = dedupe::served(ctx, project)?;
+
+        for line in served.lines {
+            say(ctx, line);
+        }
+
+        for problem in &served.problems {
+            met = false;
+            let _ = writeln!(ctx.err, "error: {problem}");
+        }
+    } else {
+        for line in requirements(ctx, project, &known)? {
+            say(ctx, line);
+        }
     }
 
     if all_tags {
@@ -866,7 +917,7 @@ fn list(ctx: &mut Ctx, project: &Project, all_tags: bool, offline: bool) -> Resu
         }
     }
 
-    Ok(())
+    Ok(met)
 }
 
 pub(super) fn moved(name: &str, tag: &str, remote: &CommitId, pinned: &CommitId) -> DepError {
@@ -920,7 +971,13 @@ fn apply(ctx: &mut Ctx, project: &mut Project, plan: &Planned, keep_range: bool)
     Ok(format!("updated {name} to {now} ({})", short(&head)))
 }
 
-fn update(ctx: &mut Ctx, project: &mut Project, only: Option<&str>, to: Option<At>) -> Result<()> {
+fn update(
+    ctx: &mut Ctx,
+    project: &mut Project,
+    only: Option<&str>,
+    to: Option<At>,
+    min_release_age: Option<String>,
+) -> Result<()> {
     let names: Vec<String> = match only {
         Some(name)
             if project
@@ -952,10 +1009,18 @@ fn update(ctx: &mut Ctx, project: &mut Project, only: Option<&str>, to: Option<A
     let known = ctx.git.submodules(&project.dir)?;
     let mut gates = Vec::new();
 
-    for name in &names {
-        let entry = &project.config.dependencies[name];
+    // `--min-release-age` is for the one named dependency; the entry as it will be written.
+    let with_flag = |entry: &Dependency| Dependency {
+        min_release_age: min_release_age
+            .clone()
+            .or_else(|| entry.min_release_age.clone()),
+        ..entry.clone()
+    };
 
-        gates.push(Gate::new(project, name, entry, &url_of(project, entry)?)?);
+    for name in &names {
+        let entry = with_flag(&project.config.dependencies[name]);
+
+        gates.push(Gate::new(project, name, &entry, &url_of(project, &entry)?)?.with_flag());
     }
 
     let repos: Vec<Repo> = gates
@@ -968,7 +1033,7 @@ fn update(ctx: &mut Ctx, project: &mut Project, only: Option<&str>, to: Option<A
     let mut plans: Vec<Planned> = Vec::new();
 
     for (name, gate) in names.into_iter().zip(gates) {
-        let entry = project.config.dependencies[&name].clone();
+        let entry = with_flag(&project.config.dependencies[&name]);
         let path = path_of(&name, &entry)?;
         let url = url_of(project, &entry)?;
         let reading = Reading::of(&entry)?;
@@ -1038,8 +1103,9 @@ fn update(ctx: &mut Ctx, project: &mut Project, only: Option<&str>, to: Option<A
             }
             _ => match pick(ctx, &gate, &url, &reading, &tags, ask) {
                 Ok(pin) => pin,
-                // Newer versions exist but are not old enough yet: the pin stays.
-                Err(error) if error.too_new && pinned.is_some() => {
+                // Newer versions exist but are not old enough yet: the pin stays. A version the
+                // user named is refused instead, with the override.
+                Err(error) if error.too_new && pinned.is_some() && to.is_none() => {
                     say(ctx, format!("{name}: {}", error.message));
                     continue;
                 }
@@ -1150,6 +1216,16 @@ fn fresh_seed() -> String {
 fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result<()> {
     let known = ctx.git.submodules(&project.dir)?;
     let folders = module_folders(project);
+
+    // The seed is part of the policy the adopted versions are checked against, so it is chosen
+    // first and written with the entries.
+    let fresh = (reseed || project.config.resolver.seed.is_none()).then(fresh_seed);
+    let resolver = jacket_config::Resolver {
+        seed: fresh
+            .clone()
+            .or_else(|| project.config.resolver.seed.clone()),
+        ..project.config.resolver.clone()
+    };
     let mut text = project.text.clone();
     let mut adopted = 0;
 
@@ -1190,7 +1266,7 @@ fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result<()> {
             None => entry.rev = Some(short(&sub.commit).to_string()),
         }
 
-        let gate = Gate::new(project, &name, &entry, &url_of(project, &entry)?)?;
+        let gate = Gate::from_resolver(&resolver, &name, &entry, &url_of(project, &entry)?)?;
         let (subject, verdict) = match &entry.tag {
             Some(tag) => (tag.clone(), gate.check(ctx, tag, &sub.commit)),
             None if gate.active() => (
@@ -1250,8 +1326,8 @@ fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result<()> {
         }
     }
 
-    if reseed || project.config.resolver.seed.is_none() {
-        text = manifest::set_seed(&text, &fresh_seed());
+    if let Some(seed) = &fresh {
+        text = manifest::set_seed(&text, seed);
     }
 
     if text != project.text {

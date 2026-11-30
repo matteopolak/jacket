@@ -75,19 +75,26 @@ fn each_dependency_with_import_folders_is_passed_as_its_own_flags() {
         &["build", "main.jai"],
     );
     let at = |p: &str| root.join(p).display().to_string();
-    let expected: Vec<String> = [
-        ("modules/dep", "modules/dep/lib"),
-        ("modules/dep", "modules/dep/more"),
-        ("vendor/moved", "vendor/moved/v"),
-    ]
-    .iter()
-    .flat_map(|(package, dir)| {
+    // Every dependency's folder is an import folder: `modules`, and `vendor` for the moved one.
+    let mut expected: Vec<String> = ["modules", "vendor"]
+        .iter()
+        .flat_map(|dir| ["-import_dir".to_string(), at(dir)])
+        .collect();
+
+    expected.extend(
         [
-            "-package_import_dir".to_string(),
-            format!("{}={}", at(package), at(dir)),
+            ("modules/dep", "modules/dep/lib"),
+            ("modules/dep", "modules/dep/more"),
+            ("vendor/moved", "vendor/moved/v"),
         ]
-    })
-    .collect();
+        .iter()
+        .flat_map(|(package, dir)| {
+            [
+                "-package_import_dir".to_string(),
+                format!("{}={}", at(package), at(dir)),
+            ]
+        }),
+    );
 
     assert_eq!(args[..args.len() - 1], expected[..], "{args:?}");
     assert_eq!(args.last().map(String::as_str), Some("main.jai"));
@@ -144,4 +151,40 @@ fn a_dependency_manifest_that_cannot_be_read_stops_the_build_and_names_the_file(
         err.contains(&root.join("modules/dep/jacket.toml").display().to_string()),
         "{err}"
     );
+}
+
+#[test]
+fn the_dependency_folder_is_an_import_folder_for_an_entry_in_a_subfolder() {
+    // `src/modules` is searched by the compiler on its own; the project's `modules` is not.
+    let (root, args) = seen(
+        &[
+            (
+                "jacket.toml",
+                "[project]\nentry = \"src/main.jai\"\n[dependencies]\nvec_math = { git = \"x/vec_math\", tag = \"v1.0.0\" }\n",
+            ),
+            ("src/main.jai", ""),
+            ("modules/vec_math/.git", "gitdir: x"),
+        ],
+        &["build"],
+    );
+    let modules = root.join("modules").display().to_string();
+
+    assert!(
+        args.windows(2)
+            .any(|w| w[0] == "-import_dir" && w[1] == modules),
+        "{args:?}"
+    );
+}
+
+#[test]
+fn a_project_with_no_dependencies_adds_no_import_folder() {
+    let (_, args) = seen(
+        &[
+            ("jacket.toml", "[project]\nentry = \"src/main.jai\"\n"),
+            ("src/main.jai", ""),
+        ],
+        &["build"],
+    );
+
+    assert!(!args.iter().any(|a| a == "-import_dir"), "{args:?}");
 }

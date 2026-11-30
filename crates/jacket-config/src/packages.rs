@@ -195,9 +195,12 @@ pub fn dependency_roots(
         // only by the packages routed to them.
         let module = module_dir(&config.dependencies[name], tables, dir);
 
+        // A module at the repository root is imported through the folder holding it, which is
+        // the project's `modules` unless the entry's `path` says otherwise. The compiler looks
+        // there on its own only beside the main file.
         if !name.contains('@')
-            && module != *dir
             && let Some(parent) = module.parent()
+            && !roots.modules.iter().any(|seen| seen == parent)
         {
             roots.modules.push(parent.to_path_buf());
         }
@@ -365,7 +368,23 @@ mod tests {
         let files = One("modules/dep/jacket.toml", "[package]\nname = \"dep\"\n");
         let roots = dependency_roots(&files, Path::new("/p"), &config()).unwrap();
 
-        assert_eq!(roots, Roots::default());
+        assert!(roots.packages.is_empty());
+    }
+
+    #[test]
+    fn each_dependency_folder_is_searched_once_for_the_modules_in_it() {
+        let files = One("none", "");
+        let roots = dependency_roots(&files, Path::new("/p"), &config()).unwrap();
+
+        // `dep` and `moved` (at `vendor/z`) each sit in a folder of their own; a second
+        // dependency in `modules` would not add it again.
+        assert_eq!(
+            roots.modules,
+            [PathBuf::from("/p/modules"), PathBuf::from("/p/vendor")]
+        );
+        let none = dependency_roots(&files, Path::new("/p"), &Config::default()).unwrap();
+
+        assert_eq!(none, Roots::default());
     }
 
     #[test]
@@ -376,7 +395,13 @@ mod tests {
         );
         let roots = dependency_roots(&files, Path::new("/p"), &config()).unwrap();
 
-        assert_eq!(roots.modules, [PathBuf::from("/p/modules/dep/modules")]);
+        assert_eq!(
+            roots.modules,
+            [
+                PathBuf::from("/p/modules/dep/modules"),
+                PathBuf::from("/p/vendor")
+            ]
+        );
         // The entry's own `module` replaces the package's.
         let config: Config = toml::from_str(
             "[dependencies]\ndep = { git = \"x/y\", tag = \"v1\", module = \"Deep\" }\n",

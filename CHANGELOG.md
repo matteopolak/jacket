@@ -25,6 +25,13 @@
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - A front end run through a metaprogram checks library declarations only once used, with 19% fewer allocations.
+- `jacket dep add` and `update` take `--min-release-age AGE` to waive the release-age policy for one entry.
+- `[resolver] min-release-age = "0"` turns the release-age policy off even when `release-age-jitter` is set.
+- `jacket dep add` and `init` write `[resolver] seed` before working out the jitter, so printed waits match later commands.
+- `jacket dep update --to` refuses a version that is too new with the override note.
+- With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
+- `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
+- A call whose argument and parameter types print the same says where each type is declared.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29

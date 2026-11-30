@@ -125,38 +125,29 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// `[resolver]` with the defaults filled in, overridden by the entry's own `min-release-age`
-    /// (`"0"` waives everything, the jitter too). A resolver `min-release-age` of `0` also drops
-    /// the default jitter; a jitter written beside it is kept.
+    /// `[resolver]` with the defaults filled in, overridden by the entry's own `min-release-age`.
+    /// An age of `0`, from either, turns the policy off and the jitter with it.
     pub fn from_config(
         resolver: &jacket_config::Resolver,
         entry: &jacket_config::Dependency,
     ) -> Result<Self, String> {
         let age = |text: &Option<String>| text.as_deref().map(Age::parse).transpose();
-        let min_age = match age(&resolver.min_release_age)? {
+        let min_age = match age(&entry.min_release_age)?.or(age(&resolver.min_release_age)?) {
             Some(age) => age,
             None => Age::parse(jacket_config::Resolver::DEFAULT_MIN_RELEASE_AGE)?,
         };
         let jitter = match age(&resolver.release_age_jitter)? {
+            _ if min_age == Age::ZERO => None,
             Some(jitter) => Some(jitter),
-            None if min_age == Age::ZERO => None,
             None => Some(Age::parse(
                 jacket_config::Resolver::DEFAULT_RELEASE_AGE_JITTER,
             )?),
         };
-        let mut policy = Self {
+        let policy = Self {
             min_age: Some(min_age),
             jitter,
             seed: resolver.seed.clone(),
         };
-
-        if let Some(own) = age(&entry.min_release_age)? {
-            policy.min_age = Some(own);
-
-            if own == Age::ZERO {
-                policy.jitter = None;
-            }
-        }
 
         Ok(policy)
     }
@@ -261,21 +252,24 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_resolver_age_turns_the_policy_off_and_a_written_jitter_is_kept() {
+    fn a_zero_age_turns_the_policy_off_and_the_jitter_with_it() {
         let entry = jacket_config::Dependency::default();
         let off = jacket_config::Resolver {
             min_release_age: Some("0".into()),
+            release_age_jitter: Some("1d".into()),
             ..Default::default()
         };
         let policy = Policy::from_config(&off, &entry).unwrap();
 
         assert!(!policy.active());
+        assert_eq!(policy.jitter, None);
         assert_eq!(policy.required("p", "v1"), 0);
-        let jittered = jacket_config::Resolver {
-            release_age_jitter: Some("1d".into()),
-            ..off
+        // An entry with its own age brings the written jitter back for itself.
+        let own = jacket_config::Dependency {
+            min_release_age: Some("1h".into()),
+            ..entry
         };
-        let policy = Policy::from_config(&jittered, &entry).unwrap();
+        let policy = Policy::from_config(&off, &own).unwrap();
 
         assert_eq!(policy.jitter, Some(Age::parse("1d").unwrap()));
     }
