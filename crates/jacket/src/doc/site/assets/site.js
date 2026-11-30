@@ -1076,12 +1076,7 @@
     function place() {
       frame = 0;
       var start = area.selectionStart;
-      if (
-        document.activeElement !== area ||
-        start !== area.selectionEnd ||
-        !canvas ||
-        !mark.offsetParent
-      ) {
+      if (document.activeElement !== area || start !== area.selectionEnd || !canvas) {
         mark.hidden = true;
         return;
       }
@@ -1098,7 +1093,14 @@
       for (var i = 0; i < line.length; i++)
         column = line[i] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
       var frameBox = pre.getBoundingClientRect();
-      var origin = mark.offsetParent.getBoundingClientRect();
+      // A hidden mark has no offset parent, so it is shown before it is measured.
+      mark.hidden = false;
+      var parent = mark.offsetParent;
+      if (!parent) {
+        mark.hidden = true;
+        return;
+      }
+      var origin = parent.getBoundingClientRect();
       var left = parseFloat(style.paddingLeft) + column * width - pre.scrollLeft;
       var top = parseFloat(style.paddingTop) + row * height - pre.scrollTop;
       mark.hidden =
