@@ -64,7 +64,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-exe <name>` | the executable's name; it may include a directory and extension (`-exe build/app.exe`). A bare name goes in the current directory |
 | `-output_path <dir>` | the directory the executable is written to |
 | `-intermediate_path <dir>` | the directory object files (and IR or bitcode) are written to, instead of beside the executable |
-| `-build_settings <table>` | the build's settings as a TOML inline table, braces optional (`profile = "release", opt-level = 2`); jacket leaves them out because AppKit parses a `{` argument as a property list, which the flags below then change; `apply_build_profile` from `Extensions/Build_Profile` gives them to a workspace |
+| `-build_settings <table>` | the build's settings as a TOML inline table, braces optional (`profile = "release", opt-level = 2`), which the flags below then change; jacket leaves the braces out because `AppKit` parses a `{` argument as a property list; `apply_build_profile` from `Extensions/Build_Profile` gives them to a workspace |
 | `-o, -optimized` | optimized build (LLVM O2) without stack traces or runtime checks |
 | `-od, -optimized_debug` | lightly optimized build (LLVM O1) that keeps stack traces and checks |
 | `-very_debug` | unoptimized build with every runtime check on |

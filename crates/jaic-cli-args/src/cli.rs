@@ -255,8 +255,9 @@ pub struct Cli {
     pub intermediate_path: Option<PathBuf>,
     // The build's settings as data (`docs/tools/build-profiles.md`); `build_settings` is what
     // they come to with the flags.
-    /// the build's settings as a TOML inline table (`{ profile = "release", opt-level = 2 }`),
-    /// which the flags below then change; `apply_build_profile` from `Extensions/Build_Profile`
+    /// the build's settings as a TOML inline table, braces optional (`profile = "release",
+    /// opt-level = 2`), which the flags below then change; jacket leaves the braces out because
+    /// `AppKit` parses a `{` argument as a property list; `apply_build_profile` from `Extensions/Build_Profile`
     /// gives them to a workspace
     #[arg(
         name = "-build_settings",

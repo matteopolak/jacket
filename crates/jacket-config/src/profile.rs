@@ -442,9 +442,9 @@ impl Data {
     }
 
     /// The data as one `-build_settings` value, every key written out, without the table's braces.
-    /// On macOS AppKit reads a process's `-key value` arguments as user defaults and parses a
+    /// On macOS `AppKit` reads a process's `-key value` arguments as user defaults and parses a
     /// value starting with `{` as a property list, printing an error into the program's stderr
-    /// when a program run by `jaic -run` uses AppKit; a value starting with a key is a plain string.
+    /// when a program run by `jaic -run` uses `AppKit`; a value starting with a key is a plain string.
     pub fn to_flag(&self) -> String {
         let flags: Vec<String> = self.jaic_flags.iter().map(|f| quote(f)).collect();
         let strip = if self.strip {
