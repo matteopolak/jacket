@@ -1,6 +1,6 @@
 # Memory and allocators
 
-Jai has no garbage collector. Memory a program asks for stays until the program gives it back, which makes the cost of every allocation visible and puts its lifetime in your hands. This chapter shows pointers, then how memory is allocated and freed, then the context and allocators, which decide where memory comes from without changing the code that asks for it.
+Jai has no garbage collector. Memory a program asks for stays until the program gives it back, which makes the cost of every allocation visible and puts its lifetime in your hands. The context and allocators decide where memory comes from without changing the code that asks for it.
 
 ## Pointers
 
@@ -24,7 +24,7 @@ main :: () {
 
 A pointer starts as `null`, like every other variable starts at zero. Reading through a null pointer stops a debug build with a message, instead of reading address zero.
 
-`.` on a pointer to a struct reaches the struct's members, as `take_hit` did in [Structs, enums and unions](structs-and-enums.md). That is most of what pointers are used for: letting a procedure change something it was given, and pointing at data that lives somewhere else.
+`.` on a pointer to a struct reaches the struct's members, as `take_hit` did in [Structs, enums and unions](structs-and-enums.md). Pointers let a procedure change something it was given and refer to data that lives somewhere else.
 
 ## New and free
 
@@ -99,7 +99,7 @@ helper :: () {
 }
 ```
 
-`helper` takes no parameters and was written with no idea of what logger it would get. That is the point of the context: the caller chooses the logger, or the allocator, for code it does not control. [The implicit context](../language/context.md) lists every field.
+`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. [The implicit context](../language/context.md) lists every field.
 
 ## Allocators
 
@@ -154,4 +154,4 @@ main :: () {
 
 The program decides when temporary storage is reset: once per frame in a game, once per request in a server. A string from `tprint` that is kept past the reset points at memory that will be reused, which is the bug `jacket lint` reports as `temp_storage_escape` ([Memory safety and the linter](memory-safety.md)). To keep such a string, copy it with `copy_string`, which uses `context.allocator`.
 
-The memory pages of the reference go further: [context](../language/context.md), the [default allocator](../stdlib/default-allocator.md) and the [memory debugger](../stdlib/memory-debugger.md).
+Reference: [context](../language/context.md), the [default allocator](../stdlib/default-allocator.md) and the [memory debugger](../stdlib/memory-debugger.md).

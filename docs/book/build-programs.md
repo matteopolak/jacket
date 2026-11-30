@@ -21,7 +21,7 @@ main :: () {
 }
 ```
 
-The build program adds the constants as source text, the way `COMMANDS` was added in the last chapter. It also sends the executable to `bin/` and prints a line when the compiler has written it:
+The build program adds the constants as source text, the way `COMMANDS` was added in [Metaprograms](metaprograms.md). It also sends the executable to `bin/` and prints a line when the compiler has written it:
 
 ```jai fragment
 // greeter/build.jai

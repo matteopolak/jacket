@@ -138,7 +138,7 @@ failures:
 
 ### Matchers
 
-`assert_that(value, matcher)` reads like a sentence and says what it wanted:
+`assert_that(value, matcher)` takes a matcher and reports what it expected:
 
 ```jai fragment
 assert_that(count, is(3));

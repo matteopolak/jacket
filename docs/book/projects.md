@@ -2,7 +2,7 @@
 
 The programs in the first half of the book were single files. Real code has more than one file, a name, tests and settings, and the tools need to agree on all of them. A `jacket.toml` holds that in one place: `jacket build`, `jacket lint`, `jacket fmt`, `jacket test` and the editor all read it.
 
-This part of the book follows one small library from start to finish. It turns a title such as "Hello, World!" into a URL slug, `hello-world`.
+The library used in this part turns a title such as "Hello, World!" into a URL slug, `hello-world`.
 
 ## A library project
 
@@ -24,7 +24,7 @@ name = "slugs"
 version = "0.1.0"
 ```
 
-`[project] entry` lists the files the tools start from. `[package]` names the library for other projects that depend on it, the subject of the [next chapter](dependencies.md). A project without an `entry` uses the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai` and `module.jai` that exists.
+`[project] entry` lists the files the tools start from. `[package]` names the library for other projects that depend on it, covered in [Dependencies](dependencies.md). A project without an `entry` uses the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai` and `module.jai` that exists.
 
 Replace the generated `module.jai` with the library's one procedure:
 
@@ -60,7 +60,7 @@ slugify :: (title: string) -> string {
 }
 ```
 
-The comment above `slugify` is its documentation, and the example inside it is a test. [Documenting a library](documenting.md) and [Testing](testing.md) come back to both. A library has no `main`, so `jacket check` type-checks it without building a program. It prints nothing when the code is fine.
+The comment above `slugify` is its documentation, and the example inside it is a test. A library has no `main`, so `jacket check` type-checks it without building a program. It prints nothing when the code is fine.
 
 ```console cwd=../examples/projects/slugs
 $ jacket check
@@ -78,7 +78,7 @@ entry = ["main.jai"]
 import-path = ["vendor", "../shared"]
 ```
 
-Paths are relative to the `jacket.toml`. Libraries fetched from git are found without listing them here, as the next chapter shows.
+Paths are relative to the `jacket.toml`. Libraries fetched from git are found without listing them here, as [Dependencies](dependencies.md) shows.
 
 ## Formatting
 

@@ -1,6 +1,6 @@
 # Installation and a first program
 
-Jacket is a set of tools for the Jai language: a compiler (`jaic`), a formatter, a linter, a language server for editors, and `jacket`, which runs them all for a project. This chapter installs them, then writes, builds and runs a program twice: once in this page and once on your machine.
+Jacket is a set of tools for the Jai language: a compiler (`jaic`), a formatter, a linter, a language server for editors, and `jacket`, which runs them all for a project.
 
 ## Installing
 
@@ -38,9 +38,9 @@ main :: () {
 }
 ```
 
-Three things are going on. `#import "Basic"` brings in the `Basic` module, which holds `print` and most of what everyday programs use. `main :: () { ... }` declares a procedure named `main` that takes nothing; the program starts there. And `print` writes its text to standard output.
+`#import "Basic"` brings in the `Basic` module, which holds `print` and most of what everyday programs use. `main :: () { ... }` declares a procedure named `main` that takes nothing; the program starts there. And `print` writes its text to standard output.
 
-The `::` is worth a second look. In Jai, `name :: value` declares a constant, and a procedure is a constant whose value is a block of code. You will see the same `::` for numbers, types and modules in the next chapters.
+In Jai, `name :: value` declares a constant, and a procedure is a constant whose value is a block of code. The same `::` declares numbers, types and modules.
 
 `print` also fills in values. Each `%` in the text is replaced by the next argument, whatever its type:
 
@@ -80,7 +80,7 @@ main :: () {
 entry = ["build.jai"]
 ```
 
-That file, `build.jai`, is itself a small Jai program, which the compiler runs while it compiles. It sets up the build of `main.jai`: the name of the executable, and the options it is built with. Most projects never touch it until they need something special; [Build programs](build-programs.md) explains how it works.
+That file, `build.jai`, is itself a small Jai program, which the compiler runs while it compiles. It sets up the build of `main.jai`: the name of the executable, and the options it is built with. Most projects leave it alone until they need something special; [Build programs](build-programs.md) explains how it works.
 
 ## Building and running
 
@@ -118,4 +118,4 @@ main :: () {
 | `jacket run` | builds, then runs the program |
 | `jacket run -- ARGS` | passes `ARGS` to the program |
 
-Every command and flag is in the [tools reference](../reference/tools.md). The next chapter starts on the language itself: values, types and how a program names them.
+Every command and flag is in the [tools reference](../reference/tools.md).

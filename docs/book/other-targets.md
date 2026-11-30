@@ -1,7 +1,6 @@
 # Other targets
 
-Jacket builds for 32-bit WebAssembly, 32-bit x86 and ARM Linux, big-endian Linux, and microcontrollers with no operating system, down to the 8-bit AVR with 16-bit pointers. This chapter builds and runs a program on WebAssembly, 32-bit ARM Linux and a board.
-
+Jacket builds for 32-bit WebAssembly, 32-bit x86 and ARM Linux, big-endian Linux, and microcontrollers with no operating system, down to the 8-bit AVR with 16-bit pointers.
 > [!WARNING]
 > These targets and their APIs are experimental and may change in any release.
 

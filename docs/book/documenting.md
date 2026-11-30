@@ -1,6 +1,6 @@
 # Documenting a library
 
-A library is only as useful as its documentation, and documentation that lives apart from the code goes stale. `jacket doc` turns the comments above your declarations into a website: a page for every module and every item, search, and your own Markdown pages. The examples in those comments are checked by `jacket test` and can be run in the browser.
+Documentation that lives apart from the code goes stale. `jacket doc` turns the comments above your declarations into a website: a page for every module and every item, search, and your own Markdown pages. The examples in those comments are checked by `jacket test` and can be run in the browser.
 
 ## A documented module
 
@@ -88,7 +88,7 @@ Markdown lists, tables and code all work.
 
 ### Examples
 
-Fenced code is the best documentation, and every ```` ```jai ```` block runs as a test with `jacket test`:
+Every ```` ```jai ```` block in a doc comment runs as a test with `jacket test`:
 
 ```jai fragment
 // Counts the words in `text`.
@@ -218,7 +218,7 @@ jacket doc --base-url /kit/ --version 1.2.0
 
 `--base-url` is where the site will be served, with a slash on each side. `--version` shows in the header and turns on "since" labels when `[doc] since` names a file of releases. `--source-ref` picks the tag or branch Source links point at; by default, it is the commit you built from.
 
-`jacket test --doc` runs just the examples, and `jacket test --doc --check-only --os windows` type-checks them for another OS without running anything.
+`jacket test --doc` runs only the examples, and `jacket test --doc --check-only --os windows` type-checks them for another OS without running anything.
 
 ## Publishing
 

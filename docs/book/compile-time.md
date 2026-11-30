@@ -1,6 +1,6 @@
 # Running code while compiling
 
-Most languages split the world in two: the code you write, and a separate language of macros, templates or build scripts that produces code. In Jai the compiler can run ordinary Jai while it compiles. The same procedures you call at run time can compute a table, check an assumption, or write new code, before the program exists.
+The Jai compiler can run ordinary Jai while it compiles. The same procedures you call at run time can compute a table, check an assumption, or write new code, before the program exists.
 
 ## `#run`
 
@@ -102,7 +102,7 @@ main :: () {
 }
 ```
 
-`turn_procedures` returns four declarations as text, and `#insert` compiles them. Generating code from strings is the bluntest tool there is, and error messages point into the generated text, so reach for it when a polymorphic procedure or a `#if` can't do the job.
+`turn_procedures` returns four declarations as text, and `#insert` compiles them. Error messages point into the generated text, so use string generation only when a polymorphic procedure or a `#if` can't do the job.
 
 ## Code as a value
 
@@ -155,4 +155,4 @@ main :: () {
 
 This is how `print` knows how to show a struct it has never seen, and how the `sum` in [Polymorphism](polymorphism.md) rejected strings. [Reflection and type info](../metaprogramming/reflection-and-type-info.md) lists everything a `Type_Info` holds, and [Compile-time execution](../metaprogramming/compile-time-execution.md) covers what a `#run` may and may not do.
 
-`#run` can also take over the build itself: choose what to compile, set the compiler's options and read every declaration as it is checked. That is a metaprogram, the subject of the next chapter.
+`#run` can also take over the build itself: choose what to compile, set the compiler's options and read every declaration as it is checked. A program that does this is a metaprogram ([Metaprograms](metaprograms.md)).

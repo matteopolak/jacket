@@ -1,6 +1,6 @@
 # Files and modules
 
-Every program so far has been one file that starts with `#import "Basic"`. `Basic` is a module: a set of Jai files compiled together under one name. This chapter splits a program across files, writes a module of its own, and decides what that module shows to the code that imports it.
+Every program so far has been one file that starts with `#import "Basic"`. `Basic` is a module: a set of Jai files compiled together under one name.
 
 ## Importing a module
 
@@ -154,6 +154,4 @@ hello, you
 plain
 ```
 
-`using,only(plain)` brings just `plain` into the file unprefixed, while `P.hello` stays behind the name. `using,except(...)` does the opposite. [Modules and imports](../language/modules-and-imports.md) lists every form of `#import`, and [module parameters](../language/module-parameters.md) covers how they are matched.
-
-The next chapter gives a program a `jacket.toml`, which is where a project sets its import folders and the tools that work on it.
+`using,only(plain)` brings only `plain` into the file unprefixed, while `P.hello` stays behind the name. `using,except(...)` does the opposite. [Modules and imports](../language/modules-and-imports.md) lists every form of `#import`, and [module parameters](../language/module-parameters.md) covers how they are matched.
