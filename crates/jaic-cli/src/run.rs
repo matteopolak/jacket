@@ -223,7 +223,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
         Mode::Interp => {
             jaic::progress::finish("interp");
-            jaic::progress::announce("Running", &shown(&path));
+            jaic::progress::announce(jaic::progress::Verb::Run, "Running", &shown(&path));
 
             if cli.plugins.is_empty() {
                 // The written code's checks, as the build's settings left them; compile-time

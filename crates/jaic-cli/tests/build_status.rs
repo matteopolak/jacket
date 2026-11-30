@@ -148,7 +148,7 @@ fn live_status_steps_aside_for_output() {
         "{text:?}"
     );
     assert!(
-        text.contains("\r\x1b[1;36m     Running\x1b[0m #run"),
+        text.contains("\r\x1b[1;32m     Running\x1b[0m #run"),
         "{text:?}"
     );
     let printed = text
