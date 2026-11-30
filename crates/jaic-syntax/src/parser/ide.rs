@@ -8,15 +8,20 @@ pub struct IdeParse {
     pub file: File,
     pub tokens: Vec<Token>,
     pub diagnostics: Vec<Diagnostic>,
+    /// Where each rescan of a multiline literal began; the rescan reports its own lexical errors.
+    pub rescans: Vec<u32>,
 }
 
 impl IdeParse {
     /// A rescan can prove that an earlier lexical error was caused by a quote on
-    /// another line, rather than by this now-verified literal itself.
+    /// another line, rather than by this now-verified literal itself. Only a literal the rescan
+    /// read counts: an error inside a literal the first lex kept (an unknown escape) stands.
     pub fn recovered_literal_at(&self, byte: u32) -> bool {
-        self.tokens
-            .iter()
-            .any(|t| matches!(t.tok, Tok::Str(_)) && t.span.start <= byte && byte < t.span.end)
+        self.rescans.iter().any(|&from| byte >= from)
+            && self
+                .tokens
+                .iter()
+                .any(|t| matches!(t.tok, Tok::Str(_)) && t.span.start <= byte && byte < t.span.end)
     }
 }
 
@@ -74,6 +79,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
             file,
             tokens,
             diagnostics: Vec::new(),
+            rescans: Vec::new(),
         };
     }
 
@@ -103,6 +109,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
         },
         tokens: parser.toks,
         diagnostics,
+        rescans: parser.ide_rescans,
     }
 }
 
@@ -336,6 +343,7 @@ impl Parser<'_> {
                 e.span.end += newline as u32;
                 e
             }));
+        self.ide_rescans.push(newline as u32);
         self.toks.truncate(start);
         self.toks.extend(suffix);
         self.paren_closes = std::cell::OnceCell::new();

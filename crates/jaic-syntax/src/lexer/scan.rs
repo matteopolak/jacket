@@ -35,6 +35,10 @@ pub(super) struct Lexer<'a> {
     countdown: u32,
     /// `stop` said yes: the lexer jumped to the end of the text and its tokens are incomplete.
     pub(super) stopped: bool,
+    /// Editor lexing only: errors in a literal whose extent is clear (an unknown escape, a number
+    /// too big or without digits). The literal still becomes a token, so the statement around it
+    /// parses and its declaration keeps its name; strict lexing fails on them instead.
+    soft: Option<Vec<Diagnostic>>,
 }
 
 /// How many tokens `lex_stoppable` makes between two questions to `stop`. Long scans inside one
@@ -104,6 +108,7 @@ impl<'a> Lexer<'a> {
             stop: None,
             countdown: u32::MAX,
             stopped: false,
+            soft: None,
         }
     }
 
@@ -166,6 +171,8 @@ impl<'a> Lexer<'a> {
         let text = self.text;
         let mut errors = Vec::new();
 
+        self.soft = Some(Vec::new());
+
         while let Err(mut error) = self.run() {
             let start = error.span.start as usize;
             let end = text[start..].find('\n').map_or(text.len(), |i| start + i);
@@ -183,7 +190,21 @@ impl<'a> Lexer<'a> {
             self.newline = true;
         }
 
+        errors.extend(self.soft.take().unwrap_or_default());
+        errors.sort_by_key(|e| e.span.start);
         errors
+    }
+
+    /// Keeps `error` for `recover` when editor lexing allows the literal to go on, else returns it
+    /// to fail the lex.
+    fn soft_err(&mut self, error: Diagnostic) -> Result<(), Diagnostic> {
+        match self.soft.as_mut() {
+            Some(soft) => {
+                soft.push(error);
+                Ok(())
+            }
+            None => Err(error),
+        }
     }
 
     fn unclosed_err(&mut self, code: Code, start: usize, msg: &str) -> Diagnostic {
@@ -783,15 +804,22 @@ impl<'a> Lexer<'a> {
             }
 
             if too_big {
-                return Err(self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG));
+                let error = self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG);
+
+                self.soft_err(error)?;
+                value = u64::MAX as u128;
             }
 
             if self.at == digits_start {
-                return Err(self.err(
+                let error = self.err(
                     Code::LexExpectedDigits,
                     start,
                     "expected digits after numeric prefix",
-                ));
+                );
+
+                self.soft_err(error)?;
+
+                return Ok(Tok::Int(0));
             }
 
             if radix == 0 {
@@ -861,7 +889,12 @@ impl<'a> Lexer<'a> {
         } else {
             match text.parse::<u128>() {
                 Ok(v) if v <= u64::MAX as u128 => Ok(Tok::Int(v as u64)),
-                _ => Err(self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG)),
+                _ => {
+                    let error = self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG);
+
+                    self.soft_err(error)?;
+                    Ok(Tok::Int(u64::MAX))
+                }
             }
         }
     }
@@ -981,7 +1014,7 @@ impl<'a> Lexer<'a> {
                             let backslash = self.at - 1 - ch.len_utf8();
                             let escape = Span::new(self.file, backslash, self.at);
 
-                            return Err(self
+                            let error = self
                                 .err(
                                     Code::LexUnknownEscapeSequence,
                                     backslash,
@@ -995,7 +1028,11 @@ impl<'a> Lexer<'a> {
                                         Applicability::MaybeIncorrect,
                                     )
                                     .with_action("Escape the backslash"),
-                                ));
+                                );
+                            let mut buf = [0; 4];
+
+                            self.soft_err(error)?;
+                            out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
                         }
                     }
                 }

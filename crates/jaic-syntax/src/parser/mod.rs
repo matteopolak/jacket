@@ -197,6 +197,8 @@ pub(crate) struct Parser<'a> {
     ide_call_opens: crate::fxhash::HashSet<u32>,
     /// The callee captured for each of `ide_call_opens`, by the `(`.
     ide_call_callees: crate::fxhash::HashMap<u32, crate::ast::Expr>,
+    /// Where each editor rescan of a multiline literal began (`recover_multiline_token`).
+    ide_rescans: Vec<u32>,
     /// Set by `parse_file_for_target`.
     platform: Option<PlatformTarget>,
     /// The `depth` at which a statement is still at file level: `#if` branches at file level
@@ -239,6 +241,7 @@ impl<'a> Parser<'a> {
             ide_closed_braces: crate::fxhash::HashSet::default(),
             ide_call_opens: crate::fxhash::HashSet::default(),
             ide_call_callees: crate::fxhash::HashMap::default(),
+            ide_rescans: Vec::new(),
             platform: None,
             file_level_depth: 1,
             static_if_depth: 0,
