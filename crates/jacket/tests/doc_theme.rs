@@ -572,15 +572,15 @@ mod doc {
         assert!(chapter.contains("<a href=\"#printing\">Printing</a>"));
         // Blocks show what the build printed; a fragment stays code; a failure is meant.
         assert!(
-            chapter.contains("<div>Output</div><pre>1 &lt; 2</pre>"),
+            chapter.contains("title=\"Ran\"></span><pre>1 &lt; 2</pre>"),
             "{chapter}"
         );
         assert_eq!(chapter.matches("<figure class=\"ex\">").count(), 2);
-        assert!(chapter.contains("<div class=\"ex-out bad\" role=\"status\"><div>Error</div>"));
+        assert!(chapter.contains("<div class=\"ex-out bad\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Failed\""));
         let guide = read("guides/guide.html");
 
         assert!(
-            guide.contains("<div>Output</div><pre>opted in</pre>"),
+            guide.contains("title=\"Ran\"></span><pre>opted in</pre>"),
             "{guide}"
         );
         assert_eq!(guide.matches("<figure class=\"ex\">").count(), 1);

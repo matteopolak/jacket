@@ -1,6 +1,8 @@
+// The tools float in the block's top-right corner. Their icons come from site.css by `data-act`;
+// the labels are what a screen reader and a hover tooltip show.
 ExampleButtons :: (out: *Out, e: *Example) {
     html(out, #run trim(#string HTML
-{if e.id}<button type="button" class="btn sm js-only" data-act="reset" hidden title="Put the original example back">Reset</button>{end}<button type="button" class="btn sm js-only" data-act="copy" aria-label="Copy this example" title="Copy">Copy</button>{if e.playground_url}<a class="btn sm" href="{esc(e.playground_url.*)}" aria-label="Open this example in the playground" title="Open in the playground">↗</a>{end}{if e.id}<button type="button" class="btn sm js-only" data-act="run" data-program="{cast(Html) e.id.*}">Run ▸</button>{else if e.note}<button type="button" class="btn sm js-only" disabled title="{esc(e.note.*)}">Run ▸</button>{end}
+<div class="ex-tools">{if e.id}<button type="button" class="btn ico js-only" data-act="reset" hidden aria-label="Reset" title="Reset: put the original example back"></button>{end}<button type="button" class="btn ico js-only" data-act="copy" aria-label="Copy" title="Copy"></button>{if e.playground_url}<a class="btn ico" data-act="open" href="{esc(e.playground_url.*)}" aria-label="Open in the playground" title="Open in the playground"></a>{end}{if e.id}<button type="button" class="btn run js-only" data-act="run" data-program="{cast(Html) e.id.*}" title="Run"><i class="ic" aria-hidden="true"></i>Run</button>{else if e.note}<button type="button" class="btn run js-only" disabled title="{esc(e.note.*)}"><i class="ic" aria-hidden="true"></i>Run</button>{end}<span class="sr ex-live" role="status"></span></div>
 HTML
     ));
 }
@@ -12,18 +14,19 @@ ExampleCode :: (out: *Out, e: *Example) {
 }
 
 // The pane under an example: what the site build's run printed, or empty and hidden until the
-// reader runs it. A run in the page replaces it (`report` in site.js).
+// reader runs it. A run in the page replaces it with the same markup (`paneHtml` in
+// assets/output.mjs); tools/browser/test_example_output.ts holds both to the same strings.
 ExampleOutput :: (out: *Out, e: *Example) {
     class := ifx e.output_failed then "ex-out bad" else "ex-out";
     html(out, #run trim(#string HTML
-{if e.output_label.count}<div class="{class}" role="status"><div>{esc(e.output_label)}</div>{if e.output_html.count}<pre>{cast(Html) e.output_html}</pre>{end}</div>{else}<div class="ex-out" role="status" hidden></div>{end}
+{if e.output_label.count}<div class="{class}" role="status"><span class="ex-st" role="img" aria-label="{esc(e.output_label)}" title="{esc(e.output_label)}"></span>{if e.output_html.count}<pre>{cast(Html) e.output_html}</pre>{else}<span class="ex-none">No output</span>{end}</div>{else}<div class="ex-out" role="status" hidden></div>{end}
 HTML
     ));
 }
 
 ExampleBlock :: (out: *Out, e: *Example) {
     html(out, #run trim(#string HTML
-{if e.plain}<figure class="ex plain">{ExampleCode(e)}</figure>{else if e.compact}<figure class="ex compact"><div class="ex-row">{ExampleCode(e)}{ExampleButtons(e)}</div>{ExampleOutput(e)}</figure>{else}<figure class="ex"><div class="ex-bar"><span class="ex-title">Example</span><span class="spacer"></span>{ExampleButtons(e)}</div>{ExampleCode(e)}{ExampleOutput(e)}</figure>{end}
+{if e.plain}<figure class="ex plain">{ExampleCode(e)}</figure>{else if e.compact}<figure class="ex compact">{ExampleButtons(e)}<div class="ex-row">{ExampleCode(e)}</div>{ExampleOutput(e)}</figure>{else}<figure class="ex">{ExampleButtons(e)}{ExampleCode(e)}{ExampleOutput(e)}</figure>{end}
 HTML
     ));
 }

@@ -26,6 +26,7 @@
 
 ### Fixes
 
+- Doc examples use floating icon buttons and a plain output pane; run errors are coloured and name `main.jai`.
 - Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
@@ -45,6 +46,7 @@
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 - Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
 - `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
+- The book, guide and playground editors draw a 2px caret, wider than a textarea's own.
 - VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
 - `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
 

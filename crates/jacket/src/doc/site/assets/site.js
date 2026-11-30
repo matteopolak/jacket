@@ -1035,24 +1035,106 @@
                 ? 'a'
                 : /^\d/.test(m)
                   ? 'n'
-                  : KW[m] || TY[m] || (/^[A-Za-z_]/.test(m) && role(code.slice(at + m.length, at + m.length + 40)));
+                  : KW[m] ||
+                    TY[m] ||
+                    (/^[A-Za-z_]/.test(m) &&
+                      role(m, code.slice(at + m.length, at + m.length + 40)));
       return cls ? '<span class="' + cls + '">' + escapeHtml(m) + '</span>' : escapeHtml(m);
     });
   }
   // The class of a name from what follows it, as the build-time highlighter gives it: `f` for a
-  // procedure declared or called, `t` for a struct, enum or union declared, `v` for any other
-  // declared name, and none for a plain use.
-  /** @param {string} after */
-  function role(after) {
-    if (after.charAt(0) === '(') return 'f';
+  // procedure declared or called, `t` for a struct, enum or union declared or a polymorphic type
+  // instantiated (`Box(T)`), `v` for any other declared name, and none for a plain use.
+  /** @param {string} name @param {string} after */
+  function role(name, after) {
+    if (after.charAt(0) === '(') return /^[A-Z]/.test(name) ? 't' : 'f';
     var rest = after.replace(/^[ \t]+/, '');
     if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' ? 'v' : '';
     var value = rest.slice(2).replace(/^[ \t]+/, '');
     var word = (/^[A-Za-z0-9_]*/.exec(value) || [''])[0];
-    if (word === 'struct' || word === 'enum' || word === 'enum_flags' || word === 'union') return 't';
+    if (word === 'struct' || word === 'enum' || word === 'enum_flags' || word === 'union')
+      return 't';
     return word === 'inline' || word === 'no_inline' || value.charAt(0) === '(' ? 'f' : 'v';
   }
   window.jacketHighlight = highlight;
+  // A textarea's native caret is one pixel wide and no CSS widens it, so the editors draw their
+  // own over the coloured code: a bar at the caret's row and column in `pre`, which the textarea
+  // lies over with the same font, padding and scroll. Lines never wrap, so the column is enough.
+  /**
+   * @param {HTMLTextAreaElement} area
+   * @param {HTMLElement} pre
+   * @param {AbortSignal} [signal]
+   */
+  function drawCaret(area, pre, signal) {
+    var mark = el('span', 'caret');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.hidden = true;
+    (pre.parentElement || pre).appendChild(mark);
+    area.classList.add('drawn-caret');
+    var canvas = document.createElement('canvas').getContext('2d');
+    var frame = 0;
+    function place() {
+      frame = 0;
+      var start = area.selectionStart;
+      if (
+        document.activeElement !== area ||
+        start !== area.selectionEnd ||
+        !canvas ||
+        !mark.offsetParent
+      ) {
+        mark.hidden = true;
+        return;
+      }
+      var style = getComputedStyle(pre);
+      var size = parseFloat(style.fontSize) || 13;
+      var height = parseFloat(style.lineHeight) || size * 1.6;
+      var tab = parseInt(style.tabSize, 10) || 4;
+      canvas.font = style.fontSize + ' ' + style.fontFamily;
+      var width = canvas.measureText('0000000000').width / 10;
+      var before = area.value.slice(0, start);
+      var row = before.split('\n').length - 1;
+      var line = before.slice(before.lastIndexOf('\n') + 1);
+      var column = 0;
+      for (var i = 0; i < line.length; i++)
+        column = line[i] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
+      var frameBox = pre.getBoundingClientRect();
+      var origin = mark.offsetParent.getBoundingClientRect();
+      var left = parseFloat(style.paddingLeft) + column * width - pre.scrollLeft;
+      var top = parseFloat(style.paddingTop) + row * height - pre.scrollTop;
+      mark.hidden =
+        left < parseFloat(style.paddingLeft) - 1 ||
+        left > pre.clientWidth ||
+        top < -1 ||
+        top + height > pre.clientHeight + 1;
+      mark.style.height = height + 'px';
+      mark.style.transform =
+        'translate(' +
+        (frameBox.left - origin.left + left - 1) +
+        'px,' +
+        (frameBox.top - origin.top + top) +
+        'px)';
+      // The mark stays lit while the caret moves, as a native caret does.
+      mark.classList.remove('blink');
+      void mark.offsetWidth;
+      mark.classList.add('blink');
+    }
+    function later() {
+      if (!frame) frame = requestAnimationFrame(place);
+    }
+    var options = signal ? { signal: signal } : undefined;
+    ['input', 'scroll', 'focus', 'blur', 'keydown', 'pointerdown'].forEach(function (type) {
+      area.addEventListener(type, later, options);
+    });
+    document.addEventListener('selectionchange', later, options);
+    window.addEventListener('resize', later, options);
+    if (signal)
+      signal.addEventListener('abort', function () {
+        mark.remove();
+        area.classList.remove('drawn-caret');
+      });
+    later();
+  }
+  window.jacketCaret = drawCaret;
   // A page can hold many examples, so each one's editor is made when a reader reaches for it:
   // the pointer coming over it (before a click lands, so the caret goes where they click), a
   // touch, or focus. Until then the code is a focusable block that becomes the editor on focus.
@@ -1142,6 +1224,7 @@
       pre.scrollLeft = area.scrollLeft * k;
       pre.scrollTop = area.scrollTop * k;
     });
+    drawCaret(area, pre);
     area.addEventListener('keydown', function (e) {
       var plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
       if (e.key === 'Tab' && plain && !escaped) {
@@ -1209,13 +1292,69 @@
       w.postMessage(request);
     });
   }
-  /** @param {HTMLElement} out @param {string} state @param {string} status @param {string} [text] */
-  function report(out, state, status, text) {
+  /** @type {Promise<typeof import('./output.mjs')> | null} */
+  var panes = null;
+  function paneModule() {
+    if (!panes) panes = import('./output.mjs');
+    return panes;
+  }
+  /**
+   * Puts `inner` in the pane and grows or shrinks the pane from its height now to its new one.
+   * @param {HTMLElement} out @param {string} cls @param {string} inner
+   */
+  function swapPane(out, cls, inner) {
+    var from = out.hidden ? 0 : out.getBoundingClientRect().height;
     out.hidden = false;
-    out.className = 'ex-out' + (state ? ' ' + state : '');
-    out.textContent = '';
-    out.appendChild(el('div', '', status));
-    if (text) out.appendChild(el('pre', '', text));
+    out.style.transition = 'none';
+    out.style.height = '';
+    out.className = cls;
+    out.innerHTML = inner;
+    var to = out.getBoundingClientRect().height;
+    if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      out.style.transition = '';
+      return;
+    }
+    out.style.height = from + 'px';
+    void out.offsetHeight;
+    out.style.transition = 'height 180ms ease-out';
+    out.style.height = to + 'px';
+    var finish = function () {
+      out.style.transition = '';
+      out.style.height = '';
+      out.removeEventListener('transitionend', finish);
+    };
+    out.addEventListener('transitionend', finish);
+    setTimeout(finish, 260);
+  }
+  /**
+   * A run is under way: the last output stays, dimmed, at its height with a spinner in the
+   * corner. With none yet, the pane opens with `message`.
+   * @param {HTMLElement} out @param {string} message
+   */
+  function busyPane(out, message) {
+    paneModule().then(function (m) {
+      var st = out.hidden ? null : out.querySelector('.ex-st');
+      if (!st) {
+        var note = '<span class="ex-none">' + message + '</span>';
+        swapPane(out, m.paneClass('busy'), m.statusHtml(message) + note);
+        return;
+      }
+      out.style.height = out.getBoundingClientRect().height + 'px';
+      out.classList.add('busy');
+      out.classList.remove('bad');
+      st.setAttribute('aria-label', message);
+      st.setAttribute('title', message);
+    });
+  }
+  /**
+   * The result of a run, in the markup the site build prints (`ExampleOutput` in examples.jai).
+   * @param {HTMLElement} out @param {boolean} failed @param {string} label @param {string} text
+   */
+  function resultPane(out, failed, label, text) {
+    return paneModule().then(function (m) {
+      var html = failed ? m.diagnosticHtml(text) : m.escapeHtml(text);
+      swapPane(out, m.paneClass(failed ? 'bad' : 'ok'), m.paneHtml(label, html));
+    });
   }
   /**
    * The code in an example as it is now, with any edits.
@@ -1233,9 +1372,8 @@
     var out = /** @type {HTMLElement} */ (figure.querySelector('.ex-out'));
     var id = /** @type {string} */ (button.getAttribute('data-program'));
     button.disabled = true;
-    report(
+    busyPane(
       out,
-      'busy',
       worker ? 'Compiling...' : 'Loading the compiler (the first run takes a moment)...',
     );
     var text = exampleText(figure);
@@ -1261,7 +1399,7 @@
             return d.severity === 'error';
           })
         ) {
-          report(out, '', '✓ Ran in ' + ms + ' ms', printed.trim() ? printed : '');
+          return resultPane(out, false, 'Ran in ' + ms + ' ms', printed.trimEnd());
         } else {
           var why =
             r.rendered ||
@@ -1269,25 +1407,31 @@
             (r.exitCode !== null
               ? 'The example exited with status ' + r.exitCode + '.'
               : 'The example did not compile.');
-          report(out, 'bad', '✗ Failed', why.trim());
+          return resultPane(out, true, 'Failed', why.trimEnd());
         }
       })
       .catch(function (error) {
-        report(out, 'bad', '✗ Could not run', String(error.message || error));
+        return resultPane(out, true, 'Failed', String(error.message || error));
       })
-      .then(function () {
-        button.disabled = false;
-      });
+      .then(enable, enable);
+    function enable() {
+      button.disabled = false;
+    }
   }
   /** @param {HTMLButtonElement} button */
   function copy(button) {
     var figure = /** @type {HTMLElement} */ (button.closest('figure'));
     var text = exampleText(figure);
+    // The icon turns into a check for a moment and a screen reader hears "Copied".
     var done = function () {
-      var label = button.textContent;
-      button.textContent = 'Copied';
+      var live = figure.querySelector('.ex-live');
+      button.classList.add('done');
+      button.title = 'Copied';
+      if (live) live.textContent = 'Copied';
       setTimeout(function () {
-        button.textContent = label;
+        button.classList.remove('done');
+        button.title = 'Copy';
+        if (live) live.textContent = '';
       }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {

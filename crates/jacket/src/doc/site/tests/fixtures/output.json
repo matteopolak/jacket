@@ -1,0 +1,34 @@
+[
+ {
+  "text": "warning[unused_variable]: `x` is never used\n  --> a.jai:2:5\n   |\n 2 |     x := 1;\n   |     ^ not read\n   |\nhelp: remove it\n 2 ~     \n   = note: `unused_variable` is `warn` by default",
+  "html": "<span class=\"dw\">warning[unused_variable]</span>: `x` is never used\n  <span class=\"dm\">--&gt;</span> a.jai:2:5\n   <span class=\"dm\">|</span>\n 2 <span class=\"dm\">|</span>     x := 1;\n   <span class=\"dm\">|</span>     <span class=\"dw\">^</span> <span class=\"dw\">not read</span>\n   <span class=\"dm\">|</span>\n<span class=\"dh\">help:</span> remove it\n 2 <span class=\"dc\">~</span>     \n   <span class=\"dh\">= note:</span> `unused_variable` is `warn` by default"
+ },
+ {
+  "text": " 4 -     x = x;\n 4 +     x = 1;",
+  "html": " 4 <span class=\"dd\">-</span>     x = x;\n 4 <span class=\"da\">+</span>     x = 1;"
+ },
+ {
+  "text": " 2 |     -x",
+  "html": " 2 <span class=\"dm\">|</span>     -x"
+ },
+ {
+  "text": "main.jai:1:23: error[type-mismatch]: expected `s64`",
+  "html": "<span class=\"dm\">main.jai:1:23: </span><span class=\"de\">error[type-mismatch]</span>: expected `s64`"
+ },
+ {
+  "text": "note: x",
+  "html": "<span class=\"dh\">note:</span> x"
+ },
+ {
+  "text": "the rule: error[x]",
+  "html": "the rule: error[x]"
+ },
+ {
+  "text": "main.jai:4:18: error[type-mismatch]: type mismatch: expected `s64`, found `string`\n        count: int = \"three\";\n                     ^^^^^^^\nmain.jai:4:12: note: expected because of this type\n        count: int = \"three\";\n               ^^^\nmain.jai:4:12: help: use `<` & `>`\n   |     --- other <b>",
+  "html": "<span class=\"dm\">main.jai:4:18: </span><span class=\"de\">error[type-mismatch]</span>: type mismatch: expected `s64`, found `string`\n        count: int = &quot;three&quot;;\n                     <span class=\"de\">^^^^^^^</span>\n<span class=\"dm\">main.jai:4:12: </span><span class=\"dh\">note:</span> expected because of this type\n        count: int = &quot;three&quot;;\n               <span class=\"de\">^^^</span>\n<span class=\"dm\">main.jai:4:12: </span><span class=\"dh\">help:</span> use `&lt;` &amp; `&gt;`\n   <span class=\"dm\">|</span>     <span class=\"dk\">---</span> <span class=\"dk\">other &lt;b&gt;</span>"
+ },
+ {
+  "text": "error: x\n   ^^^ here",
+  "html": "<span class=\"de\">error</span>: x\n   <span class=\"de\">^^^</span> <span class=\"de\">here</span>"
+ }
+]

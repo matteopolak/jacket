@@ -175,6 +175,7 @@ examples_and_legacy_escaping :: () {
     ExampleBlock(*out, *e);
     expect(contains(to_string(*out), "ex compact"));
     expect(contains(to_string(*out), "data-act=\"reset\""));
+    expect(contains(to_string(*out), "<div class=\"ex-tools\">"));
     expect(contains(to_string(*out), "data-program=\"abc\""));
     expect(contains(to_string(*out), "<div class=\"ed\"><pre class=\"code\"><code><b>x</b></code></pre></div>"));
     reset(*out);
@@ -195,22 +196,23 @@ an_example_shows_what_the_build_printed_until_the_reader_runs_it :: () {
     ExampleBlock(*out, *e);
     expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\" hidden></div>"));
     reset(*out);
-    e.output_label = "Output";
+    e.output_label = "Ran";
     e.output_html = "1 &lt; 2";
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\"><div>Output</div><pre>1 &lt; 2</pre></div>"));
+    expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Ran\" title=\"Ran\"></span><pre>1 &lt; 2</pre></div>"));
     reset(*out);
-    e.output_label = "No output";
+    e.output_label = "Ran";
     e.output_html = "";
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div>No output</div></div>"));
+    expect(contains(to_string(*out), "<span class=\"ex-st\" role=\"img\" aria-label=\"Ran\" title=\"Ran\"></span><span class=\"ex-none\">No output</span></div>"));
     expect(!contains(to_string(*out), "<pre></pre>"));
     reset(*out);
-    e.output_label = "Error";
+    e.output_label = "Failed";
     e.output_html = "<span class=\"de\">error</span>";
     e.output_failed = true;
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div class=\"ex-out bad\" role=\"status\"><div>Error</div><pre><span class=\"de\">error</span></pre></div>"));
+    expect(contains(to_string(*out), "<div class=\"ex-out bad\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Failed\" title=\"Failed\"></span><pre><span class=\"de\">error</span></pre></div>"));
+    expect(!contains(to_string(*out), "ex-title"));
 } @test
 
 sidebar_windows_and_toc :: () {

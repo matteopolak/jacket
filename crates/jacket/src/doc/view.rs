@@ -340,8 +340,8 @@ pub(super) struct Example {
     pub id: Option<String>,
     pub note: Option<String>,
     pub playground_url: Option<String>,
-    /// The output pane's caption when the site build ran the example (`Output`, `No output`,
-    /// `Error`); empty when it did not run, and the pane waits for the reader's Run.
+    /// The output pane's status when the site build ran the example (`Ran`, `Failed`), shown as
+    /// the icon's tooltip; empty when it did not run, and the pane waits for the reader's Run.
     pub output_label: String,
     /// What the example printed when the site was built, as HTML.
     pub output_html: String,

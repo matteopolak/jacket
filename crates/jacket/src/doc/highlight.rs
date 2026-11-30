@@ -187,7 +187,8 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
                 Names::Paths => !declared,
             };
 
-            let role = role(&code[at(j)..]);
+            let name = path.rsplit('.').next().unwrap_or(path);
+            let role = role(&code[at(j)..], name);
 
             match wanted.then(|| link(path)).flatten() {
                 Some((len, href)) if len <= path.len() && path.is_char_boundary(len) => {
@@ -216,14 +217,19 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
     out
 }
 
-/// The class of a name from what follows it: `f` for a procedure it declares or calls, `t` for a
-/// struct, enum or union it declares, `v` for any other name it declares (a variable, a parameter,
+/// The class of `name` from what follows it: `f` for a procedure it declares or calls, `t` for a
+/// struct, enum or union it declares or a polymorphic type it instantiates (`Box(T)`: types are
+/// capitalized, procedures are not), `v` for any other name it declares (a variable, a parameter,
 /// a field or a constant), and none for a plain use.
-fn role(after: &str) -> Option<&'static str> {
+fn role(after: &str, name: &str) -> Option<&'static str> {
     let rest = after.trim_start_matches([' ', '\t']);
 
     if after.starts_with('(') {
-        return Some("f");
+        return Some(if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+            "t"
+        } else {
+            "f"
+        });
     }
 
     let Some(value) = rest.strip_prefix("::") else {
@@ -258,9 +264,12 @@ mod tests {
 
         // `Box ::` declares, `*Box(T)` names.
         assert!(!html.contains("Box</a> ::"), "{html}");
-        assert!(html.contains("*<a href=\"/Box/\">Box</a>(T)"), "{html}");
         assert!(
-            html.contains("<a href=\"/Table/\">Hash.Table</a>("),
+            html.contains("*<a href=\"/Box/\" class=\"t\">Box</a>(T)"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<a href=\"/Table/\" class=\"t\">Hash.Table</a>("),
             "{html}"
         );
         assert!(
@@ -268,7 +277,7 @@ mod tests {
             "{html}"
         );
         // The field named like a type is not linked either.
-        assert!(html.contains("table: "), "{html}");
+        assert!(html.contains("<span class=\"v\">table</span>: "), "{html}");
         assert!(html.contains("<span class=\"k\">struct</span>"), "{html}");
     }
 
@@ -279,7 +288,7 @@ mod tests {
             &|name| (name == "trim").then(|| "/trim.html".into()),
         );
 
-        assert!(html.contains("<a href=\"/trim.html\">trim</a>("));
+        assert!(html.contains("<a href=\"/trim.html\" class=\"f\">trim</a>("));
         assert!(html.contains("<span class=\"s\">&quot;a&lt;b&quot;</span>"));
         assert!(html.contains("<span class=\"c\">// note</span>"));
         assert!(html.contains("<span class=\"t\">int</span>"));
@@ -632,9 +641,14 @@ pub(super) fn diagnostic(text: &str) -> String {
             html.push_str(&escape(place));
         } else if let Some((label, rest)) = ["= note:", "= help:", "help:", "note:"]
             .into_iter()
-            .find_map(|l| trimmed.strip_prefix(l).map(|r| (l, r)))
+            .find_map(|l| header.strip_prefix(l).map(|r| (l, r)))
         {
             html.push_str(&escape(indent));
+
+            if !place.is_empty() {
+                span(&mut html, "dm", place);
+            }
+
             span(&mut html, "dh", label);
             html.push_str(&escape(rest));
         } else {
@@ -677,7 +691,24 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
         .next()
         .filter(|c| matches!(c, '|' | '~' | '+' | '-'))
     else {
+        if number == 0 && body.starts_with('^') {
+            // The marker line of a message without a gutter.
+            let run = body.len() - body.trim_start_matches('^').len();
+            let label = body[run..].trim_start();
+
+            html.push_str(&escape(&line[..line.len() - body.len()]));
+            span(html, level, &body[..run]);
+
+            if !label.is_empty() {
+                html.push(' ');
+                span(html, level, label);
+            }
+
+            return;
+        }
+
         html.push_str(&escape(line));
+
         return;
     };
     let frame_end = line.len() - bar.len();
@@ -748,5 +779,32 @@ mod diagnostic_tests {
         // Prose that only happens to contain `: ` is left alone.
         assert_eq!(diagnostic("note: x"), "<span class=\"dh\">note:</span> x");
         assert!(!diagnostic("the rule: error[x]").contains("de"));
+    }
+
+    #[test]
+    fn a_note_keeps_its_place_muted_and_its_label_coloured() {
+        assert_eq!(
+            diagnostic("main.jai:4:12: note: expected because of this type"),
+            "<span class=\"dm\">main.jai:4:12: </span><span class=\"dh\">note:</span> expected because of this type"
+        );
+        assert_eq!(
+            diagnostic("error: x\n   ^^^ here"),
+            "<span class=\"de\">error</span>: x\n   <span class=\"de\">^^^</span> <span class=\"de\">here</span>"
+        );
+    }
+
+    /// The same cases `site/assets/output.mjs` is checked against.
+    #[test]
+    fn matches_the_browser_colouring() {
+        let cases: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("site/tests/fixtures/output.json")).unwrap();
+
+        assert!(!cases.is_empty());
+
+        for case in cases {
+            let text = case["text"].as_str().unwrap();
+
+            assert_eq!(diagnostic(text), case["html"].as_str().unwrap(), "{text}");
+        }
     }
 }
