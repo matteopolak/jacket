@@ -46,6 +46,7 @@
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 - Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
 - `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
+- The book, guide and playground editors draw a 2px caret, wider than a textarea's own.
 - VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
 - `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
 

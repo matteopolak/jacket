@@ -11,7 +11,14 @@ export function escapeHtml(text) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '?');
+    .replace(/[^]/g, function (c) {
+      return isControl(c.charCodeAt(0)) ? '?' : c;
+    });
+}
+
+/** A control character other than tab, newline and carriage return. @param {number} code */
+function isControl(code) {
+  return (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f;
 }
 
 /** @param {string} cls @param {string} text */

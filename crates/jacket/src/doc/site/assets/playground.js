@@ -580,6 +580,8 @@ export function mount() {
     }
   };
   document.addEventListener('selectionchange', moved);
+  const caretDone = new AbortController();
+  window.jacketCaret(area, pre, caretDone.signal);
 
   let escaped = false;
   area.addEventListener('blur', () => (escaped = false));
@@ -1693,6 +1695,7 @@ export function mount() {
     window.removeEventListener('popstate', popped);
     docking.destroy();
     toolbarWatch.disconnect();
+    caretDone.abort();
     wrap?.classList.remove('pg-free');
     placeWorkspace(null);
     clearTimeout(bulbTimer);

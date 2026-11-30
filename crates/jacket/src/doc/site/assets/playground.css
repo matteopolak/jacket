@@ -571,6 +571,10 @@ body > .wrap.wide.pg-placed {
   opacity: 1;
 }
 
+.pg-body-ed textarea.drawn-caret {
+  caret-color: transparent;
+}
+
 /* The selection tints the text under it instead of covering it. */
 .pg-body-ed textarea::selection {
   background: color-mix(in oklch, var(--pg-blue), transparent 68%);
