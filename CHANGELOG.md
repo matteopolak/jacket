@@ -44,12 +44,13 @@ Example editors, highlighting and the playground in `jacket doc` sites.
 
 Diagnostics, memory limits and front-end speed.
 
-<details><summary>4 changes</summary>
+<details><summary>5 changes</summary>
 
 - Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
 - A front end run through a metaprogram checks library declarations only once used, with 19% fewer allocations.
 - A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
 - Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
+- A chain of over a thousand operators, member accesses or calls is a nesting error, not a stack overflow.
 
 </details>
 
@@ -57,7 +58,7 @@ Diagnostics, memory limits and front-end speed.
 
 Fixes in `jacket dep`, `test`, `bench` and the command-line output.
 
-<details><summary>10 changes</summary>
+<details><summary>11 changes</summary>
 
 - `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - `jacket dep add` and `update` take `--min-release-age AGE` to waive the release-age policy for one entry.
@@ -69,6 +70,7 @@ Fixes in `jacket dep`, `test`, `bench` and the command-line output.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
 - `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
+- `jacket` writes `-build_settings` without braces, so macOS programs no longer print an AppKit property-list error.
 
 </details>
 
@@ -80,15 +82,21 @@ Fixes in `jacket dep`, `test`, `bench` and the command-line output.
 
 </details>
 
-#### jailsp and editors
+#### jailsp, jaifmt and editors
 
-Language-server and VS Code fixes.
+Language-server, formatter and VS Code fixes, including linear-time handling of huge broken files.
 
-<details><summary>3 changes</summary>
+<details><summary>9 changes</summary>
 
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
 - VS Code italicizes code in doc comment ```` ```jai ```` blocks; `jailsp` gives it a `documentation` modifier.
+- `jaifmt` refuses code nested over 1000 brackets deep instead of crashing.
+- `jailsp` no longer fails key completion in a `jacket.toml` after a non-ASCII character.
+- `jailsp` semantic tokens for a document of tens of thousands of lines no longer take quadratic time.
+- `jailsp` recovers from tens of thousands of unterminated statements in linear time, not quadratic.
+- `jailsp` reports tens of thousands of syntax errors in linear time, not quadratic.
+- `jailsp` finds the parenthesis closing each `(` once, so thousands of unclosed ones no longer take quadratic time.
 
 </details>
 
