@@ -4,7 +4,16 @@
 
 ## How it works
 
-Six fixed single-threaded compiles (`-serial_parse -threads 1`): hello world and a 2,000-line `tools/benchgen.py` program (each `-check` and native), a 10,000-line program with `-check`, and `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms). Per compile:
+Thirteen fixed single-threaded compiles (`-serial_parse -threads 1`):
+
+- hello world, `-check` and native;
+- corpus-shaped `tools/benchgen.py` programs ([`tools/corpus-shape.json`](../../tools/corpus-shape.json)): 2,000 lines (`-check` and native), 10,000 lines (`-check` and native), and 60,000 lines in one file and in eight (`-check`);
+- `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
+- the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too.
+
+The upstream corpus itself is untrusted and runs only in the `tools/bench` sandbox, so the gate uses its shape, not its code.
+
+Per compile:
 
 | Metric | Source | Threshold |
 | --- | --- | --- |
