@@ -358,7 +358,7 @@ if verbose  array_add(*names, "grace");
 print("%\n", first.*);   // strict: `first` may outlive the storage it refers to
 ```
 
-See [Must and strict](../guides/memory-safety.md#must-and-strict) for the full example and output.
+See [Must and strict](../book/memory-safety.md#must-and-strict) for the full example and output.
 
 ### pointer_lifetime
 @experimental. Off by default (`-W pointer_lifetime` turns it on). The successor to `pointer_into_resizable`: it follows the checked control flow, so it sees every branch, loop, `defer`, labelled jump, `#if` choice and macro expansion the compiler took, per polymorphic instance.

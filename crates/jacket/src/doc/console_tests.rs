@@ -90,6 +90,11 @@ fn escapes_are_stripped_and_times_masked() {
         "PASS [time] a\nSummary [time] b"
     );
     assert_ne!(normal("got 1"), normal("got 2"));
+    assert_eq!(
+        normal("    Finished debug [unoptimized] in 0.32s\n"),
+        "    Finished debug [unoptimized] in [time]"
+    );
+    assert_ne!(normal("Took 0.3s"), normal("Took 0.4s"));
 }
 
 #[test]

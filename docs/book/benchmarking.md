@@ -1,12 +1,12 @@
 # Benchmarking
 
-A benchmark is a procedure with a `@bench` note. `jacket bench` builds it optimized, times it in its own process and reports the time per iteration with a confidence interval. It can also compare a run with an earlier one and tell you whether the difference is real.
+Tests say whether `slugify` is right. They don't say whether it is fast, or whether a change made it slower. A benchmark is a procedure with a `@bench` note. `jacket bench` builds it optimized, times it in its own process and reports the time per iteration with a confidence interval. It can also compare a run with an earlier one and tell you whether the difference is real.
 
 ## A first benchmark
 
 This benchmarks `slugify` from the library in [Testing](testing.md). Put benchmarks in a `benches/` folder next to `module.jai`:
 
-```jai
+```jai fragment
 // slugs/benches/slugify.jai
 #import "Basic";
 #import "Extensions/Testing";
@@ -54,14 +54,14 @@ A benchmark takes a `*Bench`, or nothing, and wraps the work it measures in `for
 
 Wrap what goes in and what comes out in `black_box`. The optimizer sees through a constant input and deletes work whose result nobody reads, and then the benchmark times an empty loop. A time of about 0.3 ns is the sign.
 
-```jai
+```jai fragment
 result := compute(black_box(input));
 black_box(result);
 ```
 
 Work that must happen once, before the loop, such as building the input, runs once per sample. The clock starts at the first iteration of `for b`, so that work is not timed:
 
-```jai
+```jai fragment
 many_titles :: (b: *Bench) {
     titles: [..] string;
     for 0..99 array_add(*titles, tprint("Title Number %", it));

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check that a guide's `jai` block headed `// <path>.jai` is a stretch of that file in the guide's examples.
+"""Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples.
 
-A guide `docs/guides/<name>.md` shows files of the projects under `docs/examples/<name>/`. A block whose
+A chapter `docs/book/<name>.md` shows files of the projects under `docs/examples/<name>/`. A block whose
 first line is a comment naming a file (`// slugs/module.jai`) must be the file, or a run of its consecutive
-lines (a guide may show a file in pieces); blank lines and trailing spaces do not count.
+lines (a chapter may show a file in pieces); blank lines and trailing spaces do not count.
 
     PYTHONPATH=tools python3 tools/ci/check_guide_files.py
 """
@@ -17,7 +17,7 @@ FENCE = re.compile(r"^```jai\b[^\n]*\n(.*?)^```", re.M | re.S)
 HEADER = re.compile(r"^// ([\w./-]+\.jai)\n")
 
 
-def guide_blocks(text):
+def chapter_blocks(text):
     """(line, path, body) for each block that names a file."""
     for match in FENCE.finditer(text):
         header = HEADER.match(match.group(1))
@@ -36,10 +36,10 @@ def contains_run(whole, part):
 
 
 def problems(name, text, example_root):
-    """Mismatches between the blocks of guide `name` (its text) and the files under `example_root`."""
+    """Mismatches between the blocks of chapter `name` (its text) and the files under `example_root`."""
     errors = []
-    for line, path, body in guide_blocks(text):
-        where = f"docs/guides/{name}.md:{line}"
+    for line, path, body in chapter_blocks(text):
+        where = f"docs/book/{name}.md:{line}"
         files = sorted(example_root.glob(f"**/{path}"))
         if not files:
             errors.append(f"{where}: names {path}, which is not under docs/examples/{name}/")
@@ -50,10 +50,10 @@ def problems(name, text, example_root):
 
 def main():
     errors = []
-    for guide in sorted((ROOT / "docs/guides").glob("*.md")):
-        root = ROOT / "docs/examples" / guide.stem
+    for chapter in sorted((ROOT / "docs/book").glob("*.md")):
+        root = ROOT / "docs/examples" / chapter.stem
         if root.is_dir():
-            errors += problems(guide.stem, guide.read_text(), root)
+            errors += problems(chapter.stem, chapter.read_text(), root)
     for e in errors:
         print(e, file=sys.stderr)
     return 1 if errors else 0

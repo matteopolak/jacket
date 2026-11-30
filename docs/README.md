@@ -2,17 +2,7 @@
 
 Jacket is a toolchain for the Jai language. `jaic` is the compiler (lexer, parser, type checker, interpreter, LLVM backend for native code and WebAssembly, metaprogramming API). `jailsp`, `jaifmt` and `jailint` share its front end, and `jacket` runs them all from one `jacket.toml`. The standard library in `stdlib/` is written in Jai. The API reference is at https://jacket.matteopolak.com.
 
-Start with [features](features.md), the [command line](tools/cli.md) and [install channels](tools/releases.md#install-channels). Contributors: [CONTRIBUTING.md](../CONTRIBUTING.md) and [development](tools/development.md).
-
-## Guides
-
-- [Testing](guides/testing.md): `@test` procedures, golden files, snapshots and doc tests.
-- [Benchmarking](guides/benchmarking.md): `@bench` procedures and baselines.
-- [Documenting a library](guides/documenting.md): doc comments, runnable examples and a docs site.
-- [Memory safety](guides/memory-safety.md): what `jacket lint` reports about freed, reset and moved memory.
-- [Dependencies](guides/dependencies.md): git dependencies with `jacket dep`.
-- [Other targets](guides/other-targets.md): WebAssembly, 32-bit and big-endian Linux, boards.
-- [Toolchains](guides/toolchains.md): linkers, sysroots and builtins for cross builds.
+To learn the language and the tools in order, read [the book](book/README.md). For what exists, start with [features](features.md), the [command line](tools/cli.md) and [install channels](tools/releases.md#install-channels). Contributors: [CONTRIBUTING.md](../CONTRIBUTING.md) and [development](tools/development.md).
 
 ## Reference
 

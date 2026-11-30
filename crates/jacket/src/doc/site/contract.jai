@@ -298,6 +298,9 @@ Example :: struct {
     id: *string;
     note: *string;
     playground_url: *string;
+    output_label: string; @json(default)
+    output_html: string; @json(default)
+    output_failed: bool; @json(default)
 }
 
 Outline_Heading :: struct {

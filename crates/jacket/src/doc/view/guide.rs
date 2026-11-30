@@ -1,13 +1,16 @@
-//! Extra Markdown pages: `[[doc.page]]` files under one sidebar heading, and `[[doc.section]]`
-//! files split into an overview and one page per `###` heading, each its own sidebar heading.
+//! Extra Markdown pages: `[[doc.page]]` files under one sidebar heading, `[[doc.section]]`
+//! files split into an overview and one page per `###` heading, each its own sidebar heading,
+//! and a `[doc.book]`: a contents page and its chapters, with a sidebar of their own and editor
+//! blocks.
 use std::path::Path;
 
 use jacket_config::schema::Doc;
 use jaic::fxhash::HashMap;
 
+use super::super::example_check::{Program, Ran};
 use super::super::markdown::{self, Segment, Settings};
 use super::super::site::Site;
-use super::super::{console, highlight};
+use super::super::{console, example, highlight};
 use super::{
     Content, DocSegment, GroupPart, NavCategory, NavGroup, NavLink, Outline, PageHead, PageView,
     Sidebar,
@@ -45,6 +48,8 @@ struct Page {
     heading: String,
     /// The coloured HTML of its `console` blocks, by their text.
     consoles: Consoles,
+    /// A page of the book: its sidebar is the book's, and its Jai blocks are editors.
+    book: bool,
 }
 
 type Consoles = HashMap<String, String>;
@@ -60,6 +65,84 @@ pub(crate) struct Guides {
     files: HashMap<String, String>,
     /// A heading of a split file: the page it became, or the overview's anchor.
     anchors: HashMap<(String, String), String>,
+    /// The book's sidebar, shown on its pages only.
+    book_nav: Vec<NavCategory>,
+    /// The book's header link: its name and the contents page.
+    pub book_link: Option<(String, String)>,
+}
+
+/// The book's heading and folder when `[doc.book]` names none.
+const BOOK_NAME: &str = "Learn";
+
+/// The chapters a book's contents file lists, in order, under the `##` heading they follow:
+/// `(part, label, file)`, `file` relative to the contents file. A chapter is the first link to a
+/// local `.md` file on a list line.
+pub(crate) fn chapters(contents: &str) -> Vec<(String, String, String)> {
+    let mut part = String::new();
+    let mut out = Vec::new();
+    let mut in_code = false;
+
+    for line in contents.lines() {
+        if fence(line) {
+            in_code = !in_code;
+        }
+
+        if in_code {
+            continue;
+        }
+
+        if let Some(heading) = line.strip_prefix("## ") {
+            heading.trim().clone_into(&mut part);
+            continue;
+        }
+
+        let item = line.trim_start();
+        let listed = item.starts_with(['-', '*', '+'])
+            || item
+                .split_once(". ")
+                .is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+
+        if !listed {
+            continue;
+        }
+
+        let mut rest = item;
+
+        while let Some(open) = rest.find('[') {
+            let after = &rest[open + 1..];
+            let Some((label, tail)) = after.split_once("](") else {
+                break;
+            };
+            let Some((target, next)) = tail.split_once(')') else {
+                break;
+            };
+            let file = target.split('#').next().unwrap_or("");
+
+            if file.ends_with(".md") && !file.contains("://") && !file.starts_with('/') {
+                out.push((part.clone(), label.replace('`', ""), file.to_owned()));
+                break;
+            }
+
+            rest = next;
+        }
+    }
+
+    out
+}
+
+/// The book's files, contents first, relative to the config folder.
+pub(crate) fn book_files(dir: &Path, doc: &Doc) -> Result<Vec<String>, String> {
+    let Some(book) = &doc.book else {
+        return Ok(Vec::new());
+    };
+    let (md, _) = read(dir, &book.file)?;
+    let mut files = vec![book.file.clone()];
+
+    for (_, _, file) in chapters(&md) {
+        files.push(repo_path(&book.file, &file));
+    }
+
+    Ok(files)
 }
 
 /// A `##` group of a split file.
@@ -213,6 +296,8 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
         nav: Vec::new(),
         files: HashMap::default(),
         anchors: HashMap::default(),
+        book_nav: Vec::new(),
+        book_link: None,
     };
 
     if let Some(file) = home {
@@ -228,6 +313,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             path: HOME.into(),
             heading: String::new(),
             consoles,
+            book: false,
         });
     }
 
@@ -252,6 +338,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                 path: format!("{folder}.html"),
                 heading: site.pages_title.clone(),
                 consoles,
+                book: false,
             });
         }
 
@@ -322,6 +409,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                     path: format!("{page}.html"),
                     heading: section.name.clone(),
                     consoles: consoles.clone(),
+                    book: false,
                 });
             }
 
@@ -344,11 +432,142 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             path: format!("{folder}.html"),
             heading: section.name.clone(),
             consoles,
+            book: false,
         });
         out.nav.push(nav);
     }
 
+    if let Some(book) = &doc.book {
+        collect_book(site, dir, prefix, book, &mut out)?;
+    }
+
     Ok(out)
+}
+
+/// The book's contents page at `<name as a slug>`, and its chapters below that folder, with a
+/// sidebar of one group per part.
+fn collect_book(
+    site: &Site,
+    dir: &Path,
+    prefix: &str,
+    book: &jacket_config::schema::DocBook,
+    out: &mut Guides,
+) -> Result<(), String> {
+    let name = book.name.clone().unwrap_or_else(|| BOOK_NAME.into());
+    let folder = markdown::slug(&name);
+    let (md, consoles) = read(dir, &book.file)?;
+    let repo = repo_path(&format!("{prefix}x"), &book.file);
+    let contents = site.href(&folder);
+
+    out.files.insert(repo.clone(), contents.clone());
+    out.book_link = Some((name.clone(), contents.clone()));
+    let mut groups = vec![NavGroup {
+        label: String::new(),
+        key: format!("{name}/"),
+        open: true,
+        links: vec![link(&contents, "Contents")],
+    }];
+
+    for (part, label, file) in chapters(&md) {
+        let chapter_file = repo_path(&book.file, &file);
+        let stem = Path::new(&file)
+            .file_stem()
+            .map_or_else(|| label.clone(), |s| s.to_string_lossy().into_owned());
+        let page = format!("{folder}/{}", markdown::slug(&stem));
+        let chapter_repo = repo_path(&format!("{prefix}x"), &chapter_file);
+
+        if out.files.contains_key(&chapter_repo) {
+            return Err(format!(
+                "[doc.book] {}: {file} is listed twice, or is also a [[doc.page]] or [[doc.section]]",
+                book.file
+            ));
+        }
+
+        out.files.insert(chapter_repo.clone(), site.href(&page));
+
+        if groups.last().is_none_or(|g| g.label != part) {
+            groups.push(NavGroup {
+                label: part.clone(),
+                key: format!("{name}/{part}"),
+                open: true,
+                links: Vec::new(),
+            });
+        }
+
+        groups
+            .last_mut()
+            .expect("a group was pushed")
+            .links
+            .push(link(&site.href(&page), &label));
+        let (chapter_md, chapter_consoles) = read(dir, &chapter_file)?;
+
+        out.pages.push(Page {
+            name: label,
+            md: chapter_md,
+            repo: chapter_repo,
+            path: format!("{page}.html"),
+            heading: name.clone(),
+            consoles: chapter_consoles,
+            book: true,
+        });
+    }
+
+    out.pages.push(Page {
+        name: name.clone(),
+        md,
+        repo,
+        path: format!("{folder}.html"),
+        heading: name.clone(),
+        consoles,
+        book: true,
+    });
+    out.book_nav.push(NavCategory {
+        label: name,
+        groups,
+    });
+    Ok(())
+}
+
+/// The ```` ```jai ```` fences of `md` that are editors, with the line each opens on.
+fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
+    let mut out = Vec::new();
+    let mut open: Option<(usize, String)> = None;
+    let mut code = String::new();
+
+    for (n, line) in md.lines().enumerate() {
+        let trimmed = line.trim_start();
+
+        match &open {
+            None => {
+                if let Some(info) = trimmed.strip_prefix("```") {
+                    open = Some((n + 1, info.trim().to_owned()));
+                    code.clear();
+                }
+            }
+            Some((at, info)) => {
+                if trimmed.trim_end() == "```" {
+                    if example::is_editor(info, book) && !is_grouped(info) {
+                        out.push((*at, info.clone(), std::mem::take(&mut code)));
+                    }
+
+                    open = None;
+                } else {
+                    code.push_str(line);
+                    code.push('\n');
+                }
+            }
+        }
+    }
+
+    out
+}
+
+/// A fence that belongs to an example group or a before-and-after pair, which stay as they are.
+fn is_grouped(info: &str) -> bool {
+    matches!(
+        info.split_whitespace().nth(1),
+        Some("example" | "fixed" | "before" | "after")
+    )
 }
 
 /// `nav` with the link to `href` marked, and its group open.
@@ -459,9 +678,45 @@ fn group(segs: &[Segment], at: usize, consoles: &Consoles) -> (DocSegment, usize
     )
 }
 
+/// What a page's editor blocks need: the site, the page, and what each block's program printed
+/// when the site was built, by its text.
+struct Editors<'a> {
+    site: &'a Site,
+    page: &'a Page,
+    ran: &'a HashMap<String, Ran>,
+    /// The editor fences of the page in order, and how many were used.
+    fences: Vec<(usize, String, String)>,
+    next: std::cell::Cell<usize>,
+}
+
+impl Editors<'_> {
+    /// The editor view of the next editor fence, when `info` and `code` are it.
+    fn view(&self, info: &str, code: &str) -> Option<super::Example> {
+        if !example::is_editor(info, self.page.book) || is_grouped(info) {
+            return None;
+        }
+
+        let at = self.next.get();
+        let (line, ..) = self
+            .fences
+            .get(at)
+            .filter(|(_, i, c)| i.trim() == info.trim() && c.trim_end() == code.trim_end())?;
+
+        self.next.set(at + 1);
+        let block = example::page_block(info, code, (&self.page.repo, *line));
+
+        Some(example::page_view(
+            self.site,
+            &block,
+            self.ran.get(&block.code),
+        ))
+    }
+}
+
 /// `jai before` and `jai after` fences next to each other become one side-by-side block. Words
-/// after `after` (`indent-width=2`) are the settings the after side was formatted with.
-fn segments(segs: &[Segment], consoles: &Consoles) -> Vec<DocSegment> {
+/// after `after` (`indent-width=2`) are the settings the after side was formatted with. Editor
+/// fences become examples with buttons and an output pane.
+fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) -> Vec<DocSegment> {
     let mut out = Vec::new();
     let mut i = 0;
 
@@ -502,11 +757,19 @@ fn segments(segs: &[Segment], consoles: &Consoles) -> Vec<DocSegment> {
                         });
                         i += 1;
                     }
-                    _ => out.push(DocSegment::Code {
-                        code_html: code_html(info, code, consoles),
-                        wrap: !matches!(words.first(), Some(&("jai" | "diagnostic" | "console"))),
-                        console: info.split([' ', ',']).next() == Some("console"),
-                    }),
+                    _ => match editors.and_then(|e| e.view(info, code)) {
+                        Some(example) => out.push(DocSegment::Example {
+                            example,
+                        }),
+                        None => out.push(DocSegment::Code {
+                            code_html: code_html(info, code, consoles),
+                            wrap: !matches!(
+                                words.first(),
+                                Some(&("jai" | "diagnostic" | "console"))
+                            ),
+                            console: info.split([' ', ',']).next() == Some("console"),
+                        }),
+                    },
                 }
             }
         }
@@ -530,7 +793,29 @@ impl Guides {
             .map(|p| site.page_href(&p.path))
     }
 
-    pub(crate) fn pages(&self, site: &Site, nav: &[NavCategory]) -> Vec<PageView> {
+    /// The programs of every page's editor blocks, to run while the site is built; an `Err` is a
+    /// block that cannot be run as written.
+    pub(crate) fn programs(&self) -> Vec<Result<Program, String>> {
+        let mut out = Vec::new();
+
+        for page in &self.pages {
+            for (line, info, code) in editor_fences(&page.md, page.book) {
+                let block = example::page_block(&info, &code, (&page.repo, line));
+
+                out.extend(example::page_program(&block));
+            }
+        }
+
+        out
+    }
+
+    /// The pages, each with the output its editor blocks printed (`ran`, by program text).
+    pub(crate) fn pages(
+        &self,
+        site: &Site,
+        nav: &[NavCategory],
+        ran: &HashMap<String, Ran>,
+    ) -> Vec<PageView> {
         self.pages
             .iter()
             .map(|page| {
@@ -614,6 +899,19 @@ impl Guides {
                     })
                     .unwrap_or_default();
 
+                let editors = Editors {
+                    site,
+                    page,
+                    ran,
+                    fences: editor_fences(&page.md, page.book),
+                    next: std::cell::Cell::new(0),
+                };
+                let side = if page.book {
+                    &self.book_nav[..]
+                } else {
+                    nav
+                };
+
                 PageView {
                     head: PageHead::default(),
                     not_found: false,
@@ -622,11 +920,11 @@ impl Guides {
                     path: page.path.clone(),
                     side_label: page.heading.clone(),
                     sidebar: Sidebar::Modules {
-                        categories: marked(nav, &href),
+                        categories: marked(side, &href),
                     },
                     outline: outline(&page.md),
                     content: Content::Guide {
-                        segments: segments(&segs, &page.consoles),
+                        segments: segments(&segs, &page.consoles, Some(&editors)),
                     },
                 }
             })
@@ -636,7 +934,42 @@ impl Guides {
 
 #[cfg(test)]
 mod tests {
-    use super::{DocSegment, Segment, promote, repo_path, segments, split};
+    use super::{
+        DocSegment, Segment, chapters, editor_fences, promote, repo_path, segments, split,
+    };
+
+    #[test]
+    fn a_book_lists_the_chapters_its_contents_link_under_each_part() {
+        let found = chapters(
+            "# Book\n\nSee [the reference](../ref.md).\n\n## Basics\n\n1. [Hello](hello.md): first.\n2. [`Types`](types.md#top) and [more](x.md)\n\n```\n- [no](code.md)\n```\n\n## Later\n\n- [Web](https://e.com/a.md), [Build](build.md)\n",
+        );
+        let found: Vec<(&str, &str, &str)> = found
+            .iter()
+            .map(|(p, l, f)| (p.as_str(), l.as_str(), f.as_str()))
+            .collect();
+
+        assert_eq!(
+            found,
+            [
+                ("Basics", "Hello", "hello.md"),
+                ("Basics", "Types", "types.md"),
+                ("Later", "Build", "build.md"),
+            ]
+        );
+    }
+
+    #[test]
+    fn book_blocks_are_editors_unless_they_say_fragment() {
+        let md = "```jai\nmain :: () {}\n```\n\n```jai fragment\nx := 1;\n```\n\n```jai example\ny\n```\n\n```sh\nls\n```\n";
+        let found: Vec<usize> = editor_fences(md, true).iter().map(|(l, ..)| *l).collect();
+
+        assert_eq!(found, [1]);
+        assert!(editor_fences(md, false).is_empty());
+        let opted = editor_fences("```jai editor\nmain :: () {}\n```\n", false);
+
+        assert_eq!(opted.len(), 1);
+        assert_eq!(opted[0].2, "main :: () {}\n");
+    }
 
     fn code(info: &str) -> Segment {
         Segment::Code {
@@ -653,7 +986,7 @@ mod tests {
             code("jai fixed"),
             code("jai"),
         ];
-        let out = segments(&segs, &super::Consoles::default());
+        let out = segments(&segs, &super::Consoles::default(), None);
 
         assert_eq!(out.len(), 2);
         let DocSegment::Group {
@@ -668,7 +1001,7 @@ mod tests {
         assert!(matches!(out[1], DocSegment::Code { .. }));
         // Without an example before it, a diagnostic is a plain block.
         assert!(matches!(
-            segments(&[code("diagnostic")], &super::Consoles::default())[0],
+            segments(&[code("diagnostic")], &super::Consoles::default(), None)[0],
             DocSegment::Code { .. }
         ));
     }

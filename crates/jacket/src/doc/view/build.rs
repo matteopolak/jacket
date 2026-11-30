@@ -179,6 +179,13 @@ fn image(site: &Site, file: &str) -> Image {
 pub(crate) fn site(site: &Site) -> SiteView {
     let mut header_links = Vec::new();
 
+    if let Some((label, href)) = &site.book_link {
+        header_links.push(Link {
+            href: href.clone(),
+            label: label.clone(),
+        });
+    }
+
     if let Some(href) = &site.pages_href {
         header_links.push(Link {
             href: href.clone(),
@@ -191,7 +198,7 @@ pub(crate) fn site(site: &Site) -> SiteView {
         label: "Playground".into(),
     });
     SiteView {
-        format: 9,
+        format: 10,
         name: site.name.clone(),
         site_name: site.name.clone(),
         base: site.base.clone(),

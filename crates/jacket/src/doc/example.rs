@@ -9,7 +9,7 @@ use super::model::Module;
 use super::site::Site;
 use super::view::Example;
 use crate::markup::escape;
-use crate::test::doctest::{self, Block, Mode};
+use crate::test::doctest::{self, Block, Mode, Template};
 use crate::test::options::{RunMode, Target};
 
 /// Why an example is never run, if it is: the disabled Run button's hover.
@@ -115,6 +115,9 @@ pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -
         id: None,
         note: None,
         playground_url: None,
+        output_label: String::new(),
+        output_html: String::new(),
+        output_failed: false,
     }
 }
 
@@ -143,6 +146,7 @@ pub(super) fn view(
                 label: format!("{}:{}", block.file.display(), block.line),
                 text: text.clone(),
                 timeout: block.options.timeout,
+                expect_failure: false,
             },
         );
     }
@@ -175,6 +179,152 @@ pub(super) fn view(
         id: program,
         note,
         playground_url: standalone,
+        output_label: String::new(),
+        output_html: String::new(),
+        output_failed: false,
+    }
+}
+
+/// The fence words that make a page's Jai block an editor: `editor` opts in, `fragment` opts
+/// out, and on a book page every block is one unless it says `fragment`.
+pub(super) fn is_editor(info: &str, book: bool) -> bool {
+    let mut words = info.split([',', ' ']).filter(|w| !w.is_empty());
+
+    if words.next() != Some("jai") {
+        return false;
+    }
+
+    let words: Vec<&str> = words.collect();
+
+    !words.contains(&"fragment") && (book || words.contains(&"editor"))
+}
+
+/// The block an editor fence describes, with the page's file and the fence's line for messages.
+pub(super) fn page_block(info: &str, code: &str, (file, line): (&str, usize)) -> Block {
+    let info = info
+        .split([',', ' '])
+        .filter(|w| !w.is_empty() && *w != "editor")
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut lines = vec![format!("```{info}")];
+
+    lines.extend(code.lines().map(str::to_owned));
+    lines.push("```".into());
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let (_, mut found) = doctest::fenced(&refs)
+        .into_iter()
+        .next()
+        .expect("an editor fence is a Jai fence");
+
+    found.file = PathBuf::from(file);
+    found.line = u32::try_from(line).unwrap_or(0);
+    found
+}
+
+/// Why an editor block is shown without running it: `ignore`, `no_run`, or a block the browser
+/// cannot run. Blocks meant to fail (`compile_fail`, `should_fail`) do run, to show the failure.
+fn page_skip(block: &Block) -> Option<String> {
+    if block.options.ignore {
+        return Some("Not run: the example is marked ignore.".into());
+    }
+
+    if block.mode == Mode::NoRun {
+        return Some("This one is only shown, not run.".into());
+    }
+
+    browser_skip(block).map(|reason| format!("Doesn't run in the browser ({reason})."))
+}
+
+/// The program an editor block runs while the site is built: the block's text as written, which
+/// must be a whole program with a `main`. `None` for a block that is not run.
+pub(super) fn page_program(block: &Block) -> Option<Result<super::example_check::Program, String>> {
+    if page_skip(block).is_some() {
+        return None;
+    }
+
+    let label = format!("{}:{}", block.file.display(), block.line);
+
+    if let Some(problem) = block.problems.first() {
+        return Some(Err(format!("{label}: {problem}")));
+    }
+
+    if !doctest::has_main(&block.code) {
+        return Some(Err(format!(
+            "{label}: an editor block is a whole program with a `main`; mark a piece of one `fragment`"
+        )));
+    }
+
+    Some(Ok(super::example_check::Program {
+        label,
+        text: block.code.clone(),
+        timeout: block.options.timeout,
+        expect_failure: matches!(block.mode, Mode::CompileFail | Mode::ShouldFail),
+    }))
+}
+
+/// An editor block of a page: the code, its buttons, and the output it printed when the site was
+/// built (`ran`), which a reader's own run replaces. A `compile_fail` block's output is coloured
+/// as a diagnostic.
+pub(super) fn page_view(
+    site: &Site,
+    block: &Block,
+    ran: Option<&super::example_check::Ran>,
+) -> Example {
+    let code = block.code.trim_end();
+    let shown = highlight::jai(code, &|_| None);
+    let skipped = page_skip(block);
+    let whole = Template {
+        head: String::new(),
+        middle: String::new(),
+        tail: String::new(),
+        wrapped: false,
+        pad_blank: false,
+    };
+    let note = skipped.or_else(|| (!site.runtime).then(|| NO_RUNTIME.to_owned()));
+    let id = note.is_none().then(|| {
+        let parts = serde_json::json!({
+            "run": template_json(&whole),
+            "open": template_json(&whole),
+            "playground": site.playground_href(),
+        });
+        site.add_example(&block.code, parts.to_string())
+    });
+    let playground_url = (page_skip(block).is_none() && site.has_playground()).then(|| {
+        format!(
+            "{}#code={}",
+            site.playground_href(),
+            base64url(block.code.as_bytes())
+        )
+    });
+    let (output_label, output_html, output_failed) = match ran {
+        None => (String::new(), String::new(), false),
+        Some(ran) => {
+            let text = ran.output.trim_end();
+            let html = if block.mode == Mode::CompileFail {
+                highlight::diagnostic(text)
+            } else {
+                escape(text)
+            };
+            let label = match (ran.ok, text.is_empty()) {
+                (false, _) => "Error",
+                (true, true) => "No output",
+                (true, false) => "Output",
+            };
+
+            (label.to_owned(), html, !ran.ok)
+        }
+    };
+
+    Example {
+        plain: false,
+        compact: false,
+        code_html: shown,
+        id,
+        note,
+        playground_url,
+        output_label,
+        output_html,
+        output_failed,
     }
 }
 

@@ -27,6 +27,7 @@ fn runtime() -> TempDir {
       return { exitCode: 0 };
     }
     if (text === 'fail') return { exitCode: 1, stderr: 'it failed' };
+    if (text === 'hello') return { exitCode: 0, stdout: 'hi\\n' };
     if (text === 'needs util') {
       const util = files['modules/Util/module.jai'];
       return util === 'answer :: 42;\\n' && !('modules/Util/notes.txt' in files)
@@ -46,6 +47,7 @@ fn program(label: &str, text: &str, timeout: Option<u64>) -> Program {
         label: label.into(),
         text: text.into(),
         timeout,
+        expect_failure: false,
     }
 }
 
@@ -186,6 +188,48 @@ fn a_shard_that_hangs_outside_its_programs_is_stopped() {
     assert_eq!(
         error.err().as_deref(),
         Some("the browser compiler did not finish within 2 seconds")
+    );
+}
+
+#[test]
+fn a_run_keeps_what_each_program_printed_and_a_failure_meant_to_happen_passes() {
+    let runtime = runtime();
+    let engine = Engine::Browser {
+        node: "node".into(),
+        runtime: &runtime,
+        modules: None,
+    };
+    let meant = Program {
+        expect_failure: true,
+        ..program("meant", "fail", None)
+    };
+    let programs = [program("prints", "hello", None), meant.clone()];
+    let ran = capture(&engine, &programs).unwrap();
+
+    assert_eq!(
+        ran[0],
+        Ran {
+            ok: true,
+            output: "hi\n".into()
+        }
+    );
+    assert_eq!(
+        ran[1],
+        Ran {
+            ok: false,
+            output: "it failed".into()
+        }
+    );
+    assert!(failures(&programs, &ran).is_empty());
+    let wrong = [Program {
+        expect_failure: true,
+        ..program("ran anyway", "hello", None)
+    }];
+    let failed = run(&engine, &wrong).unwrap();
+
+    assert_eq!(
+        failed[0].message,
+        "The example is marked to fail, but it ran."
     );
 }
 

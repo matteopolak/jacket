@@ -1,6 +1,6 @@
 # Dependencies
 
-`jacket dep` adds other people's Jai modules to your project as git submodules. Each dependency is pinned to one commit, and `jacket.toml` records the version range you asked for. There is no lockfile: the submodule's commit is the lock.
+The `slugs` library is useful to more than one program. Instead of copying its folder into each, a program can depend on it, and pick up fixes by updating. `jacket dep` adds other people's Jai modules to your project as git submodules. Each dependency is pinned to one commit, and `jacket.toml` records the version range you asked for. There is no lockfile: the submodule's commit is the lock.
 
 > [!WARNING]
 > `jacket dep` is new and may change in any release.
@@ -22,7 +22,7 @@ library = { git = "github.com/someone/library", version = "^1.2.0" }
 
 `modules/` next to your program is already searched by `#import`, so the module works with no other setting:
 
-```jai
+```jai fragment
 #import "library";
 ```
 

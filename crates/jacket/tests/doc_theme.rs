@@ -520,4 +520,94 @@ mod doc {
             assert!(home.contains(&format!("href=\"{base}guides/guide\"")));
         }
     }
+
+    #[test]
+    fn a_book_has_its_own_sidebar_header_link_and_prerun_editor_blocks() {
+        let _serial = RUN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((jacket, _)) = tools() else {
+            return;
+        };
+        let temp = TempDir::new("doc-book");
+
+        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\n[[doc.page]]\nfile='guide.md'\nname='Guide'\n[doc.book]\nfile='book/README.md'\n");
+        temp.write("guide.md", "# Guide\n\n```jai\nnot :: run;\n```\n\n```jai editor\n#import \"Basic\";\nmain :: () { print(\"opted in\\n\"); }\n```\n");
+        temp.write(
+            "book/README.md",
+            "# The book\n\n## First steps\n\n1. [Hello](hello.md): a program.\n",
+        );
+        temp.write("book/hello.md", "# Hello\n\nBack to the [contents](README.md).\n\n## Printing\n\n```jai\n#import \"Basic\";\nmain :: () { print(\"1 < 2\\n\"); }\n```\n\n```jai fragment\nx := 1;\n```\n\n```jai compile_fail\nmain :: () { y: int = \"text\"; }\n```\n");
+        temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
+        let output = Command::new(&jacket)
+            .args(["doc", "--out", "site"])
+            .current_dir(&temp)
+            .env("JAIC_STDLIB", repo().join("stdlib"))
+            .env("XDG_CACHE_HOME", temp.join("cache"))
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let read = |path: &str| std::fs::read_to_string(temp.join("site").join(path)).unwrap();
+        let chapter = read("learn/hello.html");
+        let home = read("index.html");
+
+        // The header links to the book on every page; only the book's pages list its chapters.
+        assert!(home.contains("href=\"/learn\""), "{home}");
+        assert!(!home.contains("First steps"));
+        assert!(
+            chapter.contains("<div class=\"nav-h\">Learn</div>"),
+            "{chapter}"
+        );
+        assert!(chapter.contains("<summary>First steps</summary>"));
+        assert!(chapter.contains("href=\"/learn/hello\" aria-current=\"page\""));
+        assert!(!chapter.contains("nav-h\">Guides<"));
+        assert!(chapter.contains("href=\"/learn\">contents</a>"));
+        // Its sections are in the outline.
+        assert!(chapter.contains("<a href=\"#printing\">Printing</a>"));
+        // Blocks show what the build printed; a fragment stays code; a failure is meant.
+        assert!(
+            chapter.contains("<div>Output</div><pre>1 &lt; 2</pre>"),
+            "{chapter}"
+        );
+        assert_eq!(chapter.matches("<figure class=\"ex\">").count(), 2);
+        assert!(chapter.contains("<div class=\"ex-out bad\" role=\"status\"><div>Error</div>"));
+        let guide = read("guides/guide.html");
+
+        assert!(
+            guide.contains("<div>Output</div><pre>opted in</pre>"),
+            "{guide}"
+        );
+        assert_eq!(guide.matches("<figure class=\"ex\">").count(), 1);
+        let contents = read("learn.html");
+
+        assert!(
+            contents.contains("href=\"/learn/hello\">Hello</a>"),
+            "{contents}"
+        );
+        // A block that fails without saying so stops the build.
+        temp.write(
+            "book/hello.md",
+            "# Hello\n\n```jai\nmain :: () { y: int = \"text\"; }\n```\n",
+        );
+        let failed = Command::new(&jacket)
+            .args(["doc", "--out", "site"])
+            .current_dir(&temp)
+            .env("JAIC_STDLIB", repo().join("stdlib"))
+            .env("XDG_CACHE_HOME", temp.join("cache"))
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+
+        assert!(!failed.status.success());
+        assert!(
+            stderr.contains("book/hello.md:3: example failed"),
+            "{stderr}"
+        );
+    }
 }

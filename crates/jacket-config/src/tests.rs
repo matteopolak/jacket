@@ -280,7 +280,7 @@ fn known_keys_match_the_structs() {
              path = \"a\"\nname = \"b\"\nbreadcrumb = \"m\"\ndescription = \"c\"\nlogo = \"d\"\nicon = \"v\"\nhome = \"w\"\nrepo = \"e\"\nplayground = \"f\"\n\
              since = \"g\"\npages-title = \"h\"\nfiles = [\"u\"]\n[[doc.category]]\nname = \"i\"\n[[doc.group]]\nname = \"j\"\n\
              [[doc.page]]\nfile = \"k\"\nname = \"l\"\n[[doc.section]]\nfile = \"s\"\nname = \"t\"\n\
-             [doc.format]\nindent-width = 2\n",
+             [doc.book]\nfile = \"x\"\nname = \"y\"\n[doc.format]\nindent-width = 2\n",
         ),
     ];
     let mut tops: Vec<&str> = Vec::new();

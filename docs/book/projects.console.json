@@ -1,0 +1,28 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket new slugs --lib",
+        "output": "created library slugs in slugs: jacket.toml, module.jai"
+      }
+    ],
+    [
+      {
+        "command": "jacket check",
+        "output": "\u001b[1;32m    Checking\u001b[0m slugs (module.jai)\n\u001b[1;32m    Finished\u001b[0m check in 0.01s"
+      }
+    ],
+    [
+      {
+        "command": "jacket fmt --check .",
+        "output": "./module.jai:17\n\u001b[1;36mhelp\u001b[0m: run again without --check to format them; each rule is described at https://jacket.matteopolak.com/format-rules"
+      }
+    ],
+    [
+      {
+        "command": "jacket lint",
+        "output": "\u001b[1;33mwarning[unused_variable]\u001b[0m\u001b[1m: unused variable `count`\u001b[0m\n  \u001b[34m-->\u001b[0m module.jai:13:5\n   \u001b[34m|\u001b[0m\n\u001b[34m13\u001b[0m \u001b[34m|\u001b[0m     count := 0;\n   \u001b[34m|\u001b[0m     \u001b[1;33m^^^^^\u001b[0m\n   \u001b[34m|\u001b[0m\n\u001b[1;32mhelp\u001b[0m: remove it\n   \u001b[34m|\u001b[0m\n\u001b[34m13\u001b[0m \u001b[31m-\u001b[0m     count := 0;\n   \u001b[34m|\u001b[0m\n   \u001b[34m=\u001b[0m \u001b[1mnote\u001b[0m: `unused_variable` is `warn` by default\n   \u001b[34m=\u001b[0m \u001b[1mnote\u001b[0m: see https://jacket.matteopolak.com/lint-rules/unused_variable\n\njailint: 0 errors and 1 warning in 1 file (1 program checked)"
+      }
+    ]
+  ]
+}

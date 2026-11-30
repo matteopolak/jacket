@@ -8,7 +8,7 @@
 //
 // `programs.json` is an array of `{ text, timeoutSeconds }`; `timeoutSeconds` is a decimal string,
 // so a budget larger than a double holds still reads exactly. Prints one JSON line per program of
-// this shard: `{ i, ok, message }`.
+// this shard: `{ i, ok, message, output }`, where `output` is what a program that ran printed.
 //
 // The compiler runs synchronously, so each shard compiles in a worker thread: the main thread can
 // stop a program that outlives its timeout, and the shard goes on with a fresh worker.
@@ -34,7 +34,7 @@ async function compile() {
       const printed = (r.stdout || "") + (r.stderr || "");
       const errors = (r.diagnostics || []).some(d => d.severity === "error");
       if (r.exitCode === 0 && !errors) {
-        line = { ok: true, message: "" };
+        line = { ok: true, message: "", output: printed };
       } else {
         const why = r.rendered || printed ||
           (r.exitCode !== null ? `The example exited with status ${r.exitCode}.` : "The example did not compile.");

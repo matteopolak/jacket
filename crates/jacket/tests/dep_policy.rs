@@ -625,3 +625,28 @@ fn a_first_add_refused_for_its_age_keeps_the_seed_its_wait_was_worked_out_with()
 
     assert_eq!(wait(&first.err), wait(&second.err));
 }
+
+/// A flag stricter than the pinned version's age leaves no version to move to: the pin stays,
+/// and the flag is still recorded.
+#[test]
+fn update_with_the_flag_records_it_when_every_version_is_too_new_and_the_pin_stays() {
+    let world = World::new("min-release-age = \"3d\"\n", &[("v1.2.0", 10 * DAY)]);
+    let add = world.run(&["dep", "add", "someone/lib@^1.0"]);
+
+    assert_eq!(add.code, 0, "{}{}", add.out, add.err);
+    let run = world.run(&["dep", "update", "lib", "--min-release-age", "30d"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(
+        run.out.contains("recorded min-release-age = 30d on lib"),
+        "{}{}",
+        run.out,
+        run.err
+    );
+    let toml = world.project.toml();
+
+    assert!(
+        toml.contains("version = \"^1.0\", min-release-age = \"30d\""),
+        "{toml}"
+    );
+}

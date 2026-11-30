@@ -5,7 +5,7 @@ A freestanding target has no operating system: `Operating_System_Tag.NONE`, a tr
 > [!WARNING]
 > Experimental: these targets and their APIs may change in any release.
 
-`aarch64-none-elf` and the Cortex-M triples `thumbv7em-none-eabihf` (Cortex-M4F) and `thumbv8m.main-none-eabihf` (Cortex-M33) build. The Cortex-M targets have 4-byte pointers, Thumb-2 code and the hard-float AAPCS. `avr-none-elf` has 2-byte pointers ([AVR](#avr-arduino-uno)). The boards and the `Extensions/Embedded` API are in [Embedded](../extensions/embedded.md); a walkthrough is in [other targets](../guides/other-targets.md).
+`aarch64-none-elf` and the Cortex-M triples `thumbv7em-none-eabihf` (Cortex-M4F) and `thumbv8m.main-none-eabihf` (Cortex-M33) build. The Cortex-M targets have 4-byte pointers, Thumb-2 code and the hard-float AAPCS. `avr-none-elf` has 2-byte pointers ([AVR](#avr-arduino-uno)). The boards and the `Extensions/Embedded` API are in [Embedded](../extensions/embedded.md); a walkthrough is in [other targets](../book/other-targets.md).
 
 ## How it works
 

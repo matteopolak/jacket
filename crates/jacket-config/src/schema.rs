@@ -731,6 +731,10 @@ pub struct Doc {
     /// Markdown files split into one page per `###` heading, each its own sidebar heading.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub section: Vec<DocSection>,
+    /// A book: a contents file whose links name its chapters in order, with a header link and a
+    /// sidebar of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub book: Option<DocBook>,
     /// Files published as they are at the site root under their own names (`install.sh`),
     /// relative to jacket.toml.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -791,6 +795,18 @@ pub struct DocSection {
     pub file: String,
     /// The sidebar heading; its folder is this as a slug (`Lint rules` is `lint-rules/`).
     pub name: String,
+}
+
+/// A book of `[doc]`: the contents file's `##` headings are its parts and its links to Markdown
+/// files its chapters, in order. Its pages get a sidebar of their own, and their Jai blocks are
+/// editors.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct DocBook {
+    /// The contents file, rendered as the book's first page.
+    pub file: String,
+    /// The header link, sidebar heading and folder of the book. Default: `Learn`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// Read by the Postgres module while it compiles typed queries, not by `jacket`; environment
@@ -1031,6 +1047,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "pages-title",
             "page",
             "section",
+            "book",
             "files",
             "format",
         ],
@@ -1039,6 +1056,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         "doc.group" => &["name", "modules"],
         "doc.page" => &["file", "name"],
         "doc.section" => &["file", "name"],
+        "doc.book" => &["file", "name"],
         profile if profile.starts_with("test.profile.") => TEST_RUN_KEYS,
         profile if profile.starts_with("profile.") => crate::profile::KEYS,
         target if target.starts_with("target.") => &["triple", "board", "runner"],
@@ -1180,6 +1198,7 @@ pub fn tables() -> Vec<String> {
         "doc.group",
         "doc.page",
         "doc.section",
+        "doc.book",
         "target.<name>",
         "dependencies.<name>",
         "resolver",

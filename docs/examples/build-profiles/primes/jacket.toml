@@ -1,0 +1,9 @@
+[project]
+entry = ["main.jai"]
+
+[profile.release]
+debug-info = false
+
+[profile.fast]
+inherits = "release"
+opt-level = 3

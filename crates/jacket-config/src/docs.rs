@@ -596,6 +596,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "doc",
+        "book",
+        "A book: a contents file whose links name its chapters, with its own header link and sidebar.",
+    ),
+    (
+        "doc",
         "files",
         "Files published as they are at the site root under their own names.",
     ),
@@ -692,5 +697,15 @@ const DOCS: &[(&str, &str, &str)] = &[
         "doc.section",
         "name",
         "The sidebar heading; its folder is this as a slug.",
+    ),
+    (
+        "doc.book",
+        "file",
+        "The contents file: its `##` headings are parts and its links to Markdown files the chapters, in order.",
+    ),
+    (
+        "doc.book",
+        "name",
+        "The header link, sidebar heading and folder of the book. Default `Learn`.",
     ),
 ];
