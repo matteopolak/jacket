@@ -9,7 +9,7 @@ use jaic::ide::lint_compile::CheckLimits;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
-use super::compile::{Compiled, Mode, compile};
+use super::compile::{Compiled, Mode, Shared, compile};
 use super::parses::parse_error;
 use super::{
     ALTERNATES, Analysis, Buffers, BuildFacts, CACHED, Environment, SMALL_COST, SMALL_KEPT,
@@ -648,8 +648,10 @@ impl Cache {
             &given_dirs,
             files,
             os,
-            &self.parses,
-            &self.canonical,
+            Shared {
+                parses: &self.parses,
+                canonical: &self.canonical,
+            },
             Mode {
                 untrusted: self.untrusted,
                 defer_library_bodies: self.defer_library_bodies,
