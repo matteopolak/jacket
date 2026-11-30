@@ -340,11 +340,8 @@ impl Interp {
     /// Push a frame for `func` on the stack: its slots, trace node and registers.
     #[inline(always)]
     fn enter(&mut self, program: &Program, func: &ir::Func, frame: &Frame) -> Res<Entered> {
-        if self.depth >= MAX_DEPTH {
-            return self.trap_of(
-                TrapKind::StackOverflow,
-                "stack overflow (recursion too deep)",
-            );
+        if self.depth + self.depth_deficit >= MAX_DEPTH {
+            self.depth_exhausted()?;
         }
 
         if let Some(lines) = self.lines.as_mut() {
