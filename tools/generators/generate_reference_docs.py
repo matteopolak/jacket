@@ -39,9 +39,11 @@ def example(package, name):
 
 
 def help_text(program, *args):
-    """The help `program` prints, trailing blanks stripped."""
+    """The help `program` prints, trailing blanks stripped and the version left out of a
+    `name X.Y.Z: ...` first line, so a release does not make the page stale."""
     result = subprocess.run([str(cargo_binary(program)), *args], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True)
-    return "\n".join(line.rstrip() for line in result.stdout.strip().splitlines())
+    text = "\n".join(line.rstrip() for line in result.stdout.strip().splitlines())
+    return re.sub(r"^([\w-]+) \d[^\s:]*:", r"\1:", text)
 
 
 def jacket_commands(top_help):
@@ -144,7 +146,7 @@ def build_jaifmt():
 def tools_page():
     """`tools.md`: one `###` page per tool, grouped by what it is for."""
     cargo("build", "--locked", "-q", "-p", "jaic-cli", "-p", "jacket", "-p", "jailint", "-p", "jai-language-server")
-    jaic = re.sub(r"^jaic \d[^\s:]*:", "jaic:", help_text("jaic", "-help"))
+    jaic = help_text("jaic", "-help")
     jacket = help_text("jacket", "--help")
     jaifmt = subprocess.run([str(build_jaifmt()), "--help"], check=True, capture_output=True, text=True).stdout
     jaifmt = "\n".join(line.rstrip() for line in jaifmt.strip().splitlines())
