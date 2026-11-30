@@ -186,6 +186,13 @@ pub(super) struct Mode {
     pub(super) limits: CheckLimits,
 }
 
+/// What every compile of a session shares: the parsed files (most are the same from one
+/// compile to the next) and the canonical forms of the paths asked about.
+pub(super) struct Shared<'a> {
+    pub(super) parses: &'a jaic::parser::SharedParseReuse,
+    pub(super) canonical: &'a Rc<jaic::paths::CanonCache>,
+}
+
 /// Compile `root` with `files` over the environment's file system.
 pub(super) fn compile(
     env: &Environment,
@@ -193,10 +200,13 @@ pub(super) fn compile(
     dirs: &[PathBuf],
     files: BTreeMap<PathBuf, Arc<[u8]>>,
     os: Option<TargetOs>,
-    parses: &jaic::parser::SharedParseReuse,
-    canonical: &Rc<jaic::paths::CanonCache>,
+    shared: Shared,
     mode: Mode,
 ) -> Option<Compiled> {
+    let Shared {
+        parses,
+        canonical,
+    } = shared;
     let Mode {
         untrusted,
         defer_library_bodies,

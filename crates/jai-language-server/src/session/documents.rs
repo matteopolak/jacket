@@ -20,7 +20,7 @@ pub(crate) struct Finding {
 
 /// The lexer's and parser's errors of a document, to leave out what the compiler says again
 /// at the same place in the same words.
-pub(super) struct SyntaxErrors<'a>(std::collections::HashSet<(crate::Position, &'a str)>);
+pub(super) struct SyntaxErrors<'a>(jaic::fxhash::HashSet<(crate::Position, &'a str)>);
 
 impl<'a> SyntaxErrors<'a> {
     pub(super) fn new(syntax: &'a [Diagnostic]) -> Self {

@@ -278,7 +278,7 @@ fn the_compiler_does_not_repeat_the_parsers_errors_in_a_broken_document() {
 
     s.open(uri(), 1, text).unwrap();
     let found = s.diagnostics(&uri()).unwrap();
-    let syntax: std::collections::HashSet<_> = found
+    let syntax: jaic::fxhash::HashSet<_> = found
         .iter()
         .filter(|d| matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser))
         .map(|d| (d.range.start, d.message.clone()))
