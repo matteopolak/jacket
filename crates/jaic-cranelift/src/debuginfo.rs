@@ -6,6 +6,7 @@
 //! code range of every tag and the frame offset of every stack slot; [`emit`] turns those into a
 //! compile unit as LLVM's `-O0` debug info describes it (`docs/native/debug-info.md`).
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use cranelift_codegen::ir::StackSlot;
 use gimli::write::{
@@ -111,13 +112,16 @@ pub(crate) struct Place {
     pub(crate) symbol: SymbolId,
 }
 
+/// The (segment, section) names of a Mach-O section.
+type SegmentAndSection = (Vec<u8>, Vec<u8>);
+
 /// A value in a debug section to raise by the address of the section it points into, which the
 /// object writer only knows when it lays the file out (Mach-O; [`patch_macho`]).
 pub(crate) struct Patch {
     debug_section: &'static str,
     offset: usize,
     /// The (segment, section) pointed into.
-    target: (Vec<u8>, Vec<u8>),
+    target: Rc<SegmentAndSection>,
 }
 
 /// The DWARF register that holds the frame pointer.
@@ -128,8 +132,19 @@ fn frame_register(arch: jaic::abi::Arch) -> gimli::Register {
     }
 }
 
+/// Functions per compile unit before another is started, and the most units a program's functions
+/// get. The split depends on the program alone, so the object is the same on every machine.
+const FUNCS_PER_UNIT: usize = 500;
+const MAX_UNITS: usize = 8;
+
 /// Write debug information for `funcs` (and the program's globals, at `globals[i]`) into
 /// `object`. Returns the values to patch once the object is laid out.
+///
+/// Consecutive runs of functions of about equal weight are compile units of their own, described
+/// and encoded in parallel and then joined; the last also describes the globals. Each unit
+/// repeats the types its variables use, which is what lets them be built without sharing
+/// anything. (A unit without functions has no code ranges, and lldb then finds no breakpoint
+/// locations in any unit of the object.)
 pub(crate) fn emit(
     object: &mut Object<'static>,
     program: &Program,
@@ -138,24 +153,91 @@ pub(crate) fn emit(
     globals: &[Place],
     layout: &jaic::layout::DataLayout,
 ) -> R<Vec<Patch>> {
-    let encoding = Encoding {
-        format: Format::Dwarf32,
-        version: 4,
-        address_size: 8,
-    };
-    let mut writer = Writer::new(program, encoding);
+    let name = CompileUnitName::of(program);
+    let object_ref: &Object<'static> = object;
+    let parts = split_by_weight(funcs, program.debug_globals.len() * GLOBAL_WEIGHT);
+    let built = jaic::pool::units(
+        parts.len(),
+        |unit| {
+            let mut writer = Writer::new(program, &name);
 
-    for (place, f) in funcs {
-        writer.function(object, *place, f, arch);
-    }
+            for (place, f) in parts[unit] {
+                writer.function(object_ref, *place, f, arch);
+            }
 
-    for g in &program.debug_globals {
-        if let Some(&place) = globals.get(g.global.0 as usize) {
-            writer.global(object, place, g);
+            if unit + 1 == parts.len() {
+                for g in &program.debug_globals {
+                    if let Some(&place) = globals.get(g.global.0 as usize) {
+                        writer.global(object_ref, place, g);
+                    }
+                }
+            }
+
+            writer.encode()
+        },
+        || {},
+    );
+
+    Encoded::concat(built.into_iter().collect::<R<Vec<_>>>()?).install(object, layout)
+}
+
+/// How much one global adds to the work of its unit, in the units of [`split_by_weight`].
+const GLOBAL_WEIGHT: usize = 8;
+
+/// `funcs` as consecutive runs, one per [`FUNCS_PER_UNIT`] functions up to [`MAX_UNITS`], each
+/// with about the same share of the debug information (lines and variables) to write; the last
+/// run is shorter by `tail`, the weight of what is written after it.
+fn split_by_weight(funcs: &[(Place, FuncDebug)], tail: usize) -> Vec<&[(Place, FuncDebug)]> {
+    let count = funcs.len().div_ceil(FUNCS_PER_UNIT).clamp(1, MAX_UNITS);
+    let weight = |f: &FuncDebug| 1 + f.locs.len() + f.ranges.len() + f.vars.len();
+    let total: usize = funcs.iter().map(|(_, f)| weight(f)).sum::<usize>() + tail;
+    let mut parts = Vec::with_capacity(count);
+    let (mut start, mut seen) = (0, 0);
+
+    for (i, (_, f)) in funcs.iter().enumerate() {
+        seen += weight(f);
+
+        // The run ends once it holds its share of the whole: `parts.len() + 1` of `count`.
+        if seen * count >= total * (parts.len() + 1) && parts.len() + 1 < count {
+            parts.push(&funcs[start..=i]);
+            start = i + 1;
         }
     }
 
-    writer.finish(object, layout)
+    parts.push(&funcs[start..]);
+    parts
+}
+
+const ENCODING: Encoding = Encoding {
+    format: Format::Dwarf32,
+    version: 4,
+    address_size: 8,
+};
+
+/// The file and folder every compile unit is named by: those of `main`.
+struct CompileUnitName {
+    file: Vec<u8>,
+    dir: Vec<u8>,
+}
+
+impl CompileUnitName {
+    fn of(program: &Program) -> Self {
+        let main_file = program
+            .funcs
+            .iter()
+            .flatten()
+            .find(|f| f.name == "main")
+            .map_or(0, |f| f.source_file);
+        let path = absolute_path(program, main_file);
+
+        CompileUnitName {
+            dir: path.parent().map_or_else(
+                || b"/".to_vec(),
+                |d| d.to_string_lossy().into_owned().into_bytes(),
+            ),
+            file: path.to_string_lossy().into_owned().into_bytes(),
+        }
+    }
 }
 
 struct Writer<'p> {
@@ -170,19 +252,9 @@ struct Writer<'p> {
 }
 
 impl<'p> Writer<'p> {
-    fn new(program: &'p Program, encoding: Encoding) -> Self {
-        let main_file = program
-            .funcs
-            .iter()
-            .flatten()
-            .find(|f| f.name == "main")
-            .map_or(0, |f| f.source_file);
-        let cu_path = absolute_path(program, main_file);
-        let comp_dir = cu_path.parent().map_or_else(
-            || b"/".to_vec(),
-            |d| d.to_string_lossy().into_owned().into_bytes(),
-        );
-        let cu_name = cu_path.to_string_lossy().into_owned().into_bytes();
+    fn new(program: &'p Program, name: &CompileUnitName) -> Self {
+        let encoding = ENCODING;
+        let (cu_name, comp_dir) = (name.file.clone(), name.dir.clone());
         let line_program = LineProgram::new(
             encoding,
             LineEncoding::default(),
@@ -792,12 +864,8 @@ impl<'p> Writer<'p> {
         id
     }
 
-    /// Write the sections into `object`.
-    fn finish(
-        mut self,
-        object: &mut Object<'static>,
-        layout: &jaic::layout::DataLayout,
-    ) -> R<Vec<Patch>> {
+    /// Close the unit and encode it as sections.
+    fn encode(mut self) -> R<Encoded> {
         let ranges = std::mem::replace(&mut self.cu_ranges, RangeList(Vec::new()));
         let unit = self.unit();
         let root = unit.root();
@@ -819,34 +887,119 @@ impl<'p> Writer<'p> {
         self.dwarf
             .write(&mut sections)
             .map_err(|e| format!("could not write debug information: {e}"))?;
+        let mut encoded = Vec::new();
+
+        sections.for_each(|id, w| {
+            if !w.data.slice().is_empty() {
+                encoded.push((id, w.data.slice().to_vec(), w.relocs.clone()));
+            }
+
+            Ok::<_, String>(())
+        })?;
+
+        Ok(Encoded {
+            symbols: self.symbols,
+            sections: encoded,
+        })
+    }
+}
+
+/// Debug sections as gimli wrote them: each with the relocations its bytes need, which refer to
+/// other sections and to `symbols` by position.
+struct Encoded {
+    symbols: Vec<SymbolId>,
+    sections: Vec<EncodedSection>,
+}
+
+/// A section's id, bytes and relocations.
+type EncodedSection = (gimli::SectionId, Vec<u8>, Vec<Relocation>);
+
+impl Encoded {
+    /// The sections of `parts` one after another, so their units sit side by side in one
+    /// `.debug_info`: every reference to another section or to a symbol moves by where its part
+    /// begins.
+    fn concat(parts: Vec<Encoded>) -> Encoded {
+        let mut all = Encoded {
+            symbols: Vec::new(),
+            sections: Vec::new(),
+        };
+
+        for part in parts {
+            let start = |sections: &[EncodedSection], id| {
+                sections
+                    .iter()
+                    .find(|(have, ..)| *have == id)
+                    .map_or(0, |(_, data, _)| data.len())
+            };
+            let bases: Vec<(gimli::SectionId, usize)> = part
+                .sections
+                .iter()
+                .map(|(id, ..)| (*id, start(&all.sections, *id)))
+                .collect();
+            let base = |id| {
+                bases
+                    .iter()
+                    .find(|(have, _)| *have == id)
+                    .map_or(0, |&(_, at)| at)
+            };
+            let first_symbol = all.symbols.len();
+
+            all.symbols.extend(part.symbols);
+
+            for (id, data, relocs) in part.sections {
+                let own = base(id);
+                let moved = relocs.into_iter().map(|mut r| {
+                    r.offset += own;
+
+                    match &mut r.target {
+                        RelocationTarget::Symbol(i) => *i += first_symbol,
+                        RelocationTarget::Section(to) => r.addend += base(*to) as i64,
+                    }
+
+                    r
+                });
+
+                match all.sections.iter_mut().find(|(have, ..)| *have == id) {
+                    Some((_, whole, all_relocs)) => {
+                        whole.extend(data);
+                        all_relocs.extend(moved);
+                    }
+                    None => all.sections.push((id, data, moved.collect())),
+                }
+            }
+        }
+
+        all
+    }
+
+    /// Write the sections into `object`. Returns the values to patch once it is laid out.
+    fn install(
+        self,
+        object: &mut Object<'static>,
+        layout: &jaic::layout::DataLayout,
+    ) -> R<Vec<Patch>> {
         let macho = object.format() == BinaryFormat::MachO;
         let mut ids: HashMap<gimli::SectionId, SectionId> = HashMap::default();
 
-        sections
-            .for_each(|id, w| {
-                if !w.data.slice().is_empty() {
-                    let segment = object.segment_name(object::write::StandardSegment::Debug);
-                    let name = section_name(id, macho);
-                    let section =
-                        object.add_section(segment.to_vec(), name.into_bytes(), SectionKind::Debug);
+        for (id, ..) in &self.sections {
+            let segment = object.segment_name(object::write::StandardSegment::Debug);
+            let name = section_name(*id, macho);
+            let section =
+                object.add_section(segment.to_vec(), name.into_bytes(), SectionKind::Debug);
 
-                    ids.insert(id, section);
-                }
+            ids.insert(*id, section);
+        }
 
-                Ok::<_, String>(())
-            })
-            .map_err(|e: String| e)?;
         let mut patches = Vec::new();
+        let mut pointed: HashMap<SectionId, Rc<SegmentAndSection>> = HashMap::default();
         let symbols = self.symbols;
 
-        sections.for_each(|id, w| {
-            let Some(&section) = ids.get(&id) else {
-                return Ok(());
-            };
-            let mut data = w.data.slice().to_vec();
+        for (id, bytes, relocations) in &self.sections {
+            let section = ids[id];
+            let mut data = bytes.clone();
             let mut relocs = Vec::new();
 
-            for r in &w.relocs {
+            for r in relocations {
                 match r.target {
                     RelocationTarget::Symbol(i) => {
                         let symbol = object.symbol(symbols[i]);
@@ -854,28 +1007,25 @@ impl<'p> Writer<'p> {
                             return Err(format!(
                                 "debug information refers to `{}`, which is not defined here",
                                 String::from_utf8_lossy(&symbol.name)
-                            ));
+                            )
+                            .into());
                         };
                         let addend = r.addend + symbol.value as i64;
 
                         if macho {
+                            let pointed = pointed.entry(target).or_insert_with(|| {
+                                let section = object.section(target);
+
+                                Rc::new((
+                                    section.segment().unwrap_or_default().as_bytes().to_vec(),
+                                    section.name().unwrap_or_default().as_bytes().to_vec(),
+                                ))
+                            });
+
                             patches.push(Patch {
-                                debug_section: macho_name(id),
+                                debug_section: macho_name(*id),
                                 offset: r.offset,
-                                target: (
-                                    object
-                                        .section(target)
-                                        .segment()
-                                        .unwrap_or_default()
-                                        .as_bytes()
-                                        .to_vec(),
-                                    object
-                                        .section(target)
-                                        .name()
-                                        .unwrap_or_default()
-                                        .as_bytes()
-                                        .to_vec(),
-                                ),
+                                target: Rc::clone(pointed),
                             });
                         }
 
@@ -894,7 +1044,8 @@ impl<'p> Writer<'p> {
                                 return Err(format!(
                                     "debug information refers to an empty {}",
                                     to.name()
-                                ));
+                                )
+                                .into());
                             };
 
                             relocs.push((r.offset, r.size, object.section_symbol(to), r.addend));
@@ -922,9 +1073,8 @@ impl<'p> Writer<'p> {
                     )
                     .map_err(|e| format!("could not write debug information: {e}"))?;
             }
+        }
 
-            Ok(())
-        })?;
         Ok(patches)
     }
 }
@@ -963,7 +1113,7 @@ pub(crate) fn patch_macho(
     drop(file);
 
     for p in patches {
-        let Some(&(target, _)) = sections.get(&p.target) else {
+        let Some(&(target, _)) = sections.get(&*p.target) else {
             return Err(format!("no section `{}`", String::from_utf8_lossy(&p.target.1)).into());
         };
 
@@ -1052,4 +1202,71 @@ pub(crate) fn first_line(func: &Func) -> Option<u32> {
             _ => None,
         })
         .min()
+}
+
+#[cfg(test)]
+mod tests {
+    use gimli::SectionId::{DebugInfo, DebugStr};
+    use object::write::Symbol;
+    use object::{Architecture, Endianness, SymbolKind};
+
+    use super::*;
+
+    fn reloc(offset: usize, target: RelocationTarget, addend: i64) -> Relocation {
+        Relocation {
+            offset,
+            size: 4,
+            target,
+            addend,
+            eh_pe: None,
+        }
+    }
+
+    /// Joining units moves each reference by where its own unit starts: the offsets into another
+    /// section, and the index of the symbol it names.
+    #[test]
+    fn concatenated_units_keep_their_references() {
+        let mut object = Object::new(BinaryFormat::Elf, Architecture::X86_64, Endianness::Little);
+        let mut symbol = |name: &str| {
+            object.add_symbol(Symbol {
+                name: name.as_bytes().to_vec(),
+                value: 0,
+                size: 0,
+                kind: SymbolKind::Text,
+                scope: SymbolScope::Linkage,
+                weak: false,
+                section: SymbolSection::Undefined,
+                flags: object::SymbolFlags::None,
+            })
+        };
+        let (a, b) = (symbol("a"), symbol("b"));
+        let unit = |symbol: SymbolId, string_offset: i64| Encoded {
+            symbols: vec![symbol],
+            sections: vec![
+                (
+                    DebugInfo,
+                    vec![0; 16],
+                    vec![
+                        reloc(4, RelocationTarget::Section(DebugStr), string_offset),
+                        reloc(8, RelocationTarget::Symbol(0), 2),
+                    ],
+                ),
+                (DebugStr, vec![1; 10], Vec::new()),
+            ],
+        };
+        let all = Encoded::concat(vec![unit(a, 3), unit(b, 5)]);
+        let (_, info, relocs) = &all.sections[0];
+
+        assert_eq!(info.len(), 32);
+        assert_eq!(all.sections[1].1.len(), 20);
+        assert_eq!(all.symbols, [a, b]);
+        assert_eq!(
+            relocs
+                .iter()
+                .map(|r| (r.offset, r.addend))
+                .collect::<Vec<_>>(),
+            [(4, 3), (8, 2), (20, 15), (24, 2)]
+        );
+        assert!(matches!(relocs[3].target, RelocationTarget::Symbol(1)));
+    }
 }

@@ -253,6 +253,110 @@ fn dwarf_is_valid_with_split_codegen() {
     assert_eq!(info.matches("DW_TAG_compile_unit").count(), 3, "{info}");
 }
 
+/// A program with many procedures gets several compile units from Cranelift, built side by side,
+/// and the result is as valid and as complete as one unit.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
+#[test]
+#[cfg(feature = "llvm")]
+fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
+    let Some(tool) = dwarfdump() else {
+        eprintln!("skipped: llvm-dwarfdump not found");
+        return;
+    };
+    let dir = TempDir::new("debug-info-cranelift-units");
+    let mut source = String::from("#import \"Basic\";\n");
+
+    for i in 0..1500 {
+        source.push_str(&format!(
+            "step_{i} :: (x: s64) -> s64 {{ y := x + {i}; return y; }}\n"
+        ));
+    }
+
+    source.push_str("main :: () { total := 0;\n");
+
+    for i in 0..1500 {
+        source.push_str(&format!("total += step_{i}(total);\n"));
+    }
+
+    source.push_str("print(\"%\\n\", total); }\n");
+    std::fs::write(dir.join("main.jai"), source).unwrap();
+
+    let exe = dir.join("prog");
+    let out = jaic()
+        .arg(dir.join("main.jai"))
+        .arg("-exe")
+        .arg(&exe)
+        .args(["-backend", "cranelift"])
+        .env("JAIC_PROGRESS", "plain")
+        .env("JAIC_DSYM", "1")
+        .current_dir(&*dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(out.status.success(), "build failed: {stderr}");
+    assert!(stderr.contains("Backend cranelift"), "{stderr}");
+
+    let file = debug_file(&exe);
+
+    if let Err(text) = verify(&tool, &file) {
+        panic!("llvm-dwarfdump --verify failed:\n{text}");
+    }
+
+    let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &file);
+
+    assert!(info.matches("DW_TAG_compile_unit").count() >= 2, "{info}");
+
+    for name in ["step_0", "step_749", "step_1499", "main"] {
+        assert!(
+            info.contains(&format!("DW_AT_name\t(\"{name}\")")),
+            "no {name}"
+        );
+    }
+
+    let run = Command::new(&exe).output().unwrap();
+
+    assert!(run.status.success());
+
+    // A breakpoint in a procedure of the last unit and one of the first both resolve.
+    if !lldb_available() {
+        return;
+    }
+
+    let mut lldb = toolchain::command("lldb");
+    let Some(out) = test_support::process::output_within(
+        lldb.arg("--no-lldbinit")
+            .arg("--batch")
+            .args([
+                "-o",
+                "b step_1400",
+                "-o",
+                "b step_3",
+                "-o",
+                "run",
+                "-o",
+                "bt",
+            ])
+            .args(["-o", "continue", "-o", "bt"])
+            .arg(&exe),
+        LLDB_LIMIT,
+    ) else {
+        panic!("lldb did not finish the debug session in {LLDB_LIMIT:?}");
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+
+    if text.contains("error: process launch failed") {
+        eprintln!("skipped: lldb cannot launch processes here");
+        return;
+    }
+
+    for expected in ["`step_3(x=", "`step_1400(x="] {
+        assert!(text.contains(expected), "missing {expected:?} in:\n{text}");
+    }
+}
+
 /// Files with the same name in different folders each get a line table entry of their own, also
 /// when one of them is the file of `main`: DWARF 5 on ELF folds a file named like the compile
 /// unit's into entry 0, and the lines of every `module.jai` would read as the main file's.
