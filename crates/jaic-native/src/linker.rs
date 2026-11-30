@@ -99,10 +99,25 @@ pub fn link_failure(program: &std::path::Path, out: &std::process::Output) -> St
 pub(super) fn pdb_args(output: &Path) -> [String; 4] {
     [
         "/DEBUG".to_string(),
-        format!("/PDB:{}", output.with_extension("pdb").display()),
+        format!("/PDB:{}", pdb_path(output).display()),
         "/INCREMENTAL:NO".to_string(),
         "/OPT:REF".to_string(),
     ]
+}
+
+/// The PDB beside `output`: its `.exe` or `.dll` swapped for `.pdb`, or `.pdb` appended to any
+/// other name, so `21.3_alloc` and `21.4_arena` do not share `21.pdb`.
+fn pdb_path(output: &Path) -> PathBuf {
+    let built = output
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("dll"));
+    let base = if built {
+        output.with_extension("")
+    } else {
+        output.to_path_buf()
+    };
+
+    with_output_extension(&base, "pdb")
 }
 
 /// The error for a build with debug information on a machine with no `dsymutil`.
@@ -242,6 +257,24 @@ pub fn output_extension(target: Option<BuildTarget>, kind: OutputKind) -> Option
         OutputKind::DynamicLibrary => "dll",
         OutputKind::StaticLibrary => "lib",
     })
+}
+
+/// `output` with the platform's `extension` ([`output_extension`]) appended, unless its name
+/// already ends in it: `21.3_alloc` becomes `21.3_alloc.exe` (`with_extension` would make it
+/// `21.exe`, and `extension().is_none()` sees `3_alloc` and adds nothing).
+pub fn with_output_extension(output: &Path, extension: &str) -> PathBuf {
+    if output
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+    {
+        return output.to_path_buf();
+    }
+
+    let mut name = output.as_os_str().to_os_string();
+
+    name.push(".");
+    name.push(extension);
+    PathBuf::from(name)
 }
 
 /// Linker inputs for one Jai library reference. `cross`: the target is not the host, so the

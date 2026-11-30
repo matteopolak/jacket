@@ -26,7 +26,7 @@ Every option is in the [reference](../reference/tools.md#compiling). Behaviour t
 
 ### Where the executable goes
 
-Named after the source file, next to it (`.exe` on Windows). `-exe app` changes the name, `-exe build/app` is relative to where you ran `jaic`, and `-output_path out/` sets the directory a relative `-exe` goes in. Object files go beside the executable (an unoptimized macOS build keeps them in `.build/` there) unless `-intermediate_path DIR` names their folder. Only the main workspace is affected. `jacket build` sets both to the project's [output folder](output-folder.md).
+Named after the source file, next to it (`.exe` on Windows, also for a name with a dot, as in `21.3_check.exe`). `-exe app` changes the name (an extension written there is kept: `-exe bin/app.out`), `-exe build/app` is relative to where you ran `jaic`, and `-output_path out/` sets the directory a relative `-exe` goes in. Object files go beside the executable (an unoptimized macOS build keeps them in `.build/` there) unless `-intermediate_path DIR` names their folder. Only the main workspace is affected. `jacket build` sets both to the project's [output folder](output-folder.md).
 
 ### Arguments for plugins, metaprograms and programs
 

@@ -467,6 +467,34 @@ fn ordered_atomics_keep_their_memory_orders() {
     assert_eq!(run.stdout, interpreted.stdout);
 }
 
+/// A program named after a source with a dot in its name (`21.3_dotted.jai`) still gets the
+/// platform's executable extension: `21.3_dotted.exe` on Windows, not `21.3_dotted` (issue 92).
+#[test]
+fn a_dotted_source_name_gets_the_executable_extension() {
+    let dir = TempDir::new("native-dotted-name");
+
+    std::fs::write(
+        dir.join("21.3_dotted.jai"),
+        "#import \"Basic\";\nmain :: () { print(\"dotted\\n\"); }\n",
+    )
+    .unwrap();
+    let output = jaic()
+        .arg("21.3_dotted.jai")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let exe = exe_path(&dir, "21.3_dotted");
+    let run = Command::new(&exe).output().unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "dotted\n");
+}
+
 /// `-exe` and `-output_path` place the executable: a bare name goes in the directory jaic was
 /// started in, like a name with a directory, and `-output_path` holds either.
 #[test]
