@@ -20,6 +20,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - `jailsp` resolves each path once, not on every request, which speeds up workspace symbols and indexing in large projects.
 - `jailsp` scans a project's files on several threads when it indexes and searches workspace symbols.
 - Windows builds of a dotted source such as `21.3_check.jai` get `.exe` and their own PDB (#92, @AregevDev).
+- `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
 
 ## [0.42.0] - 2026-11-30
 

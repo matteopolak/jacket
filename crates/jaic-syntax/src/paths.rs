@@ -20,6 +20,15 @@ pub fn module_entry(dir: &Path) -> PathBuf {
     dir.join(MODULE_ENTRY)
 }
 
+/// The single-file form of the module at `module`: `module` with `.jai` appended, so a module
+/// named `Vec.2` is `Vec.2.jai` (`with_extension` would make it `Vec.jai`).
+pub fn module_file(module: &Path) -> PathBuf {
+    let mut name = module.as_os_str().to_os_string();
+
+    name.push(".jai");
+    PathBuf::from(name)
+}
+
 /// `dir` and the `relative` path below it, moved down into the last `modules` folder on that
 /// path, if there is one: `(dir/a/modules, X/module.jai)` for `a/modules/X/module.jai`.
 pub fn innermost_modules_folder(dir: &Path, relative: &Path) -> (PathBuf, PathBuf) {
@@ -369,6 +378,18 @@ pub fn library_import_dir(file: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_module_name_with_a_dot_keeps_it_in_its_file_name() {
+        assert_eq!(
+            module_file(Path::new("/m/Vec.2")),
+            Path::new("/m/Vec.2.jai")
+        );
+        assert_eq!(
+            module_file(Path::new("/m/Basic")),
+            Path::new("/m/Basic.jai")
+        );
+    }
 
     #[test]
     fn normalizes_lexically() {

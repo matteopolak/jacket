@@ -71,7 +71,7 @@ pub fn reached_files(
                     };
                     let module = stdlib.join(&**name);
                     let found = [
-                        module.with_extension("jai"),
+                        crate::paths::module_file(&module),
                         crate::paths::module_entry(&module),
                     ]
                     .into_iter()
@@ -188,7 +188,7 @@ fn stdlib_module_entry(stdlib: &Path, name: &str) -> Option<PathBuf> {
     let module = stdlib.join(name);
 
     [
-        module.with_extension("jai"),
+        crate::paths::module_file(&module),
         crate::paths::module_entry(&module),
     ]
     .into_iter()
