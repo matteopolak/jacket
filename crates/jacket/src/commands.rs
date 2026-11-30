@@ -161,7 +161,8 @@ fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
             };
 
             eprintln!("{}", style.line("Created", &made.join(", ")));
-            eprintln!("{} {}", style.hint_verb("Next"), style.hint(&next));
+            // Only the verb is painted, as on every status line; the command stays plain to copy.
+            eprintln!("{} {next}", style.hint_verb("Next"));
             ExitCode::SUCCESS
         }
         Err(message) => fail(message),
