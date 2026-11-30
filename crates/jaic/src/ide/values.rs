@@ -152,11 +152,9 @@ impl IdeFacts {
         let ide = self;
 
         !ide.addr_taken.contains(&local)
-            && ide.assigned.get(&local).is_none_or(|writes| {
-                writes.iter().all(|w| {
-                    w.file == region.file && (w.end <= region.start || w.start >= region.end)
-                })
-            })
+            && ide
+                .assigned_writes(local)
+                .all(|w| w.file == region.file && (w.end <= region.start || w.start >= region.end))
     }
 
     /// Enter `region`, which runs when `cond` is `holds`: narrow the locals it constrains.
@@ -400,7 +398,7 @@ impl Compiler {
         if let Some(id) = id
             && let Some(ide) = self.ed.facts_mut()
         {
-            ide.addr_taken.insert(id);
+            ide.addr_taken.insert(ide.owner, id);
         }
     }
 
@@ -422,7 +420,7 @@ impl Compiler {
                 && let Some(ide) = self.ed.facts_mut()
             {
                 for id in ids {
-                    ide.assigned.entry(id).or_default().push(span);
+                    ide.note_assigned(id, span);
                 }
             }
         }

@@ -336,7 +336,7 @@ impl Compiler {
         if let Some(ide) = self.ed.facts_mut()
             && ide.lint
         {
-            ide.used_imports.insert((scope, index));
+            ide.used_imports.insert(ide.owner, (scope, index));
         }
     }
 
@@ -345,7 +345,7 @@ impl Compiler {
         if let Some(ide) = self.ed.facts_mut()
             && ide.lint
         {
-            ide.used.insert(id);
+            ide.used.insert(ide.owner, id);
         }
     }
 

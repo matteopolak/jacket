@@ -154,7 +154,7 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
     }
 
     /// What each owner that recorded `key` contributed, in the order they began to.
-    pub fn contributions(&self, key: &K) -> impl Iterator<Item = &V> {
+    pub fn contributions<'a>(&'a self, key: &K) -> impl Iterator<Item = &'a V> + use<'a, K, V> {
         self.by_key
             .get(key)
             .into_iter()
@@ -201,6 +201,65 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
     }
 }
 
+/// A set of things some owner noted: a member is in the set while any owner has noted it.
+#[derive(Debug)]
+pub struct OwnedSet<T> {
+    notes: Contributions<T, ()>,
+}
+
+impl<T> Default for OwnedSet<T> {
+    fn default() -> Self {
+        Self {
+            notes: Contributions::default(),
+        }
+    }
+}
+
+impl<T: Hash + Eq + Copy> OwnedSet<T> {
+    /// `owner` notes `item`.
+    pub fn insert(&mut self, owner: Owner, item: T) {
+        self.notes.record(owner, item, (), |(), ()| {});
+    }
+
+    /// Whether any owner noted `item`.
+    pub fn contains(&self, item: &T) -> bool {
+        self.notes.by_key.contains_key(item)
+    }
+
+    /// How many distinct things are noted.
+    pub fn len(&self) -> usize {
+        self.notes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.notes.is_empty()
+    }
+
+    /// The distinct things noted, in no order.
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
+        self.notes.keys()
+    }
+
+    /// Takes back what `owner` noted; what another owner noted too stays.
+    pub fn retract(&mut self, owner: Owner) {
+        self.notes.retract(owner);
+    }
+
+    /// Whether `owner` noted anything.
+    pub fn has(&self, owner: Owner) -> bool {
+        self.notes.has(owner)
+    }
+}
+
+impl<'a, T: Hash + Eq + Copy> IntoIterator for &'a OwnedSet<T> {
+    type IntoIter = std::collections::hash_map::Keys<'a, T, Vec<(Owner, ())>>;
+    type Item = &'a T;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.notes.by_key.keys()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +291,21 @@ mod tests {
         assert_eq!(&log[..], ['c', 'e', 'f']);
         log.retract(body(1));
         assert_eq!(&log[..], ['c', 'e']);
+    }
+
+    #[test]
+    fn a_set_member_stays_while_any_owner_holds_it() {
+        let mut set: OwnedSet<u32> = OwnedSet::default();
+
+        set.insert(body(1), 5);
+        set.insert(body(2), 5);
+        set.insert(body(2), 6);
+        assert_eq!(set.len(), 2);
+
+        set.retract(body(1));
+        assert!(set.contains(&5) && set.contains(&6));
+        set.retract(body(2));
+        assert!(set.is_empty());
     }
 
     #[test]

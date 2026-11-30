@@ -140,7 +140,9 @@ impl Recorder for Editor {
             facts.last_entity = Some((span, ids[0]));
 
             if facts.lint {
-                facts.used.extend(ids.iter().copied());
+                for &id in ids {
+                    facts.used.insert(facts.owner, id);
+                }
             }
         }
     }
@@ -182,13 +184,13 @@ impl Recorder for Editor {
     #[inline]
     fn macro_expanded(&mut self, proc: ProcId) {
         if let Some(facts) = &mut self.facts {
-            facts.expanded_macros.insert(proc);
+            facts.expanded_macros.insert(facts.owner, proc);
         }
     }
 
     fn macro_returned(&mut self, proc: ProcId) {
         if let Some(facts) = &mut self.facts {
-            facts.macro_returners.insert(proc);
+            facts.macro_returners.insert(facts.owner, proc);
         }
     }
 

@@ -103,7 +103,7 @@ impl Compiler {
         }
 
         if let Some(facts) = self.ed.facts_mut() {
-            facts.selected_polymorphs.insert(id);
+            facts.selected_polymorphs.insert(facts.owner, id);
         }
     }
 

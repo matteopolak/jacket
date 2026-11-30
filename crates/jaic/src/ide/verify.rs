@@ -497,8 +497,7 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "assigned",
-            ide.assigned
-                .iter()
+            ide.assigned_sites()
                 .map(|(e, spans)| {
                     let mut spans: Vec<String> = spans.iter().map(span).collect();
 

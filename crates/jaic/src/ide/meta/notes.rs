@@ -335,7 +335,7 @@ impl Compiler {
             });
 
             if let Some(decl) = decl {
-                ide.member_uses.insert((at, decl));
+                ide.member_uses.insert(ide.owner, (at, decl));
             }
         }
     }

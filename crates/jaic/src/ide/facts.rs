@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::owned::{Contributions, OwnedLog, Owner};
+use super::owned::{Contributions, OwnedLog, OwnedSet, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -128,10 +128,10 @@ pub struct IdeFacts {
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
     pub(crate) callees: Contributions<Span, Option<ProcId>>,
     /// Actual selections, before per-site merging or display limits discard instances.
-    pub(crate) selected_polymorphs: HashSet<ProcId>,
+    pub(crate) selected_polymorphs: OwnedSet<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
-    pub(crate) macro_returners: HashSet<ProcId>,
+    pub(crate) macro_returners: OwnedSet<ProcId>,
     /// Actual custom-iteration selections per keyword, across real instantiations.
     /// `None` means an ambiguous selection; sketches never populate this map.
     pub(crate) for_expansions: Contributions<Span, Option<Vec<ProcId>>>,
@@ -162,7 +162,7 @@ pub struct IdeFacts {
     /// The stand-in for member `name` of stand-in type `t`.
     pub(crate) stand_in_members: HashMap<(TypeId, Sym), TypeId>,
     /// Macros (and instances of polymorphic ones) that were expanded somewhere.
-    pub(crate) expanded_macros: HashSet<ProcId>,
+    pub(crate) expanded_macros: OwnedSet<ProcId>,
     /// The sketch's own instance is being made, which binds stand-ins.
     pub(crate) sketch_root: bool,
     /// A sketch is being checked: an expression that fails on a stand-in becomes one.
@@ -188,9 +188,9 @@ pub struct IdeFacts {
     /// Counts the notes in `ainfo_notes`, so the latest one is known whoever made it.
     ainfo_clock: u64,
     /// Where each local was assigned.
-    pub(crate) assigned: HashMap<EntityId, Vec<Span>>,
+    pub(crate) assigned: Contributions<EntityId, Vec<Span>>,
     /// Locals whose address was taken, or that a macro may write.
-    pub(crate) addr_taken: HashSet<EntityId>,
+    pub(crate) addr_taken: OwnedSet<EntityId>,
     /// How many times each procedure body (by span) was analysed for reachability, and for
     /// each run of dead code (body, run) how many of those found it dead.
     pub body_evals: HashMap<Span, u32>,
@@ -226,9 +226,9 @@ pub struct IdeFacts {
     pub(crate) casts: Contributions<Span, IdeCast>,
     /// Every entity a name resolved to, in any file (a macro body elsewhere can use a caller's
     /// local through a backtick name), and the variables a `using` member reached.
-    pub used: HashSet<EntityId>,
+    pub used: OwnedSet<EntityId>,
     /// Imports (scope, index into its `imports`) a name lookup found something through.
-    pub used_imports: HashSet<(ScopeId, usize)>,
+    pub used_imports: OwnedSet<(ScopeId, usize)>,
     /// The value type left of each `a.b` of the recorded files, by the span of `b` (`None`
     /// when checking it several times gave different types).
     pub(crate) receivers: Contributions<Span, Option<TypeId>>,
@@ -242,7 +242,7 @@ pub struct IdeFacts {
     pub(crate) fields: Contributions<Span, Option<IdeFieldSite>>,
     /// Every use of a struct field or enum member of the recorded files, as (the member's
     /// name, the name where it is declared). Declarations map to themselves.
-    pub member_uses: HashSet<(Span, Span)>,
+    pub member_uses: OwnedSet<(Span, Span)>,
     /// `member_uses` by position (`member_use_at`), built on first use after they change.
     members_by_position: std::cell::RefCell<MemberIndex>,
     /// Errors of procedure bodies that failed while the program compiled, beyond the one the
@@ -555,6 +555,28 @@ impl IdeFacts {
             });
     }
 
+    /// Where `local` was assigned, over every owner.
+    pub(crate) fn assigned_writes(&self, local: EntityId) -> impl Iterator<Item = Span> + '_ {
+        self.assigned
+            .contributions(&local)
+            .flat_map(|spans| spans.iter().copied())
+    }
+
+    /// Every local assigned somewhere, with where.
+    pub(crate) fn assigned_sites(&self) -> impl Iterator<Item = (EntityId, Vec<Span>)> + '_ {
+        self.assigned
+            .keys()
+            .map(|&id| (id, self.assigned_writes(id).collect()))
+    }
+
+    /// Records that the running owner assigned `local` at `span`.
+    pub(crate) fn note_assigned(&mut self, local: EntityId, span: Span) {
+        self.assigned
+            .record(self.owner, local, vec![span], |spans, new| {
+                spans.extend(new);
+            });
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -634,6 +656,19 @@ impl IdeFacts {
         self.fields.retract(owner);
         self.callees.retract(owner);
         self.ainfo_notes.retract(owner);
+        self.assigned.retract(owner);
+        self.addr_taken.retract(owner);
+        self.used.retract(owner);
+        self.used_imports.retract(owner);
+        self.expanded_macros.retract(owner);
+        self.macro_returners.retract(owner);
+        self.selected_polymorphs.retract(owner);
+
+        if self.member_uses.has(owner) {
+            self.member_uses.retract(owner);
+            *self.members_by_position.get_mut() = MemberIndex::default();
+        }
+
         self.for_expansions.retract(owner);
         self.implicit_loop_names.retract(owner);
         self.instances.retract(owner);

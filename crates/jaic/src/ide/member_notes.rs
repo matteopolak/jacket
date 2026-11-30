@@ -184,7 +184,7 @@ impl Compiler {
         };
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.member_uses.insert((span, decl));
+            ide.member_uses.insert(ide.owner, (span, decl));
         }
     }
 
@@ -229,7 +229,7 @@ impl Compiler {
         let decl = self.ide_name_span(decl, name);
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.member_uses.insert((span, decl));
+            ide.member_uses.insert(ide.owner, (span, decl));
         }
 
         self.ide_note_member_ref(span, name, ty);
@@ -610,7 +610,7 @@ impl Compiler {
             ide.enum_decls.insert((e, name), span);
 
             if wanted {
-                ide.member_uses.insert((span, span));
+                ide.member_uses.insert(ide.owner, (span, span));
             }
         }
     }

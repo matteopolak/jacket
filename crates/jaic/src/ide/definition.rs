@@ -62,7 +62,7 @@ impl Compiler {
         };
 
         for name in names {
-            ide.member_uses.insert((name, name));
+            ide.member_uses.insert(ide.owner, (name, name));
         }
 
         for (span, site) in sites {
