@@ -8,6 +8,7 @@ on:
     paths:
       - 'crates/**'
       - 'stdlib/**'
+      - 'examples/**'
       - 'Cargo.*'
       - 'rust-toolchain.toml'
       - 'tools/bench/gate*.py'
@@ -20,6 +21,7 @@ on:
     paths:
       - 'crates/**'
       - 'stdlib/**'
+      - 'examples/**'
       - 'Cargo.*'
       - 'rust-toolchain.toml'
       - 'tools/bench/gate*.py'

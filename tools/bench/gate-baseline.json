@@ -2,35 +2,70 @@
   "format": 1,
   "platforms": {
     "linux-x86_64": {
+      "editor/check": {
+        "alloc_blocks": 2055647,
+        "alloc_bytes": 288923048,
+        "instructions": 1661332079
+      },
+      "game2d/game/check": {
+        "alloc_blocks": 1958863,
+        "alloc_bytes": 294382531,
+        "instructions": 1522717915
+      },
+      "gen-10k/build": {
+        "alloc_blocks": 913016,
+        "alloc_bytes": 211824295,
+        "instructions": 1404244599
+      },
       "gen-10k/check": {
-        "alloc_blocks": 605562,
-        "alloc_bytes": 110195152,
-        "instructions": 483903526
+        "alloc_blocks": 605561,
+        "alloc_bytes": 110196580,
+        "instructions": 483914659
       },
       "gen-2k/build": {
-        "alloc_blocks": 522686,
-        "alloc_bytes": 132986371,
-        "instructions": 728545502
+        "alloc_blocks": 522685,
+        "alloc_bytes": 132991465,
+        "instructions": 728690786
       },
       "gen-2k/check": {
-        "alloc_blocks": 382440,
-        "alloc_bytes": 86004260,
-        "instructions": 302053008
+        "alloc_blocks": 382439,
+        "alloc_bytes": 86005687,
+        "instructions": 302244610
       },
       "gen-2k/meta": {
         "alloc_blocks": 866174,
         "alloc_bytes": 196564483,
-        "instructions": 820159745
+        "instructions": 820165062
+      },
+      "gen-60k-8files/check": {
+        "alloc_blocks": 1949919,
+        "alloc_bytes": 257277541,
+        "instructions": 1604372110
+      },
+      "gen-60k/check": {
+        "alloc_blocks": 1946826,
+        "alloc_bytes": 256165043,
+        "instructions": 1599488009
       },
       "hello/build": {
         "alloc_blocks": 293827,
         "alloc_bytes": 93638647,
-        "instructions": 398280317
+        "instructions": 398283533
       },
       "hello/check": {
         "alloc_blocks": 214333,
         "alloc_bytes": 65938582,
-        "instructions": 163807267
+        "instructions": 163808642
+      },
+      "kvdb/check": {
+        "alloc_blocks": 798743,
+        "alloc_bytes": 139215703,
+        "instructions": 615565004
+      },
+      "sitegen/check": {
+        "alloc_blocks": 573451,
+        "alloc_bytes": 107051973,
+        "instructions": 427332723
       }
     }
   }

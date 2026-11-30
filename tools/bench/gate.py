@@ -5,8 +5,9 @@ Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--thresho
 
 Wall-clock time is too noisy on shared runners to gate on (docs/tools/benchmarks.md). These counts are not:
 for a fixed workload, flags and binary, the allocation counts `jaic -timings` reports (`jaic-alloc:` lines) and
-the instructions valgrind's cachegrind executes are the same on every run. Each workload (a generated program
-and a hello world, `-check` and a native build) is run single-threaded; the metrics are compared with
+the instructions valgrind's cachegrind executes are the same on every run. Each workload (hello world, generated
+programs up to 60,000 lines, and example programs from the repository; `-check` and native builds) is run
+single-threaded; the metrics are compared with
 `tools/bench/gate-baseline.json`, kept per platform (`linux-x86_64`), and a metric that grew by more than its
 threshold fails. A platform without a baseline, or without valgrind for the instruction counts, skips what it
 cannot measure. Explained in docs/tools/perf-gate.md, including how to update the baseline.
@@ -67,6 +68,8 @@ build :: () {
 
 #run build();
 '''
+# Example programs checked as they are, from the repository (their own folders, not copies).
+REAL_PROGRAMS = ("game2d/game", "editor", "sitegen", "kvdb")
 ALLOC = re.compile(r"^jaic-alloc: total (\d+) (\d+)$", re.M)
 IREFS = re.compile(r"I\s+refs:\s+([\d,]+)")
 
@@ -81,12 +84,13 @@ def workloads(scratch: Path):
     hello.mkdir()
     (hello / "main.jai").write_text(HELLO, encoding='utf-8')
     gens = {}
-    for lines in (2000, 10000):
-        directory = scratch / f"gen-{lines // 1000}k"
+    # Corpus-shaped programs (tools/corpus-shape.json): (lines, files).
+    for lines, files in ((2000, 1), (10000, 1), (60000, 1), (60000, 8)):
+        directory = scratch / f"gen-{lines // 1000}k-{files}f"
         directory.mkdir()
-        for name, text in benchgen.generate(lines, 1, 1).items():
+        for name, text in benchgen.generate(lines, 1, files).items():
             (directory / name).write_text(text, encoding='utf-8')
-        gens[lines] = directory
+        gens[lines, files] = directory
     meta = scratch / "gen-2k-meta"
     (meta / "program").mkdir(parents=True)
     for name, text in benchgen.generate(2000, 1, 1).items():
@@ -95,10 +99,15 @@ def workloads(scratch: Path):
     return [
         ("hello/check", hello, ["-check"]),
         ("hello/build", hello, ["-exe", str(scratch / "hello-out")]),
-        ("gen-2k/check", gens[2000], ["-check"]),
-        ("gen-2k/build", gens[2000], ["-exe", str(scratch / "gen2-out")]),
-        ("gen-10k/check", gens[10000], ["-check"]),
+        ("gen-2k/check", gens[2000, 1], ["-check"]),
+        ("gen-2k/build", gens[2000, 1], ["-exe", str(scratch / "gen2-out")]),
+        ("gen-10k/check", gens[10000, 1], ["-check"]),
+        ("gen-10k/build", gens[10000, 1], ["-exe", str(scratch / "gen10-out")]),
+        ("gen-60k/check", gens[60000, 1], ["-check"]),
+        ("gen-60k-8files/check", gens[60000, 8], ["-check"]),
         ("gen-2k/meta", meta, []),
+        # Real programs: the shapes a generator misses (modules, polymorphs, compile-time code).
+        *((f"{name}/check", ROOT / "examples" / name, ["-check"]) for name in REAL_PROGRAMS),
     ]
 
 
