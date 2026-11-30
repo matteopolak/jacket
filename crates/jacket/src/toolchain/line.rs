@@ -1,11 +1,12 @@
 //! The `Toolchain` line `jacket build` and `jacket run` print before compiling:
-//! `   Toolchain jaic 0.42.0, cranelift (debug), aarch64-apple-darwin`. See
+//! `   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin`. The code generator is on
+//! jaic's `Backend` line, printed once it is chosen, since a Cranelift build can fall back to LLVM. See
 //! `docs/tools/jacket.md#output-style`.
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
-use jacket_config::profile::{Backend, Resolved};
+use jacket_config::profile::Resolved;
 
 use crate::status::{self, Verb};
 
@@ -28,25 +29,9 @@ pub(crate) fn print(jaic: &Path, argv: &[OsString], profile: &Resolved) {
     );
 }
 
-/// `jaic 0.42.0, cranelift (debug), aarch64-apple-darwin`.
+/// `jaic 0.42.0, debug profile, aarch64-apple-darwin`.
 fn describe(version: &str, profile: &Resolved, triple: &str) -> String {
-    format!(
-        "jaic {version}, {} ({}), {triple}",
-        generator(profile),
-        profile.name
-    )
-}
-
-/// The code generator jaic picks for `profile`: the one it names, else Cranelift for an
-/// unoptimized build and LLVM for an optimized one (`jaic-cli/src/backend.rs`). A build Cranelift
-/// cannot write falls back to LLVM, which jaic's `Backend` line reports under `-verbose`.
-fn generator(profile: &Resolved) -> &'static str {
-    match profile.backend.value {
-        Backend::Llvm => "llvm",
-        Backend::Cranelift => "cranelift",
-        Backend::Auto if profile.opt_level.value == 0 => "cranelift",
-        Backend::Auto => "llvm",
-    }
+    format!("jaic {version}, {} profile, {triple}", profile.name)
 }
 
 /// The target of the build: the one `-target` names, else this machine's.
@@ -96,10 +81,10 @@ mod tests {
     }
 
     #[test]
-    fn debug_builds_name_cranelift_and_release_builds_llvm() {
+    fn the_line_names_the_version_profile_and_target() {
         assert_eq!(
             describe("0.42.0", &profile("debug", &[]), "aarch64-apple-darwin"),
-            "jaic 0.42.0, cranelift (debug), aarch64-apple-darwin"
+            "jaic 0.42.0, debug profile, aarch64-apple-darwin"
         );
         assert_eq!(
             describe(
@@ -107,18 +92,8 @@ mod tests {
                 &profile("release", &[]),
                 "x86_64-unknown-linux-gnu"
             ),
-            "jaic 0.42.0, llvm (release), x86_64-unknown-linux-gnu"
+            "jaic 0.42.0, release profile, x86_64-unknown-linux-gnu"
         );
-    }
-
-    #[test]
-    fn an_explicit_backend_or_level_decides() {
-        assert_eq!(generator(&profile("debug", &["-backend", "llvm"])), "llvm");
-        assert_eq!(
-            generator(&profile("release", &["-backend", "cranelift"])),
-            "cranelift"
-        );
-        assert_eq!(generator(&profile("debug", &["-O2"])), "llvm");
     }
 
     #[test]

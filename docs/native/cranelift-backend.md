@@ -54,11 +54,11 @@ Each of these is an `Error::Unsupported`. Options, the intrinsics lowering never
 
 ```text
    Compiling hello (hello.jai)
-     Backend llvm 23.1.6, since Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above)
+     Backend llvm 23.1.6 (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
     Finished optimized in 0.38s
 ```
 
-With `-backend`, the line always shows; without it, only under `-verbose`. A Cranelift build shows `Backend cranelift 0.134.4`.
+The line shows with the other status lines (a terminal, or `JAIC_PROGRESS`), and under `-verbose` in any output. A Cranelift build shows `Backend cranelift 0.134.4`.
 
 ### How often LLVM takes over
 

@@ -41,6 +41,8 @@ fn jaic(dir: &Path, progress: Option<&str>, args: &[&str]) -> Output {
 }
 
 /// stderr with the times replaced by `<t>`.
+/// Standard error with the build time replaced by `<t>` and the `Backend` line cut to the code
+/// generator's name, so the expected text does not name versions.
 fn stderr(output: &Output) -> String {
     let text = String::from_utf8_lossy(&output.stderr);
 
@@ -49,6 +51,11 @@ fn stderr(output: &Output) -> String {
             Some(at) if line.ends_with('s') && line.contains("Finished") => {
                 format!("{} in <t>", &line[..at])
             }
+            _ if line.trim_start().starts_with("Backend ") => line
+                .split_whitespace()
+                .take(2)
+                .collect::<Vec<_>>()
+                .join(" "),
             _ => line.to_string(),
         })
         .collect::<Vec<_>>()
@@ -71,18 +78,21 @@ fn a_pipe_gets_no_status() {
 #[test]
 fn plain_lines_have_no_control_codes() {
     let dir = scratch("plain", HELLO);
+    // Windows builds are LLVM's ([Cranelift backend](docs/native/cranelift-backend.md)).
+    let debug = if cfg!(windows) {
+        "   Compiling hello (hello.jai)\nBackend llvm\n    Finished debug [unoptimized] in <t>"
+    } else {
+        "   Compiling hello (hello.jai)\nBackend cranelift\n    Finished debug [unoptimized] in <t>"
+    };
     let cases: [(&[&str], &str); 4] = [
         (
             &["hello.jai", "-check"],
             "    Checking hello (hello.jai)\n    Finished check in <t>",
         ),
-        (
-            &["hello.jai"],
-            "   Compiling hello (hello.jai)\n    Finished debug [unoptimized] in <t>",
-        ),
+        (&["hello.jai"], debug),
         (
             &["hello.jai", "-o"],
-            "   Compiling hello (hello.jai)\n    Finished optimized in <t>",
+            "   Compiling hello (hello.jai)\nBackend llvm\n    Finished optimized in <t>",
         ),
         (
             &["hello.jai", "-interp"],

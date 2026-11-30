@@ -37,7 +37,7 @@ Locally, `PYTHONPATH=tools python3 tools/bench/gate.py --update --baseline /tmp/
 
 Unoptimized builds are written by Cranelift, a Rust library, unless it cannot build the program; LLVM is C++. The allocation counts see only Rust code, so moving code generation to Cranelift adds its allocations to `codegen` (about 35 MB and 90,000 blocks for `gen-2k`, which LLVM spends in C++ and the counters never saw). The baseline's `alloc_bytes` and `alloc_blocks` for `build` workloads rose for that reason, not because the compiler does more work. `instructions` is the cost measure for builds: on the x86-64 runner, Cranelift executes about 47% fewer than LLVM for `gen-2k/build` and 43% fewer for `hello/build`.
 
-A program that uses an intrinsic Cranelift cannot compile is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. The `cpuid` and `xgetbv` helpers in the standard library once sent `gen-2k/build` that way; Cranelift now compiles both. When a workload's build instructions rise again, look for a `Backend llvm ..., since Cranelift does not support ...` line under `-verbose` first.
+A program that uses an intrinsic Cranelift cannot compile is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. The `cpuid` and `xgetbv` helpers in the standard library once sent `gen-2k/build` that way; Cranelift now compiles both. When a workload's build instructions rise again, look for a `Backend llvm ... (fallback: Cranelift does not support ...)` line first.
 
 ## How to change it
 
