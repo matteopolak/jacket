@@ -1,4 +1,7 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from bench import gate
 
@@ -33,6 +36,22 @@ class Comparison(unittest.TestCase):
 
     def test_scaling_the_threshold(self):
         self.assertEqual(gate.compare({"w": {"alloc_blocks": 1000}}, {"w": {"alloc_blocks": 1030}}, 2.0)[0], [])
+
+
+class CorpusWorkloadsTest(unittest.TestCase):
+    def test_a_missing_project_fails_with_the_fetch_command(self):
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(gate, "CORPUS", Path(empty)):
+            with self.assertRaises(SystemExit) as raised:
+                gate.corpus_workloads(Path(empty), [{"path": "o--r/main.jai"}])
+        self.assertIn("gate.py --fetch", str(raised.exception))
+
+    def test_every_listed_project_is_fetched_once(self):
+        entries = [{"path": "a--b/x.jai"}, {"path": "a--b/y/z.jai"}, {"path": "c--d--e/m.jai"}]
+        self.assertEqual(gate.corpus_repositories(entries), ["a/b", "c/d--e"])
+
+    def test_the_list_names_one_entry_per_project(self):
+        projects = [entry["path"].split("/")[0] for entry in gate.corpus_entries()]
+        self.assertEqual(len(projects), len(set(projects)))
 
 
 if __name__ == "__main__":

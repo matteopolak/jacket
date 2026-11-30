@@ -4,14 +4,33 @@
 
 ## How it works
 
-Thirteen fixed single-threaded compiles (`-serial_parse -threads 1`):
+Fixed single-threaded compiles (`-serial_parse -threads 1`):
 
 - hello world, `-check` and native;
 - corpus-shaped `tools/benchgen.py` programs ([`tools/corpus-shape.json`](../../tools/corpus-shape.json)): 2,000 lines (`-check` and native), 10,000 lines (`-check` and native), and 60,000 lines in one file and in eight (`-check`);
 - `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
-- the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too.
+- the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too;
+- about 60 reviewed [upstream projects](upstream-corpus.md) with `-check`, one entry file each, from Jails and generated-code libraries down to small examples.
 
-The upstream corpus itself is untrusted and runs only in the `tools/bench` sandbox, so the gate uses its shape, not its code.
+All workloads run; a failure lists every workload that failed, with the end of its output.
+
+## Upstream projects
+
+`tools/bench/gate-corpus.json` lists them, one entry per project:
+
+```json
+{"path": "rluba--jaison/tests.jai"},
+{"path": "SogoCZE--Jails/server/main.jai", "args": ["-import_dir", "../modules"]}
+```
+
+`gate.py --fetch` fetches them (`tools/fetch_upstreams.py --only`, with the projects they link). Each is copied into the scratch folder and compiled in the `tools/bench` sandbox: no network, writes only to the scratch folder. A missing project or sandbox fails with the command that fixes it.
+
+To add one:
+
+1. Pick an entry from `tools/upstream-cases.json` that is not `disabled`, not `"review": "pending"` and needs no `setup`, `copy` or `link`.
+2. Run `tools/corpus/scan_upstream.py <owner>--<repo>` and read every build-context finding, plus the `#run` code and build program the entry reaches.
+3. Leave out entries whose compile-time code runs host tools to do its work (a C compiler, an assembler, cmake): their counts would follow the machine. A version stamp from `git rev-parse` fails the same way everywhere and is fine.
+4. Check that it passes `-check` on Linux, then update the baseline.
 
 Per compile:
 
@@ -47,4 +66,4 @@ A program that uses an intrinsic Cranelift cannot compile is found before any fu
 
 The workflow builds the lazy pair releases ship (`jaic-cli` with `lazy-llvm` and `libjaic_backend`, [lazy backend](../compiler/lazy-backend.md)), so the numbers include opening the library; its LLVM links dynamically, the archives' statically. Switching from a default `jaic-cli` build makes the baseline stale: run the update workflow once.
 
-Needs a release `jaic`, valgrind (Linux only) and `tools/benchgen.py`.
+Needs a release `jaic`, valgrind (Linux only), `tools/benchgen.py`, the upstream projects (`gate.py --fetch`) and a sandbox (`bwrap` on Linux).

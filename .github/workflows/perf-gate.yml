@@ -13,8 +13,10 @@ on:
       - 'rust-toolchain.toml'
       - 'tools/bench/gate*.py'
       - 'tools/bench/gate-baseline.json'
+      - 'tools/bench/gate-corpus.json'
       - 'tools/benchgen.py'
       - 'tools/corpus-shape.json'
+      - 'corpus/upstreams.json'
       - '.github/workflows/perf-gate.yml'
   push:
     branches: [main]
@@ -26,8 +28,10 @@ on:
       - 'rust-toolchain.toml'
       - 'tools/bench/gate*.py'
       - 'tools/bench/gate-baseline.json'
+      - 'tools/bench/gate-corpus.json'
       - 'tools/benchgen.py'
       - 'tools/corpus-shape.json'
+      - 'corpus/upstreams.json'
   workflow_dispatch:
     inputs:
       update:
@@ -59,8 +63,15 @@ jobs:
           leg: ${{ strategy.job-index }}
           native-libs: 'false'
           font: 'false'
-      - name: Install valgrind
-        run: bash tools/ci/apt_install.sh valgrind
+      - name: Install valgrind and bubblewrap
+        # The upstream projects run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts the
+        # unprivileged user namespaces bubblewrap needs.
+        run: |
+          bash tools/ci/apt_install.sh valgrind bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: ./.github/actions/upstream-mirrors-cache
+      - name: Fetch the upstream projects
+        run: python3 tools/bench/gate.py --fetch
       # The lazy pair release archives ship (docs/compiler/lazy-backend.md), so the gate counts
       # what a release runs, including opening the backend library.
       - name: Build the release compiler
