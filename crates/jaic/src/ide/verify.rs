@@ -470,9 +470,8 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "ainfo",
-            ide.ainfo
-                .iter()
-                .map(|(s, a)| format!("{} {a:?}", span(s)))
+            ide.ainfo_sites()
+                .map(|(s, a)| format!("{} {a:?}", span(&s)))
                 .collect(),
         ),
         (

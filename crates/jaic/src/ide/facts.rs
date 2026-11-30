@@ -184,7 +184,9 @@ pub struct IdeFacts {
     pub static_branches: HashMap<Span, bool>,
     /// What each checked integer or bool expression of the recorded files can evaluate to
     /// (see `reachability.rs`), for the last evaluation of it.
-    pub(crate) ainfo: HashMap<Span, super::AInfo>,
+    pub(crate) ainfo_notes: Contributions<Span, (u64, Option<super::AInfo>)>,
+    /// Counts the notes in `ainfo_notes`, so the latest one is known whoever made it.
+    ainfo_clock: u64,
     /// Where each local was assigned.
     pub(crate) assigned: HashMap<EntityId, Vec<Span>>,
     /// Locals whose address was taken, or that a macro may write.
@@ -527,6 +529,32 @@ impl IdeFacts {
             });
     }
 
+    /// What the integer or bool expression at `span` can evaluate to: the latest evaluation of
+    /// it by any owner, none when that one could not tell.
+    pub(crate) fn ainfo(&self, span: Span) -> Option<super::AInfo> {
+        self.ainfo_notes
+            .contributions(&span)
+            .max_by_key(|(at, _)| *at)
+            .and_then(|(_, info)| *info)
+    }
+
+    /// Every expression with an evaluation to report.
+    pub(crate) fn ainfo_sites(&self) -> impl Iterator<Item = (Span, super::AInfo)> + '_ {
+        self.ainfo_notes
+            .keys()
+            .filter_map(|&s| self.ainfo(s).map(|info| (s, info)))
+    }
+
+    /// Records that the running owner evaluated the expression at `span` to `info` (`None`: it
+    /// could not), replacing what it and the other owners noted before.
+    pub(crate) fn note_ainfo(&mut self, span: Span, info: Option<super::AInfo>) {
+        self.ainfo_clock += 1;
+        self.ainfo_notes
+            .record(self.owner, span, (self.ainfo_clock, info), |old, new| {
+                *old = new;
+            });
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -605,6 +633,7 @@ impl IdeFacts {
         self.receivers.retract(owner);
         self.fields.retract(owner);
         self.callees.retract(owner);
+        self.ainfo_notes.retract(owner);
         self.for_expansions.retract(owner);
         self.implicit_loop_names.retract(owner);
         self.instances.retract(owner);
