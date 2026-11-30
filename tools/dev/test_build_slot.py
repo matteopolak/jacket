@@ -80,6 +80,24 @@ class SlotTests(unittest.TestCase):
                               capture_output=True, text=True, timeout=20)
         self.assertEqual(done.stdout.strip(), "inner")
 
+    def test_a_job_that_must_not_wait_fails_while_every_slot_is_held(self):
+        held = build_slot.try_take(self.dir, 1, "pid 1: long build")
+        self.addCleanup(held.close)
+        with self.assertRaises(build_slot.SlotBusy) as raised:
+            with build_slot.slot("b", 1, self.dir, wait=False):
+                self.fail("took a held slot")
+        self.assertIn("long build", str(raised.exception))
+
+    def test_a_job_that_must_not_wait_takes_a_free_slot(self):
+        with build_slot.slot("a", 1, self.dir, wait=False):
+            self.assertIsNone(self.try_other())
+
+    def test_a_commit_holding_the_index_lock_must_not_wait(self):
+        for value, expected in (("/r/.git/index.lock", True), ("/r/.git/worktrees/w/index.lock", True),
+                                ("/r/.git/index", False), ("", False)):
+            with mock.patch.dict(os.environ, {"GIT_INDEX_FILE": value}):
+                self.assertEqual(build_slot.index_locked(), expected, value)
+
     def test_bad_slot_count_fails(self):
         with mock.patch.dict(os.environ, {"JACKET_BUILD_SLOTS": "0"}):
             with self.assertRaises(SystemExit):

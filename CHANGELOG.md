@@ -34,6 +34,8 @@
 - A first `jacket dep add` refused for a version's age keeps its seed, so later commands print the same wait.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
+- The pre-commit hook no longer waits for a build slot while `git commit -- <paths>` holds the index lock.
+- `tools/bench compare --linker PATH` links both compilers with one linker and records it in `summary.md`.
 - A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 

@@ -324,6 +324,57 @@ class SameCommandLineTests(unittest.TestCase):
         self.assertEqual({c.dialect.name for c in same_command_line(both).values()}, {'jaic'})
 
 
+class SharedLinkerTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__('shutil').rmtree, self.dir, True)
+        self.linker = self.dir / 'lld'
+        self.linker.write_text('x')
+
+    def compilers(self, **dialects):
+        return {n: Compiler(n, Path('/' + n), d) for n, d in dialects.items()}
+
+    def test_a_jaic_binary_gets_the_linker_in_its_environment(self):
+        compilers = self.compilers(baseline=JaicDialect(), candidate=JaicDialect())
+        envs, facts = cmd_compare.shared_linker(compilers, str(self.linker), None)
+        for name in compilers:
+            self.assertEqual(envs[name], {'JAIC_LINKER': str(self.linker.resolve())})
+        self.assertEqual(facts['path'], str(self.linker.resolve()))
+
+    def test_a_plain_binary_needs_its_bundled_linker_to_be_the_same_file(self):
+        compilers = self.compilers(baseline=PlainDialect(), candidate=JaicDialect())
+        with self.assertRaises(SystemExit) as raised:
+            cmd_compare.shared_linker(compilers, str(self.linker), None)
+        self.assertIn('--reference-linker', str(raised.exception))
+        other = self.dir / 'other'
+        other.write_text('y')
+        with self.assertRaises(SystemExit) as raised:
+            cmd_compare.shared_linker(compilers, str(self.linker), str(other))
+        self.assertIn('not the same file', str(raised.exception))
+
+    def test_a_link_to_the_same_file_passes_and_only_jaic_is_told(self):
+        link = self.dir / 'bundled'
+        link.symlink_to(self.linker)
+        compilers = self.compilers(baseline=PlainDialect(), candidate=JaicDialect())
+        envs, facts = cmd_compare.shared_linker(compilers, str(self.linker), str(link))
+        self.assertEqual(envs['baseline'], {})
+        self.assertEqual(envs['candidate'], {'JAIC_LINKER': str(self.linker.resolve())})
+        self.assertEqual(facts['reference'], str(link.resolve()))
+
+    def test_a_missing_linker_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            cmd_compare.shared_linker(self.compilers(baseline=JaicDialect(), candidate=JaicDialect()),
+                                      str(self.dir / 'none'), None)
+
+    def test_the_summary_names_the_linker(self):
+        binary = {'path': '/x', 'version': 'v', 'sha256': 'ab' * 32, 'dialect': 'jaic'}
+        text = cmd_compare.render({
+            'date': '2026-01-01T00:00:00', 'machine': {'cpu': 'cpu'}, 'binaries': {'baseline': binary, 'candidate': binary},
+            'settings': {'rounds': 6, 'cold_rounds': 2, 'order': 'shuffle', 'seed': 1}, 'purge': 'p',
+            'start_warnings': [], 'blocks': [], 'linker': {'path': '/shared/lld', 'reference': None}})
+        self.assertIn('Linker: `/shared/lld`', text)
+
+
 class StageSourceTests(unittest.TestCase):
     PHASES = 'bench-phase: parsed 0.1\nbench-phase: typechecked 0.3\nbench-phase: pre_write 0.5\nbench-phase: complete 0.6\n'
 

@@ -557,7 +557,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--resamples <N>` | Bootstrap resamples for the confidence intervals and the comparison [default: 100000] |
 | `--noise-threshold <PCT>` | A change smaller than this many percent is noise [default: 2] |
 | `--significance <P>` | A change counts when its p-value is below this [default: 0.05] |
-| `--save-baseline <NAME>` | Write the results to `target/bench-baselines/NAME.json` |
+| `--save-baseline <NAME>` | Write the results to `target/keep/bench-baselines/NAME.json` |
 | `--baseline <NAME>` | Compare with the results saved as NAME and show the change per benchmark |
 | `--max-regression <PCT>` | Exit 1 when a benchmark regressed (the change is significant and beyond the noise threshold) by more than PCT percent |
 | `-h, --help` | Print help (see a summary with '-h') |

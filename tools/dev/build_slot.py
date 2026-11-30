@@ -27,6 +27,16 @@ HELD = "JACKET_BUILD_SLOT_HELD"
 POLL_SECONDS = 0.5
 
 
+class SlotBusy(Exception):
+    """Every slot is held and the job asked not to wait; the message names the holders."""
+
+
+def index_locked() -> bool:
+    """Whether this process runs under a `git commit` that holds `index.lock` (`commit -- <paths>` passes
+    the lock as `GIT_INDEX_FILE` to its hooks). Waiting then blocks every other commit in the worktree."""
+    return os.environ.get("GIT_INDEX_FILE", "").endswith("index.lock")
+
+
 def slot_count() -> int:
     """`JACKET_BUILD_SLOTS`, else 2; exits when it is not a positive number."""
     raw = os.environ.get("JACKET_BUILD_SLOTS")
@@ -71,10 +81,11 @@ def try_take(directory: Path, count: int, who: str):
 
 
 @contextlib.contextmanager
-def slot(who: str | None = None, count: int | None = None, directory: Path | None = None):
+def slot(who: str | None = None, count: int | None = None, directory: Path | None = None, wait: bool = True):
     """Holds a build slot for the block, waiting without limit for one to free up.
 
-    `who` labels the holder for waiting jobs (default: pid and command line).
+    `who` labels the holder for waiting jobs (default: pid and command line). With `wait=False` it raises
+    `SlotBusy` instead of waiting, for a job that holds something others need (git's index lock).
     """
     if os.environ.get(HELD):
         yield
@@ -86,6 +97,8 @@ def slot(who: str | None = None, count: int | None = None, directory: Path | Non
     handle = try_take(directory, count, who)
     if handle is None:
         holders = "; ".join(holder(directory / f"slot-{i}") for i in range(count))
+        if not wait:
+            raise SlotBusy(f"all {count} build slots are held by {holders}")
         print(f"waiting for a build slot (all {count} held by {holders})", file=sys.stderr, flush=True)
         while handle is None:
             time.sleep(POLL_SECONDS)

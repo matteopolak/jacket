@@ -31,7 +31,7 @@ jacket bench --path benchmarks/bench --save-baseline before
 jacket bench --path benchmarks/bench --baseline before table_
 ```
 
-Baselines go to `target/bench-baselines/` and are never committed. Close other programs first.
+Baselines go to `target/keep/bench-baselines/` and are never committed (`target/` is ignored). Close other programs first.
 
 Byte search and log scanning run with `jacket bench --path benchmarks/stdlib`; Regex runs with `jacket bench --path benchmarks/regex/jai`. Extension benchmarks live in each module's `benches/` folder and run with `jacket bench --path stdlib/Extensions/<Module>`. Each input and mode is a distinct `@bench`, including reference-library cases where present.
 
