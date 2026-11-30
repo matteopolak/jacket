@@ -443,6 +443,78 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
                 .collect(),
         ),
         ("refused", ide.refused.iter().map(span).collect()),
+        (
+            "receiver_sets",
+            ide.receiver_sets
+                .iter()
+                .map(|(s, r)| format!("{} {r:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "callees",
+            ide.callees
+                .iter()
+                .map(|(s, p)| format!("{} {p:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "for_expansions",
+            ide.for_expansions
+                .iter()
+                .map(|(s, p)| format!("{} {p:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "implicit_loop_names",
+            ide.implicit_loop_names
+                .iter()
+                .map(|(s, n)| format!("{} {n:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "ainfo",
+            ide.ainfo
+                .iter()
+                .map(|(s, a)| format!("{} {a:?}", span(s)))
+                .collect(),
+        ),
+        (
+            "expanded_macros",
+            ide.expanded_macros
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "macro_returners",
+            ide.macro_returners
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "selected_polymorphs",
+            ide.selected_polymorphs
+                .iter()
+                .map(|p| format!("{p:?}"))
+                .collect(),
+        ),
+        (
+            "assigned",
+            ide.assigned
+                .iter()
+                .map(|(e, spans)| {
+                    let mut spans: Vec<String> = spans.iter().map(span).collect();
+
+                    spans.sort_unstable();
+                    format!("{e:?} {}", spans.join(","))
+                })
+                .collect(),
+        ),
+        (
+            "addr_taken",
+            ide.addr_taken.iter().map(|e| format!("{e:?}")).collect(),
+        ),
     ];
 
     Digest {
