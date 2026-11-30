@@ -9,6 +9,15 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 - `jaic` resolves each source file's real path from its folder's, so a check spends less time in path lookups.
 - Unoptimized native builds write their DWARF in several compile units, built in parallel.
+- `jailsp` no longer re-checks programs that never read the file you are typing in, though they listed its folder.
+- `jailsp` builds a program's lifetime summaries once per edit, not again for the workspace pass.
+- `jailsp` asks the file system for a path's real location once per session, not once per check.
+- `jailsp` publishes a check's diagnostics before freeing the compile the check replaced.
+- `jailsp` opens a document with many syntax errors in linear time instead of quadratic.
+- `jailint` library: `lint_files` and `lint_each` take a `ProgramSummaries` so passes over one compile can share it.
+- `jailsp` starts faster: the stdlib's auto-import index is kept in the jaic cache until a stdlib file changes.
+- `jailsp` resolves each path once, not on every request, which speeds up workspace symbols and indexing in large projects.
+- `jailsp` scans a project's files on several threads when it indexes and searches workspace symbols.
 
 ## [0.42.0] - 2026-11-30
 

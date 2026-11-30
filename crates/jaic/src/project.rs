@@ -366,7 +366,8 @@ pub trait ProjectFs {
     /// Names directly inside `dir`, and whether each is a folder.
     fn list_dir(&self, dir: &Path) -> Vec<(String, bool)>;
 
-    /// The files `file` `#load`s, keyed, whether or not they exist.
+    /// The files `file` `#load`s, keyed, whether or not they exist. `file` is a key itself:
+    /// [`reachable_loads`] and [`build_loader_graph`] pass nothing else.
     fn loads(&self, file: &Path) -> Vec<PathBuf> {
         let Some(text) = self.read(file) else {
             return Vec::new();

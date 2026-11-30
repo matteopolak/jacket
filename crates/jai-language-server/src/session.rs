@@ -103,12 +103,19 @@ pub struct Session {
     pub(crate) closing_brace_min_lines: usize,
     /// `jaifmt` as the client names it (`jai.formatter.path`); unset, it is looked for.
     pub(crate) formatter_path: Option<PathBuf>,
+    /// The folder the stdlib's auto-import index is kept in between runs (see
+    /// `auto_import::stdlib_store`); none keeps it in memory only.
+    pub(crate) index_store: Option<PathBuf>,
     /// "Run test" and "Debug test" lenses are offered (`jai.tests.codeLens`).
     pub(crate) test_lenses: bool,
     /// The client's workspace folders: projects without a `jacket.toml` are inferred in them.
     pub(crate) workspace_folders: Vec<PathBuf>,
     /// What modules and project files declare, for auto-import completion.
     pub(crate) index: RefCell<crate::auto_import::Index>,
+    /// What `auto_import::canonical_key` answered for each path asked about, so a file is
+    /// resolved once, not once per request. Paths keep their identity until a file is created
+    /// or deleted (`inputs_changed`), which empties it, as it does the folder listings.
+    pub(crate) keys: jaic::paths::CanonCache,
     /// The text of each generated source (`add_build_string`, `#import,string`) a location
     /// pointed into, by the `jai-generated:` URI it was given (`generated_uri`).
     generated: RefCell<std::collections::BTreeMap<String, std::sync::Arc<str>>>,
@@ -186,9 +193,11 @@ impl Session {
             snippet_support: false,
             closing_brace_min_lines: crate::closing_hints::DEFAULT_MIN_LINES,
             formatter_path: None,
+            index_store: None,
             test_lenses: true,
             workspace_folders: Vec::new(),
             index: RefCell::default(),
+            keys: jaic::paths::CanonCache::new(),
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
             inputs: RefCell::default(),

@@ -135,6 +135,7 @@ impl Analysis {
             compiler: &mut jaic::sema::Compiler,
             complete: bool,
             cache: &mut BTreeMap<FileId, Vec<jailint::Lint>>,
+            summaries: &jailint::ProgramSummaries,
             groups: &[(jailint::config::Config, Vec<PathBuf>)],
         ) -> bool {
             for (config, paths) in groups {
@@ -161,6 +162,7 @@ impl Analysis {
 
                 let done = jailint::lint_each(
                     compiler,
+                    summaries,
                     &files,
                     &jailint::config::Configs::new(config),
                     complete,
@@ -179,7 +181,13 @@ impl Analysis {
             true
         }
 
-        if !program(&mut self.compiler, self.complete, &mut self.lints, groups) {
+        if !program(
+            &mut self.compiler,
+            self.complete,
+            &mut self.lints,
+            &self.summaries,
+            groups,
+        ) {
             return false;
         }
 
@@ -188,6 +196,7 @@ impl Analysis {
                 &mut other.compiler,
                 other.complete,
                 &mut other.lints,
+                &other.summaries,
                 groups,
             ) {
                 return false;
@@ -252,6 +261,20 @@ impl Analysis {
             .chain(self.others.iter().map(|p| (&p.compiler, p.complete)))
     }
 
+    /// Trade places with `others[at]`: its program answers, and the one that did waits there.
+    fn answer_from(&mut self, at: usize) {
+        let other = &mut self.others[at];
+
+        std::mem::swap(&mut self.compiler, &mut other.compiler);
+        std::mem::swap(&mut self.entry, &mut other.entry);
+        std::mem::swap(&mut self.complete, &mut other.complete);
+        std::mem::swap(&mut self.errors, &mut other.errors);
+        std::mem::swap(&mut self.lints, &mut other.lints);
+        std::mem::swap(&mut self.summaries, &mut other.summaries);
+        std::mem::swap(&mut self.enriched, &mut other.enriched);
+        self.found.borrow_mut().clear();
+    }
+
     /// Answer from the program that compiled `path`: the compiled root's own, or one a
     /// metaprogram built. The answering program stays when it compiled `path` too (a module
     /// both import).
@@ -267,15 +290,8 @@ impl Analysis {
         else {
             return;
         };
-        let other = &mut self.others[at];
 
-        std::mem::swap(&mut self.compiler, &mut other.compiler);
-        std::mem::swap(&mut self.entry, &mut other.entry);
-        std::mem::swap(&mut self.complete, &mut other.complete);
-        std::mem::swap(&mut self.errors, &mut other.errors);
-        std::mem::swap(&mut self.lints, &mut other.lints);
-        std::mem::swap(&mut self.enriched, &mut other.enriched);
-        self.found.borrow_mut().clear();
+        self.answer_from(at);
     }
 
     /// jailint's findings in `path` (computed once per compile).
@@ -299,6 +315,7 @@ impl Analysis {
 
         let found = jailint::lint_files(
             &mut self.compiler,
+            &self.summaries,
             &[file],
             &jailint::config::Configs::new(config),
             self.complete,
@@ -363,15 +380,8 @@ impl Analysis {
             .others
             .iter()
             .position(|p| in_virtual(&p.compiler).is_some())?;
-        let other = &mut self.others[at];
 
-        std::mem::swap(&mut self.compiler, &mut other.compiler);
-        std::mem::swap(&mut self.entry, &mut other.entry);
-        std::mem::swap(&mut self.complete, &mut other.complete);
-        std::mem::swap(&mut self.errors, &mut other.errors);
-        std::mem::swap(&mut self.lints, &mut other.lints);
-        std::mem::swap(&mut self.enriched, &mut other.enriched);
-        self.found.borrow_mut().clear();
+        self.answer_from(at);
         let file = in_virtual(&self.compiler)?;
 
         Some(self.check_findings_in(file))

@@ -18,6 +18,27 @@ pub(crate) struct Finding {
     pub suggestions: Vec<jaic::source::Suggestion>,
 }
 
+/// The lexer's and parser's errors of a document, to leave out what the compiler says again
+/// at the same place in the same words.
+pub(super) struct SyntaxErrors<'a>(std::collections::HashSet<(crate::Position, &'a str)>);
+
+impl<'a> SyntaxErrors<'a> {
+    pub(super) fn new(syntax: &'a [Diagnostic]) -> Self {
+        Self(
+            syntax
+                .iter()
+                .filter(|d| matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser))
+                .map(|d| (d.range.start, d.message.as_str()))
+                .collect(),
+        )
+    }
+
+    /// Whether a syntax error starts at `range` with this `message`.
+    pub(super) fn say(&self, range: &crate::Range, message: &str) -> bool {
+        self.0.contains(&(range.start, message))
+    }
+}
+
 /// How much of a check a publication carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
@@ -343,21 +364,19 @@ impl Session {
             Err(crate::session::compile::Unchecked::NoEnvironment) => Vec::new(),
             Err(_) => return Err(Error::CheckUnavailable),
         };
-        let syntax = &self
-            .analysis_for(uri)
-            .expect("opened document has analysis")
-            .diagnostics;
+        let syntax = SyntaxErrors::new(
+            &self
+                .analysis_for(uri)
+                .expect("opened document has analysis")
+                .diagnostics,
+        );
 
         Ok(found
             .into_iter()
             .filter_map(|f| {
                 let range = self.range_of(uri, Span::new(f.start, f.end))?;
 
-                if syntax.iter().any(|d| {
-                    matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser)
-                        && d.range.start == range.start
-                        && d.message == f.message
-                }) {
+                if syntax.say(&range, &f.message) {
                     return None;
                 }
 

@@ -229,6 +229,12 @@ impl JsonSession {
         self.session.services_waiting()
     }
 
+    /// Keeps the stdlib's auto-import index in `dir` between runs (see
+    /// `Session::set_index_store`).
+    pub fn set_index_store(&mut self, dir: Option<std::path::PathBuf>) {
+        self.session.set_index_store(dir);
+    }
+
     /// Where the hints on a `jacket.toml`'s dependencies come from.
     pub fn set_dependency_source(
         &mut self,

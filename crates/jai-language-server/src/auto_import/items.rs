@@ -105,7 +105,11 @@ impl Session {
             }
 
             // Everything the run reads: the metaprogram, what it loads, the settings file.
-            let mut files: Vec<PathBuf> = sources.closure(&mut index, &entry).into_iter().collect();
+            let mut files: Vec<PathBuf> = sources
+                .closure(&mut index, &entry)
+                .iter()
+                .cloned()
+                .collect();
 
             if let Some(facts) = index.builds.get(&entry) {
                 files.extend(facts.sources.keys().cloned());
@@ -244,6 +248,8 @@ impl Session {
 
         let mut out = Vec::new();
 
+        sources.scan_all(&mut index, &files.iter().cloned().collect::<Vec<_>>());
+
         for file in files {
             // Listed files are keys, as are the open documents'.
             if sources.open.contains_key(&file) {
@@ -361,7 +367,7 @@ impl Session {
 
         let stdlib_dir = program.stdlib.as_deref().map(|s| sources.key(s));
 
-        for f in &program.closure {
+        for f in program.closure.iter() {
             let imports = if stdlib_dir.as_ref().is_some_and(|s| f.starts_with(s)) {
                 sources.imports_only(&mut index, f)
             } else {

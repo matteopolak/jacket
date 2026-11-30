@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use jaic::fxhash::HashMap;
 use jaic::sema::ModuleRanking;
 use jaic::target::TargetOs;
 
@@ -34,7 +35,9 @@ mod index_fs;
 mod items;
 mod module_index;
 mod names;
+mod prefetch;
 mod programs;
+mod stdlib_store;
 
 /// The most auto-import items one completion offers.
 pub(crate) const MAX_ITEMS: usize = 50;
@@ -123,15 +126,15 @@ pub(crate) struct Index {
     graph_epoch: u64,
     loads_dirty: BTreeSet<PathBuf>,
     /// The `#load` paths each file had when it was last scanned.
-    loads_seen: BTreeMap<PathBuf, Vec<String>>,
+    loads_seen: HashMap<PathBuf, Vec<String>>,
     /// Scans of files read from the environment, with the file's stamp from before the read
     /// (what a shared module list is checked against).
-    files: BTreeMap<PathBuf, (Option<u64>, Rc<FileScan>)>,
+    files: HashMap<PathBuf, (Option<u64>, Rc<FileScan>)>,
     /// Scans of open documents, with the hash of the text scanned.
-    open: BTreeMap<PathBuf, (u64, Rc<FileScan>)>,
+    open: HashMap<PathBuf, (u64, Rc<FileScan>)>,
     /// The `#import` paths of files read only to count them (the standard library's, whose
     /// full scans are not kept), by the file's stamp before the read.
-    import_lists: BTreeMap<PathBuf, (Option<u64>, Rc<Vec<String>>)>,
+    import_lists: HashMap<PathBuf, (Option<u64>, Rc<Vec<String>>)>,
     /// The `.jai` files on disk under each walked folder.
     walked: BTreeMap<PathBuf, Rc<Vec<PathBuf>>>,
     /// Settings files that did not read, with the problem last reported for each.
@@ -296,7 +299,7 @@ struct Program {
     /// The entry file the program is compiled from.
     root: PathBuf,
     /// Every file the entry loads (the document included).
-    closure: BTreeSet<PathBuf>,
+    closure: Rc<BTreeSet<PathBuf>>,
     /// The folder whose other files may be loaded.
     dir: PathBuf,
     /// The project's entry files: never offered for `#load`.
@@ -316,9 +319,14 @@ pub(crate) struct Sources<'a> {
     /// Only transactional background scans may return partial results.
     stoppable: bool,
     pub(crate) env: &'a Environment,
-    pub(crate) open: BTreeMap<PathBuf, &'a str>,
-    /// `canonical_key` of the paths asked about, each a few file system calls.
-    keys: jaic::paths::CanonCache,
+    pub(crate) open: HashMap<PathBuf, &'a str>,
+    /// `canonical_key` of the paths asked about, each a few file system calls: the session's,
+    /// kept between requests (`Session::keys`).
+    keys: &'a jaic::paths::CanonCache,
+    /// Where the stdlib's module list is kept between runs of the server, when it is.
+    store: Option<&'a Path>,
+    /// `closure` of the files asked about; see `Sources::closure`.
+    closures: RefCell<HashMap<PathBuf, Rc<BTreeSet<PathBuf>>>>,
     /// While the stdlib's modules are read for sharing: what they were read from.
     recording: RefCell<Option<Recorded>>,
 }
@@ -330,7 +338,7 @@ type AskedOptions = (Vec<PathBuf>, Option<PathBuf>);
 
 #[derive(Default)]
 struct Recorded {
-    stamps: BTreeMap<PathBuf, Option<u64>>,
+    stamps: HashMap<PathBuf, Option<u64>>,
     options: BTreeMap<PathBuf, AskedOptions>,
     /// An open document or a build's facts were read: the list is this session's own.
     own: bool,
@@ -339,7 +347,7 @@ struct Recorded {
 impl Session {
     /// The open documents and lint configurations over the file system of `env`.
     pub(crate) fn sources<'a>(&'a self, env: &'a Environment) -> Sources<'a> {
-        let keys = jaic::paths::CanonCache::new();
+        let keys = &self.keys;
         let open = self
             .documents
             .iter()
@@ -349,7 +357,7 @@ impl Session {
                     .iter()
                     .map(|(u, text)| (u, text.as_str())),
             )
-            .map(|(u, text)| (memo_key(&keys, env, Path::new(u.path())), text))
+            .map(|(u, text)| (memo_key(keys, env, Path::new(u.path())), text))
             .collect();
 
         Sources {
@@ -357,6 +365,8 @@ impl Session {
             env,
             open,
             keys,
+            store: self.index_store.as_deref(),
+            closures: RefCell::default(),
             recording: RefCell::default(),
         }
     }
@@ -402,7 +412,7 @@ impl Sources<'_> {
     }
 
     pub(crate) fn key(&self, path: &Path) -> PathBuf {
-        memo_key(&self.keys, self.env, path)
+        memo_key(self.keys, self.env, path)
     }
 
     /// While recording, `key` was read from the file system (`open`: from an open document).
@@ -420,8 +430,10 @@ impl Sources<'_> {
 
     /// While recording, `key` was read as of `stamp`.
     fn note_stamp(&self, key: &Path, stamp: Option<u64>) {
-        if let Some(recorded) = self.recording.borrow_mut().as_mut() {
-            recorded.stamps.entry(key.to_path_buf()).or_insert(stamp);
+        if let Some(recorded) = self.recording.borrow_mut().as_mut()
+            && !recorded.stamps.contains_key(key)
+        {
+            recorded.stamps.insert(key.to_path_buf(), stamp);
         }
     }
 

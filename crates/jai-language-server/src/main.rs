@@ -18,6 +18,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     let mut session =
         jai_language_server::JsonSession::with_environment(limits, native_environment(stdlib));
 
+    session.set_index_store(index_store());
     session.defer_publications(true);
     session.defer_compiles(true);
 
@@ -443,6 +444,15 @@ fn command_line() -> Result<bool, std::process::ExitCode> {
     }
 
     Ok(untrusted)
+}
+
+/// Where the stdlib's auto-import index is kept between runs: `jailsp` in the jaic cache folder.
+/// Without a cache folder the index is made at every start.
+#[cfg(not(target_arch = "wasm32"))]
+fn index_store() -> Option<std::path::PathBuf> {
+    jacket_config::jaic_cache_dir()
+        .ok()
+        .map(|dir| dir.join("jailsp"))
 }
 
 /// Large blocks go back to the operating system when freed (see `large_alloc`).

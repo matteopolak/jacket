@@ -213,6 +213,8 @@ pub(crate) struct Analysis {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     /// Lints found so far, by file.
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
+    /// The lifetime summaries of the compiled program, shared by every lint pass over it.
+    summaries: jailint::ProgramSummaries,
     /// `errors` with the help worked out when they are rendered (the imports that declare an
     /// unknown name read the standard library, so it waits for the first use).
     enriched: Option<Vec<jaic::diagnostics::Diagnostic>>,
@@ -232,6 +234,7 @@ struct Program {
     complete: bool,
     errors: Vec<jaic::diagnostics::Diagnostic>,
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
+    summaries: jailint::ProgramSummaries,
     enriched: Option<Vec<jaic::diagnostics::Diagnostic>>,
 }
 

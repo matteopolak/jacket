@@ -215,6 +215,12 @@ impl CanonCache {
         found
     }
 
+    /// [`file_identity`] of `path` in `fs`, remembered, a path that is not there yet included
+    /// (a module search tests many that are not): [`CanonCache::clear`] when files appear.
+    pub fn identity(&self, fs: &dyn crate::filesystem::FileSystem, path: &Path) -> PathBuf {
+        self.get_or_insert_with(path, |path| file_identity(fs, path))
+    }
+
     /// Forget everything (files appeared or went away).
     pub fn clear(&self) {
         self.0.lock().expect("path cache lock").clear();

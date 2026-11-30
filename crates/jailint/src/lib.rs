@@ -29,6 +29,7 @@ use std::sync::Arc;
 
 use jaic::sema::Compiler;
 use jaic::source::{FileId, Span};
+pub use rules::lifetime_summary::ProgramSummaries;
 pub use rules::unused_note::{LINT_NOTES, TOOL_NOTES};
 pub use rules::{RULES, RuleInfo};
 
@@ -108,29 +109,31 @@ pub fn summaries_built() -> u64 {
 /// (`unused_import` of an unnamed import) stay quiet.
 /// When `jaic::interrupt` is armed, polls between files, rules and lifetime bodies can stop
 /// this pass. The caller must discard the result when `disarm` reports an interruption.
+/// Passes over one compile that share `summaries` build its lifetime summaries once.
 pub fn lint_files(
     compiler: &mut Compiler,
+    summaries: &ProgramSummaries,
     files: &[FileId],
     configs: &config::Configs,
     complete: bool,
 ) -> Vec<Lint> {
-    lint_files_with_entry(compiler, files, configs, complete, None, None)
+    lint_files_with_entry(compiler, summaries, files, configs, (complete, None, None))
 }
 
 pub(crate) fn lint_files_with_entry(
     compiler: &mut Compiler,
+    summaries: &ProgramSummaries,
     files: &[FileId],
     configs: &config::Configs,
-    complete: bool,
-    entry: Option<FileId>,
-    reach: Option<rules::unreachable_declaration::Reach>,
+    pass: Pass,
 ) -> Vec<Lint> {
     let mut out = Vec::new();
     let done = lint_each_with(
         compiler,
+        summaries,
         files,
         configs,
-        (complete, entry, reach),
+        pass,
         &|_| true,
         &mut |_, found| out.extend(found),
     );
@@ -151,6 +154,7 @@ pub(crate) fn lint_files_with_entry(
 /// and lint the rest later.
 pub fn lint_each(
     compiler: &mut Compiler,
+    summaries: &ProgramSummaries,
     files: &[FileId],
     configs: &config::Configs,
     complete: bool,
@@ -160,6 +164,7 @@ pub fn lint_each(
 ) -> bool {
     lint_each_with(
         compiler,
+        summaries,
         files,
         configs,
         (complete, entry, None),
@@ -168,30 +173,39 @@ pub fn lint_each(
     )
 }
 
+/// What a lint pass is told about the program: whether the compile finished without errors,
+/// the entry file of a metaprogram's program, and the program's unreachable declarations when
+/// the caller needed them for itself.
+pub(crate) type Pass = (
+    bool,
+    Option<FileId>,
+    Option<rules::unreachable_declaration::Reach>,
+);
+
 /// [`lint_each`] with the program's unreachable declarations already worked out, when the
 /// caller needed them for itself.
 pub(crate) fn lint_each_with(
     compiler: &mut Compiler,
+    summaries: &ProgramSummaries,
     files: &[FileId],
     configs: &config::Configs,
-    (complete, entry, reach): (
-        bool,
-        Option<FileId>,
-        Option<rules::unreachable_declaration::Reach>,
-    ),
+    (complete, entry, reach): Pass,
     pending: &dyn Fn(FileId) -> bool,
     sink: &mut dyn FnMut(FileId, Vec<Lint>),
 ) -> bool {
     let mut module_facts = rules::unused_import::ModuleFacts::default();
     let mut branches = rules::broken_doc_link::Branches::new(compiler.options.stdlib_root());
-    let mut run = rules::RunState::with_lifetime_entry(entry.and_then(|id| {
-        compiler
-            .src
-            .files
-            .iter()
-            .find(|f| f.id == id)
-            .map(|f| f.module)
-    }));
+    let mut run = rules::RunState::new(
+        summaries.clone(),
+        entry.and_then(|id| {
+            compiler
+                .src
+                .files
+                .iter()
+                .find(|f| f.id == id)
+                .map(|f| f.module)
+        }),
+    );
 
     run.lifetime_files.extend(files.iter().copied());
 

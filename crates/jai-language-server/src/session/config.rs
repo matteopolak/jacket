@@ -98,6 +98,11 @@ impl Session {
         self.semantic.borrow().counts()
     }
 
+    /// How many replaced compiles wait to be freed by `background_work` (for tests).
+    pub fn retired_compiles(&self) -> usize {
+        self.semantic.borrow().retired()
+    }
+
     /// Coverage for the current open buffer and its real analysis context. A lack
     /// of file-local diagnostics is not proof that the compiler reached the file.
     pub fn semantic_coverage(
@@ -310,6 +315,7 @@ impl Session {
 
         if created_or_deleted {
             self.semantic.borrow_mut().forget_paths();
+            self.keys.clear();
         }
 
         let path = self.environment.as_ref().map_or_else(
@@ -383,6 +389,12 @@ impl Session {
         }
 
         Ok(self.document(uri)?.version)
+    }
+
+    /// Keeps the stdlib's auto-import index in `dir` between runs, so a start while the stdlib
+    /// is unchanged does not read it again.
+    pub fn set_index_store(&mut self, dir: Option<PathBuf>) {
+        self.index_store = dir;
     }
 
     /// Where the dependency hints of a `jacket.toml` come from (see `DependencySource`).

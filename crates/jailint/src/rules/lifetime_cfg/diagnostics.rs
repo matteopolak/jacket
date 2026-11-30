@@ -187,7 +187,7 @@ pub(super) fn emit(
                         && cx
                             .run
                             .lifetimes
-                            .get()
+                            .built()
                             .is_some_and(|s| s.call_sites.contains(&site))
                     {
                         report

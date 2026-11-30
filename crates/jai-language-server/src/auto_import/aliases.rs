@@ -130,14 +130,14 @@ impl Resolver<'_, '_> {
                     .iter()
                     .any(|d| d.name.as_ref() == Some(name) && d.visibility == Visibility::File));
         let files = if private {
-            BTreeSet::from([file.to_path_buf()])
+            std::rc::Rc::new(BTreeSet::from([file.to_path_buf()]))
         } else {
             self.sources.closure(self.index, root)
         };
         let mut result = Vec::new();
 
-        for part in files {
-            let scan = self.sources.scan(self.index, &part);
+        for part in files.iter() {
+            let scan = self.sources.scan(self.index, part);
             let visible = |visibility: Visibility| {
                 if external {
                     visibility == Visibility::Export
@@ -157,7 +157,7 @@ impl Resolver<'_, '_> {
                     let mut target = alias.clone();
 
                     target.extend_from_slice(&path[1..]);
-                    result.extend(self.resolve(root, &part, &target, false));
+                    result.extend(self.resolve(root, part, &target, false));
                 } else if path.len() == 1 && decl.kind == CompletionKind::Function {
                     result.push(decl.clone());
                 }
@@ -168,7 +168,7 @@ impl Resolver<'_, '_> {
                 .iter()
                 .filter(|d| d.name.as_ref() == Some(name) && visible(d.visibility))
             {
-                if let Some(module) = self.module(&import.path, &part) {
+                if let Some(module) = self.module(&import.path, part) {
                     result.extend(self.resolve(&module, &module, &path[1..], true));
                 }
             }

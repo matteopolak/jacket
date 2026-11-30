@@ -17,8 +17,13 @@ use super::{
 
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
-    /// Canonical forms of the paths compiled, so a request does not ask the file system again.
-    canonical: jaic::paths::CanonCache,
+    /// Compiles taken out of `entries` and not freed yet: dropping a large one takes tens of
+    /// milliseconds, which should not delay the check that replaces it. `free_retired` drops
+    /// them when the server is idle, and the next compile does when it never got to.
+    retired: Vec<Analysis>,
+    /// Canonical forms of the paths asked about, by requests and by every compile (their file
+    /// systems share it), so the file system is not asked again; `forget_paths` empties it.
+    canonical: Rc<jaic::paths::CanonCache>,
     /// Programs compiled so far.
     compiles: usize,
     /// Parsed files compiles share: most files are the same from one compile to the next.
@@ -46,7 +51,8 @@ impl Default for Cache {
     fn default() -> Self {
         Cache {
             entries: Vec::new(),
-            canonical: jaic::paths::CanonCache::default(),
+            retired: Vec::new(),
+            canonical: Rc::default(),
             compiles: 0,
             parses: shared_parses(),
             untrusted: false,
@@ -78,7 +84,9 @@ struct Inputs {
 }
 
 /// Whether `analysis` answers for `files` as well as for the texts it was compiled from: every
-/// changed buffer is unrelated, and opened or closed inputs still have their checked bytes.
+/// changed buffer is unrelated, and opened or closed inputs still have their checked bytes. A
+/// buffer is related when the compile read it, or when it stands for a file that is not on disk
+/// and the compile listed a folder it lies in: a buffer over a file on disk changes no listing.
 fn unaffected(
     analysis: &Analysis,
     files: &BTreeMap<PathBuf, Arc<[u8]>>,
@@ -86,9 +94,11 @@ fn unaffected(
 ) -> bool {
     let reads = analysis.reads.borrow();
     let same = |old: &Arc<[u8]>, new: &Arc<[u8]>| Arc::ptr_eq(old, new) || old == new;
+    let related =
+        |path: &Path| reads.reads_content(path) || reads.concerns(path) && !base.is_file(path);
 
     analysis.files.iter().all(|(path, old)| {
-        !reads.concerns(path)
+        !related(path)
             || match files.get(path) {
                 Some(new) => same(old, new),
                 None => base
@@ -97,7 +107,7 @@ fn unaffected(
             }
     }) && files.iter().all(|(path, text)| {
         analysis.files.contains_key(path)
-            || !reads.concerns(path)
+            || !related(path)
             || std::iter::once(&analysis.compiler)
                 .chain(analysis.others.iter().map(|p| &p.compiler))
                 .any(|compiler| {
@@ -106,11 +116,6 @@ fn unaffected(
                             && compiler.src.sources.get(file).text.as_bytes() == text.as_ref()
                     })
                 })
-            || reads.only_checked_present(path)
-                && base.is_file(path)
-                && base
-                    .read(path)
-                    .is_some_and(|bytes| bytes.as_slice() == text.as_ref())
     })
 }
 
@@ -190,7 +195,7 @@ impl Cache {
     /// stopping point were those of the other limits.
     pub(crate) fn set_limits(&mut self, limits: CheckLimits) {
         if self.limits != limits {
-            self.entries.clear();
+            self.retire(|_, _| true);
             self.limits = limits;
         }
     }
@@ -209,6 +214,32 @@ impl Cache {
         (self.compiles, self.entries.len())
     }
 
+    /// Compiles taken out of the cache and waiting to be freed (`free_retired`).
+    pub(crate) fn retired(&self) -> usize {
+        self.retired.len()
+    }
+
+    /// Free the compiles taken out of the cache. Called when the server is idle, so that the
+    /// publication of a check does not wait for the compile it replaced to be dropped.
+    pub(crate) fn free_retired(&mut self) {
+        self.retired.clear();
+    }
+
+    /// Take the compiles `gone` picks (by position and compile) out of `entries`, to be freed
+    /// later.
+    fn retire(&mut self, mut gone: impl FnMut(usize, &Analysis) -> bool) {
+        let mut at = 0;
+        let (out, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|a| {
+                at += 1;
+                gone(at - 1, a)
+            });
+
+        self.entries = kept;
+        self.retired.extend(out);
+    }
+
     /// Files appeared or went away: canonical paths are asked for again.
     pub(crate) fn forget_paths(&mut self) {
         self.canonical.clear();
@@ -216,14 +247,13 @@ impl Cache {
 
     /// Disk or buffer contents changed; opening identical disk text does not call this.
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
-        self.entries
-            .retain(|a| !topology && !a.reads.borrow().concerns(path));
+        self.retire(|_, a| topology || a.reads.borrow().reads_content(path));
     }
 
     /// Drop every compile (answers they were made without have arrived); recorded build runs
     /// stay.
     pub(crate) fn forget_compiles(&mut self) {
-        self.entries.clear();
+        self.retire(|_, _| true);
     }
 
     /// Drop the lints found so far (their settings changed); the compiles stay.
@@ -266,7 +296,7 @@ impl Cache {
                     return;
                 };
 
-                self.entries.remove(victim);
+                self.retire(|at, _| at == victim);
             }
         }
 
@@ -276,7 +306,7 @@ impl Cache {
                 break;
             };
 
-            self.entries.remove(victim);
+            self.retire(|at, _| at == victim);
         }
 
         loop {
@@ -316,7 +346,7 @@ impl Cache {
                 })
                 .unwrap_or(0);
 
-            self.entries.remove(victim);
+            self.retire(|at, _| at == victim);
         }
     }
 
@@ -336,9 +366,9 @@ impl Cache {
     ) -> Option<&mut Analysis> {
         let canonical: BTreeMap<PathBuf, Arc<[u8]>> = files
             .iter()
-            .map(|(p, t)| (jaic::paths::file_identity(&*env.fs, p), t.clone()))
+            .map(|(p, t)| (self.canonical.identity(&*env.fs, p), t.clone()))
             .collect();
-        let path = jaic::paths::file_identity(&*env.fs, path);
+        let path = self.canonical.identity(&*env.fs, path);
         let at = self.entries.iter().rposition(|a| {
             a.usable
                 && a.os.is_none()
@@ -380,6 +410,9 @@ impl Cache {
         let at = match self.lookup(env, root, dirs, &files, os, true) {
             Ok(at) => at,
             Err(inputs) => {
+                // Idle time did not come between the edits: what was retired then goes now,
+                // rather than piling up beside the compile this one makes.
+                self.free_retired();
                 // A compile of the same program from text that parses will check, and
                 // everything the older one can answer (completion after an unchanged prefix) it
                 // answers too, so the older one goes now instead of staying alive through the
@@ -391,16 +424,14 @@ impl Cache {
                 });
 
                 if replaces && !jaic::interrupt::armed() {
-                    self.entries
-                        .retain(|a| !(a.root == root && a.dirs == dirs && a.os == os));
+                    self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
                 }
 
                 self.make_room(os, root);
                 let analysis = self.build(env, root, dirs, files, inputs, os)?;
 
                 if replaces {
-                    self.entries
-                        .retain(|a| !(a.root == root && a.dirs == dirs && a.os == os));
+                    self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
                 }
 
                 self.entries.push(analysis);
@@ -453,14 +484,8 @@ impl Cache {
                 .entries
                 .iter()
                 .rposition(|a| a.usable && a.os.is_none() && a.root == root);
-            let mut at = 0;
 
-            self.entries.retain(|a| {
-                let keep = a.os.is_some() || at == active || Some(at) == checked;
-
-                at += 1;
-                keep
-            });
+            self.retire(|at, a| a.os.is_none() && at != active && Some(at) != checked);
         }
 
         self.build(env, root, dirs, files, inputs, None)
@@ -517,9 +542,7 @@ impl Cache {
         let files: BTreeMap<PathBuf, Arc<[u8]>> = given
             .iter()
             .map(|(p, t)| {
-                let canonical = self
-                    .canonical
-                    .get_or_insert_with(p, |p| jaic::paths::file_identity(&*env.fs, p));
+                let canonical = self.canonical.identity(&*env.fs, p);
                 (canonical, t.clone())
             })
             .collect();
@@ -606,9 +629,7 @@ impl Cache {
         let snapshot = files.clone();
         // Folders a past run of this metaprogram added are not handed back to it: it adds
         // them again if it still does, and a removed `import_path` line must disappear.
-        let past = self
-            .recorded
-            .get(&jaic::paths::file_identity(&*env.fs, root));
+        let past = self.recorded.get(&self.canonical.identity(&*env.fs, root));
         let given_dirs: Vec<PathBuf> = dirs
             .iter()
             .filter(|d| !past.is_some_and(|f| f.programs.iter().any(|p| p.import_dirs.contains(d))))
@@ -628,6 +649,7 @@ impl Cache {
             files,
             os,
             &self.parses,
+            &self.canonical,
             Mode {
                 untrusted: self.untrusted,
                 defer_library_bodies: self.defer_library_bodies,
@@ -643,7 +665,7 @@ impl Cache {
         // Another target's compile says nothing new about what the metaprogram did.
         if let Some(mut facts) = facts.filter(|_| os.is_none()) {
             facts.checked = self.compiles;
-            let key = jaic::paths::file_identity(&*env.fs, root);
+            let key = self.canonical.identity(&*env.fs, root);
 
             if self.recorded.get(&key) != Some(&facts) {
                 self.recorded.insert(key, facts);
@@ -680,6 +702,7 @@ impl Cache {
             complete: errors.is_empty() && !stopped,
             errors,
             lints: BTreeMap::new(),
+            summaries: jailint::ProgramSummaries::new(),
             enriched: None,
             found: RefCell::default(),
             others,

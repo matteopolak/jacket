@@ -43,9 +43,10 @@ impl project::ProjectFs for IndexFs<'_, '_> {
         self.sources.list_dir(dir)
     }
 
+    /// `file` is a key, as the walks of `project` pass it, so it is not resolved again.
     fn loads(&self, file: &Path) -> Vec<PathBuf> {
         let dir = file.parent().unwrap_or(Path::new("/"));
-        let scan = self.sources.scan(&mut self.index.borrow_mut(), file);
+        let scan = self.sources.scan_keyed(&mut self.index.borrow_mut(), file);
 
         scan.loads
             .iter()
@@ -66,7 +67,7 @@ impl project::ProjectFs for IndexFs<'_, '_> {
             self.sources.note_own();
             out.extend(facts.programs.iter().flat_map(|p| p.files.iter().cloned()));
         } else {
-            let scan = self.sources.scan(&mut index, file);
+            let scan = self.sources.scan_keyed(&mut index, file);
 
             out.extend(
                 scan.builds
@@ -113,6 +114,7 @@ impl project::ProjectFs for IndexFs<'_, '_> {
             return Some(graph.clone());
         }
 
+        self.sources.scan_all(&mut self.index.borrow_mut(), &files);
         let graph = Rc::new(project::build_loader_graph(self, &files));
         let mut index = self.index.borrow_mut();
         let epoch = index.graph_epoch;

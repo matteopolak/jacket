@@ -205,9 +205,9 @@ vars! {
         summary: "The build status lines: `off`, `plain` or `live`, whatever stderr is (`-quiet` still wins).",
     }
     CACHE_DIR {
-        name: "JAIC_CACHE_DIR", group: Settings, readers: [Jaic],
+        name: "JAIC_CACHE_DIR", group: Settings, readers: [Jaic, Jailsp],
         default: "`$XDG_CACHE_HOME/jaic`, else the platform's user cache (`~/Library/Caches/jaic`, `~/.cache/jaic`)",
-        summary: "Where `jaic` unpacks the helpers it embeds (the crash runtime). It must be writable; there is no other place.",
+        summary: "Where `jaic` unpacks the helpers it embeds (the crash runtime). It must be writable; there is no other place. `jailsp` keeps the stdlib index in its `jailsp` folder, and runs without it when the folder cannot be written.",
     }
     BACKEND {
         name: "JAIC_BACKEND", group: Settings, readers: [Jaic],

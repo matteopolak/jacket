@@ -267,3 +267,29 @@ fn a_literal_with_a_bad_value_keeps_its_declaration() {
         assert_eq!(found, [(2, at, message.to_string())], "{line}");
     }
 }
+
+/// A document of many unterminated statements: the compiler repeats none of the parser's
+/// errors, and finding that out stays linear in their number (no scan of every syntax
+/// error for each finding).
+#[test]
+fn the_compiler_does_not_repeat_the_parsers_errors_in_a_broken_document() {
+    let text = format!("main :: () {{\n{}}}\n", "    x := 1\n".repeat(400));
+    let mut s = session();
+
+    s.open(uri(), 1, text).unwrap();
+    let found = s.diagnostics(&uri()).unwrap();
+    let syntax: std::collections::HashSet<_> = found
+        .iter()
+        .filter(|d| matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser))
+        .map(|d| (d.range.start, d.message.clone()))
+        .collect();
+
+    assert!(syntax.len() >= 400, "{} syntax errors", syntax.len());
+
+    for d in found.iter().filter(|d| d.code == DiagnosticCode::Check) {
+        assert!(
+            !syntax.contains(&(d.range.start, d.message.clone())),
+            "{d:?}"
+        );
+    }
+}

@@ -22,18 +22,20 @@
 //! not load: first the siblings in the file's directory, then the files of the directory above
 //! and of its immediate subdirectories, parsed once per directory. Overload sets are skipped
 //! by the compiler's own view of the scope.
-use crate::syntax::Recorded;
-use crate::syntax::{Cx, ProcSite};
-use crate::{Edit, Finding, Fix};
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
 use jaic::ast::walk::Node;
 use jaic::fxhash::HashMap;
 use jaic::lexer::{P, Tok, Token};
 use jaic::sema::Compiler;
 use jaic::sema::scope::EntityKind;
 use jaic::source::FileId;
-use std::cell::RefCell;
-use std::path::{Path, PathBuf};
-use std::rc::Rc;
+
+use crate::syntax::Recorded;
+use crate::syntax::{Cx, ProcSite};
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -353,7 +355,8 @@ type Cfgs = HashMap<jaic::sema::ProcId, Rc<super::lifetime_cfg::Built>>;
 pub(crate) struct RunState {
     pub(super) resource_reports:
         RefCell<HashMap<FileId, Rc<super::lifetime_cfg::resources::Reports>>>,
-    pub(super) lifetimes: std::cell::OnceCell<super::lifetime_summary::Summaries>,
+    /// The lifetime summaries, shared with the other passes over the same compile.
+    pub(super) lifetimes: super::lifetime_summary::ProgramSummaries,
     /// The lowered CFGs of the file the lifetime rules are checking, by procedure.
     pub(super) cfgs: RefCell<(Option<FileId>, Cfgs)>,
     pub(crate) lifetime_entry_module: Option<jaic::sema::ModuleId>,
@@ -370,11 +373,21 @@ pub(crate) struct RunState {
 }
 
 impl RunState {
-    pub(crate) fn with_lifetime_entry(module: Option<jaic::sema::ModuleId>) -> Self {
+    pub(crate) fn new(
+        lifetimes: super::lifetime_summary::ProgramSummaries,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Self {
         Self {
-            lifetime_entry_module: module,
+            lifetimes,
+            lifetime_entry_module: entry_module,
             ..Self::default()
         }
+    }
+
+    /// The lifetime summaries of the program, built when first asked for.
+    pub(super) fn summaries(&self, compiler: &Compiler) -> Rc<super::lifetime_summary::Summaries> {
+        self.lifetimes
+            .get(compiler, &self.lifetime_files, self.lifetime_entry_module)
     }
 
     /// The tokens of `file`, which must lex.
