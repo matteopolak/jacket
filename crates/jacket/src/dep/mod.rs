@@ -44,6 +44,9 @@ pub enum Action {
         /// Text stripped from tags before they are read (`alpha-`)
         #[arg(long, value_name = "TEXT")]
         tag_prefix: Option<String>,
+        /// Record this `min-release-age` on the entry (`0` waives the release-age policy for it)
+        #[arg(long, value_name = "AGE", value_parser = types::Age::parse_text)]
+        min_release_age: Option<String>,
     },
     /// Remove a dependency: its submodule, folder and entry
     Remove {
@@ -65,6 +68,9 @@ pub enum Action {
         /// Pin this tag
         #[arg(long, value_name = "TAG", value_parser = spec::At::parse)]
         to: Option<spec::At>,
+        /// Record this `min-release-age` on the entry (`0` waives the release-age policy for it)
+        #[arg(long, value_name = "AGE", value_parser = types::Age::parse_text, requires = "name")]
+        min_release_age: Option<String>,
     },
     /// Check out every pinned commit, as after a fresh clone
     Sync,

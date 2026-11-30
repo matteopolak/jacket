@@ -347,6 +347,12 @@ impl Age {
         n.checked_mul(scale).map(Self).ok_or_else(bad)
     }
 
+    /// Checks that `text` is an age and returns it as written, for a value `jacket.toml` records
+    /// as text.
+    pub fn parse_text(text: &str) -> Result<String, String> {
+        Self::parse(text).map(|_| text.trim().to_string())
+    }
+
     /// The age in seconds.
     pub fn seconds(self) -> i64 {
         self.0

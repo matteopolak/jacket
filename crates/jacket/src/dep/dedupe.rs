@@ -11,7 +11,8 @@ use jacket_config::Dependency;
 use jacket_config::packages::import_name;
 
 use super::commands::{
-    Gate, Pin, accept_newest, path_of, resolved_tag, say, short, source_of, url_of,
+    Gate, Pin, accept_newest, asked as asked_text, path_of, resolved_tag, say, short, source_of,
+    url_of,
 };
 use super::git::RemoteTag;
 use super::package;
@@ -834,9 +835,21 @@ fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
     Ok(())
 }
 
-/// What `dep check` adds under dedupe: every requirement is covered by a copy that satisfies it.
-pub(super) fn problems(ctx: &Ctx, project: &Project) -> Result<Vec<String>> {
-    let mut out = Vec::new();
+/// Which copy each package's requirement is routed to under dedupe, and the requirements no copy
+/// meets.
+#[derive(Default)]
+pub(super) struct Served {
+    /// A line per requirement some copy meets, for `dep list`, by requirer and name.
+    pub lines: Vec<String>,
+    /// Requirements that no copy meets, for `dep check` and `dep list`.
+    pub problems: Vec<String>,
+}
+
+/// Matches each requirement of every checked-out package to the copy it uses: the shared one
+/// (`name`) first, then the other groups, as `jacket_config::packages::dependency_roots` routes.
+pub(super) fn served(ctx: &Ctx, project: &Project) -> Result<Served> {
+    let mut out = Served::default();
+    let mut lines: Vec<(String, String, String)> = Vec::new();
 
     if !enabled(project) {
         return Ok(out);
@@ -845,12 +858,14 @@ pub(super) fn problems(ctx: &Ctx, project: &Project) -> Result<Vec<String>> {
     let known = commits(ctx, project)?;
 
     for (name, asked) in gather(ctx, project)?.0 {
-        let copies = copies_of(project, &name);
+        let mut copies = copies_of(project, &name);
+
+        copies.sort_by_key(|(key, _)| key.contains('@'));
 
         if copies.is_empty() {
             let by: Vec<&str> = asked.iter().map(|n| n.by.as_str()).collect();
 
-            out.push(format!(
+            out.problems.push(format!(
                 "{name} is needed by {} but is not a dependency: run `jacket dep update`",
                 by.join(", ")
             ));
@@ -868,32 +883,61 @@ pub(super) fn problems(ctx: &Ctx, project: &Project) -> Result<Vec<String>> {
                 .as_ref()
                 .and_then(|c| tag_of(ctx, project, entry, &path, c));
 
-            held.push((reading, tag, commit));
+            held.push((key, reading, tag, commit));
         }
 
         for need in &asked {
-            if !held.iter().any(|(reading, tag, commit)| {
+            let Some((key, _, tag, commit)) = held.iter().find(|(_, reading, tag, commit)| {
                 admits(reading, need, tag.as_deref(), commit.as_ref())
-            }) {
+            }) else {
                 let have: Vec<String> = held
                     .iter()
-                    .map(|(_, tag, commit)| {
-                        tag.clone().unwrap_or_else(|| {
-                            format!("rev {}", commit.as_ref().map_or("", CommitId::short))
-                        })
-                    })
+                    .map(|(_, _, tag, commit)| version_of(tag.as_deref(), commit.as_ref()))
                     .collect();
 
-                out.push(format!(
+                out.problems.push(format!(
                     "{name} is at {}, but {}",
                     have.join(", "),
                     need.says()
                 ));
-            }
+
+                continue;
+            };
+            let copy = if key.contains('@') {
+                key.to_string()
+            } else {
+                format!("shared {key}")
+            };
+
+            lines.push((
+                need.by.clone(),
+                name.clone(),
+                format!(
+                    "{} needs {name} {}: {copy} {}",
+                    need.by,
+                    asked_text(&need.entry),
+                    version_of(tag.as_deref(), commit.as_ref())
+                ),
+            ));
         }
     }
 
+    lines.sort();
+    out.lines = lines.into_iter().map(|(_, _, line)| line).collect();
     Ok(out)
+}
+
+/// A copy's version for messages: its tag, else its commit.
+fn version_of(tag: Option<&str>, commit: Option<&CommitId>) -> String {
+    tag.map_or_else(
+        || format!("rev {}", commit.map_or("", CommitId::short)),
+        String::from,
+    )
+}
+
+/// What `dep check` adds under dedupe: every requirement is covered by a copy that satisfies it.
+pub(super) fn problems(ctx: &Ctx, project: &Project) -> Result<Vec<String>> {
+    Ok(served(ctx, project)?.problems)
 }
 
 #[cfg(test)]

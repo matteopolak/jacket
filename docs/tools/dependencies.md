@@ -43,15 +43,15 @@ platforms = ["macos", "linux", "windows"]
 
 | Command | Does |
 | --- | --- |
-| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T]` | Adds a submodule and an entry. `<spec>` is `user/repo`, a host path or URL, with an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. With no version, the newest stable one is pinned and recorded as `version = "^X.Y.Z"` (calendar and integer schemes record `tag`). A version written in full (`@1.2.3`) names that version's tag; a partial one (`@1.2`) or one with an operator is a range. |
+| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry. `<spec>` is `user/repo`, a host path or URL, with an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. With no version, the newest stable one is pinned and recorded as `version = "^X.Y.Z"` (calendar and integer schemes record `tag`). A version written in full (`@1.2.3`) names that version's tag; a partial one (`@1.2`) or one with an operator is a range. `--min-release-age AGE` records that `min-release-age` on the entry, so `--min-release-age 0` adds an untagged repository under an active policy. |
 | `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. |
-| `jacket dep list [--all-tags] [--offline]` | Name, asked-for version, resolved tag and commit, path, and the newer version the range admits (asked of each remote for its tags; `--offline` skips it). `--all-tags` names the remote tags that are not versions. |
-| `jacket dep update [name] [--to <tag>]` | Moves the submodule and the entry to the newest version the range and policy allow. |
+| `jacket dep list [--all-tags] [--offline]` | Name, asked-for version, resolved tag and commit, path, and the newer version the range admits (asked of each remote for its tags; `--offline` skips it). `--all-tags` names the remote tags that are not versions. Then a line per requirement in a dependency's own `[dependencies]`; see Shared dependencies for how they read with dedupe on. |
+| `jacket dep update [name] [--to <tag>] [--min-release-age AGE]` | Moves the submodule and the entry to the newest version the range and policy allow. `--to` names a version, so one the policy refuses is an error with the override note, not a skipped update. `--min-release-age` needs a name and is recorded on its entry when the dependency moves. |
 | `jacket dep sync` | Checks out every pinned commit (like `git submodule update --init`, for the managed ones), for a fresh clone. |
 | `jacket dep check [--offline]` | For CI: `jacket.toml` and the gitlinks agree, every tag still points at its pinned commit (here and on the remote), and every submodule is initialised. Asks the remote for its tags, never a forge API; `--offline` skips the remote. |
 | `jacket dep init [--reseed]` | Adopts existing submodules under the module folders into `[dependencies]`, and writes `[resolver] seed`. |
 
-A build that finds a managed submodule uninitialised fails with a note: `run jacket dep sync`. A module that sits below its repository's root (`module = "modules/Inner"`) is imported by its folder's name, so `jacket` adds that folder's parent to the program's `-import_dir`s.
+A build that finds a managed submodule uninitialised fails with a note: `run jacket dep sync`. Whenever `[dependencies]` has entries, `jacket` also adds the folder that holds each dependency (`modules` next to `jacket.toml`, or the parent of an entry's `path`) to the program's `-import_dir`s, so a project whose `entry` is in a subfolder (`src/main.jai`) finds them; the compiler alone searches only `modules` beside the main file. A module that sits below its repository's root (`module = "modules/Inner"`) is imported by its folder's name, so `jacket` adds that folder's parent to the program's `-import_dir`s.
 
 ### `dep init`
 
@@ -85,10 +85,10 @@ From a survey of the 190 corpus projects: 37 have tags; 27 use semver, 7 two-par
   ```text
   note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d
   ```
-- `release-age-jitter`: adds a per-version offset in `[0, jitter]` to the wait. Default `3d`; none when `min-release-age` is `0` and no jitter is written.
+- `release-age-jitter`: adds a per-version offset in `[0, jitter]` to the wait. Default `3d`. It applies only while `min-release-age` is above `0`: with `0`, from the resolver or the entry, the policy is off and a written jitter is ignored.
 - The offset is the first 8 bytes of SHA-256 over `seed`, package name and version tag (each followed by a zero byte), modulo the jitter in seconds plus one. The same project, package and version give the same offset on every machine, and a different `seed` gives a different one, so a compromised release reaches projects in stages.
-- Without a `seed` the hash uses an empty seed, so every such project gets the same offsets. The first `add` and `jacket dep init` write a seed.
-- An entry's `min-release-age` replaces the resolver's; `"0"` on an entry waives the policy and the jitter for it.
+- Without a `seed` the hash uses an empty seed, so every such project gets the same offsets. The first `add` and `jacket dep init` choose the seed before they work out any wait and write it with their changes, so the waits they print are the ones later commands show. A command that fails changes nothing, so it leaves no seed.
+- An entry's `min-release-age` replaces the resolver's; `"0"` on an entry waives the policy and the jitter for it. `add` and `update` write it with `--min-release-age`.
 - A commit (`rev`) has no release, so under an active policy it needs `min-release-age = "0"` on its entry. `dep init` adopts what it finds and prints the same error as a warning for each version that fails the policy.
 - **Publish times come only from a forge's records:** the releases of GitHub (`github.com`), GitLab (`gitlab.com`) and Codeberg (`codeberg.org`). A tag with no release has no recorded time. Commit and tagger dates are never used, because whoever made the commit wrote them.
 - **The policy applies to every version, named or not:**
@@ -96,11 +96,11 @@ From a survey of the 190 corpus projects: 37 have tags; 27 use semver, 7 two-par
 ```
 $ jacket dep add someone/library@v1.3.0
 error: library v1.3.0 was published 20 hours ago; min-release-age is 3d
-note: to accept it, add `min-release-age = "0"` to its entry:
+note: to accept it, pass `--min-release-age 0`, which records this on its entry:
       library = { git = "github.com/someone/library", tag = "v1.3.0", min-release-age = "0" }
 ```
 
-On a host without recorded times the error says the age can't be checked, with the same note.
+On a host without recorded times the error says the age can't be checked, with the same note. `dep init` and the sharing step, which have no such flag, print the note as an edit to the entry.
 
 ### API use
 
@@ -147,6 +147,7 @@ On by default; `[resolver] dedupe = false` turns it off.
   - A package's other files, and the project's, import the primary copy. Two groups are two module instances, so their types differ; a type from `foo 2.x` can't be passed to code built against `foo 1.x`.
   - Entries the user wrote keep their pin. A requirer whose only admitted versions are in the pin's group but not the pin fails, naming the package and the pin. A shared copy stays while it fits its requirers; plain `dep update` moves each to the newest version its group admits.
   - Shared entries can't be removed or updated by name; a copy goes with the last package that needs it. `dep list` marks them `(shared)` and `dep check` fails when a requirement is not met by any copy.
+  - **`dep list`** prints the copy each requirer uses, in the order routing tries them: `logger needs vec_math ^1.0: shared vec_math v1.1.0`, or for another group `app needs vec_math ^2.0: vec_math@2 v2.0.0`. A requirement no copy meets is printed to stderr as `error: vec_math is at v1.1.0, but logger needs ^2.0`, as `dep check` prints it, and `dep list` exits 1.
   - Requirers whose ranges fall in one group but share no version, or that name different repositories, `scheme` or `tag-prefix`, are a conflict naming each requirer. A failing `dep add` removes the package and any copies only it needed.
   - A package that keeps a plain copy of a module in the folder where its submodule would be can't share it; `add` warns.
 - **Stress suite:** `crates/jacket/tests/dep_dedupe.rs` generates packages at several versions and compiles each shape with dedupe on and off. What it showed:
@@ -165,7 +166,7 @@ On by default; `[resolver] dedupe = false` turns it off.
 - **Versions and ranges:** `dep/version.rs` (schemes, `parse_tag`, `parse_range`) and `dep/resolve.rs` (`classify`, `matching`).
 - **The policy:** `dep/policy.rs` (ages, jitter) and `dep/forge.rs` (release lists, the cache, GraphQL batching).
 - **A dependency's `[package]`:** `dep/package.rs` reads it, `dep/inspect.rs` applies it at `add` and reports requirements for `list`.
-- **Module search:** `jacket_config::packages::dependency_roots` decides what each dependency adds; `jacket` turns it into `-import_dir` and `-package_import_dir` (`compile.rs`), `jailint` into `ProgramInputs::packages` and `jailsp` into the compile's `package_imports` (`jai-language-server/src/dependencies.rs`). The compiler side is `search_roots` in `crates/jaic/src/sema/modules/filesystem.rs`; see [module search order](../compiler/project.md#module-search-order). Version parsing lives in `jacket_config::version` so these share it. A dependency's `jacket.toml` that can't be read or parsed, a package's `scheme` or range that doesn't read, or a recorded tag that isn't a version under its scheme, fails the build and the language server's import lookup, naming the file and the value.
+- **Module search:** `jacket_config::packages::dependency_roots` decides what each dependency adds (`Roots::modules`, including the folder holding each dependency); `jacket` turns it into `-import_dir` and `-package_import_dir` (`compile.rs`), `jailint` into `ProgramInputs::packages` and `jailsp` into the compile's `package_imports` (`jai-language-server/src/dependencies.rs`). The compiler side is `search_roots` in `crates/jaic/src/sema/modules/filesystem.rs`; see [module search order](../compiler/project.md#module-search-order). Version parsing lives in `jacket_config::version` so these share it. A dependency's `jacket.toml` that can't be read or parsed, a package's `scheme` or range that doesn't read, or a recorded tag that isn't a version under its scheme, fails the build and the language server's import lookup, naming the file and the value.
 - **Sharing:** `dep/dedupe.rs` (`partition` makes the groups; `round` applies them). The stress suite is `crates/jacket/tests/dep_dedupe.rs`; add a shape there with `observe`, which builds it with dedupe off and on and compiles both. Routing is `dependency_roots` in `jacket-config/src/packages.rs`.
 - **Gotchas:** `add` and `sync` check out only the dependency itself; `Git::nested` checks out what is inside it, skipping what the project shares. Git blocks local-path submodule URLs by default; `add` allows the one the user typed, and tests allow them through `GIT_CONFIG_*`.
 

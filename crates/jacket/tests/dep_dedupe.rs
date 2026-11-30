@@ -406,6 +406,17 @@ fn the_shared_copy_is_the_newest_version_every_requirer_admits() {
     let list = world.project.jacket(&["dep", "list", "--offline"]);
 
     assert!(list.out.contains("(shared)"), "{}", list.out);
+    // Each requirer is shown the copy it uses, not a checkout that sharing left empty.
+    assert!(
+        list.out
+            .contains("alpha needs qlib ^1.0: shared qlib v1.4.0")
+            && list
+                .out
+                .contains("beta needs qlib ^1.1: shared qlib v1.4.0")
+            && !list.out.contains("not checked out"),
+        "{}",
+        list.out
+    );
     let check = world.project.jacket(&["dep", "check", "--offline"]);
 
     assert_eq!(check.code, 0, "{}{}", check.out, check.err);
@@ -530,6 +541,61 @@ fn incompatible_ranges_get_one_copy_per_group_and_each_package_finds_its_own() {
     let check = world.project.jacket(&["dep", "check", "--offline"]);
 
     assert_eq!(check.code, 0, "{}{}", check.out, check.err);
+}
+
+#[test]
+fn list_names_the_copy_of_each_group_every_requirer_uses() {
+    let mut world = World::new(true);
+
+    groups(&mut world);
+    world.main(GROUPS);
+    add_all(&world, &["alpha", "beta", "gamma"]);
+    let list = world.project.jacket(&["dep", "list", "--offline"]);
+
+    assert_eq!(list.code, 0, "{}{}", list.out, list.err);
+    assert!(
+        list.out
+            .contains("alpha needs qlib ^1.0: shared qlib v1.4.0")
+            && list.out.contains("gamma needs qlib ^2.0: qlib@2 v2.0.0"),
+        "{}",
+        list.out
+    );
+}
+
+#[test]
+fn list_reports_a_requirement_no_copy_meets_as_check_does() {
+    let mut world = World::new(true);
+
+    diamond(&mut world);
+
+    for name in ["alpha", "beta"] {
+        added(&world, name, "^1");
+    }
+
+    // The shared copy goes back to a version `beta` does not admit.
+    let dir = world.project.dir.clone();
+
+    git(&dir.join("modules/qlib"), &["checkout", "-q", "v1.0.0"]);
+    git(&dir, &["add", "modules/qlib"]);
+    let toml = world.project.toml().replace("v1.4.0", "v1.0.0");
+
+    std::fs::write(dir.join("jacket.toml"), toml).unwrap();
+    let check = world.project.jacket(&["dep", "check", "--offline"]);
+    let list = world.project.jacket(&["dep", "list", "--offline"]);
+
+    assert_ne!(check.code, 0, "{}{}", check.out, check.err);
+    assert_ne!(list.code, 0, "{}{}", list.out, list.err);
+    assert!(
+        list.err
+            .contains("error: qlib is at v1.0.0, but beta needs ^1.1")
+            && list
+                .out
+                .contains("alpha needs qlib ^1.0: shared qlib v1.0.0"),
+        "{}{}",
+        list.out,
+        list.err
+    );
+    assert!(!list.out.contains("beta needs qlib"), "{}", list.out);
 }
 
 #[test]

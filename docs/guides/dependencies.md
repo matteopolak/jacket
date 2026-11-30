@@ -93,7 +93,7 @@ seed = "k3v9q2xh"
 ```
 
 - `min-release-age`: `add` and `update` skip releases younger than this (default two weeks; `0` turns the policy off). When they skip one for an older version, a note names it and says why.
-- `release-age-jitter`: adds up to this much extra wait (default three days), different for each version. Everyone on the project waits the same amount, because it comes from `seed`.
+- `release-age-jitter`: adds up to this much extra wait (default three days), different for each version. Everyone on the project waits the same amount, because it comes from `seed`. It has no effect when `min-release-age` is `0`.
 - `seed`: random text that `jacket dep init` or the first `jacket dep add` writes. Commit it.
 
 The check applies to versions you name yourself too:
@@ -101,11 +101,11 @@ The check applies to versions you name yourself too:
 ```
 $ jacket dep add someone/library@v1.3.0
 error: library v1.3.0 was published 20 hours ago; min-release-age is 3d
-note: to accept it, add `min-release-age = "0"` to its entry:
+note: to accept it, pass `--min-release-age 0`, which records this on its entry:
       library = { git = "github.com/someone/library", tag = "v1.3.0", min-release-age = "0" }
 ```
 
-Publish times come from the releases on GitHub, GitLab and Codeberg, never from commit dates, which whoever made the commit can set. A dependency hosted elsewhere, or a commit pin, has no publish time, so it needs `min-release-age = "0"` on its entry while the policy is on. Set `GITHUB_TOKEN` or `GITLAB_TOKEN` if you hit a rate limit; each token is sent only to its own host.
+Publish times come from the releases on GitHub, GitLab and Codeberg, never from commit dates, which whoever made the commit can set. A dependency hosted elsewhere, or a commit pin, has no publish time, so it needs `min-release-age = "0"` on its entry while the policy is on: `jacket dep add someone/library --min-release-age 0` writes it. Set `GITHUB_TOKEN` or `GITLAB_TOKEN` if you hit a rate limit; each token is sent only to its own host.
 
 ## Publishing a library
 
