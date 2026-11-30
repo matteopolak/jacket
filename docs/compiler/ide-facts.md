@@ -50,7 +50,11 @@ Every family keeps each owner's contribution apart, and `IdeFacts::retract(owner
 
 `calls` keeps one entry per owner and span (a polymorphic body's calls once per instance); `calls()` lists the first at each span, up to `MAX_CALLS`. An `OwnedLog` marks each owner's stretches; it is for families whose order or position matters (the sketch marks are lengths of `refs`).
 
-Not yet per owner: `expansions`, `interpolations`, `type_names`, `param_names`, `failed_runs`, `skipped`, `refused`, `insert_sources`, `note_readers`, `lifetime_bodies` and the lifetime sidecar, and `sketch_*`. A body's re-check re-records these, so they can repeat until converted. To convert a family, add the accessor, route the writer through it, retract it in `IdeFacts::retract`, and compare `ide::verify` digests of the examples and regressions before and after (`ide_facts_golden::sweep` with `JAIC_DIGEST_DIR`).
+Also per owner: `type_names` and `failed_runs` (the latest owner's), `param_names` (`insert_first`: the first owner does the work, the others hold the note), `insert_sources`, `expansions` (each site's distinct results over all owners, in the order sites began), `interpolations` and `note_readers` (once each), `skipped`, `refused`, `stand_ins`, `stand_in_members` and `sketch_signatures`. Retracting a body also drops its lifetime body.
+
+Not per owner: `sketch_types` and `sketch_tried` (cleared when each sketch ends), the IR-global relocations of the lifetime sidecar (`lifetime_globals`, `lifetime_procedure_globals`; they describe the program, not a body), `lifetime_reach` and `last_entity`/`last_using_member` (one-slot hand-offs). A fact skipped because another owner already did the work (`param_names`) is not recorded again when that owner is retracted, so retract and re-check both owners together.
+
+To convert a family, add the accessor, route the writer through it, retract it in `IdeFacts::retract`, add it to `ide::verify`, and compare digests of the examples and regressions before and after (`ide_facts_golden::sweep` with `JAIC_DIGEST_DIR`).
 
 ## Lifetime sidecar
 

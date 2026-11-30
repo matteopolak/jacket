@@ -397,6 +397,27 @@ fn accumulator_sections<'a>(
                 .collect(),
         ),
         (
+            "lifetime_bodies",
+            ide.lifetime_bodies
+                .values()
+                .map(|b| {
+                    format!(
+                        "{:?} blocks={} places={} aliases={} ranges={} comparisons={} casts={} globals={} owners={} context={}",
+                        b.procedure,
+                        b.blocks.len(),
+                        b.stack_places.len(),
+                        b.slot_aliases.len(),
+                        b.source_ranges.len(),
+                        b.comparisons.len(),
+                        b.address_casts.len(),
+                        b.globals.len(),
+                        b.macro_owners.len(),
+                        b.context_types.len()
+                    )
+                })
+                .collect(),
+        ),
+        (
             "addr_taken",
             ide.addr_taken.iter().map(|e| format!("{e:?}")).collect(),
         ),

@@ -836,6 +836,11 @@ impl IdeFacts {
 
         if let Owner::Body(id) = owner {
             self.provisional_errors.remove(&id);
+            self.lifetime_bodies.remove(&id);
+
+            for ids in self.lifetime_files.values_mut() {
+                ids.retain(|p| *p != id);
+            }
         }
 
         if self.member_uses.has(owner) {
