@@ -767,7 +767,7 @@ export function mount() {
     problems.textContent = '';
     const shown = options.show === 'errors' ? list.filter((d) => d.severity === 'error') : list;
     for (const d of shown) {
-      const file = d.file.replace(/^\/workspace\//, '');
+      const { file } = d;
       const item = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';

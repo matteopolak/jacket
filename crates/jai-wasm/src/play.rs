@@ -239,6 +239,9 @@ pub fn run_with_library(
     io: &PlayIo,
     library_root: Option<&str>,
 ) -> PlayResult {
+    // A workspace file is shown by its name in the workspace (`main.jai:4:18`), as `jaic` shows
+    // a file relative to the folder it was started in.
+    jaic::set_display_base(PathBuf::from(WORKSPACE_ROOT));
     let style = if limits.styled {
         jaic::render::Style {
             layout: jaic::render::Layout::Unicode,
@@ -555,6 +558,22 @@ mod tests {
                 result.stderr
             );
         }
+    }
+
+    /// The rendered message names the file as the workspace does, not by its absolute path.
+    #[test]
+    fn rendered_errors_name_workspace_files_relative_to_it() {
+        let mut files = BTreeMap::new();
+
+        files.insert(
+            "main.jai".to_string(),
+            b"main :: () { x: int = \"no\"; }\n".to_vec(),
+        );
+        files.insert("lib/a.jai".to_string(), b"a :: 1;\n".to_vec());
+        let r = run(&files, "main.jai");
+
+        assert!(r.rendered.contains("main.jai:1:"), "{}", r.rendered);
+        assert!(!r.rendered.contains("/workspace"), "{}", r.rendered);
     }
 
     /// `styled` errors carry ANSI colour and box drawing for the browser's output pane; the
