@@ -9,7 +9,7 @@
 //! after an editor analysis (`ide_check_all`): a procedure joins the set when its body, read
 //! with the set so far, cannot complete, and only joins it, so a recursive procedure is never
 //! assumed to diverge. The read is syntactic: every branch counts as possible, which can only
-//! make a procedure look as if it returns. The calls come from `IdeFacts::callees`, the
+//! make a procedure look as if it returns. The calls come from `IdeFacts::callee`, the
 //! procedure each call expression of the analysis resolved to (nothing when instances of a
 //! polymorphic procedure disagree). A macro can `return` from its caller, so a procedure that
 //! expanded such a macro is never in the set, and macro bodies are not read.
@@ -46,7 +46,7 @@ struct Loop {
 
 /// A syntactic read of one body against the procedures known not to return.
 struct Reading<'a> {
-    callees: &'a HashMap<Span, Option<ProcId>>,
+    facts: &'a IdeFacts,
     never: &'a HashSet<ProcId>,
     /// The procedures its calls named, in statement position.
     called: Vec<ProcId>,
@@ -58,9 +58,9 @@ struct Reading<'a> {
 }
 
 impl<'a> Reading<'a> {
-    fn new(callees: &'a HashMap<Span, Option<ProcId>>, never: &'a HashSet<ProcId>) -> Self {
+    fn new(facts: &'a IdeFacts, never: &'a HashSet<ProcId>) -> Self {
         Reading {
-            callees,
+            facts,
             never,
             called: Vec::new(),
             returned: false,
@@ -176,12 +176,12 @@ impl<'a> Reading<'a> {
                 then || other
             }
             S::Expr(expr) if matches!(expr.kind, E::Call { .. }) => {
-                let Some(Some(callee)) = self.callees.get(&expr.span) else {
+                let Some(callee) = self.facts.callee(expr.span) else {
                     return true;
                 };
 
-                self.called.push(*callee);
-                !self.never.contains(callee)
+                self.called.push(callee);
+                !self.never.contains(&callee)
             }
             _ => true,
         }
@@ -239,7 +239,7 @@ impl Compiler {
                 .body
                 .as_ref()
                 .expect("candidates have bodies");
-            let mut reading = Reading::new(&ide.callees, &never);
+            let mut reading = Reading::new(&ide, &never);
             let completes = reading.stmts(&body.stmts);
 
             for callee in reading.called {
@@ -264,7 +264,7 @@ impl Compiler {
                     .body
                     .as_ref()
                     .expect("candidates have bodies");
-                let mut reading = Reading::new(&ide.callees, &never);
+                let mut reading = Reading::new(&ide, &never);
                 let completes = reading.stmts(&body.stmts);
 
                 if !completes && !reading.returned {
@@ -307,7 +307,7 @@ impl Compiler {
                 continue;
             }
 
-            let mut reading = Reading::new(&ide.callees, never);
+            let mut reading = Reading::new(ide, never);
 
             reading.stmts(&body.stmts);
 

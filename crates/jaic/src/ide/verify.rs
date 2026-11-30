@@ -452,9 +452,8 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "callees",
-            ide.callees
-                .iter()
-                .map(|(s, p)| format!("{} {p:?}", span(s)))
+            ide.callee_sites()
+                .map(|(s, p)| format!("{} {p:?}", span(&s)))
                 .collect(),
         ),
         (

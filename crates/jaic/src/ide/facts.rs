@@ -126,7 +126,7 @@ pub struct IdeFacts {
     pub(crate) note_reader_keys: HashSet<(crate::interp::note_watch::NotePlace, String, u32)>,
     /// The procedure each direct call expression resolved to, in any file (`None`: checks of it
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
-    pub(crate) callees: HashMap<Span, Option<ProcId>>,
+    pub(crate) callees: Contributions<Span, Option<ProcId>>,
     /// Actual selections, before per-site merging or display limits discard instances.
     pub(crate) selected_polymorphs: HashSet<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
@@ -432,6 +432,28 @@ impl IdeFacts {
             });
     }
 
+    /// The procedure the direct call at `span` resolved to, when every check of it agreed.
+    pub fn callee(&self, span: Span) -> Option<ProcId> {
+        agreed(self.callees.contributions(&span).copied()).flatten()
+    }
+
+    /// Every call span with a callee recorded, and the one procedure checks agreed on.
+    pub fn callee_sites(&self) -> impl Iterator<Item = (Span, Option<ProcId>)> + '_ {
+        self.callees
+            .keys()
+            .filter_map(|&s| agreed(self.callees.contributions(&s).copied()).map(|p| (s, p)))
+    }
+
+    /// Records that the running owner resolved the call at `span` to `chosen`.
+    pub(crate) fn note_callee(&mut self, span: Span, chosen: ProcId) {
+        self.callees
+            .record(self.owner, span, Some(chosen), |old, new| {
+                if *old != new {
+                    *old = None;
+                }
+            });
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -509,6 +531,7 @@ impl IdeFacts {
         self.casts.retract(owner);
         self.receivers.retract(owner);
         self.fields.retract(owner);
+        self.callees.retract(owner);
         self.instances.retract(owner);
         self.receiver_sets.retract(owner);
 

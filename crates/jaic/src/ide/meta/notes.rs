@@ -204,14 +204,7 @@ impl Compiler {
             return;
         };
 
-        ide.callees
-            .entry(span)
-            .and_modify(|seen| {
-                if *seen != Some(chosen) {
-                    *seen = None;
-                }
-            })
-            .or_insert(Some(chosen));
+        ide.note_callee(span, chosen);
     }
 
     /// Associate only the custom-loop keyword with the actual overload selection,
