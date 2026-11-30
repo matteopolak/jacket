@@ -135,12 +135,12 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "resolver",
         "min-release-age",
-        "How long ago a version must have been published (`3d`, `12h`, `0`). Default `2w`; `0` turns the policy off.",
+        "How long ago a version must have been published (`3d`, `12h`, `0`). Default `2w`; `0` turns the policy off, and the jitter with it.",
     ),
     (
         "resolver",
         "release-age-jitter",
-        "Adds a per-version offset in `[0, jitter]` to the age, so a bad release reaches projects in stages. Default `3d`.",
+        "Adds a per-version offset in `[0, jitter]` to the age, so a bad release reaches projects in stages. Default `3d`; ignored when `min-release-age` is `0`.",
     ),
     (
         "resolver",
@@ -217,7 +217,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "dependencies.<name>",
         "min-release-age",
-        "Replaces `[resolver] min-release-age` for this entry (`\"0\"` waives it).",
+        "Replaces `[resolver] min-release-age` for this entry (`\"0\"` waives it and the jitter).",
     ),
     (
         "dependencies.<name>",
