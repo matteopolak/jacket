@@ -2,6 +2,7 @@
 use super::literals::{image_of, write_agg};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::ide::{Owner, Recorder};
 use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Operand};
@@ -20,6 +21,20 @@ impl Compiler {
             return Ok(img.clone());
         }
 
+        // The image is cached for every user of the type, so what evaluating the defaults
+        // records belongs to the struct, not to whichever body asked first.
+        let TypeKind::Struct(s) = *self.ty.types.kind(ty) else {
+            return self.default_image(ty, span);
+        };
+        let frame = self.ed.enter(Owner::Layout(s));
+        let image = self.default_image(ty, span);
+
+        self.ed.leave(frame);
+        image
+    }
+
+    /// The part of `default_initializer` that runs once per type.
+    fn default_image(&mut self, ty: TypeId, span: Span) -> Result<Option<Arc<Aggregate>>> {
         let img = match self.ty.types.kind(ty).clone() {
             TypeKind::Type => {
                 // A Type value is a descriptor address. Its default is the

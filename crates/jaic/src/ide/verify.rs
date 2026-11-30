@@ -348,23 +348,20 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ("skipped", ide.skipped.iter().map(span).collect()),
         (
             "static_branches",
-            ide.static_branches
-                .iter()
-                .map(|(s, ran)| format!("{} {ran}", span(s)))
+            ide.branch_sites()
+                .map(|(s, ran)| format!("{} {ran}", span(&s)))
                 .collect(),
         ),
         (
             "body_evals",
-            ide.body_evals
-                .iter()
-                .map(|(s, n)| format!("{} {n}", span(s)))
+            ide.eval_sites()
+                .map(|(s, n)| format!("{} {n}", span(&s)))
                 .collect(),
         ),
         (
             "dead_runs",
-            ide.dead_runs
-                .iter()
-                .map(|((body, run), n)| format!("{} {} {n}", span(body), span(run)))
+            ide.dead_run_sites()
+                .map(|((body, run), n)| format!("{} {} {n}", span(&body), span(&run)))
                 .collect(),
         ),
         (

@@ -299,7 +299,7 @@ impl Compiler {
                 .body
                 .as_ref()
                 .expect("candidates have bodies");
-            let Some(&evals) = ide.body_evals.get(&body.span) else {
+            let Some(evals) = ide.evals_of(body.span) else {
                 continue;
             };
 
@@ -312,9 +312,7 @@ impl Compiler {
             reading.stmts(&body.stmts);
 
             for run in reading.dead {
-                let count = ide.dead_runs.entry((body.span, run)).or_default();
-
-                *count = (*count).max(evals);
+                ide.note_dead_in_all(body.span, run, evals);
             }
         }
     }

@@ -539,7 +539,7 @@ impl Analysis {
         };
 
         self.compiler.ed.facts().is_some_and(|ide| {
-            ide.static_branches.iter().any(|(span, ran)| {
+            ide.branch_sites().any(|(span, ran)| {
                 !ran && span.file == file
                     && span.start as usize <= offset
                     && offset <= span.end as usize
@@ -555,17 +555,15 @@ impl Analysis {
             return Vec::new();
         };
         let dead = ide
-            .dead_runs
-            .iter()
-            .filter(|((body, _), count)| ide.body_evals.get(body) == Some(*count))
+            .dead_run_sites()
+            .filter(|((body, _), count)| ide.evals_of(*body) == Some(*count))
             .map(|((_, run), _)| run);
         // An `#if` in a polymorphic procedure may look dead only because the callers so far
         // all pass types that rule an arm out.
         let polymorphic = self.compiler.ide_polymorphic_bodies();
         let inactive = ide
-            .static_branches
-            .iter()
-            .filter(|(_, ran)| !**ran)
+            .branch_sites()
+            .filter(|(_, ran)| !*ran)
             .map(|(s, _)| s)
             .filter(|s| {
                 !polymorphic

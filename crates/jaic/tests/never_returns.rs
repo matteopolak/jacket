@@ -19,9 +19,8 @@ fn dead_runs(source: &str) -> Vec<String> {
     assert!(errors.is_empty(), "{errors:?}");
     let ide = compiler.ed.facts().unwrap();
     let mut runs: Vec<(u32, u32)> = ide
-        .dead_runs
-        .iter()
-        .filter(|((body, _), n)| ide.body_evals.get(body) == Some(*n))
+        .dead_run_sites()
+        .filter(|((body, _), n)| ide.evals_of(*body) == Some(*n))
         .map(|((_, run), _)| (run.start, run.end))
         .collect();
 

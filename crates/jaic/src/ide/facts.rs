@@ -173,7 +173,7 @@ pub struct IdeFacts {
     pub(crate) sketch_tried: HashSet<Span>,
     /// Expressions whose check failed and has not succeeded since: the recovery of an enclosing
     /// expression does not check them again (a chain of `n` failing operators would take `2^n`).
-    pub(crate) failed_exprs: HashSet<Span>,
+    pub(crate) failed_exprs: HashMap<Span, Owner>,
     /// Instances a sketch made with stand-ins for a call's types: only their signatures are
     /// needed, so their bodies are never checked (a body would call on, without end).
     pub(crate) sketch_signatures: HashSet<ProcId>,
@@ -181,7 +181,7 @@ pub struct IdeFacts {
     pub skipped: Vec<Span>,
     /// Each arm of the `#if`s (header included) and branch of the `ifx`s of the recorded files,
     /// and whether any evaluation ran it.
-    pub static_branches: HashMap<Span, bool>,
+    pub(crate) static_branches: Contributions<Span, bool>,
     /// What each checked integer or bool expression of the recorded files can evaluate to
     /// (see `reachability.rs`), for the last evaluation of it.
     pub(crate) ainfo_notes: Contributions<Span, (u64, Option<super::AInfo>)>,
@@ -193,8 +193,8 @@ pub struct IdeFacts {
     pub(crate) addr_taken: OwnedSet<EntityId>,
     /// How many times each procedure body (by span) was analysed for reachability, and for
     /// each run of dead code (body, run) how many of those found it dead.
-    pub body_evals: HashMap<Span, u32>,
-    pub dead_runs: HashMap<(Span, Span), u32>,
+    pub(crate) body_evals: Contributions<Span, u32>,
+    pub(crate) dead_runs: Contributions<(Span, Span), u32>,
     /// `refs` by file, sorted by start, for position lookups (`refs_at`). Built on first use
     /// and again whenever `refs` has changed since (its length and buffer are the key).
     by_position: std::cell::RefCell<RefIndex>,
@@ -247,7 +247,11 @@ pub struct IdeFacts {
     members_by_position: std::cell::RefCell<MemberIndex>,
     /// Errors of procedure bodies that failed while the program compiled, beyond the one the
     /// compile stopped at.
-    pub errors: Vec<Diagnostic>,
+    pub errors: OwnedLog<Diagnostic>,
+    /// The errors of each body's last failed attempt, until the body is lowered again: when a
+    /// later attempt succeeds (what it waited for was declared since), they were provisional
+    /// and are forgotten. Per owner, so retracting a body takes its record back too.
+    pub(crate) provisional_errors: HashMap<ProcId, Vec<Diagnostic>>,
     /// Original lexical/syntax errors. Bodies covering them may supply editor facts,
     /// but must not be executed by compile-time code after malformed statements vanish.
     pub parse_errors: Vec<Diagnostic>,
@@ -577,6 +581,78 @@ impl IdeFacts {
             });
     }
 
+    /// Whether any evaluation ran the branch at `span`, when one was recorded.
+    pub fn branch_ran(&self, span: Span) -> Option<bool> {
+        let mut seen = self.static_branches.contributions(&span).peekable();
+
+        seen.peek()?;
+        Some(seen.any(|&ran| ran))
+    }
+
+    /// Every branch with an evaluation, and whether any ran it.
+    pub fn branch_sites(&self) -> impl Iterator<Item = (Span, bool)> + '_ {
+        self.static_branches
+            .keys()
+            .filter_map(|&s| self.branch_ran(s).map(|ran| (s, ran)))
+    }
+
+    /// Records that the running owner's evaluation of the branch at `span` did (`ran`) or did
+    /// not run it.
+    pub(crate) fn note_branch(&mut self, span: Span, ran: bool) {
+        self.static_branches
+            .record(self.owner, span, ran, |old, new| *old |= new);
+    }
+
+    /// How many times the body at `body` was analysed for reachability, over every owner.
+    pub fn evals_of(&self, body: Span) -> Option<u32> {
+        let mut seen = self.body_evals.contributions(&body).peekable();
+
+        seen.peek()?;
+        Some(seen.sum())
+    }
+
+    /// Every body analysed, and how many times.
+    pub fn eval_sites(&self) -> impl Iterator<Item = (Span, u32)> + '_ {
+        self.body_evals
+            .keys()
+            .filter_map(|&b| self.evals_of(b).map(|n| (b, n)))
+    }
+
+    /// In how many analyses of `body` the run of dead code `run` was dead.
+    pub fn dead_count(&self, body: Span, run: Span) -> u32 {
+        self.dead_runs.contributions(&(body, run)).sum()
+    }
+
+    /// Every (body, run) found dead, and in how many analyses.
+    pub fn dead_run_sites(&self) -> impl Iterator<Item = ((Span, Span), u32)> + '_ {
+        self.dead_runs
+            .keys()
+            .map(|&key| (key, self.dead_count(key.0, key.1)))
+    }
+
+    /// Records that the running owner's analysis of `body` found `dead` runs dead, and
+    /// analysed it once.
+    pub(crate) fn note_body_walk(&mut self, body: Span, dead: &[Span]) {
+        self.body_evals
+            .record(self.owner, body, 1, |old, new| *old += new);
+
+        for &run in dead {
+            self.dead_runs
+                .record(self.owner, (body, run), 1, |old, new| *old += new);
+        }
+    }
+
+    /// A run of dead code the rest of the analyses missed (the code after a call that never
+    /// returns): it counts as dead in all `evals` analyses of its body.
+    pub(crate) fn note_dead_in_all(&mut self, body: Span, run: Span, evals: u32) {
+        let missing = evals.saturating_sub(self.dead_count(body, run));
+
+        if missing > 0 {
+            self.dead_runs
+                .record(self.owner, (body, run), missing, |old, new| *old += new);
+        }
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -663,6 +739,15 @@ impl IdeFacts {
         self.expanded_macros.retract(owner);
         self.macro_returners.retract(owner);
         self.selected_polymorphs.retract(owner);
+        self.errors.retract(owner);
+        self.static_branches.retract(owner);
+        self.body_evals.retract(owner);
+        self.dead_runs.retract(owner);
+        self.failed_exprs.retain(|_, by| *by != owner);
+
+        if let Owner::Body(id) = owner {
+            self.provisional_errors.remove(&id);
+        }
 
         if self.member_uses.has(owner) {
             self.member_uses.retract(owner);

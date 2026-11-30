@@ -3,10 +3,11 @@ use super::facts::{IdeRef, IdeWhat};
 use super::member_notes::names_target;
 use crate::ast;
 use crate::diagnostics::Diagnostic;
-use crate::ide::Recorder;
+use crate::ide::{Owner, Recorder};
+use crate::sema::procs::BodyState;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeKind};
 use crate::sema::value::ProcId;
-use crate::sema::{Compiler, Value};
+use crate::sema::{Compiler, Result, Value};
 use crate::source::Span;
 use crate::types::TypeId;
 use crate::types::TypeKind;
@@ -17,10 +18,39 @@ impl Compiler {
     /// and independent statements (a body that fails does not stop the others, and
     /// a declaration another one depends on reports its own error once, at its own span).
     pub fn ide_check_all(&mut self) -> Vec<Diagnostic> {
+        let frame = self.ed.enter(Owner::Audit);
+        let errors = self.check_all_declarations();
+
+        self.ed.leave(frame);
+        errors
+    }
+
+    /// Check the body of `id` again, as after its text changed: what the body recorded is taken
+    /// back first, so the facts end as a fresh compile would leave them. Needs the body to have
+    /// been checked before (it keeps its function and signature).
+    pub fn ide_recheck_body(&mut self, id: ProcId) -> Result<()> {
+        let Some(ide) = self.ed.facts_mut() else {
+            return Ok(());
+        };
+
+        ide.retract(Owner::Body(id));
+        self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
+        let result = self.lower_body(id);
+
+        // A body that fails is reported as the drain of the queue reports it.
+        if let Err(error) = &result {
+            self.ed.errors([(id, &**error)]);
+        }
+
+        result
+    }
+
+    /// The audit `ide_check_all` runs under its own owner.
+    fn check_all_declarations(&mut self) -> Vec<Diagnostic> {
         let mut errors: Vec<Diagnostic> = Vec::new();
 
         if let Some(ide) = self.ed.facts_mut() {
-            errors.append(&mut ide.errors);
+            errors.append(&mut ide.errors.take_all());
         } else {
             return errors;
         }
@@ -181,7 +211,7 @@ impl Compiler {
         errors.extend(failed);
 
         if let Some(ide) = self.ed.facts_mut() {
-            errors.append(&mut ide.errors);
+            errors.append(&mut ide.errors.take_all());
         }
 
         self.ide_note_never_returns();
@@ -263,7 +293,7 @@ impl Compiler {
             && self.ide_wants(span.file)
             && let Some(ide) = self.ed.facts_mut()
         {
-            *ide.static_branches.entry(span).or_insert(false) |= ran;
+            ide.note_branch(span, ran);
         }
     }
 

@@ -112,7 +112,7 @@ impl Recorder for Editor {
             if ok {
                 facts.failed_exprs.remove(&span);
             } else {
-                facts.failed_exprs.insert(span);
+                facts.failed_exprs.insert(span, facts.owner);
             }
         }
     }
@@ -199,18 +199,23 @@ impl Recorder for Editor {
         self.facts.as_ref().map_or(0, |facts| facts.errors.len())
     }
 
-    fn errors_since(&self, count: usize) -> Vec<Diagnostic> {
-        self.facts.as_ref().map_or_else(Vec::new, |facts| {
-            facts.errors.get(count..).unwrap_or(&[]).to_vec()
-        })
+    fn body_failed(&mut self, id: ProcId, count: usize) {
+        if let Some(facts) = &mut self.facts {
+            let recorded = facts.errors.get(count..).unwrap_or(&[]).to_vec();
+
+            facts.provisional_errors.insert(id, recorded);
+        }
     }
 
-    fn forget_matching(&mut self, errors: &[Diagnostic]) {
+    fn body_lowered(&mut self, id: ProcId) {
         let Some(facts) = &mut self.facts else {
             return;
         };
+        let Some(earlier) = facts.provisional_errors.remove(&id) else {
+            return;
+        };
 
-        for error in errors {
+        for error in &earlier {
             if let Some(at) = facts
                 .errors
                 .iter()
@@ -231,7 +236,7 @@ impl Recorder for Editor {
     #[inline]
     fn error(&mut self, error: &crate::diagnostics::Diagnostic) {
         if let Some(facts) = &mut self.facts {
-            facts.errors.push(error.clone());
+            facts.errors.push(facts.owner, error.clone());
         }
     }
 
@@ -294,13 +299,19 @@ impl Recorder for Editor {
         facts
             .parse_errors
             .extend(shared.diagnostics.iter().cloned());
-        facts.errors.extend(shared.diagnostics.iter().cloned());
+
+        for error in &shared.diagnostics {
+            facts.errors.push(facts.owner, error.clone());
+        }
+
         Some(shared)
     }
 
-    fn errors<'a>(&mut self, errors: impl IntoIterator<Item = &'a Diagnostic>) {
+    fn errors<'a>(&mut self, errors: impl IntoIterator<Item = (ProcId, &'a Diagnostic)>) {
         if let Some(facts) = &mut self.facts {
-            facts.errors.extend(errors.into_iter().cloned());
+            for (body, error) in errors {
+                facts.errors.push(Owner::Body(body), error.clone());
+            }
         }
     }
 
@@ -334,7 +345,7 @@ impl Recorder for Editor {
     fn keep_going(&mut self, error: Box<Diagnostic>) -> Result<()> {
         match &mut self.facts {
             Some(facts) => {
-                facts.errors.push(*error);
+                facts.errors.push(facts.owner, *error);
                 Ok(())
             }
             None => Err(error),
@@ -349,7 +360,7 @@ impl Recorder for Editor {
                     .iter()
                     .any(|known| known.span == error.span && known.message == error.message)
                 {
-                    facts.errors.push(*error);
+                    facts.errors.push(facts.owner, *error);
                 }
 
                 Ok(())
@@ -421,10 +432,6 @@ impl Recorder for Editor {
 
         dead.sort_by_key(|s| (s.start, s.end));
         dead.dedup();
-        *ide.body_evals.entry(body).or_default() += 1;
-
-        for run in dead {
-            *ide.dead_runs.entry((body, run)).or_default() += 1;
-        }
+        ide.note_body_walk(body, &dead);
     }
 }

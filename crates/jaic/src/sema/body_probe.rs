@@ -23,7 +23,6 @@ writes! {
     PrProcs "pr.procs",
     PrCodes "pr.codes",
     PrLenientFailures "pr.lenient_failures",
-    PrProvisionalErrors "pr.provisional_errors",
     PrAutoBakeVariants "pr.auto_bake_variants",
     PrBodyQueue "pr.body_queue",
     PrParkedBodies "pr.parked_bodies",

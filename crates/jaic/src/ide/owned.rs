@@ -7,7 +7,7 @@ use std::ops::Deref;
 
 use crate::fxhash::HashMap;
 use crate::sema::scope::EntityId;
-use crate::sema::value::ProcId;
+use crate::sema::value::{PolyStructId, ProcId};
 use crate::types::StructId;
 
 /// The unit of checking a fact was recorded under.
@@ -23,6 +23,16 @@ pub enum Owner {
     Entity(EntityId),
     /// A struct being laid out: member types and field defaults.
     Layout(StructId),
+    /// A procedure's signature, or the header of a new instance: its parameter and result types.
+    /// Kept apart from the body, which can be checked again without the signature being.
+    Signature(ProcId),
+    /// The creation of the instances of a polymorphic struct: what binding their parameters
+    /// records. An instance outlives the body that first asked for it.
+    PolyStruct(PolyStructId),
+    /// The sketch of a polymorphic procedure no call instantiated.
+    Sketch(ProcId),
+    /// The audit that checks what the program does not reach (`ide_check_all`).
+    Audit,
 }
 
 /// An ordered list of facts, each recorded by an owner. Derefs to the facts in the order they
@@ -69,6 +79,28 @@ impl<T> OwnedLog<T> {
         }
 
         self.items.push(item);
+    }
+
+    /// Removes the fact at `at`; the others keep their owners and order.
+    pub fn remove(&mut self, at: usize) -> T {
+        let item = self.items.remove(at);
+        let run = self.runs.partition_point(|&(_, start)| start <= at) - 1;
+
+        for (_, start) in &mut self.runs[run + 1..] {
+            *start -= 1;
+        }
+
+        if self.runs.get(run + 1).map_or(self.items.len(), |&(_, s)| s) == self.runs[run].1 {
+            self.runs.remove(run);
+        }
+
+        item
+    }
+
+    /// Takes every fact out, leaving the log empty.
+    pub fn take_all(&mut self) -> Vec<T> {
+        self.runs.clear();
+        std::mem::take(&mut self.items)
     }
 
     /// Keeps the first `len` facts (a sketch's are dropped this way).
@@ -306,6 +338,22 @@ mod tests {
         assert!(set.contains(&5) && set.contains(&6));
         set.retract(body(2));
         assert!(set.is_empty());
+    }
+
+    #[test]
+    fn removing_one_fact_keeps_the_owners_of_the_rest() {
+        let mut log = OwnedLog::default();
+
+        for (owner, item) in [(1, 'a'), (2, 'b'), (2, 'c'), (1, 'd')] {
+            log.push(body(owner), item);
+        }
+
+        assert_eq!(log.remove(1), 'b');
+        assert_eq!(log.remove(0), 'a');
+        assert_eq!(log.retract(body(2)), vec!['c']);
+        assert_eq!(&*log, &['d']);
+        assert_eq!(log.retract(body(1)), vec!['d']);
+        assert!(log.is_empty());
     }
 
     #[test]

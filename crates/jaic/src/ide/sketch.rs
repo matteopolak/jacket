@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::ast;
 use crate::fxhash::HashMap;
-use crate::ide::Recorder;
+use crate::ide::{Owner, Recorder};
 use crate::intern::Sym;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::procs::{self, BodyState, ProcTarget};
@@ -68,7 +68,10 @@ impl Compiler {
                 continue;
             }
 
+            let frame = self.ed.enter(Owner::Sketch(id));
             let ok = self.ide_sketch(id);
+
+            self.ed.leave(frame);
 
             if !ok {
                 break;
@@ -612,7 +615,7 @@ impl Compiler {
             let failed = self
                 .ed
                 .facts()
-                .is_some_and(|ide| ide.failed_exprs.contains(&child.span));
+                .is_some_and(|ide| ide.failed_exprs.contains_key(&child.span));
 
             if !tried
                 && !failed
