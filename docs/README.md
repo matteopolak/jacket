@@ -2,7 +2,7 @@
 
 Jacket is a toolchain for the Jai language. `jaic` is the compiler (lexer, parser, type checker, interpreter, LLVM backend for native code and WebAssembly, metaprogramming API). `jailsp`, `jaifmt` and `jailint` share its front end, and `jacket` runs them all from one `jacket.toml`. The standard library in `stdlib/` is written in Jai. The API reference is at https://jacket.matteopolak.com.
 
-Start with [features](features.md), the [command line](tools/cli.md) and [install channels](tools/releases.md#install-channels). Contributors: [CONTRIBUTING.md](../CONTRIBUTING.md) and [development](tools/development.md).
+To learn the language and the tools in order, read [the book](book/README.md). For what exists, start with [features](features.md), the [command line](tools/cli.md) and [install channels](tools/releases.md#install-channels). Contributors: [CONTRIBUTING.md](../CONTRIBUTING.md) and [development](tools/development.md).
 
 ## Guides
 
