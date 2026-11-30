@@ -88,6 +88,7 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 
 - Queuing `#load`/`#import` from the token stream right after lexing: it only helps the one workload that starves the parse workers and costs a little on the rest.
 - A bump arena for worker allocations: every `dealloc` in the process then compares against the arena range, slowing the other workloads and the serial path, and dropped trees never return memory.
+- Recycling the instruction buffers of finished functions for the next function's blocks (`ir::Builder`): a function must still leave with exactly sized blocks, and that copy cost what the avoided growth saved. Allocation inside `lower_body` is about 14% of a game2d `-check` and spread over dozens of sites, none above 1%; `-timings` prints `jaic-alloc: bodies` to measure a change to it.
 - Reserving the final `FileId` before parsing: it would make output depend on timing unless ids are reserved when the parent is declared, which leaves holes in the file table. `relocate` is small enough to keep.
 - Cloning a second instance of a file instead of re-parsing it, and a per-thread interner: both cost about what they save.
 - Removing the parse mutex in `split.rs`: more memory, no gain.
