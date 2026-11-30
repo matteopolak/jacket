@@ -19,7 +19,7 @@ pub enum SymbolKind {
 }
 
 /// How serious a diagnostic is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DiagnosticSeverity {
     Error,
     Warning,
@@ -30,7 +30,7 @@ pub enum DiagnosticSeverity {
 }
 
 /// Which part of the toolchain a diagnostic comes from, and its name there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DiagnosticCode {
     Lexer,
     Parser,
@@ -90,7 +90,7 @@ pub enum CompletionKind {
 }
 
 /// A problem or note about a range of a document.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Diagnostic {
     pub range: Range,
     pub severity: DiagnosticSeverity,
@@ -101,7 +101,7 @@ pub struct Diagnostic {
 }
 
 /// A note of a diagnostic that has a place: another location and what it says.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RelatedInformation {
     pub uri: String,
     pub range: Range,
