@@ -17,8 +17,9 @@ use super::{
 
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
-    /// Canonical forms of the paths compiled, so a request does not ask the file system again.
-    canonical: jaic::paths::CanonCache,
+    /// Canonical forms of the paths asked about, by requests and by every compile (their file
+    /// systems share it), so the file system is not asked again; `forget_paths` empties it.
+    canonical: Rc<jaic::paths::CanonCache>,
     /// Programs compiled so far.
     compiles: usize,
     /// Parsed files compiles share: most files are the same from one compile to the next.
@@ -46,7 +47,7 @@ impl Default for Cache {
     fn default() -> Self {
         Cache {
             entries: Vec::new(),
-            canonical: jaic::paths::CanonCache::default(),
+            canonical: Rc::default(),
             compiles: 0,
             parses: shared_parses(),
             untrusted: false,
@@ -335,9 +336,9 @@ impl Cache {
     ) -> Option<&mut Analysis> {
         let canonical: BTreeMap<PathBuf, Arc<[u8]>> = files
             .iter()
-            .map(|(p, t)| (jaic::paths::file_identity(&*env.fs, p), t.clone()))
+            .map(|(p, t)| (self.canonical.identity(&*env.fs, p), t.clone()))
             .collect();
-        let path = jaic::paths::file_identity(&*env.fs, path);
+        let path = self.canonical.identity(&*env.fs, path);
         let at = self.entries.iter().rposition(|a| {
             a.usable
                 && a.os.is_none()
@@ -516,9 +517,7 @@ impl Cache {
         let files: BTreeMap<PathBuf, Arc<[u8]>> = given
             .iter()
             .map(|(p, t)| {
-                let canonical = self
-                    .canonical
-                    .get_or_insert_with(p, |p| jaic::paths::file_identity(&*env.fs, p));
+                let canonical = self.canonical.identity(&*env.fs, p);
                 (canonical, t.clone())
             })
             .collect();
@@ -605,9 +604,7 @@ impl Cache {
         let snapshot = files.clone();
         // Folders a past run of this metaprogram added are not handed back to it: it adds
         // them again if it still does, and a removed `import_path` line must disappear.
-        let past = self
-            .recorded
-            .get(&jaic::paths::file_identity(&*env.fs, root));
+        let past = self.recorded.get(&self.canonical.identity(&*env.fs, root));
         let given_dirs: Vec<PathBuf> = dirs
             .iter()
             .filter(|d| !past.is_some_and(|f| f.programs.iter().any(|p| p.import_dirs.contains(d))))
@@ -627,6 +624,7 @@ impl Cache {
             files,
             os,
             &self.parses,
+            &self.canonical,
             Mode {
                 untrusted: self.untrusted,
                 defer_library_bodies: self.defer_library_bodies,
@@ -642,7 +640,7 @@ impl Cache {
         // Another target's compile says nothing new about what the metaprogram did.
         if let Some(mut facts) = facts.filter(|_| os.is_none()) {
             facts.checked = self.compiles;
-            let key = jaic::paths::file_identity(&*env.fs, root);
+            let key = self.canonical.identity(&*env.fs, root);
 
             if self.recorded.get(&key) != Some(&facts) {
                 self.recorded.insert(key, facts);

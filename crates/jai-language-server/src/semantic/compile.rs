@@ -194,6 +194,7 @@ pub(super) fn compile(
     files: BTreeMap<PathBuf, Arc<[u8]>>,
     os: Option<TargetOs>,
     parses: &jaic::parser::SharedParseReuse,
+    canonical: &Rc<jaic::paths::CanonCache>,
     mode: Mode,
 ) -> Option<Compiled> {
     let Mode {
@@ -213,7 +214,7 @@ pub(super) fn compile(
         // about.
         options.defer_library_bodies = defer_library_bodies
             && !options.stdlib_root().is_some_and(|stdlib| {
-                let stdlib = jaic::paths::file_identity(&*env.fs, stdlib);
+                let stdlib = canonical.identity(&*env.fs, stdlib);
                 open.iter().any(|path| path.starts_with(&stdlib))
             });
         options
@@ -223,19 +224,19 @@ pub(super) fn compile(
     let mut files = files;
     let declares_parameters = files
         .iter()
-        .find(|(path, _)| path.as_path() == jaic::paths::file_identity(&*env.fs, root))
+        .find(|(path, _)| path.as_path() == canonical.identity(&*env.fs, root))
         .is_some_and(|(_, text)| writes_module_parameters(&String::from_utf8_lossy(text)));
     let stub = jaic::project::module_import(
         root,
         &options().import_paths,
         declares_parameters,
-        &|path| jaic::paths::file_identity(&*env.fs, path),
+        &|path| canonical.identity(&*env.fs, path),
     )
     .map(|(import, folder)| {
         let stub = jaic::project::module_root_stub(&folder);
 
         files.insert(
-            jaic::paths::file_identity(&*env.fs, &stub),
+            canonical.identity(&*env.fs, &stub),
             Arc::from(jaic::project::module_root_stub_text(&import).into_bytes()),
         );
         stub
@@ -245,7 +246,7 @@ pub(super) fn compile(
         base: env.fs.clone(),
         dir: dir.clone(),
         files,
-        canonical: jaic::paths::CanonCache::new(),
+        canonical: canonical.clone(),
         reads: reads.clone(),
     });
     // Trusted compile-time code may ask services and read the real environment (a database
@@ -263,7 +264,7 @@ pub(super) fn compile(
     }
 
     // Spelled like the compiler's source paths, which come through the overlay's keys.
-    let dir_key = jaic::paths::file_identity(&*env.fs, &dir);
+    let dir_key = canonical.identity(&*env.fs, &dir);
     // A compile for another target only answers hover and definition: lints come from the
     // environment's own.
     let lint = os.is_none();
@@ -373,9 +374,7 @@ pub(super) fn compile(
             for source in added.borrow().get(&id).into_iter().flatten() {
                 match source {
                     jaic::sema::ProgramSource::File(path) => {
-                        program
-                            .files
-                            .push(jaic::paths::file_identity(&*env.fs, path));
+                        program.files.push(canonical.identity(&*env.fs, path));
                     }
                     _ => program.strings += 1,
                 }
@@ -386,7 +385,7 @@ pub(super) fn compile(
                 .import_paths
                 .iter()
                 .filter(|p| !base_paths.contains(p))
-                .map(|p| jaic::paths::file_identity(&*env.fs, p))
+                .map(|p| canonical.identity(&*env.fs, p))
                 .collect();
             recorded.push((id, program));
             let errors = check_rest(&mut compiler, Vec::new());
@@ -439,7 +438,7 @@ pub(super) fn compile(
 
                     source.path.as_file().map(|path| {
                         (
-                            jaic::paths::file_identity(&*env.fs, path),
+                            canonical.identity(&*env.fs, path),
                             super::text_hash(source.text.as_bytes()),
                         )
                     })

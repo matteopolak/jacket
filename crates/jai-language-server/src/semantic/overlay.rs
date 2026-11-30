@@ -45,8 +45,9 @@ pub(super) struct OverlayFs {
     /// folders relative to itself.
     pub(super) dir: PathBuf,
     pub(super) files: BTreeMap<PathBuf, Arc<[u8]>>,
-    /// `canonical` answers so far: a compile asks about the same paths over and over.
-    pub(super) canonical: jaic::paths::CanonCache,
+    /// `canonical` answers so far: a compile asks about the same paths over and over, and so
+    /// does the next one (the session's, see `Cache::forget_paths`).
+    pub(super) canonical: Rc<jaic::paths::CanonCache>,
     /// What was asked so far; shared with the analysis, since queries after the compile can
     /// load more.
     pub(super) reads: Rc<RefCell<Reads>>,
@@ -62,9 +63,7 @@ impl OverlayFs {
     }
 
     fn canonical_of(&self, path: &Path) -> PathBuf {
-        self.canonical.get_or_insert_with(path, |path| {
-            jaic::paths::file_identity(&*self.base, &self.at(path))
-        })
+        self.canonical.identity(&*self.base, &self.at(path))
     }
 }
 

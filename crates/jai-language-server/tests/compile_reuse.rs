@@ -136,3 +136,79 @@ fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
     // tests/a.jai looked for `helper` in util.jai's folder but never read util.jai.
     assert_eq!(s.compile_counts().0, compiled + 3, "one compile per edit");
 }
+
+/// A file system that remembers each path it was asked to canonicalize.
+struct Asked {
+    inner: std::rc::Rc<dyn jaic::sema::FileSystem>,
+    paths: std::cell::RefCell<Vec<std::path::PathBuf>>,
+}
+
+impl jaic::sema::FileSystem for Asked {
+    fn read(&self, path: &std::path::Path) -> Option<Vec<u8>> {
+        self.inner.read(path)
+    }
+
+    fn is_file(&self, path: &std::path::Path) -> bool {
+        self.inner.is_file(path)
+    }
+
+    fn is_dir(&self, path: &std::path::Path) -> bool {
+        self.inner.is_dir(path)
+    }
+
+    fn canonical(&self, path: &std::path::Path) -> std::path::PathBuf {
+        self.paths.borrow_mut().push(path.to_path_buf());
+        self.inner.canonical(path)
+    }
+
+    fn canonical_exact(&self, path: &std::path::Path) -> Option<std::path::PathBuf> {
+        self.paths.borrow_mut().push(path.to_path_buf());
+        self.inner.canonical_exact(path)
+    }
+
+    fn list_dir(&self, path: &std::path::Path) -> Vec<(String, bool)> {
+        self.inner.list_dir(path)
+    }
+
+    fn stamp(&self, path: &std::path::Path) -> Option<u64> {
+        self.inner.stamp(path)
+    }
+}
+
+#[test]
+fn a_compile_does_not_ask_the_file_system_again_for_paths_an_earlier_one_resolved() {
+    let main = "#import \"Basic\";\nmain :: () { print(\"%\\n\", 1); }\n";
+    let dir = project("reuse-canonical", &[("main.jai", main)]);
+    let mut env = test_support::lsp::environment();
+    let asked = std::rc::Rc::new(Asked {
+        inner: env.fs.clone(),
+        paths: std::cell::RefCell::default(),
+    });
+
+    env.fs = asked.clone();
+    let mut s = Session::with_environment(jai_language_server::Limits::default(), env);
+    let um = uri_of(&dir.join("main.jai"));
+
+    s.open(um.clone(), 1, main.into()).unwrap();
+    assert!(messages(&s, &um).is_empty());
+    let first: std::collections::BTreeSet<_> = asked.paths.take().into_iter().collect();
+
+    assert!(
+        first.len() > 20,
+        "a program that imports Basic has many files"
+    );
+    replace(&mut s, &um, 2, &main.replace('1', "2"));
+    assert!(messages(&s, &um).is_empty());
+    let again: Vec<_> = asked
+        .paths
+        .take()
+        .into_iter()
+        .filter(|path| {
+            first.contains(path)
+                && path.starts_with(test_support::lsp::stdlib())
+                && path.extension().is_some_and(|e| e == "jai")
+        })
+        .collect();
+
+    assert_eq!(again, Vec::<std::path::PathBuf>::new());
+}
