@@ -369,9 +369,17 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
         ),
         (
             "exprs",
-            ide.exprs
-                .iter()
-                .map(|(s, e)| format!("{} {} {} {}", span(s), ty(&e.ty), e.constant, e.conflicting))
+            ide.expr_spans()
+                .filter_map(|s| ide.expr(s).map(|e| (s, e)))
+                .map(|(s, e)| {
+                    format!(
+                        "{} {} {} {}",
+                        span(&s),
+                        ty(&e.ty),
+                        e.constant,
+                        e.conflicting
+                    )
+                })
                 .collect(),
         ),
         (

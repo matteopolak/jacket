@@ -7,6 +7,7 @@ use super::{
     err, ir, lambda, procs,
 };
 use crate::diagnostics::Code;
+use crate::ide::{Owner, Recorder};
 use crate::sema::SECTION_NOTE;
 use crate::sema::speculative::FirstUse;
 use crate::types::{DistinctInfo, TypeKind};
@@ -87,7 +88,10 @@ impl Compiler {
 
         crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsResolvingDepth);
         self.epochs.resolving_depth += 1;
+        let frame = self.ed.enter(Owner::Entity(id));
         let result = self.first_use(FirstUse::Entity(id), |c| c.resolve_entity_inner(id));
+
+        self.ed.leave(frame);
 
         crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsResolvingDepth);
         self.epochs.resolving_depth -= 1;

@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use super::owned::{Contributions, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -204,8 +205,11 @@ pub struct IdeFacts {
     /// Where compile-time code was refused for that reason, or ended with an unknown result
     /// (`DiagnosticKind::Unknown`).
     pub refused: Vec<Span>,
-    /// Type of each checked expression of the recorded files, by span.
-    pub exprs: HashMap<Span, IdeExprFact>,
+    /// The unit of checking that is running, which owns the facts recorded now.
+    pub(crate) owner: Owner,
+    /// Type of each checked expression of the recorded files, by span, as each owner checked
+    /// it (`expr` folds them).
+    pub(crate) exprs: Contributions<Span, IdeExprFact>,
     /// Each `cast(T) x` / `xx x` of the recorded files whose target was known, by span.
     pub casts: HashMap<Span, IdeCast>,
     /// Every entity a name resolved to, in any file (a macro body elsewhere can use a caller's
@@ -293,6 +297,44 @@ pub struct IdeCast {
 }
 
 impl IdeFacts {
+    /// What checking the expression at `span` gave, over every owner that checked it: the first's
+    /// type, `conflicting` when two checks disagreed.
+    pub fn expr(&self, span: Span) -> Option<IdeExprFact> {
+        let mut all = self.exprs.contributions(&span).copied();
+        let mut fact = all.next()?;
+
+        for next in all {
+            fact.conflicting |=
+                next.conflicting || next.ty != fact.ty || next.constant != fact.constant;
+        }
+
+        Some(fact)
+    }
+
+    /// The spans of the expressions checked.
+    pub fn expr_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.exprs.keys().copied()
+    }
+
+    /// Records that the running owner checked the expression at `span` to `ty`.
+    pub(crate) fn note_expr(&mut self, span: Span, ty: TypeId, constant: bool) {
+        self.exprs.record(
+            self.owner,
+            span,
+            IdeExprFact {
+                ty,
+                constant,
+                conflicting: false,
+            },
+            |f, new| f.conflicting |= f.ty != new.ty || f.constant != new.constant,
+        );
+    }
+
+    /// Takes back everything `owner` recorded, so it can be checked again.
+    pub fn retract(&mut self, owner: Owner) {
+        self.exprs.retract(owner);
+    }
+
     /// Successful records for one source file, without scanning all imported instances.
     pub fn lifetime_bodies_in(
         &self,

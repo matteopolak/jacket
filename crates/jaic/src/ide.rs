@@ -17,6 +17,7 @@ mod member_notes;
 pub mod meta;
 mod never_returns;
 pub mod note_readers;
+mod owned;
 pub use self::note_readers::{NoteReader, share_note_reads};
 mod polymorphs;
 pub use self::polymorphs::{IdePolymorph, IdeSpecialization};
@@ -35,5 +36,6 @@ pub use self::facts::{
     IdeLayout, IdeName, IdeReceiver, IdeRef, IdeRoot, IdeWhat, SketchMark,
 };
 pub(crate) use self::member_notes::for_header_types;
+pub use self::owned::{Contributions, OwnedLog, Owner};
 pub(crate) use self::recorder::Recorder;
 pub(crate) use self::values::{AInfo, Narrowing};

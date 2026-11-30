@@ -225,13 +225,12 @@ fn resolved(
 
             let value = arg.value?;
 
-            ide.exprs
-                .get(&jaic::source::Span {
-                    file,
-                    ..value
-                })
-                .filter(|fact| !fact.conflicting)
-                .map(|fact| (fact.ty, fact.constant))
+            ide.expr(jaic::source::Span {
+                file,
+                ..value
+            })
+            .filter(|fact| !fact.conflicting)
+            .map(|fact| (fact.ty, fact.constant))
         })
         .collect();
 

@@ -203,3 +203,60 @@ fn sweep() {
         std::fs::write(out.join(format!("{name}.txt")), text).unwrap();
     }
 }
+
+/// A body's facts can be taken back without touching anyone else's: after retracting `consume`,
+/// the expressions inside it are gone and every other one is as it was.
+#[test]
+fn retracting_a_body_removes_its_expression_facts_only() {
+    use jaic::ide::Owner;
+    use jaic::sema::ProcId;
+
+    big_stack(|| {
+        let entry = repo().join("examples/type-variants/main.jai");
+        let (mut compiler, _) = compile(&entry, &entry);
+        let find = |c: &Compiler, name: &str| -> ProcId {
+            (0..c.pr.procs.len() as u32)
+                .map(ProcId)
+                .find(|&p| {
+                    c.proc(p).name.as_str() == name
+                        && c.src.sources.get(c.proc(p).span.file).path.as_file()
+                            == Some(entry.as_path())
+                })
+                .unwrap_or_else(|| panic!("no procedure `{name}`"))
+        };
+        let (consume, main) = (find(&compiler, "consume"), find(&compiler, "main"));
+        let (from, to) = (
+            compiler.proc(consume).span.start,
+            compiler.proc(main).span.start,
+        );
+        let file = compiler.proc(consume).span.file;
+        let exprs = |c: &Compiler| -> Vec<(jaic::source::Span, String)> {
+            let ide = c.ed.facts().unwrap();
+            let mut all: Vec<_> = ide
+                .expr_spans()
+                .map(|s| (s, format!("{:?}", ide.expr(s).unwrap())))
+                .collect();
+
+            all.sort_by_key(|(s, _)| (s.file.0, s.start, s.end));
+            all
+        };
+        let all = exprs(&compiler);
+
+        compiler
+            .ed
+            .facts_mut()
+            .unwrap()
+            .retract(Owner::Body(consume));
+        let after = exprs(&compiler);
+        let removed: Vec<_> = all.iter().filter(|e| !after.contains(e)).collect();
+
+        assert!(!removed.is_empty(), "nothing was recorded under the body");
+        assert!(
+            removed
+                .iter()
+                .all(|(s, _)| s.file == file && s.start >= from && s.end <= to),
+            "{removed:?}"
+        );
+        assert_eq!(all.len() - removed.len(), after.len());
+    });
+}

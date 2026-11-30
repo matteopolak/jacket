@@ -1,7 +1,7 @@
 //! Lowering a procedure body, intrinsic wrappers and instantiating polymorphic procedures.
 use super::model::{BodyState, ProcInfo, ProcTarget, Signature};
 use crate::diagnostics::Code;
-use crate::ide::Recorder;
+use crate::ide::{Owner, Recorder};
 use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
@@ -58,8 +58,10 @@ impl Compiler {
 
         crate::sema::body_probe::write(crate::sema::body_probe::W::PrLoweringDepth);
         self.pr.lowering_depth += 1;
+        let frame = self.ed.enter(Owner::Body(id));
         let result = self.lower_body_inner(id);
 
+        self.ed.leave(frame);
         self.diag.dependencies.end_body(id, result.is_err());
 
         if result.is_err()

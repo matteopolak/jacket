@@ -2,9 +2,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::facts::{
-    IdeCast, IdeExprFact, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeWhat,
-};
+use super::facts::{IdeCast, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeWhat};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::ide::Recorder;
@@ -199,14 +197,7 @@ impl Compiler {
             let constant = matches!(op, Operand::Const { .. });
 
             if let Some(ide) = self.ed.facts_mut() {
-                ide.exprs
-                    .entry(expr.span)
-                    .and_modify(|f| f.conflicting |= f.ty != ty || f.constant != constant)
-                    .or_insert(IdeExprFact {
-                        ty,
-                        constant,
-                        conflicting: false,
-                    });
+                ide.note_expr(expr.span, ty, constant);
             }
         }
 

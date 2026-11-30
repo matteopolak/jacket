@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::interval::Interval;
+use super::owned::Owner;
 use super::values::Narrowing;
 use super::{IdeFacts, Recorder};
 use crate::ast::{self, BinOp};
@@ -91,6 +92,20 @@ impl Editor {
 }
 
 impl Recorder for Editor {
+    #[inline]
+    fn enter(&mut self, owner: Owner) -> Owner {
+        self.facts.as_mut().map_or(Owner::Top, |facts| {
+            std::mem::replace(&mut facts.owner, owner)
+        })
+    }
+
+    #[inline]
+    fn leave(&mut self, previous: Owner) {
+        if let Some(facts) = &mut self.facts {
+            facts.owner = previous;
+        }
+    }
+
     #[inline]
     fn expr_checked(&mut self, span: Span, ok: bool) {
         if let Some(facts) = &mut self.facts {

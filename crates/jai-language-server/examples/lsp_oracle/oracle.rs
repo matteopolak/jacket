@@ -318,13 +318,13 @@ fn literals(compiler: &Compiler, file: FileId, text: &str) -> Vec<Literal> {
             continue;
         };
         let built = ide
-            .exprs
-            .iter()
-            .filter(|(span, fact)| {
-                span.file == file && span.start == start && span.end == end && !fact.conflicting
+            .expr(jaic::source::Span {
+                file,
+                start,
+                end,
             })
-            .map(|(_, fact)| fact.ty)
-            .next();
+            .filter(|fact| !fact.conflicting)
+            .map(|fact| fact.ty);
         let Some(ty) = built else {
             continue;
         };
