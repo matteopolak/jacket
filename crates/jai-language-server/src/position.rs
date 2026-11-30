@@ -60,7 +60,7 @@ impl LineIndex {
         })
     }
 
-    pub(crate) fn lines(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
-        self.0.lines()
+    pub(crate) fn line_range(&self, line: usize) -> Option<(usize, usize)> {
+        self.0.line_range(line)
     }
 }

@@ -242,7 +242,12 @@ pub(super) fn place(text: &str, at: usize) -> Place {
         return Place::Nothing;
     }
 
-    let start = at - before.len() + before.rfind(|c: char| !is_key_char(c)).map_or(0, |n| n + 1);
+    let word_start = before
+        .char_indices()
+        .rev()
+        .find(|(_, c)| !is_key_char(*c))
+        .map_or(0, |(n, c)| n + c.len_utf8());
+    let start = at - before.len() + word_start;
     let start = start.min(at);
     let mut present: Vec<String> = Vec::new();
 
