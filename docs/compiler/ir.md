@@ -9,6 +9,7 @@
 - `Conv::Jai` passes an optional context pointer, then parameters (aggregates by pointer to the caller's value), then one out-pointer per aggregate result. `Conv::C` is the platform ABI ([C ABI](../native/c-abi.md)).
 - The callee reads an aggregate parameter in place. `Builder::param_copy` emits an entry copy anyway and `finish` drops it unless the body took `*p` of the whole parameter (`note_address_taken`), so a pointer to a member (`p.bytes.data`) points into the caller's variable, as in the reference. `#compile_time` procedures, which may assign to parameters, always copy.
 - `Program` holds lazily lowered functions, globals (bytes plus relocations), foreigns, the globals reset before `main`, the stack-trace layout and [debug info](../native/debug-info.md) tables.
+- `Builder::entry_zeroed_slot` keeps its instructions apart until `finish` puts them first in the entry block (the latest slot's first); read a function under construction with `Builder::insts`, not `func.blocks`, so they are included.
 - `Func::trusted` lists values never null (context pointer, stack-trace addresses, incoming aggregate parameters) so native code skips null checks and marks such parameters `nonnull`. `Inst::PtrAdd { inbounds }` is set only by the builder's allocation proof ([LLVM backend](../native/llvm-backend.md)). `Func::inline` becomes `alwaysinline` / `noinline`.
 
 ## How to change it

@@ -9,7 +9,7 @@
 #![allow(unsafe_code)]
 
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -401,9 +401,9 @@ pub struct SandboxHost {
     /// When the wall-clock limit started and how long it is (`stop_after`).
     time_limit: Option<(crate::platform::Stopwatch, std::time::Duration)>,
     /// The limit passed: every interpreter on this host stops (`Host::stop_requested`).
-    stopped: bool,
+    stopped: Cell<bool>,
     /// Times the host was asked whether to stop (`has_stopped`).
-    polls: u64,
+    polls: Cell<u64>,
     /// Stop once asked this many times (`stop_after_polls`).
     poll_limit: Option<u64>,
 }
@@ -446,24 +446,26 @@ impl SandboxHost {
 
     /// How many times the host was asked whether to stop.
     pub fn polls(&self) -> u64 {
-        self.polls
+        self.polls.get()
     }
 
     /// Whether the limit set by `stop_after` or `stop_after_polls` has passed.
-    pub fn has_stopped(&mut self) -> bool {
-        self.polls += 1;
+    pub fn has_stopped(&self) -> bool {
+        let polls = self.polls.get() + 1;
 
-        if self.poll_limit.is_some_and(|limit| self.polls > limit) {
-            self.stopped = true;
+        self.polls.set(polls);
+
+        if self.poll_limit.is_some_and(|limit| polls > limit) {
+            self.stopped.set(true);
         }
 
-        if !self.stopped
+        if !self.stopped.get()
             && let Some((since, limit)) = self.time_limit
         {
-            self.stopped = since.elapsed() >= limit;
+            self.stopped.set(since.elapsed() >= limit);
         }
 
-        self.stopped
+        self.stopped.get()
     }
 
     /// Free the blocks compile-time code allocated and never freed. Only once no code runs on
@@ -768,7 +770,7 @@ impl Host for SandboxHost {
         self.window = Some(window.clone());
     }
 
-    fn stop_requested(&mut self) -> bool {
+    fn stop_requested(&self) -> bool {
         self.has_stopped()
     }
 
@@ -908,8 +910,8 @@ impl Host for SharedHost {
         self.0.borrow().working_directory()
     }
 
-    fn stop_requested(&mut self) -> bool {
-        self.0.borrow_mut().has_stopped()
+    fn stop_requested(&self) -> bool {
+        self.0.borrow().has_stopped()
     }
 
     fn service(&mut self, service: &str, request: &[u8]) -> crate::service::ServiceReply {

@@ -47,7 +47,7 @@ fn first_uses() -> String {
         );
     }
 
-    source += "main :: () {\n";
+    source += "main :: () #program_export {\n";
 
     for i in 0..24 {
         source += &format!("    v{i} := mid{i}({i});\n");
@@ -102,7 +102,7 @@ fn thunk_scope_made_by_two_bodies_is_made_once() {
     let source = "
         f :: () -> s64 { return #run 1 + 2; }
         g :: () -> s64 { return #run 3 + 4; }
-        main :: () { x := f() + g(); }
+        main :: () #program_export { x := f() + g(); }
     ";
     let (serial, _) = compile(source, false);
     let (speculative, _) = compile(source, true);
@@ -129,7 +129,7 @@ fn first_calls() -> String {
         );
     }
 
-    source += "main :: () {\n";
+    source += "main :: () #program_export {\n";
 
     for i in 0..24 {
         source += &format!("    v{i} := mid{i}({i});\n");

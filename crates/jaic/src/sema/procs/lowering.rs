@@ -53,6 +53,7 @@ impl Compiler {
 
         self.pr.procs[id.0 as usize].body_state = BodyState::Lowering;
         let outermost = (self.pr.lowering_depth == 0).then(|| self.meta.perf.start_lowering());
+        let allocated = outermost.is_some().then(crate::memory_limit::tally);
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
 
         crate::sema::body_probe::write(crate::sema::body_probe::W::PrLoweringDepth);
@@ -91,6 +92,10 @@ impl Compiler {
 
         if let Some(mark) = outermost {
             self.meta.perf.finish_lowering(mark);
+        }
+
+        if let Some(before) = allocated {
+            crate::memory_limit::note_body(crate::memory_limit::tally().since(before));
         }
 
         drop(checking);

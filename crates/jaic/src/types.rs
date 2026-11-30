@@ -187,6 +187,10 @@ pub struct Types {
     /// How the target lays out data; every size and alignment here follows it.
     layout: DataLayout,
     builtins: BuiltinLayouts,
+    /// `JAIC_TYPE_SCRAMBLE`: the seed that spaces the ids of new types apart with unreachable ones.
+    scramble: Option<u64>,
+    /// How many unreachable types the scramble made, so each is distinct.
+    unreachable: u64,
 }
 
 macro_rules! builtin {
@@ -227,6 +231,13 @@ pub const MAX_SIZE: u64 = 1 << 48;
 impl Types {
     /// An empty table holding only the builtin types, laid out for `layout`.
     pub fn new(layout: DataLayout) -> Self {
+        Self::scrambled(layout, crate::knobs::type_scramble())
+    }
+
+    /// [`Types::new`] with the ids of the types after the builtin ones spread out by `seed`
+    /// (`JAIC_TYPE_SCRAMBLE`): a gap at the start and one before each type interned later. A gap
+    /// is made of array types no program can name, so type order is the only thing that changes.
+    pub fn scrambled(layout: DataLayout, seed: Option<u64>) -> Self {
         let kinds = builtin_kinds();
         let intern = kinds
             .iter()
@@ -234,7 +245,7 @@ impl Types {
             .map(|(i, k)| (k.clone(), TypeId(i as u32)))
             .collect();
 
-        Self {
+        let mut types = Self {
             kinds,
             intern,
             structs: Vec::new(),
@@ -242,6 +253,30 @@ impl Types {
             distincts: Vec::new(),
             builtins: layout.builtins(),
             layout,
+            scramble: seed,
+            unreachable: 0,
+        };
+
+        if let Some(seed) = seed {
+            types.leave_gap(crate::knobs::scramble_gap(seed, 0, 1024));
+        }
+
+        types
+    }
+
+    /// Interns `count` types nothing refers to.
+    fn leave_gap(&mut self, count: u32) {
+        for _ in 0..count {
+            self.unreachable += 1;
+            // No array has this many elements, so the type is not any program's.
+            let kind = TypeKind::Array {
+                elem: TypeId::VOID,
+                kind: ArrayKind::Fixed(u64::MAX - self.unreachable),
+            };
+            let id = TypeId(self.kinds.len() as u32);
+
+            self.kinds.push(kind.clone());
+            self.intern.insert(kind, id);
         }
     }
 
@@ -259,6 +294,10 @@ impl Types {
     pub fn intern(&mut self, kind: TypeKind) -> TypeId {
         if let Some(&id) = self.intern.get(&kind) {
             return id;
+        }
+
+        if let Some(seed) = self.scramble {
+            self.leave_gap(crate::knobs::scramble_gap(seed, self.kinds.len() as u64, 4));
         }
 
         let id = TypeId(self.kinds.len() as u32);
@@ -684,4 +723,46 @@ enum Spelling {
     Label,
     /// Every argument in full, and a struct declared inside another as `Owner::Name`.
     Debug,
+}
+
+#[cfg(test)]
+mod scramble_tests {
+    use super::*;
+    use crate::layout::DataLayout;
+
+    /// The ids of a chain of pointer types, and the number of types in the table.
+    fn chain(seed: Option<u64>) -> (Vec<TypeId>, usize) {
+        let mut types = Types::scrambled(DataLayout::host(), seed);
+        let mut ty = TypeId::S64;
+        let ids = (0..6)
+            .map(|_| {
+                ty = types.pointer(ty);
+                ty
+            })
+            .collect();
+
+        (ids, types.type_count())
+    }
+
+    #[test]
+    fn a_seed_moves_type_ids_and_leaves_the_types_alone() {
+        let (plain, plain_count) = chain(None);
+        let (first, first_count) = chain(Some(1));
+        let (second, _) = chain(Some(2));
+
+        assert_eq!(plain_count, 21 + 6);
+        assert!(first_count > plain_count);
+        assert_ne!(first, plain);
+        assert_ne!(first, second);
+
+        // The same seed gives the same ids, and the same type the same id.
+        assert_eq!(chain(Some(1)).0, first);
+
+        let mut types = Types::scrambled(DataLayout::host(), Some(1));
+        let ptr = types.pointer(TypeId::S64);
+
+        assert_eq!(types.pointer(TypeId::S64), ptr);
+        assert_eq!(*types.kind(ptr), TypeKind::Pointer(TypeId::S64));
+        assert_eq!(types.pointer(TypeId::VOID), TypeId::VOID_PTR);
+    }
 }

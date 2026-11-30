@@ -147,8 +147,9 @@ pub trait Host {
 
     /// Asked now and then while code runs: whether the embedder wants execution to stop (the
     /// wall-clock limit of an editor's check passed). Execution then traps with
-    /// `TrapKind::Stopped`, and so does every later run on the host.
-    fn stop_requested(&mut self) -> bool {
+    /// `TrapKind::Stopped`, and so does every later run on the host. Takes `&self` so the
+    /// compiler can ask between bodies without borrowing the interpreter mutably.
+    fn stop_requested(&self) -> bool {
         false
     }
 

@@ -76,6 +76,14 @@ pub fn id_scramble() -> Option<u64> {
     *SEED.get_or_init(|| scramble_seed(&jacket_config::env::ID_SCRAMBLE))
 }
 
+/// `JAIC_TYPE_SCRAMBLE=<seed>`: the type table leaves seeded gaps between the ids of the types it
+/// interns (`jaic::types::Types`), so output that follows type ids rather than types changes
+/// with the seed.
+pub fn type_scramble() -> Option<u64> {
+    static SEED: OnceLock<Option<u64>> = OnceLock::new();
+    *SEED.get_or_init(|| scramble_seed(&jacket_config::env::TYPE_SCRAMBLE))
+}
+
 fn scramble_seed(var: &jacket_config::env::Var) -> Option<u64> {
     var.get()?.trim().parse().ok()
 }

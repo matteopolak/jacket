@@ -112,7 +112,8 @@ mod timings {
     /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (tools/bench parses them),
     /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
-    /// requested during it (phases nest, so `total` holds the others).
+    /// requested during it (phases nest, so `total` holds the others), then `bodies`: what lowering
+    /// procedure bodies took of `front end`.
     pub(crate) fn report() {
         if !ENABLED.load(Ordering::Relaxed) {
             return;
@@ -139,6 +140,10 @@ mod timings {
                 p.name, p.allocated.allocations, p.allocated.bytes
             );
         }
+
+        let bodies = jaic::memory_limit::body_tally();
+
+        eprintln!("jaic-alloc: bodies {} {}", bodies.allocations, bodies.bytes);
     }
 }
 

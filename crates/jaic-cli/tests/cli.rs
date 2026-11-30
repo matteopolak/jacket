@@ -321,8 +321,9 @@ fn timings_report_phases() {
         "{line}"
     );
 
-    // The same phases report what Rust code allocated: blocks, then bytes.
-    for phase in ["front end", "total"] {
+    // The same phases report what Rust code allocated: blocks, then bytes. `bodies` is what
+    // lowering procedure bodies took of it.
+    for phase in ["front end", "bodies", "total"] {
         let line = report
             .lines()
             .find(|l| l.starts_with(&format!("jaic-alloc: {phase} ")))

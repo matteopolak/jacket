@@ -89,7 +89,7 @@ impl Compiler {
         let resumable = match what {
             FirstUse::Entity(e) => (e.0 as usize) < BASES.with(Cell::get)[1],
             FirstUse::Target(p) => self.target_is_resumable(p),
-            FirstUse::Signature(_) => true,
+            FirstUse::Signature(_) | FirstUse::CheckHandler => true,
         };
 
         if !resumable {
