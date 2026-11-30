@@ -1298,7 +1298,7 @@ export function mount() {
       if (note) {
         const div = document.createElement('div');
         div.className = 'pg-tip-note ' + note[1];
-        div.textContent = note[2];
+        inlineCode(div, note[2]);
         tip.append(div);
         entry = null;
         continue;

@@ -576,7 +576,7 @@ body > .wrap.wide {
   max-width: min(540px, calc(100% - 16px));
   max-height: 340px;
   overflow: auto;
-  padding: 4px 14px;
+  padding: 0 12px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--fg);
@@ -1259,7 +1259,7 @@ body > .wrap.wide.pg-free {
 
 /* Hover text: each declaration is a block with its signature, facts and notes. */
 .pg-tip section {
-  padding: 10px 0;
+  padding: 8px 0;
 }
 
 .pg-tip section + section,
@@ -1294,36 +1294,32 @@ body > .wrap.wide.pg-free {
   margin: 2px 0;
 }
 
+/* Code in the popover sits in the popover itself, with no card of its own. */
 .pg-tip pre {
-  margin: 8px 0;
-  padding: 8px 10px;
-  background: var(--pg-hover);
-  border-radius: 6px;
-}
-
-.pg-tip pre.pg-sig {
+  margin: 4px 0;
   padding: 0;
   background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+/* A diagnostic in the popover: its text in the severity's colour, with no card around it. */
 .pg-tip-note {
-  margin: 8px 0 0;
-  padding: 6px 10px;
-  font-size: 12.5px;
-  border-radius: 6px;
+  padding: 8px 0;
   color: var(--err);
-  background: var(--errbg);
+}
+
+.pg-tip-note + .pg-tip-note {
+  padding-top: 0;
 }
 
 .pg-tip-note.warning {
   color: var(--warn);
-  background: var(--warnbg);
 }
 
 .pg-tip-note.information,
 .pg-tip-note.hint {
-  color: var(--fg);
-  background: var(--pg-hover);
+  color: var(--fg2);
 }
 
 .pg button:focus-visible {
