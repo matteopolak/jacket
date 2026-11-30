@@ -134,6 +134,13 @@ fn deep_nesting_is_an_error_not_a_stack_overflow() {
         format!("main :: () {{{}{}}}", "{".repeat(n), "}".repeat(n)),
         format!("x: {}int;", "*".repeat(n)),
         format!("x: {}int;", "[1]".repeat(n)),
+        // Chains nest to the left, so they are as deep as brackets.
+        format!("x := 1{};", " + 1".repeat(n)),
+        format!("x := 1{};", " || 1".repeat(n)),
+        format!("x := a{};", ".a".repeat(n)),
+        format!("x := a{};", "[0]".repeat(n)),
+        format!("x := f{};", "()".repeat(n)),
+        format!("x := a{};", ".*".repeat(n)),
         format!("A :: {}int;{}", "struct { a: ".repeat(n), "}".repeat(n)),
     ];
 
@@ -148,6 +155,8 @@ fn deep_nesting_is_an_error_not_a_stack_overflow() {
             let fine = 200;
 
             parse(&format!("x := {}1{};", "(".repeat(fine), ")".repeat(fine)));
+            parse(&format!("x := 1{};", " + 1".repeat(fine)));
+            parse(&format!("x := a{};", ".a(1)[2]".repeat(fine / 3)));
         })
         .unwrap()
         .join()

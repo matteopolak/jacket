@@ -64,12 +64,23 @@ impl Parser<'_> {
     }
 
     /// Continues `parse_binary` after its first operand.
-    pub(super) fn parse_binary_after(&mut self, mut lhs: Expr, min_prec: u8) -> PResult<Expr> {
+    pub(super) fn parse_binary_after(&mut self, lhs: Expr, min_prec: u8) -> PResult<Expr> {
+        let entry = self.depth;
+        let parsed = self.binary_chain(lhs, min_prec);
+
+        self.depth = entry;
+        parsed
+    }
+
+    /// The operators of one precedence level apply left to right, so each one makes the tree a
+    /// level deeper; it counts toward `MAX_NESTING` like a bracket does.
+    fn binary_chain(&mut self, mut lhs: Expr, min_prec: u8) -> PResult<Expr> {
         while let Some((prec, op)) = self.peek_binary_op() {
             if prec <= min_prec {
                 break;
             }
 
+            self.deepen()?;
             self.bump();
             let rhs = self.parse_binary(prec)?;
             let span = lhs.span.to(rhs.span);
@@ -341,8 +352,20 @@ impl Parser<'_> {
         self.postfix_loop(primary, literals)
     }
 
-    pub(super) fn postfix_loop(&mut self, mut expr: Expr, literals: bool) -> PResult<Expr> {
+    pub(super) fn postfix_loop(&mut self, expr: Expr, literals: bool) -> PResult<Expr> {
+        let entry = self.depth;
+        let parsed = self.postfix_chain(expr, literals);
+
+        self.depth = entry;
+        parsed
+    }
+
+    /// Each member access, index or call wraps the expression so far, so it counts toward
+    /// `MAX_NESTING` like a bracket does.
+    fn postfix_chain(&mut self, mut expr: Expr, literals: bool) -> PResult<Expr> {
         loop {
+            self.deepen()?;
+
             let start = expr.span;
 
             match self.tok() {
