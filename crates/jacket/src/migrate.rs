@@ -10,6 +10,7 @@ use std::process::ExitCode;
 use jailint::migrate::{self, MIGRATIONS, Plan, Selection};
 
 use crate::cli::MigrateArgs;
+use crate::status::Style;
 
 pub(crate) fn run(args: &MigrateArgs, cwd: &Path) -> ExitCode {
     if args.list {
@@ -20,7 +21,7 @@ pub(crate) fn run(args: &MigrateArgs, cwd: &Path) -> ExitCode {
     match migrate(args, cwd) {
         Ok(code) => code,
         Err(message) => {
-            eprintln!("error: {message}");
+            eprintln!("{}", Style::stderr().tagged("error", &message));
             ExitCode::from(2)
         }
     }
@@ -158,26 +159,46 @@ fn show(plan: &Plan, cwd: &Path) -> Result<(), String> {
         }
     }
 
+    let style = Style::stderr();
+
     for m in &plan.manual {
         eprintln!(
-            "note: {}: {}: {}",
-            location(&m.path, m.start, plan, cwd)?,
-            m.migration,
-            m.message
+            "{}",
+            style.tagged(
+                "note",
+                &format!(
+                    "{}: {}: {}",
+                    location(&m.path, m.start, plan, cwd)?,
+                    m.migration,
+                    m.message
+                )
+            )
         );
     }
 
     for path in &plan.skipped {
         eprintln!(
-            "note: `{}` is not UTF-8 text; it was left as it is",
-            crate::shown::path(path, cwd)
+            "{}",
+            style.tagged(
+                "note",
+                &format!(
+                    "`{}` is not UTF-8 text; it was left as it is",
+                    crate::shown::path(path, cwd)
+                )
+            )
         );
     }
 
     for r in &plan.rejected {
         eprintln!(
-            "error: `{}` was not applied: its rewrites would make code that compiled fail",
-            r.migration
+            "{}",
+            style.tagged(
+                "error",
+                &format!(
+                    "`{}` was not applied: its rewrites would make code that compiled fail",
+                    r.migration
+                )
+            )
         );
 
         for e in &r.errors {
@@ -194,14 +215,24 @@ fn show(plan: &Plan, cwd: &Path) -> Result<(), String> {
 
     if !plan.rejected.is_empty() {
         eprintln!(
-            "help: the other migrations are unaffected; please report the code the rejected one came from"
+            "{}",
+            style.tagged(
+                "help",
+                "the other migrations are unaffected; please report the code the rejected one came from"
+            )
         );
     }
 
     if !plan.remaining.is_empty() {
         eprintln!(
-            "note: {} error(s) no migration covers remain; `jacket check` shows them",
-            plan.remaining.len()
+            "{}",
+            style.tagged(
+                "note",
+                &format!(
+                    "{} error(s) no migration covers remain; `jacket check` shows them",
+                    plan.remaining.len()
+                )
+            )
         );
     }
 

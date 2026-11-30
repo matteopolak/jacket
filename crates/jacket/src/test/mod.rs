@@ -161,7 +161,7 @@ pub(crate) enum Message {
 }
 
 fn fail(message: impl std::fmt::Display) -> ExitCode {
-    eprintln!("jacket: error: {message}");
+    crate::status::error(format_args!("{message}"));
     ExitCode::from(2)
 }
 
@@ -677,10 +677,10 @@ fn run_once(
         .map(|(result, root)| match result {
             Ok(built) => built,
             Err(output) => {
-                eprintln!(
-                    "jacket: error: the tests in {} do not compile\n{output}",
+                crate::status::error(format_args!(
+                    "the tests in {} do not compile\n{output}",
                     root.dir.join("tests").display()
-                );
+                ));
                 broken = true;
                 None
             }
@@ -1099,7 +1099,7 @@ fn cases(roots: &[discover::Root], built: &[Option<Built>]) -> Vec<Case> {
     }
 
     for warning in &warnings {
-        eprintln!("jacket: warning: {warning}");
+        crate::status::warning(format_args!("{warning}"));
     }
 
     cases
@@ -1200,7 +1200,7 @@ fn execute(
         match coverage.report(reporter.is_human()) {
             Ok(verdict) => coverage_dropped = verdict == coverage::Verdict::Dropped,
             Err(error) => {
-                eprintln!("jacket: error: {error}");
+                crate::status::error(format_args!("{error}"));
                 coverage_failed = true;
             }
         }
@@ -1299,11 +1299,11 @@ fn check_roots(
         match build::check_unit(&files, &root_flags[i], &work, toolchain) {
             Ok(()) => true,
             Err(output) => {
-                eprintln!(
-                    "jacket: error: the tests in {} do not compile for {}\n{output}",
+                crate::status::error(format_args!(
+                    "the tests in {} do not compile for {}\n{output}",
                     root.dir.join("tests").display(),
                     toolchain.os
-                );
+                ));
                 false
             }
         }

@@ -29,18 +29,18 @@ pub(crate) fn require(tool: &str, command: &str) -> Option<PathBuf> {
     match locate(tool, command) {
         Ok(path) => Some(path),
         Err(message) => {
-            eprintln!("jacket: error: {message}");
+            crate::status::error(format_args!("{message}"));
             None
         }
     }
 }
 
 fn missing(program: &OsStr, error: &std::io::Error) -> ExitCode {
-    eprintln!(
-        "jacket: error: could not start `{}`: {}\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/releases.md), or put the tool on PATH",
+    crate::status::error(format_args!(
+        "could not start `{}`: {}\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/releases.md), or put the tool on PATH",
         program.to_string_lossy(),
         jaic::io_reason(error)
-    );
+    ));
     ExitCode::from(127)
 }
 

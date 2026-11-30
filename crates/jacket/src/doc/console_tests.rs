@@ -46,6 +46,12 @@ fn a_block_must_start_with_a_command_and_take_only_cwd_and_cache() {
         "{err}"
     );
     assert!(blocks("```console cwd=x cache\n$ x\n```\n").unwrap()[0].cache);
+    assert_eq!(
+        blocks("```console world=../w\n$ x\n```\n").unwrap()[0]
+            .world
+            .as_deref(),
+        Some("../w")
+    );
     let err = blocks("```console,shell=bash\n$ x\n```\n").unwrap_err();
 
     assert!(
@@ -237,6 +243,7 @@ fn shell_block(script: &str) -> Block {
         line: 1,
         cwd: None,
         cache: false,
+        world: None,
         body: 0..0,
         runs: vec![Run {
             command: format!("jacket -c '{script}'"),
@@ -258,13 +265,13 @@ fn files_a_block_makes_are_removed_and_changing_one_is_an_error() {
     let block = shell_block(
         "mkdir -p made/inner && echo y > made/inner/new.txt && echo out && echo err >&2",
     );
-    let runs = run_block(&block, &dir, &sh).unwrap();
+    let runs = run_block(&block, &dir, None, &sh).unwrap();
 
     assert_eq!(runs[0].output, "out\nerr");
     assert!(!dir.join("made").exists());
     assert!(dir.join("keep.txt").exists());
 
-    let err = run_block(&shell_block("echo more >> keep.txt"), &dir, &sh).unwrap_err();
+    let err = run_block(&shell_block("echo more >> keep.txt"), &dir, None, &sh).unwrap_err();
 
     assert!(
         err.contains("keep.txt; a console block must leave its folder as it found it"),
@@ -275,7 +282,7 @@ fn files_a_block_makes_are_removed_and_changing_one_is_an_error() {
 #[test]
 fn only_jacket_jaic_and_cat_run() {
     let dir = test_support::TempDir::new("doc-console");
-    let err = run_command("rm -rf x", &dir, &tools()).unwrap_err();
+    let err = run_command("rm -rf x", &dir, &tools(), &[]).unwrap_err();
 
     assert!(
         err.contains("console blocks run `jacket`, `jaic` and `cat`"),

@@ -183,4 +183,4 @@ On by default; `[resolver] dedupe = false` turns it off.
 
 ## Dependencies
 
-`git` on `PATH`, run only from `crates/jacket/src/git.rs` (`Repo` has one method per operation and owns the environment and the error text; `jacket migrate` uses it too; `dep/git.rs` holds the `Git` trait and the parsers of its output); `curl` on `PATH` for the forge APIs, run only from `forge.rs`; the `semver` crate; `jacket-config`. Related: [jacket](jacket.md), [module search order](../compiler/project.md#module-search-order), [toolchain discovery](../native/toolchain-discovery.md).
+`git` on `PATH`, run only from `crates/jacket/src/git.rs` (and, to build the offline repositories of `jacket doc` console blocks, `doc/world.rs`) (`Repo` has one method per operation and owns the environment and the error text; `jacket migrate` uses it too; `dep/git.rs` holds the `Git` trait and the parsers of its output); `curl` on `PATH` for the forge APIs, run only from `forge.rs`; the `semver` crate; `jacket-config`. Related: [jacket](jacket.md), [module search order](../compiler/project.md#module-search-order), [toolchain discovery](../native/toolchain-discovery.md).

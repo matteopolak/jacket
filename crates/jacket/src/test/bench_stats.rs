@@ -400,15 +400,6 @@ impl Verdict {
             Verdict::NoChange => "no_change",
         }
     }
-
-    pub(super) fn sentence(self) -> &'static str {
-        match self {
-            Verdict::Improved => "Performance has improved.",
-            Verdict::Regressed => "Performance has regressed.",
-            Verdict::WithinNoise => "Change within noise threshold.",
-            Verdict::NoChange => "No change in performance detected.",
-        }
-    }
 }
 
 /// How a run compares with an earlier one.

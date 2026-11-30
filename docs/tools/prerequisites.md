@@ -7,7 +7,7 @@ What jacket, jaic, jaifmt, jailint and jailsp need from the machine, and what ea
 A missing prerequisite is found before the command does any work or changes any state. The command exits with an `error:` that names the need and the command that needs it, then a `note:` with the next step:
 
 ```
-jacket: error: `curl` is not installed, and `jacket toolchain add` needs it
+error: `curl` is not installed, and `jacket toolchain add` needs it
 note: install curl with `apt install curl`
 ```
 

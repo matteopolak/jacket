@@ -72,7 +72,7 @@ A misspelled name is an error that suggests the nearest one:
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket build --profile fsat
-jacket: error: no profile `fsat`
+error: no profile `fsat`
 help: did you mean `fast`?
 ```
 

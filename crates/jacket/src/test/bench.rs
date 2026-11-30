@@ -280,16 +280,22 @@ pub(super) fn run(run: &Run) -> ExitCode {
     let resamples = args.resamples as usize;
     let noise = args.noise_threshold / 100.0;
     let color = color_enabled();
+    let status = crate::status::Style::stderr();
     let mut failed = false;
     let mut results: Vec<(Measure, Option<Change>)> = Vec::new();
 
     for case in run.cases {
         if let Some(reason) = case.options.skip_reason(run.target, run.needs) {
-            eprintln!("        SKIP {} ({reason})", case.name);
+            eprintln!(
+                "{} {} {}",
+                status.paint("1;33", &format!("{:>12}", "SKIP")),
+                case.name,
+                status.dim(&format!("({reason})"))
+            );
             continue;
         }
 
-        eprintln!("     Running {}", case.name);
+        eprintln!("{}", status.line("Running", &case.name));
 
         match measure(run, case) {
             Ok(measure) => {
@@ -314,20 +320,18 @@ pub(super) fn run(run: &Run) -> ExitCode {
                         })
                     });
 
-                if args.test.format == OutputFormat::Human {
-                    print!(
-                        "{}",
-                        report(&measure, change.as_ref(), baseline.is_some(), args, color,)
-                    );
-                }
-
                 results.push((measure, change));
             }
             Err(error) => {
-                eprintln!("jacket: error: {}: {error}", case.name);
+                crate::status::error(format_args!("{}: {error}", case.name));
                 failed = true;
             }
         }
+    }
+
+    if args.test.format == OutputFormat::Human && !results.is_empty() {
+        println!();
+        print!("{}", table(&results, baseline.is_some(), color));
     }
 
     let document = document(&results, run);
@@ -348,8 +352,11 @@ pub(super) fn run(run: &Run) -> ExitCode {
                 let cwd = std::env::current_dir().unwrap_or_default();
 
                 eprintln!(
-                    "jacket: saved the baseline {}",
-                    crate::shown::path(&path, &cwd)
+                    "{}",
+                    status.line(
+                        "Saved",
+                        &format!("baseline {}", crate::shown::path(&path, &cwd))
+                    )
                 );
             }
             Err(error) => return super::fail(format!("cannot write {}: {error}", path.display())),
@@ -360,7 +367,8 @@ pub(super) fn run(run: &Run) -> ExitCode {
         for (measure, change) in &results {
             if let Some(change) = change.as_ref().filter(|c| c.regressed(limit)) {
                 eprintln!(
-                    "jacket: regression: {} is {:+.1}% slower than the baseline (limit {limit}%)",
+                    "{} {} is {:.1}% slower than the baseline (limit {limit}%)",
+                    status.paint("1;31", "error:"),
                     measure.name,
                     change.comparison.change.estimate * 100.0
                 );
@@ -498,39 +506,28 @@ fn digits(value: f64) -> String {
     }
 }
 
-/// `[low estimate high]` of a time, in the unit of the estimate. Negative times (a fit through
-/// noise around zero) show as zero.
-pub(super) fn time_triplet(i: Interval) -> String {
-    time_triplet_painted(i, false)
+/// A span of a table cell and the SGR code that paints it (`""` for none).
+type Span = (String, &'static str);
+
+/// One table cell: pieces that print side by side.
+type Cell = Vec<Span>;
+
+fn cell_width(cell: &Cell) -> usize {
+    cell.iter().map(|(text, _)| text.chars().count()).sum()
 }
 
-/// `time_triplet` with the estimate in the middle highlighted when `color` is on.
-fn time_triplet_painted(i: Interval, color: bool) -> String {
-    let (divisor, unit) = unit_of(i.estimate.max(0.0));
-    let at = |v: f64| digits(v.max(0.0) / divisor);
+/// `(value, unit)` of a time in the unit that shows it with a few digits.
+fn time_parts(ns: f64) -> (String, &'static str) {
+    let (divisor, unit) = unit_of(ns.max(0.0));
 
-    format!(
-        "[{} {} {} {unit}]",
-        at(i.low),
-        paint(color, "1;36", &at(i.estimate)),
-        at(i.high)
-    )
+    (digits(ns.max(0.0) / divisor), unit)
 }
 
-fn percent_triplet(i: Interval) -> String {
-    format!(
-        "[{:+.2}% {:+.2}% {:+.2}%]",
-        i.low * 100.0,
-        i.estimate * 100.0,
-        i.high * 100.0
-    )
-}
-
-/// `[low estimate high]` of a rate: a slower time is a lower rate, so the ends swap.
-fn rate_triplet(measure: &Measure) -> Option<String> {
+/// The rate of one iteration's work as `(value, unit)`, when the benchmark declared any.
+fn rate_parts(measure: &Measure) -> Option<(String, &'static str)> {
     let time = measure.analysis.time;
 
-    if time.estimate <= 0.0 || time.low <= 0.0 || time.high <= 0.0 {
+    if time.estimate <= 0.0 {
         return None;
     }
 
@@ -547,135 +544,256 @@ fn rate_triplet(measure: &Measure) -> Option<String> {
     } else {
         return None;
     };
-    let rate = |ns: f64| work / ns * 1e9;
-    let (low, estimate, high) = (rate(time.high), rate(time.estimate), rate(time.low));
+    let rate = work / time.estimate * 1e9;
     let &(divisor, unit) = scale
         .iter()
-        .find(|(d, _)| estimate >= *d)
+        .find(|(d, _)| rate >= *d)
         .unwrap_or(&scale[scale.len() - 1]);
 
-    Some(format!(
-        "[{} {} {} {unit}]",
-        digits(low / divisor),
-        digits(estimate / divisor),
-        digits(high / divisor)
-    ))
+    Some((digits(rate / divisor), unit))
 }
 
-/// The text for people, in the manner of criterion: the time with its interval, the change
-/// against the baseline, then the outliers.
-pub(super) fn report(
-    measure: &Measure,
-    change: Option<&Change>,
-    compared: bool,
-    args: &BenchArgs,
-    color: bool,
-) -> String {
-    const COLUMN: usize = 24;
-    let a = &measure.analysis;
-    let pad = " ".repeat(COLUMN);
+/// Pads value and unit columns to the widest of each, so numbers line up on their last digit.
+fn aligned(parts: &[Option<(String, &'static str)>]) -> Vec<Option<(String, String)>> {
+    let value = parts
+        .iter()
+        .flatten()
+        .map(|(v, _)| v.len())
+        .max()
+        .unwrap_or(0);
+    let unit = parts
+        .iter()
+        .flatten()
+        .map(|(_, u)| u.chars().count())
+        .max()
+        .unwrap_or(0);
+
+    parts
+        .iter()
+        .map(|part| {
+            part.as_ref()
+                .map(|(v, u)| (format!("{v:>value$}"), format!("{u:<unit$}")))
+        })
+        .collect()
+}
+
+/// The results as a table sized to its content, then a note under it for each benchmark that
+/// needs one: one row each with the time and its spread, throughput, allocations and, when a
+/// baseline was given, the change. `color` paints it; widths count the text alone.
+pub(super) fn table(results: &[(Measure, Option<Change>)], compared: bool, color: bool) -> String {
+    let times = aligned(
+        &results
+            .iter()
+            .map(|(m, _)| Some(time_parts(m.analysis.time.estimate)))
+            .collect::<Vec<_>>(),
+    );
+    let rates = aligned(
+        &results
+            .iter()
+            .map(|(m, _)| rate_parts(m))
+            .collect::<Vec<_>>(),
+    );
+    let spreads: Vec<String> = results
+        .iter()
+        .map(|(m, _)| {
+            let t = m.analysis.time;
+            let (divisor, _) = unit_of(t.estimate.max(0.0));
+
+            digits((t.high - t.low).max(0.0) / 2.0 / divisor)
+        })
+        .collect();
+    let spread_width = spreads.iter().map(String::len).max().unwrap_or(0);
+    let has_rate = rates.iter().any(Option::is_some);
+    let has_allocs = results.iter().any(|(m, _)| m.allocs > 0.0);
+    let mut header: Vec<Cell> = vec![
+        vec![("Benchmark".into(), "2")],
+        vec![("Time ± spread".into(), "2")],
+    ];
+
+    if has_rate {
+        header.push(vec![("Throughput".into(), "2")]);
+    }
+
+    if has_allocs {
+        header.push(vec![("Allocs".into(), "2")]);
+    }
+
+    if compared {
+        header.push(vec![("Change".into(), "2")]);
+    }
+
+    let changes: Vec<Option<(String, &'static str, &'static str)>> = results
+        .iter()
+        .map(|(_, change)| {
+            change.as_ref().map(|c| {
+                let (word, code) = match c.comparison.verdict {
+                    Verdict::Regressed => ("slower", "31"),
+                    Verdict::Improved => ("faster", "32"),
+                    Verdict::WithinNoise => ("within noise", "2"),
+                    Verdict::NoChange => ("no change", "2"),
+                };
+
+                (
+                    format!("{:+.1}%", c.comparison.change.estimate * 100.0),
+                    word,
+                    code,
+                )
+            })
+        })
+        .collect();
+    let change_width = changes
+        .iter()
+        .flatten()
+        .map(|(p, ..)| p.len())
+        .max()
+        .unwrap_or(0);
+    let mut rows: Vec<Vec<Cell>> = Vec::new();
+
+    for (i, (m, _)) in results.iter().enumerate() {
+        let (value, unit) = times[i].clone().unwrap_or_default();
+        let mut row: Vec<Cell> = vec![
+            vec![(m.name.clone(), "1")],
+            vec![
+                (value, "1;36"),
+                (format!(" {unit} "), ""),
+                ("± ".into(), "2"),
+                (format!("{:>spread_width$}", spreads[i]), "2"),
+            ],
+        ];
+
+        if has_rate {
+            row.push(match &rates[i] {
+                Some((v, u)) => vec![(format!("{v} {u}"), "")],
+                None => vec![("-".into(), "2")],
+            });
+        }
+
+        if has_allocs {
+            let a = m.allocs;
+
+            row.push(vec![(
+                if (a - a.round()).abs() < 0.005 {
+                    format!("{a:.0}")
+                } else {
+                    format!("{a:.1}")
+                },
+                "",
+            )]);
+        }
+
+        if compared {
+            row.push(match &changes[i] {
+                Some((pct, word, code)) => vec![(format!("{pct:>change_width$} {word}"), code)],
+                None => vec![("new".into(), "2")],
+            });
+        }
+
+        rows.push(row);
+    }
+
+    let columns = header.len();
+    let widths: Vec<usize> = (0..columns)
+        .map(|c| {
+            std::iter::once(&header)
+                .chain(rows.iter())
+                .map(|row| cell_width(&row[c]))
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
     let mut out = String::new();
 
-    let name = paint(color, "1", &measure.name);
+    for (n, row) in std::iter::once(&header).chain(rows.iter()).enumerate() {
+        let mut line = String::new();
 
-    if measure.name.chars().count() >= COLUMN {
-        out.push_str(&format!("{name}\n{pad}"));
-    } else {
-        let fill = " ".repeat(COLUMN - measure.name.chars().count());
+        for (c, cell) in row.iter().enumerate() {
+            let pad = " ".repeat(widths[c] - cell_width(cell));
+            // The name column, the header and the change read from the left; the numbers end
+            // on a column of their own.
+            let right = c > 0 && n > 0 && !(compared && c == columns - 1);
 
-        out.push_str(&format!("{name}{fill}"));
-    }
+            if right {
+                line.push_str(&pad);
+            }
 
-    out.push_str(&format!(
-        "time:   {}\n",
-        time_triplet_painted(a.time, color)
-    ));
+            for (text, code) in cell {
+                line.push_str(&paint(color, code, text));
+            }
 
-    if let Some(rate) = rate_triplet(measure) {
-        out.push_str(&format!("{pad}thrpt:  {rate}\n"));
-    }
+            if !right && c + 1 < columns {
+                line.push_str(&pad);
+            }
 
-    let mut details = Vec::new();
-
-    if let Some(r) = a.r_squared {
-        details.push(format!("R² {r:.4}"));
-    }
-
-    details.push(format!("median {}", time_triplet(a.median)));
-    details.push(format!("allocs/iter {:.2}", measure.allocs));
-
-    if measure.attempts > 1 {
-        details.push(format!("{} attempts", measure.attempts));
-    }
-
-    if measure.paused {
-        details.push("clock paused per iteration".to_string());
-    }
-
-    out.push_str(&format!("{pad}{}\n", details.join("   ")));
-
-    match change {
-        Some(change) => {
-            let c = &change.comparison;
-            let relation = if c.p_value < args.significance {
-                "<"
-            } else {
-                ">"
-            };
-
-            let code = match c.verdict {
-                Verdict::Improved => "32",
-                Verdict::Regressed => "31",
-                Verdict::WithinNoise | Verdict::NoChange => "2",
-            };
-            let line = format!(
-                "change: {} (p = {:.2} {relation} {:.2})",
-                percent_triplet(c.change),
-                c.p_value,
-                args.significance,
-            );
-            let sentence = c.verdict.sentence();
-
-            out.push_str(&format!(
-                "{pad}{}\n{pad}{}\n",
-                paint(color, code, &line),
-                paint(color, code, sentence)
-            ));
-        }
-        None if compared => out.push_str(&format!("{pad}change: new (not in the baseline)\n")),
-        None => {}
-    }
-
-    let o = &a.outliers;
-
-    if o.total() > 0 {
-        let n = measure.samples.len();
-        let share = |count: usize| count as f64 / n as f64 * 100.0;
-
-        let found = format!(
-            "Found {} outliers among {n} measurements ({:.2}%)",
-            o.total(),
-            share(o.total())
-        );
-
-        out.push_str(&format!("{}\n", paint(color, "2", &found)));
-
-        for (count, kind) in [
-            (o.low_severe, "low severe"),
-            (o.low_mild, "low mild"),
-            (o.high_mild, "high mild"),
-            (o.high_severe, "high severe"),
-        ] {
-            if count > 0 {
-                let line = format!("  {count} ({:.2}%) {kind}", share(count));
-
-                out.push_str(&format!("{}\n", paint(color, "2", &line)));
+            if c + 1 < columns {
+                line.push_str("  ");
             }
         }
+
+        out.push_str(line.trim_end());
+        out.push('\n');
     }
 
-    out.push('\n');
+    let notes = notes(results);
+
+    if !notes.is_empty() {
+        out.push('\n');
+
+        for note in notes {
+            out.push_str(&paint(color, "2", &note));
+            out.push('\n');
+        }
+    }
+
     out
+}
+
+/// What to know about a result beyond its row: a fit that needed retakes, a paused clock,
+/// outliers.
+fn notes(results: &[(Measure, Option<Change>)]) -> Vec<String> {
+    let mut notes = Vec::new();
+
+    for (m, _) in results {
+        let a = &m.analysis;
+        let mut found = Vec::new();
+
+        if m.attempts > 1 {
+            let r = a.r_squared.map_or(String::new(), |r| format!("R² {r:.3} "));
+
+            found.push(format!("{r}after {} attempts", m.attempts));
+        }
+
+        if m.paused {
+            found.push("clock paused per iteration".to_string());
+        }
+
+        let o = &a.outliers;
+
+        if o.total() > 0 {
+            let kinds: Vec<String> = [
+                (o.low_severe, "low severe"),
+                (o.low_mild, "low mild"),
+                (o.high_mild, "high mild"),
+                (o.high_severe, "high severe"),
+            ]
+            .iter()
+            .filter(|(n, _)| *n > 0)
+            .map(|(n, kind)| format!("{n} {kind}"))
+            .collect();
+
+            found.push(format!(
+                "{} of {} measurements are outliers ({})",
+                o.total(),
+                m.samples.len(),
+                kinds.join(", ")
+            ));
+        }
+
+        if !found.is_empty() {
+            notes.push(format!("{}: {}", m.name, found.join("; ")));
+        }
+    }
+
+    notes
 }
 
 #[cfg(test)]
@@ -713,18 +831,6 @@ mod tests {
         }
     }
 
-    fn args() -> BenchArgs {
-        use clap::Parser;
-
-        #[derive(Parser)]
-        struct Wrapper {
-            #[command(flatten)]
-            bench: BenchArgs,
-        }
-
-        Wrapper::parse_from(["bench"]).bench
-    }
-
     #[test]
     fn throughput_comes_from_the_time_and_the_work_per_iteration() {
         let mut m = measure("a", 1000.0);
@@ -738,50 +844,16 @@ mod tests {
 
     #[test]
     fn times_show_four_digits_in_one_unit() {
-        let t = |low, estimate, high| {
-            time_triplet(Interval {
-                low,
-                estimate,
-                high,
-            })
+        let t = |ns| {
+            let (value, unit) = time_parts(ns);
+
+            format!("{value} {unit}")
         };
 
-        assert_eq!(t(37.0, 37.5, 38.1), "[37.00 37.50 38.10 ns]");
-        assert_eq!(t(4200.0, 4310.0, 4400.0), "[4.200 4.310 4.400 µs]");
-        assert_eq!(t(-0.1, 0.0, 0.2), "[0.000 0.000 0.200 ns]");
-        assert_eq!(t(2.4e9, 2.5e9, 2.6e9), "[2.400 2.500 2.600 s]");
-    }
-
-    #[test]
-    fn the_report_has_the_time_the_outliers_and_the_change() {
-        let mut m = measure("fnv1a", 40.0);
-
-        m.bytes = 80;
-        m.analysis.outliers.high_mild = 2;
-        m.analysis.outliers.high_severe = 1;
-        let old = samples(30.0, 30);
-        let comparison =
-            stats::compare(&m.samples, &old, 2000, 0.02, 0.05, &mut Rng::new(1)).unwrap();
-        let change = Change {
-            baseline_time: 30.0,
-            comparison,
-        };
-        let text = report(&m, Some(&change), true, &args(), false);
-        let lines: Vec<&str> = text.lines().collect();
-
-        assert!(
-            lines[0].starts_with("fnv1a") && lines[0].contains("time:   [40."),
-            "{text}"
-        );
-        assert!(text.contains("thrpt:  ["), "{text}");
-        assert!(text.contains("change: [+33"), "{text}");
-        assert!(text.contains("Performance has regressed."), "{text}");
-        assert!(
-            text.contains("Found 3 outliers among 30 measurements (10.00%)"),
-            "{text}"
-        );
-        assert!(text.contains("  1 (3.33%) high severe"), "{text}");
-        assert!(change.regressed(10.0) && !change.regressed(50.0));
+        assert_eq!(t(37.5), "37.50 ns");
+        assert_eq!(t(4310.0), "4.310 µs");
+        assert_eq!(t(-3.0), "0.000 ns");
+        assert_eq!(t(2.5e9), "2.500 s");
     }
 
     fn changed(per: f64, base: f64) -> (Measure, Change) {
@@ -799,66 +871,84 @@ mod tests {
         )
     }
 
-    #[test]
-    fn colour_marks_the_name_the_estimate_and_the_change() {
-        let (mut m, slower) = changed(40.0, 30.0);
+    fn strip(text: &str) -> String {
+        let mut out = String::new();
+        let mut skipping = false;
 
-        m.analysis.outliers.high_mild = 1;
-        let text = report(&m, Some(&slower), true, &args(), true);
+        for c in text.chars() {
+            match (skipping, c) {
+                (_, '\x1b') => skipping = true,
+                (true, 'm') => skipping = false,
+                (false, c) => out.push(c),
+                _ => {}
+            }
+        }
 
-        assert!(text.starts_with("\x1b[1mfnv1a\x1b[0m"), "{text:?}");
-        assert!(text.contains("\x1b[1;36m40."), "{text:?}");
-        assert!(text.contains("\x1b[31mchange: [+33"), "{text:?}");
-        assert!(
-            text.contains("\x1b[31mPerformance has regressed.\x1b[0m"),
-            "{text:?}"
-        );
-        assert!(text.contains("\x1b[2mFound "), "{text:?}");
-        assert!(
-            text.contains("\x1b[2m  1 (3.33%) high mild\x1b[0m"),
-            "{text:?}"
-        );
-
-        let (m, faster) = changed(30.0, 40.0);
-        let text = report(&m, Some(&faster), true, &args(), true);
-
-        assert!(text.contains("\x1b[32mchange: [-"), "{text:?}");
-        assert!(
-            text.contains("\x1b[32mPerformance has improved."),
-            "{text:?}"
-        );
-
-        let (m, same) = changed(30.5, 30.0);
-        let text = report(&m, Some(&same), true, &args(), true);
-
-        assert!(text.contains("\x1b[2mchange:"), "{text:?}");
+        out
     }
 
     #[test]
-    fn no_colour_leaves_the_report_plain() {
-        let (m, slower) = changed(40.0, 30.0);
-        let text = report(&m, Some(&slower), true, &args(), false);
+    fn the_table_sizes_its_columns_to_the_content() {
+        let mut short = measure("short_title", 120.0);
+        let mut long = measure("long_title", 4000.0);
 
+        short.attempts = 3;
+        long.bytes = 60;
+        let text = table(&[(short, None), (long, None)], false, false);
+        let lines: Vec<&str> = text.lines().collect();
+
+        assert_eq!(
+            lines[0].find("Time"),
+            lines[1].find(|c: char| c.is_ascii_digit())
+        );
+        assert!(lines[0].starts_with("Benchmark    Time"), "{text}");
+        assert!(
+            lines.iter().take(3).all(|l| l.chars().count() < 80),
+            "{text}"
+        );
+        assert!(lines[1].starts_with("short_title"), "{text}");
+        assert!(lines[2].starts_with("long_title "), "{text}");
+        assert!(lines[2].contains("MB/s"), "{text}");
+        assert!(lines[1].trim_end().ends_with('-'), "{text}");
+        assert!(text.contains("short_title: R² "), "{text}");
+        assert!(text.contains("after 3 attempts"), "{text}");
         assert!(!text.contains('\x1b'), "{text:?}");
     }
 
     #[test]
-    fn a_long_name_gets_a_line_of_its_own() {
-        let text = report(
-            &measure("a_benchmark_with_a_very_long_name", 5.0),
-            None,
-            false,
-            &args(),
-            false,
-        );
+    fn colour_paints_the_words_and_leaves_the_columns_alone() {
+        let (mut m, slower) = changed(40.0, 30.0);
 
-        assert!(text.starts_with("a_benchmark_with_a_very_long_name\n"));
+        m.analysis.outliers.high_mild = 1;
+        let rows = [(m, Some(slower))];
+        let plain = table(&rows, true, false);
+        let coloured = table(&rows, true, true);
+
+        assert!(coloured.contains("\x1b[1mfnv1a\x1b[0m"), "{coloured:?}");
+        assert!(coloured.contains("\x1b[1;36m40."), "{coloured:?}");
+        assert!(coloured.contains("\x1b[31m+3"), "{coloured:?}");
+        assert!(coloured.contains("slower\x1b[0m"), "{coloured:?}");
+        assert_eq!(strip(&coloured), plain);
+
+        let (m, faster) = changed(30.0, 40.0);
+        let text = table(&[(m, Some(faster))], true, true);
+
+        assert!(text.contains("\x1b[32m-"), "{text:?}");
+        assert!(text.contains("faster"), "{text:?}");
+
+        let (m, same) = changed(30.5, 30.0);
+        let text = table(&[(m, Some(same))], true, true);
+
+        assert!(text.contains("\x1b[2m"), "{text:?}");
+    }
+
+    #[test]
+    fn a_benchmark_missing_from_the_baseline_is_new() {
+        let text = table(&[(measure("a", 5.0), None)], true, false);
+
         assert!(
-            text.lines()
-                .nth(1)
-                .unwrap()
-                .trim_start()
-                .starts_with("time:")
+            text.lines().nth(1).unwrap().trim_end().ends_with("new"),
+            "{text}"
         );
     }
 

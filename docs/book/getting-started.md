@@ -59,7 +59,9 @@ A single file is enough to try something. A program you keep grows into a projec
 
 ```console cwd=../examples/getting-started/new
 $ jacket new hello
-created program hello in hello: jacket.toml, build.jai, main.jai
+    Creating program `hello`
+     Created jacket.toml, build.jai, main.jai
+        Next cd hello && jacket run
 ```
 
 `main.jai` is the program:

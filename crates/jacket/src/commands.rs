@@ -5,10 +5,11 @@ use std::process::{Command, ExitCode, Stdio};
 use jacket_config::FILE_NAME;
 
 use crate::cli::{CompletionTool, ConfigAction, ToolchainAction};
+use crate::status::Style;
 use crate::{project, tools};
 
 pub(crate) fn fail(message: impl std::fmt::Display) -> ExitCode {
-    eprintln!("jacket: error: {message}");
+    crate::status::error(message);
     ExitCode::from(2)
 }
 
@@ -108,7 +109,7 @@ pub(crate) fn new(name: &str, lib: bool) -> ExitCode {
         return fail(format!("`{}` already exists", dir.display()));
     }
 
-    finish_scaffold(&dir, &name, lib)
+    finish_scaffold(&dir, &name, lib, true)
 }
 
 pub(crate) fn init(lib: bool) -> ExitCode {
@@ -133,22 +134,34 @@ pub(crate) fn init(lib: bool) -> ExitCode {
         }
     }
 
-    finish_scaffold(&dir, &name, lib)
+    finish_scaffold(&dir, &name, lib, false)
 }
 
-fn finish_scaffold(dir: &Path, name: &str, lib: bool) -> ExitCode {
+fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
+    let style = Style::stderr();
+    let kind = if lib {
+        "library"
+    } else {
+        "program"
+    };
+
+    eprintln!("{}", style.line("Creating", &format!("{kind} `{name}`")));
+
     match scaffold(dir, name, lib) {
         Ok(made) => {
-            println!(
-                "created {} {name} in {}: {}",
-                if lib {
-                    "library"
-                } else {
-                    "program"
-                },
-                dir.display(),
-                made.join(", ")
-            );
+            let next = if lib {
+                "jacket check"
+            } else {
+                "jacket run"
+            };
+            let next = if enter {
+                format!("cd {} && {next}", dir.display())
+            } else {
+                next.to_string()
+            };
+
+            eprintln!("{}", style.line("Created", &made.join(", ")));
+            eprintln!("{} {}", style.hint_verb("Next"), style.hint(&next));
             ExitCode::SUCCESS
         }
         Err(message) => fail(message),
@@ -195,7 +208,7 @@ pub(crate) fn toolchain(action: Option<ToolchainAction>, cwd: &Path) -> ExitCode
             return match crate::toolchain::add::remove(&targets, all, config) {
                 Ok(removed) => {
                     for path in removed {
-                        crate::status::print("Removed", &path, false);
+                        crate::status::progress("Removed", &path);
                     }
 
                     ExitCode::SUCCESS
@@ -304,6 +317,7 @@ pub(crate) fn clean(args: &crate::cli::CleanArgs, cwd: &Path) -> ExitCode {
 fn report_cleaned(cleaned: &jacket_output::Cleaned, shown: &str, dry_run: bool) {
     use jacket_output::size::show;
 
+    let style = Style::stdout();
     let mut total = 0;
 
     for kind in jacket_output::Kind::ALL {
@@ -316,8 +330,8 @@ fn report_cleaned(cleaned: &jacket_output::Cleaned, shown: &str, dry_run: bool) 
         if entries > 0 {
             total += bytes;
             println!(
-                "{:>10}  {:<24} {entries} entr{}",
-                show(bytes),
+                "{}  {:<24} {entries} entr{}",
+                style.dim(&format!("{:>10}", show(bytes))),
                 format!("{shown}/{}/", kind.dir()),
                 if entries == 1 {
                     "y"
@@ -329,15 +343,18 @@ fn report_cleaned(cleaned: &jacket_output::Cleaned, shown: &str, dry_run: bool) 
     }
 
     let verb = if dry_run {
-        "would remove"
+        style.paint("1;33", "would remove")
     } else {
-        "removed"
+        style.paint("1;32", "removed")
     };
 
     println!("{:>10}  {verb} from {shown}", show(total));
 
     for path in &cleaned.in_use {
-        println!("      kept  {shown}/{path} (another jacket is using it)");
+        println!(
+            "{}  {shown}/{path} (another jacket is using it)",
+            style.hint(&format!("{:>10}", "kept"))
+        );
     }
 }
 
@@ -346,6 +363,7 @@ fn report_cleaned(cleaned: &jacket_output::Cleaned, shown: &str, dry_run: bool) 
 fn clean_user_caches(dry_run: bool) -> ExitCode {
     use jacket_output::size::show;
 
+    let style = Style::stdout();
     let mut dirs = Vec::new();
 
     match jacket_config::jaic_cache_dir() {
@@ -370,12 +388,22 @@ fn clean_user_caches(dry_run: bool) -> ExitCode {
         let bytes = jacket_output::measure(&dir);
 
         if dry_run {
-            println!("{:>10}  would remove {}", show(bytes), dir.display());
+            println!(
+                "{:>10}  {} {}",
+                show(bytes),
+                style.paint("1;33", "would remove"),
+                dir.display()
+            );
             continue;
         }
 
         match std::fs::remove_dir_all(&dir) {
-            Ok(()) => println!("{:>10}  removed {}", show(bytes), dir.display()),
+            Ok(()) => println!(
+                "{:>10}  {} {}",
+                show(bytes),
+                style.paint("1;32", "removed"),
+                dir.display()
+            ),
             Err(error) => return fail(format!("cannot remove {}: {error}", dir.display())),
         }
     }

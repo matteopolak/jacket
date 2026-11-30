@@ -63,6 +63,8 @@ mod migrate;
 mod named_targets;
 #[path = "new_golden.rs"]
 mod new_golden;
+#[path = "new_output.rs"]
+mod new_output;
 #[path = "output_folder.rs"]
 mod output_folder;
 #[path = "plain_timeouts.rs"]

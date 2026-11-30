@@ -36,7 +36,7 @@ use jacket_dep::{dep, git, net, prerequisite};
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let Ok(cwd) = std::env::current_dir() else {
-        eprintln!("jacket: cannot read the current directory");
+        crate::status::error("cannot read the current directory");
         return ExitCode::from(2);
     };
 
@@ -127,7 +127,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
     let loaded = match project::load_with(cwd, command != "lint") {
         Ok(loaded) => loaded,
         Err(error) => {
-            eprintln!("jacket: error: {error}");
+            crate::status::error(format_args!("{error}"));
             return ExitCode::from(2);
         }
     };
@@ -142,7 +142,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         && let Some(loaded) = &loaded
         && let Err(error) = dep::require_checked_out(&loaded.config, loaded.dir())
     {
-        eprintln!("jacket: error: {error}");
+        crate::status::error(format_args!("{error}"));
         return ExitCode::from(2);
     }
 
@@ -218,7 +218,7 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
     let code = match tools::status(jaic.as_os_str(), &argv, &env) {
         Ok(code) => ExitCode::from(code),
         Err(error) => {
-            eprintln!("jacket: could not start `jaic`: {error}");
+            crate::status::error(format_args!("could not start `jaic`: {error}"));
             ExitCode::from(127)
         }
     };
@@ -361,7 +361,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     if let Some(out) = &out
         && let Err(error) = out.record()
     {
-        eprintln!("jacket: warning: {error}");
+        crate::status::warning(format_args!("{error}"));
     }
 
     if let Some(session) = &session {
@@ -372,7 +372,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         Ok(0) => {}
         Ok(code) => return ExitCode::from(code),
         Err(error) => {
-            eprintln!("jacket: could not start `jaic`: {error}");
+            crate::status::error(format_args!("could not start `jaic`: {error}"));
             return ExitCode::from(127);
         }
     }

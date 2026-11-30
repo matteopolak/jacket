@@ -118,6 +118,15 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
 
             span(&mut out, "d", &code[start..at(j)]);
             i = j;
+        } else if c == '@' && chars.get(i + 1).is_some_and(|&(_, d)| ident_start(d)) {
+            let mut j = i + 1;
+
+            while j < chars.len() && ident_char(chars[j].1) {
+                j += 1;
+            }
+
+            span(&mut out, "a", &code[start..at(j)]);
+            i = j;
         } else if c.is_ascii_digit() {
             let mut j = i;
 
@@ -178,16 +187,23 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
                 Names::Paths => !declared,
             };
 
+            let role = role(&code[at(j)..]);
+
             match wanted.then(|| link(path)).flatten() {
                 Some((len, href)) if len <= path.len() && path.is_char_boundary(len) => {
+                    let class = role.map(|r| format!(" class=\"{r}\"")).unwrap_or_default();
+
                     out.push_str(&format!(
-                        "<a href=\"{}\">{}</a>{}",
+                        "<a href=\"{}\"{class}>{}</a>{}",
                         escape(&href),
                         escape(&path[..len]),
                         escape(&path[len..])
                     ));
                 }
-                _ => out.push_str(&escape(path)),
+                _ => match role {
+                    Some(role) => span(&mut out, role, path),
+                    None => out.push_str(&escape(path)),
+                },
             }
 
             i = j;
@@ -198,6 +214,30 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
     }
 
     out
+}
+
+/// The class of a name from what follows it: `f` for a procedure it declares or calls, `t` for a
+/// struct, enum or union it declares, `v` for any other name it declares (a variable, a parameter,
+/// a field or a constant), and none for a plain use.
+fn role(after: &str) -> Option<&'static str> {
+    let rest = after.trim_start_matches([' ', '\t']);
+
+    if after.starts_with('(') {
+        return Some("f");
+    }
+
+    let Some(value) = rest.strip_prefix("::") else {
+        return rest.starts_with(':').then_some("v");
+    };
+    let value = value.trim_start_matches([' ', '\t']);
+    let word = value.split(|c: char| !ident_char(c)).next().unwrap_or("");
+
+    Some(match word {
+        "struct" | "enum" | "enum_flags" | "union" => "t",
+        "inline" | "no_inline" => "f",
+        _ if value.starts_with('(') => "f",
+        _ => "v",
+    })
 }
 
 #[cfg(test)]
@@ -245,6 +285,39 @@ mod tests {
         assert!(html.contains("<span class=\"t\">int</span>"));
         assert!(html.contains("<span class=\"n\">0x1F</span>"));
         assert!(html.contains("<span class=\"d\">#char</span>"));
+    }
+
+    #[test]
+    fn procedures_declared_names_and_notes_get_classes() {
+        let html = jai(
+            "Point :: struct { x: int; }\nmove :: (p: *Point) { p.x = clamp(p.x); }\nLIMIT :: 10;\nsetup :: () #foreign lib; @Allocates",
+            &|_| None,
+        );
+
+        assert!(
+            html.contains("<span class=\"t\">Point</span> :: "),
+            "{html}"
+        );
+        assert!(html.contains("<span class=\"v\">x</span>: "), "{html}");
+        assert!(
+            html.contains("<span class=\"f\">move</span> :: ("),
+            "{html}"
+        );
+        assert!(
+            html.contains("<span class=\"v\">p</span>: *Point"),
+            "{html}"
+        );
+        assert!(html.contains("<span class=\"f\">clamp</span>("), "{html}");
+        assert!(
+            html.contains("<span class=\"v\">LIMIT</span> :: "),
+            "{html}"
+        );
+        assert!(
+            html.contains("<span class=\"a\">@Allocates</span>"),
+            "{html}"
+        );
+        // A plain use keeps no class.
+        assert!(html.contains("(p.x)"), "{html}");
     }
 
     #[test]

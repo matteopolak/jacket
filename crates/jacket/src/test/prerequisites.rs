@@ -400,9 +400,9 @@ pub(super) fn prepare_probes(
 
         match build_probe(name, &source, &flags, &output) {
             Ok(()) => available = true,
-            Err(error) if allow => eprintln!(
-                "jacket: warning: {error}\nnote: the tests that link {name} are skipped (--allow-missing-prerequisites)"
-            ),
+            Err(error) if allow => crate::status::warning(format_args!(
+                "{error}\nnote: the tests that link {name} are skipped (--allow-missing-prerequisites)"
+            )),
             Err(error) => {
                 return Err(format!(
                     "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that link {name}"

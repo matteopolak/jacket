@@ -429,7 +429,7 @@ impl Reporter {
         if let Some(path) = self.junit.clone()
             && let Err(error) = std::fs::write(&path, junit(cases, outcomes, elapsed))
         {
-            eprintln!("jacket: warning: cannot write {}: {error}", path.display());
+            crate::status::warning(format_args!("cannot write {}: {error}", path.display()));
         }
 
         if self.format == OutputFormat::Json {

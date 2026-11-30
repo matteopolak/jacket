@@ -95,7 +95,7 @@ fn a_mistyped_code_suggests_the_nearest() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         stderr(&output),
-        "jacket: error: no diagnostic code `type-mismtach`\nhelp: did you mean `type-mismatch`?\n"
+        "error: no diagnostic code `type-mismtach`\nhelp: did you mean `type-mismatch`?\n"
     );
     let far = explain(&["zzzzzzzzzz"]);
 

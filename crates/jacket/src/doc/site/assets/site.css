@@ -18,6 +18,9 @@
   --type: oklch(52.2% 0.067 185.9deg);
   --str: oklch(52.7% 0.085 64.7deg);
   --kw: oklch(51.6% 0.111 298deg);
+  --fn: oklch(50.5% 0.1 250deg);
+  --var: oklch(45% 0.04 30deg);
+  --note: oklch(54% 0.09 25deg);
   --ok: oklch(52.8% 0.108 153.4deg);
   --okbg: oklch(97.8% 0.007 160.1deg);
   --err: oklch(54% 0.144 27.6deg);
@@ -55,6 +58,9 @@
   --type: oklch(75.8% 0.068 181.3deg);
   --str: oklch(77% 0.066 72deg);
   --kw: oklch(73.3% 0.09 296.7deg);
+  --fn: oklch(77% 0.08 245deg);
+  --var: oklch(86% 0.03 40deg);
+  --note: oklch(76% 0.08 25deg);
   --ok: oklch(76.3% 0.122 154.6deg);
   --okbg: oklch(25.5% 0.02 162.9deg);
   --err: oklch(72.2% 0.117 25.5deg);
@@ -89,6 +95,9 @@
     --type: oklch(75.8% 0.068 181.3deg);
     --str: oklch(77% 0.066 72deg);
     --kw: oklch(73.3% 0.09 296.7deg);
+    --fn: oklch(77% 0.08 245deg);
+    --var: oklch(86% 0.03 40deg);
+    --note: oklch(76% 0.08 25deg);
     --ok: oklch(76.3% 0.122 154.6deg);
     --okbg: oklch(25.5% 0.02 162.9deg);
     --err: oklch(72.2% 0.117 25.5deg);
@@ -253,7 +262,7 @@ main :is(p, li, dd, td, blockquote) a {
 }
 
 /* In code a link is coloured but not underlined until hovered. */
-main pre a {
+main pre a:not([class]) {
   color: var(--link);
 }
 
@@ -2053,6 +2062,18 @@ a.btn:hover {
 
 .n {
   color: var(--str);
+}
+
+.f {
+  color: var(--fn);
+}
+
+.v {
+  color: var(--var);
+}
+
+.a {
+  color: var(--note);
 }
 
 .c {

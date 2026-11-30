@@ -1,0 +1,7 @@
+[project]
+entry = ["main.jai"]
+
+[resolver]
+min-release-age = "3d"
+release-age-jitter = "2d"
+seed = "k3v9q2xh"

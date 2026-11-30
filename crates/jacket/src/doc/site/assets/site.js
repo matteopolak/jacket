@@ -1021,20 +1021,36 @@
   /** @param {string} code */
   function highlight(code) {
     var re =
-      /\/\/[^\n]*|"(?:[^"\\]|\\[\s\S])*"?|#[A-Za-z_][A-Za-z0-9_]*|\d(?:[A-Za-z0-9_]|\.(?!\.))*|[A-Za-z_][A-Za-z0-9_]*|[\s\S]/g;
-    return code.replace(re, function (m) {
+      /\/\/[^\n]*|"(?:[^"\\]|\\[\s\S])*"?|[#@][A-Za-z_][A-Za-z0-9_]*|\d(?:[A-Za-z0-9_]|\.(?!\.))*|[A-Za-z_][A-Za-z0-9_]*|[\s\S]/g;
+    return code.replace(re, function (m, at) {
+      var first = m.charAt(0);
       var cls =
-        m.charAt(0) === '/' && m.charAt(1) === '/'
+        first === '/' && m.charAt(1) === '/'
           ? 'c'
-          : m.charAt(0) === '"'
+          : first === '"'
             ? 's'
-            : m.charAt(0) === '#' && m.length > 1
+            : first === '#' && m.length > 1
               ? 'd'
-              : /^\d/.test(m)
-                ? 'n'
-                : KW[m] || TY[m];
+              : first === '@' && m.length > 1
+                ? 'a'
+                : /^\d/.test(m)
+                  ? 'n'
+                  : KW[m] || TY[m] || (/^[A-Za-z_]/.test(m) && role(code.slice(at + m.length, at + m.length + 40)));
       return cls ? '<span class="' + cls + '">' + escapeHtml(m) + '</span>' : escapeHtml(m);
     });
+  }
+  // The class of a name from what follows it, as the build-time highlighter gives it: `f` for a
+  // procedure declared or called, `t` for a struct, enum or union declared, `v` for any other
+  // declared name, and none for a plain use.
+  /** @param {string} after */
+  function role(after) {
+    if (after.charAt(0) === '(') return 'f';
+    var rest = after.replace(/^[ \t]+/, '');
+    if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' ? 'v' : '';
+    var value = rest.slice(2).replace(/^[ \t]+/, '');
+    var word = (/^[A-Za-z0-9_]*/.exec(value) || [''])[0];
+    if (word === 'struct' || word === 'enum' || word === 'enum_flags' || word === 'union') return 't';
+    return word === 'inline' || word === 'no_inline' || value.charAt(0) === '(' ? 'f' : 'v';
   }
   window.jacketHighlight = highlight;
   // A page can hold many examples, so each one's editor is made when a reader reaches for it:

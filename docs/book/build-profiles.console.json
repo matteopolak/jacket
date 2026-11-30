@@ -21,7 +21,7 @@
     [
       {
         "command": "jacket build --profile fsat",
-        "output": "jacket: error: no profile `fsat`\nhelp: did you mean `fast`?"
+        "output": "\u001b[1;31merror:\u001b[0m no profile `fsat`\n\u001b[1;32mhelp:\u001b[0m did you mean `fast`?"
       }
     ],
     [

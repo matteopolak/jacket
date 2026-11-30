@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use jaic::fxhash::HashMap;
 use serde::{Deserialize, Serialize};
 
+use super::world;
 use crate::markup::escape;
 
 #[cfg(test)]
@@ -46,6 +47,9 @@ pub(super) struct Block {
     pub cwd: Option<String>,
     /// Whether a capture that matches the text stands for running the commands.
     pub cache: bool,
+    /// The folder of offline repositories the commands run against (see [`world`]), from the
+    /// guide's folder.
+    pub world: Option<String>,
     /// The text between the fences, in the markdown.
     pub body: Range<usize>,
     pub runs: Vec<Run>,
@@ -85,14 +89,16 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                 let line = md[..range.start].matches('\n').count() + 1;
                 let mut cwd = None;
                 let mut cache = false;
+                let mut world = None;
 
                 for word in words {
                     match word.split_once('=') {
                         Some(("cwd", dir)) => cwd = Some(dir.to_owned()),
+                        Some(("world", dir)) => world = Some(dir.to_owned()),
                         None if word == "cache" => cache = true,
                         _ => {
                             return Err(format!(
-                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER` and `cache`"
+                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER` and `cache`"
                             ));
                         }
                     }
@@ -102,6 +108,7 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                     line,
                     cwd,
                     cache,
+                    world,
                     body: 0..0,
                     runs: Vec::new(),
                 };
@@ -348,7 +355,12 @@ fn folders(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// Runs one command in `cwd` and returns what it printed to standard output and error, in the
 /// order it printed it, with colour on.
-fn run_command(command: &str, cwd: &Path, tools: &Tools<'_>) -> Result<String, String> {
+fn run_command(
+    command: &str,
+    cwd: &Path,
+    tools: &Tools<'_>,
+    env: &[(String, String)],
+) -> Result<String, String> {
     use std::io::Read;
     let words = words(command)?;
     let Some((program, args)) = words.split_first() else {
@@ -394,7 +406,8 @@ fn run_command(command: &str, cwd: &Path, tools: &Tools<'_>) -> Result<String, S
             .env(jacket_config::env::STDLIB.name, tools.stdlib)
             .env(jacket_config::env::FORCE_COLOR.name, "1")
             // The status lines a terminal shows, without the line redrawn in place.
-            .env(jacket_config::env::PROGRESS.name, "plain");
+            .env(jacket_config::env::PROGRESS.name, "plain")
+            .envs(env.iter().map(|(k, v)| (k, v)));
 
         // What a reader's terminal would not have, or would set differently.
         for var in [
@@ -402,6 +415,8 @@ fn run_command(command: &str, cwd: &Path, tools: &Tools<'_>) -> Result<String, S
             &jacket_config::env::NO_COLOR,
             &jacket_config::env::DIAGNOSTICS,
             &jacket_config::env::COLUMNS,
+            &jacket_config::env::GITHUB_TOKEN,
+            &jacket_config::env::GITLAB_TOKEN,
         ] {
             cmd.env_remove(var.name);
         }
@@ -424,30 +439,32 @@ fn run_command(command: &str, cwd: &Path, tools: &Tools<'_>) -> Result<String, S
 /// Runs a block's commands in turn, in its folder, and returns their output. Files they make are
 /// removed afterwards; changing a file that was there is an error, so a block leaves its folder
 /// as it found it.
-fn run_block(block: &Block, dir: &Path, tools: &Tools<'_>) -> Result<Vec<Run>, String> {
+fn run_block(
+    block: &Block,
+    dir: &Path,
+    world: Option<&Path>,
+    tools: &Tools<'_>,
+) -> Result<Vec<Run>, String> {
     if !dir.is_dir() {
         return Err(format!("the folder {} does not exist", dir.display()));
+    }
+
+    // In a world the commands run in a copy of the folder that is a git repository of its own,
+    // and the copy goes away with the world.
+    if let Some(world) = world {
+        let world = world::World::open(world, dir)?;
+
+        return run_commands(block, world.project(), tools, &world.env());
     }
 
     let before = files(dir)?;
     let mut had = Vec::new();
 
     folders(dir, &mut had);
-    let mut out = Vec::new();
-    let mut failure = None;
-
-    for run in &block.runs {
-        match run_command(&run.command, dir, tools) {
-            Ok(output) => out.push(Run {
-                command: run.command.clone(),
-                output: trim_end_lines(&output.replace("\r\n", "\n")),
-            }),
-            Err(e) => {
-                failure = Some(e);
-                break;
-            }
-        }
-    }
+    let (out, failure) = match run_commands(block, dir, tools, &[]) {
+        Ok(out) => (out, None),
+        Err(e) => (Vec::new(), Some(e)),
+    };
 
     let after = files(dir)?;
     let mut now = Vec::new();
@@ -477,6 +494,27 @@ fn run_block(block: &Block, dir: &Path, tools: &Tools<'_>) -> Result<Vec<Run>, S
             "the commands changed {}; a console block must leave its folder as it found it",
             changed.join(", ")
         ));
+    }
+
+    Ok(out)
+}
+
+/// Runs a block's commands in turn in `dir` and returns their output.
+fn run_commands(
+    block: &Block,
+    dir: &Path,
+    tools: &Tools<'_>,
+    env: &[(String, String)],
+) -> Result<Vec<Run>, String> {
+    let mut out = Vec::new();
+
+    for run in &block.runs {
+        let output = run_command(&run.command, dir, tools, env)?;
+
+        out.push(Run {
+            command: run.command.clone(),
+            output: trim_end_lines(&output.replace("\r\n", "\n")),
+        });
     }
 
     Ok(out)
@@ -568,8 +606,9 @@ pub(super) fn check(
         }
 
         let dir = here.join(block.cwd.as_deref().unwrap_or("."));
-        let got =
-            run_block(block, &dir, tools).map_err(|e| format!("{shown}:{}: {e}", block.line))?;
+        let world = block.world.as_ref().map(|w| here.join(w));
+        let got = run_block(block, &dir, world.as_deref(), tools)
+            .map_err(|e| format!("{shown}:{}: {e}", block.line))?;
         let same = block
             .runs
             .iter()

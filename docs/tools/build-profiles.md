@@ -16,7 +16,7 @@ jacket build --release --print-profile   # print the settings, build nothing
 `--profile NAME`, `--release` and `--print-profile` are jacket's own, read before the metaprogram's `-` or the program's `--`, and never reach jaic. jaic's single-dash `-profile` is a different flag and passes through. `--release` with `--profile` of another name is an error. An unknown name is an error naming the nearest one:
 
 ```
-jacket: error: no profile `relase`
+error: no profile `relase`
 help: did you mean `release`?
 ```
 
