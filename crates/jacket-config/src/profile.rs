@@ -35,6 +35,9 @@ pub struct Profile {
     /// Native debug information.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub debug_info: Option<bool>,
+    /// Leave symbols and debug information out of the linked program. Wins over `debug-info`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strip: Option<bool>,
     /// The code generator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backend: Option<Backend>,
@@ -49,12 +52,13 @@ pub const KEYS: &[&str] = &[
     "opt-level",
     "runtime-checks",
     "debug-info",
+    "strip",
     "backend",
     "jaic-flags",
 ];
 
 /// An optimization level from 0 to 3.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct OptLevel(pub u8);
 
 impl<'de> Deserialize<'de> for OptLevel {
@@ -81,12 +85,20 @@ pub enum Backend {
 }
 
 impl Backend {
-    fn name(self) -> &'static str {
+    /// The name `jacket.toml` and `-backend` use.
+    pub fn name(self) -> &'static str {
         match self {
             Self::Auto => "auto",
             Self::Llvm => "llvm",
             Self::Cranelift => "cranelift",
         }
+    }
+
+    /// The backend `name` (`llvm`, `cranelift`), as `-backend` takes it.
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::Llvm, Self::Cranelift]
+            .into_iter()
+            .find(|backend| backend.name() == name)
     }
 }
 
@@ -97,6 +109,8 @@ pub enum Origin {
     BuiltIn(&'static str),
     /// This `[profile.<name>]` of `jacket.toml`.
     File(String),
+    /// A jaic flag on the command line (`jacket build --release -- -O3`).
+    CommandLine,
 }
 
 impl std::fmt::Display for Origin {
@@ -104,6 +118,7 @@ impl std::fmt::Display for Origin {
         match self {
             Self::BuiltIn(name) => write!(f, "built-in {name}"),
             Self::File(name) => write!(f, "[profile.{name}]"),
+            Self::CommandLine => f.write_str("command line"),
         }
     }
 }
@@ -130,35 +145,10 @@ pub struct Resolved {
     pub opt_level: Set<u8>,
     pub runtime_checks: Set<bool>,
     pub debug_info: Set<bool>,
+    pub strip: Set<bool>,
     pub backend: Set<Backend>,
     pub jaic_flags: Set<Vec<String>>,
 }
-
-/// A jaic flag a profile adds, and the flags on the command line that replace it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Flag {
-    /// The flag and its value, if it takes one.
-    pub args: Vec<String>,
-    /// The command line gives this setting itself when it carries one of these.
-    pub yields_to: &'static [&'static str],
-}
-
-/// The jaic flags that pick a flavor (`-o` and its neighbours), each of which decides the
-/// runtime checks.
-const FLAVORS: &[&str] = &["-o", "-optimized", "-od", "-optimized_debug", "-very_debug"];
-
-/// The jaic flags that pick an optimization level.
-const LEVELS: &[&str] = &[
-    "-o",
-    "-optimized",
-    "-od",
-    "-optimized_debug",
-    "-very_debug",
-    "-O0",
-    "-O1",
-    "-O2",
-    "-O3",
-];
 
 impl Resolved {
     fn debug() -> Self {
@@ -169,6 +159,7 @@ impl Resolved {
             opt_level: built_in(0, name),
             runtime_checks: built_in(true, name),
             debug_info: built_in(true, name),
+            strip: built_in(false, name),
             backend: built_in(Backend::Auto, name),
             jaic_flags: built_in(Vec::new(), name),
         }
@@ -182,6 +173,7 @@ impl Resolved {
             opt_level: built_in(2, name),
             runtime_checks: built_in(false, name),
             debug_info: built_in(true, name),
+            strip: built_in(false, name),
             backend: built_in(Backend::Auto, name),
             jaic_flags: built_in(Vec::new(), name),
         }
@@ -205,60 +197,101 @@ impl Resolved {
         );
         put(&mut self.runtime_checks, over.runtime_checks.as_ref(), from);
         put(&mut self.debug_info, over.debug_info.as_ref(), from);
+        put(&mut self.strip, over.strip.as_ref(), from);
         put(&mut self.backend, over.backend.as_ref(), from);
         put(&mut self.jaic_flags, over.jaic_flags.as_ref(), from);
         self
     }
 
-    /// The jaic flags these settings stand for, in command-line order. The built-in `debug`
-    /// stands for none, so a plain build is the plain `jaic` command line.
+    /// These settings with the ones jaic's `flags` choose in their place, from `from`, as jaic
+    /// reads them: `-O<n>` over the flavors' level, the flavors (`-o`, `-od`, `-very_debug`) and
+    /// `-no_runtime_checks` for the checks, `-no_debug_info` and `-backend`. Other flags change
+    /// nothing.
+    ///
+    /// ```
+    /// use jacket_config::profile::{Origin, resolve};
+    ///
+    /// let release = resolve(&jacket_config::Config::default(), "release").unwrap();
+    /// let fast = release.with_flags(&["-O3", "-no_debug_info"], &Origin::CommandLine);
+    /// assert_eq!(
+    ///     (
+    ///         fast.name.as_str(),
+    ///         fast.opt_level.value,
+    ///         fast.debug_info.value
+    ///     ),
+    ///     ("release", 3, false)
+    /// );
+    /// assert_eq!(fast.opt_level.from, Origin::CommandLine);
+    /// ```
+    #[must_use]
+    pub fn with_flags<S: AsRef<str>>(mut self, flags: &[S], from: &Origin) -> Self {
+        fn set<T>(slot: &mut Set<T>, value: T, from: &Origin) {
+            *slot = Set {
+                value,
+                from: from.clone(),
+            };
+        }
+
+        let mut level = None;
+        let mut flavor = None;
+        let mut iter = flags.iter().map(AsRef::as_ref);
+
+        while let Some(flag) = iter.next() {
+            match flag {
+                "-O0" | "-O1" | "-O2" | "-O3" => level = flag[2..].parse::<u8>().ok(),
+                "-o" | "-optimized" => flavor = Some((2, false)),
+                "-od" | "-optimized_debug" => flavor = Some((1, true)),
+                "-very_debug" => flavor = Some((0, true)),
+                "-no_runtime_checks" => set(&mut self.runtime_checks, false, from),
+                "-no_debug_info" => set(&mut self.debug_info, false, from),
+                "-backend" => {
+                    if let Some(backend) = iter.next().and_then(Backend::named) {
+                        set(&mut self.backend, backend, from);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if let Some((flavor_level, checks)) = flavor {
+            set(&mut self.opt_level, flavor_level, from);
+
+            if !(checks && flags.iter().any(|f| f.as_ref() == "-no_runtime_checks")) {
+                set(&mut self.runtime_checks, checks, from);
+            }
+        }
+
+        if let Some(level) = level {
+            set(&mut self.opt_level, level, from);
+        }
+
+        self
+    }
+
+    /// The settings as the value of jaic's `-build_settings`, which hands them to the compiler as
+    /// data: `apply_build_profile` (`Extensions/Build_Profile`) writes them into a workspace's
+    /// options.
     ///
     /// ```
     /// let config = jacket_config::Config::default();
     /// let release = jacket_config::profile::resolve(&config, "release").unwrap();
-    /// let flags: Vec<_> = release.flags().into_iter().flat_map(|f| f.args).collect();
-    /// assert_eq!(flags, ["-O2", "-no_runtime_checks"]);
+    /// assert_eq!(
+    ///     release.data().to_flag(),
+    ///     r#"{ profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [] }"#
+    /// );
     /// ```
-    pub fn flags(&self) -> Vec<Flag> {
-        let level = self.opt_level.value;
-        let mut out = Vec::new();
-
-        if level != 0 {
-            out.push(Flag {
-                args: vec![format!("-O{level}")],
-                yields_to: LEVELS,
-            });
+    pub fn data(&self) -> Data {
+        Data {
+            profile: self.name.clone(),
+            opt_level: OptLevel(self.opt_level.value),
+            runtime_checks: self.runtime_checks.value,
+            debug_info: self.debug_info.value,
+            strip: self.strip.value,
+            backend: self.backend.value,
+            jaic_flags: self.jaic_flags.value.clone(),
+            output_path: None,
+            intermediate_path: None,
         }
-
-        if !self.runtime_checks.value {
-            out.push(Flag {
-                args: vec!["-no_runtime_checks".into()],
-                yields_to: FLAVORS,
-            });
-        }
-
-        if !self.debug_info.value {
-            out.push(Flag {
-                args: vec!["-no_debug_info".into()],
-                yields_to: &["-no_debug_info"],
-            });
-        }
-
-        if self.backend.value != Backend::Auto {
-            out.push(Flag {
-                args: vec!["-backend".into(), self.backend.value.name().into()],
-                yields_to: &["-backend"],
-            });
-        }
-
-        for flag in &self.jaic_flags.value {
-            out.push(Flag {
-                args: vec![flag.clone()],
-                yields_to: &[],
-            });
-        }
-
-        out
     }
 
     /// The settings as a `[profile.<name>]` table, each line with where it came from, then the
@@ -274,7 +307,7 @@ impl Resolved {
     ///     "{text}"
     /// );
     /// assert!(
-    ///     text.ends_with("# jaic flags: -O2 -no_runtime_checks -no_debug_info\n"),
+    ///     text.contains("# jaic flags: -build_settings '{ profile = \"release\", opt-level = 2, runtime-checks = false, debug-info = false,"),
     ///     "{text}"
     /// );
     /// ```
@@ -293,6 +326,7 @@ impl Resolved {
                 format!("debug-info = {}", self.debug_info.value),
                 &self.debug_info.from,
             ),
+            (format!("strip = {}", self.strip.value), &self.strip.from),
             (
                 format!("backend = \"{}\"", self.backend.value.name()),
                 &self.backend.from,
@@ -309,15 +343,134 @@ impl Resolved {
             let _ = writeln!(out, "{row:width$}  # {from}");
         }
 
-        let args: Vec<String> = self.flags().into_iter().flat_map(|f| f.args).collect();
-        let args = if args.is_empty() {
-            "(none)".to_string()
-        } else {
-            args.join(" ")
-        };
+        let mut args = format!("-build_settings '{}'", self.data().to_flag());
+
+        for flag in &self.jaic_flags.value {
+            args.push(' ');
+            args.push_str(flag);
+        }
+
         let _ = writeln!(out, "# jaic flags: {args}");
 
         out
+    }
+}
+
+/// A build's settings as jaic takes them: the value of `-build_settings`, a TOML inline table
+/// with the keys of `[profile.<name>]` (no `inherits`), `profile` (the profile they started from)
+/// and the folders the build's output goes to. A key left out has the built-in `debug` value. See
+/// `docs/tools/build-profiles.md`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub struct Data {
+    /// The profile the settings started from; empty for settings made from jaic's flags alone.
+    #[serde(default)]
+    pub profile: String,
+    #[serde(default)]
+    pub opt_level: OptLevel,
+    #[serde(default = "yes")]
+    pub runtime_checks: bool,
+    #[serde(default = "yes")]
+    pub debug_info: bool,
+    /// Leave symbols and debug information out of the linked program; written only when on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strip: bool,
+    #[serde(default)]
+    pub backend: Backend,
+    /// The profile's `jaic-flags`. jacket passes them to jaic as flags too; here they are only
+    /// for the metaprogram to read.
+    #[serde(default)]
+    pub jaic_flags: Vec<String>,
+    /// The folder the program goes to, and the one for its object files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intermediate_path: Option<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Data {
+    fn default() -> Self {
+        Self::base()
+    }
+}
+
+impl Data {
+    /// The settings of a build given no profile: `debug`'s values, with no profile name. jaic
+    /// starts from these and puts its flags in.
+    pub fn base() -> Self {
+        Self {
+            profile: String::new(),
+            ..Resolved::debug().data()
+        }
+    }
+
+    /// The `-build_settings` value `text` as data, or why it is not one.
+    ///
+    /// ```
+    /// let data =
+    ///     jacket_config::profile::Data::parse(r#"{ profile = "fast", opt-level = 3 }"#).unwrap();
+    /// assert_eq!((data.opt_level.0, data.runtime_checks), (3, true));
+    /// assert!(jacket_config::profile::Data::parse("fast").is_err());
+    /// ```
+    pub fn parse(text: &str) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        struct Wrapped {
+            profile: Data,
+        }
+
+        if !text.trim_start().starts_with('{') {
+            return Err(
+                "`-build_settings` takes a TOML inline table, such as `{ profile = \"release\", opt-level = 2 }`"
+                    .into(),
+            );
+        }
+
+        toml::from_str::<Wrapped>(&format!("profile = {text}"))
+            .map(|wrapped| wrapped.profile)
+            .map_err(|error| format!("`-build_settings`: {}", error.message()))
+    }
+
+    /// The data as one `-build_settings` value, every key written out.
+    pub fn to_flag(&self) -> String {
+        let flags: Vec<String> = self.jaic_flags.iter().map(|f| quote(f)).collect();
+        let strip = if self.strip {
+            ", strip = true"
+        } else {
+            ""
+        };
+        let mut out = format!(
+            "{{ profile = {}, opt-level = {}, runtime-checks = {}, debug-info = {}{strip}, backend = \"{}\", jaic-flags = [{}]",
+            quote(&self.profile),
+            self.opt_level.0,
+            self.runtime_checks,
+            self.debug_info,
+            self.backend.name(),
+            flags.join(", ")
+        );
+
+        for (key, value) in [
+            ("output-path", &self.output_path),
+            ("intermediate-path", &self.intermediate_path),
+        ] {
+            if let Some(value) = value {
+                let _ = write!(out, ", {key} = {}", quote(value));
+            }
+        }
+
+        out.push_str(" }");
+        out
+    }
+
+    /// Whether a workspace built with these settings differs from one built with the defaults
+    /// (opt-level 0, runtime checks and debug info on, nothing stripped). The backend and
+    /// `jaic-flags` hold for the whole build, and the folders only say where the output goes, so
+    /// they do not count.
+    pub fn changes_settings(&self) -> bool {
+        self.opt_level.0 != 0 || !self.runtime_checks || !self.debug_info || self.strip
     }
 }
 
@@ -454,13 +607,18 @@ mod tests {
         crate::parse(text).unwrap()
     }
 
-    fn flags(config: &Config, name: &str) -> Vec<String> {
-        resolve(config, name)
-            .unwrap()
-            .flags()
-            .into_iter()
-            .flat_map(|f| f.args)
-            .collect()
+    /// What profile `name` hands jaic: opt-level, runtime checks, debug info, backend and
+    /// `jaic-flags`.
+    fn data(config: &Config, name: &str) -> (u8, bool, bool, &'static str, Vec<String>) {
+        let data = resolve(config, name).unwrap().data();
+
+        (
+            data.opt_level.0,
+            data.runtime_checks,
+            data.debug_info,
+            data.backend.name(),
+            data.jaic_flags,
+        )
     }
 
     #[test]
@@ -485,13 +643,10 @@ mod tests {
             ),
             (2, false, true)
         );
-        // A plain build is jaic's plain command line; release is what `-o` sets.
-        assert!(flags(&none, "debug").is_empty());
-        assert_eq!(flags(&none, "release"), ["-O2", "-no_runtime_checks"]);
-        assert_eq!(
-            flags(&none, "bench"),
-            ["-O2", "-no_runtime_checks", "-no_debug_info"]
-        );
+        // Release is what `-o` sets.
+        assert_eq!(data(&none, "debug"), (0, true, true, "auto", vec![]));
+        assert_eq!(data(&none, "release"), (2, false, true, "auto", vec![]));
+        assert_eq!(data(&none, "bench"), (2, false, false, "auto", vec![]));
         assert_eq!(debug.backend.from, Origin::BuiltIn("debug"));
     }
 
@@ -510,20 +665,14 @@ mod tests {
                 from: Origin::File("release".into())
             }
         );
-        assert_eq!(
-            flags(&with, "release"),
-            ["-O2", "-no_runtime_checks", "-no_debug_info"]
-        );
+        assert_eq!(data(&with, "release"), (2, false, false, "auto", vec![]));
         let with = config("[profile.debug]\nopt-level = 1\nbackend = \"llvm\"\n");
 
-        assert_eq!(flags(&with, "debug"), ["-O1", "-backend", "llvm"]);
+        assert_eq!(data(&with, "debug"), (1, true, true, "llvm", vec![]));
         // bench starts from the resolved release, so `[profile.release]` reaches it.
         let with = config("[profile.release]\nopt-level = 3\n");
 
-        assert_eq!(
-            flags(&with, "bench"),
-            ["-O3", "-no_runtime_checks", "-no_debug_info"]
-        );
+        assert_eq!(data(&with, "bench"), (3, false, false, "auto", vec![]));
     }
 
     #[test]
@@ -534,22 +683,27 @@ mod tests {
              [profile.lto-checked]\ninherits = \"lto\"\nruntime-checks = true\n",
         );
 
-        assert_eq!(flags(&with, "fast-debug"), ["-O1"]);
+        let no_inline = vec!["-no_inline".to_string()];
+
+        assert_eq!(data(&with, "fast-debug"), (1, true, true, "auto", vec![]));
         assert_eq!(
-            flags(&with, "lto"),
-            ["-O3", "-no_runtime_checks", "-no_inline"]
+            data(&with, "lto"),
+            (3, false, true, "auto", no_inline.clone())
         );
         let checked = resolve(&with, "lto-checked").unwrap();
 
         assert_eq!(checked.name, "lto-checked");
         assert_eq!(checked.opt_level.from, Origin::File("lto".into()));
-        assert_eq!(flags(&with, "lto-checked"), ["-O3", "-no_inline"]);
+        assert_eq!(
+            data(&with, "lto-checked"),
+            (3, true, true, "auto", no_inline)
+        );
         // An empty list clears the inherited flags.
         let with = config(
             "[profile.a]\njaic-flags = [\"-no_inline\"]\n[profile.b]\ninherits = \"a\"\njaic-flags = []\n",
         );
 
-        assert!(flags(&with, "b").is_empty());
+        assert!(data(&with, "b").4.is_empty());
     }
 
     #[test]
@@ -601,15 +755,54 @@ mod tests {
              opt-level = 2                # built-in release\n\
              runtime-checks = false       # built-in release\n\
              debug-info = true            # built-in release\n\
+             strip = false                # built-in release\n\
              backend = \"auto\"             # built-in release\n\
              jaic-flags = [\"-no_inline\"]  # [profile.ci]\n\
-             # jaic flags: -O2 -no_runtime_checks -no_inline\n"
+             # jaic flags: -build_settings '{ profile = \"ci\", opt-level = 2, runtime-checks = false, debug-info = true, backend = \"auto\", jaic-flags = [\"-no_inline\"] }' -no_inline\n"
+        );
+    }
+
+    #[test]
+    fn data_reads_back_what_it_writes() {
+        let with = config(
+            "[profile.ci]\ninherits = \"release\"\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\", \"a \\\"b\\\"\"]\n",
+        );
+        let mut data = resolve(&with, "ci").unwrap().data();
+
+        data.output_path = Some("/p/target/out/host/ci".into());
+        data.intermediate_path = Some("C:\\cache".into());
+        assert_eq!(Data::parse(&data.to_flag()).unwrap(), data);
+        assert!(data.changes_settings());
+        assert!(!resolve(&with, "debug").unwrap().data().changes_settings());
+        // Keys left out are debug's.
+        assert_eq!(
+            Data::parse("{ profile = \"x\" }").unwrap(),
+            Data {
+                profile: "x".into(),
+                ..resolve(&Config::default(), "debug").unwrap().data()
+            }
+        );
+    }
+
+    #[test]
+    fn malformed_data_says_what_is_wrong() {
+        let error = |text: &str| Data::parse(text).unwrap_err();
+
+        assert!(error("release").contains("takes a TOML inline table"));
+        assert_eq!(
+            Data::parse("{ opt-level = 2 }").unwrap(),
+            Data {
+                opt_level: OptLevel(2),
+                ..Data::base()
+            }
         );
         assert!(
-            resolve(&Config::default(), "debug")
-                .unwrap()
-                .show()
-                .ends_with("# jaic flags: (none)\n")
+            error("{ profile = \"x\", opt-level = 9 }").contains("opt-level must be 0, 1, 2 or 3")
         );
+        assert!(
+            error("{ profile = \"x\", inherits = \"release\" }")
+                .contains("unknown field `inherits`")
+        );
+        assert!(error("{ profile = \"x\", backend = \"gcc\" }").contains("unknown variant `gcc`"));
     }
 }

@@ -10,11 +10,12 @@
 //! - `[experimental]` becomes `-parse_threads`, `-serial_parse` and `-codegen_units`, each only
 //!   when the arguments do not already carry that flag ([`project_flags`], which `jacket test`
 //!   uses too);
-//! - the build profile (`--profile`, `--release`) becomes `-o`, `-O<n>`, `-no_debug_info`,
-//!   `-backend` and its `jaic-flags`, each setting only when the arguments do not already choose
-//!   it. The built-in `debug` adds nothing.
+//! - the build profile (`--profile`, `--release`) becomes `-build_settings` with its settings as
+//!   data, and its `jaic-flags` as written. jaic gives the settings to the program it writes and
+//!   lets the command line's own flags win ([`project_flags`]).
 //! - a build that writes output gets `-output_path` and `-intermediate_path` in the project's
-//!   output folder, unless the arguments place it ([`placement`], `crate::output`).
+//!   output folder, unless the arguments place it ([`placement`], `crate::output`); the profile's
+//!   data names the same folders ([`place_profile`]).
 //!
 //! `check` is `jaic -check <args>`. `run` is `jaic <args>` followed by the program (arguments
 //! after `--` go to it); with `-interp` the whole command line, `--` included, is jaic's.
@@ -98,22 +99,45 @@ struct Supplied {
     unless: Option<&'static [&'static str]>,
 }
 
-/// What the build profile asks of the compiler: each setting yields to a command-line flag that
-/// chooses it, and `jaic-flags` are always added.
+/// What the build profile asks of the compiler: its settings as `-build_settings` data (unless the
+/// arguments give a profile of their own), then its `jaic-flags`, always.
 fn profile_supplied(profile: &Resolved) -> Vec<Supplied> {
-    profile
-        .flags()
-        .into_iter()
-        .map(|flag| {
-            let mut args = flag.args.into_iter();
+    let mut out = vec![Supplied {
+        flag: "-build_settings".into(),
+        value: Some(profile.data().to_flag()),
+        unless: Some(&[]),
+    }];
 
-            Supplied {
-                flag: args.next().unwrap_or_default(),
-                value: args.next(),
-                unless: (!flag.yields_to.is_empty()).then_some(flag.yields_to),
-            }
-        })
-        .collect()
+    out.extend(profile.jaic_flags.value.iter().map(|flag| Supplied {
+        flag: flag.clone(),
+        value: None,
+        unless: None,
+    }));
+    out
+}
+
+/// Names the build's output folders in the `-build_settings` data jacket gave `argv`, so a
+/// metaprogram's `apply_build_profile` sends its program where `-output_path` sends the
+/// top-level one. A profile the arguments gave themselves stays as written.
+pub(crate) fn place_profile(
+    argv: &mut [OsString],
+    profile: &Resolved,
+    output: &Path,
+    intermediate: Option<&Path>,
+) {
+    let ours = profile.data();
+    let text = ours.to_flag();
+    let Some(at) = flag_region(argv)
+        .windows(2)
+        .position(|pair| pair[0] == "-build_settings" && pair[1] == text.as_str())
+    else {
+        return;
+    };
+    let mut placed = ours;
+
+    placed.output_path = Some(output.to_string_lossy().into_owned());
+    placed.intermediate_path = intermediate.map(|dir| dir.to_string_lossy().into_owned());
+    argv[at + 1] = placed.to_flag().into();
 }
 
 /// What `[project]` and `[experimental]` ask of the compiler, in command-line order.
@@ -407,7 +431,18 @@ mod tests {
         loaded: Option<&Loaded>,
         files: Vec<&'static str>,
     ) -> Vec<String> {
-        argv_in(check, args, loaded, files, "debug")
+        let debug = crate::profile::debug().data().to_flag();
+        let mut argv = argv_in(check, args, loaded, files, "debug");
+
+        // Every build hands jaic its profile; these tests are about the rest.
+        if let Some(at) = argv
+            .windows(2)
+            .position(|pair| pair[0] == "-build_settings" && pair[1] == debug)
+        {
+            argv.drain(at..at + 2);
+        }
+
+        argv
     }
 
     /// [`argv`], building with profile `profile` of `loaded`.
@@ -560,12 +595,17 @@ mod tests {
             "[project]\nimport-path = [\"vendor\"]\n[experimental]\nparse-threads = 2\ncodegen-units = 4\n",
         );
         let debug = crate::profile::debug();
+        let data = debug.data().to_flag();
         let flags = |args: &[&str]| -> Vec<String> {
-            project_flags(&os(args), Some(&with), &debug)
+            let mut flags: Vec<String> = project_flags(&os(args), Some(&with), &debug)
                 .unwrap()
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
-                .collect()
+                .collect();
+
+            assert_eq!(flags[flags.len() - 2..], ["-build_settings", data.as_str()]);
+            flags.truncate(flags.len() - 2);
+            flags
         };
 
         assert_eq!(
@@ -583,30 +623,35 @@ mod tests {
             flags(&["-parse_threads=8", "-no_split"]),
             ["-import_dir", "/w/vendor"]
         );
-        assert!(
-            project_flags(&os(&["-O2"]), None, &debug)
-                .unwrap()
-                .is_empty()
+        assert_eq!(
+            project_flags(&os(&["-O2"]), None, &debug).unwrap(),
+            [OsString::from("-build_settings"), OsString::from(&data)]
         );
     }
 
     #[test]
-    fn the_profile_becomes_jaic_flags_after_the_projects() {
+    fn the_profile_becomes_data_after_the_projects_flags() {
         let with = loaded(
             "[project]\nentry = [\"m.jai\"]\nimport-path = [\"vendor\"]\n\
              [profile.release]\ndebug-info = false\n\
              [profile.lto]\ninherits = \"release\"\nopt-level = 3\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\"]\n",
         );
         let files = || vec!["/w/m.jai"];
+        let data = |name: &str| {
+            crate::profile::resolve(Some(&with.config), name)
+                .unwrap()
+                .data()
+                .to_flag()
+        };
 
-        // The built-in debug adds nothing: `jacket build` is still jaic's own command line.
         assert_eq!(
             argv_in(false, &["-x64"], None, vec!["/w/main.jai"], "debug"),
-            ["/w/main.jai", "-x64"]
-        );
-        assert_eq!(
-            argv_in(false, &[], None, vec!["/w/main.jai"], "release"),
-            ["/w/main.jai", "-O2", "-no_runtime_checks"]
+            [
+                "/w/main.jai",
+                "-build_settings",
+                r#"{ profile = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = [] }"#,
+                "-x64"
+            ]
         );
         assert_eq!(
             argv_in(false, &[], Some(&with), files(), "release"),
@@ -614,75 +659,80 @@ mod tests {
                 "/w/m.jai",
                 "-import_dir",
                 "/w/vendor",
-                "-O2",
-                "-no_runtime_checks",
-                "-no_debug_info"
+                "-build_settings",
+                &data("release")
             ]
         );
+        // The profile's own jaic flags follow its data, before the command line's.
         assert_eq!(
-            argv_in(false, &[], Some(&with), files(), "lto"),
+            argv_in(false, &["-O1"], Some(&with), files(), "lto"),
             [
                 "/w/m.jai",
                 "-import_dir",
                 "/w/vendor",
-                "-O3",
-                "-no_runtime_checks",
-                "-no_debug_info",
-                "-backend",
-                "llvm",
-                "-no_inline"
+                "-build_settings",
+                &data("lto"),
+                "-no_inline",
+                "-O1"
             ]
         );
     }
 
     #[test]
-    fn command_line_flags_win_over_the_profile() {
-        let with = loaded(
-            "[project]\nentry = [\"m.jai\"]\n\
-             [profile.lto]\ninherits = \"release\"\nopt-level = 3\ndebug-info = false\nbackend = \"llvm\"\n",
+    fn a_profile_on_the_command_line_wins() {
+        let release = crate::profile::resolve(None, "release").unwrap();
+        let own = r#"{ profile = "mine" }"#;
+        let argv = argv_in(
+            false,
+            &["-build_settings", own],
+            None,
+            vec!["/w/main.jai"],
+            "release",
         );
-        let build = |args: &[&str]| argv_in(false, args, Some(&with), vec!["/w/m.jai"], "lto");
 
-        // A flavor replaces the level and the checks; a level replaces only the level.
+        assert_eq!(argv, ["/w/main.jai", "-build_settings", own]);
+        // Flags for the metaprogram are not the build's.
+        let argv = argv_in(
+            false,
+            &["-", "-build_settings", own],
+            None,
+            vec!["/w/main.jai"],
+            "release",
+        );
+
         assert_eq!(
-            build(&["-od"]),
-            ["/w/m.jai", "-no_debug_info", "-backend", "llvm", "-od"]
+            argv[1..3],
+            ["-build_settings".to_string(), release.data().to_flag()]
+        );
+    }
+
+    #[test]
+    fn the_profile_names_the_output_folders() {
+        let release = crate::profile::resolve(None, "release").unwrap();
+        let mut argv = os(&["/w/main.jai", "-build_settings", &release.data().to_flag()]);
+
+        place_profile(
+            &mut argv,
+            &release,
+            Path::new("/w/target/out/host/release"),
+            Some(Path::new("/w/target/cache/build/k")),
+        );
+        let placed = jacket_config::profile::Data::parse(argv[2].to_str().unwrap()).unwrap();
+
+        assert_eq!(
+            placed.output_path.as_deref(),
+            Some("/w/target/out/host/release")
         );
         assert_eq!(
-            build(&["-O1"]),
-            [
-                "/w/m.jai",
-                "-no_runtime_checks",
-                "-no_debug_info",
-                "-backend",
-                "llvm",
-                "-O1"
-            ]
+            placed.intermediate_path.as_deref(),
+            Some("/w/target/cache/build/k")
         );
-        assert_eq!(
-            build(&["-backend=cranelift", "-no_debug_info"]),
-            [
-                "/w/m.jai",
-                "-O3",
-                "-no_runtime_checks",
-                "-backend=cranelift",
-                "-no_debug_info"
-            ]
-        );
-        // Flags for the metaprogram or the program are not the build's.
-        assert_eq!(
-            build(&["-", "-O1"]),
-            [
-                "/w/m.jai",
-                "-O3",
-                "-no_runtime_checks",
-                "-no_debug_info",
-                "-backend",
-                "llvm",
-                "-",
-                "-O1"
-            ]
-        );
+        // A profile the user gave stays as written.
+        let own = r#"{ profile = "mine" }"#;
+        let mut argv = os(&["/w/main.jai", "-build_settings", own]);
+
+        place_profile(&mut argv, &release, Path::new("/o"), None);
+        assert_eq!(argv[2], own);
     }
 
     #[test]

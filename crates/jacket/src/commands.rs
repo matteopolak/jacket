@@ -22,6 +22,7 @@ fn build_jai(name: &str) -> String {
         "\
 // The build metaprogram: `jacket build` compiles this file, and its #run builds the program.
 #import \"Compiler\";
+#import \"Extensions/Build_Profile\";
 
 build :: () {{
     // This workspace only runs the build; the program gets one of its own.
@@ -29,6 +30,8 @@ build :: () {{
 
     w := compiler_create_workspace(\"{name}\");
     options := get_build_options(w);
+    // The settings of `--release` or `--profile NAME`, and the project's output folder.
+    apply_build_profile(*options);
     options.output_executable_name = \"{name}\";
     set_build_options(options, w);
 

@@ -213,7 +213,14 @@ fn a_build_outside_a_project_is_jaics_own() {
     let (output, seen) = jacket(&root, &bin, &["build", "m.jai"], &[]);
 
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(seen, ["m.jai"]);
+    assert_eq!(
+        seen,
+        [
+            "-build_settings",
+            r#"{ profile = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = [] }"#,
+            "m.jai"
+        ]
+    );
     assert!(!root.join("target").exists());
 }
 

@@ -429,6 +429,7 @@ name = "jaic-cli-args"
 version = "0.41.0"
 dependencies = [
  "argdef",
+ "jacket-config",
  "jaic",
 ]
 

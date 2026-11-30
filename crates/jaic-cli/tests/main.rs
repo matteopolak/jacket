@@ -10,6 +10,8 @@ mod asm_syscall;
 mod avr;
 #[path = "browser_guard.rs"]
 mod browser_guard;
+#[path = "build_profile.rs"]
+mod build_profile;
 #[path = "build_status.rs"]
 mod build_status;
 #[path = "callable_provenance.rs"]

@@ -40,6 +40,14 @@ Say what is wrong in the user's terms, point at the user's own code (the wrong a
 - A type mismatch that names two types printing the same (two copies of a module each declare `Vec2`) gets a note at each declaration, so its file and line print like any location: call arguments, assignments, initializers, returns, struct fields and array elements (`type mismatch`), operands, casts and conversions. Any diagnostic that names two types calls `with_declaration_notes` (`sema/calls/cost.rs`) with a role for each. It looks through pointers and arrays and covers structs, enums and distinct types.
 - `Types::name` shortens long string arguments of polymorphic structs; `Types::full_name` keeps them.
 
+### Build warnings
+
+Warnings about the build as a whole have no source location. They take `-A`, `-W` and `-D` like the rest.
+
+| Code | When |
+| --- | --- |
+| `unapplied-build-profile` | a build profile changed a setting, workspaces wrote output, and none of them received the profile through `apply_build_profile` ([build profiles](../tools/build-profiles.md#the-builds-settings)) |
+
 ### Exit status
 
 `jaic`: 0 success (`-interp`: the program's own status), 1 compile, runtime, build or link error, 2 command-line mistake, 3 no `main`, 120 memory limit (`JAIC_MEMORY_LIMIT`), 121 native crash under the interpreter, 101 internal error. `jailint`: 1 for a `deny` finding, 2 for a command-line or `jacket.toml` mistake. `jaifmt`: 1 when `--check` finds files that would change.

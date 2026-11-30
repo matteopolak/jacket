@@ -34,7 +34,7 @@ fn jacket(root: &TempDir, bin: &std::path::Path, args: &[&str]) -> (Output, Vec<
         .env("TARGET_LOG", &log)
         .output()
         .unwrap();
-    let seen = crate::compiler_args::without_output_folder(
+    let seen = crate::compiler_args::without_build_defaults(
         std::fs::read_to_string(&log)
             .unwrap_or_default()
             .lines()
@@ -50,7 +50,22 @@ fn a_named_target_reaches_the_compiler_as_its_triple_and_board_plugin() {
     let (output, seen) = jacket(&root, &bin, &["build", "m.jai", "--target", "pico", "-O2"]);
 
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(seen, ["m.jai", "-target", "thumbv6m-none-eabi", "-O2"]);
+    // `-O2` is in the build's settings as well as on the command line.
+    let settings = jacket_config::profile::Data::parse(r#"{ profile = "debug", opt-level = 2 }"#)
+        .unwrap()
+        .to_flag();
+
+    assert_eq!(
+        seen,
+        [
+            "-build_settings",
+            &settings,
+            "m.jai",
+            "-target",
+            "thumbv6m-none-eabi",
+            "-O2"
+        ]
+    );
 
     let (_, seen) = jacket(&root, &bin, &["check", "m.jai", "--target=dev"]);
 

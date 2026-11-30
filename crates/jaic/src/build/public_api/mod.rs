@@ -51,6 +51,8 @@ pub enum Operation by name {
     RuntimeInfo = "get_runtime_info",
     MemoryBreakpoint = "compiler_set_memory_breakpoint",
     DeveloperDebug = "developer_debug",
+    ReadBuildSettings = "jaic_build_settings",
+    BuildSettingsApplied = "jaic_build_settings_applied",
 }
 }
 
@@ -72,6 +74,7 @@ impl Operation {
                 | Self::Version
                 | Self::BasePath
                 | Self::CommandLine
+                | Self::ReadBuildSettings
                 | Self::StructLocation
                 | Self::WaitForMessage
                 | Self::MemoryBreakpoint

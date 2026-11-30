@@ -12,6 +12,7 @@ use crate::layout::DataLayout;
 mod analysis;
 mod builder;
 mod checks;
+mod checks_off;
 mod func;
 mod insts;
 mod null_checks;
@@ -24,6 +25,7 @@ pub use self::checks::{
     CheckReason, NULL_COPY, NULL_FILL, NULL_READ, NULL_WRITE, cast_check_code,
     cast_check_is_64_bit_sign_change, cast_check_target, check_message,
 };
+pub use self::checks_off::{CheckKind, Checks, turn_off as turn_off_checks};
 pub use self::func::{
     Block, DEBUG_CHAR, DEBUG_CHAR_PTR, DebugField, DebugGlobal, DebugScope, DebugType,
     DebugTypeKind, DebugVar, Func, FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,

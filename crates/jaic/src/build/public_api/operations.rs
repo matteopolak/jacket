@@ -199,11 +199,12 @@ pub(crate) fn call(
 
     use Operation::{
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
-        BasePath, BeginIntercept, CommandLine, CreateWorkspace, CurrentWorkspace,
-        CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept, GetCode, GetNodes,
-        GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name, ProvideImport,
-        RemapImport, Report, RootType, RuntimeInfo, SetOptions, SetOptionsDuringCompile,
-        SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable, Version, WaitForMessage,
+        BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
+        CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
+        GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
+        ProvideImport, ReadBuildSettings, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
+        SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
+        Version, WaitForMessage,
     };
 
     match binding.operation {
@@ -393,6 +394,11 @@ pub(crate) fn call(
             put_strings(interp, cx.result(0)?.0, &values)?;
             Ok(Rets::default())
         }
+        ReadBuildSettings => build_settings(&cx, interp),
+        BuildSettingsApplied => {
+            Workspaces::note_build_settings_applied(&cx.shared);
+            Ok(Rets::default())
+        }
         StructLocation => {
             if cx.workspace(0)? != cx.shared.borrow().current_id() {
                 return Err(Trap::new(
@@ -434,6 +440,45 @@ fn bytes_of(interp: &Interp, at: u64) -> Result<Vec<u8>, Trap> {
 }
 
 /// Store `text` as a `string` at `at`, its bytes owned by the registry for the whole build.
+/// `jaic_build_settings`: fills the `Build_Profile` record with the build's profile and returns
+/// whether there is one (`stdlib/Extensions/Build_Profile`).
+fn build_settings(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
+    let Some(data) = cx.shared.borrow().build_settings().cloned() else {
+        return Ok(Rets::one(0));
+    };
+    let at = cx.arg(0);
+    let ty = cx.schema().pointed(cx.binding.parameters[0])?;
+    let backend = match data.backend {
+        jacket_config::profile::Backend::Auto => 0,
+        jacket_config::profile::Backend::Llvm => 1,
+        jacket_config::profile::Backend::Cranelift => 2,
+    };
+
+    for (name, text) in [
+        ("profile", Some(&data.profile)),
+        ("output_path", data.output_path.as_ref()),
+        ("intermediate_path", data.intermediate_path.as_ref()),
+    ] {
+        if let Some(text) = text {
+            keep_string(cx, interp, cx.field(ty, at, name)?.0, text.as_bytes())?;
+        }
+    }
+
+    cx.set_number(interp, ty, at, "opt_level", u64::from(data.opt_level.0))?;
+    cx.set_number(
+        interp,
+        ty,
+        at,
+        "runtime_checks",
+        u64::from(data.runtime_checks),
+    )?;
+    cx.set_number(interp, ty, at, "debug_info", u64::from(data.debug_info))?;
+    cx.set_number(interp, ty, at, "strip", u64::from(data.strip))?;
+    cx.set_number(interp, ty, at, "backend", backend)?;
+    put_strings(interp, cx.field(ty, at, "jaic_flags")?.0, &data.jaic_flags)?;
+    Ok(Rets::one(1))
+}
+
 fn keep_string(cx: &Call, interp: &mut Interp, at: u64, text: &[u8]) -> Result<(), Trap> {
     let (count, data) = cx.registry().keep_string(interp, text);
     put_view(interp, at, count, data)

@@ -253,6 +253,22 @@ pub struct Cli {
         hint = "dir"
     )]
     pub intermediate_path: Option<PathBuf>,
+    // The build's settings as data (`docs/tools/build-profiles.md`); `build_settings` is what
+    // they come to with the flags.
+    /// the build's settings as a TOML inline table (`{ profile = "release", opt-level = 2 }`),
+    /// which the flags below then change; `apply_build_profile` from `Extensions/Build_Profile`
+    /// gives them to a workspace
+    #[arg(
+        name = "-build_settings",
+        value = "table",
+        needs = "a TOML inline table"
+    )]
+    pub build_settings_text: Option<String>,
+    /// The build's settings: `-build_settings` (else `debug`'s values with no profile name), with
+    /// the command line's own flags in place of the settings they choose; set by [`Cli::finish`]
+    /// and, for the folders, [`Cli::settle_paths`].
+    #[arg(skip)]
+    pub build_settings: jacket_config::profile::Data,
     // `-o`, `-od` and `-very_debug` each pick a flavor, so they exclude one another.
     /// optimized build (LLVM O2) without stack traces or runtime checks
     #[arg(name = "-o", name = "-optimized", set = Flavor::Optimized, conflict = FLAVOR_CONFLICT)]
@@ -528,6 +544,7 @@ impl Cli {
             ));
         }
 
+        self.take_build_settings()?;
         self.build_for =
             self.build_target()
                 .map_err(|message| match message.split_once("\nhelp: ") {
@@ -535,6 +552,73 @@ impl Cli {
                     None => CliError::new(message),
                 })?;
         Ok(())
+    }
+
+    /// Reads `-build_settings` (or `debug`'s values without it) into [`Cli::build_settings`]. The
+    /// command line's flags win, setting
+    /// by setting: `-O<n>` and the flavors over `opt-level`, the flavors and `-no_runtime_checks`
+    /// over `runtime-checks`, `-no_debug_info` over `debug-info` and `-backend` over `backend`.
+    /// The profile's backend holds for the whole build, as `-backend` does. jaic applies nothing
+    /// else itself: `apply_build_profile` (`Extensions/Build_Profile`) writes the settings into
+    /// a workspace's options, from jaic's settings prelude, the `+Plugin` metaprogram or
+    /// from the program's own build metaprogram.
+    fn take_build_settings(&mut self) -> Result<(), CliError> {
+        use jacket_config::profile::{Backend, Data, OptLevel};
+
+        let mut data = match &self.build_settings_text {
+            Some(text) => Data::parse(text).map_err(CliError::new)?,
+            None => Data::base(),
+        };
+
+        if let Some(level) = self.opt_level.or(self.flavor.map(Flavor::level)) {
+            data.opt_level = OptLevel(match level {
+                BitcodeOptimization::O1 => 1,
+                BitcodeOptimization::O2 => 2,
+                BitcodeOptimization::O3 => 3,
+                _ => 0,
+            });
+        }
+
+        if let Some(flavor) = self.flavor {
+            data.runtime_checks = flavor != Flavor::Optimized;
+        }
+
+        if self.no_runtime_checks {
+            data.runtime_checks = false;
+        }
+
+        if self.no_debug_info {
+            data.debug_info = false;
+        }
+
+        match self.backend {
+            Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
+            Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
+            None => {
+                self.backend = match data.backend {
+                    Backend::Auto => None,
+                    Backend::Llvm => Some(CodegenBackend::Llvm),
+                    Backend::Cranelift => Some(CodegenBackend::Cranelift),
+                };
+            }
+        }
+
+        self.build_settings = data;
+        Ok(())
+    }
+
+    /// Puts `-output_path` and `-intermediate_path` into [`Cli::build_settings`], once they are
+    /// absolute paths.
+    pub fn settle_paths(&mut self) {
+        let shown = |p: &PathBuf| p.to_string_lossy().into_owned();
+
+        if let Some(path) = &self.output_path {
+            self.build_settings.output_path = Some(shown(path));
+        }
+
+        if let Some(path) = &self.intermediate_path {
+            self.build_settings.intermediate_path = Some(shown(path));
+        }
     }
 
     /// What to build for, `None` for the host. `-os windows` on another host cross-compiles

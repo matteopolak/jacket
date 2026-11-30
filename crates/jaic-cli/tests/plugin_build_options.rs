@@ -70,8 +70,7 @@ fn probe(source: &Path, flags: &[&str], plugin_options: &[&str]) -> String {
 #[test]
 fn a_plugin_starts_from_the_options_of_the_command_line() {
     let (_dir, source) = setup("cli-plugin-build-options");
-    let default =
-        "before: llvm=UNSET debug=DEFAULT stack=true array=ON null=ON cast=FATAL crash=ON\n";
+    let default = "before: llvm=O0 debug=DEFAULT stack=true array=ON null=ON cast=FATAL crash=ON\n";
     let cases: [(&[&str], &str); 9] = [
         (&[], default),
         (
@@ -96,7 +95,7 @@ fn a_plugin_starts_from_the_options_of_the_command_line() {
         ),
         (
             &["-no_runtime_checks"],
-            "before: llvm=UNSET debug=DEFAULT stack=false array=OFF null=OFF cast=OFF crash=ON\n",
+            "before: llvm=O0 debug=DEFAULT stack=false array=OFF null=OFF cast=OFF crash=ON\n",
         ),
         (
             &["-very_debug", "-no_debug_info"],
@@ -104,7 +103,7 @@ fn a_plugin_starts_from_the_options_of_the_command_line() {
         ),
         (
             &["-no_backtrace_on_crash"],
-            "before: llvm=UNSET debug=DEFAULT stack=true array=ON null=ON cast=FATAL crash=OFF\n",
+            "before: llvm=O0 debug=DEFAULT stack=true array=ON null=ON cast=FATAL crash=OFF\n",
         ),
     ];
 

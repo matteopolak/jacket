@@ -278,6 +278,10 @@ catalog! {
     }
 
     "build" => {
+        UnappliedBuildProfile = "unapplied-build-profile", Warning,
+            "a build profile that no workspace writing output received",
+            explain = "jaic was given a build profile (`jacket build --release`, or `-build_settings`), but the program it wrote was built by a metaprogram in a workspace of its own, and that workspace never received the profile. jaic applies the profile only to the main file's workspace, through `apply_build_profile`; a workspace a metaprogram creates starts from the defaults. Import `Extensions/Build_Profile` in the metaprogram and call `apply_build_profile(*options)` on the options of the workspace that builds the program, before `set_build_options`.",
+            example = "#import \"Compiler\";\n#run {\n    set_build_options_dc(.{do_output = false});\n    w := compiler_create_workspace(\"program\");\n    options := get_build_options(w);   // no apply_build_profile(*options)\n    set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n}";
         ApiCompilerOperation = "api-compiler-operation", Error,
             "compiler operation needs a `<name>` record";
         ApiCompilerOperationFinds = "api-compiler-operation-finds", Error,

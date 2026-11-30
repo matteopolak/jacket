@@ -36,7 +36,7 @@ fn jacket(root: &TempDir, bin: &std::path::Path, args: &[&str]) -> (Output, Vec<
         .env("PROFILE_LOG", &log)
         .output()
         .unwrap();
-    let seen = crate::compiler_args::without_output_folder(
+    let seen = crate::compiler_args::without_build_defaults(
         std::fs::read_to_string(&log)
             .unwrap_or_default()
             .lines()
@@ -46,29 +46,36 @@ fn jacket(root: &TempDir, bin: &std::path::Path, args: &[&str]) -> (Output, Vec<
     (output, seen)
 }
 
+/// The `-build_settings` value jaic is given for these settings.
+fn data(fields: &str) -> String {
+    jacket_config::profile::Data::parse(&format!("{{ {fields} }}"))
+        .unwrap()
+        .to_flag()
+}
+
 #[test]
-fn the_profile_reaches_the_compiler_as_flags_and_jacket_flags_do_not() {
+fn the_profile_reaches_the_compiler_as_data_and_jacket_flags_do_not() {
     let (root, bin) = project();
     let (output, seen) = jacket(&root, &bin, &["build", "m.jai"]);
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(seen, ["m.jai"]);
     let (_, seen) = jacket(&root, &bin, &["build", "--release", "m.jai"]);
+    let release =
+        data(r#"profile = "release", opt-level = 2, runtime-checks = false, debug-info = false"#);
 
-    assert_eq!(
-        seen,
-        ["-O2", "-no_runtime_checks", "-no_debug_info", "m.jai"]
-    );
+    assert_eq!(seen, ["-build_settings", &release, "m.jai"]);
+    // The command line's own flags follow, and are in the settings already.
     let (_, seen) = jacket(&root, &bin, &["check", "m.jai", "--profile=lto", "-O1"]);
 
     assert_eq!(
         seen,
         [
             "-check",
-            "-no_runtime_checks",
-            "-no_debug_info",
-            "-backend",
-            "llvm",
+            "-build_settings",
+            &data(
+                r#"profile = "lto", opt-level = 1, runtime-checks = false, debug-info = false, backend = "llvm""#
+            ),
             "m.jai",
             "-O1"
         ]
@@ -91,9 +98,8 @@ fn the_profile_reaches_the_compiler_as_flags_and_jacket_flags_do_not() {
     assert_eq!(
         seen,
         [
-            "-O2",
-            "-no_runtime_checks",
-            "-no_debug_info",
+            "-build_settings",
+            &release,
             "m.jai",
             "-interp",
             "--",
@@ -101,6 +107,26 @@ fn the_profile_reaches_the_compiler_as_flags_and_jacket_flags_do_not() {
             "x"
         ]
     );
+}
+
+#[test]
+fn a_project_build_names_its_output_folder_in_the_profile() {
+    let (root, bin) = project();
+    let log = root.join("args.txt");
+    let (output, _) = jacket(&root, &bin, &["build", "--release", "m.jai"]);
+
+    assert!(output.status.success(), "{output:?}");
+    let raw = std::fs::read_to_string(log).unwrap();
+    let lines: Vec<&str> = raw.lines().collect();
+    let value = |flag: &str| lines[lines.iter().position(|l| *l == flag).unwrap() + 1];
+    let profile = jacket_config::profile::Data::parse(value("-build_settings")).unwrap();
+
+    assert_eq!(profile.output_path.as_deref(), Some(value("-output_path")));
+    assert_eq!(
+        profile.intermediate_path.as_deref(),
+        Some(value("-intermediate_path"))
+    );
+    assert!(value("-output_path").ends_with("/target/out/host/release"));
 }
 
 #[test]
@@ -120,22 +146,26 @@ fn print_profile_prints_the_settings_and_builds_nothing() {
          opt-level = 3           # [profile.lto]\n\
          runtime-checks = false  # built-in release\n\
          debug-info = false      # [profile.release]\n\
+         strip = false           # built-in release\n\
          backend = \"llvm\"        # [profile.lto]\n\
          jaic-flags = []         # built-in release\n\
-         # jaic flags: -O3 -no_runtime_checks -no_debug_info -backend llvm\n"
+         # jaic flags: -build_settings '{ profile = \"lto\", opt-level = 3, runtime-checks = false, debug-info = false, backend = \"llvm\", jaic-flags = [] }'\n"
     );
     let (output, _) = jacket(&root, &bin, &["test", "--profile", "ci", "--print-profile"]);
     let text = String::from_utf8_lossy(&output.stdout);
 
     assert!(output.status.success(), "{output:?}");
     assert!(text.starts_with("[profile.ci]\n"), "{text}");
-    assert!(text.ends_with("# jaic flags: (none)\n"), "{text}");
+    assert!(
+        text.ends_with("# jaic flags: -build_settings '{ profile = \"ci\", opt-level = 0, runtime-checks = true, debug-info = true, backend = \"auto\", jaic-flags = [] }'\n"),
+        "{text}"
+    );
     let (output, _) = jacket(&root, &bin, &["bench", "--print-profile"]);
     let text = String::from_utf8_lossy(&output.stdout);
 
     assert!(text.starts_with("[profile.bench]\n"), "{text}");
     assert!(
-        text.ends_with("# jaic flags: -O2 -no_runtime_checks -no_debug_info\n"),
+        text.ends_with("# jaic flags: -build_settings '{ profile = \"bench\", opt-level = 2, runtime-checks = false, debug-info = false, backend = \"auto\", jaic-flags = [] }'\n"),
         "{text}"
     );
 }

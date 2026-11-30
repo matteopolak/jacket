@@ -396,7 +396,11 @@ fn run_once(
         bench,
         loaded.as_ref().map(|l| &l.config),
     ) {
-        Ok(profile) => profile,
+        Ok(profile) => {
+            let flags: Vec<&str> = args.jaic_args.iter().map(String::as_str).collect();
+
+            crate::profile::with_flags(profile, &flags)
+        }
         Err(error) => return fail(error),
     };
 

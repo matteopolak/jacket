@@ -53,6 +53,7 @@ impl Builder {
             trace: None,
             debug_hidden: false,
             null_checks: false,
+            check_failures: Vec::new(),
             trusted: Vec::new(),
             inline: InlineHint::Default,
             cold: false,
@@ -519,6 +520,19 @@ impl Builder {
             then_block,
             else_block,
         });
+    }
+
+    /// [`Builder::branch`] to `fail` when the runtime check `kind` failed (`cond` is true), else
+    /// to `cont`. `fail` is recorded so the check can be turned off after lowering.
+    pub fn check_branch(
+        &mut self,
+        cond: Val,
+        fail: BlockId,
+        cont: BlockId,
+        kind: super::CheckKind,
+    ) {
+        self.func.check_failures.push((fail, kind));
+        self.branch(cond, fail, cont);
     }
 
     /// Ends the current block by returning `values`.

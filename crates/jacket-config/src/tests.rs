@@ -333,7 +333,7 @@ fn known_keys_match_the_structs() {
     tops.push("dependencies");
     let config = parse(
         "[profile.ci]\ninherits = \"release\"\nopt-level = 3\nruntime-checks = true\n\
-         debug-info = false\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\"]\n",
+         debug-info = false\nstrip = true\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\"]\n",
     )
     .unwrap();
     let value = toml::Value::try_from(&config).unwrap();

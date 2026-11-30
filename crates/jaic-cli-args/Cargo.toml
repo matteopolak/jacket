@@ -10,6 +10,7 @@ description = "Compiler command-line model and authoritative option metadata wit
 [dependencies]
 argdef = { path = "../argdef" }
 jaic = { path = "../jaic" }
+jacket-config = { path = "../jacket-config" }
 
 [lints]
 workspace = true

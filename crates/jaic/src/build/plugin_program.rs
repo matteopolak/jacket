@@ -1,4 +1,6 @@
-//! The generated metaprogram behind `jaic +Plugin file.jai`.
+//! The metaprogram jaic generates for `+Plugin`: it compiles the main file in a workspace of its
+//! own, gives that workspace the build's settings with `apply_build_profile` and runs the plugins
+//! (`docs/tools/build-profiles.md`).
 
 use std::path::{Path, PathBuf};
 
@@ -35,8 +37,9 @@ fn quote(text: &str) -> String {
     crate::lexer::quote(text, QuoteMode::Plain)
 }
 
-/// The metaprogram `+Plugin` stands for: import each plugin module, then compile the main file
-/// in a workspace using the public Compiler lifecycle procedures.
+/// The metaprogram jaic runs: import each plugin module, then compile the main file in a
+/// workspace using the public Compiler lifecycle procedures, with the build's settings applied
+/// (`Extensions/Build_Settings`) before `-exe` names the program.
 pub fn plugin_metaprogram(program: &PluginProgram) -> String {
     let lossy = |p: Option<&std::ffi::OsStr>| p.map(|n| n.to_string_lossy().into_owned());
     // `-exe` and `-output_path` name the executable; otherwise it is named after the file, next
@@ -57,6 +60,8 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
     let plugins = program.plugins;
     let mut text = String::from("Compiler :: #import \"Compiler\";\n");
 
+    text += "__jaic_settings :: #import \"Extensions/Build_Settings\";\n";
+
     for (i, plugin) in plugins.iter().enumerate() {
         text += &format!(
             "__plugin_{i} :: #import {}{};\n",
@@ -70,11 +75,23 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
         "#run,stallable {{\n    w := Compiler.compiler_create_workspace(\"Target Program\");\n    plugins: [{}] *Compiler.Metaprogram_Plugin;\n",
         plugins.len()
     );
+    text += "    build := Compiler.get_build_options();\n    metaprogram := build;\n    metaprogram.output_type = .NO_OUTPUT;\n    Compiler.set_build_options(metaprogram);\n";
+    text += "    __jaic_settings.apply_build_profile(*build);\n";
+
     text += &format!(
-        "    build := Compiler.get_build_options();\n    metaprogram := build;\n    metaprogram.output_type = .NO_OUTPUT;\n    Compiler.set_build_options(metaprogram);\n    build.output_executable_name = {};\n    build.output_path = {};\n    Compiler.set_build_options(build, w);\n",
-        quote(&name.unwrap_or_default()),
-        quote(&dir.unwrap_or_default()),
+        "    build.output_executable_name = {};\n",
+        quote(&name.unwrap_or_default())
     );
+
+    // The settings carry `-output_path`; `-exe` with a folder of its own adds to it.
+    if dir.is_some() {
+        text += &format!(
+            "    build.output_path = {};\n",
+            quote(&dir.unwrap_or_default())
+        );
+    }
+
+    text += "    Compiler.set_build_options(build, w);\n";
 
     for (i, plugin) in plugins.iter().enumerate() {
         text += &format!(
@@ -188,7 +205,7 @@ mod tests {
         let default = generate(&plugins, None, None, &[], false);
 
         assert!(default.contains("build.output_executable_name = \"game\";"));
-        assert!(default.contains("build.output_path = \"\";"));
+        assert!(!default.contains("build.output_path"));
         let exe = generate(&plugins, Some("app"), None, &[], false);
 
         assert!(exe.contains("build.output_executable_name = \"app\";"));
@@ -224,5 +241,32 @@ mod tests {
         let without = generate(&plugins, None, None, &[], false);
 
         assert_eq!(without.matches("add_build_string").count(), 0);
+    }
+
+    #[test]
+    fn the_settings_are_applied_before_the_program_is_named() {
+        let program = |output_path| {
+            plugin_metaprogram(&PluginProgram {
+                plugins: &[],
+                main_file: Path::new("/src/game.jai"),
+                exe: None,
+                output_path,
+                added_sources: &[],
+                wasi: false,
+            })
+        };
+        let text = program(None);
+
+        assert!(text.contains("__jaic_settings :: #import \"Extensions/Build_Settings\";\n"));
+        assert!(text.contains("plugins: [0] *Compiler.Metaprogram_Plugin;"));
+        let applied = text.find("apply_build_profile(*build);").unwrap();
+        let named = text
+            .find("build.output_executable_name = \"game\";")
+            .unwrap();
+
+        assert!(applied < named);
+        // The settings carry the output folder unless `-exe` names one.
+        assert!(!text.contains("build.output_path"));
+        assert!(program(Some(Path::new("/out"))).contains("build.output_path = \"/out\";"));
     }
 }

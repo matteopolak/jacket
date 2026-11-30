@@ -258,6 +258,12 @@ fn place_output<'a>(
     let build = session.build(jaic, &platform, &ctx.profile.name, argv)?;
 
     argv.splice(0..0, build.flags(placement.intermediate));
+    compile::place_profile(
+        argv,
+        ctx.profile,
+        build.out.dir(),
+        placement.intermediate.then(|| build.cache.dir()),
+    );
     Ok(build)
 }
 
