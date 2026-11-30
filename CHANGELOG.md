@@ -28,6 +28,7 @@
 
 - Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
+- `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
 - `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - A front end run through a metaprogram checks library declarations only once used, with 19% fewer allocations.
 - `jacket dep add` and `update` take `--min-release-age AGE` to waive the release-age policy for one entry.
