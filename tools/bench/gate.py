@@ -6,7 +6,8 @@ Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--thresho
 Wall-clock time is too noisy on shared runners to gate on (docs/tools/benchmarks.md). These counts are not:
 for a fixed workload, flags and binary, the allocation counts `jaic -timings` reports (`jaic-alloc:` lines) and
 the instructions valgrind's cachegrind executes are the same on every run. Each workload (hello world, generated
-programs up to 60,000 lines, and example programs from the repository; `-check` and native builds) is run
+programs up to 60,000 lines, example programs from the repository and reviewed upstream projects; `-check`
+and native builds) is run
 single-threaded; the metrics are compared with
 `tools/bench/gate-baseline.json`, kept per platform (`linux-x86_64`), and a metric that grew by more than its
 threshold fails. A platform without a baseline, or without valgrind for the instruction counts, skips what it
@@ -25,6 +26,9 @@ import tempfile
 from pathlib import Path
 
 import benchgen
+from bench.sandbox import Sandbox
+from bench.sandbox import environment as sandbox_environment
+from bench.workloads import CORPUS, copy_tree
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT, stdlib_env
 
@@ -70,6 +74,9 @@ build :: () {
 '''
 # Example programs checked as they are, from the repository (their own folders, not copies).
 REAL_PROGRAMS = ("game2d/game", "editor", "sitegen", "kvdb")
+# Reviewed upstream projects (docs/tools/perf-gate.md#upstream-projects): one entry file each, checked in a
+# sandboxed copy of its project. Each entry is {"path": "<owner>--<repo>/<entry>.jai", "args": [jaic arguments]}.
+CORPUS_LIST = ROOT / "tools/bench/gate-corpus.json"
 ALLOC = re.compile(r"^jaic-alloc: total (\d+) (\d+)$", re.M)
 IREFS = re.compile(r"I\s+refs:\s+([\d,]+)")
 
@@ -78,8 +85,37 @@ def platform_key() -> str:
     return f"{platform.system().lower()}-{platform.machine().lower()}"
 
 
+def corpus_entries():
+    return json.loads(CORPUS_LIST.read_text(encoding='utf-8'))
+
+
+def corpus_repositories(entries) -> list[str]:
+    """The `owner/repo` names `tools/fetch_upstreams.py --only` takes for `entries`."""
+    return sorted({entry["path"].split("/")[0].replace("--", "/", 1) for entry in entries})
+
+
+def corpus_workloads(scratch: Path, entries):
+    """`entries`, each in a copy of its project under `scratch` with links resolved, since a check may write
+    next to its sources and the sandbox allows writes only there. Named after the project folder."""
+    missing = sorted({e["path"].split("/")[0] for e in entries if not (CORPUS / e["path"].split("/")[0]).is_dir()})
+    if missing:
+        raise SystemExit(f"{len(missing)} upstream projects missing from {CORPUS} ({', '.join(missing[:5])}); run "
+                         "PYTHONPATH=tools python3 tools/bench/gate.py --fetch")
+    if reason := Sandbox.available():
+        raise SystemExit(f"the upstream projects run only in the sandbox, which is unavailable: {reason}")
+    out = []
+    for entry in entries:
+        project, _, inside = entry["path"].partition("/")
+        copy = scratch / "corpus" / project
+        if not copy.exists():
+            copy_tree(CORPUS / project, copy)
+        entry_file = copy / inside
+        out.append((f"{project}/check", entry_file.parent, entry_file.name, ["-check", *entry.get("args", [])], True))
+    return out
+
+
 def workloads(scratch: Path):
-    """(name, directory of the program, extra jaic arguments)."""
+    """(name, directory of the program, entry file, extra jaic arguments, whether it runs sandboxed)."""
     hello = scratch / "hello"
     hello.mkdir()
     (hello / "main.jai").write_text(HELLO, encoding='utf-8')
@@ -96,7 +132,7 @@ def workloads(scratch: Path):
     for name, text in benchgen.generate(2000, 1, 1).items():
         (meta / "program" / name).write_text(text, encoding='utf-8')
     (meta / "main.jai").write_text(READER.replace("%/main.jai", str(meta / "program") + "/main.jai"), encoding='utf-8')
-    return [
+    own = [
         ("hello/check", hello, ["-check"]),
         ("hello/build", hello, ["-exe", str(scratch / "hello-out")]),
         ("gen-2k/check", gens[2000, 1], ["-check"]),
@@ -109,6 +145,7 @@ def workloads(scratch: Path):
         # Real programs: the shapes a generator misses (modules, polymorphs, compile-time code).
         *((f"{name}/check", ROOT / "examples" / name, ["-check"]) for name in REAL_PROGRAMS),
     ]
+    return [(name, directory, "main.jai", extra, False) for name, directory, extra in own] + corpus_workloads(scratch, corpus_entries())
 
 
 def parse_allocations(stderr: str):
@@ -121,23 +158,35 @@ def parse_instructions(stderr: str):
     return int(match.group(1).replace(",", "")) if match else None
 
 
-def measure(jaic: Path, directory: Path, args, instructions: bool):
-    command = [str(jaic), "main.jai", *args, *FLAGS]
-    run = subprocess.run(command, cwd=directory, capture_output=True, text=True, env=stdlib_env(), timeout=600)
+class Failed(Exception):
+    """A workload's compile failed; the message holds its command and the end of its output."""
+
+
+def measure(jaic: Path, scratch: Path, workload, instructions: bool):
+    _, directory, entry, args, sandboxed = workload
+    command = [str(jaic), entry, *args, *FLAGS]
+    env = stdlib_env()
+    wrap = list
+    if sandboxed:
+        # No network; reads limited to the system, the compiler and the stdlib; writes to the scratch folder.
+        sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"])], writes=[scratch])
+        env = {**sandbox_environment(scratch / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
+        wrap = sandbox.wrap
+    run = subprocess.run(wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=600)
     if run.returncode:
-        raise SystemExit(f"{' '.join(command)} failed ({run.returncode}):\n{run.stderr[-2000:]}")
+        raise Failed(f"{' '.join(command)} in {directory} failed ({run.returncode}):\n{run.stderr[-2000:]}")
     counts = parse_allocations(run.stderr)
     if counts is None:
         raise SystemExit("jaic printed no `jaic-alloc: total` line; is -timings built in?")
     result = {"alloc_blocks": counts[0], "alloc_bytes": counts[1]}
     if instructions:
         valgrind = subprocess.run(
-            ["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *command],
-            cwd=directory, capture_output=True, text=True, env=stdlib_env(), timeout=3600,
+            wrap(["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *command]),
+            cwd=directory, capture_output=True, text=True, env=env, timeout=3600,
         )
         found = parse_instructions(valgrind.stderr)
         if valgrind.returncode or found is None:
-            raise SystemExit(f"valgrind failed ({valgrind.returncode}):\n{valgrind.stderr[-2000:]}")
+            raise Failed(f"valgrind failed ({valgrind.returncode}):\n{valgrind.stderr[-2000:]}")
         result["instructions"] = found
     return result
 
@@ -176,13 +225,26 @@ def main() -> int:
     parser.add_argument("--update", action="store_true", help="write this platform's measurements into the baseline")
     parser.add_argument("--threshold", type=float, default=1.0, help="multiply every threshold by this")
     parser.add_argument("--no-instructions", action="store_true", help="skip the valgrind runs")
+    parser.add_argument("--fetch", action="store_true", help="fetch the upstream projects the gate checks, then exit")
     args = parser.parse_args()
+    if args.fetch:
+        fetch = [sys.executable, str(ROOT / "tools/fetch_upstreams.py"), "--only", *corpus_repositories(corpus_entries())]
+        return subprocess.run(fetch, env={**os.environ, "PYTHONPATH": str(ROOT / "tools")}).returncode
     instructions = not args.no_instructions and shutil.which("valgrind") is not None
     if not instructions:
         print("instruction counts skipped (--no-instructions or no valgrind)", file=sys.stderr)
     key = platform_key()
     with tempfile.TemporaryDirectory(prefix="perf-gate-") as scratch:
-        current = {name: measure(args.jaic.resolve(), directory, extra, instructions) for name, directory, extra in workloads(Path(scratch))}
+        scratch = Path(scratch).resolve()
+        jaic = args.jaic.resolve()
+        current, failures = {}, []
+        for workload in workloads(scratch):
+            try:
+                current[workload[0]] = measure(jaic, scratch, workload, instructions)
+            except Failed as failure:
+                failures.append(f"{workload[0]}: {failure}")
+        if failures:
+            raise SystemExit(f"{len(failures)} workloads failed:\n\n" + "\n\n".join(failures))
     data = json.loads(args.baseline.read_text(encoding='utf-8')) if args.baseline.exists() else {"format": 1, "platforms": {}}
     if args.update:
         data["platforms"][key] = current
