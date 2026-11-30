@@ -202,6 +202,8 @@ The stdlib's module list is kept three ways. A session reads its scans once per 
 
 Each path's key (`canonical_key`: its real, case-true spelling, several file system calls) is remembered in `Session::keys` across requests and forgotten when a file is created or deleted (`inputs_changed`), as folder listings are. Code that has a `Session` and needs a key goes through `Sources::key`, not `canonical_key` directly, or it pays those calls again for every path.
 
+A walk that needs the scan of every file under a folder (the loader graph, workspace symbols) first calls `Sources::scan_all` (`auto_import/prefetch.rs`). It reads the files not yet scanned, 256 at a time, on the calling thread and lexes and parses them on the compiler's pool (`jaic::pool`, sized by `-threads`/the core count; one thread scans in place). Each scan depends on its text alone and the results are kept in file order, so the index does not depend on which thread finished first. New per-file work that is independent of the index belongs in the same batch step; anything that touches `Index` stays on the calling thread, which is not `Send`.
+
 ### Stdlib bodies the editor cannot observe
 
 A check lowers (type-checks) the body of every procedure its code reaches, and for the stdlib that is 1000–2000 bodies for 50–135 of the user's (see the profile above). Nothing the user sees comes from most of them: a non-generic stdlib procedure has a declared signature, so callers only need that.

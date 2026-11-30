@@ -1,11 +1,12 @@
 //! Working out the entry programs of a workspace reads a folder once, not once per file in it:
 //! the expected-output files a test program may have beside it are looked up in the folder's
-//! listing. These are call counts, not timings.
+//! listing. Scanning a project's files is shared out over threads; the names found are the same
+//! whichever finishes first. These are call counts and results, not timings.
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use jai_language_server::{JsonSession, Limits};
+use jai_language_server::{JsonSession, Limits, Session};
 use jaic::sema::{FileSystem, NativeFs};
 use serde_json::json;
 use test_support::lsp::{environment, project, uri_of};
@@ -96,4 +97,40 @@ fn test_programs_are_found_from_folder_listings() {
         lookups < PROGRAMS,
         "{lookups} lookups of expected-output files for {PROGRAMS} files in one folder"
     );
+}
+
+/// More files than one batch of the parallel scan holds, each with a name of its own.
+#[test]
+fn workspace_symbols_find_every_file_of_a_large_project() {
+    const FILES: usize = 600;
+    let files: Vec<(String, String)> = (0..FILES)
+        .map(|n| {
+            (
+                format!("lib/part_{n}.jai"),
+                format!("part_symbol_{n} :: () {{}}\n"),
+            )
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let dir = project("large-project", &files);
+    let mut names = Vec::new();
+
+    for _ in 0..2 {
+        let mut session = Session::with_environment(Limits::default(), environment());
+
+        session.set_workspace_folders(vec![dir.path().to_path_buf()]);
+        names.push(
+            session
+                .workspace_symbols("part_symbol_")
+                .into_iter()
+                .map(|symbol| format!("{} {:?}", symbol.name, symbol.location.range))
+                .collect::<Vec<_>>(),
+        );
+    }
+
+    assert_eq!(names[0].len(), FILES);
+    assert_eq!(names[0], names[1]);
 }

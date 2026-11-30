@@ -35,6 +35,7 @@ mod index_fs;
 mod items;
 mod module_index;
 mod names;
+mod prefetch;
 mod programs;
 mod stdlib_store;
 

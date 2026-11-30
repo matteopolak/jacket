@@ -114,6 +114,7 @@ impl project::ProjectFs for IndexFs<'_, '_> {
             return Some(graph.clone());
         }
 
+        self.sources.scan_all(&mut self.index.borrow_mut(), &files);
         let graph = Rc::new(project::build_loader_graph(self, &files));
         let mut index = self.index.borrow_mut();
         let epoch = index.graph_epoch;

@@ -248,6 +248,8 @@ impl Session {
 
         let mut out = Vec::new();
 
+        sources.scan_all(&mut index, &files.iter().cloned().collect::<Vec<_>>());
+
         for file in files {
             // Listed files are keys, as are the open documents'.
             if sources.open.contains_key(&file) {
