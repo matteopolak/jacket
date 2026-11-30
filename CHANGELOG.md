@@ -6,15 +6,16 @@
 
 ### Highlights
 
-- Build profiles: `--profile NAME` and `--release` on `jacket build`, `run` and `test`; `[profile.<name>]` overrides built-in defaults.
-- `--print-profile` prints the resolved build profile, where each setting came from, and the jaic flags it becomes.
+- Build profiles: `--profile NAME` and `--release` on build, run and test; `[profile.<name>]` overrides defaults; `--print-profile` explains them.
 - `jacket bench` builds with the built-in `bench` profile, which `[profile.bench]` or `--profile` changes.
 - `jaic -no_runtime_checks` turns off checks and stack traces as `-o` does, at any optimization level.
 - Project builds, docs, coverage and baselines go into `target/`; `[output] max-size` (default 5 GiB) evicts least recently used entries.
 - `jacket clean` empties `target/` (`--dry-run` prints sizes; `--kind`, `--all`, `--user-cache`); `jaic -intermediate_path DIR` places object files.
+- [The book](docs/book/README.md) teaches Jai and Jacket in order; `jacket doc` builds such books from `[doc.book]`, with runnable examples.
 
 ### Breaking changes
 
+- The guides are now chapters of [the book](docs/book/README.md), served under `/learn`; the `/guides/*` pages are gone.
 - `jacket test --profile NAME` also selects build profile NAME; a name matching neither table is an error naming the nearest.
 - `jacket build` and `run` in a project write the executable to `target/out/<platform>/<profile>/`, not beside the source.
 - `jacket doc` writes `target/out/doc`, coverage `target/out/coverage`, bench baselines `target/keep/bench-baselines`.

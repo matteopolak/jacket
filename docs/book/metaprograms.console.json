@@ -1,0 +1,10 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1;32m   Compiling\u001b[0m commands (build.jai)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.07s\n\u001b[1;32m     Running\u001b[0m `commands`\ngreet: hello\ncount: 1 2 3 "
+      }
+    ]
+  ]
+}

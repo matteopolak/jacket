@@ -1,0 +1,16 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run - loud",
+        "output": "\u001b[1;32m   Compiling\u001b[0m greeter (build.jai)\nbuild.jai:19:73: \u001b[1;31merror[unknown-identifier]\u001b[0m\u001b[1m: unknown identifier `join`\u001b[0m\n        add_build_string(tprint(\"LOUD :: %;\\nBUILT_WITH :: \\\"%\\\";\\n\", loud, join(..arguments, \" \",, temp)), w);\n                                                                            \u001b[1;31m^^^^\u001b[0m\n\u001b[1;32mhelp\u001b[0m\u001b[1m: `join` is declared in the `String` module: add `#import \"String\";` to this file\u001b[0m"
+      }
+    ],
+    [
+      {
+        "command": "jacket run - loud fast",
+        "output": "\u001b[1;32m   Compiling\u001b[0m greeter (build.jai)\nbuild.jai: wrote bin/greeter\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.07s\n\u001b[1;32m     Running\u001b[0m `bin/greeter`\nHELLO!\nbuilt with: loud fast"
+      }
+    ]
+  ]
+}
