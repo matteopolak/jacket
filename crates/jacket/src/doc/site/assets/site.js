@@ -1164,17 +1164,20 @@
       if (lineMark) {
         lineMark.hidden = top < -1 || top + height > pre.clientHeight + 1;
         lineMark.style.height = height + 'px';
-        lineMark.style.width = pre.clientWidth + 'px';
+        // The tint starts where the text does, leaving the padding beside the line numbers bare.
+        lineMark.style.width = pre.clientWidth - parseFloat(style.paddingLeft) + 'px';
         lineMark.style.transform =
           'translate(' +
-          (frameBox.left - origin.left) +
+          (frameBox.left - origin.left + parseFloat(style.paddingLeft)) +
           'px,' +
           (frameBox.top - origin.top + top) +
           'px)';
       }
+      // The bar is centred on the caret's position, but never starts left of the code's box: an
+      // editor without left padding clips what overflows it, which would halve the bar at column 0.
       mark.style.transform =
         'translate(' +
-        (frameBox.left - origin.left + left - 1) +
+        (frameBox.left - origin.left + Math.max(left - 1, 0)) +
         'px,' +
         (frameBox.top - origin.top + top) +
         'px)';
