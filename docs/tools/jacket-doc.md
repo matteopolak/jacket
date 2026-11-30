@@ -82,7 +82,7 @@ The target is fixed: the browser build interprets the program for WebAssembly, s
 | Messages | errors and warnings, errors only | which diagnostics the Problems list shows |
 | Indent, Braces | 2, 4 or 8 spaces; same line or as written | `indent-width` and `brace-style` of Format |
 
-State lives in the address fragment so links are shareable: `#code=<base64url>` for a one-file program (the form example links use) or `files=<base64url JSON>&file=<name>`, then `example`, `limit`, `args`, `stdin`, `show`, `indent` and `braces` when they differ from the defaults. `?code=` (raw text) is read too, for Zulip. The last code and options are kept in `localStorage` (`jacket-playground`) and used when the address has none; the panel layout is kept in `jacket-playground-layout` and `jacket-playground-width`. Below 720px the layout is a one-pane switcher.
+State lives in the address fragment so links are shareable: `#code=<base64url>` for a one-file program (the form example links use) or `files=<base64url JSON>&file=<name>`, then `example`, `limit`, `args`, `stdin`, `show`, `indent` and `braces` when they differ from the defaults. `?code=` (raw text) is read too, for Zulip. The last code and options are kept in `localStorage` (`jacket-playground`) and used when the address has none; the panel layout is kept in `jacket-playground-layout`, and the workspace edges, which drag one side at a time, in `jacket-playground-edges`. Below 720px the layout is a one-pane switcher.
 
 To add a control: add the element with `data-opt="<key>"` to `playground.jai`, the key to `Options` and `DEFAULTS` in `playground.js`, and use it where the request is built. Keep only options the engine honours.
 

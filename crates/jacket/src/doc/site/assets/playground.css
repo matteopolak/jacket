@@ -4,13 +4,21 @@
 
 /* The page is the tool: the sidebar column gives way to the drawer. */
 body > .wrap.wide {
-  max-width: var(--pg-max, 1480px);
+  max-width: 1480px;
   gap: 0;
   padding: 0 20px;
   min-height: 0;
   overflow: hidden;
   flex-wrap: nowrap;
   align-items: stretch;
+}
+
+/* Placed by dragging its edges: each side keeps its own gap from the window. */
+body > .wrap.wide.pg-placed {
+  width: auto;
+  max-width: none;
+  margin-left: var(--pg-l);
+  margin-right: var(--pg-r);
 }
 
 .wide > main {

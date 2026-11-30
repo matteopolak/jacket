@@ -18,7 +18,7 @@ import { DEFAULTS, STEPS, decode, encode, formatConfig, words } from './playgrou
 
 const STORE = 'jacket-playground';
 const LAYOUT = 'jacket-playground-layout';
-const WIDTH = 'jacket-playground-width';
+const EDGES = 'jacket-playground-edges';
 const HELLO = '#import "Basic";\n\nmain :: () {\n    print("Hello, world!\\n");\n}\n';
 /** How long a run may take before its worker is stopped, in milliseconds. */
 const WALL = 120_000;
@@ -233,25 +233,48 @@ export function mount() {
     // The page's own layout stays.
   }
 
-  // The edges of the workspace drag outwards (or inwards) past the page's usual width.
-  /** @param {number | null} width */
-  function sizeWorkspace(width) {
-    if (width === null) wrap?.style.removeProperty('--pg-max');
-    else wrap?.style.setProperty('--pg-max', width + 'px');
+  // Each edge of the workspace drags on its own: the side dragged moves and the other stays, so
+  // the workspace need not stay centred. The edges are kept as gaps from the window's sides.
+  const NARROWEST = 640;
+  /** @param {{ left: number, right: number } | null} edges */
+  function placeWorkspace(edges) {
+    if (!wrap) return;
+    wrap.classList.toggle('pg-placed', edges !== null);
+    if (edges === null) {
+      wrap.style.removeProperty('--pg-l');
+      wrap.style.removeProperty('--pg-r');
+    } else {
+      wrap.style.setProperty('--pg-l', edges.left + 'px');
+      wrap.style.setProperty('--pg-r', edges.right + 'px');
+    }
   }
+  /** Whether `edges` leave room for the workspace in this window. @param {{ left: number, right: number }} edges */
+  const fits = (edges) =>
+    edges.left >= 0 &&
+    edges.right >= 0 &&
+    document.documentElement.clientWidth - edges.left - edges.right >= NARROWEST;
   try {
-    const kept = Number(localStorage.getItem(WIDTH));
-    if (kept > 0) sizeWorkspace(kept);
+    const kept = JSON.parse(localStorage.getItem(EDGES) ?? 'null');
+    if (kept && typeof kept.left === 'number' && typeof kept.right === 'number' && fits(kept))
+      placeWorkspace(kept);
   } catch {
     // The page's usual width stays.
   }
   for (const handle of page.querySelectorAll('.pg-reach')) {
     handle.addEventListener('pointerdown', (e) => {
-      const side = Number(/** @type {HTMLElement} */ (handle).dataset.reach);
-      const start = wrap ? wrap.getBoundingClientRect().width : 0;
+      if (!wrap) return;
+      const leftEdge = Number(/** @type {HTMLElement} */ (handle).dataset.reach) < 0;
+      const box = wrap.getBoundingClientRect();
+      const across = document.documentElement.clientWidth;
+      const start = { left: box.left, right: across - box.right };
+      // The most one edge's gap can grow while the other stays.
+      const most = {
+        left: across - start.right - NARROWEST,
+        right: across - start.left - NARROWEST,
+      };
       const x0 = /** @type {PointerEvent} */ (e).clientX;
-      /** @type {number | null} */
-      let width = null;
+      /** @type {{ left: number, right: number } | null} */
+      let edges = null;
       e.preventDefault();
       /** @type {HTMLElement} */ (handle).setPointerCapture(
         /** @type {PointerEvent} */ (e).pointerId,
@@ -259,18 +282,26 @@ export function mount() {
       handle.classList.add('dragging');
       /** @param {Event} m */
       const move = (m) => {
-        const dx = (/** @type {PointerEvent} */ (m).clientX - x0) * side;
-        width = Math.round(Math.min(Math.max(start + 2 * dx, 640), window.innerWidth));
-        sizeWorkspace(width);
+        const dx = /** @type {PointerEvent} */ (m).clientX - x0;
+        edges = leftEdge
+          ? {
+              left: Math.round(Math.min(Math.max(start.left + dx, 0), most.left)),
+              right: start.right,
+            }
+          : {
+              left: start.left,
+              right: Math.round(Math.min(Math.max(start.right - dx, 0), most.right)),
+            };
+        placeWorkspace(edges);
       };
       const up = () => {
         handle.classList.remove('dragging');
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', up);
         handle.removeEventListener('pointercancel', up);
-        if (width === null) return;
+        if (edges === null) return;
         try {
-          localStorage.setItem(WIDTH, String(width));
+          localStorage.setItem(EDGES, JSON.stringify(edges));
         } catch {
           // Not remembered.
         }
@@ -1519,9 +1550,9 @@ export function mount() {
     else if (act === 'reset-layout') {
       menu('', false);
       docking.reset();
-      sizeWorkspace(null);
+      placeWorkspace(null);
       try {
-        localStorage.removeItem(WIDTH);
+        localStorage.removeItem(EDGES);
       } catch {
         // Nothing was kept.
       }
@@ -1671,7 +1702,7 @@ export function mount() {
     window.removeEventListener('popstate', popped);
     docking.destroy();
     wrap?.classList.remove('pg-free');
-    wrap?.style.removeProperty('--pg-max');
+    placeWorkspace(null);
     clearTimeout(bulbTimer);
     document.removeEventListener('keydown', pointer);
     document.removeEventListener('keyup', pointer);
