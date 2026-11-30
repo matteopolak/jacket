@@ -585,7 +585,18 @@ fn add(
     let gate = Gate::from_resolver(&resolver, &name, &entry, &url)?.with_flag();
     let tags = ctx.git.remote_tags(&url)?;
     let ask = resolve::classify(&reading, &tags, parsed.at.as_ref())?;
-    let pin = pick(ctx, &gate, &url, &reading, &tags, ask)?;
+    let pin = match pick(ctx, &gate, &url, &reading, &tags, ask) {
+        Ok(pin) => pin,
+        Err(error) => {
+            // A refusal for age prints a wait worked out with the new seed, so the seed is kept
+            // for the commands that follow; nothing else changes.
+            if error.too_new && project.config.resolver.seed.is_none() {
+                project.save(manifest::set_seed(&project.text, &seed))?;
+            }
+
+            return Err(error);
+        }
+    };
     // Everything that can fail without changing anything has been asked; now the tree changes.
     let undo = Snapshot::take(ctx, project)?;
 
@@ -1031,6 +1042,8 @@ fn update(
 
     forge::prefetch(ctx.forge, ctx.cache, &repos);
     let mut plans: Vec<Planned> = Vec::new();
+    // Entries that stay where they are but take a new `min-release-age`.
+    let mut recorded: Vec<(String, Dependency)> = Vec::new();
 
     for (name, gate) in names.into_iter().zip(gates) {
         let entry = with_flag(&project.config.dependencies[&name]);
@@ -1067,13 +1080,20 @@ fn update(
             }
         }
 
+        let flagged = min_release_age.is_some()
+            && entry.min_release_age != project.config.dependencies[&name].min_release_age;
         let ask = match (&to, &asked) {
             (Some(at), _) => resolve::classify(&reading, &tags, Some(at))?,
             (None, Asked::Tag(tag)) => {
+                if flagged {
+                    recorded.push((name.clone(), entry.clone()));
+                }
+
                 say(
                     ctx,
                     format!("{name} is pinned to {tag}; use --to to change it"),
                 );
+
                 continue;
             }
             (None, Asked::Range(requirement)) => Ask::Range(requirement.clone()),
@@ -1114,7 +1134,12 @@ fn update(
         };
 
         if pinned.as_ref().map(CommitId::as_str) == Some(next.commit.as_str()) {
+            if flagged {
+                recorded.push((name.clone(), entry.clone()));
+            }
+
             say(ctx, format!("{name} is up to date"));
+
             continue;
         }
 
@@ -1132,6 +1157,17 @@ fn update(
     let result = (|| {
         for plan in &plans {
             lines.push(apply(ctx, project, plan, to.is_none())?);
+        }
+
+        for (name, entry) in &recorded {
+            let text =
+                manifest::set_dependency(&project.text, name, entry).map_err(DepError::new)?;
+
+            project.save(text)?;
+            lines.push(format!(
+                "recorded min-release-age = {} on {name}",
+                entry.min_release_age.as_deref().unwrap_or("")
+            ));
         }
 
         dedupe::run(ctx, project, only.is_none())?;
