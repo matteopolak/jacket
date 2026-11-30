@@ -503,11 +503,11 @@ fn scheme_name(reading: &Reading) -> &'static str {
 }
 
 struct AddOptions {
-    min_release_age: Option<String>,
     name: Option<String>,
     module: Option<String>,
     scheme: Option<Scheme>,
     tag_prefix: Option<String>,
+    min_release_age: Option<String>,
 }
 
 fn add(
