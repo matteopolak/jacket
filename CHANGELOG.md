@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+Fixes to the docs' editors.
+
+### Fixes
+
+- Book editors tint the caret's line from where the code starts, not under the line-number column.
+- The playground's caret keeps its full width at the start of a line.
+- Error icons beside editor line numbers sit clear of the edge and of the numbers.
+- The playground editor uses the book's code background.
+
 ## [0.42.0] - 2026-11-30
 
 `jacket` gets build profiles, one size-limited `target/` folder and `jacket clean`. A book teaches Jai and Jacket, and doc examples get language-server hovers and error marks.

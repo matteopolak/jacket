@@ -2063,7 +2063,7 @@ pre {
 .dg-flag::before {
   content: '';
   position: absolute;
-  left: -16px;
+  left: -24px;
   top: calc(50% - 7px);
   width: 14px;
   height: 14px;
@@ -2115,7 +2115,7 @@ pre {
 .ed.num > .gut {
   position: relative;
   grid-column: 1;
-  padding: calc(16px + var(--tools-top)) 0 16px 22px;
+  padding: calc(16px + var(--tools-top)) 0 16px 32px;
   font-family: var(--mono);
   font-size: 13.5px;
   line-height: 1.7;
@@ -2131,16 +2131,21 @@ pre {
   grid-row: 1;
 }
 
-/* The icons sit in the numbers' left padding, as in the playground. */
+/* The icons sit in the numbers' left padding, 8px in from the edge and 10px clear of the
+   numbers, as in the playground. */
 .ed.num .gut .dg-flag {
   position: absolute;
-  left: 16px;
+  left: 32px;
   right: 0;
 }
 
 @media (width <= 599px) {
   .ed.num > .gut {
-    padding: calc(14px + var(--tools-top)) 0 14px 20px;
+    padding: calc(14px + var(--tools-top)) 0 14px 30px;
+  }
+
+  .ed.num .gut .dg-flag {
+    left: 30px;
   }
 }
 
