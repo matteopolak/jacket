@@ -5,7 +5,7 @@ use std::io::Write;
 use jaic::target::Target;
 use jaic_toolchain::{Host, Lookup, System, cache, pins, tilde};
 
-use crate::status;
+use crate::status::{self, Verb};
 
 /// The target a name stands for: a triple, or a board or `[target.NAME]` table.
 fn resolve(name: &str, config: Option<&jacket_config::Config>) -> Result<Target, String> {
@@ -85,7 +85,12 @@ fn add_one(target: Target, lookup: &Lookup) -> Result<(), String> {
         if let Some((_, source)) = cache::builtins(lookup.host, target)
             && cache::builtins_stamp(lookup.host, target).as_deref() == Some(pin.stamp().as_str())
         {
-            status::print("Builtins", &format!("{source} (cached)"), color);
+            status::print(
+                Verb::Progress,
+                "Builtins",
+                &format!("{source} (cached)"),
+                color,
+            );
             return Ok(());
         }
 
@@ -101,14 +106,24 @@ fn add_one(target: Target, lookup: &Lookup) -> Result<(), String> {
         clear_live();
         let built = built?;
 
-        status::print("Builtins", &super::runtime::finished(&built), color);
+        status::print(
+            Verb::Progress,
+            "Builtins",
+            &super::runtime::finished(&built),
+            color,
+        );
 
         return Ok(());
     }
 
     if pins::sysroot(target).is_some() {
         if let Some(dir) = cache::sysroot(lookup.host, target) {
-            status::print("Sysroot", &format!("{} (cached)", tilde(&dir)), color);
+            status::print(
+                Verb::Progress,
+                "Sysroot",
+                &format!("{} (cached)", tilde(&dir)),
+                color,
+            );
             return Ok(());
         }
 
@@ -121,6 +136,7 @@ fn add_one(target: Target, lookup: &Lookup) -> Result<(), String> {
         let sysroot = sysroot?;
 
         status::print(
+            Verb::Progress,
             "Sysroot",
             &format!("{} (jacket toolchain)", tilde(&sysroot)),
             color,

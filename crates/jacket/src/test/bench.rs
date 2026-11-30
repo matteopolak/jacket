@@ -20,6 +20,7 @@ use super::options::Target;
 use super::report::{color_enabled, paint};
 use super::{Case, Settings};
 use crate::cli::{BenchArgs, OutputFormat};
+use crate::status::Verb;
 
 /// The version of the JSON document (`schema` in it).
 const SCHEMA: u32 = 2;
@@ -303,7 +304,7 @@ pub(super) fn run(run: &Run) -> ExitCode {
             continue;
         }
 
-        eprintln!("{}", status.line("Running", &case.name));
+        eprintln!("{}", status.line(Verb::Run, "Running", &case.name));
 
         match measure(run, case) {
             Ok(measure) => {
@@ -362,6 +363,7 @@ pub(super) fn run(run: &Run) -> ExitCode {
                 eprintln!(
                     "{}",
                     status.line(
+                        Verb::Progress,
                         "Saved",
                         &format!("baseline {}", crate::shown::path(&path, &cwd))
                     )

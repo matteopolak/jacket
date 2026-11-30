@@ -2,6 +2,7 @@
 //! runs, so the listing and a build always agree. See `docs/native/toolchain-discovery.md`.
 pub(crate) mod add;
 mod fetch;
+pub(crate) mod line;
 mod runtime;
 mod sysroot;
 
