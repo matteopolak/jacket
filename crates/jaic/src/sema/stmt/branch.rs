@@ -348,7 +348,7 @@ impl Compiler {
             return false;
         };
 
-        f.b.insts().any(|inst| {
+        f.b.func.blocks.iter().flat_map(|b| &b.insts).any(|inst| {
             matches!(
                 inst,
                 ir::Inst::GlobalAddr { dst, .. }

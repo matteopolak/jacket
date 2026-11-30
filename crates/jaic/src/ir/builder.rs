@@ -12,51 +12,18 @@ use super::{BinOp, BlockId, CmpOp, ConvOp, ForeignId, FuncId, GlobalId, SlotId, 
 /// Block 0 is the entry block. An instruction pushed after a terminator goes into a fresh block no
 /// edge reaches, so lowering code after `return` or `break` needs no special case.
 pub struct Builder {
-    /// The function under construction. Its entry block lacks the instructions of
-    /// [`Builder::entry_zeroed_slot`] until [`Builder::finish`]; read the instructions through
-    /// [`Builder::insts`].
+    /// The function under construction.
     pub func: Func,
     /// The block `push` appends to.
     pub current: BlockId,
-    /// Whether each block, by id, has its terminator.
-    terminated: Vec<bool>,
-    /// The instructions of [`Builder::entry_zeroed_slot`], three per slot, in the order made.
-    /// They run first in the entry block, the latest slot's before the earlier ones'.
-    entry_slots: Vec<Inst>,
+    terminated: crate::fxhash::HashSet<BlockId>,
     /// The last `loc` marker, for `repeat_loc`.
     last_loc: Option<(u32, u32, u32, u32)>,
     /// Bytes remaining in a known live stack allocation. Loads, casts and raw
     /// arithmetic deliberately do not propagate this proof.
-    object_bytes: Extents,
+    object_bytes: crate::fxhash::HashMap<Val, u64>,
     /// Entry copies of aggregate parameters, made by `param_copy`.
     param_copies: Vec<ParamCopy>,
-}
-
-/// The bytes known to remain in the allocation each value addresses, by value. Dense, since a
-/// function makes a value per instruction and most addresses of a body are recorded.
-#[derive(Default)]
-struct Extents(Vec<u64>);
-
-impl Extents {
-    /// No bytes are known: the value is not a known allocation. No real one is this long.
-    const UNKNOWN: u64 = u64::MAX;
-
-    fn get(&self, val: Val) -> Option<u64> {
-        self.0
-            .get(val.0 as usize)
-            .copied()
-            .filter(|&bytes| bytes != Self::UNKNOWN)
-    }
-
-    fn insert(&mut self, val: Val, bytes: u64) {
-        let at = val.0 as usize;
-
-        if at >= self.0.len() {
-            self.0.resize(at + 1, Self::UNKNOWN);
-        }
-
-        self.0[at] = bytes;
-    }
 }
 
 /// The procedure's own copy of an aggregate parameter, kept only if the body takes the
@@ -98,10 +65,9 @@ impl Builder {
         Self {
             func,
             current: BlockId(0),
-            terminated: vec![false],
-            entry_slots: Vec::new(),
+            terminated: crate::fxhash::HashSet::default(),
             last_loc: None,
-            object_bytes: Extents::default(),
+            object_bytes: crate::fxhash::HashMap::default(),
             param_copies: Vec::new(),
         }
     }
@@ -202,7 +168,6 @@ impl Builder {
             insts: Vec::new(),
             term: Term::Unreachable,
         });
-        self.terminated.push(false);
         BlockId(self.func.blocks.len() as u32 - 1)
     }
 
@@ -213,7 +178,7 @@ impl Builder {
 
     /// True once the current block has been terminated by `terminate`.
     pub fn is_terminated(&self) -> bool {
-        self.terminated[self.current.0 as usize]
+        self.terminated.contains(&self.current)
     }
 
     /// Adds a stack slot of `size` bytes. An `align` of 0 becomes 1. Emits nothing; [`Builder::slot_addr`] takes its address.
@@ -234,22 +199,25 @@ impl Builder {
         let zero = self.new_val(ty);
 
         self.object_bytes.insert(addr, size);
-        self.entry_slots.extend([
-            Inst::SlotAddr {
-                dst: addr,
-                slot,
-            },
-            Inst::IConst {
-                dst: zero,
-                ty,
-                value: 0,
-            },
-            Inst::Store {
-                ty,
-                addr,
-                value: zero,
-            },
-        ]);
+        self.func.blocks[0].insts.splice(
+            0..0,
+            [
+                Inst::SlotAddr {
+                    dst: addr,
+                    slot,
+                },
+                Inst::IConst {
+                    dst: zero,
+                    ty,
+                    value: 0,
+                },
+                Inst::Store {
+                    ty,
+                    addr,
+                    value: zero,
+                },
+            ],
+        );
         addr
     }
 
@@ -272,7 +240,7 @@ impl Builder {
         }
 
         self.func.blocks[self.current.0 as usize].term = term;
-        self.terminated[self.current.0 as usize] = true;
+        self.terminated.insert(self.current);
     }
 
     /// Defines an integer constant of class `ty` from the raw bits `value`.
@@ -472,7 +440,7 @@ impl Builder {
         let off = self.iconst(Ty::I64, offset);
         let remaining = self
             .object_bytes
-            .get(base)
+            .get(&base)
             .and_then(|n| n.checked_sub(offset));
 
         self.ptr_add_with_proof(base, off, remaining)
@@ -489,8 +457,8 @@ impl Builder {
     ) -> Val {
         let remaining = self
             .object_bytes
-            .get(base)
-            .filter(|&n| n >= bytes)
+            .get(&base)
+            .filter(|&&n| n >= bytes)
             .map(|_| elem_size);
         self.ptr_add_with_proof(base, offset, remaining)
     }
@@ -602,38 +570,12 @@ impl Builder {
 
         // Blocks that were never terminated fall off the end: void return.
         for (i, block) in self.func.blocks.iter_mut().enumerate() {
-            if !self.terminated[i] && self.func.sig.returns.is_empty() {
+            if !self.terminated.contains(&BlockId(i as u32)) && self.func.sig.returns.is_empty() {
                 block.term = Term::Ret(Vec::new());
             }
         }
 
-        // The entry slots go first, the latest one's before the earlier ones'.
-        let entry = std::mem::take(&mut self.entry_slots);
-        let mut entry = entry.into_iter().rev();
-        let mut prelude = Vec::with_capacity(entry.len());
-
-        while let (Some(store), Some(zero), Some(addr)) = (entry.next(), entry.next(), entry.next())
-        {
-            prelude.extend([addr, zero, store]);
-        }
-
-        if !prelude.is_empty() {
-            let entry = &mut self.func.blocks[0].insts;
-
-            entry.splice(0..0, prelude);
-        }
-
         self.func
-    }
-
-    /// The instructions emitted so far, in no particular order: those of every block and the
-    /// entry slots, which [`Builder::finish`] places at the start of the entry block.
-    pub fn insts(&self) -> impl Iterator<Item = &Inst> {
-        self.func
-            .blocks
-            .iter()
-            .flat_map(|block| &block.insts)
-            .chain(&self.entry_slots)
     }
 }
 
@@ -693,59 +635,5 @@ mod tests {
                 true, true, false, false, false, false, false, false, true, false, false
             ]
         );
-    }
-
-    fn void_builder() -> Builder {
-        Builder::new(
-            "entry".into(),
-            Sig {
-                params: vec![Ty::Ptr],
-                returns: vec![],
-                conv: super::super::Conv::Jai,
-                c_varargs: false,
-                c_fixed: 0,
-                c_abi: None,
-            },
-        )
-    }
-
-    #[test]
-    fn entry_slots_come_first_latest_first() {
-        let mut b = void_builder();
-        let first = b.entry_zeroed_slot(Ty::I8, 1, 1);
-
-        b.iconst(Ty::I64, 7);
-
-        let second = b.entry_zeroed_slot(Ty::Ptr, 8, 8);
-
-        b.iconst(Ty::I64, 9);
-        assert_eq!(b.insts().count(), 8);
-
-        let func = b.finish();
-        let entry = &func.blocks[0].insts;
-
-        assert!(
-            matches!(entry[0], Inst::SlotAddr { dst, slot } if dst == second && slot == SlotId(1))
-        );
-        assert!(matches!(entry[2], Inst::Store { ty: Ty::Ptr, addr, .. } if addr == second));
-        assert!(
-            matches!(entry[3], Inst::SlotAddr { dst, slot } if dst == first && slot == SlotId(0))
-        );
-        assert!(matches!(entry[5], Inst::Store { ty: Ty::I8, addr, .. } if addr == first));
-        assert!(matches!(
-            entry[6],
-            Inst::IConst {
-                value: 7,
-                ..
-            }
-        ));
-        assert!(matches!(
-            entry[7],
-            Inst::IConst {
-                value: 9,
-                ..
-            }
-        ));
-        assert_eq!(entry.len(), 8);
     }
 }
