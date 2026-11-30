@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+Fixes to the docs' editor popovers.
+
+### Fixes
+
+- Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
+
 ## [0.42.0] - 2026-11-30
 
 `jacket` gets build profiles, one size-limited `target/` folder and `jacket clean`. A book teaches Jai and Jacket, and doc examples get language-server hovers and error marks.

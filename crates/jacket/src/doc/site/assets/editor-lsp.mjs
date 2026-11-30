@@ -314,7 +314,8 @@ export function squiggles(into, { diags, file, text, of, scroll = of }) {
 }
 
 /**
- * The name under a pointer: its row and column from zero, and the columns it covers; or null.
+ * The character under a pointer: its row and column from zero, and the columns of the name it is
+ * part of (or of itself); null off the text.
  * `of` is the element the text is laid out in.
  * @param {HTMLElement} of @param {string} text @param {number} x @param {number} y
  */
@@ -326,11 +327,13 @@ export function pointAt(of, text, x, y) {
   const line = text.split('\n')[row];
   if (line === undefined) return null;
   const column = Math.floor((x - box.left - m.left + of.scrollLeft) / m.width);
-  if (column < 0 || column >= line.length || !/[A-Za-z0-9_#]/.test(line[column])) return null;
+  if (column < 0 || column >= line.length) return null;
   let from = column;
-  while (from > 0 && /[A-Za-z0-9_#]/.test(line[from - 1])) from--;
   let to = column + 1;
-  while (to < line.length && /[A-Za-z0-9_]/.test(line[to])) to++;
+  if (/[A-Za-z0-9_#]/.test(line[column])) {
+    while (from > 0 && /[A-Za-z0-9_#]/.test(line[from - 1])) from--;
+    while (to < line.length && /[A-Za-z0-9_]/.test(line[to])) to++;
+  }
   return { row, column, from, to };
 }
 
@@ -367,16 +370,17 @@ export function renderTip(tip, text, highlight) {
   /** @type {string[]} */
   let fence = [];
   let afterSignature = false;
+  /** A message's note, which the lines after it continue until a blank line. @type {HTMLElement | null} */
+  let note = null;
+  /** Starts a section: its paragraph and list are new. */
   const start = () => {
     entry = document.createElement('section');
     entry.className = 'dg-s';
     tip.append(entry);
     paragraph = list = null;
+    return entry;
   };
-  const host = () => {
-    if (!entry) start();
-    return /** @type {HTMLElement} */ (entry);
-  };
+  const host = () => entry ?? start();
   for (const raw of text.split('\n')) {
     const row = raw.trimEnd();
     if (row.startsWith('```')) {
@@ -395,15 +399,22 @@ export function renderTip(tip, text, highlight) {
       fence.push(raw);
       continue;
     }
-    const note = /^(error|warning|information|hint): (.*)$/.exec(row);
-    if (note) {
-      const div = document.createElement('div');
-      div.className = 'dg-tip-note ' + note[1];
-      inlineCode(div, note[2], highlight);
-      tip.append(div);
-      entry = null;
+    const message = /^(error|warning|information|hint): (.*)$/.exec(row);
+    if (message) {
+      note = document.createElement('div');
+      note.className = 'dg-tip-note ' + message[1];
+      inlineCode(note, message[2], highlight);
+      tip.append(note);
+      entry = paragraph = list = null;
       continue;
     }
+    if (note && row.trim()) {
+      // A message's later lines (`help: ...`) belong to its note.
+      note.append(document.createElement('br'));
+      inlineCode(note, row.trim(), highlight);
+      continue;
+    }
+    note = null;
     if (/^[A-Za-z_$][\w.$]*\s*::?[^=]/.test(row) || /^[A-Za-z_][\w.]*\s*:=/.test(row)) {
       start();
       const sig = document.createElement('pre');
@@ -428,9 +439,10 @@ export function renderTip(tip, text, highlight) {
     const item = /^\s*[-*]\s+(.*)$/.exec(row);
     if (item) {
       if (!list) {
+        const into = host();
         list = document.createElement('ul');
         list.className = 'dg-ul';
-        host().append(list);
+        into.append(list);
         paragraph = null;
       }
       const li = document.createElement('li');
@@ -441,9 +453,10 @@ export function renderTip(tip, text, highlight) {
     }
     list = null;
     if (!paragraph) {
+      const into = host();
       paragraph = document.createElement('p');
       paragraph.className = 'dg-p';
-      host().append(paragraph);
+      into.append(paragraph);
     } else paragraph.append(' ');
     inlineCode(paragraph, row.trim(), highlight);
   }
