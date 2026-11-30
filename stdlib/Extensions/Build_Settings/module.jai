@@ -1,7 +1,8 @@
 // The build's settings (the profile `jacket build --release` chose, or jaic's own flags) and the
 // procedures that put them into `Build_Options`. It imports only `Compiler`; jaic compiles it into
-// every build to give the main file's workspace the settings. `Extensions/Build_Profile` offers the
-// same procedures with the rest of what a build program needs.
+// a build whose settings differ from the defaults, to give the main file's workspace the settings.
+// `Extensions/Build_Profile` offers the same procedures with the rest of what a build program
+// needs.
 
 #import "Compiler";
 

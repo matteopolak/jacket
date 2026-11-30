@@ -41,7 +41,7 @@ A build program that turns its own output off and compiles the program in a work
 ### The settings
 
 - jaic gets the settings as data ([build profiles](../tools/build-profiles.md#the-builds-settings)) and applies none of them itself. `apply_build_profile` is the one place they become `Build_Options`.
-- jaic compiles a settings prelude before the main file, which writes the settings into the main file's workspace before that file's compile-time code runs. `+Plugin`'s generated metaprogram and `Default_Metaprogram.build` call `apply_build_profile` for their target workspace. A build program calls it for the workspaces it creates.
+- jaic compiles a settings prelude before the main file, which writes the settings into the main file's workspace before that file's compile-time code runs. A build with `debug`'s values skips it, since a fresh workspace already has them. `+Plugin`'s generated metaprogram and `Default_Metaprogram.build` call `apply_build_profile` for their target workspace. A build program calls it for the workspaces it creates.
 - `build_settings()` returns a `Build_Settings`: `profile` (the profile the settings started from, empty for flags alone), `opt_level` (0 to 3), `runtime_checks`, `debug_info`, `strip`, `backend`, `jaic_flags`, and `output_path`/`intermediate_path`. The command line's flags (`-O3`, `-no_debug_info`, `-output_path`) are already in place.
 - `apply_build_profile(*options)` writes these fields of a `Build_Options` and leaves the rest as they are:
 

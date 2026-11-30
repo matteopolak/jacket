@@ -482,11 +482,21 @@ fn create_workspaces(
 }
 
 /// The build options the command line asks for beyond the build's settings, which the top-level
-/// program and the program it compiles start from: the crash handler and dead code switches. The
+/// program and the program it compiles start from: the output and object folders (`-exe`,
+/// `-output_path`, `-intermediate_path`) and the crash handler and dead code switches. The
 /// optimization level, checks and debug information are the build's settings, which
 /// `apply_build_profile` gives the program.
 fn requested_settings(cli: &Cli, options: &Options) -> BuildSettings {
     let mut settings = BuildSettings::default();
+
+    for (slot, path) in [
+        (&mut settings.output_path, &cli.output_path),
+        (&mut settings.intermediate_path, &cli.intermediate_path),
+    ] {
+        if let Some(path) = path {
+            *slot = path.to_string_lossy().into_owned();
+        }
+    }
 
     if cli.backtrace_on_crash {
         settings.backtrace_on_crash = Some(true);
@@ -610,11 +620,17 @@ fn compile_front_end(
 ) -> bool {
     let compiled = if cli.plugins.is_empty() {
         // The settings prelude first, so the build's settings are in place before the program's
-        // own compile-time code changes them.
-        let mut sources = vec![
-            ProgramSource::String(jaic::build::SETTINGS_PRELUDE.into()),
-            ProgramSource::File(path.to_path_buf()),
-        ];
+        // own compile-time code changes them. The workspace starts with the default settings and
+        // the command line's folders, so a build that keeps the defaults needs no prelude and
+        // does not compile `Compiler` for it.
+        let mut sources: Vec<ProgramSource> = cli
+            .build_settings
+            .changes_settings()
+            .then(|| ProgramSource::String(jaic::build::SETTINGS_PRELUDE.into()))
+            .into_iter()
+            .collect();
+
+        sources.push(ProgramSource::File(path.to_path_buf()));
 
         sources.extend(cli.added_sources().into_iter().map(ProgramSource::String));
 
