@@ -33,7 +33,7 @@
 - A first `jacket dep add` refused for a version's age keeps its seed, so later commands print the same wait.
 - With `[project] entry` in a subfolder, dependencies in the project's `modules` are found by `jacket`, `jailint` and `jailsp`.
 - `jacket dep list` with dedupe on names the shared copy each requirer uses and reports unmet requirements as errors.
-- A type mismatch between two same-named types names the file declaring each, in calls, assignments, operands and casts.
+- A type mismatch between two same-named types points a note at each declaration, in calls, assignments, operands and casts.
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
 
 ## [0.41.0] - 2026-11-29

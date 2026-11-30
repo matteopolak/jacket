@@ -290,25 +290,27 @@ impl Compiler {
             return d;
         }
 
-        let declared = |ty| {
-            let span = self.declaration_span(ty)?;
-
-            Some(self.src.sources.try_get(span.file)?.path.to_string())
+        let (Some(a), Some(b)) = (self.declaration_span(first), self.declaration_span(second))
+        else {
+            return d;
         };
 
-        match (declared(first), declared(second)) {
-            (Some(a), Some(b)) if a == b => d.with_note(
-                Span::NONE,
-                format!("both `{name}` types are declared in {a}, as separate copies of it"),
-            ),
-            (Some(a), Some(b)) => d.with_note(
-                Span::NONE,
-                format!(
-                    "the {first_role}'s `{name}` is declared in {a}, the {second_role}'s `{name}` in {b}"
-                ),
-            ),
-            _ => d,
+        let path = |span: Span| {
+            self.src
+                .sources
+                .try_get(span.file)
+                .map(|source| &source.path)
+        };
+
+        if path(a) == path(b) {
+            return d.with_note(
+                a,
+                format!("both `{name}` types are declared here, in separate copies of this file"),
+            );
         }
+
+        d.with_note(a, format!("the {first_role}'s `{name}` is declared here"))
+            .with_note(b, format!("the {second_role}'s `{name}` is declared here"))
     }
 
     /// Where the struct, enum or distinct type `ty` is declared, looking through the pointers
