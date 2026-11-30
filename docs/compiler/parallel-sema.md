@@ -19,7 +19,7 @@ The prototype shows the commit protocol keeps output identical. It also shows wh
 - A query a body acts on must give its final answer or make the body wait. Today's `EntityState::Resolving` and `LayoutState::InProgress` answers are errors, which is right only on the same thread.
 - A body must be abandonable and rerunnable with the same result, so every write to shared tables is an insert of something content-addressed or claimed.
 - Process-wide state stays global: the symbol interner and record field names (a `Sym` must mean the same spelling everywhere), AST ids (threads take blocks of 256), interpreter callback tables and crash buffers, profile totals, the render style and the allocator's memory-limit counters.
-- `JAIC_SYM_SCRAMBLE` and `JAIC_ID_SCRAMBLE` (symbol and AST ids) find places where id order leaks into output ([architecture](architecture.md#threading)). Sema ids have no such knob.
+- `JAIC_SYM_SCRAMBLE` and `JAIC_ID_SCRAMBLE` (symbol and AST ids) find places where id order leaks into output ([architecture](architecture.md#threading)). `JAIC_TYPE_SCRAMBLE` does the same for type ids (`Types::scrambled`). Procedure ids have no such knob: a gap would need placeholder `ProcInfo` entries, and the passes that walk every procedure (metaprogram messages, `perf.rs`, the editor's audits) would have to skip them.
 
 ## How to change it
 
