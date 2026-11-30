@@ -118,6 +118,8 @@ pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -
         output_label: String::new(),
         output_html: String::new(),
         output_failed: false,
+        gutter: String::new(),
+        marks: String::new(),
     }
 }
 
@@ -182,6 +184,8 @@ pub(super) fn view(
         output_label: String::new(),
         output_html: String::new(),
         output_failed: false,
+        gutter: String::new(),
+        marks: String::new(),
     }
 }
 
@@ -315,6 +319,19 @@ pub(super) fn page_view(
         }
     };
 
+    // The numbers and the language server's messages for an editor: the page draws the messages
+    // over the code before any server starts (see `editor-lsp.mjs`).
+    let editable = id.is_some();
+    let gutter = if editable {
+        gutter(code)
+    } else {
+        String::new()
+    };
+    let marks = ran
+        .filter(|_| editable)
+        .map(|ran| marks_json(&ran.marks))
+        .unwrap_or_default();
+
     Example {
         plain: false,
         compact: false,
@@ -325,7 +342,27 @@ pub(super) fn page_view(
         output_label,
         output_html,
         output_failed,
+        gutter,
+        marks,
     }
+}
+
+/// The line numbers beside an editor's code, one per line of it as the editor shows it.
+fn gutter(code: &str) -> String {
+    (1..=code.split('\n').count())
+        .map(|n| n.to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The language server's messages about an example as the page carries them: an array of
+/// `[line, character, end line, end character, severity, text]`, or nothing when there are none.
+fn marks_json(marks: &[super::example_check::Mark]) -> String {
+    if marks.is_empty() {
+        return String::new();
+    }
+
+    serde_json::to_string(marks).unwrap_or_default()
 }
 
 /// The file name an example program is stored under: a digest of its text.
@@ -343,6 +380,28 @@ mod tests {
         assert_eq!(base64url(b"hi"), "aGk");
         assert_eq!(base64url(b"\xfb\xff"), "-_8");
         assert_eq!(base64url(b"abc"), "YWJj");
+    }
+
+    #[test]
+    fn an_editor_numbers_the_lines_it_shows() {
+        assert_eq!(gutter("main :: () {}"), "1");
+        assert_eq!(gutter("a\nb\n\nc"), "1\n2\n3\n4");
+    }
+
+    #[test]
+    fn a_page_carries_the_servers_messages_in_compact_form_and_none_when_there_are_none() {
+        use super::super::example_check::Mark;
+
+        assert_eq!(marks_json(&[]), "");
+        let marks = [
+            Mark(2, 13, 2, 17, 1, "type mismatch: expected `s64`".into()),
+            Mark(0, 0, 0, 15, 2, "unused import \"Basic\"\nremove it".into()),
+        ];
+
+        assert_eq!(
+            marks_json(&marks),
+            r#"[[2,13,2,17,1,"type mismatch: expected `s64`"],[0,0,0,15,2,"unused import \"Basic\"\nremove it"]]"#
+        );
     }
 
     #[test]

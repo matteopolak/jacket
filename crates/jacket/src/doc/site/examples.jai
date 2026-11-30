@@ -10,7 +10,9 @@ HTML
 // Runnable examples reserve their editor before enhancement: <div class="ed"><pre>...</pre></div>.
 ExampleCode :: (out: *Out, e: *Example) {
     editable := e.id != null && !e.plain;
-    html(out, "{if editable}<div class=\"ed\"><pre class=\"code\"><code>{cast(Html) e.code_html}</code></pre></div>{else}<pre class=\"code\"><code>{cast(Html) e.code_html}</code></pre>{end}");
+    ed_class := ifx e.gutter.count then "ed num" else "ed";
+    code_class := ifx e.gutter.count then "code col" else "code";
+    html(out, "{if editable}<div class=\"{ed_class}\">{if e.gutter.count}<div class=\"gut\" aria-hidden=\"true\">{esc(e.gutter)}</div>{end}<pre class=\"{code_class}\"><code>{cast(Html) e.code_html}</code></pre></div>{else}<pre class=\"code\"><code>{cast(Html) e.code_html}</code></pre>{end}");
 }
 
 // The pane under an example: what the site build's run printed, or empty and hidden until the
@@ -26,7 +28,7 @@ HTML
 
 ExampleBlock :: (out: *Out, e: *Example) {
     html(out, #run trim(#string HTML
-{if e.plain}<figure class="ex plain">{ExampleCode(e)}</figure>{else if e.compact}<figure class="ex compact">{ExampleButtons(e)}<div class="ex-row">{ExampleCode(e)}</div>{ExampleOutput(e)}</figure>{else}<figure class="ex">{ExampleButtons(e)}{ExampleCode(e)}{ExampleOutput(e)}</figure>{end}
+{if e.plain}<figure class="ex plain">{ExampleCode(e)}</figure>{else if e.compact}<figure class="ex compact">{ExampleButtons(e)}<div class="ex-row">{ExampleCode(e)}</div>{ExampleOutput(e)}</figure>{else}<figure class="ex"{if e.marks.count} data-marks="{esc(e.marks)}"{end}>{ExampleButtons(e)}{ExampleCode(e)}{ExampleOutput(e)}</figure>{end}
 HTML
     ));
 }

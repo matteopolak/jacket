@@ -301,6 +301,8 @@ Example :: struct {
     output_label: string; @json(default)
     output_html: string; @json(default)
     output_failed: bool; @json(default)
+    gutter: string; @json(default)
+    marks: string; @json(default)
 }
 
 Outline_Heading :: struct {
