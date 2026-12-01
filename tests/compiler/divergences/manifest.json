@@ -10,6 +10,11 @@
     ]
   },
   {
+    "name": "compile-time-cast-checked",
+    "mode": "check-fail",
+    "diagnostic_contains": "cast of -1 to `u64` overflows"
+  },
+  {
     "name": "flat-pool-fini",
     "unsupported_modes": [
       "wasm-interp",

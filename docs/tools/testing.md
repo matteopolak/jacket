@@ -144,9 +144,9 @@ The CI jobs run these with a release build of `jaic` and `jacket`, Windows inclu
 
 ## Divergences
 
-`tests/compiler/divergences/` holds one program for each place where the [spec](../specs/) records behaviour that is wrong (a wrong rounding, a crash, a check that never fails) and jaic does what is correct instead. Each program states the correct behaviour in its top comment, prints every value it checks with the value it wants, then asserts. Its case ID is `compiler/divergences/<name>`.
+`tests/compiler/divergences/` holds one program for each place where the [spec](../specs/) records behaviour that is wrong (a wrong rounding, a crash, a check that never fails) and jaic does what is correct instead. Each program states the correct behaviour in its top comment, prints every value it checks with the value it wants, then asserts. Where the correct behaviour is an error, its `manifest.json` row has `"mode": "check-fail"` and the `diagnostic_contains` text, as in `compile-time-cast-checked.jai`. Its case ID is `compiler/divergences/<name>`.
 
-The folder is part of the `regressions` catalogue: `stdlib_runtime.py` and `jaic_sweep.py ... regressions` run it with the regressions, so CI checks that every program passes on jaic. A `manifest.json` row takes the same keys as in `tests/compiler/regressions/` (for example `unsupported_modes` for a program that needs threads).
+The folder is part of the `regressions` catalogue: `stdlib_runtime.py` and `jaic_sweep.py ... regressions` run it with the regressions, so CI checks that every program behaves as its row says on jaic. A `manifest.json` row takes the same keys as in `tests/compiler/regressions/` (for example `unsupported_modes` for a program that needs threads).
 
 Adding one:
 
