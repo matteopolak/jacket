@@ -332,6 +332,7 @@ impl Compiler {
                                     what: IdeWhat::Entity(ids[0]),
                                     ty: TypeId::COMPILE_TIME,
                                     decl: false,
+                                    alias: None,
                                 });
                             }
                         }

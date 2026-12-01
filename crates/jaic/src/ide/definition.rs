@@ -1,5 +1,5 @@
 //! Go to definition, path resolution and struct layout notes.
-use super::facts::{IdeFieldSite, IdeReceiver, IdeWhat};
+use super::facts::{IdeFieldSite, IdeReceiver, IdeRef, IdeWhat};
 use crate::ast;
 use crate::intern::Sym;
 use crate::sema::scope::{self, EntityId, EntityKind, Found, Resolved, ScopeId, ScopeKind};
@@ -130,6 +130,45 @@ impl Compiler {
     /// starts the declaration (`name :: ...`).
     pub fn ide_definition(&mut self, file: FileId, offset: u32) -> Vec<Span> {
         let mut spans = self.ide_definition_in_sources(file, offset);
+
+        for span in &mut spans {
+            *span = self.ide_surface_span(*span);
+        }
+
+        spans.dedup();
+        spans
+    }
+
+    /// Like [`Self::ide_definition`], but a name bound to procedures by a constant
+    /// (`half :: half_fast;`) goes on to the procedures, for features that work on the
+    /// procedure itself (call hierarchy).
+    pub fn ide_procedure_definition(&mut self, file: FileId, offset: u32) -> Vec<Span> {
+        self.ide_note_callee_at(file, offset);
+
+        let through = self.ed.facts().and_then(|ide| {
+            ide.refs_at(file, offset)
+                .into_iter()
+                .filter(|r| r.alias.is_some() && matches!(r.what, IdeWhat::Procs(_)))
+                .min_by_key(|r| r.span.end - r.span.start)
+                .cloned()
+        });
+
+        let Some(IdeRef {
+            span,
+            what: IdeWhat::Procs(ps),
+            ..
+        }) = through
+        else {
+            return self.ide_definition(file, offset);
+        };
+        let chosen = self.ide_resolved_overload(span, &ps);
+        let named = chosen
+            .as_ref()
+            .map_or(&ps[..], std::slice::from_ref)
+            .iter()
+            .map(|&p| (self.proc(p).span, self.proc(p).name.to_string()))
+            .collect();
+        let mut spans = self.ide_narrow_decls(named);
 
         for span in &mut spans {
             *span = self.ide_surface_span(*span);
@@ -280,6 +319,11 @@ impl Compiler {
 
         let name = self.src.sources.snippet(r.span).to_string();
         let spans: Vec<(Span, String)> = match &r.what {
+            // A name bound to another declaration (`half :: half_fast;`) is declared where it
+            // is bound; the line's own use of the target goes on to the target.
+            _ if let Some(alias) = r.alias => {
+                vec![(self.entity(alias).span, self.entity(alias).name.to_string())]
+            }
             IdeWhat::Entity(e) => vec![(self.entity(*e).span, name)],
             // Each under its own name: an overload set can include aliases.
             // A call that resolved to one overload goes to that one.
@@ -507,9 +551,9 @@ impl Compiler {
         self.ide_narrow_decls(spans)
     }
 
-    /// The procedures the plain name `name` has in `scope` by ordinary lookup (an alias of a
-    /// procedure is that procedure), as the name spans `ide_definition` gives; empty when the
-    /// name is anything else or nothing. A check on go-to-definition for calls that does not
+    /// The procedures the plain name `name` has in `scope` by ordinary lookup (a constant bound
+    /// to a procedure, `half :: half_fast;`, is declared where it is bound), as the name spans
+    /// `ide_definition` gives; empty when the name is anything else or nothing. A check on go-to-definition for calls that does not
     /// use the references the compile recorded.
     pub fn ide_scope_procs(&mut self, scope: ScopeId, name: Sym) -> Vec<Span> {
         let Ok(Found::Entities(ids)) = self.lookup_full(scope, name) else {
@@ -523,6 +567,11 @@ impl Compiler {
                 Ok(Resolved::ProcSet(ps)) => ps,
                 _ => return Vec::new(),
             };
+
+            if self.ide_is_alias(id) {
+                spans.push((self.entity(id).span, self.entity(id).name.to_string()));
+                continue;
+            }
 
             spans.extend(
                 procs

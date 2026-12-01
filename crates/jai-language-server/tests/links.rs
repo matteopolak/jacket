@@ -147,40 +147,22 @@ fn module_names_and_reexported_symbols_go_to_their_declarations() {
     // `B` of `B.print`: the module's entry file.
     assert_eq!(
         target(&s, at_offset(MAIN, "B.print", 0)),
-        (basic, Position::default())
+        (basic.clone(), Position::default())
     );
-    // A resolved call navigates to its selected canonical overload.
-    let print = s
-        .definition(
-            &file_uri("/lsp-links-test/main.jai"),
-            at_offset(MAIN, "B.print(", 3),
-        )
-        .unwrap();
 
-    assert!(
-        print
-            .iter()
-            .all(|l| l.uri.contains("/stdlib/internal/basic/")),
-        "{print:?}"
-    );
-    assert_eq!(print.len(), 1, "selected print overload: {print:?}");
-    let overloads = s
-        .definition(
-            &file_uri("/lsp-links-test/main.jai"),
-            at_offset(MAIN, "B.print;", 3),
-        )
-        .unwrap();
+    // A name the module binds to another (`print :: Impl.print;`) is declared where it is bound.
+    for marker in ["B.print(", "B.print;"] {
+        let print = s
+            .definition(
+                &file_uri("/lsp-links-test/main.jai"),
+                at_offset(MAIN, marker, 3),
+            )
+            .unwrap();
 
-    assert_eq!(
-        overloads.len(),
-        3,
-        "every overload of the alias: {overloads:?}"
-    );
-    assert!(
-        overloads
-            .iter()
-            .all(|l| l.uri.contains("/stdlib/internal/basic/"))
-    );
+        assert_eq!(print.len(), 1, "{marker}: {print:?}");
+        assert_eq!(print[0].uri, basic, "{marker}: {print:?}");
+    }
+
     // `deep` reaches main through Mine's exported `using Inner :: #import`.
     assert_eq!(
         target(&s, at_offset(MAIN, "deep()", 1)),

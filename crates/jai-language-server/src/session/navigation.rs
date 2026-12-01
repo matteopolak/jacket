@@ -18,6 +18,25 @@ impl Session {
         uri: &DocumentUri,
         position: Position,
     ) -> Result<Vec<Location>, Error> {
+        self.definition_as(uri, position, false)
+    }
+
+    /// `definition`, but a name bound to procedures by a constant (`half :: half_fast;`) goes
+    /// on to the procedures: for features that work on the procedure itself.
+    pub(crate) fn procedure_definition(
+        &self,
+        uri: &DocumentUri,
+        position: Position,
+    ) -> Result<Vec<Location>, Error> {
+        self.definition_as(uri, position, true)
+    }
+
+    fn definition_as(
+        &self,
+        uri: &DocumentUri,
+        position: Position,
+        through_aliases: bool,
+    ) -> Result<Vec<Location>, Error> {
         let (uri, doc) = self.document_entry(uri)?;
         let byte = doc.index.byte(&doc.text, position);
 
@@ -32,7 +51,7 @@ impl Session {
         {
             let (mut found, shift) = self
                 .with_semantic_at(uri, &doc.text, byte, |a, path, at| {
-                    let definitions = a.definition(path, at);
+                    let definitions = a.definition(path, at, through_aliases);
                     let builtin = a
                         .file(path)
                         .is_some_and(|file| a.compiler.ide_builtin_reference(file, at as u32));
@@ -153,7 +172,7 @@ impl Session {
         let path = Path::new(uri.path());
 
         analysis.focus(path);
-        analysis.definition(path, byte)
+        analysis.definition(path, byte, false)
     }
 
     /// The declaration that introduced the name at `position`, as written: an alias

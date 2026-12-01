@@ -226,6 +226,7 @@ impl Compiler {
             return;
         }
 
+        let mut alias = None;
         let (span, what) = match &expr.kind {
             ast::ExprKind::Ident(_) | ast::ExprKind::Member(..) => {
                 let (span, qualified_member) = match &expr.kind {
@@ -241,6 +242,13 @@ impl Compiler {
                     .and_then(|(at, id)| (at == span).then_some(id));
                 let using_member = self.ed.facts_mut().and_then(|i| i.last_using_member.take());
                 let member = qualified_member.or(using_member);
+
+                // A name that stands for a procedure or a type is the constant that says so
+                // (`half :: half_fast;`); what it stands for stays in `what`.
+                if matches!(op, Operand::Type(_) | Operand::Procs(_)) {
+                    alias = entity.filter(|&e| self.ide_is_alias(e));
+                }
+
                 let what = match op {
                     Operand::Type(t) => {
                         if let Some(e) = entity
@@ -281,6 +289,7 @@ impl Compiler {
                 what,
                 ty,
                 decl: false,
+                alias,
             });
         }
     }
@@ -298,6 +307,7 @@ impl Compiler {
                 what: IdeWhat::Procs(procs.to_vec()),
                 ty: TypeId::COMPILE_TIME,
                 decl: false,
+                alias: None,
             });
         }
     }
@@ -401,6 +411,7 @@ impl Compiler {
                 what: IdeWhat::Entity(id),
                 ty,
                 decl: true,
+                alias: None,
             });
         }
     }
@@ -432,6 +443,7 @@ impl Compiler {
                 what: IdeWhat::Entity(id),
                 ty,
                 decl: true,
+                alias: None,
             });
         }
     }
@@ -449,6 +461,7 @@ impl Compiler {
                 what: IdeWhat::Entity(id),
                 ty,
                 decl: false,
+                alias: None,
             });
         }
     }

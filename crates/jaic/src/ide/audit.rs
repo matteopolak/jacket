@@ -260,6 +260,7 @@ impl Compiler {
                     what: IdeWhat::Entity(lib_id),
                     ty: TypeId::VOID,
                     decl: false,
+                    alias: None,
                 });
             }
         }

@@ -336,6 +336,7 @@ impl Compiler {
                 what: IdeWhat::Member(name.name),
                 ty,
                 decl: false,
+                alias: None,
             });
 
             if let Some(decl) = decl {

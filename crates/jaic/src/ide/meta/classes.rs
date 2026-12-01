@@ -204,6 +204,7 @@ impl Compiler {
 
     pub(super) fn ide_targets(&self, r: &IdeRef) -> Vec<Target> {
         match &r.what {
+            _ if let Some(alias) = r.alias => self.ide_entity_targets(alias),
             // A type written by a name: what the name declares (`T` bound to `int` is not every
             // `int`).
             IdeWhat::Type(_) if let Some(e) = self.ed.facts().and_then(|i| i.type_name(r.span)) => {
@@ -238,6 +239,22 @@ impl Compiler {
         }
     }
 
+    /// Whether `id` is a constant that only names another declaration (`half :: half_fast;`,
+    /// `Point :: Vec;`, `Api :: Module.name;`). Its uses are of its own name, whatever it stands
+    /// for.
+    pub(crate) fn ide_is_alias(&self, id: EntityId) -> bool {
+        matches!(
+            &self.entity(id).kind,
+            EntityKind::Decl { decl, .. }
+                if decl.kind == ast::DeclKind::Const
+                    && decl.ty.is_none()
+                    && decl.names.len() == 1
+                    && decl.value.as_ref().is_some_and(|v| {
+                        matches!(v.kind, ast::ExprKind::Ident(_) | ast::ExprKind::Member(..))
+                    })
+        )
+    }
+
     fn ide_entity_targets(&self, e: EntityId) -> Vec<Target> {
         let declared = || {
             vec![Target::Declared(
@@ -254,7 +271,7 @@ impl Compiler {
                     value: Value::Proc(p),
                     ..
                 },
-            ) => vec![Target::Proc(*p)],
+            ) if !self.ide_is_alias(*e) => vec![Target::Proc(*p)],
             EntityState::Done(Resolved::Const {
                 value: Value::Type(t),
                 ..

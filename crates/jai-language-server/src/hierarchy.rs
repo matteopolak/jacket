@@ -240,7 +240,7 @@ impl Session {
 
         let mut items: Vec<CallHierarchyItem> = Vec::new();
 
-        for location in self.definition(uri, position)? {
+        for location in self.procedure_definition(uri, position)? {
             let Ok(target) = DocumentUri::parse(&location.uri) else {
                 continue;
             };

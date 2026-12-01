@@ -74,6 +74,8 @@ mod host_long_double;
 mod host_runs;
 #[path = "host_target.rs"]
 mod host_target;
+#[path = "ide_alias_names.rs"]
+mod ide_alias_names;
 #[path = "ide_deadline.rs"]
 mod ide_deadline;
 #[path = "ide_entry.rs"]
