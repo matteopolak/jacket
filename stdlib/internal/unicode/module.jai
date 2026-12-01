@@ -55,66 +55,59 @@ trailingBytesForUTF8 :: #run trailing_table();
 // Input that ends early gives `UNI_REPLACEMENT_CHAR`, all `source_length` bytes consumed and
 // `SOURCE_EXHAUSTED`; no bytes at all gives 0 consumed.
 //
-// A broken byte structure is an error in both modes: a continuation byte (`0x80` to `0xBF`) where a character
-// should start, or a byte that is not a continuation byte inside a character. The result is
-// `UNI_REPLACEMENT_CHAR` with `SOURCE_ILLEGAL`, and the bytes consumed are the lead byte and the continuation
-// bytes that were fine, so decoding can resume at the offending byte (a stray continuation byte takes just itself).
-//
-// A well-formed sequence with no character behind it (an overlong encoding, a surrogate from `0xD800` to
-// `0xDFFF`, or a value above `UNI_MAX_UTF16`) gives `UNI_REPLACEMENT_CHAR` and takes the whole sequence. With
-// `strict` the result is `SOURCE_ILLEGAL`; without it, which is the default, the sequence is replaced quietly with
-// `CONVERSION_OK`, so the result is always a Unicode scalar value.
+// Bytes that don't start a well-formed character give `UNI_REPLACEMENT_CHAR` and `SOURCE_ILLEGAL` in both
+// modes. They take the longest start of a well-formed character (at least one byte), so decoding resumes at
+// the first byte that broke it. This is the Unicode Standard's "maximal subpart" practice, which Rust's
+// `String::from_utf8_lossy`, Python and web browsers follow. Overlong forms, surrogates (`0xD800` to `0xDFFF`)
+// and values above `UNI_MAX_UTF16` fail at their second byte: `"\xe0\x80\x80"` is three replacements, not one.
+// `strict` is kept for callers that pass it; both modes decode the same way.
 //
 // ```jai
 // code, size, status := character_utf8_to_utf32("\xe2\x82\xac".data, 3);
 // assert(status == .CONVERSION_OK && code == 0x20ac && size == 3);
 //
-// bad := "\xc0\x80";
-// code, size, status = character_utf8_to_utf32(bad.data, bad.count, true);
-// assert(status == .SOURCE_ILLEGAL && code == UNI_REPLACEMENT_CHAR && size == 2);
-//
-// stray := "\x80";
-// code, size, status = character_utf8_to_utf32(stray.data, stray.count);
+// overlong := "\xc0\x80";
+// code, size, status = character_utf8_to_utf32(overlong.data, overlong.count);
 // assert(status == .SOURCE_ILLEGAL && code == UNI_REPLACEMENT_CHAR && size == 1);
 //
-// code, size, status = character_utf8_to_utf32(bad.data, bad.count);
-// assert(status == .CONVERSION_OK && code == UNI_REPLACEMENT_CHAR && size == 2);
+// surrogate := "\xed\xa0\x80";
+// code, size, status = character_utf8_to_utf32(surrogate.data, surrogate.count, true);
+// assert(status == .SOURCE_ILLEGAL && code == UNI_REPLACEMENT_CHAR && size == 1);
+//
+// cut := "\xe2\x82\x28";
+// code, size, status = character_utf8_to_utf32(cut.data, cut.count);
+// assert(status == .SOURCE_ILLEGAL && size == 2);
 // ```
 character_utf8_to_utf32 :: (s: *u8, source_length: s64, $strict := false) -> u32, s64, Unicode_Result #no_aoc {
     if source_length <= 0 return UNI_REPLACEMENT_CHAR, 0, .SOURCE_EXHAUSTED;
 
     lead := s[0];
     if lead < 0x80 return lead, 1, .CONVERSION_OK;
-    if lead < 0xc0 return UNI_REPLACEMENT_CHAR, 1, .SOURCE_ILLEGAL;
+    // 0x80 to 0xC1 never start a character (0xC0 and 0xC1 only start overlong forms), nor do 0xF5 and up.
+    if lead < 0xc2 || lead > 0xf4 return UNI_REPLACEMENT_CHAR, 1, .SOURCE_ILLEGAL;
 
-    trailing := cast(s64) trailingBytesForUTF8[lead];
-    length := trailing + 1;
+    length: s64 = ifx lead < 0xe0 then 2 else ifx lead < 0xf0 then 3 else 4;
 
-    // Check the continuation bytes that are present before deciding the input is merely short.
-    present := ifx length < source_length then length else source_length;
+    // The second byte's range rules out overlong forms (after 0xE0 and 0xF0), surrogates (after 0xED) and
+    // values past U+10FFFF (after 0xF4).
+    low: u8 = 0x80;
+    high: u8 = 0xbf;
 
-    for i: 1..present - 1 if (s[i] & 0xc0) != 0x80 return UNI_REPLACEMENT_CHAR, i, .SOURCE_ILLEGAL;
+    if lead == 0xe0 low = 0xa0;
+    else if lead == 0xed high = 0x9f;
+    else if lead == 0xf0 low = 0x90;
+    else if lead == 0xf4 high = 0x8f;
 
-    if source_length < length return UNI_REPLACEMENT_CHAR, source_length, .SOURCE_EXHAUSTED;
+    value := cast(u32) (lead & utf8_inital_byte_mask[length - 1]);
 
-    // The common lengths are spelled out so no loop runs for them.
-    value := cast(u32) (lead & utf8_inital_byte_mask[trailing]);
+    for i: 1..length - 1 {
+        if i == source_length return UNI_REPLACEMENT_CHAR, source_length, .SOURCE_EXHAUSTED;
 
-    if trailing == 1 {
-        value = (value << 6) | continuation(s[1]);
-    } else if trailing == 2 {
-        value = (value << 12) | (continuation(s[1]) << 6) | continuation(s[2]);
-    } else if trailing == 3 {
-        value = (value << 18) | (continuation(s[1]) << 12) | (continuation(s[2]) << 6) | continuation(s[3]);
-    } else {
-        for i: 1..trailing value = (value << 6) | continuation(s[i]);
-    }
+        byte := s[i];
+        if byte < low || byte > high return UNI_REPLACEMENT_CHAR, i, .SOURCE_ILLEGAL;
 
-    // Overlong forms, surrogates and values past U+10FFFF are well-formed bytes with no character behind them.
-    minimum: [6] u32 : .[0, 0x80, 0x800, 0x10000, 0x200000, 0x4000000];
-    if value < minimum[trailing] || value > UNI_MAX_UTF16 || (value >= 0xd800 && value <= 0xdfff) {
-        #if strict return UNI_REPLACEMENT_CHAR, length, .SOURCE_ILLEGAL;
-        else return UNI_REPLACEMENT_CHAR, length, .CONVERSION_OK;
+        value = (value << 6) | continuation(byte);
+        low, high = 0x80, 0xbf;
     }
 
     return value, length, .CONVERSION_OK;

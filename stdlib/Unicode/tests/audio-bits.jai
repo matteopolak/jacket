@@ -26,7 +26,7 @@ main :: () {
     bad := "\xc0\x80";
     code, count, status := U.character_utf8_to_utf32(bad.data, bad.count, true);
 
-    assert(status == .SOURCE_ILLEGAL && code == 0xfffd && count == 2);
+    assert(status == .SOURCE_ILLEGAL && code == 0xfffd && count == 1);
     bad = "\xe2x\x80";
     code, count, status = U.character_utf8_to_utf32(bad.data, bad.count, true);
     assert(status == .SOURCE_ILLEGAL && count == 1);
