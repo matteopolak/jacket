@@ -18,7 +18,7 @@ impl Resolver<'_> {
     pub(super) fn infer_retains(
         &self,
         all: &HashMap<ProcId, Summary>,
-        writes: &[(Effect, Vec<super::Span>)],
+        writes: &[(Effect, Vec<super::Site>)],
         unknown: &HashSet<usize>,
     ) -> HashMap<Path, usize> {
         let body = self.body;

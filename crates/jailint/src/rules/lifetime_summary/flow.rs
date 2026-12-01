@@ -1,5 +1,5 @@
 //! Control-flow fixed points and witness cuts for summaries.
-use super::{Effect, Event, HashMap, HashSet, LifetimeBody, MAX_CHAIN, ProcId, Span, Summary};
+use super::{Effect, Event, HashMap, HashSet, LifetimeBody, MAX_CHAIN, ProcId, Summary};
 
 /// The blocks that are reachable from the entry and from which a normal return is reachable.
 pub(super) struct Live(Vec<bool>);
@@ -92,18 +92,18 @@ pub(super) fn returning_blocks(
 
 pub(super) fn guaranteed(
     body: &LifetimeBody,
-    effects: &[Vec<(Effect, Vec<Span>)>],
+    effects: &[Vec<(Effect, Vec<super::Site>)>],
     target: &Effect,
-) -> Option<Vec<Span>> {
+) -> Option<Vec<super::Site>> {
     guaranteed_except(body, effects, target, &HashSet::default())
 }
 
 pub(super) fn guaranteed_except(
     body: &LifetimeBody,
-    effects: &[Vec<(Effect, Vec<Span>)>],
+    effects: &[Vec<(Effect, Vec<super::Site>)>],
     target: &Effect,
     skipped: &HashSet<(usize, usize)>,
-) -> Option<Vec<Span>> {
+) -> Option<Vec<super::Site>> {
     let mut states = vec![0u8; body.blocks.len()];
 
     states[0] = 1;
@@ -183,7 +183,7 @@ pub(super) fn guaranteed_except(
         }
     }
 
-    witnesses.sort_by_key(|w| w.first().map(|s| (s.file.0, s.start, s.end)));
+    witnesses.sort_by_key(|w| w.first().map(|s| s.order()));
     let mut out = Vec::new();
 
     for site in witnesses.into_iter().flatten() {
@@ -196,7 +196,7 @@ pub(super) fn guaranteed_except(
         let tail = out.split_off(out.len() - 3);
 
         out.truncate(3);
-        out.push(Span::NONE);
+        out.push(super::Site::Cut);
         out.extend(tail);
     }
 

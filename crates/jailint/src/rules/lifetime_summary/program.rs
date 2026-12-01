@@ -136,8 +136,10 @@ impl ProgramSummaries {
         }))
     }
 
-    /// The spans of `file` moved (`Compiler::ide_rebase_file`): the summaries of its
-    /// procedures, which hold spans, are solved again at the next `get`.
+    /// The spans of `file` moved (`Compiler::ide_rebase_file`). The next `get` updates the
+    /// summaries: the program-wide tables, which hold spans, are built again, and only a
+    /// summary whose chain names the file's code by its span (`Site::At`) is solved again; the
+    /// others name code relative to procedure headers, which moved with it.
     pub fn moved(&self, file: jaic::source::FileId) {
         self.0.moved.borrow_mut().insert(file);
     }
@@ -278,8 +280,9 @@ impl Summaries {
     /// cannot have changed are taken from `self`, the others solved again. A procedure's
     /// summary depends on its body, on what the program-wide tables say about it, and on its
     /// callees' summaries; every pass works callee-first. So the procedures to solve again are
-    /// those whose body record changed (`LifetimeBody::generation`) or moved (a file in
-    /// `moved`), whose program-wide facts changed, and every caller of one, directly or not.
+    /// those whose body record changed (`LifetimeBody::generation`), whose program-wide facts
+    /// changed, whose chains name code of a file in `moved` by its span (see `Site`), and
+    /// every caller of one, directly or not.
     /// `None` when `self` kept nothing to update from, or the allocators changed (a
     /// program-wide input every summary reads): build again.
     pub(super) fn update(
@@ -338,14 +341,17 @@ impl Summaries {
 
             found
         };
-        // What changed besides spans, and what is solved again: the procedures whose spans
-        // moved too, since summaries hold spans.
+        // What changed besides spans, and what is solved again: besides, a summary whose chain
+        // names code of a moved file by its span (`Site::At`, code from another file than the
+        // procedure's), which the move left behind. A summary names its own procedure's code,
+        // and its callees', relative to their headers, which moved with them.
         let changed = closure(roots.clone());
 
         roots.extend(
-            valid
-                .iter()
-                .filter(|(_, body)| moved.contains(&body.syntax.header.span.file))
+            std::iter::once(&self.procs)
+                .chain(&kept.stages)
+                .flat_map(|stage| stage.iter())
+                .filter(|(_, summary)| summary.names_code_in(moved))
                 .map(|(&id, _)| id),
         );
         let dirty = closure(roots);

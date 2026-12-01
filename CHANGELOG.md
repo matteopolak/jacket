@@ -41,6 +41,7 @@ Checking rules that were missing or wrong, and less work per check.
 Faster startup, indexing and edits.
 
 - `jailsp` lints after a body edit by solving again only the lifetime summaries of the edited procedures and their callers.
+- `jailsp` keeps the lifetime summaries of procedures an edit only moved, instead of solving them again.
 - `jailsp` reuses the lints of top-level statements an edit inside another procedure body cannot change.
 - `jailsp` go to definition on a name bound by `half :: half_fast;` lands on that line, not on its target.
 - `jailsp` completes and lists semantic tokens faster in large files: doc lookups no longer compare the file text.

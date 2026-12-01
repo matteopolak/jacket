@@ -46,7 +46,7 @@ impl<'a> Prepared<'a> {
             stored_loads: std::cell::OnceCell::new(),
             write_sources: HashMap::default(),
             nullable_sources: HashMap::default(),
-            interfaces: interfaces::collect(body),
+            interfaces: interfaces::collect(compiler, body),
             address_casts: body.address_casts.iter().map(|c| (c.value, c)).collect(),
             values: HashMap::default(),
             writes: HashMap::default(),

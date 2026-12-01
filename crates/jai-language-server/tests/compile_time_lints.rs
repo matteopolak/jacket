@@ -146,3 +146,72 @@ fn a_body_edit_reuses_the_lints_of_the_other_procedures() {
     assert!(jailint::statements_reused() > before);
     assert_eq!(edited, self::lints("reused-lints-fresh", &text));
 }
+
+/// `grow` frees what `p` points at through a call; the edit in `first`, in front of both,
+/// moves them. The summary of `grow` is kept (it names its code relative to its header), and
+/// the lint still points into `grow`'s body where a fresh session does.
+const MOVED: &str = "#import \"Basic\";\n\
+\n\
+first :: () {\n\
+    a := 1;\n\
+    _ = a;\n\
+}\n\
+\n\
+grow :: (xs: *[..] int) {\n\
+    array_add(xs, 2);\n\
+}\n\
+\n\
+main :: () {\n\
+    xs: [..] int;\n\
+    array_add(*xs, 1);\n\
+    p := *xs[0];\n\
+    grow(*xs);\n\
+    print(\"%\\n\", p.*);\n\
+}\n";
+
+fn lint_details(
+    s: &jai_language_server::Session,
+    uri: &jai_language_server::DocumentUri,
+) -> Vec<String> {
+    s.diagnostics(uri)
+        .unwrap()
+        .into_iter()
+        .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+        .map(|d| {
+            let related: Vec<_> = d.related.iter().map(|r| (r.range, &r.message)).collect();
+
+            format!("{:?} {} {related:?}", d.range, d.message)
+        })
+        .collect()
+}
+
+#[test]
+fn an_edit_before_a_procedure_keeps_the_chains_of_its_summary_in_place() {
+    let dir = project("moved-chains", &[("main.jai", MOVED)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let before = lint_details(&s, &uri);
+
+    assert!(before.iter().any(|l| l.contains("grow")), "{before:#?}");
+    let at = MOVED.find("_ = a;").unwrap();
+    let inserted = "b := 2;\n    _ = b;\n    ";
+
+    s.change(
+        &uri,
+        2,
+        &[TextChange {
+            range: Some(Range {
+                start: position(MOVED, at),
+                end: position(MOVED, at),
+            }),
+            range_length: None,
+            text: inserted.into(),
+        }],
+    )
+    .unwrap();
+    let edited = lint_details(&s, &uri);
+    let text = format!("{}{inserted}{}", &MOVED[..at], &MOVED[at..]);
+    let dir = project("moved-chains-fresh", &[("main.jai", &text)]);
+    let (fresh, fresh_uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(edited, lint_details(&fresh, &fresh_uri));
+}
