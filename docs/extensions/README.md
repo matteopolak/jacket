@@ -1,6 +1,6 @@
 # Stdlib extensions (`stdlib/Extensions/`)
 
-`stdlib/Extensions/` holds the modules only Jacket has. Import them with the `Extensions/` prefix:
+`stdlib/Extensions/` holds the modules that only Jacket has. Import them with the `Extensions/` prefix:
 
 ```jai
 #import "Extensions/Long_Double";
@@ -62,27 +62,23 @@
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
 | `Wasi_Runtime` | C library entry points and `_start` for `-os wasm`; jaic adds it itself | [wasm target](../native/wasm-target.md) |
 
-## How modules are found
-
-`#import "Extensions/Long_Double"` is a module name containing a `/`, joined onto each search directory (`find_module_in`, `crates/jaic/src/sema/modules.rs`). `Extensions/` itself is not searched, so `#import "Long_Double";` fails with a help line naming the right import. An unknown identifier an extension declares gets the import as a quick fix, and `#import "` completion lists the folder.
-
-## Adding a module
-
-- New module: add `stdlib/Extensions/<Name>/module.jai`, a row above, and a page here if it needs design notes. Nothing in the compiler lists modules.
-- Compiler-backed type (like `Long_Double`): add a name to `jaic_type` in `sema/expr.rs` and export `Name :: #jaic_type name;`.
-- Don't use a name official Jai code uses; those belong in `stdlib/`.
-- Tests enumerate modules as `Extensions/<Name>` (`tests/compiler/stdlib-targets.txt`).
-
 ## Conventions of Io, Tls, Http and Json
 
-New procedures in these modules follow the same rules.
+Procedures in these modules follow the same rules, so code that uses one reads like code that uses the others.
 
 - **Handles by value, stateful objects by pointer.** By value: `Tcp_Stream`, `Tcp_Listener`, `Fiber_Handle`, `Io.Reader`, `Io.Writer`. By pointer: `*Io_File`, `*Tls_Stream`, `*Channel(T)`, `*Client`, `*Parser`, and the like.
 - **Type first for free decoders, receiver first for methods.** `from_json(T, text)`, but `Io.read_json(reader, T)`.
-- **`close(x, now := false)`.** Waits for what it must; `now = true` closes at once. `defer close(x)` is always right.
-- **Value plus error.** `value, error := f(...)`; the error's `kind` is `.NONE` on success and the value is zero on failure. `error_text(error)` gives one log line.
-- **Who frees.** Results come from `context.allocator` and are yours. Text from `error_text` is temporary storage.
-- **Milliseconds.** Every duration is integer milliseconds; negative (`Io.NO_DEADLINE`) means no limit.
-- **Diagnostics.** At most one `<module>_statistics()` per module, for tests only.
+- **`close(x, now := false)`.** It waits for pending work. `now = true` closes at once. `defer close(x)` is always safe.
+- **Value plus error.** `value, error := f(...)`. On success the error's `kind` is `.NONE`. On failure the value is zero. `error_text(error)` gives one log line.
+- **Who frees.** Results come from `context.allocator` and belong to you. Text from `error_text` is in temporary storage.
+- **Milliseconds.** Every duration is an integer number of milliseconds. A negative value (`Io.NO_DEADLINE`) means no limit.
+- **Diagnostics.** Each module has at most one `<module>_statistics()`, meant for tests only.
 
-Keep helpers below `#scope_module`. Public renames go in the `Breaking changes` table of `CHANGELOG.md`.
+## Changing it
+
+- **New module.** Add `stdlib/Extensions/<Name>/module.jai`, a row in the table above, and a page here if the module needs design notes. Nothing in the compiler lists modules. Tests enumerate modules as `Extensions/<Name>` in `tests/compiler/stdlib-targets.txt`.
+- **Compiler-backed type** (like `Long_Double`). Add a name to `jaic_type` in `sema/expr.rs` and export `Name :: #jaic_type name;`.
+- **Names.** Do not reuse a name that official Jai code uses. Those names belong in `stdlib/`.
+- **Module lookup.** `#import "Extensions/Long_Double"` is a module name containing a `/`. It is joined onto each search directory (`find_module_in` in `crates/jaic/src/sema/modules.rs`). `Extensions/` itself is not searched, so `#import "Long_Double";` fails with a help line that names the right import.
+- **Editor help.** An unknown identifier that an extension declares gets the import as a quick fix, and `#import "` completion lists the folder.
+- **Conventions.** Keep helpers below `#scope_module`. Record public renames in the `Breaking changes` table of `CHANGELOG.md`.

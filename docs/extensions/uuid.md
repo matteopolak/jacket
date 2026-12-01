@@ -1,16 +1,18 @@
 # UUID
 
-`#import "Extensions/Uuid"` provides 16-byte UUID values, strict text conversion,
-and v3, v4, v5 and v7 generation following [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562.html).
-`UUID_NIL` and `UUID_MAX` are the all-zero and all-one sentinels.
+`#import "Extensions/Uuid"` provides 16-byte UUID values, strict text conversion, and v3, v4, v5 and v7 generation following [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562.html). `UUID_NIL` and `UUID_MAX` are the all-zero and all-one sentinels. V1, v6 and v8 generation is outside this module.
 
-## Text and ownership
+## Parsing and formatting
 
-`parse_uuid(text)` returns `(Uuid, Uuid_Error)`. It accepts exactly canonical
-8-4-4-4-12 hexadecimal text (either hex case), a lowercase `urn:uuid:` prefix,
-or one pair of braces. It rejects whitespace, compact hex and combined wrappers.
-Parsing preserves any version and variant: recognizing a value does not imply
-support for generating that version. Input is capped at 45 bytes and never copied.
+`parse_uuid(text)` returns `(Uuid, Uuid_Error)`. It accepts exactly:
+
+- canonical 8-4-4-4-12 hexadecimal text, in either hex case,
+- the same text with a lowercase `urn:uuid:` prefix, or
+- the same text in one pair of braces.
+
+It rejects whitespace, compact hex and combined wrappers. Input is capped at 45 bytes and never copied.
+
+Parsing preserves any version and variant. Recognizing a value does not imply support for generating that version.
 
 ```jai
 id, error := parse_uuid("{919108F7-52D1-4320-9BAC-F847DB4148A8}");
@@ -19,38 +21,37 @@ free(text);
 // Or append_uuid(*builder, id).
 ```
 
-`Uuid` owns no memory. `format_uuid` allocates 36 bytes using its optional
-allocator (default `context.allocator`). Errors contain a kind, static message and
-zero-based byte offset; neither errors nor parsed values need freeing. Generation
-errors use offset zero; name-limit errors point at the limit. Length errors point
-at the input end, capped at 45. Syntax errors point at the offending byte.
+`Uuid` owns no memory. `format_uuid` allocates 36 bytes using its optional allocator (default `context.allocator`).
 
-## Generation
+Errors contain a kind, a static message and a zero-based byte offset. Neither errors nor parsed values need freeing. Offsets are:
 
-`uuid_v4()` uses the system CSPRNG. `uuid_v7()` combines Unix milliseconds,
-a 12-bit counter and 62 fresh random bits. Both return `(Uuid, Uuid_Error)`;
-randomness failure returns `.RANDOM` and nil.
+- the offending byte, for syntax errors,
+- the input end, capped at 45, for length errors,
+- the limit, for name-limit errors, and
+- zero, for generation errors.
 
-V7 uses RFC 9562 section 6.2 **method 1**. An atomic word holds the timestamp and
-counter, shared by all threads importing the module. On a newer millisecond the
-counter starts at a random value from 1 through 1024; subsequent calls increment
-it. A backward clock holds the previous timestamp and increments the counter.
-At 4095, further calls return `.EXHAUSTED` until the clock passes that timestamp.
-No waiting or counter wrap occurs. Clocks outside the unsigned 48-bit Unix
-millisecond range return `.CLOCK`. Successful calls are ordered by their atomic
-state update; thread scheduling can reorder when callers observe completion.
-State lasts for the process and is not persisted across restarts.
+## Generating
 
-`uuid_v3(namespace, name)` and `uuid_v5(namespace, name)` hash
-namespace bytes followed by the exact name bytes, then set version and variant.
-Names are not normalized or interpreted as text. V3 uses existing MD5 for legacy
-compatibility; v5 uses existing SHA-1. Neither is a security primitive.
+`uuid_v4()` uses the system CSPRNG. `uuid_v7()` combines Unix milliseconds, a 12-bit counter and 62 fresh random bits. Both return `(Uuid, Uuid_Error)`. A randomness failure returns `.RANDOM` and nil. Generation needs an OS CSPRNG (`getentropy` on Unix, `BCryptGenRandom` on Windows). No seed or external service is configured.
 
-## Comparison, maps and JSON
+`uuid_v3(namespace, name)` and `uuid_v5(namespace, name)` hash the namespace bytes followed by the exact name bytes, then set the version and variant. Names are not normalized or interpreted as text. V3 uses the existing MD5 for legacy compatibility. V5 uses the existing SHA-1. Neither is a security primitive.
 
-`uuid_version` reads the raw version nibble; `uuid_variant` returns `.NCS`, `.RFC`,
-`.MICROSOFT` or `.FUTURE`. `uuid_compare(a, b)` returns -1, 0 or 1 in network-byte
-order, which also orders canonical strings. Equality compares all bytes.
+### How v7 stays ordered
+
+V7 uses RFC 9562 section 6.2 **method 1**. An atomic word holds the timestamp and counter, shared by all threads that import the module.
+
+- On a newer millisecond, the counter starts at a random value from 1 through 1024. Later calls increment it.
+- If the clock moves backward, the previous timestamp is held and the counter increments.
+- At 4095, further calls return `.EXHAUSTED` until the clock passes that timestamp. There is no waiting and no counter wrap.
+- A clock outside the unsigned 48-bit Unix millisecond range returns `.CLOCK`.
+- Successful calls are ordered by their atomic state update. Thread scheduling can change when callers observe completion.
+- State lasts for the process and is not saved across restarts.
+
+## Comparing and inspecting
+
+`uuid_version` reads the raw version nibble. `uuid_variant` returns `.NCS`, `.RFC`, `.MICROSOFT` or `.FUTURE`. `uuid_compare(a, b)` returns -1, 0 or 1 in network-byte order, which also orders canonical strings. Equality compares all bytes.
+
+## Maps and JSON
 
 ```jai
 Map :: #import "Extensions/Hash_Map";
@@ -59,9 +60,7 @@ Map.insert(*map, UUID_NIL, 7);
 Map.deinit(*map);
 ```
 
-Use Json's field handler aliases in the containing struct. Encoding always emits
-a canonical string; decoding accepts the same forms as `parse_uuid` and reports
-invalid UUIDs as Json `.INVALID_VALUE`. Json's options bound the enclosing input.
+For JSON, alias Json's field handlers in the containing struct. Encoding always emits a canonical string. Decoding accepts the same forms as `parse_uuid` and reports invalid UUIDs as Json `.INVALID_VALUE`. Json's options bound the enclosing input.
 
 ```jai
 U :: #import "Extensions/Uuid";
@@ -72,13 +71,17 @@ Item :: struct {
 }
 ```
 
-## Changing and checking it
+## Requirements
 
-Text/layout logic, bounded name hashing and atomic v7 state live in `module.jai`.
-Keep version and variant rewriting centralized and preserve the atomic timestamp
-and counter pair when changing monotonicity. Extend `tests/uuid.jai` for changes;
-it embeds Appendix A/B vectors and checks rejection offsets, allocation balance,
-JSON and map integration. V1/v6/v8 generation is outside this module's scope.
+`Basic`, `String`, `Hash`, `Extensions/Json`, the internal SHA-1, `md5`, and the internal OS random source.
+
+## Changing it
+
+Text and layout logic, bounded name hashing and the atomic v7 state live in `module.jai`.
+
+- Keep version and variant rewriting in one place.
+- When changing monotonicity, preserve the atomic timestamp and counter pair.
+- Extend `tests/uuid.jai` for changes. It embeds the Appendix A and B vectors and checks rejection offsets, allocation balance, JSON and map integration.
 
 ```sh
 jacket test --path stdlib/Extensions/Uuid
@@ -88,8 +91,4 @@ jacket bench --path stdlib/Extensions/Uuid
 python3 stdlib/Extensions/Uuid/bench/reference.py
 ```
 
-Dependencies are `Basic`, `String`, `Hash`, `Extensions/Json`, internal SHA-1,
-`md5` and the internal OS random source (`getentropy` on Unix,
-`BCryptGenRandom` on Windows). Generation requires an OS CSPRNG; no seed or
-external service is configured. The reference benchmark requires Python with
-`uuid.uuid7` for its v7 comparison.
+The reference benchmark needs Python with `uuid.uuid7` for its v7 comparison.

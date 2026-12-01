@@ -1,6 +1,6 @@
 # Deflate
 
-DEFLATE compression and decompression (RFC 1951) with zlib and gzip framing, plus CRC-32 and Adler-32, in plain Jai: no `#foreign`, so it runs natively, under `jaic -interp`, in `-os wasm` and in the playground. `Extensions/Image` uses it for PNG.
+`Extensions/Deflate` compresses and decompresses DEFLATE (RFC 1951) with zlib and gzip framing, and computes CRC-32 and Adler-32. It is plain Jai with no `#foreign`, so it runs natively, under `jaic -interp`, in `-os wasm` and in the playground. `Extensions/Image` uses it for PNG.
 
 ```jai
 #import "Extensions/Deflate";
@@ -11,50 +11,58 @@ written, ok2, error2 := inflate_into(packed, buffer);     // no allocation
 crc := crc32(bytes);                                      // crc32(more, crc) continues
 ```
 
-Use `inflate_complete(packed, .GZIP, max_output)` for bounded protocol payloads that must reject trailing bytes. It checks every member checksum before returning success.
+Results use `context.allocator` and belong to the caller. Errors are static strings such as `bad zlib header` and `output exceeds the limit`.
 
-Results use `context.allocator` and belong to the caller. Errors are static strings (`bad zlib header`, `output exceeds the limit`, ...).
+## Framing
 
-`.RAW` is bare blocks, `.ZLIB` adds a header and Adler-32 (PNG's IDAT), `.GZIP` is one member with CRC-32 and size trailer. Decoding checks headers and trailers and ignores bytes after the stream. `inflate_complete` instead requires the whole input to be a valid stream: it rejects trailing garbage and decodes every concatenated gzip member under one aggregate output bound. Any malformed later member discards the complete result. Zlib preset dictionaries remain unsupported.
+| Framing | What it is |
+| --- | --- |
+| `.RAW` | Bare blocks |
+| `.ZLIB` | A header and Adler-32. PNG's IDAT uses it |
+| `.GZIP` | One member with a CRC-32 and size trailer |
+
+`inflate` checks headers and trailers and ignores bytes after the stream. Zlib preset dictionaries are not supported.
+
+To reject trailing bytes, use `inflate_complete(packed, .GZIP, max_output)`. It requires the whole input to be a valid stream, checks every member checksum before returning success, and decodes every concatenated gzip member under one aggregate output bound. A malformed later member discards the complete result. Use it for bounded protocol payloads.
+
+## Sync-flushed protocol messages
+
+`deflate_sync(data, level = 6, dictionary = .[])` writes raw blocks that end at a sync-flush boundary, with the final four bytes omitted. [WebSocket permessage-deflate](websocket.md) uses this form.
+
+`inflate_sync(data, dictionary, max_output, window_bits = 15)` restores that boundary and requires the complete message to end there.
+
+```jai
+plain, ok := inflate_sync(packed, .[], 1024);
+```
+
+- Free successful outputs with `free(plain.data)`. Free compressed results the same way.
+- Errors are static strings. A failure returns no allocated result.
+- A dictionary is borrowed. The encoder uses its last 32 KiB. The decoder requires it to fit the selected window.
+- The output budget excludes history.
+- Matches beyond the negotiated 8 to 15 bit window are rejected in both decoder paths.
+- For context takeover, keep only the tail of earlier decompressed messages. Pass an empty dictionary to reset it.
+
+This is a message-boundary API, not a decoder for arbitrary chunks.
 
 ## Algorithms
 
-- Inflate (`inflate.jai`, `stream.jai`): a 64-bit bit buffer, one-level decode tables with sub-tables for long codes, and a `#no_abc` fast loop that runs while there are 8 input bytes and 274 bytes of output room. A fully checked loop takes over near either end, so truncated input and exact-size buffers are safe. Over-subscribed and incomplete codes are rejected.
-- Deflate (`deflate.jai`, `huffman.jai`): hash chains over a 32 KiB window, lazy matching from level 4, per-level tuning in `settings_for`. Each block is written as the smallest of stored, fixed or dynamic Huffman. Inputs over 1 GiB are compressed in independent segments.
-- Checksums (`checksum.jai`): CRC-32 by slicing-by-8 over a compile-time table; Adler-32 in 32-byte groups.
+- **Inflate** (`inflate.jai`, `stream.jai`): a 64-bit bit buffer, one-level decode tables with sub-tables for long codes, and a `#no_abc` fast loop that runs while there are 8 input bytes and 274 bytes of output room. A fully checked loop takes over near either end, so truncated input and exact-size buffers are safe. Over-subscribed and incomplete codes are rejected.
+- **Deflate** (`deflate.jai`, `huffman.jai`): hash chains over a 32 KiB window, lazy matching from level 4, and per-level tuning in `settings_for`. Each block is written as the smallest of stored, fixed or dynamic Huffman. Inputs over 1 GiB are compressed in independent segments.
+- **Checksums** (`checksum.jai`): CRC-32 by slicing-by-8 over a compile-time table, and Adler-32 in 32-byte groups.
 
-Inflate runs at roughly 2.5x stb's speed on text, with level 6 compressing text to 0.20 of its size (stb: 0.30). Run `benches/bench.jai` for numbers:
+Inflate runs at roughly 2.5 times stb's speed on text. Level 6 compresses text to 0.20 of its size, where stb gets 0.30. Run `benches/bench.jai` for numbers:
 
 ```sh
 jacket bench --path stdlib/Extensions/Deflate
 ```
 
-## Sync-flushed protocol messages
-
-`deflate_sync(data, level = 6, dictionary = .[])` writes raw blocks ending at a
-sync-flush boundary with the final four bytes omitted, as used by
-[WebSocket permessage-deflate](websocket.md). `inflate_sync(data, dictionary,
-max_output, window_bits = 15)` restores that boundary and requires the complete
-message to end there. Example: `plain, ok := inflate_sync(packed, .[], 1024);`
-Free successful outputs with `free(plain.data)` and compressed results likewise.
-Errors are static strings; failure returns no allocated result.
-
-Dictionary input is borrowed; the encoder uses its last 32 KiB and the decoder
-requires it to fit the selected window. The output budget excludes history, and
-matches beyond the negotiated 8–15 bit window are rejected in both decoder paths.
-Callers retain only the tail of prior decompressed messages for context takeover;
-pass an empty dictionary to reset it. This is a message boundary API, not an
-arbitrary-chunk streaming decoder. It shares the ordinary encoder/block decoder,
-so changes belong in `compress_blocks`, `inflate_blocks` and `module.jai`, with
-`tests/sync.jai` covering history, boundaries and output limits. No new dependency
-or global configuration is needed.
-
-`deflate_benches` emits one procedure per generated input and operation. Extend that matrix for new workloads; decompression cases prepare compressed input and scratch storage before the `for b` loop. Both native stb reference operations are separate cases.
-
 ## Changing it
 
 - Encoder tuning: `settings_for`, `BLOCK_TOKENS`, `WINDOW`. Judge ratio and speed on a real corpus, not only generated inputs.
-- New container or option: `stream.jai` and the head/tail of `compress`. The public API lives only in `module.jai` (fuzz discovery reads it).
-- Decoder tables: an entry is `kind | value << 16 | codelen << 5 | total_bits`. Keep every index the `#no_abc` loop uses inside the table, and `FAST_OUTPUT_ROOM` at least the longest write of `copy_match`.
-- Gotcha: `cast(T) x << n` shifts in `x`'s type before casting; parenthesize.
-- Tests: `tests/roundtrip.jai`, `vectors.jai`, `malformed.jai`, `limits.jai`, and `stb.jai` (native only). `#no_abc` code doesn't trap out-of-bounds reads in the interpreter, so after touching the fast loop also run natively with `-sanitize address`. Fuzz: `PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py Extensions/Deflate --count 500`.
+- New container or option: `stream.jai` and the head and tail of `compress`. The public API lives only in `module.jai`, because fuzz discovery reads it.
+- Sync API: it shares the ordinary encoder and block decoder, so changes belong in `compress_blocks`, `inflate_blocks` and `module.jai`. `tests/sync.jai` covers history, boundaries and output limits.
+- Decoder tables: an entry is `kind | value << 16 | codelen << 5 | total_bits`. Keep every index the `#no_abc` loop uses inside the table, and keep `FAST_OUTPUT_ROOM` at least as large as the longest write of `copy_match`.
+- `cast(T) x << n` shifts in `x`'s type before casting. Parenthesize.
+- `deflate_benches` emits one procedure per generated input and operation. Extend that matrix for new workloads. Decompression cases prepare compressed input and scratch storage before the `for b` loop. Both native stb reference operations are separate cases.
+- Tests: `tests/roundtrip.jai`, `vectors.jai`, `malformed.jai`, `limits.jai`, and `stb.jai` (native only). `#no_abc` code does not trap out-of-bounds reads in the interpreter, so after touching the fast loop also run natively with `-sanitize address`.
+- Fuzz: `PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py Extensions/Deflate --count 500`.

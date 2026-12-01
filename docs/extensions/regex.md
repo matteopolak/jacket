@@ -1,6 +1,8 @@
 # Regex
 
-Regular expressions with the syntax and matching rules of Rust's `regex` crate: full Unicode, linear-time matching, no backreferences or look-around. Compile at run time (`Regex.compile`) or while the program compiles (`Regex.Static`), where named groups become typed fields.
+`Extensions/Regex` matches regular expressions with the syntax and rules of Rust's `regex` crate. It supports full Unicode and matches in linear time. It has no backreferences or look-around.
+
+You can compile a pattern at run time with `Regex.compile`, or while the program compiles with `Regex.Static`. A `Static` pattern turns its named groups into typed fields.
 
 ```jai
 Regex :: #import "Extensions/Regex";
@@ -16,40 +18,69 @@ for Regex.find_all(*re, "abc αβγ δ") print("[%] ", it.text);
 Regex.free_regex(*re);
 ```
 
-Both runtime and `Static` patterns support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`), `split` and `escape`. `Static` adds `parse` (the whole text must match) and `parse_into`. Results are views into the text; arrays and replaced strings use `context.allocator`.
+## Matching
 
-## Syntax and matching rules
+Run-time and `Static` patterns both support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`), `split` and `escape`. `Static` adds `parse` and `parse_into`. `parse` requires the whole text to match.
 
-- **Syntax** (`syntax.jai`) is Rust's: nested classes, `\p{..}`, flags, `(?<n>..)`. Errors carry a byte offset.
-- **Programs** (`program.jai`): parse tree to a byte-level NFA (forward and reversed); classes become UTF-8 byte tries.
-- **Search** (`search.jai`): a lazy forward DFA finds the match end, a reverse DFA the start. Captures come from the found span via the first applicable of a one-pass table (`onepass.jai`), a bounded backtracker (`nfa.jai`), or a Pike VM. Everything is O(pattern x text).
-- **Skipping** (`dfa_skip`): in an unanchored start state, a `Byte_Search` call jumps to the next place a match could begin, using rare bytes, byte sets at fixed distances or a required byte.
-- **One-pass** patterns (each byte leaves at most one way forward) capture in one table walk. Unicode classes often aren't one-pass (`(\w+)\s(\w+)`); ASCII-only or `(?-u)` ones are. `Regex.is_one_pass` reports it.
-- Matching is leftmost-first like Rust and Perl. A group in a repetition keeps its last iteration.
-- **`Static`** builds the engine in a `#run` constant so search needs no setup. If a DFA needs more than `STATIC_STATE_LIMIT` (256) states (large Unicode classes like `\w`), the engine is built lazily on first use instead, since freezing would add about a second of compile time per pattern.
-- **Typed groups** (`R.Groups`): digits become the smallest integer type that fits, digits `.` digits become `float64`, an alternation of 2-64 words becomes an enum named after the group (`kind` becomes `Kind`), anything else `string`. A number that doesn't fit makes the call return `false`. Optional groups get a `bool` in `has`. Field/group mismatches in `parse_into` are compile errors.
+Results are views into the text. Arrays and replaced strings use `context.allocator`.
+
+Matching is leftmost-first, like Rust and Perl. A group inside a repetition keeps its last iteration. A bad pattern gives an error with a byte offset.
+
+## Typed groups
+
+A `Static` pattern's `R.Groups` type has one field per named group. The field type comes from what the group can match:
+
+- Digits give the smallest integer type that fits.
+- Digits, `.`, digits give `float64`.
+- An alternation of 2 to 64 words gives an enum named after the group (`kind` becomes `Kind`).
+- Anything else gives `string`.
+
+A number that does not fit makes the call return `false`. Optional groups set a `bool` in `has`. In `parse_into`, a mismatch between struct fields and groups is a compile error.
 
 ## Options and limits
 
-`Options` (run time): `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf`, `unicode` (default on); inline flags `(?imsxRU-u)` also work. Limits: `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT`, `ONEPASS_STATE_LIMIT`, `MAX_NESTING` (250). Depends on [Byte_Search](byte-search.md) and Atomics.
+`Options` apply to run-time patterns: `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf` and `unicode` (on by default). Inline flags `(?imsxRU-u)` also work.
 
-Runtime `Regex` values share a mutable DFA cache, so give each thread a `Regex.clone` (the programs and one-pass table are shared by reference count, the DFAs are not). `begin_once` guards the tables built on first use (word characters, case folding), which every thread shares. Lazily built `Static` engines share a global cache.
+The limits are `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT` (256), `ONEPASS_STATE_LIMIT` and `MAX_NESTING` (250).
 
-## Changing it
+`Static` builds the engine in a `#run` constant, so a search needs no setup. If a `Static` pattern's DFA needs more than `STATIC_STATE_LIMIT` states, the engine is built on first use instead. Large Unicode classes such as `\w` hit this limit. Freezing them would add about a second of compile time per pattern.
 
-- Syntax: `parse_*` in `syntax.jai`; add cases to `tests/matching.jai` and the corpus generator's atoms.
-- New look-around assertion: add to `Look`, then `look_holds` (`nfa.jai`), `look_holds_between` (`dfa.jai`) and `compute_byte_classes`.
-- Type inference: `infer_kind`, `number_shape`, `groups_members`, `groups_fill`, `into_fill` in `generate.jai`. The emitted code is plain Jai text; print it to debug.
-- One-pass rules: `explore`, `fill_state`. Never accept a conflicting pattern; a wrong table shows up in the differential test or the `fill_slots` assert.
-- Skips: `dfa_skip` and its constants. A skip may only move to positions where no match can start; if unsure return `state = UNKNOWN`.
-- Keep `tests/differential.jai` passing (`tests/data/differential_cases.jai`); set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM. Regenerate the corpus with `tools/corpus/gen_regex_corpus.py` (see `--help`). Unicode data: [Regex Unicode tables](../tools/regex-unicode-tables.md).
+The module depends on [Byte_Search](byte-search.md) and Atomics.
 
-Tests are in `stdlib/Extensions/Regex/tests/`.
+## Threads
+
+Run-time `Regex` values share a mutable DFA cache. Give each thread its own copy with `Regex.clone`. A clone shares the programs and the one-pass table by reference count, but not the DFAs.
+
+Tables built on first use (word characters, case folding) are guarded by `begin_once` and shared by all threads. Lazily built `Static` engines share a global cache.
+
+## How matching works
+
+- The parser accepts Rust's syntax: nested classes, `\p{..}`, flags and `(?<n>..)`.
+- The program is a byte-level NFA, forward and reversed. Classes become UTF-8 byte tries.
+- A lazy forward DFA finds where a match ends, and a reverse DFA finds where it starts.
+- Captures are read from the found span. The engine uses the first of these that applies: a one-pass table, a bounded backtracker, or a Pike VM.
+- Every search costs O(pattern x text).
+- In an unanchored start state, a `Byte_Search` call jumps to the next place a match could begin. It uses rare bytes, byte sets at fixed distances, or a required byte.
+- A pattern is one-pass when each byte leaves at most one way forward. One-pass patterns capture in a single table walk. Unicode classes are often not one-pass, as in `(\w+)\s(\w+)`. ASCII-only or `(?-u)` versions are. `Regex.is_one_pass` reports it.
 
 ## Comparing with other libraries
 
-`benchmarks/compare/regex/benches/regex.jai` (`tools/bench/library_compare.py regex`, see [library comparisons](../tools/library-comparisons.md)) runs the same patterns over generated ASCII text with Jacket (run-time and `Static`), Uniform (an RE2 port, Pike VM only) and Rematch (an ECMAScript backtracker): log parse with captures, log filter without, extracting emails and URLs, and searching names and `[a-zA-Z]+ing`. Times are relative to `Static`.
+`benchmarks/compare/regex/benches/regex.jai` runs the same patterns over generated ASCII text with Jacket (run-time and `Static`), Uniform and Rematch. Run it with `tools/bench/library_compare.py regex` (see [library comparisons](../tools/library-comparisons.md)). Uniform is an RE2 port with only a Pike VM. Rematch is an ECMAScript backtracker.
 
-The gap is the engine: Uniform runs its NFA over every byte and Rematch backtracks from every start, while Jacket's DFA skips to where a match can start. Run-time and `Static` are level except in capture-heavy work. Compiling a pattern is where the others tie or win.
+The cases are a log parse with captures, a log filter without captures, extracting emails and URLs, and searching names and `[a-zA-Z]+ing`. Times are relative to `Static`.
 
-Rematch has backreferences, look-around, match limits and stream input, which Jacket doesn't. Jacket has Unicode classes, linear time, split, typed groups and compile-time patterns; Uniform lacks named groups, find-all and replace.
+The gap comes from the engine. Uniform runs its NFA over every byte, and Rematch backtracks from every start. Jacket's DFA skips to where a match can start. Run-time and `Static` are level except in capture-heavy work. Compiling a pattern is where the others tie or win.
+
+Rematch has backreferences, look-around, match limits and stream input, which Jacket does not. Jacket has Unicode classes, linear time, split, typed groups and compile-time patterns. Uniform has no named groups, find-all or replace.
+
+## Changing it
+
+The sources are in `stdlib/Extensions/Regex/` (`syntax.jai`, `program.jai`, `search.jai`, `onepass.jai`, `nfa.jai`, `dfa.jai`, `generate.jai`). Tests are in `stdlib/Extensions/Regex/tests/`.
+
+- Syntax: edit `parse_*` in `syntax.jai`. Add cases to `tests/matching.jai` and to the corpus generator's atoms.
+- New look-around assertion: add it to `Look`, then to `look_holds` (`nfa.jai`), `look_holds_between` (`dfa.jai`) and `compute_byte_classes`.
+- Type inference: `infer_kind`, `number_shape`, `groups_members`, `groups_fill`, `into_fill` in `generate.jai`. The emitted code is plain Jai text. Print it to debug.
+- One-pass rules: `explore` and `fill_state`. Never accept a conflicting pattern. A wrong table shows up in the differential test or the `fill_slots` assert.
+- Skips: `dfa_skip` and its constants. A skip may only move to positions where no match can start. If unsure, return `state = UNKNOWN`.
+- Keep `tests/differential.jai` passing (`tests/data/differential_cases.jai`). Set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM.
+- Regenerate the corpus with `tools/corpus/gen_regex_corpus.py` (see `--help`). Unicode data is described in [Regex Unicode tables](../tools/regex-unicode-tables.md).
