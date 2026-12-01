@@ -4,16 +4,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  HOVER,
   ROOT,
   compact,
   createServer,
   flagged,
   fromLsp,
   fromMark,
+  hoverTip,
   marksOf,
   messagesAt,
   pointAt,
   renderTip,
+  rolesOf,
+  shifted,
 } from '../../crates/jacket/src/doc/site/assets/editor-lsp.mjs';
 
 type Diagnostic = {
@@ -246,4 +250,106 @@ test('pointing anywhere in a line gives a position, and a name gives its span', 
     assert.deepEqual(at(11), { row: 0, column: 11, from: 11, to: 12 });
     assert.equal(pointAt(box as any, 'x := price * 100;', 30 * 6, 5), null);
   });
+});
+
+test('an inlay hint pushes the text after it along, and pointing at it gives nothing', () => {
+  const style = {
+    fontSize: '10px',
+    fontFamily: 'mono',
+    lineHeight: '20px',
+    tabSize: '4',
+    paddingLeft: '0',
+    paddingTop: '0',
+  };
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0 }), scrollLeft: 0, scrollTop: 0 };
+  // `x: int := 1;`: the hint `: int` is drawn before index 1 of row 0.
+  const hints = new Map([[0, [[1, 5]] as [number, number][]]]);
+  assert.equal(shifted(hints, 0, 0, 0), 0);
+  assert.equal(shifted(hints, 0, 1, 1), 6);
+  assert.equal(shifted(hints, 0, 1, 1, true), 1);
+  assert.equal(shifted(hints, 1, 3, 3), 3);
+  withPage(style, () => {
+    const at = (column: number) => pointAt(box as any, 'x := 1;', column * 6 + 1, 5, hints);
+    assert.deepEqual(at(0), { row: 0, column: 0, from: 0, to: 1 });
+    assert.equal(at(2), null);
+    assert.deepEqual(at(7), { row: 0, column: 2, from: 2, to: 3 });
+  });
+});
+
+test("the server's token types colour names as the highlighter does", () => {
+  assert.deepEqual(
+    rolesOf([
+      [0, 0, 4, 'function'],
+      [0, 8, 1, 'parameter'],
+      [1, 4, 2, 'keyword'],
+      [2, 0, 3, 'type'],
+      [2, 6, 5, 'property'],
+    ]),
+    [
+      [0, 0, 4, 'f'],
+      [0, 8, 1, 'v'],
+      [2, 0, 3, 't'],
+    ],
+  );
+});
+
+/** A popover element: its `hidden`, its classes and its listeners. */
+function tipElement() {
+  const listeners: Record<string, () => void> = {};
+  const classes = new Set<string>();
+  return {
+    hidden: true,
+    listeners,
+    classList: {
+      add: (c: string) => classes.add(c),
+      remove: (c: string) => classes.delete(c),
+      contains: (c: string) => classes.has(c),
+    },
+    addEventListener: (type: string, f: () => void) => (listeners[type] = f),
+  };
+}
+
+test('a popover goes soon after the pointer leaves its name, and stays on it or on itself', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const g = globalThis as any;
+  const saved = g.matchMedia;
+  g.matchMedia = () => ({ matches: false });
+  try {
+    const el = tipElement();
+    const tip = hoverTip(el as any);
+    tip.show('0:4');
+    assert.equal(el.hidden, false);
+    assert.equal(tip.about, '0:4');
+
+    // On its own name it stays, however long.
+    tip.at('0:4');
+    t.mock.timers.tick(5000);
+    assert.equal(el.hidden, false);
+
+    // Off the name it fades out after HOVER.linger, then is hidden after HOVER.fade.
+    tip.at('1:0');
+    t.mock.timers.tick(HOVER.linger - 1);
+    assert.equal(el.classList.contains('dg-out'), false);
+    t.mock.timers.tick(1);
+    assert.equal(el.classList.contains('dg-out'), true);
+    assert.equal(tip.about, '');
+    t.mock.timers.tick(HOVER.fade);
+    assert.equal(el.hidden, true);
+    assert.equal(el.classList.contains('dg-out'), false);
+
+    // Moving onto the popover keeps it.
+    tip.show('2:0');
+    tip.leave();
+    el.listeners.mouseenter();
+    t.mock.timers.tick(5000);
+    assert.equal(el.hidden, false);
+    el.listeners.mouseleave();
+    t.mock.timers.tick(HOVER.linger);
+    t.mock.timers.tick(HOVER.fade);
+    assert.equal(el.hidden, true);
+    assert.ok(HOVER.linger >= 150 && HOVER.linger <= 300);
+    assert.ok(HOVER.fade >= 120 && HOVER.fade <= 150);
+  } finally {
+    g.matchMedia = saved;
+  }
 });

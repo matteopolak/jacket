@@ -23,20 +23,147 @@ fn span(out: &mut String, class: &str, text: &str) {
 /// `code` as HTML. `link` gives the page of a procedure the example calls, so a call to
 /// `trim(...)` can lead to it.
 pub(super) fn jai(code: &str, link: &dyn Fn(&str) -> Option<String>) -> String {
-    tokens(code, &|w| link(w).map(|h| (w.len(), h)), Names::Called)
+    tokens(
+        code,
+        &|w| link(w).map(|h| (w.len(), h)),
+        Names::Called,
+        None,
+    )
 }
 
 /// A short expression as HTML, such as a default value: `link` is asked about every name, not
 /// only the called ones.
 pub(super) fn expr(code: &str, link: &dyn Fn(&str) -> Option<String>) -> String {
-    tokens(code, &|w| link(w).map(|h| (w.len(), h)), Names::Every)
+    tokens(code, &|w| link(w).map(|h| (w.len(), h)), Names::Every, None)
 }
 
 /// A declaration as written: `link` is asked about each written path (`Hash.Table`) that is not
 /// being declared, and answers how much of its start (`Hash.Table`, or only `Hash`) leads to a
 /// page, and where.
 pub(super) fn declaration(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>) -> String {
-    tokens(code, link, Names::Paths)
+    tokens(code, link, Names::Paths, None)
+}
+
+/// The code of an editor block as HTML, with what the language server knows of it: each name it
+/// knows takes the class of its semantic token (others keep the highlighter's own), and each
+/// inlay hint is an empty `<span class="ih" data-ih="...">` whose text the page draws, so the
+/// code's own text (what Copy and the editor take) is unchanged.
+pub(super) fn editor(code: &str, known: &Semantic) -> String {
+    tokens(code, &|_| None, Names::Called, Some(known))
+}
+
+/// Highlighted HTML cut into one `<span class="ln">` per line, so a page can show some lines of a
+/// program and hide the rest: lines outside `shown` (from zero) are `hidden`. Elements open at a
+/// line's end (a comment over several lines) are closed there and opened again on the next line.
+/// Each line but the last ends with its line break.
+pub(super) fn line_spans(html: &str, shown: std::ops::Range<usize>) -> String {
+    let mut out = String::with_capacity(html.len() + html.len() / 4);
+    let mut open: Vec<&str> = Vec::new();
+    let mut line = 0;
+    let start = |out: &mut String, line: usize, open: &[&str]| {
+        out.push_str(if shown.contains(&line) {
+            "<span class=\"ln\">"
+        } else {
+            "<span class=\"ln\" hidden>"
+        });
+
+        for tag in open {
+            out.push_str(tag);
+        }
+    };
+    let mut rest = html;
+
+    start(&mut out, line, &open);
+
+    while let Some(at) = rest.find(['<', '\n']) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+
+        if rest.starts_with('\n') {
+            for tag in open.iter().rev() {
+                out.push_str(if tag.starts_with("<a") {
+                    "</a>"
+                } else {
+                    "</span>"
+                });
+            }
+
+            out.push_str("\n</span>");
+            line += 1;
+            start(&mut out, line, &open);
+            rest = &rest[1..];
+
+            continue;
+        }
+
+        let end = rest.find('>').map_or(rest.len(), |e| e + 1);
+        let tag = &rest[..end];
+
+        if tag.starts_with("</") {
+            open.pop();
+        } else if !tag.ends_with("/>") {
+            open.push(tag);
+        }
+
+        out.push_str(tag);
+        rest = &rest[end..];
+    }
+
+    out.push_str(rest);
+    out.push_str("</span>");
+    out
+}
+
+/// What the language server knows of a piece of code: names and inlay hints, by byte offset.
+pub(super) struct Semantic {
+    roles: jaic::fxhash::HashMap<usize, String>,
+    /// In order of offset.
+    hints: Vec<(usize, String)>,
+}
+
+impl Semantic {
+    /// The server's names (`line, character, class`) and hints (`line, character, text`) about a
+    /// program whose line `first` (from zero) is the first line of `code`. Positions outside
+    /// `code` are left out; characters are counted as the server counts them in this code, one
+    /// per character.
+    pub(super) fn new(
+        code: &str,
+        first: u32,
+        roles: &[(u32, u32, &str)],
+        hints: &[(u32, u32, &str)],
+    ) -> Semantic {
+        let lines: Vec<(usize, &str)> = code
+            .split('\n')
+            .scan(0, |start, line| {
+                let at = *start;
+
+                *start += line.len() + 1;
+                Some((at, line))
+            })
+            .collect();
+        let offset = |line: u32, character: u32| -> Option<usize> {
+            let (start, text) = lines.get(usize::try_from(line.checked_sub(first)?).ok()?)?;
+            let within = text
+                .char_indices()
+                .nth(usize::try_from(character).ok()?)
+                .map_or(text.len(), |(b, _)| b);
+
+            Some(start + within)
+        };
+        let mut hints: Vec<(usize, String)> = hints
+            .iter()
+            .filter_map(|&(l, c, text)| Some((offset(l, c)?, text.to_owned())))
+            .collect();
+
+        hints.sort_by_key(|(at, _)| *at);
+        Semantic {
+            roles: roles
+                .iter()
+                .filter_map(|&(l, c, class)| Some((offset(l, c)?, class.to_owned())))
+                .collect(),
+            hints,
+        }
+    }
 }
 
 /// Which names `tokens` offers to its resolver.
@@ -50,14 +177,32 @@ enum Names {
     Paths,
 }
 
-fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Names) -> String {
+fn tokens(
+    code: &str,
+    link: &dyn Fn(&str) -> Option<(usize, String)>,
+    names: Names,
+    known: Option<&Semantic>,
+) -> String {
     let chars: Vec<(usize, char)> = code.char_indices().collect();
     let mut out = String::with_capacity(code.len() * 2);
     let mut i = 0;
     let at = |n: usize| chars.get(n).map_or(code.len(), |&(b, _)| b);
+    let hints = known.map_or(&[][..], |k| &k.hints[..]);
+    let mut hinted = 0;
+    // A hint goes before the first token that starts at or after its place.
+    let mut hints_to = |out: &mut String, upto: usize| {
+        while let Some((_, text)) = hints.get(hinted).filter(|(place, _)| *place <= upto) {
+            out.push_str("<span class=\"ih\" data-ih=\"");
+            out.push_str(&escape(text));
+            out.push_str("\"></span>");
+            hinted += 1;
+        }
+    };
 
     while i < chars.len() {
         let (start, c) = chars[i];
+
+        hints_to(&mut out, start);
 
         if c == '/' && chars.get(i + 1).is_some_and(|&(_, d)| d == '/') {
             let mut j = i;
@@ -188,7 +333,10 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
             };
 
             let name = path.rsplit('.').next().unwrap_or(path);
-            let role = role(&code[at(j)..], name);
+            let role = known
+                .and_then(|k| k.roles.get(&start))
+                .map(String::as_str)
+                .or_else(|| role(&code[at(j)..], name));
 
             match wanted.then(|| link(path)).flatten() {
                 Some((len, href)) if len <= path.len() && path.is_char_boundary(len) => {
@@ -214,12 +362,22 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
         }
     }
 
+    hints_to(&mut out, code.len());
+
     out
 }
 
-/// What follows the rest of a name list when it ends in a declaration: `a, b, c := f()` gives
-/// `:= f()` from `, b, c := f()`, so every name in the list is a declared one. None when the list
-/// is not followed by a colon.
+/// Whether `rest` starts with an assignment: `=` or an operator with `=` (`+=`, `<<=`), not `==`.
+fn assigns(rest: &str) -> bool {
+    const OPERATORS: [&str; 10] = ["+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "<<=", ">>="];
+
+    (rest.starts_with('=') && !rest.starts_with("==") && !rest.starts_with("=>"))
+        || OPERATORS.iter().any(|op| rest.starts_with(op))
+}
+
+/// What follows the rest of a name list when it ends in a declaration or an assignment:
+/// `a, b, c := f()` gives `:= f()` from `, b, c := f()`, and `a, b = b, a` gives `= b, a`, so every
+/// name in the list is a variable. None when the list is followed by neither.
 fn after_name_list(mut rest: &str) -> Option<&str> {
     if !rest.starts_with(',') {
         return None;
@@ -236,13 +394,13 @@ fn after_name_list(mut rest: &str) -> Option<&str> {
         rest = next[len..].trim_start();
     }
 
-    rest.starts_with(':').then_some(rest)
+    (rest.starts_with(':') || assigns(rest)).then_some(rest)
 }
 
 /// The class of `name` from what follows it: `f` for a procedure it declares or calls, `t` for a
 /// struct, enum or union it declares or a polymorphic type it instantiates (`Box(T)`: types are
 /// capitalized, procedures are not), `v` for any other name it declares (a variable, a parameter,
-/// a field or a constant), and none for a plain use.
+/// a field or a constant) or assigns to, and none for a plain use.
 fn role(after: &str, name: &str) -> Option<&'static str> {
     let rest = after.trim_start_matches([' ', '\t']);
     let rest = after_name_list(rest).unwrap_or(rest);
@@ -256,7 +414,7 @@ fn role(after: &str, name: &str) -> Option<&'static str> {
     }
 
     let Some(value) = rest.strip_prefix("::") else {
-        return rest.starts_with(':').then_some("v");
+        return (rest.starts_with(':') || assigns(rest)).then_some("v");
     };
     let value = value.trim_start_matches([' ', '\t']);
     let word = value.split(|c: char| !ident_char(c)).next().unwrap_or("");
@@ -370,11 +528,114 @@ mod tests {
                 );
             }
         }
+    }
 
-        // A list of uses declares nothing.
-        let html = jai("a, b, c = f();", &|_| None);
+    #[test]
+    fn the_names_an_assignment_writes_to_are_variables() {
+        for (code, names) in [
+            (
+                "kind, _, next = next_token(source, next);",
+                &["kind", "_", "next"][..],
+            ),
+            ("a,b = b,a;", &["a", "b"]),
+            ("total = 0;", &["total"]),
+            ("total += x;", &["total"]),
+            ("bits <<= 1;", &["bits"]),
+        ] {
+            let html = jai(code, &|_| None);
 
-        assert!(!html.contains("class=\"v\""), "{html}");
+            for name in names {
+                assert!(
+                    html.contains(&format!("<span class=\"v\">{name}</span>")),
+                    "{code}: {html}"
+                );
+            }
+        }
+
+        // A comparison writes nothing, and neither do the values read on the right.
+        for code in ["a == b;", "if a, b == c {}", "x = y;"] {
+            let html = jai(code, &|_| None);
+
+            assert!(
+                !html.contains("<span class=\"v\">a</span>"),
+                "{code}: {html}"
+            );
+            assert!(
+                !html.contains("<span class=\"v\">y</span>"),
+                "{code}: {html}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_editor_takes_names_from_the_server_and_shows_its_hints() {
+        let code = "main :: () {\n    total := add(width, 2);\n    p.x = total;\n}";
+        let known = Semantic::new(
+            code,
+            0,
+            &[(1, 4, "v"), (1, 13, "f"), (1, 17, "v"), (2, 10, "v")],
+            &[(1, 9, ": int"), (1, 17, "a: ")],
+        );
+        let html = editor(code, &known);
+
+        // A name the server knows takes its class; one it does not keeps the highlighter's own.
+        assert!(html.contains("<span class=\"v\">width</span>"), "{html}");
+        assert!(html.contains("<span class=\"f\">main</span>"), "{html}");
+        assert!(
+            html.contains("p.<span class=\"v\">x</span> = <span class=\"v\">total</span>;"),
+            "{html}"
+        );
+        // Hints sit where the server put them and carry their text outside the code's own.
+        assert!(
+            html.contains(
+                "<span class=\"v\">total</span><span class=\"ih\" data-ih=\": int\"></span> :="
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains(
+                "(<span class=\"ih\" data-ih=\"a: \"></span><span class=\"v\">width</span>"
+            ),
+            "{html}"
+        );
+        // The hints add no text of their own, so the code reads (and copies) as written.
+        let text = regex_lite::Regex::new("<[^>]*>")
+            .unwrap()
+            .replace_all(&html, "");
+
+        assert_eq!(text, escape(code));
+    }
+
+    #[test]
+    fn an_editor_showing_part_of_a_program_shifts_the_servers_lines() {
+        let code = "    x := y;";
+        // The program's line 7 is the first line shown.
+        let known = Semantic::new(code, 7, &[(7, 9, "v"), (2, 0, "f")], &[(7, 5, ": int")]);
+        let html = editor(code, &known);
+
+        assert!(html.contains("<span class=\"v\">y</span>"), "{html}");
+        assert!(
+            html.contains("x</span><span class=\"ih\" data-ih=\": int\"></span> :="),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn a_program_split_into_lines_hides_those_outside_the_part_shown() {
+        let html = jai("a := 1; /* one\ntwo */\nb := 2;\nc := 3;", &|_| None);
+        let lines = line_spans(&html, 1..3);
+
+        // A comment over two lines is closed at the line end and opened again on the next.
+        assert!(
+            lines.starts_with("<span class=\"ln\" hidden><span class=\"v\">a</span> := <span class=\"n\">1</span>; <span class=\"c\">/* one</span>\n</span>"),
+            "{lines}"
+        );
+        assert!(
+            lines.contains("<span class=\"ln\"><span class=\"c\">two */</span>\n</span><span class=\"ln\"><span class=\"v\">b</span>"),
+            "{lines}"
+        );
+        // The last line has no line break after it.
+        assert!(lines.ends_with("<span class=\"ln\" hidden><span class=\"v\">c</span> := <span class=\"n\">3</span>;</span>"), "{lines}");
     }
 
     #[test]

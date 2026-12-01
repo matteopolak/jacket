@@ -239,6 +239,29 @@ fn matching_text_without_its_colours_fails_until_accepted() {
 }
 
 #[test]
+fn a_capture_whose_colours_changed_is_stale_until_accepted() {
+    let dir = test_support::TempDir::new("doc-console");
+    let path = guide(&dir, "red");
+
+    assert!(check(&path, "guide.md", &tools(), true).unwrap().is_empty());
+    // The same text in another colour: the capture no longer shows what the command prints.
+    std::fs::write(dir.join("ex/a.txt"), "\x1b[1;36mred\x1b[0m\n").unwrap();
+    let problems = check(&path, "guide.md", &tools(), false).unwrap();
+
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("colours in"), "{}", problems[0]);
+    assert!(check(&path, "guide.md", &tools(), true).unwrap().is_empty());
+    let capture = std::fs::read_to_string(capture_path(&path)).unwrap();
+
+    assert!(capture.contains(r"\u001b[1;36mred"), "{capture}");
+    assert!(
+        check(&path, "guide.md", &tools(), false)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn a_capture_without_blocks_is_stale_and_accept_removes_it() {
     let dir = test_support::TempDir::new("doc-console");
     let path = dir.join("guide.md");

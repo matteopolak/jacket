@@ -50,9 +50,61 @@ struct Page {
     consoles: Consoles,
     /// A page of the book: its sidebar is the book's, and its Jai blocks are editors.
     book: bool,
+    /// The program files its `program=NAME` fences show parts of, by `NAME`.
+    programs: Programs,
 }
 
 type Consoles = HashMap<String, String>;
+
+type Programs = HashMap<String, String>;
+
+/// The program files the editor fences of `md` (the file `file` in `dir`) show parts of, by the
+/// name a fence gives (`program=calc/1.jai`, from the page's folder).
+fn read_programs(dir: &Path, file: &str, md: &str, book: bool) -> Result<Programs, String> {
+    let folder = dir.join(file);
+    let folder = folder.parent().unwrap_or(dir);
+    let mut out = Programs::default();
+
+    for (line, info, _) in editor_fences(md, book) {
+        let Some(name) = example::program_name(&info) else {
+            continue;
+        };
+
+        if out.contains_key(name) {
+            continue;
+        }
+
+        let path = folder.join(name);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("{file}:{line}: cannot read {}: {e}", path.display()))?;
+
+        out.insert(name.to_owned(), text);
+    }
+
+    Ok(out)
+}
+
+/// The program a fence of `page` shows part of, and where: `None` for a fence that is its whole
+/// program, an error when the fence's lines are not one place of the program it names.
+fn part<'a>(
+    page: &'a Page,
+    (line, info, code): (usize, &str, &str),
+) -> Result<Option<example::Part<'a>>, String> {
+    let Some(name) = example::program_name(info) else {
+        return Ok(None);
+    };
+    let program = page
+        .programs
+        .get(name)
+        .ok_or_else(|| format!("{}:{line}: program={name} was not read", page.repo))?;
+    let first = example::locate(program, code)
+        .map_err(|e| format!("{}:{line}: a block of program={name}: {e}", page.repo))?;
+
+    Ok(Some(example::Part {
+        program,
+        first,
+    }))
+}
 
 /// The path of the `[doc] home` page among the guides, until it takes the front page's place.
 pub(crate) const HOME: &str = "index.html";
@@ -330,6 +382,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             heading: String::new(),
             consoles,
             book: false,
+            programs: Programs::default(),
         });
     }
 
@@ -355,6 +408,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                 heading: site.pages_title.clone(),
                 consoles,
                 book: false,
+                programs: Programs::default(),
             });
         }
 
@@ -426,6 +480,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                     heading: section.name.clone(),
                     consoles: consoles.clone(),
                     book: false,
+                    programs: Programs::default(),
                 });
             }
 
@@ -449,6 +504,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             heading: section.name.clone(),
             consoles,
             book: false,
+            programs: Programs::default(),
         });
         out.nav.push(nav);
     }
@@ -530,6 +586,7 @@ fn collect_book(
             .links
             .push(link(&site.href(&page), &label));
         let (chapter_md, chapter_consoles) = read(dir, &chapter_file)?;
+        let programs = read_programs(dir, &chapter_file, &chapter_md, true)?;
 
         out.pages.push(Page {
             name: label,
@@ -539,6 +596,7 @@ fn collect_book(
             heading: name.clone(),
             consoles: chapter_consoles,
             book: true,
+            programs,
         });
     }
 
@@ -550,6 +608,7 @@ fn collect_book(
         heading: name.clone(),
         consoles,
         book: true,
+        programs: Programs::default(),
     });
     out.book_nav.push(NavCategory {
         label: name,
@@ -734,11 +793,15 @@ impl Editors<'_> {
 
         self.next.set(at + 1);
         let block = example::page_block(info, code, (&self.page.repo, *line));
+        // A fence whose lines are not in its program was reported by `programs`.
+        let part = part(self.page, (*line, info, code)).ok().flatten();
+        let text = part.map_or(block.code.as_str(), |p| p.program);
 
         Some(example::page_view(
             self.site,
             &block,
-            self.ran.get(&block.code),
+            self.ran.get(text),
+            part,
         ))
     }
 }
@@ -823,16 +886,26 @@ impl Guides {
             .map(|p| site.page_href(&p.path))
     }
 
-    /// The programs of every page's editor blocks, to run while the site is built; an `Err` is a
-    /// block that cannot be run as written.
+    /// The programs of every page's editor blocks, each once, to run while the site is built; an
+    /// `Err` is a block that cannot be run as written. Blocks showing parts of one program run it
+    /// once.
     pub(crate) fn programs(&self) -> Vec<Result<Program, String>> {
         let mut out = Vec::new();
+        let mut seen = jaic::fxhash::HashSet::default();
 
         for page in &self.pages {
             for (line, info, code) in editor_fences(&page.md, page.book) {
                 let block = example::page_block(&info, &code, (&page.repo, line));
+                let program = match part(page, (line, &info, &code)) {
+                    Ok(part) => example::page_program(&block, part),
+                    Err(problem) => Some(Err(problem)),
+                };
 
-                out.extend(example::page_program(&block));
+                match program {
+                    Some(Ok(p)) if !seen.insert(p.text.clone()) => {}
+                    Some(p) => out.push(p),
+                    None => {}
+                }
             }
         }
 

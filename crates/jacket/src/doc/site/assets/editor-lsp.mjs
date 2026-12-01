@@ -19,6 +19,9 @@ export const ROOT = 'file:///workspace/';
  * character) and ends, its severity (1 error to 4 hint) and its text. Positions are the server's
  * own, from zero.
  * @typedef {[number, number, number, number, number, string]} Mark
+ * The inlay hints drawn in a block, by row: `[index, width]`, the index in the line's text a hint
+ * is drawn before and the columns it takes.
+ * @typedef {Map<number, [number, number][]>} Hints
  */
 
 const SEVERITIES = ['error', 'error', 'warning', 'information', 'hint'];
@@ -85,12 +88,17 @@ export function createServer(send, root = ROOT) {
       },
       { jsonrpc: '2.0', method: 'initialized', params: {} },
     ]);
-    if (!started.some((m) => m.id === 1 && m.result)) return false;
+    const answer = started.find((m) => m.id === 1 && m.result);
+    if (!answer) return false;
+    legend = answer.result.capabilities?.semanticTokensProvider?.legend?.tokenTypes ?? [];
     ready = true;
     served.clear();
     opened.clear();
     return true;
   }
+
+  /** The names of the server's semantic token types, by index. @type {string[]} */
+  let legend = [];
 
   return {
     uriOf,
@@ -98,6 +106,10 @@ export function createServer(send, root = ROOT) {
     /** Whether the server has started. */
     get ready() {
       return ready;
+    },
+    /** The server's semantic token types, by the index its tokens use. */
+    get legend() {
+      return legend;
     },
     /** Forgets the server, because the worker it ran in is gone. */
     reset() {
@@ -219,6 +231,110 @@ export async function marksOf(server, text) {
   return (found[file] ?? []).map(compact);
 }
 
+/**
+ * The highlighter's class for each semantic token type a name can have: the classes of
+ * `highlight.rs` and `site.js` (`v` a variable or parameter, `f` a procedure, `t` a type, `d` a
+ * directive, `a` a note). Other names (fields, enum members, modules) stay plain.
+ * @type {Record<string, string>}
+ */
+export const ROLES = {
+  variable: 'v',
+  parameter: 'v',
+  function: 'f',
+  type: 't',
+  typeParameter: 't',
+  macro: 'd',
+  decorator: 'a',
+};
+
+/** Token types that are never asked about on hover: they are punctuation and literals. */
+const NO_HOVER = new Set(['operator', 'keyword', 'number', 'string', 'formatSpecifier']);
+
+/**
+ * The semantic tokens of the file `name`, decoded: line, character, length and type name.
+ * @param {ReturnType<typeof createServer>} server @param {string} name
+ * @returns {Promise<[number, number, number, string][]>}
+ */
+export async function tokensOf(server, name) {
+  const result = await server.request('textDocument/semanticTokens/full', {
+    textDocument: { uri: server.uriOf(name) },
+  });
+  const data = result?.data ?? [];
+  /** @type {[number, number, number, string][]} */
+  const out = [];
+  let line = 0;
+  let character = 0;
+  for (let i = 0; i + 4 < data.length; i += 5) {
+    line += data[i];
+    character = data[i] ? data[i + 1] : character + data[i + 1];
+    out.push([line, character, data[i + 2], server.legend[data[i + 3]] ?? '']);
+  }
+  return out;
+}
+
+/**
+ * The names of a program the highlighter colours by what the server knows of them, as
+ * `[line, character, length, class]` (see `ROLES`).
+ * @param {[number, number, number, string][]} tokens
+ * @returns {[number, number, number, string][]}
+ */
+export function rolesOf(tokens) {
+  return tokens.flatMap(([line, character, length, type]) =>
+    ROLES[type]
+      ? [/** @type {[number, number, number, string]} */ ([line, character, length, ROLES[type]])]
+      : [],
+  );
+}
+
+/**
+ * Everything a page shows of the language server about the program `text` before any server
+ * starts in it: its messages (`marks`), inlay hints as `[line, character, label]`, the class of
+ * each name (`roles`), and the hover text of each name, each text once (`hovers.texts`) with the
+ * places it is for as `[line, character, length, index]`. This is what the site build stores.
+ * @param {ReturnType<typeof createServer>} server
+ * @param {string} text
+ */
+export async function factsOf(server, text) {
+  const file = 'main.jai';
+  const marks = await marksOf(server, text);
+  const uri = server.uriOf(file);
+  const lines = text.split('\n').length;
+  /** @type {{ position: { line: number, character: number }, label: string | { value: string }[], paddingLeft?: boolean, paddingRight?: boolean }[]} */
+  const found =
+    (await server.request('textDocument/inlayHint', {
+      textDocument: { uri },
+      range: { start: { line: 0, character: 0 }, end: { line: lines, character: 0 } },
+    })) ?? [];
+  /** @type {[number, number, string][]} */
+  const hints = found.map((h) => {
+    const label = typeof h.label === 'string' ? h.label : h.label.map((p) => p.value).join('');
+    return [
+      h.position.line,
+      h.position.character,
+      (h.paddingLeft ? ' ' : '') + label + (h.paddingRight ? ' ' : ''),
+    ];
+  });
+  const tokens = await tokensOf(server, file);
+  /** @type {string[]} */
+  const texts = [];
+  /** @type {Map<string, number>} */
+  const index = new Map();
+  /** @type {[number, number, number, number][]} */
+  const at = [];
+  for (const [line, character, length, type] of tokens) {
+    if (NO_HOVER.has(type)) continue;
+    const hover = await server.hover(uri, line, character);
+    if (!hover) continue;
+    let n = index.get(hover);
+    if (n === undefined) {
+      n = texts.push(hover) - 1;
+      index.set(hover, n);
+    }
+    at.push([line, character, length, n]);
+  }
+  return { marks, hints, roles: rolesOf(tokens), hovers: { texts, at } };
+}
+
 // The marks ----------------------------------------------------------------------------------
 
 /** The most serious message on each line (from 1), hints aside. @param {Diagnostic[]} diags @param {string} file @returns {Map<number, string>} */
@@ -286,12 +402,58 @@ export function drawnColumn(line, index, tab) {
 }
 
 /**
+ * The inlay hints drawn in a code element (`.ih` spans, whose label is `data-ih`), by row from
+ * zero: the index in the line's text each sits before and the columns it takes. Lines a block
+ * hides (`hidden`) are left out, so rows are the rows drawn.
+ * @param {Element} code
+ * @returns {Hints}
+ */
+export function hintsIn(code) {
+  /** @type {Hints} */
+  const out = new Map();
+  let row = 0;
+  let index = 0;
+  /** @param {Node} node */
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child instanceof Text) {
+        for (const c of child.data)
+          if (c === '\n') {
+            row++;
+            index = 0;
+          } else index++;
+      } else if (child instanceof HTMLElement && !child.hidden) {
+        if (!child.classList.contains('ih')) walk(child);
+        else {
+          const width = (child.dataset.ih ?? '').length;
+          out.set(row, [...(out.get(row) ?? []), /** @type {[number, number]} */ ([index, width])]);
+        }
+      }
+    }
+  };
+  walk(code);
+  return out;
+}
+
+/**
+ * The column a character is drawn at with the hints before it: `end` for the end of a range,
+ * which a hint at that index does not push.
+ * @param {Hints | undefined} hints @param {number} row @param {number} index @param {number} column @param {boolean} [end]
+ */
+export function shifted(hints, row, index, column, end = false) {
+  let out = column;
+  for (const [at, width] of hints?.get(row) ?? []) if (end ? at < index : at <= index) out += width;
+  return out;
+}
+
+/**
  * Underlines each message's text with a wavy line, coloured by how serious it is. `into` is the
  * layer over the text; the text is laid out in `of`, which has the font, the padding and the scroll.
+ * `hints` are the inlay hints drawn in the text, which push what follows them along.
  * @param {HTMLElement} into
- * @param {{ diags: Diagnostic[], file: string, text: string, of: HTMLElement, scroll?: { scrollLeft: number, scrollTop: number } }} shown
+ * @param {{ diags: Diagnostic[], file: string, text: string, of: HTMLElement, scroll?: { scrollLeft: number, scrollTop: number }, hints?: Hints }} shown
  */
-export function squiggles(into, { diags, file, text, of, scroll = of }) {
+export function squiggles(into, { diags, file, text, of, scroll = of, hints }) {
   into.textContent = '';
   const m = metrics(getComputedStyle(of));
   const lines = text.split('\n');
@@ -299,8 +461,9 @@ export function squiggles(into, { diags, file, text, of, scroll = of }) {
     if (d.file !== file || d.line < 1) continue;
     const line = lines[d.line - 1] ?? '';
     const { from: start, to: stop } = covered(d, line);
-    const from = drawnColumn(line, start, m.tab);
-    let to = drawnColumn(line, stop, m.tab);
+    const row = d.line - 1;
+    const from = shifted(hints, row, start, drawnColumn(line, start, m.tab));
+    let to = shifted(hints, row, stop, drawnColumn(line, stop, m.tab), true);
     if (to <= from) to = from + 1;
     const el = document.createElement('div');
     el.className = 'dg-sq ' + d.severity;
@@ -315,18 +478,25 @@ export function squiggles(into, { diags, file, text, of, scroll = of }) {
 
 /**
  * The character under a pointer: its row and column from zero, and the columns of the name it is
- * part of (or of itself); null off the text.
- * `of` is the element the text is laid out in.
- * @param {HTMLElement} of @param {string} text @param {number} x @param {number} y
+ * part of (or of itself); null off the text or on an inlay hint.
+ * `of` is the element the text is laid out in, with `hints` drawn in it.
+ * @param {HTMLElement} of @param {string} text @param {number} x @param {number} y @param {Hints} [hints]
  */
-export function pointAt(of, text, x, y) {
+export function pointAt(of, text, x, y, hints) {
   const style = getComputedStyle(of);
   const box = of.getBoundingClientRect();
   const m = metrics(style);
   const row = Math.floor((y - box.top - m.top + of.scrollTop) / m.height);
   const line = text.split('\n')[row];
   if (line === undefined) return null;
-  const column = Math.floor((x - box.left - m.left + of.scrollLeft) / m.width);
+  let column = Math.floor((x - box.left - m.left + of.scrollLeft) / m.width);
+  let pushed = 0;
+  for (const [at, width] of hints?.get(row) ?? []) {
+    if (column < at + pushed) break;
+    if (column < at + pushed + width) return null;
+    pushed += width;
+  }
+  column -= pushed;
   if (column < 0 || column >= line.length) return null;
   let from = column;
   let to = column + 1;
@@ -338,6 +508,77 @@ export function pointAt(of, text, x, y) {
 }
 
 // The popover ---------------------------------------------------------------------------------
+
+/**
+ * The hover popover's timing, shared by the book's editors and the playground: how long the
+ * pointer rests on a name before the popover is asked for, how long it stays after the pointer
+ * leaves the name (unless it moves onto the popover), and how long it takes to fade in or out
+ * (`.dg-tip` in site.css uses the same length).
+ */
+export const HOVER = { rest: 350, linger: 200, fade: 140 };
+
+/**
+ * Shows and hides a hover popover: it fades in, stays while the pointer is on the name it is
+ * about or on the popover itself, and fades out `HOVER.linger` ms after the pointer leaves both.
+ * The close never waits for anything else, such as the server's answer about the name the
+ * pointer moved to. Under `prefers-reduced-motion` it appears and goes at once.
+ * @param {HTMLElement} tip
+ */
+export function hoverTip(tip) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let closing;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let fading;
+  /** The name the popover is about, as its caller keys it. */
+  let about = '';
+  const stay = () => clearTimeout(closing);
+  const shown = () => !tip.hidden && !tip.classList.contains('dg-out');
+  function hide() {
+    stay();
+    about = '';
+    if (!shown()) return;
+    tip.classList.add('dg-out');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    fading = setTimeout(
+      () => {
+        tip.hidden = true;
+        tip.classList.remove('dg-out');
+      },
+      reduced ? 0 : HOVER.fade,
+    );
+  }
+  function leave() {
+    stay();
+    if (shown()) closing = setTimeout(hide, HOVER.linger);
+  }
+  tip.addEventListener('mouseenter', stay);
+  tip.addEventListener('mouseleave', leave);
+  return {
+    /** The key of the name the popover is about, or '' while it is closed or closing. */
+    get about() {
+      return shown() ? about : '';
+    },
+    /** Opens the popover, or keeps it open, about the name `key`. @param {string} key */
+    show(key) {
+      stay();
+      clearTimeout(fading);
+      tip.classList.remove('dg-out');
+      about = key;
+      tip.hidden = false;
+    },
+    /**
+     * The pointer is over the name `key` ('' for none): the popover stays while it is on the
+     * popover's own name and goes soon after it leaves.
+     * @param {string} key
+     */
+    at(key) {
+      if (key && key === about) stay();
+      else leave();
+    },
+    leave,
+    hide,
+  };
+}
 
 /** Text with `code` spans as elements. @param {HTMLElement} into @param {string} text @param {(code: string) => string} highlight */
 export function inlineCode(into, text, highlight) {

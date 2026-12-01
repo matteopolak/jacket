@@ -537,7 +537,8 @@ mod doc {
             "book/README.md",
             "# The book\n\n## First steps\n\n1. [Hello](hello.md): a program.\n",
         );
-        temp.write("book/hello.md", "# Hello\n\nBack to the [contents](README.md).\n\n## Printing\n\n```jai\n#import \"Basic\";\nmain :: () { print(\"1 < 2\\n\"); }\n```\n\n```jai fragment\nx := 1;\n```\n\n```jai compile_fail\nmain :: () { y: int = \"text\"; }\n```\n");
+        temp.write("book/hello.md", "# Hello\n\nBack to the [contents](README.md).\n\n## Printing\n\n```jai\n#import \"Basic\";\nmain :: () { print(\"1 < 2\\n\"); }\n```\n\n```jai fragment\nx := 1;\n```\n\n```jai compile_fail\nmain :: () { y: int = \"text\"; }\n```\n\n```jai program=calc.jai\nadd :: (a: int, b: int) -> int {\n    return a + b;\n}\n```\n");
+        temp.write("book/calc.jai", "#import \"Basic\";\n\nmain :: () {\n    print(\"sum %\\n\", add(1, 2));\n}\n\nadd :: (a: int, b: int) -> int {\n    return a + b;\n}\n");
         temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
         let output = Command::new(&jacket)
             .args(["doc", "--out", "site"])
@@ -577,6 +578,15 @@ mod doc {
         );
         assert_eq!(chapter.matches("<figure class=\"ex\">").count(), 2);
         assert!(chapter.contains("<div class=\"ex-out bad\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Failed\""));
+        // A block showing part of a program holds all of it, shows its own lines, and ran as the
+        // whole program.
+        assert!(
+            chapter.contains("<figure class=\"ex\" data-first=\"7\">"),
+            "{chapter}"
+        );
+        assert!(chapter.contains("<span class=\"ln\" hidden>"));
+        assert!(chapter.contains(">6 more above</button>"));
+        assert!(chapter.contains("title=\"Ran\"></span><pre>sum 3</pre>"));
         let guide = read("guides/guide.html");
 
         assert!(
@@ -607,6 +617,27 @@ mod doc {
         assert!(!failed.status.success());
         assert!(
             stderr.contains("book/hello.md:3: example failed"),
+            "{stderr}"
+        );
+        // So does a block whose lines are not in the program it names.
+        temp.write(
+            "book/hello.md",
+            "# Hello\n\n```jai program=calc.jai\nadd :: (a: int) -> int {\n```\n",
+        );
+        let failed = Command::new(&jacket)
+            .args(["doc", "--out", "site"])
+            .current_dir(&temp)
+            .env("JAIC_STDLIB", repo().join("stdlib"))
+            .env("XDG_CACHE_HOME", temp.join("cache"))
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+
+        assert!(!failed.status.success());
+        assert!(
+            stderr.contains(
+                "book/hello.md:3: a block of program=calc.jai: its lines are not in the program"
+            ),
             "{stderr}"
         );
     }

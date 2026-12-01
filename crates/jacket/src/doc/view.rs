@@ -355,6 +355,12 @@ pub(super) struct Example {
     /// What the language server says about the block, as JSON (`Mark` in `example_check.rs`);
     /// empty when it says nothing.
     pub marks: String,
+    /// For a block that shows part of a program (`program=`), the program's line it starts on,
+    /// from 1; 0 for a block that is its whole program.
+    pub first: usize,
+    /// How many of the program's lines are above and below the part shown.
+    pub above: usize,
+    pub below: usize,
 }
 
 #[derive(Serialize)]

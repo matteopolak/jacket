@@ -194,6 +194,23 @@ examples_and_legacy_escaping :: () {
     expect_equal(to_string(*out), "<figure class=\"ex plain\"><pre class=\"code\"><code><b>x</b></code></pre></figure>");
 } @test
 
+a_range_of_a_program_shows_where_it_starts_and_how_much_more_there_is :: () {
+    out: Out;
+    defer deinit(*out);
+    id := "abc";
+    e := Example.{ code_html = "x", id = *id, gutter = "74", first = 74, above = 73, below = 20 };
+    ExampleBlock(*out, *e);
+    html := to_string(*out);
+    expect(contains(html, "<figure class=\"ex\" data-first=\"74\">"));
+    expect(contains(html, "<button type=\"button\" class=\"ex-more js-only\" data-act=\"more-up\" aria-label=\"Show more of the program above\">73 more above</button><div class=\"ed num\">"));
+    expect(contains(html, "</pre></div><button type=\"button\" class=\"ex-more js-only\" data-act=\"more-down\" aria-label=\"Show more of the program below\">20 more below</button>"));
+    reset(*out);
+    // At the end of the program there is nothing below to show.
+    e.below = 0;
+    ExampleBlock(*out, *e);
+    expect(!contains(to_string(*out), "more-down"));
+} @test
+
 an_example_shows_what_the_build_printed_until_the_reader_runs_it :: () {
     out: Out;
     defer deinit(*out);

@@ -120,6 +120,9 @@ pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -
         output_failed: false,
         gutter: String::new(),
         marks: String::new(),
+        first: 0,
+        above: 0,
+        below: 0,
     }
 }
 
@@ -149,6 +152,7 @@ pub(super) fn view(
                 text: text.clone(),
                 timeout: block.options.timeout,
                 expect_failure: false,
+                lsp: false,
             },
         );
     }
@@ -186,6 +190,9 @@ pub(super) fn view(
         output_failed: false,
         gutter: String::new(),
         marks: String::new(),
+        first: 0,
+        above: 0,
+        below: 0,
     }
 }
 
@@ -204,10 +211,11 @@ pub(super) fn is_editor(info: &str, book: bool) -> bool {
 }
 
 /// The block an editor fence describes, with the page's file and the fence's line for messages.
+/// `editor` and `program=` are this site's words, not `jacket test`'s, so they are left out.
 pub(super) fn page_block(info: &str, code: &str, (file, line): (&str, usize)) -> Block {
     let info = info
         .split([',', ' '])
-        .filter(|w| !w.is_empty() && *w != "editor")
+        .filter(|w| !w.is_empty() && *w != "editor" && !w.starts_with("program="))
         .collect::<Vec<_>>()
         .join(",");
     let mut lines = vec![format!("```{info}")];
@@ -225,6 +233,56 @@ pub(super) fn page_block(info: &str, code: &str, (file, line): (&str, usize)) ->
     found
 }
 
+/// The program file a fence shows part of: the `NAME` of a `program=NAME` word.
+pub(super) fn program_name(info: &str) -> Option<&str> {
+    info.split([',', ' '])
+        .find_map(|w| w.strip_prefix("program="))
+}
+
+/// A block that shows part of a program: the whole program and the line (from zero) the block's
+/// text starts on. It runs, and the language server reads it, as the whole program.
+#[derive(Clone, Copy)]
+pub(super) struct Part<'a> {
+    pub program: &'a str,
+    pub first: usize,
+}
+
+/// Where the text of a block (`shown`) is in `program`: the line, from zero, where its lines
+/// appear as a run of the program's lines. An error when they don't, or when they appear more
+/// than once, so a block names one place.
+pub(super) fn locate(program: &str, shown: &str) -> Result<usize, String> {
+    let lines: Vec<&str> = program.lines().collect();
+    let want: Vec<&str> = shown.trim_end_matches('\n').lines().collect();
+
+    if want.is_empty() {
+        return Err("the block is empty".into());
+    }
+
+    let found: Vec<usize> = lines
+        .windows(want.len())
+        .enumerate()
+        .filter(|(_, run)| *run == want.as_slice())
+        .map(|(at, _)| at)
+        .collect();
+
+    match found[..] {
+        [at] => Ok(at),
+        [] => {
+            let near = lines
+                .iter()
+                .position(|l| *l == want[0])
+                .map(|at| format!(" (its first line is line {})", at + 1))
+                .unwrap_or_default();
+
+            Err(format!("its lines are not in the program{near}"))
+        }
+        _ => Err(format!(
+            "its lines are in the program {} times; show more lines so it names one place",
+            found.len()
+        )),
+    }
+}
+
 /// Why an editor block is shown without running it: `ignore`, `no_run`, or a block the browser
 /// cannot run. Blocks meant to fail (`compile_fail`, `should_fail`) do run, to show the failure.
 fn page_skip(block: &Block) -> Option<String> {
@@ -239,9 +297,12 @@ fn page_skip(block: &Block) -> Option<String> {
     browser_skip(block).map(|reason| format!("Doesn't run in the browser ({reason})."))
 }
 
-/// The program an editor block runs while the site is built: the block's text as written, which
-/// must be a whole program with a `main`. `None` for a block that is not run.
-pub(super) fn page_program(block: &Block) -> Option<Result<super::example_check::Program, String>> {
+/// The program an editor block runs while the site is built: the block's text as written, or the
+/// whole program it shows part of, which must have a `main`. `None` for a block that is not run.
+pub(super) fn page_program(
+    block: &Block,
+    part: Option<Part>,
+) -> Option<Result<super::example_check::Program, String>> {
     if page_skip(block).is_some() {
         return None;
     }
@@ -252,7 +313,9 @@ pub(super) fn page_program(block: &Block) -> Option<Result<super::example_check:
         return Some(Err(format!("{label}: {problem}")));
     }
 
-    if !doctest::has_main(&block.code) {
+    let text = part.map_or(block.code.as_str(), |p| p.program);
+
+    if !doctest::has_main(text) {
         return Some(Err(format!(
             "{label}: an editor block is a whole program with a `main`; mark a piece of one `fragment`"
         )));
@@ -260,44 +323,104 @@ pub(super) fn page_program(block: &Block) -> Option<Result<super::example_check:
 
     Some(Ok(super::example_check::Program {
         label,
-        text: block.code.clone(),
+        text: text.to_owned(),
         timeout: block.options.timeout,
         expect_failure: matches!(block.mode, Mode::CompileFail | Mode::ShouldFail),
+        lsp: true,
     }))
 }
 
 /// An editor block of a page: the code, its buttons, and the output it printed when the site was
 /// built (`ran`), which a reader's own run replaces. A `compile_fail` block's output is coloured
-/// as a diagnostic.
+/// as a diagnostic. What the language server said about the program when the site was built
+/// colours its names, puts its inlay hints in the code and goes into the example's file for
+/// hover.
+///
+/// A block that shows part of a program (`part`) carries the whole program in its markup, one
+/// span per line with the lines outside the block hidden, so the page can show more of it; it
+/// runs, and the server reads it, as the whole program.
 pub(super) fn page_view(
     site: &Site,
     block: &Block,
     ran: Option<&super::example_check::Ran>,
+    part: Option<Part>,
 ) -> Example {
     let code = block.code.trim_end();
-    let shown = highlight::jai(code, &|_| None);
+    let program = part.map_or(code, |p| p.program);
+    let first = part.map_or(0, |p| p.first);
+    let count = code.split('\n').count();
+    let known = ran.map(|ran| {
+        let roles: Vec<(u32, u32, &str)> =
+            ran.roles.iter().map(|r| (r.0, r.1, r.3.as_str())).collect();
+        let hints: Vec<(u32, u32, &str)> =
+            ran.hints.iter().map(|h| (h.0, h.1, h.2.as_str())).collect();
+
+        highlight::Semantic::new(program, 0, &roles, &hints)
+    });
+    let coloured = match &known {
+        Some(known) => highlight::editor(program.trim_end(), known),
+        None => highlight::jai(program.trim_end(), &|_| None),
+    };
+    let shown = if part.is_some() {
+        highlight::line_spans(&coloured, first..first + count)
+    } else {
+        coloured
+    };
     let skipped = page_skip(block);
-    let whole = Template {
-        head: String::new(),
+    // The text around the block: the program's lines before and after it.
+    let (head, tail) = match part {
+        None => (String::new(), String::new()),
+        Some(p) => {
+            let starts: Vec<usize> = std::iter::once(0)
+                .chain(p.program.match_indices('\n').map(|(at, _)| at + 1))
+                .collect();
+            let at = |line: usize| starts.get(line).copied().unwrap_or(p.program.len());
+
+            (
+                p.program[..at(first)].to_owned(),
+                p.program[at(first + count)..].to_owned(),
+            )
+        }
+    };
+    let around = Template {
+        head,
         middle: String::new(),
-        tail: String::new(),
+        tail,
         wrapped: false,
         pad_blank: false,
     };
     let note = skipped.or_else(|| (!site.runtime).then(|| NO_RUNTIME.to_owned()));
     let id = note.is_none().then(|| {
-        let parts = serde_json::json!({
-            "run": template_json(&whole),
-            "open": template_json(&whole),
+        let mut parts = serde_json::json!({
+            "run": template_json(&around),
+            "open": template_json(&around),
             "playground": site.playground_href(),
         });
-        site.add_example(&block.code, parts.to_string())
+
+        if part.is_some() {
+            parts["program"] = program.into();
+        }
+
+        if let Some(ran) = ran.filter(|r| !r.hovers.texts.is_empty()) {
+            parts["hovers"] = serde_json::to_value(&ran.hovers).unwrap_or_default();
+        }
+
+        let parts = parts.to_string();
+
+        // Blocks showing other parts of one program share its text but not their parts.
+        let key = if part.is_some() {
+            parts.clone()
+        } else {
+            block.code.clone()
+        };
+
+        site.add_example(&key, parts)
     });
     let playground_url = (page_skip(block).is_none() && site.has_playground()).then(|| {
         format!(
             "{}#code={}",
             site.playground_href(),
-            base64url(block.code.as_bytes())
+            base64url(part.map_or(block.code.as_str(), |p| p.program).as_bytes())
         )
     });
     let (output_label, output_html, output_failed) = match ran {
@@ -323,7 +446,7 @@ pub(super) fn page_view(
     // over the code before any server starts (see `editor-lsp.mjs`).
     let editable = id.is_some();
     let gutter = if editable {
-        gutter(code)
+        gutter(first, count)
     } else {
         String::new()
     };
@@ -331,6 +454,7 @@ pub(super) fn page_view(
         .filter(|_| editable)
         .map(|ran| marks_json(&ran.marks))
         .unwrap_or_default();
+    let total = program.trim_end().split('\n').count();
 
     Example {
         plain: false,
@@ -344,12 +468,16 @@ pub(super) fn page_view(
         output_failed,
         gutter,
         marks,
+        first: part.map_or(0, |p| p.first + 1),
+        above: first,
+        below: part.map_or(0, |_| total.saturating_sub(first + count)),
     }
 }
 
-/// The line numbers beside an editor's code, one per line of it as the editor shows it.
-fn gutter(code: &str) -> String {
-    (1..=code.split('\n').count())
+/// The line numbers beside an editor's code: `count` lines from the program's line `first`
+/// (from zero), numbered from 1.
+fn gutter(first: usize, count: usize) -> String {
+    (first + 1..=first + count)
         .map(|n| n.to_string())
         .collect::<Vec<_>>()
         .join("\n")
@@ -384,8 +512,24 @@ mod tests {
 
     #[test]
     fn an_editor_numbers_the_lines_it_shows() {
-        assert_eq!(gutter("main :: () {}"), "1");
-        assert_eq!(gutter("a\nb\n\nc"), "1\n2\n3\n4");
+        assert_eq!(gutter(0, 1), "1");
+        assert_eq!(gutter(0, 4), "1\n2\n3\n4");
+        assert_eq!(gutter(73, 2), "74\n75");
+    }
+
+    #[test]
+    fn a_block_is_found_in_its_program_by_its_lines() {
+        let program =
+            "#import \"Basic\";\n\nmain :: () {\n    print(\"a\");\n    print(\"a\");\n}\n";
+
+        assert_eq!(locate(program, "main :: () {\n    print(\"a\");\n"), Ok(2));
+        assert_eq!(locate(program, "}"), Ok(5));
+        let twice = locate(program, "    print(\"a\");").unwrap_err();
+
+        assert!(twice.contains("2 times"), "{twice}");
+        let missing = locate(program, "main :: () {\n    print(\"b\");").unwrap_err();
+
+        assert!(missing.contains("line 3"), "{missing}");
     }
 
     #[test]

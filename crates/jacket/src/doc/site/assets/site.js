@@ -22,7 +22,13 @@
    * }} Item  A search-index entry with the lowercase forms the search matches against.
    */
   /** @typedef {{ head: string, middle: string, tail: string, wrapped?: boolean, pad?: boolean }} Template */
-  /** @typedef {{ run: Template, open?: Template, playground: string }} Parts An example's program. */
+  /**
+   * @typedef {{ texts: string[], at: [number, number, number, number][] }} Hovers
+   * The language server's hover text for each name of a program when the site was built.
+   * @typedef {{ run: Template, open?: Template, playground: string, program?: string, hovers?: Hovers }} Parts
+   * An example's program: the text around it, or for a block showing part of a program, that
+   * program, whose lines around the part shown are the text around it.
+   */
   /**
    * @typedef {{ result: { stdout?: string, stderr?: string, exitCode: number | null,
    *   diagnostics?: { severity: string }[], rendered?: string }, ms: number }} Ran
@@ -935,6 +941,9 @@
   // What an editable example holds, by its figure.
   /** @type {WeakMap<Element, () => string>} */
   var editors = new WeakMap();
+  // What shows more of an example's program, up or down, by its figure.
+  /** @type {WeakMap<Element, (up: boolean) => void>} */
+  var more = new WeakMap();
   function runtimeUrls() {
     if (!runtime) {
       runtime = fetch(base + 'runtime.json')
@@ -985,6 +994,60 @@
     }
     return out + t.tail;
   }
+  // A block showing part of a program holds all of it, one `.ln` span a line, and hides the
+  // lines outside the part shown. Which part that is, by figure; null for a block that is its
+  // whole program.
+  /** @typedef {{ lines: string[], from: number, to: number }} Window */
+  /** @type {WeakMap<Element, Window | null>} */
+  var windows = new WeakMap();
+  /**
+   * The lines of its program an example shows: the program's lines (each with its line break)
+   * and the part shown, `from` to `to` (not included), from zero. Read from the page before a
+   * reader's edit replaces the code.
+   * @param {Element} figure
+   * @returns {Window | null}
+   */
+  function windowOf(figure) {
+    var known = windows.get(figure);
+    if (known !== undefined) return known;
+    var spans = figure.querySelectorAll('pre.code > code > .ln');
+    /** @type {Window | null} */
+    var w = null;
+    if (spans.length) {
+      /** @type {string[]} */
+      var lines = [];
+      spans.forEach(function (l) {
+        lines.push(l.textContent || '');
+      });
+      var from = 0;
+      while (from < spans.length && spans[from].hasAttribute('hidden')) from++;
+      var to = from;
+      while (to < spans.length && !spans[to].hasAttribute('hidden')) to++;
+      w = { lines: lines, from: from, to: to };
+    }
+    windows.set(figure, w);
+    return w;
+  }
+  /** The text an example shows as built. @param {Element} figure */
+  function shownText(figure) {
+    var w = windowOf(figure);
+    if (!w) return /** @type {Element} */ (figure.querySelector('pre.code')).textContent || '';
+    return w.lines.slice(w.from, w.to).join('').replace(/\n$/, '');
+  }
+  /**
+   * The text around what an example shows: as built, or for part of a program, the program's
+   * lines around the part shown now.
+   * @param {Element} figure @param {Parts} p
+   * @returns {Template}
+   */
+  function templateOf(figure, p) {
+    var w = windowOf(figure);
+    if (!w || p.program === undefined) return p.run;
+    var lines = p.program.replace(/\n$/, '').split('\n');
+    var head = lines.slice(0, w.from).join('\n');
+    var tail = lines.slice(w.to).join('\n');
+    return { head: head && head + '\n', middle: '', tail: tail && tail + '\n' };
+  }
   /** @param {string} text */
   function base64url(text) {
     var bytes = new TextEncoder().encode(text),
@@ -1018,8 +1081,27 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
-  /** @param {string} code */
-  function highlight(code) {
+  /**
+   * `code` as HTML. `roles` gives the class of a name the language server knows, by its
+   * `line:character` from zero; other names get the class `role` finds.
+   * @param {string} code @param {Map<string, string>} [roles]
+   */
+  function highlight(code, roles) {
+    /** The offset where each line starts. */
+    var starts = [0];
+    if (roles) for (var i = 0; i < code.length; i++) if (code[i] === '\n') starts.push(i + 1);
+    /** @param {number} at */
+    var known = function (at) {
+      if (!roles) return '';
+      var lo = 0;
+      var hi = starts.length - 1;
+      while (lo < hi) {
+        var mid = (lo + hi + 1) >> 1;
+        if (starts[mid] <= at) lo = mid;
+        else hi = mid - 1;
+      }
+      return roles.get(lo + ':' + (at - starts[lo])) || '';
+    };
     var re =
       /\/\/[^\n]*|"(?:[^"\\]|\\[\s\S])*"?|[#@][A-Za-z_][A-Za-z0-9_]*|\d(?:[A-Za-z0-9_]|\.(?!\.))*|[A-Za-z_][A-Za-z0-9_]*|[\s\S]/g;
     return code.replace(re, function (m, at) {
@@ -1038,20 +1120,22 @@
                   : KW[m] ||
                     TY[m] ||
                     (/^[A-Za-z_]/.test(m) &&
-                      role(m, code.slice(at + m.length, at + m.length + 200)));
+                      (known(at) || role(m, code.slice(at + m.length, at + m.length + 200))));
       return cls ? '<span class="' + cls + '">' + escapeHtml(m) + '</span>' : escapeHtml(m);
     });
   }
   // The class of a name from what follows it, as the build-time highlighter gives it: `f` for a
   // procedure declared or called, `t` for a struct, enum or union declared or a polymorphic type
-  // instantiated (`Box(T)`), `v` for any other declared name, and none for a plain use.
+  // instantiated (`Box(T)`), `v` for any other name declared or assigned to, and none for a plain
+  // use.
   /** @param {string} name @param {string} after */
   function role(name, after) {
     if (after.charAt(0) === '(') return /^[A-Z]/.test(name) ? 't' : 'f';
     var rest = after.replace(/^[ \t]+/, '');
-    var list = /^(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)+\s*(:[\s\S]*)$/.exec(rest);
-    if (list) rest = list[1];
-    if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' ? 'v' : '';
+    var assigns = /^(?:=(?![=>])|(?:[-+*/%|&^]|<<|>>)=)/;
+    var list = /^(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)+\s*([:=+\-*/%|&^<>][\s\S]*)$/.exec(rest);
+    if (list && (list[1].charAt(0) === ':' || assigns.test(list[1]))) rest = list[1];
+    if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' || assigns.test(rest) ? 'v' : '';
     var value = rest.slice(2).replace(/^[ \t]+/, '');
     var word = (/^[A-Za-z0-9_]*/.exec(value) || [''])[0];
     if (word === 'struct' || word === 'enum' || word === 'enum_flags' || word === 'union')
@@ -1273,14 +1357,24 @@
             });
           },
           program: function (figure, text) {
-            var id = /** @type {string} */ (
-              /** @type {Element} */ (
-                figure.querySelector('button[data-act="run"][data-program]')
-              ).getAttribute('data-program')
-            );
-            return parts(id).then(function (p) {
-              return fill(p.run, text);
+            return parts(programId(figure)).then(function (p) {
+              return fill(templateOf(figure, p), text);
             });
+          },
+          hovers: function (figure) {
+            return parts(programId(figure)).then(function (p) {
+              return p.hovers || null;
+            });
+          },
+          shown: function (figure) {
+            var w = windowOf(figure);
+            return { text: shownText(figure), from: w ? w.from : 0 };
+          },
+          recolour: function (figure, text, roles) {
+            var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
+            var code = figure.querySelector('pre.code > code');
+            if (area && code && area.value === text && text !== shownText(figure))
+              code.innerHTML = highlight(text, roles) + (text.endsWith('\n') ? ' ' : '');
           },
           busy: function () {
             return running > 0;
@@ -1293,6 +1387,14 @@
         return m;
       });
     return docModule;
+  }
+  /** The id of an example's program files. @param {Element} figure */
+  function programId(figure) {
+    return /** @type {string} */ (
+      /** @type {Element} */ (
+        figure.querySelector('button[data-act="run"][data-program]')
+      ).getAttribute('data-program')
+    );
   }
   /** Draws what the page carries of the language server's messages on its examples. */
   function docMarks() {
@@ -1320,8 +1422,9 @@
     )
       return;
     var code = /** @type {HTMLElement} */ (pre.querySelector('code'));
-    var original = pre.textContent;
-    var originalHtml = code.innerHTML;
+    var original = shownText(figure);
+    // The code as built, which shows again while the text is the built text.
+    var pristine = /** @type {HTMLElement} */ (code.cloneNode(true));
     var reset = /** @type {HTMLButtonElement | null} */ (
       figure.querySelector('button[data-act="reset"]')
     );
@@ -1339,7 +1442,9 @@
     function changed() {
       var text = area.value;
       var edited = text !== original;
-      code.innerHTML = edited ? highlight(text) + (text.endsWith('\n') ? ' ' : '') : originalHtml;
+      code.innerHTML = edited
+        ? highlight(text) + (text.endsWith('\n') ? ' ' : '')
+        : pristine.innerHTML;
       if (reset) reset.hidden = !edited;
       if (marks) marks.edited();
       if (open) {
@@ -1348,7 +1453,12 @@
         else
           parts(/** @type {string} */ (runButton.getAttribute('data-program'))).then(function (p) {
             if (p.open && area.value === text)
-              link.setAttribute('href', p.playground + '#code=' + base64url(fill(p.open, text)));
+              link.setAttribute(
+                'href',
+                p.playground +
+                  '#code=' +
+                  base64url(fill(p.program === undefined ? p.open : templateOf(figure, p), text)),
+              );
           });
       }
     }
@@ -1370,11 +1480,11 @@
     drawCaret(area, pre, undefined, true);
     // The language server's messages, once their code is in; it asks the server only when the
     // reader edits or rests the pointer on a name.
-    /** @type {{ edited: () => void } | null} */
+    /** @type {{ edited: () => void, reframed: () => void } | null} */
     var marks = null;
     docLsp().then(
       function (m) {
-        marks = m.attach(figure, area, original);
+        marks = m.attach(figure, area);
         if (marks && area.value !== original) marks.edited();
       },
       function () {},
@@ -1410,6 +1520,60 @@
       });
     editors.set(figure, function () {
       return area.value;
+    });
+    more.set(figure, function (/** @type {boolean} */ up) {
+      var w = windowOf(figure);
+      if (!w) return;
+      var step = 20;
+      var from = up ? Math.max(0, w.from - step) : w.from;
+      var to = up ? w.to : Math.min(w.lines.length, w.to + step);
+      var before = w.lines.slice(from, w.from).join('');
+      var after = w.lines.slice(w.to, to).join('');
+      var spans = pristine.querySelectorAll(':scope > .ln');
+      for (var i = from; i < to; i++) spans[i].removeAttribute('hidden');
+      var text = area.value;
+      var edited = text !== original;
+      w.from = from;
+      w.to = to;
+      original = shownText(figure);
+      // The program's lines around an edited part go around the reader's text.
+      if (!edited) area.value = original;
+      else {
+        var below = after.replace(/\n$/, '');
+        area.value = before + text + (below ? (text.endsWith('\n') ? '' : '\n') + below : '');
+      }
+      numbers(figure, from, area.value);
+      moreButtons(figure, from, w.lines.length - to);
+      changed();
+      if (marks) marks.reframed();
+    });
+  }
+  /**
+   * The gutter of an example showing part of a program: its line numbers from `from` (from zero).
+   * @param {Element} figure @param {number} from @param {string} text
+   */
+  function numbers(figure, from, text) {
+    var gut = figure.querySelector('.gut');
+    if (!gut || !gut.firstChild) return;
+    var out = [];
+    for (var n = 0; n < text.split('\n').length; n++) out.push(from + n + 1);
+    /** @type {Text} */ (gut.firstChild).data = out.join('\n');
+  }
+  /**
+   * The buttons that show more of a program: how many lines are left above and below, or gone.
+   * @param {Element} figure @param {number} above @param {number} below
+   */
+  function moreButtons(figure, above, below) {
+    [
+      ['more-up', above, 'above'],
+      ['more-down', below, 'below'],
+    ].forEach(function (b) {
+      var button = /** @type {HTMLButtonElement | null} */ (
+        figure.querySelector('button[data-act="' + b[0] + '"]')
+      );
+      if (!button) return;
+      button.hidden = !b[1];
+      button.textContent = b[1] + ' more ' + b[2];
     });
   }
   /**
@@ -1543,9 +1707,7 @@
    */
   function exampleText(figure) {
     var edited = editors.get(figure);
-    return edited
-      ? edited()
-      : /** @type {HTMLElement} */ (figure.querySelector('pre.code')).textContent;
+    return edited ? edited() : shownText(figure);
   }
   /** @param {HTMLButtonElement} button */
   function run(button) {
@@ -1563,7 +1725,7 @@
       .then(function (got) {
         return ask(
           {
-            program: fill(got[0].run, text),
+            program: fill(templateOf(figure, got[0]), text),
             engine: got[1].engine,
             wasm: got[1].wasm,
             modules: got[1].modules,
@@ -1636,7 +1798,13 @@
   document.addEventListener('click', function (e) {
     var button = /** @type {HTMLButtonElement | null} */ (ancestor(e, 'button[data-act]'));
     if (!button || button.disabled) return;
-    if (button.getAttribute('data-act') === 'run') run(button);
+    var act = button.getAttribute('data-act');
+    if (act === 'more-up' || act === 'more-down') {
+      var figure = /** @type {Element} */ (button.closest('figure'));
+      editable(figure);
+      var grow = more.get(figure);
+      if (grow) grow(act === 'more-up');
+    } else if (act === 'run') run(button);
     else if (button.getAttribute('data-act') === 'copy') copy(button);
   });
 

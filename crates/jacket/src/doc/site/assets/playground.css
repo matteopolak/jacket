@@ -1065,8 +1065,7 @@ body > .wrap.wide.pg-free {
   animation: pg-pop 0.14s ease-out;
 }
 
-.pg-toast:not([hidden]),
-.pg-tip:not([hidden]) {
+.pg-toast:not([hidden]) {
   transform-origin: top left;
   animation: pg-pop 0.12s ease-out;
 }
