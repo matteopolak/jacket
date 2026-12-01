@@ -70,6 +70,7 @@ Faster startup, indexing and edits.
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 - The docs colour the names an assignment writes to, as in `kind, _, next = next_token(...)`, as variables.
+- Docs site links are pale cream in dark mode and muted brown in light mode, with fainter underlines.
 
 ## [0.42.0] - 2026-11-30
 

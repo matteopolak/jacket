@@ -23,7 +23,7 @@
   --muted: oklch(52.4% 0.016 285.9deg);
   --border: oklch(94.1% 0.004 286.3deg);
   --hair: oklch(95.9% 0.003 286.3deg);
-  --link: oklch(48% 0.06 75deg);
+  --link: oklch(45% 0.035 75deg);
   --accent: oklch(48% 0.06 75deg);
   --sel: oklch(96.8% 0.012 85deg);
   --type: oklch(52.2% 0.067 185.9deg);
@@ -63,7 +63,7 @@
   --muted: oklch(69.2% 0.012 286.1deg);
   --border: oklch(28.7% 0.009 285.8deg);
   --hair: oklch(26.2% 0.007 285.9deg);
-  --link: oklch(86% 0.055 85deg);
+  --link: oklch(91% 0.022 88deg);
   --accent: oklch(82% 0.07 82deg);
   --sel: oklch(29% 0.014 80deg);
   --type: oklch(75.8% 0.068 181.3deg);
@@ -100,7 +100,7 @@
     --muted: oklch(69.2% 0.012 286.1deg);
     --border: oklch(28.7% 0.009 285.8deg);
     --hair: oklch(26.2% 0.007 285.9deg);
-    --link: oklch(86% 0.055 85deg);
+    --link: oklch(91% 0.022 88deg);
     --accent: oklch(82% 0.07 82deg);
     --sel: oklch(29% 0.014 80deg);
     --type: oklch(75.8% 0.068 181.3deg);
@@ -266,9 +266,11 @@ a {
   text-decoration: none;
 }
 
-/* Links in running text need a cue beyond colour. Lists of pages are not prose. */
+/* Links in running text need a cue beyond colour. Lists of pages are not prose. The line is
+   fainter than the text so a paragraph with many links stays calm. */
 main :is(p, li, dd, td, blockquote) a {
   text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--link) 55%, transparent);
   text-underline-offset: 0.15em;
 }
 
