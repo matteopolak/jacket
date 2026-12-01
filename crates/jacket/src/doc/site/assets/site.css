@@ -3314,8 +3314,6 @@ dialog:focus-visible,
 .pager a {
   display: flex;
   flex: 1 1 220px;
-  flex-direction: column;
-  gap: 2px;
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -3329,18 +3327,8 @@ dialog:focus-visible,
 }
 
 .pager-next {
-  align-items: flex-end;
+  justify-content: flex-end;
   margin-left: auto;
   text-align: right;
 }
 
-.pager-dir {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.pager-title {
-  color: var(--link);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}

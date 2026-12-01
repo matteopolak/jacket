@@ -566,9 +566,9 @@ a_book_page_links_to_the_pages_beside_it :: () {
     }
     both := render(*site, *view);
     defer free(both);
-    expect(contains(both, "<a class=\"pager-prev\" rel=\"prev\" href=\"/learn/control-flow\">"));
-    expect(contains(both, "Control &amp; flow"));
+    expect(contains(both, "<a class=\"pager-prev\" rel=\"prev\" href=\"/learn/control-flow\">&larr; Control &amp; flow</a>"));
     expect(contains(both, "<a class=\"pager-next\" rel=\"next\" href=\"/learn/structs\">"));
+    expect(contains(both, "Structs &rarr;</a>"));
 
     // The first page has no previous link and the last has no next link.
     content := get_pointer(*view.content, Content_Guide);

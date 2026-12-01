@@ -13,7 +13,7 @@ Toc :: (out: *Out, page: *Page(Content_Guide)) {
 
 PageNav :: (out: *Out, prev: *Link, next: *Link) {
     html(out, #string HTML
-{if prev || next}<nav class="pager" aria-label="Previous and next page">{if prev}<a class="pager-prev" rel="prev" href="{esc(prev.href)}"><span class="pager-dir">&larr; Previous</span><span class="pager-title">{esc(prev.label)}</span></a>{end}{if next}<a class="pager-next" rel="next" href="{esc(next.href)}"><span class="pager-dir">Next &rarr;</span><span class="pager-title">{esc(next.label)}</span></a>{end}</nav>
+{if prev || next}<nav class="pager" aria-label="Previous and next page">{if prev}<a class="pager-prev" rel="prev" href="{esc(prev.href)}">&larr; {esc(prev.label)}</a>{end}{if next}<a class="pager-next" rel="next" href="{esc(next.href)}">{esc(next.label)} &rarr;</a>{end}</nav>
 {end}
 HTML
     );
