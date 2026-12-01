@@ -4,8 +4,10 @@
 //!
 //! DIR is opened as a workspace folder and FILE (under it) as the one open document, as an
 //! editor would. Each round inserts a statement before 1-based LINE (or removes the one inserted
-//! last time), then asks for diagnostics and hovers the first identifier of the line. Prints
-//! each round's time and how many compiles it started.
+//! last time), then asks what an editor asks after an edit: diagnostics with lints, then, with
+//! compiles deferred as the server runs them, hover, definition, references, completion and
+//! signature help at the line, and the document's semantic tokens, inlay hints and code
+//! actions. Prints each round's time and how many compiles it started.
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -61,17 +63,34 @@ fn main() {
     session.open(uri.clone(), 1, text).expect("open");
     let answer = |session: &Session, inserted: bool| {
         let line = line + inserted as u32;
+        let at = Position {
+            line,
+            character: indent as u32,
+        };
+        let whole = Range {
+            start: Position {
+                line: 0,
+                character: 0,
+            },
+            end: Position {
+                line: u32::MAX,
+                character: 0,
+            },
+        };
         let diagnostics = session.diagnostics(&uri).expect("diagnostics").len();
-        let hover = session
-            .hover(
-                &uri,
-                Position {
-                    line,
-                    character: indent as u32,
-                },
-            )
-            .expect("hover")
-            .is_some();
+
+        // As the server runs (see `main.rs`): a request never compiles.
+        session.defer_compiles(true);
+        let hover = session.hover(&uri, at).expect("hover").is_some();
+        let _ = session.definition(&uri, at);
+        let _ = session.references(&uri, at, true);
+        let _ = session.completion(&uri, at);
+        let _ = session.signature_help(&uri, at);
+        let _ = session.semantic_tokens(&uri);
+        let _ = session.inlay_hints(&uri, whole);
+        let _ = session.code_actions(&uri, whole);
+
+        session.defer_compiles(false);
 
         (diagnostics, hover)
     };

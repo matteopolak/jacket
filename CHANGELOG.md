@@ -22,6 +22,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
 - Each Learn page ends with links to the previous and next page, in the order of the contents.
 - `jailsp` shows errors and unreachable code in milliseconds after an edit inside a procedure body, without a full check.
+- `jailsp` answers hover, completion, lints and every other request after an edit inside a procedure body without a full check.
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
 - A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
 - A procedure type as a constant's value without `#type`, such as `F :: (s32) -> s32;`, is an error.

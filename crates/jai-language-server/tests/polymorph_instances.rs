@@ -550,7 +550,7 @@ fn background_summaries_refresh_code_lenses() {
         &mut s,
         json!({ "jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": { "uri": only_a.as_str(), "version": 2 },
-            "contentChanges": [{ "text": "helper :: () { }\n" }],
+            "contentChanges": [{ "text": "helper :: () {}\nH :: 1;\n" }],
         } }),
     );
     assert_eq!(

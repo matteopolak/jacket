@@ -30,6 +30,7 @@ A big compile is hundreds of MiB, so `semantic::Cache` keeps two compiles plus a
 - Completion reuses a compile whose text matches up to the cursor expression.
 - Diagnostics are debounced in `jailsp`, and the check stops when input arrives (`jaic::interrupt`).
 - A request never compiles (`Session::defer_compiles`, on in `jailsp`). With no compile for the text it answers from the last one, offsets moved past the edit (`semantic::Shift`), or leaves out what needs one, and queues the text for `warm_pending`, which compiles while input is quiet. Completion marks such answers `is_incomplete`; the client is asked to fetch inlay hints and semantic tokens again once the compile exists. Rename, a diagnostics pull and a code action request that names `source.fixAll.jailint` in `only` are the exceptions: their answer is the exact result (the lightbulb, which names no kind, never compiles).
+- An edit inside one procedure body compiles nothing: the cache replaces that body in the kept compile, and the first request that needs document offsets moves the compile to the new text in place (`cache::settle`, `Compiler::ide_rebase_file`). Every request then answers from a compile of the text as it is. See [IDE facts: replacing one body](ide-facts.md#replacing-one-body).
 - Lints run after every compile, so a rule that reads other files must cache them.
 - `jailsp` returns large blocks to the OS and trims after each compile; that is the crate's only `unsafe`.
 

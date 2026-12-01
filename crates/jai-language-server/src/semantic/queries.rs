@@ -523,16 +523,31 @@ impl Analysis {
         }
 
         // Edits in another file cannot be applied to this one, and an import goes to the file
-        // the diagnostic is in.
+        // the diagnostic is in. Each edit is placed in the text now, like the finding.
         let suggestions = d
             .suggestions()
             .iter()
-            .filter(|s| {
-                edits.is_none()
-                    && s.replacements().all(|(span, _)| span.file == file)
-                    && (here || s.imports().next().is_none())
+            .filter(|s| here || s.imports().next().is_none())
+            .filter_map(|s| {
+                let mut s = s.clone();
+
+                for edit in &mut s.edits {
+                    if let jaic::source::Edit::Replace {
+                        span, ..
+                    } = edit
+                    {
+                        let (start, end) = at(*span)?;
+
+                        *span = jaic::source::Span {
+                            file,
+                            start: start as u32,
+                            end: end as u32,
+                        };
+                    }
+                }
+
+                Some(s)
             })
-            .cloned()
             .collect();
 
         Some(CheckFinding {
@@ -629,9 +644,9 @@ impl Analysis {
         kept
     }
 
-    /// Bodies were replaced since the check: only the queries that place what they find
-    /// through `edits` (the check findings and the unreachable ranges) may answer from it,
-    /// which `Cache::analyze_edited` is the one way to ask for.
+    /// Bodies were replaced and the spans not moved since: only the queries that place what
+    /// they find through `edits` (the check findings and the unreachable ranges) may answer
+    /// from it, which `Cache::analyze_edited` is the one way to ask for.
     pub(crate) fn is_edited(&self) -> bool {
         self.edits.is_some()
     }

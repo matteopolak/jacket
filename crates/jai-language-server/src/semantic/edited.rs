@@ -21,15 +21,22 @@ impl Edits {
     /// The byte range of `span` in the text now, `None` when it lies in another file or in
     /// what an edit replaced.
     pub(crate) fn place(&self, span: Span) -> Option<(usize, usize)> {
-        let (start, end) = (span.start as usize, span.end as usize);
-
-        if span.file == self.file {
-            return Some((self.map.to_doc(start)?, self.map.to_doc(end)?));
-        }
-
         Some((
-            self.map.segment_to_doc(span.file, start)?,
-            self.map.segment_to_doc(span.file, end)?,
+            self.to_doc(span.file, span.start)? as usize,
+            self.to_doc(span.file, span.end)? as usize,
         ))
+    }
+
+    /// Where `offset` of `file` (the edited file or a replaced body's segment) is in the text
+    /// now, `None` when it lies in another file or in what an edit replaced.
+    pub(crate) fn to_doc(&self, file: FileId, offset: u32) -> Option<u32> {
+        let offset = offset as usize;
+        let doc = if file == self.file {
+            self.map.to_doc(offset)?
+        } else {
+            self.map.segment_to_doc(file, offset)?
+        };
+
+        u32::try_from(doc).ok()
     }
 }

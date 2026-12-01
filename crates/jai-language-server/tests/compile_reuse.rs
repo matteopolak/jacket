@@ -111,24 +111,25 @@ fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
         &[
             ("tests/a.jai", a),
             ("main.jai", "#load \"util.jai\";\nmain :: () { util(); }\n"),
-            ("util.jai", "util :: () { y := 1; }\n"),
+            ("util.jai", "util :: () {}\nY :: 1;\n"),
         ],
     );
     let mut s = workspace_session(&dir);
     let util = uri_of(&dir.join("util.jai"));
 
     s.enable_workspace_diagnostics();
-    s.open(util.clone(), 1, "util :: () { y := 1; }\n".into())
+    s.open(util.clone(), 1, "util :: () {}\nY :: 1;\n".into())
         .unwrap();
     settle(&s);
     let (compiled, _) = s.compile_counts();
 
+    // Edits outside a body: an edit inside one replaces the body and compiles nothing.
     for version in 2..5 {
         replace(
             &mut s,
             &util,
             version,
-            &format!("util :: () {{ y := {version}; }}\n"),
+            &format!("util :: () {{}}\nY :: {version};\n"),
         );
         settle(&s);
     }
@@ -215,7 +216,7 @@ fn a_compile_does_not_ask_the_file_system_again_for_paths_an_earlier_one_resolve
 
 #[test]
 fn a_replaced_compile_is_freed_when_the_server_is_idle() {
-    let main = "main :: () { x := 1; }\n";
+    let main = "main :: () {}\nX :: 1;\n";
     let dir = project("reuse-retire", &[("main.jai", main)]);
     let um = uri_of(&dir.join("main.jai"));
     let mut s = session();
@@ -223,7 +224,8 @@ fn a_replaced_compile_is_freed_when_the_server_is_idle() {
     s.open(um.clone(), 1, main.into()).unwrap();
     assert!(messages(&s, &um).is_empty());
     assert_eq!(s.retired_compiles(), 0);
-    replace(&mut s, &um, 2, "main :: () { x := 2; }\n");
+    // Outside a body, so the program is checked again (see `ide_replace_body`).
+    replace(&mut s, &um, 2, "main :: () {}\nX :: 2;\n");
     assert!(messages(&s, &um).is_empty());
     assert_eq!(s.retired_compiles(), 1, "the check did not wait to drop it");
     s.background_work();
