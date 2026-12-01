@@ -13,7 +13,7 @@ Each lookup is a `Compiler` method, built on first use and shared until the reco
 
 List answers are `Found<T>`, a cheap shared slice view that stays valid across further lookups.
 
-- **Sketch mark.** `ide_sketch_polymorphs` checks polymorphic procedures nothing called, with stand-in types. What it adds comes after `IdeFacts::sketch_from`, and every lookup stops there (applied once in `Compiler::ide_sections`). Code reading `IdeFacts::refs` or the entity tables directly must apply `IdeFacts::sketched` itself.
+- **Sketch range.** `ide_sketch_polymorphs` checks polymorphic procedures nothing called, with stand-in types. What it adds lies between `IdeFacts::sketch_from` and `sketch_to`, and every lookup skips that range (applied once in `Compiler::ide_sections`, `Sketched::refs`). A body checked again after the sketch (`ide_replace_body`) records after `sketch_to`, and `retract` moves both marks back by what it took from in front of them (`OwnedLog::count_before`). Code reading `IdeFacts::refs` or the entity tables directly must apply `IdeFacts::sketched` itself.
 - **Files.** Names are indexed wherever references were recorded; locals, headers and bodies only for recorded roots (`IdeRoot`, open documents).
 - **Cache.** Dropped when reference, entity or procedure counts change, a sketch begins, or recording starts or stops. Ask after `ide_check_all`, not during a compile.
 
@@ -23,8 +23,8 @@ Facts are recorded by the unit of checking that is running (`Owner`). `Recorder:
 
 | Owner | Frame | Holds |
 | --- | --- | --- |
-| `Body(proc)` | `lower_body_uncached` | what one body checked, and the errors the queue reported for it |
-| `Signature(proc)` | `signature`, and the header of a new instance in `instantiate` | parameter and result types, kept apart because a signature is checked once and a body again |
+| `Body(proc)` | `lower_body_uncached`, and a callee checked when something asks (`ide_call_target_of`) in that body | what one body checked, and the errors the queue reported for it |
+| `Signature(proc)` | `signature`, and the header of a new instance in `instantiate` (its `$T` bindings included) | parameter and result types, kept apart because a signature is checked once and a body again; an instance outlives the body that first asked for it |
 | `Entity(id)` | `resolve_entity` | a declaration's initializer or type |
 | `Layout(struct)` | `layout_struct`, `default_initializer` | member types and field defaults |
 | `PolyStruct(ps)` | creating an instance in `instantiate_struct` | binding the instance's parameters |
@@ -50,7 +50,7 @@ Every family keeps each owner's contribution apart, and `IdeFacts::retract(owner
 
 `calls` keeps one entry per owner and span (a polymorphic body's calls once per instance); `calls()` lists the first at each span, up to `MAX_CALLS`. An `OwnedLog` marks each owner's stretches; it is for families whose order or position matters (the sketch marks are lengths of `refs`).
 
-Also per owner: `type_names` and `failed_runs` (the latest owner's), `param_names` (`insert_first`: the first owner does the work, the others hold the note), `insert_sources`, `expansions` (each site's distinct results over all owners, in the order sites began), `interpolations` and `note_readers` (once each), `skipped`, `refused`, `stand_ins`, `stand_in_members` and `sketch_signatures`. Retracting a body also drops its lifetime body.
+Also per owner: `type_names` (recorded, like references, only for the files the analysis covers) and `failed_runs` (the latest owner's), `param_names` (`insert_first`: the first owner does the work, the others hold the note), `insert_sources`, `expansions` (each site's distinct results over all owners, in the order sites began), `interpolations` and `note_readers` (once each), `skipped`, `refused`, `stand_ins`, `stand_in_members` and `sketch_signatures`. Retracting a body also drops its lifetime body.
 
 Not per owner: `sketch_types` and `sketch_tried` (cleared when each sketch ends), the IR-global relocations of the lifetime sidecar (`lifetime_globals`, `lifetime_procedure_globals`; they describe the program, not a body), `lifetime_reach` and `last_entity`/`last_using_member` (one-slot hand-offs). A fact skipped because another owner already did the work (`param_names`) is not recorded again when that owner is retracted, so retract and re-check both owners together.
 
@@ -58,7 +58,13 @@ To convert a family, add the accessor, route the writer through it, retract it i
 
 ## Replacing one body
 
-`Compiler::ide_replace_body(id, text, body)` swaps the body of one procedure in a finished compile and checks it again, retracting what the old body recorded (`Owner::Body(id)`) so the facts end as a compile of the edited file leaves them. `text` is the whole file as it is now and `body` the byte range of the new block, `{` to `}`, in it. It returns `Err(Refused)` and changes nothing when the procedure is polymorphic, a macro, was not checked, or when the old or new body declares a procedure, struct, enum, import or compile-time run of its own (the compile keeps those past the body); the caller then checks the whole program.
+`Compiler::ide_replace_body(id, text, body)` swaps the body of one procedure in a finished compile and checks it again, retracting what the old body recorded (`Owner::Body(id)`) so the facts end as a compile of the edited file leaves them. `text` is the whole file as it is now and `body` the byte range of the new block, `{` to `}`, in it. It returns `Err(Refused)` and changes nothing when the procedure is polymorphic, a macro, was not checked, shares its body with another procedure (an instance of a polymorph), holds a construct the parser reads leniently (`File::lenient`, which the file's parse reports), or when the old or new body declares a procedure, struct, enum, import or compile-time run of its own (the compile keeps those past the body); the caller then checks the whole program.
+
+`Refused::NeedsCompileTime` is the one refusal after which the compile has changed: the new body, or an instance it made, needed compile-time code after the interpreter closed (a `#run` in a constant it resolved, say). `call_with_dependencies` notes the owner in `IdeFacts::closed_calls` when it is asked to run code with the interpreter closed. The compile then answers for neither text and the caller drops it. A `#modify` block is the exception: editor compiles keep each block's result by its span, scope and argument values (`ProcState::modify_results`) while the interpreter is open, and a later check of the same call reads it back.
+
+`Refused::DropsInstance` also comes after the check: the old body was the last to select an instance of a polymorphic procedure (`IdeFacts::selected_polymorphs`) and the new one does not, so the compile holds an instance a fresh compile would not make. `Refused::changed_compile` says which refusals leave the compile changed.
+
+On success it returns the errors of the new body and of the instances it made (`IdeFacts::errors` retracted by those owners), not every queued error.
 
 An edit moves every byte offset after it, and spans are absolute offsets held by facts, scopes, entities and the retained syntax trees. Rewriting them is O(spans) and the trees are shared. Instead the new text becomes a source of its own, a segment (`SourceFile::segment`, `SourceMap::add_segment`). The new body is parsed with `parser::parse_block` under the segment's file id, so its spans point into the segment, at the offsets they have in the editor's text, and nothing outside the body changes, however the edit changes the lines after it.
 
@@ -72,6 +78,17 @@ Chosen over offsets relative to a declaration anchor: that makes every span comp
 
 Tests: `replacing_a_body_matches_a_fresh_compile` (edits that add and remove lines, compared with a compile of the edited text) and `replacing_bodies_by_themselves_keeps_the_facts` (every plain body of six examples) in `crates/jaic/tests/ide_facts_golden.rs`. `Naming::placed` writes places as `line:column`, which is how the two compare.
 
+### Rebasing a file
+
+`Compiler::ide_rebase_file(file, text, to_doc)` (`ide/rebase.rs`) folds the replaced bodies back into one file: every span of `file` and of its segments moves to the place `to_doc` gives in `text`, the file's text becomes `text`, and the segments retire (debug builds poison them). The compile then reads like a fresh compile of `text`, with spans in one file, and any query can run on it.
+
+- It works in place, in one pass per table: the retained syntax tree (`IdeFacts::trees`, parsed privately for open documents so it can be mutated) through the generalized `Relocator`, the procedures, signatures and `failed_body_lits`, the compiler tables (entities, scopes, modules, structs, fields, private type and procedure state) and every fact family (`IdeFacts::rebase`, `Respan`).
+- A span `to_doc` cannot place lies in text an edit replaced. Tables that may keep such spans past a replacement (entities and scopes of an old body, stand-in types) are moved with the `stale` flag on: the span becomes `Span::NONE`, and maps keyed by span drop the entry (`rekey_map`, `rekey_set`). The keys of fact families are dropped the same way (`rekey_fact`): retracting the old body took back what it recorded, and a fact another owner recorded there goes with the text. The tree, the procedures and the facts' values are moved with it off; a span lost there is a bug, counted in `lost` and asserted in debug builds.
+- Cost is O(spans of the file and its segments) once, after any number of body edits, instead of a check of the program.
+- `Err(RebaseRefused::NoTree)` when the file has no retained tree, or the tree is shared; the caller checks the program.
+
+Test: `rebasing_matches_a_fresh_compile` in `crates/jaic/tests/ide_facts_golden.rs`.
+
 ### Callers: the language server
 
 `Compiler::ide_body_containing(file, start, end)` finds the innermost checked body whose braces enclose an edit; `ide_replace_body` returns the errors of the new body. A caller drops its own errors that lay inside the old block and adds those.
@@ -80,10 +97,24 @@ Tests: `replacing_a_body_matches_a_fresh_compile` (edits that add and remove lin
 
 - `semantic/doc_map.rs` holds the edits of the file since the check: per replaced body its range in the compiled text, its range in the document, its segment and how far later edits moved it. `to_doc` and `to_compile` are binary searches over the runs, `segment_to_doc` places a span of a segment. Everything else keeps the compile's offsets and is never rewritten.
 - `semantic/edited.rs` (`Edits`) pairs the map with the file and its current text; `Edits::place(span)` is the one crossing from a compile span to a range of the document.
-- An analysis with edits is handed out only by `Cache::analyze_edited` (`Session::run_semantic_edited`); every other lookup skips it and checks the program, so a query that does not place its spans through `Edits` cannot see compile offsets as document offsets. Two queries do today: `check_findings` and `unreachable`, which is what the first publication after an edit (`Stage::Compile`) needs. A quick fix of a finding is left out while the file has edits, since its edits are in compile offsets.
-- Hover, lints, completion and the other queries still check the program; the program is then compiled once and the next edit replaces a body in that compile.
+- Every request for a compile first tries to replace a body in the kept one. An analysis with edits is handed out as it is only by `Cache::analyze_edited` (`Session::run_semantic_edited`), for the queries that place their spans through `Edits`: `check_findings` and `unreachable`, which is what the first publication after an edit (`Stage::Compile`) needs. Their quick fixes are placed through `Edits::to_doc` too, and a fix with an edit in replaced text is left out.
+- Any other request settles the analysis first (`cache::settle`): `ide_rebase_file` moves the compile to the document's text, the cache moves its kept errors the same way and clears what it derived from the old spans (lints, lint summaries, enriched errors). Hover, lints, completion, references and the rest then run on it without compiling. A failed rebase drops the analysis and the program is checked.
+- One change that spans two bodies, a body that declares something, or a half-typed statement that does not parse checks the program as before.
 
-Test: `replay::body_edits_replace_the_body_in_the_kept_compile`, which also asserts no program was compiled for the body edits ([language server edit replay](../tools/lsp-replay.md)). `edit_bench` prints the first publication's time separately.
+`edit_bench` (in `crates/jai-language-server/examples`) times the first publication and the whole round an editor asks for after an edit. Means of six edits, release build:
+
+| Program | Before: first publication / round / compiles per round | After |
+| --- | --- | --- |
+| `examples/game2d` (`game/main.jai:95`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 |
+| `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`) | 129 ms / 2320 ms / 1 | 54 ms / 782 ms / 0 |
+
+What is left of a round is the lint pass, which starts over on the settled compile (`cache::settle` clears the lints and lint summaries), and the queries themselves.
+
+```sh
+cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 95
+```
+
+Test: `replay::body_edits_replace_the_body_in_the_kept_compile` compares every answer of a whole round (diagnostics, lints, hover, definition, references, completion, signature help, semantic tokens, inlay hints, code actions) with a fresh session after each edit, and asserts no program was compiled for the body edits ([language server edit replay](../tools/lsp-replay.md)).
 
 ## Lifetime sidecar
 
@@ -91,6 +122,7 @@ With lint facts on (`IdeFacts::lint`), each checked body also records a compact 
 
 - Recorded only for real bodies: never for type-only checks, sketches or speculative contexts. A body publishes when it checks to the end; a failed retry removes its earlier record.
 - Dependency bodies are recorded too: `jailint` infers each procedure's effects on its parameters from them (`lifetime_summary.rs`, callee-first over call-graph cycles). Call records keep each argument's type and constant value, and indirect calls through `Allocator.proc` are marked so allocate, resize and free modes can be told apart. Each body also lists its stack slots (owned storage, not escapes) and which blocks return normally.
+- `context_types` lists the types of the `context` the body reads, nothing more, so a record does not depend on whether `Context` was resolved when the body was checked (a body checked inside an early `#run` and again later records the same). `jailint`'s allocator analysis puts the program's `Context` in front.
 - Reads that are not uses are skipped in O(1): a bare name as an assignment target or an `==`/`!=` operand is marked on the `FnCtx` before it is checked (`lifetime_nonuses`), so no later pass filters events.
 - A struct and its first field share an address, so the lint keys places by address and checked type.
 - Resource facts: local, scope and statement ends, by-value parameter copies, `Any` backing places versus spilled temporaries, and returns recorded after cleanup runs (with the value captured before it). A macro `defer` the caller owns is marked definite or conditional. Expanded macro and `#insert` events map back to the caller's source, so findings anchor at the call.

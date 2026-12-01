@@ -384,7 +384,6 @@ impl Cache {
         let path = self.canonical.identity(&*env.fs, path);
         let at = self.entries.iter().rposition(|a| {
             a.usable
-                && a.edits.is_none()
                 && a.os.is_none()
                 && a.root == root
                 && a.dirs == dirs
@@ -395,13 +394,20 @@ impl Cache {
                     None => false,
                 })
         })?;
+
+        if !settle(&mut self.entries[at]) {
+            self.entries.remove(at);
+            return None;
+        }
+
         let analysis = &mut self.entries[at];
 
         analysis.focus(&path);
         Some(analysis)
     }
 
-    /// The analysis of `root` with `files` open (compiled now unless cached).
+    /// The analysis of `root` with `files` open: a kept one, one whose edited body was replaced
+    /// in it (see `Cache::replace_body`), or compiled now.
     pub(crate) fn analyze(
         &mut self,
         env: &Environment,
@@ -424,9 +430,9 @@ impl Cache {
         self.analyze_with(env, root, dirs, files, os, false)
     }
 
-    /// Like `analyze`, for a caller that answers from an analysis with replaced bodies too
-    /// (see `Cache::replace_body`): one body edited in the one file that changed is replaced
-    /// in the kept compile instead of checking the program again.
+    /// Like `analyze`, for a caller that places what it finds through `Analysis::edits` (the
+    /// check findings): the analysis may hold replaced bodies whose spans have not moved yet
+    /// (see `Cache::replace_body` and `settle`).
     pub(crate) fn analyze_edited(
         &mut self,
         env: &Environment,
@@ -458,44 +464,69 @@ impl Cache {
             },
         ) {
             Ok(at) => at,
-            Err(inputs)
-                if edited && let Some(at) = self.replace_body(root, dirs, &files, &inputs) =>
+            // One body edited: replaced in the kept compile, whose spans then move to the text
+            // now unless the caller places them itself.
+            Err(inputs) => match os
+                .is_none()
+                .then(|| self.replace_body(root, dirs, &files, &inputs))
+                .flatten()
             {
-                at
-            }
-            Err(inputs) => {
-                // Idle time did not come between the edits: what was retired then goes now,
-                // rather than piling up beside the compile this one makes.
-                self.free_retired();
-                // A compile of the same program from text that parses will check, and
-                // everything the older one can answer (completion after an unchanged prefix) it
-                // answers too, so the older one goes now instead of staying alive through the
-                // whole new compile. A check that may be stopped (see `jaic::interrupt`) keeps
-                // it until the new one is made: stopping must not cost the requests that come
-                // next a compile.
-                let replaces = inputs.files.values().all(|bytes| {
-                    std::str::from_utf8(bytes).is_ok_and(|text| parse_error(text).is_none())
-                });
+                Some(at) if edited || settle(&mut self.entries[at]) => at,
+                replaced => {
+                    // Replaced but not moved: the compile answers for no text.
+                    if let Some(at) = replaced {
+                        self.entries.remove(at);
+                    }
 
-                if replaces && !jaic::interrupt::armed() {
-                    self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
+                    let analysis = self.compile_new(env, root, dirs, files, inputs, os)?;
+
+                    self.entries.push(analysis);
+                    self.entries.len() - 1
                 }
-
-                self.make_room(os, root);
-                let analysis = self.build(env, root, dirs, files, inputs, os)?;
-
-                if replaces {
-                    self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
-                }
-
-                self.entries.push(analysis);
-                self.entries.len() - 1
-            }
+            },
         };
         let entry = self.entries.remove(at);
 
         self.entries.push(entry);
         self.entries.last_mut()
+    }
+
+    /// A new compile of `root` with `files`, making room for it among the kept ones.
+    fn compile_new(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: Buffers,
+        inputs: Inputs,
+        os: Option<TargetOs>,
+    ) -> Option<Analysis> {
+        // Idle time did not come between the edits: what was retired then goes now,
+        // rather than piling up beside the compile this one makes.
+        self.free_retired();
+        // A compile of the same program from text that parses will check, and
+        // everything the older one can answer (completion after an unchanged prefix) it
+        // answers too, so the older one goes now instead of staying alive through the
+        // whole new compile. A check that may be stopped (see `jaic::interrupt`) keeps
+        // it until the new one is made: stopping must not cost the requests that come
+        // next a compile.
+        let replaces = inputs
+            .files
+            .values()
+            .all(|bytes| std::str::from_utf8(bytes).is_ok_and(|text| parse_error(text).is_none()));
+
+        if replaces && !jaic::interrupt::armed() {
+            self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
+        }
+
+        self.make_room(os, root);
+        let analysis = self.build(env, root, dirs, files, inputs, os)?;
+
+        if replaces {
+            self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
+        }
+
+        Some(analysis)
     }
 
     /// A kept analysis of `root` with `files` open, if one answers for them, without compiling
@@ -526,10 +557,17 @@ impl Cache {
     /// The kept analysis of `root` that was used last, whatever text it compiled: an answer
     /// from it is about older text, for the caller to move to the text now.
     pub(crate) fn latest(&mut self, root: &Path, dirs: &[PathBuf]) -> Option<&mut Analysis> {
-        self.entries
-            .iter_mut()
-            .rev()
-            .find(|a| a.usable && a.os.is_none() && a.root == root && a.dirs == dirs)
+        let at = self
+            .entries
+            .iter()
+            .rposition(|a| a.usable && a.os.is_none() && a.root == root && a.dirs == dirs)?;
+
+        if !settle(&mut self.entries[at]) {
+            self.entries.remove(at);
+            return None;
+        }
+
+        Some(&mut self.entries[at])
     }
 
     /// An analysis of `root` that the cache does not keep, for work beside the editor's (the
@@ -639,10 +677,16 @@ impl Cache {
         // document changes): no need to hash megabytes of text to know it is the same program.
         let quick = quick_key(root, dirs, given, os);
 
-        if let Some(at) = self.entries.iter().position(|a| {
-            (edited || a.edits.is_none()) && a.quick.as_ref().is_some_and(|(k, _)| *k == quick)
-        }) {
-            return Ok(at);
+        if let Some(at) = self
+            .entries
+            .iter()
+            .position(|a| a.quick.as_ref().is_some_and(|(k, _)| *k == quick))
+        {
+            if edited || settle(&mut self.entries[at]) {
+                return Ok(at);
+            }
+
+            self.entries.remove(at);
         }
 
         let inputs = self.inputs(env, root, dirs, given, os);
@@ -651,11 +695,10 @@ impl Cache {
         let at = self
             .entries
             .iter()
-            .position(|a| (edited || a.edits.is_none()) && a.key == inputs.key)
+            .position(|a| a.key == inputs.key)
             .or_else(|| {
                 self.entries.iter().rposition(|a| {
-                    (edited || a.edits.is_none())
-                        && a.os == os
+                    a.os == os
                         && a.root == root
                         && a.dirs == dirs
                         && unaffected(a, &inputs.files, &*env.fs)
@@ -664,6 +707,11 @@ impl Cache {
         let Some(at) = at else {
             return Err(inputs);
         };
+
+        if !edited && !settle(&mut self.entries[at]) {
+            self.entries.remove(at);
+            return Err(inputs);
+        }
 
         if remember {
             let entry = &mut self.entries[at];
@@ -698,7 +746,8 @@ impl Cache {
                 && a.others.is_empty()
                 // Stopped before it was done: facts are missing that an edit might need.
                 && (!a.errors.is_empty() || a.complete)
-        })?;
+        });
+        let at = at?;
         let entry = &mut self.entries[at];
 
         if !entry.files.keys().eq(inputs.files.keys()) {
@@ -745,10 +794,20 @@ impl Cache {
         let (block_start, block_end) = edits.place(block)?;
         let block_now = (block_start, block_end.wrapping_add_signed(growth));
         let segment = FileId(entry.compiler.src.sources.len() as u32);
-        let errors = entry
+        let errors = match entry
             .compiler
             .ide_replace_body(id, &new_text, block_now.0..block_now.1)
-            .ok()?;
+        {
+            Ok(errors) => errors,
+            // The compile took in part of the new body: it answers for neither text.
+            Err(refused) => {
+                if refused.changed_compile() {
+                    self.entries.remove(at);
+                }
+
+                return None;
+            }
+        };
 
         edits.map.replace(block_now, growth, segment);
         edits.text = new_text;
@@ -867,4 +926,45 @@ impl Cache {
             edits: None,
         })
     }
+}
+
+/// Make an analysis whose bodies were replaced (see `Cache::replace_body`) read as a fresh
+/// compile of the text now: the compile's spans of the edited file move to the text
+/// (`Compiler::ide_rebase_file`), so every query answers from it as from any other. Done on
+/// the first query that does not place what it finds through `Analysis::edits`; `false` when
+/// the compile cannot be moved, and the caller drops it.
+fn settle(analysis: &mut Analysis) -> bool {
+    let Some(edits) = analysis.edits.take() else {
+        return true;
+    };
+    let to_doc = |file, offset| edits.to_doc(file, offset);
+
+    if analysis
+        .compiler
+        .ide_rebase_file(edits.file, edits.text.clone(), &to_doc)
+        .is_err()
+    {
+        return false;
+    }
+
+    // The errors kept beside the compile: a span of the file or of a body's segment moves.
+    for error in &mut analysis.errors {
+        error.spans_mut(&mut |span| {
+            if let (Some(start), Some(end)) =
+                (to_doc(span.file, span.start), to_doc(span.file, span.end))
+            {
+                *span = jaic::source::Span {
+                    file: edits.file,
+                    start,
+                    end,
+                };
+            }
+        });
+    }
+
+    analysis.enriched = None;
+    analysis.lints.clear();
+    analysis.summaries = jailint::ProgramSummaries::new();
+    analysis.found.borrow_mut().clear();
+    true
 }

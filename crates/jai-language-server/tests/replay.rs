@@ -235,17 +235,134 @@ impl Replay {
         lines
     }
 
-    /// The first publication equals a fresh session's, without the exact checks `check` makes
-    /// (which would give the session a new compile to replace bodies in).
-    /// Returns how many programs the session compiled to answer.
+    /// Everything an editor asks for in the round after an edit: `digest`'s answers, and
+    /// references and completion at every name, signature help in every call, the semantic
+    /// tokens, the inlay hints and the code actions of each document and of each diagnostic.
+    fn round(&self, session: &Session, docs: &BTreeMap<&'static str, Doc>) -> Digest {
+        // The publication after the edit compiles what it must; then, as the server runs (see
+        // `main.rs`), a request never compiles, and what it would compile for (completion's
+        // ranking by expected type) waits for idle time.
+        for doc in docs.values() {
+            session.diagnostics(&doc.uri).unwrap();
+        }
+
+        session.defer_compiles(true);
+        let mut digest = self.digest(session, docs);
+        let (mut references, mut completions, mut signatures, mut tokens) =
+            (vec![], vec![], vec![], vec![]);
+        let (mut hints, mut actions) = (vec![], vec![]);
+
+        for (name, doc) in docs {
+            let whole = Range {
+                start: position(&doc.text, 0),
+                end: position(&doc.text, doc.text.len()),
+            };
+
+            for at in identifier_starts(&doc.text) {
+                let p = position(&doc.text, at);
+
+                if let Ok(found) = session.references(&doc.uri, p, true) {
+                    references.push(format!("{name}:{at} {found:?}"));
+                }
+
+                if let Ok(list) = session.completion(&doc.uri, p) {
+                    let mut labels: Vec<String> = list
+                        .items
+                        .iter()
+                        .map(|i| {
+                            format!(
+                                "{}:{:?}:{}:{:?}:{:?}:{:?}",
+                                i.label,
+                                i.kind,
+                                i.detail,
+                                i.insert_text,
+                                i.replace,
+                                i.additional_edits
+                            )
+                        })
+                        .collect();
+
+                    labels.sort_unstable();
+                    completions.push(format!("{name}:{at} {labels:?}"));
+                }
+            }
+
+            for (at, _) in doc.text.match_indices(['(', ',']) {
+                let p = position(&doc.text, at + 1);
+
+                if let Ok(Some(help)) = session.signature_help(&doc.uri, p) {
+                    signatures.push(format!("{name}:{at} {help:?}"));
+                }
+            }
+
+            tokens.push(format!("{name} {:?}", session.semantic_tokens(&doc.uri)));
+            hints.push(format!("{name} {:?}", session.inlay_hints(&doc.uri, whole)));
+            actions.push(format!(
+                "{name} {:?}",
+                session.code_actions(&doc.uri, whole)
+            ));
+
+            for d in session.diagnostics(&doc.uri).unwrap() {
+                actions.push(format!(
+                    "{name} {:?} {:?}",
+                    d.range,
+                    session.code_actions(&doc.uri, d.range)
+                ));
+            }
+        }
+
+        for (section, mut lines) in [
+            ("references", references),
+            ("completion", completions),
+            ("signature help", signatures),
+            ("semantic tokens", tokens),
+            ("inlay hints", hints),
+            ("code actions", actions),
+        ] {
+            lines.sort_unstable();
+            digest.sections.push((section.to_string(), lines));
+        }
+
+        session.defer_compiles(false);
+        digest
+    }
+
+    /// The first publication, then the whole round, equal a fresh session's. Returns how many
+    /// programs the session compiled for the two.
+    fn check_round(&mut self, step: &str) -> usize {
+        let before = self.session.compile_counts().0;
+
+        self.check_compile_stage(step);
+        let actual = self.round(&self.session, &self.docs);
+        let compiled = self.session.compile_counts().0 - before;
+        let (fresh, docs) = self.fresh();
+        let expected = self.round(&fresh, &docs);
+
+        assert!(
+            actual == expected,
+            "step {} ({step}) round differs from a fresh session:\n{}",
+            self.steps,
+            actual.diff(&expected)
+        );
+        compiled
+    }
+
+    /// The first publication's check findings equal a fresh session's, without the exact
+    /// checks `check` makes (which would give the session a new compile to replace bodies in).
+    /// Its lints are left out: they are the ones last published, moved (`carried_lints`), and a
+    /// fresh session published none. Returns how many programs the session compiled to answer.
     fn check_compile_stage(&mut self, step: &str) -> usize {
         self.steps += 1;
 
+        let checks = |mut lines: Vec<String>| {
+            lines.retain(|l| !l.contains("code: Lint("));
+            lines
+        };
         let before = self.session.compile_counts().0;
-        let actual = self.compile_stage(&self.session);
+        let actual = checks(self.compile_stage(&self.session));
         let compiled = self.session.compile_counts().0 - before;
         let (fresh, _) = self.fresh();
-        let expected = self.compile_stage(&fresh);
+        let expected = checks(self.compile_stage(&fresh));
 
         assert!(
             actual == expected,
@@ -559,8 +676,8 @@ fn the_digest_sees_the_text() {
     });
 }
 
-/// Edits inside procedure bodies, one after another with only the first publication asked for
-/// in between: the session replaces each body in the compile it kept.
+/// Edits inside procedure bodies, one after another, each followed by a whole round of requests:
+/// the session replaces each body in the compile it kept, and no request checks the program again.
 #[test]
 fn body_edits_replace_the_body_in_the_kept_compile() {
     on_big_stack(|| {
@@ -571,11 +688,12 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
         // Typing in one body, a type error that appears and goes away.
         for state in typing(MAIN, "//@here", "v : string = add(p.x, z);") {
             r.set("main.jai", &state);
-            r.check_compile_stage("typing in main");
+            // A half-typed statement does not parse: the program is checked again.
+            r.check_round("typing in main");
         }
 
         r.set("main.jai", MAIN);
-        r.check_compile_stage("undo");
+        assert_eq!(r.check_round("undo"), 0, "undo compiled");
 
         // An edit in a body after an earlier one moved the code between them.
         let longer = MAIN.replace(
@@ -585,7 +703,7 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
 
         r.set("main.jai", &longer);
         assert_eq!(
-            r.check_compile_stage("first body grows"),
+            r.check_round("first body grows"),
             0,
             "first body grows compiled"
         );
@@ -594,16 +712,12 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
 
         r.set("main.jai", &again);
         assert_eq!(
-            r.check_compile_stage("error after the grown body"),
+            r.check_round("error after the grown body"),
             0,
             "error after the grown body compiled"
         );
         r.set("main.jai", &longer);
-        assert_eq!(
-            r.check_compile_stage("error fixed"),
-            0,
-            "error fixed compiled"
-        );
+        assert_eq!(r.check_round("error fixed"), 0, "error fixed compiled");
 
         // Code that never runs, and an edit in a body in front of one replaced earlier: what
         // the later body points at moved with it.
@@ -614,7 +728,7 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
 
         r.set("main.jai", &dead);
         assert_eq!(
-            r.check_compile_stage("unreachable code"),
+            r.check_round("unreachable code"),
             0,
             "unreachable code compiled"
         );
@@ -629,31 +743,28 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
         let earlier = dead.replace("return a + b;", "sum := a;\n    sum += b;\n    return sum;");
 
         r.set("main.jai", &earlier);
-        assert_eq!(
-            r.check_compile_stage("body in front"),
-            0,
-            "body in front compiled"
-        );
+        assert_eq!(r.check_round("body in front"), 0, "body in front compiled");
 
         let both = earlier.replace("return;\n    print", "return 7;\n    print");
 
         r.set("main.jai", &both);
-        r.check_compile_stage("error after a moved body");
+        assert_eq!(
+            r.check_round("error after a moved body"),
+            0,
+            "error after a moved body compiled"
+        );
 
+        // One change that spans two bodies: the program is checked again.
         r.set("main.jai", &longer);
-        r.check_compile_stage("back to the long text");
+        r.check_round("back to the long text");
 
         // The loaded file, whose bodies sit after main's in the program.
         let lib = LIB.replace("total += 1;", "total += \"x\";");
 
         r.set("lib.jai", &lib);
-        assert_eq!(
-            r.check_compile_stage("error in lib"),
-            0,
-            "error in lib compiled"
-        );
+        assert_eq!(r.check_round("error in lib"), 0, "error in lib compiled");
         r.set("lib.jai", LIB);
-        assert_eq!(r.check_compile_stage("lib fixed"), 0, "lib fixed compiled");
+        assert_eq!(r.check_round("lib fixed"), 0, "lib fixed compiled");
 
         r.check("ends the same as a fresh session");
     });

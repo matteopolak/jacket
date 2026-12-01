@@ -987,8 +987,9 @@ fn old_compiles_are_dropped() {
 
     s.open(uri(), 1, MEMBERS.into()).unwrap();
 
+    // Edits outside a body: one inside replaces the body in the compile kept.
     for version in 2..10 {
-        let text = MEMBERS.replace("p.x = 1", &format!("p.x = {version}"));
+        let text = format!("{MEMBERS}V :: {version};\n");
 
         replace_text(&mut s, version, &text);
         s.diagnostics(&uri()).unwrap();

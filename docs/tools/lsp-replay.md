@@ -18,7 +18,9 @@ A digest (`jaic::ide::verify::Digest`) is a list of sorted sections:
 
 `Session::fact_digest` reaches the compile that answers for a document. With `deferred` set the session may not compile for requests, so queries first answer from the last compile through a `Shift`; `check` then runs the compile (`warm_pending`) and compares.
 
-`check_compile_stage` compares only the first publication (`Stage::Compile`) with a fresh session's and returns how many programs were compiled to answer it. Chain edits through it without `check` in between: a `check` asks for hovers and lints, which check the program and give the session a new compile.
+`check_compile_stage` compares the check findings of the first publication (`Stage::Compile`) with a fresh session's and returns how many programs were compiled to answer it. Its lints are left out: they are the ones last published, moved (`carried_lints`), and a fresh session published none.
+
+`check_round` runs `check_compile_stage`, then the whole round an editor asks for after an edit (`round`): diagnostics with lints, then, with compiles deferred as the server runs, the digest's hovers and definitions plus references and completion at every identifier, signature help in every call, and each document's semantic tokens, inlay hints and code actions. It compares the round with a fresh session's and returns how many programs the session compiled for it. Chain body edits through it to assert they compile nothing; a `check` in between does the same comparison without the count.
 
 Scripts cover typing a statement, flipping `#run`/`#if`/`#insert`, editing a `#load`ed file open and on disk, renaming and retyping declarations, deleting a procedure and restoring it, and undo to the original text.
 
