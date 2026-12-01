@@ -12,6 +12,9 @@ results by workload, one column per library.
 
     PYTHONPATH=tools python3 tools/bench/library_compare.py json --out target/compare/json.md
     PYTHONPATH=tools python3 tools/bench/library_compare.py regex -- -E 'log_'
+    PYTHONPATH=tools python3 tools/bench/library_compare.py csv --libraries jacket,jaicsv --update-docs
+
+`--update-docs` rewrites the results block of the comparison's page (see `bench/doc_results.py`).
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ from pathlib import Path
 from bench import quiet
 from bench.cmd_compile import install_reads
 from bench.dialects import parse_compiler
+from bench.doc_results import caption, update_docs
 from bench.sandbox import Sandbox, environment
 from repo_output import host_platform, shared_output_dir
 from toolkit.repo import ROOT, cargo_binary
@@ -195,9 +199,10 @@ def allocation_report(document: dict, libraries: list[str]) -> str:
     return '\n'.join(lines)
 
 
-def report(document: dict, libraries: list[str], per_item: bool = False, with_throughput: bool = False) -> str:
+def report(document: dict, libraries: list[str], per_item: bool = False, with_throughput: bool = False,
+           interval: bool = True) -> str:
     """One table: a row per workload, a column per library (time per iteration with its 95% interval,
-    and the ratio to the first library)."""
+    and the ratio to the first library). `interval=False` leaves the interval out, for the docs."""
     rows: dict[str, dict[str, dict]] = {}
     for result in document['results']:
         workload, _, library = result['name'].rpartition(SEPARATOR)
@@ -215,7 +220,9 @@ def report(document: dict, libraries: list[str], per_item: bool = False, with_th
             items = result.get('items_per_iteration') or 0
             if per_item and items:
                 t = {key: value / items for key, value in t.items()}
-            cell = f"{scaled(t['estimate'])} ({scaled(t['low'])} to {scaled(t['high'])})"
+            cell = scaled(t['estimate'])
+            if interval:
+                cell += f" ({scaled(t['low'])} to {scaled(t['high'])})"
             if with_throughput and throughput(result):
                 cell += f' {throughput(result)}'
             if base is not None and library != libraries[0]:
@@ -237,6 +244,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--out', help='write the Markdown table here')
     parser.add_argument('--bench-arguments', default='', help='more arguments for jacket bench, as one quoted string (a filter, --samples)')
     parser.add_argument('--compiler-flags', default='', help='more flags for jaic, as one quoted string')
+    parser.add_argument('--update-docs', action='store_true',
+                        help='write the table between the `<!-- bench-results:NAME -->` markers of its docs/extensions page')
     args = parser.parse_args(argv)
     args.bench_arguments = shlex.split(args.bench_arguments)
     args.compiler_flags = shlex.split(args.compiler_flags)
@@ -254,7 +263,29 @@ def main(argv: list[str]) -> int:
     if args.out:
         Path(args.out).write_text(output, encoding='utf-8')
     print(output)
+    if args.update_docs:
+        page = update_docs(args.name, doc_table(document, libraries, args), doc_caption(args, libraries))
+        print(f'updated {page.relative_to(ROOT)}')
     return 0
+
+
+def doc_table(document: dict, libraries: list[str], args: argparse.Namespace) -> str:
+    """The results as they go into the docs: the timing table without intervals, then allocations."""
+    text = report(document, libraries, args.per_item, args.throughput, interval=False)
+    if document.get('allocations'):
+        text += '\n\n' + allocation_report(document, libraries)
+    return text
+
+
+def doc_caption(args: argparse.Namespace, libraries: list[str]) -> str:
+    """The line under the docs table: units, machine, date, commit and the command that made it."""
+    unit = 'Time per item' if args.per_item else 'Time per iteration'
+    ratio = f'; the ratio is to {libraries[0]}, lower is faster.' if len(libraries) > 1 else '.'
+    command = ['library_compare.py', args.name, '--libraries', ','.join(libraries)]
+    command += [flag for flag, on in (('--per-item', args.per_item), ('--throughput', args.throughput)) if on]
+    if args.bench_arguments:
+        command += ['--bench-arguments', shlex.join(args.bench_arguments)]
+    return caption(f'{unit}{ratio}', shlex.join(command), machine())
 
 
 if __name__ == '__main__':
