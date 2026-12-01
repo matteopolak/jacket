@@ -39,6 +39,7 @@ Checking rules that were missing or wrong, and less work per check.
 - A constant literal setting a string, `Type` or procedure over another union member's default no longer corrupts the pointer.
 - `jaic` resolves each source file's real path from its folder's, so a check spends less time in path lookups.
 - Unoptimized native builds write their DWARF in several compile units, built in parallel.
+- `jaic -timings` names the functions the Cranelift backend took longest on (`jaic-slow-function:`).
 
 #### jailsp and jailint
 
@@ -75,6 +76,7 @@ Faster startup, indexing and edits.
 - `Bindings_Generator` writes a C `float` literal in a macro, such as `1.5f`, as `cast(float32) 1.5`, so the constant stays `float32`.
 - `load_zip_directory` reads entries that have a data descriptor (flag bit 3) instead of failing.
 - `FD_ISSET` on Windows returns 0 for a null set instead of crashing.
+- `Extensions/Json` programs compile faster: one cleanup per decoder and one procedure per variant type.
 
 #### Docs site
 
