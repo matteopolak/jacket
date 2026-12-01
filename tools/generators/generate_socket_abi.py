@@ -123,6 +123,7 @@ def main():
         "SOCKET_WOULDBLOCK_CONNECT",
         "FD_BITS_ELEMENT_TYPE",
         "BITS_PER_FD_SET_MASK",
+        "FD_ISSET",
     }
     for declaration in sorted(spec.declarations, key=declaration_group):
         code, name = declaration.code.rstrip(";"), declaration.name

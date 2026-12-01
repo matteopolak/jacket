@@ -205,6 +205,25 @@ FD_CLR :: (fd: Socket, set: *fd_set) {
     Control.remove_descriptor(fd, set);
 }
 
+// Returns nonzero when `fd` is in `set` and 0 when it is not. A null set holds no socket, so it reads 0.
+//
+// ```jai,skip_on(wasm)
+// assert(socket_init());
+// s := socket(AF_INET, .SOCK_STREAM, .TCP);
+// defer close_and_reset(*s);
+//
+// set: fd_set;
+// assert(FD_ISSET(s, *set) == 0);
+// FD_SET(s, *set);
+// assert(FD_ISSET(s, *set) != 0);
+// assert(FD_ISSET(s, null) == 0);
+// ```
+FD_ISSET :: (fd: Socket, set: *fd_set) -> s32 {
+    if set == null return 0;
+
+    return __WSAFDIsSet(fd, set);
+}
+
 #scope_module
 // The result of a `bind` that was refused before reaching the system: `-1`, with the socket error set to invalid argument.
 refuse_address :: () -> s32 {

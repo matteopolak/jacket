@@ -9,7 +9,6 @@ main :: () {
         #assert size_of(S.WSADATA) == 408;
         #assert size_of(S.fd_set) == 520;
         #assert size_of(S.SCOPE_ID) == 4;
-        #assert type_of(S.FD_ISSET) == type_of(S.__WSAFDIsSet);
         #assert cast,no_check(u32) S.FIONBIO == 0x8004667e;
         #assert S.SOCKET_WOULDBLOCK_CONNECT == S.WSAEWOULDBLOCK;
         scope: S.SCOPE_ID;
@@ -76,6 +75,7 @@ main :: () {
         assert(set.fd_count == 2 && S.FD_ISSET(client, *set) == 1);
         S.FD_CLR(client, *set);
         assert(set.fd_count == 1 && S.FD_ISSET(client, *set) == 0 && S.FD_ISSET(peer, *set) == 1);
+        assert(S.FD_ISSET(peer, null) == 0);
         previous := context.logger;
 
         context.logger = capture_error;
