@@ -2298,15 +2298,11 @@ pre {
 }
 
 /* An inlay hint of the language server (a type, a parameter's name): drawn, not part of the
-   text, and gone while the reader edits, since the textarea over the code has no hints. */
+   text. The editors place the caret, clicks and the selection from the drawn code (site.js). */
 .ih::before {
   content: attr(data-ih);
   color: color-mix(in oklch, var(--muted), transparent 20%);
   font-style: italic;
-}
-
-.ed:focus-within .ih {
-  display: none;
 }
 
 /* A block showing part of a program: the bars above and below it show more of the program. */
@@ -2358,6 +2354,25 @@ pre {
 .ed textarea::selection {
   background: color-mix(in oklch, oklch(62% 0.15 255deg), transparent 68%);
   color: transparent;
+}
+
+/* An editor that draws its caret draws the selection too, from where the code is drawn. */
+.ed textarea.drawn-caret::selection {
+  background: transparent;
+}
+
+.caret-sel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.caret-sel > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: color-mix(in oklch, oklch(62% 0.15 255deg), transparent 68%);
 }
 
 .ex-tools {

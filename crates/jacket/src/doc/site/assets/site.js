@@ -944,6 +944,82 @@
   // What shows more of an example's program, up or down, by its figure.
   /** @type {WeakMap<Element, (up: boolean) => void>} */
   var more = new WeakMap();
+  // What draws an example's text in the language server's colours and inlay hints, by its figure.
+  /** @type {WeakMap<Element, (text: string, roles: Map<string, string>, hints: Map<string, string>) => void>} */
+  var recolours = new WeakMap();
+  /**
+   * The language server's colours for names and its inlay hints, by `line:character` of `text`.
+   * @typedef {{ text: string, roles: Map<string, string>, hints: Map<string, string> }} Colours
+   */
+  /**
+   * The colours and hints drawn in a block's code as built, by the lines it shows.
+   * @param {Element} code @param {string} text
+   * @returns {Colours}
+   */
+  function coloursIn(code, text) {
+    /** @type {Colours} */
+    var out = { text: text, roles: new Map(), hints: new Map() };
+    var line = 0;
+    var column = 0;
+    /** @param {Node} node */
+    var walk = function (node) {
+      for (var c = node.firstChild; c; c = c.nextSibling) {
+        if (c instanceof Text) {
+          for (var i = 0; i < c.data.length; i++)
+            if (c.data.charAt(i) === '\n') {
+              line++;
+              column = 0;
+            } else column++;
+        } else if (c instanceof HTMLElement && !c.hidden) {
+          if (c.classList.contains('ih')) out.hints.set(line + ':' + column, c.dataset.ih || '');
+          else {
+            if (/^[vft]$/.test(c.className)) out.roles.set(line + ':' + column, c.className);
+            walk(c);
+          }
+        }
+      }
+    };
+    walk(code);
+    return out;
+  }
+  /** The line, from zero, of an offset into a text. @param {string} text @param {number} at */
+  function lineOf(text, at) {
+    return text.slice(0, at).split('\n').length - 1;
+  }
+  /**
+   * Carries colours and hints over an edit to `text`: those of the lines it left alone stay, moved
+   * with their lines, and those of the lines it touched go until the server colours them again.
+   * @param {Colours} was @param {string} text
+   * @returns {Colours}
+   */
+  function carried(was, text) {
+    var before = was.text;
+    var n = Math.min(before.length, text.length);
+    var head = 0;
+    while (head < n && before.charCodeAt(head) === text.charCodeAt(head)) head++;
+    var tail = 0;
+    while (
+      tail < n - head &&
+      before.charCodeAt(before.length - 1 - tail) === text.charCodeAt(text.length - 1 - tail)
+    )
+      tail++;
+    var first = lineOf(before, head);
+    var last = lineOf(before, before.length - tail);
+    var shift = lineOf(text, text.length - tail) - last;
+    /** @param {Map<string, string>} map */
+    var move = function (map) {
+      /** @type {Map<string, string>} */
+      var out = new Map();
+      map.forEach(function (value, key) {
+        var at = key.indexOf(':');
+        var l = +key.slice(0, at);
+        if (l < first) out.set(key, value);
+        else if (l > last) out.set(l + shift + key.slice(at), value);
+      });
+      return out;
+    };
+    return { text: text, roles: move(was.roles), hints: move(was.hints) };
+  }
   function runtimeUrls() {
     if (!runtime) {
       runtime = fetch(base + 'runtime.json')
@@ -1404,7 +1480,10 @@
     char: charAt,
   };
   // A textarea's native caret is one pixel wide and no CSS widens it, so the editors draw their
-  // own over the coloured code: a bar where the code draws the caret's offset (`spotAt`).
+  // own over the coloured code: a bar where the code draws the caret's offset (`spotAt`). The
+  // selection is drawn from the code too, and a click into code with inlay hints is placed from
+  // it: the hints are drawn in the code but are not in the textarea, which lays its text out
+  // without them.
   /**
    * @param {HTMLTextAreaElement} area
    * @param {HTMLElement} pre
@@ -1422,10 +1501,43 @@
       lineMark.hidden = true;
       pre.before(lineMark);
     }
+    var chosen = el('span', 'caret-sel');
+    chosen.setAttribute('aria-hidden', 'true');
+    pre.before(chosen);
     area.classList.add('drawn-caret');
     var frame = 0;
+    /** Tints the selected text, row by row, and the line breaks it takes in. */
+    function select() {
+      var from = area.selectionStart;
+      var to = area.selectionEnd;
+      chosen.textContent = '';
+      var parent = chosen.offsetParent;
+      if (document.activeElement !== area || from === to || !parent) return;
+      var origin = parent.getBoundingClientRect();
+      var rows = rowsOf(pre, from, to);
+      var text = area.value;
+      // A line break shows as one character's width, as a native selection draws it.
+      var cell = -1;
+      for (var at = text.indexOf('\n', from); at >= 0 && at < to; at = text.indexOf('\n', at + 1)) {
+        if (cell < 0) {
+          var one = rowsOf(pre, text.search(/[^\n]/), text.search(/[^\n]/) + 1)[0];
+          cell = one ? one.right - one.left : contentBox(pre).height / 2;
+        }
+        var gap = spotAt(pre, at);
+        rows.push({ left: gap.left, right: gap.left + cell, top: gap.top, height: gap.height });
+      }
+      rows.forEach(function (r) {
+        var piece = el('span');
+        piece.style.transform =
+          'translate(' + (r.left - origin.left) + 'px,' + (r.top - origin.top) + 'px)';
+        piece.style.width = r.right - r.left + 'px';
+        piece.style.height = r.height + 'px';
+        chosen.appendChild(piece);
+      });
+    }
     function place() {
       frame = 0;
+      select();
       var start = area.selectionStart;
       if (document.activeElement !== area || start !== area.selectionEnd) {
         mark.hidden = true;
@@ -1472,7 +1584,52 @@
     function later() {
       if (!frame) frame = requestAnimationFrame(place);
     }
+    /** Selects from `anchor` to `head`, whichever comes first. @param {number} anchor @param {number} head */
+    function selectTo(anchor, head) {
+      if (head < anchor) area.setSelectionRange(head, anchor, 'backward');
+      else area.setSelectionRange(anchor, head, 'forward');
+    }
+    /**
+     * Places a click into code with inlay hints, and the drag after it: a double click takes a
+     * word, a triple click the line, and Shift extends the selection.
+     * @param {MouseEvent} e
+     */
+    function pressed(e) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || !pre.querySelector('.ih')) return;
+      e.preventDefault();
+      area.focus({ preventScroll: true });
+      var text = area.value;
+      var at = offsetNear(pre, e.clientX, e.clientY, text.length);
+      var from = at;
+      var to = at;
+      if (e.detail === 2) {
+        while (from > 0 && /\w/.test(text.charAt(from - 1))) from--;
+        while (to < text.length && /\w/.test(text.charAt(to))) to++;
+        if (from === to && to < text.length) to++;
+      } else if (e.detail >= 3) {
+        from = text.lastIndexOf('\n', at - 1) + 1;
+        to = text.indexOf('\n', at);
+        to = to < 0 ? text.length : to + 1;
+      }
+      var anchor = from;
+      if (e.shiftKey)
+        anchor = area.selectionDirection === 'backward' ? area.selectionEnd : area.selectionStart;
+      if (e.shiftKey) selectTo(anchor, at);
+      else area.setSelectionRange(from, to);
+      /** @param {MouseEvent} m */
+      var dragged = function (m) {
+        if (!(m.buttons & 1)) return released();
+        selectTo(anchor, offsetNear(pre, m.clientX, m.clientY, area.value.length));
+      };
+      var released = function () {
+        document.removeEventListener('mousemove', dragged);
+        document.removeEventListener('mouseup', released);
+      };
+      document.addEventListener('mousemove', dragged);
+      document.addEventListener('mouseup', released);
+    }
     var options = signal ? { signal: signal } : undefined;
+    area.addEventListener('mousedown', pressed, options);
     ['input', 'scroll', 'focus', 'blur', 'keydown', 'pointerdown'].forEach(function (type) {
       area.addEventListener(type, later, options);
     });
@@ -1487,6 +1644,7 @@
         sized.disconnect();
         changed.disconnect();
         mark.remove();
+        chosen.remove();
         if (lineMark) lineMark.remove();
         area.classList.remove('drawn-caret');
       });
@@ -1588,9 +1746,9 @@
           },
           recolour: function (figure, text, roles, hints) {
             var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
-            var code = figure.querySelector('pre.code > code');
-            if (area && code && area.value === text && text !== shownText(figure))
-              code.innerHTML = highlight(text, roles, hints) + (text.endsWith('\n') ? ' ' : '');
+            var draw = recolours.get(figure);
+            if (area && draw && area.value === text && text !== shownText(figure))
+              draw(text, roles, hints);
           },
           busy: function () {
             return running > 0;
@@ -1641,6 +1799,8 @@
     var original = shownText(figure);
     // The code as built, which shows again while the text is the built text.
     var pristine = /** @type {HTMLElement} */ (code.cloneNode(true));
+    // The colours and hints of the text drawn now, which an edit keeps on the lines it leaves.
+    var colours = coloursIn(pristine, original);
     var reset = /** @type {HTMLButtonElement | null} */ (
       figure.querySelector('button[data-act="reset"]')
     );
@@ -1658,8 +1818,9 @@
     function changed(reframed) {
       var text = area.value;
       var edited = text !== original;
+      colours = edited ? carried(colours, text) : coloursIn(pristine, original);
       code.innerHTML = edited
-        ? highlight(text) + (text.endsWith('\n') ? ' ' : '')
+        ? highlight(text, colours.roles, colours.hints) + (text.endsWith('\n') ? ' ' : '')
         : pristine.innerHTML;
       if (reset) reset.hidden = !edited;
       numberRows(figure);
@@ -1735,6 +1896,10 @@
         changed();
         area.focus();
       });
+    recolours.set(figure, function (text, roles, hints) {
+      colours = { text: text, roles: roles, hints: hints };
+      code.innerHTML = highlight(text, roles, hints) + (text.endsWith('\n') ? ' ' : '');
+    });
     editors.set(figure, function () {
       return area.value;
     });

@@ -301,9 +301,6 @@ export function attach(figure, area) {
   const e = exampleOf(figure);
   if (!e || !host) return null;
   e.area = area;
-  // The hints go while the reader edits, which moves the text the marks are drawn over.
-  area.addEventListener('focus', () => draw(e));
-  area.addEventListener('blur', () => draw(e));
   const highlight = host.highlight;
   /** The name under the pointer, as `row:from`; '' off the text. */
   let pointed = '';

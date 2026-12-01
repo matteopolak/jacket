@@ -14,6 +14,7 @@ Faster doc examples and golden programs in `jacket test`.
 
 - Code blocks, editable examples and the playground wrap long lines instead of scrolling sideways, with line numbers and underlines following.
 - An edited doc example keeps its error underlines after showing more of the program around it.
+- Doc editors keep inlay hints while you type, dropping only those on the lines you edit until the server answers.
 
 ## [0.43.0] - 2026-12-01
 
