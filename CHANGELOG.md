@@ -75,6 +75,8 @@ Faster startup, indexing and edits.
 - Learn pages end with plain text links to the previous and next page, without a box.
 - Code hover popovers fade in and out, and close shortly after the pointer leaves, in the book and the playground.
 - A console capture whose colours no longer match the command is stale, so the `Next` command shows plain again.
+- Learn editors show the language server's colours, inlay hints and hover text on load, before any edit.
+- Learn chapters show the calculator in ranges of the full program that expand up and down and run whole.
 
 ## [0.42.0] - 2026-11-30
 

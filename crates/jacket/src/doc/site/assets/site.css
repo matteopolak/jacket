@@ -2304,6 +2304,51 @@ pre {
   padding: calc(10px + var(--tools-top)) calc(10px + var(--tools-w)) 10px 16px;
 }
 
+/* An inlay hint of the language server (a type, a parameter's name): drawn, not part of the
+   text, and gone while the reader edits, since the textarea over the code has no hints. */
+.ih::before {
+  content: attr(data-ih);
+  color: color-mix(in oklch, var(--muted), transparent 20%);
+  font-style: italic;
+}
+
+.ed:focus-within .ih {
+  display: none;
+}
+
+/* A block showing part of a program: the bars above and below it show more of the program. */
+.ex-more {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  padding: 5px calc(18px + var(--tools-w)) 5px 18px;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: left;
+  color: var(--muted);
+  background: color-mix(in oklch, var(--sunken) 94%, var(--fg));
+  cursor: pointer;
+}
+
+.ex-more[data-act='more-up'] {
+  border-bottom: 1px solid var(--hair);
+}
+
+.ex-more[data-act='more-down'] {
+  border-top: 1px solid var(--hair);
+}
+
+.ex-more:hover,
+.ex-more:focus-visible {
+  color: var(--fg);
+}
+
+.ex-more[hidden] {
+  display: none;
+}
+
 .ed textarea::selection {
   background: color-mix(in oklch, oklch(62% 0.15 255deg), transparent 68%);
   color: transparent;

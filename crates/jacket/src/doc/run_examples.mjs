@@ -6,12 +6,13 @@
 // `modules.json` maps `modules/<path>` to the text of the library's files, supplied beside
 // `main.jai` so a program can import them.
 //
-// `programs.json` is an array of `{ text, timeoutSeconds }`; `timeoutSeconds` is a decimal string,
-// so a budget larger than a double holds still reads exactly. Prints one JSON line per program of
-// this shard: `{ i, ok, message, output, marks }`, where `output` is what a program that ran printed
-// and `marks` what the language server says about its text (editor-lsp.mjs, which sits beside this
-// script). A library other than the standard library has no marks, because the server would not
-// see its modules.
+// `programs.json` is an array of `{ text, timeoutSeconds, lsp }`; `timeoutSeconds` is a decimal
+// string, so a budget larger than a double holds still reads exactly. Prints one JSON line per
+// program of this shard: `{ i, ok, message, output, marks, hints, roles, hovers }`, where `output`
+// is what a program that ran printed and the rest what the language server says about its text
+// (`factsOf` in editor-lsp.mjs, which sits beside this script), for a program with `lsp` set (one
+// a page edits). A library other than the standard library has none, because the server would
+// not see its modules.
 //
 // The compiler runs synchronously, so each shard compiles in a worker thread: the main thread can
 // stop a program that outlives its timeout, and the shard goes on with a fresh worker.
@@ -19,7 +20,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { createServer, marksOf } from "./editor-lsp.mjs";
+import { createServer, factsOf } from "./editor-lsp.mjs";
 
 /** The longest delay `setTimeout` takes. */
 const LONGEST_DELAY = 2_147_483_647;
@@ -33,7 +34,7 @@ async function compile() {
   let server = null;
   const known = new Map();
   const library = Object.keys(modules).length > 0;
-  parentPort.on("message", async text => {
+  parentPort.on("message", async ({ text, lsp: asked }) => {
     let line;
     try {
       engine ??= await createEngine(bytes);
@@ -48,13 +49,13 @@ async function compile() {
         line = { ok: false, message: why.trim() };
       }
       // The page's editors ask the same server the same way when a reader starts one.
-      if (!library && engine.lsp) {
+      if (asked && !library && engine.lsp) {
         const lsp = engine;
         server ??= createServer(async messages => messages.flatMap(m => lsp.lsp(m)));
         try {
           // The server answers only for text that changed.
-          if (!known.has(text)) known.set(text, await marksOf(server, text));
-          line.marks = known.get(text);
+          if (!known.has(text)) known.set(text, await factsOf(server, text));
+          Object.assign(line, known.get(text));
         } catch {
           // No marks for this program; the page shows the editor without them.
           server = null;
@@ -92,7 +93,7 @@ function run(worker, program) {
     );
     worker.once("message", onMessage);
     worker.once("exit", onExit);
-    worker.postMessage(program.text);
+    worker.postMessage({ text: program.text, lsp: program.lsp === true });
   });
 }
 

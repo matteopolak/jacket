@@ -19,6 +19,7 @@ fn runtime() -> TempDir {
     std::fs::write(
         dir.join("engine.mjs"),
         "export async function createEngine() {
+  let last = '';
   return { play(files) {
     const text = files['main.jai'];
     if (text === 'spin') {
@@ -38,11 +39,28 @@ fn runtime() -> TempDir {
   },
   // A language server that finds `bad` in a program, as the page's would.
   lsp(message) {
-    if (message.method === 'initialize') return [{ id: message.id, result: { capabilities: {} } }];
+    if (message.method === 'initialize')
+      return [{ id: message.id, result: { capabilities: {
+        semanticTokensProvider: { legend: { tokenTypes: ['operator', 'variable', 'function'] } },
+      } } }];
+    // `x := f();` has a hint after `x`, a variable `x` and a procedure `f`, each with a hover.
+    if (message.method.startsWith('textDocument/') && last !== 'x := f();' &&
+        ['inlayHint', 'semanticTokens/full', 'hover'].includes(message.method.slice(13)))
+      return [{ id: message.id, result: null }];
+    if (message.method === 'textDocument/inlayHint')
+      return [{ id: message.id, result: [{ position: { line: 0, character: 1 }, label: ': int', paddingLeft: false }] }];
+    if (message.method === 'textDocument/semanticTokens/full')
+      return [{ id: message.id, result: { data: [0, 0, 1, 1, 0, 0, 2, 2, 0, 0, 0, 3, 1, 2, 0] } }];
+    if (message.method === 'textDocument/hover') {
+      const at = message.params.position.character;
+      const value = at === 0 ? 'x: int' : at === 5 ? 'f :: () -> int' : '';
+      return [{ id: message.id, result: value ? { contents: { kind: 'markdown', value } } : null }];
+    }
     const doc = message.params && message.params.textDocument;
     if (message.method !== 'textDocument/didOpen' && message.method !== 'textDocument/didChange')
       return [];
     const text = doc.text ?? message.params.contentChanges[0].text;
+    last = text;
     const at = text.indexOf('bad');
     const diagnostics = at < 0 ? [] : [{
       range: { start: { line: 0, character: at }, end: { line: 0, character: at + 3 } },
@@ -63,6 +81,7 @@ fn program(label: &str, text: &str, timeout: Option<u64>) -> Program {
         text: text.into(),
         timeout,
         expect_failure: false,
+        lsp: true,
     }
 }
 
@@ -226,7 +245,7 @@ fn a_run_keeps_what_each_program_printed_and_a_failure_meant_to_happen_passes() 
         Ran {
             ok: true,
             output: "hi\n".into(),
-            marks: vec![]
+            ..Ran::default()
         }
     );
     assert_eq!(
@@ -234,7 +253,7 @@ fn a_run_keeps_what_each_program_printed_and_a_failure_meant_to_happen_passes() 
         Ran {
             ok: false,
             output: "it failed".into(),
-            marks: vec![]
+            ..Ran::default()
         }
     );
     assert!(failures(&programs, &ran).is_empty());
@@ -282,6 +301,32 @@ fn a_run_keeps_what_the_language_server_says_about_each_program() {
     assert_eq!(ran[1].marks, vec![flaw.clone()]);
     assert_eq!(ran[2].marks, vec![flaw]);
     assert_eq!(ran[3].marks, vec![]);
+}
+
+#[test]
+fn a_run_keeps_the_hints_names_and_hovers_of_a_program_the_page_edits() {
+    let runtime = runtime();
+    let engine = Engine::Browser {
+        node: "node".into(),
+        runtime: &runtime,
+        modules: None,
+    };
+    let quiet = Program {
+        lsp: false,
+        ..program("api example", "x := bad;", None)
+    };
+    let ran = capture(&engine, &[program("editor", "x := f();", None), quiet]).unwrap();
+
+    assert_eq!(ran[0].hints, vec![Hint(0, 1, ": int".into())]);
+    assert_eq!(
+        ran[0].roles,
+        vec![Role(0, 0, 1, "v".into()), Role(0, 5, 1, "f".into())]
+    );
+    assert_eq!(ran[0].hovers.texts, vec!["x: int", "f :: () -> int"]);
+    assert_eq!(ran[0].hovers.at, vec![(0, 0, 1, 0), (0, 5, 1, 1)]);
+    // A program no page edits is not shown to the server at all.
+    assert_eq!(ran[1].marks, vec![]);
+    assert!(ran[1].hovers.texts.is_empty());
 }
 
 #[test]

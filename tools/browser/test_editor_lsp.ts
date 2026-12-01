@@ -16,6 +16,8 @@ import {
   messagesAt,
   pointAt,
   renderTip,
+  rolesOf,
+  shifted,
 } from '../../crates/jacket/src/doc/site/assets/editor-lsp.mjs';
 
 type Diagnostic = {
@@ -248,6 +250,47 @@ test('pointing anywhere in a line gives a position, and a name gives its span', 
     assert.deepEqual(at(11), { row: 0, column: 11, from: 11, to: 12 });
     assert.equal(pointAt(box as any, 'x := price * 100;', 30 * 6, 5), null);
   });
+});
+
+test('an inlay hint pushes the text after it along, and pointing at it gives nothing', () => {
+  const style = {
+    fontSize: '10px',
+    fontFamily: 'mono',
+    lineHeight: '20px',
+    tabSize: '4',
+    paddingLeft: '0',
+    paddingTop: '0',
+  };
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0 }), scrollLeft: 0, scrollTop: 0 };
+  // `x: int := 1;`: the hint `: int` is drawn before index 1 of row 0.
+  const hints = new Map([[0, [[1, 5]] as [number, number][]]]);
+  assert.equal(shifted(hints, 0, 0, 0), 0);
+  assert.equal(shifted(hints, 0, 1, 1), 6);
+  assert.equal(shifted(hints, 0, 1, 1, true), 1);
+  assert.equal(shifted(hints, 1, 3, 3), 3);
+  withPage(style, () => {
+    const at = (column: number) => pointAt(box as any, 'x := 1;', column * 6 + 1, 5, hints);
+    assert.deepEqual(at(0), { row: 0, column: 0, from: 0, to: 1 });
+    assert.equal(at(2), null);
+    assert.deepEqual(at(7), { row: 0, column: 2, from: 2, to: 3 });
+  });
+});
+
+test("the server's token types colour names as the highlighter does", () => {
+  assert.deepEqual(
+    rolesOf([
+      [0, 0, 4, 'function'],
+      [0, 8, 1, 'parameter'],
+      [1, 4, 2, 'keyword'],
+      [2, 0, 3, 'type'],
+      [2, 6, 5, 'property'],
+    ]),
+    [
+      [0, 0, 4, 'f'],
+      [0, 8, 1, 'v'],
+      [2, 0, 3, 't'],
+    ],
+  );
 });
 
 /** A popover element: its `hidden`, its classes and its listeners. */

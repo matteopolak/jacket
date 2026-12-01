@@ -32,6 +32,8 @@ pub(super) struct Program {
     pub timeout: Option<u64>,
     /// The program is meant to fail (`compile_fail`, `should_fail`): it passes when it does.
     pub expect_failure: bool,
+    /// A page edits it (an editor block), so the language server is asked about its text.
+    pub lsp: bool,
 }
 
 /// One message of the language server about a program: where it starts (line, character) and
@@ -40,14 +42,36 @@ pub(super) struct Program {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub(super) struct Mark(pub u32, pub u32, pub u32, pub u32, pub u8, pub String);
 
+/// An inlay hint of the language server: the line and character it stands before, and its text
+/// with any padding as spaces.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub(super) struct Hint(pub u32, pub u32, pub String);
+
+/// A name the language server knows: its line, character and length, and the highlighter class
+/// its semantic token type gives (`ROLES` in `editor-lsp.mjs`).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub(super) struct Role(pub u32, pub u32, pub u32, pub String);
+
+/// The hover text of every name of a program: each text once, and for each name its line,
+/// character, length and the index of its text.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub(super) struct Hovers {
+    pub texts: Vec<String>,
+    pub at: Vec<(u32, u32, u32, u32)>,
+}
+
 /// What a program did: whether it compiled and exited 0, what it printed (or why it was
-/// stopped), and what the language server says about its text. Only the browser engine asks the
-/// server, so the marks of an interpreted program are empty.
+/// stopped), and what the language server says about its text: messages, inlay hints, names and
+/// hovers (`factsOf` in `editor-lsp.mjs`). Only the browser engine asks the server, and only
+/// about programs a page edits, so the rest have none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Ran {
     pub ok: bool,
     pub output: String,
     pub marks: Vec<Mark>,
+    pub hints: Vec<Hint>,
+    pub roles: Vec<Role>,
+    pub hovers: Hovers,
 }
 
 /// How the programs are run.
@@ -284,7 +308,7 @@ fn browser(
         .map(|p| {
             // A string, so a limit past what a double holds is still exact.
             let seconds = p.timeout.unwrap_or(DEFAULT_TIMEOUT.as_secs());
-            serde_json::json!({ "text": p.text, "timeoutSeconds": seconds.to_string() })
+            serde_json::json!({ "text": p.text, "timeoutSeconds": seconds.to_string(), "lsp": p.lsp })
         })
         .collect();
 
@@ -357,6 +381,9 @@ fn browser(
                         ok,
                         output: text.as_str().unwrap_or("").to_owned(),
                         marks: serde_json::from_value(value["marks"].clone()).unwrap_or_default(),
+                        hints: serde_json::from_value(value["hints"].clone()).unwrap_or_default(),
+                        roles: serde_json::from_value(value["roles"].clone()).unwrap_or_default(),
+                        hovers: serde_json::from_value(value["hovers"].clone()).unwrap_or_default(),
                     },
                 ));
             }

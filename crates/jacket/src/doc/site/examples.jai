@@ -28,7 +28,7 @@ HTML
 
 ExampleBlock :: (out: *Out, e: *Example) {
     html(out, #run trim(#string HTML
-{if e.plain}<figure class="ex plain">{ExampleCode(e)}</figure>{else if e.compact}<figure class="ex compact">{ExampleButtons(e)}<div class="ex-row">{ExampleCode(e)}</div>{ExampleOutput(e)}</figure>{else}<figure class="ex"{if e.marks.count} data-marks="{esc(e.marks)}"{end}>{ExampleButtons(e)}{ExampleCode(e)}{ExampleOutput(e)}</figure>{end}
+{if e.plain}<figure class="ex plain">{ExampleCode(e)}</figure>{else if e.compact}<figure class="ex compact">{ExampleButtons(e)}<div class="ex-row">{ExampleCode(e)}</div>{ExampleOutput(e)}</figure>{else}<figure class="ex"{if e.first} data-first="{e.first}"{end}{if e.marks.count} data-marks="{esc(e.marks)}"{end}>{ExampleButtons(e)}{if e.above}<button type="button" class="ex-more js-only" data-act="more-up" aria-label="Show more of the program above">{e.above} more above</button>{end}{ExampleCode(e)}{if e.below}<button type="button" class="ex-more js-only" data-act="more-down" aria-label="Show more of the program below">{e.below} more below</button>{end}{ExampleOutput(e)}</figure>{end}
 HTML
     ));
 }

@@ -8,6 +8,13 @@
 // on a name in it; from then on it answers for that example and its messages replace the ones
 // the page carried (for the text as it was built they are the same).
 //
+// The page also carries the names' colours, the inlay hints and the hover text the server gave
+// as the site was built, so none of them needs a server until the reader edits. An edit hides the
+// hints; the server then colours the edited names.
+//
+// A block that shows part of a program (lines `from` on) holds the server's messages, hovers and
+// names for the whole program, by the program's lines, and shows those of the lines it shows.
+//
 // All the examples of a page share one session and one file, `main.jai`: the server is told the
 // text of the example the reader is working in.
 
@@ -16,13 +23,16 @@ import {
   flagged,
   fromLsp,
   fromMark,
+  hintsIn,
   HOVER,
   hoverTip,
   messagesAt,
   metrics,
   pointAt,
   renderTip,
+  rolesOf,
   squiggles,
+  tokensOf,
 } from './editor-lsp.mjs';
 
 const FILE = 'main.jai';
@@ -33,13 +43,16 @@ const FILE = 'main.jai';
  *   available: () => Promise<boolean>,
  *   ask: (request: Record<string, unknown>, limit: number) => Promise<{ lsp?: import('./editor-lsp.mjs').LspMessage[] }>,
  *   program: (figure: Element, text: string) => Promise<string>,
+ *   hovers: (figure: Element) => Promise<{ texts: string[], at: [number, number, number, number][] } | null>,
+ *   shown: (figure: Element) => { text: string, from: number },
+ *   recolour: (figure: Element, text: string, roles: Map<string, string>) => void,
  *   busy: () => boolean,
  *   highlight: (code: string) => string,
  *   onLost: (listener: () => void) => void,
  * }} Host
  * @typedef {{
  *   figure: Element, ed: HTMLElement, pre: HTMLElement, gut: HTMLElement, number: Text,
- *   original: string, shipped: import('./editor-lsp.mjs').Diagnostic[], diags: import('./editor-lsp.mjs').Diagnostic[],
+ *   shipped: import('./editor-lsp.mjs').Diagnostic[], diags: import('./editor-lsp.mjs').Diagnostic[],
  *   area: HTMLTextAreaElement | null, layer: HTMLElement | null, syncing?: number,
  * }} Example
  */
@@ -62,15 +75,11 @@ export function setup(given) {
   host.onLost(() => server?.reset());
 }
 
-/** @param {number} count */
-const numbers = (count) => Array.from({ length: count }, (_, n) => n + 1).join('\n');
+/** @param {number} count @param {number} from */
+const numbers = (count, from) => Array.from({ length: count }, (_, n) => from + n + 1).join('\n');
 
-/**
- * The example a figure holds, or null for one with no line numbers. `original` is its text as
- * built, for a reader's edit may already have changed what the page shows.
- * @param {Element} figure @param {string} [original]
- */
-function exampleOf(figure, original) {
+/** The example a figure holds, or null for one with no line numbers. @param {Element} figure */
+function exampleOf(figure) {
   const known = examples.get(figure);
   if (known) return known;
   const ed = /** @type {HTMLElement | null} */ (figure.querySelector('.ed.num'));
@@ -93,7 +102,6 @@ function exampleOf(figure, original) {
     pre,
     gut,
     number,
-    original: original ?? pre.textContent ?? '',
     shipped: diags,
     diags,
     area: null,
@@ -113,24 +121,63 @@ const watch = new ResizeObserver((entries) => {
   }
 });
 
+/** The text an example shows as built, and the program's line it starts on. @param {Example} e */
+const builtOf = (e) => /** @type {Host} */ (host).shown(e.figure);
+
 /** The text an example shows now. @param {Example} e */
-const textOf = (e) => (e.area ? e.area.value : e.original);
+const textOf = (e) => (e.area ? e.area.value : builtOf(e).text);
+
+/** Whether an example shows its text as built: the server's names and hints are for it. @param {Example} e */
+const pristine = (e) => textOf(e) === builtOf(e).text;
+
+/**
+ * The inlay hints drawn in an example's code: while its text is as built and it is not being
+ * edited (the hints go while it has focus).
+ * @param {Example} e
+ */
+const hintsOf = (e) =>
+  pristine(e) && !e.ed.matches(':focus-within')
+    ? hintsIn(/** @type {HTMLElement} */ (e.pre.firstElementChild))
+    : undefined;
+
+/**
+ * The messages of the lines an example shows, by those lines: the server's are by the program's.
+ * @param {Example} e @param {string} text
+ */
+function shownDiags(e, text) {
+  const from = builtOf(e).from;
+  if (!from) return e.diags;
+  const count = text.split('\n').length;
+  return e.diags.flatMap((d) =>
+    d.line > from && d.line <= from + count
+      ? [
+          {
+            ...d,
+            line: d.line - from,
+            end: d.end && { line: d.end.line - from, column: d.end.column },
+          },
+        ]
+      : [],
+  );
+}
 
 /** Draws the example's numbers, icons and underlines from its messages. @param {Example} e */
 function draw(e) {
   const text = textOf(e);
   const lines = text.split('\n').length;
-  if (e.number.data !== numbers(lines)) e.number.data = numbers(lines);
+  const from = builtOf(e).from;
+  const diags = shownDiags(e, text);
+  if (e.number.data !== numbers(lines, from)) e.number.data = numbers(lines, from);
   for (const old of e.gut.querySelectorAll('.dg-flag')) old.remove();
   const m = metrics(getComputedStyle(e.pre));
-  for (const [line, severity] of flagged(e.diags, FILE)) {
+  for (const [line, severity] of flagged(diags, FILE)) {
     const flag = document.createElement('div');
     flag.className = 'dg-flag dg-' + severity;
     flag.style.top = m.top + (line - 1) * m.height + 'px';
     flag.style.height = m.height + 'px';
     e.gut.append(flag);
   }
-  if (!e.layer && !e.diags.length) return;
+  if (!e.layer && !diags.length) return;
   if (!e.layer) {
     const marks = document.createElement('div');
     marks.className = 'dg-marks';
@@ -138,7 +185,7 @@ function draw(e) {
     e.layer = marks.appendChild(document.createElement('div'));
     e.ed.append(marks);
   }
-  squiggles(e.layer, { diags: e.diags, file: FILE, text, of: e.pre });
+  squiggles(e.layer, { diags, file: FILE, text, of: e.pre, hints: hintsOf(e) });
 }
 
 /** Draws what the page carries about each example of the page; no server. @param {ParentNode} root */
@@ -189,6 +236,16 @@ async function tell(e) {
       e.diags = found.map((d) => fromLsp(FILE, d));
       draw(e);
     }
+    // The names of edited text take the server's colours.
+    if (found && !pristine(e) && textOf(e) === text) {
+      const from = builtOf(e).from;
+      const count = text.split('\n').length;
+      /** @type {Map<string, string>} */
+      const roles = new Map();
+      for (const [line, character, , role] of rolesOf(await tokensOf(running, FILE)))
+        if (line >= from && line < from + count) roles.set(line - from + ':' + character, role);
+      host.recolour(e.figure, text, roles);
+    }
     return running;
   } catch {
     broken = true;
@@ -196,13 +253,25 @@ async function tell(e) {
   }
 }
 
-/** The hover text for a position of the example, or null. @param {Example} e @param {number} row @param {number} column */
-function hover(e, row, column) {
+/**
+ * The hover text for a position of the example (from zero, by the lines it shows), or null: what
+ * the page carries while the text is as built, else the server's.
+ * @param {Example} e @param {number} row @param {number} column
+ */
+async function hover(e, row, column) {
+  const line = row + builtOf(e).from;
+  if (pristine(e)) {
+    const known = await /** @type {Host} */ (host).hovers(e.figure);
+    if (known) {
+      const hit = known.at.find(([l, c, n]) => l === line && column >= c && column < c + n);
+      return hit ? (known.texts[hit[3]] ?? null) : null;
+    }
+  }
   return later(async () => {
     const running = await tell(e);
     if (!running) return null;
     try {
-      return await running.hover(running.uriOf(FILE), row, column);
+      return await running.hover(running.uriOf(FILE), line, column);
     } catch {
       return null;
     }
@@ -232,13 +301,16 @@ function popover() {
 /**
  * Makes the example's editor show and use the language server's messages. Returns what the
  * editor calls when its text changes, or null for an example with no line numbers.
- * @param {Element} figure @param {HTMLTextAreaElement} area @param {string} original the text as built
- * @returns {{ edited: () => void } | null}
+ * @param {Element} figure @param {HTMLTextAreaElement} area
+ * @returns {{ edited: () => void, reframed: () => void } | null}
  */
-export function attach(figure, area, original) {
-  const e = exampleOf(figure, original);
+export function attach(figure, area) {
+  const e = exampleOf(figure);
   if (!e || !host) return null;
   e.area = area;
+  // The hints go while the reader edits, which moves the text the marks are drawn over.
+  area.addEventListener('focus', () => draw(e));
+  area.addEventListener('blur', () => draw(e));
   const highlight = host.highlight;
   /** The name under the pointer, as `row:from`; '' off the text. */
   let pointed = '';
@@ -254,7 +326,7 @@ export function attach(figure, area, original) {
     const { clientX: x, clientY: y } = event;
     const text = area.value;
     // Leaving the name the popover is about closes it soon, whatever the server is doing.
-    const at = pointAt(e.pre, text, x, y);
+    const at = pointAt(e.pre, text, x, y, hintsOf(e));
     pointed = at ? `${at.row}:${at.from}` : '';
     popup?.tip.at(pointed);
     if (!at || (popup && pointed === popup.tip.about)) return;
@@ -269,7 +341,8 @@ export function attach(figure, area, original) {
         el.style.left = Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8)) + 'px';
         el.style.top = (above > 4 ? above : y + 18) + 'px';
       };
-      const notes = () => messagesAt(e.diags, FILE, text.split('\n'), at.row, at.column);
+      const notes = () =>
+        messagesAt(shownDiags(e, text), FILE, text.split('\n'), at.row, at.column);
       // What the page already knows shows at once; the server's types join it when they come.
       if (notes().length) show(notes());
       const types = await hover(e, at.row, at.column);
@@ -284,20 +357,26 @@ export function attach(figure, area, original) {
     pointed = '';
     popup?.tip.leave();
   });
-  return {
-    edited() {
-      hideTip();
-      // The messages were for other text: the ones the page carried return when the text does.
-      e.diags = textOf(e) === e.original ? e.shipped : [];
+  const edited = () => {
+    hideTip();
+    // The messages were for other text: the ones the page carried return when the text does.
+    if (pristine(e)) {
+      e.diags = e.shipped;
       draw(e);
       clearTimeout(e.syncing);
-      e.syncing = setTimeout(function again() {
-        if (host?.busy()) {
-          e.syncing = setTimeout(again, 1000);
-          return;
-        }
-        void later(() => tell(e));
-      }, 400);
-    },
+      return;
+    }
+    e.diags = [];
+    draw(e);
+    clearTimeout(e.syncing);
+    e.syncing = setTimeout(function again() {
+      if (host?.busy()) {
+        e.syncing = setTimeout(again, 1000);
+        return;
+      }
+      void later(() => tell(e));
+    }, 400);
   };
+  // Showing more of the program moves the lines; edited text is read again with them.
+  return { edited, reframed: edited };
 }
