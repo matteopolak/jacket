@@ -5,6 +5,7 @@
 //! unit tests with the Testing module's Discovery plugin, [`exec`] runs a test program and reads
 //! its records, [`golden`] checks golden-output and compile-fail tests, and [`report`] prints
 //! results as text, JSON lines or `JUnit` XML. This file plans the run and schedules it.
+mod batches;
 mod bench;
 mod bench_stats;
 mod build;
@@ -27,6 +28,7 @@ pub(crate) mod options;
 mod prerequisites;
 mod report;
 mod review;
+mod shared;
 pub(crate) mod stdlib;
 mod watch;
 
@@ -142,7 +144,8 @@ struct Plan {
     root_flags: Vec<Vec<String>>,
     built: Vec<Option<Built>>,
     /// Each root's doc examples built together, once the run knows which of them run.
-    doc_batches: std::sync::OnceLock<Vec<doctest::Batch>>,
+    /// Doc examples and golden programs built together, each group on first use.
+    batches: std::sync::OnceLock<batches::Batches>,
     toolchain: Toolchain,
     settings: Settings,
     work: PathBuf,
@@ -859,7 +862,7 @@ fn run_once(
         roots,
         root_flags,
         built,
-        doc_batches: std::sync::OnceLock::new(),
+        batches: std::sync::OnceLock::new(),
         stdlib,
         project: project_dir.clone(),
         toolchain,
@@ -1165,7 +1168,7 @@ fn execute(
         return fail(error);
     }
 
-    jobs::build_doc_batches(plan, &to_run);
+    let _ = plan.batches.set(batches::Batches::plan(plan, &to_run));
     let (parallel, serial) = jobs::jobs(plan, &to_run);
 
     for (jobs, threads) in [(parallel, plan.settings.jobs), (serial, 1)] {

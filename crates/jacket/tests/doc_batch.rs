@@ -1,5 +1,5 @@
-//! The doc examples of a library are built as one program, run one example per process, and an
-//! example that does not compile is built alone without hiding the others.
+//! The doc examples and golden programs of a library are built as one program, run one case per
+//! process, and a case that does not compile is built alone without hiding the others.
 #![cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
@@ -29,11 +29,12 @@ for number, path in files.items():
         sys.stderr.write(f'{path}:2:1: error: broken\n')
         raise SystemExit(1)
     fail = [i + 1 for i, line in enumerate(code) if 'FAIL' in line]
-    behaviours[number] = [str(path), fail[0] if fail else 0]
+    said = [line.split('OUT ', 1)[1] for line in code if 'OUT ' in line]
+    behaviours[number] = [str(path), fail[0] if fail else 0, said[0] if said else None]
 if '-check' in args:
     raise SystemExit(0)
 exe = pathlib.Path(args[args.index('-exe') + 1])
-exe.write_text('#!/usr/bin/env python3\nimport sys\nb = %r\nn = sys.argv[1] if len(sys.argv) > 1 else ""\npath, line = b[n]\nif line:\n    sys.stderr.write(f"{path}:{line}: boom\\n")\n    raise SystemExit(1)\nprint("ran", n)\n' % (behaviours,))
+exe.write_text('#!/usr/bin/env python3\nimport sys\nb = %r\nimport os\nn = os.environ.get("JACKET_SHARED_CASE") or (sys.argv[1] if len(sys.argv) > 1 else "")\npath, line, said = b[n]\nif line:\n    sys.stderr.write(f"{path}:{line}: boom\\n")\n    raise SystemExit(1)\nprint(said or f"ran {n}")\n' % (behaviours,))
 exe.chmod(0o755)
 with open(os.environ['JAIC_REPORT_EXE'], 'a') as report:
     report.write(str(exe.resolve()) + '\n')
@@ -128,7 +129,7 @@ fn examples_share_one_build_and_a_broken_one_is_built_alone() {
         .collect();
     let together = builds
         .iter()
-        .filter(|args| args[0].ends_with("batch.jai"))
+        .filter(|args| args[0].contains("/batch-"))
         .count();
     let alone = builds
         .iter()
@@ -155,8 +156,105 @@ fn checked_examples_are_type_checked_in_one_compile() {
     );
     let together = invocations
         .iter()
-        .filter(|args| args[0].ends_with("batch.jai"))
+        .filter(|args| args[0].contains("/batch-"))
         .count();
 
     assert_eq!(together, 2, "{invocations:?}");
+}
+
+#[test]
+fn golden_programs_share_one_build_and_each_checks_its_own_output() {
+    let root = TempDir::new("golden-batch");
+
+    std::fs::create_dir_all(root.join("tests")).unwrap();
+    std::fs::create_dir_all(root.join("stdlib/prelude")).unwrap();
+    std::fs::write(root.join("stdlib/prelude/module.jai"), "").unwrap();
+    std::fs::write(root.join("jacket.toml"), "[project]\n").unwrap();
+
+    for (name, out) in [
+        ("a", "alpha"),
+        ("b", "beta"),
+        ("c", "gamma"),
+        ("d", "delta"),
+    ] {
+        let broken = if name == "c" {
+            "// BROKEN\n"
+        } else {
+            ""
+        };
+
+        std::fs::write(
+            root.join(format!("tests/{name}.jai")),
+            format!("{broken}main :: () {{}} // OUT {out}\n"),
+        )
+        .unwrap();
+        let want = if name == "b" {
+            "wrong"
+        } else {
+            out
+        };
+
+        std::fs::write(
+            root.join(format!("tests/{name}.stdout")),
+            format!("{want}\n"),
+        )
+        .unwrap();
+    }
+
+    let compiler = root.join("jaic");
+
+    std::fs::write(&compiler, COMPILER).unwrap();
+    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let jacket = root.join("jacket");
+
+    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+    let log = root.join("args.jsonl");
+    let output = Command::new(&jacket)
+        .current_dir(&root)
+        .args(["test", "--no-doc", "--format", "json"])
+        .env("JAIC_STDLIB", root.join("stdlib"))
+        .env("DOC_LOG", &log)
+        .env("DOC_RECORDS", root.join("none.tsv"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let events: Vec<serde_json::Value> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let status = |name: &str| {
+        events
+            .iter()
+            .find(|e| e["kind"] == "golden" && e["event"] != "started" && e["name"] == name)
+            .map(|e| e["event"].clone())
+    };
+
+    assert_eq!(status("a"), Some("passed".into()), "{text}");
+    assert_eq!(status("d"), Some("passed".into()), "{text}");
+    assert_eq!(status("b"), Some("failed".into()), "{text}");
+    // Built alone, it does not compile.
+    assert_eq!(status("c"), Some("failed".into()), "{text}");
+
+    let invocations: Vec<Vec<String>> = std::fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let builds = |suffix: &str| {
+        invocations
+            .iter()
+            .filter(|args| args.iter().any(|a| a == "-exe") && args[0].ends_with(suffix))
+            .count()
+    };
+
+    assert_eq!(builds(".jai") - builds("c.jai"), 2, "{invocations:?}");
+    assert_eq!(builds("c.jai"), 1, "{invocations:?}");
+    assert_eq!(
+        invocations
+            .iter()
+            .filter(|args| args[0].ends_with("a.jai") || args[0].ends_with("d.jai"))
+            .count(),
+        0,
+        "{invocations:?}"
+    );
 }

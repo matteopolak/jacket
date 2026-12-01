@@ -14,11 +14,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use super::build::{Toolchain, compile_output, program_and_args};
+use super::build::{Toolchain, compile_output};
 use super::exec::{Ending, Failure, Invocation, Live};
 use super::golden::{self, Checked};
 use super::jobs::ending_text;
 use super::options::TestOptions;
+use super::shared::{self, Flavor, Group, Shared, Task, Unit};
 
 /// How a doc block is checked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -623,256 +624,88 @@ fn relabel(text: &str, lines: &[u32], file: &Path) -> String {
     out
 }
 
-/// The examples of one library built together, so a root costs one compile instead of one per
-/// example. Each example is a module of a generated program (`ex-N/doc.jai`); the program runs the
-/// example whose number it is given, one process each, so every example keeps its own output,
-/// exit status and timeout. `no_run` examples (and every example under `--check-only`) are
-/// type-checked together instead. An example the compiler rejects is dropped from the batch and
-/// left to be built alone, which reports its own errors; `compile_fail` examples are always alone.
-#[derive(Default)]
-pub(crate) struct Batch {
-    /// Examples (indexes in the library's blocks) type-checked together without a problem.
-    checked: BTreeSet<usize>,
-    /// The program that runs the examples in `built`.
-    exe: Option<PathBuf>,
-    built: BTreeSet<usize>,
-}
+/// The doc examples of one library built together (see `shared`): each example is a module
+/// (`ex-N/doc.jai`) of a program that runs the example whose number it is given. `no_run`
+/// examples, and every example under `--check-only`, are type-checked together instead.
+/// `compile_fail` examples are always alone, and so are all of them under `--interp`, with
+/// coverage, or when fewer than two share a group.
+pub(crate) type Batch = Shared;
 
-/// The ways a batch is grouped: built to run, or only type-checked.
-#[derive(Clone, Copy, PartialEq)]
-enum Group {
-    Run,
-    Check,
-}
-
-impl Batch {
-    /// The command that runs example `index` of the built program, if it is part of it.
-    fn program(&self, index: usize, toolchain: &Toolchain, cwd: &Path) -> Option<Invocation> {
-        let exe = self.exe.as_ref().filter(|_| self.built.contains(&index))?;
-        let (program, args) = program_and_args(exe, &toolchain.runner, &[index.to_string()]);
-
-        Some(Invocation {
-            program,
-            args,
-            cwd: cwd.to_path_buf(),
-            env: toolchain.jaic_env(),
-            ..Invocation::default()
-        })
-    }
-
-    /// Builds the examples `wanted` (indexes in `blocks`) of the library `module` together. Under
-    /// `--interp`, with coverage, or for fewer than two examples there is nothing to share, and
-    /// the batch is empty.
-    pub(crate) fn build(
-        blocks: &[Block],
-        wanted: &[usize],
-        module: &str,
-        root_flags: &[String],
-        toolchain: &Toolchain,
-        (work, cwd): (&Path, &Path),
-    ) -> Self {
-        let mut batch = Self::default();
-
-        if toolchain.interp || toolchain.coverage || toolchain.coverage_dir.is_some() {
-            return batch;
-        }
-
-        let in_group = |group: Group| -> Vec<usize> {
-            wanted
-                .iter()
-                .copied()
-                .filter(|&i| match blocks[i].mode {
-                    Mode::CompileFail => false,
-                    Mode::NoRun => group == Group::Check,
-                    Mode::Run | Mode::ShouldFail => {
-                        group
-                            == if toolchain.check_only {
-                                Group::Check
-                            } else {
-                                Group::Run
-                            }
-                    }
-                })
-                .collect()
-        };
-
-        for group in [Group::Run, Group::Check] {
-            let members = in_group(group);
-
-            if members.len() < 2 {
-                continue;
-            }
-
-            let dir = work.join(match group {
-                Group::Run => "doc-batch-run",
-                Group::Check => "doc-batch-check",
-            });
-            let (sound, exe) = build_group(
-                blocks,
-                &members,
-                module,
-                group,
-                root_flags,
-                toolchain,
-                (&dir, cwd),
-            );
-
-            match group {
-                Group::Run => {
-                    batch.built = sound;
-                    batch.exe = exe;
-                }
-                Group::Check => batch.checked = sound,
-            }
-        }
-
-        batch
-    }
-}
-
-/// The program that imports the examples `group` as modules and runs the one it is told.
-fn batch_source(group: &[usize]) -> String {
-    let mut out = String::from(
-        "// Written by `jacket test`: the doc examples of a library.\n\
-         #import \"Basic\";\n\
-         __jacket_doc_testing :: #import \"Extensions/Testing\";\n",
-    );
-
-    for index in group {
-        out.push_str(&format!(
-            "ex_{index} :: #import,file \"ex-{index}/doc.jai\";\n"
-        ));
-    }
-
-    out.push_str(&format!(
-        "{ENTRY_POINT} :: () {{\n    \
-         arguments := __jacket_doc_testing.command_line();\n    \
-         name := ifx arguments.count > 1 then arguments[1] else \"\";\n"
-    ));
-
-    for index in group {
-        out.push_str(&format!(
-            "    if name == \"{index}\" {{ __jacket_doc_testing.run_example(ex_{index}.__jacket_doc_example); return; }}\n"
-        ));
-    }
-
-    out.push_str(
-        "    print(\"no doc example %\\n\", name, to_standard_error = true);\n    \
-         __jacket_doc_testing.leave(2);\n}\n",
-    );
-    out.push_str(SET_ENTRY_POINT);
-    out.push('\n');
-    out
-}
-
-/// The examples a compiler's diagnostics point into (`.../ex-N/doc.jai:LINE`).
-fn failed_examples(diagnostics: &str) -> BTreeSet<usize> {
-    let mut found = BTreeSet::new();
-    let mut rest = diagnostics;
-
-    while let Some(at) = rest.find("ex-") {
-        let after = &rest[at + 3..];
-        let digits = after
-            .find(|c: char| !c.is_ascii_digit())
-            .unwrap_or(after.len());
-        let separated = rest[..at].ends_with(['/', '\\']);
-        let named = after[digits..]
-            .strip_prefix(['/', '\\'])
-            .is_some_and(|tail| tail.starts_with("doc.jai"));
-
-        if separated
-            && named
-            && digits > 0
-            && let Ok(index) = after[..digits].parse()
-        {
-            found.insert(index);
-        }
-
-        rest = after;
-    }
-
-    found
-}
-
-/// Compiles `group` (indexes in `blocks`) as one program, dropping the examples the compiler
-/// rejects and trying again: the examples that built, and the program when `group` is `Run`.
-fn build_group(
+/// The groups the examples `wanted` (indexes in `blocks`) of the library `module` build in,
+/// with their sources written under `work`.
+pub(crate) fn batch_tasks(
     blocks: &[Block],
-    group: &[usize],
+    wanted: &[usize],
     module: &str,
-    kind: Group,
-    root_flags: &[String],
     toolchain: &Toolchain,
-    (dir, cwd): (&Path, &Path),
-) -> (BTreeSet<usize>, Option<PathBuf>) {
-    let mut members = group.to_vec();
-    let mut written = BTreeSet::new();
-    let none = (BTreeSet::new(), None);
+    work: &Path,
+) -> Vec<Task> {
+    if toolchain.interp || toolchain.coverage || toolchain.coverage_dir.is_some() {
+        return Vec::new();
+    }
 
-    // Each round drops what the last one named, so a few rounds settle all but a hopeless batch.
-    for _ in 0..4 {
-        if members.len() < 2 {
-            return none;
-        }
+    let mut tasks = Vec::new();
 
-        for &index in &members {
-            if !written.insert(index) {
-                continue;
-            }
-
-            let folder = dir.join(format!("ex-{index}"));
-            let text = generated(&blocks[index], module, false).0;
-
-            if std::fs::create_dir_all(&folder)
-                .and_then(|()| std::fs::write(folder.join("doc.jai"), text))
-                .is_err()
-            {
-                return none;
-            }
-        }
-
-        let source = dir.join("batch.jai");
-
-        if std::fs::write(&source, batch_source(&members)).is_err() {
-            return none;
-        }
-
-        let result = match kind {
-            Group::Run => golden::executable(&source, root_flags, toolchain, dir, cwd).map(Some),
-            Group::Check => toolchain
-                .jaic_command()
-                .arg(&source)
-                .args(["-check", "-no_dce", "-quiet"])
-                .args(&toolchain.flags)
-                .args(root_flags)
-                .current_dir(dir)
-                .output()
-                .map_err(|error| error.to_string())
-                .and_then(|output| {
-                    if output.status.success() {
-                        Ok(None)
+    for kind in [Group::Run, Group::Check] {
+        let members: Vec<usize> = wanted
+            .iter()
+            .copied()
+            .filter(|&i| match blocks[i].mode {
+                Mode::CompileFail => false,
+                Mode::NoRun => kind == Group::Check,
+                Mode::Run | Mode::ShouldFail => {
+                    kind == if toolchain.check_only {
+                        Group::Check
                     } else {
-                        Err(compile_output(&output))
+                        Group::Run
                     }
-                }),
-        };
-
-        match result {
-            Ok(exe) => return (members.into_iter().collect(), exe),
-            Err(diagnostics) => {
-                let bad = failed_examples(&diagnostics);
-                let before = members.len();
-
-                members.retain(|index| !bad.contains(index));
-
-                if members.len() == before {
-                    return none;
                 }
+            })
+            .collect();
+
+        for (n, chunk) in members.chunks(shared::CHUNK).enumerate() {
+            let dir = work.join(format!(
+                "{}-{n}",
+                if kind == Group::Run {
+                    "doc-run"
+                } else {
+                    "doc-check"
+                }
+            ));
+            let mut units = Vec::new();
+
+            for &index in chunk {
+                let folder = dir.join(format!("ex-{index}"));
+                let text = generated(&blocks[index], module, false).0;
+
+                if std::fs::create_dir_all(&folder)
+                    .and_then(|()| std::fs::write(folder.join("doc.jai"), text))
+                    .is_err()
+                {
+                    continue;
+                }
+
+                units.push(Unit {
+                    index,
+                    import: folder.join("doc.jai"),
+                    marks: [
+                        format!("/ex-{index}/doc.jai:"),
+                        format!("\\ex-{index}\\doc.jai:"),
+                    ]
+                    .into(),
+                });
             }
+
+            tasks.push(Task {
+                units,
+                flavor: Flavor::Doc,
+                kind,
+                dir,
+            });
         }
     }
 
-    none
+    tasks
 }
 
 /// Builds `block` in `work` and checks it as its mode says. Diagnostics and stack traces name
@@ -889,7 +722,7 @@ pub(crate) fn check(
     live: &mut dyn FnMut(Live),
 ) -> Checked {
     // Type-checked with the others and found sound.
-    if batch.checked.contains(&index) {
+    if batch.is_checked(index) {
         return Checked {
             passed: true,
             ..Checked::default()
@@ -897,7 +730,7 @@ pub(crate) fn check(
     }
 
     let lines = generate(block, module).1;
-    let (mut checked, ending) = match batch.program(index, toolchain, cwd) {
+    let (mut checked, ending) = match batch.invocation(index, toolchain, cwd, None) {
         Some(invocation) => run_built(block, &invocation, timeout, live),
         None => check_program(
             block, module, root_flags, toolchain, work, cwd, timeout, live,
@@ -1205,13 +1038,6 @@ mod tests {
                 standalone(&block, "Text")
             );
         }
-    }
-
-    #[test]
-    fn diagnostics_name_the_examples_they_point_into() {
-        let text = "/w/doc-batch-run/ex-3/doc.jai:4:1: error: x\nC:\\w\\ex-12\\doc.jai:2: y\n/w/complex-5/doc.jai:1\n/w/batch.jai:9: z\n";
-
-        assert_eq!(failed_examples(text), BTreeSet::from([3, 12]));
     }
 
     #[test]

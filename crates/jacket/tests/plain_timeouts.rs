@@ -32,7 +32,7 @@ fn declared_golden_timeout_is_enforced_in_native_and_interpreter_modes() {
         for (name, expected) in [("slow", ""), ("quick", "quick\n")] {
             std::fs::write(
                 project.join(format!("tests/{name}.jai")),
-                "// test: timeout(3)\nmain :: () {}\n",
+                "// test: timeout(3) args(\"x\")\nmain :: () {}\n",
             )
             .unwrap();
             std::fs::write(project.join(format!("tests/{name}.stdout")), expected).unwrap();
