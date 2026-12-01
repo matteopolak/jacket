@@ -166,6 +166,9 @@ pub(super) enum Content {
     },
     Guide {
         segments: Vec<DocSegment>,
+        /// The book pages before and after this one; both are empty off the book.
+        prev: Option<Link>,
+        next: Option<Link>,
     },
     /// The playground page. `ready` is whether the site carries the browser compiler; when it
     /// does not, `hint` says how to build it.

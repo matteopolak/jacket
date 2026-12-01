@@ -62,6 +62,8 @@ fn metadata_covers_every_page_kind_and_version() {
     guide.path = "guides/guide.html".into();
     guide.content = Content::Guide {
         segments: vec![],
+        prev: None,
+        next: None,
     };
     pages.push(guide);
     let mut not_found = view::site(&site).index;
