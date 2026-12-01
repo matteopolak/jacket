@@ -220,6 +220,8 @@ mod typing_regressions;
 mod typing_session;
 #[path = "unreachable.rs"]
 mod unreachable;
+#[path = "update_notice.rs"]
+mod update_notice;
 #[path = "using_filters.rs"]
 mod using_filters;
 #[path = "watch_registration.rs"]

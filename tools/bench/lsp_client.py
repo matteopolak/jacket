@@ -139,7 +139,9 @@ class Client:
         # POSIX: a session of its own, so the whole group can be killed. Windows: a Job Object, which also
         # accounts the CPU time of the server and anything it starts.
         self.job = None
-        self.process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        # No lookup for a newer release: it would reach the network and add a process to the timing.
+        env = {**os.environ, 'JACKET_NO_UPDATE_CHECK': '1'}
+        self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=self.stderr, **NEW_GROUP)
         if sys.platform == 'win32':
             from bench import winjob

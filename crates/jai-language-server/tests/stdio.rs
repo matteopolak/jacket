@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 #[test]
 fn native_stdio_serves_the_same_core_and_shuts_down_cleanly() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_jailsp"))
+        // No lookup for a newer release, which would reach the network.
+        .env("JACKET_NO_UPDATE_CHECK", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

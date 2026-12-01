@@ -360,7 +360,7 @@ So in wasm, only the message types work. The push-driven `JsonSession` does not 
 |---|---|---|
 | Lines replaced | 150–250 of framing and dispatch | 400–650 of wire shapes |
 | wasm | Message types only; the transport traps | Fine |
-| Custom `jai/*` methods | Fine (raw `Request`) | Not covered; we keep our own types for `jai/expansion`, `jai/source`, `jai/setTrusted`, `jai/compileTimeLimit` |
+| Custom `jai/*` methods | Fine (raw `Request`) | Not covered; we keep our own types for `jai/expansion`, `jai/source`, `jai/setTrusted`, `jai/compileTimeLimit`, `jai/updateAvailable` |
 | Message size limits | **None.** `read_msg_text` resizes to the claimed `Content-Length`, so one bad header aborts the process. Ours caps at 64 MiB native and 16 MiB in the browser, and recovers the id. | n/a |
 | Ids | `i32` or string. We accept `i64` and floats. A null-id parse-error reply can't be expressed. | n/a |
 | Cancellation | `ReqQueue` only cancels registered requests. It doesn't know our job tokens. | n/a |

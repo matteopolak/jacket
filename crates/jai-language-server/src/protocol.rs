@@ -94,6 +94,26 @@ pub struct JsonSession {
     /// The `jai-generated:` documents the client has open, which a push client is sent the
     /// diagnostics of.
     open_generated: std::collections::BTreeSet<String>,
+    /// Asked once, when the client initializes: is there a newer release than this server?
+    update_check: Option<Box<dyn Fn() -> Option<UpdateAvailable>>>,
+    /// The message about a newer release, waiting to go out after the `initialize` answer.
+    update_message: std::cell::RefCell<Option<serde_json::Value>>,
+}
+
+/// A newer release than the running server, as `update_check` reports it. Both are versions such
+/// as `0.43.0`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateAvailable {
+    pub latest: String,
+    pub current: String,
+}
+
+impl UpdateAvailable {
+    /// What the user is told: "jacket 0.43.0 is available (you have 0.42.0); run
+    /// `jacket upgrade`".
+    pub fn message(&self) -> String {
+        jacket_config::update::notice_text(&self.latest, &self.current)
+    }
 }
 
 
