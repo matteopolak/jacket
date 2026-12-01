@@ -304,6 +304,11 @@ vars! {
         default: "the main file's name",
         summary: "The project name `jaic` shows in its `Compiling` line; `jacket` sets it.",
     }
+    SHARED_CASE {
+        name: "JACKET_SHARED_CASE", group: Handoff, readers: [Jacket],
+        default: "unset",
+        summary: "The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run.",
+    }
     SPECULATIVE_BODIES {
         name: "JAIC_SPECULATIVE_BODIES", group: Testing, readers: [Jaic, Tests],
         default: "unset",
