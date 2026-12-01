@@ -18,7 +18,7 @@ main :: () {
 }
 ```
 
-## How it works
+## How `#run`, `#code` and `#insert` work
 
 **`#run`.** `Compiler::check_run` (`sema/consteval.rs`) compiles the expression to a throwaway thunk, runs it with `call_thunk` and reads the result with `read_value`. Top-level `#run`s run in declaration order (`run_top_level`); top-level `#assert`s are checked after them. State lives in `Compiler::ct` (`sema/compile_time.rs`). Limits are `STACK_SIZE` (32 MiB) and `MAX_DEPTH` (20,000) in `interp/mod.rs`; the playground, jailsp and jailint also set `Interp::step_budget`. `Drop for Compiler` calls `Interp::shutdown` before fields drop, because Jai threads started at compile time can borrow the program.
 
@@ -35,14 +35,6 @@ counter := 5;
 Compile-time writes to globals are undone before `main`: `resolve_global_var` (`sema/decls.rs`) records user globals in `Program.reset_globals` and `Interp::reset_globals` re-initialises them. `#no_reset` globals are read back and baked into `init` (`bake_no_reset_globals` in `driver.rs`), so an executable sees what compile-time code stored.
 
 **`#code` and `#insert`.** `Compiler::add_code` stores the AST in `Compiler::pr.codes` and its scope in `code_scopes`; the value is `Value::Code`, compile-time only. `#insert X` evaluates `X` with `eval_insert_operand`, and `insert_stmts_from` turns the result into statements. In statement position, inserted code resolves in the `Code`'s defining scope, so a macro needs `#insert,scope()` to see `it`.
-
-## How to change it
-
-- New run syntax: `parser/directive.rs`, then `E::Run` in `sema/expr.rs` and `check_run`. Work needed before `main` that is not a `#run` goes in `Compiler::run_program` (`sema/driver.rs`).
-- A new value kind crossing the `#run` boundary: extend `read_value` and `freeze` together. New user global storage: push it to `reset_globals`. Runtime info layout: change `runtime_info.rs` and `contract-records.jai` together.
-- A new insertion context: evaluate with `eval_insert_operand`, convert with `insert_stmts_from`, check in the right scope. Changing a `Code` argument's scope changes macro hygiene everywhere.
-
-Tests: `tests/compiler/regressions/compile-time-globals-reset.jai`, `no-reset-globals-baked.jai`, `lang-insert-block.jai`, `insert-scope-named-code.jai`, `insert-replacements.jai`.
 
 ## Rules
 
@@ -88,3 +80,11 @@ Claims that tests cite by ID (`tools/dev/check_rule_coverage.py`).
 - Comments in the examples show the program's output {#code.13}.
 - Statement position resolves in the `Code`'s defining scope, so a plain `#insert c` in a macro cannot see the macro's `it` (``unknown identifier `it` ``); use `#insert,scope()` {#code.14}.
 - Top-level insertions that cannot resolve yet, such as a `#placeholder` defined later, wait and are retried when the workspace settles {#code.15}.
+
+## Changing it
+
+- New run syntax: `parser/directive.rs`, then `E::Run` in `sema/expr.rs` and `check_run`. Work needed before `main` that is not a `#run` goes in `Compiler::run_program` (`sema/driver.rs`).
+- A new value kind crossing the `#run` boundary: extend `read_value` and `freeze` together. New user global storage: push it to `reset_globals`. Runtime info layout: change `runtime_info.rs` and `contract-records.jai` together.
+- A new insertion context: evaluate with `eval_insert_operand`, convert with `insert_stmts_from`, check in the right scope. Changing a `Code` argument's scope changes macro hygiene everywhere.
+
+Tests: `tests/compiler/regressions/compile-time-globals-reset.jai`, `no-reset-globals-baked.jai`, `lang-insert-block.jai`, `insert-scope-named-code.jai`, `insert-replacements.jai`.

@@ -78,7 +78,7 @@ A prefix `cast(T)` or `xx` takes postfix and bitwise/shift operators into its op
 
 So `cast(u32) b << 4 | 1` is `cast(u32) ((b << 4) | 1)` {#cast.20}; write `(cast(u32) b) << 16` to widen first. A comma after a cast keyword is a modifier, so `(-cast,no_check(int) x)` is one expression {#cast.14}.
 
-## How to change it
+## Changing it
 
 - Conversions live in `sema/convert.rs` (`explicit_cast`, `implicit_cost`, `emit_cast_check`); implicit cost also decides overload winners. Constants fold at the top of `explicit_cast`, so change that and the runtime path together.
 - Cast reach is `CAST_PREC` in the parser. Moving it needs `tests/compiler/regressions/cast-operand-precedence.jai` updated.

@@ -57,7 +57,7 @@ file.jai:12: arithmetic overflow computing 250 + 10 as u8: the result does not f
 - The option applies to workspaces a metaprogram creates; the program's own workspace keeps the default {#overflow.7}.
 - Not checked: constant folding (wraps), unary minus, shifts, pointer arithmetic, floats, compiler-emitted indexing and `#asm` {#overflow.8}.
 
-## How to change it
+## Changing it
 
 - Folding wraps with `int_arith::wrap` ([integer arithmetic](../compiler/integer-arithmetic.md)); conversions are `implicit_cost` and `scalar_convert` in `sema/convert.rs`; literal meeting is `literal_meets` in `sema/binary.rs`.
 - Untyped constants carry `untyped: true` on `Operand::Const` until `settle_untyped`. Keep that flag in new folding paths or a literal silently becomes `s64`.

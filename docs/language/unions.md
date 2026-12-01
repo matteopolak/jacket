@@ -17,7 +17,7 @@ v: Value = .{ kind = .INT, int_value = 42 };   // size_of(Value) == 24
 
 The first program prints `1065353216 4` {#union.4}.
 
-## How it works
+## Layout and tags
 
 - A plain union has the size of its largest member {#union.2} and the alignment of its most aligned one {#union.3}.
 - A tagged union is a struct: the tag field, then an anonymous union of the variants {#union.5}, all reachable directly {#union.6}. Each variant is `.TAG ,, member: Type;` {#union.7}.
@@ -30,6 +30,6 @@ The first program prints `1065353216 4` {#union.4}.
 
 Anonymous unions inside structs are covered in [structs](structs.md).
 
-## How to change it
+## Changing it
 
 Layout is the `is_union` branch of `layout_struct_inner` in `sema/structs.rs`. `parser/aggregate.rs` parses the tag into `lit.tag` (a tagged union is not `is_union`). Reflection is built by `tagged_union_members` and `set_tagged_union_bindings` in `sema/typeinfo.rs`. Test: `tests/compiler/regressions/tagged-union-layout.jai`.

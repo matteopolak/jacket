@@ -26,7 +26,7 @@ Tightest first. Every binary level is left associative (`8 / 2 / 2` is 2, `1 << 
 - A procedure name compared with `null` (`proc != null`) is the procedure's own address, so it is never null {#ops.18}.
 - Prefix `-` and `~` need an integer, enum or float operand, or an `operator -`/`operator ~` overload. On `Type`, `bool`, pointers or strings they are errors (`cannot negate Type`); use `!` for `bool`. Prefix `-` also rejects an unsigned operand, variable or constant (`-x` with `x: u32`): cast it to a signed type first, or write `~x + 1` for the wrapped value. A number literal (`-5`) is untyped and stays legal {#ops.16}.
 
-## How to change it
+## Changing it
 
 The table is `binary_op` in `parser/expr.rs` (`BITWISE_PREC`, `CAST_PREC`). Changing a level silently changes existing code: parse the stdlib, tests and examples with both tables, list every expression whose tree differs, and parenthesize those. Update the parser tests (`binary_precedence*`) and `tests/compiler/regressions/operator-precedence.jai`.
 

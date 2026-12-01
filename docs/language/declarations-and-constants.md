@@ -17,7 +17,7 @@ a, b :: f();                          // every value of a multi-value constant
 
 Each form compiles and has the value it suggests {#decl.3}.
 
-## Rules
+## Scope, naming and initialisation
 
 - Local types, constants and procedures can refer to ones declared above them: `Later :: 2; Count :: Later + 1; Local :: struct { values: [Count] int; }` works inside `main`; the other order is an error {#decl.4}.
 - A scope declares each name once: ``error: `X` is already declared in this scope`` {#decl.24}. Two parameters of one procedure clash too. Only procedures and aliases of them (`print :: print_to_builder;`) form overload sets.
@@ -46,7 +46,7 @@ libc :: #library,system "libSystem";
 out: *void #elsewhere libc "__stdoutp";
 ```
 
-## How to change it
+## Changing it
 
 - Locals: `check_local_decl`, `declare_local_consts` (`sema/stmt.rs`). File level: `sema/modules.rs`, `sema/decls.rs`. Members: `sema/structs.rs`. Reflection: `struct_constants` in `sema/typeinfo.rs`.
 - Redeclaration check: `check_redeclared` in `sema/scope.rs`.

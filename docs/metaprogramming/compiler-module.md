@@ -2,7 +2,7 @@
 
 `stdlib/Compiler/` declares the public metaprogramming API: workspaces, build settings, compiler messages, editable syntax records, reflection and managed global data. Public `#compiler` operations run in Rust, independently of the Jai procedure bodies in the selected standard library.
 
-## How it works
+## Binding, dispatch and records
 
 `contract-records.jai` defines the public records. `workspace.jai` declares compiler operations without bodies, except `get_type`, `get_type_table` and `get_runtime_info`. Formatting and construction helpers are Jai in `internal/compiler-api`.
 
@@ -12,14 +12,6 @@
 - **Records** (`crates/jaic/src/records.rs`, `record_build.rs`). A target workspace exports neutral records keyed by id and named fields; `record_build.rs` materializes them into the caller's declared types, flattening promoted members and keeping pointer identity.
 - **Code in and out.** `compiler_get_code` converts the editable public graph straight into a syntax tree (`public_api/convert.rs`), no source text or reparse. `compiler_modify_procedure` does the same for every current statement, then queues replacement and re-lowering at the next workspace step. The converter's spelled text becomes a virtual source (`compiler_get_code N`) so diagnostics quote it. Unsupported syntax is diagnosed, never silently dropped. `Program_Print` is the only printer.
 - `compiler_get_nodes` may request typed export and replay a pure compile-time run; after observable effects it uses the untyped graph. `Operation::is_effect` decides what counts as an effect.
-
-## How to change it
-
-Add or extend an operation in `build/public_api/mod.rs`, its slots in `binding::slots`, and its handler in `operations.rs`, `options.rs`, `messages.rs`, `records.rs` or `convert.rs`, plus `Operation::is_effect` if it only reads. What it does to workspaces belongs in `build/engine.rs`. Test both bodyless compile-time dispatch and supplied runtime bodies.
-
-New record members need exporter fields and a declared layout, not handwritten offsets. New syntax forms need a mapping in `convert/` and, if printable, a Jai printer; keep syntax metadata keys in step ([compiler builtins](../compiler/stdlib-contract.md#compiler-builtins)).
-
-Workspace output needs an embedder backend; `-check` and `-no_workspace_output` emit none. Tests: `stdlib/Compiler/tests`, compiler regressions, `crates/jaic-cli/tests/compiler_primitives.rs`.
 
 ## Rules
 
@@ -95,3 +87,11 @@ kept per Code value. It does not execute quoted `#run` or `#insert`; type probes
 also refuse execution through host workspaces. Names declared only inside
 unresolved quoted blocks remain syntax. This separate checking step does not
 replace facts from actual TYPECHECKED expressions.
+
+## Changing it
+
+Add or extend an operation in `build/public_api/mod.rs`, its slots in `binding::slots`, and its handler in `operations.rs`, `options.rs`, `messages.rs`, `records.rs` or `convert.rs`, plus `Operation::is_effect` if it only reads. What it does to workspaces belongs in `build/engine.rs`. Test both bodyless compile-time dispatch and supplied runtime bodies.
+
+New record members need exporter fields and a declared layout, not handwritten offsets. New syntax forms need a mapping in `convert/` and, if printable, a Jai printer; keep syntax metadata keys in step ([compiler builtins](../compiler/stdlib-contract.md#compiler-builtins)).
+
+Workspace output needs an embedder backend; `-check` and `-no_workspace_output` emit none. Tests: `stdlib/Compiler/tests`, compiler regressions, `crates/jaic-cli/tests/compiler_primitives.rs`.

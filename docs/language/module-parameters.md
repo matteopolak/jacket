@@ -10,7 +10,7 @@
 G :: #import "Greeter"(LOUD = true, Count = 2)(TRACE = true);
 ```
 
-## How it works
+## How instances are shared
 
 - Different first-list values create different instances {#modparam.2}; equal values share one {#modparam.3}.
 - A plain `#import "M"` after `#import "M"(FLAG = true)` is a second instance with the defaults. It joins an existing instance only when that instance's first-list arguments are all program parameters {#modparam.13}.
@@ -27,6 +27,6 @@ G :: #import "Greeter"(LOUD = true, Count = 2)(TRACE = true);
 - An untyped parameter (`FRAMES := 3`) is a constant like `FRAMES :: 3`. Given an untyped number it stays untyped, so it can pass to any numeric type it fits {#modparam.8}.
 - A typed argument (`cast(u8) 3`, or `N : s64 : 3`) keeps its type and isn't converted {#modparam.9}; jaic rejects the mismatch.
 
-## How to change it
+## Changing it
 
 All in `sema/modules.rs`: `declare_module_parameter`, `resolve_import`, `note_program_params`, `apply_program_params`, `program_instance`. State is `Module::params`, `param_entities` and `program_params`. A program-parameter setting patches the declaration only when the parameter has no written type. Tests: `tests/compiler/regressions/*module-parameters.jai`.

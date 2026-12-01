@@ -50,7 +50,7 @@ sum_avx2 :: (xs: [] u8) -> u64 #target_features "avx2,bmi2" { ... }
 
 Native code for the procedure may use the listed CPU features on top of the build's. A leading `-` removes one. Names the target doesn't have are dropped, so one source can list x64 features and still build for arm64 or wasm. The interpreter ignores it. LLVM inlines a procedure only into callers with at least its features, so calling it from baseline code is a real call, which is what a dispatch table wants ([SIMD](../extensions/simd.md)). Vector intrinsics still lower for the build's features, not the procedure's. The program's own files get a `target-features-directive` warning; libraries do not.
 
-## How to change it
+## Changing it
 
 - New expression directive: a `Directive` variant in `parser/directive.rs` and an arm in `parse_directive_expr`. New procedure flag: a `ProcFlag` variant and an arm in `apply_proc_flag` (`parser/procedure.rs`), read in `sema/procs.rs`.
 - Code that drops call results must call `check_must_used` right after the call. New call forms must route arguments through `precheck_args_deferring`.

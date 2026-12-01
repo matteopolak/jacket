@@ -16,7 +16,7 @@ main :: () { print("hi\n"); }
 
 The same declarations in an imported module go unchecked until something calls them, so a module can carry stale or other-platform helpers without breaking importers.
 
-## How it works
+## What is checked and what is dropped
 
 - The program's own files are the files given to the compiler (or a workspace's `add_build_file`/`add_build_string`) and everything they `#load`. A module's files are what `#import`, `#import,file` and `#import,dir` load, plus what those `#load` {#dce.7}.
 - Under `.MODULES_ONLY`, in the program's files every global (type and initializer) and constant is checked {#dce.1}, and so is every procedure body unless it is polymorphic or a macro, including nested ones {#dce.2}.
@@ -37,7 +37,7 @@ The same declarations in an imported module go unchecked until something calls t
 - Jai compiles unreferenced procedures into the executable; jaic drops them.
 - Bodies checked by this pass come after the last `Message_Typechecked`, so a metaprogram never sees them.
 
-## How to change it
+## Changing it
 
 - A new kind of unreferenced declaration: extend `unreferenced_entity_wanted` or `check_unreferenced_proc` in the `check_unreferenced` pass (`sema/driver.rs`). It runs after `placeholders_final`, so it must not wait on code a metaprogram adds.
 - Which files count as the program's: `checks_unreferenced_in`.

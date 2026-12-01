@@ -58,6 +58,6 @@ apply(5, x => x + 1)                     // 6
 - The commented results are what jaic computes {#lambda.5}; the block-bodied `twice` call runs its body three times {#lambda.6}.
 - Lambdas don't capture locals: ``error: cannot access local `n` of an enclosing procedure`` {#lambda.7}. Pass state through parameters, pointers or globals.
 
-## How to change it
+## Changing it
 
 New header directive: add it to the table in `parser/procedure.rs` and the flags in `ast.rs`, then read it in `sema/procs.rs`. Overload ranking is `arg_cost` in `sema/calls/mod.rs`; changing it affects every call, so run the full sweep. Lambdas are in `sema/lambda.rs` (inference bugs are usually on the callee side, `infer_lambda_bindings`). `#must` and `#discard` are in [directives and notes](directives-and-notes.md).

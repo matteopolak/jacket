@@ -48,6 +48,6 @@ A `#modify` block runs at compile time once per polymorph, before the instance e
 - The target must be a single procedure or polymorphic struct {#poly.9}; extra arguments give "too many arguments to #bake_arguments" {#poly.10}.
 - Baked struct instances are instances of the origin, so a `$V/Vec3` restriction accepts only matching ones {#poly.11}.
 
-## How to change it
+## Changing it
 
 Instances are created by `instantiate` in `sema/procs.rs` (structs: `instantiate_struct` in `sema/structs.rs`); new inference rules go in `sema/calls/infer.rs`; baking is `check_bake` in `sema/bake.rs`. Type info lists baked parameters first in a struct's members; keep that order. Tests: `tests/compiler/regressions/modify-polymorph-forms.jai`, `baked-struct-restriction.jai`, `lang-poly-misc.jai`.

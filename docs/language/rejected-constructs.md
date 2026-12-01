@@ -7,7 +7,7 @@ error[address-of-macro-constant]: `x` is a constant here, and a constant has no 
 help: copy it first: `copy := x;` and take `*copy`
 ```
 
-## How it works
+## How a construct is rejected
 
 - The parser records constructs it can read by spelling (`note_lenient`) and `report_parsed_leniencies` turns each into a rejection when the file is declared. The checker rejects where it once took a lenient path (member lookup for `loose`, `for_expansion`, operator and identifier lookup, and the sweep for declarations that hide imports).
 - `Compiler::reject` records the error without stopping the pass, so one run reports every occurrence; `finish_program` then fails with the first one. A rejection recorded in speculation that is rolled back (an overload that did not fit) is dropped with it.
@@ -47,7 +47,7 @@ help: copy it first: `copy := x;` and take `*copy`
 
 `declaration-hides-import` is rejected whether or not the declaration is used; the check covers the program's own files, since a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
 
-## How to change it
+## Changing it
 
 - A new rejection: add a code to the catalog (`diagnostics/catalog.rs`, severity `Error`), call `Compiler::reject` where the construct is checked (`sema/calls/lenient.rs`) or record it in the parser with `note_lenient` and describe it in `report_parsed_leniencies`, and add a row above.
 - Rejecting inside speculative checking (overload resolution, branch sketches) loses the error with the rollback; record it where the choice is final.

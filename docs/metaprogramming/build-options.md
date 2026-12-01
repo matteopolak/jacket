@@ -9,7 +9,7 @@ options.array_bounds_check = .OFF;
 set_build_options(options, w);
 ```
 
-## How it works
+## How each option is handled
 
 `set_build_options` is bound to `build/public_api/options.rs`. It reads each field through the declared `Build_Options` layout and hands it to `Workspaces::set_text/set_flag/set_number/append_list`, keyed by the `Workspace_*` enums in `builtin_keys.rs`, so a field cannot be read and then dropped ([compiler builtins](../compiler/stdlib-contract.md#compiler-builtins)).
 
@@ -30,15 +30,6 @@ With `use_custom_link_command`, `write_output` writes objects instead of linking
 ## Target constants
 
 `IS_CROSS_COMPILING` compares the workspace's target OS and CPU with the compiler host; child workspaces resolve it independently. `MACHINE_OPTIONS_SIZE` (128) is the byte capacity of `Build_Options.machine_options`; architecture option records must fit it. Change it in `sema/mod.rs`.
-
-## How to change it
-
-- A new option jaic acts on: add the field to `Build_Options` (`stdlib/Compiler/contract-records.jai`), list it in `options.rs` (`NUMBERS`, `FLAGS` or `TEXTS`), add a key to the matching `Workspace*` enum in `builtin_keys.rs`, handle it in `Workspaces::set_*`, and read it in `new_compiler` (sema) or `LlvmBackend::prepare`.
-- An option jaic cannot honour: return a `Trap` with a clear message from `options.rs::set`.
-- `option_snapshot.rs` carries the full options between compilers. Another backend implements `OutputBackend::write_objects` for custom links.
-- `MACOSX_DEPLOYMENT_TARGET` applies when no `minimum_os_version` was forwarded.
-
-See [compiler module](compiler-module.md) and [workspaces](workspaces.md).
 
 ## Rules
 
@@ -61,3 +52,12 @@ Claims that tests cite by ID (`tools/dev/check_rule_coverage.py`).
 - The program's own workspace reports its output location: `output_executable_name` is the main file's stem, `output_path` its absolute directory with a trailing `/`, `intermediate_path` is `<output_path>.build` {#bo.16}. `forward_options` does not send the derived `intermediate_path` back. A workspace from `compiler_create_workspace` starts with empty names and paths.
 - A workspace reports the command-line options until `set_build_options` is called on it (see above); `create_workspaces`, `Workspaces::start_from` and `start_first_created_from` install them {#bo.17}.
 - `FAILED_IMPORT` is sent to an intercepting metaprogram when an import finds no module (`status = .NOT_FOUND`, `host_module_name`, `target_module_name`), right before `ERROR`. It is still a compile error unless the metaprogram answers with `provide_import` {#bo.13}.
+
+## Changing it
+
+- A new option jaic acts on: add the field to `Build_Options` (`stdlib/Compiler/contract-records.jai`), list it in `options.rs` (`NUMBERS`, `FLAGS` or `TEXTS`), add a key to the matching `Workspace*` enum in `builtin_keys.rs`, handle it in `Workspaces::set_*`, and read it in `new_compiler` (sema) or `LlvmBackend::prepare`.
+- An option jaic cannot honour: return a `Trap` with a clear message from `options.rs::set`.
+- `option_snapshot.rs` carries the full options between compilers. Another backend implements `OutputBackend::write_objects` for custom links.
+- `MACOSX_DEPLOYMENT_TARGET` applies when no `minimum_os_version` was forwarded.
+
+See [compiler module](compiler-module.md) and [workspaces](workspaces.md).

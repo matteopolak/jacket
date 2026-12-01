@@ -7,7 +7,7 @@ jaic build.jai - arg1 arg2      # arg1 arg2 go to the metaprogram
 jaic file.jai +Check            # compile file.jai with the Check plugin hooked in
 ```
 
-## How it works
+## How workspaces run
 
 The embedder creates `Workspaces` with a `BuildEnv`: file system, base `Options`, an optional `OutputBackend`, arguments after `-`, a report sink (it is told each message's severity, which is how `-quiet` drops warnings) and an optional `WorkspaceObserver` ([jailint](../tools/jailint.md) lints what a metaprogram builds). Workspace 2 is the top-level program; workspace 1 is reserved, so the first created is 3.
 
@@ -32,14 +32,6 @@ Events: `FILE` (1), `IMPORT` (4) and `TYPECHECKED` (5) exist only for intercepte
 ### Plugins
 
 `jaic file.jai +Name` builds the target in a child workspace using the `Metaprogram_Plugin` hooks (`stdlib/Compiler/workspace.jai`): `init`, `handle_one_option`, `before_intercept`, `add_source`, `message`, `finish`, `shutdown`, `log_help`. `build_with_plugins` (`stdlib/Metaprogram_Plugins.jai`) drives the lifecycle. Profilers use plugins to instrument procedures, and lint plugins to inspect typechecked code.
-
-## How to change it
-
-- New public operation: its registry entry, signature validation and handler under `build/public_api`, the typed engine call in `build/engine.rs`, a public `#compiler` declaration, and compile-time and runtime tests.
-- New option: handle the key in `Workspaces::set_option` and read it in `new_compiler` or `write_output` ([build options](build-options.md)).
-- New event kind: push it in `step`; strings given to Jai go through `keep_string`.
-- New plugin hook: add the field to `Metaprogram_Plugin` and call it from `build_with_plugins`. Options go through `deliver_plugin_options`.
-- Tests: `plug_hooks_a_plugin_into_check` in `crates/jaic-cli/tests/cli.rs`, `crates/jaic-cli/tests/plugins.rs`.
 
 ## Rules
 
@@ -79,3 +71,11 @@ Claims that tests cite by ID (`tools/dev/check_rule_coverage.py`).
 - The intrinsics in `prelude/intrinsics.jai` are bound by name in `sema/calls/intrinsics.rs` {#prelude.5}; see [intrinsics](../language/intrinsics.md).
 
 Keep Preload declarative: no imports, `#run` or side effects. Runtime behaviour (allocators, temporary storage, crash output) belongs in Runtime_Support, whose module parameters are the contract with `load_bootstrap`.
+
+## Changing it
+
+- New public operation: its registry entry, signature validation and handler under `build/public_api`, the typed engine call in `build/engine.rs`, a public `#compiler` declaration, and compile-time and runtime tests.
+- New option: handle the key in `Workspaces::set_option` and read it in `new_compiler` or `write_output` ([build options](build-options.md)).
+- New event kind: push it in `step`; strings given to Jai go through `keep_string`.
+- New plugin hook: add the field to `Metaprogram_Plugin` and call it from `build_with_plugins`. Options go through `deliver_plugin_options`.
+- Tests: `plug_hooks_a_plugin_into_check` in `crates/jaic-cli/tests/cli.rs`, `crates/jaic-cli/tests/plugins.rs`.

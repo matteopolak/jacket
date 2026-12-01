@@ -15,7 +15,7 @@ inner :: () {
 
 The example prints `depth=99` inside the block and `depth=7` after it {#ctx.4}.
 
-## How it works
+## How the context is built and passed
 
 - The compiler evaluates the selected prelude's `FIRST_ADD_CONTEXT` block, then adds program `#add_context` fields with their defaults {#ctx.3}. The runtime's `Context_Base` supplies the base members; it is not the completed program type and is not interchangeable with `#Context`.
 - `context.depth += 1` writes through the active pointer, so callees see it {#ctx.5}.
@@ -27,14 +27,17 @@ The example prints `depth=99` inside the block and `depth=7` after it {#ctx.4}.
 - `#c_call`, `#no_context` and `#intrinsic` procedures have no hidden parameter {#ctx.8}; direct and indirect calls pass the active pointer {#ctx.13}. Using `context` in a procedure without one is an error {#ctx.9}.
 - A `#c_call` body can make one: `new_context: #Context; push_context new_context { ... }` {#ctx.10}.
 
-## How to change it
+## Adding fields
 
 Add context fields with `#add_context` in Jai, not in the compiler. Plain `#if` is expanded before the initial type is built, so conditional additions participate in that layout. A file imported while compile-time code is running may append members; the compiler initializes their new storage with their defaults. The live compile-time context reserves at least 4096 bytes (or the initial type's size, if larger), and later additions must fit that reserved capacity.
 
-Code: `has_context` in `crates/jaic/src/sema/procs/signature.rs`, `context_type` in `crates/jaic/src/sema/structs/fields.rs`.
-
-## Configuration and dependencies
+## What decides the context's fields
 
 The selected prelude (`JAIC_PRELUDE` or the compiler's default), its `FIRST_ADD_CONTEXT`, and the runtime's `Context_Base` determine the base members. Program `#add_context` declarations extend them. Procedure flags `#c_call`, `#no_context` and `#intrinsic` control whether a hidden context pointer is passed. Do not assume one fixed field layout across programs or preludes.
 
 This guide describes the implicit type. A user declaration named `Context` is an ordinary declaration with its own API page; it does not define `#Context`.
+
+## Changing it
+
+Code: `has_context` in `crates/jaic/src/sema/procs/signature.rs`, `context_type` in `crates/jaic/src/sema/structs/fields.rs`.
+

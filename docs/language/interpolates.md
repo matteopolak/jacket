@@ -10,7 +10,7 @@ query :: ($sql: string, args: ..Any) -> Rows #expand { /* ... */ } @Interpolates
 rows := query("select * from users where id = %user_id and age > %(min_age + 1)");
 ```
 
-## How it works
+## Hole forms and rewriting
 
 - The format parameter is the one `@PrintLike` uses: a `string` directly before a variadic `..Any`. It may be a constant parameter (`$sql: string`). The note goes on the header or after the body.
 - Only a string literal or `#string` block argument is rewritten. Anything else is left alone, with no error, and so is a literal with no holes.
@@ -28,16 +28,16 @@ rows := query("select * from users where id = %user_id and age > %(min_age + 1)"
 - The string becomes the value with each hole replaced by `%`, and the hole expressions are inserted as unnamed arguments right after it. Positional arguments after a string with holes are an error ("a mix of inline holes and positional arguments"); named arguments are fine.
 - With overloads, the rewrite happens when any candidate carries the note and those candidates agree on the parameter and mode; otherwise the call is left alone.
 
-## How to change it
-
-- New hole forms or skip rules: `interpolate.rs` only; its unit tests describe the grammar and the editor reads the same functions.
-- The rewrite and spans: `sema/interpolate.rs`. A new mode goes in `interpolate::Mode` and `Mode::from_name`, and in the docs above.
-- Editor behaviour: `jai-language-server/src/interpolation.rs`.
-- `check_call` reruns when a macro or polymorphic body is rechecked, so the rewrite repeats; it is pure. The rewritten literal keeps the original span, so `@PrintLike` warnings offer no fixes that edit the original text.
-
 ## Limits
 
 - The editor needs a session with a compile; without one, holes are plain string text.
 - `jailint` and `jaifmt` read syntax only, so they see a hole as string text.
 
 The Postgres client's `query` macro is the first user: see [the design](../postgres/design.md#inline-parameters).
+
+## Changing it
+
+- New hole forms or skip rules: `interpolate.rs` only; its unit tests describe the grammar and the editor reads the same functions.
+- The rewrite and spans: `sema/interpolate.rs`. A new mode goes in `interpolate::Mode` and `Mode::from_name`, and in the docs above.
+- Editor behaviour: `jai-language-server/src/interpolation.rs`.
+- `check_call` reruns when a macro or polymorphic body is rechecked, so the rewrite repeats; it is pure. The rewritten literal keeps the original span, so `@PrintLike` warnings offer no fixes that edit the original text.

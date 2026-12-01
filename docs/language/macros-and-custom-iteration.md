@@ -37,6 +37,6 @@ for b { s += it * 10 + it_index; }
 - An expansion can forward its body to another one {#macro.11}; overloads on different types coexist {#macro.12}.
 - `break` and `continue` in the inserted body leave through the expansion's innermost loop and run defers registered inside it, so `defer i += 1;` before `#insert body;` advances on `continue`.
 
-## How to change it
+## Changing it
 
 Inlining is `expand_macro` in `sema/calls/macro_expand.rs`; `macro_code_args` picks which arguments pass as `Code`. Loop-body plumbing is `ForBody` in `sema/lower.rs`; the lookup is `check_for_expansion` in `sema/stmt/loops.rs`, and `insert_for_body` in `sema/stmt/insert.rs` declares the body's names. `Code` and `For_Flags` come from the preload. Tests: `tests/compiler/regressions/for-expansion-*.jai` and `for-backtick-single-name.jai`.

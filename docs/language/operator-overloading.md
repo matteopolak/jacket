@@ -11,7 +11,7 @@ operator [] :: (v: Vec, i: int) -> float { if i == 0 return v.x; return v.y; }
 
 With these, `a + b` {#opov.3}, `a == b` {#opov.4} and `v[0]` {#opov.5} call the overloads.
 
-## How it works
+## How operators resolve
 
 - The compiler looks up `operator<text>` and filters by operand type. Operators obey ordinary lexical visibility and filtered re-exports. A type alias alone doesn't import its defining scope's overloads {#opov.2}.
 - `a != b` becomes `!(a == b)` when no `operator !=` matches {#opov.6}.
@@ -25,6 +25,6 @@ With these, `a + b` {#opov.3}, `a == b` {#opov.4} and `v[0]` {#opov.5} call the 
 
 Only the overloads in scope are used. `u + v` on `Math.Vector2` behind `Math :: #import "Math"` is `operator-out-of-scope` ([unsupported constructs](rejected-constructs.md)): the error suggests `Math.operator +(u, v)` or `using Math;`. When no overload exists at all, the error points at an alias that has one, else at a stdlib module that declares it.
 
-## How to change it
+## Changing it
 
 For a new operator token, make the parser accept `operator <tok>`, then add dispatch beside the `try_*_operator_overload` functions in `sema/calls/operators.rs` (`operator_candidates` does the lookup). Tests: `tests/compiler/regressions/operator-ne-from-eq.jai`, `index-operator-fallback.jai`, `crates/jaic/tests/operator_home_module.rs`.

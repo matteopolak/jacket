@@ -32,6 +32,6 @@ get_x(*d);                                // get_x :: (b: *Base) -> int
 - `using,only(...)` and `using,except(...)` filter locals and statements; names in a filter need not exist.
 - `using,map(mapper) value;` runs a compile-time procedure over copied member-name strings: a replacement resolves to the original member, an empty one omits the short name. On an import (`using,map(f) M :: #import "X"`), the mapper sees the module's exports, including re-exports; names it doesn't keep are hidden, while the alias `M` keeps the original names. The mapper runs at the import's first use, with the module visible unmapped meanwhile.
 
-## How to change it
+## Changing it
 
 Member-side logic: `using_member`, `using_target`, `find_member_in`, `override_target` in `sema/structs.rs`; clashes are `check_using_clashes` (end of layout, field names only). Scope-level: `sema/scope.rs`, `check_using` in `sema/stmt.rs`, `resolve_module_filter` in `sema/using.rs`. Inline `#overlay` and `#place` targets use the same promoted-field resolver, limited to fields already laid out; pointer-backed promoted storage has no inline offset and is rejected. Tests: `tests/compiler/regressions/using-*.jai`.

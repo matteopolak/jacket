@@ -16,7 +16,7 @@ main :: () {
 }
 ```
 
-## How it works
+## Formats and behaviour
 
 The module names the builtin with `Long_Double :: #jaic_type long_double;`. Unknown names fail with `` unknown jaic extension type `x` `` {#ext.3}; without the import, `Long_Double` is just an unknown identifier. A new compiler-backed extension follows the same pattern.
 
@@ -38,11 +38,13 @@ The format depends on the target {#ext.4}:
 - The interpreter's soft-float (round-to-nearest-even, subnormals, infinities, NaN) matches x87 hardware bit for bit {#ext.16}.
 - A wide value can be passed to a C variadic (`printf("%Lf", x)`) {#ext.17}. Under `jaic -interp`, C code can't call a Jai `#c_call` procedure taking one, and foreign calls need a host matching the target.
 
-## How to change it
+## Target and options
+
+Settings: `-target`/`-os`; `Generate_Bindings_Options.use_jaic_long_double` (default `true`). See also the [C ABI](../native/c-abi.md).
+
+## Changing it
 
 - The IR has no wide scalar register: a value lives in 16 aligned bytes and each operation is one `Intrinsic::Wide(WideOp, WideFloat)`, emitted by `sema/wide.rs` and lowered in `jaic-llvm`. The interpreter uses `crates/jaic/src/wide_float.rs`.
 - Another `#jaic_type` builtin: add a name in `jaic_type` (`sema/expr.rs`) and export it from `stdlib/Extensions/<Name>/module.jai`.
 - Another target's format: `long_double_for` in `sema/mod.rs` plus `abi.rs`; compare with `clang -target <triple> -S -emit-llvm`.
 - A new operation: add a `WideOp`, implement it in `wide_float.rs`, the interpreter and `jaic-llvm`, emit it from `sema/wide.rs`.
-
-Config: `-target`/`-os`; `Generate_Bindings_Options.use_jaic_long_double` (default `true`). See also the [C ABI](../native/c-abi.md).

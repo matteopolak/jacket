@@ -14,7 +14,7 @@ Str :: #import,string "str_val :: 11;";       // fresh module each time, no cach
 
 The comments hold for the plain {#import.2}, named {#import.3}, `using` {#import.4}, `,file` {#import.5}, `,dir` {#import.6} and `,string` {#import.7} forms and for `#load` {#import.8}; each form is verified with `jaic -interp` {#import.1}.
 
-## How it works
+## Finding and loading modules
 
 - `#import "Name"` tries `Name.jai`, then `Name/module.jai`, in `<importing file's dir>/modules`, then the `-I` directories, then the stdlib {#import.9}. A miss reports ``module `X` not found``, with the directories searched and the closest module {#import.10}.
 - A name may be a path: `#import "Extensions/Long_Double"` tries `Extensions/Long_Double.jai`, then `.../module.jai`. Importing an extension without its folder, or the folder itself, reports the import to write {#import.19}. See [stdlib extensions](../extensions/README.md).
@@ -28,8 +28,10 @@ The comments hold for the plain {#import.2}, named {#import.3}, `using` {#import
 - `using,except(foo, bar) Dog :: #import "Dog";` keeps `Dog` as a qualified alias and imports the other exports. The excluded names stay reachable as `Dog.foo`.
 - A module's top-level `using Alias;` (`I :: #import "I"; using I;`) makes I's names members of the module. At export scope they reach `M.name` and plain importers. At `#scope_module` they reach only `M.name`, which is how `String.tprint` resolves to Basic's `tprint` while `#import "String"` alone leaves `tprint` undeclared. `#scope_file` usings are private to their file.
 
-## How to change it
+## Search paths and options
+
+Settings: `-I dir`/`-import_dir dir`, `JAIC_STDLIB`, `JAIC_PRELUDE` ([prelude selection](../compiler/prelude-selection.md)), `import_path` in build options.
+
+## Changing it
 
 `resolve_import`, `load_module`, `load_file` and `declare_stmt` in `sema/modules.rs`; lookup by `Compiler::find_module`. File access goes through the `FileSystem` trait (`NativeFs`, `VirtualFs`); use `self.fs`, never `std::fs`. `module_lookup` in `sema/scope/module_lookup.rs` is the one lookup path for imports and follows re-exports (keep its cycle guard); `module_member_lookup` handles `M.name`. Imported and qualified lookup have separate boundaries, so cache entries for one must never stand in for the other. Negative export tests must use a plain import or `using` with an unqualified name.
-
-Config: `-I dir`/`-import_dir dir`, `JAIC_STDLIB`, `JAIC_PRELUDE` ([prelude selection](../compiler/prelude-selection.md)), `import_path` in build options.

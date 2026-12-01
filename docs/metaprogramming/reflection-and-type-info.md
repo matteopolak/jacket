@@ -16,7 +16,7 @@ ti := cast(*Type_Info_Struct) type_info(Vec);
 type_info(*int).type    // POINTER
 ```
 
-## How it works
+## How types become descriptors
 
 Every type is a `TypeId` into `Types` (`crates/jaic/src/types.rs`), and `==` on types compares ids. `Types::intern` dedupes structural kinds; nominal kinds get a fresh id per declaration; parameterized structs are cached per argument values.
 
@@ -24,15 +24,6 @@ Every type is a `TypeId` into `Types` (`crates/jaic/src/types.rs`), and `==` on 
 - A pointer's `pointer_to` descriptor for a struct not laid out yet is reserved and filled when the layout finishes (`type_info_global_later`), so describing `*Tree` never needs `Tree`'s size. That is what lets `Tree :: Box(Branch); Branch :: struct { c: *Tree; }` resolve. A case that needs the struct by value is still `contains itself`.
 - Struct descriptors have `members` (`name`, `offset_in_bytes`, `type`, `flags` like `USING`, `AS`, `OVERLAY`, `notes`), `textual_flags`, `polymorph_source_struct` and `specified_parameters`. See [unions](../language/unions.md) and [enums](../language/enums.md).
 - Metaprograms see a target workspace's types through exported records, not these globals.
-
-## How to change it
-
-- New descriptor field: add it to `stdlib/prelude/reflection.jai` (field order is the ABI) and set it by name in `build_type_info`.
-- New descriptor kind: a tag in `Type_Info_Tag` (numbers in `typeinfo.rs` must match), a struct embedding `using #as info: Type_Info`, and an arm in `type_info_struct_type`.
-- New type kind: extend `TypeKind` and `size_of`/`align_of`/`name` in `types.rs`, then emit its info.
-- Descriptors are lazy, so `type_info` of a type forces its layout.
-
-Tests: `tests/compiler/regressions/compiler-reflection-pure.jai`, `crates/jaic/tests/recursive_variadic_struct.rs`, `type-field-constant.jai`, `poly-struct-type-names.jai`.
 
 ## Rules
 
@@ -54,3 +45,12 @@ Claims that tests cite by ID (`tools/dev/check_rule_coverage.py`).
 - The struct line {#reflect.5} and the pointer tag {#reflect.6} in the example show the commented values.
 - Struct descriptors carry `members` {#reflect.7}, `textual_flags`, `polymorph_source_struct` and `specified_parameters` for polymorphic instances {#reflect.8}. Tagged unions are flattened: the tag, then each variant at its offset, with `UNION | UNION_IS_TAGGED` and `tagged_union_bindings` {#reflect.9}.
 - `get_runtime_info()` returns the `__runtime_info` global, whose `type_table: [] *Type_Info` lists every descriptor {#reflect.10}, filled once every global and descriptor exists {#reflect.11}. At compile time `get_type_table()` is a snapshot of declared types instead ([Compiler module](compiler-module.md)).
+
+## Changing it
+
+- New descriptor field: add it to `stdlib/prelude/reflection.jai` (field order is the ABI) and set it by name in `build_type_info`.
+- New descriptor kind: a tag in `Type_Info_Tag` (numbers in `typeinfo.rs` must match), a struct embedding `using #as info: Type_Info`, and an arm in `type_info_struct_type`.
+- New type kind: extend `TypeKind` and `size_of`/`align_of`/`name` in `types.rs`, then emit its info.
+- Descriptors are lazy, so `type_info` of a type forces its layout.
+
+Tests: `tests/compiler/regressions/compiler-reflection-pure.jai`, `crates/jaic/tests/recursive_variadic_struct.rs`, `type-field-constant.jai`, `poly-struct-type-names.jai`.

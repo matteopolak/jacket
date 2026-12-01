@@ -38,6 +38,6 @@ The first block leaves `x == 12` {#asm.4}; afterwards `a` holds `10, 40, 90, 160
 - `rcp*`/`rsqrt*` return exact results {#asm.24}. `cpuid` returns real leaf data on x64 only {#asm.25}; it can't run on an ARM interpreter host.
 - Unsupported instructions are a compile error naming the instruction {#asm.22}: x87 (Jai's `#asm` has none) {#asm.23}, `push`/`pop`, privileged instructions and some AVX-512 extensions (see the [compiler page](../compiler/asm.md#not-supported)).
 
-## How to change it
+## Changing it
 
-See [jaic `#asm` blocks](../compiler/asm.md#how-to-change-it). Tests: `tests/compiler/regressions/lang-asm.jai`, `asm-vector-instructions.jai`, `asm-avx512-masks.jai`.
+Adding an instruction is described in [jaic `#asm` blocks](../compiler/asm.md). Tests: `tests/compiler/regressions/lang-asm.jai`, `asm-vector-instructions.jai`, `asm-avx512-masks.jai`.

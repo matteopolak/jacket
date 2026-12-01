@@ -12,7 +12,7 @@ x: s64 = 5;
 ok, old := compare_and_swap(*x, 5, 9);   // true 5, x == 9
 ```
 
-## How it works
+## Supported intrinsics
 
 - `emit_intrinsic` in `sema/calls/intrinsics.rs` maps the name to an IR op: `memcpy`, `memset`, `memcmp`, `compare_and_swap`, `debug_break`, the math functions (`sqrt`, `sin`, `cos`, `floor`, `ceil`, `round`, `trunc`, `abs`), `rdtsc`, `pause`, the `atomic_*_order` family, `black_box`, `byte_lookup`, `sign_mask`. Any other name is ``error: unknown intrinsic `frob` `` {#intrin.2}. It trusts the declared signature.
 - `compare_and_swap` takes its width (1, 2, 4 or 8 bytes) from the value type {#intrin.3}. `memcmp` returns the sign of the first differing byte {#intrin.4}.
@@ -23,7 +23,7 @@ ok, old := compare_and_swap(*x, 5, 9);   // true 5, x == 9
 - Intrinsics take no implicit context {#intrin.5}.
 - Taking an intrinsic's address generates a wrapper. Only `memcpy`, `memset`, `memcmp` and `debug_break` have real ones {#intrin.6}; any other becomes a trap, so don't take pointers to the math intrinsics.
 
-## How to change it
+## Changing it
 
 1. Add an `ir::Intrinsic` variant in `crates/jaic/src/ir.rs`.
 2. Implement it in `crates/jaic/src/interp/` and `crates/jaic-llvm`.

@@ -36,7 +36,7 @@ secret :: 1;         // this file only
 - `#this` inside an `#expand` macro, including a backtick `defer`, is the procedure the macro expanded into {#scope.15}.
 - `type_of(field)` in a procedure nested in a struct names the field's type with no value needed {#scope.16}.
 
-## How to change it
+## Changing it
 
 Visibility is `declare_stmt` in `sema/modules.rs` (`file_private`, `target_scope`). Lookup is `sema/scope.rs` (`Found::Using`, `module_lookup`). Conditional expansion is `expand_pending`/`expand_plain_ifs`; keep `plain_condition` free of calls so the early pass can't run code too soon. `OS` and `CPU` come from `Options::os`/`cpu`; `jaic -check -os linux|windows|macos` overrides the OS. See [modules and imports](modules-and-imports.md).
 

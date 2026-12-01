@@ -44,6 +44,6 @@ bounds.jai:5: error: array bounds check failed: index 7 is outside an array of 4
 - The reader stops: `print`, given a typed `Any` of nonzero size with a null value pointer, writes `error: null pointer dereference: read through a null pointer` and stops, rather than show `null` {#ptr.21}. An `Any` with no type still prints `null`.
 - Taking the address back reads nothing and isn't checked: `*(p.*)` is `p`, and `*p.x` is `p` plus the member's offset, even for null `p` (the `offsetof` idiom) {#ptr.20}.
 
-## How to change it
+## Changing it
 
 Index lowering is around `BoundsCheck` in `sema/expr.rs`. The opt-out is `FnCtx::no_abc`, which any new indexing construct must consult. Checks live in the IR so the interpreter and LLVM agree; don't add one to a single backend. `box_any` (`sema/convert.rs`) must not check or read the place. `check_remove` is in `sema/stmt/loops.rs`.

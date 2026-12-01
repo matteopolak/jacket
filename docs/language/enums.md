@@ -11,7 +11,7 @@ print("% %\n", size_of(Small), size_of(Color));                     // 1 8
 print("%\n", Flags.READ | Flags.EXEC);                              // READ | EXEC
 ```
 
-## How it works
+## Members, values and printing
 
 - Members count up from zero {#enum.1}; `NAME :: value;` sets a value and numbering continues after it {#enum.2}.
 - The default backing type is 8 bytes {#enum.3}; `enum u8` picks another {#enum.4}.
@@ -30,6 +30,6 @@ print("%\n", Flags.READ | Flags.EXEC);                              // READ | EX
 
 `type_info(Color)` has `names` and `values` {#enum.10}, and `enum_type_flags`: `.FLAGS` for `enum_flags`, `.COMPLETE` for `#complete`, `.SPECIFIED` for `#specified` {#enum.11}. `enum_highest_value(Color)` works {#enum.12}. `Color.names` doesn't exist; use `type_info`.
 
-## How to change it
+## Changing it
 
 Collection and lazy value resolution are in `sema/enums.rs`; reflection in `build_type_info` (`sema/typeinfo.rs`); member values via `sema/consteval.rs`. Dependency-order cases are in `crates/jaic/tests/enum_dependencies.rs`.
