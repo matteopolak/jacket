@@ -4,6 +4,10 @@
 
 Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the docs' editor popovers.
 
+### Highlights
+
+- The Learn book teaches what is specific to Jai, with new chapters on macros and type info.
+
 ### Fixes
 
 - `jailint` adds `compatibility` rules: `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.

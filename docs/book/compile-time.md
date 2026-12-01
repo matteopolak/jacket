@@ -1,6 +1,6 @@
 # Running code while compiling
 
-The Jai compiler can run ordinary Jai while it compiles. The same procedures you call at run time can compute a table, check an assumption, or write new code, before the program exists.
+The Jai compiler can run any Jai code while it compiles. There is no separate macro language, `constexpr` subset or build-script language: the procedures you call at run time can also compute a table, check an assumption or write new declarations before the program exists. This chapter covers the directives that do it: `#run`, `#assert`, `#if` and `#insert`.
 
 ## `#run`
 
@@ -72,7 +72,30 @@ main :: () {
 
 Someone added `length` and broke the format. The build says so, at the assertion, instead of a reader of old files finding out. Remove `length` and the program builds.
 
-`#if` is the other compile-time check: it keeps one branch and drops the other before type checking, so the dropped branch may use names that don't exist on this machine. `#if OS == .WINDOWS` is how code picks a system API.
+## Choosing code with `#if`
+
+`#if` takes a constant condition, keeps one branch and drops the other before type checking. The dropped branch may name procedures that do not exist for this target, so `#if OS == .WINDOWS` is how code picks a system API. Unlike a runtime `if`, `#if` does not open a scope: a declaration in the kept branch is declared in the surrounding scope, at file level too:
+
+```jai
+#import "Basic";
+
+#if OS == .WASM {
+    PLATFORM :: "a WebAssembly runtime";
+    PATH_SEPARATOR :: "/";
+} else #if OS == .WINDOWS {
+    PLATFORM :: "Windows";
+    PATH_SEPARATOR :: "\\";
+} else {
+    PLATFORM :: "a Unix-like system";
+    PATH_SEPARATOR :: "/";
+}
+
+main :: () {
+    print("running on %, separator '%'\n", PLATFORM, PATH_SEPARATOR);
+}
+```
+
+Examples in this book run in your browser as WebAssembly, so the first branch is the one compiled here. `OS` and `CPU` describe the target; a build for another machine ([Other targets](other-targets.md)) compiles the branch for that machine. Any constant works as a condition, including one a `#run` computed and the module parameters of [Files and modules](modules.md).
 
 ## Writing code with `#insert`
 
@@ -104,55 +127,8 @@ main :: () {
 
 `turn_procedures` returns four declarations as text, and `#insert` compiles them. Error messages point into the generated text, so use string generation only when a polymorphic procedure or a `#if` can't do the job.
 
-## Code as a value
+## Code values and metaprograms
 
-`#code` makes a value of type `Code` out of a piece of syntax, without running it. A macro, a procedure marked `#expand`, can take one and insert it where the macro is called:
-
-```jai
-#import "Basic";
-
-step :: (label: string, body: Code) #expand {
-    print("start %\n", label);
-    #insert body;
-    print("end %\n", label);
-}
-
-main :: () {
-    total := 0;
-
-    step("summing", #code {
-        for 1..1000 total += it;
-    });
-    print("total is %\n", total);
-}
-```
-
-The inserted block can see `total`, because a macro's code lands in the caller's scope. [Macros and custom iteration](../language/macros-and-custom-iteration.md) shows how macros reach the caller's variables and how `for_expansion` makes `for` work over your own types.
-
-## Looking at types
-
-Every type has a `Type_Info` that describes it: its kind, its size, and for a struct its members. `type_info(T)` returns it, at run time or compile time:
-
-```jai
-#import "Basic";
-
-Point :: struct {
-    x: float;
-    y: float;
-    label: string;
-}
-
-describe :: ($T: Type) {
-    info := type_info(T);
-    print("% has % members and takes % bytes\n", T, info.members.count, size_of(T));
-    for info.members print("  % at offset %, a %\n", it.name, it.offset_in_bytes, it.type.type);
-}
-
-main :: () {
-    describe(Point);
-}
-```
-
-This is how `print` knows how to show a struct it has never seen, and how the `sum` in [Polymorphism](polymorphism.md) rejected strings. [Reflection and type info](../metaprogramming/reflection-and-type-info.md) lists everything a `Type_Info` holds, and [Compile-time execution](../metaprogramming/compile-time-execution.md) covers what a `#run` may and may not do.
+`#insert` also takes a `Code` value: a piece of syntax that has been parsed but not compiled into the program yet. Procedures that take and insert code are macros, and they are the subject of [Macros and custom iteration](macros.md). Generating code from the description of a type, which `type_info` gives, is in [Type info and generated code](type-info.md), and [Compile-time execution](../metaprogramming/compile-time-execution.md) covers what a `#run` may and may not do.
 
 `#run` can also take over the build itself: choose what to compile, set the compiler's options and read every declaration as it is checked. A program that does this is a metaprogram ([Metaprograms](metaprograms.md)).
