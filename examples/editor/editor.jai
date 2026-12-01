@@ -328,7 +328,7 @@ file_tree :: (ed: *Editor) {
                 doc := active_document(ed);
                 selected := doc != null && doc.path == entry.path;
 
-                if list_item(tprint("%%", prefix, entry.name), selected, entry.depth * 14.0) {
+                if list_item(tprint("%%", prefix, entry.name), selected, cast(float) entry.depth * 14.0) {
                     if entry.is_directory toggle_directory(ed, entry.path);
                     else open_document(ed, entry.path);
                 }

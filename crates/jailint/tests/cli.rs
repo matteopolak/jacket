@@ -474,26 +474,6 @@ fn compiler_warnings_are_reported_and_take_the_level_flags() {
 }
 
 #[test]
-fn fix_writes_the_float32_spelling_of_a_literal_float32_cannot_hold() {
-    let dir = scratch("fix-float32-literal");
-    let file = dir.join("game.jai");
-
-    std::fs::write(
-        &file,
-        "A: float32 : 16777.2171234;\nmain :: () {\n    pi: float32 = 31415.92653;\n    pi = -98765.43210987;\n    _ = pi + A;\n}\n",
-    )
-    .unwrap();
-    let (text, code) = jailint(&dir, &["--fix", "-A", "all", "game.jai"]);
-
-    assert_eq!(
-        std::fs::read_to_string(&file).unwrap(),
-        "A: float32 : 16777.217;\nmain :: () {\n    pi: float32 = 31415.926;\n    pi = -98765.43;\n    _ = pi + A;\n}\n",
-        "{text}"
-    );
-    assert_eq!(code, Some(0), "{text}");
-}
-
-#[test]
 fn a_compile_time_run_over_the_step_budget_is_reported_as_incomplete() {
     // With no wall-clock limit, the evaluation budget is the only bound on a `#run`.
     let dir = scratch("step-budget");

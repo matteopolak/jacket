@@ -120,11 +120,11 @@ fn called_library_body_interception_and_filters_complete_successfully() {
 }
 
 #[test]
-fn decimal_required_precision_rejects_implicit_narrowing() {
+fn an_out_of_range_literal_rejects_implicit_narrowing() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
 
     for name in [
-        "decimal-implicit-narrowing-rejected",
+        "out-of-range-implicit-narrowing-rejected",
         "code-roundtrip-narrowing-rejected",
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_jaic"))

@@ -11,13 +11,15 @@
 //! rounded or cut off where the literal stops: π (`PI`, `PI64`), 2π (`TAU`, `TAU64`), π/2
 //! (`PI / 2`), π/4 (`PI / 4`), √2 (`SQRT2`) and √½ (`SQRTH`). Constant declarations are left
 //! alone: they are where such names come from.
-use super::suggesting;
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
+use std::f64::consts;
+
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{DeclKind, ExprKind as E, StmtKind as S};
 use jaic::types::TypeKind;
-use std::f64::consts;
+
+use super::suggesting;
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The values, and how to write them with `Math` as `float32` and as `float64`.
 const KNOWN: &[(f64, &str, &str)] = &[
@@ -42,7 +44,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in &cx.procs {
-        walk(&p.body.stmts, &mut |n, _| match n {
+        walk(&p.body.stmts, &mut |n, up| match n {
             Node::Stmt(s) => !matches!(&s.kind, S::Decl(d) if d.kind == DeclKind::Const),
             Node::Expr(e) => {
                 if let E::Float(v, ..) = e.kind {
@@ -55,7 +57,26 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                             format!("write `{name}` from `Math` (`{wide}` for `float64`)")
                         };
                         let types = &cx.compiler.ty.types;
-                        let wide_type = cx.ty(e).is_some_and(|t| {
+                        // A literal is `float64` unless context types it, so beside a typed
+                        // operand (`3.14159 * r` with a `float32` `r`) that operand's type counts.
+                        let beside = match up.last() {
+                            Some(Node::Expr(parent)) => match &parent.kind {
+                                E::Binary(_, l, r) => {
+                                    let other = if l.span == e.span {
+                                        r
+                                    } else {
+                                        l
+                                    };
+
+                                    cx.ty(other).filter(|&t| {
+                                        matches!(types.kind(t), TypeKind::Float { .. })
+                                    })
+                                }
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        let wide_type = beside.or_else(|| cx.ty(e)).is_some_and(|t| {
                             matches!(
                                 types.kind(t),
                                 TypeKind::Float {

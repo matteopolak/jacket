@@ -6,7 +6,6 @@ use crate::sema::TypeState;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::modules::INFERRED_PARAM;
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, Span, TypeId, Value, err};
-use crate::source::{Applicability, Suggestion};
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -333,10 +332,6 @@ impl Compiler {
                         );
                     }
 
-                    if untyped {
-                        self.warn_float32_rounding(*x, origin, span);
-                    }
-
                     Value::float(*x as f32 as f64)
                 } else {
                     Value::float(*x)
@@ -375,44 +370,6 @@ impl TypeState {
             }
             _ => false,
         }
-    }
-}
-
-impl Compiler {
-    /// A decimal literal that becomes a `float32` with a different value (`16777217.0` is
-    /// 16777216 there): the digits written are not the number the program gets.
-    pub(in crate::sema) fn warn_float32_rounding(
-        &mut self,
-        value: f64,
-        origin: Origin,
-        span: Span,
-    ) {
-        let rounded = value as f32;
-
-        if !origin.decimal_fraction()
-            || !rounded.is_finite()
-            || rounded.to_string().parse::<f64>() == Ok(value)
-        {
-            return;
-        }
-
-        let spelled = format!("{rounded:?}");
-
-        self.warn(
-            Diagnostic::new(
-                Code::ConvertLiteralFloat32,
-                span,
-                format!("this literal is {} as a float32", rounded as f64),
-            )
-            .with_label("float32 cannot hold these digits")
-            .with_suggestion(Suggestion::replace(
-                format!("write `{spelled}`, the float32 the program gets"),
-                span,
-                spelled,
-                Applicability::MachineApplicable,
-            ))
-            .with_help("or make it a float64"),
-        );
     }
 }
 

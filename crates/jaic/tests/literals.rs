@@ -42,9 +42,9 @@ fn equal_string_literals_stay_unchanged_when_a_copy_is_written() {
 }
 
 #[test]
-fn decimal_precision_counts_fractional_digits_and_ignores_trailing_zeros() {
+fn decimal_literals_default_to_float64_whatever_their_digits() {
     check(
-        "#assert(type_of(16777216.0) == float32); #assert(type_of(12345678.5) == float32); #assert(type_of(0.1234567) == float32); #assert(type_of(0.12345678) == float64); #assert(type_of(0.123456789) == float64); #assert(type_of(0.300000000000) == float32); #assert(type_of(1.1234_5678) == float64);",
+        "#assert(type_of(16777216.0) == float64); #assert(type_of(12345678.5) == float64); #assert(type_of(0.1234567) == float64); #assert(type_of(0.12345678) == float64); #assert(type_of(0.123456789) == float64); #assert(type_of(0.300000000000) == float64); #assert(type_of(1.1234_5678) == float64);",
     );
 }
 
@@ -131,13 +131,13 @@ fn hex_float_spellings_require_four_eight_or_sixteen_digits() {
 }
 
 #[test]
-fn required_float_precision_survives_aliases_and_constant_arithmetic() {
+fn only_an_out_of_range_literal_refuses_float32_through_aliases_and_constant_arithmetic() {
     for source in [
-        "value: float32 = 0.123456789;",
-        "precise :: 0.123456789; alias :: precise; value: float32 = alias;",
-        "precise :: 0.123456789; value: float32 = -precise;",
-        "precise :: 0.123456789; value: float32 = precise + 0.0;",
-        "consume :: (x: float32) {} main :: () { consume(0.123456789); }",
+        "value: float32 = 1.0e39;",
+        "big :: 1.0e39; alias :: big; value: float32 = alias;",
+        "big :: 1.0e39; value: float32 = -big;",
+        "big :: 1.0e39; value: float32 = big + 0.0;",
+        "consume :: (x: float32) {} main :: () { consume(1.0e39); }",
     ] {
         let mut c = bare_compiler();
 
@@ -149,10 +149,10 @@ fn required_float_precision_survives_aliases_and_constant_arithmetic() {
     }
 
     check(
-        "value: float32 = 0.12345678; precise :: 0.123456789; narrowed: float32 = cast(float32) precise; #assert(type_of(narrowed) == float32);",
+        "value: float32 = 0.123456789; precise :: 0.123456789; alias :: precise; kept: float32 = alias; narrowed: float32 = cast(float32) 1.0e39; #assert(type_of(narrowed) == float32); consume :: (x: float32) {} main :: () { consume(0.123456789); }",
     );
     check(
-        "select :: (x: float32) -> int { return 32; } select :: (x: float64) -> int { return 64; } #assert(select(0.123456789) == 64); #assert(type_of(0.0 + 0.12345678) == float64); #assert(type_of(0.0 + 0.123456789) == float64);",
+        "select :: (x: float32) -> int { return 32; } select :: (x: float64) -> int { return 64; } #assert(select(0.123456789) == 64); #assert(select(2) == 64); #assert(type_of(0.0 + 0.12345678) == float64);",
     );
 }
 
@@ -189,7 +189,7 @@ fn literal_record_flags(literal: &str) -> i64 {
 #[test]
 fn literal_records_preserve_precision_radix_and_sign_flags() {
     assert_eq!(literal_record_flags("0.12345678"), 0x1 | 0x4 | 0x100);
-    assert_eq!(literal_record_flags("0.123456789"), 0x1 | 0x4 | 0x200);
+    assert_eq!(literal_record_flags("0.5"), 0x1 | 0x4 | 0x100);
     assert_eq!(literal_record_flags("1.0e39"), 0x1 | 0x4 | 0x200);
     assert_eq!(
         literal_record_flags("-0.12345678"),

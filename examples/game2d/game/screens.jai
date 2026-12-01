@@ -159,7 +159,7 @@ notify :: (game: *Game, message: string) {
 }
 
 game_run :: (game: *Game) {
-    accumulator := 0.0;
+    accumulator: float = 0.0;
     last := seconds_since_init();
     frames := 0;
 

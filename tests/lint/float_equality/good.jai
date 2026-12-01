@@ -11,8 +11,8 @@ operator == :: (p: Pair, q: Pair) -> bool {
 }
 
 main :: () {
-    a := 0.1;
-    b := 0.2;
+    a: float = 0.1;
+    b: float = 0.2;
     total := a + b;
 
     // Against a constant: an exact stored value.

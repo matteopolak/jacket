@@ -12,6 +12,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
 - The Learn book teaches what is specific to Jai by building one calculator, with chapters on macros and type info.
+- An untyped float literal is `float64` unless context types it; `x := 0.5` no longer passes as `float`.
 
 ### Fixes
 

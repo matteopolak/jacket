@@ -339,11 +339,11 @@ fn unused_program_parameters_can_bind_after_the_initial_import() {
 }
 
 #[test]
-fn module_arguments_retain_literal_precision_and_use_real_conversion() {
+fn module_arguments_retain_literal_range_and_use_real_conversion() {
     let mut c = compiler(
         &[
             ("/lib/typed/module.jai", "#module_parameters(P: float32);"),
-            ("/app/main.jai", "M :: #import \"typed\"(0.123456789);"),
+            ("/app/main.jai", "M :: #import \"typed\"(1.0e39);"),
         ],
         false,
     );

@@ -302,7 +302,7 @@
     "required_cpu": "x64"
   },
   {
-    "name": "literal-prefers-float32",
+    "name": "literal-prefers-float64",
     "unsupported_modes": [
       "wasm-interp",
       "wasm-native"

@@ -33,7 +33,7 @@ Launch :: struct {
     thrust: int;
 }
 
-launch :: (altitude := 0.0, heading := 0.0, thrust := 100) -> Launch {
+launch :: (altitude: float = 0.0, heading: float = 0.0, thrust := 100) -> Launch {
     return .{ altitude, heading, thrust };
 }
 
@@ -310,7 +310,7 @@ main :: () {
     // Polymorphism.
     assert(identity(42) == 42);
     assert(identity("hello") == "hello");
-    assert(type_of(identity(3.5)) == float);
+    assert(type_of(identity(3.5)) == float64);
     nums := int.[10, 20, 30, 40];
 
     assert(sum_array(nums) == 100);

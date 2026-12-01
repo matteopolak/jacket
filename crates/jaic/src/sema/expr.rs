@@ -2,7 +2,7 @@
 mod idents;
 mod ifx;
 mod indexing;
-mod unary;
+pub(in crate::sema) mod unary;
 
 use super::binary::Binary;
 use super::lower::{FnCtx, Operand, Origin};
