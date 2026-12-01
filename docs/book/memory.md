@@ -182,14 +182,14 @@ The program decides when temporary storage is reset: once per frame in a game, o
 
 ## The calculator so far
 
-`main` first runs the calculator with the counting allocator, which shows the leak. Then it calls `calculate(...,, temp)` and resets temporary storage after each expression, which frees everything the calculator made for it at once. The parser did not change: it still calls `New` and builds strings, and the caller decided where that memory goes. The last call sets two context fields, the allocator and `calc_trace`:
+`main` first runs the calculator with the counting allocator, which shows the leak. Then it calls `calculate(it, variables,, temp)` and resets temporary storage after each expression, which frees everything the calculator made for it at once. The parser did not change: it still calls `New` and builds strings, and the caller decided where that memory goes. The last call sets two context fields, the allocator and `calc_trace`:
 
 ```jai program=calculator/memory.jai
 main :: () {
     variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
     inputs := string.["width * height", "2 * (width + height)", "2 * (3 +", "width * depth"];
 
-    // The default allocator: count what calc asks for and what it gives back.
+    // The default allocator: count what the calculator asks for and gives back.
     counts: Counts;
     {
         push_allocator(.{ counting, *counts });

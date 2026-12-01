@@ -66,7 +66,7 @@ main :: () {
     variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
     inputs := string.["width * height", "2 * (width + height)", "2 * (3 +", "width * depth"];
 
-    // The default allocator: count what calc asks for and what it gives back.
+    // The default allocator: count what the calculator asks for and gives back.
     counts: Counts;
     {
         push_allocator(.{ counting, *counts });

@@ -100,7 +100,7 @@ The build stops at the assertion, and no program with the bug is written. Change
 }
 
 main :: () {
-    print("calc running on %%", PLATFORM, NEWLINE);
+    print("The calculator runs on %%", PLATFORM, NEWLINE);
 }
 ```
 
