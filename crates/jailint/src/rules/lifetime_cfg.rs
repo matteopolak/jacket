@@ -250,7 +250,10 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
     let mut bytes = 0;
     let summaries = &*cx.run.summaries(cx.compiler);
     // Hash iteration order must not affect the order of diagnostics.
-    let mut selected: Vec<_> = facts.lifetime_bodies_in(cx.file).collect();
+    let mut selected: Vec<_> = facts
+        .lifetime_bodies_in(cx.file)
+        .filter(|b| cx.checks(b.syntax.header.span.start as usize))
+        .collect();
 
     selected.sort_by_key(|b| b.procedure.0);
     checked.extend(selected.iter().map(|body| body.procedure));

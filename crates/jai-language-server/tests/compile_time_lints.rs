@@ -1,7 +1,7 @@
 //! The lifetime lints know which procedures only compile-time code runs, as the command line
 //! does, although the editor's compile releases the lowered code once it is checked.
-use jai_language_server::DiagnosticCode;
-use test_support::lsp::{open_file, project};
+use jai_language_server::{DiagnosticCode, Range, TextChange};
+use test_support::lsp::{open_file, position, project};
 
 /// `make` returns a boxed value that points at its own frame; only `#run` calls it, and a
 /// compile-time result is copied out before the frame is reused.
@@ -105,4 +105,44 @@ fn the_workspace_pass_reuses_the_summaries_the_editor_lint_built() {
     }
 
     assert_eq!(jailint::summaries_built() - before, 1);
+}
+
+/// After an edit inside `main`'s body, the next lint pass reuses what the last one found in
+/// `make`, which the edit cannot have changed, and reports what a fresh session does.
+#[test]
+fn a_body_edit_reuses_the_lints_of_the_other_procedures() {
+    let dir = project("reused-lints", &[("main.jai", CALLED)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let lints = |s: &jai_language_server::Session| -> Vec<String> {
+        s.diagnostics(&uri)
+            .unwrap()
+            .into_iter()
+            .filter(|d| matches!(d.code, DiagnosticCode::Lint(_)))
+            .map(|d| d.message)
+            .collect()
+    };
+
+    assert!(lints(&s).iter().any(|m| m.contains("returns the address")));
+    let at = CALLED.find("_ = value;").unwrap();
+    let inserted = "other := 2;\n_ = other;\n";
+
+    s.change(
+        &uri,
+        2,
+        &[TextChange {
+            range: Some(Range {
+                start: position(CALLED, at),
+                end: position(CALLED, at),
+            }),
+            range_length: None,
+            text: inserted.into(),
+        }],
+    )
+    .unwrap();
+    let before = jailint::statements_reused();
+    let edited = lints(&s);
+    let text = format!("{}{inserted}{}", &CALLED[..at], &CALLED[at..]);
+
+    assert!(jailint::statements_reused() > before);
+    assert_eq!(edited, self::lints("reused-lints-fresh", &text));
 }

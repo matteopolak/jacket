@@ -18,10 +18,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Correctness,
     summary: "`a = b; b = a;`, a swap that sets both to `b`",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         statement_lists(&p.body.stmts, &mut |list| {
             for pair in list.windows(2) {
                 let (Some((a, b)), Some((c, d))) = (simple(&pair[0]), simple(&pair[1])) else {

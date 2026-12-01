@@ -18,12 +18,13 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Suspicious,
     summary: "`for 0..n-1` with an unsigned `n`, which wraps around when `n` is 0",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     let types = &cx.compiler.ty.types;
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

@@ -54,6 +54,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Pedantic,
     summary: "a top-level declaration that nothing reachable from the program's roots uses",
     check,
+    scope: super::Scope::File,
 };
 
 /// A declaration the program never reaches.

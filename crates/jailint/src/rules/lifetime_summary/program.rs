@@ -1,0 +1,391 @@
+//! The summaries kept for one compile and updated after an edit: which procedures an edit
+//! can have changed, the per-pass snapshots an update starts from, and the versions a lint
+//! pass compares to reuse what it found (`crate::reuse`).
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use jaic::sema::procs::BodyState;
+
+use super::{
+    BUILT, Compiler, HashMap, HashSet, LifetimeBody, ProcId, Summaries, Summary, allocators,
+    contracts,
+};
+
+/// Whether a pass solves a component (callee-first group of procedures) again.
+pub(super) type Wanted<'w> = &'w dyn Fn(&[ProcId]) -> bool;
+
+/// What a build of the whole program keeps for the next update.
+pub(super) struct Kept {
+    /// `LifetimeBody::generation` of each procedure solved.
+    pub(super) generations: HashMap<ProcId, u64>,
+    /// Caller to callees.
+    pub(super) graph: HashMap<ProcId, Vec<ProcId>>,
+    /// Every summary after each pass but the last: normal return and definitions, writes,
+    /// foreground reads, read queries.
+    pub(super) stages: Vec<HashMap<ProcId, Summary>>,
+    /// `reads::needed` of the build.
+    pub(super) needed: HashSet<ProcId>,
+    /// `records_made` when the generations were last found unchanged: while it stays so, no
+    /// record changed (see `Summaries::unchanged`).
+    pub(super) checked: std::cell::Cell<u64>,
+}
+
+/// The build an update starts from.
+pub(super) struct Previous<'a> {
+    /// The procedures solved again: the others keep what they had.
+    pub(super) dirty: &'a HashSet<ProcId>,
+    pub(super) kept: &'a Kept,
+    /// The summaries as the build left them.
+    pub(super) last: &'a HashMap<ProcId, Summary>,
+}
+
+/// The procedure bodies whose record is that of the body the compile holds, or `None` when the
+/// compile recorded no editor facts.
+pub(super) fn valid_bodies(compiler: &Compiler) -> Option<HashMap<ProcId, &LifetimeBody>> {
+    let facts = compiler.ed.facts()?;
+
+    Some(
+        facts
+            .lifetime_bodies
+            .iter()
+            .filter(|(id, body)| {
+                let proc = &compiler.pr.procs[id.0 as usize];
+
+                proc.body_state == BodyState::Done
+                    && std::sync::Arc::ptr_eq(&proc.lit, &body.syntax)
+            })
+            .map(|(&id, body)| (id, body))
+            .collect(),
+    )
+}
+
+/// Caller to callees, among the procedures of `valid`.
+pub(super) fn call_graph(
+    valid: &HashMap<ProcId, &LifetimeBody>,
+    targets: &super::super::lifetime_targets::Universe,
+) -> HashMap<ProcId, Vec<ProcId>> {
+    valid
+        .iter()
+        .map(|(&id, body)| {
+            (
+                id,
+                body.blocks
+                    .iter()
+                    .flat_map(|b| &b.events)
+                    .flat_map(|e| super::indirect::edges(e, id, targets))
+                    .filter(|p| valid.contains_key(p))
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// The last `Summaries::version` given out.
+static VERSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// A new `Summaries::version`.
+pub(super) fn next_version() -> u64 {
+    VERSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+}
+
+/// The lifetime summaries of one compile, the costly part of a lint pass, built when a rule
+/// first needs them. Give every pass over a compile the same value (clones share) and the
+/// summaries are built once: they cover the whole program, so they answer for any file of it.
+/// They are built again when the program's procedures changed since, as lowering library
+/// bodies adds some; for the whole program, when a body was checked again
+/// (`Compiler::ide_replace_body`) or its file rebased (see [`ProgramSummaries::moved`]), only
+/// the summaries that can have changed are (`Summaries::update`).
+#[derive(Clone)]
+pub struct ProgramSummaries(Rc<Shared>);
+
+struct Shared {
+    /// Cover only the files of the pass that builds them: cheaper for a pass that runs once.
+    whole: bool,
+    held: RefCell<Option<(Built, Rc<Summaries>)>>,
+    /// The files whose spans moved since the held summaries were built.
+    moved: RefCell<HashSet<jaic::source::FileId>>,
+    /// What the last pass over each file kept for the next (whole program only).
+    findings: RefCell<HashMap<jaic::source::FileId, crate::reuse::Kept>>,
+}
+
+/// What the summaries held were built from.
+#[derive(PartialEq)]
+struct Built {
+    procedures: usize,
+    entry_module: Option<jaic::sema::ModuleId>,
+}
+
+impl ProgramSummaries {
+    /// Summaries for the whole program, to share between passes.
+    pub fn new() -> Self {
+        Self(Rc::new(Shared {
+            whole: true,
+            held: RefCell::default(),
+            moved: RefCell::default(),
+            findings: RefCell::default(),
+        }))
+    }
+
+    /// Summaries for one pass over `files` only; not for sharing with a pass over others.
+    pub(crate) fn for_one_pass() -> Self {
+        Self(Rc::new(Shared {
+            whole: false,
+            held: RefCell::default(),
+            moved: RefCell::default(),
+            findings: RefCell::default(),
+        }))
+    }
+
+    /// The spans of `file` moved (`Compiler::ide_rebase_file`): the summaries of its
+    /// procedures, which hold spans, are solved again at the next `get`.
+    pub fn moved(&self, file: jaic::source::FileId) {
+        self.0.moved.borrow_mut().insert(file);
+    }
+
+    /// The summaries of `compiler`'s program, built now unless held, or updated from those
+    /// held. A build that an interrupt cut short is returned to the pass that will be
+    /// discarded, but not held.
+    pub(in crate::rules) fn get(
+        &self,
+        compiler: &Compiler,
+        files: &HashSet<jaic::source::FileId>,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Rc<Summaries> {
+        let now = Built {
+            procedures: compiler.pr.procs.len(),
+            entry_module,
+        };
+
+        let moved = self.0.moved.borrow().clone();
+        let updated = match &*self.0.held.borrow() {
+            Some((built, held)) if *built == now && held.unchanged(compiler, &moved) => {
+                return held.clone();
+            }
+            Some((built, held)) if built.entry_module == entry_module => {
+                held.update(compiler, entry_module, &moved)
+            }
+            _ => None,
+        };
+
+        // An update solves what a build would: checked in every debug run that updates.
+        #[cfg(debug_assertions)]
+        if let Some(updated) = &updated
+            && !jaic::interrupt::fired()
+        {
+            let built = Summaries::build_for(compiler, &HashSet::default(), entry_module);
+
+            if !jaic::interrupt::fired() {
+                assert!(
+                    updated.procs == built.procs
+                        && updated.compile_time_only == built.compile_time_only
+                        && updated.frozen_returns == built.frozen_returns,
+                    "updated lifetime summaries differ from a build: {:?}",
+                    built
+                        .procs
+                        .iter()
+                        .filter(|(id, s)| updated.procs.get(id) != Some(s))
+                        .map(|(id, _)| compiler.pr.procs[id.0 as usize].name.as_str())
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
+
+        let built = Rc::new(updated.unwrap_or_else(|| {
+            let none = HashSet::default();
+
+            Summaries::build_for(
+                compiler,
+                if self.0.whole {
+                    &none
+                } else {
+                    files
+                },
+                entry_module,
+            )
+        }));
+
+        if !jaic::interrupt::fired() {
+            *self.0.held.borrow_mut() = Some((now, built.clone()));
+            self.0.moved.borrow_mut().clear();
+        }
+
+        built
+    }
+
+    /// What the last pass over `file` kept, taken.
+    pub(crate) fn take_findings(&self, file: jaic::source::FileId) -> Option<crate::reuse::Kept> {
+        self.0.findings.borrow_mut().remove(&file)
+    }
+
+    /// Keep what a pass over `file` found for the next one; only summaries of the whole
+    /// program are shared between passes.
+    pub(crate) fn keep_findings(&self, file: jaic::source::FileId, kept: crate::reuse::Kept) {
+        if self.0.whole {
+            self.0.findings.borrow_mut().insert(file, kept);
+        }
+    }
+
+    /// The summaries if a rule already built them.
+    pub(in crate::rules) fn built(&self) -> Option<Rc<Summaries>> {
+        self.0.held.borrow().as_ref().map(|(_, held)| held.clone())
+    }
+}
+
+impl Default for ProgramSummaries {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Summaries {
+    /// Whether nothing the summaries were built from changed: always, for a build that kept
+    /// nothing (see `update`).
+    pub(super) fn unchanged(
+        &self,
+        compiler: &Compiler,
+        moved: &HashSet<jaic::source::FileId>,
+    ) -> bool {
+        let Some(kept) = &self.kept else {
+            return true;
+        };
+
+        if !moved.is_empty() {
+            return false;
+        }
+
+        // Asked once per call a rule looks at: compare the records only after some were made.
+        let made = jaic::ide::lifetimes::records_made();
+
+        if kept.checked.get() == made {
+            return true;
+        }
+
+        let unchanged = valid_bodies(compiler).is_some_and(|valid| {
+            valid.len() == kept.generations.len()
+                && valid
+                    .iter()
+                    .all(|(id, body)| kept.generations.get(id) == Some(&body.generation))
+        });
+
+        if unchanged {
+            kept.checked.set(made);
+        }
+
+        unchanged
+    }
+
+    /// The summaries after the program changed in a few bodies: those of procedures that
+    /// cannot have changed are taken from `self`, the others solved again. A procedure's
+    /// summary depends on its body, on what the program-wide tables say about it, and on its
+    /// callees' summaries; every pass works callee-first. So the procedures to solve again are
+    /// those whose body record changed (`LifetimeBody::generation`) or moved (a file in
+    /// `moved`), whose program-wide facts changed, and every caller of one, directly or not.
+    /// `None` when `self` kept nothing to update from, or the allocators changed (a
+    /// program-wide input every summary reads): build again.
+    pub(super) fn update(
+        &self,
+        compiler: &Compiler,
+        entry_module: Option<jaic::sema::ModuleId>,
+        moved: &HashSet<jaic::source::FileId>,
+    ) -> Option<Self> {
+        let kept = self.kept.as_deref()?;
+        let valid = valid_bodies(compiler)?;
+        let allocators = allocators::Allocators::build(compiler, &valid);
+
+        if allocators != self.allocators {
+            return None;
+        }
+
+        BUILT.set(BUILT.get() + 1);
+        let mut all = contracts::seed(compiler, &valid, None);
+
+        all.allocators = allocators;
+        all.program_wide(compiler, &valid, entry_module);
+        let mut roots: Vec<ProcId> = self.targets.differences(&all.targets)?;
+
+        roots.extend(
+            valid
+                .iter()
+                .filter(|(id, body)| kept.generations.get(id) != Some(&body.generation))
+                .map(|(&id, _)| id),
+        );
+        roots.extend(kept.generations.keys().filter(|id| !valid.contains_key(id)));
+        roots.extend(
+            self.compile_time_only
+                .symmetric_difference(&all.compile_time_only)
+                .chain(
+                    self.frozen_returns
+                        .symmetric_difference(&all.frozen_returns),
+                ),
+        );
+        let graph = call_graph(&valid, &all.targets);
+        let mut callers: HashMap<ProcId, Vec<ProcId>> = HashMap::default();
+
+        for (&caller, callees) in graph.iter().chain(&kept.graph) {
+            for &callee in callees {
+                callers.entry(callee).or_default().push(caller);
+            }
+        }
+
+        let closure = |mut roots: Vec<ProcId>| {
+            let mut found = HashSet::default();
+
+            while let Some(id) = roots.pop() {
+                if found.insert(id) {
+                    roots.extend(callers.get(&id).into_iter().flatten());
+                }
+            }
+
+            found
+        };
+        // What changed besides spans, and what is solved again: the procedures whose spans
+        // moved too, since summaries hold spans.
+        let changed = closure(roots.clone());
+
+        roots.extend(
+            valid
+                .iter()
+                .filter(|(_, body)| moved.contains(&body.syntax.header.span.file))
+                .map(|(&id, _)| id),
+        );
+        let dirty = closure(roots);
+
+        all.version = next_version();
+        all.rebuilt = self.rebuilt;
+        all.solve(
+            compiler,
+            &valid,
+            Some(Previous {
+                dirty: &dirty,
+                kept,
+                last: &self.procs,
+            }),
+            true,
+        );
+        // A procedure that joined or left those with read summaries has other ones.
+        let needed = all.kept.as_ref().map(|now| &now.needed);
+        let read_changed = needed
+            .into_iter()
+            .flat_map(|needed| needed.symmetric_difference(&kept.needed));
+
+        all.changed_at.clone_from(&self.changed_at);
+        all.changed_at.extend(
+            changed
+                .iter()
+                .chain(read_changed)
+                .map(|&id| (id, all.version)),
+        );
+        Some(all)
+    }
+
+    /// Whether the summary of `proc` may have changed, besides its spans, since the summaries
+    /// of `version`: the build or an update of these summaries (see [`Summaries::version`]).
+    /// With no `proc`, whether any summary changed.
+    pub(crate) fn changed_since(&self, proc: Option<ProcId>, version: u64) -> bool {
+        self.rebuilt > version
+            || match proc {
+                Some(proc) => self.changed_at.get(&proc).is_some_and(|&at| at > version),
+                None => self.changed_at.values().any(|&at| at > version),
+            }
+    }
+}

@@ -23,10 +23,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Suspicious,
     summary: "an operator with the same expression on both sides (`a == a`)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() || p.header.operator.is_some() {
             continue;
         }

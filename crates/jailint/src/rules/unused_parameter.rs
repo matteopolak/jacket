@@ -43,6 +43,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Style,
     summary: "a parameter the procedure never uses",
     check,
+    scope: super::Scope::File,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -385,6 +386,25 @@ impl RunState {
     }
 
     /// The lifetime summaries of the program, built when first asked for.
+    /// Drop what this run worked out for `file`'s procedures, so a pass over it starts over.
+    #[cfg(debug_assertions)]
+    pub(crate) fn forget_file(&self, file: FileId) {
+        self.resource_reports.borrow_mut().remove(&file);
+        *self.cfgs.borrow_mut() = Default::default();
+    }
+
+    /// The version of the program's lifetime summaries, and whether the summary of a
+    /// procedure, or with none any, changed since the summaries of a version
+    /// (`Summaries::changed_since`).
+    pub(crate) fn summary_changes(
+        &self,
+        compiler: &Compiler,
+    ) -> (u64, impl Fn(Option<jaic::sema::ProcId>, u64) -> bool + use<>) {
+        let summaries = self.summaries(compiler);
+
+        (summaries.version, move |proc, version| summaries.changed_since(proc, version))
+    }
+
     pub(super) fn summaries(&self, compiler: &Compiler) -> Rc<super::lifetime_summary::Summaries> {
         self.lifetimes
             .get(compiler, &self.lifetime_files, self.lifetime_entry_module)

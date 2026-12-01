@@ -26,6 +26,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "`xx`, the automatic cast, outside a call's arguments",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -61,7 +62,7 @@ pub(super) fn each_autocast(cx: &Cx, f: &mut dyn FnMut(&Expr, bool)) {
 
     visit(cx.stmts);
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         visit(&p.body.stmts);
     }
 }

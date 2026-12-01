@@ -19,6 +19,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "a procedure with more parameters than `max-arguments` (default 7)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -26,7 +27,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         return;
     }
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         let count = p.header.params.len();
 
         if count <= cx.max_arguments || p.header.uses_c_abi() {

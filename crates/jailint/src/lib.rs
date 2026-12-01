@@ -14,6 +14,7 @@ pub mod facts;
 pub mod fix;
 pub mod migrate;
 pub mod render;
+mod reuse;
 mod rules;
 mod suppress;
 pub mod syntax;
@@ -101,6 +102,18 @@ pub struct Lint {
 /// ```
 pub fn summaries_built() -> u64 {
     rules::lifetime_summary::built()
+}
+
+/// How many top-level statements this thread's lint passes reused the findings of instead of
+/// checking them again: those an edit inside other procedure bodies cannot have changed. A test
+/// compares two counts to check that a pass reused some.
+///
+/// ```
+/// let before = jailint::statements_reused();
+/// assert!(jailint::statements_reused() >= before);
+/// ```
+pub fn statements_reused() -> u64 {
+    reuse::REUSED.get()
 }
 
 /// What a lint pass knows of the program it lints: the lifetime summaries passes over one compile
@@ -195,27 +208,30 @@ pub fn lint_each(
         reach,
     } = pass;
 
-    let mut module_facts = rules::unused_import::ModuleFacts::default();
-    let mut branches = rules::broken_doc_link::Branches::new(compiler.options.stdlib_root());
-    let mut run = rules::RunState::new(
-        summaries.clone(),
-        entry.and_then(|id| {
-            compiler
-                .src
-                .files
-                .iter()
-                .find(|f| f.id == id)
-                .map(|f| f.module)
-        }),
-    );
+    let mut state = FileState {
+        module_facts: rules::unused_import::ModuleFacts::default(),
+        branches: rules::broken_doc_link::Branches::new(compiler.options.stdlib_root()),
+        run: rules::RunState::new(
+            summaries.clone(),
+            entry.and_then(|id| {
+                compiler
+                    .src
+                    .files
+                    .iter()
+                    .find(|f| f.id == id)
+                    .map(|f| f.module)
+            }),
+        ),
+        summaries,
+        complete,
+        entry,
+    };
 
-    run.lifetime_files.extend(files.iter().copied());
+    state.run.lifetime_files.extend(files.iter().copied());
 
     if let Some(reach) = reach {
-        let _ = run.reach.set(Some(reach));
+        let _ = state.run.reach.set(Some(reach));
     }
-
-    let time_lifetimes = jacket_config::env::LIFETIME_STATS.is_set();
 
     if !compiler.ed.facts().is_some_and(|ide| ide.lint) {
         for &file in files.iter().filter(|&&f| pending(f)) {
@@ -230,191 +246,285 @@ pub fn lint_each(
             return false;
         }
 
-        let mut out = Vec::new();
-        let path = compiler.src.sources.get(file).path.to_string();
-        let text = compiler.src.sources.get(file).text.clone();
-        // Lex once; the parser hands the tokens back for the rules and suppressions.
-        let (tokens, comments, lex_errors) = jaic::lexer::lex_with_trivia(file, &text);
-
-        if !lex_errors.is_empty() {
-            sink(file, Vec::new());
-            continue;
-        }
-
-        let (ast, tokens) = jaic::parser::parse_tokens(file, &text, tokens);
-        let Ok(ast) = ast else {
-            sink(file, Vec::new());
-            continue;
-        };
-        // Override globs are matched against the canonical path, as `exclude` is. The
-        // compiler's file system remembers the answer from when it read the file.
-        let at = compiler.src.fs.canonical(std::path::Path::new(&path));
-        let at = at.as_path();
-        let config = &*configs.at(at);
-        let wanted: Vec<(&RuleInfo, Level)> = RULES
-            .iter()
-            .map(|r| (r, config.level_at(r, at)))
-            .filter(|(_, level)| *level != Level::Allow)
-            .collect();
-
-        if wanted.is_empty() {
-            sink(file, Vec::new());
-            continue;
-        }
-
-        if wanted
-            .iter()
-            .any(|(r, _)| r.name == rules::unreachable_declaration::INFO.name)
-        {
-            run.reach
-                .get_or_init(|| rules::unreachable_declaration::analyze(compiler, complete));
-        }
-
-        let imports = if wanted.iter().any(|(r, _)| r.name == "unused_import") {
-            rules::unused_import::prepare(compiler, &mut module_facts, file, &ast, &tokens)
-        } else {
-            Vec::new()
-        };
-        let doc_links = if complete && wanted.iter().any(|(r, _)| r.name == "broken_doc_link") {
-            rules::broken_doc_link::prepare(compiler, &mut branches, file, at, &text)
-        } else {
-            Vec::new()
-        };
-        let suppressions = suppress::Suppressions::new(&text, &tokens, &comments, &ast);
-        let mut cx = syntax::Cx::new(compiler, &text, &ast, &tokens, &comments, imports, &run);
-
-        cx.complete = complete;
-        cx.lifetime_mode = config
-            .flag_lifetime_mode
-            .or(config.lifetime_mode)
-            .unwrap_or_default();
-        cx.max_nesting = config.max_nesting();
-        cx.magic_numbers = config.magic_numbers();
-        cx.max_complexity = config
-            .max_complexity
-            .unwrap_or(config::DEFAULT_MAX_COMPLEXITY);
-        cx.max_arguments = config
-            .max_arguments
-            .unwrap_or(config::DEFAULT_MAX_ARGUMENTS);
-        cx.max_bools = config.max_bools.unwrap_or(config::DEFAULT_MAX_BOOLS);
-        cx.max_stack_array_bytes = config
-            .max_stack_array_bytes
-            .unwrap_or(config::DEFAULT_MAX_STACK_ARRAY_BYTES);
-        cx.max_frame_bytes = config
-            .max_frame_bytes
-            .unwrap_or(config::DEFAULT_MAX_FRAME_BYTES);
-        cx.doc_links = doc_links;
-
-        for &(rule, level) in &wanted {
-            if jaic::interrupt::should_stop() {
-                return false;
-            }
-
-            let mut found = Vec::new();
-            let started = (time_lifetimes
-                && matches!(
-                    rule.name,
-                    "pointer_lifetime"
-                        | "pointer_into_resizable"
-                        | "remove_in_for"
-                        | "use_after_free"
-                        | "double_free"
-                        | "temp_storage_escape"
-                        | "returned_local_address"
-                ))
-            .then(std::time::Instant::now);
-
-            (rule.check)(&cx, &mut found);
-
-            if let Some(started) = started {
-                eprintln!(
-                    "lifetime-rule-time file={path} rule={} wall_ms={:.3}",
-                    rule.name,
-                    started.elapsed().as_secs_f64() * 1000.0
-                );
-            }
-
-            for f in found {
-                if suppressions.allows_rule(rule, f.start) {
-                    continue;
-                }
-
-                out.push(Lint {
-                    rule: rule.name,
-                    level,
-                    path: path.clone(),
-                    start: f.start,
-                    end: f.end,
-                    message: f.message,
-                    label: f.label,
-                    help: f.help,
-                    notes: Vec::new(),
-                    secondary: f
-                        .secondary
-                        .iter()
-                        .filter_map(|(span, message)| {
-                            // Generated inserts are explained at their writable source site.
-                            let mut span = *span;
-
-                            while let Some(site) = compiler.src.insert_sites.get(&span.file) {
-                                span = *site;
-                            }
-
-                            let source = compiler.src.sources.try_get(span.file)?;
-
-                            Some(SecondaryLabel {
-                                path: source.path.to_string(),
-                                text: source.text.clone(),
-                                start: span.start as usize,
-                                end: span.end as usize,
-                                message: message.clone(),
-                            })
-                        })
-                        .collect(),
-                    fix: f.fix,
-                });
-            }
-        }
-
-        // After every other rule has had its say: what no finding used is stale.
-        if complete
-            && let Some(&(rule, level)) =
-                wanted.iter().find(|(r, _)| r.name == "unused_suppression")
-        {
-            let ran: Vec<&str> = wanted.iter().map(|(r, _)| r.name).collect();
-
-            for stale in suppressions.unused(&|name| suppress::could_judge(name, &ran)) {
-                if suppressions.allows_rule(rule, stale.start) {
-                    continue;
-                }
-
-                out.push(Lint {
-                    rule: rule.name,
-                    level,
-                    path: path.clone(),
-                    start: stale.start,
-                    end: stale.end,
-                    message: format!("`{}` allows nothing here", stale.name),
-                    label: None,
-                    help: Some("nothing it covers is reported any more; remove it".into()),
-                    notes: Vec::new(),
-                    secondary: Vec::new(),
-                    fix: None,
-                });
-            }
-        }
-
-        // A rule that was stopped reported only part of its findings.
-        if jaic::interrupt::fired() {
+        let Some(out) = lint_file(compiler, &mut state, file, configs, true) else {
             return false;
-        }
+        };
 
-        out.sort_by(|a, b| (&a.path, a.start, a.rule).cmp(&(&b.path, b.start, b.rule)));
-        out.dedup_by(|a, b| a.path == b.path && a.start == b.start && a.rule == b.rule);
         sink(file, out);
     }
 
     true
+}
+
+/// What the passes over the files of one [`lint_each`] share.
+struct FileState<'a> {
+    module_facts: rules::unused_import::ModuleFacts,
+    branches: rules::broken_doc_link::Branches,
+    run: rules::RunState,
+    summaries: &'a ProgramSummaries,
+    complete: bool,
+    entry: Option<FileId>,
+}
+
+/// The lints of `file`, sorted; `None` when `jaic::interrupt` stopped the pass. With `reuse`,
+/// findings the last pass over the file kept are reused where they cannot have changed
+/// (`reuse`); debug builds check the result against a pass that reuses nothing.
+fn lint_file(
+    compiler: &mut Compiler,
+    state: &mut FileState,
+    file: FileId,
+    configs: &config::Configs,
+    reuse: bool,
+) -> Option<Vec<Lint>> {
+    let complete = state.complete;
+    let time_lifetimes = jacket_config::env::LIFETIME_STATS.is_set();
+    let mut out = Vec::new();
+    let path = compiler.src.sources.get(file).path.to_string();
+    let text = compiler.src.sources.get(file).text.clone();
+    // Lex once; the parser hands the tokens back for the rules and suppressions.
+    let (tokens, comments, lex_errors) = jaic::lexer::lex_with_trivia(file, &text);
+
+    if !lex_errors.is_empty() {
+        return Some(Vec::new());
+    }
+
+    let (ast, tokens) = jaic::parser::parse_tokens(file, &text, tokens);
+    let Ok(ast) = ast else {
+        return Some(Vec::new());
+    };
+    // Override globs are matched against the canonical path, as `exclude` is. The
+    // compiler's file system remembers the answer from when it read the file.
+    let at = compiler.src.fs.canonical(std::path::Path::new(&path));
+    let at = at.as_path();
+    let config_arc = configs.at(at);
+    let config = &*config_arc;
+    let wanted: Vec<(&RuleInfo, Level)> = RULES
+        .iter()
+        .map(|r| (r, config.level_at(r, at)))
+        .filter(|(_, level)| *level != Level::Allow)
+        .collect();
+
+    if wanted.is_empty() {
+        return Some(Vec::new());
+    }
+
+    if wanted
+        .iter()
+        .any(|(r, _)| r.name == rules::unreachable_declaration::INFO.name)
+    {
+        state
+            .run
+            .reach
+            .get_or_init(|| rules::unreachable_declaration::analyze(compiler, complete));
+    }
+
+    let imports = if wanted.iter().any(|(r, _)| r.name == "unused_import") {
+        rules::unused_import::prepare(compiler, &mut state.module_facts, file, &ast, &tokens)
+    } else {
+        Vec::new()
+    };
+    let doc_links = if complete && wanted.iter().any(|(r, _)| r.name == "broken_doc_link") {
+        rules::broken_doc_link::prepare(compiler, &mut state.branches, file, at, &text)
+    } else {
+        Vec::new()
+    };
+    // Preparing is over: the rules only read the compile.
+    let c: &Compiler = compiler;
+    let suppressions = suppress::Suppressions::new(&text, &tokens, &comments, &ast);
+    let run = &state.run;
+    let mut cx = syntax::Cx::new(c, &text, &ast, &tokens, &comments, imports, run);
+
+    cx.complete = complete;
+    cx.lifetime_mode = config
+        .flag_lifetime_mode
+        .or(config.lifetime_mode)
+        .unwrap_or_default();
+    cx.max_nesting = config.max_nesting();
+    cx.magic_numbers = config.magic_numbers();
+    cx.max_complexity = config
+        .max_complexity
+        .unwrap_or(config::DEFAULT_MAX_COMPLEXITY);
+    cx.max_arguments = config
+        .max_arguments
+        .unwrap_or(config::DEFAULT_MAX_ARGUMENTS);
+    cx.max_bools = config.max_bools.unwrap_or(config::DEFAULT_MAX_BOOLS);
+    cx.max_stack_array_bytes = config
+        .max_stack_array_bytes
+        .unwrap_or(config::DEFAULT_MAX_STACK_ARRAY_BYTES);
+    cx.max_frame_bytes = config
+        .max_frame_bytes
+        .unwrap_or(config::DEFAULT_MAX_FRAME_BYTES);
+    cx.doc_links = doc_links;
+
+    // What the last pass kept, where this one can reuse it.
+    let key = reuse::Key {
+        file,
+        config: config_arc.clone(),
+        levels: wanted.iter().map(|(r, level)| (r.name, *level)).collect(),
+        complete,
+        entry: state.entry,
+        procs: c.pr.procs.len(),
+    };
+    let units = reuse::units(&cx);
+    let reused = state
+        .summaries
+        .take_findings(file)
+        .filter(|_| reuse)
+        .and_then(|kept| {
+            let (_, changed) = run.summary_changes(c);
+
+            kept.reuse(&text, &key, &units, &changed)
+        });
+
+    cx.reused = reused
+        .as_ref()
+        .map_or_else(Vec::new, |r| r.clean().to_vec());
+    let mut kept = Vec::new();
+
+    for &(rule, level) in &wanted {
+        if jaic::interrupt::should_stop() {
+            return None;
+        }
+
+        let mut found = Vec::new();
+        let started = (time_lifetimes
+            && matches!(
+                rule.name,
+                "pointer_lifetime"
+                    | "pointer_into_resizable"
+                    | "remove_in_for"
+                    | "use_after_free"
+                    | "double_free"
+                    | "temp_storage_escape"
+                    | "returned_local_address"
+            ))
+        .then(std::time::Instant::now);
+        let procedure = rule.scope == rules::Scope::Procedure;
+
+        cx.skip_reused.set(procedure);
+        (rule.check)(&cx, &mut found);
+        cx.skip_reused.set(false);
+
+        if let Some(started) = started {
+            eprintln!(
+                "lifetime-rule-time file={path} rule={} wall_ms={:.3}",
+                rule.name,
+                started.elapsed().as_secs_f64() * 1000.0
+            );
+        }
+
+        if procedure {
+            if let Some(reused) = &reused {
+                found.retain(|f| !reused.in_clean(f.start));
+                found.extend(reused.findings(rule.name));
+            }
+
+            kept.extend(found.iter().map(|f| (rule.name, f.clone())));
+        }
+
+        for f in found {
+            if suppressions.allows_rule(rule, f.start) {
+                continue;
+            }
+
+            out.push(Lint {
+                rule: rule.name,
+                level,
+                path: path.clone(),
+                start: f.start,
+                end: f.end,
+                message: f.message,
+                label: f.label,
+                help: f.help,
+                notes: Vec::new(),
+                secondary: f
+                    .secondary
+                    .iter()
+                    .filter_map(|(span, message)| {
+                        // Generated inserts are explained at their writable source site.
+                        let mut span = *span;
+
+                        while let Some(site) = c.src.insert_sites.get(&span.file) {
+                            span = *site;
+                        }
+
+                        let source = c.src.sources.try_get(span.file)?;
+
+                        Some(SecondaryLabel {
+                            path: source.path.to_string(),
+                            text: source.text.clone(),
+                            start: span.start as usize,
+                            end: span.end as usize,
+                            message: message.clone(),
+                        })
+                    })
+                    .collect(),
+                fix: f.fix,
+            });
+        }
+    }
+
+    // After every other rule has had its say: what no finding used is stale.
+    if complete
+        && let Some(&(rule, level)) = wanted.iter().find(|(r, _)| r.name == "unused_suppression")
+    {
+        let ran: Vec<&str> = wanted.iter().map(|(r, _)| r.name).collect();
+
+        for stale in suppressions.unused(&|name| suppress::could_judge(name, &ran)) {
+            if suppressions.allows_rule(rule, stale.start) {
+                continue;
+            }
+
+            out.push(Lint {
+                rule: rule.name,
+                level,
+                path: path.clone(),
+                start: stale.start,
+                end: stale.end,
+                message: format!("`{}` allows nothing here", stale.name),
+                label: None,
+                help: Some("nothing it covers is reported any more; remove it".into()),
+                notes: Vec::new(),
+                secondary: Vec::new(),
+                fix: None,
+            });
+        }
+    }
+
+    // A rule that was stopped reported only part of its findings.
+    if jaic::interrupt::fired() {
+        return None;
+    }
+
+    out.sort_by(|a, b| (&a.path, a.start, a.rule).cmp(&(&b.path, b.start, b.rule)));
+    out.dedup_by(|a, b| a.path == b.path && a.start == b.start && a.rule == b.rule);
+    let (version, _) = run.summary_changes(c);
+    let was_reused = reused.is_some();
+
+    drop(cx);
+    state.summaries.keep_findings(
+        file,
+        reuse::Kept::new(text.clone(), key, units, version, kept),
+    );
+
+    // A reused finding is one a pass that reuses nothing makes.
+    #[cfg(debug_assertions)]
+    if was_reused {
+        state.run.forget_file(file);
+        let fresh = lint_file(compiler, state, file, configs, false);
+
+        if let Some(fresh) = fresh {
+            assert_eq!(
+                out, fresh,
+                "reused lints of {path} differ from a fresh pass"
+            );
+        }
+    }
+
+    #[cfg(not(debug_assertions))]
+    let _ = was_reused;
+
+    Some(out)
 }
 
 /// What a rule reports, before the level and suppressions are applied.

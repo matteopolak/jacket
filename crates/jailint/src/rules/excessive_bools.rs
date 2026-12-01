@@ -20,6 +20,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "a procedure with more `bool` parameters than `max-bools` (default 3)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -27,7 +28,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         return;
     }
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if p.header.uses_c_abi() {
             continue;
         }

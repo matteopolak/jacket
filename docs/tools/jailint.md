@@ -633,7 +633,7 @@ The repository's own `jacket.toml` excludes negative compiler cases, lint `bad` 
 
 **Add a rule:**
 
-1. Create `crates/jailint/src/rules/<name>.rs` with a doc comment (what, why, exactly when), `pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>)` and `pub(crate) const INFO: super::RuleInfo` (name, default level, summary).
+1. Create `crates/jailint/src/rules/<name>.rs` with a doc comment (what, why, exactly when), `pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>)` and `pub(crate) const INFO: super::RuleInfo` (name, default level, summary, scope). The scope is `Scope::Procedure` when a finding inside a top-level statement depends only on that statement's code, the compiler's facts about it, declarations, settings and the lifetime summaries of its procedures; such a rule iterates `cx.checked_procs()` (or filters with `cx.checks(offset)`) instead of `cx.procs`, and the language server reuses its findings in statements an edit did not touch ([lint reuse](#lint-reuse-in-the-language-server)). A rule that counts uses across bodies, follows callers or reachability, or reads text outside its statement is `Scope::File`.
 2. Add `<name>` to the `rules!` list in `rules/mod.rs`. The editor schema build reads the same list.
 3. Add `tests/lint/<name>/bad.jai` and `good.jai` (whole programs with `main`), then run `INSTA_UPDATE=always cargo test -p jailint` and read the output.
 4. Run it over the repository and the upstream corpus with `-W <name>` and check every hit. A rule that is sometimes wrong costs more trust than it earns.
@@ -649,3 +649,19 @@ Gotchas:
 ## Dependencies
 
 `crates/jaic` (parser, checker with lint facts, sandboxed host). `crates/jai-language-server` depends on `jailint`.
+
+## Lint reuse in the language server
+
+The language server lints a file again after every edit. When the compile changed only by replacing procedure bodies (`Compiler::ide_replace_body`), the next pass over a file reuses the findings of procedure-scope rules in each top-level statement that cannot have changed (`crates/jailint/src/reuse.rs`). `ProgramSummaries`, which the server keeps for the compile, holds what each pass kept: the text, the statements with the procedures declared in each, the findings before suppressions, the settings and the summaries' version.
+
+A statement's findings are reused when all of these hold:
+
+- the settings (configuration, levels, `complete`, entry), the number of the compile's procedures, the number of top-level statements and the text between statements are the same as last time;
+- the statement's text and its procedures are the same;
+- no procedure of it has a lifetime summary that changed besides its spans since the pass (`Summaries::changed_since`; an update records which summaries changed, a full build changes all);
+- it declares no macro and not the program's entry point, unless nothing changed at all;
+- every offset of its kept findings (range, secondary labels in the file, fix edits) lies in a reused statement or between statements, so it can be moved to the new text.
+
+Procedure-scope rules skip reused statements (`Cx::checks`, set while such a rule runs); their findings there are the kept ones, moved. File-scope rules and suppressions run as before. Debug builds lint every file that reused findings again without reuse and assert the lints are equal. `jailint::statements_reused` counts reused statements; the test `compile_time_lints::a_body_edit_reuses_the_lints_of_the_other_procedures` checks that an edit reuses some.
+
+To change it: a new rule input that an edited body can change for another statement (a fact aggregated over bodies) makes the rule file-scope, or needs a condition in `Kept::reuse`.

@@ -7,6 +7,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Correctness,
     summary: "`return *x;` with `x` a local, a pointer into a stack frame that is gone",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

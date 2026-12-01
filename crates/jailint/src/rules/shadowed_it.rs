@@ -29,12 +29,13 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Suspicious,
     summary: "a nested `for` hides an `it` the enclosing loop uses",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     let it = Sym::intern("it");
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.clean || p.is_macro {
             continue;
         }

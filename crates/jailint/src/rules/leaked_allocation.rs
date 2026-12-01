@@ -44,10 +44,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Pedantic,
     summary: "a local holding inferred owned storage that is never freed, returned or handed on",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.clean || p.is_macro || changes_allocator(cx, p.header, &p.body.stmts) {
             continue;
         }

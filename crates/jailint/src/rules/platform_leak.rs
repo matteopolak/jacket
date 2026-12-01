@@ -40,6 +40,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "portable code imports something that asserts an operating system it is not built for",
     check,
+    scope: super::Scope::File,
 };
 
 /// Registered so the rule has a name, a level and a summary; the driver does the work.

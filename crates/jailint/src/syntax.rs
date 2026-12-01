@@ -48,6 +48,10 @@ pub(crate) struct Cx<'a> {
     pub magic_numbers: crate::config::MagicNumbers,
     /// What rules remember across the files of this run.
     pub run: &'a crate::rules::RunState,
+    /// The top-level statements whose findings the pass reuses (`crate::reuse`), sorted.
+    pub(crate) reused: Vec<(usize, usize)>,
+    /// The rule running has procedure scope: it checks only the code outside `reused`.
+    pub(crate) skip_reused: std::cell::Cell<bool>,
 }
 
 /// A procedure literal with a body.
@@ -123,7 +127,22 @@ impl<'a> Cx<'a> {
             max_frame_bytes: crate::config::DEFAULT_MAX_FRAME_BYTES,
             magic_numbers: crate::config::MagicNumbers::default(),
             run,
+            reused: Vec::new(),
+            skip_reused: std::cell::Cell::new(false),
         }
+    }
+
+    /// Whether the rule running checks the code at byte offset `at`: all of it, unless the
+    /// pass reuses the findings of a procedure-scope rule there (`crate::reuse`).
+    pub(crate) fn checks(&self, at: usize) -> bool {
+        !self.skip_reused.get() || !crate::reuse::in_ranges(&self.reused, at)
+    }
+
+    /// The procedures the rule running checks (see [`Cx::checks`]).
+    pub(crate) fn checked_procs(&self) -> impl Iterator<Item = &ProcSite<'a>> {
+        self.procs
+            .iter()
+            .filter(|p| self.checks(p.header.span.start as usize))
     }
 
     /// Whether source belongs to a #run/#code/#insert operand, including a nested

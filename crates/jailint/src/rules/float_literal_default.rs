@@ -21,6 +21,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Compatibility,
     summary: "`x := 2.5;`, a variable typed by a float literal, which is `float64` here and `float32` elsewhere",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -79,7 +80,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
     visit(cx.stmts);
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         visit(&p.body.stmts);
     }
 }
