@@ -141,6 +141,11 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
 /// Declares and calls LLVM's C initializers of one backend the bindings do not register: each
 /// is only linked when the LLVM jaic links against was built with it (`build.rs` sets the
 /// `llvm_backend` cfg from `llvm-config --targets-built`).
+#[cfg(any(
+    llvm_backend = "systemz",
+    llvm_backend = "powerpc",
+    llvm_backend = "avr"
+))]
 macro_rules! register_backend {
     ($($init:ident),+ $(,)?) => {{
         #[allow(unsafe_code, reason = "LLVM's C entry points for a backend the bindings omit")]

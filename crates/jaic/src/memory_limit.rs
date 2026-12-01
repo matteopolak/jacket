@@ -35,9 +35,6 @@ static LIVE: AtomicIsize = AtomicIsize::new(0);
 /// swap, so it stops instead. Rust allocations are not counted for it.
 static PROGRAM_LIMIT: AtomicUsize = AtomicUsize::new(0);
 
-/// Bytes the program's `malloc` family holds, counted only for [`PROGRAM_LIMIT`].
-static PROGRAM_LIVE: AtomicIsize = AtomicIsize::new(0);
-
 /// Set by the first allocation over the limit, so the report itself is not limited.
 static TRIPPED: AtomicBool = AtomicBool::new(false);
 
@@ -177,36 +174,6 @@ fn charge(size: usize) {
     }
 }
 
-/// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
-/// it is set, else against [`PROGRAM_LIMIT`].
-#[inline]
-fn charge_program(size: usize) {
-    if LIMIT.load(Relaxed) != 0 {
-        return charge(size);
-    }
-
-    let limit = PROGRAM_LIMIT.load(Relaxed);
-
-    if limit == 0 {
-        return;
-    }
-
-    let now = PROGRAM_LIVE.fetch_add(size as isize, Relaxed) + size as isize;
-
-    if now > limit as isize && !TRIPPED.swap(true, Relaxed) {
-        exceeded(limit, true);
-    }
-}
-
-#[inline]
-fn refund_program(size: usize) {
-    if LIMIT.load(Relaxed) != 0 {
-        refund(size);
-    } else if PROGRAM_LIMIT.load(Relaxed) != 0 {
-        PROGRAM_LIVE.fetch_sub(size as isize, Relaxed);
-    }
-}
-
 #[inline]
 fn refund(size: usize) {
     if LIMIT.load(Relaxed) != 0 {
@@ -326,8 +293,43 @@ pub fn foreign_override(symbol: &str) -> Option<u64> {
 #[cfg(unix)]
 mod sys {
     use std::ffi::c_void;
+    use std::sync::atomic::AtomicIsize;
+    use std::sync::atomic::Ordering::Relaxed;
 
-    use super::{charge_program as charge, refund_program as refund};
+    use super::{LIMIT, PROGRAM_LIMIT, TRIPPED, exceeded};
+
+    /// Bytes the program's `malloc` family holds, counted only for [`PROGRAM_LIMIT`].
+    static PROGRAM_LIVE: AtomicIsize = AtomicIsize::new(0);
+
+    /// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
+    /// it is set, else against [`PROGRAM_LIMIT`].
+    #[inline]
+    fn charge(size: usize) {
+        if LIMIT.load(Relaxed) != 0 {
+            return super::charge(size);
+        }
+
+        let limit = PROGRAM_LIMIT.load(Relaxed);
+
+        if limit == 0 {
+            return;
+        }
+
+        let now = PROGRAM_LIVE.fetch_add(size as isize, Relaxed) + size as isize;
+
+        if now > limit as isize && !TRIPPED.swap(true, Relaxed) {
+            exceeded(limit, true);
+        }
+    }
+
+    #[inline]
+    fn refund(size: usize) {
+        if LIMIT.load(Relaxed) != 0 {
+            super::refund(size);
+        } else if PROGRAM_LIMIT.load(Relaxed) != 0 {
+            PROGRAM_LIVE.fetch_sub(size as isize, Relaxed);
+        }
+    }
 
     unsafe extern "C" {
         fn malloc(size: usize) -> *mut c_void;

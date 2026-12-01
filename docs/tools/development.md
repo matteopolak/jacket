@@ -54,6 +54,8 @@ tools/dev/cargo-slot nextest run -p jaic modules::
 tools/dev/cargo-slot clippy --all-targets --locked -- -D warnings
 ```
 
+CI sets `CARGO_BUILD_WARNINGS=deny`, so a compiler warning in our crates fails every CI build, Windows and wasm included. Set it locally to check a build the same way. Code for one platform goes in a private module with one `#[cfg]` (`#[cfg(unix)] mod sys { ... }`), not in items gated one by one.
+
 While every slot is held, a job prints one line, such as `waiting for a build slot (all 2 held by pid 123: build_slot.py run -- cargo build; ...)`, and waits with no time limit. The slot is released when the job exits, however it ends; the kernel drops the lock if the job is killed. `SIGTERM` and `SIGHUP` reach the wrapped command before the wrapper exits, so a slot is not freed while its job still runs. A job started inside a job that holds a slot (a hook run by `cargo-slot`) uses that slot instead of waiting for another, through `JACKET_BUILD_SLOT_HELD`.
 
 | Variable | Effect |

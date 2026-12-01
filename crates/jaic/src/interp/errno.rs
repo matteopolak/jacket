@@ -20,7 +20,7 @@ pub(super) const ENOTEMPTY: u64 = 39;
 pub(super) const ETIMEDOUT_LINUX: u64 = 110;
 
 /// `ETIMEDOUT` as the host the interpreter runs on defines it.
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 pub(super) const ETIMEDOUT_HOST: u64 = if cfg!(target_os = "macos") {
     60
 } else {
