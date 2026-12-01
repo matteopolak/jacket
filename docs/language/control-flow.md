@@ -26,6 +26,7 @@ if c == {
 
 - Ranges are inclusive {#flow.7}; both ends are evaluated once, left to right {#flow.8}. `for #v2 a..b` means the same {#flow.12}.
 - Default names are `it` and `it_index`; naming either replaces it {#flow.9}.
+- A range binds both too: `it_index` counts from 0 whatever the start, so `for 5..7` gives `it` 5, 6, 7 and `it_index` 0, 1, 2, and `for v, i: 5..7` names them. Inside a range nested in another loop, `it_index` is the range's {#flow.33}.
 - Over an array, a by-value `it` over aggregate elements (structs, strings, arrays, views) is the element itself, so `*it` stays valid after the loop: `for table if it.key == key return *it.value;` {#flow.28}. Assigning through such an `it` is an error (`Can't assign to a large-value iterator. Perhaps you want to iterate by pointer (for *).`).
 - A scalar element is copied into `it`; changing it leaves the array alone, and after `remove it` the copy still holds the removed value {#flow.29}.
 - `remove it;` over a dynamic array is an unordered remove: the last element moves into the hole and is visited next. Removing `2`, `4`, `6` from `[1..6]` leaves `[1, 5, 3]` {#flow.11}.
