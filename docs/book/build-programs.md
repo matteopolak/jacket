@@ -1,174 +1,210 @@
 # Build programs
 
-A [build profile](build-profiles.md) covers what most projects need from a build: optimized or not, checked or not. Some programs need their build to make decisions: read a setting from the command line, turn it into constants, put the executable where a packaging step expects it, or report what was written. A build program is the [metaprogram](metaprograms.md) that does this, and because it is Jai, those decisions are ordinary code.
+calc's trace is switched on in the code: a call with `calc_trace = true`. Turning it on for one build means editing `main.jai`. calc's metaprogram from [Metaprograms](metaprograms.md) also writes its executable into the project folder, ignores `--release`, and says nothing about what it built. A build program is the metaprogram that makes these decisions: read a setting from the command line, turn it into constants, put the executable where a packaging step expects it, and report what was written. Because it is Jai, those decisions are ordinary code.
+
+A [build profile](build-profiles.md) covers what most projects need from a build, optimized or not, checked or not. This chapter is for what it doesn't.
 
 ## Arguments for the build
 
-Words after a lone `-` on the command line go to the build program instead of the compiler. It reads them from `compile_time_command_line` in its own build options. This one turns a `loud` argument into a constant the program can test with `#if`, and records every argument in a string:
+Words after a lone `-` on the command line go to the build program instead of the compiler. It reads them from `compile_time_command_line` in its own build options. calc's build turns a `trace` argument into a constant, and records every argument in a string. `main.jai` declares both as placeholders and uses them:
 
 ```jai fragment
-// greeter/main.jai
-#import "Basic";
+// calc/main.jai
+SHOW_TOKENS :: false;
 
-// LOUD and BUILT_WITH come from build.jai.
-#placeholder LOUD;
+// TRACE and BUILT_WITH come from build.jai.
+#placeholder TRACE;
 #placeholder BUILT_WITH;
+```
 
+```jai fragment
+// calc/main.jai
 main :: () {
-    #if LOUD print("HELLO!\n");
-    else print("hello\n");
-    print("built with: %\n", BUILT_WITH);
+    print("calc built with: %\n", BUILT_WITH);
+
+    variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
+    result, error := calculate("2 * max(width, height)", variables,, allocator = temp, calc_trace = TRACE);
+    if error print("%\n", error);
+    else print("2 * max(width, height) = %\n", result);
 }
 ```
 
-The build program adds the constants as source text, the way `COMMANDS` was added in [Metaprograms](metaprograms.md). It also sends the executable to `bin/` and prints a line when the compiler has written it:
+The build program adds the constants as source text, the way it adds `FUNCTIONS`. It also sends the executable to `bin/` and prints a line when the compiler has written it. Here is the start of `build.jai`, with the new lines in it:
 
 ```jai fragment
-// greeter/build.jai
-#import "Basic";
-#import "Compiler";
-
+// calc/build.jai
 build :: () {
     set_build_options_dc(.{ do_output = false });
 
     // Words after `-` on the command line are the build program's own.
     arguments := get_build_options().compile_time_command_line;
-    loud := array_find(arguments, "loud");
+    trace := array_find(arguments, "trace");
 
-    w := compiler_create_workspace("greeter");
+    w := compiler_create_workspace("calc");
     options := get_build_options(w);
-    options.output_executable_name = "greeter";
+    options.output_executable_name = "calc";
     options.output_path = "bin";
     set_build_options(options, w);
 
     compiler_begin_intercept(w);
     add_build_file("main.jai", w);
-    add_build_string(tprint("LOUD :: %;\nBUILT_WITH :: \"%\";\n", loud, join(..arguments, " ",, temp)), w);
+    add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
+```
 
-    while true {
-        message := compiler_wait_for_message();
-        if message.kind == .COMPLETE break;
+The message loop from [Metaprograms](metaprograms.md) stays, with one more test in its `.PHASE` case:
 
-        if message.kind == .PHASE {
-            phase := cast(*Message_Phase) message;
-            if phase.phase == .POST_WRITE_EXECUTABLE print("build.jai: wrote %\n", phase.executable_name);
-        }
-    }
+```jai fragment
+// calc/build.jai
+                if phase.phase == .TYPECHECKED_ALL_WE_CAN && !written {
+                    written = true;
+                    add_build_string(function_table(builtins), w);
+                }
 
-    compiler_end_intercept(w);
-}
-
-#run build();
+                if phase.phase == .POST_WRITE_EXECUTABLE print("build.jai: wrote %\n", phase.executable_name);
 ```
 
 Build it with an argument:
 
-```console cwd=../examples/build-programs/first/greeter
-$ jacket run - loud
+```console cwd=../examples/build-programs/first/calc
+$ jacket run - trace
    Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling greeter (build.jai)
-build.jai:19:73: error[unknown-identifier]: unknown identifier `join`
-        add_build_string(tprint("LOUD :: %;\nBUILT_WITH :: \"%\";\n", loud, join(..arguments, " ",, temp)), w);
-                                                                            ^^^^
+   Compiling calc (build.jai)
+build.jai:19:75: error[unknown-identifier]: unknown identifier `join`
+        add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
+                                                                              ^^^^
 help: `join` is declared in the `String` module: add `#import "String";` to this file
 ```
 
 A build program is compiled like any other program, so its mistakes are reported the same way. `join` lives in the `String` module. Add the import under the other two:
 
 ```jai fragment
-// greeter/build.jai
+// calc/build.jai
 #import "Basic";
 #import "Compiler";
 #import "String";
 ```
 
-```console cwd=../examples/build-programs/greeter
-$ jacket run - loud fast
+```console cwd=../examples/build-programs/calc
+$ jacket run - trace fast
    Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling greeter (build.jai)
+   Compiling calc (build.jai)
      Backend cranelift 0.134.4
-build.jai: wrote bin/greeter
-    Finished debug [unoptimized] in 0.24s
-     Running `bin/greeter`
-HELLO!
-built with: loud fast
+build.jai: wrote bin/calc
+    Finished debug [unoptimized] in 0.41s
+     Running `bin/calc`
+calc built with: trace fast
+  2 MULTIPLY 12 -> 24
+2 * max(width, height) = 24
 ```
 
-`jacket run` found the executable in `bin/` because the compiler reports the file it wrote. Without the argument, `LOUD` is false and the `#if` keeps the quiet branch.
+`jacket run` found the executable in `bin/` because the compiler reports the file it wrote. Without the `trace` argument, `TRACE` is false and calc prints only the answer.
 
 ## Build programs and profiles
 
-`jacket run --release` asks for an optimized build without runtime checks. The greeter's build program creates its own workspace and sets its options itself:
+`jacket run --release` asks for an optimized build without runtime checks. calc's build program creates its own workspace and sets its options itself:
 
-```console cwd=../examples/build-programs/greeter
-$ jacket run --release - loud
+```console cwd=../examples/build-programs/calc
+$ jacket run --release - trace
    Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
-   Compiling greeter (build.jai)
+   Compiling calc (build.jai)
      Backend cranelift 0.134.4
-build.jai: wrote bin/greeter
+build.jai: wrote bin/calc
 warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
 note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
 help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
 
-    Finished optimized in 0.23s
-     Running `bin/greeter`
-HELLO!
-built with: loud
+    Finished optimized in 0.54s
+     Running `bin/calc`
+calc built with: trace
+  2 MULTIPLY 12 -> 24
+2 * max(width, height) = 24
 ```
 
 The program ran, but it was built with the build program's own options: unoptimized and checked. The compiler noticed that the profile reached no workspace that wrote a program, and the warning names the fix.
 
-`Extensions/Build_Profile` holds the settings the command line chose. `apply_build_profile` writes them into a `Build_Options`, and fields set after it win, so the greeter's own name and `bin/` folder stay. The module also replaces the message loop: `wait_for_build` waits for the workspace to finish and hands each phase message to a procedure:
+`Extensions/Build_Profile` holds the settings the command line chose. `apply_build_profile` writes them into a `Build_Options`, and fields set after it win, so calc's own name and `bin/` folder stay. The module also replaces the message loop: `wait_for_build` waits for the workspace to finish and hands each message to a procedure in a `Build_Hooks`, with a `data` pointer the procedures share. calc's build program becomes:
 
 ```jai fragment
-// greeter/build.jai
+// calc/build.jai
 #import "Basic";
 #import "Compiler";
 #import "String";
 #import "Extensions/Build_Profile";
+
+// What the hooks share while the program builds.
+State :: struct {
+    w: Workspace;
+    builtins: [..] string;
+    written: bool;
+}
 
 build :: () {
     set_build_options_dc(.{ do_output = false });
 
     // Words after `-` on the command line are the build program's own.
     arguments := get_build_options().compile_time_command_line;
-    loud := array_find(arguments, "loud");
+    trace := array_find(arguments, "trace");
 
-    w := compiler_create_workspace("greeter");
-    options := get_build_options(w);
+    state: State;
+    state.w = compiler_create_workspace("calc");
+    options := get_build_options(state.w);
     // The settings of `--release` or `--profile NAME`. Fields set after this win.
     apply_build_profile(*options);
-    options.output_executable_name = "greeter";
+    options.output_executable_name = "calc";
     options.output_path = "bin";
-    set_build_options(options, w);
+    set_build_options(options, state.w);
 
-    compiler_begin_intercept(w);
-    add_build_file("main.jai", w);
-    add_build_string(tprint("LOUD :: %;\nBUILT_WITH :: \"%\";\n", loud, join(..arguments, " ",, temp)), w);
+    compiler_begin_intercept(state.w);
+    add_build_file("main.jai", state.w);
+    add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), state.w);
 
-    wait_for_build(w, .{ phase = report_written });
+    wait_for_build(state.w, .{ data = *state, typechecked = collect_builtins, phase = on_phase });
 }
 
-report_written :: (message: *Message_Phase, data: *void) {
+collect_builtins :: (message: *Message_Typechecked, data: *void) {
+    state := cast(*State) data;
+
+    for message.procedure_headers {
+        header := it.expression;
+        for header.notes {
+            if it.text != "builtin" continue;
+            _, has_prefix := calc_name(header.name);
+            if !has_prefix {
+                compiler_report(tprint("`%` is marked @builtin, so its name must start with `%`", header.name, PREFIX), make_location(header));
+            }
+            array_add(*state.builtins, copy_string(header.name));
+        }
+    }
+}
+
+on_phase :: (message: *Message_Phase, data: *void) {
+    state := cast(*State) data;
+
+    if message.phase == .TYPECHECKED_ALL_WE_CAN && !state.written {
+        state.written = true;
+        add_build_string(function_table(state.builtins), state.w);
+    }
+
     if message.phase == .POST_WRITE_EXECUTABLE print("build.jai: wrote %\n", message.executable_name);
 }
-
-#run build();
 ```
 
-```console cwd=../examples/build-programs/release/greeter
-$ jacket run --release - loud
+`function_table`, `PREFIX` and `calc_name` follow, unchanged.
+
+```console cwd=../examples/build-programs/release/calc
+$ jacket run --release - trace
    Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
-   Compiling greeter (build.jai)
+   Compiling calc (build.jai)
      Backend llvm 23.1.6
-build.jai: wrote bin/greeter
-    Finished optimized in 0.43s
-     Running `bin/greeter`
-HELLO!
-built with: loud
+build.jai: wrote bin/calc
+    Finished optimized in 0.96s
+     Running `bin/calc`
+calc built with: trace
+  2 MULTIPLY 12 -> 24
+2 * max(width, height) = 24
 ```
 
-The warning is gone, and `bin/greeter` is now an optimized build without runtime checks.
+The warning is gone, and `bin/calc` is now an optimized build without runtime checks.
 
 The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The module has the other chores of a build program: `copy_next_to_output` puts data files beside the executable, `strip_symbols` and `add_linker_arguments` change how it is linked, and `output_file` names the file the compiler will write, with `.exe` on Windows. [Build_Profile](../extensions/build-profile.md) lists them.
 
@@ -177,3 +213,5 @@ The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The mo
 `POST_WRITE_EXECUTABLE` is one of the phases a build passes through. Before it comes `PRE_WRITE_EXECUTABLE`, and after the program is written a build program can do anything a program can: copy data files next to the executable, sign it, or run it. `Message_Phase` carries the executable's name and the object files and libraries it was linked from.
 
 The fields of `Build_Options` cover the rest: `output_path` and `output_executable_name` as above, `import_path`, the target `os_target` and `cpu_target`, and the backend's optimization settings. [Build options](../metaprogramming/build-options.md) describes each one and when it may still change, and [Workspaces and plugins](../metaprogramming/workspaces.md) lists every message.
+
+calc is finished as a program: a module-sized evaluator that checks its own answers while compiling, finds its builtins with a metaprogram and builds with options from the command line. The chapters after this one are about the tools around a project: formatting, linting, dependencies, tests and benchmarks.

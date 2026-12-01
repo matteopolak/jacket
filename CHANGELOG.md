@@ -10,6 +10,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 ### Breaking changes
 
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
+- The Learn book teaches what is specific to Jai by building one calculator, with chapters on macros and type info.
 
 ### Fixes
 

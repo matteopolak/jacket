@@ -3,7 +3,13 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m commands (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.20s\n\u001b[1;35m     Running\u001b[0m `commands`\ngreet: hello\ncount: 1 2 3 "
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m calc (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.55s\n\u001b[1;35m     Running\u001b[0m `calc`\nmax(width, height) - min(width, height) = 7\nabs(3 - width) * 2 = 18\nmax():\n  max()\n      ^ expected a number\nsqrt(4):\n  sqrt(4)\n  ^^^^ unknown function\nBinary_Node\n  op: MULTIPLY\n  left: Number_Node\n    value: 2\n  right: Call_Node\n    name: max\n    args: \n    - Number_Node\n        value: 1\n    - Binary_Node\n        op: SUBTRACT\n        left: Number_Node\n          value: 5\n        right: Number_Node\n          value: 1\n    - Number_Node\n        value: 3"
+      }
+    ],
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m calc (build.jai)\nmain.jai:422:1: \u001b[1;31merror[metaprogram-report]\u001b[0m\u001b[1m: `double` is marked @builtin, so its name must start with `builtin_`\u001b[0m\n    double :: (args: [] int) -> int {\n    \u001b[1;31m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\nbuild.jai:30:29: \u001b[1;36mnote\u001b[0m\u001b[1m: reported by the metaprogram here\u001b[0m\n                                compiler_report(tprint(\"`%` is marked @builtin, so its name must start with `%`\", header.name, PREFIX), make_location(header));\n                                \u001b[1;36m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\u001b[0m\nbuild.jai:70:1: \u001b[1;36mnote\u001b[0m\u001b[1m: while running compile-time code started here\u001b[0m\n    #run build();\n    \u001b[1;36m^^^^^^^^^^^^\u001b[0m"
       }
     ]
   ]
