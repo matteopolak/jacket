@@ -1,15 +1,17 @@
-//! Moves a tree parsed on a worker thread into the compile that asked for it.
+//! Rewrites the spans of a tree in place.
 //!
 //! A worker cannot know the file id sema will give its file: that depends on the order the
 //! compile loads files in. It parses with a placeholder, and `relocate` rewrites it on the main
 //! thread. (Symbols and `AstId`s need no rewrite: both are numbered for the whole process.)
+//! An editor compile moves the spans of a file whose text changed the same way, through its own
+//! [`SpanMap`] (`Compiler::ide_rebase_file`).
 //!
 //! Every field holding a `Span` or an `Ident` must be visited here. A field left out
 //! keeps its worker value, which `parse_ahead`'s tests catch by comparing against a serial parse.
 use super::{
     Arc, Arg, ArraySize, AsmBlock, AsmDecl, AsmItem, AsmOperand, AsmPin, AsmSize, Block, Case,
-    CodeBody, Decl, EnumItem, Expr, ExprKind, File, ForOver, Ident, Note, Notes, Param, ProcHeader,
-    RunBody, Span, Stmt, StmtKind, StructLit, SwitchStmt, UsingFilter,
+    CodeBody, Decl, EnumItem, EnumLit, Expr, ExprKind, File, ForOver, Ident, Import, Note, Notes,
+    Param, ProcHeader, ProcLit, RunBody, Span, Stmt, StmtKind, StructLit, SwitchStmt, UsingFilter,
 };
 use crate::fxhash::HashSet;
 use crate::source::FileId;
@@ -17,54 +19,67 @@ use crate::source::FileId;
 /// The file id a worker parses with. No real file has it, and `Span::NONE`'s differs.
 pub const PLACEHOLDER_FILE: FileId = FileId(u32::MAX - 1);
 
-/// Rewrites the file id of every span in a tree; [`relocate`] is the entry point.
-pub struct Relocator {
-    file: FileId,
+/// What a [`Relocator`] does to the tree it walks.
+pub trait SpanMap {
+    /// Rewrite one span.
+    fn span(&mut self, span: &mut Span);
+
+    /// A procedure literal, before it is walked: the map may put another in its place, which is
+    /// then walked instead.
+    fn proc_lit(&mut self, _lit: &mut Arc<ProcLit>) {
+    }
+}
+
+/// Names the real file instead of `PLACEHOLDER_FILE`.
+struct Placeholder(FileId);
+
+impl SpanMap for Placeholder {
+    fn span(&mut self, span: &mut Span) {
+        if span.file == PLACEHOLDER_FILE {
+            span.file = self.0;
+        }
+    }
+}
+
+/// Rewrites every span of the trees it is given through a [`SpanMap`]; a node shared by several
+/// of them is rewritten once.
+pub struct Relocator<'m> {
+    map: &'m mut dyn SpanMap,
     shared: HashSet<*const ()>,
 }
 
 /// Rewrites `file`, parsed under `PLACEHOLDER_FILE`, so its spans name `real`.
 pub fn relocate(file: &mut File, real: FileId) {
+    let mut map = Placeholder(real);
     let mut r = Relocator {
-        file: real,
+        map: &mut map,
         shared: HashSet::default(),
     };
 
     file.file = real;
-
-    for stmt in &mut file.stmts {
-        r.stmt(stmt);
-    }
-
-    for found in &mut file.lenient {
-        r.span(&mut found.span);
-    }
+    r.file(file);
 }
 
 /// Rewrites a tree built under `PLACEHOLDER_FILE` so its spans name `real`.
 pub fn relocate_code(body: &mut CodeBody, real: FileId) {
+    let mut map = Placeholder(real);
     let mut r = Relocator {
-        file: real,
+        map: &mut map,
         shared: HashSet::default(),
     };
 
-    match body {
-        CodeBody::Expr(expr) => r.expr(expr),
-        CodeBody::Stmt(stmt) => r.stmt(stmt),
-        CodeBody::Block(block) => r.block(block),
-    }
+    r.code_body(body);
 }
 
 /// Rewrites statements built under `PLACEHOLDER_FILE` so their spans name `real`.
 pub fn relocate_stmts(stmts: &mut [Stmt], real: FileId) {
+    let mut map = Placeholder(real);
     let mut r = Relocator {
-        file: real,
+        map: &mut map,
         shared: HashSet::default(),
     };
 
-    for stmt in stmts {
-        r.stmt(stmt);
-    }
+    r.stmts(stmts);
 }
 
 /// Mutable access to an `Arc`'s contents. The tree being relocated is owned by one thread and
@@ -76,41 +91,126 @@ fn rc_mut<T>(rc: &Arc<T>) -> &mut T {
     unsafe { &mut *Arc::as_ptr(rc).cast_mut() }
 }
 
-impl Relocator {
+impl<'m> Relocator<'m> {
+    /// A relocator that rewrites the shared nodes it meets in place.
+    ///
+    /// # Safety
+    ///
+    /// Every `Arc` node of the trees given to it must be held only by the caller's own data,
+    /// on this thread, with no reference into any of them alive while it runs: nodes are
+    /// edited through their shared pointers.
+    #[allow(unsafe_code)]
+    pub unsafe fn new(map: &'m mut dyn SpanMap) -> Self {
+        Self {
+            map,
+            shared: HashSet::default(),
+        }
+    }
+
+    /// Every statement and lenient construct of `file`.
+    pub fn file(&mut self, file: &mut File) {
+        for stmt in &mut file.stmts {
+            self.stmt(stmt);
+        }
+
+        for found in &mut file.lenient {
+            self.span(&mut found.span);
+        }
+    }
+
+    /// A `#code` body or a quoted expression.
+    pub fn code_body(&mut self, body: &mut CodeBody) {
+        match body {
+            CodeBody::Expr(expr) => self.expr(expr),
+            CodeBody::Stmt(stmt) => self.stmt(stmt),
+            CodeBody::Block(block) => self.block(block),
+        }
+    }
+
+    /// A shared `#code` body.
+    pub fn code(&mut self, body: &Arc<CodeBody>) {
+        if self.once(body) {
+            self.code_body(rc_mut(body));
+        }
+    }
+
+    /// A procedure literal, its header and body.
+    pub fn proc_lit(&mut self, lit: &Arc<ProcLit>) {
+        if self.once(lit) {
+            let lit = rc_mut(lit);
+
+            self.header(&lit.header);
+
+            if let Some(body) = &mut lit.body {
+                self.block(body);
+            }
+        }
+    }
+
+    /// An `#import` statement.
+    pub fn import(&mut self, import: &Arc<Import>) {
+        if self.once(import) {
+            let import = rc_mut(import);
+
+            self.args(&mut import.params);
+            self.opt_ident(&mut import.name);
+            self.idents(&mut import.flags);
+
+            if let Some(filter) = &mut import.using {
+                self.filter(filter);
+            }
+
+            self.span(&mut import.span);
+        }
+    }
+
+    /// An enum literal.
+    pub fn enum_lit(&mut self, lit: &Arc<EnumLit>) {
+        if self.once(lit) {
+            let lit = rc_mut(lit);
+
+            self.opt_expr(&mut lit.base);
+            self.enum_items(&mut lit.items);
+            self.notes(&mut lit.notes);
+            self.span(&mut lit.span);
+        }
+    }
+
     /// True the first time a shared node is met.
     fn once<T>(&mut self, rc: &Arc<T>) -> bool {
         Arc::strong_count(rc) == 1 || self.shared.insert(Arc::as_ptr(rc).cast::<()>())
     }
 
-    fn span(&self, span: &mut Span) {
-        if span.file == PLACEHOLDER_FILE {
-            span.file = self.file;
-        }
+    /// One span.
+    pub fn span(&mut self, span: &mut Span) {
+        self.map.span(span);
     }
 
-    fn ident(&self, ident: &mut Ident) {
+    /// One name.
+    pub fn ident(&mut self, ident: &mut Ident) {
         self.span(&mut ident.span);
     }
 
-    fn idents(&self, idents: &mut [Ident]) {
+    fn idents(&mut self, idents: &mut [Ident]) {
         for ident in idents {
             self.ident(ident);
         }
     }
 
-    fn opt_ident(&self, ident: &mut Option<Ident>) {
+    fn opt_ident(&mut self, ident: &mut Option<Ident>) {
         if let Some(ident) = ident {
             self.ident(ident);
         }
     }
 
-    fn notes(&self, notes: &mut [Note]) {
+    /// Notes (`@name`).
+    pub fn notes(&mut self, notes: &mut [Note]) {
         for note in notes {
             self.span(&mut note.span);
         }
     }
 
-    fn stmt_notes(&self, notes: &mut Notes) {
+    fn stmt_notes(&mut self, notes: &mut Notes) {
         if let Some(notes) = &mut notes.0 {
             self.notes(notes);
         }
@@ -146,7 +246,8 @@ impl Relocator {
         self.expr(&mut arg.value);
     }
 
-    fn expr(&mut self, expr: &mut Expr) {
+    /// An expression.
+    pub fn expr(&mut self, expr: &mut Expr) {
         self.span(&mut expr.span);
 
         match &mut expr.kind {
@@ -249,15 +350,8 @@ impl Relocator {
             }
             ExprKind::ProcType(header) => self.header(header),
             ExprKind::Proc(lit) => {
-                if self.once(lit) {
-                    let lit = rc_mut(lit);
-
-                    self.header(&lit.header);
-
-                    if let Some(body) = &mut lit.body {
-                        self.block(body);
-                    }
-                }
+                self.map.proc_lit(lit);
+                self.proc_lit(lit);
             }
             ExprKind::Lambda {
                 header,
@@ -268,16 +362,7 @@ impl Relocator {
             }
             ExprKind::Block(block) => self.block(block),
             ExprKind::Struct(lit) => self.struct_lit(lit),
-            ExprKind::Enum(lit) => {
-                if self.once(lit) {
-                    let lit = rc_mut(lit);
-
-                    self.opt_expr(&mut lit.base);
-                    self.enum_items(&mut lit.items);
-                    self.notes(&mut lit.notes);
-                    self.span(&mut lit.span);
-                }
-            }
+            ExprKind::Enum(lit) => self.enum_lit(lit),
             ExprKind::TypeDirective {
                 ty, ..
             } => self.expr(ty),
@@ -294,15 +379,7 @@ impl Relocator {
 
                 self.idents(flags);
             }
-            ExprKind::Code(body) => {
-                if self.once(body) {
-                    match rc_mut(body) {
-                        CodeBody::Expr(expr) => self.expr(expr),
-                        CodeBody::Stmt(stmt) => self.stmt(stmt),
-                        CodeBody::Block(block) => self.block(block),
-                    }
-                }
-            }
+            ExprKind::Code(body) => self.code(body),
             ExprKind::Insert(insert) => {
                 self.expr(&mut insert.value);
                 self.idents(&mut insert.flags);
@@ -391,7 +468,8 @@ impl Relocator {
         }
     }
 
-    fn header(&mut self, header: &Arc<ProcHeader>) {
+    /// A procedure header.
+    pub fn header(&mut self, header: &Arc<ProcHeader>) {
         if !self.once(header) {
             return;
         }
@@ -425,7 +503,8 @@ impl Relocator {
         self.span(&mut header.span);
     }
 
-    fn struct_lit(&mut self, lit: &Arc<StructLit>) {
+    /// A struct literal.
+    pub fn struct_lit(&mut self, lit: &Arc<StructLit>) {
         if !self.once(lit) {
             return;
         }
@@ -476,18 +555,21 @@ impl Relocator {
         }
     }
 
-    fn block(&mut self, block: &mut Block) {
+    /// A block.
+    pub fn block(&mut self, block: &mut Block) {
         self.stmts(&mut block.stmts);
         self.span(&mut block.span);
     }
 
-    fn stmts(&mut self, stmts: &mut [Stmt]) {
+    /// Statements.
+    pub fn stmts(&mut self, stmts: &mut [Stmt]) {
         for stmt in stmts {
             self.stmt(stmt);
         }
     }
 
-    fn decl(&mut self, decl: &Arc<Decl>) {
+    /// A declaration.
+    pub fn decl(&mut self, decl: &Arc<Decl>) {
         if !self.once(decl) {
             return;
         }
@@ -522,7 +604,8 @@ impl Relocator {
         }
     }
 
-    fn filter(&mut self, filter: &mut UsingFilter) {
+    /// A `using` filter.
+    pub fn filter(&mut self, filter: &mut UsingFilter) {
         match filter {
             UsingFilter::None => {}
             UsingFilter::Only(names) | UsingFilter::Except(names) => self.idents(names),
@@ -554,7 +637,8 @@ impl Relocator {
         self.span(&mut switch.header);
     }
 
-    fn stmt(&mut self, stmt: &mut Stmt) {
+    /// One statement.
+    pub fn stmt(&mut self, stmt: &mut Stmt) {
         self.span(&mut stmt.span);
         self.stmt_notes(&mut stmt.notes);
 
@@ -647,21 +731,7 @@ impl Relocator {
             StmtKind::Run(expr) | StmtKind::Place(expr) | StmtKind::Overlay(expr) => {
                 self.expr(expr);
             }
-            StmtKind::Import(import) => {
-                if self.once(import) {
-                    let import = rc_mut(import);
-
-                    self.args(&mut import.params);
-                    self.opt_ident(&mut import.name);
-                    self.idents(&mut import.flags);
-
-                    if let Some(filter) = &mut import.using {
-                        self.filter(filter);
-                    }
-
-                    self.span(&mut import.span);
-                }
-            }
+            StmtKind::Import(import) => self.import(import),
             StmtKind::Load {
                 span, ..
             } => self.span(span),

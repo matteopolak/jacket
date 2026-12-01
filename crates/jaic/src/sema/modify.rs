@@ -217,8 +217,44 @@ impl Compiler {
 
     /// Run a `#modify` block with `names.variables` assignable and `names.constants` in scope,
     /// returning the variables' final values. `what` names the procedure or struct in the
-    /// rejection error.
+    /// rejection error. An editor compile remembers what each run returned, to answer the same
+    /// run once compile-time code no longer runs (see `ProcState::modify_results`).
     fn run_modify_block(
+        &mut self,
+        def_scope: ScopeId,
+        block: &ast::Block,
+        names: ModifyNames,
+        what: &str,
+        span: Span,
+    ) -> Result<Vec<(Sym, Value, TypeId)>> {
+        if !self.ed.is_live() {
+            return self.run_modify_block_now(def_scope, block, names, what, span);
+        }
+
+        let values = names
+            .variables
+            .iter()
+            .chain(&names.constants)
+            .map(|(name, value, ty)| (*name, super::instance_key_value(&self.ty.types, value, *ty)))
+            .collect();
+        let key = (block.span, def_scope, values);
+
+        if self.ct.interp.is_closed()
+            && let Some(result) = self.pr.modify_results.get(&key)
+        {
+            return result.clone();
+        }
+
+        let result = self.run_modify_block_now(def_scope, block, names, what, span);
+
+        if !self.ct.interp.is_closed() {
+            self.pr.modify_results.insert(key, result.clone());
+        }
+
+        result
+    }
+
+    fn run_modify_block_now(
         &mut self,
         def_scope: ScopeId,
         block: &ast::Block,

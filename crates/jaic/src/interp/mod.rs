@@ -574,6 +574,11 @@ impl Interp {
     /// Stop running code for good: every later call traps. Drops the procedures' frames (their
     /// bodies were released), the value stacks and the globals' memory (a global asked for
     /// again is made anew); nothing may be running.
+    /// `release_code` ran: no code runs anymore.
+    pub fn is_closed(&self) -> bool {
+        self.closed
+    }
+
     pub fn release_code(&mut self) {
         self.closed = true;
         self.windows = windows_native::NativeWindows::default();

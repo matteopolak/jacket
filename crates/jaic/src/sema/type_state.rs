@@ -169,3 +169,23 @@ impl TypeState {
         }
     }
 }
+
+impl TypeState {
+    /// The spans and syntax of the file an editor rebases kept in the tables only sema reads
+    /// (see `Compiler::ide_rebase_file`); `ours` says whether a span is of that file.
+    pub(crate) fn rebase_private(
+        &mut self,
+        r: &mut crate::ast::relocate::Relocator,
+        ours: &dyn Fn(crate::source::Span) -> bool,
+    ) {
+        for span in self.enum_base_spans.values_mut() {
+            r.span(span);
+        }
+
+        for decl in self.field_declarations.values().flat_map(HashMap::values) {
+            if ours(decl.span) {
+                r.decl(decl);
+            }
+        }
+    }
+}

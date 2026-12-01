@@ -401,6 +401,6 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:968..971 E(u64@-)
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (2)
-P(combine@tests/compiler/regressions/poly-infer-from-ifx.jai:142) blocks=1 places=3 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=1
-P(main@tests/compiler/regressions/poly-infer-from-ifx.jai:196) blocks=37 places=77 aliases=14 ranges=15 comparisons=6 casts=0 globals=5 owners=5 context=1
+P(combine@tests/compiler/regressions/poly-infer-from-ifx.jai:142) blocks=1 places=3 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(main@tests/compiler/regressions/poly-infer-from-ifx.jai:196) blocks=37 places=77 aliases=14 ranges=15 comparisons=6 casts=0 globals=5 owners=5 context=0
 ## addr_taken (0)

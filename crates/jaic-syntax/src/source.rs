@@ -479,6 +479,9 @@ struct FileTable {
     bits: std::cell::Cell<u8>,
     /// The blocks that have a segment now.
     replaced: std::cell::RefCell<Vec<Replaced>>,
+    /// Files `SourceMap::replace_file` took the place of, kept alive for the references `get`
+    /// handed out before.
+    replaced_files: std::cell::RefCell<Vec<Rc<SourceFile>>>,
 }
 
 /// A block of a file whose current text is a segment: the lines it had in the file's own text
@@ -513,6 +516,16 @@ impl FileTable {
         // SAFETY: files are never removed, so the `Rc` outlives `&self`.
         #[allow(unsafe_code)]
         Some(unsafe { &*Rc::as_ptr(file) })
+    }
+
+    fn replace(&self, id: FileId, file: SourceFile) {
+        // SAFETY: as in `push`; the file taken out is kept in `replaced_files`, so references
+        // `get` returned into it stay valid.
+        #[allow(unsafe_code)]
+        let files = unsafe { &mut *self.files.get() };
+        let old = std::mem::replace(&mut files[id.0 as usize], Rc::new(file));
+
+        self.replaced_files.borrow_mut().push(old);
     }
 
     fn len(&self) -> usize {
@@ -904,6 +917,23 @@ impl SourceMap {
 
         self.replace_lines(segment.of, segment.line, segment.last, lines);
         id
+    }
+
+    /// Make `text` the text of `id`, which is no longer read through segments: every span of
+    /// it must already be an offset of `text` (`Compiler::ide_rebase_file`). Its path stays.
+    pub fn replace_text(&mut self, id: FileId, text: Arc<str>) {
+        let path = self.get(id).path.clone();
+
+        self.table.replaced.borrow_mut().retain(|r| r.of != id);
+        self.table.replace(id, SourceFile::new(path, text));
+    }
+
+    /// Drop the text of the segment `id` once nothing points into it: a span still naming it
+    /// reads an empty text, so a test that compares answers finds it.
+    pub fn retire_segment(&mut self, id: FileId) {
+        let path = self.get(id).path.clone();
+
+        self.table.replace(id, SourceFile::new(path, Arc::from("")));
     }
 
     /// Records that lines `first..=last` of file `of` (as its own text numbers them) now read

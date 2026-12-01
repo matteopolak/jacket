@@ -662,6 +662,11 @@ impl Compiler {
         let header = self.proc(id).lit.header.clone();
         let binders = self.poly_binders(&header);
         let mut bound = Vec::new();
+        // The instance's header, binders included, is the instance's: it outlives the body
+        // that first asked for it, which may be checked again (`ide_replace_body`).
+        let frame = self
+            .ed
+            .enter(Owner::Signature(ProcId(self.pr.procs.len() as u32)));
 
         for (name, value, ty) in &bindings {
             // Declared at its `$T`, so go to definition from the body lands there.
@@ -700,13 +705,10 @@ impl Compiler {
         }
 
         if self.ed.is_live() {
-            let frame = self
-                .ed
-                .enter(Owner::Signature(ProcId(self.pr.procs.len() as u32)));
-
             self.ide_note_poly_header(&header, &bound, parent);
-            self.ed.leave(frame);
         }
+
+        self.ed.leave(frame);
 
         let p = self.proc(id);
         let (name, lit, pspan, is_macro) = (p.name, p.lit.clone(), p.span, p.is_macro);

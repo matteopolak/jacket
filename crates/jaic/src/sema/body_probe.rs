@@ -48,6 +48,7 @@ writes! {
     PrAsmPins "pr.asm_pins",
     PrCallableEntities "pr.callable_entities",
     PrCallableFields "pr.callable_fields",
+    PrModifyResults "pr.modify_results",
     TyNominalOrigins "ty.nominal_origins",
     TyPolyStructs "ty.poly_structs",
     TyStructAsts "ty.struct_asts",

@@ -7,28 +7,46 @@ use crate::diagnostics::Diagnostic;
 use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
 use crate::sema::value::ProcId;
-use crate::source::SourceFile;
+use crate::source::{SourceFile, Span};
 
 /// Why a body could not be replaced in place; the caller checks the whole program instead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// The compile records no editor facts, or never checked this body.
     NotChecked,
-    /// The procedure has no body, or is polymorphic or a macro: its body is checked once per
-    /// use, not once.
+    /// The procedure has no body, is polymorphic or a macro, or is an instance of one: its body
+    /// is checked once per use, not once.
     NoSingleBody,
     /// The old or the new body declares a procedure, type, import or compile-time run of its
     /// own, which the compile keeps beyond the body.
     Declares,
-    /// The new text is not one block that ends where the text ends.
+    /// The new text is not one block that ends where the text ends, or the old or new body
+    /// holds a construct read leniently (`File::lenient`), which the file's parse reports.
     Syntax,
+    /// The new body needs compile-time code run (a polymorph instantiated that runs code, say),
+    /// which a finished compile no longer does (`release_lowered_code`). Unlike the others,
+    /// this is found by checking the body: the compile holds part of the new body's facts and
+    /// must be checked again rather than used.
+    NeedsCompileTime,
+    /// The old body was the last to use an instance of a polymorphic procedure, which the new
+    /// body does not use: a fresh compile would not make it. Found by checking the body, so
+    /// the compile has changed, as for `NeedsCompileTime`.
+    DropsInstance,
+}
+
+impl Refused {
+    /// The compile changed before the refusal: it answers for neither text.
+    pub fn changed_compile(self) -> bool {
+        matches!(self, Self::NeedsCompileTime | Self::DropsInstance)
+    }
 }
 
 impl Compiler {
     /// Replace the body of `id` by the block at `body` (its `{` to its `}`) of `text`, the
     /// whole file as it is now, and check it again. What the old body recorded is taken back, so
     /// the facts end as a fresh compile of the edited file leaves them; errors in the new body
-    /// are returned, and the old body's warnings are dropped. `Err` means nothing changed.
+    /// (and in the instances it made) are returned, and the old body's warnings are dropped.
+    /// `Err` means nothing changed, unless `Refused::changed_compile`.
     ///
     /// `text` becomes a source of its own (see `SourceFile::segment`) that only the new body
     /// points into, at the offsets it has in `text`; the spans of everything else stay as they
@@ -49,7 +67,15 @@ impl Compiler {
             return Err(Refused::NoSingleBody);
         };
 
-        if info.is_poly || info.is_macro || !info.instances.is_empty() {
+        // An instance shares its body with the polymorphic procedure and the other instances.
+        let shared = self
+            .pr
+            .procs
+            .iter()
+            .enumerate()
+            .any(|(i, p)| i != id.0 as usize && Arc::ptr_eq(&p.lit.header, &info.lit.header));
+
+        if info.is_poly || info.is_macro || !info.instances.is_empty() || shared {
             return Err(Refused::NoSingleBody);
         }
 
@@ -70,7 +96,18 @@ impl Compiler {
             token.span.end += body.start as u32;
         }
 
-        let block = crate::parser::parse_block(text, tokens).map_err(|_| Refused::Syntax)?;
+        let (block, lenient) =
+            crate::parser::parse_block(text, tokens).map_err(|_| Refused::Syntax)?;
+        let inside = |s: Span| s.file == span.file && span.start <= s.start && s.end <= span.end;
+        let was_lenient = self
+            .ed
+            .facts()
+            .and_then(|facts| facts.trees.get(&span.file))
+            .is_some_and(|tree| tree.file.lenient.iter().any(|l| inside(l.span)));
+
+        if !lenient.is_empty() || was_lenient {
+            return Err(Refused::Syntax);
+        }
 
         if !is_plain(&block.stmts) {
             return Err(Refused::Declares);
@@ -79,20 +116,56 @@ impl Compiler {
         let lines = text[body].matches('\n').count() as u32 + 1;
 
         self.src.sources.replace_lines(file, first, last, lines);
-        self.diag.warnings.retain(|w| {
-            !(w.span.file == span.file && span.start <= w.span.start && w.span.end <= span.end)
-        });
+        self.diag.warnings.retain(|w| !inside(w.span));
+
+        // The old body's syntax errors (a statement typed half-way): the new one parsed.
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.parse_errors.retain(|d| !inside(d.span));
+
+            if let Some(tree) = facts.trees.get_mut(&span.file).and_then(Arc::get_mut) {
+                tree.diagnostics.retain(|d| !inside(d.span));
+            }
+        }
+
         self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit {
             header,
             body: Some(block),
         });
+        let made = self.pr.procs.len();
+        let selected = self.ed.facts().map_or_else(Vec::new, |facts| {
+            facts.selected_polymorphs.of(crate::ide::Owner::Body(id))
+        });
         let _ = self.ide_recheck_body(id);
 
-        Ok(self
-            .ed
-            .facts_mut()
-            .map(|ide| ide.errors.take_all())
-            .unwrap_or_default())
+        // The record changed without its counts changing, which is what the lookups key on.
+        *self.ed.index.get_mut() = super::span_index::SpanIndex::default();
+
+        // The body and the instances it made: other bodies checked meanwhile (a library body
+        // the lints asked for) keep what they recorded.
+        let ours: Vec<crate::ide::Owner> = std::iter::once(id)
+            .chain((made..self.pr.procs.len()).map(|i| ProcId(i as u32)))
+            .map(crate::ide::Owner::Body)
+            .collect();
+        let Some(ide) = self.ed.facts_mut() else {
+            return Ok(Vec::new());
+        };
+
+        // One of them asked for code to run (see `NeedsCompileTime`).
+        if ours.iter().any(|&owner| ide.closed_calls.has(owner)) {
+            return Err(Refused::NeedsCompileTime);
+        }
+
+        if selected
+            .iter()
+            .any(|instance| !ide.selected_polymorphs.contains(instance))
+        {
+            return Err(Refused::DropsInstance);
+        }
+
+        Ok(ours
+            .into_iter()
+            .flat_map(|owner| ide.errors.retract(owner))
+            .collect())
     }
 
     /// The procedure whose body block contains `start..end` of `file` (the innermost one), and
@@ -181,7 +254,7 @@ mod tests {
         let parse = |text: &str| {
             let tokens = crate::lexer::lex(crate::source::FileId(0), text).unwrap();
 
-            crate::parser::parse_block(text, tokens).unwrap()
+            crate::parser::parse_block(text, tokens).unwrap().0
         };
 
         assert!(is_plain(&parse("{ x := 1; y := x + 2; }").stmts));

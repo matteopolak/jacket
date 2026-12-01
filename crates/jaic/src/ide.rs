@@ -21,6 +21,8 @@ mod owned;
 pub use self::note_readers::{NoteReader, share_note_reads};
 mod polymorphs;
 pub use self::polymorphs::{IdePolymorph, IdeSpecialization};
+pub(crate) mod rebase;
+pub use self::rebase::RebaseRefused;
 mod recorder;
 mod replace;
 pub use self::replace::Refused;

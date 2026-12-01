@@ -12,8 +12,8 @@
 //! - [`Compiler::ide_body_is_clean`]: whether a procedure body checked to the end in every
 //!   instance.
 //!
-//! All of them stop at the sketch mark (`IdeFacts::sketch_from`): the references, entities and
-//! procedures after it come from sketches with stand-in types, which say nothing about the
+//! All of them leave out what sketches recorded (`IdeFacts::sketch_from` to `sketch_to`): those
+//! references, entities and procedures have stand-in types, which say nothing about the
 //! program. This is the one place that rule is applied to these lookups.
 use std::cell::OnceCell;
 use std::hash::Hash;
@@ -101,10 +101,26 @@ impl Wanted {
     }
 }
 
+/// What sketches recorded: the references, entities and procedures from `from` up to `to`.
+#[derive(Clone, Copy)]
+struct Sketched {
+    from: SketchMark,
+    to: SketchMark,
+}
+
+impl Sketched {
+    /// The references of `refs` no sketch recorded.
+    fn refs<'a, T>(&self, refs: &'a [T]) -> impl Iterator<Item = &'a T> + use<'a, T> {
+        let (from, to) = (self.from.refs.min(refs.len()), self.to.refs.min(refs.len()));
+
+        refs[..from].iter().chain(&refs[to.max(from)..])
+    }
+}
+
 impl Compiler {
-    /// The maps for the record as it stands, with where sketches began (the end of the record
-    /// when none has run). `None` when nothing is being recorded.
-    fn ide_sections(&self) -> Option<(Rc<Sections>, SketchMark)> {
+    /// The maps for the record as it stands, with what sketches recorded (an empty range at
+    /// the end of the record when none has run). `None` when nothing is being recorded.
+    fn ide_sections(&self) -> Option<(Rc<Sections>, Sketched)> {
         let ide = self.ed.facts()?;
         let key = Key {
             refs: ide.refs.len(),
@@ -112,11 +128,18 @@ impl Compiler {
             procs: self.pr.procs.len(),
             sketched: ide.sketch_from.is_some(),
         };
-        let mark = ide.sketch_from.unwrap_or(SketchMark {
+        let end = SketchMark {
             refs: key.refs,
             entities: key.entities,
             procs: key.procs,
-        });
+        };
+        let mark = Sketched {
+            from: ide.sketch_from.unwrap_or(end),
+            to: ide
+                .sketch_to
+                .filter(|_| ide.sketch_from.is_some())
+                .unwrap_or(end),
+        };
         let mut index = self.ed.index.borrow_mut();
 
         if index.key != Some(key) {
@@ -136,14 +159,11 @@ impl Compiler {
             return Found(None);
         };
         let idents = sections.idents.get_or_init(|| {
-            let refs = self
-                .ed
-                .facts()
-                .map_or(&[][..], |ide| &ide.refs[..mark.refs]);
+            let refs = self.ed.facts().map_or(&[][..], |ide| &ide.refs[..]);
             let mut seen: HashSet<(Span, EntityId)> = HashSet::default();
             let mut pairs: Vec<(Span, EntityId)> = Vec::new();
 
-            for r in refs {
+            for r in mark.refs(refs) {
                 if let (false, IdeWhat::Entity(e)) = (r.decl, &r.what)
                     && seen.insert((r.span, *e))
                 {
@@ -168,9 +188,11 @@ impl Compiler {
             let mut wanted = Wanted::default();
 
             grouped(
-                self.ns.entities[..mark.entities]
+                self.ns
+                    .entities
                     .iter()
                     .enumerate()
+                    .filter(|(i, _)| !(mark.from.entities..mark.to.entities).contains(i))
                     .filter(|(_, e)| {
                         matches!(e.kind, EntityKind::Local { .. }) && wanted.has(self, e.span.file)
                     })
@@ -191,9 +213,11 @@ impl Compiler {
             let mut wanted = Wanted::default();
 
             grouped(
-                self.pr.procs[..mark.procs]
+                self.pr
+                    .procs
                     .iter()
                     .enumerate()
+                    .filter(|(i, _)| !(mark.from.procs..mark.to.procs).contains(i))
                     .filter(|(_, p)| wanted.has(self, p.lit.header.span.file))
                     .map(|(i, p)| (p.lit.header.span, ProcId(i as u32))),
             )
@@ -203,13 +227,13 @@ impl Compiler {
     }
 
     /// Every (span, procedure) pair where a procedure is named, in the order recorded.
-    fn ide_proc_names(&self, mark: SketchMark) -> Vec<(Span, ProcId)> {
+    fn ide_proc_names(&self, mark: Sketched) -> Vec<(Span, ProcId)> {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
         let mut pairs: Vec<(Span, ProcId)> = Vec::new();
 
-        for r in ide.refs[..mark.refs].iter().filter(|r| !r.decl) {
+        for r in mark.refs(&ide.refs).filter(|r| !r.decl) {
             let named: Vec<ProcId> = match &r.what {
                 IdeWhat::Procs(ps) => ps.clone(),
                 IdeWhat::Entity(e) => match &self.entity(*e).state {
@@ -272,7 +296,9 @@ impl Compiler {
             let mut done: HashSet<Span> = HashSet::default();
             let mut failed: HashSet<Span> = HashSet::default();
 
-            for p in &self.pr.procs[..mark.procs] {
+            let procs = self.pr.procs.iter().enumerate();
+
+            for (_, p) in procs.filter(|(i, _)| !(mark.from.procs..mark.to.procs).contains(i)) {
                 let Some(block) = &p.lit.body else {
                     continue;
                 };

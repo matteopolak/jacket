@@ -5,7 +5,7 @@
 use std::hash::Hash;
 use std::ops::Deref;
 
-use crate::fxhash::HashMap;
+use crate::fxhash::{HashMap, HashSet};
 use crate::sema::scope::EntityId;
 use crate::sema::value::{PolyStructId, ProcId};
 use crate::types::StructId;
@@ -145,6 +145,25 @@ impl<T> OwnedLog<T> {
         removed
     }
 
+    /// How many of the first `at` facts `owner` recorded.
+    pub(crate) fn count_before(&self, owner: Owner, at: usize) -> usize {
+        self.runs
+            .iter()
+            .enumerate()
+            .filter(|(_, (o, _))| *o == owner)
+            .map(|(i, &(_, start))| {
+                let end = self.runs.get(i + 1).map_or(self.items.len(), |&(_, s)| s);
+
+                end.min(at).saturating_sub(start)
+            })
+            .sum()
+    }
+
+    /// Every fact, to rewrite in place; the owners stay.
+    pub(crate) fn items_mut(&mut self) -> std::slice::IterMut<'_, T> {
+        self.items.iter_mut()
+    }
+
     /// Whether `owner` recorded anything.
     pub fn has(&self, owner: Owner) -> bool {
         self.runs.iter().any(|&(o, _)| o == owner)
@@ -247,6 +266,74 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
     pub fn has(&self, owner: Owner) -> bool {
         self.by_owner.contains_key(&owner)
     }
+
+    /// Rewrite every contribution with `value`, and every key `key` changes (it returns whether
+    /// it did, `None` to drop the key with every owner's contribution); both get `cx`. The
+    /// owners and their order stay. Two keys must not become one.
+    pub(crate) fn respan<C: ?Sized>(
+        &mut self,
+        cx: &mut C,
+        key: impl Fn(&mut C, &mut K) -> Option<bool>,
+        value: impl Fn(&mut C, &mut V),
+    ) {
+        let mut dropped = HashSet::default();
+        let mut moved: HashMap<K, K> = HashMap::default();
+
+        for k in self.by_key.keys() {
+            let mut new = *k;
+
+            match key(cx, &mut new) {
+                None => {
+                    dropped.insert(*k);
+                }
+                Some(true) => {
+                    moved.insert(*k, new);
+                }
+                Some(false) => {}
+            }
+        }
+
+        for k in &dropped {
+            self.by_key.remove(k);
+        }
+
+        if !dropped.is_empty() {
+            for keys in self.by_owner.values_mut() {
+                keys.retain(|k| !dropped.contains(k));
+            }
+
+            self.by_owner.retain(|_, keys| !keys.is_empty());
+        }
+
+        for list in self.by_key.values_mut() {
+            for (_, v) in list {
+                value(cx, v);
+            }
+        }
+
+        if moved.is_empty() {
+            return;
+        }
+
+        let lists: Vec<(K, Vec<(Owner, V)>)> = moved
+            .iter()
+            .filter_map(|(old, new)| Some((*new, self.by_key.remove(old)?)))
+            .collect();
+
+        for (new, list) in lists {
+            let clash = self.by_key.insert(new, list);
+
+            debug_assert!(clash.is_none(), "two keys became one");
+        }
+
+        for keys in self.by_owner.values_mut() {
+            for k in keys {
+                if let Some(new) = moved.get(k) {
+                    *k = *new;
+                }
+            }
+        }
+    }
 }
 
 /// A set of things some owner noted: a member is in the set while any owner has noted it.
@@ -279,6 +366,11 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
         first
     }
 
+    /// What `owner` noted.
+    pub fn of(&self, owner: Owner) -> Vec<T> {
+        self.notes.by_owner.get(&owner).cloned().unwrap_or_default()
+    }
+
     /// Whether any owner noted `item`.
     pub fn contains(&self, item: &T) -> bool {
         self.notes.by_key.contains_key(item)
@@ -301,6 +393,15 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
     /// Takes back what `owner` noted; what another owner noted too stays.
     pub fn retract(&mut self, owner: Owner) {
         self.notes.retract(owner);
+    }
+
+    /// Rewrite the members `item` changes (it returns whether it did).
+    pub(crate) fn respan<C: ?Sized>(
+        &mut self,
+        cx: &mut C,
+        item: impl Fn(&mut C, &mut T) -> Option<bool>,
+    ) {
+        self.notes.respan(cx, item, |_, ()| {});
     }
 
     /// Whether `owner` noted anything.

@@ -82,7 +82,14 @@ impl Context {
             return out;
         }
 
-        let context_ty = body.context_types.first().copied();
+        // The program's `Context`, then any other the body read: the body may hold one
+        // without naming `context` (a parameter, an implicit context).
+        let context_types: Vec<_> =
+            c.ty.context_type
+                .into_iter()
+                .chain(body.context_types.iter().copied())
+                .collect();
+        let context_ty = context_types.first().copied();
         let constants: HashMap<_, _> = body
             .globals
             .iter()
@@ -142,7 +149,7 @@ impl Context {
                         base_ty,
                         base,
                         ..
-                    } if *result_ty == allocator_ty && body.context_types.contains(base_ty) => {
+                    } if *result_ty == allocator_ty && context_types.contains(base_ty) => {
                         if let (Some(result), Some(base)) = (operand(*result), operand(*base)) {
                             let id = places.place(base, *base_ty);
                             let root = context_root(places, id);
@@ -222,7 +229,7 @@ impl Context {
                         value,
                         ty,
                         ..
-                    } if body.context_types.contains(ty) => {
+                    } if context_types.contains(ty) => {
                         let source = places.place(*value, *ty);
                         let target = places.place(*place, *ty);
                         let role = state

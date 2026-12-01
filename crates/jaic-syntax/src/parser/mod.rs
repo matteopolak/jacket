@@ -150,8 +150,12 @@ pub fn parse_expression(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Ex
 }
 
 /// Parses `tokens` (the lexing of `text`) as one braced block that fills them all: the new
-/// body of a procedure whose declaration is not parsed again.
-pub fn parse_block(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Block, Diagnostic> {
+/// body of a procedure whose declaration is not parsed again. Also returns the constructs read
+/// leniently (`File::lenient`), which a whole file's parse would have kept.
+pub fn parse_block(
+    text: &str,
+    tokens: Vec<Token>,
+) -> Result<(crate::ast::Block, Vec<crate::ast::ParsedLeniency>), Diagnostic> {
     let mut parser = Parser::new(text, tokens);
     let block = parser.parse_block()?;
 
@@ -159,7 +163,7 @@ pub fn parse_block(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Block, 
         return Err(parser.expected("the end of the body", ""));
     }
 
-    Ok(block)
+    Ok((block, parser.lenient))
 }
 
 pub(crate) struct Parser<'a> {
