@@ -73,6 +73,8 @@ pub fn docs_site<F: Clone + PartialEq>(
             break;
         };
 
+        super::share(&text);
+
         if super::declaration(&text, at).is_some() {
             return (file, at);
         }
