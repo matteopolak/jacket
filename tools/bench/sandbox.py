@@ -3,7 +3,8 @@
 A compiler under test runs compile-time code from the workloads, and a downloaded build is a binary
 we did not just compile: neither gets the network, the home directory or the
 repository. Reads are allowed from the system, the developer tools, the compiler's own install and
-the paths given; writes only to the given paths (the run's scratch directory). Every compiler gets
+the paths given; writes only to the given paths (the run's scratch directory). A program a compiler built
+runs in a second sandbox without the compiler's install, so it cannot read the compiler's modules. Every compiler gets
 the same sandbox, so its small start-up cost is shared equally.
 
 macOS uses `sandbox-exec` (Seatbelt), Linux `bwrap` (bubblewrap), Windows an AppContainer
@@ -23,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -143,6 +145,11 @@ def developer_app() -> list[str]:
     return []
 
 
+def scratch_folder(prefix: str) -> Path:
+    """A new temporary folder for a run."""
+    return Path(tempfile.mkdtemp(prefix=prefix))
+
+
 def real(paths: list[Path]) -> list[str]:
     return sorted({str(p) for path in paths for p in (Path(path), Path(path).resolve())})
 
@@ -158,15 +165,15 @@ def _credential(name: str) -> bool:
 
 
 def environment(scratch: Path) -> dict[str, str]:
-    """The environment for sandboxed runs: the caller's without its credentials, with temporary files and jaic's cache (the
-    helpers it unpacks before linking) inside the scratch folder, since the home directory is unreadable.
-    Windows programs read `TEMP` and `TMP`."""
+    """The environment for sandboxed runs: the caller's without its credentials, with temporary files, jaic's cache (the
+    helpers it unpacks before linking) and the user cache folder (`jacket test`'s recorded inputs) inside the scratch
+    folder, since the home directory is unreadable. Windows programs read `TEMP` and `TMP`."""
     tmp = scratch / 'tmp'
     cache = scratch / 'cache'
     tmp.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
     env = {name: value for name, value in os.environ.items() if not _credential(name)}
-    env.update(TMPDIR=str(tmp), JAIC_CACHE_DIR=str(cache))
+    env.update(TMPDIR=str(tmp), JAIC_CACHE_DIR=str(cache), XDG_CACHE_HOME=str(cache))
     if sys.platform == 'win32':
         env.update(TEMP=str(tmp), TMP=str(tmp))
     return env

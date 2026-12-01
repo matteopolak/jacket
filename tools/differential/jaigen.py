@@ -36,6 +36,8 @@ INTS = {
 }
 FLOATS = ["float32", "float64"]
 SCALARS = list(INTS) + FLOATS + ["bool"]
+# Names `fresh` never returns: compilers may reserve them as type names (`v128` is a vector type).
+BUILTIN_TYPE_NAMES = {"v128"}
 
 
 def is_int(t):
@@ -122,7 +124,8 @@ class Gen:
     # ---- helpers -------------------------------------------------------------------------------
     def fresh(self, prefix):
         self.counter += 1
-        return f"{prefix}{self.counter}"
+        name = f"{prefix}{self.counter}"
+        return self.fresh(prefix) if name in BUILTIN_TYPE_NAMES else name
 
     def chance(self, p):
         return self.r.random() < p
@@ -155,7 +158,12 @@ class Gen:
         # Typed, so that folding a constant subexpression wraps at the width instead of failing to fit;
         # parenthesised, because a prefix cast absorbs a following shift, rotate, `&` or `|`
         # (operators.md, ops.5) and would apply that operator to the untyped literal first.
-        text = f"({v})" if v < 0 else (str(v) if self.chance(0.7) else hex(v))
+        # The most negative s64 is written `(-max - 1)`: compilers disagree on whether the cast checks
+        # the literal before or after its minus sign.
+        if v == -(1 << 63):
+            text = f"({v + 1} - 1)"
+        else:
+            text = f"({v})" if v < 0 else (str(v) if self.chance(0.7) else hex(v))
         return f"(cast({t}) {text})"
 
     def edge_int(self, lo, hi):
@@ -1091,7 +1099,10 @@ class Gen:
             )
         if self.structs and self.chance(0.3):
             fields.append(("inner", ("struct", self.pick(self.structs)), None))
-        if fields[-1][0] == "inner" and self.chance(0.5):
+        # `using inner` only when it brings in no name the struct has itself: compilers disagree on
+        # whether the struct's own field shadows it or the two clash.
+        if (fields[-1][0] == "inner" and self.chance(0.5)
+                and not {f for f, *_ in self.structs[fields[-1][1][1]]} & {f for f, *_ in fields[:-1]}):
             self.using_member[name] = "inner"
         self.out.append(f"{name} :: struct {{")
         for f, ty, default in fields:
@@ -1271,7 +1282,7 @@ class Gen:
         res = self.pick(list(INTS) + ["float64"])
         conv = "cast" if res == "float64" else "cast,trunc"
         self.out.append(
-            f"{widen} :: (x: $T) -> $R #modify {{ R = {res}; }} {{ return {conv}(R) x; }}"
+            f"{widen} :: (x: $T) -> $R #modify {{ R = {res}; return true; }} {{ return {conv}(R) x; }}"
         )
         pos = self.fresh("positive_")
         self.out.append(
@@ -1467,7 +1478,9 @@ class Gen:
         o.append("mix :: (v: u64) { H = (H ^ v) * 0x100000001b3; }")
         o.append("mix_float :: (v: float64) {")
         o.append("    if v != v { mix(0x7ff8); return; }")
-        o.append("    mix(cast,force(u64) v);")
+        # Read the bits through a pointer: compilers disagree on what `cast,force` does to a float.
+        o.append("    bits := v;")
+        o.append("    mix((cast(*u64) *bits).*);")
         o.append("}")
         o.append(
             "mix_string :: (s: string) { mix(cast(u64) s.count); for 0..s.count - 1 mix(cast(u64) s[it]); }"
