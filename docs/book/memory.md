@@ -25,7 +25,18 @@ A pointer starts as `null`, like every other variable starts at zero. Reading th
 
 ## `New` and `free`
 
-Local variables live until their block ends. Data that has to outlive the procedure that made it is allocated: `New(T)` makes a `T` with its starting values and returns a pointer, and `free` gives the memory back. The nodes outlive `parse_expression`, so they come from `New`. Freeing a tree by hand means walking it:
+Local variables live until their block ends. Data that has to outlive the procedure that made it is allocated: `New(T)` makes a `T` with its starting values and returns a pointer, and `free` gives the memory back. The nodes outlive `parse_expression`, so they come from `New`:
+
+```jai program=calculator/memory.jai
+number :: (value: int) -> *Node {
+    node := New(Number_Node);
+    node.kind = .NUMBER;
+    node.value = value;
+    return node;
+}
+```
+
+Freeing a tree by hand means walking it:
 
 ```jai
 #import "Basic";
@@ -99,90 +110,64 @@ For a single call, `,,` after the arguments sets context fields for that call on
 
 ## Adding to the context
 
-The trace from [Switches, loops and `defer`](control-flow.md) was a `trace` parameter, and every parse and evaluate procedure would have to take it and pass it on. `#add_context` at file level adds a field to the context of the whole program instead, with a starting value. Every procedure can read and change it, and a change is seen by everything called afterwards:
+The trace from [Switches, loops and `defer`](control-flow.md) was a `trace` parameter, and every parse and evaluate procedure would have to take it and pass it on. `#add_context` at file level adds a field to the context of the whole program instead, with a starting value:
 
-```jai
-#import "Basic";
-
+```jai program=calculator/memory.jai
 #add_context calc_trace: bool;
+```
 
-evaluate :: (depth: int) -> int {
-    if depth == 0 return 1;
-    result := 2 * evaluate(depth - 1);
-    if context.calc_trace print("  depth % -> %\n", depth, result);
-    return result;
-}
+Every procedure can read and change it, and a change is seen by everything called afterwards. `evaluate` prints each step when it is set:
 
-main :: () {
-    print("%\n", evaluate(3));
-    print("%\n", evaluate(3,, calc_trace = true));
+```jai program=calculator/memory.jai
+evaluate :: (node: *Node) -> int {
+    if #complete node.kind == {
+        case .NUMBER;
+            return (cast(*Number_Node) node).value;
+        case .BINARY;
+            binary := cast(*Binary_Node) node;
+            left := evaluate(binary.left);
+            right := evaluate(binary.right);
+            result := apply(binary.op, left, right);
+
+            if context.calc_trace print("  % % % -> %\n", left, binary.op, right, result);
+
+            return result;
+    }
+
+    return 0;
 }
 ```
 
-Only the second call traces, and no procedure between `main` and the `print` mentions the flag. A library can add a field this way for its own state, such as a profiler's current zone, without changing the signatures of the procedures between where it is set and where it is read.
+The last call in `main` sets two context fields for one call, the allocator and `calc_trace`:
+
+```jai program=calculator/memory.jai
+    result := calculate("1 + 2 * 3", variables,, allocator = temp, calc_trace = true);
+
+    print("= %\n", result);
+```
+
+Only that call traces, and no procedure between `main` and the `print` mentions the flag. A library can add a field this way for its own state, such as a profiler's current zone, without changing the signatures of the procedures between where it is set and where it is read.
 
 ## Allocators
 
 An allocator is a procedure and a pointer to its data. Swapping `context.allocator` changes where all allocations in a block go. This one counts requests before passing each one on to the default allocator:
 
-```jai
-#import "Basic";
-
+```jai program=calculator/memory.jai
 Counts :: struct {
     allocations: int;
     frees: int;
 }
 
+// Counts requests, then passes them on to the default allocator.
 counting :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
     counts := cast(*Counts) data;
     if mode == .ALLOCATE || mode == .RESIZE counts.allocations += 1;
     if mode == .FREE counts.frees += 1;
     return context.default_allocator.proc(mode, size, old_size, old_memory, context.default_allocator.data);
 }
-
-main :: () {
-    counts: Counts;
-
-    {
-        push_allocator(.{ counting, *counts });
-
-        numbers: [..] int;
-        for 1..1000 array_add(*numbers, it);
-        array_free(numbers);
-    }
-
-    print("% allocations, % frees\n", counts.allocations, counts.frees);
-}
 ```
 
-The array grows by doubling, so a thousand adds ask for memory only eight times. The standard library has allocators for common patterns, such as a pool that frees everything at once ([Pool](../../stdlib/Pool)) and an arena ([Extensions/Frame_Arena](../extensions/frame-arena.md)).
-
-## Temporary storage
-
-Everything the program allocates lives exactly as long as one expression. Temporary storage fits that: a big block handed out from the front and reset all at once, so there is nothing to free one by one. `tprint` formats into it, `talloc` allocates from it, and `temp` is the allocator that hands it out.
-
-```jai
-#import "Basic";
-
-label :: (n: int) -> string {
-    return tprint("input #%", n);
-}
-
-main :: () {
-    for line: 1..3 {
-        for 1..2 print("line %: %\n", line, label(it));
-
-        // Everything tprint made for this line goes at once.
-        reset_temporary_storage();
-    }
-}
-```
-
-The program decides when temporary storage is reset: once per frame in a game, once per request in a server, once per expression in the calculator. A string from `tprint` that is kept past the reset points at memory that will be reused, which is the bug `jacket lint` reports as `temp_storage_escape` ([Memory safety and the linter](memory-safety.md)). To keep such a string, copy it with `copy_string`, which uses `context.allocator`.
-
-## The calculator so far
-
-`main` first runs the calculator with the counting allocator, which shows the leak. Then it calls `calculate(it, variables,, temp)` and resets temporary storage after each expression, which frees everything the calculator made for it at once. The parser did not change: it still calls `New` and builds strings, and the caller decided where that memory goes. The last call sets two context fields, the allocator and `calc_trace`:
+`main` runs the calculator over every input with it:
 
 ```jai program=calculator/memory.jai
 main :: () {
@@ -198,7 +183,15 @@ main :: () {
     }
 
     print("% allocations, % frees\n", counts.allocations, counts.frees);
+```
 
+Of the 17 allocations, only the four token arrays are given back. The standard library has allocators for common patterns, such as a pool that frees everything at once ([Pool](../../stdlib/Pool)) and an arena ([Extensions/Frame_Arena](../extensions/frame-arena.md)).
+
+## Temporary storage
+
+Everything the calculator allocates lives exactly as long as one expression. Temporary storage fits that: a big block handed out from the front and reset all at once, so there is nothing to free one by one. `tprint` formats into it, `talloc` allocates from it, and `temp` is the allocator that hands it out. `main` runs the calculator with `temp` as its allocator and resets temporary storage after each expression:
+
+```jai program=calculator/memory.jai
     // Temporary storage, reset after each input.
     for inputs {
         result, error := calculate(it, variables,, temp);
@@ -206,25 +199,11 @@ main :: () {
         else print("% = %\n", it, result);
         reset_temporary_storage();
     }
-
-    result := calculate("1 + 2 * 3", variables,, allocator = temp, calc_trace = true);
-
-    print("= %\n", result);
-}
-
-Counts :: struct {
-    allocations: int;
-    frees: int;
-}
-
-// Counts requests, then passes them on to the default allocator.
-counting :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
-    counts := cast(*Counts) data;
-    if mode == .ALLOCATE || mode == .RESIZE counts.allocations += 1;
-    if mode == .FREE counts.frees += 1;
-    return context.default_allocator.proc(mode, size, old_size, old_memory, context.default_allocator.data);
-}
 ```
+
+The parser did not change: it still calls `New` and builds strings, and the caller decided where that memory goes.
+
+The program decides when temporary storage is reset: once per frame in a game, once per request in a server, once per expression in the calculator. A string from `tprint` that is kept past the reset points at memory that will be reused, which is the bug `jacket lint` reports as `temp_storage_escape` ([Memory safety and the linter](memory-safety.md)). To keep such a string, copy it with `copy_string`, which uses `context.allocator`.
 
 The calculator now has variables and no leaks. Functions such as `max(width, height)` need a second table looked up by name, and a third kind of node, which needs a third copy of the code that allocates a node and sets its kind. The next chapter writes each of those once, for every type.
 

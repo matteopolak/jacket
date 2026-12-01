@@ -1,7 +1,5 @@
 #import "Basic";
 
-Operator :: #type (int, int) -> int;
-
 main :: () {
     run("12 + 30 - 2", "6 * 7", "1 + 2 * 3", "4 $ 4", "2 +");
     run("8 / 2 / 2", trace = true);
@@ -64,6 +62,8 @@ next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
 
     return #char "0", value, i;
 }
+
+Operator :: #type (int, int) -> int;
 
 operator_for :: (c: u8) -> apply: Operator, ok: bool {
     if c == #char "+" return (a, b) => a + b, true;

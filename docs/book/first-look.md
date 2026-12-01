@@ -1,6 +1,6 @@
 # Basics
 
-The first version of the calculator is one loop that adds and subtracts the numbers in a fixed string. It uses the parts of Jai every program needs: declarations, constants, numbers, loops and printing.
+The calculator starts as one loop that adds and subtracts the numbers in a fixed string, such as `12 + 30 - 2`.
 
 ## Declarations
 
@@ -101,9 +101,37 @@ main :: () {
 
 ## Conditions and loops
 
-Conditions need no parentheses. A number, pointer or string can stand for a `bool`: it is true when it is not zero or empty. A single statement can follow the condition directly, or after `then`. `if` has no value; `ifx` is the expression form.
+Conditions need no parentheses. A number, pointer or string can stand for a `bool`: it is true when it is not zero or empty. A single statement can follow the condition directly, or after `then`. `if` has no value.
 
-`for` walks a range, both ends included, or the elements of an array or string. The current value is `it` and the position is `it_index`; `for value: ...` replaces `it` with `value`. `for <` walks backwards. `while` is the plain loop. `break` and `continue` take the name of a loop to act on an outer one:
+`for` walks a range, both ends included, or the elements of an array or string. The current value is `it` and the position is `it_index`; `for c: ...` names it `c` instead. The calculator reads its source one character at a time. A digit extends the current number; an operator applies the previous operator to the total and starts a new number:
+
+```jai program=calculator/first-look.jai
+main :: () {
+    total := 0;
+    number := 0;
+    op := #char "+";
+
+    for c: SOURCE {
+        if c >= #char "0" && c <= #char "9" {
+            number = number * 10 + (c - #char "0");
+        } else if c == #char "+" || c == #char "-" {
+            if op == #char "+" then total += number;
+            else total -= number;
+            op = c;
+            number = 0;
+        }
+    }
+
+    if op == #char "+" then total += number;
+    else total -= number;
+
+    print("% = %\n", SOURCE, total);
+}
+```
+
+It prints the right answer for this source and little else. Reading characters and doing arithmetic share one loop, the operator code is written twice, and a character it does not know, such as `*`, is skipped silently.
+
+`for <` walks backwards, `while` is the plain loop, and `break` and `continue` take the name of a loop to act on an outer one. `ifx` is the expression form of `if`:
 
 ```jai
 #import "Basic";
@@ -157,35 +185,5 @@ main :: () {
 ```
 
 `print` writes to standard output. `sprint` returns the text as a new string and `tprint` returns it in temporary memory; [The context and allocators](memory.md) explains the difference.
-
-## The calculator so far
-
-The first version reads the source one character at a time. A digit extends the current number; an operator applies the previous operator to the total and starts a new number:
-
-```jai program=calculator/first-look.jai
-main :: () {
-    total := 0;
-    number := 0;
-    op := #char "+";
-
-    for c: SOURCE {
-        if c >= #char "0" && c <= #char "9" {
-            number = number * 10 + (c - #char "0");
-        } else if c == #char "+" || c == #char "-" {
-            if op == #char "+" then total += number;
-            else total -= number;
-            op = c;
-            number = 0;
-        }
-    }
-
-    if op == #char "+" then total += number;
-    else total -= number;
-
-    print("% = %\n", SOURCE, total);
-}
-```
-
-It prints the right answer for this source and little else. Reading characters and doing arithmetic share one loop, the operator code is written twice, and a character it does not know, such as `*`, is skipped silently. The next chapter moves the reading into a procedure that returns several results.
 
 The reference pages have the exact rules: [declarations and constants](../language/declarations-and-constants.md), [numbers](../language/numbers.md), [operators](../language/operators.md) and [control flow](../language/control-flow.md).

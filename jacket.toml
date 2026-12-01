@@ -9,6 +9,7 @@
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: formatter golden inputs, whose code is only there to be
 #   formatted.
 # - fuzz: fuzzer seeds and byte-exact regressions, many deliberately broken.
+# - docs/book/calculator/fails: versions of the book's calculator that must fail to compile.
 exclude = [
     ".claude/**",
     "tests/corpus/negative/**",
@@ -19,6 +20,7 @@ exclude = [
     "stdlib/Extensions/Jai_Format/tests/fixtures/**",
     "stdlib/Extensions/Jai_Format/tests/range-fixtures/**",
     "fuzz/**",
+    "docs/book/calculator/fails/**",
     # Tests that must fail to compile because they use a construct the checker rejects.
     "stdlib/Basic/tests/apollo-comparisons/type-module-*.jai",
     "stdlib/Basic/tests/public-filter-facades/internal-name-type-module.jai",

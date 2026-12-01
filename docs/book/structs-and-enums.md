@@ -57,15 +57,53 @@ main :: () {
 
 ## `using` and `#as`
 
-All those `lexer.` prefixes add nothing. `using` on a parameter makes its members reachable directly: `next_token :: (using lexer: *Lexer)` reads `source` and `pos`. It also works on local variables (`using lexer;`), on enum values, and on struct members, where it makes the member's own members reachable from the outer struct.
+All those `lexer.` prefixes add nothing. `using` on a parameter makes its members reachable directly, so `next_token` reads `source` and `pos`:
 
-Add `#as` to a `using` member and the outer struct also converts to the member's type. The tree has a node for a number and a node for an operator with two operands. Both start with a `Node` that holds the kind, so a `*Binary_Node` passes wherever a `*Node` is expected, and code that gets a `*Node` reads the kind and casts to the real type:
+```jai program=calculator/structs-and-enums.jai
+next_token :: (using lexer: *Lexer) -> Token {
+    while pos < source.count && source[pos] == #char " " pos += 1;
+    if pos == source.count return .{ kind = .END };
 
-```jai
-#import "Basic";
+    c := source[pos];
+
+    pos += 1;
+
+    if c == {
+        case #char "+"; return .{ kind = .OPERATOR, op = .ADD };
+        case #char "-"; return .{ kind = .OPERATOR, op = .SUBTRACT };
+        case #char "x"; #through;
+        case #char "*"; return .{ kind = .OPERATOR, op = .MULTIPLY };
+        case #char "/"; return .{ kind = .OPERATOR, op = .DIVIDE };
+        case #char "^"; return .{ kind = .OPERATOR, op = .POWER };
+        case #char "("; return .{ kind = .LEFT_PAREN };
+        case #char ")"; return .{ kind = .RIGHT_PAREN };
+    }
+
+    if !is_digit(c) return .{ kind = .UNKNOWN };
+
+    value := cast(int) (c - #char "0");
+
+    while pos < source.count && is_digit(source[pos]) {
+        value = value * 10 + (source[pos] - #char "0");
+        pos += 1;
+    }
+
+    return .{ kind = .NUMBER, value = value };
+}
+```
+
+`using` also works on local variables (`using lexer;`), on enum values, and on struct members, where it makes the member's own members reachable from the outer struct.
+
+Add `#as` to a `using` member and the outer struct also converts to the member's type. The tree has a node for a number and a node for an operator with two operands. Both start with a `Node` that holds the kind, so a `*Binary_Node` passes wherever a `*Node` is expected:
+
+```jai program=calculator/structs-and-enums.jai
+Node_Kind :: enum {
+    NUMBER;
+    BINARY;
+}
 
 Node :: struct {
-    kind: enum { NUMBER; BINARY; };
+    kind: Node_Kind;
 }
 
 Number_Node :: struct {
@@ -75,32 +113,63 @@ Number_Node :: struct {
 
 Binary_Node :: struct {
     using #as base: Node;
-    symbol: u8;
+    op: Operator;
     left, right: *Node;
-}
-
-evaluate :: (node: *Node) -> int {
-    if node.kind == .NUMBER return (cast(*Number_Node) node).value;
-
-    using binary := cast(*Binary_Node) node;
-    if symbol == #char "+" return evaluate(left) + evaluate(right);
-    return evaluate(left) * evaluate(right);
-}
-
-main :: () {
-    // 1 + 2 * 3, with the multiplication below the addition
-    one := Number_Node.{ kind = .NUMBER, value = 1 };
-    two := Number_Node.{ kind = .NUMBER, value = 2 };
-    three := Number_Node.{ kind = .NUMBER, value = 3 };
-    product := Binary_Node.{ kind = .BINARY, symbol = #char "*", left = *two, right = *three };
-    sum := Binary_Node.{ kind = .BINARY, symbol = #char "+", left = *one, right = *product };
-
-    print("%\n", evaluate(*sum)); // a *Binary_Node passes as a *Node
-    print("% bytes and % bytes\n", size_of(Number_Node), size_of(Binary_Node));
 }
 ```
 
-`sum.kind` is the same as `sum.base.kind`. This gives the code reuse of a base class with no virtual calls and no hidden fields: the kind is an ordinary member, and the switch on it is ordinary code. Without `#as`, passing `*sum` as a `*Node` is an error, because `using` alone only changes how names are found, not which types convert.
+Code that gets a `*Node` reads the kind and casts to the real type:
+
+```jai program=calculator/structs-and-enums.jai
+evaluate :: (node: *Node) -> int {
+    if #complete node.kind == {
+        case .NUMBER;
+            return (cast(*Number_Node) node).value;
+        case .BINARY;
+            binary := cast(*Binary_Node) node;
+
+            return apply(binary.op, evaluate(binary.left), evaluate(binary.right));
+    }
+
+    return 0;
+}
+```
+
+`binary.kind` is the same as `binary.base.kind`. This gives the code reuse of a base class with no virtual calls and no hidden fields: the kind is an ordinary member, and the switch on it is ordinary code. Without `#as`, passing a `*Binary_Node` as a `*Node` is an error, because `using` alone only changes how names are found, not which types convert.
+
+The parser builds the tree. `parse_expression` reads a first operand, then keeps taking operators whose precedence is at least `min_precedence`, and parses each right operand at a higher level. In `1 + 2 * 3` the `*` is taken while reading the right side of `+`, so it ends up below it. Each new `Binary_Node` becomes the `left` of the next one, a `*Node`:
+
+```jai program=calculator/structs-and-enums.jai
+// Reads operators of at least `min_precedence`, so `*` binds tighter than `+`.
+parse_expression :: (lexer: *Lexer, min_precedence := 1) -> *Node {
+    left := parse_primary(lexer);
+    if !left return null;
+
+    while true {
+        token := peek_token(lexer);
+        if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+
+        next_token(lexer);
+
+        // `^` groups to the right: 2 ^ 3 ^ 2 is 2 ^ 9.
+        next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
+        right := parse_expression(lexer, next_min);
+
+        if !right return null;
+
+        node := New(Binary_Node);
+        node.kind = .BINARY;
+        node.op = token.op;
+        node.left = left;
+        node.right = right;
+        left = node;
+    }
+
+    return left;
+}
+```
+
+`peek_token` reads a token and puts the lexer back with a `defer`. Parentheses are tokens too, and `parse_primary` reads the expression between them.
 
 ## Enums and flags
 
@@ -142,28 +211,13 @@ A switch over an enum can be checked for completeness with `#complete` ([Switche
 
 A token is a number with a value or an operator with an `Operator`, never both. A union stores one of its members at a time, all at the same address, so the token does not pay for both. A union does not record which member was written last, so it sits in a struct next to the kind that does. A `union` with no name inside a struct has its members reached directly:
 
-```jai
-#import "Basic";
-
-Operator :: enum { ADD; SUBTRACT; MULTIPLY; DIVIDE; }
-
+```jai program=calculator/structs-and-enums.jai
 Token :: struct {
-    kind: enum { NUMBER; OPERATOR; };
+    kind: Token_Kind;
     union {
         value: int; // when kind is NUMBER
         op: Operator; // when kind is OPERATOR
     }
-}
-
-show :: (t: Token) {
-    if t.kind == .NUMBER print("number %\n", t.value);
-    else print("operator %\n", t.op);
-}
-
-main :: () {
-    show(.{ kind = .NUMBER, value = 42 });
-    show(.{ kind = .OPERATOR, op = .MULTIPLY });
-    print("a Token takes % bytes\n", size_of(Token));
 }
 ```
 
@@ -186,40 +240,6 @@ main :: () {
 ```
 
 A `cast(int)` converts on purpose. `#type,isa T` is the looser variant: a value of the new type converts to `T` on its own.
-
-## The calculator so far
-
-The program now reads the whole expression into a tree, then evaluates it. Parsing goes by precedence: `parse_expression` reads a first operand, then keeps taking operators whose precedence is at least `min_precedence`, and parses each right operand at a higher level. In `1 + 2 * 3` the `*` is taken while reading the right side of `+`, so it ends up below it. `peek_token` reads a token and puts the lexer back with a `defer`. Parentheses are tokens too:
-
-```jai program=calculator/structs-and-enums.jai
-// Reads operators of at least `min_precedence`, so `*` binds tighter than `+`.
-parse_expression :: (lexer: *Lexer, min_precedence := 1) -> *Node {
-    left := parse_primary(lexer);
-    if !left return null;
-
-    while true {
-        token := peek_token(lexer);
-        if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
-
-        next_token(lexer);
-
-        // `^` groups to the right: 2 ^ 3 ^ 2 is 2 ^ 9.
-        next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
-        right := parse_expression(lexer, next_min);
-
-        if !right return null;
-
-        node := New(Binary_Node);
-        node.kind = .BINARY;
-        node.op = token.op;
-        node.left = left;
-        node.right = right;
-        left = node;
-    }
-
-    return left;
-}
-```
 
 The program is now in three parts, tokenizing, parsing and evaluating, and the answers are right. Errors do not say where they happened: `2 * (3 +` is reported as "not an expression" with no location. `peek_token` tokenizes every token twice, and every node comes from `New` and is never freed. The next chapter keeps the tokens in an array, points into the source instead of copying it, and builds error messages that show the place.
 

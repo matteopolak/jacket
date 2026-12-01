@@ -86,6 +86,7 @@ Faster startup, indexing and edits.
 - Learn editors show inlay hints again once the language server answers for edited code.
 - A site with a home page and no guides no longer shows an empty link in its header.
 - On a phone the docs header keeps two rows, and a partial program's tools sit in its top bar.
+- Learn chapters show the calculator's code where the text discusses it, instead of a listing at each chapter's end.
 
 ## [0.42.0] - 2026-11-30
 
