@@ -53,7 +53,6 @@ DOC_TOP = {
 GENERATED = (
     "target/",
     "corpus/upstream",
-    "corpus/lsp-applications",
     "stdlib/internal/developer-tools/libgenerator_platform",
     "fuzz/corpus/",
     "fuzz/artifacts/",

@@ -1,45 +1,37 @@
+# Build output
 /target/
+/.work/
+.build/
+/artifacts/
+/result
+/result-*
+/rustc-ice-*.txt
+/benchmarks/regex/target/
+/tools/corpus/regex_oracle/target/
+
+# Files builds and tests write inside the source tree
 /stdlib/internal/developer-tools/libgenerator_platform.dylib
 /stdlib/internal/developer-tools/libgenerator_platform.so
 /stdlib/internal/developer-tools/libgenerator_platform.dll
 /stdlib/internal/developer-tools/generator-platform-nm.txt
-/.work/
-.build/
+/stdlib/internal/watching/native/libportable_watch.dylib
+/stdlib/**/tests/.scratch/
+# Snapshots a test run left to be reviewed (jacket test --review).
+*.snap.new
+
+# Downloaded upstream projects
 /corpus/upstream
-/corpus/lsp-applications/
+
+# Package managers and the OS
+node_modules/
 **/__pycache__/
 .DS_Store
-*.jai-output
-/rustc-ice-*.txt
-/result
-/result-*
-# Scratch files the stdlib tests write next to themselves.
-/stdlib/**/tests/.scratch/
-/stdlib/internal/watching/native/libportable_watch.dylib
-/stdlib/internal/android-toolchain/android-crypto/
 
-# npm and pnpm (editors/vscode and any stray installs)
-node_modules/
-/tools/corpus/regex_oracle/target/
-
-# regex benchmark build products
-/benchmarks/regex/target/
-
-# Build and agent scratch directories.
-/artifacts/
-/target-agent/
-/node_modules/
-
-# Local Claude Code settings, launch configs and agent worktrees.
-/.claude/
-
-# Local deferred-work notes
+# Local notes, settings and scratch, never committed
+.claude/
+/AGENTS.md
 /TODO.md
-/HANDOFF.md
+/BUGS.md
 /bugs/
 /CLEANROOM.md
 /playground/
-
-# Snapshots a test run left to be reviewed (jacket test --review).
-*.snap.new
-AGENTS.md
