@@ -102,6 +102,48 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
     }
 }
 
+/// A function the backend spent long on, for `-timings`.
+#[derive(Clone, Debug)]
+pub struct SlowFunction {
+    pub seconds: f64,
+    /// IR instructions in its body.
+    pub instructions: usize,
+    pub name: String,
+}
+
+static TRACK_FUNCTIONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SLOWEST: std::sync::Mutex<Vec<SlowFunction>> = std::sync::Mutex::new(Vec::new());
+
+/// How many functions [`slowest_functions`] keeps.
+const SLOWEST_KEPT: usize = 5;
+
+/// Starts timing each function's translation and compilation, for [`slowest_functions`].
+pub fn track_functions() {
+    TRACK_FUNCTIONS.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The functions compiled since [`track_functions`] that took longest, slowest first. One huge
+/// generated function shows up here: its register allocation can take longer than all the rest.
+pub fn slowest_functions() -> Vec<SlowFunction> {
+    SLOWEST.lock().unwrap().clone()
+}
+
+fn record_function(seconds: f64, instructions: usize, name: &str) {
+    let mut slowest = SLOWEST.lock().unwrap();
+
+    if slowest.len() == SLOWEST_KEPT && slowest.last().is_some_and(|f| f.seconds >= seconds) {
+        return;
+    }
+
+    slowest.push(SlowFunction {
+        seconds,
+        instructions,
+        name: name.to_string(),
+    });
+    slowest.sort_by(|a, b| b.seconds.total_cmp(&a.seconds));
+    slowest.truncate(SLOWEST_KEPT);
+}
+
 /// The Cranelift release this backend uses, for the build's `Backend` line.
 pub const VERSION: &str = cranelift_object::VERSION;
 
@@ -507,6 +549,10 @@ fn compile_one(
     };
     let id = shared.symbols.funcs[index].expect("declared");
 
+    let started = TRACK_FUNCTIONS
+        .load(std::sync::atomic::Ordering::Relaxed)
+        .then(std::time::Instant::now);
+
     ctx.clear();
     let lowered = function::lower(shared, index, &mut ctx.func, fb)
         .map_err(|e| e.at(|| format!("in '{name}'")))?;
@@ -514,8 +560,14 @@ fn compile_one(
     let debug = shared
         .debug_info
         .then_some((index, lowered.locs, lowered.homes));
+    let instructions = ctx.func.dfg.num_insts();
+    let compiled = finish(shared, id, name.clone(), ctx, debug);
 
-    finish(shared, id, name, ctx, debug)
+    if let Some(started) = started {
+        record_function(started.elapsed().as_secs_f64(), instructions, &name);
+    }
+
+    compiled
 }
 
 /// Compile the function in `ctx` to machine code for function `id`; `debug` is program function
