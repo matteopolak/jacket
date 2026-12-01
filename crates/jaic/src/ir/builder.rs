@@ -26,6 +26,14 @@ pub struct Builder {
     param_copies: Vec<ParamCopy>,
 }
 
+/// A point in a function under construction, from [`Builder::mark`].
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    block: BlockId,
+    len: usize,
+    blocks: usize,
+}
+
 /// The procedure's own copy of an aggregate parameter, kept only if the body takes the
 /// parameter's address.
 struct ParamCopy {
@@ -219,6 +227,27 @@ impl Builder {
             ],
         );
         addr
+    }
+
+    /// Where the next instruction goes, for [`Builder::insts_since`].
+    pub fn mark(&self) -> Mark {
+        Mark {
+            block: self.current,
+            len: self.func.blocks[self.current.0 as usize].insts.len(),
+            blocks: self.func.blocks.len(),
+        }
+    }
+
+    /// The instructions pushed since `mark`: those after it in the block that was current then,
+    /// and those in every block created since.
+    pub fn insts_since(&self, mark: Mark) -> impl Iterator<Item = &Inst> {
+        let at_mark = &self.func.blocks[mark.block.0 as usize].insts;
+
+        at_mark[mark.len.min(at_mark.len())..].iter().chain(
+            self.func.blocks[mark.blocks..]
+                .iter()
+                .flat_map(|b| &b.insts),
+        )
     }
 
     /// Appends `inst` to the current block. If that block is already terminated, makes a new block current and appends there.
@@ -582,6 +611,45 @@ impl Builder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn empty(name: &str) -> Builder {
+        Builder::new(
+            name.into(),
+            Sig {
+                params: vec![],
+                returns: vec![],
+                conv: super::super::Conv::Jai,
+                c_varargs: false,
+                c_fixed: 0,
+                c_abi: None,
+            },
+        )
+    }
+
+    #[test]
+    fn insts_since_a_mark_are_only_the_ones_pushed_after_it() {
+        let mut b = empty("mark");
+        let before = b.iconst(Ty::I64, 1);
+        let mark = b.mark();
+        let here = b.iconst(Ty::I64, 2);
+        let next = b.new_block();
+
+        b.jump(next);
+        b.switch_to(next);
+        let later = b.iconst(Ty::I64, 3);
+        let defined: Vec<Val> = b
+            .insts_since(mark)
+            .filter_map(|inst| match inst {
+                Inst::IConst {
+                    dst, ..
+                } => Some(*dst),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(defined, [here, later]);
+        assert!(!defined.contains(&before));
+    }
 
     #[test]
     fn pointer_proofs_require_allocation_extent_and_do_not_cross_raw_operations() {
