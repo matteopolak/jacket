@@ -96,7 +96,7 @@ pub struct IdeFacts {
     /// Static filter selectors may denote an entire exported overload set.
     pub(super) filter_targets: HashMap<Span, Vec<EntityId>>,
     /// Each scope with the source span it covers.
-    pub scopes: Vec<(Span, ScopeId)>,
+    pub scopes: OwnedLog<(Span, ScopeId)>,
     /// What `#insert`, `#run`, `#if` and macro calls produced (see `ide::meta`).
     pub(crate) expansion_notes: Contributions<
         (Span, crate::ide::meta::IdeExpansionKind),
@@ -824,6 +824,7 @@ impl IdeFacts {
         self.param_names.retract(owner);
         self.failed_runs.retract(owner);
         self.skipped.retract(owner);
+        self.scopes.retract(owner);
         self.refused.retract(owner);
         self.insert_sources.retract(owner);
         self.stand_ins.retract(owner);

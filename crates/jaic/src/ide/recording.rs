@@ -489,7 +489,7 @@ impl Compiler {
             && self.ide_wants(span.file)
             && let Some(ide) = self.ed.facts_mut()
         {
-            ide.scopes.push((span, scope));
+            ide.scopes.push(ide.owner, (span, scope));
         }
     }
 
