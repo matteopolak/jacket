@@ -268,8 +268,8 @@ test('an inlay hint pushes the text after it along, and pointing at it gives not
   assert.equal(shifted(hints, 0, 1, 1), 6);
   assert.equal(shifted(hints, 0, 1, 1, true), 1);
   assert.equal(shifted(hints, 1, 3, 3), 3);
+  const at = (column: number) => pointAt(box as any, 'x := 1;', column * 6 + 1, 5, hints);
   withPage(style, () => {
-    const at = (column: number) => pointAt(box as any, 'x := 1;', column * 6 + 1, 5, hints);
     assert.deepEqual(at(0), { row: 0, column: 0, from: 0, to: 1 });
     assert.equal(at(2), null);
     assert.deepEqual(at(7), { row: 0, column: 2, from: 2, to: 3 });
