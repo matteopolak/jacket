@@ -4,6 +4,8 @@
 mod cache;
 mod compile;
 mod digest;
+#[allow(dead_code, reason = "the session wiring that uses it is not in yet")]
+mod doc_map;
 mod overlay;
 mod parses;
 mod queries;
