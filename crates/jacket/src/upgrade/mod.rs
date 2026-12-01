@@ -175,6 +175,20 @@ impl Release {
     }
 }
 
+/// The version of the latest release (`0.43.0`), for the update notice.
+pub(crate) fn latest_version(source: &dyn Source) -> Result<String, String> {
+    let release = Release::parse(&source.release_json(None)?)?;
+
+    Version::parse(&release.tag)?;
+    Ok(release.tag.trim_start_matches('v').to_owned())
+}
+
+/// [`latest_version`] from GitHub, for the background check: one attempt, a short limit.
+pub(crate) fn latest_version_online() -> Result<String, String> {
+    net::require_tools(true)?;
+    latest_version(&net::Github::background())
+}
+
 /// An install is a folder with the compiler and the standard library beside `jacket`.
 fn install_dir(exe: &Path) -> Result<&Path, String> {
     let dir = exe.parent().ok_or("the running jacket has no folder")?;

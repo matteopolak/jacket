@@ -59,20 +59,56 @@ pub(crate) fn exec_with_env(
     let mut command = Command::new(program);
 
     command.args(args).envs(env.iter().map(|(k, v)| (k, v)));
+
+    // Replacing this process leaves nothing to print an update notice after the tool ends, so
+    // a pending one is why jacket waits (as it does on Windows) instead.
+    #[cfg(unix)]
+    if !crate::update::pending() {
+        use std::os::unix::process::CommandExt;
+        let error = command.exec();
+
+        return missing(program, &error);
+    }
+
+    run(program, args, env)
+}
+
+/// Starts this executable with `args` detached from this process: no standard streams, its own
+/// process group (so the terminal's Ctrl-C is not sent to it), not waited for beyond a thread
+/// that reaps it while this process lives.
+pub(crate) fn spawn_detached(args: &[OsString]) -> Result<(), String> {
+    let program = std::env::current_exe()
+        .map_err(|error| format!("cannot find the running jacket: {error}"))?;
+    let mut command = Command::new(program);
+
+    command
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        let error = command.exec();
-        missing(program, &error)
+        command.process_group(0);
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        run(program, args, env)
+        use std::os::windows::process::CommandExt;
+        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: no console, no Ctrl-C from this one.
+        command.creation_flags(0x0000_0008 | 0x0000_0200);
     }
+
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("could not start it: {error}"))?;
+
+    // Reaped by a thread while this process lives; adopted by the system after it exits.
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// Starts `program`, waits, and returns its exit code.
-#[cfg(not(unix))]
 fn run(program: &OsStr, args: &[OsString], env: &[(&str, OsString)]) -> ExitCode {
     match status(program, args, env) {
         Ok(code) => ExitCode::from(code),

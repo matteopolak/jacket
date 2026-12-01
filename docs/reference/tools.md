@@ -641,6 +641,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | 10 seconds for jailsp; none for jailint | jailint, jailsp |
+| `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
 | `JACKET_TARGET_DIR` | The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory. | `[output] dir`, else `target/` beside `jacket.toml` | jacket |
 | `JACKET_TARGET_MAX_SIZE` | The size the output folder is kept under (`5 GiB`, `500 MB`; `0`: no limit). Least recently used entries go first. | `[output] max-size`, else `5 GiB` | jacket |
@@ -717,7 +718,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | --- | --- | --- | --- |
 | `ANSICON` | Set by ANSICON; marks a Windows console that takes ANSI control codes. | unset | jaic, jacket |
 | `CC` | The C compiler the native tests build their helper libraries with. | `cc` | tests |
-| `CI` | Set by CI services: the build status lines are plain, and a missing test tool fails instead of skipping. | unset | jaic, jacket, tests |
+| `CI` | Set by CI services: the build status lines are plain, no update notice is shown, and a missing test tool fails instead of skipping. | unset | jaic, jacket, jailsp, tests |
 | `CLICOLOR_FORCE` | The same as `FORCE_COLOR`. | unset | jaic, jailint |
 | `COLUMNS` | The width the live status line is fitted to. | the terminal's width | jaic |
 | `ConEmuANSI` | `ON` marks a Windows console that takes ANSI control codes. | unset | jaic, jacket, jailint |

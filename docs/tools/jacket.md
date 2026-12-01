@@ -104,6 +104,7 @@ jacket upgrade --yes            # no prompt
 - The archive is downloaded with `curl` and unpacked with `tar` (so `HTTPS_PROXY` and system certificates work), checked against `SHA256SUMS`, and staged in `<install>.jacket-new/`. Any failure leaves the install untouched (exit 2).
 - The swap renames folders on Unix and moves entries on Windows (a running `.exe` can't be renamed). Leftovers are removed by the next upgrade. The install folder keeps its name, so `~/.local/bin` symlinks stay valid.
 - `GITHUB_TOKEN`, if set, is sent to the API only, to lift the rate limit.
+- Other commands tell you when a newer release exists, from a cache a background lookup keeps ([update notice](update-notice.md)); `JACKET_NO_UPDATE_CHECK=1` turns it off.
 
 To change it: `asset_name` in `upgrade/mod.rs` maps platform to archive (a test reads `tests/installers/vectors.json`, so add a platform there first); `managed.rs` detects package managers; `swap.rs` does the swap; `net.rs` is the `Source` trait the tests fake.
 
