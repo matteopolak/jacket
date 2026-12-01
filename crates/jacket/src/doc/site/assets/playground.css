@@ -581,6 +581,28 @@ body > .wrap.wide.pg-placed {
   color: transparent;
 }
 
+/* Phones zoom the page into any text field under 16px. As in the book's editors (site.css), the
+   textarea keeps 16px and is drawn scaled by --k to the code's 14px, so the caret lines up with
+   the coloured code; the options' fields simply take 16px. */
+@media (pointer: coarse) {
+  .pg-body-ed {
+    --k: 0.875;
+  }
+
+  .pg-body-ed textarea {
+    font-size: 16px;
+    width: calc(100% / var(--k));
+    height: calc(100% / var(--k));
+    padding: calc(12px / var(--k)) calc(16px / var(--k)) calc(12px / var(--k)) 0;
+    transform: scale(var(--k));
+    transform-origin: 0 0;
+  }
+
+  .pg-field :is(select, input, textarea) {
+    font-size: 16px;
+  }
+}
+
 /* Hover information from the language server; the popover itself is `.dg-tip` in site.css. */
 .pg-tip {
   position: absolute;
