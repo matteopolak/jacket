@@ -108,7 +108,7 @@ Test: `rebasing_matches_a_fresh_compile` in `crates/jaic/tests/ide_facts_golden.
 | `examples/game2d` (`game/main.jai:95`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 |
 | `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`) | 129 ms / 2320 ms / 1 | 54 ms / 782 ms / 0 |
 
-What is left of a round is the lint pass, which starts over on the settled compile (`cache::settle` clears the lints and lint summaries), and the queries themselves.
+It also prints each request's time. What is left of a round is the lint pass, which starts over on the settled compile (`cache::settle` clears the lints and lint summaries); the rebase itself takes 5 to 20 ms. On `game2d`, rebuilding the program's lifetime summaries is about 230 ms of a 245 ms lint pass. On the generated program the summaries take about 95 ms and the other rules, walking the whole 20,000-line file, about 480 ms; completion (about 130 ms) and semantic tokens (about 100 ms) come next.
 
 ```sh
 cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 95
