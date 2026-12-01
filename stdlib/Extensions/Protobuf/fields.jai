@@ -248,6 +248,8 @@ read_repeated :: (r: *Reader, values: *[..] $T, $kind: Scalar, wire: u64, path: 
                 return true;
             }
 
+            if remaining(r) >= n reserve_decoded(r, values, values.count + count_varints(r, n));
+
             old_end := r.end;
 
             r.end = r.pos + n;
@@ -267,6 +269,13 @@ read_repeated :: (r: *Reader, values: *[..] $T, $kind: Scalar, wire: u64, path: 
     }
 
     if wire != scalar_wire(kind) return false;
+
+    // Reserving the run of occurrences up front keeps a short list from getting the default
+    // capacity, and a long one from being copied as it grows. Occurrences split by other fields
+    // at least double the capacity, so they rescan only a few times.
+    if values.count == values.allocated {
+        reserve_decoded(r, values, max(values.count + count_occurrences(r), values.allocated * 2));
+    }
 
     // A message is decoded straight into its new slot rather than copied in afterwards.
     // Nothing else appends to this array meanwhile, so the slot stays put.

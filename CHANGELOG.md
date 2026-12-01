@@ -20,6 +20,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 #### Standard library
 
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
+- Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 
 #### Docs site
 

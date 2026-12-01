@@ -310,6 +310,22 @@ append_decoded :: inline (r: *Reader, values: *[..] $T, value: T) {
     }
 }
 
+// Makes room for `count` elements in total, with the same allocator as append_decoded.
+reserve_decoded :: inline (r: *Reader, values: *[..] $T, count: s64) {
+    if count <= values.allocated return;
+
+    if values.allocator.proc {
+        array_reserve(values, count);
+        return;
+    }
+
+    ctx := context;
+    ctx.allocator = decode_allocator(r);
+    push_context ctx {
+        array_reserve(values, count);
+    }
+}
+
 // Appends a zeroed element for the decoder to fill, with the same allocator as append_decoded.
 add_decoded :: inline (r: *Reader, values: *[..] $T) -> *T {
     if values.allocator.proc return array_add(values);
