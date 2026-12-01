@@ -22,6 +22,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "`xx`, the automatic cast, written as an argument of a call",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -33,6 +33,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Perf,
     summary: "a local `[..] T` that is only filled with a known number of `array_add` calls and never resized",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -40,7 +41,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         return;
     }
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

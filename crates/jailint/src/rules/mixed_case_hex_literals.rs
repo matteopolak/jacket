@@ -23,6 +23,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Style,
     summary: "a hex literal with both upper and lower case digits (`0xDeadbeef`)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

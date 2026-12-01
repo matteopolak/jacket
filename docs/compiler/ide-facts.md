@@ -103,12 +103,12 @@ Test: `rebasing_matches_a_fresh_compile` in `crates/jaic/tests/ide_facts_golden.
 
 `edit_bench` (in `crates/jai-language-server/examples`) times the first publication and the whole round an editor asks for after an edit. Means of six edits, release build:
 
-| Program | Checking the program: first publication / round / compiles per round | Body replaced, summaries built again | Summaries updated |
-| --- | --- | --- | --- |
-| `examples/game2d` (`game/main.jai:95`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 | 2 ms / 49 ms / 0 |
-| `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`) | 129 ms / 2320 ms / 1 | 54 ms / 782 ms / 0 | 44 ms / 524 ms / 0 |
+| Program | Checking the program: first publication / round / compiles per round | Body replaced, summaries built again | Summaries updated | Lints reused |
+| --- | --- | --- | --- | --- |
+| `examples/game2d` (`game/main.jai:95`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 | 2 ms / 49 ms / 0 | 2 ms / 44 ms / 0 |
+| `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`) | 129 ms / 2320 ms / 1 | 54 ms / 782 ms / 0 | 44 ms / 524 ms / 0 | 41 ms / 314 ms / 0 |
 
-It also prints each request's time. Most of a round is the lint pass, which runs again on the settled compile; the rebase itself takes 5 to 20 ms. Updating the lifetime summaries takes about 13 ms on `game2d` (a build takes about 140 ms) and about 30 ms on the generated program (a build about 65 ms). On the generated program the rules that walk the whole 20,000-line file take most of the remaining 300 ms of diagnostics (`double_free`, `leaked_temporary`, `defer_frees_returned`, `min_max` and `manual_clamp` the most); completion (about 60 ms) and semantic tokens (about 50 ms) come next.
+It also prints each request's time. The lint pass runs again on the settled compile, reusing the findings of the statements the edit did not touch ([lint reuse](../tools/jailint.md#lint-reuse-in-the-language-server)); the rebase itself takes 5 to 20 ms. Updating the lifetime summaries takes about 13 ms on `game2d` (a build takes about 140 ms) and about 30 ms on the generated program (a build about 65 ms). On the generated program diagnostics take about 80 ms (about 300 ms without reuse), then completion about 60 ms and semantic tokens about 50 ms; what is left is mostly lexing the 20,000-line file again for each of them, the UTF-16 position of every semantic token, and comparing the whole text in the doc-comment cache (`jaic_syntax::docs::trivia`).
 
 ```sh
 cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 95

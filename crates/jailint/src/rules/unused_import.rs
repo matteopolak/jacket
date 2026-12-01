@@ -362,6 +362,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Style,
     summary: "an `#import` nothing in its scope uses",
     check,
+    scope: super::Scope::File,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

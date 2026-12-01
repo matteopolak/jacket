@@ -33,10 +33,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Complexity,
     summary: "a value kept between two constant bounds by hand instead of with `clamp`",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

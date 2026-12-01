@@ -28,10 +28,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Suspicious,
     summary: "a scoped push directly in an `#if` arm, which lasts past the arm",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.clean || p.is_macro {
             continue;
         }

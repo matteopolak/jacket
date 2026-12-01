@@ -32,10 +32,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Correctness,
     summary: "a constant that wraps to the type the other operand gives it (`(0xffff_ffff - 40) / h`)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

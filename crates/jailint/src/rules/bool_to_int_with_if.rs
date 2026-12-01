@@ -28,10 +28,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Pedantic,
     summary: "`ifx c then 1 else 0`, a `bool` turned into an integer with a branch",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

@@ -582,7 +582,10 @@ fn analyze(cx: &Cx) -> Reports {
         return reports;
     };
     let summaries = &*cx.run.summaries(cx.compiler);
-    let mut bodies: Vec<_> = facts.lifetime_bodies_in(cx.file).collect();
+    let mut bodies: Vec<_> = facts
+        .lifetime_bodies_in(cx.file)
+        .filter(|b| cx.checks(b.syntax.header.span.start as usize))
+        .collect();
 
     bodies.sort_by_key(|b| b.procedure.0);
     let mut checked = HashSet::default();

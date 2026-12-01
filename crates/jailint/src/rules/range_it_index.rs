@@ -22,12 +22,13 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Compatibility,
     summary: "`it_index` or a named index in a loop over a range (`for 0..9 print(\"%\", it_index);`)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     let it_index = Sym::intern("it_index");
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         walk(&p.body.stmts, &mut |n, _| {
             let Some(s) = n.stmt() else {
                 return true;

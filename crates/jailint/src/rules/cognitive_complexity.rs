@@ -23,6 +23,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Pedantic,
     summary: "a procedure whose branching scores above `max-complexity` (default 25)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -30,7 +31,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         return;
     }
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         let score = score(&p.body.stmts);
 
         if score <= cx.max_complexity {

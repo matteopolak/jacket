@@ -32,10 +32,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Correctness,
     summary: "`defer free(p);` followed by `return p;`, which hands back freed memory",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if p.is_macro || !p.typed() {
             continue;
         }

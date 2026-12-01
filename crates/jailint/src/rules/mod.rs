@@ -33,6 +33,20 @@ pub struct RuleInfo {
     /// One line for `--list`.
     pub summary: &'static str,
     pub(crate) check: fn(&Cx, &mut Vec<Finding>),
+    /// What a finding depends on, which decides whether a pass may reuse it (`crate::reuse`).
+    pub(crate) scope: Scope,
+}
+
+/// What a rule's findings depend on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// A finding inside a top-level statement depends only on that statement's code, the
+    /// compiler's facts about it, declarations, settings and the lifetime summaries of the
+    /// procedures declared in it. The rule checks only the code `Cx::checks` accepts.
+    Procedure,
+    /// A finding may depend on other procedures' bodies (uses counted over the file or the
+    /// program, reachability) or on text outside its statement.
+    File,
 }
 
 impl RuleInfo {
@@ -400,7 +414,7 @@ pub(crate) fn walk_code<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node<
         true
     });
 
-    for p in cx.procs.iter().filter(|p| !p.is_macro) {
+    for p in cx.checked_procs().filter(|p| !p.is_macro) {
         jaic::ast::walk::walk(&p.body.stmts, &mut |n, up| {
             visit(n, up);
             true
@@ -421,7 +435,7 @@ pub(crate) fn walk_typed<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node
         true
     });
 
-    for p in cx.procs.iter().filter(|p| p.typed()) {
+    for p in cx.checked_procs().filter(|p| p.typed()) {
         jaic::ast::walk::walk(&p.body.stmts, &mut |n, up| {
             visit(n, up);
             true

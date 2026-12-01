@@ -25,6 +25,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Compatibility,
     summary: "a float literal with nine or more significant digits used as a `float32` (`f: float32 = 724.301127;`)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

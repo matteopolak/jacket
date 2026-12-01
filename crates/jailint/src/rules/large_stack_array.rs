@@ -28,6 +28,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Pedantic,
     summary: "a local fixed array bigger than `max-stack-array-bytes` (default 64 KiB)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -37,7 +38,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
     let types = &cx.compiler.ty.types;
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

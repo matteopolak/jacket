@@ -23,6 +23,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Compatibility,
     summary: "a constant expression other Jai compilers fold differently (`cast(float64) cast(float32) 724.301127`)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

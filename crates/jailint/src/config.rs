@@ -107,7 +107,7 @@ impl Category {
 /// The linter's settings for one `jacket.toml` (or none), merged with the command-line flags.
 ///
 /// A setting left as `None` falls back to the matching `DEFAULT_*` constant when a rule reads it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Config {
     /// Whether the lifetime rules need a problem on every path (`must`) or on any path
     /// (`strict`); `None` leaves it to the rules' default.
@@ -253,7 +253,7 @@ impl Configs {
 }
 
 /// Rule levels for the files matching some globs (`[[lint.overrides]]`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Override {
     /// Patterns relative to the config's `root`.
     pub paths: Vec<PathPattern>,
@@ -266,7 +266,7 @@ pub const DEFAULT_PORTABILITY_TARGETS: [TargetOs; 3] =
     [TargetOs::Linux, TargetOs::MacOS, TargetOs::Windows];
 
 /// `[lint.portability]`: the code that must build on every operating system it is built for.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Portability {
     /// The systems portable code is built for; empty means [`DEFAULT_PORTABILITY_TARGETS`].
     pub targets: Vec<TargetOs>,

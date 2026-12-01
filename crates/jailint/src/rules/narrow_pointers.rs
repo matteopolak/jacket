@@ -27,6 +27,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "code that assumes 8-byte pointers (high-bit tagging, `*u64` over a pointer)",
     check,
+    scope: super::Scope::Procedure,
 };
 
 const HELP: &str = "a pointer is 4 bytes on 32-bit targets: keep tags in the low bits, or store them next to the pointer";
@@ -34,7 +35,7 @@ const HELP: &str = "a pointer is 4 bytes on 32-bit targets: keep tags in the low
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     let types = &cx.compiler.ty.types;
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.typed() {
             continue;
         }

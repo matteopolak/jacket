@@ -50,10 +50,11 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Suspicious,
     summary: "a local opened by an `@Opens` call (`file_open`, `append(*builder, ..)`) that nothing closes",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if !p.clean || p.is_macro {
             continue;
         }

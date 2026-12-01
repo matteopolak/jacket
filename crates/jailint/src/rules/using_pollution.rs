@@ -40,6 +40,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Pedantic,
     summary: "a `using` of a struct whose members share names with parameters, locals or globals already in scope",
     check,
+    scope: super::Scope::Procedure,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -57,7 +58,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         .flat_map(|d| d.names.iter().map(|n| n.name))
         .collect();
 
-    for p in &cx.procs {
+    for p in cx.checked_procs() {
         if p.is_macro || p.header.flags.expand() {
             continue;
         }

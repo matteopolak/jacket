@@ -103,6 +103,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     category: crate::config::Category::Restriction,
     summary: "a note that no compile-time code read",
     check,
+    scope: super::Scope::File,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
