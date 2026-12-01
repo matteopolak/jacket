@@ -13,7 +13,7 @@ PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay                     
 
 Exit status is 1 when a finding is not listed as `known` for its module.
 
-## How it works
+## How a fuzz run works
 
 - **Discovery.** `tools/fuzz/discover.jai` is a metaprogram that imports the module in a child workspace and reads the type of each declaration in its `module.jai`. Every constant of procedure type is a target. Polymorphic, foreign and compile-time-only procedures and overload sets are skipped.
 - **Generation.** `stdlib/Extensions/Fuzz/values.jai` fills each argument from its `Type_Info`: integers and floats at their edges, strings (empty, ASCII, valid and malformed UTF-8, separators), enums (declared and undeclared values), views, arrays, structs, and pointers only for procedures in `pointers`. Resizable arrays, `Any`, `Type`, `Code` and procedure values are not generated; a procedure taking one is skipped.
@@ -38,17 +38,17 @@ Per module in `tools/fuzz/targets.json`:
 
 Only add modules whose procedures are pure computation. Skip anything touching files, network, processes, allocators, `context` or global state.
 
-## How to change it
+## Adding modules and value kinds
 
 - **New module:** add an entry to `targets.json`, run it, and sort the first findings into fix, `known` or `deny`. Prefer a property hook over `known` when the surprise is a contract rather than a bug.
 - **New value kind:** edit `values.jai`; keep `can_fill` and `has_pointer` in step with `fill`. `stdlib/Extensions/Fuzz/tests/generators.jai` checks determinism and bounds.
 - **Run by hand:** `jaic -interp <scratch>/harness-<Module>.jai -import_dir stdlib -- --only <proc> --seed N --count 1`.
-- Gotchas: casts check overflow, so generator code uses `cast,trunc`. `#no_abc` procedures die as signals (`exit -11`) rather than diagnostics.
+- Casts check overflow, so generator code uses `cast,trunc`. `#no_abc` procedures die as signals (`exit -11`) rather than diagnostics.
 
-## Configuration
+## Options
 
 Harness options: `--seed`, `--count`, `--only`, `--max-len`, `--list`. Engine options: `--time`, `--engine-max-len`, `--opt`, `--timeout`. A module that links native libraries (Postgres) needs `JAIC_NATIVE_LIBS` somewhere the sandbox can read.
 
-## Dependencies
+## Requirements
 
 `jaic` with `-sanitize fuzzer`, LLVM's libFuzzer runtime (Homebrew `llvm` or `libclang-rt`), `stdlib/Extensions/Fuzz`, `tools/bench/sandbox.py`.

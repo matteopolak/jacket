@@ -2,7 +2,7 @@
 
 `tools/ci/ci_changes.py` decides which path-gated jobs of `ci.yml` run for a push or pull request. It keeps no path list per job: `tools/ci/job_inputs.py` computes each job's inputs from the job itself, so a new `#import`, crate dependency or script selects the right jobs with no edit under `tools/ci/`.
 
-## How it works
+## Computing a job's inputs
 
 For a gated job, `job_inputs.inputs()` collects:
 
@@ -52,7 +52,7 @@ Wall time is push to the last job finishing, queueing included. GitHub runs 40 j
 - The native helper-library cache is its own entry per OS, CPU and LLVM version and restores the newest older entry when its key changes; each helper has an input stamp, so a change under `stdlib/internal/**` or `tools/` rebuilds only the helpers it affects.
 - To measure a change: `gh workflow run ci.yml --ref BRANCH -f tier=fast`, then read each job's `created_at`, `started_at` and `completed_at` from `gh api repos/OWNER/REPO/actions/runs/ID/jobs`. Queue time is `started_at - created_at`.
 
-## How to change it
+## Changing job gating
 
 - Gate another job: add its id to `GATED` in `job_inputs.py` and to an area in `ci_changes.py`; `ci.yml` gates it with `contains(fromJSON(needs.changes.outputs.jobs), 'ID')`.
 - A path a step reaches only at run time: add it to `EXTRA`. Checkout policies belong to the shared `CHECKOUT_INPUTS` dependency instead of a fixture-specific exception. The action scanner follows block-style step mappings and local composite actions (`action.yml` or `action.yaml`), including nested composites; extend its focused controls if workflow step syntax changes.
@@ -62,7 +62,7 @@ Wall time is push to the last job finishing, queueing included. GitHub runs 40 j
 - What `platform_only` runs is whatever `platform_modules.py` finds; extend `PATTERNS` there for another OS's APIs.
 - Tests: `test_job_inputs.py`, `test_ci_changes.py` and `test_select_tests.py`.
 
-## Configuration
+## Environment variables and tests
 
 `ci_changes.py` reads the GitHub event variables (`GITHUB_EVENT_NAME`, `EVENT_BEFORE`, `SHA`, the pull request base). `JAIC_DEPS_JAIC` names a `jaic` for the stdlib closure. `GITHUB_REF` decides the branch rule above; `JACKET_TEST_CHANGED` is read by `stdlib_jacket_test.sh`. `JACKET_TEST_DEPS_DIR` is the cached dependency store of the stdlib `jacket test` step. `JACKET_TEST_PLATFORM_ONLY` (set from the leg's `platform_only`) limits `stdlib_jacket_test.sh` to the host's modules.
 

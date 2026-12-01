@@ -12,7 +12,7 @@ x86_64-pc-windows-msvc   aarch64-unknown-linux-gnu   wasm64-unknown-wasi   wasm3
 
 Other spellings (`aarch64-w64-mingw32`, `arm64-apple-macosx11.0`) parse to the same value and print canonically.
 
-## How it works
+## Selecting a target
 
 - `-os`, `-cpu` and `-target` become a `Selection`. `select_os_cpu` holds the one default: host CPU for the host OS, x64 for other OSes, wasm for the wasm OS.
 - `-target` and a workspace's `llvm_target_system_triple` go through `Target::parse`, which rejects what jaic can't build for.
@@ -27,7 +27,7 @@ Other spellings (`aarch64-w64-mingw32`, `arm64-apple-macosx11.0`) parse to the s
 
 Some sema IR is built from layout offsets, not constants: `box_any`, `Type_Info` arrays (`info_view`), relocations (`segments`), the stack-trace node (`trace_layout`) and the atomics. A hard-coded `8` or `16` there is a bug on a narrow target.
 
-## How to change it
+## Adding targets
 
 - New layout: change `Target::data_layout`; the agreement test says whether LLVM agrees.
 - New OS or CPU: add the variant, its names, and `parse`/`Display` arms, then follow the compiler errors to each `match`. There are no string comparisons on target names.

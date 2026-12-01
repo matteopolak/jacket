@@ -7,7 +7,7 @@ A freestanding target has no operating system: `Operating_System_Tag.NONE`, a tr
 
 `aarch64-none-elf` and the Cortex-M triples `thumbv7em-none-eabihf` (Cortex-M4F) and `thumbv8m.main-none-eabihf` (Cortex-M33) build. The Cortex-M targets have 4-byte pointers, Thumb-2 code and the hard-float AAPCS. `avr-none-elf` has 2-byte pointers ([AVR](#avr-arduino-uno)). The boards and the `Extensions/Embedded` API are in [Embedded](../extensions/embedded.md); a walkthrough is in [other targets](../book/other-targets.md).
 
-## How it works
+## How a freestanding build works
 
 - **Target.** `TargetOs::None` (`crates/jaic/src/target.rs`) maps to `OS == .NONE`. `-os none` selects it for checking, `-target aarch64-none-elf` or a workspace with `os_target = .NONE` and `cpu_target = .ARM64` builds it. `TargetCpu::Arm` with a `TargetAbi::CortexM` core is the Cortex-M family: the triple names the core (`cortex-m4`, `cortex-m33`) and LLVM schedules for it. Other CPUs are an error.
 - **Metaprogram and target.** A target's pointers decide where compile-time code runs: a 32-bit target's runs in the interpreter's address window with the target's `OS` and `CPU`, so host-only code (a board's `configure`, the linker-script writer) cannot be compiled into it. A board therefore sets its triple on the workspace it builds (`llvm_options.target_system_triple`; the triple wins over `os_target` and `cpu_target`): `jaic app.jai +Extensions/Embedded/Boards/Mps2_An386`. `jacket --target <board>` does this. With `+Plugin`, `-target` names the program's target only: the plugins' metaprogram is compiled for the host either way (`crates/jaic-cli/src/run.rs`).
@@ -32,19 +32,19 @@ qemu-system-aarch64 -M virt -cpu cortex-a53 -nographic -nic none \
 
 The Cortex-M boards run under `qemu-system-arm` (`-M mps2-an386 -cpu cortex-m4`, `-M mps2-an505 -cpu cortex-m33`) with the same semihosting options. With boards, use `jacket run --target <board>` ([targets](../tools/jacket.md#targets)).
 
-## How to change it
+## Adding boards and CPUs
 
-- Another board: see [Embedded](../extensions/embedded.md#how-to-change-it).
+- Another board: see [Embedded](../extensions/embedded.md#changing-it).
 - OS-only procedure on NONE: put it behind `#if OS != .NONE`, so calling it is a compile error naming it. Never add a stub that fails at run time.
 - Another freestanding CPU or core: `Target::parse` (and `CortexM` for another Cortex-M), `emulation` in `jaic-native/src/freestanding.rs`, the LLVM CPU in `baseline_cpu` of `jaic-llvm/src/machine.rs`, and the compiler-rt file name in `toolchain/freestanding.rs`.
 
-## Configuration
+## Options and environment variables
 
 - `JAIC_LINKER`, `-linker`: the `ld.lld` to use. Default: next to the build's LLVM, an LLD install, then `PATH`.
 - `JAIC_COMPILER_RT`, `-compiler_rt`: the builtins archive (one file).
 - `os_target`, `cpu_target`, `llvm_options.target_system_triple`, `runtime_support_definitions` and `additional_linker_arguments` in `Build_Options`.
 
-## Dependencies
+## Tools needed
 
 `ld.lld`, compiler-rt builtins for the target ([toolchain discovery](toolchain-discovery.md)), and for the tests `clang`, `qemu-system-aarch64` and `qemu-system-arm`.
 

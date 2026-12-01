@@ -5,7 +5,6 @@ use std::path::Path;
 use jaic::ide::{IdeCall, IdeKind, IdeName};
 use jaic::lexer::Lexed;
 use jaic::parser::ide_facts::{self, CursorContext};
-use jaic::source::FileId;
 
 use super::{Completions, Session, contains, enclosing_declaration_start};
 use crate::analysis::{Span, TokenKind};
@@ -285,9 +284,9 @@ impl Session {
         }
 
         self.stale_used.set(false);
-        let lexed = Lexed::new(FileId(0), &doc.text);
-        let context = ide_facts::cursor_context_in(&doc.text, byte as u32, &lexed);
-        let mut list = self.completion_items(uri, byte, &context, &lexed)?;
+        let lexed = &doc.syntax().lexed;
+        let context = ide_facts::cursor_context_in(&doc.text, byte as u32, lexed);
+        let mut list = self.completion_items(uri, byte, &context, lexed)?;
         let in_hole = self.hole_cursor(uri, byte).is_some();
         let mut parameters = if in_hole {
             Vec::new()
@@ -370,7 +369,7 @@ impl Session {
             crate::call_snippets::apply(
                 &mut list.items,
                 text,
-                &lexed,
+                lexed,
                 start,
                 end,
                 self.call_snippets,

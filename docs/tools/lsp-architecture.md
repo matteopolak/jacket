@@ -1,6 +1,6 @@
 # Language server architecture plan
 
-**What this is:** the target architecture for `jailsp` and the order to get there. Each claimed gain is tied to a measurement below. Nothing here is built yet.
+The target architecture for `jailsp` and the order to get there. Each claimed gain is tied to a measurement below. Nothing here is built yet.
 
 ## 1. Today
 
@@ -413,13 +413,13 @@ Stage 6 is the largest gain per check but has the most unknowns, so it follows t
 - Where persisted facts live (workspace `.jacket/` vs the OS cache dir), and whether they are trusted-workspace only. They should be, because they encode a metaprogram's output.
 - Rename across programs that disagree: refuse, or rename per program?
 
-## Configuration
+## Proposed settings
 
 - `jai.memoryBudget` (new, stage 5): bytes for kept compiles and snapshots. Default 1 GiB.
 - Worker count is derived from the budget and cores. There is no separate setting.
 - Existing check limits (`CheckLimits`) apply per job unchanged.
 
-## Dependencies
+## Components relied on
 
 - `jaic` sema and interpreter: becomes `Send` in stage 4.
 - `jailint`: lint phase.

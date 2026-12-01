@@ -6,7 +6,7 @@ How to write and read benchmarks is in the [benchmarking chapter](../book/benchm
 
 Exit status: 0; 1 when a benchmark failed or regressed past `--max-regression`; 2 for a usage error, a missing baseline or a build that does not compile.
 
-## How it works
+## How a benchmark runs
 
 - **Where.** A `@bench` procedure (taking nothing or a `*Bench`) sits at file level in a root's `benches/*.jai`, or in a `tests/*.jai` file that contains `@bench`. `jacket test` ignores `benches/`.
 - **Build.** The Discovery build as for tests, with the built-in `bench` [build profile](build-profiles.md) (`-O2 -no_runtime_checks -no_debug_info`: LLVM O2, no checks, no debug info). `--profile NAME` or `--release` picks another, `[profile.bench]` changes it, and a flag after `--` that picks a level or flavor replaces those settings. `--interp` and `-os wasm` are refused.
@@ -27,17 +27,17 @@ The helpers (`black_box`, `set_bytes`, `set_items`, `pause_timer`, `resume_timer
 
 `--save-baseline NAME` writes `NAME.json` into `keep/bench-baselines/` of the [output folder](output-folder.md) (`target/` by default), which eviction and a plain `jacket clean` leave alone; `--baseline NAME` compares by benchmark name, and a baseline with another `schema` is refused. `--format json` writes the same object to standard output, with progress on standard error. `schema` changes when a field is removed or changes meaning; the fields are listed in the [book chapter](../book/benchmarking.md#json). Times are ns per iteration; `change` is a fraction.
 
-## How to change it
+## Changing the runner
 
 - Benchmark process: `stdlib/Extensions/Testing/bench.jai`. The bench table is written by `registry_source` in `Discovery/module.jai`; notes are checked in `bench_note_problem`.
 - Statistics: `bench_stats.rs`. Report, baselines and exit status: `bench.rs`. Flags: `BenchArgs` in `cli.rs`.
 - Gotcha: a benchmark is only as honest as its `black_box` calls. If a number looks too good (about 0.3 ns), the optimizer probably deleted the loop.
 - Gotcha: `count_allocations` resets temporary storage.
 
-## Configuration
+## Measuring flags
 
 The measuring flags (`--samples`, `--warmup`, `--measure-ms`, `--resamples`, `--noise-threshold`, `--significance`) and their defaults are in the [command-line reference](../reference/tools.md#benchmarking); the selection and build options are those of `jacket test`. Close other programs for steadier numbers.
 
-## Dependencies
+## Requirements
 
 `Extensions/Testing` and its Discovery plugin; `jaic` with the LLVM backend. [`tools/bench`](benchmarks.md) is the maintainer harness for the compiler and tools; the standard library's suite is in [stdlib benchmarks](stdlib-benchmarks.md).

@@ -1,6 +1,6 @@
 # Variant
 
-A tagged union with named cases, like a Rust enum. Name the cases yourself, or list types and let each case be named after its type. A `void` case is the case with no payload.
+`Extensions/Variant` is a tagged union with named cases, like a Rust enum. Name the cases yourself, or list types and let each case be named after its type. A `void` case is the case with no payload.
 
 ```jai
 #import "Extensions/Variant";
@@ -36,21 +36,60 @@ set(*id, "abc");
 set(*id);                               // back to the void case
 ```
 
-## How it works
+## Case names
 
-- Layout: `which: Which` then an anonymous union of one field per case and `payload: [N] u8`, sized and aligned for the largest and strictest case. `Which` is an `enum u8` (`u16` past 255 cases) with one UPPER_CASE tag per case, numbered from 0 in case order, so a Variant of small cases is small: `Variant(u8)` is 2 bytes.
-- Zero value: a Variant that was not set holds case 0 with every payload byte zero, even when that case's type has other defaults (`Variant(Rect, s64)` with `Rect.width := 5` starts with `width` 0). The payload comes first in the union and the case fields are declared `= ---` so no case's initializer runs; `free_variant` and `v = .{}` give the same value. To have a "nothing" state, make the first case `void`.
-- `void` case: no payload, no storage. In a type list it is named `none` (tag `.NONE`), so a list holds one; in the named form any `void` field is one. `variant(V)` and `set(*v)` select it and need exactly one `void` case; with several, set `which` yourself. It prints as its name and two with the same tag are equal. Json: [json](json.md#variants).
-- `declare_variant` (`layout.jai`) writes all of it with `#insert`, plus `case_type_K` aliases, `case_names` and `case_infos` for printing, equality, freeing and Json.
-- Case names: the named form uses the struct's field names. A type list uses the type's name in snake_case (`HttpServer` and `HTTP_Server` become `http_server`; `*Node` becomes `node`); built-in types get a trailing `_` (`s64_`, `string_`) because `s64: s64` is not allowed. Types without a name (arrays, procedures) and two cases with one name are compile errors that suggest the named form.
-- Read and write cases as fields, checking `which` first. `variant`, `set` and `get_pointer` pick the case by type instead; a type that two cases share is a compile error there, so set `which` and the field yourself.
-- `set` doesn't free the old case. Equality and `free_variant` (`reflect.jai`) run code written for each Variant type at compile time (`variant_equal_code`, `variant_free_code`, and `value_equal_code`/`value_free_code` for what a case holds); only free payloads that came from the allocator. Printing still reads type information, because it takes an `Any`. Two Variants on the same `void` case are equal.
-- Printing: `use_variant_printing()` installs a struct printer so `print("%", v)` writes the payload (a `void` case prints as its name); `variant_to_string(v)` prints without installing anything. `print("%", v.which)` prints the tag.
-- Json encodes variants by case name: [json](json.md#variants).
+- In the named form, the case names are the struct's field names.
+- In a type list, the name is the type's name in snake_case. `HttpServer` and `HTTP_Server` become `http_server`, and `*Node` becomes `node`.
+- Built-in types get a trailing `_`, as in `s64_` and `string_`, because `s64: s64` is not allowed.
+- Types without a name, such as arrays and procedures, and two cases with one name are compile errors. The error suggests the named form.
 
-## How to change it
+`Which` is an `enum u8`, or `u16` past 255 cases, with one UPPER_CASE tag per case. Tags are numbered from 0 in case order.
 
-- New operation over every case: write a generator like `variant_free_code` (a `switch` on `which` with one `case` per case name) and `#insert #run` it. For one that only has `Type_Info` (printing), `live_case(info, data)` gives the case index; the payload is at `offset_of_member(info, "payload")`.
+## Reading and writing cases
+
+Read and write cases as fields, checking `which` first. `variant`, `set` and `get_pointer` pick the case by type instead. A type that two cases share is a compile error there, so set `which` and the field yourself.
+
+`set` does not free the old case. `free_variant` frees what the live case owns, so only put payloads there that came from the allocator.
+
+## The zero value and `void` cases
+
+A Variant that was not set holds case 0 with every payload byte zero. This holds even when that case's type has other defaults. `Variant(Rect, s64)` with `Rect.width := 5` starts with `width` 0. `free_variant` and `v = .{}` give the same value.
+
+To have a "nothing" state, make the first case `void`.
+
+A `void` case has no payload and no storage.
+
+- In a type list it is named `none` (tag `.NONE`), so a list holds one.
+- In the named form, any `void` field is one.
+- `variant(V)` and `set(*v)` select it. They need exactly one `void` case. With several, set `which` yourself.
+- It prints as its name, and two Variants on the same `void` case are equal.
+
+## Printing, equality and Json
+
+- `use_variant_printing()` installs a struct printer, so `print("%", v)` writes the payload. A `void` case prints as its name.
+- `variant_to_string(v)` prints without installing anything.
+- `print("%", v.which)` prints the tag.
+- Json encodes variants by case name. See [json](json.md#variants).
+
+## Recursive variants
+
+A variant can contain itself only through a pointer that passes through a named struct:
+
+```jai
+Tree :: Variant(Leaf, Branch);
+Branch :: struct { children: [..] *Tree; }
+```
+
+## Layout
+
+The layout is `which: Which`, then an anonymous union of one field per case and `payload: [N] u8`. The union is sized and aligned for the largest and strictest case. A Variant of small cases is small: `Variant(u8)` is 2 bytes.
+
+The payload comes first in the union and the case fields are declared `= ---`, so no case's initializer runs.
+
+## Changing it
+
+- `declare_variant` (`layout.jai`) writes the whole layout with `#insert`. It also writes `case_type_K` aliases, and `case_names` and `case_infos` for printing, equality, freeing and Json.
+- Equality and `free_variant` (`reflect.jai`) run code generated for each Variant type at compile time: `variant_equal_code` and `variant_free_code`, plus `value_equal_code` and `value_free_code` for what a case holds. Printing still reads type information, because it takes an `Any`.
+- New operation over every case: write a generator like `variant_free_code`, which is a `switch` on `which` with one `case` per case name, and `#insert #run` it. For an operation that only has `Type_Info`, such as printing, `live_case(info, data)` gives the case index. The payload is at `offset_of_member(info, "payload")`.
 - New naming rule or case-list check: `derived_name` and `collect_cases` in `layout.jai`, reporting with `compiler_report`. Names the Variant declares itself are in `RESERVED_NAMES`.
-- A variant can contain itself only through a pointer that passes through a named struct: `Tree :: Variant(Leaf, Branch); Branch :: struct { children: [..] *Tree; }`.
-- Tests: `stdlib/Extensions/Variant/tests/`, with compile errors in `negative/`.
+- Tests are in `stdlib/Extensions/Variant/tests/`, with compile errors in `negative/`.

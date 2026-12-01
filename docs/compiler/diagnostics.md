@@ -20,7 +20,7 @@ Say what is wrong in the user's terms, point at the user's own code (the wrong a
 - A help that is a code change is a `Suggestion` (`with_suggestion`, `with_replacement`); advice is `with_help`.
 - Prefer things the user can type (`-import_dir ../libs`, `#import "Basic";`). Keep internal names out (`__` procedures, `name#N` suffixes).
 
-## How it works
+## Diagnostic types and codes
 
 - One type, `Diagnostic` (`jaic-syntax`), serves every tool: a `code`, severity, span, message, label, notes, help lines and suggestions. Severity comes from the code.
 - Every code is defined once in `crates/jaic-syntax/src/diagnostics/catalog.rs` with a summary, an optional `explain` and `example`. `Code::TypeMismatch` in Rust is `error[type-mismatch]` for users, `-A`/`-W`/`-D` and `jacket explain`.
@@ -53,7 +53,7 @@ Warnings about the build as a whole have no source location. They take `-A`, `-W
 
 `jaic`: 0 success (`-interp`: the program's own status), 1 compile, runtime, build or link error, 2 command-line mistake, 3 no `main`, 120 memory limit (`JAIC_MEMORY_LIMIT`), 121 native crash under the interpreter, 101 internal error. `jailint`: 1 for a `deny` finding, 2 for a command-line or `jacket.toml` mistake. `jaifmt`: 1 when `--check` finds files that would change.
 
-## How to change it
+## Adding and changing diagnostics
 
 - New diagnostic: add a variant in the right catalog area (name the problem, not the message), build it at the narrowest span the user wrote, add help or notes. A test must name the code.
 - Code never matches message text: sema and editors react to `Diagnostic::code` and `data` (`Data::Scope`, `Data::Module`). Rewording is free, but update tests that match text (`tests/corpus/manifest.json`, `parser/tests.rs`, CLI and language-server tests).
@@ -63,11 +63,11 @@ Warnings about the build as a whole have no source location. They take `-A`, `-W
 - When removing a statement, include its indentation and line ending only if that line contains no other code or comments. For example, removing standalone `x = x;` removes the line; removing `x = x; // keep` preserves the comment. Keep CRLF line endings intact.
 - The plain layout must stay byte-for-byte stable (`tests/lint/*/bad.snap`). Tools call `render::set_style(detect(choice))` once.
 
-## Configuration
+## Colour and layout
 
 - `--color auto|always|never`; `NO_COLOR`; `CLICOLOR_FORCE`/`FORCE_COLOR`; `TERM=dumb` (plain, no colour).
 - `JAIC_DIAGNOSTICS=plain|ascii|unicode` forces a layout; a UTF-8 locale or `WT_SESSION` picks `unicode` on a terminal.
 
-## Dependencies
+## Related code
 
 `similar` (line-sequence comparison), `diagnostics.rs`, `diagnostics/catalog.rs`, `render.rs`, `suggest.rs`, `sema/suggestions.rs`, `sema/trap_report.rs`, `interp::Trap`, `stdlib/Runtime_Support/module.jai`.

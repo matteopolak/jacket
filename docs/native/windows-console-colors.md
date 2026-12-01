@@ -2,7 +2,7 @@
 
 `Print_Color` colors console output. On Windows it drives the console's attribute word (`SetConsoleTextAttribute`) by default; `USE_ANSI_CODES_ON_WINDOWS = true` switches to escape sequences, as on Unix.
 
-## How it works
+## How colors are applied
 
 The engine is in `stdlib/internal/output/print-color.jai`. `set_console_color` pushes onto a per-stream stack (stdout and stderr separately) and `reset_console_color` pops. `with_console_color` and `print_color` pop with `defer`, so `return`, `break` and `continue` restore the console.
 
@@ -20,7 +20,7 @@ The engine is in `stdlib/internal/output/print-color.jai`. `set_console_color` p
 
 A process that dies inside a block cannot restore the console. Threads printing colors at once share one stack per stream.
 
-## How to change it
+## Changing it
 
 - The console is reached through `Console_Backend { query, apply }`; `set_console_backend` swaps it, `reset_console_backend` restores it. Tests install a fake.
 - A new style bit goes in `console_attributes_for` and the fake test.
@@ -30,6 +30,6 @@ A process that dies inside a block cannot restore the console. Threads printing 
 
 `tests/native-console.jai` runs everywhere against a fake backend. `tests/windows-console.jai` needs a Windows host and a real console (`AllocConsole`); without one it fails rather than skips. `tests/basics.jai` checks the ANSI stream.
 
-## Dependencies
+## Requirements
 
 `Basic` output, and on Windows the `Windows` module's kernel32 console declarations.

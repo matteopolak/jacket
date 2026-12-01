@@ -39,17 +39,17 @@ Prepare external data with `PYTHONPATH=tools python3 tools/portable/build_portab
 
 For a short sequential smoke check, use `--samples 2 --warmup 1 --measure-ms 1 --resamples 100 -j 1`. These results check that cases run; they are not performance comparisons. TLS, WebSocket and Postgres cases start their own local peers before timing. HTTP's server, client RSS and child-process RSS experiments remain standalone programs: they need a peer that persists across samples or resident-memory/stack-residency metrics the runner does not provide.
 
-## How to change it
+## Writing a stdlib benchmark
 
 - Add a `@bench` procedure to the file of its area (or a new file). Wrap inputs inside the loop and results in `black_box`, or the optimizer computes a pure call once and the loop measures nothing. Procedure names are shared across the suite, so keep them distinct.
 - Build inputs with a small inline generator (an LCG), not `Random`, so they don't depend on the library under test.
 - Keep setup out of the loop: build large inputs once in a global, or set up before the `for b` loop, which the clock leaves out.
 - Aim for 1 us or more per iteration, or a few nanoseconds per step. Use `@samples(10)` for iterations over about 0.3 s.
 
-## Configuration
+## Flags and notes
 
 The flags of `jacket bench`, plus `@samples(N)` and `@min_time(MS)` on a benchmark. `benchmarks/bench/**` is exempt from `magic_number` in `jacket.toml`.
 
-## Dependencies
+## Requirements
 
 `jacket bench` and `Extensions/Testing`. The compiler harness in `tools/bench/` ([benchmarks](benchmarks.md)) does not run these.

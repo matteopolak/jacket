@@ -7,7 +7,7 @@ jaic main.jai -profile_runs     # which #run costs the most
 jaic main.jai -run_budget 0     # no limit
 ```
 
-## How it works
+## Budgets and the time limit
 
 - **Budget per evaluation.** `Interp::step_budget` counts steps: loop back-edges, calls and `switch` jumps. When it runs out the trap is `BudgetExhausted`, reported at the directive that started the evaluation with notes for the innermost frames. The next evaluation starts fresh.
 - **Wall-clock limit.** `SandboxHost::stop_after` starts a clock per compile. The interpreter checks it every 1024 steps; once it passes, every run traps with `Stopped` and shows as an unknown-result diagnostic. The type checker asks too (`Compiler::check_not_stopped`) before each body, statement, entity, file, scope, macro expansion, polymorphic instantiation and `#insert`ed string (whose lexing asks every `STOP_POLL_TOKENS` tokens, a counter decrement per token, with a long comment, string or here-string paying into the same counter per 64 bytes, checked once per 4 KiB, and whose parse asks every `STOP_POLL_STATEMENTS` statements), and every 64th expression (so a very wide literal or argument list is bounded), so time spent outside the interpreter is bounded the same way; tests make the answer deterministic with `SandboxHost::stop_after_polls`, which turns it to yes after a number of questions instead of a time; the work in progress fails with the same unknown-result "checking stopped". A check that finishes before its limit ends the clock (`SandboxHost::end_time_limit`), so a request answered from the retained compiler later (a hover evaluating a module alias the check left alone) is not stopped by the time that passed since; a check that did stop stays stopped.
@@ -17,9 +17,8 @@ jaic main.jai -run_budget 0     # no limit
 - **`-profile_runs`** gives the interpreter an unlimited budget and prints the top-level evaluations of the program's own files by steps, share, time and location, then one line for the standard library.
 - **Language server.** `Analysis::evaluation_costs` sums records by span. A code lens above each evaluation of at least `costLensSteps` shows e.g. `1.2M steps · 3 ms`; `jai.showCompileTimeCosts` lists all, costliest first. With `compileTime.limitNotices` the server sends `jai/compileTimeLimit` when a fresh compile hit a limit, and the VS Code extension shows a popup.
 
-## How to change it
 
-### Build metaprograms in the editor
+## Build metaprograms in the editor
 
 The checker executes build metaprograms such as `#run,stallable build()` and follows their child workspaces. These runs can supply imports, generated sources, constants and type-check message handlers, so skipping a run because it creates a workspace would lose program facts. `LintCompile` supplies no output backend: child workspaces are checked without emitting or linking executables. Their compile-time code uses the same sandbox host and check deadline as the parent.
 
@@ -31,7 +30,7 @@ To investigate a slow check, reproduce it with `jailint --context first.jai firs
 
 The sandbox answers POSIX `sysconf` queries using the checked program's ABI: macOS and Linux use different numbers for page size and processor counts. The sandbox reports one processor and the host page size used by its private anonymous mappings. On Unix hosts, private anonymous `mmap`/`mprotect`/`munmap` calls operate only on ranges owned by that sandbox; file-backed mappings, fixed mappings and executable protections are refused, and one host maps at most 1 GiB in total (`MAX_MAPPED_BYTES`); further `mmap` calls fail with `ENOMEM` until something is unmapped. Windows-target code gets `VirtualAlloc`, `VirtualProtect` and `VirtualFree` over real host pages (`interp/windows_memory.rs`, on `interp/host_pages.rs`): reserving at a chosen address, executable or guard protections and `MEM_DECOMMIT` are refused, and reservations have their own 1 GiB cap (`MAX_RESERVED_BYTES`). `GetSystemInfo` reports the host page size and one processor. Keep query numbers consistent with `stdlib/POSIX/declarations.jai`; a failed allocator page-size query can otherwise recurse through a program's allocating assertion handler until the check limit stops it.
 
-### Implementation
+## Changing the limits
 
 - An evaluation that goes through `call_thunk` needs nothing. Code that runs the interpreter another way must call `Interp::begin_evaluation`.
 - A compiler running part of an evaluation (like `host_run.rs`) should `lend_budget` and `take_back_budget`.
@@ -39,7 +38,7 @@ The sandbox answers POSIX `sysconf` queries using the checked program's ABI: mac
 - Defaults are on `CheckLimits`; VS Code defaults are in `package.json` and `limitPopups.ts`.
 - Don't add project-file settings: the limits protect whoever opens a project, so a project cannot set them.
 
-## Configuration
+## Settings
 
 | Where | Setting | Default |
 | --- | --- | --- |
@@ -54,6 +53,6 @@ The sandbox answers POSIX `sysconf` queries using the checked program's ABI: mac
 
 VS Code reads these from user settings only, not a workspace's `.vscode/settings.json`. `jailsp` reads them from `initializationOptions` and the `jai` section of `didChangeConfiguration`.
 
-## Dependencies
+## Related code
 
 `jaic::interp`, `jaic::sema::perf`, the language-server session and `jailint`'s driver.

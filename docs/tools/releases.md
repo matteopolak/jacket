@@ -32,7 +32,7 @@ nix develop     # then cargo build -p jaic-cli --locked
 ```
 
 - The layout matches the archives: real binaries in `libexec/jaic/` beside `stdlib/`, with `makeWrapper` scripts in `bin/`. Rust comes from `rust-toolchain.toml` via `rust-overlay`; LLVM is nixpkgs' `llvmPackages_23`.
-- **Change it:** `nix flake update` (the `nix` job fails if `flake.lock` is stale); a new LLVM major changes `llvmPackages_NN` and the prefix name in both nix files; anything `jaic` reads at run time must be in the `fileset` in `nix/jaic.nix` and copied in `postInstall`.
+- **Updating:** `nix flake update` (the `nix` job fails if `flake.lock` is stale); a new LLVM major changes `llvmPackages_NN` and the prefix name in both nix files; anything `jaic` reads at run time must be in the `fileset` in `nix/jaic.nix` and copied in `postInstall`.
 - Programs built by the Nix `jaic` use the store's glibc, so they aren't portable to non-Nix systems.
 - On macOS the wrapper sets `JAIC_LINKER` to the store's `cc`: jaic would otherwise run the selected Xcode's `ld`, and the build sandbox has an SDK but no Xcode.
 
@@ -142,10 +142,10 @@ The release includes `toolchain-manifest.json` next to `SHA256SUMS` (`tools/ci/t
 
 `tests/installers/vectors.json` holds the cases every installer must agree on: which archive each platform gets and which `SHA256SUMS` line formats are accepted or refused. It is read by `tools/ci/test_install_sh.py`, `tools/ci/test_install_ps1.ps1`, `editors/vscode/test/unit/toolchain.test.ts` and `editors/nvim/tests/install_spec.lua`. A new platform or checksum format goes in the file first, then into whichever installer fails.
 
-## Configuration
+## Build features and secrets
 
 The `llvm` pin in `.github/pins.json`; `jaic-cli` features `dynamic-llvm` (default), `static-llvm`, `lazy-llvm`; `jaic-llvm` and `jaic-backend` features `dynamic`, `static`; secrets `HOMEBREW_TAP_TOKEN`, `VSCE_PAT`, `OVSX_PAT`, `NVIM_MIRROR_DEPLOY_KEY`.
 
-## Dependencies
+## Requirements
 
 GitHub-hosted runners, official LLVM release assets, conda-forge (Intel macOS), rustup's `llvm-tools`; `curl`/`wget`, `tar` and `sha256sum`/`shasum` on users' machines.

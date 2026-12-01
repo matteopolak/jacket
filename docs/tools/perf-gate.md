@@ -2,7 +2,7 @@
 
 `tools/bench/gate.py` fails a change that makes the compiler allocate or execute noticeably more for a fixed set of compiles. `.github/workflows/perf-gate.yml` runs it on pull requests and pushes to main that touch the compiler, the stdlib or the gate. [`compile-bench.yml`](benchmarks.md) measures wall-clock time but can't block, since shared runners are noisy.
 
-## How it works
+## Gated compiles
 
 Fixed single-threaded compiles (`-serial_parse -threads 1`):
 
@@ -58,7 +58,7 @@ Unoptimized builds are written by Cranelift, a Rust library, unless it cannot bu
 
 A program that uses an intrinsic Cranelift cannot compile is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. The `cpuid` and `xgetbv` helpers in the standard library once sent `gen-2k/build` that way; Cranelift now compiles both. When a workload's build instructions rise again, look for a `Backend llvm ... (fallback: Cranelift does not support ...)` line first.
 
-## How to change it
+## Changing the gate
 
 - Workloads: `workloads()` in `gate.py`. Changing one makes the baseline stale; update it in the same commit.
 - Thresholds: `THRESHOLDS`; `--threshold 2` doubles them for one run.

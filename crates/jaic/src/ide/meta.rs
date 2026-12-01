@@ -175,6 +175,12 @@ pub struct IdeCallTarget {
 }
 
 impl Compiler {
+    /// The editor's tree of `file`, an open document the compile kept the tree of (see
+    /// `IdeFacts`), as it is after any body replaced in it. Its offsets are in the file's text.
+    pub fn ide_tree(&self, file: FileId) -> Option<&crate::ast::File> {
+        Some(&self.ed.facts()?.trees.get(&file)?.file)
+    }
+
     /// How to color the callee of the call whose `(` is at `open`: a macro if every candidate is
     /// one, a function otherwise. `None` when the call's target cannot be found.
     pub fn ide_callee_class(&mut self, file: FileId, open: u32) -> Option<IdeClass> {

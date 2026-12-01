@@ -1,17 +1,21 @@
 # Stdlib native layout
 
-How the platform-specific parts of `Socket`, `rpmalloc` and the shared C-library declarations are organised under `stdlib/`.
+The platform-specific parts of `Socket`, `rpmalloc` and the shared C-library declarations are organised as follows under `stdlib/`.
 
-## How it works
+## Where the platform code lives
 
-- `Socket/module.jai` loads `internal/net/socket.jai`, which `#load`s a generated ABI file per OS (`socket-abi-{macos,linux,android,windows}.jai`), shared `socket-posix.jai` and `socket-cmsg.jai`, and per-OS `socket-fields-*.jai`.
-- `internal/bindings/rpmalloc-{heaps,sdk,callbacks}` have one `#if` block per (OS, CPU, profile). Library and symbol names must be string literals, so they cannot be computed. Unsupported combinations hit `#assert false`.
-- `internal/libc` declares `c_malloc`, `c_realloc`, `c_free`, `c_abort`, `c_exit`, `c_strerror` and `c_getenv` once; declare a further C call there instead of in the file that needs it. `internal/files/windows-text.jai` holds UTF-8/UTF-16 conversions. `internal/numerics/ui_types.jai` serves `GetRect` and `GetRect_LeftHanded`.
+- **Socket.** `Socket/module.jai` loads `internal/net/socket.jai`. That file `#load`s a generated ABI file per OS (`socket-abi-{macos,linux,android,windows}.jai`), the shared `socket-posix.jai` and `socket-cmsg.jai`, and per-OS `socket-fields-*.jai`.
+- **rpmalloc.** `internal/bindings/rpmalloc-{heaps,sdk,callbacks}` have one `#if` block per (OS, CPU, profile). Library and symbol names must be string literals, so they cannot be computed. Unsupported combinations hit `#assert false`.
+- **libc.** `internal/libc` declares `c_malloc`, `c_realloc`, `c_free`, `c_abort`, `c_exit`, `c_strerror` and `c_getenv` once. Declare a further C call there, not in the file that needs it.
+- **Other shared files.** `internal/files/windows-text.jai` holds UTF-8 and UTF-16 conversions. `internal/numerics/ui_types.jai` serves `GetRect` and `GetRect_LeftHanded`.
 
-## How to change it
+## Changing it
 
-- rpmalloc profiles: edit `SUPPORTED` in `tools/native_bindings/rpmalloc_profiles.py` and regenerate. Options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...).
-- Notes on a bodiless `#foreign` (or `#elsewhere`) spec entry: write them after the signature in the spec (`f :: (p: *void) #foreign lib @FreesArgument`). `generate.py` splits trailing `@Name` notes off with `split_notes` and puts them back after the declaration's `;`, so `jailint` reads them from the generated `declarations.jai`. A procedure the generator wraps gets the same notes after its closing brace instead; `jailint` does not read `@FreesArgument` or `@MaybeFreesArgument` there, so a wrapper's release must show in its body. Notes written anywhere but the end of the entry are not moved.
-- Public modules expose internal code in one of two ways:
-  - **`#load` into their own scope.** The usual way.
-  - **Re-export a private module with `using Declarations :: #import "internal/bindings/..."`.** Used by `POSIX`, `Windows`, `Curl` and `Objective_C`, listed as `REEXPORTED` in `tools/native_bindings/config.py`. The library's own code imports the private module directly, so a project that ships its own `POSIX` never reaches the library's internals through it.
+- **rpmalloc profiles.** Edit `SUPPORTED` in `tools/native_bindings/rpmalloc_profiles.py` and regenerate. Options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...).
+- **Notes on a bodiless `#foreign` (or `#elsewhere`) spec entry.** Write them after the signature in the spec: `f :: (p: *void) #foreign lib @FreesArgument`.
+  - `generate.py` splits trailing `@Name` notes off with `split_notes` and puts them back after the declaration's `;`, so `jailint` reads them from the generated `declarations.jai`.
+  - A procedure the generator wraps gets the same notes after its closing brace instead. `jailint` does not read `@FreesArgument` or `@MaybeFreesArgument` there, so a wrapper's release must show in its body.
+  - Notes written anywhere but the end of the entry are not moved.
+- **How public modules expose internal code.** There are two ways:
+  - **`#load` into their own scope.** This is the usual way.
+  - **Re-export a private module with `using Declarations :: #import "internal/bindings/..."`.** `POSIX`, `Windows`, `Curl` and `Objective_C` do this, and `tools/native_bindings/config.py` lists them as `REEXPORTED`. The library's own code imports the private module directly, so a project that ships its own `POSIX` never reaches the library's internals through it.

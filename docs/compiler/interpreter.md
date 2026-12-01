@@ -17,7 +17,7 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 - Data the compiler hands to compile-time code (syntax strings, `Compiler` records) must live in the window: use `keep_narrow`, `zeroed_block` and `Interp::keep`, not host allocations.
 - A big-endian program's loads, stores and atomics are swapped. Which helper moves which value is in [interpreter memory model](interpreter-memory-model.md).
 
-## How it works
+## Execution
 
 `Interp::call` is the entry from the compiler; `run_code` (`interp/code.rs`) runs a body.
 
@@ -91,7 +91,7 @@ Thread groups notify the selected worker and stealing peers when work becomes av
 
 `fiber_init`, `fiber_switch` and `fiber_free` start a procedure on its own stack and switch between stacks ([fibers](fibers.md)).
 
-## How to change it
+## Changing the interpreter
 
 - New IR instruction: add it to `inst_vals` in `code.rs` (definitions and uses; a missing use lets a needed definition be dropped), then translate it to an `Op` or fall back to `Op::Ir`.
 - New op: keep `Op` at 16 bytes. An op that folds a register away calls `fold`; one reading an uncounted register adds to `uses`.
@@ -102,11 +102,11 @@ Thread groups notify the selected worker and stealing peers when work becomes av
 - Writing a global from the compiler: use `initialize_global`; a plain write into a `read_only` global faults. New ways to write memory call `check_writable`.
 - x86-64 on an arm64 Mac: `cargo build -p jaic-cli --no-default-features --target x86_64-apple-darwin`, run with `arch -x86_64`.
 
-## Configuration
+## Limits and profiling
 
 - `STACK_SIZE` (32 MiB) and `MAX_DEPTH` (20,000 frames) in `interp/mod.rs`; thread and fiber sizes in `threads.rs`, `fibers.rs`.
 - `-profile` counts calls, blocks and instructions per procedure ([benchmarks](../tools/benchmarks.md)); `-coverage` writes line counts at exit ([coverage](../tools/coverage.md)).
 
-## Dependencies
+## Related code and tests
 
 `ir`, `build.rs`, the platform's dynamic loader, `stdlib/Thread/`, `stdlib/Atomics/`. Tests: `tests/compiler/regressions/threads-*.jai`, `tests/compiler/native/fibers/`, `crates/jaic-cli/tests/{cli,native}.rs`.

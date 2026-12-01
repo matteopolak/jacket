@@ -1,21 +1,24 @@
 # License
 
-The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) is licensed under the GNU Affero General Public License, version 3 or later (`AGPL-3.0-or-later`, full text in `LICENSE`). Every crate declares it with `license.workspace = true`, except the ones listed under **Reusable tools** below.
+The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) is licensed under the GNU Affero General Public License, version 3 or later (`AGPL-3.0-or-later`). The full text is in `LICENSE`. The parts listed under **Reusable tools** below have other terms.
 
 - **Derivatives stay open.** A modified jaic, or software built from its code, must be distributed under the AGPL with its source and notices.
 - **Network use counts.** Running a modified jaic as a service (a hosted compiler or playground) obliges you to offer its source to that service's users.
-- **Commercial use is allowed.** The AGPL rules out proprietary forks instead.
-- **Your programs are yours.** `LICENSE-EXCEPTION` (an additional permission under AGPLv3 section 7) covers `stdlib/` including `stdlib/prelude/`: code it contributes to a compiled program, whether imported, linked, inlined or produced at compile time, does not bring the AGPL along. Ship the program under any license. The exception does not cover the compiler, language server, formatter or other tools, or the stdlib distributed alone.
-- **The stdlib can be copied.** `stdlib/` is also licensed under MIT OR Apache-2.0, at the user's option (`stdlib/LICENSE.md`, texts in `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`). A module copied into another project can ship under that project's license, keeping the copyright notice. Files with their own license, notice or copyright header (SDL3, Unicode data, the SDL controller database, the Noto Sans font under the SIL Open Font License, clang-binding notices, third-party test fixtures) keep their own terms. The texts sit in `stdlib/` because releases ship that folder.
-- **Reusable tools are MIT OR Apache-2.0.** These parts are licensed under MIT OR Apache-2.0, at the user's option, with the texts beside them:
+- **Commercial use is allowed.** The AGPL rules out proprietary forks.
+- **Your programs are yours.** `LICENSE-EXCEPTION` is an additional permission under AGPLv3 section 7. It covers `stdlib/`, including `stdlib/prelude/`. Code that the stdlib contributes to a compiled program does not bring the AGPL along, whether it is imported, linked, inlined or produced at compile time. Ship the program under any license. The exception does not cover the compiler, the language server, the formatter or other tools, or the stdlib distributed alone.
+- **The stdlib can be copied.** `stdlib/` is also licensed under MIT OR Apache-2.0, at your option (`stdlib/LICENSE.md`, with texts in `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`). A module copied into another project can ship under that project's license, keeping the copyright notice. The texts sit in `stdlib/` because releases ship that folder.
+  - Files with their own license, notice or copyright header keep their own terms. These include SDL3, Unicode data, the SDL controller database, the Noto Sans font under the SIL Open Font License, clang-binding notices and third-party test fixtures.
+- **Reusable tools are MIT OR Apache-2.0.** These parts are licensed under MIT OR Apache-2.0, at your option, with the texts beside them:
   - the editor grammars and settings (`editors/lexicon.json`, `editors/vscode/syntaxes/`, the `*language-configuration.json` files, `editors/vscode/snippets/`; `editors/LICENSE.md`);
   - the Neovim plugin (`editors/nvim/LICENSE.md`);
   - the `argdef` and `argdef-derive` crates;
   - `tools/rust-spacing`.
 
-  The rest of the VS Code extension stays AGPL. These parts must not depend on an AGPL crate or file, so that a copy of one stands alone.
+  The rest of the VS Code extension stays AGPL. These parts must not depend on an AGPL crate or file, so that a copy of one stands alone. Every other crate declares the AGPL with `license.workspace = true`.
+- **Third-party projects keep their licenses.** The projects in `corpus/upstream/` are fetched for testing only and are not committed.
+- **LLVM is compatible.** Its license is `Apache-2.0 WITH LLVM-exception`.
 
-Third-party projects in `corpus/upstream/` are fetched for testing only, are not committed, and keep their own licenses. LLVM (`Apache-2.0 WITH LLVM-exception`) is compatible.
+## Changing the license
 
-## How to change it
+Changing the license or the exception needs every copyright holder's agreement. If a new directory ships code into compiled programs, add it to `LICENSE-EXCEPTION`, `README.md` and this page.
 

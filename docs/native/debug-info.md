@@ -13,7 +13,7 @@ To see strings, arrays, `Any`, enums, `Table` and `String_Builder` as Jai values
 
 VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds the file with `jaic -O0` and starts it under lldb (`file`, `program`, `args`, `cwd`; [the extension's README](../../editors/vscode/README.md)). Neovim: the nvim-dap configuration is in [its README](../../editors/nvim/README.md#debugging).
 
-## How it works
+## How debug information is produced
 
 1. **Sema records** (`sema/debug_info.rs`), only when `Options::debug_info` is set (never for `-interp`/`-check`):
    - `begin_func_debug` gives each procedure an `ir::FuncDebug` table: name, line, lexical scopes, variables.
@@ -31,7 +31,7 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
 
 4. **CLI, macOS.** The linker leaves DWARF in the object files. An optimised build (`-O1`+) runs `dsymutil` into `output.dSYM`. An `-O0` build skips that and keeps its objects in `.build/` beside the output (or in `-intermediate_path`, which `jacket build` sets to the [output folder](../tools/output-folder.md)), which lldb reads through the debug map; add `.build/` to `.gitignore`. A sanitized build writes the `.dSYM` at `-O0` too. A build that will run `dsymutil` looks for it before compiling and stops with an error if it is missing (see [prerequisites](../tools/prerequisites.md)). `JAIC_DSYM=1` writes the `.dSYM` and deletes objects at any level. On Linux the linker copies `.debug_*` into the executable.
 
-## How to change it
+## Changing it
 
 - New named variable: `self.debug_var(f, scope, name, span, ty, addr, 0)` where the entity is added. The address must stay valid for its scope.
 - New type kind: `describe_debug_type` (sema) and `DebugInfo::ty` (backend).
@@ -39,7 +39,7 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
 - Windows: `DebugFormat::for_triple` selects CodeView, and `link` passes `/DEBUG /PDB:<stem>.pdb`.
 - Gotchas: every call to a function with debug info inside a function with a `DISubprogram` needs a location, so never build calls while the builder has none. Allocas get no location. Use the `raw` helpers, not inkwell's `insert_declare_*`. On ELF, tail-merged `.debug_str` makes `llvm-dwarfdump --verify` complain; the tests tolerate exactly that.
 
-## Configuration
+## Options and format details
 
 - Off with `-no_debug_info` or `options.emit_debug_info = .NONE` in a metaprogram.
 - The compile unit's file is named by its whole path. DWARF 5 (not Apple) keeps that file as line table entry 0 and LLVM folds every later file with the same name into it, so without a unique name the lines of every `module.jai` would read as the main file's and a coverage run would count none of them.
@@ -47,6 +47,6 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
 - DWARF 4 on Apple, 5 elsewhere (Cranelift writes 4 everywhere). The compile unit language is C99, so lldb expressions use C syntax (`p xs.data[1]`).
 - `JAIC_DSYM=1`.
 
-## Dependencies
+## Tests and related pages
 
 LLVM's DIBuilder; `dsymutil` on macOS. Tests: `crates/jaic-cli/tests/debug_info.rs` builds `tests/compiler/native/debug-info/` with each backend, checks `llvm-dwarfdump --verify` and drives `lldb --batch --no-lldbinit`; each test skips when its tool is missing. Related: [LLVM backend](llvm-backend.md), [IR](../compiler/ir.md), [stack traces](../compiler/stack-traces.md).

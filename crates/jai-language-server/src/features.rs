@@ -200,11 +200,9 @@ impl jaic::sema::FileSystem for OpenFiles<'_> {
 }
 
 /// Where the names end that a declaration without a written type introduces (`x := 1`, both
-/// names of `a, b := f()`), read from the tokens so it holds wherever `text` stopped parsing.
-fn inferred_name_ends(text: &str) -> HashSet<u32> {
-    let tokens = jaic::lexer::lex_ide(FileId(0), text).0;
-
-    ide_facts::inferred_name_spans(&tokens)
+/// names of `a, b := f()`), read from the tokens so it holds wherever the text stopped parsing.
+fn inferred_name_ends(tokens: &[jaic::lexer::Token]) -> HashSet<u32> {
+    ide_facts::inferred_name_spans(tokens)
         .iter()
         .map(|s| s.end)
         .collect()
@@ -399,7 +397,7 @@ mod tests {
     #[test]
     fn inferred_declarations() {
         let text = "f :: () {\n    x := 1;\n    a, b := g(\",\");\n    y : int = 1;\n    x = 2;\n}\nS :: struct { z := 3; }\n";
-        let ends = inferred_name_ends(text);
+        let ends = inferred_name_ends(&jaic::lexer::lex_ide(FileId(0), text).0);
         let end =
             |name: &str, n: usize| (text.match_indices(name).nth(n).unwrap().0 + name.len()) as u32;
 

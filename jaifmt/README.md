@@ -31,7 +31,7 @@ jaifmt comes with every Jacket install, next to `jaic`, `jailsp` and `jailint`:
 brew install matteopolak/tap/jacket
 ```
 
-The [main README](../README.md#install) lists the other ways to install.
+The [main README](../README.md#usage) lists the other ways to install.
 
 **Editors:** the [VS Code extension](../docs/tools/vscode-extension.md) and [jacket.nvim](../editors/nvim/README.md) format with jaifmt. In any other editor, set `jaifmt --stdin` as the external formatter.
 
@@ -62,7 +62,7 @@ brace-style = "same_line"   # or "preserve"
 ignore = ["generated/**"]
 ```
 
-A few more options add blank lines in specific places (between `case`s, before a `return`, ...). They are all off by default. The [full reference](../docs/tools/jaifmt.md#configuration) lists them. An unknown key is an error, so a typo can't go unnoticed.
+A few more options add blank lines in specific places (between `case`s, before a `return`, ...). They are all off by default. The [full reference](../docs/tools/jaifmt.md#settings) lists them. An unknown key is an error, so a typo can't go unnoticed.
 
 ## Building from source
 

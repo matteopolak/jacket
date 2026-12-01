@@ -64,11 +64,11 @@ Statements inside macro invocations are token trees and are left alone, as are s
 - Gotcha: spans are 1-based lines and 0-based columns, from `proc-macro2`'s `span-locations`. Never insert inside a statement's own span.
 - After a rule change, run the tool over the workspace and commit the result on its own (`style(rust): ...`).
 
-## Configuration
+## Config file and skipping the hook
 
 `rustfmt.toml` at the root. Flags: `--check`. No environment variables. The hook skips the check with `JAI_HOOK_SKIP=spacing`.
 
-## Dependencies
+## Crates used
 
 `syn` (parsing, spans) and `proc-macro2` with `span-locations`, both pinned in `tools/rust-spacing/Cargo.toml`.
 

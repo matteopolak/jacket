@@ -1,0 +1,50 @@
+//! One editor reading of a text, shared by everything that reads the same version of it.
+use super::{FileId, IdeParse, Tok, parse_tokens_ide};
+use crate::diagnostics::Diagnostic;
+use crate::lexer::{Lexed, lex_with_trivia};
+
+/// A text lexed and parsed once for the editor. It answers what [`Lexed::new`],
+/// [`parse_file_ide`](super::parse_file_ide) and `parse_file(..).is_ok()` each answer, from one
+/// lex and one parse, so the features that read one version of a document share the work.
+pub struct Syntax {
+    /// The tokens as first lexed (without the end marker), the comments and the lexical errors.
+    pub lexed: Lexed,
+    /// The recovering parse of those tokens. Its tokens are the ones it read, a multiline
+    /// literal rescanned where recovery did; its diagnostics are the syntax errors only.
+    pub parse: IdeParse,
+}
+
+impl Syntax {
+    pub fn new(file: FileId, text: &str) -> Self {
+        let (mut tokens, comments, errors) = lex_with_trivia(file, text);
+        let parse = parse_tokens_ide(file, text, tokens.clone());
+
+        if tokens.last().is_some_and(|t| t.tok == Tok::Eof) {
+            tokens.pop();
+        }
+
+        Self {
+            lexed: Lexed {
+                tokens,
+                comments,
+                errors,
+            },
+            parse,
+        }
+    }
+
+    /// Whether the strict parser (`parse_file`) accepts the text.
+    pub fn strict(&self) -> bool {
+        self.lexed.errors.is_empty() && self.parse.strict
+    }
+
+    /// `parse_file_ide`'s diagnostics: the lexical errors a rescan did not disprove, then the
+    /// syntax errors.
+    pub fn diagnostics(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.lexed
+            .errors
+            .iter()
+            .filter(|d| !self.parse.recovered_literal_at(d.span.start))
+            .chain(&self.parse.diagnostics)
+    }
+}

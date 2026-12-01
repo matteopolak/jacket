@@ -4,7 +4,6 @@
 ```
 
 
-## How it works
 
 
 The session is set up as an editor has it: the nearest `jacket.toml` above the file, plus a `[project] entry` naming the file. So `[lint]` excludes and overrides apply, and lint errors count as errors of check (a) only where the project lints the file. A file whose nearest `jacket.toml` has its own `[project]` table is reported with status `open` and skipped.
@@ -24,11 +23,11 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 - A struct literal's type is the one recorded for the expression that ends at its closing brace, so `(Outer.{}).first` does not stand for `Outer.{}`.
 - A crashing chunk is rerun file by file. Upstream files run inside the corpus sandbox; cases needing special setup or still pending review are skipped.
 
-## How to change it
+## Adding checks and handling findings
 
 - **New check:** add a finding kind in `checks.rs` (or `metamorphic.rs` for edit-based ones) and gate it on a letter in `--checks`.
 
-## Configuration
+## Flags
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -42,6 +41,6 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 | `--out DIR` | none | write `reports.jsonl` and `summary.json` |
 | `--no-sandbox` | off | run upstream unconfined (CI only) |
 
-## Dependencies
+## Related tools
 
 `jaic`, `jai-language-server`'s `Session`, `target/jaifmt`, `tools/differential/jaigen.py`, `tools/corpus/upstream_sandbox.py`. See also [typing sessions](lsp-fuzzing.md). `tools/dev/lsp_partial_edits.py <paths>` is a hand-run companion that runs the `partial_edit_coverage` example once per file with a timeout.

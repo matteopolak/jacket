@@ -4,7 +4,7 @@ Where `jaic` spends time turning source into an executable, and the choices that
 
 An `-O0` build is: front end (parse, sema, compile-time code), codegen (IR to LLVM to machine code, one thread per unit), then link. Optimized builds add the optimizer and split the program into modules first.
 
-## How it works
+## What keeps builds fast
 
 Choices that matter at `-O0`:
 
@@ -97,7 +97,7 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 - Overlapping codegen with the front end: nothing in `Program` is final until the workspace completes, because metaprograms can still change it.
 - Reusing objects between builds: not implemented. Source-module identity is insufficient for a library cache (generated specializations can depend on user types and constants, internal symbols contain program indices, and `partition::flat` balances the complete program). Keying the exact LLVM module after lowering keeps names and partitions, but a symbol-renumbering insertion misses every unit, it pays lowering, serialization and hashing on every build, and a prototype did not reach a repeatable 10% wall reduction on both nontrivial applications. A key must cover the compiler and LLVM identities, target/CPU/features, ABI, optimization, check and sanitizer settings, globals, relocations and debug data; reused objects must be copied to each output's retained object paths so macOS debug maps survive. `jaic_native::backend::stamp` checks ABI compatibility only. See [LLVM proof boundaries](../native/llvm-backend.md#additional-facts-proof-boundary).
 
-## How to change it
+## Measuring and changing
 
 - Measure with `jaic x.jai -exe out -timings` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.
 - Profile sema on one thread with inlined frames: build with `CARGO_PROFILE_RELEASE_DEBUG=1`, record with `xcrun xctrace record --template 'Time Profiler' --launch -- jaic -check -serial_parse main.jai` and symbolicate with `atos -i` (`sample` misses part of a short run). Otherwise use samply.
@@ -105,12 +105,12 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 - Compare ISel strategies with `llc -O0 -global-isel=0` on `-emit_ir` output.
 - Runtime performance must not regress: compare `benchmarks/runtime` and `runtime-projects` binaries built by each compiler, interleaved, and check the allocation counts of `tools/bench/gate.py`.
 
-## Configuration
+## Flags
 
-- `-codegen_units N`, `-dev_verify_ir`, `JAIC_DSYM`: see [LLVM backend](../native/llvm-backend.md#configuration) and [debug info](../native/debug-info.md).
+- `-codegen_units N`, `-dev_verify_ir`, `JAIC_DSYM`: see [LLVM backend](../native/llvm-backend.md#options-and-constants) and [debug info](../native/debug-info.md).
 - `-timings`, `-serial_parse`, `-parse_threads N`.
 - `jaic-cli` feature `mimalloc`.
 
-## Dependencies
+## Requirements
 
 LLVM 23 through `inkwell`, and the system linker.

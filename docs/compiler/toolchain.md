@@ -2,7 +2,7 @@
 
 `jaic::toolchain::Toolchain` describes a target's C environment as data: which runtime libraries a link needs and how each linker spells them, which Jai library names mean "the C runtime", which symbols the runtime exports under another name, how its variables are imported, and how much main-thread stack to reserve. `Target::toolchain()` returns the static for the target. The interpreter, code generation, linking and tests all read the same description.
 
-## How it works
+## Per-target toolchains
 
 `Toolchain::for_target` picks by OS and ABI:
 
@@ -22,7 +22,7 @@ Fields worth knowing:
 
 `toolchain/discover.rs` is a separate job: finding `link.exe`, `lib.exe` and `LIB` on a Windows host through `find-msvc-tools`. It returns paths, never which libraries to link; choosing among programs is `jaic-toolchain`'s (`linker.rs`, `msvc.rs`).
 
-## How to change it
+## Changing a toolchain
 
 - New runtime library or linker spelling: edit the target's file and update the pinned strings in `toolchain/tests.rs` on purpose.
 - New renamed symbol: add it to that toolchain's `renames`, not to lowering or the interpreter.

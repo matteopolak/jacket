@@ -10,11 +10,11 @@ One definition of integer `+ - * / % & | ^ << >>` and rotates for a given width 
 - A rotate takes its amount modulo the width.
 - Float to integer truncates toward zero and saturates; `NaN` is `0`. Integer narrowing keeps the low bits.
 
-## How it works
+## Where the rule is implemented
 
 `int_binop(op, lhs, rhs, bits, signed)` takes values already in the type and returns the result or `DivideByZero`. Untyped constants use 128 bits, signed. Callers: `sema/binary/fold.rs` (folding and its diagnostics), `interp/arith.rs`, `ide/interval.rs` (endpoints only), and `sema/convert/casts.rs`.
 
-## How to change it
+## Changing the rule
 
 Change the rule in `int_arith.rs`, then update `crates/jaic-llvm/src/lower/inst.rs`, the one place that lowers independently. `tests/compiler/semantics/integer-constant-arithmetic.jai` compares folded, `#run` and compiled results; unit tests in `int_arith/tests.rs` check every width against Rust.
 

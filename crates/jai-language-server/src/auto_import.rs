@@ -313,13 +313,20 @@ struct Program {
     stdlib: Option<PathBuf>,
 }
 
+/// An open file's text, and its document when it is Jai source, whose syntax is shared.
+#[derive(Clone, Copy)]
+pub(crate) struct Open<'a> {
+    pub(crate) text: &'a str,
+    pub(crate) document: Option<&'a crate::session::Document>,
+}
+
 /// Files as the server sees them: open documents over the environment's file system.
 /// Made for one request: the file system is taken not to change while it lives.
 pub(crate) struct Sources<'a> {
     /// Only transactional background scans may return partial results.
     stoppable: bool,
     pub(crate) env: &'a Environment,
-    pub(crate) open: HashMap<PathBuf, &'a str>,
+    pub(crate) open: HashMap<PathBuf, Open<'a>>,
     /// `canonical_key` of the paths asked about, each a few file system calls: the session's,
     /// kept between requests (`Session::keys`).
     keys: &'a jaic::paths::CanonCache,
@@ -351,13 +358,23 @@ impl Session {
         let open = self
             .documents
             .iter()
-            .map(|(u, d)| (u, d.text.as_str()))
-            .chain(
-                self.saved_configs
-                    .iter()
-                    .map(|(u, text)| (u, text.as_str())),
-            )
-            .map(|(u, text)| (memo_key(keys, env, Path::new(u.path())), text))
+            .map(|(u, d)| {
+                let open = Open {
+                    text: d.text.as_str(),
+                    document: Some(d),
+                };
+
+                (u, open)
+            })
+            .chain(self.saved_configs.iter().map(|(u, text)| {
+                let open = Open {
+                    text: text.as_str(),
+                    document: None,
+                };
+
+                (u, open)
+            }))
+            .map(|(u, open)| (memo_key(keys, env, Path::new(u.path())), open))
             .collect();
 
         Sources {
@@ -469,7 +486,7 @@ impl Sources<'_> {
         self.note(&key, open.is_some());
 
         match open {
-            Some(text) => Some((*text).to_string()),
+            Some(open) => Some(open.text.to_string()),
             None => self
                 .env
                 .fs
@@ -576,7 +593,11 @@ impl Sources<'_> {
             self.note(path, true);
         }
 
-        if let Some(text) = self.open.get(path) {
+        if let Some(&Open {
+            text,
+            document,
+        }) = self.open.get(path)
+        {
             let h = hash(text);
 
             if let Some((seen, scan)) = index.open.get(path)
@@ -585,7 +606,10 @@ impl Sources<'_> {
                 return scan.clone();
             }
 
-            let scan = Rc::new(exports::scan(text));
+            let scan = Rc::new(match document {
+                Some(document) => exports::scan_syntax(text, document.syntax()),
+                None => exports::scan(text),
+            });
 
             index.note_loads(path, &scan);
             index.open.insert(path.to_path_buf(), (h, scan.clone()));

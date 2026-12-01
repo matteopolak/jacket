@@ -181,11 +181,11 @@ Things to know when editing workflows:
 
 The expensive cache is `target/native-libs` (`.github/actions/native-libs-cache`), keyed on OS, CPU, LLVM version and the hash of `tools/native/native-libs.json`, `tools/native/**` and the build scripts, and saved from `main` only. A build input outside that key must be added to the action's `hashFiles` list. The helper libraries `ci_native_deps.sh full` builds are a second entry per OS, CPU and LLVM version; when its hash changes, the newest older entry is restored and each helper's stamp decides whether it is rebuilt. Cargo builds use `rust-cache`, the upstream mirrors `upstream-mirrors-cache`. Ubuntu packages are cached per package set (`.github/actions/apt-cache`); a job that needs more packages passes them to `setup-unix` as `apt-packages`, so they install in the same apt run and land in the cache, instead of a later `apt_install.sh` step that updates the index again and downloads from the mirror every run. A package set with no cache yet restores the base set's cache (the label's first word), so only its extra packages come from the mirror. When an apt attempt fails or stalls, `apt_lib.sh` drops the first mirror from `/etc/apt/apt-mirrors.txt` before the next attempt. The compiler-rt archives for the board tests are built by `jacket toolchain add` and cached per host and per hash of `crates/jaic-toolchain/data/compiler-rt.txt`. Downloads from GitHub (`tools/toolkit/download.py`, the llvm-project clone) authenticate with the job's read-only `GITHUB_TOKEN`, since GitHub refuses anonymous ones from shared runners at times; the token is dropped on redirects off GitHub's hosts and left out of the corpus sandbox's environment. Keep tool output out of `target/<profile>/`, which is cached.
 
-## Dependencies
+## Required tools
 
 [just](https://github.com/casey/just) 1.58+, `python3`, the pinned Rust toolchain, `pnpm` (for `just vscode`, `just site-assets` and `just tools-scripts`), and the repo-built `jaifmt` and `jailint`.
 
-### Investigating jacket CI partitions
+## Investigating jacket CI partitions
 
 `tools/ci/stdlib_jacket_test.sh` runs native, interpreted and O2 tests on each native
 platform; `WASM=true` additionally runs interpreted and built wasm on Linux x64.

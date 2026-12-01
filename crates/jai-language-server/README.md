@@ -17,7 +17,7 @@ jailsp comes with every Jacket install, next to `jaic`, `jailint` and `jaifmt`:
 brew install matteopolak/tap/jacket
 ```
 
-The [main README](../../README.md#install) lists the other ways to install.
+The [main README](../../README.md#usage) lists the other ways to install.
 
 - **VS Code** (and VSCodium, Cursor and other Open VSX editors): install the [Jacket extension](https://marketplace.visualstudio.com/items?itemName=matteopolak.jacket). It finds jailsp on your `PATH`, or offers to download the toolchain.
 - **Neovim** 0.11+: [jacket.nvim](../../editors/nvim/README.md) sets it up.

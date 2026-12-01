@@ -4,7 +4,7 @@ jaic never emits machine code for `#asm { ... }`. Each x64 instruction is parsed
 
 Supported: general-purpose, BMI/ADX, string, division, SSE through AVX2, FMA, AES/PCLMUL, SHA, F16C, GFNI and common AVX-512 with op-mask registers. Anything else is `` unsupported #asm instruction `x` ``.
 
-## How it works
+## Parsing and lowering
 
 - **Parsing** (`parser/asm.rs`) is mnemonic-agnostic and produces `ast::AsmBlock`: feature modifiers (`#asm AVX2 {`), then `;`-separated instructions (`mnemonic[.size|?size] operands`) or declarations and pins (`x: gpr;`, `t: gpr === a;`).
 - **Lowering** is split by family; `asm_inst` (`sema/asm.rs`) tries `lookup_op` (integer core), `asm_scalar_inst` (division, BMI/ADX, string ops, CRC32), `asm_mask_inst`, then `asm_vec_inst` (falling back to `simd::lookup_simd`).
@@ -23,7 +23,7 @@ x87, `push`/`pop`, `call`/`jmp`, `int n` other than 3 (no stack pointer or label
 
 Known differences from hardware: `rcp*/rsqrt*` are exact; single-precision FMA rounds twice in rare cases; MXCSR is not modelled (round to nearest, no exceptions); `cpuid`/`xgetbv` report no features, so runtime dispatch picks the baseline path.
 
-## How to change it
+## Adding instructions
 
 - Integer instruction: an `Op` in `lookup_op` plus an arm in `asm_inst`, or an `XOp` in `scalar.rs` for implicit operands or loops. Reuse `asm_read`/`asm_write`, `rmw_begin`/`rmw_end`, `asm_alu`.
 - Op-mask instruction: a `KOp` in `mask.rs`. Vector instruction: a `VOp` in `vec.rs`, or a row in `lookup_simd`'s tables. Condition code: `Cond`, `lookup_cond`, `eval_cond`.
@@ -34,10 +34,10 @@ Known differences from hardware: `rcp*/rsqrt*` are exact; single-precision FMA r
   - IR `select` evaluates both arms, so clamp before a float-to-int conversion (out-of-range is poison in LLVM).
   - x86 masks shift counts first (`& 31`/`& 63`); IR shifts are total, so only the masking is needed.
 
-## Configuration
+## Feature modifiers
 
 Feature modifiers after `#asm` are checked against `FEATURES` in `sema/asm.rs` and only pick the default vector width (`AVX*` 256, `AVX512*` 512). `#if CPU == .X64` selects fallbacks as usual.
 
-## Dependencies
+## Related code and tests
 
 `ir` intrinsics (`CompareAndSwap`, `Popcount`, `Fma`, ...), `sema::calls`, `interp` and `jaic-llvm`. Tests: `tests/compiler/regressions/lang-asm.jai` and `asm-*.jai`.

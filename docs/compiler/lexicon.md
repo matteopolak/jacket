@@ -2,7 +2,7 @@
 
 `jaic::lexicon` is the one table of the language's words as tools see them: keywords by class, built-in types, directives by role, and here-string language tags. The language server, linter and editor grammars read it instead of keeping copies.
 
-## How it works
+## Words and directives
 
 - The lexer treats keywords as identifiers and the parser gives them meaning, so the lexicon describes and doesn't decide.
 - `WORDS` gives each word a class and a `reserved` flag (rename refusal, keyword completion). `DIRECTIVES` gives each directive a role and a one-line description for completion and hover; no description means it isn't offered.
@@ -10,7 +10,7 @@
 - `lexer::LANGUAGE_TAGS` lives in the lexer, which owns the here-string header (`#string,cr TAG`).
 - `editors/lexicon.json` is `lexicon::to_json()`, checked in. The VS Code TextMate grammar and the word lists in `editors/nvim/syntax/jai.vim` are generated from it.
 
-## How to change it
+## Changing the lexicon
 
 1. Edit `crates/jaic-syntax/src/lexicon.rs` (or `LANGUAGE_TAGS` in `lexer/here.rs`).
 2. `INSTA_UPDATE=always cargo test -p jaic --lib lexicon` rewrites `editors/lexicon.json`.

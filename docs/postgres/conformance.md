@@ -1,11 +1,12 @@
 # Postgres conformance and load test
 
+The Postgres client is checked against PostgreSQL's own test suites as well as its own tests. The `pg-conformance` workflow fetches the suites at pinned versions (15 to 18, plus the next major in beta) and runs them against real servers. A `managed` job runs the [managed-server](managed.md) tests on Linux, macOS and Windows.
 
-## How it works
+## What runs
 
-PostgreSQL's suites drive the server through `psql` and, for URI parsing, `libpq_uri_regress`. Both are built here as Jai programs on our client (`tests/conformance/`), put first on `PATH`, and the suites run unchanged. The server, `initdb`, `pg_ctl` and `pg_regress` stay PostgreSQL's.
+PostgreSQL's suites drive the server through `psql` and, for URI parsing, `libpq_uri_regress`. Both are built here as Jai programs on our client (`tests/conformance/`) and put first on `PATH`. The suites run unchanged. The server, `initdb`, `pg_ctl` and `pg_regress` are PostgreSQL's own.
 
-Runs are differential: each suite runs with the real `psql` and with the shim, and only tests that pass with the real one count. A difference is a client bug or a shim bug; both get fixed.
+Runs are differential. Each suite runs once with the real `psql` and once with the shim, and only tests that pass with the real one count. Any difference is a client bug or a shim bug, and both get fixed.
 
 | Suite | Covers |
 | --- | --- |
@@ -17,42 +18,57 @@ Runs are differential: each suite runs with the real `psql` and with the shim, a
 | psql TAP | options, `\watch`, notifications, query cancellation |
 | Pipeline traces (`pipeline_traces.jai`) | the exact message sequence of nine pipeline scenarios |
 
-Not applicable: pgbench and the isolation tester link libpq (the [load test](#load-test) stands in for pgbench). Skipped with reasons: GSS rows, SSPI (Windows), tab completion, libpq's C API tests, DNS load balancing, replication mode. The lists are `TAP_SKIPS`/`TAP_BASIC_SKIPS` in `run.py` and `tests/conformance/regress-skip.txt`.
+Some suites do not apply. pgbench and the isolation tester link libpq, so the [load test](#load-test) stands in for pgbench. Other parts are skipped with a reason: GSS rows, SSPI (Windows), tab completion, libpq's C API tests, DNS load balancing and replication mode. The skip lists are `TAP_SKIPS` and `TAP_BASIC_SKIPS` in `run.py`, and `tests/conformance/regress-skip.txt`.
 
 ### The psql shim
 
-`tests/conformance/psql.jai` is psql's non-interactive half: `scan.jai` (psql's lexer), `print.jai` (every output format), `describe.jai` (the `\d` family with psql's catalog queries) and `psql.jai` (options, variables, `\if`, `\g*`, `\copy`, pipeline commands, error layout). It follows the newest psql, with `\d` and friends following the server's version. The line editor, `\e`, `\password` and `\prompt` are left out.
+`tests/conformance/psql.jai` is psql's non-interactive half. It follows the newest psql, and `\d` and related commands follow the server's version. The line editor, `\e`, `\password` and `\prompt` are left out. It is made of four files:
+
+- `scan.jai`: psql's lexer.
+- `print.jai`: every output format.
+- `describe.jai`: the `\d` family, using psql's catalog queries.
+- `psql.jai`: options, variables, `\if`, `\g*`, `\copy`, pipeline commands and the error layout.
 
 ### The binary round trip
 
-For each distinct value of each column the client decodes, it fetches text and binary and checks they decode to the same value (floats by bit pattern), then sends the value back and has the server check `$1::T is not distinct from $2::T` and the same text. Types it does not decode (ranges, `inet`, `bit`, multi-dimensional arrays) are counted as skipped. `edge_values.sql` adds awkward values: integer and float limits, `NaN`, huge numerics, BC dates, infinities, every `bytea` byte, arrays with nulls and lower bounds, odd json.
+For each distinct value of each column the client decodes, the check does three things:
+
+1. Fetches the value as text and as binary, and checks both decode to the same value (floats by bit pattern).
+2. Sends the value back as a parameter.
+3. Has the server check `$1::T is not distinct from $2::T` and that the text is the same.
+
+Types the client does not decode (ranges, `inet`, `bit`, multi-dimensional arrays) are counted as skipped. `edge_values.sql` adds awkward values: integer and float limits, `NaN`, huge numerics, BC dates, infinities, every `bytea` byte, arrays with nulls and lower bounds, and odd json.
 
 ## Load test
 
-`stdlib/Extensions/Postgres/benches/tpcb.jai` runs pgbench's TPC-B transaction through eight fibers sharing one `Pool`. Each sample starts a [managed](managed.md) scratch server, loads scale-1 tables and stops it afterwards.
+`stdlib/Extensions/Postgres/benches/tpcb.jai` runs pgbench's TPC-B transaction through eight fibers sharing one `Pool`. Each sample starts a [managed](managed.md) scratch server, loads scale-1 tables and stops the server afterwards.
 
 ```sh
 jacket bench --path stdlib/Extensions/Postgres
 jacket bench --path stdlib/Extensions/Postgres tpcb_prepared
 ```
 
-Setup creates the four `pgbench_*` tables with pgbench's row counts, then runs `vacuum analyze`. Each iteration runs one transaction on each of eight clients: `begin`, three updates, a select, an insert and `end` as separate extended-protocol statements. `tpcb_prepared` uses the statement cache; `tpcb_simple` uses unnamed statements. Errors fail the case. At scale 1 every transaction updates the single branch row, so the run measures lock hand-off, on a scheduler with one thread.
+Setup creates the four `pgbench_*` tables with pgbench's row counts, then runs `vacuum analyze`. Each iteration runs one transaction on each of eight clients: `begin`, three updates, a select, an insert and `end`, each a separate extended-protocol statement. `tpcb_prepared` uses the statement cache and `tpcb_simple` uses unnamed statements. An error fails the case.
 
-To change it, keep the `statements` table in `run_transaction` in step with pgbench's `tpcb-like` script and keep server/table initialization before the `for b` loop. `JACKET_OUTPUT_DIR` relocates the scratch cluster from `target/tpcb-bench`; no `DATABASE_URL` is used.
+At scale 1 every transaction updates the single branch row, so the run measures lock hand-off on a scheduler with one thread.
 
-## How to change it
+`JACKET_OUTPUT_DIR` moves the scratch cluster from its default `target/tpcb-bench`. No `DATABASE_URL` is used.
 
-- **A new suite:** pin its source in `tools/pg_conformance/fetch.py`, add a step to `run.py` (TAP files go in `TAP_SUITES`, or `TAP_SKIPS` with a reason).
-- **A failing regression file:** `PYTHONPATH=tools python3 tools/pg_conformance/run.py --only <name>`. `--port <n>` uses a running server, `--shim-only` reuses the last real-psql results. Outputs and diffs land in `target/pg-conformance/run/<major>/`. Fix the client or the shim, never `expected/`.
-- **A failing round-trip value:** `tools/pg_conformance/roundtrip.py` prints table, column, original text and what came back. New awkward values are rows in `edge_values.sql`; a new decoded type is a `case` in `check_oid`.
+## What it relies on
+
+- PostgreSQL source tarballs from `ftp.postgresql.org`. Nothing is vendored. `tests/conformance/COPYRIGHT.postgresql` carries the notice for the catalog queries the shim reuses.
+- A server install with `pg_regress` and server headers.
+- A C compiler for the helpers, and a valid locale.
+- Perl with `IPC::Run` and `Test::More` for the TAP suites.
+
+## Changing it
+
+- **Versions and skips:** `VERSIONS` in `fetch.py`, the workflow matrix in `.github/workflows/pg-conformance.yml` (a beta major is reported but allowed to fail), and `regress-skip.txt`.
+- **A new suite:** pin its source in `tools/pg_conformance/fetch.py` and add a step to `run.py`. TAP files go in `TAP_SUITES`, or in `TAP_SKIPS` with a reason.
+- **A failing regression file:** run `PYTHONPATH=tools python3 tools/pg_conformance/run.py --only <name>`. `--port <n>` uses a running server and `--shim-only` reuses the last real-psql results. Outputs and diffs land in `target/pg-conformance/run/<major>/`. Fix the client or the shim, never `expected/`.
+- **A failing round-trip value:** `tools/pg_conformance/roundtrip.py` prints table, column, original text and what came back. New awkward values are rows in `edge_values.sql`. A new decoded type is a `case` in `check_oid`.
 - **Pipeline traces:** `run.py --pipeline-traces` prints the first differing line of each trace.
-- **TAP only:** `run.py --tap`, `--only <path part>`, `--shim-only`.
+- **TAP only:** `run.py --tap`, with `--only <path part>` and `--shim-only`.
 - **SASLprep data:** `tools/pg_conformance/gen_saslprep.py` regenerates `saslprep_data.jai`.
 - **A new PostgreSQL version:** add it to `VERSIONS` in `fetch.py` with the tarball SHA-256, and to the workflow matrix.
-
-## Configuration
-
-
-## Dependencies
-
-PostgreSQL source tarballs from `ftp.postgresql.org` (nothing vendored; `tests/conformance/COPYRIGHT.postgresql` carries the notice for the catalog queries the shim reuses), a server install with `pg_regress` and server headers, a C compiler for the helpers, a valid locale, and Perl with `IPC::Run` and `Test::More` for TAP.
+- **The load test:** keep the `statements` table in `run_transaction` in step with pgbench's `tpcb-like` script, and keep server and table initialization before the `for b` loop.

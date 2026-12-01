@@ -40,11 +40,11 @@ sh examples/chat/tools/smoke.sh             # chat: rooms, DMs, bot, recovery, l
 
 The 2D game needs a display and OpenGL, the 3D game a WebGPU-capable GPU (no window; `--fallback-adapter` and `--gpu-backend auto|vulkan|d3d12|metal` pick a software or specific adapter), the server `initdb`/`pg_ctl`/`openssl` (`examples/game2d/tools/local_postgres.sh` starts a throwaway cluster).
 
-## How to change it
+## Adding an application
 
 Add an app as `examples/<name>/` with its own smoke script and `FRICTION.md`, then add a line to `just dogfood`. Fix compiler or stdlib problems with a test; record anything larger in `FRICTION.md`.
 
-## Configuration
+## Environment variables
 
 - `T`: build directory for the smoke scripts that take one (seek, sitegen, kvdb, editor, music, term). Unset, they use a temporary directory under `${TMPDIR:-/tmp}` and remove it on exit; a given `T` is kept. `tools/dev/smoke-common.sh` does this and builds with `-j 2`.
 - `JAIC`: compiler to use. `JAIC_NATIVE_LIBS`: native library directory.

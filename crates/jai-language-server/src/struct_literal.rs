@@ -172,8 +172,7 @@ impl Session {
         byte: usize,
     ) -> Option<(Vec<CompletionItem>, bool)> {
         let doc = self.document(uri).ok()?;
-        let lexed = Lexed::new(jaic::source::FileId(0), &doc.text);
-        let site = site(&doc.text, &lexed, byte)?;
+        let site = site(&doc.text, &doc.syntax().lexed, byte)?;
         let text = &doc.text;
         let prefix = text[site.word.start..byte].to_lowercase();
         let candidate = format!(

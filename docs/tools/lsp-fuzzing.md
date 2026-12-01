@@ -10,7 +10,7 @@ fuzz/run.sh lsp_typing 600                                      # libFuzzer
 ```
 
 
-## How it works
+## What a session checks
 
 
 | --- | --- |
@@ -26,17 +26,17 @@ fuzz/run.sh lsp_typing 600                                      # libFuzzer
 Every session, the fresh ones too, runs without a wall-clock check limit: a limit hit in one session and not in the other (slow runners, an instrumented fuzz build) would make a check partial in different places and read as a difference. A runaway `#run` is bounded by the evaluation budget and `Config::budget`.
 
 
-## How to change it
+## Adding traffic, queries and exemptions
 
 - New edit traffic: a `scenario_*` method on `Rig`, picked in `run_scenario`.
 - New query: a `Query` variant (so a failing run can replay it) and a field of `Snapshot`.
 - Where choices come from is the `Choices` trait: `Seeded` for tests, the fuzzer's bytes for libFuzzer.
 - A fixed failure becomes a test in `crates/jai-language-server/tests/fuzz_regressions.rs` or a fixture under `tests/lsp/typing/`.
 
-## Configuration
+## Options
 
 `Config` in `typing_session.rs`: `scenarios`, `diff_every`, `probes`, `full_probes`, `budget`, `hang`, `outside`, `max_failures`. The example takes `--seeds A..B`, `--scenarios N`, `--diff-every N`, `--stdlib DIR`, `--list FILE`. `TYPING_FUZZ_DUMP=DIR` writes each failing document's text to `DIR`.
 
-## Dependencies
+## Requirements
 
 `jai-language-server` (public `Session` API only) and `jaic`. The libFuzzer target adds `jai-wasm` and `arbitrary`.

@@ -91,16 +91,11 @@ impl Session {
             &mut self.documents
         };
 
+        let index = LineIndex::new(&text);
+
         map.insert(
             uri,
-            Document {
-                version,
-                index: LineIndex::new(&text),
-                text,
-                asm: OnceCell::new(),
-                sites: OnceCell::new(),
-                lexical_damage: Vec::new(),
-            },
+            Document::new(version, text, index, OnceCell::new(), Vec::new()),
         );
         self.rebuild();
         Ok(())
@@ -160,9 +155,18 @@ impl Session {
             index.update(&text, start);
         }
 
-        let lexical_damage =
-            crate::lexical_recovery::update(&document.text, &text, &document.lexical_damage);
         let config = self.lint_configs.contains_key(uri);
+        // The edit's damage needs the new text's syntax, which the requests on this version
+        // then share.
+        let syntax = OnceCell::new();
+        let lexical_damage = if config {
+            Vec::new()
+        } else {
+            let new =
+                syntax.get_or_init(|| jaic::parser::Syntax::new(jaic::source::FileId(0), &text));
+
+            crate::lexical_recovery::update(&document.text, &text, new, &document.lexical_damage)
+        };
 
         if !config {
             self.buffer_changed(Path::new(uri.path()), false);
@@ -175,14 +179,7 @@ impl Session {
         };
         let current = map.get_mut(uri).expect("checked document");
 
-        *current = Document {
-            version,
-            index,
-            text,
-            asm: OnceCell::new(),
-            sites: OnceCell::new(),
-            lexical_damage,
-        };
+        *current = Document::new(version, text, index, syntax, lexical_damage);
 
         if !config {
             self.rebuild();

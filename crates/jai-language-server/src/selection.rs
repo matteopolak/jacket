@@ -5,7 +5,6 @@
 //! does not parse still has ranges for its recovered, unaffected syntax.
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{Block, ExprKind as E, Stmt, StmtKind as S};
-use jaic::source::FileId;
 
 use crate::analysis::{Span, TokenKind};
 use crate::refactor::{stmt_extent, trim};
@@ -90,7 +89,7 @@ impl Session {
     ) -> Result<Vec<SelectionRange>, Error> {
         let doc = self.document(uri)?;
         let text = &doc.text;
-        let parsed = jaic::parser::parse_file_ide(FileId(0), &doc.ide_text()).file;
+        let parsed = &doc.ide_syntax().parse.file;
         let mut result = Vec::new();
 
         for &position in positions {

@@ -1,6 +1,8 @@
 # Protobuf
 
-Protocol Buffers in the binary wire format and the proto3 JSON mapping. Give it a `.proto` schema and the Jai types and their encoders and decoders are generated at compile time. No `protoc`, no build file. proto3, proto2 and editions 2023/2024; it passes Google's binary and JSON conformance suites.
+`Extensions/Protobuf` reads and writes Protocol Buffers in the binary wire format and the proto3 JSON mapping. Give it a `.proto` schema, and the Jai types and their encoders and decoders are generated at compile time. There is no `protoc` and no build file.
+
+It supports proto3, proto2 and editions 2023 and 2024, and passes Google's binary and JSON conformance suites.
 
 ```jai
 Proto :: #import "Extensions/Protobuf";
@@ -35,12 +37,6 @@ Api :: #import "Extensions/Protobuf/Schema"(DIR = #run Proto.beside("proto"));
 using Api.acme.billing;            // Invoice, Invoice.Line, Currency ...
 ```
 
-Imports are looked up next to the importing file, then in `IMPORT_PATHS` (`;`-separated folders). `import public` re-exports; a plain import's own imports stay private. A cycle is an error at the `import` line.
-
-`google/protobuf/*.proto` (`timestamp`, `duration`, `any`, `empty`, `wrappers`, `struct`, `field_mask`, `source_context`, `type`, `api`, `descriptor`) are built in, so they need no files. A file with the same import path on disk wins. The built-in `descriptor.proto` holds only the `*Options` messages, which is enough to declare custom options (`google.api.http`, `validate.rules`); put the real file on `IMPORT_PATHS` to use the descriptor types themselves. They are plain messages with no helper procs; `Any` becomes `Any_`.
-
-Each import of the Schema module is its own set of types. A `.proto` that two imports both pull in gives two distinct copies of its types, so when types must be shared, use one `DIR` import, or one `PATH` that imports the rest.
-
 Other parameters:
 
 | Parameter | Default | Effect |
@@ -50,9 +46,21 @@ Other parameters:
 | `IMPORT_PATHS` | | extra folders to search for imports |
 | `STRIP_ENUM_PREFIX` | `false` | `Status.STATUS_ACTIVE` becomes `Status.ACTIVE`, unless another value already has the short name |
 
+### Imports
+
+- Imports are looked up next to the importing file, then in `IMPORT_PATHS` (`;`-separated folders).
+- `import public` re-exports. A plain import's own imports stay private.
+- A cycle is an error at the `import` line.
+- `google/protobuf/*.proto` (`timestamp`, `duration`, `any`, `empty`, `wrappers`, `struct`, `field_mask`, `source_context`, `type`, `api`, `descriptor`) are built in, so they need no files. A file with the same import path on disk wins. These are plain messages with no helper procs. `Any` becomes `Any_`.
+- The built-in `descriptor.proto` holds only the `*Options` messages. That is enough to declare custom options (`google.api.http`, `validate.rules`). To use the descriptor types themselves, put the real file on `IMPORT_PATHS`.
+
+Each import of the Schema module is its own set of types. A `.proto` that two imports both pull in gives two distinct copies of its types. When types must be shared, use one `DIR` import, or one `PATH` that imports the rest. Different parameters also give different module instances, so their types are distinct.
+
+### Names
+
 `package a.b;` puts the types in nested namespaces: `Api.a.b.Person`. A package part that is a Jai keyword gets a trailing `_`: `google.type.Date` is `Api.google.type_.Date`. Nested messages and enums are constants inside their parent: `Person.Address`.
 
-Schema errors point at the `.proto` file, line and column. Different parameters give different module instances, so their types are distinct.
+Schema errors point at the `.proto` file, line and column.
 
 `Schema.protobuf_generate(text, options)` returns the generated Jai as a string, for checked-in code or your own `#insert`. `jaic stdlib/Extensions/Protobuf/tools/gen.jai -interp -- schema.proto` prints it.
 
@@ -73,9 +81,24 @@ Schema errors point at the `.proto` file, line and column. Different parameters 
 | `map<K, V>` | set by `MAP` |
 | `oneof` | `Variant(struct { none: void; ... })` with `which == .NONE` when unset |
 
-Field names that are Jai keywords get a trailing `_` (`type_`). `json_name` becomes `@json(rename=...)`, so `Extensions/Json` uses it. Every message keeps unknown fields in `_unknown` and writes them back on encode.
+- Field names that are Jai keywords get a trailing `_` (`type_`).
+- `json_name` becomes `@json(rename=...)`, so `Extensions/Json` uses it.
+- Every message keeps unknown fields in `_unknown` and writes them back on encode.
 
-Setting a oneof: `c.via.which = .EMAIL; c.via.email = "ada@example.com";`. Free the old member first if it owns memory.
+To set a oneof: `c.via.which = .EMAIL; c.via.email = "ada@example.com";`. Free the old member first if it owns memory.
+
+### Syntax and features
+
+`syntax = "proto3"`, `syntax = "proto2"` and `edition = "2023"` or `"2024"` all resolve to one set of features per field:
+
+- `field_presence`: `EXPLICIT`, `IMPLICIT` or `LEGACY_REQUIRED`.
+- `enum_type`: `OPEN` or `CLOSED`.
+- `repeated_field_encoding`: `PACKED` or `EXPANDED`.
+- `utf8_validation`: `VERIFY` or `NONE`. Strings are checked in proto3 and editions, not in proto2.
+- `message_encoding`: `LENGTH_PREFIXED` or `DELIMITED`, the group encoding.
+- `json_format`: read and ignored.
+
+proto2 and proto3 have fixed defaults for these. In editions, `option features.x = ...` on a file, message, field, oneof or enum overrides them for everything inside.
 
 ## Runtime
 
@@ -98,7 +121,14 @@ Setting a oneof: `c.via.which = .EMAIL; c.via.email = "ada@example.com";`. Free 
 - `max_size` (2 GiB - 1).
 - `borrow`: strings and bytes point into the input, which must outlive the value. `free` leaves them alone, so any allocator works.
 - `discard_unknown`.
-- `skip_utf8`: accept `string` fields without checking that they're UTF-8. Faster on text-heavy messages, but a string may then hold any bytes, so keep the check for input you don't trust.
+- `skip_utf8`: accept `string` fields without checking that they are UTF-8. This is faster on text-heavy messages, but a string may then hold any bytes, so keep the check for input you do not trust.
+
+`Error` has:
+
+- `kind`: `.TRUNCATED`, `.BAD_TAG`, `.BAD_WIRE_TYPE`, `.BAD_GROUP`, `.VARINT_TOO_LONG`, `.TOO_DEEP`, `.TOO_LARGE`, `.BAD_UTF8`, `.FIELD_ZERO`, and for JSON `.BAD_JSON`, `.BAD_VALUE`, `.UNKNOWN_FIELD`, `.DUPLICATE_FIELD`, `.UNKNOWN_TYPE`.
+- `offset`.
+- `path`, for example `address.lines[2]`.
+- `message`, from JSON.
 
 ### Extensions
 
@@ -112,13 +142,13 @@ nums := Proto.get(*base, Api.ext.nums);   // [..] s32
 defer Proto.free(*nums);
 ```
 
-- `get` returns the value and whether it was there (the `[default = ...]` when absent); a repeated extension returns every element, packed or not. The last scalar wins and message occurrences merge.
-- `set`, `add` and `clear` rewrite the unknown bytes; `has` tests for a value.
-- Strings and bytes from `get` point into the message's unknown fields: valid until the message changes or is freed. Free a message value with `Proto.free`.
+- `get` returns the value and whether it was there. It returns the `[default = ...]` when the value is absent. A repeated extension returns every element, packed or not. The last scalar wins and message occurrences merge.
+- `set`, `add` and `clear` rewrite the unknown bytes. `has` tests for a value.
+- Strings and bytes from `get` point into the message's unknown fields. They are valid until the message changes or is freed. Free a message value with `Proto.free`.
 - Extension strings are UTF-8 checked while decoding, like normal fields.
 - The schema checks extension numbers against the `extensions` ranges and rejects duplicates, across imports too.
 - In JSON, an extension is a `"[pkg.extension]"` key after the regular fields. Only extensions declared in the extendee's own schema module are known there.
-- `discard_unknown` drops extension values, and `message_set_wire_format` is not supported.
+- `discard_unknown` drops extension values. `message_set_wire_format` is not supported.
 
 ### JSON
 
@@ -129,7 +159,14 @@ back, read_error := Proto.from_json(Api.Person, text);
 
 Output follows the proto3 JSON mapping: lowerCamelCase keys (or `json_name`), 64-bit integers as strings, enums by name, bytes as base64, and fields in declaration order. Fields with implicit presence print only when non-default. Input also takes the `.proto` field names, numbers for enums, and quoted or plain numbers.
 
-The well-known types use their own forms: Timestamp as RFC 3339, Duration as `"1.500s"`, FieldMask as one string, the wrappers as bare values, and Struct, Value and ListValue as plain JSON. An Any prints `@type` and the message's fields, so the reader needs to know its types: pass `registry = Api.proto_registry` (each schema module generates one, listing every message).
+The well-known types use their own forms:
+
+- Timestamp is RFC 3339.
+- Duration is `"1.500s"`.
+- FieldMask is one string.
+- The wrappers are bare values.
+- Struct, Value and ListValue are plain JSON.
+- An Any prints `@type` and the message's fields, so the reader needs to know its types. Pass `registry = Api.proto_registry`. Each schema module generates one, listing every message.
 
 `Json_Options`:
 
@@ -140,73 +177,79 @@ The well-known types use their own forms: Timestamp as RFC 3339, Duration as `"1
 - `ignore_unknown_fields`: skip unknown keys and unknown enum names instead of failing.
 - `max_depth` (100), `registry`.
 
-JSON costs nothing until a program calls it: the codec for a message is built from its Jai type on first use, and a schema module only adds a few notes and the registry.
+JSON costs nothing until a program calls it. The codec for a message is built from its Jai type on first use, and a schema module only adds a few notes and the registry.
 
 ### Memory
 
-A copying decode allocates a handful of blocks, not one allocation per field. Strings and bytes are copied into chunks that grow with the input (never more than the bytes left to read), and repeated fields and nested messages come from an arena owned by the top-level message. Decoding 2,000 tracing spans makes 18 allocations; a `borrow` decode uses the same arena and makes 14.
+A copying decode allocates a handful of blocks, not one allocation per field. Strings and bytes are copied into chunks that grow with the input, never more than the bytes left to read. Repeated fields and nested messages come from an arena owned by the top-level message. Decoding 2,000 tracing spans makes 18 allocations. A `borrow` decode uses the same arena and makes 14.
 
-- Free only the top-level value. Nested messages, repeated fields and decoded strings are views into its blocks: don't free them, and don't move them into another message.
-- `merge` and decoding into an existing value add blocks; values from earlier decodes stay valid until `free`.
+- Free only the top-level value. Nested messages, repeated fields and decoded strings are views into its blocks. Do not free them, and do not move them into another message.
+- `merge` and decoding into an existing value add blocks. Values from earlier decodes stay valid until `free`.
 - Assigning a field directly is fine if the new value is your own allocation from the same allocator. To take a string or bytes from another decoded message, copy it with `Proto.set_string(*owner, *owner.field, value)` or `Proto.set_bytes`. A replaced value that lives in a block is never freed early.
 - A message you build by hand frees field by field, as before.
 
-`Error` has `kind` (`.TRUNCATED`, `.BAD_TAG`, `.BAD_WIRE_TYPE`, `.BAD_GROUP`, `.VARINT_TOO_LONG`, `.TOO_DEEP`, `.TOO_LARGE`, `.BAD_UTF8`, `.FIELD_ZERO`, and for JSON `.BAD_JSON`, `.BAD_VALUE`, `.UNKNOWN_FIELD`, `.DUPLICATE_FIELD`, `.UNKNOWN_TYPE`), `offset`, `path` (`address.lines[2]`) and, from JSON, a `message`.
+## Generated gRPC services
 
-## Not supported yet
+Message-only generation is the default and does not import Http or Tls. To emit [gRPC services](grpc.md), use one of:
 
-- Editions newer than 2024. Unknown features are a schema error; custom feature extensions (`pb.cpp`...) are ignored.
-- `service` blocks are read and skipped. gRPC is planned as a separate Extensions module.
-- Not planned: the text format and reflection.
+- `GRPC = true` on a Schema import,
+- `Generate_Options.grpc = true` with `protobuf_generate`,
+- `--grpc` in the standalone `stdlib/Extensions/Protobuf/tools/gen.jai` command.
 
-## Syntax and features
+When `GRPC` is false, service bodies are skipped.
 
-`syntax = "proto3"`, `syntax = "proto2"` and `edition = "2023"` or `"2024"` all resolve to one set of features per field:
+- Service and method options are parsed, and endpoints must resolve to visible messages.
+- Independent client and server streaming flags support all four RPC cardinalities.
+- Original package, service and method names define wire paths. Jai identifier escaping does not change them.
+- Service, member and package collisions are reported at schema locations.
+- Generated transport is native-only.
 
-- `field_presence`: `EXPLICIT`, `IMPLICIT` or `LEGACY_REQUIRED`.
-- `enum_type`: `OPEN` or `CLOSED`.
-- `repeated_field_encoding`: `PACKED` or `EXPANDED`.
-- `utf8_validation`: `VERIFY` or `NONE`. Strings are checked in proto3 and editions, not in proto2.
-- `message_encoding`: `LENGTH_PREFIXED` or `DELIMITED`, the group encoding.
-- `json_format`: read and ignored.
+Each service exposes typed client and server contexts, method descriptors, unary call conveniences and a `Handlers` and `register` server API. Handlers and their state belong to the caller and must outlive all registered requests. Generated adapters use the same message types and the common Grpc runtime. They do not regenerate a separate Schema module or duplicate framing.
 
-proto2 and proto3 are fixed defaults for these. In editions, `option features.x = ...` on a file, message, field, oneof or enum overrides them for everything inside.
+See the [independent peer procedure](../tools/grpc-interop.md) for the required generated-client and generated-server interoperability matrix.
+
+## Not supported
+
+- Editions newer than 2024. Unknown features are a schema error. Custom feature extensions (`pb.cpp` and the like) are ignored.
+- `service` blocks produce no code unless `GRPC` is on (see above).
+- The text format and reflection.
+
+## Comparing with other libraries
+
+`benchmarks/compare/protobuf/benches/protobuf.jai` runs the same schema and values through Jacket and jai-protobuf, after checking that each library decodes the other's bytes. Run it with `tools/bench/library_compare.py protobuf` (see [library comparisons](../tools/library-comparisons.md)). `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library.
+
+jai-protobuf decodes less than Jacket:
+
+- Strings always point into the input.
+- Unknown fields are dropped.
+- It does not check UTF-8 or required fields.
+- It accepts field 0 and stray end-group tags.
+- It has no depth limit.
+
+Compare it with the `borrow` and `skip_utf8` decode modes, not the default. It does not compile a message that contains itself. It has no proto3 JSON, extensions, equality, well-known types without the files, or editions beyond proto3 behaviour. Jacket has all of these. Jacket does not provide text format or reflection.
 
 ## Conformance and speed
 
 `benchmarks/compare/protobuf/conformance/testee.jai` runs Google's `conformance_test_runner` against this module. It generates the test messages from a protobuf checkout given at build time: `jaic -O2 testee.jai -add 'PROTOBUF_ROOT :: "/path/to/protobuf";'`.
 
-The runner is upstream code, so it runs only inside the `tools/bench` sandbox. It runs with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes; the failure list is empty. Text-format tests are skipped.
+The runner is upstream code, so it runs only inside the `tools/bench` sandbox. It runs with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes, and the failure list is empty. Text-format tests are skipped.
 
-`jacket bench --path stdlib/Extensions/Protobuf` covers mixed messages, packed numbers, deep nesting, logs, spans and schema generation. Each encode, size and owned/borrowed decode mode has its own case, including UTF-8 checking on/off and proto3/plain JSON. Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
+`jacket bench --path stdlib/Extensions/Protobuf` covers mixed messages, packed numbers, deep nesting, logs, spans and schema generation. Each encode, size and owned or borrowed decode mode has its own case, including UTF-8 checking on and off and proto3 and plain JSON. Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
 
 A nightly job in `.github/workflows/fuzz.yml` fuzzes the binary and JSON decoders under ASan (`tools/fuzz/properties/Protobuf.jai`).
 
-## Comparing with other libraries
-
-`benchmarks/compare/protobuf/benches/protobuf.jai` (`tools/bench/library_compare.py protobuf`, see [library comparisons](../tools/library-comparisons.md)) runs the same schema and values through Jacket and jai-protobuf, after checking that each library decodes the other's bytes. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library.
-
-jai-protobuf decodes less than Jacket: strings always point into the input, unknown fields are dropped, it does not check UTF-8 or required fields, accepts field 0 and stray end-group tags, and has no depth limit. Compare it with the `borrow` and `skip_utf8` decode modes, not the default. It does not compile a message that contains itself. It has no proto3 JSON, extensions, equality, well-known types without the files, or editions beyond proto3 behaviour; Jacket does, and does not provide text format or reflection.
-
 ## Real-world schemas
 
-`tools/protobuf_schemas` fetches hash-pinned public schemas (ONNX, OpenTelemetry, Pub/Sub, TensorFlow, Kubernetes, googleapis, Envoy and others, listed in `schemas.json`) into a cache, generates each one in the interpreter, builds an `-O2` program that encodes and decodes a message, and reports generation time, build time and emitted Jai size. Every variant must generate, compile and round-trip.
+`tools/protobuf_schemas` fetches hash-pinned public schemas into a cache. They are ONNX, OpenTelemetry, Pub/Sub, TensorFlow, Kubernetes, googleapis, Envoy and others, listed in `schemas.json`. For each schema it generates the code in the interpreter, builds an `-O2` program that encodes and decodes a message, and reports generation time, build time and emitted Jai size. Every variant must generate, compile and round-trip.
 
 ```sh
 python3 -I tools/protobuf_schemas/fetch.py
 python3 -I tools/protobuf_schemas/measure.py --jaic target/release/jaic --json out.json
 ```
 
-Schemas are cached in `target/protobuf-schemas` and scratch output goes to `target/protobuf-schemas-out` (`--cache`, `--out`, `$PROTOBUF_SCHEMAS_CACHE`). `--protoc` and `--jai-protobuf` add sandboxed protoc and jai-protobuf rows; they need `--protoc-path`/`$PROTOC` and `--protobuf-src`/`$PROTOBUF_SRC`, and `--cxx-include DIR` for extra C++ headers.
+Schemas are cached in `target/protobuf-schemas`, and scratch output goes to `target/protobuf-schemas-out` (`--cache`, `--out`, `$PROTOBUF_SCHEMAS_CACHE`). `--protoc` and `--jai-protobuf` add sandboxed protoc and jai-protobuf rows. They need `--protoc-path` or `$PROTOC`, and `--protobuf-src` or `$PROTOBUF_SRC`. `--cxx-include DIR` adds extra C++ headers.
 
-## How it works
-
-- **Generation:** `Schema/module.jai` runs `#insert #run` over the module parameters. Each file is lexed and parsed, and imports are loaded into one graph, deduplicated by real path. Then `resolve.jai` handles scoping, names and checks, and `emit.jai` writes the Jai.
-- **Generated code:** each message gets constants `proto_size`, `proto_encode`, `proto_merge`, `proto_free` and `proto_equal`. `Proto.encode(T)` calls `T.proto_encode`, so one runtime serves every schema module. A field is one call to a polymorphic runtime helper (`size_field`, `encode_field`...) with the tag folded to a constant. Map entries share one `Entry_Codec(K, V, ...)`.
-- **Encoding:** a size pass fills a cache of nested message sizes, then one exact-size write runs front to back.
-- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`; a message's `proto_storage` links its blocks.
-
-## How to change it
+## Changing it
 
 - **Grammar:** `Schema/lexer.jai` and `Schema/parser.jai`.
 - **Schema checks and naming:** `Schema/resolve.jai`.
@@ -218,20 +261,9 @@ Schemas are cached in `target/protobuf-schemas` and scratch output goes to `targ
 - **Generated size:** keep it small. Every program that imports a schema compiles what `emit.jai` writes, so new per-field logic goes into a runtime helper, not into the generated text.
 - **Tests:** `stdlib/Extensions/Protobuf/tests/` (hex fixtures, spec cases and Fuzz properties), with schema errors in `negative/`.
 
-## Generated gRPC services
+### How generation works
 
-Message-only generation is the default and does not import Http or Tls.
-Enable `GRPC = true` on a Schema import, `Generate_Options.grpc = true` with
-`protobuf_generate`, or `--grpc` in the standalone `stdlib/Extensions/Protobuf/tools/gen.jai` command to emit
-[gRPC services](grpc.md). Service/method options are parsed, endpoints must resolve
-to visible messages, and independent client/server streaming flags support all four
-RPC cardinalities. Original package/service/method names define wire paths; Jai
-identifier escaping does not change them. Service/member/package collisions are
-reported at schema locations. Generated transport is native-only.
-
-Each service exposes typed client/server contexts, method descriptors, unary call
-conveniences and a `Handlers`/`register` server API. Handlers and their state belong
-to the caller and outlive all registered requests. Generated adapters use the same
-message types and common Grpc runtime; they do not regenerate a separate Schema
-module or duplicate framing. When GRPC is false, service bodies are skipped. See the [independent peer procedure](../tools/grpc-interop.md) for the
-required generated-client/generated-server interoperability matrix.
+- **Generation:** `Schema/module.jai` runs `#insert #run` over the module parameters. Each file is lexed and parsed, and imports are loaded into one graph, deduplicated by real path. Then `resolve.jai` handles scoping, names and checks, and `emit.jai` writes the Jai.
+- **Generated code:** each message gets constants `proto_size`, `proto_encode`, `proto_merge`, `proto_free` and `proto_equal`. `Proto.encode(T)` calls `T.proto_encode`, so one runtime serves every schema module. A field is one call to a polymorphic runtime helper (`size_field`, `encode_field` and so on) with the tag folded to a constant. Map entries share one `Entry_Codec(K, V, ...)`.
+- **Encoding:** a size pass fills a cache of nested message sizes, then one exact-size write runs front to back.
+- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`. A message's `proto_storage` links its blocks.

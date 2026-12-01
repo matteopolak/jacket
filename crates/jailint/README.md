@@ -46,7 +46,7 @@ jailint comes with every Jacket install, next to `jaic`, `jailsp` and `jaifmt`:
 brew install matteopolak/tap/jacket
 ```
 
-The [main README](../../README.md#install) lists the other ways to install. In VS Code and Neovim, jailint's findings show up as you type, through [`jailsp`](../jai-language-server/README.md), and each fixable finding is a quick fix.
+The [main README](../../README.md#usage) lists the other ways to install. In VS Code and Neovim, jailint's findings show up as you type, through [`jailsp`](../jai-language-server/README.md), and each fixable finding is a quick fix.
 
 To build it from a checkout, run `cargo build -p jailint --release`.
 

@@ -2,7 +2,7 @@
 
 `Bindings_Generator` emits C++ virtual dispatch tables for single-inheritance classes on 64-bit macOS, Linux and MSVC Windows (x86-64 or arm64). Each slot is a `#type (...) #cpp_method` function pointer, called like a C function with the instance pointer first.
 
-## How it works
+## How the table is built
 
 `stdlib/internal/developer-tools/generator-record-metadata.jai` builds the table from libclang declarations. It starts from the base's slots, replaces overridden ones, and appends new methods in declaration order (MSVC groups new same-name overloads in reverse). The object points at the first callable slot, after the Itanium offset-to-top and RTTI entries. Omitted methods keep opaque pointer slots so later offsets stay right.
 
@@ -20,11 +20,11 @@ What is verified:
 
 The target triple and the module's `TARGET_OS` must agree.
 
-## How to change it
+## Changing the generator
 
 Change metadata construction and its tests together. Declarations come from the constructed table, and optional helpers call the same slots. Whether pure virtual methods get `virtual_` foreign declarations is decided in `binding_prints_virtual_function`. Add native C++ fixtures under `stdlib/Bindings_Generator/tests/driven/` that call the generated slots, not only check the text.
 
-## Configuration and dependencies
+## Running the checker
 
 The checker uses `JAIC`, `DEVELOPER_TOOLS_LLVM_PREFIX` (or `LLVM_PREFIX`) and `JACKET_OUTPUT_DIR`; use a release `JAIC` on macOS. It needs libclang and the checkout's binding helpers (`tools/developer_checks/build_generator_platform.py`, `build_developer_bindings.py`). On Windows it builds an import archive with `llvm-readobj` and `llvm-dlltool`.
 

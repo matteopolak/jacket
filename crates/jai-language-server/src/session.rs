@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use jaic::ide::{IdeLayout, IdeName};
+use jaic::parser::Syntax;
 
 use crate::analysis::{Span, Token};
 use crate::semantic::{self, Environment};
@@ -18,10 +19,49 @@ pub(crate) struct Document {
     pub(crate) asm: OnceCell<bool>,
     /// The links in `text`'s doc comments, found on first use.
     pub(crate) sites: OnceCell<Vec<jaic::docs::Site>>,
+    /// `text` lexed and parsed, on first use or when the edit that made it needed it.
+    syntax: OnceCell<Syntax>,
+    /// `ide_text()` lexed and parsed, when it is not `text` (there is lexical damage).
+    ide_syntax: OnceCell<Syntax>,
     pub(crate) lexical_damage: Vec<Span>,
 }
 
 impl Document {
+    pub(crate) fn new(
+        version: i32,
+        text: String,
+        index: LineIndex,
+        syntax: OnceCell<Syntax>,
+        lexical_damage: Vec<Span>,
+    ) -> Self {
+        Self {
+            version,
+            text,
+            index,
+            asm: OnceCell::new(),
+            sites: OnceCell::new(),
+            syntax,
+            ide_syntax: OnceCell::new(),
+            lexical_damage,
+        }
+    }
+
+    /// `text`'s tokens, comments and tree, shared by the requests on this version.
+    pub(crate) fn syntax(&self) -> &Syntax {
+        self.syntax
+            .get_or_init(|| Syntax::new(jaic::source::FileId(0), &self.text))
+    }
+
+    /// `ide_text()`'s tokens, comments and tree.
+    pub(crate) fn ide_syntax(&self) -> &Syntax {
+        if self.lexical_damage.is_empty() {
+            return self.syntax();
+        }
+
+        self.ide_syntax
+            .get_or_init(|| Syntax::new(jaic::source::FileId(0), &self.ide_text()))
+    }
+
     pub(crate) fn ide_text(&self) -> Cow<'_, str> {
         crate::lexical_recovery::mask(&self.text, &self.lexical_damage)
             .map_or(Cow::Borrowed(self.text.as_str()), Cow::Owned)

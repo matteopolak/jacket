@@ -71,8 +71,12 @@ struct Site {
 }
 
 /// Every procedure declaration in `text`, at any depth.
-fn sites(text: &str) -> Vec<Site> {
-    let file = jaic::parser::parse_file_ide(FileId(0), text).file;
+fn sites_of(text: &str) -> Vec<Site> {
+    sites(text, &jaic::parser::parse_file_ide(FileId(0), text).file)
+}
+
+/// Every procedure declaration in `file`, `text`'s tree, at any depth.
+fn sites(text: &str, file: &jaic::ast::File) -> Vec<Site> {
     let mut out = Vec::new();
 
     collect(text, &file.stmts, &mut out, &mut HashSet::default());
@@ -226,7 +230,7 @@ impl Session {
     ) -> Result<Vec<CallHierarchyItem>, Error> {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
-        let here = sites(&doc.text);
+        let here = sites(&doc.text, &doc.syntax().parse.file);
 
         if let Some(site) = here.iter().find(|s| contains(s.name_span, byte)) {
             return Ok(site_item(uri.as_str(), &doc.text, site)
@@ -250,7 +254,7 @@ impl Session {
             let at = LineIndex::new(&text).byte(&text, location.range.start);
 
             if let Some(found) =
-                declared_at(&sites(&text), at).and_then(|s| site_item(&location.uri, &text, s))
+                declared_at(&sites_of(&text), at).and_then(|s| site_item(&location.uri, &text, s))
                 && !items
                     .iter()
                     .any(|i| i.uri == found.uri && i.selection_range == found.selection_range)
@@ -300,15 +304,20 @@ impl Session {
                 .ide_calls(file)
                 .into_iter()
                 .filter_map(|call| {
-                    let (path, text, declared, _) =
-                        analysis.location(call.signatures.get(call.active)?.span)?;
+                    let signature = call.signatures.get(call.active)?.span;
+                    let (path, text, declared, _) = analysis.location(signature)?;
                     let key = (path.clone(), declared);
                     let target = if let Some(target) = targets.get(&key) {
                         target.clone()
                     } else {
-                        let (source_key, known) = parsed
-                            .entry(path.clone())
-                            .or_insert_with(|| (crate::semantic::text_key(&text), sites(&text)));
+                        let (source_key, known) = parsed.entry(path.clone()).or_insert_with(|| {
+                            let known = match analysis.compiler.ide_tree(signature.file) {
+                                Some(tree) => sites(&text, tree),
+                                None => sites_of(&text),
+                            };
+
+                            (crate::semantic::text_key(&text), known)
+                        });
                         let site = declared_at(known, declared)?.clone();
                         let target = Rc::new(CallTarget {
                             path,
@@ -428,7 +437,7 @@ impl Session {
             let Ok(doc) = self.document(&caller_uri) else {
                 continue;
             };
-            let here = sites(&doc.text);
+            let here = sites(&doc.text, &doc.syntax().parse.file);
             let shift = crate::semantic::Shift::between(graph.text.as_bytes(), doc.text.as_bytes());
 
             for fact in &graph.calls {
@@ -472,7 +481,7 @@ impl Session {
         let Ok((uri, doc)) = self.document_entry(&requested) else {
             return Ok(Vec::new());
         };
-        let here = sites(&doc.text);
+        let here = sites(&doc.text, &doc.syntax().parse.file);
         let start = doc.index.byte(&doc.text, item.selection_range.start);
         let Some(me) = here.iter().find(|site| contains(site.name_span, start)) else {
             return Ok(Vec::new());

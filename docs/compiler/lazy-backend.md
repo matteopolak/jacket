@@ -1,10 +1,8 @@
 # Lazy code generation backend
 
-## What it is
-
 A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time LLVM writes a build: an optimized build, `-backend llvm`, or one Cranelift cannot write ([Cranelift backend](../native/cranelift-backend.md)). Cranelift is linked into `jaic`. `-check`, `-interp`, the language server, `jailint` and the browser build never open the library.
 
-## How it works
+## Crates and the library boundary
 
 Only object emission needs LLVM. Everything else a native build does (build options, the system linker, `wasm-ld`, `dsymutil`, archives) runs in the driver. So the crates split like this:
 
@@ -30,14 +28,14 @@ help: reinstall jaic, or set JAIC_BACKEND to the library's path
 
 The loader is a few lines of `dlopen` / `LoadLibraryExW` (`crates/jaic-native/src/backend.rs`), so there is no new dependency.
 
-## How to change it
+## Changing the split
 
 - **A new field in the request or in `Options`.** Edit the type in `jaic-native` and both sides rebuild; the stamp changes with the source. Do not put an owning type in the reply: add a `Reply` variant that borrows.
 - **A new thing the backend must do** (say, emit bitcode on its own). Add a field to `EmitRequest` or a second export, and serve it in `backend::serve`. Keep the call count low: each call is one load-bearing decision about what crosses.
 - **Anything that does not need LLVM** belongs in `jaic-native`, not `jaic-llvm`, so the driver does not need the library for it.
 - **Global state.** The library has its own copy of every `static` in `jaic`. If code generation reads one the driver sets (like the thread count), pass it in the request.
 
-## Configuration
+## Environment
 
 | Setting | Effect |
 | --- | --- |
@@ -56,7 +54,7 @@ target/release/jaic hello.jai -timings   # prints "jaic-timing: load backend"
 
 `tools/dev/build_pgo.py --llvm lazy` builds the release pair, with PGO (and BOLT on Linux x86-64) applied to the library too ([releases](../tools/releases.md)).
 
-## Effect
+## Effect on startup
 
 A release `jaic` is a small executable plus the library, so `-check` and `-interp` start without mapping the static LLVM image. A native build opens the library once and takes the same time as an in-process build. Measure with `tools/bench`: `compare` for `-check` and build of a generated program, `compile --only hello` for start-up.
 
@@ -64,6 +62,6 @@ A release `jaic` is a small executable plus the library, so `-check` and `-inter
 
 A `cdylib` cannot be a build dependency of the executable on stable Rust, so a plain `cargo build -p jaic-cli` cannot also produce the library. Keeping LLVM built in for development means every existing test, the sweep and `cargo run` work unchanged. The lazy path is tested by `crates/jaic-llvm/tests/lazy_backend.rs` (the library writes the same object as a direct call, and the loader refuses a file that is not the library) and, for the whole packaged flow, by each release leg: `tools/ci/release_smoke.py backend` checks that `-check` and `-interp` neither load the library nor need it, and that a build loads it.
 
-## Dependencies
+## Crates
 
 `jaic-native` uses `jaic` and `jacket-config`. `jaic-backend` uses `jaic-llvm` (Inkwell, LLVM 23) and `jaic-native`. See [LLVM backend](../native/llvm-backend.md) for what the library does with the IR and [releases](../tools/releases.md) for how it is packaged.

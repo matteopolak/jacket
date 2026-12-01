@@ -9,7 +9,7 @@ Two layers:
 
 Formatting runs `jaifmt` as a subprocess (see below); the formatter is written in Jai, so it is not built in.
 
-## How it works
+## Sessions and compilation
 
 - `Session` holds versioned open documents. Each version is lexed and parsed once into declaration rows; positions are UTF-16, converted in `position::LineIndex::byte` only.
 - Half-typed text is compiled as it stands. The editor lexer and parser recover at line and grammar boundaries, so nothing is patched first.
@@ -25,6 +25,8 @@ Formatting runs `jaifmt` as a subprocess (see below); the formatter is written i
 A big compile is hundreds of MiB, so `semantic::Cache` keeps two compiles plus a few alternates for other targets, preferring the newest that checked, so a half-typed edit does not evict the last good one.
 
 - Per-request work is cached on `Document` or looked up by position index; never rescan the file.
+- Each document version is lexed and parsed once, into a `jaic::parser::Syntax`: the tokens, comments and lexical errors (`Lexed`), the recovering parse (`IdeParse`) and whether the strict parser accepts the text. `Document::syntax()` is the text's and `Document::ide_syntax()` the masked `ide_text()`'s; an edit builds the new version's syntax to find its lexical damage, and the requests on that version share it. A feature that reads a document's tokens or tree takes them from there, not from `lex_ide` or `parse_file`.
+- Call hierarchy reads procedure sites from the compile's kept tree of an open file (`Compiler::ide_tree`).
 - Compiles share parse trees through `ParseReuse` (behind the thread-safe `SharedParseReuse`, which `jailint` also uses). Trees must never be mutated after parsing.
 - Typing in a file a program never loaded does not recompile it (`OverlayFs` records every path a compile reads).
 - Completion reuses a compile whose text matches up to the cursor expression.
@@ -83,7 +85,7 @@ import-path = ["vendor/modules"]        # extra module folders
 
 Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/main.jai`.
 
-## How to change it
+## Changing the server
 
 - The checker never asks "am I in an editor"; it calls a policy method on the `Recorder` trait (`ide/recorder.rs`), which gives the build answer when not recording.
 - To record more facts, add an event to `Recorder` or an `ide_*` call guarded by `self.ed.is_live()`. Sema never reads `IdeFacts`.
@@ -94,7 +96,7 @@ Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/
 - Print-family names (`format::PRINT_FAMILY`) must stay in step with `stdlib/Basic/Print.jai`.
 - Tests: `crates/jai-language-server/tests/` and `crates/jai-wasm/src/language_server.rs`; `node tools/browser/check_scripting_wasm.ts <wasm>` runs them against the real module.
 
-## Configuration
+## Settings and environment
 
 - `JAIC_STDLIB`, `JAIC_PRELUDE`: see [prelude selection](prelude-selection.md).
 - `jai` settings: `completion.autoImport` (true), `completion.callSnippets` (`addParentheses`, `fillArguments`, `none`), `inlayHints.closingBraceMinLines` (25, 0 off), `tests.codeLens` (true), `formatter.path` (`jaifmt`; empty looks for it), `trusted` (true; false runs no compile-time code, see [workspace trust](../tools/workspace-trust.md)). The initialization option `handlesUpdates` (false) makes `jailsp` send `jai/updateAvailable` instead of showing a newer-release message itself ([update notice](../tools/update-notice.md#in-editors)).
@@ -105,7 +107,7 @@ Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/
 cargo run -p jai-language-server --bin jailsp
 ```
 
-## Dependencies
+## Protocol and crates
 
 `jaic`, `jailint`, `serde_json`. LSP 3.17 over JSON-RPC 2.0. The browser reaches it through `engine.lsp(message)` ([playground](../browser/playground.md)).
 
