@@ -131,7 +131,7 @@ impl Compiler {
                 U1::Rcp | U1::Rsqrt if fty => {
                     let x = to_f64(f, lane, a);
                     let x = if u == U1::Rsqrt {
-                        f.b.intrinsic(Intrinsic::Sqrt, vec![x], &[Ty::F64])[0]
+                        f.b.intrinsic(Intrinsic::Sqrt, vec![x], &[Ty::F64]).get(0)
                     } else {
                         x
                     };
@@ -304,7 +304,9 @@ impl Compiler {
             } else {
                 c
             };
-            let r = f.b.intrinsic(Intrinsic::Fma, vec![a, b, c], &[Ty::F64])[0];
+            let r =
+                f.b.intrinsic(Intrinsic::Fma, vec![a, b, c], &[Ty::F64])
+                    .get(0);
             let r = from_f64(f, ty, r);
 
             store_lane(f, tmp, i, ty, r);

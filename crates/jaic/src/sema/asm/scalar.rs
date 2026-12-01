@@ -641,7 +641,7 @@ impl Compiler {
                 &[Ty::I8, Ty::I64],
             );
 
-            f.b.branch(r[0], held, spin);
+            f.b.branch(r.get(0), held, spin);
             f.b.switch_to(held);
             Some(p)
         } else {

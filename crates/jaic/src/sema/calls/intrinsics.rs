@@ -323,12 +323,13 @@ impl Compiler {
             let slot = f.b.alloca(size.max(1), align);
 
             f.b.copy(slot, value, size);
-            f.b.intrinsic(ir::Intrinsic::BlackBoxMemory, vec![slot], &[]);
+            let none =
+                f.b.intrinsic(ir::Intrinsic::BlackBoxMemory, vec![slot], &[]);
 
             return Ok(self.call_results(
                 f,
                 &sig.returns,
-                Vec::new(),
+                none,
                 vec![Some(slot)],
                 &sig.return_callables,
             ));

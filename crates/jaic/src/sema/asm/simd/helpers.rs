@@ -25,12 +25,12 @@ pub(super) fn saturate(f: &mut FnCtx, wt: Ty, v: Val, ty: Ty, signed: bool) -> V
 /// Round an `F64` to an integral value: n(earest even), d(own), u(p) or z (toward zero).
 pub(super) fn round_f64(f: &mut FnCtx, x: Val, mode: char) -> Val {
     match mode {
-        'd' => f.b.intrinsic(Intrinsic::Floor, vec![x], &[Ty::F64])[0],
-        'u' => f.b.intrinsic(Intrinsic::Ceil, vec![x], &[Ty::F64])[0],
-        'z' => f.b.intrinsic(Intrinsic::Trunc, vec![x], &[Ty::F64])[0],
+        'd' => f.b.intrinsic(Intrinsic::Floor, vec![x], &[Ty::F64]).get(0),
+        'u' => f.b.intrinsic(Intrinsic::Ceil, vec![x], &[Ty::F64]).get(0),
+        'z' => f.b.intrinsic(Intrinsic::Trunc, vec![x], &[Ty::F64]).get(0),
         _ => {
             // Below 2^52, adding and removing 2^52 rounds to nearest even; above, x is integral.
-            let ax = f.b.intrinsic(Intrinsic::Fabs, vec![x], &[Ty::F64])[0];
+            let ax = f.b.intrinsic(Intrinsic::Fabs, vec![x], &[Ty::F64]).get(0);
             let big = f.b.fconst(Ty::F64, 4_503_599_627_370_496.0);
             let up = bin(f, BinOp::FAdd, Ty::F64, ax, big);
             let r = bin(f, BinOp::FSub, Ty::F64, up, big);

@@ -26,6 +26,33 @@ pub struct Builder {
     param_copies: Vec<ParamCopy>,
 }
 
+/// The results of a call or intrinsic: values allocated one after another.
+#[derive(Clone, Debug)]
+pub struct Vals(std::ops::Range<u32>);
+
+impl Vals {
+    /// The `i`th result. Panics if there are not that many.
+    pub fn get(&self, i: usize) -> Val {
+        assert!(i < self.0.len(), "result {i} of {}", self.0.len());
+        Val(self.0.start + i as u32)
+    }
+}
+
+impl Iterator for Vals {
+    type Item = Val;
+
+    fn next(&mut self) -> Option<Val> {
+        self.0.next().map(Val)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.0.size_hint()
+    }
+}
+
+impl ExactSizeIterator for Vals {
+}
+
 /// A point in a function under construction, from [`Builder::mark`].
 #[derive(Clone, Copy, Debug)]
 pub struct Mark {
@@ -514,27 +541,29 @@ impl Builder {
     }
 
     /// Emits a call and returns one new value per class in `returns`, in order.
-    pub fn call(&mut self, callee: Callee, args: Vec<Val>, returns: &[Ty]) -> Vec<Val> {
-        let results: Vec<Val> = returns.iter().map(|&t| self.new_val(t)).collect();
+    pub fn call(&mut self, callee: Callee, args: Vec<Val>, returns: &[Ty]) -> Vals {
+        let first = self.func.vals.len() as u32;
+        let results = returns.iter().map(|&t| self.new_val(t)).collect();
 
         self.push(Inst::Call(Box::new(CallInst {
-            results: results.clone(),
+            results,
             callee,
             args,
         })));
-        results
+        Vals(first..first + returns.len() as u32)
     }
 
     /// Emits an intrinsic and returns one new value per class in `returns`, in order.
-    pub fn intrinsic(&mut self, op: Intrinsic, args: Vec<Val>, returns: &[Ty]) -> Vec<Val> {
-        let results: Vec<Val> = returns.iter().map(|&t| self.new_val(t)).collect();
+    pub fn intrinsic(&mut self, op: Intrinsic, args: Vec<Val>, returns: &[Ty]) -> Vals {
+        let first = self.func.vals.len() as u32;
+        let results = returns.iter().map(|&t| self.new_val(t)).collect();
 
         self.push(Inst::Intrinsic(Box::new(IntrinsicInst {
-            results: results.clone(),
+            results,
             op,
             args,
         })));
-        results
+        Vals(first..first + returns.len() as u32)
     }
 
     /// Ends the current block with a jump to `target`.
@@ -624,6 +653,21 @@ mod tests {
                 c_abi: None,
             },
         )
+    }
+
+    #[test]
+    fn call_results_are_the_values_the_instruction_defines() {
+        let mut b = empty("call");
+        let results = b.call(Callee::Func(FuncId(0)), vec![], &[Ty::I64, Ty::F64]);
+
+        assert_eq!(results.len(), 2);
+        assert_eq!(b.val_ty(results.get(1)), Ty::F64);
+        let returned: Vec<Val> = results.collect();
+        let Some(Inst::Call(call)) = b.func.blocks[0].insts.last() else {
+            panic!("no call");
+        };
+
+        assert_eq!(call.results, returned);
     }
 
     #[test]

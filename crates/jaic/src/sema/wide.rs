@@ -189,7 +189,7 @@ impl Compiler {
 
             return Ok(Operand::Value {
                 ty: TypeId::BOOL,
-                val: r[0],
+                val: r.get(0),
             });
         }
 
@@ -346,13 +346,15 @@ impl TypeState {
         if r == TypeId::F32 {
             return f
                 .b
-                .intrinsic(Intrinsic::Wide(WideOp::ToF32, fmt), vec![addr], &[Ty::F32])[0];
+                .intrinsic(Intrinsic::Wide(WideOp::ToF32, fmt), vec![addr], &[Ty::F32])
+                .get(0);
         }
 
         if self.types.is_float(r) {
             return f
                 .b
-                .intrinsic(Intrinsic::Wide(WideOp::ToF64, fmt), vec![addr], &[Ty::F64])[0];
+                .intrinsic(Intrinsic::Wide(WideOp::ToF64, fmt), vec![addr], &[Ty::F64])
+                .get(0);
         }
 
         let (bits, signed) = self
@@ -365,7 +367,8 @@ impl TypeState {
             WideOp::ToU64
         };
         let v =
-            f.b.intrinsic(Intrinsic::Wide(op, fmt), vec![addr], &[Ty::I64])[0];
+            f.b.intrinsic(Intrinsic::Wide(op, fmt), vec![addr], &[Ty::I64])
+                .get(0);
         let t = Ty::int(bits as u64 / 8);
 
         if t == Ty::I64 {

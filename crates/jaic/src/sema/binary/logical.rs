@@ -124,7 +124,7 @@ impl Compiler {
         let r =
             f.b.intrinsic(ir::Intrinsic::Memcmp, vec![xd, yd, lc], &[Ty::I16]);
         let zero = f.b.iconst(Ty::I16, 0);
-        let eq = f.b.cmp(CmpOp::Eq, Ty::I16, r[0], zero);
+        let eq = f.b.cmp(CmpOp::Eq, Ty::I16, r.get(0), zero);
 
         f.b.store(Ty::I8, result, eq);
         f.b.jump(done);

@@ -520,8 +520,8 @@ impl Compiler {
                 let pair =
                     f.b.intrinsic(Intrinsic::X86Xgetbv, vec![index], &[Ty::I32; 2]);
 
-                self.asm_write(f, opds[0], Ty::I32, pair[0], span)?;
-                self.asm_write(f, opds[1], Ty::I32, pair[1], span)?;
+                self.asm_write(f, opds[0], Ty::I32, pair.get(0), span)?;
+                self.asm_write(f, opds[1], Ty::I32, pair.get(1), span)?;
             }
             XOp::Stmxcsr | XOp::Ldmxcsr => {
                 want(1, 1)?;

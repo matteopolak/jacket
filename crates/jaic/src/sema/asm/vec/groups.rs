@@ -123,7 +123,8 @@ impl Compiler {
 
                 if size == 1 && matches!(width, 16 | 32 | 64) {
                     mask =
-                        f.b.intrinsic(Intrinsic::SignMask(width as u8), vec![src], &[Ty::I64])[0];
+                        f.b.intrinsic(Intrinsic::SignMask(width as u8), vec![src], &[Ty::I64])
+                            .get(0);
                 } else {
                     for i in 0..width / size {
                         let x = load_lane(f, src, i, ty);

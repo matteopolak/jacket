@@ -575,7 +575,7 @@ impl Compiler {
                     &[Ty::I8, rmw.sz],
                 );
 
-                f.b.branch(r[0], exit, retry);
+                f.b.branch(r.get(0), exit, retry);
                 f.b.switch_to(exit);
                 Ok(())
             }

@@ -335,14 +335,14 @@ impl Compiler {
             });
         }
 
-        let results =
+        let mut results =
             f.b.call(ir::Callee::Func(main_func), args, &main_ir.returns);
         let mut rets = Vec::new();
 
         if let Some(&rt) = sig.returns.first() {
             let want = self.ir_ty(rt).unwrap_or(Ty::I32);
-            let v = match (results.first(), main_sig.returns.first()) {
-                (Some(&r), Some(&mt)) => {
+            let v = match (results.next(), main_sig.returns.first()) {
+                (Some(r), Some(&mt)) => {
                     let have = f.b.val_ty(r);
 
                     match have
