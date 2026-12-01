@@ -62,7 +62,7 @@ impl Compiler {
                 || p.instances.values().any(|&i| self.ide_body_checked(i))
                 || (p.is_macro
                     && (expanded(self, &id) || p.instances.values().any(|i| expanded(self, i))))
-                || p.lit.body.is_none()
+                || !p.lit.has_body()
                 || self.inside_instance(scope)
                 || !self.ide_wants_pub(file)
             {

@@ -281,9 +281,31 @@ impl Compiler {
         self.reject(d);
     }
 
-    /// Report the constructs the parser read in `file` although `jaic` rejects them.
-    pub(in crate::sema) fn report_parsed_leniencies(&mut self, module: ModuleId, file: &ast::File) {
-        for found in &file.lenient {
+    /// The body of `lit` (in `module`), parsed now if its file's parse deferred it. A syntax
+    /// error found then is this call's error; the constructs read leniently are reported as a
+    /// whole file's are when it loads.
+    pub(in crate::sema) fn proc_body<'l>(
+        &mut self,
+        module: ModuleId,
+        lit: &'l ast::ProcLit,
+    ) -> Result<Option<&'l ast::Block>> {
+        let findings = lit.body_findings();
+
+        if let Some(error) = findings.error {
+            return Err(Box::new(error.clone()));
+        }
+
+        self.report_parsed_leniencies(module, findings.lenient);
+        Ok(lit.body())
+    }
+
+    /// Report the constructs the parser read although `jaic` rejects them, found in `module`.
+    pub(in crate::sema) fn report_parsed_leniencies(
+        &mut self,
+        module: ModuleId,
+        lenient: &[ast::ParsedLeniency],
+    ) {
+        for found in lenient {
             let text = self.src.sources.snippet(found.span).to_string();
             let (message, label, help, fix) = match found.kind {
                 Code::PlaceDirective => (
@@ -549,8 +571,8 @@ impl Compiler {
             return false;
         };
 
-        self.proc(proc).lit.body.as_ref().is_some_and(|body| {
-            body.span.file == at.file && body.span.start <= at.start && at.start < body.span.end
+        self.proc(proc).lit.body_span().is_some_and(|body| {
+            body.file == at.file && body.start <= at.start && at.start < body.end
         })
     }
 

@@ -133,7 +133,7 @@ impl Compiler {
         // call (a wrapper around `print`) is taken for a formatter.
         if !self.is_print_like(chosen) {
             let (Some(body), Some(f), Some(v)) =
-                (&lit.body, params[fmt].name, params[fmt + 1].name)
+                (lit.body(), params[fmt].name, params[fmt + 1].name)
             else {
                 return Ok(());
             };

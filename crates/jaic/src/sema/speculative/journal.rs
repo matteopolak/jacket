@@ -110,7 +110,7 @@ impl Compiler {
         let p = self.proc(id);
         let header = &p.lit.header;
 
-        p.lit.body.is_some()
+        p.lit.has_body()
             && header.foreign.is_none()
             && !header.flags.compiler()
             && !header.flags.intrinsic()

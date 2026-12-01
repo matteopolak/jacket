@@ -49,7 +49,7 @@ fn header_with_body_is_a_procedure() {
     assert!(h.params[5].auto_bake);
     assert_eq!(h.returns.len(), 2);
     assert!(h.returns[1].must);
-    assert!(lit.body.is_some());
+    assert!(lit.has_body());
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn unparenthesised_proc_type_return_before_a_body_is_rejected() {
     let value = value("f :: (n: int) -> ((int, int) -> bool) { return null; }");
     let lit = proc_of(&value);
 
-    assert!(lit.body.is_some());
+    assert!(lit.has_body());
     let ret = lit.header.returns[0].ty.as_ref().unwrap();
 
     assert!(matches!(&ret.kind, ExprKind::ProcType(h) if h.params.len() == 2));
@@ -101,7 +101,7 @@ fn named_returns_and_foreign_flags() {
         value("f :: (x: int) -> (a: int, b: float) #c_call #no_context #foreign libc \"fn\";");
     let lit = proc_of(&value);
 
-    assert!(lit.body.is_none());
+    assert!(!lit.has_body());
     assert_eq!(lit.header.returns.len(), 2);
     assert_eq!(lit.header.returns[0].name.unwrap().name.as_str(), "a");
     assert!(lit.header.flags.c_call() && lit.header.flags.no_context());

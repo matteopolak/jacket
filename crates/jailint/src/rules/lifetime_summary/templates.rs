@@ -7,7 +7,7 @@ pub(super) fn pushes_context(proc: &ProcLit) -> bool {
         return false;
     }
 
-    let Some(body) = &proc.body else {
+    let Some(body) = proc.body() else {
         return false;
     };
     let mut found = false;

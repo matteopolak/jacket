@@ -142,7 +142,7 @@ impl Compiler {
 
         let header = &self.proc(proc).lit.header;
 
-        if self.proc(proc).lit.body.is_none()
+        if !self.proc(proc).lit.has_body()
             || header.flags.compiler()
             || header.flags.intrinsic()
             || self.proc(proc).is_macro

@@ -5,7 +5,6 @@ use std::sync::Arc;
 use super::scope::EntityKind;
 use super::value::ProcId;
 use super::{Compiler, Options, Value, VirtualFs};
-use crate::ast;
 use crate::ide::{IdeFacts, IdeRoot};
 use crate::intern::Sym;
 use crate::source::Span;
@@ -59,10 +58,7 @@ fn replacing_body_retries_without_source_epoch_change() {
         .clone();
     let header = compiler.proc(id).lit.header.clone();
 
-    compiler.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit {
-        header,
-        body: replacement.body.clone(),
-    });
+    compiler.pr.procs[id.0 as usize].lit = Arc::new(replacement.with_header(header));
     compiler.lower_body(id).unwrap();
     let Some(super::procs::ProcTarget::Func(func)) = compiler.proc(id).target else {
         panic!("compiled target");
@@ -87,10 +83,7 @@ fn replacing_a_parked_body_retries_during_the_next_audit() {
         .clone();
     let header = compiler.proc(id).lit.header.clone();
 
-    compiler.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit {
-        header,
-        body: replacement.body.clone(),
-    });
+    compiler.pr.procs[id.0 as usize].lit = Arc::new(replacement.with_header(header));
     let errors = compiler.ide_check_all();
 
     assert!(

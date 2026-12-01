@@ -46,6 +46,10 @@ A parameter's default is checked against the instance's parameter type once per 
 - A default that fits the instance changes nothing.
 - Defaults that are `#caller_location` or `#caller_code`, and parameters without a declared type, are not checked this way.
 
+### Errors in an instance's body
+
+An error in the body of an instance carries a note at the call that made it, naming what the variables were bound to: ``f` is instantiated here with `T = s64` ``.
+
 ## #modify
 
 A `#modify` block runs at compile time once per polymorph, before the instance exists.

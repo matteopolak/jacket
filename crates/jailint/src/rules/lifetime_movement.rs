@@ -111,7 +111,7 @@ pub(super) fn maybe_released_formal(compiler: &Compiler, proc: ProcId) -> Option
 }
 
 fn noted_formal(compiler: &Compiler, proc: ProcId, names: &[&str]) -> Option<usize> {
-    if compiler.pr.procs[proc.0 as usize].lit.body.is_some() {
+    if compiler.pr.procs[proc.0 as usize].lit.has_body() {
         return None;
     }
 

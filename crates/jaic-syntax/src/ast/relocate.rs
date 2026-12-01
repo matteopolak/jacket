@@ -28,6 +28,13 @@ pub trait SpanMap {
     /// then walked instead.
     fn proc_lit(&mut self, _lit: &mut Arc<ProcLit>) {
     }
+
+    /// The file whose spans all move to another, when the map only renames files: a body not
+    /// parsed yet whose spans will name `file` is then told the new one instead of being parsed
+    /// now to be walked. `None` (the default) when spans move within a file.
+    fn moves_file(&self, _file: FileId) -> Option<FileId> {
+        None
+    }
 }
 
 /// Names the real file instead of `PLACEHOLDER_FILE`.
@@ -38,6 +45,14 @@ impl SpanMap for Placeholder {
         if span.file == PLACEHOLDER_FILE {
             span.file = self.0;
         }
+    }
+
+    fn moves_file(&self, file: FileId) -> Option<FileId> {
+        Some(if file == PLACEHOLDER_FILE {
+            self.0
+        } else {
+            file
+        })
     }
 }
 
@@ -141,7 +156,14 @@ impl<'m> Relocator<'m> {
 
             self.header(&lit.header);
 
-            if let Some(body) = &mut lit.body {
+            if let Some(pending) = lit.pending_body()
+                && let Some(file) = self.map.moves_file(pending.file())
+            {
+                pending.move_to(file);
+                return;
+            }
+
+            if let Some(body) = lit.body_mut() {
                 self.block(body);
             }
         }

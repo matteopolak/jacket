@@ -531,7 +531,7 @@ fn top_level(list: &[jaic::ast::Stmt], defs: &mut HashMap<String, Vec<Signature>
             }
             Node::Expr(x) => {
                 if let E::Proc(lit) = &x.kind
-                    && let Some(body) = &lit.body
+                    && let Some(body) = lit.body()
                 {
                     top_level(&body.stmts, defs);
                 }

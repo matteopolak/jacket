@@ -164,10 +164,8 @@ fn only_a_body_checked_to_the_end_is_clean() {
     let body = |name: &str| {
         c.pr.procs[p.proc_named(name).0 as usize]
             .lit
-            .body
-            .as_ref()
+            .body_span()
             .unwrap()
-            .span
     };
 
     assert!(c.ide_body_is_clean(body("twice")));
@@ -195,10 +193,8 @@ fn what_a_sketch_recorded_is_left_out() {
         assert_eq!(c.ide_procs_with_header(header).len(), 1);
         let body = c.pr.procs[p.proc_named("unused_poly").0 as usize]
             .lit
-            .body
-            .as_ref()
-            .unwrap()
-            .span;
+            .body_span()
+            .unwrap();
 
         assert!(!c.ide_body_is_clean(body));
     }

@@ -92,6 +92,8 @@ pub struct ProcInfo {
     pub instances: HashMap<Vec<InstanceKeyValue>, ProcId>,
     /// For instances: scope with the polymorphic bindings (parent = defining scope).
     pub bindings: Option<ScopeId>,
+    /// For instances: the call that made the instance, for the note on an error in its body.
+    pub instantiated_at: Span,
     /// The symbol of a `#program_export` procedure: the name given, or the procedure's own.
     pub export: Option<String>,
     /// A record nothing refers to, made only under `JAIC_PROC_SCRAMBLE` to move the ids of the
@@ -129,6 +131,7 @@ impl ProcInfo {
             body_state: BodyState::NotNeeded,
             instances: HashMap::default(),
             bindings: None,
+            instantiated_at: Span::NONE,
             export: None,
             placeholder: false,
         }

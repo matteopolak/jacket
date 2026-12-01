@@ -43,9 +43,9 @@ function located(line) {
 
 /**
  * A line of the snippet: `  5 | code`, `    |   ^^^ label`, or a fix line `  5 ~ code`.
- * @param {string} line @param {string} level
+ * @param {string} line @param {string} level @param {(code: string) => string} highlight
  */
-function gutterLine(line, level) {
+function gutterLine(line, level, highlight) {
   const body = line.trimStart();
   const number = /^[0-9]*/.exec(body)?.[0].length ?? 0;
   const bar = body.slice(number).trimStart();
@@ -76,7 +76,8 @@ function gutterLine(line, level) {
     const label = marks.slice(run).trimStart();
     if (label) html += ' ' + span(mark, label);
   } else {
-    html += escapeHtml(rest);
+    // A numbered line is source code (or a fix to it).
+    html += number > 0 ? highlight(rest) : escapeHtml(rest);
   }
   return html;
 }
@@ -84,10 +85,12 @@ function gutterLine(line, level) {
 /**
  * A compiler message as HTML, its parts coloured by class: `de`/`dw` the severity, `dm` places
  * and gutters, `dh` notes and help, `dk` secondary marks, `dc`/`da`/`dd` a fix's changes.
+ * Numbered source lines go through `highlight` (the page's Jai highlighter, as `highlight.rs`
+ * colours them), and are only escaped without one.
  * Keep in step with `diagnostic` in highlight.rs.
- * @param {string} text
+ * @param {string} text @param {(code: string) => string} [highlight]
  */
-export function diagnosticHtml(text) {
+export function diagnosticHtml(text, highlight = escapeHtml) {
   let level = 'de';
   return text
     .split(/\r?\n/)
@@ -119,7 +122,7 @@ export function diagnosticHtml(text) {
           escapeHtml(header.slice(label.length))
         );
       }
-      return gutterLine(line, level);
+      return gutterLine(line, level, highlight);
     })
     .join('\n');
 }

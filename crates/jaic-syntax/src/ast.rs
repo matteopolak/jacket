@@ -10,6 +10,7 @@ use crate::intern::Sym;
 use crate::source::Span;
 mod flags;
 mod parens;
+mod proc_body;
 pub mod relocate;
 pub use parens::Parens;
 mod spelling;
@@ -20,6 +21,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 pub use flags::{CallHintFlag, CheckBits, ProcBits, ProcFlags, StructBits, StructFlags};
+pub use proc_body::BodyFindings;
+use proc_body::ProcBody;
 pub use spelling::Spelling;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -664,8 +667,7 @@ impl ProcHeader {
 /// A procedure literal: its header and body.
 pub struct ProcLit {
     pub header: Arc<ProcHeader>,
-    /// `None` for foreign, `#compiler`, `#intrinsic` and `#elsewhere` declarations.
-    pub body: Option<Block>,
+    body: ProcBody,
 }
 
 // Aggregates

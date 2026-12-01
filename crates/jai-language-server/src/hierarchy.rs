@@ -97,9 +97,8 @@ fn collect(text: &str, stmts: &[Stmt], out: &mut Vec<Site>, seen: &mut HashSet<u
             let name = d.names[0];
             let name_span = jaic::parser::ide_facts::decl_name_span(d).unwrap_or(name.span);
             let body = lit
-                .body
-                .as_ref()
-                .map(|b| (b.span.start as usize, b.span.end as usize));
+                .body_span()
+                .map(|span| (span.start as usize, span.end as usize));
             let from = value.span.start as usize;
             let to = body.map_or(b, |(x, _)| x);
 
@@ -112,7 +111,7 @@ fn collect(text: &str, stmts: &[Stmt], out: &mut Vec<Site>, seen: &mut HashSet<u
                 header_start: from,
             });
 
-            if let Some(body) = &lit.body {
+            if let Some(body) = lit.body() {
                 collect(text, &body.stmts, out, seen);
             }
 
@@ -125,7 +124,7 @@ fn collect(text: &str, stmts: &[Stmt], out: &mut Vec<Site>, seen: &mut HashSet<u
 
         match &x.kind {
             E::Proc(lit) if !seen.contains(&lit.header.id.0) => {
-                if let Some(body) = &lit.body {
+                if let Some(body) = lit.body() {
                     collect(text, &body.stmts, out, seen);
                 }
 

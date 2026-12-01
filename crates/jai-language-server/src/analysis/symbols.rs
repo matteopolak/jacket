@@ -143,7 +143,7 @@ impl Analysis {
                         }
                     }
 
-                    if let Some(body) = &lit.body {
+                    if let Some(body) = lit.body() {
                         self.block(body, Some(id), context);
                     }
                 }

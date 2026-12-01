@@ -65,10 +65,7 @@ pub(super) fn lambda_lit(header: &ast::ProcHeader, body: &ast::Expr) -> Arc<ast:
         }
     };
 
-    Arc::new(ast::ProcLit {
-        header: Arc::new(header),
-        body: Some(block),
-    })
+    Arc::new(ast::ProcLit::new(Arc::new(header), Some(block)))
 }
 
 impl Compiler {
@@ -178,8 +175,7 @@ impl Compiler {
         let Some(ast::StmtKind::Return {
             values, ..
         }) = lit
-            .body
-            .as_ref()
+            .body()
             .and_then(|b| b.stmts.first())
             .map(|s| &s.kind)
             .filter(|_| kind == ast::LambdaKind::Expr)

@@ -299,7 +299,7 @@ impl Compiler {
             for (_, p) in
                 procs.filter(|(id, _)| !(mark.from.procs..mark.to.procs).contains(&(id.0 as usize)))
             {
-                let Some(block) = &p.lit.body else {
+                let Some(block) = p.lit.body() else {
                     continue;
                 };
 

@@ -162,7 +162,7 @@ fn collect<'a>(stmts: &'a [Stmt], out: &mut Vec<&'a Note>) {
                     ExprKind::Proc(lit) => {
                         header(&lit.header, out);
 
-                        if let Some(body) = &lit.body {
+                        if let Some(body) = lit.body() {
                             collect(&body.stmts, out);
                         }
                     }

@@ -59,7 +59,7 @@ impl Compiler {
         }
 
         let old = self.proc(p).lit.clone();
-        let Some(old_body) = &old.body else {
+        let Some(old_body) = old.body() else {
             return err(
                 Code::CodeExportModifyProcedureInvalid,
                 self.proc(p).span,
@@ -74,14 +74,14 @@ impl Compiler {
         let mut new_stmts = m.stmts;
 
         ast::relocate::relocate_stmts(&mut new_stmts, file);
-        let lit = ast::ProcLit {
-            header: old.header.clone(),
-            body: Some(ast::Block {
+        let lit = ast::ProcLit::new(
+            old.header.clone(),
+            Some(ast::Block {
                 stmts: new_stmts,
                 span: old_body.span,
                 checks_off: old_body.checks_off,
             }),
-        };
+        );
 
         self.pr.procs[p.0 as usize].lit = Arc::new(lit);
 

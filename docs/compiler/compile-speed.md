@@ -23,6 +23,7 @@ Choices in the front end:
 
 - **Real paths are remembered** (`SourceState::canon`); only paths that resolved are kept, since a metaprogram can write a file later.
 - **Dead platform branches** of library files are not lexed or parsed (`lexer::lex_for_target`).
+- **Library procedure bodies are parsed on first use** ([parser](parser.md#deferred-bodies)): most of the standard library a program loads is never called, and its bodies are most of what parsing allocates.
 - **Missing module names are remembered** per `namespace_generation`, so repeated misses don't re-walk re-exports.
 
 ### Parallel lex and parse

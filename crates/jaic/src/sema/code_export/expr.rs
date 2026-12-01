@@ -445,10 +445,7 @@ impl Exporter<'_> {
                 header,
                 body,
             } => {
-                let lit = ast::ProcLit {
-                    header: header.clone(),
-                    body: None,
-                };
+                let lit = ast::ProcLit::new(header.clone(), None);
                 let id = self.proc(&lit, &[], None, span);
                 let body = self.expr(body);
 

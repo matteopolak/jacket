@@ -389,10 +389,7 @@ impl Compiler {
         }
 
         header.flags.program_export = None;
-        let lit = Arc::new(ast::ProcLit {
-            header: Arc::new(header),
-            body: lit.body.clone(),
-        });
+        let lit = Arc::new(lit.with_header(Arc::new(header)));
         let scope = if consts.is_empty() {
             scope
         } else {

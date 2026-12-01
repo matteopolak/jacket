@@ -331,7 +331,7 @@ impl Resolver<'_> {
                     };
 
                     formals.contains(&arg.formal)
-                        || !guaranteed && self.compiler.pr.procs[p.0 as usize].lit.body.is_none()
+                        || !guaranteed && !self.compiler.pr.procs[p.0 as usize].lit.has_body()
                 };
 
                 if guaranteed {

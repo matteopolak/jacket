@@ -396,10 +396,7 @@ impl Compiler {
                     .iter()
                     .any(|f| f.name.as_str() == "entry_point") =>
             {
-                let lit = Arc::new(ast::ProcLit {
-                    header: header.clone(),
-                    body: None,
-                });
+                let lit = Arc::new(ast::ProcLit::new(header.clone(), None));
                 return Ok(Resolved::Proc(self.new_proc(name, lit, scope, value.span)));
             }
             ast::ExprKind::Struct(lit) => {

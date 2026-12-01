@@ -122,6 +122,8 @@ mod layout;
 mod lexer_target_tags;
 #[path = "lexicon_json.rs"]
 mod lexicon_json;
+#[path = "library_bodies.rs"]
+mod library_bodies;
 #[path = "library_phases.rs"]
 mod library_phases;
 #[path = "literals.rs"]
@@ -164,6 +166,8 @@ mod parser_hints;
 mod placeholder_dependencies;
 #[path = "pointer_subscript.rs"]
 mod pointer_subscript;
+#[path = "poly_body_note.rs"]
+mod poly_body_note;
 #[path = "poly_default_check.rs"]
 mod poly_default_check;
 #[path = "poly_inference_errors.rs"]

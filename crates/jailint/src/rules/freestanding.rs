@@ -248,7 +248,7 @@ impl<'a, 'c> Graph<'a, 'c> {
 
         let mut out = Vec::new();
 
-        if let Some(body) = &self.cx.compiler.proc(id).lit.body {
+        if let Some(body) = self.cx.compiler.proc(id).lit.body() {
             let guards = self.guards(body);
 
             walk(&body.stmts, &mut |n, _| {
@@ -564,7 +564,7 @@ impl Tarjan<'_, '_, '_> {
         for edge in self.graph.edges(id).iter() {
             let next = edge.callee;
 
-            if self.graph.library(next) || self.graph.cx.compiler.proc(next).lit.body.is_none() {
+            if self.graph.library(next) || !self.graph.cx.compiler.proc(next).lit.has_body() {
                 continue;
             }
 

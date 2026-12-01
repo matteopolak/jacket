@@ -196,7 +196,7 @@ impl Compiler {
             return false;
         };
 
-        proc.lit.body.is_none()
+        !proc.lit.has_body()
             && proc.sig.as_ref().is_some_and(|sig| sig.returns.is_empty())
             && NEVER_RETURNING_SYMBOLS.contains(
                 &self.out.program.foreigns[foreign.0 as usize]
@@ -223,7 +223,7 @@ impl Compiler {
             .filter(|&id| {
                 let proc = self.proc(id);
 
-                proc.lit.body.is_some()
+                proc.lit.has_body()
                     && !proc.is_macro
                     && !proc.is_poly
                     && !never.contains(&id)
@@ -235,12 +235,7 @@ impl Compiler {
         let mut work = Vec::new();
 
         for &id in &candidates {
-            let body = self
-                .proc(id)
-                .lit
-                .body
-                .as_ref()
-                .expect("candidates have bodies");
+            let body = self.proc(id).lit.body().expect("candidates have bodies");
             let mut reading = Reading::new(&ide, &never);
             let completes = reading.stmts(&body.stmts);
 
@@ -260,12 +255,7 @@ impl Compiler {
                     continue;
                 }
 
-                let body = self
-                    .proc(id)
-                    .lit
-                    .body
-                    .as_ref()
-                    .expect("candidates have bodies");
+                let body = self.proc(id).lit.body().expect("candidates have bodies");
                 let mut reading = Reading::new(&ide, &never);
                 let completes = reading.stmts(&body.stmts);
 
@@ -295,12 +285,7 @@ impl Compiler {
                 continue;
             }
 
-            let body = self
-                .proc(id)
-                .lit
-                .body
-                .as_ref()
-                .expect("candidates have bodies");
+            let body = self.proc(id).lit.body().expect("candidates have bodies");
             let Some(evals) = ide.evals_of(body.span) else {
                 continue;
             };

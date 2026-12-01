@@ -31,7 +31,7 @@ impl Cx<'_> {
             let E::Proc(lit) = &d.value.as_ref()?.kind else {
                 return None;
             };
-            let body = lit.body.as_ref()?;
+            let body = lit.body()?;
             let (ba, bb) = (body.span.start as usize, body.span.end as usize);
 
             (d.names.len() == 1 && ba <= a && b <= bb).then_some((s, &*lit.header, body))

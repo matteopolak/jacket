@@ -21,6 +21,7 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::diagnostics::{Code, Severity};
+use crate::highlight::{self, Kind};
 use crate::source::{LineIndex, SourcePath};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -521,6 +522,37 @@ impl Paint {
     }
 }
 
+impl Paint {
+    /// `code` (a line of Jai source) with its tokens coloured. The colours are plain ANSI
+    /// foregrounds that leave the severity and label colours, drawn on other lines, readable.
+    fn code(self, code: &str) -> String {
+        if !self.0 {
+            return code.to_string();
+        }
+
+        let mut out = String::with_capacity(code.len() * 2);
+
+        for (a, b, kind) in highlight::pieces(code) {
+            let color = match kind {
+                Kind::Keyword | Kind::Directive => "35",
+                Kind::Type => "36",
+                Kind::Str => "32",
+                Kind::Number | Kind::Note => "33",
+                Kind::Comment => "90",
+                Kind::Word | Kind::Other => "",
+            };
+
+            out.push_str(&if color.is_empty() {
+                code[a..b].to_string()
+            } else {
+                self.on(color, &code[a..b])
+            });
+        }
+
+        out
+    }
+}
+
 const GUTTER: &str = "34";
 const SECONDARY: &str = "1;34";
 
@@ -779,9 +811,10 @@ impl Renderer {
                         };
 
                         self.line(&format!(
-                            "{} {} {code}",
+                            "{} {} {}",
                             self.paint.on(GUTTER, &format!("{n:>width$}")),
-                            self.paint.on(paint, &mark.to_string())
+                            self.paint.on(paint, &mark.to_string()),
+                            self.paint.code(&code)
                         ));
                     }
 
@@ -935,7 +968,7 @@ impl Renderer {
                 None => String::new(),
             };
             let number = self.paint.on(GUTTER, &format!("{n:>width$}"));
-            let line = format!("{number} {bar} {connector}{shown_text}");
+            let line = format!("{number} {bar} {connector}{}", self.paint.code(&shown_text));
 
             self.line(line.trim_end());
             // Primary label first, then the others left to right.

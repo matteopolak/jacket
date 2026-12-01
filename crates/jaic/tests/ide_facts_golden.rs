@@ -399,7 +399,7 @@ fn rechecking_a_body_restores_the_facts() {
                     let info = compiler.proc(p);
 
                     !info.is_poly
-                        && info.lit.body.is_some()
+                        && info.lit.has_body()
                         && compiler
                             .src
                             .sources
@@ -503,7 +503,7 @@ fn replacing_bodies_by_themselves_keeps_the_facts() {
                 .filter(|&p| {
                     let info = compiler.proc(p);
 
-                    info.lit.body.is_some()
+                    info.lit.has_body()
                         && compiler
                             .src
                             .sources
@@ -516,7 +516,7 @@ fn replacing_bodies_by_themselves_keeps_the_facts() {
 
             for id in ids {
                 let name = compiler.proc(id).name.as_str().to_string();
-                let body = compiler.proc(id).lit.body.as_ref().unwrap().span;
+                let body = compiler.proc(id).lit.body_span().unwrap();
                 let text = compiler.src.sources.get(body.file).text.clone();
 
                 match compiler.ide_replace_body(id, &text, body.start as usize..body.end as usize) {
@@ -573,7 +573,7 @@ fn replace_body_latency() {
             .filter(|&p| {
                 let info = compiler.proc(p);
 
-                info.lit.body.is_some()
+                info.lit.has_body()
                     && !info.is_poly
                     && compiler
                         .src
@@ -588,7 +588,7 @@ fn replace_body_latency() {
         let mut times = Vec::new();
 
         for &id in ids.iter().step_by(step) {
-            let body = compiler.proc(id).lit.body.as_ref().unwrap().span;
+            let body = compiler.proc(id).lit.body_span().unwrap();
             let text = compiler.src.sources.get(body.file).text.clone();
             let (start, end) = (body.start as usize, body.end as usize);
             let edited: Arc<str> = format!(

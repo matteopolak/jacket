@@ -1,6 +1,6 @@
 //! Syntax colours for code on the site. Jai: keywords, types, strings, numbers, comments and
 //! `#directives`. It looks at one token at a time, which is enough for ten lines of example.
-use jaic::lexicon::Lexeme;
+use jaic::highlight::{self, Kind};
 
 use crate::markup::escape;
 
@@ -200,115 +200,27 @@ fn tokens(
     };
 
     while i < chars.len() {
-        let (start, c) = chars[i];
+        let (start, _) = chars[i];
 
         hints_to(&mut out, start);
 
-        if c == '/' && chars.get(i + 1).is_some_and(|&(_, d)| d == '/') {
-            let mut j = i;
+        let (end, kind) = highlight::token(code, start);
+        let class = match kind {
+            Kind::Comment => Some("c"),
+            Kind::Str => Some("s"),
+            Kind::Directive => Some("d"),
+            Kind::Note => Some("a"),
+            Kind::Number => Some("n"),
+            Kind::Keyword => Some("k"),
+            Kind::Type => Some("t"),
+            Kind::Word | Kind::Other => None,
+        };
 
-            while j < chars.len() && chars[j].1 != '\n' {
-                j += 1;
-            }
-
-            span(&mut out, "c", &code[start..at(j)]);
-            i = j;
-        } else if c == '/' && chars.get(i + 1).is_some_and(|&(_, d)| d == '*') {
-            // Block comments nest; one left open runs to the end.
-            let (mut j, mut depth) = (i, 0);
-
-            while j < chars.len() {
-                let pair = (chars[j].1, chars.get(j + 1).map(|&(_, d)| d));
-
-                if pair == ('/', Some('*')) {
-                    depth += 1;
-                    j += 2;
-                } else if pair == ('*', Some('/')) {
-                    depth -= 1;
-                    j += 2;
-
-                    if depth == 0 {
-                        break;
-                    }
-                } else {
-                    j += 1;
-                }
-            }
-
-            let j = j.min(chars.len());
-
-            span(&mut out, "c", &code[start..at(j)]);
-            i = j;
-        } else if c == '"' {
-            let mut j = i + 1;
-
-            while j < chars.len() && chars[j].1 != '"' {
-                if chars[j].1 == '\\' {
-                    j += 1;
-                }
-
-                j += 1;
-            }
-
-            let j = (j + 1).min(chars.len());
-
-            span(&mut out, "s", &code[start..at(j)]);
-            i = j;
-        } else if c == '#' && chars.get(i + 1).is_some_and(|&(_, d)| ident_start(d)) {
-            let mut j = i + 1;
-
-            while j < chars.len() && ident_char(chars[j].1) {
-                j += 1;
-            }
-
-            span(&mut out, "d", &code[start..at(j)]);
-            i = j;
-        } else if c == '@' && chars.get(i + 1).is_some_and(|&(_, d)| ident_start(d)) {
-            let mut j = i + 1;
-
-            while j < chars.len() && ident_char(chars[j].1) {
-                j += 1;
-            }
-
-            span(&mut out, "a", &code[start..at(j)]);
-            i = j;
-        } else if c.is_ascii_digit() {
-            let mut j = i;
-
-            while j < chars.len()
-                && (chars[j].1.is_ascii_alphanumeric() || chars[j].1 == '_' || chars[j].1 == '.')
-            {
-                // `1..3` is a range, not a number with dots.
-                if chars[j].1 == '.' && chars.get(j + 1).is_some_and(|&(_, d)| d == '.') {
-                    break;
-                }
-
-                j += 1;
-            }
-
-            span(&mut out, "n", &code[start..at(j)]);
-            i = j;
-        } else if ident_start(c) {
-            let mut j = i;
-
-            while j < chars.len() && ident_char(chars[j].1) {
-                j += 1;
-            }
-
-            let word = &code[start..at(j)];
-
-            let class = match jaic::lexicon::classify(word) {
-                Lexeme::Keyword => Some("k"),
-                Lexeme::Type => Some("t"),
-                Lexeme::Intrinsic | Lexeme::Plain => None,
-            };
-
-            if let Some(class) = class {
-                span(&mut out, class, word);
-                i = j;
-
-                continue;
-            }
+        if let Some(class) = class {
+            span(&mut out, class, &code[start..end]);
+            i = chars.partition_point(|&(b, _)| b < end);
+        } else if kind == Kind::Word {
+            let mut j = chars.partition_point(|&(b, _)| b < end);
 
             // The rest of a written path: `Hash.Table`.
             while names == Names::Paths
@@ -1052,6 +964,9 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
             html.push(' ');
             span(html, class, label);
         }
+    } else if number > 0 {
+        // A numbered line is source code (or a fix to it).
+        html.push_str(&tokens(rest, &|_| None, Names::Called, None));
     } else {
         html.push_str(&escape(rest));
     }

@@ -55,7 +55,7 @@ impl Compiler {
         let name = self.proc(id).name;
 
         // `#entry_point` declarations stand for the program's `main`.
-        if lit_is_entry_point(&header) && self.proc(id).lit.body.is_none() {
+        if lit_is_entry_point(&header) && !self.proc(id).lit.has_body() {
             let func = self.entry_point_wrapper(id, span)?;
             let target = ProcTarget::Func(func);
 
@@ -86,8 +86,7 @@ impl Compiler {
             }
 
             ProcTarget::Foreign(self.out.program.add_foreign(foreign))
-        } else if let Some(llvm) =
-            llvm_intrinsic(&header).filter(|_| self.proc(id).lit.body.is_none())
+        } else if let Some(llvm) = llvm_intrinsic(&header).filter(|_| !self.proc(id).lit.has_body())
         {
             // `#intrinsic "llvm.x"`: a call to the LLVM intrinsic itself. It exists only in
             // native code; the interpreter cannot resolve the symbol.
@@ -103,7 +102,7 @@ impl Compiler {
             }
 
             ProcTarget::Foreign(self.out.program.add_foreign(foreign))
-        } else if self.proc(id).lit.body.is_none() {
+        } else if !self.proc(id).lit.has_body() {
             if header.flags.intrinsic() || header.flags.compiler() {
                 // Intrinsics are expanded at call sites; a reference as a value gets a wrapper later.
                 let func = self.out.program.reserve_func(name.to_string());

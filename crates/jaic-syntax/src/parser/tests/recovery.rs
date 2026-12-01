@@ -215,7 +215,7 @@ fn nested_ifx_statements_are_parsed_once() {
     // Both forms still parse: a branch that assigns makes an `if`, anything else an expression.
     let body = |src: &str| {
         let value = value(&format!("main :: () {{ {src} }}"));
-        proc_of(&value).body.clone().unwrap().stmts
+        proc_of(&value).body().unwrap().stmts.clone()
     };
     let stmts = body(
         "ifx c then a = 1 else a = 2; ifx c then f() else b = 3; ifx c then f() else g(); ifx c f(); ifx c then { f(); } else { g(); }",
@@ -261,7 +261,8 @@ fn dead_platform_branches_are_skipped_for_a_library_target() {
 #if OS == .MACOS && CPU == .ARM64 { here :: .{ 3 }; }
 #if OS == .MACOS { #if CPU == .X64 { nested_gone :: 1; } else { nested_kept :: 2; } }
 "#;
-    let file = crate::parser::parse_file_for_target(FileId(0), src, target).expect("parses");
+    let file =
+        crate::parser::parse_file_for_target(FileId(0), &src.into(), target).expect("parses");
     let mut names = Vec::new();
 
     fn collect(stmts: &[Stmt], names: &mut Vec<String>, taken: bool) {

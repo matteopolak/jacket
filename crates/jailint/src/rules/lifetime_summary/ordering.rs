@@ -77,7 +77,7 @@ fn choice(cond: &Expr, selected: Sym, other: Sym) -> Option<Ordering> {
 }
 
 pub(super) fn scalar(proc: &ProcLit) -> Option<Ordering> {
-    let body = &proc.body.as_ref()?.stmts;
+    let body = &proc.body()?.stmts;
 
     if !(1..=3).contains(&body.len()) || proc.header.returns.len() != 1 {
         return None;
@@ -220,7 +220,7 @@ impl Resolver<'_> {
             .iter()
             .filter(|f| !f.overlay)
             .collect();
-        let [statement] = self.body.syntax.body.as_ref()?.stmts.as_slice() else {
+        let [statement] = self.body.syntax.body()?.stmts.as_slice() else {
             return None;
         };
         let S::Return {
