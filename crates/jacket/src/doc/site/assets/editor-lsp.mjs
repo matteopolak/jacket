@@ -298,22 +298,7 @@ export async function factsOf(server, text) {
   const file = 'main.jai';
   const marks = await marksOf(server, text);
   const uri = server.uriOf(file);
-  const lines = text.split('\n').length;
-  /** @type {{ position: { line: number, character: number }, label: string | { value: string }[], paddingLeft?: boolean, paddingRight?: boolean }[]} */
-  const found =
-    (await server.request('textDocument/inlayHint', {
-      textDocument: { uri },
-      range: { start: { line: 0, character: 0 }, end: { line: lines, character: 0 } },
-    })) ?? [];
-  /** @type {[number, number, string][]} */
-  const hints = found.map((h) => {
-    const label = typeof h.label === 'string' ? h.label : h.label.map((p) => p.value).join('');
-    return [
-      h.position.line,
-      h.position.character,
-      (h.paddingLeft ? ' ' : '') + label + (h.paddingRight ? ' ' : ''),
-    ];
-  });
+  const hints = await inlayHints(server, file, 0, text.split('\n').length);
   const tokens = await tokensOf(server, file);
   /** @type {string[]} */
   const texts = [];
@@ -333,6 +318,29 @@ export async function factsOf(server, text) {
     at.push([line, character, length, n]);
   }
   return { marks, hints, roles: rolesOf(tokens), hovers: { texts, at } };
+}
+
+/**
+ * The inlay hints of the file `name` on lines `from` to `to` (not included), as
+ * `[line, character, label]` with the label's padding spelled out.
+ * @param {ReturnType<typeof createServer>} server @param {string} name @param {number} from @param {number} to
+ * @returns {Promise<[number, number, string][]>}
+ */
+export async function inlayHints(server, name, from, to) {
+  /** @type {{ position: { line: number, character: number }, label: string | { value: string }[], paddingLeft?: boolean, paddingRight?: boolean }[]} */
+  const found =
+    (await server.request('textDocument/inlayHint', {
+      textDocument: { uri: server.uriOf(name) },
+      range: { start: { line: from, character: 0 }, end: { line: to, character: 0 } },
+    })) ?? [];
+  return found.map((h) => {
+    const label = typeof h.label === 'string' ? h.label : h.label.map((p) => p.value).join('');
+    return [
+      h.position.line,
+      h.position.character,
+      (h.paddingLeft ? ' ' : '') + label + (h.paddingRight ? ' ' : ''),
+    ];
+  });
 }
 
 // The marks ----------------------------------------------------------------------------------

@@ -25,6 +25,7 @@ import {
   fromMark,
   hintsIn,
   HOVER,
+  inlayHints,
   hoverTip,
   messagesAt,
   metrics,
@@ -45,7 +46,7 @@ const FILE = 'main.jai';
  *   program: (figure: Element, text: string) => Promise<string>,
  *   hovers: (figure: Element) => Promise<{ texts: string[], at: [number, number, number, number][] } | null>,
  *   shown: (figure: Element) => { text: string, from: number },
- *   recolour: (figure: Element, text: string, roles: Map<string, string>) => void,
+ *   recolour: (figure: Element, text: string, roles: Map<string, string>, hints: Map<string, string>) => void,
  *   busy: () => boolean,
  *   highlight: (code: string) => string,
  *   onLost: (listener: () => void) => void,
@@ -131,14 +132,14 @@ const textOf = (e) => (e.area ? e.area.value : builtOf(e).text);
 const pristine = (e) => textOf(e) === builtOf(e).text;
 
 /**
- * The inlay hints drawn in an example's code: while its text is as built and it is not being
- * edited (the hints go while it has focus).
+ * The inlay hints drawn in an example's code: none while it has focus, since the textarea the
+ * reader types in has none.
  * @param {Example} e
  */
 const hintsOf = (e) =>
-  pristine(e) && !e.ed.matches(':focus-within')
-    ? hintsIn(/** @type {HTMLElement} */ (e.pre.firstElementChild))
-    : undefined;
+  e.ed.matches(':focus-within')
+    ? undefined
+    : hintsIn(/** @type {HTMLElement} */ (e.pre.firstElementChild));
 
 /**
  * The messages of the lines an example shows, by those lines: the server's are by the program's.
@@ -236,7 +237,7 @@ async function tell(e) {
       e.diags = found.map((d) => fromLsp(FILE, d));
       draw(e);
     }
-    // The names of edited text take the server's colours.
+    // The names of edited text take the server's colours, and its inlay hints come back.
     if (found && !pristine(e) && textOf(e) === text) {
       const from = builtOf(e).from;
       const count = text.split('\n').length;
@@ -244,7 +245,14 @@ async function tell(e) {
       const roles = new Map();
       for (const [line, character, , role] of rolesOf(await tokensOf(running, FILE)))
         if (line >= from && line < from + count) roles.set(line - from + ':' + character, role);
-      host.recolour(e.figure, text, roles);
+      /** @type {Map<string, string>} */
+      const hints = new Map();
+      for (const [line, character, label] of await inlayHints(running, FILE, from, from + count))
+        if (line >= from && line < from + count) hints.set(line - from + ':' + character, label);
+      if (textOf(e) === text) {
+        host.recolour(e.figure, text, roles, hints);
+        draw(e);
+      }
     }
     return running;
   } catch {
