@@ -19,7 +19,7 @@ while true {
 }
 ```
 
-## How it works
+## Parsing and writing
 
 - `parse(*parser, data) -> consumed, event`. After `HEAD`, `BODY` and `END`, call again with the rest; stop at `NEED_MORE`. `HEAD` and `END` can consume zero bytes, so loop on the event.
 - The head is copied into a parser-owned buffer and stays valid until the next message's first byte. Body bytes are never copied.
@@ -31,7 +31,7 @@ while true {
 - `http_date_now` needs a clock wasm lacks; portable code passes explicit seconds.
 - Known headers are a `Header_Name` enum: `find_header(head.headers, .CONTENT_TYPE)`.
 
-## How to change it
+## Changing it
 
 - New strictness rule: per-header rules go in `note_header` (`parser.jai`), whole-head rules in `finish_head`. Add the `Parse_Error_Kind` and status in `types.jai` and a case in `tests/smuggling.jai`.
 - New well-known header: add to `Header_Name` and `HEADER_NAMES` in the same order; raise `HEADER_TABLE_SIZE` if the hash table crowds.

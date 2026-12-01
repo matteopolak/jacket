@@ -43,13 +43,6 @@ Header blocks larger than `H2_BLOCK_FACTOR` × the header list limit, or spread 
 
 Graceful shutdown (`h2_shutdown`) sends GOAWAY with the last stream the peer opened and sets `draining`, so new streams are refused while open ones finish. The client marks streams the server never processed as `refused` (by REFUSED_STREAM, or above GOAWAY's last stream). The client's request loop retries those once.
 
-## How to change it
-
-- **New frame type or setting.** Add the codec in `h2_frame.jai`, then a case in `h2_dispatch`. Unknown frame types must stay ignored (RFC 9113 §4.1).
-- **Server-only or client-only behaviour.** It goes in `h2_server.jai` or `h2_client.jai`, reached through the role hooks. Keep `h2.jai` free of role checks where you can.
-- **Header rules.** `h2_connection_specific` lists the HTTP/1.1 fields that are malformed in HTTP/2. The server's request checks are in `h2_build_request`.
-- Not supported on purpose: cleartext h2c, server push (the server ignores it and the client sends `ENABLE_PUSH=0`) and priorities (parsed, then ignored).
-
 ## Tests
 
 Everything lives in `stdlib/Extensions/Http/tests/`. Run each one from that directory.
@@ -61,13 +54,13 @@ Everything lives in `stdlib/Extensions/Http/tests/`. Run each one from that dire
 
 None of them run on wasm, because the server and TLS aren't built there.
 
-## Dependencies
+## What it relies on
 
 - `Extensions/Tls` provides the link and ALPN.
 - `Io` provides fibers, conditions, deadlines and wait groups.
 - The HTTP/1.1 side's `Request_Frame`, `Body` and `Stream` are reused so that handlers can't tell which protocol carried a request.
 
-### Response trailers
+## Response trailers
 
 After reading an HTTP/2 response body to EOF, call `response_trailers(*response)`
 to obtain terminal fields and a completion flag. Fields remain owned by the response
@@ -161,3 +154,10 @@ Decoded header-list limits apply to each complete initial or trailer block,
 including HPACK indexed expansion. Oversized blocks reset only their stream;
 the decoder still processes the full block so sibling streams retain a synchronized
 compression table. Server trailer blocks also enforce the configured field-count limit.
+
+## Changing it
+
+- **New frame type or setting.** Add the codec in `h2_frame.jai`, then a case in `h2_dispatch`. Unknown frame types must stay ignored (RFC 9113 §4.1).
+- **Server-only or client-only behaviour.** It goes in `h2_server.jai` or `h2_client.jai`, reached through the role hooks. Keep `h2.jai` free of role checks where you can.
+- **Header rules.** `h2_connection_specific` lists the HTTP/1.1 fields that are malformed in HTTP/2. The server's request checks are in `h2_build_request`.
+- Not supported on purpose: cleartext h2c, server push (the server ignores it and the client sends `ENABLE_PUSH=0`) and priorities (parsed, then ignored).

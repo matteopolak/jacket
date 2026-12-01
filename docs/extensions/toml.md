@@ -14,7 +14,7 @@ free(text);
 free_toml(*doc);
 ```
 
-## How it works
+## Behaviour and ownership
 
 - **Ownership.** `parse_toml` returns an owning `Toml_Document` and a structured error. The document keeps its own source copy, decoded strings and stable value nodes; a node pointer stays valid until `free_toml`. On failure all partial storage is released and the document is empty. `free_toml` uses the allocator captured at parse time and is safe to call twice. That allocator and its state must outlive the document.
 - **Nodes.** Treat kind, container arrays and internal fields as read-only; change text, fractions and attachments through the builder procedures. Nodes belong to one document: builder insertion rejects cross-document nodes, shared children, roots and cycles, and nodes cannot be removed or reparented. Do not shallow-copy a document.
@@ -25,7 +25,7 @@ free_toml(*doc);
 - **Profile.** TOML 1.1 only; there is no 1.0 switch. The parser tracks how each table was introduced (implicit parent, header, dotted key, closed inline table, array of tables) to apply the duplicate and redefinition rules.
 - **Statements.** `record_statements = true` keeps an ordered list of assignments and headers with value, byte span, line and header depth; `toml_statement_path` writes the decoded key path into caller storage. Events describe the original source, not later edits.
 
-## Configuration
+## Limits
 
 `Toml_Options` bounds input bytes, depth, nodes, each decoded key/string/fraction, numeric token size, retained allocation and output bytes. Exceeding one returns `.LIMIT`, separate from syntax and range errors. Retained limits count requested payload, not allocator metadata, and rejected operations spend no budget. `write_toml` applies depth, node, per-field and output limits.
 
@@ -39,14 +39,6 @@ free_toml(*doc);
 | Retained document allocation | 128 MiB |
 | Written output | 32 MiB |
 | Statement history | off |
-
-## How to change it
-
-- `module.jai` holds the public model; `reader.jai` the declaration state and grammar; `scalar.jai` UTF-8, strings, numbers and dates; `writer.jai` output; `index.jai` lookup and insertion.
-- Keep declaration state separate from the semantic model. Add a regression before changing what is accepted, especially cross-notation duplicates, date precision, failure cleanup and spans.
-- Typed decoding restates the declaration rules in `toml_enter` (`decode.jai`); change it together with `toml_parent`/`toml_header` in `reader.jai`.
-
-Dependencies: `Basic` and `String`. The core does no file or network access; the test-only tagged-JSON adapter uses `Extensions/Json`.
 
 ## Conformance
 
@@ -85,3 +77,11 @@ python3 benchmarks/compare/toml/measure.py --scratch /tmp/toml-bench --rust /tmp
 ```
 
 Drop `--verify-only` for `--pilot`, then `--freeze-plan` and `--batch-plan <plan> --run` for a full comparison. `benchmarks/compare/toml/formatter_batch.jai <file> <iterations>` times the `jaifmt` config load.
+
+## Changing it
+
+- `module.jai` holds the public model; `reader.jai` the declaration state and grammar; `scalar.jai` UTF-8, strings, numbers and dates; `writer.jai` output; `index.jai` lookup and insertion.
+- Keep declaration state separate from the semantic model. Add a regression before changing what is accepted, especially cross-notation duplicates, date precision, failure cleanup and spans.
+- Typed decoding restates the declaration rules in `toml_enter` (`decode.jai`); change it together with `toml_parent`/`toml_header` in `reader.jai`.
+
+Dependencies: `Basic` and `String`. The core does no file or network access; the test-only tagged-JSON adapter uses `Extensions/Json`.

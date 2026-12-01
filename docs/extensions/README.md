@@ -66,7 +66,7 @@
 
 `#import "Extensions/Long_Double"` is a module name containing a `/`, joined onto each search directory (`find_module_in`, `crates/jaic/src/sema/modules.rs`). `Extensions/` itself is not searched, so `#import "Long_Double";` fails with a help line naming the right import. An unknown identifier an extension declares gets the import as a quick fix, and `#import "` completion lists the folder.
 
-## How to change it
+## Adding a module
 
 - New module: add `stdlib/Extensions/<Name>/module.jai`, a row above, and a page here if it needs design notes. Nothing in the compiler lists modules.
 - Compiler-backed type (like `Long_Double`): add a name to `jaic_type` in `sema/expr.rs` and export `Name :: #jaic_type name;`.

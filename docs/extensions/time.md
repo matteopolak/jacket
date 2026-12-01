@@ -143,7 +143,7 @@ value carries no implicit local zone.
 
 Time is a full time library; jai-date is a date adder. The differences that matter are explicit zones with DST handling, exact instants, spans, and parse errors that say where. jai-date's only extra is German dates, which a pattern covers (`%d.%m.%Y`).
 
-## Configuration and dependencies
+## Limits, zone lookup and dependencies
 
 `Time_Options` bounds text bytes, TZif bytes, transitions, local-time types and
 abbreviation bytes before allocation. Every text/TZif parser takes it. Negative
@@ -162,7 +162,7 @@ The module imports `Basic`, `String`, `File`, `Hash_Table`, `Atomics`,
 modules for zone loading, and existing synchronization/cache conventions. No
 embedded tz database or external service is required.
 
-## How to change it
+## Changing it
 
 `module.jai` only loads the module's files; public contracts and examples sit
 beside their code. Each file starts with its public procedures and keeps private

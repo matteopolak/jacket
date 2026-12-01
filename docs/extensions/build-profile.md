@@ -36,7 +36,7 @@ A build program that turns its own output off and compiles the program in a work
 }
 ```
 
-## How it works
+## Settings and build procedures
 
 ### The settings
 
@@ -78,14 +78,14 @@ The OS the procedures look at is `options.os_target`, so a cross build gets the 
 
 `jacket new` writes a `build.jai` that calls `apply_build_profile`.
 
-## How to change it
+## What it relies on
+
+`Compiler` (`Build_Options`, messages), `Extensions/Build_Settings`, `Basic`, `String`, `File`, `File_Utilities`, jaic's `-build_settings`, and `jacket-config` (`profile::Data`).
+
+## Changing it
 
 - `Build_Settings`, `build_settings`, `apply_build_profile`, `strip_symbols` and `add_linker_arguments` live in `stdlib/Extensions/Build_Settings/module.jai`, which imports only `Compiler`; `stdlib/Extensions/Build_Profile/module.jai` re-exports them and holds the rest. jaic's prelude (`SETTINGS_PRELUDE`) and `+Plugin` metaprogram import `Extensions/Build_Settings`, so a build pays only for `Compiler`. A build program can import it alone for the same reason.
 - The internal module reads the settings with the `#compiler` operation `jaic_build_settings` and records a call to `apply_build_profile` with `jaic_build_settings_applied` (`crates/jaic/src/build/public_api/`: `Operation`, `slots` and `call`). The record's field names are listed in `PROFILE` in `binding.rs`; a new field goes in both.
-- A new setting: a key in `jacket_config::profile` (see [build profiles](../tools/build-profiles.md#how-to-change-it)), a `Build_Settings` field, and a line in `apply_build_profile`. Nothing in Rust applies it.
+- A new setting: a key in `jacket_config::profile` (see [build profiles](../tools/build-profiles.md#changing-it)), a `Build_Settings` field, and a line in `apply_build_profile`. Nothing in Rust applies it.
 - `output_file_name` mirrors `jaic_native::output_extension`; a change to one needs the other.
 - The warning's bookkeeping, and turning off checks in written code, are in `crates/jaic/src/build/profile.rs`.
-
-## Dependencies
-
-`Compiler` (`Build_Options`, messages), `Extensions/Build_Settings`, `Basic`, `String`, `File`, `File_Utilities`, jaic's `-build_settings`, and `jacket-config` (`profile::Data`).

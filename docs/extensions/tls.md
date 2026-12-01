@@ -19,7 +19,7 @@ Tls.write(stream, "GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\
 reply, _ := Io.read_all(Tls.reader_of(stream));
 ```
 
-## How it works
+## Connections, trust and limits
 
 - `tls_config_init` parses PEM and builds the mbedTLS configs once; the config is then shared read-only by all threads. `tls_connect` (SNI plus certificate name check) and `tls_accept` return `*Tls_Stream, Tls_Error`. `Tls_Error.kind` is `IO`, `CONFIG`, `HANDSHAKE`, `VERIFY`, `PROTOCOL`, `TRUNCATED` or `CLOSED`; `alert` holds a fatal alert the peer sent.
 - No mbedTLS type or `WANT_READ` reaches the user. A handshake is an ordinary blocking call: `Io.with_deadline` bounds it, `Io.cancel` ends it. `close` sends close_notify and frees the stream; call it once. `read` returns 0 only after the peer's close_notify; a connection ending without one is `.CONNECTION_RESET` with `last_error(stream).kind == .TRUNCATED`, and Http decides what that means for a message.
@@ -33,15 +33,20 @@ reply, _ := Io.read_all(Tls.reader_of(stream));
 - Limits: TLS 1.2/1.3 only, no renegotiation, one certificate per config, no session resumption, no OCSP, no RSASSA-PSS-keyed certificates. `key_log_proc` emits NSS key log lines for decrypting captures.
 - **Build.** `tools/native/native-libs.json` pins the tarball and builds one merged `mbedtls` library with `tools/native/mbedtls/jai_mbedtls_config.h` ([native-libs](../tools/native-libs.md)). `libmbedtls.a` must be in the native-libs directory (release archives ship it). Windows links `bcrypt`.
 
-## How to change it
+## Private keys
 
 - Private keys: PEM or DER (PKCS#8, RSA, EC, encrypted PKCS#8 or OpenSSL-style encrypted PEM). A wrong or missing password is `.CONFIG` with `wrong_key_password` set.
+
+## Benchmarks
+
+Run benchmarks with `jacket bench --path stdlib/Extensions/Tls`. Cases live in `benches/`; setup precedes the `for b` loop, and inputs/results use `black_box`.
+The TCP, TLS upload/download and handshake cases start their own loopback peer using the committed test certificates.
+
+## Changing it
+
 - Explicit-parameter EC keys (LibreSSL writes them) are handled by a patch to mbedTLS's `pkparse.c` (`prepare_mbedtls_pkparse` in `tools/native/build_native_libs.py`). A bump of the mbedTLS pin makes the patch fail loudly if the code moved; recheck it then.
 - Another mbedTLS function: declare it in `bindings.jai` (opaque `*void` objects). A `static inline` function or struct field goes through `tools/native/mbedtls/jai_mbedtls.c`.
 - SNI selection, tickets, OCSP stapling, resumption: `build_server`/`build_client` in `config.jai`; `sni_callback` in `stream.jai` already sees the name first. ALPN-to-protocol choice for HTTP: `choose_protocol` in `Http/server.jai`.
 - Library options (suites, record sizes, versions): edit the config header, then `PYTHONPATH=tools python3 tools/native/build_native_libs.py mbedtls`.
 - Build-time knob: `MBEDTLS_SSL_OUT_CONTENT_LEN` (8192). Environment: `SSL_CERT_FILE`, `SSL_CERT_DIR`.
 - Tests: `stdlib/Extensions/Tls/tests/` (`tls.jai` runs per backend natively and under `-interp`; `interop.jai` talks to `openssl s_client`/`s_server` and is skipped without OpenSSL 3 or on Windows). Test certificates are string constants in `tests/fixtures/certs.jai` regenerated with `fixtures/make_certs.sh`; they are valid 2020 to 2120 and for tests only.
-
-Run benchmarks with `jacket bench --path stdlib/Extensions/Tls`. Cases live in `benches/`; setup precedes the `for b` loop, and inputs/results use `black_box`.
-The TCP, TLS upload/download and handshake cases start their own loopback peer using the committed test certificates.

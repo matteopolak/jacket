@@ -23,7 +23,7 @@ while true {
 assert(iter.error.kind == .NONE);
 ```
 
-## How it works
+## Normalization and segmentation
 
 Normalization expands generated recursive decompositions, handles Hangul algorithmically, stably orders combining runs with counting sort, then composes eligible pairs. Even a disordered run of thousands of marks takes linear work. `is_normalized` uses the form's quick-check bits and canonical ordering; `Maybe` cases use exact normalization and comparison.
 
@@ -33,13 +33,17 @@ Normalization expands generated recursive decompositions, handles Hangul algorit
 
 Errors contain a kind, static message and byte offset; they need no freeing. Normalization appends only after input and output validation, so malformed input and limit errors leave the destination unchanged. A builder allocation failure is reported and can leave partial output. Builder buffers and strings taken from it remain the caller's responsibility.
 
-## Configuration
+## Limits and stream-safe output
 
 `Unicode_Text_Options` defaults to 16 MiB of input and 64 MiB of output. `max_output` bounds both intermediate decomposed scalar count and final byte count, excluding bytes already in the builder. Negative limits and invalid enum values return `INVALID_ARGUMENT`.
 
 Ordinary normalization preserves canonical equivalence, including arbitrarily long combining sequences within those limits. Set `stream_safe = true` on `normalize` to produce UAX #15 Stream-Safe Text Format: before a scalar's NFKD expansion would exceed 30 consecutive nonstarters, insert U+034F CGJ. This intentionally changes the text's canonical equivalence. `is_normalized` checks the selected normalization form, independently of the stream-safe option.
 
-## How to change it
+## What it relies on
+
+Runtime: `Basic` for builders, arrays and allocation; `Unicode` for strict UTF-8 decoding and encoding into caller storage. No external runtime libraries or changes to `stdlib/Unicode` are required. Generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode_Text/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`); the suites live under `target/` (or `JACKET_OUTPUT_DIR`).
+
+## Changing it
 
 Keep rule changes in `segmentation.jai` and normalization in `module.jai`. Generated files use deduplicated 256-code-point blocks, a first-stage block index and second-stage payload. Composition pairs are sorted for binary search. The shared Regex generator's `open_source` owns UCD URL and SHA-256 pinning; do not introduce another downloader.
 
@@ -55,7 +59,3 @@ jacket test --path stdlib/Extensions/Unicode_Text
 Missing suites fail the conformance tests with the command to run. The tests check every row of all four suites, the normalization-form invariants, quick-check answers, and unchanged scalars omitted from normalization Part 1 (surrogates excepted: they are not valid UTF-8). Safety tests cover malformed input, limits, long sequences, stream-safe idempotence and allocation balance.
 
 Run `jacket bench --path stdlib/Extensions/Unicode_Text` for separate NFC and grapheme cases over the generated mixed-script corpus. `bench/reference.py` uses Python's `unicodedata` on the same corpus. Run measurements after builds finish.
-
-## Dependencies
-
-Runtime: `Basic` for builders, arrays and allocation; `Unicode` for strict UTF-8 decoding and encoding into caller storage. No external runtime libraries or changes to `stdlib/Unicode` are required. Generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode_Text/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`); the suites live under `target/` (or `JACKET_OUTPUT_DIR`).

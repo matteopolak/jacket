@@ -17,7 +17,7 @@ trace, ok := load_trace("run.jipt");
 defer free_trace(*trace);
 ```
 
-## How it works
+## What is recorded
 
 - Iprof's private zone and frame code calls a tiny observer (`observer/module.jai`) with each clock sample it already takes: zone enter, zone exit, frame end. With no recorder attached that's one null check per call.
 - `start_capture` attaches the recorder. It copies zone names and records spans in preorder, each with a parent index, start and duration relative to its frame. Recursive calls stay separate spans; an invocation still open at a frame boundary is split across both frames.
@@ -25,10 +25,13 @@ defer free_trace(*trace);
 - `format.jai` writes and validates the file: a magic with the version, then names and frames as little-endian 64-bit fields. `decode_trace` rejects truncated input, bad trees and overflowing durations; files are capped at 64 MiB.
 - Recording and Iprof reports require its native monotonic clock; WebAssembly has no capture clock. Trace serialization and validation work on WebAssembly, including files recorded on a native target.
 
-## How to change it
+## Limits
+
+One Iprof instance, one profiling thread and one recorder at a time. Keep the `Recorder` at a fixed address while it's attached. Capture storage grows until you stop, so keep captures bounded.
+
+## Changing it
 
 - Capture and frame splitting live in `module.jai`, serialization in `format.jai`. A format change needs a new magic version and round-trip plus malformed-input tests.
-- One Iprof instance, one profiling thread and one recorder at a time. Keep the `Recorder` at a fixed address while it's attached. Capture storage grows until you stop, so keep captures bounded.
 - New public declarations stay in this extension; the hook in Iprof's internals is private.
 
 Tests: `jacket test --path stdlib/Extensions/Iprof_Trace`. Depends on `Basic`, `File` and `String`; a client imports `Iprof` to produce samples.

@@ -31,7 +31,7 @@ main :: () {
 }
 ```
 
-## How it works
+## Routing, handlers and serving
 
 - **Registration.** `get post put patch delete head options (app or group, template, handler, max_body = 0)`. The template (`/users/{id}`, `/files/{path...}` last) is parsed at compile time. `register_route` (`app.jai`) inspects the handler's type, calls `generate_prelude`/`generate_call` (`extract.jai`) and `#insert`s a thunk `(*Request) -> Response`. Route mistakes are reported on the `get(...)` call in route terms. Two routes matching the same requests make `serve` return `.INVALID_ROUTES`.
 - **Extractors** are handler parameters. `Path("id", T)`, `Rest("path")`, `Header("n", T)` and `Header_Optional` keep one scalar in `value`. `Params(T)`, `Query(T)`, `Form(T)` and `Json(T)` decode a struct into `temporary`. `*Body` streams the body. `*Request` gives method, target, path, query, headers and peer; `*State(T)` gives `app.state`. Failures become 400/413/415/422 problem responses.
@@ -103,18 +103,7 @@ main :: () { run_tests(.[ .{ "creates a note and reads it back", creates_and_rea
 - A failed call returns `status` 0 with `reason` set. Expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal`, ...) record a failure with the request and body and continue; `run_tests` exits 1 on any failure.
 - `.{ over_tcp = true }` serves on a free loopback port with the real socket client.
 
-## How to change it
-
-- New extractor: a struct in `extract.jai`, a case in `classify` and `generate_prelude`/`generate_call`, an `extract_*` function, and a test in `tests/server-extractors.jai`. One that decodes a struct names its member `temporary`.
-- New return type: a `respond` overload in `extract.jai`.
-- Something a handler may read from the request: a field of `Request` in `message.jai` or an accessor. Internals go in the private `Request_Frame`.
-- Body reading is all in `body.jai` (`next_piece` is the only place that parses body events). Streamed bodies: `stream.jai`.
-- Compile-time errors go through `report_*` in `extract.jai` ("route `GET /x`: what is wrong"); add a case to `crates/jaic-cli/tests/http_routes.rs`.
-- New expectation: in `expect.jai` before `#scope_module`; count the check, return early on success, report with `fail_response`, and add a case to `failure_messages` in `tests/testing.jai`.
-- Another transport: fill `Client.transport.open` with a `Link` (`tcp_link`, `pipe_link` in `link.jai`).
-- Gotchas: everything after `#scope_module` in `server.jai`, `router.jai`, `url.jai` and the second half of `extract.jai` is private. No UFCS: `with_header(response, ...)`. A handler that blocks the thread blocks the whole test; use `Io.sleep`. Routes must not change while clients use the app.
-
-## Configuration
+## Server settings
 
 `app.config` (`Server_Config`), in milliseconds; 0 or less means no limit (for `shutdown_timeout`, cut at once).
 
@@ -192,3 +181,14 @@ Keep callback data alive until it returns, including across fiber waits. Shutdow
 accounts for this fiber as an active connection. Implement new protocols through
 this callback; `upgrade_connection` in `server.jai` is the shared ownership boundary,
 not a protocol dispatcher. See [WebSocket](websocket.md) for one implementation.
+
+## Changing it
+
+- New extractor: a struct in `extract.jai`, a case in `classify` and `generate_prelude`/`generate_call`, an `extract_*` function, and a test in `tests/server-extractors.jai`. One that decodes a struct names its member `temporary`.
+- New return type: a `respond` overload in `extract.jai`.
+- Something a handler may read from the request: a field of `Request` in `message.jai` or an accessor. Internals go in the private `Request_Frame`.
+- Body reading is all in `body.jai` (`next_piece` is the only place that parses body events). Streamed bodies: `stream.jai`.
+- Compile-time errors go through `report_*` in `extract.jai` ("route `GET /x`: what is wrong"); add a case to `crates/jaic-cli/tests/http_routes.rs`.
+- New expectation: in `expect.jai` before `#scope_module`; count the check, return early on success, report with `fail_response`, and add a case to `failure_messages` in `tests/testing.jai`.
+- Another transport: fill `Client.transport.open` with a `Link` (`tcp_link`, `pipe_link` in `link.jai`).
+- Gotchas: everything after `#scope_module` in `server.jai`, `router.jai`, `url.jai` and the second half of `extract.jai` is private. No UFCS: `with_header(response, ...)`. A handler that blocks the thread blocks the whole test; use `Io.sleep`. Routes must not change while clients use the app.

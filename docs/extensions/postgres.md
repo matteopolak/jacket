@@ -20,7 +20,7 @@ Io.io_run(() {
 });
 ```
 
-## How it works
+## Connecting, querying and transactions
 
 - **Connecting.** `connect` runs on a fiber under one `Io.with_deadline(config.connect_timeout)`. A `host` starting with `/` is a Unix socket directory (no TLS). `connect` tries each host in `Config.hosts` until one logs in and passes `target_session_attrs`; pools use the same path, so they follow a failover.
 - **TLS.** `SSLRequest` then handshake, or `ssl_direct` with ALPN `postgresql`. `VERIFY_FULL` checks the host name by libpq's rules (`tls_name.jai`). `ssl_mode = .ALLOW`/`.PREFER` retry the other way as libpq does.
@@ -47,17 +47,7 @@ error := Pg.transaction(pool, user_id, (tx: *Pg.Connection, id: s64) -> Pg.Pg_Er
 }, .SERIALIZABLE, retries = 3);
 ```
 
-## How to change it
-
-- New type: add its OID to `Oid` and a branch to `decode` in `codecs.jai` for both formats; if it can be a parameter, a branch in `scalar_oid`, `put_scalar` and `param_of` in `encoders.jai` and a name in `PLAIN_TYPES` (arguments passed as `Any` are sent to the encoder written for their type, arrays of it included; a type outside that list is read from its type information in `encode_param`; the typed query macros pick the encoder from the argument's type at the call, in `argument_param`); for an array, the pair in `ARRAY_TYPES`; and a row in `test_values` in `tests/server.jai`.
-- New pipeline step: add a `Pipeline_Step`, a `queue_*` function that writes its messages and calls `add_step`, and a case in `consume` saying which message ends it.
-- Traced message: add it to `trace_frontend` or `trace_backend` and compare against a `.trace` file.
-- New auth method: a case in `answer_authentication` (`startup.jai`). Keep the rule that a method weaker than `channel_binding = .REQUIRE` allows fails before sending anything.
-- JSON decoding is the `is_json(T)` and `Json_Raw` branches of `decode`; what a document may contain is Json's business.
-- The typed queries use the names `query`, `query_one`, `execute`, so runtime calls are `query_dynamic`, `query_binary` and `execute_script`.
-- Gotchas: `cast(u32) at[0] << 24` casts the whole shift; write `(cast(u32) at[0]) << 24`. A procedure that forwards `(string, ..Any)` to one call is treated as a formatter and warns about `$1`; `query_dynamic` copies `args` to a local first.
-
-## Configuration
+## Settings
 
 - `Config` holds `host`/`hosts`, `port`, `user` (default `$USER`), `password`, `database`, `application_name`, `options`, `ssl_*` (mode, roots, client cert and key, CRL, SNI, TLS version range), `channel_binding`, protocol versions, `connect_timeout` (10 s), `cancel_timeout` (2 s), `statement_cache`, `statement_timeout`, `target_session_attrs`, `load_balance_hosts`, `require_auth`, `passfile`, `parameters`, `on_notice`, `json_options`. The source of truth is `config.jai`.
 - `parse_url` and `parse_conninfo(text, use_environment := false)` read libpq URIs and `host=db port=5432` strings with libpq's keywords and error texts, including the `PG*` environment variables and `~/.postgresql` files. Free with `free_config`.
@@ -86,3 +76,13 @@ The script needs `initdb`, `pg_ctl` and `psql` (PostgreSQL 15+) on `PATH` or in 
 `tools/bench/library_compare.py postgres` (cases in `benchmarks/compare/postgres/benches/postgres.jai`, see [library comparisons](../tools/library-comparisons.md)) compares against the `jai-postgres` libpq wrapper on a local PostgreSQL server over loopback, so it measures the client and protocol, not the network. Single statements are level with the wrapper because the time is the server round trip; the differences are in pipelining, COPY and wide-row decoding. The wrapper has no pool, pipelining, COPY, LISTEN/NOTIFY, cancel or fiber-friendly waiting, and partial type coverage (no arrays, json, intervals).
 
 Run benchmarks with `jacket bench --path stdlib/Extensions/Postgres`. Cases live in `benches/`; setup precedes the `for b` loop, and inputs/results use `black_box`. The TPC-B cases start and stop a managed scratch server, load scale-1 tables and run eight clients in simple or prepared mode.
+
+## Changing it
+
+- New type: add its OID to `Oid` and a branch to `decode` in `codecs.jai` for both formats; if it can be a parameter, a branch in `scalar_oid`, `put_scalar` and `param_of` in `encoders.jai` and a name in `PLAIN_TYPES` (arguments passed as `Any` are sent to the encoder written for their type, arrays of it included; a type outside that list is read from its type information in `encode_param`; the typed query macros pick the encoder from the argument's type at the call, in `argument_param`); for an array, the pair in `ARRAY_TYPES`; and a row in `test_values` in `tests/server.jai`.
+- New pipeline step: add a `Pipeline_Step`, a `queue_*` function that writes its messages and calls `add_step`, and a case in `consume` saying which message ends it.
+- Traced message: add it to `trace_frontend` or `trace_backend` and compare against a `.trace` file.
+- New auth method: a case in `answer_authentication` (`startup.jai`). Keep the rule that a method weaker than `channel_binding = .REQUIRE` allows fails before sending anything.
+- JSON decoding is the `is_json(T)` and `Json_Raw` branches of `decode`; what a document may contain is Json's business.
+- The typed queries use the names `query`, `query_one`, `execute`, so runtime calls are `query_dynamic`, `query_binary` and `execute_script`.
+- Gotchas: `cast(u32) at[0] << 24` casts the whole shift; write `(cast(u32) at[0]) << 24`. A procedure that forwards `(string, ..Any)` to one call is treated as a formatter and warns about `$1`; `query_dynamic` copies `args` to a local first.

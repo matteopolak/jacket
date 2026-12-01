@@ -17,7 +17,7 @@ free_json(*user);
 created := post(*api, "/users", New_User.{ name = "Ada" });   // struct body is sent as JSON
 ```
 
-## How it works
+## Requests, responses and connections
 
 - Requests: `send(client, .{ method, url, headers, body, timeout, ... })` or the verbs `get`, `head`, `options`, `delete`, `post`, `put`, `patch`. It adds `Host`, `User-Agent`, `Content-Length`, and `Content-Type: application/json` for a value body; headers you pass win.
 - Bodies are read once through the response: `read_text`/`read_bytes` (refuse over `max_response_size`, 64 MiB), `read_json`, `read_some` (streaming), `error_for_status`. A second read is a `.BODY` error.
@@ -32,17 +32,7 @@ created := post(*api, "/users", New_User.{ name = "Ada" });   // struct body is 
 - **HTTP/2.** When the server picks `h2`, requests to an origin share one connection as concurrent streams; another connection opens when the server's `MAX_CONCURRENT_STREAMS` is reached. The API, redirects, timeouts and streaming are the same. `send` retries a request on a stream the server refused (`REFUSED_STREAM`, GOAWAY) once. `open_http2_exchange` (and so gRPC) never replays: the refusal is reported through `exchange_terminal`. Not supported: cleartext h2c and server push (the client sends `ENABLE_PUSH=0`).
 - `Client_Error.kind`: `.TRANSPORT`, `.TIMED_OUT`, `.INVALID_URL`, `.INVALID_METHOD`, `.TLS`, `.REDIRECTS`, `.DECODE`, `.BODY`, `.TOO_LARGE`, `.STATUS`.
 
-## How to change it
-
-- HTTPS: `checkout`, `tls_config_of`, `default_tls_ready`, `tls_failure` in `client.jai`.
-- `Body_Source` touches the connection only through its `Io.Reader` and `close(link)`; `fill_pending` is the one place that reads and parses. A new reader goes over it, calls `readable(response)` first, sets `source.done` at the end, and keeps `source.reading` set while it can block.
-- A `Client_Response` is shared by value: copies point at one `Body_Source`, and `expect.jai` relies on that.
-- `client_settings` (`max_idle_per_host`, `idle_timeout`, `user_agent`, `max_open_responses`) is a plain global; set it before starting threads.
-- Tests: `stdlib/Extensions/Http/tests/client.jai` and `https.jai`.
-
-Test a transport failure phase by injecting a `Transport` whose writer accepts the request and whose reader returns the intended `Io_Error`; keep wall-clock timeout tests separate, since a deadline can expire while connecting, writing or reading. Free the client configs of TLS fixtures with `release_tls_config`, and join a raw test server's fiber before releasing its configuration.
-
-### Protocol upgrades
+## Protocol upgrades
 
 `client_upgrade(*client, absolute_http_url, headers)` performs one GET switch on the calling Io fiber, with HTTP/1.1-only ALPN, no redirect and no replay:
 
@@ -54,3 +44,13 @@ reply, link, pending, error := client_upgrade(*api, url, headers);
 - The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. Free `pending`, close the returned link once and close `reply`. On failure no link is returned; close the reply and free the error as usual.
 - Wrap the call in `Io.with_deadline` to bound the handshake. Higher protocols validate their own response headers, as [WebSocket](websocket.md) does.
 - When changing buffering or source ownership, change the early handoff in `converse` and the detach logic in `client_upgrade` together.
+
+## Changing it
+
+- HTTPS: `checkout`, `tls_config_of`, `default_tls_ready`, `tls_failure` in `client.jai`.
+- `Body_Source` touches the connection only through its `Io.Reader` and `close(link)`; `fill_pending` is the one place that reads and parses. A new reader goes over it, calls `readable(response)` first, sets `source.done` at the end, and keeps `source.reading` set while it can block.
+- A `Client_Response` is shared by value: copies point at one `Body_Source`, and `expect.jai` relies on that.
+- `client_settings` (`max_idle_per_host`, `idle_timeout`, `user_agent`, `max_open_responses`) is a plain global; set it before starting threads.
+- Tests: `stdlib/Extensions/Http/tests/client.jai` and `https.jai`.
+
+Test a transport failure phase by injecting a `Transport` whose writer accepts the request and whose reader returns the intended `Io_Error`; keep wall-clock timeout tests separate, since a deadline can expire while connecting, writing or reading. Free the client configs of TLS fixtures with `release_tls_config`, and join a raw test server's fiber before releasing its configuration.

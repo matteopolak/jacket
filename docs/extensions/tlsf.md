@@ -14,7 +14,7 @@ numbers := NewArray(100, int);
 array_free(numbers);
 ```
 
-## How it works
+## Design and behaviour
 
 - Free blocks are filed by size in a table of 32 first-level rows (powers of two from 256) with 16 second-level slots each; sizes under 256 bytes have an exact slot. Two bitmaps find the first non-empty slot at or above a request with two bit scans.
 - Every block is `[previous, size|free, payload...]`. `previous` and the size give both physical neighbours, so `release` merges with free neighbours at once. A used block of size zero ends each pool, so no bounds checks are needed.
@@ -28,16 +28,14 @@ array_free(numbers);
 
 A `Tlsf` has no lock by default. Created with `thread_safe = true`, `tlsf_proc` (and so `context.allocator`) takes a spin lock for each call and reports `MULTIPLE_THREADS`. The procedures `allocate`, `release` and `resize` never lock: call them from one thread or hold your own lock. Spin locks suit short critical sections, which these are, but a preempted lock holder stalls the others.
 
-## How to change it
+## Options
+
+No flags or environment variables. `init(tlsf, bytes, thread_safe, backing)` takes the pool from `backing` (default `context.allocator`); `init_in_memory` takes memory you own.
+
+## Changing it
 
 - Size classes: `SECOND_LEVEL_LOG2`, `SMALL_LIMIT`, `FIRST_LEVEL_SHIFT` and `FIRST_LEVELS` in `module.jai`. `FIRST_LEVELS` must stay 32 (a `u32` bitmap) and `MAX_BLOCK` follows from it (256 GiB).
 - Header layout: `Block`. A free block's payload holds the free-list links, so `MIN_BLOCK` must stay at least 32.
 - Any change should keep `check` passing in `tests/tlsf.jai`, which runs 20 000 random operations.
 
-## Configuration
-
-No flags or environment variables. `init(tlsf, bytes, thread_safe, backing)` takes the pool from `backing` (default `context.allocator`); `init_in_memory` takes memory you own.
-
-## Dependencies
-
-`Basic`, `Atomics` and `Bit_Operations`. `jacket bench --path stdlib/Extensions/Tlsf` compares it with the default allocator; allocation time is steady rather than lowest.
+The module depends on `Basic`, `Atomics` and `Bit_Operations`. `jacket bench --path stdlib/Extensions/Tlsf` compares it with the default allocator; allocation time is steady rather than lowest.

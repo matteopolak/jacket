@@ -24,7 +24,7 @@ When it declines (precision past 27 fraction digits or 19 significant digits, ex
 
 **Shortest mode** (`shortest_text`) bisects on digit count for the smallest `g` precision that reads back as the same value (powers of two also try the rounded-up text). `digits_read_back` checks each try with 128-bit integers against the rounding interval, without writing or parsing text; `text_reads_back` does the same on `Natural` big integers when numbers do not fit. It never calls the parser, so a program that prints does not compile the parsing code.
 
-## How to change it
+## Changing it
 
 - `fast_float_text` must return exactly what `portable_float` returns, or decline. Compare over many bit patterns (random bits, typical magnitudes, exact ties like `k / 2^j`, subnormals, values near `2^53` and `2^64`) and every `trailing_width` from -1 to 30 in each mode, for `float64` and `float32`.
 - Raising the limits needs wider arithmetic: `FIVE_POWERS` stops at `5^27` because `m * 5^27` must stay under 2^117, and the limit table at `10^19`.

@@ -17,7 +17,7 @@ digits := Byte_Search.make_byte_set(cast([] u8) "0123456789");
 at = Byte_Search.find(*digits, text);
 ```
 
-## How it works
+## Search strategies
 
 - Byte searches come from one generator (`forward_search`/`backward_search`) taking a mask expression and a scalar test. It ORs four 16-byte chunks per iteration, picks the hitting chunk branch-free, then finishes with single chunks and an overlapping reread.
 - `Byte_Set` tests 16 bytes with nibble tables (two lookups and an AND). More than 8 distinct high nibbles falls back to a scalar loop.
@@ -26,7 +26,7 @@ at = Byte_Search.find(*digits, text);
 
 Compile-time calls select the portable 16-byte implementation without ISA probing. Macros that inspect another CPU target's caller `Code` therefore do not attempt that target's feature instructions. Running programs keep normal CPU dispatch.
 
-## How to change it
+## Changing it
 
 - New byte search: add an `#insert #run dispatch(...)` line in `#scope_module` using `forward_search`/`backward_search`, then a one-line public procedure.
 - Keep vector loops `no_inline`. Inlined into a big caller, LLVM can degrade them to byte loads.

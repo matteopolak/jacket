@@ -16,16 +16,19 @@ if ok {
 }
 ```
 
-## How it works
+## Running a session
 
 - `open_session(shell, command, cols, rows)` opens a master/slave pair, forks, makes the child a session leader with the slave as its controlling terminal, and runs `shell` (interactive, or `-c command`). The child gets `TERM=xterm-256color`. Call it before starting other threads, since it forks.
 - The master descriptor is nonblocking. `read_session` returns bytes read, `0` when nothing is waiting and `-1` at EOF or error. `write_session` writes what fits and returns the count; keep the unwritten rest and retry next frame.
 - `resize_session` sets the window size, and the kernel signals the foreground group with `SIGWINCH`.
 - `poll_exit` reaps without blocking and stores the native wait status in `status` (not an exit code). `close_session` closes the master, ends a child that's still running and reaps it; it's safe on an empty session.
 
-## How to change it
+Don't copy a live `Session`; pass a pointer.
 
-- Platform calls are behind `#scope_file` at the bottom of `module.jai`. Windows support would be a ConPTY branch with the same five procedures.
-- Don't copy a live `Session`; pass a pointer.
+The module depends on `Basic` and the POSIX libc.
 
-Tests: `jacket test --path stdlib/Extensions/Pty` (spawns `/bin/sh`). Depends on `Basic` and the POSIX libc.
+## Changing it
+
+Platform calls are behind `#scope_file` at the bottom of `module.jai`. Windows support would be a ConPTY branch with the same five procedures.
+
+Tests: `jacket test --path stdlib/Extensions/Pty` (spawns `/bin/sh`).

@@ -19,7 +19,7 @@ main :: () {
 }
 ```
 
-## How it works
+## Parsing behaviour
 
 `vt_feed` accepts arbitrary chunks, including splits inside UTF-8 and escape sequences. The
 parser implements ground, escape, escape intermediate, CSI entry/param/intermediate/ignore,
@@ -72,7 +72,7 @@ state machine's ignore rules. `OPTIONS` consumes no input and also covers a null
 The terminal example keeps its numeric saturation at 1000000 and interprets only its existing
 semicolon SGR and supported commands. Its grid does not interpret DCS or colon SGR actions.
 
-## Validation and changes
+## Tests and changing the parser
 
 The state machine and public types are in `stdlib/Extensions/Vt/module.jai`. Change `step` for
 global controls, strings or ground UTF-8, and `header_step` for escape/CSI/DCS headers. Add a

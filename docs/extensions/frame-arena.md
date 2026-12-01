@@ -17,7 +17,7 @@ while running {
 }
 ```
 
-## How it works
+## Allocating and resetting
 
 - `allocate` aligns the cursor (16 bytes by default, any power of two) and advances it. A full arena returns null; nothing grows.
 - `reset` rewinds the cursor and counts a frame. With `poison_on_reset` the used bytes become `0xcc`, which makes a stale pointer obvious.
@@ -28,15 +28,15 @@ while running {
 
 `Pool` and `Flat_Pool` are also bump allocators. They grow, or assert when their address range runs out, and have no frame lifetime; the arenas have a hard capacity and a high-water mark and return null when full.
 
-## How to change it
+## Options
+
+`Frame_Arena.poison_on_reset`. `init(arena, capacity, backing)` takes the block from `backing` (default `context.allocator`); `init_in_memory` takes memory you own.
+
+## Changing it
 
 - Alignment and bump logic: `allocate` in `module.jai`. Keep the overflow-safe comparison (`size > capacity - start`).
 - A deeper history (three or more frames): generalize `Double_Frame_Arena.arenas` and `current_index`; `previous` and `owns` assume two.
 
-## Configuration
 
-`Frame_Arena.poison_on_reset`. `init(arena, capacity, backing)` takes the block from `backing` (default `context.allocator`); `init_in_memory` takes memory you own.
 
-## Dependencies
-
-`Basic`. `jacket bench --path stdlib/Extensions/Frame_Arena`.
+The module depends on `Basic`. `jacket bench --path stdlib/Extensions/Frame_Arena` runs its benchmark.

@@ -10,7 +10,7 @@ Pg.free_rows(*rows);
 
 `query_one` and `query_scalar` return `.NOT_FOUND` for no row and `.USAGE` for more than one. `query_as(T, ...)` checks a hand-written struct: columns match fields by name, nullable columns need `Nullable`, and `Json(T)` fields say what a json column holds.
 
-## How it works
+## From SQL string to typed rows
 
 1. **Rewrite.** `sql_scan.jai` turns each `%` into `$n`, skipping quotes, comments and dollar quotes (`%%` is a literal `%`; a Postgres `$n` is rejected). The statement id is a hash of the rewritten text.
 2. **Resolve.** `resolve.jai` looks for `<QUERY_CACHE>/<id>.json` (`db/queries`) under the project root. On a miss it asks the describe service, which uses the URL, or with managed mode on a [managed server](managed.md).
@@ -69,23 +69,7 @@ A `json`/`jsonb` column is a `Json_Raw` (its text) unless an alias override, a `
 
 Decoding strictness is `Pg.Json_Options` (`unknown_fields`, `missing_fields`, `duplicate_keys`). Layers, each falling through `.INHERIT` to the next: the connection (`Config.json_options`), the column (`Json(T, OPTIONS)`), then the query (`json = .{ unknown_fields = .DENY }`). A struct's own `@json(...)` notes win over all of them.
 
-## How to change it
-
-- Placeholder syntax: `sql_scan.jai`. Keep `rewrite_placeholders` and `source_offset_of` in step.
-- Nullability rules: `describe.jai`.
-- Cache format: `entry.jai`. Entries record `ENTRY_FORMAT`; bump it when the description, the `%` rewrite or the alias syntax changes, and old files are described again.
-- Schema database naming and pruning: `schema_databases.jai`. Statement cache: `statements.jai`.
-- Macros are `#expand` with `@Interpolates("sql")` in `typed.jai`.
-- Row decoding (`read_row_code`) and the copy in `fetch_all` (`copy_size_code`, `copy_into_code`) are written per row type at compile time. A new kind of owned member (a string, array or pointer is one) goes in `copy_needed` and both generators.
-
-Gotchas:
-
-- `Rows` buffers the whole result. `fetch_all` copies rows and everything they point to into one block that outlives `free_rows`.
-- `query_one`, `query_opt` and `query_scalar` return values in temporary storage.
-- Alias type overrides resolve in the module's scope, so user types in `Json(T)` overrides need `query_as`.
-- Unreachable databases are silent in the editor and errors in builds.
-
-## Configuration
+## Settings and environment
 
 ```jai
 Pg :: #import "Extensions/Postgres"(MIGRATIONS = "db/migrations", SCHEMA = "db/schema.jai", QUERY_CACHE = "db/queries", MIN_SERVER_VERSION = 15);
@@ -100,6 +84,22 @@ Pg :: #import "Extensions/Postgres"(MIGRATIONS = "db/migrations", SCHEMA = "db/s
 
 The project root is the nearest folder upward with `jacket.toml` or `db/`.
 
-## Dependencies
+## What it relies on
 
 The wire client, `Json`, `Service` and `Io`, SHA-256. Tests: `tests/typed_scan.jai` (offline) and `tests/typed/run.sh` (needs `JAI_PG_TEST_PORT`).
+
+## Changing it
+
+- Placeholder syntax: `sql_scan.jai`. Keep `rewrite_placeholders` and `source_offset_of` in step.
+- Nullability rules: `describe.jai`.
+- Cache format: `entry.jai`. Entries record `ENTRY_FORMAT`; bump it when the description, the `%` rewrite or the alias syntax changes, and old files are described again.
+- Schema database naming and pruning: `schema_databases.jai`. Statement cache: `statements.jai`.
+- Macros are `#expand` with `@Interpolates("sql")` in `typed.jai`.
+- Row decoding (`read_row_code`) and the copy in `fetch_all` (`copy_size_code`, `copy_into_code`) are written per row type at compile time. A new kind of owned member (a string, array or pointer is one) goes in `copy_needed` and both generators.
+
+Gotchas:
+
+- `Rows` buffers the whole result. `fetch_all` copies rows and everything they point to into one block that outlives `free_rows`.
+- `query_one`, `query_opt` and `query_scalar` return values in temporary storage.
+- Alias type overrides resolve in the module's scope, so user types in `Json(T)` overrides need `query_as`.
+- Unreachable databases are silent in the editor and errors in builds.

@@ -18,14 +18,14 @@ if Audio.open(*r, "song.ogg") {
 }
 ```
 
-## How it works
+## Formats and behaviour
 
 - `open` picks the codec by extension and copies Vorbis `ARTIST`/`ALBUM`/`TITLE` comments into the reader. `rate`, `channels` and `frames` describe the stream; `position` counts frames.
 - Vorbis uses `stb_vorbis`' file API. WAV headers go through `Wav_File`; PCM reads through a 4096-frame cache, IMA keeps one compressed block and its decoded samples. Memory stays bounded by those buffers whatever the file size.
 - WebAssembly supports WAV PCM and IMA. `open` returns false for `.ogg` there; the native Vorbis calls are excluded from the compiled module.
 - `seek` is exact and clamps to the ends. For IMA it decodes from the start of the containing block.
 
-## How to change it
+## Changing it
 
 - A new codec: a case in `open`, `read` and `seek`, plus fields on `Reader`. Keep the per-reader memory bounded.
 - A `Reader` owns its file and buffers: use it on one thread, don't copy it, and `close` it before reopening (`close` is safe after a failed open).

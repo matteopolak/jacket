@@ -102,14 +102,14 @@ reset :: () #c_call #no_context { Board.start(main); }
 
 `crates/jaic-cli/tests/freestanding/qemu_virt` is a complete project.
 
-## How to change it
+## Requirements
+
+`ld.lld` and, for builtins such as 64-bit division, compiler-rt for the target (see [embedded and freestanding targets](../native/embedded.md); `jacket toolchain add` builds it). The tests also need `clang`, `qemu-system-aarch64` and `qemu-system-arm`.
+
+## Changing it
 
 - A new board: add `Boards/<Name>/module.jai` with a `memory_map`, a `configure` for the host, a `get_plugin` that returns `Embedded.board_plugin("<import path>", configure)`, and a `start` for the target that calls `Embedded.start_semihosted` (or your own startup). Give it string constants `triple` (which `configure` uses) and `runner` (the emulator command, with `{exe}` and `{args}`), and add its module to `BOARD_SOURCES` in `crates/jacket/src/target.rs`. Boards that use another CPU need that CPU's compiler support first.
 - A Cortex-M board needs nothing but its memory map and triple: `cortex-m.jai` has the vector table (the stack top, reset, and a fault handler that exits with status 1), the reset code that enables the FPU and calls `jai_start`, and the semihosting trap (`bkpt 0xab`). The core boots from address 0, so the memory map's `flash` region must be there.
 - Semihosting (`semihosting.jai`: console, exit, command line) is shared by the boards that use it. A board with a UART sets its own `set_console_hook` instead.
 - A new CPU's hints: add them under `#if CPU == ...` in `intrinsics.jai`.
 - A new output format: add a flag to `Output_Formats` and a branch in `write_binary`.
-
-## Dependencies
-
-`ld.lld` and, for builtins such as 64-bit division, compiler-rt for the target (see [embedded and freestanding targets](../native/embedded.md); `jacket toolchain add` builds it). The tests also need `clang`, `qemu-system-aarch64` and `qemu-system-arm`.

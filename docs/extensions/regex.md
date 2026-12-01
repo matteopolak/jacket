@@ -18,7 +18,7 @@ Regex.free_regex(*re);
 
 Both runtime and `Static` patterns support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`), `split` and `escape`. `Static` adds `parse` (the whole text must match) and `parse_into`. Results are views into the text; arrays and replaced strings use `context.allocator`.
 
-## How it works
+## Syntax and matching rules
 
 - **Syntax** (`syntax.jai`) is Rust's: nested classes, `\p{..}`, flags, `(?<n>..)`. Errors carry a byte offset.
 - **Programs** (`program.jai`): parse tree to a byte-level NFA (forward and reversed); classes become UTF-8 byte tries.
@@ -29,7 +29,13 @@ Both runtime and `Static` patterns support `is_match`, `find`, `find_all`, `capt
 - **`Static`** builds the engine in a `#run` constant so search needs no setup. If a DFA needs more than `STATIC_STATE_LIMIT` (256) states (large Unicode classes like `\w`), the engine is built lazily on first use instead, since freezing would add about a second of compile time per pattern.
 - **Typed groups** (`R.Groups`): digits become the smallest integer type that fits, digits `.` digits become `float64`, an alternation of 2-64 words becomes an enum named after the group (`kind` becomes `Kind`), anything else `string`. A number that doesn't fit makes the call return `false`. Optional groups get a `bool` in `has`. Field/group mismatches in `parse_into` are compile errors.
 
-## How to change it
+## Options and limits
+
+`Options` (run time): `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf`, `unicode` (default on); inline flags `(?imsxRU-u)` also work. Limits: `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT`, `ONEPASS_STATE_LIMIT`, `MAX_NESTING` (250). Depends on [Byte_Search](byte-search.md) and Atomics.
+
+Runtime `Regex` values share a mutable DFA cache, so give each thread a `Regex.clone` (the programs and one-pass table are shared by reference count, the DFAs are not). `begin_once` guards the tables built on first use (word characters, case folding), which every thread shares. Lazily built `Static` engines share a global cache.
+
+## Changing it
 
 - Syntax: `parse_*` in `syntax.jai`; add cases to `tests/matching.jai` and the corpus generator's atoms.
 - New look-around assertion: add to `Look`, then `look_holds` (`nfa.jai`), `look_holds_between` (`dfa.jai`) and `compute_byte_classes`.
@@ -37,9 +43,8 @@ Both runtime and `Static` patterns support `is_match`, `find`, `find_all`, `capt
 - One-pass rules: `explore`, `fill_state`. Never accept a conflicting pattern; a wrong table shows up in the differential test or the `fill_slots` assert.
 - Skips: `dfa_skip` and its constants. A skip may only move to positions where no match can start; if unsure return `state = UNKNOWN`.
 - Keep `tests/differential.jai` passing (`tests/data/differential_cases.jai`); set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM. Regenerate the corpus with `tools/corpus/gen_regex_corpus.py` (see `--help`). Unicode data: [Regex Unicode tables](../tools/regex-unicode-tables.md).
-- Gotchas: runtime `Regex` values share a mutable DFA cache, so give each thread a `Regex.clone` (the programs and one-pass table are shared by reference count, the DFAs are not). `begin_once` guards the tables built on first use (word characters, case folding), which every thread shares. Lazily built `Static` engines share a global cache.
 
-`Options` (run time): `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf`, `unicode` (default on); inline flags `(?imsxRU-u)` also work. Limits: `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT`, `ONEPASS_STATE_LIMIT`, `MAX_NESTING` (250). Depends on [Byte_Search](byte-search.md) and Atomics. Tests are in `stdlib/Extensions/Regex/tests/`.
+Tests are in `stdlib/Extensions/Regex/tests/`.
 
 ## Comparing with other libraries
 

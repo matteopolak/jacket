@@ -2,13 +2,13 @@
 
 How the platform-specific parts of `Socket`, `rpmalloc` and the shared C-library declarations are organised under `stdlib/`.
 
-## How it works
+## Where the platform code lives
 
 - `Socket/module.jai` loads `internal/net/socket.jai`, which `#load`s a generated ABI file per OS (`socket-abi-{macos,linux,android,windows}.jai`), shared `socket-posix.jai` and `socket-cmsg.jai`, and per-OS `socket-fields-*.jai`.
 - `internal/bindings/rpmalloc-{heaps,sdk,callbacks}` have one `#if` block per (OS, CPU, profile). Library and symbol names must be string literals, so they cannot be computed. Unsupported combinations hit `#assert false`.
 - `internal/libc` declares `c_malloc`, `c_realloc`, `c_free`, `c_abort`, `c_exit`, `c_strerror` and `c_getenv` once; declare a further C call there instead of in the file that needs it. `internal/files/windows-text.jai` holds UTF-8/UTF-16 conversions. `internal/numerics/ui_types.jai` serves `GetRect` and `GetRect_LeftHanded`.
 
-## How to change it
+## Changing it
 
 - Socket ABI: edit `docs/specs/stdlib/modules/socket.md` and rerun `PYTHONPATH=tools python3 tools/generators/generate_socket_abi.py` (`--check` verifies). Never hand-edit `socket-abi-*.jai`. The spec records the 64-bit Linux layout; the generator rewrites `size_t`-, `ssize_t`- and `long`-wide fields to the POSIX binding's per-CPU `size_t`/`ssize_t` (`LINUX_WORD_SIZED`), so the same file serves 32-bit CPUs. `Socket/tests/linux-layout.jai` checks the sizes.
 - rpmalloc profiles: edit `SUPPORTED` in `tools/native_bindings/rpmalloc_profiles.py` and regenerate. Options are module parameters (`ENABLE_ASSERTS`, `ENABLE_STATISTICS`, ...).

@@ -16,7 +16,7 @@ free(text);
 free_toml_value(*server);
 ```
 
-## How it works
+## Decoding and encoding
 
 Decoding reuses the document parser's reader: the same string, number and date grammar, UTF-8 check, error spans and `Toml_Options` limits. A scalar is read into one scratch node and stored at once. What replaces the document is `Toml_Frame` (`decode.jai`): one record per table the input mentions, holding how each key was introduced (implicit parent, `[header]`, dotted key, assigned value, `[[array]]`). Those records are all TOML's rules about duplicate keys and table redefinition need, so `a = 1` then `a = 2`, `[a]` twice, `a.b = 1` then `[a]`, or extending an inline table are rejected as `.DUPLICATE` with the earlier declaration in `related`.
 
@@ -32,7 +32,7 @@ Integers (range-checked), floats (integers are accepted), `bool`, `string`, enum
 
 `Toml_Value` takes any value as the document parser would build it, whatever shape the data has: `extra = { a = 1, b = [1, 'x'] }`, or a table made of `[extra.sub]` and `[[extra.list]]` headers. It is an untyped tree that the target owns (nothing points into the input), so `toml_get`, `toml_get_path` and `write_toml` work on it, and `free_toml_value` releases it. `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` also work as a whole document. `[..] Toml_Value` also takes `[[x]]` headers, each element a table; the encoder writes it as an inline array. `*Toml_Value` reads inline values only.
 
-## Notes
+## Field options
 
 `@toml(...)` follows the member (`port: int; @toml(default)`) or the struct (`struct @toml(default) {`).
 
@@ -56,13 +56,13 @@ A field is required unless it has `default` (or its struct does). A missing key 
 
 `from_toml` allocates strings, arrays and pointers from `context.allocator`. `free_toml_value(*value)` releases them and leaves fields that still hold their declared default alone. A failed decode frees everything it allocated and returns a default value. `Toml_Unknown.path` is owned too and is freed by the same call.
 
+## Options, dependencies and tests
+
+`Toml_Options` (see [TOML](toml.md)) plus `deny_unknown_fields`. Needs only `Basic`, `String` and `Compiler`. Tests: `stdlib/Extensions/Toml/tests/typed.jai` (also `typed-shapes.jai`, `typed-maps.jai`, `error-paths.jai`, `unknown-wide.jai`, `writer-limits.jai`), which also checks that decoding, success or failure, leaves no allocation behind.
+
 ## Changing it
 
 - A new option: parse it in `read_leaf` (`generate.jai`), then use it in `emit_read`, `generate_descend`, or the encoders.
 - A new field type: add a `toml_read_*` helper in `decode.jai`, a case in `emit_read`/`emit_write`/`emit_free`. A type that is a table of its own (like `Table`) also needs a branch in `generate_descend`, `generate_finish` and the encoders; `emit_step` is the shared part that decides what a key does once it reached a place.
 - The declaration rules live in `toml_enter`; the parser's `toml_parent`/`toml_header` in `reader.jai` states the same rules for the document, so change both together.
 - Limits count what is read: `max_nodes` counts values and tables, `max_depth` nested arrays and inline tables, `max_retained_bytes` the decoded strings. Writing counts the root, every value and every array against `max_nodes`, and the depth of every value against `max_depth` (the root table is depth zero, each value is one deeper than its table or array, and an array of tables adds a level for the array and one for its elements), exactly as `write_toml` does; `tests/writer-depth.jai` compares the two at every limit. A `float32` is written with its own shortest digits (`0.1`, not `0.10000000149011612`).
-
-## Configuration and dependencies
-
-`Toml_Options` (see [TOML](toml.md)) plus `deny_unknown_fields`. Needs only `Basic`, `String` and `Compiler`. Tests: `stdlib/Extensions/Toml/tests/typed.jai` (also `typed-shapes.jai`, `typed-maps.jai`, `error-paths.jai`, `unknown-wide.jai`, `writer-limits.jai`), which also checks that decoding, success or failure, leaves no allocation behind.

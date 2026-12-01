@@ -33,7 +33,7 @@ ANSWER :: #run -> string {
 
 `Service.unknown(message)` ends the compile-time call. In a build it is an error carrying `message`; in the editor it reports nothing and checking continues.
 
-## How it works
+## Lifecycle, limits and editor behaviour
 
 - `Service.call` runs the `#compiler` hook `compile_time_service` (`interp/calls.rs`), which passes the request to `Host::service` and copies the reply into interpreter memory. Outside compile-time execution the stub answers `.UNAVAILABLE`.
 - Native builds use the process-wide `Services::global()` (`crates/jaic/src/service.rs`). The language server's sandbox host answers through an optional `ServiceProvider`; without one (the playground, untrusted workspaces) every call is `.UNAVAILABLE`. Pass an absolute service path built from `#filepath`.
@@ -45,7 +45,7 @@ ANSWER :: #run -> string {
 - **Editor.** `EditorServices` (`crates/jai-language-server/src/services.rs`) answers only for trusted compiles. Answers are memoised by `(service, request)`; a new request waits 50 ms and otherwise answers `.PENDING`. Failed and unavailable answers are asked again after 10 s. While any ticket is pending the message loop polls every 25 ms; when an answer arrives all cached compiles are dropped and open files are re-published.
 - `unknown` traps with `TrapKind::Unknown`, which becomes the `unknown-result` diagnostic at the `#run`. The editor treats it like `Untrusted`: the rest of the file is still checked and `known()` drops the error.
 
-## How to change it
+## Changing it
 
 - New status: add it to `ServiceStatus` (`service.rs`), `Status` (`module.jai`) and the table above. `read_answer` rejects unknown statuses and a service may never send `PENDING`.
 - Limits live in `ServiceConfig`; native builds use the default and jailsp builds its own in `native_environment`. Neither reads `jacket.toml` yet.

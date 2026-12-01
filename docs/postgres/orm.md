@@ -23,7 +23,7 @@ removed, error := Pg.delete(db, User, where = #code it.id == row.id);
 | `update(db, T, set, where)`, `delete(db, T, where)` | rows changed. `where` is required (`#code true` for all rows) |
 | `load_many(db, parents, "posts")`, `load_one(db, posts, "author")` | related rows for many parents in one query |
 
-## How it works
+## Building statements
 
 Each call is an `#expand` macro that inserts the output of `orm_statement_code` at compile time.
 
@@ -107,7 +107,15 @@ Gotchas:
 - A `Json(T)` member goes as `jsonb` unless it has `@pg_json`, which `generate` writes on `json` columns.
 - Arrays of enums are refused.
 
-## How to change it
+## Settings and environment
+
+Same as [typed queries](typed-queries.md#settings-and-environment): `DATABASE_URL`, `JACKET_PG_ROOT`, `JACKET_PG_OFFLINE`.
+
+## What it relies on
+
+`typed.jai` and the describe service, `query.jai` (`run_script`, `Script_Hooks`), `codecs.jai`, `Compiler` (`compiler_get_nodes`, `compiler_report`) and `Program_Print`. Tests: `test_copy_out` in `tests/server.jai`, `test_copy` in `tests/orm/main.jai`, `tests/orm/`, run by step 8 of `tests/typed/run.sh`, and the `orm` cases of `tests/typed/bad.py`.
+
+## Changing it
 
 - Pruning: `orm_read_columns` decides the columns, `orm_each_code` writes the loop.
 - Relations: `orm_relation` parses the notes, `orm_related_column` writes the subquery, `orm_load_code` writes `load_many`/`load_one`. The note format is shared with `generate.jai` and `diff.jai`.
@@ -120,11 +128,3 @@ Gotchas:
 - A parameter expression is evaluated once per call, in the caller's scope.
 - Inside an `#expand` macro, `return f()` of a two-value call crashes the compiler today; the generated code binds results to locals first.
 - A `Nullable(T)` zero value is not null.
-
-## Configuration
-
-Same as [typed queries](typed-queries.md#configuration): `DATABASE_URL`, `JACKET_PG_ROOT`, `JACKET_PG_OFFLINE`.
-
-## Dependencies
-
-`typed.jai` and the describe service, `query.jai` (`run_script`, `Script_Hooks`), `codecs.jai`, `Compiler` (`compiler_get_nodes`, `compiler_report`) and `Program_Print`. Tests: `test_copy_out` in `tests/server.jai`, `test_copy` in `tests/orm/main.jai`, `tests/orm/`, run by step 8 of `tests/typed/run.sh`, and the `orm` cases of `tests/typed/bad.py`.

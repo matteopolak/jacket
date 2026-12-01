@@ -2,7 +2,7 @@
 
 GetRect draws text with Noto Sans when neither the widget's theme nor `ui_init` names a font, so a UI works without loading any font first.
 
-## How it works
+## Font selection
 
 `label` (every widget's text goes through it) picks the first font it finds:
 
@@ -20,19 +20,19 @@ theme.font = my_font;                        // this theme always uses my_font
 
 With custom `Draw_Procs` and no `get_font_at_size`, there is no default font and `label` passes a null font to `prepare_text`, as before.
 
-## How to change it
+## Choosing a font
+
+`ui_init`'s `default_font` replaces the bundled font.
+
+## What it relies on
+
+- `Draw_Procs.get_font_at_size`: Simp's by default.
+- Noto Sans, under the SIL Open Font License 1.1 (`stdlib/internal/fonts/OFL.txt`). It adds about 600 KB to a program that imports GetRect.
+
+## Changing it
 
 - Size: `DEFAULT_FONT_HEIGHT_FRACTION` in `stdlib/internal/numerics/ui_text.jai`.
 - Font: replace the file in `stdlib/internal/fonts/` with its licence, and the path in `read_bundled_font`.
 - Tests: `stdlib/GetRect/tests/default-font.jai`.
 
 The cache grows by one font per distinct rectangle height, so a UI that animates heights loads many sizes.
-
-## Configuration
-
-None. `ui_init`'s `default_font` replaces the bundled font.
-
-## Dependencies
-
-- `Draw_Procs.get_font_at_size`: Simp's by default.
-- Noto Sans, under the SIL Open Font License 1.1 (`stdlib/internal/fonts/OFL.txt`). It adds about 600 KB to a program that imports GetRect.

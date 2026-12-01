@@ -19,7 +19,7 @@ User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) @pg_
 }
 ```
 
-## How it works
+## Generating the schema file
 
 1. **Schema database.** `Pg.generate_schema` reads the migrations' schema database (`jacket_<hash12>`, the one [typed queries](typed-queries.md#schema-databases) use), building it from `template0` if needed. Your own database is never read.
 2. **Catalog.** `load_catalog` reads enums, columns (tables, partitioned tables, views, materialized views, foreign tables) and primary and foreign keys. Column types go through the same `jai_type_of` as typed queries. A view's columns are all `Nullable`.
@@ -68,18 +68,18 @@ jaic stdlib/Extensions/Postgres/Tool/main.jai -interp -- diff [--root DIR] [--na
 
 What it cannot express becomes a `-- TODO:` comment: removed fields and structs (the `drop` is commented out because it destroys data), possible renames, type changes, `set not null`, new `not null` columns without a default, removed enum labels. Relation notes on existing tables and primary key changes are not compared.
 
-## How to change it
+## Settings and environment
+
+`JACKET_DATABASE_URL`, then `DATABASE_URL` (a server where the role can create databases), `JACKET_PG_ROOT`. Tool flags `--root`, `--out`, `--name`.
+
+## What it relies on
+
+The wire client, `migrate`/`read_migrations`/`schema_hash`, `jai_type_of`, `find_project_root`, `schema_databases.jai`, `enum_label`. Tests: `tests/schema.jai` (offline; with `JAI_PG_TEST_PORT` also a real schema database) and `tests/schema/run.sh`.
+
+## Changing it
 
 - Generator and catalog queries: `generate.jai`. A new note is printed in `append_relation` and read by the ORM. A new column attribute goes in `Catalog_Column`, `load_relations` and the offline test's catalog.
 - Staleness check, `Json_Column`, enum spelling: `schema.jai`. A new JSON option goes in `json_options.jai`.
 - Tool commands: `Tool/main.jai`.
 - `diff`: parser and SQL writer are in `diff.jai`. A new Jai type goes in `sql_type_of_text`; a new kind of change in `propose_create`, `propose_alter` or `compare_column`, with output in `tests/schema/diff_expected.txt`. Names (`assign_names`) and field text (`field_type`) live in `generate.jai`, so both commands agree. Statement order matters: a `create table` may use a type created above it, and `alter type ... add value` cannot be used in the transaction that adds it.
 - Golden files (`tests/schema/offline_expected.txt`, `expected_schema.txt`) change with any output change, so read the diff. Output must stay stable under `jaifmt`.
-
-## Configuration
-
-`JACKET_DATABASE_URL`, then `DATABASE_URL` (a server where the role can create databases), `JACKET_PG_ROOT`. Tool flags `--root`, `--out`, `--name`.
-
-## Dependencies
-
-The wire client, `migrate`/`read_migrations`/`schema_hash`, `jai_type_of`, `find_project_root`, `schema_databases.jai`, `enum_label`. Tests: `tests/schema.jai` (offline; with `JAI_PG_TEST_PORT` also a real schema database) and `tests/schema/run.sh`.

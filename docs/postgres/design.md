@@ -12,7 +12,7 @@ rows, error := Pg.query(db, "select id, email from users where id = %user_id");
 for rows print("% <%>\n", it.id, it.email);
 ```
 
-## How it works
+## Compile-time description
 
 - Compile-time code has full host access, so the client that runs in your program is the same one macros use to describe statements. There is no second implementation.
 - Describe requests go to the server you name (`DATABASE_URL`) or to a [managed](managed.md) private one. Answers are cached in `db/queries`, so CI and offline builds need no server.
@@ -33,11 +33,11 @@ A describe says nothing about nulls, so the macro works them out:
 - Aliases override: `as "posts!"` forces non-null, `as "name?"` forces nullable, `as "at: Pg.Local_Timestamp"` sets the Jai type.
 - Nullable values are `Nullable(T)` with `value` and `null`, and `or_else(x, default)`.
 
-## How to change it
+## What it relies on
+
+[Io](../extensions/io-engine.md), [Tls](../extensions/tls.md), [Json](../extensions/json.md), SHA-256, HMAC and PBKDF2 from `internal/crypto`, and the compile-time `Service` worker for the editor.
+
+## Changing it
 
 - A column has one Jai type everywhere (typed queries, `generate`, `copy`). Change `jai_type_of` once.
 - Tests that need a server read `JAI_PG_TEST_PORT`. The PostgreSQL suites are in [conformance](conformance.md).
-
-## Dependencies
-
-[Io](../extensions/io-engine.md), [Tls](../extensions/tls.md), [Json](../extensions/json.md), SHA-256, HMAC and PBKDF2 from `internal/crypto`, and the compile-time `Service` worker for the editor.

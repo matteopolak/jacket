@@ -23,7 +23,7 @@ main :: () {
 }
 ```
 
-## How it works
+## Generated parser and behaviour
 
 - `Args.parse` is an `#insert` of text produced by `generate.jai` at compile time. It reads fields and notes through `type_info`, validates them, and writes plain Jai: one procedure per option. Nothing reflects while parsing.
 - `runtime.jai` is the shared token loop calling those procedures, with value conversion (range checks come free from the field type).
@@ -33,7 +33,7 @@ main :: () {
 - Bad notes, duplicate names and unsupported types are compile errors naming the field. A missing help string is a warning.
 - Colour follows `NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE`, `TERM=dumb`, else whether the stream is a terminal.
 
-## How to change it
+## Changing it
 
 - New note: read it in `read_field`, validate in `analyze`, emit in `generate_command`, show in `generate_description` and `render.jai`. Add a negative fixture `tests/corpus/negative/args-*.jai` (with a manifest entry) and a case in `tests/parse.jai`.
 - New field type: `classify_scalar`, then `store_value` in `runtime.jai`.

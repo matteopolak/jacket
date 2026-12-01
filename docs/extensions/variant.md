@@ -36,7 +36,7 @@ set(*id, "abc");
 set(*id);                               // back to the void case
 ```
 
-## How it works
+## Layout, case names and behaviour
 
 - Layout: `which: Which` then an anonymous union of one field per case and `payload: [N] u8`, sized and aligned for the largest and strictest case. `Which` is an `enum u8` (`u16` past 255 cases) with one UPPER_CASE tag per case, numbered from 0 in case order, so a Variant of small cases is small: `Variant(u8)` is 2 bytes.
 - Zero value: a Variant that was not set holds case 0 with every payload byte zero, even when that case's type has other defaults (`Variant(Rect, s64)` with `Rect.width := 5` starts with `width` 0). The payload comes first in the union and the case fields are declared `= ---` so no case's initializer runs; `free_variant` and `v = .{}` give the same value. To have a "nothing" state, make the first case `void`.
@@ -48,7 +48,7 @@ set(*id);                               // back to the void case
 - Printing: `use_variant_printing()` installs a struct printer so `print("%", v)` writes the payload (a `void` case prints as its name); `variant_to_string(v)` prints without installing anything. `print("%", v.which)` prints the tag.
 - Json encodes variants by case name: [json](json.md#variants).
 
-## How to change it
+## Changing it
 
 - New operation over every case: write a generator like `variant_free_code` (a `switch` on `which` with one `case` per case name) and `#insert #run` it. For one that only has `Type_Info` (printing), `live_case(info, data)` gives the case index; the payload is at `offset_of_member(info, "payload")`.
 - New naming rule or case-list check: `derived_name` and `collect_cases` in `layout.jai`, reporting with `compiler_report`. Names the Variant declares itself are in `RESERVED_NAMES`.

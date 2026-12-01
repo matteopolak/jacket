@@ -13,7 +13,7 @@ a := splat(f32x4, 1.5) * indices(f32x4);           // 0 1.5 3 4.5
 print("%\n", reduce_add(a));                       // 9
 ```
 
-## How it works
+## Vectors and masks
 
 - `Vector :: struct (T: Type, N: int) { lanes: [N] T; }`. `#modify` rejects non-numeric lanes, non-power-of-two counts and vectors over 64 bytes.
 - `Mask(T, N)` has one all-ones-or-zeros lane per vector lane, the layout compare instructions produce on SSE, NEON and wasm.
@@ -51,7 +51,7 @@ During compile-time execution, `pick_target` returns `baseline` without probing 
 
 Gotchas: `lookup` isn't faster in an AVX2 version (it lowers for the build's features). Don't dispatch tiny procedures; the indirect call costs more than it saves under about 64 bytes. To test a version, call it directly; only call AVX2 code where `cpu_features().avx2` is true.
 
-## How to change it
+## Changing it
 
 - New operation: write a loop over `lanes` in an `inline` procedure, then check `-O2` vectorizes it (`-emit_ir`, or `otool -tV`/`objdump -d`). If LLVM keeps a per-lane loop or branch, reformulate or add an intrinsic (compiler work).
 - Inside `#modify`, `$V: Type` is a variable: use `type_info`, not `size_of(V)` or `V.T`.

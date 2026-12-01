@@ -20,7 +20,7 @@ for ages if it < 18 remove it;                          // removal inside the lo
 
 `Map.Map(Key, Value, hash, equal)` takes an optional hash `(Key) -> u32` and equality `(Key, Key) -> bool`. A map is zero-initialized and allocates on first insert. Iteration order is not stable, and any insert that rebuilds the map invalidates pointers from `find` and `entry`.
 
-## How it works
+## Layout and probing
 
 - One allocation holds `capacity` control bytes then `capacity` entries. A control byte is `EMPTY` (`0xFF`), `DELETED` (`0x80`) or the top seven bits of the spread hash.
 - Lookup starts at the group chosen by the low hash bits and compares all 16 control bytes against the tag in one SIMD compare; the key compare runs only on those candidates. A group with an `EMPTY` slot ends the search; otherwise probing moves by triangular offsets.
@@ -32,15 +32,15 @@ for ages if it < 18 remove it;                          // removal inside the lo
 Plain :: #import "Extensions/Hash_Map"(SCALAR_GROUPS = true);
 ```
 
-## How to change it
-
-- Probe, insert and remove logic is in `module.jai` below `#scope_file` (`find_slot`, `locate`, `claim`, `remove_slot`, `rebuild`). A map with capacity must always keep one `EMPTY` slot or probing never ends; `max_load` guarantees it.
-- Changing the group size means changing `GROUP_SIZE`, the vector type and the `u32` masks together.
-- A new group scan needs scalar and vector versions and a check in `tests/agreement.jai`.
-- Tests: `jacket test --path stdlib/Extensions/Hash_Map` (add `--interp` or the wasm runner for other modes).
-
 ## Measured against Hash_Table and the community map
 
 Benchmarks are in `benchmarks/compare/hash-map` (`tools/bench/library_compare.py hash-map --per-item`, see [library comparisons](../tools/library-comparisons.md)); keys are random `s64` or strings, at 1k to 1M entries, and results are Hash_Table's time over Hash_Map's.
 
 It wins most once the map outgrows the cache: a miss ends after one group, removed slots are reused, and iteration skips empty groups. Small maps are close to even because they rebuild several times on the way up.
+
+## Changing it
+
+- Probe, insert and remove logic is in `module.jai` below `#scope_file` (`find_slot`, `locate`, `claim`, `remove_slot`, `rebuild`). A map with capacity must always keep one `EMPTY` slot or probing never ends; `max_load` guarantees it.
+- Changing the group size means changing `GROUP_SIZE`, the vector type and the `u32` masks together.
+- A new group scan needs scalar and vector versions and a check in `tests/agreement.jai`.
+- Tests: `jacket test --path stdlib/Extensions/Hash_Map` (add `--interp` or the wasm runner for other modes).

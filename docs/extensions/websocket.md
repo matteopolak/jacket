@@ -27,7 +27,7 @@ main :: () {
 
 Clients call `ws_connect("wss://host/echo", config, *http_client)` inside `Io.io_run`. The optional Http client supplies its transport and TLS trust configuration. URLs must be absolute `ws://` or `wss://`; redirects are refused. Upgrade requests force HTTP/1.1 without changing global client settings. HTTP/2 WebSockets and extensions other than permessage-deflate are outside this API.
 
-## How it works
+## Frames, upgrades and connections
 
 `ws_parse(*codec, bytes)` returns consumed bytes and one `Ws_Event`. Feed the remainder after each event; read more after `.NEED_MORE`. Set `codec.role` to `.CLIENT` when receiving server frames (default `.SERVER`). Clients must mask every frame and servers must not mask. The codec rejects reserved bits/opcodes, noncanonical lengths, invalid continuations and malformed control frames before accepting their payloads. Text UTF-8 validation continues across fragments, allowing control frames between them. Close codes and UTF-8 reasons are checked too.
 
@@ -45,19 +45,13 @@ Events borrow codec-owned storage until the next parse. `ws_free(*codec)` frees 
 
 Deflate's `deflate_sync`/`inflate_sync` operate on a message with the RFC 7692 four-byte flush tail omitted. Both directions retain only the negotiated sliding history, unless no-context-takeover is selected. Uncompressed messages and control frames do not update compression history. Inflate enforces both output size and negotiated match distance. For outgoing windows below 15, encoding uses stored blocks so it never emits a distance outside the smaller window. Output is bounded while decoding, before allocation or copying beyond the limit. Compressed input also counts against the message limit.
 
-## Configuration
+## Limits and timeouts
 
 `Ws_Options` defaults to a 16 MiB frame and 64 MiB message. Set it on `Ws_Codec.options` or `Ws_Config.limits`. Both wire message storage and inflated output are bounded. Native writes require a positive frame limit. `Ws_Config.compression` defaults to true, and `protocols` is an ordered borrowed list (empty by default).
 
 Timeouts are milliseconds: handshake/write 30000, read 0, close 5000. A nonpositive timeout disables that budget. Outer Io deadlines still apply; close cleanup uses `Io.with_grace`. Automatic control replies also obey the write budget. Protocol failures send an appropriate close when possible; transport failures release the connection. A raw EOF without a close frame is an error.
 
-## How to change it
-
-Framing, UTF-8 and limits live in `module.jai`; extension/key parsing in `handshake.jai`; HTTP integration, ownership and fiber I/O in `connection.jai`. Add malformed-wire regressions before changing state transitions. Preserve pending bytes and the active TLS link when changing Http handoff. Keep history bounded in both directions and test dependent messages across flush boundaries when modifying Deflate.
-
-Dependencies are `Basic`, `String`, `Base64`, internal SHA-1, and `Extensions/Deflate`. Native code also uses Http, Io, Tls through Http, and the internal OS secure random helper. No external service is needed for unit tests.
-
-## Verification
+## Testing and conformance
 
 ```sh
 export PATH="$TOOLCHAIN/bin:$PATH" JAIC_STDLIB="$PWD/stdlib"
@@ -78,3 +72,9 @@ PYTHONPATH=tools target/ws-conformance python3.14 target/ws-peer target/ws-inter
 ```
 
 The driver asserts the expected ten-result pass list over ws/wss, with and without compression, including no-context-takeover. It uses the pinned Python `websockets` wheel and reports that Autobahn was not run. The `websocket interop` workflow (`.github/workflows/websocket-conformance.yml`) runs this driver nightly on Linux. Full Autobahn acceptance requires a separate Docker run and is not in CI.
+
+## Changing it
+
+Framing, UTF-8 and limits live in `module.jai`; extension/key parsing in `handshake.jai`; HTTP integration, ownership and fiber I/O in `connection.jai`. Add malformed-wire regressions before changing state transitions. Preserve pending bytes and the active TLS link when changing Http handoff. Keep history bounded in both directions and test dependent messages across flush boundaries when modifying Deflate.
+
+Dependencies are `Basic`, `String`, `Base64`, internal SHA-1, and `Extensions/Deflate`. Native code also uses Http, Io, Tls through Http, and the internal OS secure random helper. No external service is needed for unit tests.

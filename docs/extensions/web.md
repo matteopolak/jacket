@@ -26,7 +26,7 @@ write_page(*w, "", *out);           // site/index.html
 problems := check_links(*w);        // links to pages or files that weren't written
 ```
 
-## How it works
+## Templates, writer and assets
 
 - **Templates.** `html(out, $t)` is a macro. `#run compile_template` parses the constant template once and inserts plain append calls in the caller's scope, so holes see the caller's locals. The literal bytes are copied as written.
 - **Holes.**
@@ -41,12 +41,12 @@ problems := check_links(*w);        // links to pages or files that weren't writ
 - **render_parallel(jobs, render, data)** runs `render(out, *job, data)` on a `Thread_Group`, one reused `Out` per worker, temporary storage reset after each job.
 - **Assets.** `content_stamp(bytes)` is 8 hex digits (top half of FNV-1a 64) for `?v=` cache busting. `compact_css`/`compact_js` drop comments and blank or edge whitespace; they don't minify.
 
-## How to change it
+## What it relies on
+
+`Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Hash_Map`, `Extensions/String_Literal`.
+
+## Changing it
 
 - Template parsing and the generated code are in `template.jai` (`compile_template`, `Template.*` are what the generated code calls). The HTML states are the `Mode` enum; a new hole context needs a mode and an escape rule.
 - New compile errors get a case in `tests/negative/` with its `.stderr`.
 - Every public declaration needs a doc comment with an example; `jacket test stdlib/Extensions/Web` runs them and `tests/suite.jai`.
-
-## Dependencies
-
-`Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Hash_Map`, `Extensions/String_Literal`.

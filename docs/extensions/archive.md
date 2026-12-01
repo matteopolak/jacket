@@ -17,7 +17,7 @@ assert(entry_error.kind == .NONE);
 defer free_archive(*entry);
 ```
 
-## How it works
+## Reading and writing
 
 `read_archive` accepts a byte view or `Archive_Source`, whose read-at callback supplies a known-size, seekable source. Short reads are supported. The source must stay unchanged and alive until the index and all borrowed entry views are released. An index owns its names and link targets; entries and internal fields are read-only to callers.
 
@@ -31,21 +31,21 @@ TAR supports ustar prefixes, pax `path`, `linkpath`, `size`, and fractional `mti
 
 `Archive_Writer` is a pointer plus a `write_proc(data, bytes) -> bool`, so it needs no I/O layer. To write to an `Extensions/Io` file or socket, forward to `Io.write` from your own `write_proc` (example in the `Archive_Writer` docs).
 
-## WebAssembly
-
-Everything on byte buffers works on wasm: reading, `read_entry`, `copy_entry`, `encode_archive` and `write_archive` with your own `Archive_Writer`, for ZIP, TAR and gzip TAR. `extract` compiles but returns `UNSUPPORTED`, as on Windows, because it needs POSIX directory handles. Tests that touch files (`tests/extraction.jai`, `tests/conformance.jai`, `tests/io-writer.jai`) are skipped on wasm; everything else runs under `jacket test --interp -- -os=wasm`. In `tests/extraction.jai` the tests that expect files on disk run only on macOS and Linux; Windows runs `extract_unsupported` instead.
-
 ## Safe extraction
 
 `extract(*archive, dest_dir, limits)` requires an existing destination directory. On macOS and Linux it pins directory descriptors and uses `openat` with `O_NOFOLLOW`; created files use `O_EXCL`. Existing files are never replaced. Existing symlinks cannot redirect traversal. Other operating systems, wasm included, return `UNSUPPORTED` before writing.
 
 All archive symlinks, hardlinks, and special files are rejected. Preflight rejects absolute paths, backslashes and UNC paths, colons and drive letters, NULs, `..` components, duplicate normalized paths, and files used as parent directories. It checks the supplied extraction limits again before creating anything. Failures name the entry when one is known. Extraction may leave earlier files or a partial current file; use a new destination and discard it on failure. It does not recursively unpack nested archives.
 
-## Configuration
+## Limits
 
 Every reader and writer takes `Archive_Limits`. Defaults are 1 GiB of archive input/output, 16 MiB of metadata, 100,000 entries, 256 MiB per entry, 1 GiB total decoded payload, and a compression ratio of 1,000. Limits are nonnegative; the ratio must be positive. Increase limits deliberately for trusted large archives. Gzip decoding also bounds the decoded TAR container by the archive and total limits.
 
-## How to change it
+## WebAssembly
+
+Everything on byte buffers works on wasm: reading, `read_entry`, `copy_entry`, `encode_archive` and `write_archive` with your own `Archive_Writer`, for ZIP, TAR and gzip TAR. `extract` compiles but returns `UNSUPPORTED`, as on Windows, because it needs POSIX directory handles. Tests that touch files (`tests/extraction.jai`, `tests/conformance.jai`, `tests/io-writer.jai`) are skipped on wasm; everything else runs under `jacket test --interp -- -os=wasm`. In `tests/extraction.jai` the tests that expect files on disk run only on macOS and Linux; Windows runs `extract_unsupported` instead.
+
+## Changing it
 
 The public API and ownership rules are in `module.jai`; `zip.jai` validates ZIP records, `tar.jai` interprets TAR metadata, `write.jai` encodes both formats, and `extract.jai` handles filesystem containment. Keep arithmetic range checks before slices and allocations. Add malformed-input and counting-allocator tests before changing parser behavior. Incremental DEFLATE belongs in Deflate before Archive can expose it.
 
@@ -59,8 +59,6 @@ python3 tools/archive_conformance/differential.py          # add --bench for the
 ```
 
 The pinned download contains [Go's ZIP/TAR fixture directories](https://github.com/golang/go/tree/go1.23.0/src/archive), covered by Go's BSD license; only fixture files are unpacked, into `target/`. `tests/conformance.jai` records expected errors, entry counts, and aggregate payload checksums per archive. `test-badbase.zip` deliberately expects rejection of its incorrect directory size, which Go tolerates. Sparse TAR and the bzip2-wrapped fixture are explicitly excluded; PNG/text payload resources are not archives. The Python differential test checks content and names in both directions, including forced ZIP64 streaming descriptors and fractional pax times. The benchmark compares in-memory indexing and filesystem extraction of identical archives, with build and input loading outside the timed region.
-
-## Dependencies
 
 Archive uses `Extensions/Deflate` for raw DEFLATE, gzip and CRC-32, `Extensions/Hash_Map` for extraction preflight, `Unicode` for strict UTF-8, and `Sort` for overlap validation. Safe extraction uses POSIX directory-relative filesystem operations. Python's standard library and `tools/toolkit/download.py` supply conformance fetching, differential validation, and benchmark comparison.
 

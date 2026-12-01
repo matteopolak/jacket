@@ -23,6 +23,6 @@ node --no-warnings tools/wasi_run.ts /tmp/ico-test/filename.wasm /tmp/ico-test /
 
 The two arguments are the input fixture folder and writable output folder. The WASI run requires Node 24 or newer and a filesystem host. It does not provide browser access to native paths. The portable-data suite requires the filename, ICO wire and resource-directory WASI cases as well as native interpreted, O0 and O2 execution. Its fixture generator constructs independent PNG/BMP/TGA data; assertions inspect directory offsets and same-size BGRA orientation/alpha without decoding the resulting ICO through our own decoder.
 
-## How to change it
+## Changing it
 
 Keep reusable decoders in `Extensions/Image`; keep filename acquisition and format bridging private in `ico-load.jai`. Extend the target's fixture matrix before changing accepted formats. `ico-encode.jai` owns entry layout and `ico-resize.jai` owns filtering; `Image.resize` has different alpha and color semantics and is not a substitute. Changes to conversion or ownership need native and WASI filename regressions plus the Image malformed-input and ICO/resize tests. On Windows, the portable-data suite also consumes clear, mixed-alpha, opaque and faint output through `CreateIconFromResourceEx`, reads the AND mask with `GetIconInfo`, and checks actual `DrawIconEx` compositing for all five sizes. Dependencies are `Basic`, `File`, the encoder/resizer, native stb or portable `Extensions/Image`.

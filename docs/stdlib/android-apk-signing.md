@@ -39,11 +39,6 @@ The signer and `apk_verify` call OpenSSL 3's libcrypto through EVP. `crypto-prov
 
 When it is missing, signing logs the library name and an install hint and fails. A new EVP call needs a field in `Crypto_Library`, a `crypto_bind` line in `android_crypto_load`, and a wrapper.
 
-## How to change it
-
-- A new signature algorithm needs the framing to accept its id, `apk_v2_verify_signer` to verify it, and `apk_sign2` to produce it.
-- A new tool that takes a password: build its arguments to name the variable, and run it with `android_run_with_password`.
-
 ## Tests
 
 - `stdlib/Android/Toolchain/tests/build-api.jai` builds a program that calls `android_generate_apk`, with no libcrypto present.
@@ -62,7 +57,12 @@ PYTHONPATH=tools python3 tools/developer_checks/check_android_apk_signing_driven
 
 It finds the JDK through `JAVA_HOME` (or `java_home` on macOS). To add a case, append it to the matching list in `reader_cases`, `structure_cases` or `digest_vectors`; each `.bin` fixture is `u32` counts and `u32`-length-prefixed values in the order the tests read them.
 
-## Dependencies
+## What it relies on
 
 - OpenSSL 3's libcrypto, loaded at run time by handmade builds and the signing procedures; nothing in the repository ships it.
 - `openssl` (key generation with `android_generate_signing_key_direct`), a JDK's `keytool`, and the SDK's build tools for the command-line mode.
+
+## Changing it
+
+- A new signature algorithm needs the framing to accept its id, `apk_v2_verify_signer` to verify it, and `apk_sign2` to produce it.
+- A new tool that takes a password: build its arguments to name the variable, and run it with `android_run_with_password`.

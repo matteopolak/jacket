@@ -19,7 +19,7 @@ Io_Uring.wait_cqe(*ring, *cqe);                       // cqe.res = bytes read or
 Io_Uring.cqe_seen(*ring, cqe);
 ```
 
-## How it works
+## Bindings and the ring
 
 - `bindings.jai` is generated from `linux/io_uring.h`: macros become constants, enums drop their shared prefix (`io_uring_op.WRITE`), structs keep the kernel layout, and `#assert`s pin sizes and offsets. `syscalls.jai` has the raw calls (negative errno on failure). `ring.jai` has `Ring`.
 - With `IORING_SETUP_SQE128` cast `get_sqe`'s result to `io_uring_sqe128`; with `CQE32` cast the cqe to `io_uring_cqe32`.
@@ -27,7 +27,7 @@ Io_Uring.cqe_seen(*ring, cqe);
 - Kernel-advanced indices are read with `atomic_load`, program-advanced ones written with `atomic_store`. One thread at a time per `Ring`; nothing locks.
 - Needs Linux 5.1+. Container seccomp profiles and `kernel.io_uring_disabled` make `ring_init` return `-ENOSYS`, `-EPERM` or `-EACCES`: treat that as "not available", not failure.
 
-## How to change it
+## Changing it
 
 - Regenerate bindings: `PYTHONPATH=tools python3 tools/generators/gen_io_uring.py` (`--header FILE` for a newer header, `--check` for staleness). Move the pin by changing `TAG` and `SHA256` in the script. It has no libclang, so it stops with a message on C it can't parse; `ENUM_TYPES`, `ENUM_PREFIXES`, `MACRO_WIDTH`, `MACRO_SIGNED` and `EXTERNAL_STRUCTS` tune it.
 - New helpers go in `ring.jai` and stay thin; policy belongs to the engine.

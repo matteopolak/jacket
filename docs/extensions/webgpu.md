@@ -21,7 +21,7 @@ Examples: `webgpu-triangle` and `webgpu-raymarch` (native only), `webgpu-compute
 | Windows | D3D12 | HWND |
 | Browser playground | browser WebGPU | the Render tab (`OffscreenCanvas` in the worker); needs WebGPU in workers and JSPI, so Chrome/Edge 137+ draw and Firefox/Safari report `webgpu_available()` false |
 
-## How it works
+## Bindings, helpers and the browser path
 
 ```
 webgpu.yml (pinned) --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/generated.jai       types + #foreign procs
@@ -40,7 +40,17 @@ webgpu.yml (pinned) --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/g
 - **Callback modes.** `WaitAnyOnly` runs only in `WaitAny` on that future; `AllowProcessEvents` in `ProcessEvents` or `WaitAny`; `AllowSpontaneous` may run on any thread natively but in the browser only inside `ProcessEvents`, `WaitAny` or `webgpu_present`. A browser loop that calls none of those never yields to the page.
 - **Waiting.** Natively `webgpu_wait` loops `ProcessEvents`. In the browser all threads share one host thread ([inline threads](../compiler/interpreter.md)), so a timed `WaitAny` waits in 2 ms slices while other threads run.
 
-## How to change it
+## Tests
+
+They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of `.github/workflows/ci.yml`.
+
+- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` (triangle into a texture with a pixel check, compute, readback, invalid shader in an error scope, null surface) and `window.jai` via `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--test window --frames 120] [--require-adapter]` (exit 77 means no adapter).
+- Host bridge against a mock WebGPU plus `tests/driven/bridge.jai`: `node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts` (set `JAI_WASM_DIR` for the end-to-end part).
+- Generator rules: `PYTHONPATH=tools python3 tools/bindings/test_webgpu_gen.py`. Browser bundle packaging: `tools/browser/check_browser_release.ts`. Bridge memory: `cargo test -p jai-wasm`.
+
+- UI image composition: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window. The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately. Linux and Windows CI require an adapter; macOS may explicitly skip when neither adapter selection succeeds. Software adapter pixel assertions validate the rendering pipeline, while hardware Metal and window presentation remain separate checks.
+
+## Changing it
 
 - New webgpu-headers revision: update `tools/bindings/webgpu.json` (revision, `webgpu.yml` sha256, wgpu-native tag and asset hashes built from it), run `PYTHONPATH=tools python3 tools/bindings/webgpu_gen.py`, check with `--check-header webgpu.h`, then review `OVERRIDES` and `STRUCT_FIXUPS` in `webgpu_host.mjs`. Generated Jai must stay jaifmt-formatted. The pin must be the revision wgpu-native was built from, since webgpu.h is pre-1.0.
 - C and JS APIs differ somewhere new: add an `OVERRIDES` (whole call) or `STRUCT_FIXUPS` (one dictionary) entry, not generator special cases.
@@ -56,13 +66,3 @@ JAIC_NATIVE_LIBS=<checkout>/target/native-libs/macos-arm64 jaic examples/webgpu-
 ```
 
 Browser embedders pass `createEngine(bytes, { host: createWebGPUHost({ canvas, output, onSurface }) })`, run with `playAsync`, and forward events with `host.input(event)`/`host.resize(w, h)`. Without a host or `navigator.gpu`, `webgpu_available()` is false.
-
-## Tests
-
-They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of `.github/workflows/ci.yml`.
-
-- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` (triangle into a texture with a pixel check, compute, readback, invalid shader in an error scope, null surface) and `window.jai` via `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--test window --frames 120] [--require-adapter]` (exit 77 means no adapter).
-- Host bridge against a mock WebGPU plus `tests/driven/bridge.jai`: `node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts` (set `JAI_WASM_DIR` for the end-to-end part).
-- Generator rules: `PYTHONPATH=tools python3 tools/bindings/test_webgpu_gen.py`. Browser bundle packaging: `tools/browser/check_browser_release.ts`. Bridge memory: `cargo test -p jai-wasm`.
-
-- UI image composition: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window. The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately. Linux and Windows CI require an adapter; macOS may explicitly skip when neither adapter selection succeeds. Software adapter pixel assertions validate the rendering pipeline, while hardware Metal and window presentation remain separate checks.

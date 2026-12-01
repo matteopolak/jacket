@@ -2,7 +2,7 @@
 
 The Postgres client is checked against PostgreSQL's own test suites, not only tests written for it. The `pg-conformance` workflow fetches the suites at pinned versions (15 to 18, plus the next major in beta) and runs them against real servers. A `managed` job runs the [managed-server](managed.md) tests on Linux, macOS and Windows.
 
-## How it works
+## What runs
 
 PostgreSQL's suites drive the server through `psql` and, for URI parsing, `libpq_uri_regress`. Both are built here as Jai programs on our client (`tests/conformance/`), put first on `PATH`, and the suites run unchanged. The server, `initdb`, `pg_ctl` and `pg_regress` stay PostgreSQL's.
 
@@ -41,7 +41,15 @@ Setup creates the four `pgbench_*` tables with pgbench's row counts, then runs `
 
 To change it, keep the `statements` table in `run_transaction` in step with pgbench's `tpcb-like` script and keep server/table initialization before the `for b` loop. `JACKET_OUTPUT_DIR` relocates the scratch cluster from `target/tpcb-bench`; no `DATABASE_URL` is used.
 
-## How to change it
+## Versions and skips
+
+`VERSIONS` in `fetch.py`; the workflow matrix in `.github/workflows/pg-conformance.yml` (a beta major is reported but allowed to fail); `regress-skip.txt`.
+
+## What it relies on
+
+PostgreSQL source tarballs from `ftp.postgresql.org` (nothing vendored; `tests/conformance/COPYRIGHT.postgresql` carries the notice for the catalog queries the shim reuses), a server install with `pg_regress` and server headers, a C compiler for the helpers, a valid locale, and Perl with `IPC::Run` and `Test::More` for TAP.
+
+## Changing it
 
 - **A new suite:** pin its source in `tools/pg_conformance/fetch.py`, add a step to `run.py` (TAP files go in `TAP_SUITES`, or `TAP_SKIPS` with a reason).
 - **A failing regression file:** `PYTHONPATH=tools python3 tools/pg_conformance/run.py --only <name>`. `--port <n>` uses a running server, `--shim-only` reuses the last real-psql results. Outputs and diffs land in `target/pg-conformance/run/<major>/`. Fix the client or the shim, never `expected/`.
@@ -50,11 +58,3 @@ To change it, keep the `statements` table in `run_transaction` in step with pgbe
 - **TAP only:** `run.py --tap`, `--only <path part>`, `--shim-only`.
 - **SASLprep data:** `tools/pg_conformance/gen_saslprep.py` regenerates `saslprep_data.jai`.
 - **A new PostgreSQL version:** add it to `VERSIONS` in `fetch.py` with the tarball SHA-256, and to the workflow matrix.
-
-## Configuration
-
-`VERSIONS` in `fetch.py`; the workflow matrix in `.github/workflows/pg-conformance.yml` (a beta major is reported but allowed to fail); `regress-skip.txt`.
-
-## Dependencies
-
-PostgreSQL source tarballs from `ftp.postgresql.org` (nothing vendored; `tests/conformance/COPYRIGHT.postgresql` carries the notice for the catalog queries the shim reuses), a server install with `pg_regress` and server headers, a C compiler for the helpers, a valid locale, and Perl with `IPC::Run` and `Test::More` for TAP.

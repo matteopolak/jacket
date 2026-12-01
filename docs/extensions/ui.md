@@ -21,7 +21,7 @@ build :: (app: *App) {
 }
 ```
 
-## How it works
+## Frames, widgets, text and rendering
 
 - **Frame.** `frame(ui, app, build)` is `process_input`, `begin_frame`, your `build`, `end_frame` (sweep unseen nodes, layout, paint). `run_app` runs a frame only when an event, a request (`request_frame`, `wake_in`) or a resize needs one, so an idle window sleeps. A frame with queued input builds twice, so widgets above the one that reacted don't show stale state; the second build sees the input spent.
 - **Keys.** A node's id is its call site, its parent and how many times that site ran under the parent this frame, so loops work without keys. Call `key(id)` before a widget in a list whose order changes. Scroll offsets, focus and per-node `state(node, T)` live in the tree by id.
@@ -48,17 +48,6 @@ expect_equal(app.count, 1);
 expect_snapshot(t, layout_dump(*ui));   // the tree with roles, text and rectangles
 ```
 
-## How to change it
-
-- New widget: call `widget(kind, role, style, loc)` (or `begin_container`/`end_container`) with `#caller_location`, set what it needs on the node (`pointer`, `focusable`, `text`, `paint`), read `events_of(ui, node)` and return what happened. A `.LEAF` node's `paint_data` must outlive the frame (`frame_allocator(ui)`).
-- Style defaults live in `Theme` (`theme.jai`).
-- New draw primitive: a `Draw_Kind`, a case in `encode`, and the shader in `render.jai`.
-- A focusable widget that ends layout with zero size is reported once as a warning naming its role, label and key. `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns that off.
-- Text layout changes must keep width, byte offsets, hit testing and drawing in step; test them with a real font, since synthetic metrics have no kerning.
-- Gotchas: a widget's own rectangle comes from the previous layout; a `for_expansion` container inside a `for` named `it` needs a different loop name; strings a node keeps must be copied with `frame_string`; the display list is in points and the renderer multiplies by `ui.text.scale`.
-
-Options: `App_Options` (`title`, `width`, `height`, `theme`, `fonts`, `frame_limit`, `menus`), `Headless_Options`, `Theme`. Needs the wgpu-native library in `native-libs`. Tests: `jacket test --path stdlib/Extensions/UI` (synthetic fonts, no GPU). Local screenshot: `jaic examples/ui-gallery/main.jai -interp -- --screenshot out.png`.
-
 ## Image rendering
 
 `draw_image` uses nearest filtering and clamp-to-edge sampling. Destinations and clips are in logical points, multiplied by `ui.text.scale`; scissors floor the start and ceil the end. Uploaded images and offscreen targets are `RGBA8Unorm` with no sRGB conversion. The shader premultiplies straight-alpha source colors and blends source-over, so readback RGB is premultiplied over a transparent-black clear and alpha stays opaque over an opaque clear. `Rendered_Image.pixels` holds packed RGBA rows from top to bottom; release it with `array_free`.
@@ -70,3 +59,14 @@ PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug
 ```
 
 This runs the real upload, shader, blending and readback in interpreted and compiled modes, and needs the native FreeType and wgpu-native libraries. Only a missing adapter exits 77; device and setup failures fail the test. Extend `tests/driven/images.jai` when changing rendering semantics; keep borrowed-buffer and argument checks in `tests/images.jai`. The `images-ui-intel` CI job runs these checks on macOS x64 ([CI job selection](../tools/ci-job-selection.md)).
+
+## Changing it
+
+- New widget: call `widget(kind, role, style, loc)` (or `begin_container`/`end_container`) with `#caller_location`, set what it needs on the node (`pointer`, `focusable`, `text`, `paint`), read `events_of(ui, node)` and return what happened. A `.LEAF` node's `paint_data` must outlive the frame (`frame_allocator(ui)`).
+- Style defaults live in `Theme` (`theme.jai`).
+- New draw primitive: a `Draw_Kind`, a case in `encode`, and the shader in `render.jai`.
+- A focusable widget that ends layout with zero size is reported once as a warning naming its role, label and key. `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns that off.
+- Text layout changes must keep width, byte offsets, hit testing and drawing in step; test them with a real font, since synthetic metrics have no kerning.
+- Gotchas: a widget's own rectangle comes from the previous layout; a `for_expansion` container inside a `for` named `it` needs a different loop name; strings a node keeps must be copied with `frame_string`; the display list is in points and the renderer multiplies by `ui.text.scale`.
+
+Options: `App_Options` (`title`, `width`, `height`, `theme`, `fonts`, `frame_limit`, `menus`), `Headless_Options`, `Theme`. Needs the wgpu-native library in `native-libs`. Tests: `jacket test --path stdlib/Extensions/UI` (synthetic fonts, no GPU). Local screenshot: `jaic examples/ui-gallery/main.jai -interp -- --screenshot out.png`.

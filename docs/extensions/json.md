@@ -16,7 +16,7 @@ value, error2 := from_json(Json_Value, text);   // untyped tree
 free_json(*user);                               // values, Json_Value, Json_Error
 ```
 
-## How it works
+## Encoding and decoding
 
 - `from_json($T, text, options)` returns `T, Json_Error` (`kind`, `message`, `offset`, `line`, `column`, `path` like `tags[2]`). `json_path_text(error)` renders jsonpath (`$.tags[2]`). `Json_Options` has `max_depth` (256) and `max_size` (1 GiB) plus the options below. `write_json(*builder, value)` encodes into a builder.
 - `Json_Value` is the untyped tree: build with `json_null/bool/int/...`, `json_push`, `json_set`, take members out with `json_remove` (every member of that key, order kept); read with `json_get`, `json_at`, `json_count`, `json_as_*`.
@@ -81,16 +81,6 @@ page, error2 := from_param(int, "42");
 
 The generated code is straight-line per struct and field, with no runtime type switch; keys match by length then word compares against constants. Float printing uses Schubfach, parsing uses Eisel-Lemire. Vector scans (`Extensions/SIMD`) speed escaping and string scanning; for texts of at least `json_index_min_size` (256 bytes) a simdjson-style stage 1 index finds string extents, with any anomaly falling back to the scalar reader so errors are identical on every path. Benchmarks: `jacket bench --path stdlib/Extensions/Json`. Fetch real-world inputs first with `PYTHONPATH=tools python3 tools/dev/json_bench_data.py` (also part of `tools/portable/build_portable.py data`). Each generated/real document, decode/encode operation and scalar/vector/indexed mode has its own case.
 
-## How to change it
-
-- New runtime option: add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
-- New wrapper type (like `Json_Maybe` or `Variant`): an `is_*` helper plus cases in `emit_encode`, `emit_decode`, `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
-- New attribute: parse in `collect_leaves` (`generate.jai`), carry on `Leaf`, emit in the encoder/decoder generators. A new owning type needs `emit_free` or failed decodes leak (`tests/leaks.jai`).
-- Query field kinds need a `Pair_Kind` and a case in `generate_pair_kinds`.
-- Writer: a reserved window is valid only until the next append; write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.
-- Vector paths stay behind `simd_enabled()` and must match scalar results (`tests/differential.jai`). `pow5.jai`/`pow10.jai` are generated; their headers say how.
-- JSONTestSuite fixtures must stay byte-exact; `tools/corpus/gen_json_corpus.py` regenerates `tests/fixtures/suite_cases.jai`.
-
 Other knobs: `json_use_simd` (true), `json_index_min_size`, `json_index_stats`.
 
 ## Comparing with other libraries
@@ -100,3 +90,13 @@ Other knobs: `json_use_simd` (true), `json_index_min_size`, `json_index_stats`.
 Beyond speed: Jacket's parser follows RFC 8259 with positioned errors, handles surrogate pairs, tells absent from null, has tagged unions, maps, `flatten`, depth limits and query-string decoding. Neither community library has these.
 
 `json_benches` emits one selectable procedure for each input, type, scan mode and operation. Extend that matrix when adding a workload; keep input generation, file reads and pre-decoding before the `for b` loop.
+
+## Changing it
+
+- New runtime option: add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
+- New wrapper type (like `Json_Maybe` or `Variant`): an `is_*` helper plus cases in `emit_encode`, `emit_decode`, `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
+- New attribute: parse in `collect_leaves` (`generate.jai`), carry on `Leaf`, emit in the encoder/decoder generators. A new owning type needs `emit_free` or failed decodes leak (`tests/leaks.jai`).
+- Query field kinds need a `Pair_Kind` and a case in `generate_pair_kinds`.
+- Writer: a reserved window is valid only until the next append; write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.
+- Vector paths stay behind `simd_enabled()` and must match scalar results (`tests/differential.jai`). `pow5.jai`/`pow10.jai` are generated; their headers say how.
+- JSONTestSuite fixtures must stay byte-exact; `tools/corpus/gen_json_corpus.py` regenerates `tests/fixtures/suite_cases.jai`.

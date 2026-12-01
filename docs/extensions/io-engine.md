@@ -74,30 +74,16 @@ A fiber fills an `Op`, calls `engine_submit` and parks; the engine completes it 
 
 `wake` asserts the target is `BLOCKED`. A new caller must answer: can the target be the running fiber, can it be woken twice for one park (completion plus cancel or timer), can it be `READY`. Waiters are removed from their list before the wake; `fire_timers` removes the timer before acting. Regressions: `tests/pipe.jai`, `tests/backends.jai`, `test_cancel_resolve`.
 
-## How to change it
-
-- New operation: add an `Op_Kind` (`WAIT_READABLE` is the smallest example: `sys_peek`, `poll_attempt`, `uring_submit`, `iocp_submit`, `wait_readable`), then a public procedure in `net.jai`/`files.jai` that fills an `Op` and calls `await_op`.
-- New backend: a `Backend` member, `*_start`, `engine_submit`/`engine_cancel`/`engine_wait` cases, `finish_op` per completion.
-- New error: add the `E_*` number for both OSes in `platform.jai` and a case in `error_from_code`; append the `Io_Error` member at the end (the enum only grows).
-- New reader/writer source: the `Read_Proc`/`Write_Proc`/`Close_Proc` signatures plus `reader_of`/`writer_of` overloads in `stream.jai`. A pipe-like source checks the deadline itself.
-- New blocking primitive: follow `wait_on` in `sync.jai` (stack-allocated `Waiter`, then `park`).
-- New Windows call: take it from the generated bindings, `Win32` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`. Declare it in `win32.jai` only when neither has it. Io keeps handles and sockets as `s64`; pass them through `as_handle` or `as_socket`.
-- Gotchas: `open`/`fcntl` are variadic in C and must be declared `args: ..Any`. `epoll_event` is packed on x86-64 only. A raw `close` of a descriptor that went through a poll backend must use `discard_handle`. `discard_pages` in `stacks.jai` uses `MADV_DONTNEED` on Linux, fresh zero pages on macOS and `DiscardVirtualMemory` on Windows, which needs a 16 KiB stack margin (`DISCARD_MARGIN`). Call `release_unused_stack()` when a fiber goes idle, not per request.
-
-## Configuration
+## Backend selection and tuning
 
 - `JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`. A backend the system cannot give, or a name that is none of these, stops the program with the reason (`tests/backend-refused.jai`, `backend-unknown.jai`). With the variable unset the best backend is chosen, and `backend_reason()` says why it is not io_uring (or ioring) when it is not.
 - `JAI_IO_FILE_THREADS` (default 4, max 16, 0 = all inline) and `JAI_IO_FILE_INLINE` (default 32768 bytes) tune the epoll/kqueue file pool.
 - Module parameters: `STACK_BYTES` (256 KiB), `POOL_LIMIT` (1024), `TEMPORARY_BYTES` (2048), e.g. `#import "Extensions/Io"(STACK_BYTES = 64 * 1024)`.
 - Introspection: `backend()`, `backend_name()`, `backend_reason()`, `capabilities()`, `io_statistics()`.
 
-The shared-port test keeps the first worker’s port-zero listener open while publishing its chosen port through the ready barrier. The second worker then binds that same port with `reuse_port`. Keep this continuous ownership: a closed probe leaves a gap in which another test can select the port, and reuse-port binds can silently join the other test’s listeners. Both workers still serve the same twenty one-byte echo clients.
+Not supported yet: UDP, provided buffers, zero-copy send, DNS timeout.
 
-Unexpected setup, accept, read or write errors emit at most `PORT_DIAGNOSTIC_LIMIT` (32) `IO_PORT_FAILURE` rows, with final port, acceptance and failure counts if an operation or final check fails. Successful runs stay quiet. The helper and limit live beside the shared-port test in `tests/support/suite.jai`; change them there when adding a failure stage. Run the check with `JAIC_STDLIB=$PWD/stdlib jacket test --path stdlib/Extensions/Io --no-doc --exact backends --interp`.
-
-Tests: `stdlib/Extensions/Io/tests/` (`backends.jai` runs every check on each backend the system offers). Benchmarks: `jacket bench --path stdlib/Extensions/Io`. Loopback cases start their own echo peer; file cases prepare cached data and open files before timing. `JAI_IO_BACKEND` still selects the backend, while separate file cases select inline reads or the worker pool. Not done: UDP, provided buffers, zero-copy send, DNS timeout.
-
-### Large timer budgets
+## Large timer budgets
 
 `with_deadline`, `with_grace` and `sleep` share checked conversion from milliseconds
 to the scheduler's absolute nanosecond clock. A positive budget beyond that clock's
@@ -121,4 +107,22 @@ channel handoff or unlock cannot consume an expired waiter. Actual completion
 removes its timer. `Io/tests/sync-deadlines.jai` checks timeout removal for channels,
 wait groups and mutexes; keep pipe/condition waits on this same path when extending it.
 
+## Tests and benchmarks
+
+Tests: `stdlib/Extensions/Io/tests/` (`backends.jai` runs every check on each backend the system offers). Benchmarks: `jacket bench --path stdlib/Extensions/Io`. Loopback cases start their own echo peer; file cases prepare cached data and open files before timing. `JAI_IO_BACKEND` still selects the backend, while separate file cases select inline reads or the worker pool.
+
+The shared-port test keeps the first worker’s port-zero listener open while publishing its chosen port through the ready barrier. The second worker then binds that same port with `reuse_port`. Keep this continuous ownership: a closed probe leaves a gap in which another test can select the port, and reuse-port binds can silently join the other test’s listeners. Both workers still serve the same twenty one-byte echo clients.
+
+Unexpected setup, accept, read or write errors emit at most `PORT_DIAGNOSTIC_LIMIT` (32) `IO_PORT_FAILURE` rows, with final port, acceptance and failure counts if an operation or final check fails. Successful runs stay quiet. The helper and limit live beside the shared-port test in `tests/support/suite.jai`; change them there when adding a failure stage. Run the check with `JAIC_STDLIB=$PWD/stdlib jacket test --path stdlib/Extensions/Io --no-doc --exact backends --interp`.
+
 The connection cases use sixteen concurrent clients per scheduler, including a four-thread `SO_REUSEPORT` case. Listeners and long-lived echo connections are ready before timing starts.
+
+## Changing it
+
+- New operation: add an `Op_Kind` (`WAIT_READABLE` is the smallest example: `sys_peek`, `poll_attempt`, `uring_submit`, `iocp_submit`, `wait_readable`), then a public procedure in `net.jai`/`files.jai` that fills an `Op` and calls `await_op`.
+- New backend: a `Backend` member, `*_start`, `engine_submit`/`engine_cancel`/`engine_wait` cases, `finish_op` per completion.
+- New error: add the `E_*` number for both OSes in `platform.jai` and a case in `error_from_code`; append the `Io_Error` member at the end (the enum only grows).
+- New reader/writer source: the `Read_Proc`/`Write_Proc`/`Close_Proc` signatures plus `reader_of`/`writer_of` overloads in `stream.jai`. A pipe-like source checks the deadline itself.
+- New blocking primitive: follow `wait_on` in `sync.jai` (stack-allocated `Waiter`, then `park`).
+- New Windows call: take it from the generated bindings, `Win32` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`. Declare it in `win32.jai` only when neither has it. Io keeps handles and sockets as `s64`; pass them through `as_handle` or `as_socket`.
+- Gotchas: `open`/`fcntl` are variadic in C and must be declared `args: ..Any`. `epoll_event` is packed on x86-64 only. A raw `close` of a descriptor that went through a poll backend must use `discard_handle`. `discard_pages` in `stacks.jai` uses `MADV_DONTNEED` on Linux, fresh zero pages on macOS and `DiscardVirtualMemory` on Windows, which needs a 16 KiB stack margin (`DISCARD_MARGIN`). Call `release_unused_stack()` when a fiber goes idle, not per request.

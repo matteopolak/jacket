@@ -11,7 +11,7 @@ defer Pg.stop_managed(*server);
 Io.io_run(() { db, pg_error := Pg.connect(server.config); ... });
 ```
 
-## How it works
+## Starting a managed server
 
 1. `managed_triple()` picks the release asset from `OS` and `CPU` (musl on Linux when `/lib/ld-musl-*.so.1` exists).
 2. `ensure_binaries` looks in `<cache>/<version>-<triple>/bin/pg_ctl`. If missing it downloads the archive from `theseus-rs/postgresql-binaries` with `curl`, checks it against the SHA-256 committed in `MANAGED_ARCHIVES` (never one fetched with it), unpacks with `tar` into a temporary folder and renames that into place. Racing processes both unpack; the first rename wins.
@@ -31,14 +31,7 @@ Cache: `$XDG_CACHE_HOME/jacket/postgres` or `~/.cache/jacket/postgres` (Linux), 
 - **Two steps.** The first start downloads the binaries, which can take longer than a service request may take. The build calls `prepare_managed` (download, `initdb`) once; the describe service only calls `start_managed`.
 - **The service owns the server.** It starts it on first need and does not stop it on exit, which is why the next build is quick. Stop it with `pg_ctl stop -D <cache>/cluster-<major>`.
 
-## How to change it
-
-- **Bump a release.** Take the new tag, get each asset's digest from its `.sha256` and check it against `gh api repos/theseus-rs/postgresql-binaries/releases/tags/<tag> --jq '.assets[] | [.name,.digest]'`. Replace the rows in `MANAGED_ARCHIVES` and `MANAGED_VERSION`, update the major check in `check_server` for a new major, and run `tests/managed.jai` with `JAI_PG_TEST_MANAGED=1`. Each major gets its own cluster folder.
-- **Add a platform.** `managed_triple_for` plus a row per release in `MANAGED_ARCHIVES`.
-- **Server settings.** `managed_conf`, or pass `extra_conf`.
-- A data folder with `PG_VERSION` but no marker is refused (someone's cluster, or an interrupted `initdb`); delete it. Starts take a lock folder `<data_dir>.lock`; on Windows a stuck lock gives up after 10 minutes and names the folder. Windows unpacks with System32's `tar.exe`.
-
-## Configuration
+## Settings and environment
 
 `Managed_Settings`: `version`, `cache_dir`, `data_dir`, `socket_dir`, `port`, `timeout_seconds`, `extra_conf`. Pinned: 15.19.1, 16.15.1, 17.11.1 (default), 18.6.1.
 
@@ -50,6 +43,13 @@ managed-version = "16.15.1"
 
 Environment (wins over `jacket.toml`): `JACKET_PG_MANAGED` (`0` turns it off), `JACKET_PG_MANAGED_VERSION`, `JACKET_PG_MANAGED_CACHE`.
 
-## Dependencies
+## What it relies on
 
 `curl` and `tar` on `PATH`, network access to `github.com` on the first run, `Process` and `File_Utilities`. The binaries are from [theseus-rs/postgresql-binaries](https://github.com/theseus-rs/postgresql-binaries). Tests: `tests/managed.jai` (pure checks by default; `JAI_PG_TEST_MANAGED=1` downloads and starts a real one).
+
+## Changing it
+
+- **Bump a release.** Take the new tag, get each asset's digest from its `.sha256` and check it against `gh api repos/theseus-rs/postgresql-binaries/releases/tags/<tag> --jq '.assets[] | [.name,.digest]'`. Replace the rows in `MANAGED_ARCHIVES` and `MANAGED_VERSION`, update the major check in `check_server` for a new major, and run `tests/managed.jai` with `JAI_PG_TEST_MANAGED=1`. Each major gets its own cluster folder.
+- **Add a platform.** `managed_triple_for` plus a row per release in `MANAGED_ARCHIVES`.
+- **Server settings.** `managed_conf`, or pass `extra_conf`.
+- A data folder with `PG_VERSION` but no marker is refused (someone's cluster, or an interrupted `initdb`); delete it. Starts take a lock folder `<data_dir>.lock`; on Windows a stuck lock gives up after 10 minutes and names the folder. Windows unpacks with System32's `tar.exe`.
