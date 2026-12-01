@@ -370,6 +370,11 @@ export function attach(figure, area) {
       void later(() => tell(e));
     }, 400);
   };
-  // Showing more of the program moves the lines; edited text is read again with them.
-  return { edited, reframed: edited };
+  // Showing more of the program leaves the program as it was, so its messages stand: the server
+  // would not send them again. They are drawn again over the lines shown now.
+  const reframed = () => {
+    hideTip();
+    draw(e);
+  };
+  return { edited, reframed };
 }

@@ -1654,7 +1654,8 @@
     area.setAttribute('aria-label', 'Example code, editable');
     wrap.appendChild(area);
     var escaped = false;
-    function changed() {
+    /** @param {boolean} [reframed] the text took in more of the program, which is the same */
+    function changed(reframed) {
       var text = area.value;
       var edited = text !== original;
       code.innerHTML = edited
@@ -1662,7 +1663,8 @@
         : pristine.innerHTML;
       if (reset) reset.hidden = !edited;
       numberRows(figure);
-      if (marks) marks.edited();
+      if (marks && reframed) marks.reframed();
+      else if (marks) marks.edited();
       if (open) {
         var link = open;
         if (!edited) link.setAttribute('href', /** @type {string} */ (openHref));
@@ -1686,7 +1688,9 @@
         changed();
       }
     }
-    area.addEventListener('input', changed);
+    area.addEventListener('input', function () {
+      changed();
+    });
     area.addEventListener('scroll', function () {
       followScroll(area, pre);
     });
@@ -1756,8 +1760,7 @@
         area.value = before + text + (below ? (text.endsWith('\n') ? '' : '\n') + below : '');
       }
       moreButtons(figure, from, w.lines.length - to);
-      changed();
-      if (marks) marks.reframed();
+      changed(true);
     });
   }
   /**
