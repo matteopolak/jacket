@@ -77,20 +77,41 @@ fn main() {
                 character: 0,
             },
         };
-        let diagnostics = session.diagnostics(&uri).expect("diagnostics").len();
+        let mut times = Vec::new();
+        let mut timed = |name: &'static str, request: &mut dyn FnMut()| {
+            let started = Instant::now();
 
+            request();
+            times.push((name, started.elapsed().as_secs_f64() * 1e3));
+        };
+        let mut diagnostics = 0;
+        let mut hover = false;
+
+        timed("diagnostics", &mut || {
+            diagnostics = session.diagnostics(&uri).expect("diagnostics").len();
+        });
         // As the server runs (see `main.rs`): a request never compiles.
         session.defer_compiles(true);
-        let hover = session.hover(&uri, at).expect("hover").is_some();
-        let _ = session.definition(&uri, at);
-        let _ = session.references(&uri, at, true);
-        let _ = session.completion(&uri, at);
-        let _ = session.signature_help(&uri, at);
-        let _ = session.semantic_tokens(&uri);
-        let _ = session.inlay_hints(&uri, whole);
-        let _ = session.code_actions(&uri, whole);
-
+        timed("hover", &mut || {
+            hover = session.hover(&uri, at).expect("hover").is_some();
+        });
+        timed("definition", &mut || drop(session.definition(&uri, at)));
+        timed("references", &mut || {
+            drop(session.references(&uri, at, true));
+        });
+        timed("completion", &mut || drop(session.completion(&uri, at)));
+        timed("signature", &mut || drop(session.signature_help(&uri, at)));
+        timed("tokens", &mut || drop(session.semantic_tokens(&uri)));
+        timed("hints", &mut || drop(session.inlay_hints(&uri, whole)));
+        timed("actions", &mut || drop(session.code_actions(&uri, whole)));
         session.defer_compiles(false);
+
+        let line: Vec<String> = times
+            .iter()
+            .map(|(name, ms)| format!("{name} {ms:.0}"))
+            .collect();
+
+        println!("  ms: {}", line.join(", "));
 
         (diagnostics, hover)
     };
