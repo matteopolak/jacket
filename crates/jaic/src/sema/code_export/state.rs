@@ -190,7 +190,12 @@ impl crate::sema::Compiler {
         ty: TypeId,
         refine: bool,
     ) {
-        if (f.type_only && f.expression_code.is_none())
+        // Only code export reads these types: a code tree being exported always records,
+        // a procedure body or constant only when compile-time code can ask for typed trees.
+        if (f.expression_code.is_none()
+            && (f.type_only
+                || !(self.options.keep_expression_types
+                    || self.src.sources.may_export_typed_code())))
             || self.ed.sketching()
             || ty == TypeId::COMPILE_TIME
         {
@@ -247,7 +252,32 @@ impl crate::sema::Compiler {
 
 #[cfg(test)]
 mod tests {
+    use std::rc::Rc;
+
     use super::*;
+    use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
+
+    #[test]
+    fn expression_types_are_kept_only_when_compile_time_code_can_read_them() {
+        let kept = |source: &str, keep: bool| {
+            let mut options = Options::host();
+
+            options.runtime_support = false;
+            options.keep_expression_types = keep;
+            let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+
+            compiler
+                .compile_sources(&[ProgramSource::String(source.into())])
+                .unwrap();
+            !compiler.meta.export.expression_types.is_empty()
+        };
+        let plain = "f :: () -> s64 { return 1 + 2; }\nmain :: () { f(); }\n";
+
+        assert!(!kept(plain, false));
+        assert!(kept(plain, true));
+        // A source that names the call returning typed code trees needs them.
+        assert!(kept(&format!("{plain}// compiler_get_nodes\n"), false));
+    }
 
     #[test]
     fn contextual_refinements_preserve_expansion_ambiguity_across_reads() {

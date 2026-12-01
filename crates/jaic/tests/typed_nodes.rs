@@ -9,6 +9,8 @@ use test_support::compiler::bare_compiler;
 fn binary_result_types(source: &str) -> (Vec<String>, usize) {
     let mut compiler = bare_compiler();
 
+    compiler.options.keep_expression_types = true;
+
     compiler
         .compile_sources(&[ProgramSource::String(source.into())])
         .unwrap();

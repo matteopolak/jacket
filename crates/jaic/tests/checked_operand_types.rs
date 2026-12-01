@@ -38,6 +38,7 @@ fn comparisons(source: &str) -> Vec<(i64, i64, i64)> {
 
     options.runtime_support = false;
     options.preload = Some("/prelude.jai".into());
+    options.keep_expression_types = true;
     let mut c = Compiler::new(options, Rc::new(fs));
 
     c.compile_program(Path::new("/main.jai")).unwrap();
@@ -167,6 +168,7 @@ fn arguments_boxed_for_any_keep_their_own_types() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
+    options.keep_expression_types = true;
     let mut c = Compiler::new(options, Rc::new(NativeFs));
 
     c.compile_sources(&[ProgramSource::String(

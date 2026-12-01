@@ -13,6 +13,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 ### Fixes
 
+- Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
 - `jailint` adds `compatibility` rules: `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
 - `jailint` has a `compatibility` category, off by default; `range_it_index` flags `it_index` and named indexes in range loops.
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
