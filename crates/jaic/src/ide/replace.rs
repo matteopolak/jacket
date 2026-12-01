@@ -41,7 +41,7 @@ impl Compiler {
     ) -> Result<Vec<Diagnostic>, Refused> {
         let info = self.proc(id);
 
-        if self.ed.facts().is_none() || info.body_state != BodyState::Done {
+        if self.ed.facts().is_none() || !self.body_was_checked(id) {
             return Err(Refused::NotChecked);
         }
 
@@ -109,10 +109,20 @@ impl Compiler {
             .procs
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.body_state == BodyState::Done)
             .filter_map(|(i, p)| Some((ProcId(i as u32), p.lit.body.as_ref()?.span)))
+            .filter(|(id, _)| self.body_was_checked(*id))
             .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
             .min_by_key(|(_, span)| span.end - span.start)
+    }
+
+    /// The body of `id` was checked, and either passed or failed in a way the editor check
+    /// recorded (it is checked again as a whole when something asks).
+    fn body_was_checked(&self, id: ProcId) -> bool {
+        match self.proc(id).body_state {
+            BodyState::Done => true,
+            BodyState::Queued => self.pr.lenient_failures.contains_key(&id),
+            _ => false,
+        }
     }
 
     /// The file whose own text numbers the lines of the block at `span`, and the first and last
