@@ -1,0 +1,22 @@
+[
+  {
+    "name": "accumulate-stream-played-out",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Thread public module guard and synchronization"
+    ]
+  },
+  {
+    "name": "flat-pool-fini",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Flat_Pool virtual memory reservation"
+    ]
+  }
+]

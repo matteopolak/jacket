@@ -190,7 +190,7 @@ lockdown action folder="" bin="" account="" move="false":
 locked read="" file *args:
     {{ py }} tools/lockdown/workflow.py run {{ quote(file) }} {{ if read != "" { "--read " + quote(read) } else { "" } }} -- {{ args }}
 
-# Compare the locked compiler (A) with a fresh release jaic (B) on SETs (files, folders, grid, gen:SEED:COUNT), sandboxed, with bugs/expected.json when present; one file shows both outputs side by side.
+# Compare the locked compiler (A) with a fresh release jaic (B) on SETs (files, folders, grid, gen:SEED:COUNT), sandboxed, with tests/compiler/divergences/expected.json when present; one file shows both outputs side by side.
 [group('lockdown')]
 [arg("mode", long, pattern="check|interp|run|run-opt")]
 [arg("b", long)]
