@@ -44,7 +44,7 @@ def main():
             run([jaic, consumer, f"-O{optimization}", "-exe", executable, "-I", output_dir()])
             run([executable], "ok\n")
     paths = [source, consumer, *generated, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-macros.jai",
-             ROOT / "stdlib/Bindings_Generator/module.jai"]
+             ROOT / "stdlib/Bindings_Generator/module.jai", ROOT / "stdlib/internal/developer-tools/binding-native-model.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
     print("Real byte-string/escaped/concatenated/alias/UTF8/empty macros passed both generator paths interpreter/native Mac O0/O2, configured C O0/O2, rejection preservation, formatting and strict lint")

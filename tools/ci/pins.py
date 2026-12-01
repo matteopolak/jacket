@@ -42,7 +42,6 @@ RULES = {
     ],
     # Separate from `python`: interop.py rejects any other patch release, so tooling Python can move without it.
     "python_grpc": [(WORKFLOWS, r"GRPC_PEER_PYTHON: '([\d.]+)'")],
-    "python_websocket": [(WORKFLOWS, r"WEBSOCKET_PEER_PYTHON: '([\d.]+)'")],
     "python_toml": [(WORKFLOWS, r"TOML_PYTHON_VERSION: '([\d.]+)'")],
     "cargo_fuzz": [(WORKFLOWS, r"tool: cargo-fuzz@([\d.]+)")],
     "ruff": [(WORKFLOWS, r"ruff==([\d.]+)")],
@@ -56,6 +55,7 @@ RULES = {
 
 # pin -> the script that reads it from pins.json itself (so no literal is spelled out elsewhere).
 READ_BY = {
+    "python_websocket": "tools/websocket_conformance/interop.py",
     "websockets": "tools/websocket_conformance/fetch.py",
     "websockets_sha256": "tools/websocket_conformance/fetch.py",
     "python_grpc": "tools/grpc/interop.py",

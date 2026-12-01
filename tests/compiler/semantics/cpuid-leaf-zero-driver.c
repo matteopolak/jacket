@@ -1,3 +1,4 @@
+// Original public C intrinsic cross-check; no optional or privileged instruction.
 #include <stdint.h>
 #include <stdio.h>
 #if defined(_MSC_VER)

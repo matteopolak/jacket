@@ -73,6 +73,7 @@ def reject_wrong_adapter_schema(consumer):
 def check_cpp_custom():
     prefix = build_developer_bindings.llvm_prefix()
     # The public generator executes this real host provider on every native OS.
+    # Its preparation must not depend on the Darwin-only object cross-check suite.
     build_generator_platform.build(prefix)
     emitter = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-custom.jai"
     consumer = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-custom-roundtrip.jai"

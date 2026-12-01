@@ -484,6 +484,7 @@ def main():
             output / "platform_io_windows_crash.dll",
         )
     if os.name == "nt" or args.windows_build or args.windows_crash:
+        # This SDK check supplies real host-image probes for the test only.
         # It neither replaces nor links into the production crash backend.
         sdk_dll = output / "platform_io_section_sdk.dll"
         sdk_library = output / (

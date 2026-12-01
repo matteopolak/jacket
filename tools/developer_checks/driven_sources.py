@@ -1,6 +1,7 @@
 """Find the sources a tool compiles with its own flags: `stdlib/**/tests/driven/`.
 
 A module's `tests/` directory holds the programs `stdlib_runtime.py` runs as they are. What
+a checker builds with special flags, inputs or native cross-checks (code generators' headers and
 expected outputs, debugger and profiler fixtures, process helpers) lives in `tests/driven/`
 beside them and is never discovered as a case. File names in these directories are unique
 across the stdlib, so a tool names the file and not the module that owns it.

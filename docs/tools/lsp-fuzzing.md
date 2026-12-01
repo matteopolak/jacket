@@ -9,10 +9,13 @@ cargo run --release -p jai-language-server --example typing_fuzz -- \
 fuzz/run.sh lsp_typing 600                                      # libFuzzer
 ```
 
+Run one process at a time; a session compiles the document many times. A failure prints the file, seed, check, the last edits and the text, and exit status is 1. Check d failures are minimized by delta debugging.
 
 ## What a session checks
 
+`crates/jai-language-server/examples/support/typing_session.rs` opens real files in a `Session`, records a baseline (diagnostics, semantic tokens, definition and hover at sampled identifiers), then sends incremental edits with rising versions and queries between them. It needs no expected answers, only these checks:
 
+| Check | Verifies |
 | --- | --- |
 | a | no request panics or runs past the time budget |
 | b | outside the edited region, answers equal the baseline mapped through the edits |
@@ -25,6 +28,7 @@ fuzz/run.sh lsp_typing 600                                      # libFuzzer
 
 Every session, the fresh ones too, runs without a wall-clock check limit: a limit hit in one session and not in the other (slow runners, an instrumented fuzz build) would make a check partial in different places and read as a difference. A runaway `#run` is bounded by the evaluation budget and `Config::budget`.
 
+Traffic includes typing one character at a time (with auto-closed brackets), backspacing, retyping, pastes, unclosed brackets closed later, undo to the original, and the same edits in a second open document. The libFuzzer target runs checks a, c, d and e; saved crashes go in `fuzz/regressions/lsp_typing/` and replay in `cargo test`.
 
 ## Adding traffic, queries and exemptions
 
@@ -32,6 +36,7 @@ Every session, the fresh ones too, runs without a wall-clock check limit: a limi
 - New query: a `Query` variant (so a failing run can replay it) and a field of `Snapshot`.
 - Where choices come from is the `Choices` trait: `Seeded` for tests, the fuzzer's bytes for libFuzzer.
 - A fixed failure becomes a test in `crates/jai-language-server/tests/fuzz_regressions.rs` or a fixture under `tests/lsp/typing/`.
+- Check b has exemptions where a difference is legitimate (samples at `#run` and `#string` bodies, usage lints, compile-time errors, the procedure header line, hover text inside polymorphic structs). Add a new one to `sample_identifiers`, `usage_lint`, `near_region` or `in_poly_struct`, and check it with a fuzz run without it. Remaining differences are decided by a fresh session (`fresh_agrees`, `fresh_probe_agrees`).
 
 ## Options
 

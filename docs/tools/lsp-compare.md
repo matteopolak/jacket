@@ -1,10 +1,20 @@
+# Language server comparison with the compiler
 
+Checks what the language server answers against what the compiler knows, on every file `jaic -check` accepts: stdlib tests, `tests/compiler`, `examples/`, the reviewed upstream corpus and `jaigen` programs. No expected answers are needed; the compiler's answers on accepted code decide.
 
 ```sh
+cargo build --release -p jaic-cli -p jai-language-server --example lsp_compare
+PYTHONPATH=tools python3 tools/lsp/compare.py --sets examples,compiler --jobs 2
+PYTHONPATH=tools python3 tools/lsp/compare.py --sets upstream      # sandboxed
+PYTHONPATH=tools python3 tools/lsp/compare.py path/to/file.jai
+target/release/examples/lsp_compare --probe 12:8 path/to/file.jai  # one position by hand
 ```
 
+CI runs it nightly in four shards (`.github/workflows/lsp-compare.yml`). Upstream runs are local only.
 
+## What the comparison runs
 
+`tools/lsp/compare.py` picks files, keeps those `jaic -check` accepts, and passes them in chunks to the `lsp_compare` example (`crates/jai-language-server/examples/lsp_compare.rs` and `lsp_compare/`). It opens each file in a `Session` and prints one JSON report per file.
 
 The session is set up as an editor has it: the nearest `jacket.toml` above the file, plus a `[project] entry` naming the file. So `[lint]` excludes and overrides apply, and lint errors count as errors of check (a) only where the project lints the file. A file whose nearest `jacket.toml` has its own `[project]` table is reported with status `open` and skipped.
 
@@ -22,16 +32,20 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 - Blank lines are not inserted below a comment or a `#program_export` line: the docs above belong to the declaration below both.
 - A struct literal's type is the one recorded for the expression that ends at its closing brace, so `(Outer.{}).first` does not stand for `Outer.{}`.
 - A crashing chunk is rerun file by file. Upstream files run inside the corpus sandbox; cases needing special setup or still pending review are skipped.
+- Findings are keyed `path|kind|name` and compared with `tools/lsp/compare-known.json`. A new key fails the run (exit 1); a known key no longer found is printed so it can be removed.
 
 ## Adding checks and handling findings
 
 - **New check:** add a finding kind in `checks.rs` (or `metamorphic.rs` for edit-based ones) and gate it on a letter in `--checks`.
+- **False positive:** narrow the check. A real server gap that won't be fixed now: run with `--update-known` and commit the new `compare-known.json` lines. It only rewrites keys for the files checked in that run.
+- Each comparison process compiles each file several times. Keep `--jobs` low on a 16 GiB machine and don't run it next to `cargo test`.
 
 ## Flags
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--sets` | `stdlib,compiler,examples,jaigen` | file sets |
+| `--jaic`, `--example`, `--jaifmt` | release builds | binaries used |
 | `--jaigen N` | 20 | jaigen seeds `0..N` |
 | `--shard I/N` | `1/1` | every Nth file from the Ith |
 | `--jobs`, `--chunk` | 2, 8 | parallel processes, files per process |
@@ -39,6 +53,7 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 | `--checks` | `abcde` | which checks run |
 | `--timeout`, `--check-timeout` | 120, 60 | seconds per file |
 | `--out DIR` | none | write `reports.jsonl` and `summary.json` |
+| `--update-known` | off | rewrite `compare-known.json` |
 | `--no-sandbox` | off | run upstream unconfined (CI only) |
 
 ## Related tools

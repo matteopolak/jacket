@@ -91,6 +91,7 @@ def cases(name, gen_dir, gen_size=1.0):
         for c in validated_entries():
             if c["family"] != "compiler":
                 continue
+            # Expected compiler rejections have precise diagnostic expectations in the runtime runner.
             # Differential execution compares successful/runtime-fault programs only.
             if c.get("mode") == "check-fail" or "error_contains" in c or c.get("interpreter_only"):
                 continue

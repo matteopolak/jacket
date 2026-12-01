@@ -334,6 +334,7 @@ Facts already carry `sources: BTreeMap<PathBuf, u64>` stamps, so no new invalida
 | Change | Measured basis | Expected gain | Risk |
 |---|---|---|---|
 | Lints as a second publish | Lints are 29–49% of a check | First publish 29–49% sooner | Two publishes per version; clients must accept a replaced set (all do) |
+| Workers + per-job tokens + queries on main | Requests mid-check: 3169 vs 1316 ms publish | Publish under requests ≈ undisturbed (−58%) | `Send` conversion touches ~15 sites; a missed thread-local leaks state (fuzzer + comparison catch it) |
 | Parallel programs | Serial today; 10 cores | Multi-entry wall time ≈ slowest program, not the sum | Memory: 34–77 MiB per compile, bounded by budget |
 | Stdlib snapshot | Stdlib sema 34–40% of a check | Up to 34–40% per check, also shrinking wasted typing work (17%) | Clone cost unknown; mutation detection must be complete or answers go wrong |
 | Facts-only membership | First build run ≈ cold check, 0.9–2.9 s | Correct membership always; persisted facts make it ~instant on restart | Pending period on a first-ever open shows fewer features |
@@ -390,6 +391,7 @@ If lsp-types is reconsidered, pin it exactly (`=0.97.0`) and use it only for req
 
 ## 6. Migration
 
+Stages are ordered by value per effort. A split is made only where it costs nothing: no shim and no temporary interface. Each stage ships with tests, the typing fuzzer (`docs/tools/lsp-fuzzing.md`) and the comparison (`docs/tools/lsp-compare.md`) green.
 
 | # | Stage | Lands together because | Size | Files | Test or benchmark |
 |---|---|---|---|---|---|
@@ -398,6 +400,7 @@ If lsp-types is reconsidered, pin it exactly (`=0.97.0`) and use it only for req
 | 3 | **Persisted build facts** | Needs stage 2's facts as the only source; free split after it | S (~400 lines) | `session/indexing.rs`, new `session/facts_store.rs` | Test: restart with unchanged stamps gives membership before any build run; changed stamp gives pending |
 | 4 | **Workers, per-job tokens, `Send` compile, queries on main, job queue, parallel entries, shared-file merge, inline executor for wasm and tests** | These only work together. Tokens need several workers to mean anything. Without the queue, workers have no order. Queries on main need the `Send` hand-off. The merge needs per-program results. Any subset would need a shim around today's single loop and global interrupt. | L (~4–5k lines) | `jaic/src/interrupt.rs` → token, ~15 `Rc` sites in `jaic` sema and `source_state`, `calls/slots.rs`, `main.rs`, `session/`, `semantic/{cache,compile,overlay}.rs`, `polymorphs.rs`, `jai-wasm/src/language_server.rs` | Bench: `request_latency.py` publish-under-requests ≈ undisturbed; typing bench stopped-check count. Tests: two programs check concurrently; shared-file hover merges; wasm executor matches native replies |
 | 5 | **Memory budget replacing compile counts** | Needs per-program compiles from stage 4 | S (~300 lines) | `semantic/cache.rs`, `session/config.rs` | Test: budget evicts LRU program; bench: peak RSS on the 4 examples |
+| 6 | **Stdlib snapshot** | Internal to the compile; free split | L (~3–6k lines, mostly mechanical `Clone`) | `jaic/src/sema/**`, interpreter reset, `semantic/compile.rs` | First: measure clone cost (go/no-go). Then bench: warm-check share of stdlib sema → ~0; compiler agreement with snapshot on and off; fallback counter |
 | 7 | **Typed reply structs** for completion and other `json!` paths | Free split | S (~400 lines) | `protocol/`, `completion_wire.rs` | Bench: completion serialization (5000 items) |
 
 Stage 7 is independent and cheap. It can go anywhere.

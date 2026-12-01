@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Original C DWARF type metadata drives public lookup; no Jai byte parser claim."""
+import json
+import re
+from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, output_dir, X86_LINUX, LINUX_ARCHES
+from developer_checks.build_developer_bindings import llvm_prefix
+
+
+run = labeled_runner('Original DWARF type fixture', expected=None, env=None, timeout=60, stdout=True)
+
+
+def main():
+    prefix = llvm_prefix()
+    generated = ["check_native_type_lookups :: () {"]
+    evidence = {"scope": "original C x86/x64/arm64 O0/O2 DWARF4 metadata decoded by official SDK; host public model lookup, not a Jai byte parser or target execution", "fixtures": []}
+    for architecture, target in [X86_LINUX, *LINUX_ARCHES]:
+        for optimization in [0, 2]:
+            base = output_dir(f"developer-tools-dwarf-types-{architecture}-o{optimization}")
+            run([prefix / "bin/clang", "-target", target, "-std=c11", "-gdwarf-4", "-g", f"-O{optimization}",
+                 "-Wall", "-Wextra", "-Werror", "-c", ROOT / "stdlib/Debug_Info/tests/driven/dwarf-types-native.c", "-o", base.with_suffix(".o")])
+            run([prefix / "bin/llvm-objcopy", "--dump-section", f".debug_info={base.with_suffix('.bin')}", base.with_suffix(".o")])
+            text = run([prefix / "bin/llvm-dwarfdump", "--debug-info", base.with_suffix(".o")])
+            records = []
+            for match in re.finditer(r"^0x([0-9a-f]+):\s+DW_TAG_([a-z0-9_]+)\n(.*?)(?=^0x[0-9a-f]+:|\Z)", text, re.MULTILINE | re.DOTALL):
+                offset, tag, attributes = match.groups()
+                if not (tag.endswith("_type") or tag == "typedef"):
+                    continue
+                name = re.search(r'DW_AT_name\s+\("([^"\n]*)"\)', attributes)
+                size = re.search(r"DW_AT_byte_size\s+\((0x[0-9a-f]+|[0-9]+)\)", attributes)
+                encoding = re.search(r"DW_AT_encoding\s+\(DW_ATE_([a-z_]+)\)", attributes)
+                records.append({"offset": int(offset, 16), "tag": tag.upper(), "name": name[1] if name else "",
+                                "size": int(size[1], 0) if size else 0, "encoding": encoding[1].upper() if encoding else None})
+            if len(records) < 5 or len({record["offset"] for record in records}) != len(records):
+                raise RuntimeError("Original C fixture lacks independent unique DWARF type metadata")
+            # Reverse table order to ensure the helper does not assume indexes or sorting.
+            generated += ["    {", "        unit: D.Compilation_Unit;", "        defer array_free(unit.types);"]
+            for record in reversed(records):
+                encoding = "." + record["encoding"] if record["encoding"] else "cast(D.Dwarf_Base_Type) 0"
+                generated.append(f"        array_add(*unit.types, D.Debug_Type.{{offset = {record['offset']}, tag = .{record['tag']}, name = {json.dumps(record['name'])}, size = {record['size']}, base_type = {encoding}}});")
+            generated += [f"        for offset: 0..{max(record['offset'] for record in records) + 1} {{",
+                          "            expected: *D.Debug_Type;", "            for *type: unit.types if type.offset == offset expected = type;",
+                          "            actual := D.get_type(unit, cast(u32) offset);", "            assert(actual == expected);", "        }", "    }"]
+            evidence["fixtures"].append({"architecture": architecture, "optimization": optimization, "types": records,
+                                         "debug_info_sha256": sha256_file(base.with_suffix('.bin'))})
+    generated.append("}")
+    destination = output_dir("developer-tools-dwarf-type-expected.jai")
+    destination.write_text("\n".join(generated) + "\n")
+    run([JAIFMT, "--config", ROOT / "jacket.toml", destination])
+    (output_dir("developer-tools-dwarf-type-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

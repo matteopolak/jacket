@@ -1,0 +1,82 @@
+name: lsp-compare
+# Nightly language-server comparison with the compiler over every file `jaic -check` accepts (docs/tools/lsp-compare.md).
+# A finding missing from tools/lsp/compare-known.json fails the shard.
+on:
+  schedule:
+    - cron: '47 4 * * *'
+  workflow_dispatch:
+    inputs:
+      sets:
+        description: Comma list of stdlib, compiler, examples, jaigen
+        default: 'stdlib,compiler,examples,jaigen'
+permissions:
+  contents: read
+env:
+  # The compilers these jobs build have no stdlib beside them; they use the checkout's.
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
+  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
+  PYTHONPATH: ${{ github.workspace }}/tools
+jobs:
+  compare:
+    name: compare shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      CARGO_INCREMENTAL: '0'
+      SETS: ${{ inputs.sets || 'stdlib,compiler,examples,jaigen' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          alsa: 'true'
+      - name: Build jaic, jaifmt and the comparison
+        run: |
+          python3 tools/dev/dev.py build --release --no-native
+          cargo build --release --locked -p jai-language-server --example lsp_compare
+      - name: Run the comparison
+        run: python3 tools/lsp/compare.py --sets "$SETS" --shard ${{ matrix.shard }}/4 --jobs "$(nproc)" --out target/lsp-compare
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lsp-compare-${{ matrix.shard }}
+          path: target/lsp-compare
+          if-no-files-found: ignore
+  graph-fixtures:
+    # The inclusion-graph audit over the repository's own two-entry project and metaprogram
+    # workspace, in shuffled open orders (docs/tools/lsp-graph-audit.md).
+    name: graph audit fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          alsa: 'true'
+      - name: Build jaic and the audit
+        run: |
+          python3 tools/dev/dev.py build --release --no-native
+          cargo build --release --locked -p jai-language-server --example ide_coverage
+      - name: Audit the fixtures
+        run: |
+          fixtures=tools/lsp/fixtures/graph
+          python3 tools/lsp/project_graph.py --project $fixtures/two-entry --entry first.jai --jaic target/release/jaic --out target/graph-audit/first
+          python3 tools/lsp/project_graph.py --project $fixtures/two-entry --entry second.jai --jaic target/release/jaic --out target/graph-audit/second
+          python3 tools/lsp/project_graph.py --project $fixtures/metaprogram --entry main.jai --jaic target/release/jaic --out target/graph-audit/metaprogram
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: graph-audit-fixtures
+          path: target/graph-audit
+          if-no-files-found: ignore

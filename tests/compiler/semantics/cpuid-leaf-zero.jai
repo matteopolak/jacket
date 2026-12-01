@@ -1,3 +1,4 @@
+// Original CPUID result cross-check. Leaf zero vendor fields have no APIC/topology ID.
 #program_export "cpuid_register"
 cpuid_register :: (leaf: u32, subleaf: u32, index: u32) -> u32 #c_call {
     a := leaf;

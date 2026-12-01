@@ -1,3 +1,4 @@
+/* Independent pixel comparison through the public libjpeg API; no decoder implementation copied. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdio.h>

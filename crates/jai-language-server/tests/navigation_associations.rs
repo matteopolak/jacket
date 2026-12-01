@@ -1,3 +1,4 @@
+//! Independent compiler-owner reductions, checkpoint 36ea131e; strict authored source locations.
 use jai_language_server::{Position, Range, TextChange};
 use test_support::lsp::{file_uri, position, virtual_session};
 

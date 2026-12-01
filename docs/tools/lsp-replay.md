@@ -32,3 +32,4 @@ Scripts cover typing a statement, flipping `#run`/`#if`/`#insert`, editing a `#l
 
 ## Related tools
 
+`jaic::ide::verify`, `jai-language-server`'s public `Session`, `test_support`. See also [typing sessions](lsp-fuzzing.md), which type into real files and compare with a fresh session.

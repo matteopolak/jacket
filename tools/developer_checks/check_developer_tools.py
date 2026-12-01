@@ -3,7 +3,7 @@
 
     python3 tools/developer_checks/check_developer_tools.py                        # everything this host can run
     python3 tools/developer_checks/check_developer_tools.py ManifestChecks.test_check_developer_vtables
-    python3 tools/developer_checks/check_developer_tools.py -k bindings -v
+    python3 tools/developer_checks/check_developer_tools.py -k dwarf -v
 
 Three test classes: `ManifestChecks` runs the `main()` of each `check_developer_*` / `build_developer_*`
 module in CHECKS (those with hosts are skipped elsewhere, never passed), `DrivenCases` runs each driven
@@ -27,7 +27,7 @@ import unittest
 from unittest import mock
 
 from developer_checks import build_developer_bindings
-from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, TRIPLES
+from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, WINDOWS_ARCHES, TRIPLES
 from developer_checks.driven_sources import driven, driven_matching
 
 PART_ENV = "JACKET_TOOLING_PART"
@@ -52,17 +52,29 @@ CHECKS = [
     ("check_developer_string_macros", ()),
     ("check_developer_declaration_visitors", ()),
     ("check_developer_integer_range", ()),
+    ("check_android_wire_vectors", ()),
     # These need a JDK and OpenSSL 3 with headers, which the Linux and macOS runners have.
+    ("check_android_jks", ("Darwin", "Linux")),
+    ("check_android_apk_signing", ("Darwin", "Linux")),
+    ("check_android_apk_signing_driven", ("Darwin", "Linux")),
     ("check_developer_cpp_scopes", ()),
     ("check_developer_anonymous_types", ()),
     ("check_developer_bitfield_layout", ()),
+    ("check_developer_output_format", ("Darwin", "Linux")),
     ("check_developer_variadic", ()),
     ("check_developer_sdk_configuration", ()),
     ("check_developer_native_package", ("Darwin",)),
     ("build_developer_debug", ()),
     ("check_developer_debug_lifecycle", ()),
     ("check_developer_debug_windows", ("Darwin",)),
+    ("check_developer_msf", ()),
     ("check_developer_native_abi", ()),
+    ("check_developer_dwarf_lines", ()),
+    ("check_developer_dwarf_line_wire", ()),
+    ("check_developer_dwarf_frames", ()),
+    ("check_developer_eh_frames", ()),
+    ("check_developer_dwarf_types", ()),
+    ("check_developer_codeview_strings", ()),
     ("check_developer_profiler_windows", ("Darwin",)),
 ]
 
@@ -212,9 +224,40 @@ def inline_setup():
     (framework / "Headers").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-module-header.h", framework / "Headers/OriginalNative.h")
     prepare_clang_time_inputs()
+    run([prefix / "bin/clang", "-target", TRIPLES["linux-x64"], "-g", "-fno-omit-frame-pointer",
+         "-c", "stdlib/Debug_Info/tests/driven/dwarf-native.c", "-o", output_dir("developer-tools-dwarf.o")])
+    run([prefix / "bin/llvm-objcopy", "--dump-section", f".eh_frame={output_dir('developer-tools-eh-frame.bin')}",
+         output_dir("developer-tools-dwarf.o")])
+    for architecture, triple in WINDOWS_ARCHES:
+        object_path = output_dir(f"developer-tools-codeview-{architecture}.obj")
+        data_path = output_dir(f"developer-tools-codeview-{architecture}.bin")
+        run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-target", triple,
+             "-c", "stdlib/Debug_Info/tests/driven/codeview-lines.c", "-o", object_path])
+        run([prefix / "bin/llvm-objcopy", "--dump-section", f".data={data_path}", object_path])
+        register_object = output_dir(f"developer-tools-codeview-register-{architecture}.obj")
+        register_data = output_dir(f"developer-tools-codeview-register-{architecture}.bin")
+        run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-target", triple,
+             "-c", "stdlib/Debug_Info/tests/driven/codeview-register.c", "-o", register_object])
+        run([prefix / "bin/llvm-objcopy", "--dump-section", f".data={register_data}", register_object])
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", prefix / "include",
          "stdlib/Bindings_Generator/tests/driven/bindings-sdk-layout.c", "-o", output_dir("developer-tools-sdk-layout")])
     run([output_dir("developer-tools-sdk-layout")], output="CXString=16 CXCursor=32 CXType=24 CXUnsavedFile=24\nCXIndexOptions=24 PreambleStoragePath=8 InvocationEmissionPath=16\nCXToken=24 ptr_data=16 CXTokenKind=4\n")
+    run([JAIC, "stdlib/Generate_C_Header/tests/driven/c-header.jai", "-interp"], output="ok\n")
+    run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", *build_developer_bindings.shared_flags(), "-I", "target",
+         "stdlib/Bindings_Generator/tests/driven/point.c", "-o", build_developer_bindings.shared_library("developer_tools_point")])
+    run([JAIC, "stdlib/Generate_C_Header/tests/driven/c-header-modes.jai", "-interp"], output="ok\n")
+    for standard, source, exe in [("c11", "header-enum-normal.c", "enum-normal"),
+                                   ("c23", "header-enum-fixed.c", "enum-fixed")]:
+        run([prefix / "bin/clang", f"-std={standard}", "-Wall", "-Wextra", "-Werror", "-I", "target",
+             driven(f"{source}"), "-o", output_dir(f"developer-tools-{exe}")])
+        run([output_dir(f"developer-tools-{exe}")])
+    run([prefix / "bin/clang++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", "target",
+         "stdlib/Bindings_Generator/tests/driven/header-enum-fixed.cpp", "-o", output_dir("developer-tools-enum-cpp")])
+    run([output_dir("developer-tools-enum-cpp")])
+    run([prefix / "bin/clang", "-std=c23", "-Wall", "-Wextra", "-Werror", *build_developer_bindings.shared_flags(), "-I", "target",
+         "stdlib/Bindings_Generator/tests/driven/header-support.c", "-o", build_developer_bindings.shared_library("developer_tools_support")])
+    run([prefix / "bin/clang++", "-x", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", "target",
+         "-fsyntax-only", "stdlib/Bindings_Generator/tests/driven/header-support.c"])
     # The generator loads every configured library, so each must exist before its
     # first generation. The C++ bridge libraries are rebuilt with generated bridges later.
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", *build_developer_bindings.shared_flags(),
@@ -257,7 +300,7 @@ def inline_case(case):
     """One driven case: interpreted, then native at O0 and O2."""
     prefix = build_developer_bindings.llvm_prefix()
     source = output_dir("developer-tools-native-abi.jai") if case == "bindings-native-abi" else driven(f"{case}.jai")
-    error = ""
+    error = "C header: C cannot project multiple return values\n" if case == "c-header-reject" else ""
     if case == "debug-native":
         error = "native debug output\n"
     expected = "x = 7 (s32)\nok\n" if case == "print-vars" else "ok\n"
@@ -301,9 +344,24 @@ def inline_case(case):
                 run([cpp_exe])
 
 
+def inline_performance():
+    for optimization in [0, 2]:
+        exe = output_dir(f"developer-tools-performance-o{optimization}")
+        report = run([JAIC, "stdlib/Performance_Report/tests/driven/performance-target.jai", f"-O{optimization}",
+                      "-exe", exe, "+Performance_Report"])
+        for required in ["Compiler performance report", "#run time:", "Bytecode instructions:",
+                         "Calls:", "Polymorph solves:", "work:"]:
+            if required not in report:
+                raise RuntimeError(f"Missing measured report section {required}")
+        rows = [float(x) for x in re.findall(r"^  .*: ([0-9.e+-]+) seconds,", report, re.MULTILINE)]
+        if not rows or rows != sorted(rows, reverse=True) or not any(x > 0 for x in rows):
+            raise RuntimeError("Run records must contain actual positive timings in descending order")
+        run([exe], output="ok\n")
+
+
 def inline_debug():
     run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "stdlib/Debug/tests/driven/debug-protection.c",
-         build_developer_bindings.shared_library("developer_tools_debug", ROOT / "stdlib/Debug/debug-native"),
+         build_developer_bindings.shared_library("developer_tools_debug", ROOT / "stdlib/internal/developer-tools/debug-native"),
          "-o", output_dir("developer-tools-debug-protection")])
     run([output_dir("developer-tools-debug-protection")])
     abort_source = ROOT / "stdlib/Debug/tests/driven/debug-abort.jai"
@@ -319,8 +377,32 @@ def inline_debug():
             raise RuntimeError("Debug.abort did not terminate with Exit_Code.Abort")
 
 
+def inline_missing_report():
+    missing = subprocess.run([str(JAIC), "stdlib/Performance_Report/tests/driven/performance-missing.jai", "-check"],
+                             cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
+    if missing.returncode or "warning: Performance_Report: compiler did not provide a performance report" not in missing.stderr:
+        raise RuntimeError("Missing performance message did not produce its diagnostic")
+
+
+def inline_rewrite():
+    rewritten = output_dir("developer-tools-rewrite-program.jai")
+    shutil.copyfile(ROOT / "stdlib/Rewrite/tests/driven/rewrite-input.jai", rewritten)
+    rewrite_report = run([JAIC, "stdlib/Rewrite/tests/driven/rewrite-driver.jai", "-check"])
+    if " -> (pointer).*" not in rewrite_report or "<<pointer" in rewritten.read_text():
+        raise RuntimeError("Actual compiler-message rewrite did not replace the deprecated expression")
+    run([JAIC, rewritten, "-interp"], output="ok\n")
+    for optimization in [0, 2]:
+        exe = output_dir(f"developer-tools-rewritten-o{optimization}")
+        run([JAIC, rewritten, f"-O{optimization}", "-exe", exe])
+        run([exe], output="ok\n")
+    shutil.copyfile(ROOT / "stdlib/Rewrite/tests/driven/rewrite-input.jai", rewritten)
+
+
 def inline_lint():
-    paths = [ROOT / "stdlib/Print_Vars/module.jai",
+    paths = [ROOT / "stdlib/Generate_C_Header/module.jai",
+             ROOT / "stdlib/Performance_Report/module.jai",
+             ROOT / "stdlib/Print_Vars/module.jai",
+             ROOT / "stdlib/Rewrite/module.jai",
              *sorted((ROOT / "stdlib/Debug_Info").glob("*.jai")),
              ROOT / "stdlib/Debug/module.jai",
              ROOT / "stdlib/Iprof/module.jai",
@@ -329,15 +411,22 @@ def inline_lint():
              *sorted((ROOT / "stdlib/Bindings_Generator").glob("*.jai")),
              *sorted((ROOT / "stdlib/internal/developer-tools").rglob("*.jai")),
              *driven_matching("*.jai"),
-             output_dir("developer-tools-native-abi.jai"), VISITOR_EXPECTED]
+             output_dir("developer-tools-native-abi.jai"), VISITOR_EXPECTED,
+             output_dir("developer-tools-dwarf-line-expected.jai"),
+             output_dir("developer-tools-dwarf-frame-expected.jai"),
+             output_dir("developer-tools-eh-frame-expected.jai"),
+             output_dir("developer-tools-dwarf-type-expected.jai"),
+             output_dir("developer-tools-codeview-string-expected.jai"),
+             output_dir("developer-tools-dwarf-line-wire.jai"),
+             output_dir("developer-tools-dwarf-line-wire-expected.jai")]
     format_paths = [*paths, *sorted((ROOT / "tests/compiler/rejections").glob("*.jai")),
                     *sorted((ROOT / "tests/compiler/metaprograms").glob("*.jai")),
                     ROOT / "stdlib/Iprof/tests/driven/iprof-client-input.jai.inc"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *format_paths])
-    # These files need the CHECK_BINDINGS and DEBUG_BINDINGS of the module that loads them;
-    # they are linted below through Check, not as programs of their own.
-    checker_contextual = {ROOT / "stdlib/Check/check-bindings.jai",
-                          ROOT / "stdlib/Check/porting-check.jai"}
+    # This private source requires the Windows facade's DEBUG_BINDINGS constant;
+    # lint it below with the actual public platform active, not in a host main module.
+    checker_contextual = {ROOT / "stdlib/internal/developer-tools/check-bindings.jai",
+                          ROOT / "stdlib/internal/developer-tools/porting-check.jai"}
     # Round-trip consumers import a module that their own check generates into a private
     # scratch directory; that check lints them. Only programs whose inputs exist on this host belong here.
     def not_lintable_on_host(path):
@@ -364,17 +453,17 @@ def inline_lint():
 
 
 def inline_windows_checks():
-    check_paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai",
+    check_paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/internal/developer-tools/check-engine/module.jai",
                    ROOT / "stdlib/Check/tests/driven/check-porting.jai"]
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *check_paths])
     run([JAIC, "stdlib/Check/tests/driven/check-porting.jai", "-check", "-os", "windows", "-cpu", "x64"])
-    debug_windows = [ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/debug-native.jai",
+    debug_windows = [ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/internal/developer-tools/debug-native.jai",
                      ROOT / "stdlib/Debug/tests/driven/debug-windows-contract.jai"]
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *debug_windows])
     for cpu in ["x64", "arm64"]:
         run([JAIC, "stdlib/Debug/tests/driven/debug-windows-contract.jai", "-check", "-os", "windows", "-cpu", cpu])
         for os_name in ["linux", "windows"]:
-            for case in ["debug-int-set", "bindings-equivalence", "iprof-history-values", "iprof-stack-depth", "iprof-manual-clock", "bindings-clang-time", "bindings-clang-tokens", "bindings-clang-build-system", "bindings-clang-source", "bindings-clang-cpp"]:
+            for case in ["msf-wire", "msf-public", "debug-int-set", "dwarf-cfa", "dwarf-line-query", "dwarf-type-lookup", "dwarf-fde", "codeview-strings", "bindings-equivalence", "iprof-history-values", "iprof-stack-depth", "iprof-manual-clock", "bindings-clang-time", "bindings-clang-tokens", "bindings-clang-build-system", "bindings-clang-source", "bindings-clang-cpp"]:
                 run([JAIC, driven(f"{case}.jai"), "-check", "-os", os_name, "-cpu", cpu])
 
 
@@ -389,6 +478,10 @@ def inline_check_rejections():
                                   cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
     if private_time.returncode != 1 or "no exported member `time_t`" not in private_time.stderr:
         raise RuntimeError("Bindings_Generator must not export its private native time_t alias")
+    private_page = subprocess.run([str(JAIC), "tests/compiler/rejections/msf-private-page.jai", "-check"],
+                                  cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
+    if private_page.returncode != 1 or "no exported member `UPN`" not in private_page.stderr:
+        raise RuntimeError("Debug_Info must not add an export for the contextual page-number alias")
     private_profile = subprocess.run([str(JAIC), "tests/compiler/rejections/iprof-private-runtime.jai", "-check"],
                                      cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
     if private_profile.returncode != 1 or "unknown identifier `profile_owner`" not in private_profile.stderr:
@@ -397,7 +490,8 @@ def inline_check_rejections():
 
 def inline_iprof_rejections():
     for case, diagnostic in [("iprof-unbalanced", "Iprof: zone_end without an active zone"),
-                              ("iprof-depth", "Iprof: maximum profiling depth exceeded")]:
+                              ("iprof-depth", "Iprof: maximum profiling depth exceeded"),
+                              ("msf-page-bounds", "Debug_Info: page outside initialized free-page map")]:
         fixture = ROOT / f"tests/compiler/rejections/{case}.jai"
         for mode in ["interp", "0", "2"]:
             executable = output_dir(f"developer-tools-{case}-o{mode}")
@@ -415,6 +509,7 @@ def inline_iprof_rejections():
 
 def inline_target_checks():
     for os_name, cpu in [("linux", "x64"), ("windows", "x64"), ("wasm", "x64")]:
+        run([JAIC, "stdlib/Generate_C_Header/tests/driven/c-header.jai", "-check", "-os", os_name, "-cpu", cpu])
         run([JAIC, "stdlib/Debug/tests/driven/debug-target.jai", "-check", "-os", os_name, "-cpu", cpu])
         if os_name != "wasm":
             run([JAIC, "stdlib/Bindings_Generator/tests/driven/bindings-literals.jai", "-check", "-os", os_name, "-cpu", cpu])
@@ -422,6 +517,12 @@ def inline_target_checks():
 
 
 CASES = [
+    "c-header",
+    "c-header-roundtrip",
+    "c-header-reject",
+    "c-header-modes",
+    "c-header-lifetime",
+    "c-header-support-roundtrip",
     "bindings-public",
     "bindings-public-roundtrip",
     "bindings-literals",
@@ -430,6 +531,8 @@ CASES = [
     "bindings-sdk-roundtrip",
     "bindings-clang-api",
     "print-vars",
+    "rewrite",
+    "dwarf-cfa",
     "debug-native",
     "iprof-report",
     "codex-inspection",
@@ -440,6 +543,8 @@ CASES = [
     "bindings-clang-options",
     "bindings-macros",
     "bindings-macros-roundtrip",
+    "codeview-lines",
+    "codeview-register",
     "bindings-macro-custom",
     "bindings-macro-custom-roundtrip",
     "bindings-macro-enums",
@@ -449,6 +554,8 @@ CASES = [
     "bindings-cpp-fragments",
     "bindings-model-properties",
     "bindings-model-properties-roundtrip",
+    "msf-wire",
+    "msf-public",
     "debug-int-set",
     "bindings-clang-tokens",
     "print-vars-expressions",
@@ -456,17 +563,25 @@ CASES = [
     "bindings-native-abi",
     "bindings-clang-source",
     "bindings-clang-cpp",
+    "dwarf-line-query",
+    "dwarf-line-wire",
+    "dwarf-fde",
     "bindings-clang-time",
+    "dwarf-eh-frame",
     "bindings-bridge",
     "bindings-bridge-roundtrip",
     "bindings-equivalence",
-    "bindings-cpp-workflow",
-    "bindings-cpp-workflow-roundtrip",
     "iprof-history-values",
     "iprof-stack-depth",
+    "dwarf-type-lookup",
+    "bindings-cpp-workflow",
+    "bindings-cpp-workflow-roundtrip",
+    "codeview-strings",
+    "codeview-sentinels",
     "iprof-manual-clock",
     "iprof-client-setup",
     "codex-metrics",
+    "msf-page-bits",
 ]
 
 
@@ -484,8 +599,22 @@ def case_groups():
 # What a test reads that a manifest check leaves under target/ (fixture binaries, expected-value fragments the check
 # generates and a case #loads, evidence JSON). Everything else comes from `inline_setup`.
 NEEDS = {
+    "check_developer_dwarf_line_wire": ["check_developer_dwarf_lines"],
     "bindings-native-abi": ["check_developer_native_abi"],
-    "lint": ["check_developer_native_abi"],
+    "dwarf-line-query": ["check_developer_dwarf_lines"],
+    "dwarf-line-wire": ["check_developer_dwarf_lines", "check_developer_dwarf_line_wire"],
+    "dwarf-fde": ["check_developer_dwarf_frames"],
+    "dwarf-eh-frame": ["check_developer_eh_frames"],
+    "dwarf-type-lookup": ["check_developer_dwarf_types"],
+    "codeview-strings": ["check_developer_codeview_strings"],
+    "msf-wire": ["check_developer_msf"],
+    "msf-public": ["check_developer_msf"],
+    "msf-page-bits": ["check_developer_msf"],
+    "windows_checks": ["check_developer_dwarf_lines", "check_developer_dwarf_frames", "check_developer_dwarf_types",
+                       "check_developer_codeview_strings", "check_developer_msf"],
+    "lint": ["check_developer_native_abi", "check_developer_dwarf_lines", "check_developer_dwarf_line_wire",
+             "check_developer_dwarf_frames", "check_developer_eh_frames", "check_developer_dwarf_types",
+             "check_developer_codeview_strings", "check_developer_msf"],
 }
 
 
@@ -538,8 +667,17 @@ for _group in case_groups():
 
 
 class Inline(unittest.TestCase):
+    def test_performance(self):
+        inline_performance()
+
     def test_debug(self):
         inline_debug()
+
+    def test_missing_report(self):
+        inline_missing_report()
+
+    def test_rewrite(self):
+        inline_rewrite()
 
     def test_lint(self):
         setup()

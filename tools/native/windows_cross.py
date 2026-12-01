@@ -98,6 +98,7 @@ def expects_rejection(case):
 
 
 def fixture_stale_contract_reason(case):
+    # Exact legacy source; a corrected fixture must become required.
     if (
         case["id"] == "compiler/lang-asm"
         and sha256_file(case["path"])

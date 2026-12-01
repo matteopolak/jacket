@@ -12,6 +12,7 @@ encode_control :: (group: u8, command: u8) -> u32 #no_context {
     return 0x80040000 | ((cast(u32) group) << 8) | (cast(u32) command);
 }
 
+// Observation only: do not turn the current numeric width into an expectation.
 prefix_shift_observation :: (value: u8) -> u32 #no_context {
     return cast(u32) value << 8;
 }

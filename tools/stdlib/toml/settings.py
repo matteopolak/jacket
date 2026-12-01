@@ -1,5 +1,6 @@
 """Compare the real Jai formatter consumer with the independent existing Rust schema.
 
+    python3 settings.py --own /path/settings-adapter --rust /path/toml-rust --report /tmp/settings.json
 
 Compare shared format/doc.format fields, decoded globs, and that both reject an unknown key. Raw override
 lexemes are parsed only in this comparison; the actual formatter keeps their original spelling

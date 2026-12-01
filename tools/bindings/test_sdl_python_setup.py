@@ -49,6 +49,12 @@ class SdlPythonSetup(unittest.TestCase):
         with patch.dict(os.environ, {"SDL_PYTHON_TEST_ROOT": str(root)}, clear=True):
             self.assertEqual(
                 support.source_path(
+                    "SDL_FIXTURE_TEST_HELPER", "tools/native_bindings/fixture_paths.py"
+                ),
+                root / "tools/native_bindings/fixture_paths.py",
+            )
+            self.assertEqual(
+                support.source_path(
                     "SDL_SDK_TEST_HELPER", "tools/native_bindings/sdl_sdk_headers.py"
                 ),
                 root / "tools/native_bindings/sdl_sdk_headers.py",
@@ -58,12 +64,12 @@ class SdlPythonSetup(unittest.TestCase):
         with support.temporary_directory() as temporary:
             with patch.dict(
                 os.environ,
-                {"SDL_SDK_TEST_HELPER": str(Path(temporary) / "missing.py")},
+                {"SDL_FIXTURE_TEST_HELPER": str(Path(temporary) / "missing.py")},
             ):
                 with self.assertRaises(FileNotFoundError):
                     support.source_path(
-                        "SDL_SDK_TEST_HELPER",
-                        "tools/native_bindings/sdl_sdk_headers.py",
+                        "SDL_FIXTURE_TEST_HELPER",
+                        "tools/native_bindings/fixture_paths.py",
                     )
 
     def test_offline_missing_and_corrupt_cache_fail_without_download(self):

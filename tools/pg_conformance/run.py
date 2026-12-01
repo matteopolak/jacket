@@ -41,6 +41,7 @@ SKIP_FILE = CONFORMANCE / "regress-skip.txt"
 
 # The TAP files run through the shims, relative to the source tree. A file passes when every test
 # in it that passes with the real programs passes with the shims. `real` is false for a file whose
+# program PostgreSQL does not install (libpq_uri_regress): its own expectations decide.
 # Tests of psql/t/001_basic.pl that need what the shim does not have: name fragment to reason.
 TAP_BASIC_SKIPS = {
     "\\help": "the shim has no SQL command help text",

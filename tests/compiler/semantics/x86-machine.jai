@@ -1,3 +1,4 @@
+// Independent ISA fixture. Optional execution is guarded by the C/Rust program's real CPUID.
 #program_export "machine_tsc"
 machine_tsc :: () -> u64 #c_call {
     hi: u64 = 0xffffffffffffffff;

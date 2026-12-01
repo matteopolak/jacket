@@ -207,6 +207,7 @@ def main():
     )
     failures = []
     # This fixture emits 2300 numerical rows, not the ordinary "ok" protocol.
+    # Its independent rational cross-check remains mandatory, including interpreter execution.
     sweep = [
         sys.executable,
         str(ROOT / "tools/stdlib/check_float_power_sweep.py"),

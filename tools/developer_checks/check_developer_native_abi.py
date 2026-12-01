@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the generated libclang layouts and enum values with the official public C headers.
+"""Compare reviewed native model layouts/enum values with official public C headers.
 
 Only installed clang-c public headers supply the native cross-check. Generated probes
 are durable products of this source under our own target directory.
@@ -19,36 +19,32 @@ run = labeled_runner('Native ABI probe', expected=None, env=None, timeout=60, st
 
 def main():
     prefix = build_developer_bindings.llvm_prefix()
-    shapes = {}
-    for output in model.OUTPUTS:
-        if output.endswith("-model.jai"):
-            text = (ROOT / output).read_text()
-            pattern = r"^(\w+) :: (struct|enum_flags|enum)\b[^{\n]*\{(\}|.*?^\})"
-            for name, kind, body in re.findall(pattern, text, re.MULTILINE | re.DOTALL):
-                shapes[name] = (kind, body[:-1])
+    spec = model.SPEC.read_text()
+    inventory = spec.split("### Unix-specific declarations", 1)[1].split("### Windows-specific declarations", 1)[0]
+    declarations = dict(re.findall(r"^- `([A-Za-z_][A-Za-z_0-9]*) :: ([^`]+)`", inventory, re.MULTILINE))
     header_paths = sorted((prefix / "include/clang-c").glob("*.h"))
     headers = "\n".join(path.read_text() for path in header_paths)
     public_c = re.sub(r"/\*.*?\*/|//[^\n]*", "", headers, flags=re.DOTALL)
     native_enums = dict(re.findall(r"\benum\s+(\w+)\s*\{(.*?)\}", public_c, re.DOTALL))
     anonymous_enums = {name: body for body, name in re.findall(r"typedef\s+enum\s*\{(.*?)\}\s*(\w+)\s*;", public_c, re.DOTALL)}
     native_enums.update(anonymous_enums)
-    typedef_names = set(re.findall(r"\}\s*(\w+)\s*;", public_c)) | set(re.findall(r"\btypedef\s[^;{}]*?\b(\w+)\s*;", public_c))
     expressions = []
-    for name, (kind, shape) in sorted(shapes.items()):
-        if kind == "struct" and not shape.strip():
+    for name, kind in sorted(declarations.items()):
+        if not kind.startswith(("struct", "enum")):
+            continue
+        shape = model.aggregate(spec, name, "Unix")
+        if re.search(r"struct\s*\{\s*\}", shape):
             continue  # Publicly opaque pointees have no native by-value layout.
-        if kind == "struct":
-            native_name = name if name in typedef_names else f"struct {name}"
-        else:
-            native_name = name if name in anonymous_enums else f"enum {name}"
+        native_name = f"enum {name}" if kind.startswith("enum") and name not in anonymous_enums else name
+        if name == "CXUnsavedFile":
+            native_name = "struct CXUnsavedFile"  # Public C tag has no typedef.
         expressions.append((f"sizeof({native_name})", f"size_of(B.{name})"))
         expressions.append((f"_Alignof({native_name})", f"align_of(B.{name})"))
-        if kind == "struct":
+        if kind.startswith("struct"):
             for field in re.findall(r"^\s+(\w+)\s*:", shape, re.MULTILINE):
-                if field == "__bitfield":
-                    continue  # Named Jai storage for C bit fields; bindings-clang-options covers it.
-                # The generator appends `_` to C names that are Jai keywords.
-                native_field = field[:-1] if field.endswith("_") else field
+                if name == "CXIndexOptions" and field == "__bitfield":
+                    continue  # Named Jai storage for C bit views; dedicated effect probe covers it.
+                native_field = "context" if name == "CXCursorAndRangeVisitor" and field == "_context" else field
                 expressions.append((f"offsetof({native_name}, {native_field})", f'offset_of(B.{name}, "{field}")'))
         else:
             if name not in native_enums:
@@ -58,7 +54,7 @@ def main():
             for member in re.findall(r"^\s+(\w+)\s*::", shape, re.MULTILINE):
                 candidates = [value for value in constants if value == member or value.endswith("_" + member)]
                 if len(candidates) != 1:
-                    raise RuntimeError(f"Cannot uniquely match generated/native enum member: {name}.{member}: {candidates}")
+                    raise RuntimeError(f"Cannot uniquely match reviewed/native enum member: {name}.{member}: {candidates}")
                 expressions.append((candidates[0], f"cast(s64) B.{name}.{member}"))
     source = ['#include <clang-c/Index.h>', '#include <clang-c/BuildSystem.h>', '#include <stddef.h>', '#include <stdio.h>', 'int main(void) {']
     for expression, _ in expressions:
