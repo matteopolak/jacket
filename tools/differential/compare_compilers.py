@@ -94,12 +94,14 @@ def prepare(program: Program, workdir: Path) -> Path:
 
 
 def run_command(command: list[str], cwd: Path, scratch: Path, reads: list[Path], writes: list[Path],
-                settings: Settings):
+                settings: Settings, output=None):
+    """Run `command`, sandboxed when `settings` says so. With `output` (a binary file such as the terminal), stdout
+    and stderr go there as they are written instead of being kept in the result."""
     env = None
     if settings.sandbox:
         command = Sandbox(reads=reads, writes=writes).wrap(command)
         env = environment(scratch)
-    return run_measured(command, cwd=cwd, env=env, timeout=settings.timeout)
+    return run_measured(command, cwd=cwd, env=env, timeout=settings.timeout, output=output)
 
 
 def run_side(side: Side, entry: Path, scratch: Path, settings: Settings, reads: list[Path]) -> Outcome:

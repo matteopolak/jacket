@@ -85,18 +85,24 @@ class RunAndCompareTests(unittest.TestCase):
             self.assertEqual(argv[argv.index('--expected') + 1], str(expected))
             self.assertEqual(argv[-1], 'grid')
 
-    def test_side_by_side(self):
-        record = {'name': 'file_x', 'verdict': 'output_differs',
-                  'a': {'status': 'runtime', 'exit': 1, 'error': 'Assertion failed!', 'stdout': 'one\n', 'stderr': ''},
-                  'b': {'status': 'ok', 'exit': 0, 'error': '', 'stdout': 'one\nok\n', 'stderr': ''}}
+    def test_outcome_diff(self):
+        differs = {'name': 'file_x', 'verdict': 'output_differs',
+                   'a': {'status': 'runtime', 'exit': 1, 'error': 'Assertion failed!', 'stdout': 'one\n', 'stderr': ''},
+                   'b': {'status': 'ok', 'exit': 0, 'error': '', 'stdout': 'one\nok\n', 'stderr': ''}}
+        same = {'name': 'file_y', 'verdict': 'same',
+                'a': {'status': 'ok', 'exit': 0, 'error': '', 'stdout': 'hi\n'},
+                'b': {'status': 'ok', 'exit': 0, 'error': '', 'stdout': 'hi\n'}}
         with tempfile.TemporaryDirectory() as temp:
             results = Path(temp) / 'results.json'
-            results.write_text(json.dumps({'records': [record]}))
-            text = workflow.side_by_side(results, width=20)
-        lines = text.splitlines()
-        self.assertEqual(lines[0], '== file_x: output_differs')
-        self.assertTrue(lines[1].startswith('A: runtime, exit 1') and lines[1].endswith('| B: ok, exit 0'))
-        self.assertIn('| ok', text)
+            results.write_text(json.dumps({'records': [differs, same]}))
+            plain = workflow.outcome_diff(results, colour=False).splitlines()
+            coloured = workflow.outcome_diff(results, colour=True)
+        self.assertEqual(plain[0], '== file_x: output_differs')
+        for line in ('-runtime, exit 1', '-Assertion failed!', '+ok, exit 0', ' one', '+ok'):
+            self.assertIn(line, plain)
+        self.assertEqual(plain[-2:], ['== file_y: same', 'A and B match'])
+        self.assertIn('\x1b[31m-runtime, exit 1\x1b[0m', coloured)
+        self.assertIn('\x1b[32m+ok\x1b[0m', coloured)
 
 
 if __name__ == '__main__':

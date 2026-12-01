@@ -90,43 +90,46 @@ def split_reads(text: str) -> list[Path]:
     return [Path(p).expanduser().resolve() for p in text.split(',') if p.strip()]
 
 
-def run_file(file: Path, program_args: list[str], reads: list[Path], compiler: Path, timeout: float) -> int:
-    """Build FILE with the locked compiler and run what it built, both sandboxed; print all output."""
-    from compare_compilers import Settings, make_side, prepare, run_command
+def run_file(file: Path, program_args: list[str], reads: list[Path], compiler: Path, timeout: float,
+             mode: str = 'run', label: str = 'A') -> int:
+    """Compile FILE with `compiler` in `mode` and, for a build mode, run what it built, both sandboxed. Output goes
+    straight to the terminal, so the tools keep their colours and nothing is cut short."""
+    from compare_compilers import MODES, Settings, make_side, prepare, run_command
     from compare_core import Program
     from bench.cmd_compile import install_reads
-    from bench.dialects import Mode, Request
+    from bench.dialects import Request
 
     source = file.expanduser().resolve()
     if not source.is_file():
         die(f'{file}: no such file')
-    side = make_side('A', str(compiler), 'run', '')
+    side = make_side(label, str(compiler), mode, '')
     scratch = scratch_folder('locked-', [compiler])
     settings = Settings(scratch, timeout, sandbox=True)
     workdir = scratch / 'work'
     entry = prepare(Program(source.stem, source.read_text(errors='replace'), (), source.parent, source.name), workdir)
     build_scratch = scratch / 'build'
     build_scratch.mkdir()
-    request = Request(entry, workdir, Mode.BUILD, (), build_scratch)
+    request = Request(entry, workdir, MODES[mode], (), build_scratch)
     invocation = side.compiler.dialect.invocation(side.compiler.path, request)
     reads = [source.parent, workdir, build_scratch, *reads]
     writes = [workdir, build_scratch]
-    build = run_command(invocation.command, invocation.cwd, build_scratch, [*reads, *install_reads(side.compiler)],
-                        writes, settings)
-    if build.timed_out or build.returncode != 0 or invocation.executable is None or not invocation.executable.exists():
-        sys.stdout.write(build.stdout)
-        sys.stdout.flush()
-        sys.stderr.write(build.stderr)
-        shutil.rmtree(scratch, ignore_errors=True)
-        print(f'build failed (exit status {build.returncode}{", timed out" if build.timed_out else ""})', file=sys.stderr)
-        return build.returncode or 1
-    ran = run_command([str(invocation.executable), *program_args], workdir, build_scratch, reads, writes, settings)
-    shutil.rmtree(scratch, ignore_errors=True)
-    sys.stdout.write(ran.stdout)
+    terminal = sys.stdout.buffer
     sys.stdout.flush()
-    sys.stderr.write(ran.stderr)
-    print(f'exit status {ran.returncode}{" (timed out)" if ran.timed_out else ""}', file=sys.stderr)
-    return ran.returncode
+    try:
+        build = run_command(invocation.command, invocation.cwd, build_scratch, [*reads, *install_reads(side.compiler)],
+                            writes, settings, output=terminal)
+        if invocation.executable is None:
+            print(f'exit status {build.returncode}{" (timed out)" if build.timed_out else ""}', file=sys.stderr)
+            return build.returncode
+        if build.timed_out or build.returncode != 0 or not invocation.executable.exists():
+            print(f'build failed (exit status {build.returncode}{", timed out" if build.timed_out else ""})', file=sys.stderr)
+            return build.returncode or 1
+        ran = run_command([str(invocation.executable), *program_args], workdir, build_scratch, reads, writes, settings,
+                          output=terminal)
+        print(f'exit status {ran.returncode}{" (timed out)" if ran.timed_out else ""}', file=sys.stderr)
+        return ran.returncode
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def compare_arguments(sets: list[str], compiler: Path, jaic: Path, out: Path, mode: str, jobs: int, timeout: float,
@@ -145,22 +148,31 @@ def default_out() -> Path:
     return base / f'compare-{os.environ.get("USER") or os.environ.get("USERNAME") or "user"}'
 
 
-def side_by_side(results: Path, width: int = 60) -> str:
-    """Both sides' outcome and output for every program in a compare_compilers results.json."""
-    data = json.loads(results.read_text())
+def outcome_text(side: dict) -> list[str]:
+    """One side of a compare_compilers record as lines: its status, its first error, then what it printed."""
+    return [f'{side["status"]}, exit {side["exit"]}', *([side['error']] if side['error'] else []),
+            *side['stdout'].splitlines(), *side.get('stderr', '').splitlines()]
+
+
+def outcome_diff(results: Path, colour: bool) -> str:
+    """For every program in a compare_compilers results.json, its verdict and a unified diff from A's outcome to B's."""
+    import difflib
+
+    paint = (lambda code, text: f'\x1b[{code}m{text}\x1b[0m') if colour else (lambda code, text: text)
+    styles = {'+': '32', '-': '31', '@': '36'}
     lines = []
-    for record in data.get('records', []):
-        a, b = record['a'], record['b']
-        lines.append(f'== {record["name"]}: {record["verdict"]}')
-        left = [f'A: {a["status"]}, exit {a["exit"]}', *(a['error'] and [a['error']] or []), *a['stdout'].splitlines(),
-                *a.get('stderr', '').splitlines()]
-        right = [f'B: {b["status"]}, exit {b["exit"]}', *(b['error'] and [b['error']] or []), *b['stdout'].splitlines(),
-                 *b.get('stderr', '').splitlines()]
-        for i in range(max(len(left), len(right))):
-            a_line = left[i] if i < len(left) else ''
-            b_line = right[i] if i < len(right) else ''
-            lines.append(f'{a_line[:width]:<{width}} | {b_line[:width]}'.rstrip())
+    for record in json.loads(results.read_text()).get('records', []):
+        lines.append(paint('1', f'== {record["name"]}: {record["verdict"]}'))
+        diff = list(difflib.unified_diff(outcome_text(record['a']), outcome_text(record['b']), 'A', 'B', lineterm=''))
+        if not diff:
+            lines.append('A and B match')
+        for line in diff:
+            lines.append(paint(styles[line[0]], line) if line[:1] in styles else line)
     return '\n'.join(lines)
+
+
+def heading(text: str) -> str:
+    return f'\x1b[1m{text}\x1b[0m' if sys.stdout.isatty() else text
 
 
 def compare(args: argparse.Namespace) -> int:
@@ -168,16 +180,25 @@ def compare(args: argparse.Namespace) -> int:
 
     compiler = locked_compiler()
     jaic = Path(args.b) if args.b else cargo_binary('jaic', 'release')
-    if not args.b and subprocess.run(['cargo', 'build', '--release', '--locked', '-p', 'jaic-cli', '-j', str(args.jobs)],
-                                     cwd=ROOT).returncode:
-        return 1
+    if not args.b:
+        if subprocess.run(['cargo', 'build', '--release', '--locked', '-p', 'jaic-cli', '-j', str(args.jobs)],
+                          cwd=ROOT).returncode:
+            return 1
+        # A jaic in the cargo target folder has no stdlib beside it.
+        os.environ.setdefault('JAIC_STDLIB', str(ROOT / 'stdlib'))
+    files = [Path(s) for s in args.sets if Path(s).is_file()]
+    single = len(files) == len(args.sets) == 1
+    if single:
+        for label, binary in (('A', compiler), ('B', jaic)):
+            print(heading(f'== {label}: {binary}'), flush=True)
+            run_file(files[0], [], [], binary, args.timeout, args.mode, label)
+            print()
     expected = ROOT / 'bugs' / 'expected.json'
     out = Path(args.out) if args.out else default_out()
     status = compare_compilers.main(compare_arguments(args.sets, compiler, jaic, out, args.mode, args.jobs, args.timeout,
                                                       expected))
-    files = [s for s in args.sets if Path(s).is_file()]
-    if len(files) == len(args.sets) == 1 and (out / 'results.json').exists():
-        print(side_by_side(out / 'results.json'))
+    if single and (out / 'results.json').exists():
+        print(outcome_diff(out / 'results.json', sys.stdout.isatty()))
     return status
 
 
