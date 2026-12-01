@@ -79,6 +79,13 @@ Migrations are written from what changed, not from another compiler's sources. N
 | `removed-modules` | `#import "Render";` | a note: `Dynamic_Font` is in `Simp`; no rewrite |
 | `allocator-context-argument` | `New(T, allocator = a)`, `f(allocator = a)` | `New(T,, allocator = a)`, `f(,, allocator = a)` |
 | `versioned-module-import` | `#import "freetype-2.12.1";` | `#import "freetype";`, when a module named `freetype` exists |
+| `ifx-semicolon-before-else` | `ifx c a; else b` | `ifx c a else b` |
+| `table-find-result-order` | `value, found := table_find(t, k);` | `found, value := table_find(t, k);` |
+| `place-directive` | `#place a;` before a struct member | `#overlay(a)` before it |
+
+- `table-find-result-order` rewrites only after the checker reports a `bool` used where the first name's value is wanted (`return value;`, `for value`), or a non-`bool` used as the second name's condition. It then swaps every `a, b := table_find(...)` of that file, since a later declaration shows no error until an earlier one is fixed. A table whose values are `bool` type-checks in either order, so a file with no such error is left alone.
+- `ifx-semicolon-before-else` removes the `;` only when an `ifx` with no `else` of its own opens the same expression.
+- `place-directive` handles `#place name;` with a plain member name.
 
 ## Configuration
 

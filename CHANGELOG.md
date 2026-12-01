@@ -36,6 +36,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - A struct-typed global names the struct's constant members, such as types, in a type position (`Sys.Window`).
 - An argument that does not fit a polymorphic parameter such as `[] $T` is reported at the argument.
 - A constant literal setting a string, `Type` or procedure over another union member's default no longer corrupts the pointer.
+- `jacket migrate` rewrites old `ifx c a; else b`, `table_find` result order and `#place a;`.
 
 ## [0.42.0] - 2026-11-30
 
