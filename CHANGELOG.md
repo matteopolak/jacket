@@ -8,6 +8,12 @@ Faster doc examples and golden programs in `jacket test`.
 
 - `jacket test` builds a root's doc examples and golden programs as shared programs; a stdlib run takes 46s, not 140s.
 
+### Fixes
+
+#### Docs site
+
+- Code blocks, editable examples and the playground wrap long lines instead of scrolling sideways, with line numbers and underlines following.
+
 ## [0.43.0] - 2026-12-01
 
 Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.

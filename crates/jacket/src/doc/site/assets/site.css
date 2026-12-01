@@ -2011,21 +2011,18 @@ main h3 + .defs {
   margin-top: 20px;
 }
 
+/* Code never scrolls sideways: a long line wraps, breaking at a space where it can. */
 pre {
   margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .sig,
 .code {
   font-family: var(--mono);
   color: var(--fg);
-  overflow-x: auto;
   margin: 0 0 16px;
-}
-
-.sig {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .fn {
@@ -2094,11 +2091,12 @@ pre {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h0'/%3E%3C/svg%3E");
 }
 
+/* The icon sits by the first row of its line: a line that wraps sets --rows to how many it takes. */
 .dg-flag::before {
   content: '';
   position: absolute;
   left: -24px;
-  top: calc(50% - 7px);
+  top: calc(50% / var(--rows, 1) - 7px);
   width: 14px;
   height: 14px;
   background: var(--mark);
@@ -2197,8 +2195,9 @@ pre {
   caret-color: var(--fg);
   font-family: var(--mono);
   resize: none;
-  overflow: auto hidden;
-  white-space: pre;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   tab-size: 4;
   outline: none;
 }
@@ -2270,7 +2269,6 @@ pre {
 }
 
 .ex .code code {
-  white-space: pre;
   font-size: inherit;
 }
 
@@ -2293,11 +2291,6 @@ pre {
 
 .js .ed .code {
   overflow: hidden;
-}
-
-/* The editor's scrollbar sits on top of the code below it, so a compact example keeps room for it. */
-.ex.compact .ed .code {
-  padding-bottom: 8px;
 }
 
 .ex-row {
@@ -2714,11 +2707,6 @@ pre {
 }
 
 /* Before and after formatting: side by side, stacked when narrow. */
-.guide pre.code.wrap {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .compare {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2822,6 +2810,13 @@ pre {
 .guide .ex.compact pre.code {
   padding: 0;
   font-size: 13px;
+}
+
+/* Without the script nothing lines the numbers up with wrapped rows, so numbered code scrolls. */
+:root:not(.js) .ed.num > pre.code {
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
 }
 
 .console .prompt {

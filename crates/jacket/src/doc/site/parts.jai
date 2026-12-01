@@ -117,10 +117,8 @@ Segments :: (out: *Out, segments: [] Doc_Segment) {
         if h0 append_html(out, cast(Html) h0.prose_html);
         else if e1 ExampleBlock(out, *e1.example);
         else if c2 && c2.console Console(out, c2);
-        else if c2 {
-            class := ifx c2.wrap then "code wrap" else "code";
-            html(out, "<pre class=\"{class}\"><code>{cast(Html) c2.code_html}</code></pre>\n");
-        } else if g4 Group(out, g4);
+        else if c2 html(out, "<pre class=\"code\"><code>{cast(Html) c2.code_html}</code></pre>\n");
+        else if g4 Group(out, g4);
         else if d3 Compare(out, d3);
     }
 }

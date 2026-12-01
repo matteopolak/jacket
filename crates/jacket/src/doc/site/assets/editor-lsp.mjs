@@ -19,9 +19,6 @@ export const ROOT = 'file:///workspace/';
  * character) and ends, its severity (1 error to 4 hint) and its text. Positions are the server's
  * own, from zero.
  * @typedef {[number, number, number, number, number, string]} Mark
- * The inlay hints drawn in a block, by row: `[index, width]`, the index in the line's text a hint
- * is drawn before and the columns it takes.
- * @typedef {Map<number, [number, number][]>} Hints
  */
 
 const SEVERITIES = ['error', 'error', 'warning', 'information', 'hint'];
@@ -385,127 +382,79 @@ export function messagesAt(diags, file, lines, row, column) {
 let canvas;
 
 /**
- * The cell of a code block's monospaced text and where the text starts in it.
- * @param {CSSStyleDeclaration} style the computed style of the element the text is laid out in
+ * The width of one character of a code block's monospaced text.
+ * @param {HTMLElement} of the element the text is laid out in
  */
-export function metrics(style) {
+function cellWidth(of) {
+  const style = getComputedStyle(of);
   if (canvas === undefined) canvas = document.createElement('canvas').getContext('2d');
-  const size = parseFloat(style.fontSize) || 13;
-  if (canvas) canvas.font = `${style.fontSize} ${style.fontFamily}`;
-  return {
-    left: parseFloat(style.paddingLeft) || 0,
-    top: parseFloat(style.paddingTop) || 0,
-    height: parseFloat(style.lineHeight) || size * 1.6,
-    tab: parseInt(style.tabSize, 10) || 4,
-    width: canvas ? canvas.measureText('0000000000').width / 10 : size * 0.6,
-  };
+  if (!canvas) return (parseFloat(style.fontSize) || 13) * 0.6;
+  canvas.font = `${style.fontSize} ${style.fontFamily}`;
+  return canvas.measureText('0000000000').width / 10;
 }
 
-/** The column a character of a line is drawn at, with tabs. @param {string} line @param {number} index @param {number} tab */
-export function drawnColumn(line, index, tab) {
-  let column = 0;
-  for (let i = 0; i < Math.min(index, line.length); i++)
-    column = line[i] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
-  return column + Math.max(index - line.length, 0);
+/** The offset in `text` where each of its lines starts. @param {string} text */
+export function lineStarts(text) {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
+  return starts;
 }
 
 /**
- * The inlay hints drawn in a code element (`.ih` spans, whose label is `data-ih`), by row from
- * zero: the index in the line's text each sits before and the columns it takes. Lines a block
- * hides (`hidden`) are left out, so rows are the rows drawn.
- * @param {Element} code
- * @returns {Hints}
- */
-export function hintsIn(code) {
-  /** @type {Hints} */
-  const out = new Map();
-  let row = 0;
-  let index = 0;
-  /** @param {Node} node */
-  const walk = (node) => {
-    for (const child of node.childNodes) {
-      if (child instanceof Text) {
-        for (const c of child.data)
-          if (c === '\n') {
-            row++;
-            index = 0;
-          } else index++;
-      } else if (child instanceof HTMLElement && !child.hidden) {
-        if (!child.classList.contains('ih')) walk(child);
-        else {
-          const width = (child.dataset.ih ?? '').length;
-          out.set(row, [...(out.get(row) ?? []), /** @type {[number, number]} */ ([index, width])]);
-        }
-      }
-    }
-  };
-  walk(code);
-  return out;
-}
-
-/**
- * The column a character is drawn at with the hints before it: `end` for the end of a range,
- * which a hint at that index does not push.
- * @param {Hints | undefined} hints @param {number} row @param {number} index @param {number} column @param {boolean} [end]
- */
-export function shifted(hints, row, index, column, end = false) {
-  let out = column;
-  for (const [at, width] of hints?.get(row) ?? []) if (end ? at < index : at <= index) out += width;
-  return out;
-}
-
-/**
- * Underlines each message's text with a wavy line, coloured by how serious it is. `into` is the
- * layer over the text; the text is laid out in `of`, which has the font, the padding and the scroll.
- * `hints` are the inlay hints drawn in the text, which push what follows them along.
+ * Underlines each message's text with a wavy line, coloured by how serious it is: one line per
+ * row the text is drawn on, so text that wraps is underlined on each of its rows. `into` is the
+ * layer over the text, moved by the scroll of `of`, the element the text is laid out in.
  * @param {HTMLElement} into
- * @param {{ diags: Diagnostic[], file: string, text: string, of: HTMLElement, scroll?: { scrollLeft: number, scrollTop: number }, hints?: Hints }} shown
+ * @param {{ diags: Diagnostic[], file: string, text: string, of: HTMLElement }} shown
  */
-export function squiggles(into, { diags, file, text, of, scroll = of, hints }) {
+export function squiggles(into, { diags, file, text, of }) {
   into.textContent = '';
-  const m = metrics(getComputedStyle(of));
-  const lines = text.split('\n');
+  const layout = window.jacketLayout;
+  const starts = lineStarts(text);
+  // Where `into` sits with no scroll: its frame, the layer it moves in.
+  const frame = (into.parentElement ?? of).getBoundingClientRect();
+  const left = frame.left - of.scrollLeft;
+  const top = frame.top - of.scrollTop;
   for (const d of diags) {
-    if (d.file !== file || d.line < 1) continue;
-    const line = lines[d.line - 1] ?? '';
-    const { from: start, to: stop } = covered(d, line);
-    const row = d.line - 1;
-    const from = shifted(hints, row, start, drawnColumn(line, start, m.tab));
-    let to = shifted(hints, row, stop, drawnColumn(line, stop, m.tab), true);
-    if (to <= from) to = from + 1;
-    const el = document.createElement('div');
-    el.className = 'dg-sq ' + d.severity;
-    el.style.left = m.left + from * m.width + 'px';
-    el.style.top = m.top + (d.line - 1) * m.height + 'px';
-    el.style.width = (to - from) * m.width + 'px';
-    el.style.height = m.height + 'px';
-    into.append(el);
+    if (d.file !== file || d.line < 1 || d.line > starts.length) continue;
+    const at = starts[d.line - 1];
+    const line = text.slice(at, (starts[d.line] ?? text.length + 1) - 1);
+    const covers = covered(d, line);
+    const from = at + Math.min(covers.from, line.length);
+    const to = at + Math.min(covers.to, line.length);
+    let rows = layout.rows(of, from, to);
+    // A message on no text (the end of a line) underlines the place after it.
+    if (!rows.length) {
+      const spot = layout.spot(of, from);
+      rows = [{ ...spot, right: spot.left + cellWidth(of) }];
+    }
+    for (const row of rows) {
+      const el = document.createElement('div');
+      el.className = 'dg-sq ' + d.severity;
+      el.style.left = row.left - left + 'px';
+      el.style.top = row.top - top + 'px';
+      el.style.width = row.right - row.left + 'px';
+      el.style.height = row.height + 'px';
+      into.append(el);
+    }
   }
-  into.style.transform = `translate(${-scroll.scrollLeft}px, ${-scroll.scrollTop}px)`;
+  into.style.transform = `translate(${-of.scrollLeft}px, ${-of.scrollTop}px)`;
 }
 
 /**
  * The character under a pointer: its row and column from zero, and the columns of the name it is
- * part of (or of itself); null off the text or on an inlay hint.
- * `of` is the element the text is laid out in, with `hints` drawn in it.
- * @param {HTMLElement} of @param {string} text @param {number} x @param {number} y @param {Hints} [hints]
+ * part of (or of itself); null off the text and on an inlay hint.
+ * `of` is the element `text` is laid out in.
+ * @param {HTMLElement} of @param {string} text @param {number} x @param {number} y
  */
-export function pointAt(of, text, x, y, hints) {
-  const style = getComputedStyle(of);
-  const box = of.getBoundingClientRect();
-  const m = metrics(style);
-  const row = Math.floor((y - box.top - m.top + of.scrollTop) / m.height);
-  const line = text.split('\n')[row];
-  if (line === undefined) return null;
-  let column = Math.floor((x - box.left - m.left + of.scrollLeft) / m.width);
-  let pushed = 0;
-  for (const [at, width] of hints?.get(row) ?? []) {
-    if (column < at + pushed) break;
-    if (column < at + pushed + width) return null;
-    pushed += width;
-  }
-  column -= pushed;
-  if (column < 0 || column >= line.length) return null;
+export function pointAt(of, text, x, y) {
+  const at = window.jacketLayout.char(of, x, y, text.length);
+  if (at < 0 || text[at] === '\n') return null;
+  const start = text.lastIndexOf('\n', at - 1) + 1;
+  const stop = text.indexOf('\n', at);
+  const line = text.slice(start, stop < 0 ? text.length : stop);
+  const row = text.slice(0, start).split('\n').length - 1;
+  const column = at - start;
   let from = column;
   let to = column + 1;
   if (/[A-Za-z0-9_#]/.test(line[column])) {
