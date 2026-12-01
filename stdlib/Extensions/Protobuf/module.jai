@@ -133,7 +133,11 @@ decode :: ($T: Type, bytes: [] u8, options := Decode_Options.{}) -> T, Error {
 // Merges wire data into a generated message. On failure the successfully merged prefix remains
 // owned by value and must be freed. Strings and scalar values replace; message values merge.
 merge :: (value: *$T, bytes: [] u8, options := Decode_Options.{}) -> Error {
-    r := Reader.{ bytes = bytes, options = options, storage = *value.proto_storage };
+    blocks := blocks_of(value);
+
+    defer keep_blocks(value, blocks);
+
+    r := Reader.{ bytes = bytes, options = options, storage = *blocks };
 
     if bytes.count > options.max_size || options.max_size < 0 {
         fail(*r, .TOO_LARGE);
@@ -158,6 +162,17 @@ free :: (error: *Error) {
     Basic.free(error.path);
     Basic.free(error.message);
     error.* = .{};
+}
+
+// The unknown fields a message kept while decoding, as wire bytes; empty when it has none.
+// They are written back on encode. The bytes stay valid until the message is changed,
+// freed or decoded into.
+//
+//     value, _ := Proto.decode(Message, bytes);
+//     kept := Proto.unknown_fields(*value);
+unknown_fields :: inline (message: *$T) -> [] u8 {
+    if !message.proto_extra return .{};
+    return message.proto_extra.unknown;
 }
 
 // Deep equality of generated messages, including preserved unknown bytes.

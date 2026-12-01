@@ -130,7 +130,7 @@ Schema errors point at the `.proto` file, line and column.
 
 - Field names that are Jai keywords get a trailing `_` (`type_`).
 - `json_name` becomes `@json(rename=...)`, so `Extensions/Json` uses it.
-- Every message keeps unknown fields in `_unknown` and writes them back on encode.
+- Every message keeps unknown fields and writes them back on encode. `Proto.unknown_fields(*message)` returns them as wire bytes. A message holds one pointer (`proto_extra`) for them and for its decode storage, so a message with neither costs 8 bytes.
 
 To set a oneof: `c.via.which = .EMAIL; c.via.email = "ada@example.com";`. Free the old member first if it owns memory.
 
@@ -297,4 +297,4 @@ Schemas are cached in `target/protobuf-schemas`, and scratch output goes to `tar
 - **Generation:** `Schema/module.jai` runs `#insert #run` over the module parameters. Each file is lexed and parsed, and imports are loaded into one graph, deduplicated by real path. Then `resolve.jai` handles scoping, names and checks, and `emit.jai` writes the Jai.
 - **Generated code:** each message gets constants `proto_size`, `proto_encode`, `proto_merge`, `proto_free` and `proto_equal`. `Proto.encode(T)` calls `T.proto_encode`, so one runtime serves every schema module. A field is one call to a polymorphic runtime helper (`size_field`, `encode_field` and so on) with the tag folded to a constant. Map entries share one `Entry_Codec(K, V, ...)`.
 - **Encoding:** a size pass fills a cache of nested message sizes, then one exact-size write runs front to back.
-- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`. A message's `proto_storage` links its blocks.
+- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`. A top-level message's `proto_extra` record links its blocks; the record sits in the first block, and a nested message gets one only when it has unknown fields.

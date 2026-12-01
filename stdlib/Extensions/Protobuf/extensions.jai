@@ -1,7 +1,7 @@
 #scope_export
 
 // Typed access to extension fields. An extension value is stored as wire bytes in the
-// extendee's `_unknown`, so decoding, encoding, merging and equality need no extra code.
+// extendee's unknown fields, so decoding, encoding, merging and equality need no extra code.
 // The helpers below scan and rewrite those bytes.
 
 // A singular extension of message `Extendee` holding a `T`. The Schema module generates one
@@ -36,9 +36,10 @@ get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
 
     #if kind == .MESSAGE || kind == .GROUP value = .{};
 
-    r := Reader.{ bytes = message._unknown, options = .{ borrow = true, skip_utf8 = true } };
+    r := Reader.{ bytes = unknown_fields(message), options = .{ borrow = true, skip_utf8 = true } };
+    blocks: *Storage_Block;
 
-    #if kind == .MESSAGE || kind == .GROUP r.storage = *value.proto_storage;
+    #if kind == .MESSAGE || kind == .GROUP r.storage = *blocks;
 
     while true {
         tag, ok := next_extension_field(*r, extension.number);
@@ -51,6 +52,8 @@ get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
 
         #if kind == .MESSAGE || kind == .GROUP {
             if !read_extension_value(*r, *value, kind, extension.number) {
+                keep_blocks(*value, blocks);
+                blocks = null;
                 free_message(*value);
                 value = .{};
                 found = false;
@@ -71,6 +74,8 @@ get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
 
     Basic.free(r.error.path);
 
+    #if kind == .MESSAGE || kind == .GROUP keep_blocks(*value, blocks);
+
     return value, found;
 }
 
@@ -80,7 +85,7 @@ get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
 get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
     PACKABLE :: #run packable_kind(kind);
     values: [..] T;
-    r := Reader.{ bytes = message._unknown, options = .{ borrow = true, skip_utf8 = true } };
+    r := Reader.{ bytes = unknown_fields(message), options = .{ borrow = true, skip_utf8 = true } };
 
     while true {
         tag, ok := next_extension_field(*r, extension.number);
@@ -119,9 +124,15 @@ get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
 
         item: T;
 
-        #if kind == .MESSAGE || kind == .GROUP r.storage = *item.proto_storage;
+        blocks: *Storage_Block;
 
-        if !read_extension_value(*r, *item, kind, extension.number) {
+        #if kind == .MESSAGE || kind == .GROUP r.storage = *blocks;
+
+        read := read_extension_value(*r, *item, kind, extension.number);
+
+        #if kind == .MESSAGE || kind == .GROUP keep_blocks(*item, blocks);
+
+        if !read {
             #if kind == .MESSAGE || kind == .GROUP free_message(*item);
             break;
         }
@@ -145,12 +156,12 @@ free :: (values: *[..] $T) {
 
 // Tests whether a singular extension is present.
 has :: (message: *$E, extension: Extension(E, $T, $kind)) -> bool {
-    return has_extension(message._unknown, extension.number, kind, false);
+    return has_extension(unknown_fields(message), extension.number, kind, false);
 }
 
 // Tests whether a repeated extension has any element.
 has :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> bool {
-    return has_extension(message._unknown, extension.number, kind, true);
+    return has_extension(unknown_fields(message), extension.number, kind, true);
 }
 
 // Sets a singular extension, replacing every earlier occurrence. A message value is encoded
@@ -194,19 +205,19 @@ add :: (message: *$E, extension: Repeated_Extension(E, $T, $kind), value: T) -> 
 
     if error.kind != .NONE return error;
 
-    array_add(*message._unknown, ..field);
+    array_add(unknown_bytes(message), ..field);
 
     return .{};
 }
 
 // Removes a singular extension.
 clear :: (message: *$E, extension: Extension(E, $T, $kind)) {
-    remove_extension(*message._unknown, extension.number, kind, false);
+    if message.proto_extra remove_extension(*message.proto_extra.unknown, extension.number, kind, false);
 }
 
 // Removes every element of a repeated extension.
 clear :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) {
-    remove_extension(*message._unknown, extension.number, kind, true);
+    if message.proto_extra remove_extension(*message.proto_extra.unknown, extension.number, kind, true);
 }
 
 // Validates an extension value met while decoding, as a normal field of that type would be:
@@ -232,7 +243,9 @@ check_extension :: (r: *Reader, tag: u64, $kind: Scalar, $T: Type, name: string)
     } else {
         item: T;
 
-        sub.storage = *item.proto_storage;
+        blocks: *Storage_Block;
+
+        sub.storage = *blocks;
 
         ok: bool;
 
@@ -241,6 +254,7 @@ check_extension :: (r: *Reader, tag: u64, $kind: Scalar, $T: Type, name: string)
             ok = read_group(*sub, *item);
         } else ok = read_message(*sub, *item);
 
+        keep_blocks(*item, blocks);
         free_message(*item);
 
         if !ok {
@@ -346,8 +360,10 @@ remove_extension :: (unknown: *[..] u8, number: s64, $kind: Scalar, repeated: bo
 // Swaps in an encoded field after dropping the earlier occurrences. The new bytes were
 // encoded first because a string or message value may point into the old ones.
 replace_extension :: (message: *$E, number: s64, $kind: Scalar, repeated: bool, field: [] u8) {
-    remove_extension(*message._unknown, number, kind, repeated);
-    array_add(*message._unknown, ..field);
+    unknown := unknown_bytes(message);
+
+    remove_extension(unknown, number, kind, repeated);
+    array_add(unknown, ..field);
 }
 
 // Appends tag and payload of one value to `out`.

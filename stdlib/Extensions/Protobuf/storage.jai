@@ -13,6 +13,16 @@ Storage_Block :: struct {
     scrap: *Scrap;
 }
 
+// What a message needs only sometimes: its unknown fields and, for a top-level decoded message,
+// the blocks that hold everything it decoded. A message points to one of these, or to nothing,
+// so a message with neither pays for a single pointer. A decoded message's record sits in the
+// arena of the blocks it belongs to and is released with them; a record made for a
+// hand-built message is an ordinary allocation that `free_message` releases.
+Message_Extra :: struct {
+    storage: *Storage_Block;
+    unknown: [..] u8;
+}
+
 // A dead region of the arena (an outgrown array buffer or a block tail) that later
 // small allocations are served from. The link lives inside the dead memory itself.
 Scrap :: struct {
@@ -90,7 +100,9 @@ payload_bytes :: (r: *Reader, count: s64) -> [] u8 {
 // Shared generated-message free wrapper; nested messages with no independent blocks
 // use the enclosing scope. Hand-built values still release their ordinary allocations.
 free_message :: inline (value: *$T) {
-    blocks := value.proto_storage;
+    blocks: *Storage_Block;
+    if value.proto_extra blocks = value.proto_extra.storage;
+
     if !blocks {
         T.proto_release(value);
         return;
@@ -361,18 +373,83 @@ absorb_storage :: (r: *Reader, child: **Storage_Block) {
     r.storage.*.next = blocks;
 }
 
+// The blocks a message owns, or null when it owns none.
+blocks_of :: inline (value: *$T) -> *Storage_Block {
+    if value.proto_extra return value.proto_extra.storage;
+    return null;
+}
+
+// A zeroed record carved straight from the arena of the blocks it will live in.
+arena_extra :: inline (blocks: *Storage_Block) -> *Message_Extra {
+    extra := cast(*Message_Extra) arena_take(blocks, (size_of(Message_Extra) + 15) & ~15);
+
+    extra.* = .{};
+
+    return extra;
+}
+
+// Gives a message the blocks a decode built for it. Called after the decode, because the
+// reader works on a local pointer to the blocks while it runs. A message that has no record
+// gets one in those blocks.
+keep_blocks :: (value: *$T, blocks: *Storage_Block) {
+    if !blocks return;
+
+    if !value.proto_extra value.proto_extra = arena_extra(blocks);
+    value.proto_extra.storage = blocks;
+}
+
+// The record of a message, made from context.allocator when it has none.
+extra_of :: (value: *$T) -> *Message_Extra {
+    if !value.proto_extra value.proto_extra = New(Message_Extra);
+    return value.proto_extra;
+}
+
+// The unknown bytes of a message for in-place changes; a message without any gets a record
+// made from context.allocator, which `Proto.free` releases.
+//
+//     array_add(Proto.unknown_bytes(*message), ..encoded_field);
+unknown_bytes :: inline (value: *$T) -> *[..] u8 {
+    return *extra_of(value).unknown;
+}
+
+// Releases a message's record and its unknown bytes. Records and arrays held by the
+// enclosing decode blocks are skipped by the storage scope that frees them.
+release_extra :: (value: *$T) {
+    extra := value.proto_extra;
+    if !extra return;
+
+    array_free(extra.unknown);
+    free_owned_pointer(extra);
+    value.proto_extra = null;
+}
+
+// Moves an independently decoded child's blocks into the enclosing message.
+absorb_child :: inline (r: *Reader, value: *$T) {
+    if r.storage && value.proto_extra && value.proto_extra.storage absorb_storage(r, *value.proto_extra.storage);
+}
+
+// The unknown bytes of the message being decoded, with a record made in the arena on first use.
+unknown_of :: (r: *Reader) -> *[..] u8 {
+    if !r.extra.* {
+        if !r.storage.* add_storage(r, 0);
+        r.extra.* = arena_extra(r.storage.*);
+    }
+
+    return *r.extra.*.unknown;
+}
+
 // Unknown wire copies use the same stable arena as repeated containers.
 append_unknown :: (r: *Reader, bytes: [] u8) {
     ctx := context;
     ctx.allocator = decode_allocator(r);
     push_context ctx {
-        array_add(r.unknown, ..bytes);
+        array_add(unknown_of(r), ..bytes);
     }
 }
 
 // Appends one re-encoded closed-enum tag byte to unknown storage.
 append_unknown_byte :: (r: *Reader, byte: u8) {
-    append_decoded(r, r.unknown, byte);
+    append_decoded(r, unknown_of(r), byte);
 }
 
 // Replaces a string with an owned copy. This accepts a slice from another decoded
@@ -380,7 +457,9 @@ append_unknown_byte :: (r: *Reader, byte: u8) {
 // be an individually owned allocation from the message's allocator.
 set_string :: (owner: *$T, field: *string, replacement: string) {
     owned := copy_string(replacement);
-    r := Reader.{ storage = *owner.proto_storage };
+    blocks := blocks_of(owner);
+    r := Reader.{ storage = *blocks };
+
     release_scalar(*r, field, .STRING);
     field.* = owned;
 }
@@ -390,7 +469,8 @@ set_bytes :: (owner: *$T, field: *[] u8, replacement: [] u8) {
     owned := allocate_bytes(replacement.count);
     if replacement.count memcpy(owned.data, replacement.data, replacement.count);
 
-    r := Reader.{ storage = *owner.proto_storage };
+    blocks := blocks_of(owner);
+    r := Reader.{ storage = *blocks };
 
     release_scalar(*r, field, .BYTES);
     field.* = owned;

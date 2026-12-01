@@ -135,7 +135,7 @@ Entry_Codec :: struct(K: Type, V: Type, key_kind: Scalar, value_kind: Scalar) {
     key: K;
     value: V = #run entry_default(V);
     invalid_enum: bool;
-    proto_storage: *Storage_Block;
+    proto_extra: *Message_Extra;
     proto_has_required :: false;
 
     proto_check :: (entry: *Entry_Codec, r: *Reader) -> bool {
@@ -420,7 +420,7 @@ read_map :: (r: *Reader, map: *$T, $E: Type, $mode: Map_Storage, wire: u64, path
     if !read_message(r, *entry) return field_error(r, path);
 
     if entry.invalid_enum {
-        if !r.options.discard_unknown && r.unknown {
+        if !r.options.discard_unknown && r.extra {
             raw: [] u8 = .{ r.pos - start, r.bytes.data + start };
             append_unknown(r, raw);
         }

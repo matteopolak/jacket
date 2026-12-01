@@ -96,7 +96,7 @@ wrong_wire_oneof_does_not_switch :: () {
 
     require(error.kind == .NONE);
     defer Proto.free(*m);
-    expect(m.x.which == .S && m.x.s == "x" && m._unknown.count == 3);
+    expect(m.x.which == .S && m.x.s == "x" && Proto.unknown_fields(*m).count == 3);
 } @test
 
 implicit_negative_zero_is_present :: () {

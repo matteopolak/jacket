@@ -7,35 +7,34 @@ proto_m :: #import "Extensions/Hash_Map";
 #scope_export
 Ping :: struct {
 id: u64;
-_unknown: [..] u8;
-proto_storage: *proto_r.Storage_Block; @json(skip)
+proto_extra: *proto_r.Message_Extra; @json(skip)
 proto_size :: (v: *Ping, c: *[..] u32) -> s64 {
 slot := c.count;
 proto_b.array_add(c, 0);
 n: s64;
 n += proto_r.size_field(v.id, .UINT64, 8, c);
-n = proto_b.min(n + v._unknown.count, 2147483648);
+n = proto_b.min(n + proto_r.unknown_fields(v).count, 2147483648);
 c.data[slot] = cast(u32) n;
 return n;
 }
 proto_encode :: (v: *Ping, w: *proto_r.Writer) {
 proto_r.encode_field(w, v.id, .UINT64, 8);
-proto_r.write_bytes(w, v._unknown);
+proto_r.write_bytes(w, proto_r.unknown_fields(v));
 }
 proto_free :: proto_r.free_message;
 proto_release :: (v: *Ping) {
-proto_b.array_free(v._unknown);
+proto_r.release_extra(v);
 v.* = .{};
 }
 proto_equal :: (a: *Ping, b: *Ping) -> bool {
 return true
 && proto_r.equal_field(a.id, b.id, .UINT64)
-&& proto_r.bytes_equal(a._unknown, b._unknown);
+&& proto_r.bytes_equal(proto_r.unknown_fields(a), proto_r.unknown_fields(b));
 }
 proto_merge :: (v: *Ping, r: *proto_r.Reader) -> bool {
-old_unknown := r.unknown;
-r.unknown = *v._unknown;
-defer r.unknown = old_unknown;
+old_extra := r.extra;
+r.extra = *v.proto_extra;
+defer r.extra = old_extra;
 while proto_r.remaining(r) > 0 {
 r.tag_start = r.pos;
 tag := proto_r.read_tag(r);
