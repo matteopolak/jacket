@@ -1,11 +1,18 @@
-<div align="center">
-  <img src="docs/images/banner.svg" alt="Jacket" width="420">
-  <p>
-    <a href="https://github.com/matteopolak/jacket/actions/workflows/ci.yml"><img src="https://github.com/matteopolak/jacket/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="https://github.com/matteopolak/jacket/releases/latest"><img src="https://img.shields.io/github/v/release/matteopolak/jacket" alt="Latest release"></a>
-    <a href="https://jacket.zulipchat.com/register/"><img src="https://img.shields.io/badge/chat-on%20Zulip-blue?logo=zulip" alt="Chat on Zulip"></a>
-  </p>
-</div>
+<img src="docs/images/banner.svg" alt="Jacket" width="200">
+
+<p>
+  <a href="https://github.com/matteopolak/jacket/actions/workflows/ci.yml"><img src="https://github.com/matteopolak/jacket/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/matteopolak/jacket/releases/latest"><img src="https://img.shields.io/github/v/release/matteopolak/jacket" alt="Latest release"></a>
+  <a href="https://jacket.zulipchat.com/register/"><img src="https://img.shields.io/badge/chat-on%20Zulip-blue?logo=zulip" alt="Chat on Zulip"></a>
+</p>
+
+<p>
+  <a href="https://jacket.matteopolak.com"><b>API docs</b></a> ·
+  <a href="docs/README.md"><b>Guides and reference</b></a> ·
+  <a href="https://jacket.matteopolak.com/playground">Playground</a> ·
+  <a href="https://jacket.zulipchat.com/register/"><b>Chat on Zulip</b></a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language, written from scratch. It has a compiler (`jaic`), a language server (`jailsp`), a formatter (`jaifmt`), a linter (`jailint`), and `jacket`, which runs all of them from one `jacket.toml` and adds tests, benchmarks, API docs and git dependencies. Its standard library is written in Jai and adds [extension modules](docs/extensions/README.md) such as JSON, HTTP, Postgres, Regex, TOML and WebGPU.
 
@@ -18,7 +25,7 @@ Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programmi
 - [Guides](docs/README.md#guides): testing, benchmarking, documenting a library, memory safety, other targets, dependencies
 - [Command-line reference](docs/reference/tools.md) and [lint rules](docs/reference/lint-rules.md)
 - [Features](docs/features.md): what works and what is missing
-- [Playground](https://jacket.matteopolak.com/playground) and [changelog](CHANGELOG.md)
+- [Playground](https://jacket.matteopolak.com/playground), [chat on Zulip](https://jacket.zulipchat.com/register/) and [changelog](CHANGELOG.md)
 
 ### Example
 
@@ -44,14 +51,7 @@ JSON;
 }
 ```
 
-```console
-$ jacket run users.jai
-   Compiling users (users.jai)
-    Finished debug [unoptimized] in 0.39s
-     Running `users`
-Ada writes ["Jai", "C"]
-{"name":"Grace","languages":[]}
-```
+![Output of jacket run users.jai: Ada writes Jai and C, then the JSON of a Grace user](docs/assets/readme/users.svg)
 
 ### Usage
 
@@ -72,16 +72,11 @@ irm https://jacket.matteopolak.com/install.ps1 | iex
 
 Start a project and run it:
 
-```console
-$ jacket new hello
-created program hello in hello: jacket.toml, build.jai, main.jai
-$ cd hello
-$ jacket run
-   Compiling hello (build.jai)
-    Finished debug [unoptimized] in 0.19s
-     Running `hello`
-Hello from hello!
-```
+![Output of jacket new hello](docs/assets/readme/new.svg)
+
+Then build and run it from the new folder:
+
+![Output of jacket run: Hello from hello!](docs/assets/readme/run.svg)
 
 Tests are procedures with a `@test` note, in files under `tests/`:
 
@@ -96,12 +91,7 @@ greets_by_name :: () {
 } @test
 ```
 
-```console
-$ jacket test
-    Starting 1 test
-        PASS [   0.069s] greets_by_name
-     Summary [   0.197s] 1 test run: 1 passed
-```
+![Output of jacket test: 1 test run, 1 passed](docs/assets/readme/test.svg)
 
 `jacket.toml` holds the settings of every tool, so the editor, the build and CI agree:
 
