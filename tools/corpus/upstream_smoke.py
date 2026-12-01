@@ -3,7 +3,8 @@
 
 Checks live in tools/corpus/upstream-smoke.json (docs/tools/upstream-corpus.md). Each runs in a
 scratch copy of its project under corpus/upstream, so a build that writes into its tree never
-changes the pinned sources. Exits 1 when a check that was not skipped fails.
+changes the pinned sources. Exits 1 when a check that was not skipped fails, or passes though it lists
+an `expected_failure`.
 """
 
 
@@ -446,6 +447,36 @@ def unavailable_decision(check, plat):
     return None
 
 
+def expected_failure(check, plat):
+    """The check's `expected_failure` for `plat`, or None.
+
+    The field is `{"reason", "output_contains"}`, or a map from platform name (or "*") to that.
+    """
+    entry = check.get("expected_failure")
+    if entry and "reason" not in entry:
+        entry = entry.get(plat) or entry.get("*")
+    return entry
+
+
+def judge(check, plat, failure):
+    """Settle one run into (status, note); `failure` is the failure text, or None when it passed.
+
+    A check with an expected failure is `xfail` while it fails with the recorded output, `FAIL` when
+    it fails differently, and `XPASS` (a job failure) once it passes.
+    """
+    expected = expected_failure(check, plat)
+    if expected is None:
+        return ("pass", "") if failure is None else ("FAIL", failure.splitlines()[0])
+    if failure is None:
+        return "XPASS", "passes now; remove its expected_failure entry"
+    if expected["output_contains"] in failure:
+        return "xfail", expected["reason"]
+    return "FAIL", (
+        f"failed differently than expected ({expected['output_contains']!r} not in the output): "
+        + failure.splitlines()[0]
+    )
+
+
 def skip_reason(check, plat):
     decision = unavailable_decision(check, plat)
     return decision[1] if decision else None
@@ -714,19 +745,29 @@ def main():
                     (check["id"], "platform_unavailable", "; ".join(unavailable))
                 )
             else:
-                results.append((check["id"], "pass", ""))
+                results.append((check["id"], *judge(check, args.platform, None)))
         except Failure as e:
             print(f"    FAIL {e}")
-            results.append((check["id"], "FAIL", str(e).splitlines()[0]))
+            results.append((check["id"], *judge(check, args.platform, str(e))))
         except Exception as e:  # noqa: BLE001 - a broken check must not hide the others
             print(f"    ERROR {type(e).__name__}: {e}")
-            results.append((check["id"], "FAIL", f"{type(e).__name__}: {e}"))
+            results.append(
+                (check["id"], *judge(check, args.platform, f"{type(e).__name__}: {e}"))
+            )
     print(f"\n{args.platform}:")
     for id_, status, note in results:
         print(f"  {status:5} {id_}" + (f"  {note}" if note else ""))
     counts = {
         status: sum(s == status for _, s, _ in results)
-        for status in ("pass", "FAIL", "skip", "platform_unavailable", "disabled")
+        for status in (
+            "pass",
+            "FAIL",
+            "xfail",
+            "XPASS",
+            "skip",
+            "platform_unavailable",
+            "disabled",
+        )
     }
     print("  " + ", ".join(f"{count} {status}" for status, count in counts.items()))
     if args.report:
@@ -745,7 +786,7 @@ def main():
                             "passed": True
                             if status == "pass"
                             else False
-                            if status == "FAIL"
+                            if status in ("FAIL", "XPASS")
                             else None,
                             "reason": note or None,
                             "steps": step_records.get(id_, []),
@@ -757,7 +798,7 @@ def main():
             )
             + "\n"
         )
-    return 1 if any(s == "FAIL" for _, s, _ in results) else 0
+    return 1 if any(s in ("FAIL", "XPASS") for _, s, _ in results) else 0
 
 
 if __name__ == "__main__":

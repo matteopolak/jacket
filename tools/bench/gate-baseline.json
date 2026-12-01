@@ -7,11 +7,6 @@
         "alloc_bytes": 65800649,
         "instructions": 160199353
       },
-      "666rayen999--recs/check": {
-        "alloc_blocks": 636335,
-        "alloc_bytes": 160467839,
-        "instructions": 520765797
-      },
       "666rayen999--rjyv/check": {
         "alloc_blocks": 232770,
         "alloc_bytes": 69341894,

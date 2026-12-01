@@ -69,9 +69,15 @@ jobs:
         run: |
           bash tools/ci/apt_install.sh valgrind bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - uses: ./.github/actions/upstream-mirrors-cache
+      - uses: ./.github/actions/upstream-cache
+        with: {job: perf-gate}
       - name: Fetch the upstream projects
         run: python3 tools/bench/gate.py --fetch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/upstream-cache
+        if: always()
+        with: {job: perf-gate, save: 'true'}
       # The lazy pair release archives ship (docs/compiler/lazy-backend.md), so the gate counts
       # what a release runs, including opening the backend library.
       - name: Build the release compiler

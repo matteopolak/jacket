@@ -54,5 +54,37 @@ class CorpusWorkloadsTest(unittest.TestCase):
         self.assertEqual(len(projects), len(set(projects)))
 
 
+class ExpectedFailure(unittest.TestCase):
+    expected = {"reason": "why", "output_contains": "overflows"}
+
+    def test_the_recorded_failure_is_skipped(self):
+        outcome, text = gate.judge("p/check", self.expected, "cast of -1 overflows")
+        self.assertEqual(outcome, "xfail")
+        self.assertIn("why", text)
+
+    def test_a_different_failure_still_fails(self):
+        outcome, text = gate.judge("p/check", self.expected, "unresolved identifier")
+        self.assertEqual(outcome, "fail")
+        self.assertIn("differently", text)
+        self.assertIn("unresolved identifier", text)
+
+    def test_success_asks_for_the_entry_to_go(self):
+        outcome, text = gate.judge("p/check", self.expected, None)
+        self.assertEqual(outcome, "fail")
+        self.assertIn("remove its expected_failure", text)
+
+    def test_without_an_entry_nothing_changes(self):
+        self.assertEqual(gate.judge("p/check", None, None)[0], "ok")
+        self.assertEqual(gate.judge("p/check", None, "boom"), ("fail", "p/check: boom"))
+
+    def test_the_corpus_lists_a_reason_and_output_for_each_entry(self):
+        listed = gate.expected_failures()
+        self.assertIn("666rayen999--recs/check", listed)
+        for name, entry in listed.items():
+            with self.subTest(name):
+                self.assertTrue(entry["reason"])
+                self.assertTrue(entry["output_contains"])
+
+
 if __name__ == "__main__":
     unittest.main()

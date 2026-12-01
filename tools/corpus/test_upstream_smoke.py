@@ -1,6 +1,5 @@
 import json
 import struct
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,6 +57,42 @@ class SkipReason(unittest.TestCase):
         self.assertEqual(smoke.skip_reason({"only": ["linux-x64"], "only_reason": "r"}, "macos-arm64"), "r")
         self.assertIsNone(smoke.skip_reason({"only": ["linux-x64"]}, "linux-x64"))
         self.assertEqual(smoke.skip_reason({"skip": {"*": "everywhere"}}, "windows-x64"), "everywhere")
+
+
+class ExpectedFailure(unittest.TestCase):
+    check = {"id": "c", "expected_failure": {"reason": "why", "output_contains": "lacks 'x'"}}
+
+    def test_matching_failure_is_xfail(self):
+        self.assertEqual(smoke.judge(self.check, "linux-x64", "t: output lacks 'x'\ntail"), ("xfail", "why"))
+
+    def test_a_changed_failure_fails(self):
+        status, note = smoke.judge(self.check, "linux-x64", "t: exit 1, expected 0\ntail")
+        self.assertEqual(status, "FAIL")
+        self.assertIn("differently", note)
+
+    def test_passing_is_xpass(self):
+        status, note = smoke.judge(self.check, "linux-x64", None)
+        self.assertEqual(status, "XPASS")
+        self.assertIn("remove", note)
+
+    def test_without_an_entry_pass_and_fail_are_unchanged(self):
+        self.assertEqual(smoke.judge({"id": "c"}, "linux-x64", None), ("pass", ""))
+        self.assertEqual(smoke.judge({"id": "c"}, "linux-x64", "boom\nmore"), ("FAIL", "boom"))
+
+    def test_an_entry_can_be_per_platform(self):
+        check = {"id": "c", "expected_failure": {"linux-x64": self.check["expected_failure"]}}
+        self.assertEqual(smoke.judge(check, "linux-x64", "output lacks 'x'")[0], "xfail")
+        self.assertEqual(smoke.judge(check, "windows-x64", "output lacks 'x'")[0], "FAIL")
+        self.assertEqual(smoke.judge(check, "windows-x64", None)[0], "pass")
+
+    def test_recorded_entries_name_a_reason_and_the_output(self):
+        for c in checks():
+            for plat in PLATFORMS:
+                found = smoke.expected_failure(c, plat)
+                if found:
+                    with self.subTest(c["id"], plat=plat):
+                        self.assertGreater(len(found["reason"]), 20)
+                        self.assertTrue(found["output_contains"])
 
 
 class Output(unittest.TestCase):

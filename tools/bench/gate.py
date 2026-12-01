@@ -89,6 +89,27 @@ def corpus_entries():
     return json.loads(CORPUS_LIST.read_text(encoding='utf-8'))
 
 
+def expected_failures() -> dict[str, dict]:
+    """Workload name -> its `expected_failure` ({"reason", "output_contains"}) for the entries that have one."""
+    return {f"{e['path'].split('/')[0]}/check": e["expected_failure"] for e in corpus_entries() if "expected_failure" in e}
+
+
+def judge(name: str, expected: dict | None, failure: str | None):
+    """Settle one workload into (outcome, text): "ok" (measure it), "xfail" (skip it) or "fail".
+
+    A workload with an expected failure is skipped while it fails with the recorded output, still fails when
+    it fails differently, and fails once it succeeds, so the entry gets removed.
+    """
+    if expected is None:
+        return ("ok", "") if failure is None else ("fail", f"{name}: {failure}")
+    if failure is None:
+        return "fail", f"{name}: passes now; remove its expected_failure from {CORPUS_LIST.name}"
+    if expected["output_contains"] in failure:
+        return "xfail", f"{name}: expected failure, not measured: {expected['reason']}"
+    return "fail", (f"{name}: failed differently than expected ({expected['output_contains']!r} not in the output):\n"
+                    f"{failure}")
+
+
 def corpus_repositories(entries) -> list[str]:
     """The `owner/repo` names `tools/fetch_upstreams.py --only` takes for `entries`."""
     return sorted({entry["path"].split("/")[0].replace("--", "/", 1) for entry in entries})
@@ -238,11 +259,21 @@ def main() -> int:
         scratch = Path(scratch).resolve()
         jaic = args.jaic.resolve()
         current, failures = {}, []
+        expected = expected_failures()
         for workload in workloads(scratch):
+            name = workload[0]
+            result, failure = None, None
             try:
-                current[workload[0]] = measure(jaic, scratch, workload, instructions)
-            except Failed as failure:
-                failures.append(f"{workload[0]}: {failure}")
+                result = measure(jaic, scratch, workload, instructions)
+            except Failed as error:
+                failure = str(error)
+            outcome, text = judge(name, expected.get(name), failure)
+            if outcome == "ok":
+                current[name] = result
+            elif outcome == "xfail":
+                print(text, file=sys.stderr)
+            else:
+                failures.append(text)
         if failures:
             raise SystemExit(f"{len(failures)} workloads failed:\n\n" + "\n\n".join(failures))
     data = json.loads(args.baseline.read_text(encoding='utf-8')) if args.baseline.exists() else {"format": 1, "platforms": {}}

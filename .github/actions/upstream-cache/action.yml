@@ -1,0 +1,32 @@
+name: Cache the upstream projects
+description: >-
+  Restores, or with `save: 'true'` saves on main, the blobless mirrors in target/cache/upstream and
+  the fetched files in corpus/upstream. Each job keeps its own entry because jobs fetch different
+  projects. tools/fetch_upstreams.py checks every file against its pinned Git object id and
+  downloads only the ones that differ.
+inputs:
+  job:
+    description: the job's name in the cache key
+    required: true
+  save:
+    description: "'true' saves the cache (main only); use it in a final step with if: always()"
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          target/cache/upstream
+          corpus/upstream
+        key: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('corpus/upstreams.json', 'tools/upstream-cases.json') }}
+        restore-keys: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-
+    # Saved even when the job fails, so a red run still leaves the next one a warm cache.
+    - if: inputs.save == 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          target/cache/upstream
+          corpus/upstream
+        key: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('corpus/upstreams.json', 'tools/upstream-cases.json') }}
