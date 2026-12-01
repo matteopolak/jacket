@@ -45,10 +45,11 @@ impl Compiler {
         let mut i = 0;
         let count = self.pr.procs.len();
 
-        while i < count {
-            let id = ProcId(i as u32);
-
-            i += 1;
+        while let Some(id) = self
+            .pr
+            .next_from(&mut i)
+            .filter(|id| (id.0 as usize) < count)
+        {
             let p = self.proc(id);
             let (file, scope) = (p.span.file, p.scope);
             let expanded = |c: &Self, i: &ProcId| {

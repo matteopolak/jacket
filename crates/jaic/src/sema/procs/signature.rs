@@ -1,7 +1,5 @@
 //! Creating procedures and building their signatures and types.
-use super::model::{
-    BodyState, ParamInfo, ProcInfo, Signature, has_poly, validate_c_variadic_header,
-};
+use super::model::{ParamInfo, ProcInfo, Signature, has_poly, validate_c_variadic_header};
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
@@ -10,8 +8,8 @@ use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved};
 use crate::sema::speculative::FirstUse;
 use crate::sema::{
-    Arc, Compiler, Diagnostic, EntityId, HashMap, ProcId, Result, ScopeId, Span, Sym, TypeId,
-    Value, ast, err, ir, value,
+    Arc, Compiler, Diagnostic, EntityId, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
+    err, ir, value,
 };
 use crate::types::{ArrayKind, ProcType, TypeKind};
 
@@ -41,24 +39,19 @@ impl Compiler {
                 Some(bytes) => String::from_utf8_lossy(bytes).into_owned(),
                 None => name.to_string(),
             });
-        let id = ProcId(self.pr.procs.len() as u32);
+        let id = self.pr.next_id(&lit);
+        let is_macro = header.flags.expand();
 
-        self.pr.procs.push(ProcInfo {
-            name,
-            lit,
-            scope,
-            span,
-            is_poly,
-            poly_checked: is_poly,
-            is_macro: header.flags.expand(),
-            sig: None,
-            sig_resolving: false,
-            target: None,
-            body_state: BodyState::NotNeeded,
-            instances: HashMap::default(),
-            bindings: None,
-            export,
-        });
+        self.pr.add(
+            id,
+            ProcInfo {
+                is_poly,
+                poly_checked: is_poly,
+                is_macro,
+                export,
+                ..ProcInfo::new(name, lit, scope, span)
+            },
+        );
 
         if self.pr.procs[id.0 as usize].export.is_some() {
             self.pr.exports.push(id);

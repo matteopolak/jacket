@@ -562,10 +562,7 @@ impl Compiler {
 
             let queued = self.pr.body_queue.len();
 
-            while proc_index < self.pr.procs.len() {
-                let id = ProcId(proc_index as u32);
-
-                proc_index += 1;
+            while let Some(id) = self.pr.next_from(&mut proc_index) {
                 self.check_unreferenced_proc(id)?;
             }
 

@@ -324,11 +324,12 @@ fn proc_at(c: &Compiler, naming: &Naming, id: ProcId) -> String {
         return at_span(c, naming, p.span);
     }
 
-    let mut starts: Vec<u32> = (0..c.pr.procs.len() as u32)
-        .map(|i| c.proc(ProcId(i)))
-        .filter(|q| q.name == p.name && q.span.file == p.span.file)
-        .map(|q| q.span.start)
-        .collect();
+    let mut starts: Vec<u32> =
+        c.pr.iter()
+            .map(|(_, q)| q)
+            .filter(|q| q.name == p.name && q.span.file == p.span.file)
+            .map(|q| q.span.start)
+            .collect();
 
     starts.sort_unstable();
     starts.dedup();

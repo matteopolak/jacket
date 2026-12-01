@@ -6,8 +6,8 @@ use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
 use crate::sema::{
-    Arc, Compiler, Diagnostic, HashMap, InstanceKeyValue, ProcId, Result, Span, Sym, TypeId, Value,
-    ast, err, ir,
+    Arc, Compiler, Diagnostic, InstanceKeyValue, ProcId, Result, Span, Sym, TypeId, Value, ast,
+    err, ir,
 };
 use crate::sema::{INTERRUPT_NOTE, SECTION_NOTE};
 
@@ -664,9 +664,9 @@ impl Compiler {
         let mut bound = Vec::new();
         // The instance's header, binders included, is the instance's: it outlives the body
         // that first asked for it, which may be checked again (`ide_replace_body`).
-        let frame = self
-            .ed
-            .enter(Owner::Signature(ProcId(self.pr.procs.len() as u32)));
+        let lit = self.proc(id).lit.clone();
+        let inst = self.pr.next_id(&lit);
+        let frame = self.ed.enter(Owner::Signature(inst));
 
         for (name, value, ty) in &bindings {
             // Declared at its `$T`, so go to definition from the body lands there.
@@ -711,25 +711,16 @@ impl Compiler {
         self.ed.leave(frame);
 
         let p = self.proc(id);
-        let (name, lit, pspan, is_macro) = (p.name, p.lit.clone(), p.span, p.is_macro);
-        let inst = ProcId(self.pr.procs.len() as u32);
+        let (name, pspan, is_macro) = (p.name, p.span, p.is_macro);
 
-        self.pr.procs.push(ProcInfo {
-            name,
-            lit,
-            scope: parent,
-            span: pspan,
-            is_poly: false,
-            poly_checked: true,
-            is_macro,
-            sig: None,
-            sig_resolving: false,
-            target: None,
-            body_state: BodyState::NotNeeded,
-            instances: HashMap::default(),
-            bindings: Some(scope),
-            export: None,
-        });
+        self.pr.add(
+            inst,
+            ProcInfo {
+                is_macro,
+                bindings: Some(scope),
+                ..ProcInfo::new(name, lit, parent, pspan)
+            },
+        );
         self.pr.procs[id.0 as usize].instances.insert(key, inst);
 
         if signature_only {

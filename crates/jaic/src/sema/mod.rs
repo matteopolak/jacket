@@ -751,7 +751,7 @@ impl Compiler {
         let cross_target = options.is_cross_build();
         let layout = options.layout;
         let mut c = Compiler {
-            pr: ProcState::default(),
+            pr: ProcState::scrambled(crate::knobs::proc_scramble()),
             caches: NameCaches::default(),
             ns: Namespaces::default(),
             ty: TypeState::new(layout),

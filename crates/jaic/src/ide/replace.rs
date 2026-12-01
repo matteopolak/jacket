@@ -143,7 +143,7 @@ impl Compiler {
         // The body and the instances it made: other bodies checked meanwhile (a library body
         // the lints asked for) keep what they recorded.
         let ours: Vec<crate::ide::Owner> = std::iter::once(id)
-            .chain((made..self.pr.procs.len()).map(|i| ProcId(i as u32)))
+            .chain(self.pr.ids_from(made))
             .map(crate::ide::Owner::Body)
             .collect();
         let Some(ide) = self.ed.facts_mut() else {
@@ -179,10 +179,8 @@ impl Compiler {
         end: u32,
     ) -> Option<(ProcId, crate::source::Span)> {
         self.pr
-            .procs
             .iter()
-            .enumerate()
-            .filter_map(|(i, p)| Some((ProcId(i as u32), p.lit.body.as_ref()?.span)))
+            .filter_map(|(id, p)| Some((id, p.lit.body.as_ref()?.span)))
             .filter(|(id, _)| self.body_was_checked(*id))
             .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
             .min_by_key(|(_, span)| span.end - span.start)

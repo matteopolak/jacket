@@ -11,8 +11,8 @@ What is compared (docs/tools/determinism.md):
 - `check`: `jaic -check` diagnostics (text and order), stdout and exit code across `-parse_threads 1`,
   `-serial_parse`, `-parse_threads 8`, `-threads 1` and the default, each run `--repeat` times, and once per
   `--scramble` seed. Rust's hash maps are seeded per process, so a repeat catches output that follows a map's
-  iteration order; a scramble seed (`JAIC_SYM_SCRAMBLE`, `JAIC_ID_SCRAMBLE`, `JAIC_TYPE_SCRAMBLE`) catches output that follows
-  symbol, syntax-node or type numbers.
+  iteration order; a scramble seed (`JAIC_SYM_SCRAMBLE`, `JAIC_ID_SCRAMBLE`, `JAIC_TYPE_SCRAMBLE`,
+  `JAIC_PROC_SCRAMBLE`) catches output that follows symbol, syntax-node, type or procedure numbers.
 - `build`: for each `-codegen_units N`, the build's diagnostics across the parse settings, repeats and seeds,
   the LLVM IR (`-emit_ir`) and the linked executable's bytes across repeats of the single-threaded build
   (`-threads 1`; other settings may number things differently; the seeds run only this build), and the executable's run output across
@@ -78,7 +78,8 @@ def scrambled(seed: str | None) -> dict:
     """The environment for a run under a scramble seed (none: the plain environment)."""
     env = stdlib_env()
     if seed is not None:
-        env = {**env, "JAIC_SYM_SCRAMBLE": seed, "JAIC_ID_SCRAMBLE": seed, "JAIC_TYPE_SCRAMBLE": seed}
+        env = {**env, "JAIC_SYM_SCRAMBLE": seed, "JAIC_ID_SCRAMBLE": seed, "JAIC_TYPE_SCRAMBLE": seed,
+               "JAIC_PROC_SCRAMBLE": seed}
     return env
 
 

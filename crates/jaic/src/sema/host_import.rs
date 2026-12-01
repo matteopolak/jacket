@@ -366,7 +366,7 @@ impl Importer<'_> {
 
     /// The address of the target's own copy of a procedure a result points at.
     fn procedure_address(&mut self, target: ir::RelocTarget) -> Result<ir::RelocTarget> {
-        let host = self.host.pr.procs.iter().position(|info| {
+        let host = self.host.pr.iter().find(|(_, info)| {
             matches!(
                 (info.target, target),
                 (Some(ProcTarget::Func(a)), ir::RelocTarget::Func(b)) if a == b
@@ -375,11 +375,11 @@ impl Importer<'_> {
                 (Some(ProcTarget::Foreign(a)), ir::RelocTarget::Foreign(b)) if a == b
             )
         });
-        let Some(host) = host else {
+        let Some((host, _)) = host else {
             return self
                 .fail("a #run result points at code that is not a procedure of the program");
         };
-        let own = self.target_proc(ProcId(host as u32))?;
+        let own = self.target_proc(host)?;
 
         Ok(match self.target.proc_func(own, self.span)? {
             ProcTarget::Func(function) => ir::RelocTarget::Func(function),

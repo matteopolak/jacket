@@ -302,8 +302,9 @@ impl Compiler {
     /// the code they check calls. Failures are the library's, which no answer shows.
     pub fn lower_deferred_bodies(&mut self) {
         let was = std::mem::replace(&mut self.options.defer_library_bodies, false);
-        let pending: Vec<ProcId> = (0..self.pr.procs.len())
-            .map(|i| ProcId(i as u32))
+        let pending: Vec<ProcId> = self
+            .pr
+            .ids()
             .filter(|&id| self.proc(id).body_state == BodyState::Deferred)
             .collect();
 

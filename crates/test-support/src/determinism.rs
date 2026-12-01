@@ -3,7 +3,8 @@
 //! Symbol numbers depend on which parse thread met a spelling first, so output that follows them
 //! changes from run to run. `JAIC_SYM_SCRAMBLE=<seed>` with `-serial_parse` spreads the numbers
 //! out the same way every time, which turns that dependence into a difference between seeds.
-//! `JAIC_TYPE_SCRAMBLE=<seed>` does the same for type ids, which no thread changes.
+//! `JAIC_TYPE_SCRAMBLE=<seed>` and `JAIC_PROC_SCRAMBLE=<seed>` do the same for type and procedure
+//! ids, which no thread changes.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -16,7 +17,11 @@ fn run(jaic: &Path, program: &Path, args: &[&str], seed: Option<u64>) -> Output 
 
     command.arg(program).args(args).arg("-serial_parse");
 
-    for variable in ["JAIC_SYM_SCRAMBLE", "JAIC_TYPE_SCRAMBLE"] {
+    for variable in [
+        "JAIC_SYM_SCRAMBLE",
+        "JAIC_TYPE_SCRAMBLE",
+        "JAIC_PROC_SCRAMBLE",
+    ] {
         match seed {
             Some(seed) => command.env(variable, seed.to_string()),
             None => command.env_remove(variable),
@@ -50,7 +55,7 @@ pub fn assert_stable(jaic: &Path, program: &Path, args: &[&str]) -> Output {
             base.status.code() == other.status.code()
                 && base.stdout == other.stdout
                 && base.stderr == other.stderr,
-            "{} differs under JAIC_SYM_SCRAMBLE={seed} and JAIC_TYPE_SCRAMBLE={seed}\n--- unscrambled\n{}\n--- scrambled\n{}",
+            "{} differs under JAIC_SYM_SCRAMBLE, JAIC_TYPE_SCRAMBLE and JAIC_PROC_SCRAMBLE={seed}\n--- unscrambled\n{}\n--- scrambled\n{}",
             program.display(),
             super::process::describe(&base),
             super::process::describe(&other),

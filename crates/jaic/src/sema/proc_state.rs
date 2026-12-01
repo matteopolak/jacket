@@ -16,8 +16,11 @@ use crate::types::{StructId, TypeId};
 /// Procedures and code bodies, the queue of bodies waiting to be checked and lowered, and the failures remembered per body.
 #[derive(Default)]
 pub struct ProcState {
-    /// Procedure records, indexed by `ProcId`.
+    /// Procedure records, indexed by `ProcId`. Under `JAIC_PROC_SCRAMBLE` some are placeholders:
+    /// walk them with [`ProcState::ids`], [`ProcState::iter`] or [`ProcState::next_from`].
     pub procs: Probed<Vec<procs::ProcInfo>, { W::PrProcs as usize }>,
+    /// `JAIC_PROC_SCRAMBLE`: the seed that spaces procedure ids apart with placeholders.
+    pub(in crate::sema) scramble: Option<u64>,
     /// Bodies of `Code` values, indexed by `CodeId`.
     pub codes: Probed<Vec<Arc<ast::CodeBody>>, { W::PrCodes as usize }>,
     /// Runtime opt-in to compiler-host assertion faults, keyed by actual procedure identity.
@@ -131,6 +134,81 @@ pub(in crate::sema) type ModifyKey = (Span, ScopeId, Vec<(Sym, super::InstanceKe
 pub(in crate::sema) type ModifyResult = Result<Vec<(Sym, Value, TypeId)>, Box<Diagnostic>>;
 
 impl ProcState {
+    /// An empty table whose procedure ids are spread out by `seed` (`JAIC_PROC_SCRAMBLE`).
+    pub fn scrambled(seed: Option<u64>) -> Self {
+        Self {
+            scramble: seed,
+            ..Self::default()
+        }
+    }
+
+    /// The id the next procedure record gets; [`ProcState::add`] stores it. Under a scramble
+    /// seed it first adds placeholder records (copies of `lit` nothing refers to), so the order
+    /// of procedure ids is all that changes.
+    pub(in crate::sema) fn next_id(&mut self, lit: &Arc<ast::ProcLit>) -> ProcId {
+        if let Some(seed) = self.scramble {
+            let at = self.procs.len();
+            let limit = if at == 0 {
+                256
+            } else {
+                4
+            };
+
+            for _ in 0..crate::knobs::scramble_gap(seed, at as u64, limit) {
+                let mut placeholder =
+                    procs::ProcInfo::new(Sym::intern(""), lit.clone(), ScopeId(0), Span::NONE);
+
+                placeholder.placeholder = true;
+                self.procs.push(placeholder);
+            }
+        }
+
+        ProcId(self.procs.len() as u32)
+    }
+
+    /// Stores the record of `id`, which [`ProcState::next_id`] just handed out.
+    pub(in crate::sema) fn add(&mut self, id: ProcId, info: procs::ProcInfo) {
+        debug_assert_eq!(
+            id.0 as usize,
+            self.procs.len(),
+            "a procedure made between next_id and add"
+        );
+        self.procs.push(info);
+    }
+
+    /// The first procedure at or after `*at`, skipping placeholders, and moves `*at` past it.
+    /// For passes that go on while they make procedures.
+    pub fn next_from(&self, at: &mut usize) -> Option<ProcId> {
+        while let Some(info) = self.procs.get(*at) {
+            let id = ProcId(*at as u32);
+
+            *at += 1;
+
+            if !info.placeholder {
+                return Some(id);
+            }
+        }
+
+        None
+    }
+
+    /// The procedures from `start` on, in the order they were made, without placeholders.
+    pub fn ids_from(&self, start: usize) -> impl Iterator<Item = ProcId> + '_ {
+        let mut at = start;
+
+        std::iter::from_fn(move || self.next_from(&mut at))
+    }
+
+    /// Every procedure, in the order they were made, without placeholders.
+    pub fn ids(&self) -> impl Iterator<Item = ProcId> + '_ {
+        self.ids_from(0)
+    }
+
+    /// Every procedure with its record, in the order they were made, without placeholders.
+    pub fn iter(&self) -> impl Iterator<Item = (ProcId, &procs::ProcInfo)> + '_ {
+        self.ids().map(|id| (id, &self.procs[id.0 as usize]))
+    }
+
     /// The syntax of the file an editor rebases kept in the tables only sema reads (see
     /// `Compiler::ide_rebase_file`); `ours` says whether a span is of that file.
     pub(crate) fn rebase_private(
@@ -153,6 +231,61 @@ impl ProcState {
                 r.span(&mut span);
                 self.modify_results.insert((span, scope, values), result);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod scramble_tests {
+    use std::rc::Rc;
+
+    use crate::sema::{Compiler, Options, VirtualFs};
+
+    const PROGRAM: &str = "\
+        pick :: (a: $T, b: T) -> T { if a < b return a; return b; }\n\
+        twice :: (f: (int) -> int, x: int) -> int { return f(f(x)); }\n\
+        inc :: (x: int) -> int { return x + 1; }\n\
+        main :: () { a := pick(1, 2); b := pick(1.5, 2.5); c := twice(inc, a); }\n";
+
+    /// Compiles [`PROGRAM`] with procedure ids spread out by `seed`: the names of the real
+    /// procedures in the order they were made, how many functions the program has, and how many
+    /// placeholders there are.
+    fn compile(seed: Option<u64>) -> (Vec<String>, usize, usize) {
+        let mut fs = VirtualFs::default();
+
+        fs.insert("/scramble/main.jai", PROGRAM.as_bytes());
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        options.stack_trace = false;
+        let mut compiler = Compiler::new(options, Rc::new(fs));
+
+        compiler.pr.scramble = seed;
+        compiler
+            .compile_program(std::path::Path::new("/scramble/main.jai"))
+            .unwrap();
+        let names = compiler
+            .pr
+            .iter()
+            .map(|(_, p)| p.name.to_string())
+            .collect();
+        let placeholders = compiler.pr.procs.iter().filter(|p| p.placeholder).count();
+
+        (names, compiler.out.program.funcs.len(), placeholders)
+    }
+
+    #[test]
+    fn placeholders_exist_only_under_a_seed_and_passes_never_see_them() {
+        let (names, funcs, placeholders) = compile(None);
+
+        assert_eq!(placeholders, 0);
+
+        for seed in [1, 2] {
+            let (scrambled, scrambled_funcs, placeholders) = compile(Some(seed));
+
+            assert!(placeholders > 0, "seed {seed} made no placeholders");
+            assert_eq!(scrambled, names);
+            assert_eq!(scrambled_funcs, funcs);
         }
     }
 }

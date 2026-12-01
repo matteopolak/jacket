@@ -244,6 +244,11 @@ vars! {
         default: "unset",
         summary: "A seed that makes the type table leave gaps between the type ids it hands out, so output that depends on type order rather than on the types changes (`tools/differential/determinism.py`).",
     }
+    PROC_SCRAMBLE {
+        name: "JAIC_PROC_SCRAMBLE", group: Settings, readers: [Jaic],
+        default: "unset",
+        summary: "A seed that makes the compiler leave gaps between the procedure ids it hands out, so output that depends on procedure order rather than on the procedures changes (`tools/differential/determinism.py`).",
+    }
     OUTPUT_DIR {
         name: "JACKET_OUTPUT_DIR", group: Settings, readers: [Jaic, Jacket],
         default: "`target/` in the project",

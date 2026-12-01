@@ -214,12 +214,10 @@ impl Compiler {
 
             grouped(
                 self.pr
-                    .procs
                     .iter()
-                    .enumerate()
-                    .filter(|(i, _)| !(mark.from.procs..mark.to.procs).contains(i))
+                    .filter(|(id, _)| !(mark.from.procs..mark.to.procs).contains(&(id.0 as usize)))
                     .filter(|(_, p)| wanted.has(self, p.lit.header.span.file))
-                    .map(|(i, p)| (p.lit.header.span, ProcId(i as u32))),
+                    .map(|(id, p)| (p.lit.header.span, id)),
             )
         });
 
@@ -296,9 +294,11 @@ impl Compiler {
             let mut done: HashSet<Span> = HashSet::default();
             let mut failed: HashSet<Span> = HashSet::default();
 
-            let procs = self.pr.procs.iter().enumerate();
+            let procs = self.pr.iter();
 
-            for (_, p) in procs.filter(|(i, _)| !(mark.from.procs..mark.to.procs).contains(i)) {
+            for (_, p) in
+                procs.filter(|(id, _)| !(mark.from.procs..mark.to.procs).contains(&(id.0 as usize)))
+            {
                 let Some(block) = &p.lit.body else {
                     continue;
                 };
