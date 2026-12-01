@@ -77,6 +77,7 @@ Faster startup, indexing and edits.
 
 - The playground's code scrolls with the editor again, instead of only the line numbers and the current-line bar.
 - Tapping the playground editor or its options' fields on a phone no longer zooms the page in.
+- On phones the playground header is one row, and it and the view bar hide while typing.
 - The tool, extension, language and standard library pages are rewritten in plain sentences with descriptive headings.
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.

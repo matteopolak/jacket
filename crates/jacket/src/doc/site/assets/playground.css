@@ -820,6 +820,63 @@ body > .wrap.wide.pg-placed {
   }
 }
 
+/* Phones: the header keeps to one row, with search as an icon beside the theme button, and the
+   module list is reached through API. */
+@media (width < 720px) {
+  .pg {
+    padding: 8px 0;
+    gap: 8px;
+  }
+
+  .js .modules-btn {
+    display: none;
+  }
+
+  .search-wrap {
+    order: 1;
+    flex: none;
+    margin-left: auto;
+  }
+
+  .site-nav {
+    margin-left: 0;
+  }
+
+  .search {
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--fg2);
+    background: var(--surface);
+    border-color: var(--border);
+    border-radius: 8px;
+    box-shadow: none;
+    cursor: pointer;
+  }
+
+  .search-ph {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .search-keys {
+    display: none;
+  }
+}
+
+/* While the reader types on a phone, the on-screen keyboard takes the bottom of the screen; the
+   header and the view switcher make way so the editor keeps the room that is left. */
+@media (width < 720px) and (pointer: coarse) {
+  body:has(#pg-code:focus) > .top,
+  .pg:has(#pg-code:focus) .pg-views {
+    display: none;
+  }
+}
+
 /* A library file open for reading; Ctrl or Cmd turns the pointer into a link. */
 .pg-lock {
   margin-left: 2px;
