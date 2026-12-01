@@ -3,7 +3,7 @@
     [
       {
         "command": "jacket new slugs --lib",
-        "output": "\u001b[1;32m    Creating\u001b[0m library `slugs`\n\u001b[1;32m     Created\u001b[0m jacket.toml, module.jai\n\u001b[1;36m        Next\u001b[0m \u001b[1;36mcd slugs && jacket check\u001b[0m"
+        "output": "\u001b[1;32m    Creating\u001b[0m library `slugs`\n\u001b[1;32m     Created\u001b[0m jacket.toml, module.jai\n\u001b[1;36m        Next\u001b[0m cd slugs && jacket check"
       }
     ],
     [

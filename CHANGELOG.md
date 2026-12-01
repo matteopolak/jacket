@@ -74,6 +74,7 @@ Faster startup, indexing and edits.
 - Inline code in a heading, such as `## \`defer\``, keeps the heading's size and colour on the code background.
 - Learn pages end with plain text links to the previous and next page, without a box.
 - Code hover popovers fade in and out, and close shortly after the pointer leaves, in the book and the playground.
+- A console capture whose colours no longer match the command is stale, so the `Next` command shows plain again.
 
 ## [0.42.0] - 2026-11-30
 

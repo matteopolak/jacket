@@ -562,6 +562,17 @@ fn matches(block: &Block, shot: &[Run]) -> bool {
             .all(|(b, s)| b.command == s.command && b.output == strip(&s.output))
 }
 
+/// The coloured pieces of an output, each with its pen and its text as `normal` compares it, so
+/// a capture whose colours differ from what the command prints now counts as stale while times
+/// and machine details in plain text do not.
+fn colours(text: &str) -> Vec<(Pen, String)> {
+    pieces(text)
+        .into_iter()
+        .filter(|(pen, _)| *pen != Pen::default())
+        .map(|(pen, text)| (pen, normal(&text)))
+        .collect()
+}
+
 /// A diff of what the guide shows against what the command printed.
 fn diff(want: &str, got: &str, command: &str) -> String {
     similar::TextDiff::from_lines(&format!("{want}\n"), &format!("{got}\n"))
@@ -628,7 +639,13 @@ pub(super) fn check(
             .zip(&got)
             .all(|(want, got)| normal(&want.output) == normal(&strip(&got.output)));
 
-        if same && let Some(old) = old {
+        if same
+            && let Some(old) = old
+            && old
+                .iter()
+                .zip(&got)
+                .all(|(old, got)| colours(&old.output) == colours(&got.output))
+        {
             fresh.blocks.push(old.clone());
             continue;
         }

@@ -3,7 +3,7 @@
     [
       {
         "command": "jacket new hello",
-        "output": "\u001b[1;32m    Creating\u001b[0m program `hello`\n\u001b[1;32m     Created\u001b[0m jacket.toml, build.jai, main.jai\n\u001b[1;36m        Next\u001b[0m \u001b[1;36mcd hello && jacket run\u001b[0m"
+        "output": "\u001b[1;32m    Creating\u001b[0m program `hello`\n\u001b[1;32m     Created\u001b[0m jacket.toml, build.jai, main.jai\n\u001b[1;36m        Next\u001b[0m cd hello && jacket run"
       }
     ],
     [
