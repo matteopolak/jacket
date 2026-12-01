@@ -9,7 +9,9 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use jai_language_server::{DocumentUri, Environment, Limits, Position, Range, Session, TextChange};
+use jai_language_server::{
+    DocumentUri, Environment, Limits, Position, Range, Session, Stage, TextChange,
+};
 
 fn environment(stdlib: PathBuf) -> Environment {
     Environment {
@@ -81,6 +83,7 @@ fn main() {
         session.compile_counts().0
     );
     let mut total = 0.0;
+    let mut total_first = 0.0;
 
     for round in 0..edits {
         let inserted = round % 2 == 0;
@@ -115,12 +118,17 @@ fn main() {
         let started = Instant::now();
 
         session.change(&uri, round + 2, &[change]).expect("change");
+        // What an editor shows first: the compile's findings, before the lints.
+        let first = session.staged_unless_interrupted(Stage::Compile).is_some();
+        let first_ms = started.elapsed().as_secs_f64() * 1e3;
+        let first_compiles = session.compile_counts().0 - before;
         let (diagnostics, hover) = answer(&session, inserted);
         let ms = started.elapsed().as_secs_f64() * 1e3;
 
         total += ms;
+        total_first += first_ms;
         println!(
-            "edit {round}: {ms:.0} ms, {} compiles, {diagnostics} diagnostics, hover {hover}",
+            "edit {round}: first publication {first_ms:.0} ms ({first_compiles} compiles, {first}), all {ms:.0} ms, {} compiles, {diagnostics} diagnostics, hover {hover}",
             session.compile_counts().0 - before
         );
     }
@@ -133,6 +141,10 @@ fn main() {
     }
 
     if edits > 0 {
-        println!("mean edit: {:.0} ms", total / edits as f64);
+        println!(
+            "mean edit: first publication {:.0} ms, all {:.0} ms",
+            total_first / edits as f64,
+            total / edits as f64
+        );
     }
 }
