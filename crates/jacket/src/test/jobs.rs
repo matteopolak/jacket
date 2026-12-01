@@ -529,6 +529,57 @@ fn expectations(case: &Case, outcome: &mut Outcome, ran: bool) {
     }
 }
 
+/// The toolchain a golden or doc case builds with. On a board the cases that run here only
+/// compile, as the host does: the board's plugin would turn each into a program for the board.
+fn case_toolchain(plan: &Plan, coverage_dir: Option<PathBuf>) -> Toolchain {
+    let flags = if plan.on_board {
+        build::split_plugins(&plan.toolchain.flags).0
+    } else {
+        plan.toolchain.flags.clone()
+    };
+
+    Toolchain {
+        flags,
+        coverage_dir,
+        ..plan.toolchain.clone()
+    }
+}
+
+/// Builds the doc examples that run (`to_run`) of each root together, the roots in parallel.
+pub(super) fn build_doc_batches(plan: &Plan, to_run: &[usize]) {
+    let mut wanted: Vec<Vec<usize>> = vec![Vec::new(); plan.roots.len()];
+
+    for &index in to_run {
+        let case = &plan.cases[index];
+
+        if let Some(doc) = case.doc {
+            wanted[case.root].push(doc);
+        }
+    }
+
+    // Programs measured for coverage report what they ran when they exit, each on its own.
+    let toolchain = case_toolchain(plan, None);
+    let batches = crate::parallel::map(&wanted, plan.settings.jobs, |root, docs| {
+        if docs.len() < 2 || plan.coverage.is_some() {
+            return doctest::Batch::default();
+        }
+
+        doctest::Batch::build(
+            &plan.roots[root].docs,
+            docs,
+            &plan.roots[root].module,
+            &plan.root_flags[root],
+            &toolchain,
+            (
+                &plan.work.join(format!("doc-batch-{root}")),
+                &plan.roots[root].dir,
+            ),
+        )
+    });
+
+    let _ = plan.doc_batches.set(batches);
+}
+
 /// Runs a golden or compile-fail case.
 fn run_file_case(plan: &Plan, index: usize) -> Outcome {
     let case = &plan.cases[index];
@@ -536,30 +587,25 @@ fn run_file_case(plan: &Plan, index: usize) -> Outcome {
     let started = Instant::now();
     // A program built to run once reports what it ran in a folder of its own.
     let run_dir = plan.coverage.as_ref().map(coverage::Coverage::run_dir);
-    // On a board the cases that run here only compile, as the host does: the board's plugin
-    // would turn each into a program for the board.
-    let flags = if plan.on_board {
-        build::split_plugins(&plan.toolchain.flags).0
-    } else {
-        plan.toolchain.flags.clone()
-    };
-    let toolchain = Toolchain {
-        coverage_dir: run_dir.clone(),
-        flags,
-        ..plan.toolchain.clone()
-    };
+    let toolchain = case_toolchain(plan, run_dir.clone());
     let checked = if let Some(doc) = case.doc {
         let work = plan.work.join(format!("doc-{index}"));
         let _ = std::fs::create_dir_all(&work);
         let mut quiet = |_: Live| {};
 
+        let none = doctest::Batch::default();
+        let batch = plan
+            .doc_batches
+            .get()
+            .map_or(&none, |batches| &batches[case.root]);
+
         doctest::check(
-            &root.docs[doc],
+            (&root.docs[doc], doc),
             &root.module,
             &plan.root_flags[case.root],
             &toolchain,
-            &work,
-            &root.dir,
+            batch,
+            (&work, &root.dir),
             timeout_of(plan, &case.options),
             &mut quiet,
         )
