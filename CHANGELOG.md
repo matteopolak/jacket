@@ -16,6 +16,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 ### Fixes
 
 - `jailsp` recovers from many unterminated strings in linear time; after one, later multiline strings show as unterminated.
+- `jacket` and `jailsp` tell you about a newer release from a cached background lookup; `JACKET_NO_UPDATE_CHECK=1` turns it off.
 - Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
 - `jailint` adds `compatibility` rules: `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
 - `jailint` has a `compatibility` category, off by default; `range_it_index` flags `it_index` and named indexes in range loops.

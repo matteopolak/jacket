@@ -270,51 +270,16 @@ impl Drop for Session {
     }
 }
 
-/// Starts `jacket internal-empty-trash <root>` detached from this process: no standard streams,
-/// its own process group (so the terminal's Ctrl-C is not sent to it), not waited for. A deleter
-/// that is already running makes it exit at once. A failure to start leaves the files for the
-/// next command's deleter.
+/// Starts `jacket internal-empty-trash <root>` detached from this process (see
+/// [`crate::tools::spawn_detached`]). A deleter that is already running makes it exit at once. A
+/// failure to start leaves the files for the next command's deleter.
 fn spawn_reaper(root: &Path) {
-    let program = match std::env::current_exe() {
-        Ok(program) => program,
-        Err(error) => {
-            crate::status::warning(format_args!(
-                "cannot start the deleter of removed output: {error}"
-            ));
-            return;
-        }
-    };
-    let mut command = std::process::Command::new(program);
-
-    command
-        .arg("internal-empty-trash")
-        .arg(root)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-
-    #[cfg(unix)]
+    if let Err(error) =
+        crate::tools::spawn_detached(&["internal-empty-trash".into(), root.as_os_str().to_owned()])
     {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: no console, no Ctrl-C from this one.
-        command.creation_flags(0x0000_0008 | 0x0000_0200);
-    }
-
-    match command.spawn() {
-        // Reaped by a thread while this process lives; adopted by the system after it exits.
-        Ok(mut child) => {
-            std::thread::spawn(move || child.wait());
-        }
-        Err(error) => {
-            crate::status::warning(format_args!(
-                "cannot start the deleter of removed output: {error}"
-            ));
-        }
+        crate::status::warning(format_args!(
+            "cannot start the deleter of removed output: {error}"
+        ));
     }
 }
 

@@ -22,6 +22,7 @@ mod target;
 mod test;
 mod toolchain;
 mod tools;
+mod update;
 mod upgrade;
 
 use std::ffi::OsString;
@@ -35,6 +36,15 @@ use jacket_dep::{dep, git, net, prerequisite};
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+
+    update::begin(&args);
+    let code = run(args);
+
+    update::show();
+    code
+}
+
+fn run(args: Vec<OsString>) -> ExitCode {
     let Ok(cwd) = std::env::current_dir() else {
         crate::status::error("cannot read the current directory");
         return ExitCode::from(2);
@@ -100,6 +110,7 @@ fn main() -> ExitCode {
             check,
             yes,
         }),
+        Command::UpdateCheck => update::check(),
         Command::External(external) => tools::external(&external[0], &external[1..]),
         // Handled above, before clap saw them.
         _ => ExitCode::from(2),
@@ -449,5 +460,7 @@ fn start_program(
     #[cfg(not(unix))]
     let _ = session;
 
+    // The program may run for a long time, or take over the terminal: the notice comes first.
+    update::show();
     tools::exec(program, args)
 }

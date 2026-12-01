@@ -498,3 +498,16 @@ fn a_release_without_an_assets_list_or_with_a_broken_asset_is_an_error() {
         "{error}"
     );
 }
+
+#[test]
+fn the_latest_version_is_the_tag_without_its_prefix() {
+    let s = Scratch::new();
+    let fake = Fake::new(&s.0, "v0.43.0", "new");
+
+    assert_eq!(latest_version(&fake).unwrap(), "0.43.0");
+    assert_eq!(*fake.asked.borrow(), vec![None]);
+
+    let odd = Fake::new(&s.0, "nightly", "new");
+
+    assert!(latest_version(&odd).is_err());
+}

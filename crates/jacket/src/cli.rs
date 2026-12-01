@@ -124,6 +124,10 @@ pub(crate) enum Command {
         /// The output folder
         folder: std::path::PathBuf,
     },
+    /// Look up the latest release and record it for the update notice; jacket starts it
+    /// detached when its cache is old, so the command that found it old need not wait
+    #[command(name = "internal-update-check", hide = true)]
+    UpdateCheck,
     /// Explain a diagnostic code such as `type-mismatch`; without one, list them all
     Explain {
         /// The code in `error[code]`
