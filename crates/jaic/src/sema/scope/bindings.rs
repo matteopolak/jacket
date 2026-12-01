@@ -281,7 +281,7 @@ impl Compiler {
         if let Some(placeholder) = self.generated_placeholder(scope, name, span)
             && let Some(definitions) = self.diag.dependencies.bindings.get(&placeholder)
         {
-            ids.extend(definitions);
+            ids.extend(definitions.iter().copied());
         }
 
         // A placeholder permits its definition, not additional definitions after it.
@@ -369,8 +369,11 @@ impl Compiler {
 }
 
 impl Diagnostics {
-    pub(in crate::sema) fn bound_entities(&self, entities: &[EntityId]) -> Vec<EntityId> {
-        let mut result = Vec::with_capacity(entities.len());
+    pub(in crate::sema) fn bound_entities(
+        &self,
+        entities: &[EntityId],
+    ) -> crate::few::Few<EntityId> {
+        let mut result = crate::few::Few::new();
 
         for &entity in entities {
             for &definition in self

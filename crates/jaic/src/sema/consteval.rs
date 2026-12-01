@@ -29,7 +29,7 @@ impl Compiler {
 
         f.b.func.origin = origin;
         f.compile_time = true;
-        f.set_context(Some(f.b.param(0)));
+        f.take_context_param(f.b.param(0));
         f
     }
 

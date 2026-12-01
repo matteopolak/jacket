@@ -1,5 +1,6 @@
 //! The data a struct declaration is read into: sources, member aliases, field items and `using` filters.
 use crate::ast::ExprKind as E;
+use crate::few::Few;
 use crate::sema::value::PolyStructId;
 use crate::sema::{Arc, HashMap, InstanceKeyValue, ScopeId, Span, Sym, TypeId, Value, ast};
 use crate::types::{Field, StructId};
@@ -94,7 +95,8 @@ pub enum PathStep {
     Deref,
 }
 
-pub(super) type MemberResolution = (Vec<PathStep>, TypeId, Option<(StructId, usize)>);
+/// A member's path (one step for a field of the struct itself), type and field.
+pub(super) type MemberResolution = (Few<PathStep>, TypeId, Option<(StructId, usize)>);
 
 pub(super) struct FieldDecl {
     pub(super) name: Option<Sym>,

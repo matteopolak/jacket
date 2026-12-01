@@ -225,34 +225,43 @@ impl Builder {
         SlotId(self.func.slots.len() as u32 - 1)
     }
 
-    /// A zero-initialized scalar slot whose address dominates every block.
-    /// Used for state that can be registered conditionally and consumed after
-    /// the control-flow paths join (including caller-owned macro cleanups).
-    pub fn entry_zeroed_slot(&mut self, ty: Ty, size: u64, align: u64) -> Val {
+    /// A scalar slot whose address dominates every block, holding `init` (zero when `None`) from
+    /// the function's entry on. Used for state that can be registered conditionally and
+    /// consumed after the control-flow paths join (including caller-owned macro cleanups).
+    /// `init` must be defined on entry (a parameter).
+    pub fn entry_slot(&mut self, ty: Ty, size: u64, align: u64, init: Option<Val>) -> Val {
         let slot = self.slot(size, align);
         let addr = self.new_val(Ty::Ptr);
-        let zero = self.new_val(ty);
+        let address = Inst::SlotAddr {
+            dst: addr,
+            slot,
+        };
 
         self.object_bytes.insert(addr, size);
-        self.func.blocks[0].insts.splice(
-            0..0,
-            [
-                Inst::SlotAddr {
-                    dst: addr,
-                    slot,
-                },
-                Inst::IConst {
+
+        let (value, zero) = if let Some(value) = init {
+            (value, None)
+        } else {
+            let zero = self.new_val(ty);
+
+            (
+                zero,
+                Some(Inst::IConst {
                     dst: zero,
                     ty,
                     value: 0,
-                },
-                Inst::Store {
-                    ty,
-                    addr,
-                    value: zero,
-                },
-            ],
-        );
+                }),
+            )
+        };
+        let store = Inst::Store {
+            ty,
+            addr,
+            value,
+        };
+
+        self.func.blocks[0]
+            .insts
+            .splice(0..0, std::iter::once(address).chain(zero).chain([store]));
         addr
     }
 

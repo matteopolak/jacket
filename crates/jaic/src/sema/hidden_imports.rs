@@ -67,7 +67,7 @@ impl Compiler {
                 .scope(scope)
                 .names
                 .iter()
-                .map(|(&name, ids)| (name, ids.clone()))
+                .map(|(&name, ids)| (name, ids.to_vec()))
                 .collect();
 
             names.sort_by_key(|(name, _)| name.as_str());

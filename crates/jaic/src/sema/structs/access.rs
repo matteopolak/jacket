@@ -395,10 +395,8 @@ impl Compiler {
 
         let Some(record) = self.ty.types.as_struct(ty) else {
             return Ok(self
-                .builtin_members(ty, span)?
-                .into_iter()
-                .find(|(member, ..)| *member == name)
-                .map(|(_, ty, _)| ty));
+                .builtin_member(ty, name.as_str(), span)?
+                .map(|(ty, _)| ty));
         };
 
         searched.push((ty, name));

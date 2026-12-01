@@ -15,7 +15,7 @@ pub struct EntityId(pub u32);
 /// Result of a full name lookup.
 pub enum Found {
     /// The name is bound to these entities.
-    Entities(Vec<EntityId>),
+    Entities(crate::few::Few<EntityId>),
     /// The name is a member reached through a `using` entry.
     Using(UsingEntry, Sym),
 }
@@ -140,7 +140,7 @@ pub struct Scope {
     pub module: ModuleId,
     pub file: Option<FileId>,
     /// Entities declared in the scope, by name. [`Scope::declared`] lists them in a stable order.
-    pub names: HashMap<Sym, Vec<EntityId>>,
+    pub names: HashMap<Sym, crate::few::Few<EntityId>>,
     pub imports: Vec<ImportEntry>,
     /// Conditional or generated top-level items whose declarations are not known yet.
     pub pending: Vec<Pending>,

@@ -229,7 +229,7 @@ impl Compiler {
 
         scratch.compile_time = true;
         scratch.expression_scope = Some(scope);
-        scratch.set_context(Some(scratch.b.param(0)));
+        scratch.take_context_param(scratch.b.param(0));
         // Lexical callable headers annotate operands, not the constant value
         // stored in a generic binding. Preserve the ordinary conversion first.
         let converted = self.convert(&mut scratch, op, ty, at)?.without_callable();

@@ -92,7 +92,7 @@ impl Compiler {
         if caller_owned && let Some(frame) = f.macros.last() {
             let at = frame.defer_depth.position();
             let caller = frame.caller_cleanup_serial;
-            let active = f.b.entry_zeroed_slot(Ty::I8, 1, 1);
+            let active = f.b.entry_slot(Ty::I8, 1, 1, None);
 
             if !f.type_only
                 && let Some(record) = &mut f.lifetimes
@@ -598,7 +598,7 @@ impl Compiler {
     ) -> Result<()> {
         let addr = self.push_context_addr(f, scope, &defer.context, defer.bare, span)?;
         let previous = f.lifetime_current_context();
-        let saved_slot = f.b.entry_zeroed_slot(Ty::Ptr, 8, 8);
+        let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
         let saved = previous.unwrap_or_else(|| f.b.iconst(Ty::Ptr, 0));
 
         f.b.store(Ty::Ptr, saved_slot, saved);
@@ -635,7 +635,7 @@ impl Compiler {
         let depth = f.mark_defers();
         let addr = self.push_context_addr(f, scope, context, *bare, span)?;
         let saved = f.lifetime_current_context();
-        let saved_slot = f.b.entry_zeroed_slot(Ty::Ptr, 8, 8);
+        let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
         let previous = saved.unwrap_or_else(|| f.b.iconst(Ty::Ptr, 0));
 
         f.b.store(Ty::Ptr, saved_slot, previous);

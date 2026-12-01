@@ -256,7 +256,7 @@ impl Compiler {
                 .scope(target)
                 .names
                 .get(&name)
-                .map_or(&[][..], Vec::as_slice);
+                .map_or(&[][..], |ids| ids.as_slice());
             let mut already_bound = false;
 
             for old in self.diag.bound_entities(existing) {
@@ -340,7 +340,7 @@ impl Compiler {
                     self.scope(target)
                         .names
                         .get(&name)
-                        .cloned()
+                        .map(|ids| ids.to_vec())
                         .unwrap_or_default(),
                 );
                 index
@@ -395,7 +395,7 @@ impl Compiler {
                     .scope(body.scope)
                     .names
                     .get(&name)
-                    .is_none_or(std::vec::Vec::is_empty);
+                    .is_none_or(|ids| ids.is_empty());
                 let found = self
                     .scope(inserter)
                     .names

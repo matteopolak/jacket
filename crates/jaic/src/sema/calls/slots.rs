@@ -143,27 +143,50 @@ fn names_poly_var(
         .is_some_and(|name| poly_vars.contains(&name) && !names.any(|n| n == Some(name)))
 }
 
-/// What slot assignment needs to know about one parameter, from a declaration or from a
-/// procedure type (a call through a procedure value).
+/// What slot assignment needs to know about one parameter: a declared one (`ast::Param`) or
+/// one of a procedure type (a call through a procedure value, [`SlotParam`]).
+pub(super) trait ParamShape {
+    fn name(&self) -> Option<Sym>;
+
+    /// A Jai variadic (`..T`), or the C ellipsis of a procedure value's type.
+    fn variadic(&self) -> bool;
+
+    /// Where the parameter is declared, when there is a declaration to point at.
+    fn span(&self) -> Option<Span>;
+}
+
+impl ParamShape for ast::Param {
+    fn name(&self) -> Option<Sym> {
+        self.name.map(|n| n.name)
+    }
+
+    fn variadic(&self) -> bool {
+        self.variadic
+    }
+
+    fn span(&self) -> Option<Span> {
+        Some(self.span)
+    }
+}
+
+/// A parameter of a procedure type, which has no declaration.
 #[derive(Clone, Copy)]
 pub(super) struct SlotParam {
     pub name: Option<Sym>,
-    /// A Jai variadic (`..T`), or the C ellipsis of a procedure value's type.
     pub variadic: bool,
-    /// Where the parameter is declared, when there is a declaration to point at.
-    pub span: Option<Span>,
 }
 
-impl SlotParam {
-    pub(super) fn of(params: &[ast::Param]) -> Vec<SlotParam> {
-        params
-            .iter()
-            .map(|p| SlotParam {
-                name: p.name.map(|n| n.name),
-                variadic: p.variadic,
-                span: Some(p.span),
-            })
-            .collect()
+impl ParamShape for SlotParam {
+    fn name(&self) -> Option<Sym> {
+        self.name
+    }
+
+    fn variadic(&self) -> bool {
+        self.variadic
+    }
+
+    fn span(&self) -> Option<Span> {
+        None
     }
 }
 
@@ -174,26 +197,26 @@ impl SlotParam {
 /// f :: (a: int, rest: ..int);   f(1, 2, 3)  ->  [Arg(0), Variadic([1, 2])]
 /// ```
 pub(super) fn assign_slots(
-    params: &[SlotParam],
+    params: &[impl ParamShape],
     args: &[CallArg],
     poly_vars: &[Sym],
     span: Span,
 ) -> Result<Vec<Slot>> {
     let mut slots: Vec<Option<Slot>> = vec![None; params.len()];
-    let variadic_index = params.iter().position(|p| p.variadic);
+    let variadic_index = params.iter().position(ParamShape::variadic);
     let mut positional = 0usize;
 
     for (i, arg) in args.iter().enumerate() {
-        if names_poly_var(params.iter().map(|p| p.name), arg, poly_vars) {
+        if names_poly_var(params.iter().map(ParamShape::name), arg, poly_vars) {
             continue;
         }
 
         if let Some(written) = arg.name {
             let name = written.name;
-            let Some(p) = params.iter().position(|p| p.name == Some(name)) else {
+            let Some(p) = params.iter().position(|p| p.name() == Some(name)) else {
                 let names: Vec<&str> = params
                     .iter()
-                    .filter_map(|p| p.name.map(Sym::as_str))
+                    .filter_map(|p| p.name().map(Sym::as_str))
                     .collect();
                 let mut d = Diagnostic::new(
                     Code::CallNoParameterNamed,
@@ -212,8 +235,8 @@ pub(super) fn assign_slots(
 
                         if let Some(declared) = params
                             .iter()
-                            .find(|p| p.name.map(Sym::as_str) == Some(near))
-                            .and_then(|p| p.span)
+                            .find(|p| p.name().map(Sym::as_str) == Some(near))
+                            .and_then(ParamShape::span)
                         {
                             d = d.with_note(
                                 declared,

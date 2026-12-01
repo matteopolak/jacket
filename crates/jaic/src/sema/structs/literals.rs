@@ -2,6 +2,7 @@
 use super::model::PathStep;
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::few::Few;
 use crate::ide::Recorder;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::value::Aggregate;
@@ -133,7 +134,7 @@ impl Compiler {
         }
 
         // Check each argument against its member type.
-        let mut values: Vec<(Vec<PathStep>, TypeId, Operand, Span)> = Vec::new();
+        let mut values: Vec<(Few<PathStep>, TypeId, Operand, Span)> = Vec::new();
         let mut positional = 0;
         // `.{a.b = v, xs[1] = w}`: assigned after the ordinary fields.
         let (targeted, args): (Vec<&ast::Arg>, Vec<&ast::Arg>) =
@@ -160,7 +161,7 @@ impl Compiler {
                 };
 
                 positional += 1;
-                (vec![PathStep::Offset(off)], mty)
+                (Few::one(PathStep::Offset(off)), mty)
             };
             let op = self.check_expr(f, scope, &arg.value, Some(mty))?;
             let op = self.convert(f, op, mty, &arg.value)?;

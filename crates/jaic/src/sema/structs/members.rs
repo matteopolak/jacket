@@ -1,6 +1,7 @@
 //! Finding members by name: fields, constants and promoted members.
 use super::model::{MemberResolution, PathStep, UsingFilters, using_candidates};
 use crate::diagnostics::Code;
+use crate::few::Few;
 use crate::ir::Ty;
 use crate::sema::lower::FnCtx;
 use crate::sema::scope::EntityKind;
@@ -10,59 +11,96 @@ use crate::sema::{
 use crate::types::{ArrayKind, LayoutState, StructId, TypeKind};
 
 impl Compiler {
+    /// The names of the built-in members of a non-struct type, in layout order (none for a
+    /// type that has none).
+    pub(in crate::sema) fn builtin_member_names(&self, ty: TypeId) -> &'static [&'static str] {
+        match self.ty.types.kind(ty) {
+            TypeKind::String
+            | TypeKind::Array {
+                kind: ArrayKind::View,
+                ..
+            } => &["count", "data"],
+            TypeKind::Array {
+                kind: ArrayKind::Resizable,
+                ..
+            } => &["count", "data", "allocated", "allocator"],
+            TypeKind::Any => &["type", "value_pointer"],
+            _ => &[],
+        }
+    }
+
     /// Built-in aggregate members of non-struct types.
     pub(in crate::sema) fn builtin_members(
         &mut self,
         ty: TypeId,
         span: Span,
     ) -> Result<Vec<(Sym, TypeId, u64)>> {
-        let s = |n: &str| Sym::intern(n);
-        let layout = *self.ty.types.builtins();
+        let mut members = Vec::new();
 
-        Ok(match self.ty.types.kind(ty).clone() {
-            TypeKind::String => vec![
-                (s("count"), TypeId::S64, layout.view.count),
-                (s("data"), TypeId::U8_PTR, layout.view.data),
-            ],
+        for &name in self.builtin_member_names(ty) {
+            if let Some((member, offset)) = self.builtin_member(ty, name, span)? {
+                members.push((Sym::intern(name), member, offset));
+            }
+        }
+
+        Ok(members)
+    }
+
+    /// The type and offset of the built-in member `name` of a non-struct type, if it has one.
+    pub(in crate::sema) fn builtin_member(
+        &mut self,
+        ty: TypeId,
+        name: &str,
+        span: Span,
+    ) -> Result<Option<(TypeId, u64)>> {
+        let layout = *self.ty.types.builtins();
+        let (view, array) = match *self.ty.types.kind(ty) {
+            TypeKind::String => (Some(layout.view), None),
             TypeKind::Array {
                 elem,
                 kind: ArrayKind::View,
-            } => {
-                let p = self.ty.types.pointer(elem);
-
-                vec![
-                    (s("count"), TypeId::S64, layout.view.count),
-                    (s("data"), p, layout.view.data),
-                ]
-            }
+            } => (Some(layout.view), Some(elem)),
             TypeKind::Array {
                 elem,
                 kind: ArrayKind::Resizable,
             } => {
-                let p = self.ty.types.pointer(elem);
-                let alloc = self.preload_type(PreludeType::Allocator, span)?;
+                let r = layout.resizable;
 
-                vec![
-                    (s("count"), TypeId::S64, layout.resizable.count),
-                    (s("data"), p, layout.resizable.data),
-                    (s("allocated"), TypeId::S64, layout.resizable.allocated),
-                    (s("allocator"), alloc, layout.resizable.allocator),
-                ]
+                return Ok(match name {
+                    "count" => Some((TypeId::S64, r.count)),
+                    "data" => Some((self.ty.types.pointer(elem), r.data)),
+                    "allocated" => Some((TypeId::S64, r.allocated)),
+                    "allocator" => Some((
+                        self.preload_type(PreludeType::Allocator, span)?,
+                        r.allocator,
+                    )),
+                    _ => None,
+                });
             }
             TypeKind::Any => {
-                let ti = self.preload_type(PreludeType::TypeInfo, span)?;
-                let p = self.ty.types.pointer(ti);
+                return Ok(match name {
+                    "type" => {
+                        let ti = self.preload_type(PreludeType::TypeInfo, span)?;
 
-                vec![
-                    (s("type"), p, layout.any.type_),
-                    (
-                        s("value_pointer"),
-                        TypeId::VOID_PTR,
-                        layout.any.value_pointer,
-                    ),
-                ]
+                        Some((self.ty.types.pointer(ti), layout.any.type_))
+                    }
+                    "value_pointer" => Some((TypeId::VOID_PTR, layout.any.value_pointer)),
+                    _ => None,
+                });
             }
-            _ => Vec::new(),
+            _ => (None, None),
+        };
+        let Some(view) = view else {
+            return Ok(None);
+        };
+
+        Ok(match name {
+            "count" => Some((TypeId::S64, view.count)),
+            "data" => Some((
+                array.map_or(TypeId::U8_PTR, |elem| self.ty.types.pointer(elem)),
+                view.data,
+            )),
+            _ => None,
         })
     }
 
@@ -72,7 +110,7 @@ impl Compiler {
         ty: TypeId,
         name: Sym,
         span: Span,
-    ) -> Result<Option<(Vec<PathStep>, TypeId)>> {
+    ) -> Result<Option<(Few<PathStep>, TypeId)>> {
         Ok(self
             .find_member_in(ty, name, span, &mut Vec::new())?
             .map(|(path, ty, _)| (path, ty)))
@@ -149,19 +187,15 @@ impl Compiler {
     ) -> Result<Option<MemberResolution>> {
         let ty = self.ty.types.repr_struct(ty);
         let Some(s) = self.ty.types.as_struct(ty) else {
-            let members = self.builtin_members(ty, span)?;
-
-            return Ok(members
-                .into_iter()
-                .find(|(n, ..)| *n == name)
-                .map(|(_, t, o)| (vec![PathStep::Offset(o)], t, None)));
+            return Ok(self
+                .builtin_member(ty, name.as_str(), span)?
+                .map(|(t, o)| (Few::one(PathStep::Offset(o)), t, None)));
         };
 
         if searched.contains(&s) {
             return Ok(None);
         }
 
-        searched.push(s);
         self.layout_struct(s, span)?;
         // Without cloning the field list: this runs for every member access.
         let fields = &self.ty.types.struct_info(s).fields;
@@ -172,7 +206,7 @@ impl Compiler {
             .find(|(_, f)| f.name == Some(name))
         {
             return Ok(Some((
-                vec![PathStep::Offset(f.offset)],
+                Few::one(PathStep::Offset(f.offset)),
                 f.ty,
                 Some((s, index)),
             )));
@@ -181,6 +215,9 @@ impl Compiler {
         let no_filters = UsingFilters::default();
         let filters = self.ty.using_filters.get(&s).unwrap_or(&no_filters);
         let candidates = using_candidates(fields, filters, name);
+
+        // Only a search that goes on into `using` members needs to remember `s`.
+        searched.push(s);
 
         if let Some(found) = self.find_promoted_member(candidates, span, searched)? {
             return Ok(Some(found));
@@ -192,7 +229,7 @@ impl Compiler {
             let Some(target) = alias.target_name(name) else {
                 continue;
             };
-            let mut full = Vec::new();
+            let mut full = Few::new();
             let mut at = ty;
             let mut origin = None;
 
@@ -205,7 +242,7 @@ impl Compiler {
                     at = p;
                 }
 
-                let Some((mut path, t, field)) =
+                let Some((path, t, field)) =
                     self.find_member_in(at, step, span, &mut Vec::new())?
                 else {
                     return err(
@@ -215,7 +252,7 @@ impl Compiler {
                     );
                 };
 
-                full.append(&mut path);
+                full.extend(path);
                 at = t;
                 origin = field;
             }
@@ -240,16 +277,14 @@ impl Compiler {
                 _ => (field_ty, false),
             };
 
-            if let Some((mut path, ty, origin)) =
-                self.find_member_in(inner, name, span, searched)?
-            {
-                let mut full = vec![PathStep::Offset(offset)];
+            if let Some((path, ty, origin)) = self.find_member_in(inner, name, span, searched)? {
+                let mut full = Few::one(PathStep::Offset(offset));
 
                 if deref {
                     full.push(PathStep::Deref);
                 }
 
-                full.append(&mut path);
+                full.extend(path);
 
                 return Ok(Some((full, ty, origin)));
             }
@@ -289,7 +324,7 @@ impl Compiler {
             if let Some(ids) = self.scope(scope).names.get(&name)
                 && !ids.is_empty()
             {
-                return Ok(Some(ids.clone()));
+                return Ok(Some(ids.to_vec()));
             }
         }
 
