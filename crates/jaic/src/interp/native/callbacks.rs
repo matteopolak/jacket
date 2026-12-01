@@ -351,79 +351,85 @@ impl Ret for FFFF {
     }
 }
 
-/// Thunk `K` of the family returning `R`, entered from its stub (`entry`). `args` is where the
-/// caller's stack arguments start: only the slots the procedure's signature uses are read, since
-/// a caller near the top of its thread's stack has nothing mapped past them. `x8` is the
-/// `AArch64` result address (the `sret` family's), which no prototype parameter sees.
 #[cfg(target_arch = "aarch64")]
-#[rustfmt::skip]
-extern "C" fn thunk<R: Ret, const K: usize>(
-    i0: u64, i1: u64, i2: u64, i3: u64, i4: u64, i5: u64, i6: u64, i7: u64,
-    f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64,
-    args: *const u64, x8: u64,
-) -> R {
-    let ints = [i0, i1, i2, i3, i4, i5, i6, i7];
-    let floats = [f0, f1, f2, f3, f4, f5, f6, f7].map(f64::to_bits);
+mod cpu {
+    use super::{Ret, dispatch};
 
-    R::from_words(&dispatch(R::SHAPE, K, ints, floats, args, x8))
+    /// Thunk `K` of the family returning `R`, entered from its stub (`entry`). `args` is where the
+    /// caller's stack arguments start: only the slots the procedure's signature uses are read, since
+    /// a caller near the top of its thread's stack has nothing mapped past them. `x8` is the
+    /// `AArch64` result address (the `sret` family's), which no prototype parameter sees.
+    #[rustfmt::skip]
+    extern "C" fn thunk<R: Ret, const K: usize>(
+        i0: u64, i1: u64, i2: u64, i3: u64, i4: u64, i5: u64, i6: u64, i7: u64,
+        f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64,
+        args: *const u64, x8: u64,
+    ) -> R {
+        let ints = [i0, i1, i2, i3, i4, i5, i6, i7];
+        let floats = [f0, f1, f2, f3, f4, f5, f6, f7].map(f64::to_bits);
+
+        R::from_words(&dispatch(R::SHAPE, K, ints, floats, args, x8))
+    }
+
+    /// The C-callable entry of thunk `K` returning `R`: passes the address of the caller's stack
+    /// arguments, and `x8`, as the thunk's two stack parameters and leaves the argument and result
+    /// registers untouched.
+    #[unsafe(naked)]
+    pub(super) extern "C" fn entry<R: Ret, const K: usize>() {
+        std::arch::naked_asm!(
+            "sub sp, sp, #32",
+            "stp x29, x30, [sp, #16]",
+            "add x29, sp, #16",
+            "add x9, sp, #32",
+            "stp x9, x8, [sp]",
+            "bl {thunk}",
+            "ldp x29, x30, [sp, #16]",
+            "add sp, sp, #32",
+            "ret",
+            thunk = sym thunk::<R, K>,
+        )
+    }
 }
 
-/// As the `AArch64` `thunk`, with System V's six integer argument registers.
 #[cfg(target_arch = "x86_64")]
-#[rustfmt::skip]
-extern "C" fn thunk<R: Ret, const K: usize>(
-    i0: u64, i1: u64, i2: u64, i3: u64, i4: u64, i5: u64,
-    f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64,
-    args: *const u64, x8: u64,
-) -> R {
-    let ints = [i0, i1, i2, i3, i4, i5, 0, 0];
-    let floats = [f0, f1, f2, f3, f4, f5, f6, f7].map(f64::to_bits);
+mod cpu {
+    use super::{Ret, dispatch};
 
-    R::from_words(&dispatch(R::SHAPE, K, ints, floats, args, x8))
-}
+    /// As the `AArch64` `thunk`, with System V's six integer argument registers.
+    #[rustfmt::skip]
+    extern "C" fn thunk<R: Ret, const K: usize>(
+        i0: u64, i1: u64, i2: u64, i3: u64, i4: u64, i5: u64,
+        f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64,
+        args: *const u64, x8: u64,
+    ) -> R {
+        let ints = [i0, i1, i2, i3, i4, i5, 0, 0];
+        let floats = [f0, f1, f2, f3, f4, f5, f6, f7].map(f64::to_bits);
 
-/// The C-callable entry of thunk `K` returning `R`: passes the address of the caller's stack
-/// arguments, and `x8`, as the thunk's two stack parameters and leaves the argument and result
-/// registers untouched.
-#[cfg(target_arch = "aarch64")]
-#[unsafe(naked)]
-extern "C" fn entry<R: Ret, const K: usize>() {
-    std::arch::naked_asm!(
-        "sub sp, sp, #32",
-        "stp x29, x30, [sp, #16]",
-        "add x29, sp, #16",
-        "add x9, sp, #32",
-        "stp x9, x8, [sp]",
-        "bl {thunk}",
-        "ldp x29, x30, [sp, #16]",
-        "add sp, sp, #32",
-        "ret",
-        thunk = sym thunk::<R, K>,
-    )
-}
+        R::from_words(&dispatch(R::SHAPE, K, ints, floats, args, x8))
+    }
 
-/// As the `AArch64` `entry`: the stack arguments start above the return address.
-#[cfg(target_arch = "x86_64")]
-#[unsafe(naked)]
-extern "C" fn entry<R: Ret, const K: usize>() {
-    std::arch::naked_asm!(
-        "push rbp",
-        "mov rbp, rsp",
-        "lea r11, [rbp + 16]",
-        "sub rsp, 16",
-        "mov [rsp], r11",
-        "mov qword ptr [rsp + 8], 0",
-        "call {thunk}",
-        "leave",
-        "ret",
-        thunk = sym thunk::<R, K>,
-    )
+    /// As the `AArch64` `entry`: the stack arguments start above the return address.
+    #[unsafe(naked)]
+    pub(super) extern "C" fn entry<R: Ret, const K: usize>() {
+        std::arch::naked_asm!(
+            "push rbp",
+            "mov rbp, rsp",
+            "lea r11, [rbp + 16]",
+            "sub rsp, 16",
+            "mov [rsp], r11",
+            "mov qword ptr [rsp + 8], 0",
+            "call {thunk}",
+            "leave",
+            "ret",
+            thunk = sym thunk::<R, K>,
+        )
+    }
 }
 
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 macro_rules! family {
     ($r:ty; $($k:literal)*) => {
-        [$(entry::<$r, $k> as *const () as usize),*]
+        [$(cpu::entry::<$r, $k> as *const () as usize),*]
     };
 }
 

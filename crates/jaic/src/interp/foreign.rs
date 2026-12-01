@@ -694,13 +694,13 @@ impl Interp {
             self.posix.host_errno(libraries, window.as_ref())
         });
 
-        super::last_error::translate_next(code);
+        super::last_error::program::translate_next(code);
     }
 
     /// The native call is over: the program reads the `errno` it left as its own.
     #[cfg(unix)]
     fn take_errno_from_host(&mut self, libraries: posix::Libraries) {
-        if let Some(code) = super::last_error::take_translated() {
+        if let Some(code) = super::last_error::program::take_translated() {
             sandbox::guest::with_memory(self.addresses, self.layout, || {
                 self.posix.set_from_host_errno(libraries, code);
             });
@@ -840,13 +840,13 @@ impl Interp {
         // The program reads the error its last native call left, whatever the interpreter did
         // in between: on Windows its first `GetLastError` is looked up lazily, which resets it.
         let call = || {
-            super::last_error::restore_program();
+            super::last_error::program::restore();
             let result = match plan {
                 Some(plan) => native::call_planned(addr, argv, sig, plan),
                 None => native::call(addr, argv, sig),
             };
 
-            super::last_error::save_program();
+            super::last_error::program::save();
             result
         };
         let Some(shared) = self
@@ -856,7 +856,7 @@ impl Interp {
         else {
             let result = call();
 
-            super::last_error::restore_program();
+            super::last_error::program::restore();
 
             return result;
         };
@@ -867,7 +867,7 @@ impl Interp {
         let result = native::calling_out((shared.key(), me), call);
 
         shared.leave_native(me);
-        super::last_error::restore_program();
+        super::last_error::program::restore();
         result
     }
 

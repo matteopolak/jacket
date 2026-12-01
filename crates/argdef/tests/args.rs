@@ -496,26 +496,26 @@ fn bash_completes_file_names_with_spaces_whole_and_after_an_equals_sign() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-#[derive(Default, Debug, Args)]
-struct Bytes {
-    #[arg(name = "-linker", value = "program", os)]
-    linker: Option<std::ffi::OsString>,
-    #[arg(name = "-sysroot", value = "dir", os)]
-    sysroot: Option<std::path::PathBuf>,
-    #[arg(name = "-link_arg", value = "argument", os)]
-    link_args: Vec<std::ffi::OsString>,
-    #[arg(name = "-name", value = "text")]
-    name: Option<String>,
-    #[arg(positional)]
-    files: Vec<String>,
-}
-
 #[cfg(unix)]
 mod os_values {
     use std::ffi::OsString;
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
     use super::*;
+
+    #[derive(Default, Debug, Args)]
+    struct Bytes {
+        #[arg(name = "-linker", value = "program", os)]
+        linker: Option<std::ffi::OsString>,
+        #[arg(name = "-sysroot", value = "dir", os)]
+        sysroot: Option<std::path::PathBuf>,
+        #[arg(name = "-link_arg", value = "argument", os)]
+        link_args: Vec<std::ffi::OsString>,
+        #[arg(name = "-name", value = "text")]
+        name: Option<String>,
+        #[arg(positional)]
+        files: Vec<String>,
+    }
 
     fn bytes(b: &[u8]) -> OsString {
         OsString::from_vec(b.to_vec())
