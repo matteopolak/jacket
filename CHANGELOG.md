@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+Faster doc examples in `jacket test`.
+
+### Highlights
+
+- `jacket test` builds a library's doc examples as one program, cutting stdlib doc example time from 600s to 70s.
+
 ## [0.43.0] - 2026-12-01
 
 Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.

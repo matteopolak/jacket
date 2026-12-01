@@ -33,6 +33,8 @@ mod dep_submodules;
 mod dep_support;
 #[path = "dep_versions.rs"]
 mod dep_versions;
+#[path = "doc_batch.rs"]
+mod doc_batch;
 #[path = "doc_files.rs"]
 mod doc_files;
 #[path = "doc_generated.rs"]

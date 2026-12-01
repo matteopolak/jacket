@@ -162,3 +162,26 @@ pub(super) fn parse(
     };
     Ok((filter, TimeShare::new(spec.filter(|_| by_time), times)?))
 }
+
+/// The cases of `selected` that this part of a split keeps.
+pub(super) fn keep_part(
+    selected: Vec<Case>,
+    in_part: Option<&InPart>,
+    time_share: Option<&TimeShare>,
+) -> Vec<Case> {
+    let mut selected = match in_part {
+        Some(in_part) => selected
+            .into_iter()
+            .enumerate()
+            .filter(|(i, c)| in_part(*i, &c.name))
+            .map(|(_, c)| c)
+            .collect(),
+        None => selected,
+    };
+
+    if let Some(share) = time_share {
+        share.keep(&mut selected);
+    }
+
+    selected
+}

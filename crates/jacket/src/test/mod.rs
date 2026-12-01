@@ -39,6 +39,7 @@ use std::time::{Duration, Instant};
 use build::{Built, Toolchain};
 use coverage_plan::coverage_for;
 use options::{RunMode, Target, TestOptions};
+use partition::keep_part;
 
 use crate::cli::{BenchArgs, TestArgs};
 use crate::{project, tools};
@@ -140,6 +141,8 @@ struct Plan {
     roots: Vec<discover::Root>,
     root_flags: Vec<Vec<String>>,
     built: Vec<Option<Built>>,
+    /// Each root's doc examples built together, once the run knows which of them run.
+    doc_batches: std::sync::OnceLock<Vec<doctest::Batch>>,
     toolchain: Toolchain,
     settings: Settings,
     work: PathBuf,
@@ -856,6 +859,7 @@ fn run_once(
         roots,
         root_flags,
         built,
+        doc_batches: std::sync::OnceLock::new(),
         stdlib,
         project: project_dir.clone(),
         toolchain,
@@ -1161,6 +1165,7 @@ fn execute(
         return fail(error);
     }
 
+    jobs::build_doc_batches(plan, &to_run);
     let (parallel, serial) = jobs::jobs(plan, &to_run);
 
     for (jobs, threads) in [(parallel, plan.settings.jobs), (serial, 1)] {
@@ -1228,29 +1233,6 @@ fn execute(
     } else {
         ExitCode::SUCCESS
     }
-}
-
-/// The cases of `selected` that this part of a split keeps.
-fn keep_part(
-    selected: Vec<Case>,
-    in_part: Option<&partition::InPart>,
-    time_share: Option<&partition::TimeShare>,
-) -> Vec<Case> {
-    let mut selected = match in_part {
-        Some(in_part) => selected
-            .into_iter()
-            .enumerate()
-            .filter(|(i, c)| in_part(*i, &c.name))
-            .map(|(_, c)| c)
-            .collect(),
-        None => selected,
-    };
-
-    if let Some(share) = time_share {
-        share.keep(&mut selected);
-    }
-
-    selected
 }
 
 /// The unit test files (root and path) to type-check in the part that keeps `kept`: those whose

@@ -101,8 +101,27 @@ pub(super) fn invocation(
     built(source, root_flags, toolchain, work, cwd, true).map(|built| built.invocation)
 }
 
+/// The executable of the program `source` builds to (not a compile-time-only or interpreted one),
+/// for a caller that starts it with arguments of its own.
+pub(super) fn executable(
+    source: &Path,
+    root_flags: &[String],
+    toolchain: &Toolchain,
+    work: &Path,
+    cwd: &Path,
+) -> Result<PathBuf, String> {
+    let built = built(source, root_flags, toolchain, work, cwd, true)?;
+
+    match built.exe {
+        Some(exe) if !built.compile_time_only => Ok(exe),
+        _ => Err("it built no program".into()),
+    }
+}
+
 /// A golden program ready to run, and what the compiler printed building it.
 struct Built {
+    /// The executable, when one was built.
+    exe: Option<PathBuf>,
     invocation: Invocation,
     /// The compiler's standard output and error (the warnings); empty when interpreted.
     stdout: Vec<u8>,
@@ -157,6 +176,7 @@ fn built(
         args.extend(toolchain.deps_args(Program::File(source), root_flags, false)?);
 
         return Ok(Built {
+            exe: None,
             invocation: Invocation {
                 program: toolchain.jaic.clone(),
                 args,
@@ -223,6 +243,7 @@ fn built(
 
             if checked.status.success() {
                 return Ok(Built {
+                    exe: Some(exe.clone()),
                     invocation: Invocation {
                         program: exe.clone(),
                         args: Vec::new(),
@@ -259,6 +280,7 @@ fn built(
     let env = coverage_env(toolchain);
 
     Ok(Built {
+        exe: Some(exe),
         invocation: Invocation {
             program,
             args,
@@ -384,6 +406,7 @@ pub(super) fn golden(
 
     let mut checked = Checked::default();
     let Built {
+        exe: _,
         mut invocation,
         stdout: build_stdout,
         stderr: build_stderr,
