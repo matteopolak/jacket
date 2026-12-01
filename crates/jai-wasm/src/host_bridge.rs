@@ -18,35 +18,6 @@ use jaic::fxhash::HashMap;
 use jaic::interp::{Host, SharedHost};
 use jaic::ir;
 
-#[cfg(target_arch = "wasm32")]
-#[allow(unsafe_code)]
-mod imports {
-    #[link(wasm_import_module = "jai_host")]
-    unsafe extern "C" {
-        /// Call the page's host function named by the UTF-8 bytes at `name`: it reads `nargs`
-        /// u64 slots at `args` and writes up to `nresults` at `results`.
-        pub(super) safe fn call(
-            name: usize,
-            name_len: usize,
-            args: usize,
-            nargs: usize,
-            results: usize,
-            nresults: usize,
-        ) -> i32;
-
-        /// Suspend until the promise of the last `call` settles; writes its results.
-        pub(super) safe fn wait(results: usize, nresults: usize) -> i32;
-
-        /// Write the last failure's message (at most `capacity` bytes) to `buffer`.
-        pub(super) safe fn error(buffer: usize, capacity: usize) -> usize;
-
-        /// Hand the page `len` bytes of program output.
-        pub(super) safe fn output(data: usize, len: usize, to_stderr: i32);
-
-        pub(super) safe fn now_ms() -> f64;
-    }
-}
-
 /// Bytes asked of the page per standard input read.
 const STDIN_CHUNK: usize = 4096;
 
@@ -212,63 +183,102 @@ impl Host for PlayHost {
     }
 }
 
-/// `None`: the page does not provide `symbol`. `Ok(true)`: it answered after a wait.
 #[cfg(target_arch = "wasm32")]
-fn host_call(symbol: &str, args: &[u64], results: &mut [u64]) -> Option<Result<bool, String>> {
-    let status = imports::call(
-        symbol.as_ptr() as usize,
-        symbol.len(),
-        args.as_ptr() as usize,
-        args.len(),
-        results.as_mut_ptr() as usize,
-        results.len(),
-    );
-    let (status, waited) = match status {
-        3 => (
-            imports::wait(results.as_mut_ptr() as usize, results.len()),
-            true,
-        ),
-        s => (s, false),
-    };
+mod page {
+    #[allow(unsafe_code)]
+    mod imports {
+        #[link(wasm_import_module = "jai_host")]
+        unsafe extern "C" {
+            /// Call the page's host function named by the UTF-8 bytes at `name`: it reads `nargs`
+            /// u64 slots at `args` and writes up to `nresults` at `results`.
+            pub(super) safe fn call(
+                name: usize,
+                name_len: usize,
+                args: usize,
+                nargs: usize,
+                results: usize,
+                nresults: usize,
+            ) -> i32;
 
-    match status {
-        0 => Some(Ok(waited)),
-        1 => None,
-        _ => {
-            let mut buffer = vec![0u8; 4096];
-            let len = imports::error(buffer.as_mut_ptr() as usize, buffer.len());
+            /// Suspend until the promise of the last `call` settles; writes its results.
+            pub(super) safe fn wait(results: usize, nresults: usize) -> i32;
 
-            buffer.truncate(len.min(4096));
-            Some(Err(String::from_utf8_lossy(&buffer).into_owned()))
+            /// Write the last failure's message (at most `capacity` bytes) to `buffer`.
+            pub(super) safe fn error(buffer: usize, capacity: usize) -> usize;
+
+            /// Hand the page `len` bytes of program output.
+            pub(super) safe fn output(data: usize, len: usize, to_stderr: i32);
+
+            pub(super) safe fn now_ms() -> f64;
         }
     }
-}
 
-#[cfg(not(target_arch = "wasm32"))]
-fn host_call(_symbol: &str, _args: &[u64], _results: &mut [u64]) -> Option<Result<bool, String>> {
-    None
-}
+    /// `None`: the page does not provide `symbol`. `Ok(true)`: it answered after a wait.
+    pub(super) fn host_call(
+        symbol: &str,
+        args: &[u64],
+        results: &mut [u64],
+    ) -> Option<Result<bool, String>> {
+        let status = imports::call(
+            symbol.as_ptr() as usize,
+            symbol.len(),
+            args.as_ptr() as usize,
+            args.len(),
+            results.as_mut_ptr() as usize,
+            results.len(),
+        );
+        let (status, waited) = match status {
+            3 => (
+                imports::wait(results.as_mut_ptr() as usize, results.len()),
+                true,
+            ),
+            s => (s, false),
+        };
 
-#[cfg(target_arch = "wasm32")]
-fn send_output(bytes: &[u8], to_stderr: bool) {
-    if !bytes.is_empty() {
-        imports::output(bytes.as_ptr() as usize, bytes.len(), to_stderr as i32);
+        match status {
+            0 => Some(Ok(waited)),
+            1 => None,
+            _ => {
+                let mut buffer = vec![0u8; 4096];
+                let len = imports::error(buffer.as_mut_ptr() as usize, buffer.len());
+
+                buffer.truncate(len.min(4096));
+                Some(Err(String::from_utf8_lossy(&buffer).into_owned()))
+            }
+        }
+    }
+
+    pub(super) fn send_output(bytes: &[u8], to_stderr: bool) {
+        if !bytes.is_empty() {
+            imports::output(bytes.as_ptr() as usize, bytes.len(), to_stderr as i32);
+        }
+    }
+
+    pub(super) fn now_ms() -> f64 {
+        imports::now_ms()
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn send_output(_bytes: &[u8], _to_stderr: bool) {
+mod page {
+    /// `None`: the page does not provide `symbol`.
+    pub(super) fn host_call(
+        _symbol: &str,
+        _args: &[u64],
+        _results: &mut [u64],
+    ) -> Option<Result<bool, String>> {
+        None
+    }
+
+    pub(super) fn send_output(_bytes: &[u8], _to_stderr: bool) {
+    }
+
+    pub(super) fn now_ms() -> f64 {
+        0.0
+    }
 }
 
-#[cfg(target_arch = "wasm32")]
-fn now_ms() -> f64 {
-    imports::now_ms()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn now_ms() -> f64 {
-    0.0
-}
+use page::{host_call, now_ms, send_output};
 
 thread_local! {
     /// Blocks the page asked for (`jai_host_alloc`), by address. 16-byte units keep them aligned
