@@ -359,6 +359,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
 | `http_conformance.py` | Runs the HTTP conformance suites: the codec's (docs/extensions/http-codec.md) and the server's | CI |
 | `io_stress.py` | Run the Io and Http tests many copies at a time, to shake out bugs that depend on timing. | CI, tools |
+| `profile_tests.py` | Ranks the cases of a `jacket test` run by wall time and shows where each slow case spends it. | - |
 | `stdlib_runtime.py` | Run the compiler regressions through one catalogue. | CI, tools |
 | `stdlib_test_catalog.py` | Discovery and per-case metadata for the compiler regression tests the Python runner executes. | tools |
 | `toml/community_pipeline.py` | Black-box community-library interoperability adapter, not a pure parser/writer result. | tools |

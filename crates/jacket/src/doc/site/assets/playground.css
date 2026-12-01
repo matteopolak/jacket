@@ -869,10 +869,11 @@ body > .wrap.wide.pg-placed {
 }
 
 /* While the reader types on a phone, the on-screen keyboard takes the bottom of the screen; the
-   header and the view switcher make way so the editor keeps the room that is left. */
+   header and the view switcher make way so the editor keeps the room that is left. `data-typing`
+   stays on until the keyboard has closed (playground.js), so they don't flash above it. */
 @media (width < 720px) and (pointer: coarse) {
-  body:has(#pg-code:focus) > .top,
-  .pg:has(#pg-code:focus) .pg-views {
+  body[data-typing] > .top,
+  body[data-typing] .pg-views {
     display: none;
   }
 }
