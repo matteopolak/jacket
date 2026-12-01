@@ -43,53 +43,65 @@ pub fn split(arg: &OsStr, separator: u8) -> Vec<OsString> {
         .collect()
 }
 
-#[cfg(any(unix, not(windows)))]
-type Unit = u8;
-
-/// An ASCII character as a unit of the platform's encoding.
-#[cfg(any(unix, not(windows)))]
-fn unit(byte: u8) -> Unit {
-    byte
-}
+use sys::{Unit, from_units, unit, units};
 
 #[cfg(unix)]
-fn units(arg: &OsStr) -> Vec<u8> {
-    std::os::unix::ffi::OsStrExt::as_bytes(arg).to_vec()
-}
+mod sys {
+    use std::ffi::{OsStr, OsString};
 
-#[cfg(unix)]
-fn from_units(units: &[u8]) -> OsString {
-    <OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(units).to_os_string()
-}
+    pub(super) type Unit = u8;
 
-#[cfg(windows)]
-type Unit = u16;
+    /// An ASCII character as a unit of the platform's encoding.
+    pub(super) fn unit(byte: u8) -> Unit {
+        byte
+    }
 
-#[cfg(windows)]
-fn unit(byte: u8) -> Unit {
-    Unit::from(byte)
-}
+    pub(super) fn units(arg: &OsStr) -> Vec<u8> {
+        std::os::unix::ffi::OsStrExt::as_bytes(arg).to_vec()
+    }
 
-#[cfg(windows)]
-fn units(arg: &OsStr) -> Vec<u16> {
-    std::os::windows::ffi::OsStrExt::encode_wide(arg).collect()
+    pub(super) fn from_units(units: &[u8]) -> OsString {
+        <OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(units).to_os_string()
+    }
 }
 
 #[cfg(windows)]
-fn from_units(units: &[u16]) -> OsString {
-    std::os::windows::ffi::OsStringExt::from_wide(units)
+mod sys {
+    use std::ffi::{OsStr, OsString};
+
+    pub(super) type Unit = u16;
+
+    pub(super) fn unit(byte: u8) -> Unit {
+        Unit::from(byte)
+    }
+
+    pub(super) fn units(arg: &OsStr) -> Vec<u16> {
+        std::os::windows::ffi::OsStrExt::encode_wide(arg).collect()
+    }
+
+    pub(super) fn from_units(units: &[u16]) -> OsString {
+        std::os::windows::ffi::OsStringExt::from_wide(units)
+    }
 }
 
 // Elsewhere (the browser build) an OS string comes only from Rust text, so it is UTF-8.
-
 #[cfg(not(any(unix, windows)))]
-fn units(arg: &OsStr) -> Vec<u8> {
-    arg.to_string_lossy().into_owned().into_bytes()
-}
+mod sys {
+    use std::ffi::{OsStr, OsString};
 
-#[cfg(not(any(unix, windows)))]
-fn from_units(units: &[u8]) -> OsString {
-    String::from_utf8_lossy(units).into_owned().into()
+    pub(super) type Unit = u8;
+
+    pub(super) fn unit(byte: u8) -> Unit {
+        byte
+    }
+
+    pub(super) fn units(arg: &OsStr) -> Vec<u8> {
+        arg.to_string_lossy().into_owned().into_bytes()
+    }
+
+    pub(super) fn from_units(units: &[u8]) -> OsString {
+        String::from_utf8_lossy(units).into_owned().into()
+    }
 }
 
 #[cfg(test)]
