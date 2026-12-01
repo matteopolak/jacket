@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use crate::ast::{self, ExprKind as E, StmtKind as S, walk::Node};
+use crate::diagnostics::Diagnostic;
 use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
 use crate::sema::value::ProcId;
@@ -27,7 +28,7 @@ impl Compiler {
     /// Replace the body of `id` by the block at `body` (its `{` to its `}`) of `text`, the
     /// whole file as it is now, and check it again. What the old body recorded is taken back, so
     /// the facts end as a fresh compile of the edited file leaves them; errors in the new body
-    /// are recorded as they are for any body. `Err` means nothing changed.
+    /// are returned, and the old body's warnings are dropped. `Err` means nothing changed.
     ///
     /// `text` becomes a source of its own (see `SourceFile::segment`) that only the new body
     /// points into, at the offsets it has in `text`; the spans of everything else stay as they
@@ -37,7 +38,7 @@ impl Compiler {
         id: ProcId,
         text: &Arc<str>,
         body: std::ops::Range<usize>,
-    ) -> Result<(), Refused> {
+    ) -> Result<Vec<Diagnostic>, Refused> {
         let info = self.proc(id);
 
         if self.ed.facts().is_none() || info.body_state != BodyState::Done {
@@ -78,12 +79,40 @@ impl Compiler {
         let lines = text[body].matches('\n').count() as u32 + 1;
 
         self.src.sources.replace_lines(file, first, last, lines);
+        self.diag.warnings.retain(|w| {
+            !(w.span.file == span.file && span.start <= w.span.start && w.span.end <= span.end)
+        });
         self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit {
             header,
             body: Some(block),
         });
         let _ = self.ide_recheck_body(id);
-        Ok(())
+
+        Ok(self
+            .ed
+            .facts_mut()
+            .map(|ide| ide.errors.take_all())
+            .unwrap_or_default())
+    }
+
+    /// The procedure whose body block contains `start..end` of `file` (the innermost one), and
+    /// the block's span: what a caller needs to ask for that body to be replaced. `file` is
+    /// the file a body's spans are in, so the segment of a body already replaced, not the file
+    /// it came from. A body the edit touches the braces of is not found.
+    pub fn ide_body_containing(
+        &self,
+        file: crate::source::FileId,
+        start: u32,
+        end: u32,
+    ) -> Option<(ProcId, crate::source::Span)> {
+        self.pr
+            .procs
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.body_state == BodyState::Done)
+            .filter_map(|(i, p)| Some((ProcId(i as u32), p.lit.body.as_ref()?.span)))
+            .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
+            .min_by_key(|(_, span)| span.end - span.start)
     }
 
     /// The file whose own text numbers the lines of the block at `span`, and the first and last
