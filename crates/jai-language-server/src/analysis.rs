@@ -4,8 +4,8 @@ use std::rc::Rc;
 use jaic::diagnostics::{Diagnostic as CompilerDiagnostic, Severity};
 use jaic::intern::Sym;
 use jaic::lexer::{P, Tok};
+use jaic::parser::Syntax;
 use jaic::parser::ide_facts::{self};
-use jaic::source::FileId;
 
 use crate::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, Limits, SymbolKind,
@@ -165,7 +165,8 @@ pub(crate) fn editor_tokens(tokens: &[jaic::lexer::Token]) -> Vec<Token> {
 }
 
 impl Analysis {
-    pub(crate) fn build(text: &str, uri: &DocumentUri, limits: Limits) -> Self {
+    /// `syntax` is `text`'s.
+    pub(crate) fn build(text: &str, syntax: &Syntax, uri: &DocumentUri, limits: Limits) -> Self {
         let index = LineIndex::new(text);
         let mut result = Self {
             tokens: vec![],
@@ -186,16 +187,16 @@ impl Analysis {
             complete: false,
             key: crate::semantic::text_key(text),
         };
-        let file = FileId(0);
-        let (tokens, lex_errors) = jaic::lexer::lex_ide(file, text);
+        let tokens = &syntax.lexed.tokens;
+        let lex_errors = &syntax.lexed.errors;
 
-        for error in &lex_errors {
+        for error in lex_errors {
             result.compiler_diagnostic(&index, text, error, DiagnosticCode::Lexer);
         }
 
         result.lex_errors = lex_errors.iter().map(|e| e.span).collect();
         // One entry per token but the end marker: sized once, not grown by doubling.
-        let mut converted = editor_tokens(&tokens);
+        let mut converted = editor_tokens(tokens);
 
         if converted.len() > limits.tokens {
             let at = converted[limits.tokens].span;
@@ -215,10 +216,10 @@ impl Analysis {
         }
 
         result.tokens = converted;
-        result.format_calls = crate::format::calls(&tokens, text);
-        result.links = jaic::project::scan_directives(&tokens);
+        result.format_calls = crate::format::calls(tokens, text);
+        result.links = jaic::project::scan_directives(tokens);
 
-        if nesting(&tokens) > limits.recursive_tokens {
+        if nesting(tokens) > limits.recursive_tokens {
             result.diagnostic(
                 &index,
                 text,
@@ -227,13 +228,13 @@ impl Analysis {
                 DiagnosticCode::Limit,
                 "Conservative parser recursion budget exceeded; tokens remain available.",
             );
-            result.syntax_tokens = tokens.into();
+            result.syntax_tokens = tokens.as_slice().into();
 
             return result;
         }
 
         let expected_rows = (tokens.len() / 16).min(limits.rows);
-        let parsed = jaic::parser::parse_tokens_ide(file, text, tokens);
+        let parsed = &syntax.parse;
 
         result.diagnostics.retain(|d| {
             d.code != DiagnosticCode::Lexer
@@ -268,16 +269,16 @@ impl Analysis {
         }
 
         result.procedure_facts(&parsed.file);
-        result.syntax_tokens = parsed.tokens.into();
-        let parsed = parsed.file;
+        result.syntax_tokens = parsed.tokens.as_slice().into();
+        let parsed = &parsed.file;
         let context = Context {
             text,
             limits,
         };
 
         result.rows.reserve(expected_rows);
-        result.top_level(&parsed, uri, &index, &context);
-        result.outline_of(&parsed, text);
+        result.top_level(parsed, uri, &index, &context);
+        result.outline_of(parsed, text);
 
         if result.rows.len() >= limits.rows {
             result.diagnostic(

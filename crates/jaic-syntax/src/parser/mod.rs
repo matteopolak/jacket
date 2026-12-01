@@ -26,6 +26,7 @@ mod ide;
 pub mod ide_facts;
 mod procedure;
 mod stmt;
+mod syntax;
 #[cfg(test)]
 mod tests;
 
@@ -35,6 +36,7 @@ pub use ide::{
 };
 pub use ide::{parse_callee_ide, parse_callees_ide};
 pub use stmt::check_bits;
+pub use syntax::Syntax;
 
 use crate::ast::{File, Ident, Note, Stmt};
 use crate::diagnostics::Code;

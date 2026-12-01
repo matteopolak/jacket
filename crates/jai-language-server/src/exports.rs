@@ -128,7 +128,12 @@ const SIGNATURE_BYTES: usize = 200;
 const DOC_LINES: usize = 40;
 
 pub(crate) fn scan(text: &str) -> FileScan {
-    let parsed = jaic::parser::parse_file_ide(FileId(0), text);
+    scan_syntax(text, &jaic::parser::Syntax::new(FileId(0), text))
+}
+
+/// [`scan`], with `text`'s syntax.
+pub(crate) fn scan_syntax(text: &str, syntax: &jaic::parser::Syntax) -> FileScan {
+    let parsed = &syntax.parse;
     let tokens = &parsed.tokens;
     let docs = crate::docs::Docs::new(text);
     let mut out = FileScan {

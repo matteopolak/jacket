@@ -242,7 +242,12 @@ impl Session {
                         open.diagnostics.clone()
                     } else {
                         let lines = LineIndex::new(&text);
-                        let mut built = Analysis::build(&text, &uri, self.limits);
+                        let mut built = Analysis::build(
+                            &text,
+                            &jaic::parser::Syntax::new(jaic::source::FileId(0), &text),
+                            &uri,
+                            self.limits,
+                        );
 
                         self.warn_unreadable_loads(&mut built, &lines, &text);
                         built.diagnostics
@@ -389,7 +394,12 @@ impl Session {
                 let lines = LineIndex::new(&text);
                 let syntax = self.analysis_for(&uri).cloned().unwrap_or_else(|| {
                     // A closed file is warned about unreadable loads like an open one.
-                    let mut built = Analysis::build(&text, &uri, self.limits);
+                    let mut built = Analysis::build(
+                        &text,
+                        &jaic::parser::Syntax::new(jaic::source::FileId(0), &text),
+                        &uri,
+                        self.limits,
+                    );
 
                     self.warn_unreadable_loads(&mut built, &lines, &text);
                     Rc::new(built)

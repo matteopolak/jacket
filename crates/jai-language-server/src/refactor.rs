@@ -23,7 +23,6 @@ use jaic::ast::{Expr, File, Stmt};
 use jaic::diagnostics::Code;
 use jaic::fxhash::HashMap;
 use jaic::intern::Sym;
-use jaic::source::FileId;
 
 use self::text::indent_unit;
 pub(crate) use self::text::{stmt_extent, trim};
@@ -115,9 +114,13 @@ impl Session {
             return Vec::new();
         }
 
-        let Ok(file) = jaic::parser::parse_file(FileId(0), &doc.text) else {
+        let syntax = doc.syntax();
+
+        if !syntax.strict() {
             return Vec::new();
-        };
+        }
+
+        let file = &syntax.parse.file;
         let mut bodies = Vec::new();
 
         proc_bodies(&file.stmts, &mut bodies);
@@ -134,7 +137,7 @@ impl Session {
             session: self,
             uri,
             text: &doc.text,
-            file: &file,
+            file,
             roots,
             sel: trim(&doc.text, start, end),
             cursor: start,

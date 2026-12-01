@@ -182,7 +182,7 @@ impl Session {
                 ));
             }
         };
-        let inferred = inferred_name_ends(&doc.ide_text());
+        let inferred = inferred_name_ends(&doc.ide_syntax().lexed.tokens);
 
         for (span, ty) in types {
             let Some((_, end)) = shift.to_new_range(span.start as usize, span.end as usize) else {

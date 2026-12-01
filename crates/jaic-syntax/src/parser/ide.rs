@@ -10,6 +10,8 @@ pub struct IdeParse {
     pub diagnostics: Vec<Diagnostic>,
     /// Where each rescan of a multiline literal began; the rescan reports its own lexical errors.
     pub rescans: Vec<u32>,
+    /// The strict parser read the tokens: no recovery was needed.
+    pub strict: bool,
 }
 
 impl IdeParse {
@@ -80,6 +82,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
             tokens,
             diagnostics: Vec::new(),
             rescans: Vec::new(),
+            strict: true,
         };
     }
 
@@ -110,6 +113,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
         tokens: parser.toks,
         diagnostics,
         rescans: parser.ide_rescans,
+        strict: false,
     }
 }
 

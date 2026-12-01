@@ -27,7 +27,12 @@ impl Session {
                 continue;
             }
 
-            let mut analysis = Analysis::build(&document.ide_text(), uri, self.limits);
+            let mut analysis = Analysis::build(
+                &document.ide_text(),
+                document.ide_syntax(),
+                uri,
+                self.limits,
+            );
 
             analysis.key = crate::semantic::text_key(&document.text);
 
@@ -166,7 +171,12 @@ impl Session {
                     let damage = if text == d.text {
                         d.lexical_damage.clone()
                     } else {
-                        crate::lexical_recovery::update(&d.text, text, &d.lexical_damage)
+                        crate::lexical_recovery::update(
+                            &d.text,
+                            text,
+                            &jaic::parser::Syntax::new(jaic::source::FileId(0), text),
+                            &d.lexical_damage,
+                        )
                     };
 
                     crate::lexical_recovery::mask(text, &damage)
