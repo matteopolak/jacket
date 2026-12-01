@@ -1,0 +1,217 @@
+//! Moving offsets between a compile that replaced procedure bodies and the document as edited.
+//!
+//! A compile keeps the offsets of the text it checked. Each body replaced since (see
+//! `Compiler::ide_replace_body`) is one [`Run`]: the block's range in the checked text, and
+//! its range in the document now. Offsets outside every run differ only by the length changes
+//! of the runs before them, so they are found by binary search over the sorted runs; offsets
+//! inside a run belong to its segment file, whose spans are already document offsets.
+//!
+//! ```text
+//! checked: fn a() { 1 }  fn b() { 2 }       run: compile 7..12, doc 7..16
+//! doc:     fn a() { 1 + 2 + 3 }  fn b() { 2 }
+//!          to_doc(compile 21) == 30            (`b` moved by the run's growth, 4)
+//!          to_compile(doc 10) == In(run 0)     (a position in the replaced body)
+//! ```
+
+use jaic::source::FileId;
+
+/// One replaced body: where the block was in the checked text and where it is in the document.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Run {
+    /// The block's byte range in the checked text.
+    pub compile: (usize, usize),
+    /// The block's byte range in the document now.
+    pub doc: (usize, usize),
+    /// The segment file holding the block's current spans (document offsets).
+    pub segment: FileId,
+}
+
+impl Run {
+    fn growth(&self) -> isize {
+        (self.doc.1 - self.doc.0) as isize - (self.compile.1 - self.compile.0) as isize
+    }
+}
+
+/// Where a document offset lies in the compile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// At this offset of the checked file.
+    Checked(usize),
+    /// In the replaced body held by this segment file, at the same offset.
+    Replaced(FileId, usize),
+}
+
+/// The replaced bodies of one file since its last full check, in order. A full check starts
+/// over with `DocMap::default()`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DocMap {
+    runs: Vec<Run>,
+}
+
+impl DocMap {
+    /// No body replaced: every offset is the same on both sides.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.runs.is_empty()
+    }
+
+    /// How many bodies have been replaced; a caller can start a full check when it grows.
+    pub(crate) fn len(&self) -> usize {
+        self.runs.len()
+    }
+
+    /// The document offset of a checked-text offset, `None` inside a replaced block (its old
+    /// spans no longer exist). The start of a block is the start of its replacement and the
+    /// end of one follows it.
+    pub(crate) fn to_doc(&self, compile: usize) -> Option<usize> {
+        let before = self.runs.partition_point(|r| r.compile.1 <= compile);
+        let growth = self.growth_before(before);
+
+        match self.runs.get(before) {
+            Some(r)
+                if r.compile.0 <= compile && compile < r.compile.1 && compile != r.compile.0 =>
+            {
+                None
+            }
+            Some(r) if compile == r.compile.0 => Some(r.doc.0),
+            _ => Some(compile.wrapping_add_signed(growth)),
+        }
+    }
+
+    /// Where a document offset is in the compile. An offset on a block's boundary is in the
+    /// block, since a cursor at its brace asks about the body being edited.
+    pub(crate) fn to_compile(&self, doc: usize) -> Place {
+        let before = self.runs.partition_point(|r| r.doc.1 < doc);
+
+        if let Some(r) = self.runs.get(before) {
+            if r.doc.0 <= doc && doc <= r.doc.1 {
+                return Place::Replaced(r.segment, doc);
+            }
+        }
+
+        Place::Checked(doc.wrapping_sub_signed(self.growth_before(before)))
+    }
+
+    /// The run holding a document offset.
+    pub(crate) fn run_at(&self, doc: usize) -> Option<&Run> {
+        let at = self.runs.partition_point(|r| r.doc.1 < doc);
+
+        self.runs
+            .get(at)
+            .filter(|r| r.doc.0 <= doc && doc <= r.doc.1)
+    }
+
+    /// Record that the block now at `block` (document offsets, after the edit) is held by
+    /// `segment`, and that the document grew by `growth` bytes inside it, or in front of the
+    /// first run after it if it is new. `at` locates the block in the document before the
+    /// edit; callers pass the block's start, which an edit inside the body does not move.
+    pub(crate) fn replace(&mut self, block: (usize, usize), growth: isize, segment: FileId) {
+        let at = self.runs.partition_point(|r| r.doc.1 < block.0);
+
+        match self.runs.get_mut(at) {
+            Some(r) if r.doc.0 == block.0 => {
+                r.doc = block;
+                r.segment = segment;
+            }
+            _ => {
+                let compile = (
+                    block.0.wrapping_sub_signed(self.growth_before(at)),
+                    (block.1.wrapping_sub_signed(growth))
+                        .wrapping_sub_signed(self.growth_before(at)),
+                );
+
+                self.runs.insert(
+                    at,
+                    Run {
+                        compile,
+                        doc: block,
+                        segment,
+                    },
+                );
+            }
+        }
+
+        for r in &mut self.runs[at + 1..] {
+            r.doc.0 = r.doc.0.wrapping_add_signed(growth);
+            r.doc.1 = r.doc.1.wrapping_add_signed(growth);
+        }
+    }
+
+    /// The summed growth of the first `n` runs.
+    fn growth_before(&self, n: usize) -> isize {
+        self.runs[..n].iter().map(Run::growth).sum()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SEG: FileId = FileId(9);
+
+    fn one() -> DocMap {
+        // checked `fn a() { 1 }  fn b() { 2 }`: block `{ 1 }` is 7..12; doc grew by 4.
+        let mut map = DocMap::default();
+
+        map.replace((7, 16), 4, SEG);
+        map
+    }
+
+    #[test]
+    fn offsets_after_a_replaced_body_move_by_its_growth() {
+        let map = one();
+
+        assert_eq!(map.to_doc(5), Some(5));
+        assert_eq!(map.to_doc(12), Some(16));
+        assert_eq!(map.to_doc(21), Some(25));
+        assert_eq!(map.to_compile(25), Place::Checked(21));
+    }
+
+    #[test]
+    fn offsets_inside_a_replaced_body_belong_to_its_segment() {
+        let map = one();
+
+        assert_eq!(map.to_compile(10), Place::Replaced(SEG, 10));
+        assert_eq!(map.to_compile(7), Place::Replaced(SEG, 7));
+        assert_eq!(map.to_compile(16), Place::Replaced(SEG, 16));
+        assert_eq!(map.to_compile(6), Place::Checked(6));
+        assert_eq!(map.to_doc(9), None);
+        assert_eq!(map.to_doc(7), Some(7));
+    }
+
+    #[test]
+    fn editing_the_same_body_again_grows_the_run() {
+        let mut map = one();
+
+        map.replace((7, 18), 2, SEG);
+
+        assert_eq!(map.len(), 1);
+        assert_eq!(map.to_doc(12), Some(18));
+        assert_eq!(map.to_compile(18), Place::Replaced(SEG, 18));
+        assert_eq!(map.to_compile(19), Place::Checked(13));
+    }
+
+    #[test]
+    fn later_runs_move_when_an_earlier_one_grows() {
+        let mut map = DocMap::default();
+
+        // The second body is checked at 30..40.
+        map.replace((30, 45), 5, SEG);
+        // An earlier body grows by 3: the second run's block now starts 3 later.
+        map.replace((7, 15), 3, FileId(8));
+
+        assert_eq!(map.len(), 2);
+        assert_eq!(map.to_doc(30), Some(33));
+        assert_eq!(map.to_doc(40), Some(48));
+        assert_eq!(map.to_compile(40), Place::Replaced(SEG, 40));
+        assert_eq!(map.to_compile(49), Place::Checked(41));
+    }
+
+    #[test]
+    fn an_empty_map_is_the_identity() {
+        let map = DocMap::default();
+
+        assert!(map.is_empty());
+        assert_eq!(map.to_doc(12), Some(12));
+        assert_eq!(map.to_compile(12), Place::Checked(12));
+    }
+}
