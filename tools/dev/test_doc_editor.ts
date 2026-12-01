@@ -127,7 +127,5 @@ test('an edit keeps the hints of the lines it leaves alone and drops those of th
     '2:1',
   ]);
   // Joining two lines drops the hints of both and moves those below up.
-  assert.deepEqual(carried(text, text.replace(';\nfor', '; for'), ['0:1', '1:4', '2:1']), [
-    '1:1',
-  ]);
+  assert.deepEqual(carried(text, text.replace(';\nfor', '; for'), ['0:1', '1:4', '2:1']), ['1:1']);
 });

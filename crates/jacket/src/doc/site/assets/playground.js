@@ -578,6 +578,7 @@ export function mount() {
   // editor loses focus it stays until the on-screen keyboard has closed, so they come back at the
   // bottom of the page instead of above the keyboard as it slides away.
   let fullHeight = 0;
+  /** @type {AbortController | null} */
   let keyboardWatch = null;
   area.addEventListener('focus', () => {
     keyboardWatch?.abort();
@@ -588,7 +589,7 @@ export function mount() {
   area.addEventListener('blur', () => {
     const viewport = window.visualViewport;
     const closed = () => !viewport || viewport.height >= fullHeight - 1;
-    if (closed()) {
+    if (!viewport || closed()) {
       document.body.toggleAttribute('data-typing', false);
       return;
     }
