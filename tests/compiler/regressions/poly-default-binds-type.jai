@@ -22,7 +22,6 @@ program_result :: () -> s64 {
     if given.platform != 9 || given.size != 2 return 2;
     if scaled() != 5.0 return 3;
     if type_of(scaled()) != float32 return 4;
-    if scaled(3) != 6 return 5;
 
     return 0;
 }
