@@ -24,9 +24,9 @@ pub mod source;
 pub mod suggest;
 pub use paths::{canonicalize, default_stdlib_dir, strip_verbatim};
 
-/// The folder of the standard library that holds the modules only jaic has (`Long_Double`,
+/// The folder of the standard library that holds the modules only jaic has (`Uuid`,
 /// `Jai_Format`, `WebGPU`, `Wasi_Runtime`, ...). It is not searched on its own: a program imports them by
-/// path, as `#import "Extensions/Long_Double";`, so the import itself says it is jaic-only.
+/// path, as `#import "Extensions/Uuid";`, so the import itself says it is jaic-only.
 pub const STDLIB_EXTENSIONS_DIR: &str = "Extensions";
 
 /// Ordered prelude candidates, relative to the standard-library root.

@@ -58,7 +58,7 @@ impl Compiler {
             return Some(TO_ANY);
         }
 
-        if self.ty.types.wide_float(from).is_some() || self.ty.types.wide_float(to).is_some() {
+        if self.ty.types.is_wide(from) || self.ty.types.is_wide(to) {
             return self.wide_implicit_cost(from, untyped, to);
         }
 

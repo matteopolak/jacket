@@ -1,4 +1,6 @@
-#import "Extensions/Long_Double";
+// C's `long double` on the target: float64, float128 or the x87 format.
+Long_Double :: #jaic_type long_double;
+LONG_DOUBLE_IS_WIDE :: Long_Double != float64;
 
 LdBox :: struct {
     v: Long_Double;

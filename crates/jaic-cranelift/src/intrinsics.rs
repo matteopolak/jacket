@@ -388,7 +388,10 @@ impl Cx<'_, '_> {
                 self.fiber_init(fiber, stack, size, entry, data);
                 vec![]
             }
-            Intrinsic::Wide(..) => return Err(self.unsupported("`long double` arithmetic")),
+            Intrinsic::Wide(..) => {
+                return Err(self.unsupported("`float16`, `float128` and `long double` arithmetic"));
+            }
+            Intrinsic::WideInt(..) => return Err(self.unsupported("`s128` and `u128` arithmetic")),
             Intrinsic::ByteLookup(width) => {
                 let (dst, table, indices) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
 

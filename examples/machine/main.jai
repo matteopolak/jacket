@@ -1,4 +1,4 @@
-// Machine code: `#asm` and the 128-bit Long_Double. README.md is the guide.
+// Machine code: `#asm` and the 128-bit float128. README.md is the guide.
 
 #import "Basic";
 

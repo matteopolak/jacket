@@ -8,7 +8,7 @@
 // `read`/`write`, `clock_gettime`, `exit`, files and directories (files.jai), process calls that
 // fail the way a sandbox without processes would, green threads for the pthread calls
 // (threads.jai), a libm (math.jai, elementary.jai), the compiler-rt binary128 helpers
-// Long_Double needs (quad.jai), plus Runtime_Support's
+// C code calls for `long double` (quad.jai), plus Runtime_Support's
 // `wasm_write_string` and `wasm_debug_break`, and `_start`, which collects the WASI arguments and
 // calls `main`. Every definition is a `#program_export` under its C name; jaic's LLVM backend
 // binds the program's `#foreign` references to them without exporting them from the module, so
@@ -28,6 +28,7 @@ C_Size :: Libc.C_Size;
 C_Signed_Size :: Libc.C_Signed_Size;
 
 Libc :: #import "internal/libc";
+#import "internal/soft-numbers";
 
 #load "files.jai";
 #load "math.jai";

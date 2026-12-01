@@ -275,6 +275,30 @@ impl Compiler {
             return Ok(None);
         }
 
+        if let Some(signed) = self.ty.types.wide_int(to) {
+            if !self.ty.types.is_wide(ty)
+                && (untyped || self.implicit_cost(ty, false, to).is_some())
+                && let Value::Int(i) = value
+            {
+                let Some(value) = self.wide_int_const(signed, value) else {
+                    return err(
+                        Code::ConstantOutOfRange,
+                        span,
+                        format!("constant {i} does not fit in {}", self.ty.types.name(to)),
+                    );
+                };
+
+                return Ok(Some(Operand::Const {
+                    ty: to,
+                    value,
+                    untyped: false,
+                    origin: Origin::Computed,
+                }));
+            }
+
+            return Ok(None);
+        }
+
         let result = match value {
             Value::Int(i)
                 if self.ty.types.is_integer(tr)

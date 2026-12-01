@@ -389,7 +389,8 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
             _ => return None,
         },
         Inst::Intrinsic(call) => match call.op {
-            Intrinsic::Wide(..) => "`long double` arithmetic".to_string(),
+            Intrinsic::Wide(..) => "`float16`, `float128` and `long double` arithmetic".to_string(),
+            Intrinsic::WideInt(..) => "`s128` and `u128` arithmetic".to_string(),
             Intrinsic::StringCompare(..) => format!("the `#asm` SIMD operation {:?}", call.op),
             Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch.is_x86_64() => return None,
             Intrinsic::CpuId

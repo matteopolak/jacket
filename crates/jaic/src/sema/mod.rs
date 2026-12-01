@@ -107,7 +107,7 @@ mod trap_report;
 mod type_state;
 mod typeinfo;
 pub(crate) mod using;
-mod wide;
+pub(crate) mod wide;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -751,7 +751,7 @@ impl Compiler {
         let cross_target = options.is_cross_build();
         let layout = options.layout;
         let mut c = Compiler {
-            pr: ProcState::default(),
+            pr: ProcState::scrambled(crate::knobs::proc_scramble()),
             caches: NameCaches::default(),
             ns: Namespaces::default(),
             ty: TypeState::new(layout),

@@ -23,7 +23,7 @@ syn match jaiCastFlag +\%(\<\%(cast\|xx\)\>\s*\)\@<=,\s*\%(no_check\|trunc\|trun
 syn keyword jaiBoolean true false
 syn keyword jaiConstant null
 syn keyword jaiBuiltin it it_index context
-syn keyword jaiType bool int float float32 float64 string void s8 s16 s32 s64 s128 u8 u16 u32 u64 u128 Type Any Code
+syn keyword jaiType bool int float float16 float32 float64 float128 string void s8 s16 s32 s64 s128 u8 u16 u32 u64 u128 Type Any Code
 syn match jaiBuiltinFunc +\<\%(size_of\|type_of\|code_of\|type_info\|initializer_of\|is_constant\|align_of\|offset_of\)\>\ze\s*(+
 
 " #import and friends, conditional directives, modifiers, and any other #name.

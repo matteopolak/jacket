@@ -156,11 +156,7 @@ impl Compiler {
         self.diag.deferred_errors.truncate(quiet.2);
         let mut i = 0;
 
-        while i < self.pr.procs.len() {
-            let id = ProcId(i as u32);
-
-            i += 1;
-
+        while let Some(id) = self.pr.next_from(&mut i) {
             if let Err(stop) = self.check_not_stopped(self.proc(id).span) {
                 errors.push(*stop);
                 return errors;
@@ -222,9 +218,9 @@ impl Compiler {
     /// their parameters, so their names are recorded from the signature, as is the library
     /// `#foreign` names.
     fn ide_note_bodiless(&mut self) {
-        for i in 0..self.pr.procs.len() {
-            let id = ProcId(i as u32);
+        let ids: Vec<ProcId> = self.pr.ids().collect();
 
+        for id in ids {
             if !self.ide_wants(self.proc(id).span.file) {
                 continue;
             }

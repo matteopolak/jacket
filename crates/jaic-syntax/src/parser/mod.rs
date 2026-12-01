@@ -697,7 +697,11 @@ pub(super) fn is_builtin_type_name(word: &str) -> bool {
             | "u16"
             | "u32"
             | "u64"
+            | "s128"
+            | "u128"
+            | "float16"
             | "float32"
             | "float64"
+            | "float128"
     )
 }

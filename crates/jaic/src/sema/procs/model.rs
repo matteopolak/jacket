@@ -94,6 +94,10 @@ pub struct ProcInfo {
     pub bindings: Option<ScopeId>,
     /// The symbol of a `#program_export` procedure: the name given, or the procedure's own.
     pub export: Option<String>,
+    /// A record nothing refers to, made only under `JAIC_PROC_SCRAMBLE` to move the ids of the
+    /// procedures after it (`ProcState::next_id`). Passes over every procedure skip it
+    /// (`ProcState::next_from`).
+    pub placeholder: bool,
 }
 
 /// How far a procedure's body has got.
@@ -109,6 +113,27 @@ pub enum BodyState {
 }
 
 impl ProcInfo {
+    /// A procedure record with nothing checked yet: no signature, target or body.
+    pub fn new(name: Sym, lit: Arc<ast::ProcLit>, scope: ScopeId, span: Span) -> Self {
+        Self {
+            name,
+            lit,
+            scope,
+            span,
+            is_poly: false,
+            poly_checked: true,
+            is_macro: false,
+            sig: None,
+            sig_resolving: false,
+            target: None,
+            body_state: BodyState::NotNeeded,
+            instances: HashMap::default(),
+            bindings: None,
+            export: None,
+            placeholder: false,
+        }
+    }
+
     /// Whether the body is still to be checked, now or when something asks for it.
     pub fn needs_body(&self) -> bool {
         matches!(self.body_state, BodyState::Queued | BodyState::Deferred)

@@ -153,7 +153,7 @@ impl Parser<'_> {
             let span = self.span();
             let name = match self.tok().clone() {
                 Tok::Ident(name) => name,
-                Tok::Int(bits) => Sym::intern(&bits.to_string()),
+                Tok::Int(bits) => Sym::intern(&bits.get().to_string()),
                 _ => return Err(self.expected("operand size", "after `.`")),
             };
 
@@ -208,7 +208,7 @@ impl Parser<'_> {
                 }),
                 Tok::Int(index) => {
                     self.bump();
-                    AsmPin::Index(u128::from(index))
+                    AsmPin::Index(index.get())
                 }
                 _ => return Err(self.expected("register name or number", "after `===`")),
             })

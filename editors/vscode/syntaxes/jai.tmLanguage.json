@@ -1257,7 +1257,7 @@
         },
         {
           "name": "support.type.builtin.jai",
-          "match": "(?<![A-Za-z0-9_\\x{80}-\\x{10FFFF}$])(?:bool|int|float|float32|float64|string|void|s8|s16|s32|s64|s128|u8|u16|u32|u64|u128|Type|Any|Code)(?![A-Za-z0-9_\\x{80}-\\x{10FFFF}])"
+          "match": "(?<![A-Za-z0-9_\\x{80}-\\x{10FFFF}$])(?:bool|int|float|float16|float32|float64|float128|string|void|s8|s16|s32|s64|s128|u8|u16|u32|u64|u128|Type|Any|Code)(?![A-Za-z0-9_\\x{80}-\\x{10FFFF}])"
         },
         {
           "name": "support.function.builtin.jai",

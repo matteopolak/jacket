@@ -817,7 +817,7 @@ fn cpp_non_pod_callback_results() {
     );
 }
 
-/// C `long double` (the `Long_Double` extension) across the C ABI: arguments, results and struct
+/// C `long double` (`#jaic_type long_double`) across the C ABI: arguments, results and struct
 /// members through `#foreign` in the interpreter and natively. On Apple arm64 hosts that can run
 /// x86-64 code (Rosetta), the fixture is also built for x86_64-apple-darwin, where long double is
 /// the 80-bit x87 format, and the interpreter's soft-float arithmetic is compared bit for bit with
@@ -839,6 +839,7 @@ fn c_long_double() {
         "foreign_calls.jai",
         "callbacks.jai",
         "precision.jai",
+        "libm-foreign.jai",
     ] {
         std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
     }
@@ -884,6 +885,7 @@ fn c_long_double() {
     };
 
     assert_eq!(jaic(&["-interp", "foreign_calls.jai"]), calls);
+    assert_eq!(jaic(&["-interp", "libm-foreign.jai"]), "ok\n");
 
     // C calling a Jai procedure that takes a wide long double needs a native build; where long
     // double is float64 the interpreter's callbacks work as usual.
@@ -896,6 +898,7 @@ fn c_long_double() {
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
 
+    assert_eq!(run_native("libm-foreign"), "ok\n");
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
 
@@ -1043,7 +1046,7 @@ fn msvc_long_double_math_calls_the_double_functions() {
     assert!(msvc.is_runtime("libm"));
     std::fs::write(
         dir.join("main.jai"),
-        "#import \"Extensions/Long_Double\";\n\
+        "Long_Double :: #jaic_type long_double;\n\
          libm :: #system_library \"libm\";\n\
          sqrtl :: (x: Long_Double) -> Long_Double #foreign libm;\n\
          sqrt :: (x: float64) -> float64 #foreign libm;\n\

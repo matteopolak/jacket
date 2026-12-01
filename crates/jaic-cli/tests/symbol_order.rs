@@ -1,6 +1,7 @@
 //! Output that a user can see must not follow symbol numbers, which depend on which parse thread
-//! met a spelling first. Each program is compiled under several `JAIC_SYM_SCRAMBLE` seeds and the
-//! output compared (`test_support::determinism`).
+//! met a spelling first, nor type or procedure ids. Each program is compiled under several
+//! `JAIC_SYM_SCRAMBLE`, `JAIC_TYPE_SCRAMBLE` and `JAIC_PROC_SCRAMBLE` seeds and the output
+//! compared (`test_support::determinism`).
 use std::path::{Path, PathBuf};
 
 use test_support::determinism::assert_stable;
@@ -72,4 +73,18 @@ fn a_metaprogramming_example_checks_the_same_under_every_seed() {
     let output = assert_stable(&jaic(), &program, &["-check"]);
 
     assert!(output.status.success());
+}
+
+#[test]
+fn procedure_messages_dumps_and_reports_read_the_same_under_every_seed() {
+    let output = assert_stable(&jaic(), &fixture("procedures.jai"), &["-check"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(output.status.success(), "{stdout}");
+    assert!(stdout.contains("body traced\n"), "{stdout}");
+    assert!(stdout.contains("Dump of traced"), "{stdout}");
+    assert!(
+        stdout.contains("polymorph pick calls 2 instances 2\n"),
+        "{stdout}"
+    );
 }

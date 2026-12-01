@@ -95,6 +95,7 @@ impl Compiler {
                 | TypeKind::Int { .. }
                 | TypeKind::Float { .. }
                 | TypeKind::WideFloat(_)
+                | TypeKind::WideInt { .. }
                 | TypeKind::String
                 | TypeKind::Type
                 | TypeKind::Any
@@ -131,6 +132,9 @@ impl Compiler {
         match kind {
             TypeKind::Int {
                 signed, ..
+            }
+            | TypeKind::WideInt {
+                signed,
             } => {
                 rec.int("signed", signed as i64);
             }

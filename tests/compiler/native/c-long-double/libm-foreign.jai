@@ -2,7 +2,9 @@
 // Long_Double passes to and returns from C functions declared with it (here libm's sqrtl),
 // whatever the host's C `long double` is.
 #import "Basic";
-#import "Extensions/Long_Double";
+
+Long_Double :: #jaic_type long_double;
+LONG_DOUBLE_IS_WIDE :: Long_Double != float64;
 
 libm :: #system_library "libm";
 sqrtl :: (x: Long_Double) -> Long_Double #foreign libm;

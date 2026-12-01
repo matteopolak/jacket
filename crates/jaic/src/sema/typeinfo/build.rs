@@ -52,6 +52,9 @@ impl Compiler {
             }
             TypeKind::Int {
                 signed, ..
+            }
+            | TypeKind::WideInt {
+                signed,
             } => self.set_field(&mut agg, desc, "signed", Value::Bool(signed), span)?,
             TypeKind::Pointer(to) => {
                 // The pointee is only referred to, so it may be described later.

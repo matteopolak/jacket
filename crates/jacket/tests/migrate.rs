@@ -491,6 +491,15 @@ fn a_removed_module_gets_a_note_and_no_rewrite() {
 }
 
 #[test]
+fn the_long_double_module_becomes_float128() {
+    assert_migrates(
+        "migrate-long-double",
+        "#import \"Basic\";\n#import \"Extensions/Long_Double\";\nmain :: () {\n    x: Long_Double = 1;\n    if LONG_DOUBLE_IS_WIDE print(\"%\\n\", x / 3);\n}\n",
+        "#import \"Basic\";\nmain :: () {\n    x: float128 = 1;\n    if true print(\"%\\n\", x / 3);\n}\n",
+    );
+}
+
+#[test]
 fn a_file_that_is_not_utf8_is_left_alone_with_a_note() {
     let dir = scratch("migrate-not-utf8");
 

@@ -137,7 +137,7 @@ impl Compiler {
     pub fn debug_dumps(&self) -> Vec<String> {
         let mut dumps = Vec::new();
 
-        for info in &self.pr.procs {
+        for (_, info) in self.pr.iter() {
             let dump = info
                 .lit
                 .header

@@ -85,7 +85,9 @@ impl Importer<'_> {
                 let imported = self.ty(ty)?;
                 // A bare `long double` is converted to the target's format; inside another
                 // type it has to be the same format (`same_layout`).
-                let value = if let TypeKind::WideFloat(format) = *self.host.ty.types.kind(ty) {
+                let value = if let TypeKind::WideFloat(format @ crate::wide_float::WideFloat::X87) =
+                    *self.host.ty.types.kind(ty)
+                {
                     self.wide_value(format, imported, value)?
                 } else {
                     self.same_layout(ty, imported)?;
@@ -256,8 +258,11 @@ impl Importer<'_> {
             }
             TypeKind::Struct(id) => self.named_struct(host, id)?,
             TypeKind::Enum(id) => self.named_enum(host, id)?,
-            // The host's `long double` is not the target's type: the target's own is meant.
-            TypeKind::WideFloat(_) => self.target.long_double_type(),
+            // The host's x87 `long double` is not the target's type: the target's own is meant.
+            // A binary128 one is `float128`, which every target has.
+            TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => {
+                self.target.long_double_type()
+            }
             TypeKind::Distinct(_) => {
                 return self.fail(
                     "a #run result of a distinct type cannot be used by the target program yet",
@@ -361,7 +366,7 @@ impl Importer<'_> {
 
     /// The address of the target's own copy of a procedure a result points at.
     fn procedure_address(&mut self, target: ir::RelocTarget) -> Result<ir::RelocTarget> {
-        let host = self.host.pr.procs.iter().position(|info| {
+        let host = self.host.pr.iter().find(|(_, info)| {
             matches!(
                 (info.target, target),
                 (Some(ProcTarget::Func(a)), ir::RelocTarget::Func(b)) if a == b
@@ -370,11 +375,11 @@ impl Importer<'_> {
                 (Some(ProcTarget::Foreign(a)), ir::RelocTarget::Foreign(b)) if a == b
             )
         });
-        let Some(host) = host else {
+        let Some((host, _)) = host else {
             return self
                 .fail("a #run result points at code that is not a procedure of the program");
         };
-        let own = self.target_proc(ProcId(host as u32))?;
+        let own = self.target_proc(host)?;
 
         Ok(match self.target.proc_func(own, self.span)? {
             ProcTarget::Func(function) => ir::RelocTarget::Func(function),

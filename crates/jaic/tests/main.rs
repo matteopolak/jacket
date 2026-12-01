@@ -244,6 +244,8 @@ mod variadics;
 mod void_ifx;
 #[path = "warning_hints.rs"]
 mod warning_hints;
+#[path = "wide_scalars.rs"]
+mod wide_scalars;
 #[path = "windows_cross_files.rs"]
 mod windows_cross_files;
 #[path = "windows_imports.rs"]

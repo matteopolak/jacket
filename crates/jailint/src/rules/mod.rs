@@ -152,6 +152,7 @@ rules! {
     infinite_loop,
     int_float_comparison,
     int_plus_one,
+    jaic_numeric_type,
     large_stack_array,
     integer_division_in_float,
     leaked_allocation,

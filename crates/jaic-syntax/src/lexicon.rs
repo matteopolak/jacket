@@ -330,8 +330,8 @@ pub fn is_identifier(name: &str) -> bool {
 
 /// The names of the types the language provides.
 pub const TYPES: &[&str] = &[
-    "bool", "int", "float", "float32", "float64", "string", "void", "s8", "s16", "s32", "s64",
-    "s128", "u8", "u16", "u32", "u64", "u128", "Type", "Any", "Code",
+    "bool", "int", "float", "float16", "float32", "float64", "float128", "string", "void", "s8",
+    "s16", "s32", "s64", "s128", "u8", "u16", "u32", "u64", "u128", "Type", "Any", "Code",
 ];
 
 /// The flags `cast` and `xx` take after a comma (`cast,no_check(T) x`), each with what it does.

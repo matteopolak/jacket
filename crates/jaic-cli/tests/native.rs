@@ -20,6 +20,8 @@ mod jaifmt_and_windows;
 #[path = "native/plugins_and_links.rs"]
 mod plugins_and_links;
 mod wasm_target;
+#[path = "native/wide_scalars.rs"]
+mod wide_scalars;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 

@@ -84,6 +84,14 @@ pub fn type_scramble() -> Option<u64> {
     *SEED.get_or_init(|| scramble_seed(&jacket_config::env::TYPE_SCRAMBLE))
 }
 
+/// `JAIC_PROC_SCRAMBLE=<seed>`: the compiler leaves seeded gaps between the ids of the procedures
+/// it records (`jaic::sema::ProcState`), so output that follows procedure ids rather than
+/// procedures changes with the seed.
+pub fn proc_scramble() -> Option<u64> {
+    static SEED: OnceLock<Option<u64>> = OnceLock::new();
+    *SEED.get_or_init(|| scramble_seed(&jacket_config::env::PROC_SCRAMBLE))
+}
+
 fn scramble_seed(var: &jacket_config::env::Var) -> Option<u64> {
     var.get()?.trim().parse().ok()
 }

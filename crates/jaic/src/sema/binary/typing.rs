@@ -104,11 +104,13 @@ impl Compiler {
                 }
 
                 // An integer meeting a float becomes that float, in a comparison as in arithmetic.
-                let mixed = (self.ty.types.is_float(lt) && self.ty.types.is_integer(rt))
-                    || (self.ty.types.is_integer(lt) && self.ty.types.is_float(rt));
+                let types = &self.ty.types;
+                let float = |t| types.is_float(t) || types.wide_float(t).is_some();
+                let integer = |t| types.is_integer(t) || types.wide_int(t).is_some();
+                let mixed = (float(lt) && integer(rt)) || (integer(lt) && float(rt));
 
                 if mixed {
-                    return Ok(if self.ty.types.is_float(lt) {
+                    return Ok(if float(lt) {
                         lt
                     } else {
                         rt

@@ -23,6 +23,7 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 | `renamed-arguments` | `file_list(p, follow_symlinks = f)` | `file_list(p, follow_directory_symlinks = f)` |
 | `assert-message-positional` | `#assert(c, message = "m")` | `#assert(c, "m")` |
 | `removed-modules` | `#import "Render";` | a note: `Dynamic_Font` is in `Simp`; no rewrite |
+| `long-double-module` | `#import "Extensions/Long_Double";`, `x: Long_Double;`, `LONG_DOUBLE_IS_WIDE` | the import removed, `x: float128;`, `true` |
 | `allocator-context-argument` | `New(T, allocator = a)`, `f(allocator = a)` | `New(T,, allocator = a)`, `f(,, allocator = a)` |
 | `versioned-module-import` | `#import "freetype-2.12.1";` | `#import "freetype";`, when a module named `freetype` exists |
 | `ifx-semicolon-before-else` | `ifx c a; else b` | `ifx c a else b` |

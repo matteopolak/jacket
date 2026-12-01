@@ -101,7 +101,7 @@ fn reach(compiler: &Compiler, entry_module: Option<jaic::sema::ModuleId>) -> Com
         .collect();
 
     // The entry point runs at runtime even when a `#run` also calls it.
-    roots.extend(compiler.pr.procs.iter().filter_map(|proc| {
+    roots.extend(compiler.pr.iter().filter_map(|(_, proc)| {
         super::is_entry_point(compiler, proc, entry_module)
             .then_some(proc.target)
             .flatten()
@@ -120,16 +120,14 @@ fn reach(compiler: &Compiler, entry_module: Option<jaic::sema::ModuleId>) -> Com
     let runtime = reachable(program, roots);
     let only: HashSet<_> = compiler
         .pr
-        .procs
         .iter()
-        .enumerate()
-        .filter_map(|(i, proc)| {
-            let Some(ProcTarget::Func(id)) = proc.target else {
+        .filter_map(|(id, proc)| {
+            let Some(ProcTarget::Func(func)) = proc.target else {
                 return None;
             };
 
-            (host.contains(&Node::Function(id)) && !runtime.contains(&Node::Function(id)))
-                .then_some(ProcId(i as u32))
+            (host.contains(&Node::Function(func)) && !runtime.contains(&Node::Function(func)))
+                .then_some(id)
         })
         .collect();
     let roots: HashSet<_> = program

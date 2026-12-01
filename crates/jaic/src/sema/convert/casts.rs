@@ -20,6 +20,10 @@ impl Compiler {
         to: TypeId,
         span: Span,
     ) -> Result<Operand> {
+        let op = match self.wide_cast_check(f, op, to, span)? {
+            Ok(checked) => return Ok(checked),
+            Err(op) => op,
+        };
         let mode = self.options.cast_bounds_check;
         let from = op.ty();
         let plain_int = |s: &Self, t: TypeId| {
@@ -284,6 +288,12 @@ impl Compiler {
             )
         {
             return Ok(op);
+        }
+
+        if flags.force
+            && let Some(converted) = self.wide_reinterpret(f, op.clone(), to, span)?
+        {
+            return Ok(converted);
         }
 
         if let Some(converted) = self.wide_cast(f, op.clone(), to, span)? {

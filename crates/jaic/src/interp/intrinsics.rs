@@ -198,6 +198,7 @@ impl Interp {
                 Rets::one((r < 0 || r > keep as i128) as u64)
             }
             I::Wide(op, fmt) => self.wide(op, fmt, a)?.into(),
+            I::WideInt(op, signed) => self.wide_int(op, signed, a)?.into(),
             I::ByteLookup(width) => {
                 let table = self.fetch(a[1], 16)?;
                 let indices = self.fetch(a[2], width as usize)?;
@@ -358,6 +359,8 @@ impl Interp {
         use ir::WideOp as W;
 
         use crate::wide_float as w;
+        // A `float16` takes 2 bytes of memory; the others 16.
+        let size = fmt.size();
         let value = |s: &Self, addr: u64| -> Res<w::Bytes> {
             if addr < 4096 {
                 return s.null_trap(null_access("read", addr));
@@ -365,20 +368,21 @@ impl Interp {
 
             let mut out = [0u8; 16];
 
-            out.copy_from_slice(&s.fetch(addr, 16)?);
+            out[..size].copy_from_slice(&s.fetch(addr, size)?);
             Ok(out)
         };
-        let put = |s: &mut Self, addr: u64, v: w::Bytes| -> Res<Vec<u64>> {
+        let put_as = |s: &mut Self, addr: u64, v: w::Bytes, size: usize| -> Res<Vec<u64>> {
             if addr < 4096 {
                 return s.null_trap(null_access("write", addr));
             }
 
-            if !s.write(addr, &v) {
-                return Err(super::Trap::unwritable(addr, 16).at(s.loc));
+            if !s.write(addr, &v[..size]) {
+                return Err(super::Trap::unwritable(addr, size).at(s.loc));
             }
 
             Ok(Vec::new())
         };
+        let put = |s: &mut Self, addr: u64, v: w::Bytes| put_as(s, addr, v, size);
 
         match op {
             W::Arith(kind) => {
@@ -414,6 +418,121 @@ impl Interp {
             W::ToF32 => Ok(vec![w::to_f32(fmt, &value(self, a[0])?).to_bits() as u64]),
             W::ToS64 => Ok(vec![w::to_i64(fmt, &value(self, a[0])?) as u64]),
             W::ToU64 => Ok(vec![w::to_u64(fmt, &value(self, a[0])?)]),
+            W::FromS128 => {
+                let v = self.wide_word(a[1])? as i128;
+                put(self, a[0], w::from_i128(fmt, v))
+            }
+            W::FromU128 => {
+                let v = self.wide_word(a[1])?;
+                put(self, a[0], w::from_u128(fmt, v))
+            }
+            W::ToS128 => {
+                let v = w::to_i128(fmt, &value(self, a[1])?) as u128;
+                self.put_wide_word(a[0], v)
+            }
+            W::ToU128 => {
+                let v = w::to_u128(fmt, &value(self, a[1])?);
+                self.put_wide_word(a[0], v)
+            }
+            W::ToF16 => {
+                let v = w::convert(fmt, ir::WideFloat::Binary16, &value(self, a[1])?);
+                put_as(self, a[0], v, 2)
+            }
+        }
+    }
+
+    /// The `s128` or `u128` at `addr`, in the target's byte order.
+    fn wide_word(&self, addr: u64) -> Res<u128> {
+        if addr < 4096 {
+            return self.null_trap(null_access("read", addr));
+        }
+
+        let mut bytes = [0u8; 16];
+
+        bytes.copy_from_slice(&self.fetch(addr, 16)?);
+        Ok(crate::int128::from_bytes(
+            bytes,
+            self.layout.endian == crate::layout::Endian::Big,
+        ))
+    }
+
+    /// Store `v` as the `s128` or `u128` at `addr`.
+    fn put_wide_word(&mut self, addr: u64, v: u128) -> Res<Vec<u64>> {
+        if addr < 4096 {
+            return self.null_trap(null_access("write", addr));
+        }
+
+        let bytes = crate::int128::to_bytes(v, self.layout.endian == crate::layout::Endian::Big);
+
+        if !self.write(addr, &bytes) {
+            return Err(super::Trap::unwritable(addr, 16).at(self.loc));
+        }
+
+        Ok(Vec::new())
+    }
+
+    /// `s128` and `u128` operations (`crate::int128`), whatever the host.
+    fn wide_int(&mut self, op: ir::WideIntOp, signed: bool, a: &[u64]) -> Res<Vec<u64>> {
+        use ir::WideIntOp as W;
+
+        use crate::int128 as i;
+
+        match op {
+            W::Arith(kind) => {
+                let (x, y) = (self.wide_word(a[1])?, self.wide_word(a[2])?);
+                let Some(r) = i::arith(kind, signed, x, y) else {
+                    return self.check_trap(ir::CheckReason::DivideByZero, 0, 0);
+                };
+
+                self.put_wide_word(a[0], r)
+            }
+            W::Shl => {
+                let x = self.wide_word(a[1])?;
+                self.put_wide_word(a[0], i::shl(x, a[2]))
+            }
+            W::Shr => {
+                let x = self.wide_word(a[1])?;
+                self.put_wide_word(a[0], i::shr(signed, x, a[2]))
+            }
+            W::Neg => {
+                let x = self.wide_word(a[1])?;
+                self.put_wide_word(a[0], x.wrapping_neg())
+            }
+            W::Not => {
+                let x = self.wide_word(a[1])?;
+                self.put_wide_word(a[0], !x)
+            }
+            W::Cmp(cmp) => {
+                use std::cmp::Ordering as O;
+                let order = i::compare(signed, self.wide_word(a[0])?, self.wide_word(a[1])?);
+                let yes = match cmp {
+                    CmpOp::Eq => order == O::Equal,
+                    CmpOp::Ne => order != O::Equal,
+                    CmpOp::SLt | CmpOp::ULt => order == O::Less,
+                    CmpOp::SLe | CmpOp::ULe => order != O::Greater,
+                    CmpOp::SGt | CmpOp::UGt => order == O::Greater,
+                    CmpOp::SGe | CmpOp::UGe => order != O::Less,
+                    _ => return self.trap("invalid 128-bit integer comparison"),
+                };
+
+                Ok(vec![yes as u64])
+            }
+            W::Overflows(kind) => {
+                let (x, y) = (self.wide_word(a[0])?, self.wide_word(a[1])?);
+                Ok(vec![i::overflows(kind, signed, x, y) as u64])
+            }
+            W::FromS64 => self.put_wide_word(a[0], a[1] as i64 as i128 as u128),
+            W::FromU64 => self.put_wide_word(a[0], u128::from(a[1])),
+            W::ToI64 => Ok(vec![self.wide_word(a[0])? as u64]),
+            W::FromF64 => self.put_wide_word(a[0], i::from_f64(signed, f64::from_bits(a[1]))),
+            W::FromF32 => {
+                let x = f64::from(f32::from_bits(a[1] as u32));
+                self.put_wide_word(a[0], i::from_f64(signed, x))
+            }
+            W::ToF64 => Ok(vec![i::to_f64(signed, self.wide_word(a[0])?).to_bits()]),
+            W::ToF32 => Ok(vec![u64::from(
+                i::to_f32(signed, self.wide_word(a[0])?).to_bits(),
+            )]),
         }
     }
 }

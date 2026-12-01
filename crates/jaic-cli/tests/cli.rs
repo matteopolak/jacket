@@ -101,15 +101,15 @@ fn run_passes_program_arguments() {
     );
 }
 
-/// The `Long_Double` extension on targets whose C `long double` is wider than float64: the
+/// `#jaic_type long_double` on targets whose C `long double` is wider than float64: the
 /// interpreter's soft-float runs x87 (`x86_64-linux-gnu`, `x86_64-apple-darwin`) and binary128
-/// (`aarch64-linux-gnu`, `wasm32`) arithmetic whatever the host. The name only exists after
-/// `#import "Extensions/Long_Double"`, and `#jaic_type` rejects names it does not know.
+/// (`aarch64-linux-gnu`, `wasm32`) arithmetic whatever the host. `#jaic_type` rejects names it
+/// does not know.
 // rules: ext.1 ext.3 ext.4 ext.8 ext.9 ext.17
 #[test]
 fn long_double_extension_on_wide_targets() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../stdlib/Extensions/Long_Double/tests/libm-calls.jai");
+        .join("../../tests/compiler/native/c-long-double/libm-calls.jai");
 
     for target in [
         "x86_64-linux-gnu",
@@ -139,11 +139,6 @@ fn long_double_extension_on_wide_targets() {
     let dir = TempDir::new("cli-long-double");
 
     for (name, text, message) in [
-        (
-            "no_import",
-            "main :: () { x: Long_Double; }\n",
-            "unknown identifier `Long_Double`",
-        ),
         (
             "unknown_name",
             "T :: #jaic_type quad_float;\nmain :: () { x: T; }\n",
@@ -176,7 +171,7 @@ fn long_double_extension_on_wide_targets() {
 
     std::fs::write(
         &source,
-        "#import \"Extensions/Long_Double\";\n\
+        "Long_Double :: #jaic_type long_double;\n\
          libc :: #system_library \"libc\";\n\
          printf :: (fmt: *u8, args: ..Any) -> s32 #foreign libc;\n\
          main :: () { x: Long_Double = 2.5; printf(\"%Lf\\n\", x, x); }\n",
@@ -208,24 +203,24 @@ fn long_double_extension_on_wide_targets() {
         (
             "narrowing",
             "x: Long_Double = 7; f: float64 = x;",
-            "expected `float64`, found `Long_Double`",
+            "expected `float64`, found `long_double`",
         ),
         (
             "remainder",
             "x: Long_Double = 7; y := x % 2;",
-            "operator % is not defined for Long_Double",
+            "operator % is not defined for long_double",
         ),
         (
             "bit_and",
             "x: Long_Double = 7; y := x & x;",
-            "operator & is not defined for Long_Double",
+            "operator & is not defined for long_double",
         ),
     ] {
         let source = dir.join(format!("wide_{name}.jai"));
 
         std::fs::write(
             &source,
-            format!("#import \"Extensions/Long_Double\";\nmain :: () {{ {body} }}\n"),
+            format!("Long_Double :: #jaic_type long_double;\nmain :: () {{ {body} }}\n"),
         )
         .unwrap();
         let output = Command::new(JAIC)

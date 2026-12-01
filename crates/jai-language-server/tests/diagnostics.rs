@@ -245,9 +245,9 @@ fn a_literal_with_a_bad_value_keeps_its_declaration() {
     for (line, at, message) in [
         ("value := \"a\\qb\";", 15, "unknown escape sequence '\\q'"),
         (
-            "value := 99999999999999999999999;",
+            "value := 999999999999999999999999999999999999999999;",
             13,
-            "integer literal is too big: integer literals must fit in 64 bits",
+            "integer literal is too big: integer literals must fit in 128 bits",
         ),
         ("value := 0x;", 13, "expected digits after numeric prefix"),
     ] {

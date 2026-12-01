@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Untyped float literals default to `float64`, the Learn book builds one calculator, `jailsp` answers edits inside a body without a full check, and new releases are announced.
+Built-in `s128`, `u128`, `float16` and `float128`, `float64` float literals, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.
 
 ### Highlights
 
@@ -10,11 +10,15 @@ Untyped float literals default to `float64`, the Learn book builds one calculato
 - `jailsp` answers every request after an edit inside a procedure body from the kept compile, with errors in milliseconds.
 - `jacket` and `jailsp` tell you about a newer release from a cached background lookup; `JACKET_NO_UPDATE_CHECK=1` turns it off.
 - `jailint` has a `compatibility` category, off by default, for code other compilers read differently.
+- `s128`, `u128`, `float16` and `float128` are built-in types on every target, with soft-float where the machine has none.
 
 ### Breaking changes
 
 - An untyped float literal is `float64` unless context types it; `x := 0.5` no longer passes as `float`.
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
+- `s128`, `u128`, `float128` and `float16` are keywords, so identifiers with those names no longer compile.
+- Float16's `Float16` is the built-in `float16`, so `cast(u16) h` converts the value; `cast,force(u16) h` gives the bits.
+- `Extensions/Long_Double` is removed: use `float128`, or `#jaic_type long_double` for C's `long double`. `jacket migrate` rewrites the import and names.
 
 ### Fixes
 
@@ -59,7 +63,7 @@ Faster startup, indexing and edits.
 - `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
 - `jailint` rules: `range_it_index`, `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_default`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
 - `jailint` library: `lint_files` and `lint_each` take a `Pass`, whose `ProgramSummaries` passes over one compile share.
-- jailsp colours variables declared in a body, including each name of `a, _, b := f()`, as variables, not parameters.
+- `jailsp` colours variables declared in a body, including each name of `a, _, b := f()`, as variables, not parameters.
 
 #### jacket and the standard library
 
@@ -71,7 +75,7 @@ Faster startup, indexing and edits.
 
 #### Docs site
 
-- Each Learn page ends with links to the previous and next page, in the order of the contents.
+- The tool, extension, language and standard library pages are rewritten in plain sentences with descriptive headings.
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 - The docs colour the names an assignment writes to, as in `kind, _, next = next_token(...)`, as variables.
@@ -81,12 +85,10 @@ Faster startup, indexing and edits.
 - Code hover popovers fade in and out, and close shortly after the pointer leaves, in the book and the playground.
 - A console capture whose colours no longer match the command is stale, so the `Next` command shows plain again.
 - Learn editors show the language server's colours, inlay hints and hover text on load, before any edit.
-- Learn chapters show the calculator in ranges of the full program that expand up and down and run whole.
-- Editing a Learn or guide example starts the language server again, so errors, hovers and colours follow the edit.
-- Learn editors show inlay hints again once the language server answers for edited code.
+- Editing a Learn or guide example starts the language server, so errors, hovers, colours and inlay hints follow the edit.
 - A site with a home page and no guides no longer shows an empty link in its header.
 - On a phone the docs header keeps two rows, and a partial program's tools sit in its top bar.
-- Learn chapters show the calculator's code where the text discusses it, instead of a listing at each chapter's end.
+- Learn chapters show the calculator where the text discusses it, as expandable ranges of the full program.
 
 ## [0.42.0] - 2026-11-30
 

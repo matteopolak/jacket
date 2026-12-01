@@ -212,12 +212,14 @@ impl Compiler {
             return;
         };
         let mut ide = ide;
-        let mut never: HashSet<ProcId> = (0..self.pr.procs.len())
-            .map(|i| ProcId(i as u32))
+        let mut never: HashSet<ProcId> = self
+            .pr
+            .ids()
             .filter(|&id| self.is_exit_primitive(id))
             .collect();
-        let candidates: Vec<ProcId> = (0..self.pr.procs.len())
-            .map(|i| ProcId(i as u32))
+        let candidates: Vec<ProcId> = self
+            .pr
+            .ids()
             .filter(|&id| {
                 let proc = self.proc(id);
 

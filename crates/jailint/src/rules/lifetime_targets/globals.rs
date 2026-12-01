@@ -108,7 +108,7 @@ impl Globals {
 
         let mut targets = HashMap::default();
 
-        for (id, proc) in compiler.pr.procs.iter().enumerate() {
+        for (id, proc) in compiler.pr.iter() {
             let key = match proc.target {
                 Some(ProcTarget::Func(f)) => Some(RelocTarget::Func(f)),
                 Some(ProcTarget::Foreign(f)) => Some(RelocTarget::Foreign(f)),
@@ -116,7 +116,7 @@ impl Globals {
             };
 
             if let Some(key) = key {
-                targets.insert(key, ProcId(id as u32));
+                targets.insert(key, id);
             }
         }
 

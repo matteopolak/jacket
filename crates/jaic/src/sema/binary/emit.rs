@@ -234,8 +234,10 @@ impl Compiler {
             return self.string_compare(f, op, x, y, span);
         }
 
-        if self.ty.types.wide_float(ty).is_some() && !is_shift {
-            return self.wide_binary(f, ty, op, x, y, span);
+        if let Some(wide) = self.ty.wide(ty)
+            && (!is_shift || matches!(wide, crate::sema::wide::Wide::Int(_)))
+        {
+            return self.wide_binary(f, (ty, rhs_ty), op, (x, y), span);
         }
 
         let Some(t) = self.ir_ty(ty) else {
@@ -370,13 +372,66 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         use ir::Intrinsic as I;
-        let (intrinsic, operator) = match (op, signed) {
-            (ir::BinOp::Add, true) => (I::SAddOverflow, 1u64),
-            (ir::BinOp::Add, false) => (I::UAddOverflow, 1),
-            (ir::BinOp::Sub, true) => (I::SSubOverflow, 2),
-            (ir::BinOp::Sub, false) => (I::USubOverflow, 2),
-            (ir::BinOp::Mul, true) => (I::SMulOverflow, 3),
-            _ => (I::UMulOverflow, 3),
+        let intrinsic = match (op, signed) {
+            (ir::BinOp::Add, true) => I::SAddOverflow,
+            (ir::BinOp::Add, false) => I::UAddOverflow,
+            (ir::BinOp::Sub, true) => I::SSubOverflow,
+            (ir::BinOp::Sub, false) => I::USubOverflow,
+            (ir::BinOp::Mul, true) => I::SMulOverflow,
+            _ => I::UMulOverflow,
+        };
+
+        if self.ns.runtime_support.is_none() {
+            return Ok(());
+        }
+
+        let width = f.b.iconst(Ty::I64, t.size(&self.options.layout));
+        let overflowed =
+            f.b.intrinsic(intrinsic, vec![x, y, width], &[Ty::I8])
+                .get(0);
+        let fail = f.b.new_block();
+        let cont = f.b.new_block();
+
+        f.b.check_branch(overflowed, fail, cont, ir::CheckKind::Overflow);
+        f.b.switch_to(fail);
+        let widen = if signed {
+            ir::ConvOp::SExt
+        } else {
+            ir::ConvOp::ZExt
+        };
+        let (left, right) = if t == Ty::I64 {
+            (x, y)
+        } else {
+            (
+                f.b.conv(widen, t, Ty::I64, x),
+                f.b.conv(widen, t, Ty::I64, y),
+            )
+        };
+
+        self.report_overflow(
+            f,
+            (op, signed, t.size(&self.options.layout)),
+            (left, right),
+            span,
+        )?;
+        f.b.jump(cont);
+        f.b.switch_to(cont);
+        Ok(())
+    }
+
+    /// Call the runtime's `__arithmetic_overflow` for `left op right` (`I64` registers, the
+    /// operands or their low 64 bits) on a type of `size` bytes, in a block of its own.
+    pub(in crate::sema) fn report_overflow(
+        &mut self,
+        f: &mut FnCtx,
+        (op, signed, size): (ir::BinOp, bool, u64),
+        (left, right): (ir::Val, ir::Val),
+        span: Span,
+    ) -> Result<()> {
+        let operator = match op {
+            ir::BinOp::Add => 1u64,
+            ir::BinOp::Sub => 2,
+            _ => 3,
         };
         let Some(runtime) = self.ns.runtime_support else {
             return Ok(());
@@ -413,32 +468,10 @@ impl Compiler {
                 "`__arithmetic_overflow` must be defined in Jai",
             );
         };
-        let width = f.b.iconst(Ty::I64, t.size(&self.options.layout));
-        let overflowed =
-            f.b.intrinsic(intrinsic, vec![x, y, width], &[Ty::I8])
-                .get(0);
-        let fail = f.b.new_block();
-        let cont = f.b.new_block();
-
-        f.b.check_branch(overflowed, fail, cont, ir::CheckKind::Overflow);
-        f.b.switch_to(fail);
-        let widen = if signed {
-            ir::ConvOp::SExt
-        } else {
-            ir::ConvOp::ZExt
-        };
-        let (left, right) = if t == Ty::I64 {
-            (x, y)
-        } else {
-            (
-                f.b.conv(widen, t, Ty::I64, x),
-                f.b.conv(widen, t, Ty::I64, y),
-            )
-        };
         let code = (u64::from(self.options.arithmetic_overflow_check == 2) << 15)
             | (u64::from(signed) << 14)
             | (operator << 7)
-            | t.size(&self.options.layout);
+            | size;
         let code = f.b.iconst(Ty::I16, code);
         let file = self.src.sources.get(span.file);
         let (line, _) = file.line_col(span.start);
@@ -452,8 +485,6 @@ impl Compiler {
             vec![left, right, code, line, filename],
             &[],
         );
-        f.b.jump(cont);
-        f.b.switch_to(cont);
         Ok(())
     }
 }

@@ -122,7 +122,7 @@ fn a_declaration_named_like_a_builtin_type_is_an_error() {
 fn every_builtin_type_name_is_rejected_and_other_names_are_not() {
     for name in [
         "int", "float", "bool", "string", "void", "Any", "Code", "s8", "s16", "s32", "s64", "u8",
-        "u16", "u32", "u64", "float32", "float64",
+        "u16", "u32", "u64", "s128", "u128", "float32", "float64", "float128",
     ] {
         let d = compile(
             &format!("{name} :: struct {{ x: s64; }} main :: () {{ }}"),

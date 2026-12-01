@@ -209,14 +209,11 @@ fn an_unknown_name_offers_the_import_that_declares_it() {
 
 #[test]
 fn an_unknown_extension_name_offers_its_extensions_import() {
-    let text = "main :: () {\n    x: Long_Double;\n}\n";
-    let actions = quick_fixes_at(text, "Long_Double");
+    let text = "main :: () {\n    x: Uuid_Error;\n}\n";
+    let actions = quick_fixes_at(text, "Uuid_Error");
 
     assert_eq!(actions.len(), 1, "{actions:?}");
-    assert_eq!(
-        actions[0].title,
-        "Add `#import \"Extensions/Long_Double\";`"
-    );
+    assert_eq!(actions[0].title, "Add `#import \"Extensions/Uuid\";`");
 }
 
 #[test]

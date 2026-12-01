@@ -129,7 +129,7 @@ impl Compiler {
             c: self,
             active: BTreeSet::new(),
             types: BTreeMap::new(),
-            binding_scopes: self.pr.procs.iter().filter_map(|p| p.bindings).collect(),
+            binding_scopes: self.pr.iter().filter_map(|(_, p)| p.bindings).collect(),
         };
 
         self.pr
@@ -433,12 +433,12 @@ impl Keys<'_> {
 
         match target {
             RelocTarget::Func(f) => {
-                let proc = self.c.pr.procs.iter().position(|p| {
+                let proc = self.c.pr.iter().find(|(_, p)| {
                     matches!(p.target, Some(crate::sema::procs::ProcTarget::Func(id)) if id == f)
                 });
 
                 match proc {
-                    Some(i) => self.procedure(ProcId(i as u32)),
+                    Some((id, _)) => self.procedure(id),
                     None => format!(
                         "generated-func:{}",
                         join([format!("{:?}", self.c.out.program.func_names[f.0 as usize])])

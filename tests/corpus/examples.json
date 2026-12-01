@@ -171,7 +171,7 @@
       "directory": "examples/machine",
       "main": "main.jai",
       "title": "Machine code",
-      "summary": "Inline assembly with #asm, and the 128-bit Long_Double.",
+      "summary": "Inline assembly with #asm, and the 128-bit float128.",
       "args": [
         "-os",
         "wasm"
@@ -180,7 +180,7 @@
       "stdout_contains": [
         "bswap reverses the bytes: 0xefcdab8967452301",
         "(2^64 - 1) * 3 = 2 * 2^64 + 18446744073709551613",
-        "  sqrt(2) as Long_Double: 1.414213562373095048801688724209698"
+        "  sqrt(2) as float128: 1.414213562373095048801688724209698"
       ]
     },
     {

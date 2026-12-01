@@ -127,7 +127,7 @@ pub enum P {
 }
 
 pub(super) const INTEGER_TOO_BIG: &str =
-    "integer literal is too big: integer literals must fit in 64 bits";
+    "integer literal is too big: integer literals must fit in 128 bits";
 
 const PUNCT: &[(&str, P)] = &[
     ("<<<=", P::RotlAssign),

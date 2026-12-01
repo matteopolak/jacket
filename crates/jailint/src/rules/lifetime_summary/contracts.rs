@@ -11,11 +11,7 @@ pub(super) fn seed(
 ) -> Summaries {
     let mut all = Summaries::default();
     let mut ids: Vec<_> = needed.map_or_else(
-        || {
-            (0..compiler.pr.procs.len())
-                .map(|i| ProcId(i as u32))
-                .collect()
-        },
+        || compiler.pr.ids().collect(),
         |ids| ids.iter().copied().collect(),
     );
 

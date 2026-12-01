@@ -142,9 +142,12 @@ pub enum Intrinsic {
     USubOverflow,
     SMulOverflow,
     UMulOverflow,
-    /// `long double` operations of a wide format (`Long_Double` from `Extensions/Long_Double`), on values in
-    /// memory; see `WideOp` for the operands.
+    /// Operations on a float wider than `float64` (`float128`, or C's x87 `long double`), on
+    /// values in memory; see `WideOp` for the operands.
     Wide(WideOp, WideFloat),
+    /// Operations on `s128` (`true`) or `u128` (`false`), on values in memory; see `WideIntOp`
+    /// for the operands.
+    WideInt(WideIntOp, bool),
     /// `(dst, table, indices)`, all addresses of bytes; the payload is the width in bytes (16, 32
     /// or 64). Per 16-byte block of `indices`: `dst[i] = idx[i] < 16 ? table[idx[i]] : 0`, for
     /// every index 0..255, whatever the target.
@@ -169,8 +172,9 @@ pub enum Intrinsic {
     FiberFree,
 }
 
-/// Operations on wide (`long double`) floats. `dst`, `a` and `b` are addresses of 16-byte
-/// values; scalar operands and results are ordinary registers.
+/// Operations on the floats kept in memory (`float16`, `float128`, x87 `long double`). `dst`, `a`
+/// and `b` are addresses of values of the format; scalar operands and results are ordinary
+/// registers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum WideOp {
     /// (dst, a, b)
@@ -193,6 +197,47 @@ pub enum WideOp {
     /// (a) -> I64, truncating toward zero
     ToS64,
     ToU64,
+    /// (dst, a), `a` the address of an `s128` or `u128`
+    FromS128,
+    FromU128,
+    /// (dst, a), `dst` the address of an `s128` or `u128`; toward zero, saturating, NaN is 0
+    ToS128,
+    ToU128,
+    /// (dst, a), `dst` the address of a `float16`: `a` rounded to nearest, ties to even
+    ToF16,
+}
+
+/// Operations on 128-bit integers. `dst`, `a` and `b` are addresses of 16-byte values; scalar
+/// operands and results are ordinary registers. The semantics are `crate::int_arith`'s at 128
+/// bits: `+ - *` wrap, a shift by 128 or more gives 0 (or the sign for a signed right shift),
+/// `MIN / -1` wraps. A division by zero is the caller's to rule out: sema checks first.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WideIntOp {
+    /// (dst, a, b)
+    Arith(crate::int128::Arith),
+    /// (dst, a, I64 amount)
+    Shl,
+    /// (dst, a, I64 amount): arithmetic for `s128`, logical for `u128`
+    Shr,
+    /// (dst, a)
+    Neg,
+    /// (dst, a)
+    Not,
+    /// (a, b) -> I8; `Eq`, `Ne`, or an ordering whose signedness matches the type.
+    Cmp(CmpOp),
+    /// (a, b) -> I8: whether `Add`, `Sub` or `Mul` overflows the type.
+    Overflows(crate::int128::Arith),
+    /// (dst, I64 x), sign- or zero-extending
+    FromS64,
+    FromU64,
+    /// (a) -> I64: the low 64 bits
+    ToI64,
+    /// (dst, F64 x) / (dst, F32 x): toward zero, saturating, NaN is 0
+    FromF64,
+    FromF32,
+    /// (a) -> F64 / (a) -> F32, rounded to nearest
+    ToF64,
+    ToF32,
 }
 
 /// The target of a call.
