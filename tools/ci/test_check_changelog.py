@@ -71,23 +71,28 @@ class Notes(unittest.TestCase):
     def test_grouped_fixes_pass(self):
         grouped = (
             "### Fixes\n\n#### Compiler\n\nLanguage and diagnostics fixes.\n\n"
-            "<details><summary>2 changes</summary>\n\n- One fix.\n- Two fix.\n\n</details>\n\n"
-            "#### Windows\n\n<details>\n<summary>1 change</summary>\n\n- Three fix. (#84, @someone)\n\n</details>\n"
+            "- One fix.\n- Two fix.\n\n"
+            "#### Windows\n\n- Three fix. (#84, @someone)\n"
         )
         text = GOOD.replace("### Fixes\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n", grouped)
         self.assertEqual(cc.problems(text), [])
 
     def test_group_limits(self):
-        base = "### Fixes\n\n#### Compiler\n\n{summary}\n\n<details><summary>1 change</summary>\n\n- " + " ".join(["w"] * 21) + "\n\n{close}"
+        base = "### Fixes\n\n#### Compiler\n\n{summary}\n\n- " + " ".join(["w"] * 21) + "\n"
         text = GOOD.replace("### Fixes\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n",
-                            base.format(summary="One. Two.", close=""))
+                            base.format(summary="One. Two."))
         self.assertEqual(cc.problems(text), [
             "Fixes: the summary of `#### Compiler` has 2 sentences, the limit is 1",
             "Fixes: a bullet has 21 words, the limit is 20: - w w w w w ...",
-            "Fixes: a <details> block is not closed",
         ])
         stray = GOOD.replace("- Sound_Player", "A paragraph.\n- Sound_Player")
         self.assertEqual(cc.problems(stray), ["Fixes: write bullets or a table, not paragraphs: A paragraph. ..."])
+
+    def test_details_blocks_fail(self):
+        text = GOOD.replace("### Fixes\n\n", "### Fixes\n\n<details><summary>1 change</summary>\n\n", 1)
+        self.assertEqual(cc.problems(text), [
+            "Fixes: no <details> or <summary>; Zulip shows them as text, so list the changes directly",
+        ])
 
     def test_groups_stay_out_of_highlights(self):
         text = GOOD.replace("### Highlights\n\n", "### Highlights\n\n#### Group\n\n")

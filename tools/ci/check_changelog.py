@@ -5,8 +5,8 @@ The notes under `## [Unreleased]` (or `## Unreleased`) become the GitHub release
 fixed limits: a summary of at most SUMMARY_SENTENCES sentences and SUMMARY_WORDS words before the
 first `###` heading, only the SECTIONS headings in that order, at most MAX_HIGHLIGHTS highlights, and
 at most BULLET_WORDS words per bullet (TABLE_CELL_WORDS per table cell). Breaking changes and Fixes may
-split into `#### Name` groups, each with an optional one-sentence summary and its list in a
-`<details><summary>N changes</summary>` block. Link targets and a trailing
+split into `#### Name` groups, each with an optional one-sentence summary and its list. No `<details>`
+blocks: the notes are posted to Zulip, which does not render them. Link targets and a trailing
 attribution such as `(#84, @someone)` are not counted, nor are images (`![...](...)` or HTML tags such as an
 `<img>` table). Released sections are left alone.
 `tools/bump_version.py` runs the same check before it names the section.
@@ -31,8 +31,8 @@ IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>")
 LINK_TARGET = re.compile(r"\]\([^)]*\)")
 ATTRIBUTION = re.compile(r"\s*\((?:#\d+|@[\w-]+)(?:,\s*(?:#\d+|@[\w-]+))*\)\s*$")
 SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
-# A line of only `<details>`, `<summary>...</summary>` and `</details>` tags.
-DETAILS = re.compile(r"^(?:</?details>|<summary>[^<]*</summary>)+$")
+# A `<details>` or `<summary>` tag, which Zulip shows as text.
+DETAILS = re.compile(r"</?(?:details|summary)\b")
 
 
 def unreleased(text):
@@ -86,9 +86,8 @@ def problems(text):
 
 def section_problems(title, content):
     """Bullets, tables and groups in one section. A group is a `#### Name` heading, an optional
-    one-sentence summary, and its list, which may sit in a `<details><summary>...</summary>` block."""
+    one-sentence summary, and its list."""
     found = []
-    open_details = 0
     summary_allowed = None
     for line in content.splitlines():
         stripped = line.strip()
@@ -100,9 +99,8 @@ def section_problems(title, content):
                 found.append("Highlights: no #### groups; keep it to one list")
             summary_allowed = group.group(1)
             continue
-        if DETAILS.match(stripped):
-            open_details += stripped.count("<details>") - stripped.count("</details>")
-            summary_allowed = None
+        if DETAILS.search(stripped):
+            found.append(f"{title}: no <details> or <summary>; Zulip shows them as text, so list the changes directly")
             continue
         if re.match(r"^[-*] ", line):
             if words(line[2:]) > BULLET_WORDS:
@@ -120,8 +118,6 @@ def section_problems(title, content):
         else:
             found.append(f"{title}: write bullets or a table, not paragraphs: {preview(line)}")
         summary_allowed = None
-    if open_details:
-        found.append(f"{title}: a <details> block is not closed")
     return found
 
 
