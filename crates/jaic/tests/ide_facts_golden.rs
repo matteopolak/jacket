@@ -13,6 +13,7 @@
 //! (or `cargo insta review`) and read the diff.
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::verify::{self, Naming};
 use jaic::ide::{IdeFacts, IdeRoot};
@@ -516,9 +517,9 @@ fn replacing_bodies_by_themselves_keeps_the_facts() {
             for id in ids {
                 let name = compiler.proc(id).name.as_str().to_string();
                 let body = compiler.proc(id).lit.body.as_ref().unwrap().span;
-                let text = compiler.src.sources.snippet(body).to_string();
+                let text = compiler.src.sources.get(body.file).text.clone();
 
-                match compiler.ide_replace_body(id, &text) {
+                match compiler.ide_replace_body(id, &text, body.start as usize..body.end as usize) {
                     Ok(()) => replaced += 1,
                     Err(Refused::Syntax) => panic!("{example}: `{name}` did not parse again"),
                     Err(_) => {
@@ -588,11 +589,21 @@ fn replace_body_latency() {
 
         for &id in ids.iter().step_by(step) {
             let body = compiler.proc(id).lit.body.as_ref().unwrap().span;
-            let text = compiler.src.sources.snippet(body).to_string();
-            let edited = format!("{{\n// edited{}", &text[1..]);
+            let text = compiler.src.sources.get(body.file).text.clone();
+            let (start, end) = (body.start as usize, body.end as usize);
+            let edited: Arc<str> = format!(
+                "{}{{\n// edited{}{}",
+                &text[..start],
+                &text[start + 1..end],
+                &text[end..]
+            )
+            .into();
             let started = Instant::now();
 
-            if compiler.ide_replace_body(id, &edited).is_ok() {
+            if compiler
+                .ide_replace_body(id, &edited, start..end + "\n// edited".len())
+                .is_ok()
+            {
                 times.push(started.elapsed());
             }
         }
@@ -626,6 +637,18 @@ fn checked(source: &str) -> Compiler {
 
     compiler.ide_sketch_polymorphs();
     compiler
+}
+
+/// Replace the body of `id` by `block`, which `full` (the text after the edit) holds.
+fn replace_in(
+    compiler: &mut Compiler,
+    id: jaic::sema::ProcId,
+    full: &str,
+    block: &str,
+) -> Result<(), jaic::ide::Refused> {
+    let at = full.find(block).unwrap();
+
+    compiler.ide_replace_body(id, &Arc::from(full), at..at + block.len())
 }
 
 fn proc_named(compiler: &Compiler, name: &str) -> jaic::sema::ProcId {
@@ -665,7 +688,7 @@ fn replacing_a_body_matches_a_fresh_compile() {
         // A body replaced by itself changes nothing.
         let unchanged = digest(&compiler);
 
-        compiler.ide_replace_body(main, OLD_MAIN).unwrap();
+        replace_in(&mut compiler, main, BEFORE, OLD_MAIN).unwrap();
         assert!(
             unchanged == digest(&compiler),
             "{}",
@@ -674,17 +697,17 @@ fn replacing_a_body_matches_a_fresh_compile() {
 
         let edited = BEFORE.replace(OLD_HELPER, HELPER);
 
-        compiler.ide_replace_body(helper, HELPER).unwrap();
+        replace_in(&mut compiler, helper, &edited, HELPER).unwrap();
         same(&edited, &compiler);
 
         // A body below the first edit, then the first one again.
         let edited = edited.replace(OLD_MAIN, MAIN);
 
-        compiler.ide_replace_body(main, MAIN).unwrap();
+        replace_in(&mut compiler, main, &edited, MAIN).unwrap();
         same(&edited, &compiler);
         let edited = edited.replace(HELPER, SHORTER);
 
-        compiler.ide_replace_body(helper, SHORTER).unwrap();
+        replace_in(&mut compiler, helper, &edited, SHORTER).unwrap();
         same(&edited, &compiler);
     });
 }

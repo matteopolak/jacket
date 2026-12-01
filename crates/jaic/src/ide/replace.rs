@@ -24,14 +24,20 @@ pub enum Refused {
 }
 
 impl Compiler {
-    /// Replace the body of `id` by `text`, the new text of the block from its `{` to its `}`,
-    /// and check it again. What the old body recorded is taken back, so the facts end as a
-    /// fresh compile of the edited file leaves them; errors in the new body are recorded as
-    /// they are for any body. `Err` means nothing changed.
+    /// Replace the body of `id` by the block at `body` (its `{` to its `}`) of `text`, the
+    /// whole file as it is now, and check it again. What the old body recorded is taken back, so
+    /// the facts end as a fresh compile of the edited file leaves them; errors in the new body
+    /// are recorded as they are for any body. `Err` means nothing changed.
     ///
-    /// The text becomes a source of its own (see `SourceFile::segment`), so the spans of
-    /// everything outside the body stay as they were and the cost is that of the body.
-    pub fn ide_replace_body(&mut self, id: ProcId, text: &str) -> Result<(), Refused> {
+    /// `text` becomes a source of its own (see `SourceFile::segment`) that only the new body
+    /// points into, at the offsets it has in `text`; the spans of everything else stay as they
+    /// were, so the cost is that of the body.
+    pub fn ide_replace_body(
+        &mut self,
+        id: ProcId,
+        text: &Arc<str>,
+        body: std::ops::Range<usize>,
+    ) -> Result<(), Refused> {
         let info = self.proc(id);
 
         if self.ed.facts().is_none() || info.body_state != BodyState::Done {
@@ -50,27 +56,32 @@ impl Compiler {
             return Err(Refused::Declares);
         }
 
-        let (lit, header, span) = (info.lit.clone(), info.lit.header.clone(), old.span);
+        let (header, span) = (info.lit.header.clone(), old.span);
         let (file, first, last) = self.block_lines(span);
-        let source = self.src.sources.get(span.file);
-        let (path, column) = (source.path.clone(), source.line_col(span.start).1);
-        let padded: Arc<str> = format!("{}{text}", " ".repeat(column as usize - 1)).into();
-        let segment = SourceFile::segment(path, padded.clone(), file, first, last);
-        let seg = self.src.sources.add_segment(segment);
-        let tokens = crate::lexer::lex(seg, &padded).map_err(|_| Refused::Syntax)?;
-        let body = crate::parser::parse_block(&padded, tokens).map_err(|_| Refused::Syntax)?;
+        let path = self.src.sources.get(span.file).path.clone();
+        let source = SourceFile::segment(path, text.clone(), file, (first, last), body.start);
+        let seg = self.src.sources.add_file(source);
+        let mut tokens = crate::lexer::lex(seg, text.get(body.clone()).ok_or(Refused::Syntax)?)
+            .map_err(|_| Refused::Syntax)?;
 
-        if !is_plain(&body.stmts) {
+        for token in &mut tokens {
+            token.span.start += body.start as u32;
+            token.span.end += body.start as u32;
+        }
+
+        let block = crate::parser::parse_block(text, tokens).map_err(|_| Refused::Syntax)?;
+
+        if !is_plain(&block.stmts) {
             return Err(Refused::Declares);
         }
 
-        let new = ast::ProcLit {
-            header,
-            body: Some(body),
-        };
+        let lines = text[body].matches('\n').count() as u32 + 1;
 
-        drop(lit);
-        self.pr.procs[id.0 as usize].lit = Arc::new(new);
+        self.src.sources.replace_lines(file, first, last, lines);
+        self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit {
+            header,
+            body: Some(block),
+        });
         let _ = self.ide_recheck_body(id);
         Ok(())
     }

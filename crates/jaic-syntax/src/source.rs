@@ -372,6 +372,9 @@ pub struct Segment {
     pub line: u32,
     /// The line of `of` where the replaced part ended.
     pub last: u32,
+    /// The line of this segment's text where the block starts: 1 when the text is the block
+    /// alone, the line of its `{` in the file when the text is the whole file as it was then.
+    pub at: u32,
 }
 
 impl SourceFile {
@@ -387,15 +390,25 @@ impl SourceFile {
         }
     }
 
-    /// The new text of a block of `of` that took lines `line..=last` of `of`. The text starts at
-    /// that line's first column, padded by the caller, so columns are the ones the file has.
-    pub fn segment(path: SourcePath, text: Arc<str>, of: FileId, line: u32, last: u32) -> Self {
+    /// A text holding the new version of a block of `of` that took lines `line..=last` of `of`;
+    /// the block starts at byte `block` of `text`, at the column it had in `of`. `text` is either the
+    /// block alone (padded to its column) or the whole file as it is now, so that the offsets
+    /// of the block are the editor's.
+    pub fn segment(
+        path: SourcePath,
+        text: Arc<str>,
+        of: FileId,
+        (line, last): (u32, u32),
+        block: usize,
+    ) -> Self {
         let mut file = Self::new(path, text);
+        let at = file.lines.line_of(block) as u32 + 1;
 
         file.segment = Some(Segment {
             of,
             line,
             last,
+            at,
         });
         file
     }
@@ -860,14 +873,14 @@ impl SourceMap {
         self.table.len() == 0
     }
 
-    /// Adds a segment (`SourceFile::segment`) and makes it what its lines of the file read as.
+    /// Adds a segment (`SourceFile::segment`) whose block has `lines` lines now, and makes it
+    /// what the block's lines of the file read as.
     ///
     /// # Panics
     ///
     /// When `file` is not a segment.
-    pub fn add_segment(&mut self, file: SourceFile) -> FileId {
+    pub fn add_segment(&mut self, file: SourceFile, lines: u32) -> FileId {
         let segment = file.segment.expect("invariant: a segment was given");
-        let lines = file.lines.line_count() as u32;
         let id = self.add_file(file);
 
         self.replace_lines(segment.of, segment.line, segment.last, lines);
@@ -915,7 +928,10 @@ impl SourceMap {
         let (line, col) = source.line_col(offset);
 
         match source.segment {
-            Some(segment) => (self.real_line(segment.of, segment.line) + line - 1, col),
+            Some(segment) => (
+                self.real_line(segment.of, segment.line) + line - segment.at,
+                col,
+            ),
             None => (self.real_line(file, line), col),
         }
     }
