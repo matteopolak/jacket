@@ -102,9 +102,9 @@ class WsbCommandTests(unittest.TestCase):
 
     def test_placeholders_become_guest_folders_and_the_harness_runs_without_its_own_sandbox(self):
         with tempfile.TemporaryDirectory() as folder:
-            config, script = cmd_wsb.build(self.arguments(Path(folder), 'compare', '--baseline', '{ref}\\jai.exe',
+            config, script = cmd_wsb.build(self.arguments(Path(folder), 'compare', '--baseline', '{ref}\\tool.exe',
                                                           '--out-dir', '{out}'))
-        self.assertIn('--baseline C:\\bench\\ref\\jai.exe', script)
+        self.assertIn('--baseline C:\\bench\\ref\\tool.exe', script)
         self.assertIn('--out-dir C:\\bench\\out', script)
         self.assertTrue(script.rstrip().endswith('shutdown /s /t 5'))
         self.assertIn('--no-sandbox', script)
@@ -169,17 +169,40 @@ class PlatformSwitchTests(unittest.TestCase):
             jaic = JaicDialect().invocation(Path('jaic.exe'), request)
             self.assertEqual(jaic.command[jaic.command.index('-exe') + 1], str(scratch / 'program'))
             self.assertEqual(jaic.executable, scratch / 'program.exe')
-            plain = PlainDialect().invocation(Path('jai.exe'), request)
+            plain = PlainDialect().invocation(Path('tool.exe'), request)
             self.assertEqual(plain.command[plain.command.index('-exe') + 1], 'program')
             self.assertEqual(plain.executable, scratch / 'program.exe')
 
     def test_the_sandbox_on_windows_wraps_nothing_into_the_command_line(self):
         sandbox = Sandbox()
         with mock.patch.object(sys, 'platform', 'win32'):
-            wrapped = sandbox.wrap(['jai.exe', 'main.jai'])
+            wrapped = sandbox.wrap(['tool.exe', 'main.jai'])
         self.assertIsInstance(wrapped, SandboxedCommand)
-        self.assertEqual(list(wrapped), ['jai.exe', 'main.jai'])
+        self.assertEqual(list(wrapped), ['tool.exe', 'main.jai'])
         self.assertIs(wrapped.sandbox, sandbox)
+
+    def test_a_launcher_gets_the_sandbox_paths_as_options_and_is_not_wrapped(self):
+        from bench import sandbox
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve() / 'lockdown'
+            launcher = root / '_tool' / 'launchers' / 'tool.exe'
+            launcher.parent.mkdir(parents=True)
+            launcher.touch()
+            elsewhere = Path(folder).resolve() / 'launchers' / 'tool.exe'
+            elsewhere.parent.mkdir()
+            elsewhere.touch()
+            read, write = Path(folder).resolve() / 'read', Path(folder).resolve() / 'write'
+            box = Sandbox(reads=[read], writes=[write], loopback=True)
+            with mock.patch.object(sandbox, 'LOCKDOWN_ROOT', root):
+                self.assertTrue(sandbox.is_launcher(launcher))
+                self.assertFalse(sandbox.is_launcher(elsewhere))
+                self.assertFalse(sandbox.is_launcher(launcher.with_suffix('.dll')))
+                wrapped = box.wrap([str(launcher), 'main.jai'])
+                plain = box.wrap([str(elsewhere), 'main.jai'])
+                self.assertEqual(sandbox.scratch_folder('x-', [launcher]).parent, Path(tempfile.gettempdir()))
+        self.assertNotIsInstance(wrapped, SandboxedCommand)
+        self.assertEqual(wrapped, [str(launcher), f'--read={read}', f'--write={write}', '--loopback', '--', 'main.jai'])
+        self.assertIsInstance(plain, SandboxedCommand)
 
     def test_the_container_is_made_on_first_use_with_the_sandbox_paths_and_closed_once(self):
         sandbox = Sandbox(reads=[Path('r')], writes=[Path('w')], loopback=True)
@@ -207,7 +230,7 @@ class PlatformSwitchTests(unittest.TestCase):
         fake = mock.Mock(wall=1.5, cpu=2.0, rss_mib=30.0, commit_mib=40.0, returncode=0, timed_out=False)
         with mock.patch.object(sys, 'platform', 'win32'), mock.patch('bench.winjob.run', return_value=fake) as run, \
                 mock.patch('bench.winjob.open_null'):
-            result = run_measured(['jai.exe'], timeout=5)
+            result = run_measured(['tool.exe'], timeout=5)
         run.assert_called_once()
         self.assertEqual((result.wall, result.cpu, result.rss_mib, result.commit_mib), (1.5, 2.0, 30.0, 40.0))
         self.assertTrue(result.ok)
@@ -215,7 +238,7 @@ class PlatformSwitchTests(unittest.TestCase):
     def test_a_sandboxed_windows_run_passes_the_container_sid(self):
         sandbox = mock.Mock()
         sandbox.container_sid.return_value = 99
-        command = SandboxedCommand(['jai.exe'], sandbox)
+        command = SandboxedCommand(['tool.exe'], sandbox)
         fake = mock.Mock(wall=1, cpu=1, rss_mib=1, commit_mib=1, returncode=0, timed_out=False)
         with mock.patch.object(sys, 'platform', 'win32'), mock.patch('bench.winjob.run', return_value=fake) as run, \
                 mock.patch('bench.winjob.open_null'):
@@ -285,10 +308,10 @@ class FixedBaseImageTests(unittest.TestCase):
     def test_a_fixed_base_image_in_the_container_stops_the_run_with_the_reason(self):
         sandbox = mock.Mock()
         sandbox.container_sid.return_value = object()
-        fixed_base = OSError(None, 'CreateProcess(jai.exe)', None, measure.ERROR_ILLEGAL_DLL_RELOCATION)
+        fixed_base = OSError(None, 'CreateProcess(tool.exe)', None, measure.ERROR_ILLEGAL_DLL_RELOCATION)
         with mock.patch('bench.winjob.run', side_effect=fixed_base):
             with self.assertRaisesRegex(measure.SandboxError, 'no relocation table.*--no-sandbox'):
-                run_measured(SandboxedCommand(['jai.exe'], sandbox))
+                run_measured(SandboxedCommand(['tool.exe'], sandbox))
 
     def test_other_launch_errors_are_not_rewritten(self):
         sandbox = mock.Mock()
