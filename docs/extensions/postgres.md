@@ -1,14 +1,35 @@
 # Postgres
 
-`Extensions/Postgres` is a PostgreSQL client written from scratch over `Io` fibers. It supports:
+`Extensions/Postgres` is a PostgreSQL client written from scratch over `Io` fibers: TLS startup, every password method a server asks for (SCRAM-SHA-256 and its channel-bound `-PLUS` form, MD5, cleartext), the extended and simple query protocols, structured server errors, and text and binary codecs for the common types. It is layer 1 of the [Postgres design](../postgres/design.md), under compile-time checked queries, migrations and the ORM. It is not available on wasm.
 
-- startup with TLS,
-- every password method a server asks for: SCRAM-SHA-256 and its channel-bound `-PLUS` form, MD5 and cleartext,
-- the extended and simple query protocols,
-- structured server errors,
-- text and binary codecs for the common types.
+## Compared with other libraries
 
-It is layer 1 of the [Postgres design](../postgres/design.md). Compile-time checked queries, migrations and the ORM build on it. It is not available on wasm.
+| | Postgres | [jai-postgres](https://github.com/rluba/jai-postgres) |
+| --- | --- | --- |
+| Implementation | protocol written in Jai over `Io` fibers | libpq bindings |
+| Waiting | fiber-friendly | blocks the thread |
+| Pool | yes | no |
+| Pipelining, COPY | yes | no |
+| LISTEN/NOTIFY, cancel | yes | no |
+| Arrays, json, intervals | yes | no |
+
+<!-- bench-results:postgres -->
+| Workload | jacket | libpq |
+| --- | --- | --- |
+| point_select | 31.4 us | 31.3 us 0.99x |
+| point_select_prepared | 21.9 us | n/a |
+| point_select_tls | 34.9 us | 35.1 us 1.01x |
+| bulk_insert | 24.7 ms | 25.8 ms 1.05x |
+| bulk_insert_pipeline | 6.51 ms | n/a |
+| bulk_insert_copy | 1.66 ms | n/a |
+| wide_fetch | 920 us | 1.28 ms 1.39x |
+
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 81bae83d6; `library_compare.py postgres --libraries jacket,libpq`.
+<!-- /bench-results:postgres -->
+
+`benchmarks/compare/postgres` runs point selects, 1,000 single-row inserts in a transaction, and a fetch of 1,000 rows of 24 columns, and point selects over TLS, against a local server over loopback, so it measures the client and protocol rather than the network. Both clients send parameters and read results in binary. Only Postgres has the `point_select_prepared`, `bulk_insert_pipeline` and `bulk_insert_copy` cases. Single statements are level, because the time is the server round trip; the differences are in pipelining, COPY and wide-row decoding. See [library comparisons](../tools/library-comparisons.md) for the server setup.
+
+## A first query
 
 ```jai
 Pg :: #import "Extensions/Postgres";
@@ -147,12 +168,7 @@ The script needs `initdb`, `pg_ctl` and `psql` (PostgreSQL 15 or later) on `PATH
 
 ## Benchmarks
 
-`tools/bench/library_compare.py postgres` compares against the `jai-postgres` libpq wrapper on a local PostgreSQL server over loopback, so it measures the client and protocol, not the network. The cases are in `benchmarks/compare/postgres/benches/postgres.jai` (see [library comparisons](../tools/library-comparisons.md)).
-
-- Single statements are level with the wrapper, because the time is the server round trip. The differences are in pipelining, COPY and wide-row decoding.
-- The wrapper has no pool, pipelining, COPY, LISTEN/NOTIFY, cancel or fiber-friendly waiting. Its type coverage is partial: no arrays, json or intervals.
-
-Run benchmarks with `jacket bench --path stdlib/Extensions/Postgres`. Cases live in `benches/`. Setup goes before the `for b` loop, and inputs and results use `black_box`. The TPC-B cases start and stop a managed scratch server, load scale-1 tables and run eight clients in simple or prepared mode.
+`jacket bench --path stdlib/Extensions/Postgres` runs the cases in `benches/`. Setup goes before the `for b` loop, and inputs and results use `black_box`. The TPC-B cases start and stop a managed scratch server, load scale-1 tables and run eight clients in simple or prepared mode.
 
 ## Changing it
 

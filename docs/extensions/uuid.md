@@ -4,15 +4,7 @@
 
 ## Parsing and formatting
 
-`parse_uuid(text)` returns `(Uuid, Uuid_Error)`. It accepts exactly:
-
-- canonical 8-4-4-4-12 hexadecimal text, in either hex case,
-- the same text with a lowercase `urn:uuid:` prefix, or
-- the same text in one pair of braces.
-
-It rejects whitespace, compact hex and combined wrappers. Input is capped at 45 bytes and never copied.
-
-Parsing preserves any version and variant. Recognizing a value does not imply support for generating that version.
+`parse_uuid(text)` returns `(Uuid, Uuid_Error)`. It accepts exactly canonical 8-4-4-4-12 hexadecimal text in either hex case, optionally with a lowercase `urn:uuid:` prefix or in one pair of braces. It rejects whitespace, compact hex and combined wrappers. Input is capped at 45 bytes and never copied. Parsing preserves any version and variant, whether or not this module generates it.
 
 ```jai
 id, error := parse_uuid("{919108F7-52D1-4320-9BAC-F847DB4148A8}");
@@ -23,18 +15,13 @@ free(text);
 
 `Uuid` owns no memory. `format_uuid` allocates 36 bytes using its optional allocator (default `context.allocator`).
 
-Errors contain a kind, a static message and a zero-based byte offset. Neither errors nor parsed values need freeing. Offsets are:
-
-- the offending byte, for syntax errors,
-- the input end, capped at 45, for length errors,
-- the limit, for name-limit errors, and
-- zero, for generation errors.
+Errors contain a kind, a static message and a zero-based byte offset, and need no freeing. The offset is the offending byte for syntax errors, the input end (capped at 45) for length errors, the limit for name-limit errors, and zero for generation errors.
 
 ## Generating
 
-`uuid_v4()` uses the system CSPRNG. `uuid_v7()` combines Unix milliseconds, a 12-bit counter and 62 fresh random bits. Both return `(Uuid, Uuid_Error)`. A randomness failure returns `.RANDOM` and nil. Generation needs an OS CSPRNG (`getentropy` on Unix, `BCryptGenRandom` on Windows). No seed or external service is configured.
+`uuid_v4()` uses the system CSPRNG. `uuid_v7()` combines Unix milliseconds, a 12-bit counter and 62 fresh random bits. Both return `(Uuid, Uuid_Error)`. A randomness failure returns `.RANDOM` and nil. Generation needs an OS CSPRNG (`getentropy` on Unix, `BCryptGenRandom` on Windows); there is no seed or external service.
 
-`uuid_v3(namespace, name)` and `uuid_v5(namespace, name)` hash the namespace bytes followed by the exact name bytes, then set the version and variant. Names are not normalized or interpreted as text. V3 uses the existing MD5 for legacy compatibility. V5 uses the existing SHA-1. Neither is a security primitive.
+`uuid_v3(namespace, name)` and `uuid_v5(namespace, name)` hash the namespace bytes followed by the exact name bytes, then set the version and variant. Names are not normalized or interpreted as text. V3 uses MD5 and v5 uses SHA-1, for compatibility; neither is a security primitive.
 
 ### How v7 stays ordered
 
@@ -44,7 +31,7 @@ V7 uses RFC 9562 section 6.2 **method 1**. An atomic word holds the timestamp an
 - If the clock moves backward, the previous timestamp is held and the counter increments.
 - At 4095, further calls return `.EXHAUSTED` until the clock passes that timestamp. There is no waiting and no counter wrap.
 - A clock outside the unsigned 48-bit Unix millisecond range returns `.CLOCK`.
-- Successful calls are ordered by their atomic state update. Thread scheduling can change when callers observe completion.
+- Successful calls are ordered by their atomic state update; thread scheduling can change when callers observe completion.
 - State lasts for the process and is not saved across restarts.
 
 ## Comparing and inspecting
@@ -81,7 +68,7 @@ Text and layout logic, bounded name hashing and the atomic v7 state live in `mod
 
 - Keep version and variant rewriting in one place.
 - When changing monotonicity, preserve the atomic timestamp and counter pair.
-- Extend `tests/uuid.jai` for changes. It embeds the Appendix A and B vectors and checks rejection offsets, allocation balance, JSON and map integration.
+- Extend `tests/uuid.jai`, which embeds the Appendix A and B vectors and checks rejection offsets, allocation balance, JSON and map integration.
 
 ```sh
 jacket test --path stdlib/Extensions/Uuid

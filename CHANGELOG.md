@@ -22,6 +22,11 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Code blocks, editable examples and the playground wrap long lines instead of scrolling sideways, with line numbers and underlines following.
 - An edited doc example keeps its error underlines after showing more of the program around it.
 - Doc editors keep inlay hints while you type, dropping only those on the lines you edit until the server answers.
+- Extension pages are shorter, and comparison pages open with a features table and generated benchmark results.
+
+#### Repository tools
+
+- `library_compare.py` and `http_compare.py` take `--update-docs`, which rewrites a page's results table between its markers.
 
 ## [0.43.0] - 2026-12-01
 

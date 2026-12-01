@@ -2,6 +2,42 @@
 
 `Extensions/Json` provides `to_json`, `from_json` and `free_json`, modelled on serde_json. Encoders and decoders for your types are generated at compile time from `Type_Info`. It builds for wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
+## Compared with other libraries
+
+| | Json | jaison | Contiguous |
+| --- | --- | --- | --- |
+| Codecs | generated per type at compile time | walks `Type_Info` on every call | writer generated at compile time |
+| Input checking | strict RFC 8259, errors returned | not strict RFC 8259 | `assert` only |
+| String escapes | decoded | decoded | not decoded |
+| Errors with offset, line, column and path | yes | no | no |
+| Surrogate pairs | yes | no | no |
+| Absent told apart from `null` | yes (`Json_Maybe`) | no | no |
+| Tagged unions | yes ([Variant](variant.md)) | no | no |
+| Maps, `flatten` | yes | no | no |
+| Depth and size limits | yes | no | no |
+| Query-string decoding | yes | no | no |
+
+<!-- bench-results:json -->
+| Workload | jacket | borrow | jaison | contiguous |
+| --- | --- | --- | --- | --- |
+| decode_api | 114 us | 118 us 1.04x | 365 us 3.21x | 120 us 1.05x |
+| decode_records | 5.89 ms | 5.83 ms 0.99x | 16.4 ms 2.79x | 6.22 ms 1.06x |
+| decode_config | 56.6 us | 57 us 1.01x | 147 us 2.59x | n/a |
+| decode_tree_api | 239 us | 136 us 0.57x | 318 us 1.33x | 231 us 0.97x |
+| decode_tree_records | 11.1 ms | 6.7 ms 0.61x | 14.6 ms 1.32x | 10.6 ms 0.96x |
+| encode_api | 40.3 us | n/a | 129 us 3.20x | 60.1 us 1.49x |
+| encode_records | 5.01 ms | n/a | 8.32 ms 1.66x | 6.06 ms 1.21x |
+| encode_config | 14.5 us | n/a | 29.2 us 2.01x | n/a |
+| roundtrip_api | 206 us | 148 us 0.72x | 496 us 2.40x | 174 us 0.84x |
+| decode_tree_config | 60.6 us | 62.7 us 1.03x | 133 us 2.19x | 4.79 ms 79.13x |
+
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket e74a3c9ad; `library_compare.py json --libraries jacket,borrow,jaison,contiguous`.
+<!-- /bench-results:json -->
+
+`benchmarks/compare/json` decodes and encodes the same text and types with each library: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep. `borrow` is Json with `borrow = true`. See [library comparisons](../tools/library-comparisons.md).
+
+## Encoding and decoding
+
 ```jai
 User :: struct @json(rename_all=camelCase) {
     id: int;
@@ -16,43 +52,31 @@ value, error2 := from_json(Json_Value, text);   // untyped tree
 free_json(*user);                               // values, Json_Value, Json_Error
 ```
 
-## Encoding and decoding
-
-- `from_json($T, text, options)` returns `T, Json_Error`. The error has `kind`, `message`, `offset`, `line`, `column` and `path`, where `path` looks like `tags[2]`. `json_path_text(error)` renders it as jsonpath (`$.tags[2]`).
+- `from_json($T, text, options)` returns `T, Json_Error`. The error has `kind`, `message`, `offset`, `line`, `column` and `path` (`tags[2]`); `json_path_text(error)` renders the path as jsonpath (`$.tags[2]`).
 - `write_json(*builder, value)` encodes into a builder.
-- Integers are exact over their range, and `.OUT_OF_RANGE` otherwise. 128-bit integers are not supported.
+- Integers are exact over their range, `.OUT_OF_RANGE` otherwise. 128-bit integers are not supported.
 - Floats print as the shortest round-trip string and decode correctly rounded. NaN and infinity encode as `null`.
 - Supported types: strings, bools, enums (by name), arrays, pointers, nested and recursive structs, `Hash_Table` with string keys, `Json_Value` and `Variant`.
 - Parsing is strict RFC 8259: no BOM, trailing commas, lone surrogates or bad UTF-8.
 - A failed decode frees what it allocated and returns a default `T`.
-- `free_json` is generated per type (`generate_freer`). It skips fields that still hold their declared default and resets what it frees, so a second call is harmless. Never call it on values that were not decoded.
-- `Json_Source { data, fill }` gives a document in pieces. Json gathers it in one buffer before decoding. `Io.read_json` and the HTTP client's `read_json` build one, because Json does not import Io.
+- `free_json` is generated per type (`generate_freer`). It skips fields that still hold their declared default and resets what it frees, so a second call is harmless. Call it only on decoded values.
+- `Json_Source { data, fill }` supplies a document in pieces, gathered into one buffer before decoding. `Io.read_json` and the HTTP client's `read_json` build one, because Json does not import Io.
 
-`Json_Options` has `max_depth` (256), `max_size` (1 GiB) and the options listed under [Runtime options](#runtime-options).
+`Json_Options` has `max_depth` (256), `max_size` (1 GiB) and the [runtime options](#runtime-options).
 
 ### Untyped trees
 
-`Json_Value` is the untyped tree.
+`Json_Value` is the untyped tree. Build it with `json_null`, `json_bool`, `json_int` and the like, `json_push` and `json_set`. Read it with `json_get`, `json_at`, `json_count` and `json_as_*`. `json_remove` removes every member of a key and keeps the order.
 
-- Build one with `json_null`, `json_bool`, `json_int` and the like, `json_push` and `json_set`.
-- Take members out with `json_remove`. It removes every member of that key and keeps the order.
-- Read with `json_get`, `json_at`, `json_count` and `json_as_*`.
+`from_json($T, *tree, options)` decodes a parsed `Json_Value` (the whole document or one member from `json_get`) into `T`, with the same notes, options, errors and paths as text. Errors report offset 0, line 1, column 1.
 
-`from_json($T, *tree, options)` decodes a parsed `Json_Value` into `T`. The tree can be the whole document or one member from `json_get`. It uses the same notes, options, errors and paths as text, without writing the tree out first. Errors report offset 0, line 1, column 1.
-
-`to_json_value(value)` goes the other way. It returns the tree that parsing `to_json` would give, with invalid UTF-8 becoming U+FFFD as in text. Use it to edit a value or store it with `json_set`.
+`to_json_value(value)` returns the tree that parsing `to_json` would give, with invalid UTF-8 as U+FFFD. Use it to edit a value or store it with `json_set`.
 
 The tree must outlive a `borrow` result and must not change while decoding.
 
 ### Hand-written decoders
 
-A decoder written by hand drives a `Json_Reader` directly:
-
-1. `json_reader_init(*r, text)`
-2. The `json_read_*` and `json_begin_*` procedures. `json_read_number` gives a number's checked text.
-3. `json_reader_error` on failure, then `json_reader_free`.
-
-[Protobuf](protobuf.md)'s JSON mapping reads this way.
+A hand-written decoder drives a `Json_Reader`: `json_reader_init(*r, text)`, then the `json_read_*` and `json_begin_*` procedures (`json_read_number` gives a number's checked text), then `json_reader_error` on failure and `json_reader_free`. [Protobuf](protobuf.md)'s JSON mapping reads this way.
 
 ## Notes
 
@@ -68,34 +92,26 @@ A decoder written by hand drives a `Json_Reader` directly:
 | `tag=k`, `content=c`, `untagged`, `tags=a,b` | Variant member | how a [Variant](variant.md) is tagged |
 | `deny_unknown_fields`, `transparent` | struct | unknown keys are errors; one-field struct encodes as its field |
 
-Notes go after the member's `;`. Struct-level notes go before `{`. Mistakes are compile errors.
-
-A value may be a quoted JSON string when it holds commas or quotes: `@json(rename="a,b")`. The escapes it reads are `\\`, `\"`, `\n`, `\r`, `\t` and `\uXXXX`.
+Member notes go after the member's `;`, struct notes before `{`. Mistakes are compile errors. A value holding commas or quotes may be a quoted JSON string, `@json(rename="a,b")`, with the escapes `\\`, `\"`, `\n`, `\r`, `\t` and `\uXXXX`.
 
 ### Runtime options
 
-`Json_Options` fields:
-
-| Option | Default | Effect |
+| `Json_Options` field | Default | Effect |
 | --- | --- | --- |
 | `deny_unknown_fields` | `false` | every struct denies unknown keys |
 | `missing_fields_default` | `false` | a missing field keeps its initializer instead of `.MISSING_FIELD` |
 | `duplicate_keys` | `.ERROR` | `.LAST` keeps the last value of a repeated key |
 | `borrow` | `false` | strings without escapes (and `Json_Value` keys and numbers) are slices of the input |
 
-`borrow` results point into the input, so the input must outlive them. Do not pass them to `free_json`. Decode into an arena or `temp` (`from_json(T, text, .{ borrow = true },, temp)`) and reset that.
+`borrow` results point into the input, which must outlive them. Do not pass them to `free_json`; decode into an arena or `temp` (`from_json(T, text, .{ borrow = true },, temp)`) and reset that.
 
 ### Missing, null and set
 
-`Json_Maybe(T)` has a `state` of `.MISSING`, `.NULL` or `.SET`, and a `value`. It tells a missing key, a `null` and a value apart. Encoding omits a `.MISSING` member.
+`Json_Maybe(T)` has a `value` and a `state` of `.MISSING`, `.NULL` or `.SET`, telling a missing key, a `null` and a value apart. Encoding omits a `.MISSING` member.
 
 ## Variants
 
 A [`Variant`](variant.md) is encoded by its live case, tagged with the case's field name (`circle`, or `s64` for the `s64_` case) run through `rename_all`.
-
-- A `void` case (no payload) is `null` when the variant is untagged. Otherwise it is the tag alone: `"none"`, `{"kind":"none"}` or `{"t":"none"}`.
-- `null` decodes to the `void` case in every form. A variant without one rejects `null`.
-- A variant that is not set holds its first case, so a missing field decodes as that.
 
 | Form | Note | Text for `Circle{ radius = 1 }` |
 | --- | --- | --- |
@@ -104,16 +120,16 @@ A [`Variant`](variant.md) is encoded by its live case, tagged with the case's fi
 | adjacently tagged | `@json(tag=t,content=c)` | `{"t":"circle","c":{"radius":1}}` |
 | untagged | `@json(untagged)`; default when every case is a scalar or enum of a different type (or `void`) | `{"radius":1}` |
 
-- `@json(tags=circle,rect)` names the tags in case order.
-- Decoding finds an internal tag anywhere in the object.
-- An unknown tag is `.UNKNOWN_VARIANT`, which lists the choices. A missing tag is `.MISSING_FIELD`.
-- An untagged variant tries each case in order, and the first that decodes wins. Two cases of one type must therefore be tagged.
-- Variants may hold pointers to themselves.
-- Bad notes are compile errors.
+- A `void` case is `null` when untagged, otherwise the tag alone: `"none"`, `{"kind":"none"}` or `{"t":"none"}`. `null` decodes to the `void` case in every form; a variant without one rejects `null`.
+- An unset variant holds its first case, so a missing field decodes as that.
+- `@json(tags=circle,rect)` names the tags in case order. An internal tag may appear anywhere in the object.
+- An unknown tag is `.UNKNOWN_VARIANT`, which lists the choices; a missing tag is `.MISSING_FIELD`.
+- An untagged variant tries each case in order and the first that decodes wins, so two cases of one type must be tagged.
+- Variants may hold pointers to themselves. Bad notes are compile errors.
 
 ## Query and form text
 
-`from_query($T, pairs)` and `from_param($T, text)` (`query.jai`) decode URL query and form pairs, and single strings, by the field types. They use the same notes and errors. A repeated key fills an array field. The HTTP server's `Query`, `Form`, `Path` and `Params` use them.
+`from_query($T, pairs)` and `from_param($T, text)` (`query.jai`) decode URL query and form pairs, and single strings, by the field types, with the same notes and errors. A repeated key fills an array field. The HTTP server's `Query`, `Form`, `Path` and `Params` use them.
 
 ```jai
 Search :: struct @json(default) { q: string; limit := 20; tags: [..] string; }
@@ -123,32 +139,20 @@ page, error2 := from_param(int, "42");
 
 ## Speed
 
-The generated code is straight-line per struct and field, with no runtime type switch. Keys match by length, then by word compares against constants. Float printing uses Schubfach, and parsing uses Eisel-Lemire.
+The generated code is straight-line per struct and field, with no runtime type switch. Keys match by length, then by word compares against constants. Floats print with Schubfach and parse with Eisel-Lemire.
 
-Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. For texts of at least `json_index_min_size` (256 bytes), a simdjson-style stage 1 index finds string extents. Any anomaly falls back to the scalar reader, so errors are identical on every path.
+Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. Texts of at least `json_index_min_size` (256 bytes) get a simdjson-style stage 1 index of string extents. Any anomaly falls back to the scalar reader, so errors are identical on every path. The switches are `json_use_simd` (true), `json_index_min_size` and `json_index_stats`.
 
-Other knobs: `json_use_simd` (true), `json_index_min_size` and `json_index_stats`.
-
-Benchmarks: `jacket bench --path stdlib/Extensions/Json`. Fetch real-world inputs first with `PYTHONPATH=tools python3 tools/dev/json_bench_data.py`. `tools/portable/build_portable.py data` also runs it. Each generated or real document, decode or encode operation, and scalar, vector or indexed mode has its own case.
-
-## Comparing with other libraries
-
-`benchmarks/compare/json/benches/json.jai` decodes and encodes the same text and types with Jacket, jaison and Contiguous. Run it with `tools/bench/library_compare.py json` (see [library comparisons](../tools/library-comparisons.md)). It uses three generated documents: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep.
-
-- jaison walks `Type_Info` on every call.
-- Contiguous is close on typed decode because it does not unescape strings and checks input only with `assert`.
-- `borrow` makes Jacket faster again on typed decodes and untyped trees.
-
-Beyond speed, Jacket's parser follows RFC 8259 with positioned errors, handles surrogate pairs, tells absent from null, and has tagged unions, maps, `flatten`, depth limits and query-string decoding. Neither community library has these.
+`jacket bench --path stdlib/Extensions/Json` has a case per document, operation and scan mode. Fetch the real-world inputs first with `PYTHONPATH=tools python3 tools/dev/json_bench_data.py` (`tools/portable/build_portable.py data` runs it too).
 
 ## Changing it
 
-- **New runtime option.** Add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
-- **New wrapper type** (like `Json_Maybe` or `Variant`). Add an `is_*` helper plus cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
-- **New attribute.** Parse it in `collect_leaves` (`generate.jai`), carry it on `Leaf`, and emit it in the encoder and decoder generators. A new owning type needs `emit_free`, or failed decodes leak (`tests/leaks.jai`).
+- **Runtime option.** Add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
+- **Wrapper type** (like `Json_Maybe` or `Variant`). Add an `is_*` helper, cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
+- **Attribute.** Parse it in `collect_leaves` (`generate.jai`), carry it on `Leaf`, and emit it in both generators. A new owning type needs `emit_free`, or failed decodes leak (`tests/leaks.jai`).
 - **Query field kinds** need a `Pair_Kind` and a case in `generate_pair_kinds`.
-- **Writer.** A reserved window is valid only until the next append. Write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.
-- **Vector paths** stay behind `simd_enabled()` and must match scalar results (`tests/differential.jai`). `pow5.jai` and `pow10.jai` are generated, and their headers say how.
-- **Tree mode.** `Json_Writer` has a tree mode (`tree`, `root`, `frames`) in which the `json_write_*`, `json_begin_*` and `json_key*` procedures build nodes. `Json_Reader` has one (`tree`, `cur`, `frames`) in which `json_peek`, `json_begin_*`, `json_*_next`, `scan_string` and `scan_number` read the nodes. So `with=` handlers and variants work unchanged. Variants rewind through `Json_Mark`, which saves the tree position too. In both, `frames` is an `Inline_Stack` that holds the first 16 levels inline and spills to the heap only for deeper documents. For the writer it points at a stack on `to_json_value`'s own stack, so a text writer stays small. A shallow encode or typical decode allocates nothing for it.
-- **JSONTestSuite fixtures** must stay byte-exact. `tools/corpus/gen_json_corpus.py` regenerates `tests/fixtures/suite_cases.jai`.
-- **Benchmarks.** `json_benches` emits one selectable procedure for each input, type, scan mode and operation. Extend that matrix when adding a workload. Keep input generation, file reads and pre-decoding before the `for b` loop.
+- **Writer.** A reserved window is valid only until the next append; write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.
+- **Vector paths** stay behind `simd_enabled()` and must match scalar results (`tests/differential.jai`). `pow5.jai` and `pow10.jai` are generated; their headers say how.
+- **Tree mode.** `Json_Writer` (`tree`, `root`, `frames`) and `Json_Reader` (`tree`, `cur`, `frames`) each have a tree mode in which the usual procedures build or read nodes, so `with=` handlers and variants work unchanged. Variants rewind through `Json_Mark`, which saves the tree position too. `frames` is an `Inline_Stack` holding 16 levels inline; it spills to the heap only for deeper documents, so a shallow encode or typical decode allocates nothing for it.
+- **JSONTestSuite fixtures** stay byte-exact. `tools/corpus/gen_json_corpus.py` regenerates `tests/fixtures/suite_cases.jai`.
+- **Benchmarks.** `json_benches` emits one procedure per input, type, scan mode and operation; extend that matrix for a new workload. Keep input generation, file reads and pre-decoding before the `for b` loop.

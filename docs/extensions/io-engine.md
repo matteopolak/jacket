@@ -6,7 +6,7 @@
 - IO: TCP, Unix sockets, files, name lookups, deadlines and cancellation.
 - Engines: io_uring and epoll on Linux, kqueue on macOS, and completion ports with optional IoRing for files on Windows.
 
-A common `Reader` and `Writer` cover files, TCP and pipes. The module is built on the [fiber intrinsics](../compiler/interpreter.md). It is a compile error on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+A common `Reader` and `Writer` cover files, TCP and pipes. The module is built on the [fiber intrinsics](../compiler/interpreter.md) and is a compile error on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ```jai
 Io :: #import "Extensions/Io";
@@ -33,24 +33,24 @@ main :: () {
 }
 ```
 
-Everything that waits must run on a fiber inside `io_run`. A wait blocks only that fiber, and returns its result plus an `Io_Error`.
+Everything that waits must run on a fiber inside `io_run`. A wait blocks only that fiber and returns its result plus an `Io_Error`.
 
 ## Fibers
 
 - `io_run(proc)` returns when the root fiber returns, canceling and draining the rest. The scheduler lives in `context.io_scheduler` and runs on the thread's own stack. Fibers never move between threads.
 - `io_run_threads(n, proc)` runs one scheduler per thread. Listen with `reuse_port = true` in each.
-- With nothing ready, the thread waits in the engine until the next timer. If nothing is ready, there are no timers and nothing is pending, the program prints a deadlock message and exits 1.
+- With nothing ready, the thread waits in the engine until the next timer. With nothing ready, no timers and nothing pending, the program prints a deadlock message and exits 1.
 - `.CANCELED` after `cancel(handle)` is sticky for that fiber. `.CLOSED` is a closed channel. A stale `Fiber_Handle` is ignored.
 - Each fiber gets a copy of the spawner's `context` with its own temporary storage. `in_scheduler()` tells code whether it runs on a fiber.
-- `make_pipe()` returns two connected in-memory `*Pipe_Stream` ends. This lets the [HTTP test client](http-server.md#testing) run without a socket.
-- `release_unused_stack()` returns the pages below the running frames to the system. Call it for a fiber that is about to wait a long time.
+- `make_pipe()` returns two connected in-memory `*Pipe_Stream` ends, which lets the [HTTP test client](http-server.md#testing) run without a socket.
+- `release_unused_stack()` returns the pages below the running frames to the system. Call it for a fiber about to wait a long time.
 
 ### Stack overflow
 
 Each fiber has its own stack with a guard region. A fiber that overflows its stack ends the program with `fatal: fiber stack overflow` (exit code 139).
 
 - On POSIX, a signal handler on an alternate stack reports it.
-- On Windows, the exception is delivered on the overflowing stack. The guard region therefore holds 128 KiB of ordinary memory for the dispatcher below a `PAGE_GUARD` page, and a vectored exception handler (`overflow.jai`) reports it. Without that room the process ended with a bare `0xC0000005`.
+- On Windows, the exception is delivered on the overflowing stack, so the guard region holds 128 KiB of ordinary memory for the dispatcher below a `PAGE_GUARD` page, and a vectored exception handler (`overflow.jai`) reports it. Without that room the process ends with a bare `0xC0000005`.
 
 ## Readers, writers and deadlines
 
@@ -74,7 +74,7 @@ rest, error = Io.read_all(source);
 Io.with_deadline(2000, #code { count, error = Io.read(source, buffer); });   // .TIMED_OUT
 ```
 
-`open_stream_file(path)` opens a terminal, FIFO or `/dev/stdin` for non-blocking reads from the current position (no `pread`), so a fiber can wait on a line without stalling the others. It is POSIX only. Windows returns `.UNSUPPORTED`. The descriptor stays non-blocking while open, so nothing else should read it meanwhile. Closing a duplicated stdin restores its flags.
+`open_stream_file(path)` opens a terminal, FIFO or `/dev/stdin` for non-blocking reads from the current position (no `pread`), so a fiber can wait on a line without stalling the others. It is POSIX only; Windows returns `.UNSUPPORTED`. The descriptor stays non-blocking while open, so nothing else should read it meanwhile. Closing a duplicated stdin restores its flags.
 
 ### Deadlines, cancellation and conditions
 
@@ -90,11 +90,11 @@ Io.with_deadline(2000, #code { count, error = Io.read(source, buffer); });   // 
 - **Names.** `connect("host:port")` resolves names with `getaddrinfo` on helper threads (up to 8). Lookups of one name share a job.
 - **Files.** io_uring and Windows do file IO in the kernel. epoll and kqueue cannot report a regular file as not ready, so reads and writes over 32 KiB go to a file thread pool and shorter ones run inline.
 
-Large timer budgets: `with_deadline`, `with_grace` and `sleep` share one checked conversion from milliseconds to the scheduler's absolute nanosecond clock. A positive budget beyond that clock's range saturates at its largest timestamp instead of wrapping into an expired budget. Nested deadlines still choose the earlier limit. Grace still restores the outer cancellation and deadline state. Negative no-budget arguments keep their meaning.
+`with_deadline`, `with_grace` and `sleep` share one checked conversion from milliseconds to the scheduler's absolute nanosecond clock. A positive budget beyond that clock's range saturates at its largest timestamp instead of wrapping into an expired budget. Nested deadlines still choose the earlier limit, grace still restores the outer cancellation and deadline state, and negative no-budget arguments keep their meaning.
 
 ## Backend selection and tuning
 
-- `JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`. A backend the system cannot give, or a name that is none of these, stops the program with the reason (`tests/backend-refused.jai`, `backend-unknown.jai`). With the variable unset, the best backend is chosen. `backend_reason()` says why it is not io_uring (or ioring) when it is not.
+- `JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`. A backend the system cannot give, or an unknown name, stops the program with the reason (`tests/backend-refused.jai`, `backend-unknown.jai`). Unset, the best backend is chosen, and `backend_reason()` says why it is not io_uring (or ioring).
 - `JAI_IO_FILE_THREADS` (default 4, max 16, 0 = all inline) and `JAI_IO_FILE_INLINE` (default 32768 bytes) tune the epoll and kqueue file pool.
 - Module parameters: `STACK_BYTES` (256 KiB), `POOL_LIMIT` (1024) and `TEMPORARY_BYTES` (2048). For example: `#import "Extensions/Io"(STACK_BYTES = 64 * 1024)`.
 - Introspection: `backend()`, `backend_name()`, `backend_reason()`, `capabilities()` and `io_statistics()`.
@@ -112,7 +112,7 @@ A fiber fills an `Op`, calls `engine_submit` and parks. The engine completes the
 
 ### Timers and waits
 
-The reactor bounds each individual kernel wait to the common signed 32-bit millisecond polling range. The logical timer stays at its original absolute deadline. A kernel wait that returns without events does not expire that timer. This keeps valid large budgets representable for kqueue as well as millisecond-based polling backends.
+The reactor bounds each kernel wait to the signed 32-bit millisecond polling range, which keeps large budgets representable for kqueue and millisecond-based polling backends. The logical timer keeps its original absolute deadline, and a kernel wait that returns without events does not expire it.
 
 Synchronization waits share deadline registration in `sync.jai`'s `wait_on`. The scheduler removes expired waiters before making them runnable, so a later channel handoff or unlock cannot consume an expired waiter. Actual completion removes its timer.
 
@@ -127,12 +127,12 @@ jacket bench --path stdlib/Extensions/Io
 - Loopback benchmark cases start their own echo peer. File cases prepare cached data and open files before timing.
 - `JAI_IO_BACKEND` still selects the backend. Separate file cases select inline reads or the worker pool.
 - The connection cases use sixteen concurrent clients per scheduler, including a four-thread `SO_REUSEPORT` case. Listeners and long-lived echo connections are ready before timing starts.
-- `Io/tests/deadline-overflow.jai` covers the large-budget boundaries, including large wire-protocol timeouts. The regression includes socket readiness, so it exercises the kernel wait and not only short sleeps under a large outer budget.
+- `Io/tests/deadline-overflow.jai` covers the large-budget boundaries, including large wire-protocol timeouts and socket readiness, so it exercises the kernel wait and not only short sleeps under a large outer budget.
 - `Io/tests/sync-deadlines.jai` checks timeout removal for channels, wait groups and mutexes.
 
-The shared-port test keeps the first worker's port-zero listener open while it publishes its chosen port through the ready barrier. The second worker then binds that same port with `reuse_port`. Keep this continuous ownership. A closed probe leaves a gap in which another test can select the port, and reuse-port binds can silently join the other test's listeners. Both workers still serve the same twenty one-byte echo clients.
+The shared-port test keeps the first worker's port-zero listener open while it publishes its chosen port through the ready barrier, and the second worker then binds that port with `reuse_port`. Keep this continuous ownership: a closed probe leaves a gap in which another test can select the port, and reuse-port binds can silently join the other test's listeners. Both workers serve the same twenty one-byte echo clients.
 
-Unexpected setup, accept, read or write errors emit at most `PORT_DIAGNOSTIC_LIMIT` (32) `IO_PORT_FAILURE` rows, with final port, acceptance and failure counts if an operation or final check fails. Successful runs stay quiet. The helper and limit live beside the shared-port test in `tests/support/suite.jai`. Change them there when adding a failure stage. Run the check with:
+Unexpected setup, accept, read or write errors emit at most `PORT_DIAGNOSTIC_LIMIT` (32) `IO_PORT_FAILURE` rows, with final port, acceptance and failure counts if an operation or final check fails. Successful runs stay quiet. The helper and limit live beside the shared-port test in `tests/support/suite.jai`; change them there when adding a failure stage. Run the check with:
 
 ```sh
 JAIC_STDLIB=$PWD/stdlib jacket test --path stdlib/Extensions/Io --no-doc --exact backends --interp
@@ -146,8 +146,8 @@ JAIC_STDLIB=$PWD/stdlib jacket test --path stdlib/Extensions/Io --no-doc --exact
 - **New reader or writer source.** Add the `Read_Proc`, `Write_Proc` and `Close_Proc` signatures plus `reader_of` and `writer_of` overloads in `stream.jai`. A pipe-like source checks the deadline itself.
 - **New blocking primitive.** Follow `wait_on` in `sync.jai`: a stack-allocated `Waiter`, then `park`. Keep pipe and condition waits on this same path.
 - **Timer conversion.** Change `deadline_after_ms` in `runtime.jai` when changing the clock representation. Do not duplicate the conversion in individual wait APIs.
-- **New Windows call.** Take it from the generated bindings: `Win32` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`. Declare it in `win32.jai` only when neither has it. Io keeps handles and sockets as `s64`. Pass them through `as_handle` or `as_socket`.
-- **Who may wake a fiber.** `wake` asserts the target is `BLOCKED`. A new caller must answer three questions: can the target be the running fiber, can it be woken twice for one park (completion plus cancel or timer), and can it be `READY`. Waiters are removed from their list before the wake. `fire_timers` removes the timer before acting. Regressions: `tests/pipe.jai`, `tests/backends.jai` and `test_cancel_resolve`.
+- **New Windows call.** Take it from the generated bindings, `Win32` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`; declare it there only when neither has it. Io keeps handles and sockets as `s64`; pass them through `as_handle` or `as_socket`.
+- **Who may wake a fiber.** `wake` asserts the target is `BLOCKED`. A new caller must answer three questions: can the target be the running fiber, can it be woken twice for one park (completion plus cancel or timer), and can it be `READY`. Waiters leave their list before the wake, and `fire_timers` removes the timer before acting. Regressions: `tests/pipe.jai`, `tests/backends.jai` and `test_cancel_resolve`.
 - **Gotchas.**
   - `open` and `fcntl` are variadic in C and must be declared `args: ..Any`.
   - `epoll_event` is packed on x86-64 only.

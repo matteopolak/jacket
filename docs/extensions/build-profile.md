@@ -1,6 +1,6 @@
 # Build_Profile
 
-`#import "Extensions/Build_Profile"` holds the build's settings and the procedures build programs need. The settings are the profile that `jacket build --release` chose, or jaic's own flags. The procedures apply the settings, strip symbols, add linker arguments, build OS-aware output names, copy files next to the program and run a message loop.
+`#import "Extensions/Build_Profile"` holds the build's settings (the profile that `jacket build --release` chose, or jaic's own flags) and the procedures build programs need: applying the settings, stripping symbols, adding linker arguments, building OS-aware output names, copying files next to the program and running a message loop.
 
 ## The two kinds of build program
 
@@ -42,11 +42,9 @@ A build program that turns its own output off and compiles the program in a work
 
 `build_settings()` returns a `Build_Settings` with these fields:
 
-- `profile`: the profile the settings started from. It is empty when only flags were given.
+- `profile`: the profile the settings started from, empty when only flags were given.
 - `opt_level`: 0 to 3.
-- `runtime_checks`, `debug_info` and `strip`.
-- `backend` and `jaic_flags`.
-- `output_path` and `intermediate_path`.
+- `runtime_checks`, `debug_info`, `strip`, `backend`, `jaic_flags`, `output_path` and `intermediate_path`.
 
 The command line's flags (`-O3`, `-no_debug_info`, `-output_path`) are already in place.
 
@@ -63,18 +61,18 @@ The command line's flags (`-O3`, `-no_debug_info`, `-output_path`) are already i
 
 - Fields you set after the call win.
 - It reads the settings jaic holds, never the calling workspace's options.
-- The backend and `jaic_flags` hold for the whole build, so `apply_build_profile` does not touch `Build_Options.backend`.
-- Compile-time code keeps every runtime check. The check fields above decide only the code that a workspace writes out.
+- The backend and `jaic_flags` hold for the whole build, so it does not touch `Build_Options.backend`.
+- Compile-time code keeps every runtime check. The check fields decide only the code a workspace writes out.
 
 ### When the settings reach a workspace
 
-jaic compiles a settings prelude before the main file. The prelude writes the settings into the main file's workspace before that file's compile-time code runs. A build with `debug`'s values skips the prelude, since a fresh workspace already has them.
+jaic compiles a settings prelude before the main file. It writes the settings into the main file's workspace before that file's compile-time code runs. A build with `debug`'s values skips the prelude, since a fresh workspace already has them.
 
 `+Plugin`'s generated metaprogram and `Default_Metaprogram.build` call `apply_build_profile` for their target workspace. A build program calls it for the workspaces it creates.
 
-A workspace receives the settings when its options are set from a workspace that called `apply_build_profile`. If a build's settings change something, its workspaces wrote output, and none of them received the settings, the build ends with the `unapplied-build-profile` warning. `-D unapplied-build-profile` makes it an error.
+A workspace receives the settings when its options are set from a workspace that called `apply_build_profile`. If the settings change something, workspaces wrote output, and none received the settings, the build ends with the `unapplied-build-profile` warning. `-D unapplied-build-profile` makes it an error.
 
-For the settings' own definition, see [build profiles](../tools/build-profiles.md#the-builds-settings). jaic gets the settings as data and applies none of them itself, so `apply_build_profile` is the one place they become `Build_Options`.
+The settings are defined in [build profiles](../tools/build-profiles.md#the-builds-settings). jaic gets them as data and applies none itself, so `apply_build_profile` is the one place they become `Build_Options`.
 
 ## Build procedures
 
@@ -99,8 +97,8 @@ The OS the procedures look at is `options.os_target`, so a cross build gets the 
 
 ## Changing it
 
-- `Build_Settings`, `build_settings`, `apply_build_profile`, `strip_symbols` and `add_linker_arguments` live in `stdlib/Extensions/Build_Settings/module.jai`, which imports only `Compiler`. `stdlib/Extensions/Build_Profile/module.jai` re-exports them and holds the rest. jaic's prelude (`SETTINGS_PRELUDE`) and the `+Plugin` metaprogram import `Extensions/Build_Settings`, so a build pays only for `Compiler`. A build program can import it alone for the same reason.
-- The internal module reads the settings with the `#compiler` operation `jaic_build_settings`. It records a call to `apply_build_profile` with `jaic_build_settings_applied` (`crates/jaic/src/build/public_api/`: `Operation`, `slots` and `call`). The record's field names are listed in `PROFILE` in `binding.rs`. A new field goes in both places.
+- `Build_Settings`, `build_settings`, `apply_build_profile`, `strip_symbols` and `add_linker_arguments` live in `stdlib/Extensions/Build_Settings/module.jai`, which imports only `Compiler`. `stdlib/Extensions/Build_Profile/module.jai` re-exports them and holds the rest. jaic's prelude (`SETTINGS_PRELUDE`) and the `+Plugin` metaprogram import `Extensions/Build_Settings`, so a build pays only for `Compiler`; a build program can import it alone for the same reason.
+- `Build_Settings` reads the settings with the `#compiler` operation `jaic_build_settings` and records a call to `apply_build_profile` with `jaic_build_settings_applied` (`crates/jaic/src/build/public_api/`: `Operation`, `slots` and `call`). The record's field names are listed in `PROFILE` in `binding.rs`; a new field goes in both places.
 - A new setting needs a key in `jacket_config::profile` (see [build profiles](../tools/build-profiles.md#changing-it)), a `Build_Settings` field and a line in `apply_build_profile`. Nothing in Rust applies it.
-- `output_file_name` mirrors `jaic_native::output_extension`. A change to one needs the other.
+- `output_file_name` mirrors `jaic_native::output_extension`; change them together.
 - The warning's bookkeeping, and turning off checks in written code, are in `crates/jaic/src/build/profile.rs`.

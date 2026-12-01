@@ -1,8 +1,6 @@
 # Http codec
 
-A sans-IO HTTP/1.0 and 1.1 codec: an incremental, strict parser for requests and responses, plus writers for heads and chunked bodies. It works on byte buffers only, so the [server](http-server.md) and [client](http-client.md) sit on top of it, tests drive it directly, and it builds for wasm.
-
-Framing follows RFC 9112 strictly. The codec refuses ambiguous messages, which stops request smuggling.
+A sans-IO HTTP/1.0 and 1.1 codec: an incremental, strict parser for requests and responses, plus writers for heads and chunked bodies. It works on byte buffers only, so the [server](http-server.md) and [client](http-client.md) sit on top of it, tests drive it directly, and it builds for wasm. Framing follows RFC 9112 strictly, and ambiguous messages are refused, which stops request smuggling.
 
 ```jai
 parser: Parser;
@@ -23,7 +21,7 @@ while true {
 
 ## Parsing
 
-`parse(*parser, data) -> consumed, event`. After `HEAD`, `BODY` and `END`, call it again with the rest of the data. Stop at `NEED_MORE`. `HEAD` and `END` can consume zero bytes, so loop on the event.
+`parse(*parser, data) -> consumed, event`. After `HEAD`, `BODY` and `END`, call it again with the rest of the data, and stop at `NEED_MORE`. `HEAD` and `END` can consume zero bytes, so loop on the event.
 
 - The head is copied into a parser-owned buffer and stays valid until the next message's first byte. Body bytes are never copied.
 - Framing follows RFC 9112 6.3. Set `parser.response_to` to the request method when parsing the answer to a HEAD or CONNECT request.
@@ -31,15 +29,13 @@ while true {
 - Each refusal has a `Parse_Error_Kind`. `error_status(kind)` gives the status to send: 400, 413, 414, 431, 417, 501 or 505.
 - `Limits`, passed to `parser_init`, cap line, head, header count, trailer, chunk extension and body sizes. The body default is 16 MiB.
 - Known headers are a `Header_Name` enum: `find_header(head.headers, .CONTENT_TYPE)`.
-- Lines are found with a vector scan for CR and LF (`scan.jai`, with scalar twins; `http_use_simd` switches between them). One-byte feeds cost the same as whole feeds.
+- Lines are found with a vector scan for CR and LF (`scan.jai`, with scalar twins; `http_use_simd` switches between them), so one-byte feeds cost the same as whole feeds.
 
 ## Writing
 
 Writers append to a caller-owned `[..] u8`: `write_response_head`, `write_request_head`, `write_chunk`, `write_last_chunk` and `write_continue`.
 
-A CR or LF in a header value, or a hand-set `Content-Length` or `Transfer-Encoding`, returns `ok = false` with nothing written.
-
-`http_date_now` needs a clock that wasm lacks. Portable code passes explicit seconds.
+A CR or LF in a header value, or a hand-set `Content-Length` or `Transfer-Encoding`, returns `ok = false` with nothing written. `http_date_now` needs a clock that wasm lacks, so portable code passes explicit seconds.
 
 ## Changing it
 

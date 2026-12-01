@@ -1,6 +1,6 @@
 # Archive
 
-`Extensions/Archive` reads and writes ZIP, TAR and gzip-wrapped TAR. It indexes bounded metadata separately from payloads, and its extraction rejects links and unsafe paths.
+`Extensions/Archive` reads and writes ZIP, TAR and gzip-wrapped TAR. It indexes bounded metadata separately from payloads and rejects links and unsafe paths on extraction.
 
 ```jai
 #import "Extensions/Archive";
@@ -19,24 +19,20 @@ defer free_archive(*entry);
 
 ## Reading an archive
 
-`read_archive` takes a byte view or an `Archive_Source`. An `Archive_Source` is a read-at callback over a seekable source of known size. Short reads are supported.
+`read_archive` takes a byte view or an `Archive_Source`, a read-at callback over a seekable source of known size. Short reads are supported.
 
 - The source must stay unchanged and alive until you release the index and every borrowed entry view.
 - An index owns its names and link targets. Entries and internal fields are read-only.
 - `read_entry` verifies the ZIP CRC and the exact decoded size.
-- Stored entries read from a byte view borrow the input and do not copy. Entries read from a seekable source allocate only their payload.
+- Stored entries read from a byte view borrow the input. Entries read from a seekable source allocate only their payload.
 - `copy_entry` sends stored data to an `Archive_Writer` in 64 KiB pieces.
-- `free_archive` releases indexes, entry results and error entry names. Error messages are static. Error entry names are owned copies.
+- `free_archive` releases indexes, entry results and error entry names (owned copies). Error messages are static.
 
-Decoding is bounded but not incremental:
-
-- A DEFLATE entry buffers its bounded compressed and decoded bytes, because Deflate has no incremental public codec.
-- Gzip TAR buffers the bounded decoded container.
+Decoding is bounded but not incremental. A DEFLATE entry buffers its compressed and decoded bytes, because Deflate has no incremental public codec. Gzip TAR buffers the decoded container.
 
 ### ZIP
 
-- Parsing follows the central directory. It checks local names, sizes, CRC fields and data descriptors, and supports ZIP64 directory and entry fields.
-- A central or local header with more than one ZIP64 extra record is `INVALID`.
+- Parsing follows the central directory, checks local names, sizes, CRC fields and data descriptors, and supports ZIP64 directory and entry fields. A header with more than one ZIP64 extra record is `INVALID`.
 - Stored entries and raw DEFLATE are supported.
 - Names are UTF-8 when bit 11 is set and CP437 otherwise.
 - Overlapping local records are rejected before any payload is expanded.
@@ -49,14 +45,11 @@ Decoding is bounded but not incremental:
 - Unknown pax keys are ignored. GNU sparse keys are rejected.
 - Global pax values apply to the entries after them.
 - An empty pax value deletes the keyword. In a global header it forgets the earlier global value. In a local header it also hides the global value for that entry, so the header block field is used.
-- Header-only links, directories and device entries do not consume a declared payload.
-- Special files can be listed but not extracted.
+- Header-only links, directories and device entries do not consume a declared payload. Special files can be listed but not extracted.
 
 ## Writing an archive
 
-`write_archive` writes to an `Archive_Writer` without seeking and uses ZIP data descriptors. Its inputs are byte views. It buffers one compressed entry and the central directory.
-
-`encode_archive` also buffers the output and returns bytes you own. Release them with `free(bytes.data)`.
+`write_archive` takes byte views, writes to an `Archive_Writer` without seeking and uses ZIP data descriptors. It buffers one compressed entry and the central directory. `encode_archive` buffers the whole output and returns bytes you own; release them with `free(bytes.data)`.
 
 TAR writers emit ustar and use pax for long paths and large sizes. Long link targets and timestamps outside the ustar range are rejected.
 
@@ -68,12 +61,12 @@ TAR writers emit ustar and use pax for long paths and large sizes. Long link tar
 
 - On macOS and Linux it pins directory descriptors and uses `openat` with `O_NOFOLLOW`. Created files use `O_EXCL`, so existing files are never replaced and existing symlinks cannot redirect traversal.
 - Other operating systems, wasm included, return `UNSUPPORTED` before writing.
-- Symlinks, hardlinks and special files in the archive are all rejected.
-- Before creating anything, preflight rejects absolute paths, backslashes, UNC paths, colons and drive letters, NULs, `..` components, duplicate normalized paths and files used as parent directories. It also checks the extraction limits again.
+- Symlinks, hardlinks and special files are rejected.
+- Before creating anything, preflight rejects absolute paths, backslashes, UNC paths, colons and drive letters, NULs, `..` components, duplicate normalized paths and files used as parent directories. It also rechecks the limits.
 - Failures name the entry when one is known.
-- Extraction does not unpack nested archives.
+- Nested archives are not unpacked.
 
-Extraction may leave earlier files or a partial current file behind. Extract into a new directory and discard it on failure.
+A failure can leave earlier files or a partial current file behind, so extract into a new directory and discard it on failure.
 
 ## Limits
 
@@ -88,11 +81,11 @@ Every reader and writer takes `Archive_Limits`.
 | Total decoded payload | 1 GiB |
 | Compression ratio | 1,000 |
 
-Limits are nonnegative, and the ratio must be positive. Raise them only for trusted large archives. Gzip decoding also bounds the decoded TAR container by the archive and total limits.
+Limits are nonnegative, and the ratio must be positive. Raise them only for trusted large archives. Gzip decoding bounds the decoded TAR container by the archive and total limits.
 
 ## WebAssembly
 
-Everything that works on byte buffers works on wasm: reading, `read_entry`, `copy_entry`, and `encode_archive` and `write_archive` with your own `Archive_Writer`, for ZIP, TAR and gzip TAR. `extract` compiles but returns `UNSUPPORTED`, as on Windows, because it needs POSIX directory handles.
+Everything that works on byte buffers works on wasm for ZIP, TAR and gzip TAR: reading, `read_entry`, `copy_entry`, `encode_archive`, and `write_archive` with your own `Archive_Writer`. `extract` compiles but returns `UNSUPPORTED`, as on Windows, because it needs POSIX directory handles.
 
 ## Changing it
 
@@ -102,9 +95,9 @@ Everything that works on byte buffers works on wasm: reading, `read_entry`, `cop
 - Add malformed-input and counting-allocator tests before changing parser behavior.
 - Incremental DEFLATE belongs in Deflate before Archive can expose it.
 
-Tests that touch files (`tests/extraction.jai`, `tests/conformance.jai`, `tests/io-writer.jai`) are skipped on wasm. Everything else runs under `jacket test --interp -- -os=wasm`. In `tests/extraction.jai`, the tests that expect files on disk run only on macOS and Linux. Windows runs `extract_unsupported` instead.
+Tests that touch files (`tests/extraction.jai`, `tests/conformance.jai`, `tests/io-writer.jai`) are skipped on wasm; everything else runs under `jacket test --interp -- -os=wasm`. In `tests/extraction.jai`, tests that expect files on disk run only on macOS and Linux, and Windows runs `extract_unsupported` instead.
 
-Fetch the Go fixtures, then test. The fixtures are written to `target/archive-conformance/`, and `tools/portable/build_portable.py data` fetches them too.
+Fetch the Go fixtures into `target/archive-conformance/` (`tools/portable/build_portable.py data` fetches them too), then test.
 
 ```sh
 export PYTHONPATH=tools
@@ -113,11 +106,11 @@ jacket test --path stdlib/Extensions/Archive
 python3 tools/archive_conformance/differential.py          # add --bench for the Python comparison
 ```
 
-The pinned download contains [Go's ZIP/TAR fixture directories](https://github.com/golang/go/tree/go1.23.0/src/archive), which Go's BSD license covers. Only fixture files are unpacked, into `target/`.
+The pinned download contains [Go's ZIP/TAR fixture directories](https://github.com/golang/go/tree/go1.23.0/src/archive), covered by Go's BSD license. Only fixture files are unpacked, into `target/`.
 
 - `tests/conformance.jai` records expected errors, entry counts and aggregate payload checksums per archive.
-- `test-badbase.zip` is expected to be rejected for its incorrect directory size. Go tolerates it.
-- Sparse TAR and the bzip2-wrapped fixture are excluded. PNG and text payload resources are not archives.
+- `test-badbase.zip` is rejected for its incorrect directory size. Go tolerates it.
+- Sparse TAR and the bzip2-wrapped fixture are excluded, as are PNG and text payload resources.
 - The Python differential test checks content and names in both directions, including forced ZIP64 streaming descriptors and fractional pax times.
 - The benchmark compares in-memory indexing and filesystem extraction of identical archives. Build and input loading are outside the timed region.
 
@@ -129,4 +122,4 @@ Dependencies:
 - POSIX directory-relative filesystem operations for extraction.
 - Python's standard library and `tools/toolkit/download.py` for conformance fetching, differential validation and benchmark comparison.
 
-Run benchmarks with `jacket bench --path stdlib/Extensions/Archive`. Cases live in `benches/`. Setup goes before the `for b` loop, and inputs and results use `black_box`. Prepare the shared ZIP and TAR payloads with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`. Indexing and extraction are separate cases. Extraction includes removing its output after each sample.
+Run benchmarks with `jacket bench --path stdlib/Extensions/Archive`. Cases live in `benches/`: setup goes before the `for b` loop, and inputs and results use `black_box`. Prepare the shared ZIP and TAR payloads with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`. Indexing and extraction are separate cases, and extraction includes removing its output after each sample.

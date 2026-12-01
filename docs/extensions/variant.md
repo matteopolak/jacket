@@ -1,6 +1,6 @@
 # Variant
 
-`Extensions/Variant` is a tagged union with named cases, like a Rust enum. Name the cases yourself, or list types and let each case be named after its type. A `void` case is the case with no payload.
+`Extensions/Variant` is a tagged union with named cases, like a Rust enum. Name the cases yourself, or list types and let each case take its type's name. A `void` case has no payload.
 
 ```jai
 #import "Extensions/Variant";
@@ -39,29 +39,27 @@ set(*id);                               // back to the void case
 ## Case names
 
 - In the named form, the case names are the struct's field names.
-- In a type list, the name is the type's name in snake_case. `HttpServer` and `HTTP_Server` become `http_server`, and `*Node` becomes `node`.
-- Built-in types get a trailing `_`, as in `s64_` and `string_`, because `s64: s64` is not allowed.
-- Types without a name, such as arrays and procedures, and two cases with one name are compile errors. The error suggests the named form.
+- In a type list, the name is the type's name in snake_case: `HttpServer` and `HTTP_Server` become `http_server`, and `*Node` becomes `node`.
+- Built-in types get a trailing `_` (`s64_`, `string_`), because `s64: s64` is not allowed.
+- Unnamed types such as arrays and procedures, and two cases with one name, are compile errors that suggest the named form.
 
 `Which` is an `enum u8`, or `u16` past 255 cases, with one UPPER_CASE tag per case. Tags are numbered from 0 in case order.
 
 ## Reading and writing cases
 
-Read and write cases as fields, checking `which` first. `variant`, `set` and `get_pointer` pick the case by type instead. A type that two cases share is a compile error there, so set `which` and the field yourself.
+Read and write cases as fields, checking `which` first. `variant`, `set` and `get_pointer` pick the case by type instead; a type that two cases share is a compile error there, so set `which` and the field yourself.
 
-`set` does not free the old case. `free_variant` frees what the live case owns, so only put payloads there that came from the allocator.
+`set` does not free the old case. `free_variant` frees what the live case owns, so only put allocator-owned payloads there.
 
 ## The zero value and `void` cases
 
-A Variant that was not set holds case 0 with every payload byte zero. This holds even when that case's type has other defaults. `Variant(Rect, s64)` with `Rect.width := 5` starts with `width` 0. `free_variant` and `v = .{}` give the same value.
-
-To have a "nothing" state, make the first case `void`.
+A Variant that was not set holds case 0 with every payload byte zero, even when that case's type has other defaults: `Variant(Rect, s64)` with `Rect.width := 5` starts with `width` 0. `free_variant` and `v = .{}` give the same value. For a "nothing" state, make the first case `void`.
 
 A `void` case has no payload and no storage.
 
 - In a type list it is named `none` (tag `.NONE`), so a list holds one.
 - In the named form, any `void` field is one.
-- `variant(V)` and `set(*v)` select it. They need exactly one `void` case. With several, set `which` yourself.
+- `variant(V)` and `set(*v)` select it and need exactly one `void` case. With several, set `which` yourself.
 - It prints as its name, and two Variants on the same `void` case are equal.
 
 ## Printing, equality and Json
@@ -88,8 +86,8 @@ The payload comes first in the union and the case fields are declared `= ---`, s
 
 ## Changing it
 
-- `declare_variant` (`layout.jai`) writes the whole layout with `#insert`. It also writes `case_type_K` aliases, and `case_names` and `case_infos` for printing, equality, freeing and Json.
+- `declare_variant` (`layout.jai`) writes the whole layout with `#insert`, plus `case_type_K` aliases and `case_names` and `case_infos` for printing, equality, freeing and Json.
 - Equality and `free_variant` (`reflect.jai`) run code generated for each Variant type at compile time: `variant_equal_code` and `variant_free_code`, plus `value_equal_code` and `value_free_code` for what a case holds. Printing still reads type information, because it takes an `Any`.
-- New operation over every case: write a generator like `variant_free_code`, which is a `switch` on `which` with one `case` per case name, and `#insert #run` it. For an operation that only has `Type_Info`, such as printing, `live_case(info, data)` gives the case index. The payload is at `offset_of_member(info, "payload")`.
+- New operation over every case: write a generator like `variant_free_code` (a `switch` on `which` with one `case` per case name) and `#insert #run` it. For an operation that only has `Type_Info`, such as printing, `live_case(info, data)` gives the case index and the payload is at `offset_of_member(info, "payload")`.
 - New naming rule or case-list check: `derived_name` and `collect_cases` in `layout.jai`, reporting with `compiler_report`. Names the Variant declares itself are in `RESERVED_NAMES`.
 - Tests are in `stdlib/Extensions/Variant/tests/`, with compile errors in `negative/`.

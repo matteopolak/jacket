@@ -27,11 +27,11 @@ assert(iter.error.kind == .NONE);
 
 ## Normalizing
 
-`normalize(text, form, *builder)` appends the normalized text to the builder. `is_normalized` checks a text against a form. It uses the form's quick-check bits and canonical ordering, and falls back to exact normalization and comparison for `Maybe` cases.
+`normalize(text, form, *builder)` appends the normalized text to the builder. `is_normalized` checks a text against a form using the form's quick-check bits and canonical ordering, and falls back to exact normalization and comparison for `Maybe` cases.
 
-Normalization appends only after input and output validation. Malformed input and limit errors leave the destination unchanged. A builder allocation failure is reported and can leave partial output. Builder buffers, and strings taken from them, remain yours to free.
+Normalization appends only after input and output validation, so malformed input and limit errors leave the destination unchanged. A builder allocation failure is reported and can leave partial output. Builder buffers, and strings taken from them, remain yours to free.
 
-Errors contain a kind, a static message and a byte offset. They need no freeing.
+Errors contain a kind, a static message and a byte offset, and need no freeing.
 
 ### Limits and stream-safe output
 
@@ -39,39 +39,37 @@ Errors contain a kind, a static message and a byte offset. They need no freeing.
 
 Ordinary normalization preserves canonical equivalence, including arbitrarily long combining sequences within those limits.
 
-Set `stream_safe = true` on `normalize` to produce UAX #15 Stream-Safe Text Format. Before a scalar's NFKD expansion would exceed 30 consecutive nonstarters, it inserts U+034F CGJ. This intentionally changes the text's canonical equivalence. `is_normalized` checks the selected normalization form, independently of the stream-safe option.
+`stream_safe = true` on `normalize` produces UAX #15 Stream-Safe Text Format: before a scalar's NFKD expansion would exceed 30 consecutive nonstarters, it inserts U+034F CGJ. This intentionally changes the text's canonical equivalence. `is_normalized` checks the selected form regardless of `stream_safe`.
 
 ## Segmenting
 
-`segments(text, kind)` borrows the input and allocates nothing. `next_segment` returns half-open byte offsets.
-
-Check the iterator's `error` after the end of input. Malformed UTF-8 may be detected during lookahead, before the current segment is returned.
+`segments(text, kind)` borrows the input and allocates nothing. `next_segment` returns half-open byte offsets. Check the iterator's `error` after the end of input, because malformed UTF-8 may be detected during lookahead, before the current segment is returned.
 
 - Word segments include whitespace and punctuation.
 - Sentence rules include closing punctuation and trailing whitespace. They do not interpret abbreviations semantically.
 
 ## Graphemes
 
-`next_grapheme` accepts a known boundary. `previous_grapheme` backs up to a guaranteed boundary and uses the same forward rules. Regional-indicator runs can require context back to their start. Both return an offset and an error.
+`next_grapheme` accepts a known boundary. `previous_grapheme` backs up to a guaranteed boundary and uses the same forward rules; regional-indicator runs can require context back to their start. Both return an offset and an error.
 
 `Text_Buffer` re-exports these helpers and `grapheme_count`, and UI uses that shared implementation. UI hit testing keeps replacement-byte rendering for malformed text.
 
 ## Requirements
 
-The runtime uses `Basic` for builders, arrays and allocation, and `Unicode` for strict UTF-8 decoding and encoding into caller storage. It needs no external runtime libraries and no changes to `stdlib/Unicode`.
+The runtime uses `Basic` for builders, arrays and allocation, and `Unicode` for strict UTF-8 decoding and encoding into caller storage. It needs no external runtime libraries.
 
-Table generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode_Text/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`). The suites live under `target/`, or `JACKET_OUTPUT_DIR`.
+Table generation and suite extraction use Python's standard library, `tools/toolkit/download.py` through the Regex generator, and the pinned UCD archive. Unicode data notices are in `stdlib/Extensions/Unicode_Text/LICENSE.txt`. Downloads live in the toolkit cache (`XDG_CACHE_HOME`); the suites live under `target/`, or `JACKET_OUTPUT_DIR`.
 
 ## Normalization and segmentation cost
 
-- Normalization expands generated recursive decompositions, handles Hangul algorithmically, stably orders combining runs with counting sort, then composes eligible pairs. Even a disordered run of thousands of marks takes linear work.
+- Normalization expands generated recursive decompositions, handles Hangul algorithmically, stably orders combining runs with counting sort, then composes eligible pairs. A disordered run of thousands of marks takes linear work.
 - Sentence lookahead is cached, so long whitespace and punctuation runs stay linear.
 
 ## Changing it
 
 Keep rule changes in `segmentation.jai` and normalization in `module.jai`.
 
-Generated files use deduplicated 256-code-point blocks, a first-stage block index and a second-stage payload. Composition pairs are sorted for binary search. The shared Regex generator's `open_source` owns UCD URL and SHA-256 pinning. Do not introduce another downloader.
+Generated files use deduplicated 256-code-point blocks, a first-stage block index and a second-stage payload, with composition pairs sorted for binary search. The shared Regex generator's `open_source` owns UCD URL and SHA-256 pinning; do not add another downloader.
 
 Regenerate the tables and fetch the conformance suites (written to `target/unicode-text-conformance/`), then test:
 
@@ -82,13 +80,6 @@ python3 tools/unicode_text_conformance/fetch.py   # also part of tools/portable/
 jacket test --path stdlib/Extensions/Unicode_Text
 ```
 
-Missing suites fail the conformance tests with the command to run. The tests check:
+Missing suites fail the conformance tests with the command to run. The tests check every row of all four suites, the normalization-form invariants, quick-check answers, and unchanged scalars omitted from normalization Part 1 (surrogates excepted, since they are not valid UTF-8). Safety tests cover malformed input, limits, long sequences, stream-safe idempotence and allocation balance.
 
-- every row of all four suites,
-- the normalization-form invariants,
-- quick-check answers, and
-- unchanged scalars omitted from normalization Part 1. Surrogates are excepted, since they are not valid UTF-8.
-
-Safety tests cover malformed input, limits, long sequences, stream-safe idempotence and allocation balance.
-
-Run `jacket bench --path stdlib/Extensions/Unicode_Text` for separate NFC and grapheme cases over the generated mixed-script corpus. `bench/reference.py` uses Python's `unicodedata` on the same corpus. Run measurements after builds finish.
+`jacket bench --path stdlib/Extensions/Unicode_Text` runs separate NFC and grapheme cases over the generated mixed-script corpus. `bench/reference.py` uses Python's `unicodedata` on the same corpus. Run measurements after builds finish.

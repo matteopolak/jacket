@@ -1,8 +1,32 @@
 # Gltf
 
-`Extensions/Gltf` loads and writes glTF 2.0 JSON and GLB containers, with typed core structures and bounded buffer access. Core validation rejects the pinned Khronos invalid fixtures, including image resources, skinning data, animation target collisions and non-TRS matrices.
+`Extensions/Gltf` loads and writes glTF 2.0 JSON and GLB containers, with typed core structures and bounded buffer access. Core validation rejects the pinned Khronos invalid fixtures, including image resources, skinning data, animation target collisions and non-TRS matrices. There is no renderer, and no Draco or meshopt decompression.
 
-There is no renderer, and no Draco or meshopt decompression.
+## Compared with other libraries
+
+[kooparse/gltf_parser](https://github.com/kooparse/gltf_parser) is a pure-Jai parser, about 1,600 lines plus the `jaison` JSON module it bundles. [napina/jai_cgltf](https://github.com/napina/jai_cgltf) is Jai bindings, not a port. It compiles the C library cgltf 1.15 (`src/cgltf.h`, `cgltf_write.h`) into a static library at build time. This comparison is from reading their source. None of it was built or run.
+
+| Feature | Gltf | gltf_parser | jai_cgltf |
+| --- | --- | --- | --- |
+| Language and dependencies | pure Jai; `Extensions/Json`, `Image` | pure Jai; `jaison`, `unicode_utils` | C library built with a C++ compiler |
+| `.gltf` and `.glb` | both | both; GLB must be one JSON chunk then one BIN chunk, one buffer | both |
+| Data-URI buffers | yes, base64 decoded and bounds-checked | no, the URI is joined to the file path and read | yes |
+| External buffers | via `Gltf_Resolver`, no filesystem unless supplied; `gltf_local_resolve` stays inside the folder | `gltf_load_buffers` joins the buffer URI to the file path, no escape check | `cgltf_load_buffers` reads the path next to the file, no escape check |
+| Accessor reading | cursor: strides, normalized, sparse, matrices, `u32` indices; `gltf_unpack_floats` for a whole accessor | copies into a `[..]` of your type, cast per component; no sparse or normalized handling | `cgltf_accessor_unpack_floats` (sparse applied, normalized converted); `read_float` rejects sparse |
+| Validation | full structural and semantic checks against the Khronos invalid fixtures | none; asserts on missing fields | `cgltf_validate`: accessor, view and sparse ranges, indices, skins; much less than Gltf |
+| Errors | kind, message, byte offset, JSON pointer | log and `exit(-1)` | result code only |
+| Extensions | `extensions` and `extras` kept as `Json_Value`; typed `gltf_extension` and `gltf_set_extension` for lights_punctual, texture_transform and the KHR_materials extensions emissive_strength, ior, transmission, clearcoat, sheen, specular, volume, iridescence, anisotropy and unlit | typed: lights_punctual, emissive_strength, ior, transmission, texture_transform | typed: lights, texture_transform, ~15 KHR_materials_*, variants, Draco/meshopt/basisu/webp records, mesh_gpu_instancing |
+| Animation, skins | yes, validated; KHR_animation_pointer accepted | yes | yes |
+| Morph targets | yes, validated | not parsed | yes |
+| Cameras, lights | cameras typed and validated; lights typed (KHR_lights_punctual) | both typed | both typed |
+| Node transforms | `gltf_node_local`, `gltf_node_world`, `gltf_world_matrices` and `gltf_decompose` | local and world matrices | local and world matrices |
+| Writing | `gltf_write`, JSON or GLB | no | bound (`cgltf_write`, `cgltf_write_file`); its README says no write API |
+| Limits on untrusted input | bytes, buffer bytes, object count, depth | none | none (only a JSON token count option) |
+| Allocation | one owned `Gltf_Asset`, `context.allocator`; failed loads free themselves | arrays on the `GLTF_Data` allocator; accessor reads allocate temporary arrays | C `malloc` by default, replaceable through `cgltf_memory_options`; `cgltf_free` |
+
+Gltf is the only one of the three that treats the file as hostile. It bounds sizes, validates before any accessor read, reports where the problem is and returns errors instead of exiting. gltf_parser's unchecked offsets and `exit` on bad input make it unsuitable for untrusted files. cgltf has the widest extension coverage. Gltf types twelve of its extensions and leaves the rest as raw Json.
+
+## Loading and writing an asset
 
 ```jai
 #import "Extensions/Gltf";
@@ -165,30 +189,6 @@ Assets you build by hand may borrow strings and arrays for validation and writin
 - JSON depth 64.
 
 Pass options to loading, validation or writing. An image's width times height may not exceed a quarter of the remaining byte budget, capped by `Extensions/Image.DEFAULT_MAX_PIXELS`. Embedded image bytes already belong to the buffer budget. The module has no environment switches.
-
-## Compared with the community libraries
-
-[kooparse/gltf_parser](https://github.com/kooparse/gltf_parser) is a pure-Jai parser, about 1,600 lines plus the `jaison` JSON module it bundles. [napina/jai_cgltf](https://github.com/napina/jai_cgltf) is Jai bindings, not a port. It compiles the C library cgltf 1.15 (`src/cgltf.h`, `cgltf_write.h`) into a static library at build time. This comparison is from reading their source. None of it was built or run.
-
-| Feature | Gltf | gltf_parser | jai_cgltf |
-| --- | --- | --- | --- |
-| Language and dependencies | pure Jai; `Extensions/Json`, `Image` | pure Jai; `jaison`, `unicode_utils` | C library built with a C++ compiler |
-| `.gltf` and `.glb` | both | both; GLB must be one JSON chunk then one BIN chunk, one buffer | both |
-| Data-URI buffers | yes, base64 decoded and bounds-checked | no, the URI is joined to the file path and read | yes |
-| External buffers | via `Gltf_Resolver`, no filesystem unless supplied; `gltf_local_resolve` stays inside the folder | `gltf_load_buffers` joins the buffer URI to the file path, no escape check | `cgltf_load_buffers` reads the path next to the file, no escape check |
-| Accessor reading | cursor: strides, normalized, sparse, matrices, `u32` indices; `gltf_unpack_floats` for a whole accessor | copies into a `[..]` of your type, cast per component; no sparse or normalized handling | `cgltf_accessor_unpack_floats` (sparse applied, normalized converted); `read_float` rejects sparse |
-| Validation | full structural and semantic checks against the Khronos invalid fixtures | none; asserts on missing fields | `cgltf_validate`: accessor, view and sparse ranges, indices, skins; much less than Gltf |
-| Errors | kind, message, byte offset, JSON pointer | log and `exit(-1)` | result code only |
-| Extensions | `extensions` and `extras` kept as `Json_Value`; typed `gltf_extension` and `gltf_set_extension` for lights_punctual, texture_transform and the KHR_materials extensions emissive_strength, ior, transmission, clearcoat, sheen, specular, volume, iridescence, anisotropy and unlit | typed: lights_punctual, emissive_strength, ior, transmission, texture_transform | typed: lights, texture_transform, ~15 KHR_materials_*, variants, Draco/meshopt/basisu/webp records, mesh_gpu_instancing |
-| Animation, skins | yes, validated; KHR_animation_pointer accepted | yes | yes |
-| Morph targets | yes, validated | not parsed | yes |
-| Cameras, lights | cameras typed and validated; lights typed (KHR_lights_punctual) | both typed | both typed |
-| Node transforms | `gltf_node_local`, `gltf_node_world`, `gltf_world_matrices` and `gltf_decompose` | local and world matrices | local and world matrices |
-| Writing | `gltf_write`, JSON or GLB | no | bound (`cgltf_write`, `cgltf_write_file`); its README says no write API |
-| Limits on untrusted input | bytes, buffer bytes, object count, depth | none | none (only a JSON token count option) |
-| Allocation | one owned `Gltf_Asset`, `context.allocator`; failed loads free themselves | arrays on the `GLTF_Data` allocator; accessor reads allocate temporary arrays | C `malloc` by default, replaceable through `cgltf_memory_options`; `cgltf_free` |
-
-Gltf is the only one of the three that treats the file as hostile. It bounds sizes, validates before any accessor read, reports where the problem is and returns errors instead of exiting. gltf_parser's unchecked offsets and `exit` on bad input make it unsuitable for untrusted files. cgltf has the widest extension coverage. Gltf types twelve of its extensions and leaves the rest as raw Json.
 
 ## Changing it
 

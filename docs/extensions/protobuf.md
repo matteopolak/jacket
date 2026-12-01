@@ -1,8 +1,55 @@
 # Protobuf
 
-`Extensions/Protobuf` reads and writes Protocol Buffers in the binary wire format and the proto3 JSON mapping. Give it a `.proto` schema, and the Jai types and their encoders and decoders are generated at compile time. There is no `protoc` and no build file.
+`Extensions/Protobuf` reads and writes Protocol Buffers in the binary wire format and the proto3 JSON mapping. Types, encoders and decoders are generated at compile time from a `.proto` schema, with no `protoc` and no build file. It supports proto3, proto2 and editions 2023 and 2024, and passes Google's binary and JSON conformance suites.
 
-It supports proto3, proto2 and editions 2023 and 2024, and passes Google's binary and JSON conformance suites.
+## Compared with other libraries
+
+| | Protobuf | [jai-protobuf](https://github.com/segcore/jai-protobuf) |
+| --- | --- | --- |
+| Code generation | at compile time from the `.proto` | at compile time from the `.proto` |
+| Strings | copied, or borrowed with `borrow` | always point into the input |
+| UTF-8 and required fields | checked (`skip_utf8` turns UTF-8 off) | not checked |
+| Unknown fields | kept and written back | dropped |
+| Malformed input | rejects field 0 and stray end-group tags; depth limit | accepts them; no depth limit |
+| Recursive messages | yes | do not compile |
+| proto3 JSON, extensions, equality | yes | no |
+| Well-known types | built in | need the files |
+| Editions | 2023 and 2024 | proto3 behaviour only |
+| Text format, reflection | no | no |
+
+<!-- bench-results:protobuf -->
+| Workload | jacket | borrow | unchecked | jai_protobuf |
+| --- | --- | --- | --- | --- |
+| encode_mixed | 567 ns | n/a | n/a | 246 ns 0.43x |
+| decode_mixed | 981 ns | 142 ns 0.14x | 130 ns 0.13x | 136 ns 0.14x |
+| encode_packed | 68 us | n/a | n/a | 13.2 us 0.19x |
+| decode_packed | 62.5 us | 13.4 us 0.21x | n/a | 13.1 us 0.21x |
+| encode_deep | 6.87 us | n/a | n/a | n/a |
+| decode_deep | 2.83 us | 1.54 us 0.54x | 1.52 us 0.54x | n/a |
+| encode_logs | 28.9 us | n/a | n/a | 60 us 2.08x |
+| decode_logs | 42.6 us | 28.5 us 0.67x | 21.2 us 0.50x | 36 us 0.84x |
+| encode_spans | 390 us | n/a | n/a | 1.05 ms 2.70x |
+| decode_spans | 814 us | 670 us 0.82x | 420 us 0.52x | 548 us 0.67x |
+
+| Allocations per call | jacket | borrow | unchecked | jai_protobuf |
+| --- | --- | --- | --- | --- |
+| decode_deep | 5 (8,116 B) | 5 (8,112 B) | 5 (8,112 B) | n/a |
+| decode_logs | 8 (310,228 B) | 6 (217,616 B) | 6 (217,616 B) | 8 (130,560 B) |
+| decode_mixed | 2 (917 B) | 2 (840 B) | 2 (840 B) | 1 (192 B) |
+| decode_packed | 1 (1,048,576 B) | 1 (1,048,576 B) | n/a | 1 (1,048,576 B) |
+| decode_spans | 19 (5,166,423 B) | 15 (4,703,528 B) | 15 (4,703,528 B) | 5,346 (2,685,952 B) |
+| encode_deep | 2 (649 B) | n/a | n/a | n/a |
+| encode_logs | 5 (105,680 B) | n/a | n/a | 1 (98,000 B) |
+| encode_mixed | 1 (83 B) | n/a | n/a | 1 (83 B) |
+| encode_packed | 1 (1,048,580 B) | n/a | n/a | 1 (1,048,580 B) |
+| encode_spans | 10 (835,995 B) | n/a | n/a | 1 (574,363 B) |
+
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket e74a3c9ad; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
+<!-- /bench-results:protobuf -->
+
+`benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See [library comparisons](../tools/library-comparisons.md).
+
+## Encoding and decoding a message
 
 ```jai
 Proto :: #import "Extensions/Protobuf";
@@ -214,40 +261,24 @@ See the [independent peer procedure](../tools/grpc-interop.md) for the required 
 - `service` blocks produce no code unless `GRPC` is on (see above).
 - The text format and reflection.
 
-## Comparing with other libraries
-
-`benchmarks/compare/protobuf/benches/protobuf.jai` runs the same schema and values through Jacket and jai-protobuf, after checking that each library decodes the other's bytes. Run it with `tools/bench/library_compare.py protobuf` (see [library comparisons](../tools/library-comparisons.md)). `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library.
-
-jai-protobuf decodes less than Jacket:
-
-- Strings always point into the input.
-- Unknown fields are dropped.
-- It does not check UTF-8 or required fields.
-- It accepts field 0 and stray end-group tags.
-- It has no depth limit.
-
-Compare it with the `borrow` and `skip_utf8` decode modes, not the default. It does not compile a message that contains itself. It has no proto3 JSON, extensions, equality, well-known types without the files, or editions beyond proto3 behaviour. Jacket has all of these. Jacket does not provide text format or reflection.
-
 ## Conformance and speed
 
-`benchmarks/compare/protobuf/conformance/testee.jai` runs Google's `conformance_test_runner` against this module. It generates the test messages from a protobuf checkout given at build time: `jaic -O2 testee.jai -add 'PROTOBUF_ROOT :: "/path/to/protobuf";'`.
+`benchmarks/compare/protobuf/conformance/testee.jai` runs Google's `conformance_test_runner` against this module, generating the test messages from a protobuf checkout given at build time: `jaic -O2 testee.jai -add 'PROTOBUF_ROOT :: "/path/to/protobuf";'`. The runner is upstream code, so it runs only inside the `tools/bench` sandbox, with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes, and the failure list is empty. Text-format tests are skipped.
 
-The runner is upstream code, so it runs only inside the `tools/bench` sandbox. It runs with `--maximum_edition 2024 --enforce_recommended --failure_list failure_list.txt`. Every binary test (proto2, proto3 and editions) and every JSON test in both directions passes, and the failure list is empty. Text-format tests are skipped.
-
-`jacket bench --path stdlib/Extensions/Protobuf` covers mixed messages, packed numbers, deep nesting, logs, spans and schema generation. Each encode, size and owned or borrowed decode mode has its own case, including UTF-8 checking on and off and proto3 and plain JSON. Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
+`jacket bench --path stdlib/Extensions/Protobuf` has a case per shape (mixed messages, packed numbers, deep nesting, logs, spans, schema generation) and mode (encode, size, owned or borrowed decode, UTF-8 checking on and off, proto3 and plain JSON). Use `jacket bench --path stdlib/Extensions/Protobuf --interp generation` for generation in the interpreter.
 
 A nightly job in `.github/workflows/fuzz.yml` fuzzes the binary and JSON decoders under ASan (`tools/fuzz/properties/Protobuf.jai`).
 
 ## Real-world schemas
 
-`tools/protobuf_schemas` fetches hash-pinned public schemas into a cache. They are ONNX, OpenTelemetry, Pub/Sub, TensorFlow, Kubernetes, googleapis, Envoy and others, listed in `schemas.json`. For each schema it generates the code in the interpreter, builds an `-O2` program that encodes and decodes a message, and reports generation time, build time and emitted Jai size. Every variant must generate, compile and round-trip.
+`tools/protobuf_schemas` fetches hash-pinned public schemas (ONNX, OpenTelemetry, Pub/Sub, TensorFlow, Kubernetes, googleapis, Envoy and others, listed in `schemas.json`). For each it generates the code in the interpreter, builds an `-O2` program that round-trips a message, and reports generation time, build time and emitted Jai size. Every variant must generate, compile and round-trip.
 
 ```sh
 python3 -I tools/protobuf_schemas/fetch.py
 python3 -I tools/protobuf_schemas/measure.py --jaic target/release/jaic --json out.json
 ```
 
-Schemas are cached in `target/protobuf-schemas`, and scratch output goes to `target/protobuf-schemas-out` (`--cache`, `--out`, `$PROTOBUF_SCHEMAS_CACHE`). `--protoc` and `--jai-protobuf` add sandboxed protoc and jai-protobuf rows. They need `--protoc-path` or `$PROTOC`, and `--protobuf-src` or `$PROTOBUF_SRC`. `--cxx-include DIR` adds extra C++ headers.
+Schemas are cached in `target/protobuf-schemas`, and scratch output goes to `target/protobuf-schemas-out` (`--cache`, `--out`, `$PROTOBUF_SCHEMAS_CACHE`). `--protoc` and `--jai-protobuf` add sandboxed protoc and jai-protobuf rows; they need `--protoc-path` or `$PROTOC`, and `--protobuf-src` or `$PROTOBUF_SRC`. `--cxx-include DIR` adds extra C++ headers.
 
 ## Changing it
 
