@@ -41,7 +41,7 @@ find :: (table: [] $T, name: string) -> entry: T, found: bool {
 
 Each call makes its own copy of `find`, called a polymorph: one where `T` is `Variable`, one for `Function`. Each copy is checked and compiled like hand-written code, so there is no cost at run time for the generality.
 
-A type the body does not work for fails to compile, at the line that does not fit:
+A type the body does not work for fails to compile, at the line that does not fit. A note at the call shows which type the polymorph was made for:
 
 ```jai compile_fail
 #import "Basic";
@@ -58,7 +58,7 @@ main :: () {
 
 ## Constraints
 
-The error above points inside `find`, at `it.name`. `#modify` runs before a polymorph is made and can reject a type with a message of its own, at the call. It is ordinary Jai that returns whether the type is accepted:
+The error above points inside `find`, at `it.name`, and its note points at the call that set `T` to `s64`. `#modify` runs before a polymorph is made and can reject a type with a message of its own, at the call. It is ordinary Jai that returns whether the type is accepted:
 
 ```jai compile_fail
 #import "Basic";

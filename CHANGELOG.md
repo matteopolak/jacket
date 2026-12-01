@@ -10,6 +10,10 @@ Faster doc examples and golden programs in `jacket test`.
 
 ### Fixes
 
+#### Compiler
+
+- An error in a polymorphic instance's body has a note at the call that made it, with the bound types.
+
 #### Docs site
 
 - Code blocks, editable examples and the playground wrap long lines instead of scrolling sideways, with line numbers and underlines following.

@@ -326,7 +326,12 @@ impl Compiler {
 
     /// `` `f` is instantiated here with `T = string` ``: the types the polymorphic variables of
     /// the instance `id` were bound to in `scope`.
-    fn instantiation_note(&self, id: ProcId, scope: ScopeId, header: &ast::ProcHeader) -> String {
+    pub(super) fn instantiation_note(
+        &self,
+        id: ProcId,
+        scope: ScopeId,
+        header: &ast::ProcHeader,
+    ) -> String {
         let mut bound = Vec::new();
 
         for name in super::super::calls::header_poly_names(header) {
