@@ -172,9 +172,7 @@ impl Session {
                         Some(SymbolKind::Property) => SemanticTokenKind::Property,
                         Some(SymbolKind::Namespace) => SemanticTokenKind::Namespace,
                         Some(SymbolKind::EnumMember) => SemanticTokenKind::EnumMember,
-                        Some(SymbolKind::Variable)
-                            if row.is_some_and(|row| row.parent.is_some() && row.local) =>
-                        {
+                        Some(SymbolKind::Variable) if row.is_some_and(|row| row.parameter) => {
                             SemanticTokenKind::Parameter
                         }
                         _ => SemanticTokenKind::Variable,

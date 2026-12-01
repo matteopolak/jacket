@@ -75,6 +75,8 @@ pub(crate) struct SymbolRow {
     pub scope: Span,
     pub parent: Option<usize>,
     pub local: bool,
+    /// A parameter of the procedure `parent`, not a variable declared in its body.
+    pub parameter: bool,
     pub file_private: bool,
     pub readonly: bool,
 }
