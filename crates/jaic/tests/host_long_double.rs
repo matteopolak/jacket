@@ -53,9 +53,22 @@ fn x87_host_result_becomes_a_binary128_constant() {
     compile(SOURCE, Some(WideFloat::X87), Some(WideFloat::Binary128)).unwrap();
 }
 
+/// A binary128 result is a `float128`, which every target has, so it stays one: the host's
+/// `long double` being binary128 does not make it the target's x87 `long double`.
 #[test]
-fn binary128_host_result_becomes_an_x87_constant() {
-    compile(SOURCE, Some(WideFloat::Binary128), Some(WideFloat::X87)).unwrap();
+fn binary128_host_result_stays_float128_for_an_x87_target() {
+    compile(
+        "
+half :: (n: s64) -> float128 { x: float128 = 1; for 1..n x /= 2; return x; }
+FOLDED :: #run half(60);
+#assert FOLDED == half(60);
+#assert FOLDED + 1 != 1;
+main :: () { tiny := half(60); ok := tiny == FOLDED; }
+",
+        Some(WideFloat::Binary128),
+        Some(WideFloat::X87),
+    )
+    .unwrap();
 }
 
 #[test]

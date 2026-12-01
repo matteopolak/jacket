@@ -1,175 +1,366 @@
-//! `Long_Double` (the `Extensions/Long_Double` module's name for `#jaic_type long_double`) on targets
-//! where C's `long double` is wider than `float64`.
+//! The scalars kept in memory: `s128`, `u128`, `float128`, `float16`, and C's x87 `long double`
+//! (`#jaic_type long_double`).
 //!
-//! Such a value is a memory-class type like a small struct: operands are addresses of 16-byte
-//! values, and every operation is one `ir::Intrinsic::Wide`, which the LLVM backend lowers to
-//! native `x86_fp80`/`fp128` arithmetic and the interpreter runs in software
-//! (`crate::wide_float`). Constants are encoded at compile time into `Value::Bytes`.
+//! Such a value is a memory-class type like a small struct: operands are addresses of values
+//! (16 bytes, 2 for `float16`), and every operation is one `ir::Intrinsic::Wide` (floats) or
+//! `ir::Intrinsic::WideInt` (integers). The LLVM backend lowers them to native
+//! `half`/`fp128`/`x86_fp80`/`i128` arithmetic and the interpreter runs them in software
+//! (`crate::wide_float`, `crate::int128`). Where the target's toolchain has no routines for an
+//! operation (`float128` everywhere but Linux; `float16` on x86-64 outside Linux and on wasm;
+//! 128-bit division, shifts and float conversions on Windows and wasm), the operation is a call
+//! into `Runtime_Support`'s own instead (`stdlib/internal/soft-numbers`). Constants are encoded
+//! at compile time into `Value::Bytes`.
 use super::lower::{FnCtx, Operand, Origin};
 use super::value::Aggregate;
-use super::{Arc, Compiler, Result, Span, TypeId, Value, convert, err};
+use super::{Arc, Compiler, Result, Span, TypeId, Value, err};
 use crate::ast::BinOp;
 use crate::diagnostics::Code;
-use crate::ir::{CmpOp, ConvOp, Intrinsic, Ty, Val, WideArith, WideFloat, WideOp};
+use crate::int128;
+use crate::ir::{
+    self, CmpOp, ConvOp, Intrinsic, Ty, Val, WideArith, WideFloat, WideIntArith, WideIntOp, WideOp,
+};
 use crate::sema::TypeState;
+use crate::target::{TargetCpu, TargetOs};
 use crate::types::TypeKind;
 use crate::wide_float;
 
+mod casts;
+
+/// Which scalar kept in memory a type is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Wide {
+    Float(WideFloat),
+    /// `s128` (`true`) or `u128`.
+    Int(bool),
+}
+
+/// Whether the target's toolchain lacks the binary128 routines (compiler-rt's or libgcc's
+/// `__addtf3` family) that native `fp128` code calls: only Linux on x86-64 and arm64 links them.
+pub(crate) fn float128_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
+    !(os == TargetOs::Linux && matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64))
+}
+
+/// Whether the target lacks native `half` conversions: arm64 has the instructions and Linux on
+/// x86-64 links libgcc's `__extendhfsf2` family; elsewhere `float16` runs in `Runtime_Support`.
+pub(crate) fn float16_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
+    !(cpu == TargetCpu::Arm64 || (os == TargetOs::Linux && cpu == TargetCpu::X64))
+}
+
+/// Whether the target's toolchain lacks the 128-bit integer routines (`__divti3`, `__ashlti3`,
+/// `__floattidf`...) that native `i128` code calls: Linux and macOS on x86-64 and arm64 link them.
+pub(crate) fn int128_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
+    !(matches!(os, TargetOs::Linux | TargetOs::MacOS)
+        && matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64))
+}
+
+fn bytes_value(bytes: &[u8]) -> Value {
+    Value::Bytes(Arc::new(Aggregate {
+        bytes: bytes.to_vec(),
+        relocs: Vec::new(),
+    }))
+}
+
+/// A float constant of format `fmt`: the bytes it takes in memory.
+pub(super) fn float_value(fmt: WideFloat, bytes: wide_float::Bytes) -> Value {
+    bytes_value(&bytes[..fmt.size()])
+}
+
+/// A wide constant's bytes, zero-filled to 16.
+fn const_bytes(value: &Value) -> Option<[u8; 16]> {
+    let Value::Bytes(agg) = value else {
+        return None;
+    };
+    let mut out = [0u8; 16];
+
+    out.get_mut(..agg.bytes.len())?.copy_from_slice(&agg.bytes);
+    Some(out)
+}
+
+impl TypeState {
+    /// Which scalar kept in memory `ty` is, through enums and distinct wrappers.
+    pub(super) fn wide(&self, ty: TypeId) -> Option<Wide> {
+        match self.types.kind(self.types.repr(ty)) {
+            TypeKind::WideFloat(fmt) => Some(Wide::Float(*fmt)),
+            TypeKind::WideInt {
+                signed,
+            } => Some(Wide::Int(*signed)),
+            _ => None,
+        }
+    }
+}
+
 impl Compiler {
-    /// An integer or float constant as a wide constant, when it is one.
+    fn big_endian(&self) -> bool {
+        self.options.layout.endian == crate::layout::Endian::Big
+    }
+
+    /// An integer or float constant as a wide float constant, when it is one.
     pub(super) fn wide_const(fmt: WideFloat, value: &Value) -> Option<Value> {
         let bytes = match value {
-            Value::Int(i) => match i64::try_from(*i) {
-                Ok(v) => wide_float::from_i64(fmt, v),
-                Err(_) => wide_float::from_u64(fmt, u64::try_from(*i).ok()?),
-            },
+            Value::Int(i) => wide_float::from_i128(fmt, *i),
             Value::Float(x, _) => wide_float::from_f64(fmt, *x),
             _ => return None,
         };
 
-        Some(Value::Bytes(Arc::new(Aggregate {
-            bytes: bytes.to_vec(),
-            relocs: Vec::new(),
-        })))
+        Some(float_value(fmt, bytes))
     }
 
-    /// The `float64` value of a wide constant (`cast(float64)` folds through this).
-    fn wide_const_value(fmt: WideFloat, value: &Value) -> Option<f64> {
-        let Value::Bytes(agg) = value else {
-            return None;
-        };
-        let bytes: wide_float::Bytes = agg.bytes.as_slice().try_into().ok()?;
-
-        Some(wide_float::to_f64(fmt, &bytes))
-    }
-
-    /// A fresh 16-byte slot for a result.
-    fn wide_slot(f: &mut FnCtx) -> Val {
-        f.b.alloca(16, 16)
-    }
-
-    /// `cast(to) op` (and implicit widening) when either side is a wide float. `None` when
-    /// neither is.
-    pub(super) fn wide_cast(
-        &mut self,
-        f: &mut FnCtx,
-        op: Operand,
-        to: TypeId,
-        span: Span,
-    ) -> Result<Option<Operand>> {
-        let from = op.ty();
-        let (from_wide, to_wide) = (self.ty.types.wide_float(from), self.ty.types.wide_float(to));
-
-        if from_wide.is_none() && to_wide.is_none() {
-            return Ok(None);
-        }
-
-        if let Operand::Const {
-            value, ..
-        } = &op
-        {
-            let folded = match (from_wide, to_wide) {
-                (None, Some(fmt)) => Self::wide_const(fmt, value),
-                (Some(a), Some(b)) if a == b => Some(value.clone()),
-                (Some(fmt), None) if self.ty.types.is_float(to) => {
-                    Self::wide_const_value(fmt, value).map(|x| {
-                        Value::float(if self.ty.types.repr(to) == TypeId::F32 {
-                            x as f32 as f64
-                        } else {
-                            x
-                        })
-                    })
-                }
-                _ => None,
-            };
-
-            if let Some(value) = folded {
-                return Ok(Some(Operand::Const {
-                    ty: to,
-                    value,
-                    untyped: false,
-                    origin: Origin::Computed,
-                }));
-            }
-        }
-
-        match (from_wide, to_wide) {
-            (Some(a), Some(b)) if a == b => {
-                let (_, addr) = self.rvalue(f, op, span)?;
-
-                Ok(Some(Operand::Value {
-                    ty: to,
-                    val: addr,
-                }))
-            }
-            (None, Some(fmt)) if self.ty.wide_peer(from) => {
-                let op = self.settle_untyped(op, None);
-                let from = op.ty();
-                let (_, v) = self.rvalue(f, op, span)?;
-                let dst = Self::wide_slot(f);
-                let (wop, v) = self.ty.wide_source(f, from, v);
-
-                f.b.intrinsic(Intrinsic::Wide(wop, fmt), vec![dst, v], &[]);
-                Ok(Some(Operand::Value {
-                    ty: to,
-                    val: dst,
-                }))
-            }
-            (Some(fmt), None) if self.ty.wide_peer(to) => {
-                let (_, addr) = self.rvalue(f, op, span)?;
-                let val = self.ty.wide_to_scalar(f, fmt, addr, to);
-
-                Ok(Some(Operand::Value {
-                    ty: to,
-                    val,
-                }))
-            }
-            // Anything else (`cast,force` to bytes...) is the general cast's business.
-            _ => Ok(None),
-        }
-    }
-
-    /// Implicit conversion cost into a wide float: literals, `float32`/`float64`, and integers
-    /// of up to 32 bits. These are `float64`'s rules, so code written for one target still
-    /// compiles where `Long_Double` is `float64`.
-    pub(super) fn wide_implicit_cost(
-        &self,
-        from: TypeId,
-        untyped: bool,
-        to: TypeId,
-    ) -> Option<u32> {
-        let (from_wide, to_wide) = (self.ty.types.wide_float(from), self.ty.types.wide_float(to));
-
-        match (from_wide, to_wide) {
-            (Some(a), Some(b)) if a == b && self.ty.types.repr(from) == self.ty.types.repr(to) => {
-                Some(convert::EXACT)
-            }
-            (None, Some(_)) if untyped && self.ty.wide_peer(from) => Some(convert::LITERAL + 1),
-            (None, Some(_)) if self.ty.types.is_float(from) => Some(convert::WIDEN),
-            (None, Some(_))
-                if self
-                    .ty
-                    .types
-                    .int_info(from)
-                    .is_some_and(|(bits, _)| bits <= 32) =>
-            {
-                Some(convert::INT_TO_FLOAT)
-            }
+    /// The bits of a 128-bit integer constant: its 16 bytes, or an integer constant's value.
+    pub(super) fn wide_int_bits(&self, value: &Value) -> Option<u128> {
+        match value {
+            Value::Int(i) => Some(*i as u128),
+            Value::Bytes(_) => Some(int128::from_bytes(const_bytes(value)?, self.big_endian())),
             _ => None,
         }
     }
 
-    /// `a op b` on two wide operands (already converted to the wide type `ty`).
-    pub(super) fn wide_binary(
+    /// The constant holding the 128-bit integer `bits`.
+    pub(super) fn wide_int_value(&self, bits: u128) -> Value {
+        bytes_value(&int128::to_bytes(bits, self.big_endian()))
+    }
+
+    /// An integer constant as an `s128` or `u128` constant; `None` when it does not fit.
+    pub(super) fn wide_int_const(&self, signed: bool, value: &Value) -> Option<Value> {
+        match value {
+            Value::Int(i) if signed || *i >= 0 => Some(self.wide_int_value(*i as u128)),
+            Value::Bytes(_) => const_bytes(value).map(|b| bytes_value(&b)),
+            _ => None,
+        }
+    }
+
+    /// A fresh 16-byte slot for a 128-bit integer result.
+    fn wide_slot(f: &mut FnCtx) -> Val {
+        f.b.alloca(16, 16)
+    }
+
+    /// A fresh slot for a float result of format `fmt`.
+    fn float_slot(f: &mut FnCtx, fmt: WideFloat) -> Val {
+        let size = fmt.size() as u64;
+
+        f.b.alloca(size, size)
+    }
+
+    /// The runtime procedure that does `name`'s work on targets without the toolchain routine,
+    /// when `Runtime_Support` is loaded.
+    fn wide_runtime(&mut self, f: &FnCtx, name: &str, span: Span) -> Result<Option<ir::FuncId>> {
+        if f.type_only {
+            return Ok(None);
+        }
+
+        let Some(proc) = self.private_runtime_procedure(name, span)? else {
+            return Ok(None);
+        };
+
+        match self.proc_func(proc, span)? {
+            crate::sema::procs::ProcTarget::Func(func) => Ok(Some(func)),
+            crate::sema::procs::ProcTarget::Foreign(_) => err(
+                Code::RuntimeConfigurationInvalid,
+                span,
+                format!("private runtime extension `{name}` must be defined in Jai"),
+            ),
+        }
+    }
+
+    /// Whether float operation `op` on format `fmt` is a call into `Runtime_Support`: every
+    /// one where the target's toolchain lacks the format's routines, and those whose native
+    /// lowering would need a routine few toolchains have (`__floatdihf`, `__trunctfhf2`).
+    fn float_op_needs_runtime(&self, op: WideOp, fmt: WideFloat) -> bool {
+        let (os, cpu) = (self.options.os, self.options.cpu);
+
+        match fmt {
+            WideFloat::Binary128 => float128_needs_runtime(os, cpu) || op == WideOp::ToF16,
+            WideFloat::Binary16 => {
+                float16_needs_runtime(os, cpu)
+                    || matches!(
+                        op,
+                        WideOp::FromS64 | WideOp::FromU64 | WideOp::FromS128 | WideOp::FromU128
+                    )
+            }
+            WideFloat::X87 => false,
+        }
+    }
+
+    /// Emit float operation `op` on format `fmt`: the intrinsic, or where
+    /// [`Self::float_op_needs_runtime`], the call into `Runtime_Support` that does it.
+    pub(super) fn wide_float_op(
+        &mut self,
+        f: &mut FnCtx,
+        (op, fmt): (WideOp, WideFloat),
+        args: Vec<Val>,
+        rets: &[Ty],
+        span: Span,
+    ) -> Result<Option<Val>> {
+        if self.float_op_needs_runtime(op, fmt) {
+            let format = if fmt == WideFloat::Binary16 {
+                "float16"
+            } else {
+                "float128"
+            };
+            let operation = match op {
+                WideOp::Arith(WideArith::Add) => "add",
+                WideOp::Arith(WideArith::Sub) => "subtract",
+                WideOp::Arith(WideArith::Mul) => "multiply",
+                WideOp::Arith(WideArith::Div) => "divide",
+                WideOp::Neg => "negate",
+                WideOp::Cmp(_) => "compare",
+                WideOp::FromF64 => "from_float64",
+                WideOp::FromF32 => "from_float32",
+                WideOp::FromS64 => "from_s64",
+                WideOp::FromU64 => "from_u64",
+                WideOp::FromS128 => "from_s128",
+                WideOp::FromU128 => "from_u128",
+                WideOp::ToF64 => "to_float64",
+                WideOp::ToF32 => "to_float32",
+                WideOp::ToS64 => "to_s64",
+                WideOp::ToU64 => "to_u64",
+                WideOp::ToS128 => "to_s128",
+                WideOp::ToU128 => "to_u128",
+                WideOp::ToF16 => "to_float16",
+            };
+            let name = format!("__jaic_{format}_{operation}");
+
+            if let Some(func) = self.wide_runtime(f, &name, span)? {
+                let WideOp::Cmp(cmp) = op else {
+                    let r = f.b.call(ir::Callee::Func(func), args, rets);
+                    return Ok((!rets.is_empty()).then(|| r.get(0)));
+                };
+                // -1, 0 or 1 for the order, 2 when either operand is NaN.
+                let order = f.b.call(ir::Callee::Func(func), args, &[Ty::I32]).get(0);
+                let is = |f: &mut FnCtx, v: i32| {
+                    let k = f.b.iconst(Ty::I32, v as u32 as u64);
+                    f.b.cmp(CmpOp::Eq, Ty::I32, order, k)
+                };
+                let either = |f: &mut FnCtx, a: i32, b: i32| {
+                    let (x, y) = (is(f, a), is(f, b));
+                    f.b.bin(ir::BinOp::Or, Ty::I8, x, y)
+                };
+                let yes = match cmp {
+                    CmpOp::FEq => is(f, 0),
+                    CmpOp::FNe => {
+                        let equal = is(f, 0);
+                        let one = f.b.iconst(Ty::I8, 1);
+
+                        f.b.bin(ir::BinOp::Xor, Ty::I8, equal, one)
+                    }
+                    CmpOp::FLt => is(f, -1),
+                    CmpOp::FLe => either(f, -1, 0),
+                    CmpOp::FGt => is(f, 1),
+                    _ => either(f, 1, 0),
+                };
+
+                return Ok(Some(yes));
+            }
+        }
+
+        let r = f.b.intrinsic(Intrinsic::Wide(op, fmt), args, rets);
+        Ok((!rets.is_empty()).then(|| r.get(0)))
+    }
+
+    /// Emit 128-bit integer operation `op`: the intrinsic, or on a target whose toolchain lacks
+    /// the routine native code would call for it, the call into `Runtime_Support` that does it.
+    fn wide_int_op(
+        &mut self,
+        f: &mut FnCtx,
+        (op, signed): (WideIntOp, bool),
+        args: Vec<Val>,
+        rets: &[Ty],
+        span: Span,
+    ) -> Result<Option<Val>> {
+        if int128_needs_runtime(self.options.os, self.options.cpu) {
+            let name = match (op, signed) {
+                (WideIntOp::Arith(WideIntArith::Mul), _) => Some("__jaic_int128_multiply"),
+                (WideIntOp::Overflows(WideIntArith::Mul), true) => {
+                    Some("__jaic_s128_multiply_overflows")
+                }
+                (WideIntOp::Overflows(WideIntArith::Mul), false) => {
+                    Some("__jaic_u128_multiply_overflows")
+                }
+                (WideIntOp::Arith(WideIntArith::Div), true) => Some("__jaic_s128_divide"),
+                (WideIntOp::Arith(WideIntArith::Div), false) => Some("__jaic_u128_divide"),
+                (WideIntOp::Arith(WideIntArith::Rem), true) => Some("__jaic_s128_remainder"),
+                (WideIntOp::Arith(WideIntArith::Rem), false) => Some("__jaic_u128_remainder"),
+                (WideIntOp::Shl, _) => Some("__jaic_int128_shift_left"),
+                (WideIntOp::Shr, true) => Some("__jaic_s128_shift_right"),
+                (WideIntOp::Shr, false) => Some("__jaic_u128_shift_right"),
+                (WideIntOp::FromF64 | WideIntOp::FromF32, true) => Some("__jaic_s128_from_float64"),
+                (WideIntOp::FromF64 | WideIntOp::FromF32, false) => {
+                    Some("__jaic_u128_from_float64")
+                }
+                (WideIntOp::ToF64, true) => Some("__jaic_s128_to_float64"),
+                (WideIntOp::ToF64, false) => Some("__jaic_u128_to_float64"),
+                (WideIntOp::ToF32, true) => Some("__jaic_s128_to_float32"),
+                (WideIntOp::ToF32, false) => Some("__jaic_u128_to_float32"),
+                _ => None,
+            };
+
+            if let Some(name) = name
+                && let Some(func) = self.wide_runtime(f, name, span)?
+            {
+                let mut args = args;
+
+                if op == WideIntOp::FromF32 {
+                    // Widening a `float32` is exact, so one runtime routine serves both.
+                    args[1] = f.b.conv(ConvOp::FExt, Ty::F32, Ty::F64, args[1]);
+                }
+
+                let r = f.b.call(ir::Callee::Func(func), args, rets);
+
+                return Ok((!rets.is_empty()).then(|| r.get(0)));
+            }
+        }
+
+        let r = f.b.intrinsic(Intrinsic::WideInt(op, signed), args, rets);
+        Ok((!rets.is_empty()).then(|| r.get(0)))
+    }
+
+    /// The address of a 16-byte copy of constant `bits`, for an operand of a wide operation.
+    fn wide_int_constant_slot(
         &mut self,
         f: &mut FnCtx,
         ty: TypeId,
+        bits: u128,
+        span: Span,
+    ) -> Result<Val> {
+        let value = self.wide_int_value(bits);
+        self.materialize(f, &value, ty, span)
+    }
+
+    /// `a op b` on two wide operands (already converted to the wide type `ty`). `rhs` is the
+    /// shift amount's own type for a shift.
+    pub(super) fn wide_binary(
+        &mut self,
+        f: &mut FnCtx,
+        (ty, rhs_ty): (TypeId, TypeId),
         op: BinOp,
-        x: Val,
-        y: Val,
+        (x, y): (Val, Val),
         span: Span,
     ) -> Result<Operand> {
-        let fmt = self.ty.types.wide_float(ty).expect("a wide float type");
+        match self.ty.wide(ty).expect("a wide type") {
+            Wide::Float(fmt) => self.wide_float_binary(f, (ty, fmt), op, (x, y), span),
+            Wide::Int(signed) => self.wide_int_binary(f, (ty, rhs_ty, signed), op, (x, y), span),
+        }
+    }
+
+    fn operator_not_defined(&self, op: BinOp, ty: TypeId, span: Span) -> Result<Operand> {
+        err(
+            Code::BinaryOperatorNotDefined2,
+            span,
+            format!(
+                "operator {} is not defined for {}",
+                super::calls::binop_text(op),
+                self.ty.types.name(ty)
+            ),
+        )
+    }
+
+    fn wide_float_binary(
+        &mut self,
+        f: &mut FnCtx,
+        (ty, fmt): (TypeId, WideFloat),
+        op: BinOp,
+        (x, y): (Val, Val),
+        span: Span,
+    ) -> Result<Operand> {
         let cmp = match op {
             BinOp::Eq => Some(CmpOp::FEq),
             BinOp::Ne => Some(CmpOp::FNe),
@@ -181,15 +372,13 @@ impl Compiler {
         };
 
         if let Some(cmp) = cmp {
-            let r = f.b.intrinsic(
-                Intrinsic::Wide(WideOp::Cmp(cmp), fmt),
-                vec![x, y],
-                &[Ty::I8],
-            );
+            let r = self
+                .wide_float_op(f, (WideOp::Cmp(cmp), fmt), vec![x, y], &[Ty::I8], span)?
+                .expect("a comparison result");
 
             return Ok(Operand::Value {
                 ty: TypeId::BOOL,
-                val: r.get(0),
+                val: r,
             });
         }
 
@@ -198,72 +387,345 @@ impl Compiler {
             BinOp::Sub => WideArith::Sub,
             BinOp::Mul => WideArith::Mul,
             BinOp::Div => WideArith::Div,
-            _ => {
-                return err(
-                    Code::BinaryOperatorNotDefined2,
-                    span,
-                    format!(
-                        "operator {} is not defined for {}",
-                        super::calls::binop_text(op),
-                        self.ty.types.name(ty)
-                    ),
-                );
-            }
+            _ => return self.operator_not_defined(op, ty, span),
         };
-        let dst = Self::wide_slot(f);
+        let dst = Self::float_slot(f, fmt);
 
-        f.b.intrinsic(
-            Intrinsic::Wide(WideOp::Arith(kind), fmt),
-            vec![dst, x, y],
-            &[],
-        );
+        self.wide_float_op(f, (WideOp::Arith(kind), fmt), vec![dst, x, y], &[], span)?;
         Ok(Operand::Value {
             ty,
             val: dst,
         })
     }
 
-    pub(super) fn wide_negate(
+    fn wide_int_binary(
         &mut self,
         f: &mut FnCtx,
-        fmt: WideFloat,
-        ty: TypeId,
-        x: Val,
-    ) -> Operand {
+        (ty, rhs_ty, signed): (TypeId, TypeId, bool),
+        op: BinOp,
+        (x, y): (Val, Val),
+        span: Span,
+    ) -> Result<Operand> {
+        let ordered = |s: CmpOp, u: CmpOp| {
+            if signed {
+                s
+            } else {
+                u
+            }
+        };
+        let cmp = match op {
+            BinOp::Eq => Some(CmpOp::Eq),
+            BinOp::Ne => Some(CmpOp::Ne),
+            BinOp::Lt => Some(ordered(CmpOp::SLt, CmpOp::ULt)),
+            BinOp::Le => Some(ordered(CmpOp::SLe, CmpOp::ULe)),
+            BinOp::Gt => Some(ordered(CmpOp::SGt, CmpOp::UGt)),
+            BinOp::Ge => Some(ordered(CmpOp::SGe, CmpOp::UGe)),
+            _ => None,
+        };
+
+        if let Some(cmp) = cmp {
+            let r = self
+                .wide_int_op(
+                    f,
+                    (WideIntOp::Cmp(cmp), signed),
+                    vec![x, y],
+                    &[Ty::I8],
+                    span,
+                )?
+                .expect("a comparison result");
+
+            return Ok(Operand::Value {
+                ty: TypeId::BOOL,
+                val: r,
+            });
+        }
+
+        if matches!(op, BinOp::Shl | BinOp::Shr) {
+            let amount = self.wide_shift_amount(f, rhs_ty, y, span)?;
+            let shift = if op == BinOp::Shl {
+                WideIntOp::Shl
+            } else {
+                WideIntOp::Shr
+            };
+            let dst = Self::wide_slot(f);
+
+            self.wide_int_op(f, (shift, signed), vec![dst, x, amount], &[], span)?;
+
+            return Ok(Operand::Value {
+                ty,
+                val: dst,
+            });
+        }
+
+        let kind = match op {
+            BinOp::Add => WideIntArith::Add,
+            BinOp::Sub => WideIntArith::Sub,
+            BinOp::Mul => WideIntArith::Mul,
+            BinOp::Div => WideIntArith::Div,
+            BinOp::Rem => WideIntArith::Rem,
+            BinOp::BitAnd => WideIntArith::And,
+            BinOp::BitOr => WideIntArith::Or,
+            BinOp::BitXor => WideIntArith::Xor,
+            _ => return self.operator_not_defined(op, ty, span),
+        };
+
+        if matches!(kind, WideIntArith::Div | WideIntArith::Rem) && !f.type_only {
+            self.wide_divisor_check(f, ty, signed, y, span)?;
+        }
+
         let dst = Self::wide_slot(f);
 
-        f.b.intrinsic(Intrinsic::Wide(WideOp::Neg, fmt), vec![dst, x], &[]);
-        Operand::Value {
+        self.wide_int_op(
+            f,
+            (WideIntOp::Arith(kind), signed),
+            vec![dst, x, y],
+            &[],
+            span,
+        )?;
+
+        if self.options.arithmetic_overflow_check != 0
+            && self.ns.runtime_support.is_some()
+            && !f.checks_off.no_aoc()
+            && !f.type_only
+            && matches!(
+                kind,
+                WideIntArith::Add | WideIntArith::Sub | WideIntArith::Mul
+            )
+            && !matches!(self.ty.types.kind(ty), TypeKind::Enum(_))
+        {
+            let overflowed = self
+                .wide_int_op(
+                    f,
+                    (WideIntOp::Overflows(kind), signed),
+                    vec![x, y],
+                    &[Ty::I8],
+                    span,
+                )?
+                .expect("an overflow flag");
+            let low = |c: &mut Self, f: &mut FnCtx, v: Val| {
+                c.wide_int_op(f, (WideIntOp::ToI64, signed), vec![v], &[Ty::I64], span)
+                    .map(|r| r.expect("a conversion result"))
+            };
+            let operator = match kind {
+                WideIntArith::Add => ir::BinOp::Add,
+                WideIntArith::Sub => ir::BinOp::Sub,
+                _ => ir::BinOp::Mul,
+            };
+            let fail = f.b.new_block();
+            let cont = f.b.new_block();
+
+            f.b.check_branch(overflowed, fail, cont, ir::CheckKind::Overflow);
+            f.b.switch_to(fail);
+            // The report shows the low 64 bits of each operand.
+            let (left, right) = (low(self, f, x)?, low(self, f, y)?);
+
+            self.report_overflow(f, (operator, signed, 16), (left, right), span)?;
+            f.b.jump(cont);
+            f.b.switch_to(cont);
+        }
+
+        Ok(Operand::Value {
             ty,
             val: dst,
+        })
+    }
+
+    /// A shift amount of type `ty` as an `I64` register: a 128-bit amount past 64 bits is a
+    /// huge shift, which leaves nothing.
+    fn wide_shift_amount(&mut self, f: &mut FnCtx, ty: TypeId, y: Val, span: Span) -> Result<Val> {
+        if let Some(Wide::Int(signed)) = self.ty.wide(ty) {
+            let low = self
+                .wide_int_op(f, (WideIntOp::ToI64, signed), vec![y], &[Ty::I64], span)?
+                .expect("a conversion result");
+            let shifted = Self::wide_slot(f);
+            let sixty_four = f.b.iconst(Ty::I64, 64);
+
+            self.wide_int_op(
+                f,
+                (WideIntOp::Shr, false),
+                vec![shifted, y, sixty_four],
+                &[],
+                span,
+            )?;
+            let high = self
+                .wide_int_op(
+                    f,
+                    (WideIntOp::ToI64, false),
+                    vec![shifted],
+                    &[Ty::I64],
+                    span,
+                )?
+                .expect("a conversion result");
+            let zero = f.b.iconst(Ty::I64, 0);
+            let huge = f.b.cmp(CmpOp::Ne, Ty::I64, high, zero);
+            // All ones when the high half is set, so the shift leaves nothing.
+            let huge = f.b.conv(ConvOp::ZExt, Ty::I8, Ty::I64, huge);
+            let mask = f.b.bin(ir::BinOp::Sub, Ty::I64, zero, huge);
+
+            return Ok(f.b.bin(ir::BinOp::Or, Ty::I64, low, mask));
         }
+
+        let Some(t) = self.ir_ty(ty) else {
+            return err(
+                Code::BinaryOperatorNotDefined2,
+                span,
+                format!(
+                    "a shift amount must be an integer, not {}",
+                    self.ty.types.name(ty)
+                ),
+            );
+        };
+
+        if t == Ty::I64 {
+            return Ok(y);
+        }
+
+        // A shift amount is a count: a narrower one zero-extends.
+        Ok(f.b.conv(ConvOp::ZExt, t, Ty::I64, y))
+    }
+
+    /// Stop at a zero divisor, as integer division does.
+    fn wide_divisor_check(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        signed: bool,
+        y: Val,
+        span: Span,
+    ) -> Result<()> {
+        let zero = self.wide_int_constant_slot(f, ty, 0, span)?;
+        let is_zero = self
+            .wide_int_op(
+                f,
+                (WideIntOp::Cmp(CmpOp::Eq), signed),
+                vec![y, zero],
+                &[Ty::I8],
+                span,
+            )?
+            .expect("a comparison result");
+        let fail = f.b.new_block();
+        let cont = f.b.new_block();
+
+        f.b.branch(is_zero, fail, cont);
+        f.b.switch_to(fail);
+        self.emit_trap(f, ir::CheckReason::DivideByZero, span)?;
+        f.b.switch_to(cont);
+        Ok(())
+    }
+
+    /// `-x` or `~x` on a wide value of type `ty`.
+    pub(super) fn wide_unary(
+        &mut self,
+        f: &mut FnCtx,
+        wide: Wide,
+        (ty, complement): (TypeId, bool),
+        x: Val,
+        span: Span,
+    ) -> Result<Operand> {
+        let dst = match wide {
+            Wide::Float(fmt) => Self::float_slot(f, fmt),
+            Wide::Int(_) => Self::wide_slot(f),
+        };
+
+        match wide {
+            Wide::Float(_) if complement => {
+                return err(
+                    Code::UnsupportedOperation,
+                    span,
+                    format!("cannot bit-complement {}", self.ty.types.name(ty)),
+                );
+            }
+            Wide::Float(fmt) => {
+                self.wide_float_op(f, (WideOp::Neg, fmt), vec![dst, x], &[], span)?;
+            }
+            Wide::Int(signed) => {
+                let op = if complement {
+                    WideIntOp::Not
+                } else {
+                    WideIntOp::Neg
+                };
+
+                self.wide_int_op(f, (op, signed), vec![dst, x], &[], span)?;
+            }
+        }
+
+        Ok(Operand::Value {
+            ty,
+            val: dst,
+        })
+    }
+
+    /// Whether the wide value `x` is nonzero, as a 0/1 `I8` condition.
+    pub(super) fn wide_truthy(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        x: Val,
+        span: Span,
+    ) -> Result<Option<Val>> {
+        let Some(wide) = self.ty.wide(ty) else {
+            return Ok(None);
+        };
+        let zero = match wide {
+            Wide::Int(_) => self.wide_int_value(0),
+            Wide::Float(fmt) => Self::wide_const(fmt, &Value::Int(0)).expect("zero converts"),
+        };
+        let zero = self.materialize(f, &zero, ty, span)?;
+        let ne = match wide {
+            Wide::Int(signed) => self.wide_int_op(
+                f,
+                (WideIntOp::Cmp(CmpOp::Ne), signed),
+                vec![x, zero],
+                &[Ty::I8],
+                span,
+            )?,
+            Wide::Float(fmt) => self.wide_float_op(
+                f,
+                (WideOp::Cmp(CmpOp::FNe), fmt),
+                vec![x, zero],
+                &[Ty::I8],
+                span,
+            )?,
+        };
+
+        Ok(ne)
     }
 }
 
 impl Compiler {
-    /// Fold `a op b` when both are constants and one is wide: exactly, in the wide format.
+    /// Fold `a op b` when both are constants and one is wide: exactly, in the wide type.
     pub(super) fn wide_fold(
         &self,
         op: BinOp,
         (lt, lv): (TypeId, &Value),
         (rt, rv): (TypeId, &Value),
-    ) -> Option<Operand> {
-        let ty = if self.ty.types.wide_float(lt).is_some() {
+    ) -> Result<Option<Operand>> {
+        let ty = if self.ty.wide(lt).is_some() {
             lt
         } else {
             rt
         };
-        let fmt = self.ty.types.wide_float(ty)?;
-        let bytes = |v: &Value| -> Option<wide_float::Bytes> {
-            let v = match v {
-                Value::Bytes(_) => v.clone(),
-                other => Self::wide_const(fmt, other)?,
-            };
-            let Value::Bytes(agg) = v else {
-                return None;
-            };
 
-            agg.bytes.as_slice().try_into().ok()
+        match self.ty.wide(ty) {
+            Some(Wide::Float(fmt)) => Ok(self.wide_float_fold(fmt, ty, op, lv, rv)),
+            Some(Wide::Int(signed)) => self.wide_int_fold((ty, signed), op, (rt, lv, rv)),
+            None => Ok(None),
+        }
+    }
+
+    fn wide_float_fold(
+        &self,
+        fmt: WideFloat,
+        ty: TypeId,
+        op: BinOp,
+        lv: &Value,
+        rv: &Value,
+    ) -> Option<Operand> {
+        let bytes = |v: &Value| -> Option<wide_float::Bytes> {
+            match v {
+                Value::Bytes(_) => const_bytes(v),
+                other => const_bytes(&Self::wide_const(fmt, other)?),
+            }
         };
         let (a, b) = (bytes(lv)?, bytes(rv)?);
         let arith = |kind| wide_float::arith(fmt, kind, &a, &b);
@@ -291,97 +753,77 @@ impl Compiler {
 
         Some(Operand::Const {
             ty,
-            value: Value::Bytes(Arc::new(Aggregate {
-                bytes: result.to_vec(),
-                relocs: Vec::new(),
-            })),
+            value: float_value(fmt, result),
             untyped: false,
             origin: Origin::Computed,
         })
     }
+
+    fn wide_int_fold(
+        &self,
+        (ty, signed): (TypeId, bool),
+        op: BinOp,
+        (rt, lv, rv): (TypeId, &Value, &Value),
+    ) -> Result<Option<Operand>> {
+        let (Some(a), Some(b)) = (self.wide_int_bits(lv), self.wide_int_bits(rv)) else {
+            return Ok(None);
+        };
+        let value = |bits: u128| Operand::Const {
+            ty,
+            value: self.wide_int_value(bits),
+            untyped: false,
+            origin: Origin::Computed,
+        };
+        let order = int128::compare(signed, a, b);
+        let kind = match op {
+            BinOp::Eq => return Ok(Some(Operand::bool(order.is_eq()))),
+            BinOp::Ne => return Ok(Some(Operand::bool(order.is_ne()))),
+            BinOp::Lt => return Ok(Some(Operand::bool(order.is_lt()))),
+            BinOp::Le => return Ok(Some(Operand::bool(order.is_le()))),
+            BinOp::Gt => return Ok(Some(Operand::bool(order.is_gt()))),
+            BinOp::Ge => return Ok(Some(Operand::bool(order.is_ge()))),
+            BinOp::Shl | BinOp::Shr => {
+                // The amount is a count in its own type: a negative one is a huge shift.
+                let amount = match self.ty.wide(rt) {
+                    Some(_) if b >> 64 != 0 => u64::MAX,
+                    Some(_) => b as u64,
+                    None if (b as i128) < 0 => u64::MAX,
+                    None => u64::try_from(b).unwrap_or(u64::MAX),
+                };
+
+                return Ok(Some(value(if op == BinOp::Shl {
+                    int128::shl(a, amount)
+                } else {
+                    int128::shr(signed, a, amount)
+                })));
+            }
+            BinOp::Add => WideIntArith::Add,
+            BinOp::Sub => WideIntArith::Sub,
+            BinOp::Mul => WideIntArith::Mul,
+            BinOp::Div => WideIntArith::Div,
+            BinOp::Rem => WideIntArith::Rem,
+            BinOp::BitAnd => WideIntArith::And,
+            BinOp::BitOr => WideIntArith::Or,
+            BinOp::BitXor => WideIntArith::Xor,
+            _ => return Ok(None),
+        };
+
+        match int128::arith(kind, signed, a, b) {
+            Some(bits) => Ok(Some(value(bits))),
+            None => err(
+                Code::ConstantOutOfRange,
+                Span::NONE,
+                "division by zero in a constant expression",
+            ),
+        }
+    }
 }
 
 impl TypeState {
-    /// Numbers (integer or float types) that convert to and from a wide float.
-    fn wide_peer(&self, ty: TypeId) -> bool {
-        let r = self.types.repr(ty);
-        self.types.is_integer(r) || self.types.is_float(r)
-    }
-
-    /// The conversion that brings scalar `v` of type `from` into a wide float, and its operand
-    /// widened to what that conversion takes.
-    fn wide_source(&mut self, f: &mut FnCtx, from: TypeId, v: Val) -> (WideOp, Val) {
-        let r = self.types.repr(from);
-
-        if r == TypeId::F32 {
-            return (WideOp::FromF32, v);
-        }
-
-        if self.types.is_float(r) {
-            return (WideOp::FromF64, v);
-        }
-
-        let (bits, signed) = self
-            .types
-            .int_info(r)
-            .expect("invariant: `wide_peer` admits only integer and float types");
-        let t = Ty::int(bits as u64 / 8);
-        let wide = match (t == Ty::I64, signed) {
-            (true, _) => v,
-            (false, true) => f.b.conv(ConvOp::SExt, t, Ty::I64, v),
-            (false, false) => f.b.conv(ConvOp::ZExt, t, Ty::I64, v),
-        };
-        let op = if signed {
-            WideOp::FromS64
-        } else {
-            WideOp::FromU64
-        };
-
-        (op, wide)
-    }
-
-    fn wide_to_scalar(&mut self, f: &mut FnCtx, fmt: WideFloat, addr: Val, to: TypeId) -> Val {
-        let r = self.types.repr(to);
-
-        if r == TypeId::F32 {
-            return f
-                .b
-                .intrinsic(Intrinsic::Wide(WideOp::ToF32, fmt), vec![addr], &[Ty::F32])
-                .get(0);
-        }
-
-        if self.types.is_float(r) {
-            return f
-                .b
-                .intrinsic(Intrinsic::Wide(WideOp::ToF64, fmt), vec![addr], &[Ty::F64])
-                .get(0);
-        }
-
-        let (bits, signed) = self
-            .types
-            .int_info(r)
-            .expect("invariant: `wide_peer` admits only integer and float types");
-        let op = if signed {
-            WideOp::ToS64
-        } else {
-            WideOp::ToU64
-        };
-        let v =
-            f.b.intrinsic(Intrinsic::Wide(op, fmt), vec![addr], &[Ty::I64])
-                .get(0);
-        let t = Ty::int(bits as u64 / 8);
-
-        if t == Ty::I64 {
-            v
-        } else {
-            f.b.conv(ConvOp::Trunc, Ty::I64, t, v)
-        }
-    }
-
     /// The memory-only ABI class of a wide float, for `AggLayout`s.
     pub(super) fn wide_abi_class(&self, ty: TypeId) -> Option<Ty> {
         match self.types.kind(self.types.repr(ty)) {
-            TypeKind::WideFloat(fmt) => Some(Ty::wide(*fmt)),
+            TypeKind::WideFloat(fmt) => Ty::wide(*fmt),
             _ => None,
         }
     }

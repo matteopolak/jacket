@@ -16,7 +16,8 @@ pub(super) fn c_vararg_promote(
 ) -> Result<Operand> {
     let ty = op.ty();
 
-    if ty == TypeId::F32 {
+    // A `float16` goes as a `double` too, which C's `printf` and `va_arg` can read.
+    if ty == TypeId::F32 || c.ty.types.repr(ty) == TypeId::F16 {
         return c.convert(f, op, TypeId::F64, Site::opaque(span));
     }
 

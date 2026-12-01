@@ -55,7 +55,7 @@ use jaic::project::TREE_SKIPPED as SKIPPED_FOLDERS;
 
 /// A module and the names it exports.
 pub(crate) struct Module {
-    /// As imported: `Basic`, `Extensions/Long_Double`.
+    /// As imported: `Basic`, `Extensions/Uuid`.
     name: String,
     only_os: Option<Vec<String>>,
     decls: Vec<Decl>,

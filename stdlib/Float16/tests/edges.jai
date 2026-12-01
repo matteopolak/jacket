@@ -10,6 +10,15 @@ B64 :: union {
     u: u64;
 }
 
+// The bits of a half, and the half with bits `b`.
+bits :: (h: H.Float16) -> u16 {
+    return cast,force(u16) h;
+}
+
+half :: (b: s64) -> H.Float16 {
+    return cast,force(H.Float16) cast(u16) b;
+}
+
 main :: () {
     assert(S.min_of_type(s64) == M.S64_MIN && S.max_of_type(s64) == M.S64_MAX);
     assert(S.min_of_type(s8) == -128 && S.max_of_type(s8) == 127 && S.max_of_type(u8) == 255);
@@ -50,8 +59,8 @@ main :: () {
     assert(nan && !inf);
     nan, inf = M.is_nan_is_inf(M.FLOAT64_INFINITY);
     assert(!nan && inf);
-    assert(cast(u16) H.float32_to_float16(M.FLOAT32_INFINITY) == 0x7c00);
-    assert((cast(u16) H.float32_to_float16(-M.FLOAT32_NAN) & 0x8000) != 0);
+    assert(bits(H.float32_to_float16(M.FLOAT32_INFINITY)) == 0x7c00);
+    assert((bits(H.float32_to_float16(-M.FLOAT32_NAN)) & 0x8000) != 0);
     b: String_Builder;
     v2 := M.xy(1, 2);
     any: Any = v2;

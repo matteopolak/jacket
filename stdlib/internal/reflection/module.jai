@@ -188,6 +188,26 @@ set_value_from_string :: (any: Any, text: *string) -> bool {
         return false;
     }
 
+    if info.type == .INTEGER && info.runtime_size == 16 {
+        integer := cast(*Type_Info_Integer) info;
+
+        if integer.signed {
+            value, ok, rest := string_to_int(text.*, 10, s128);
+            if !ok return false;
+
+            (cast(*s128) pointer).* = value;
+            text.* = rest;
+        } else {
+            value, ok, rest := string_to_int(text.*, 10, u128);
+            if !ok return false;
+
+            (cast(*u128) pointer).* = value;
+            text.* = rest;
+        }
+
+        return true;
+    }
+
     if info.type == .INTEGER {
         integer := cast(*Type_Info_Integer) info;
         if integer.signed {

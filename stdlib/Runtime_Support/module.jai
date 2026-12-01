@@ -77,6 +77,60 @@ else runtime_support_default_allocator_proc :: Default_Allocator.allocator_proc;
 __jaic_check_failed :: Impl.report_native_check;
 __jaic_interpreter_assertion :: Impl.runtime_support_assertion_failed;
 
+// What the compiler calls for `float128`, `float16`, `s128` and `u128` operations on targets whose
+// toolchain has no routines for them.
+__jaic_float128_add :: Soft.float128_add;
+__jaic_float128_subtract :: Soft.float128_subtract;
+__jaic_float128_multiply :: Soft.float128_multiply;
+__jaic_float128_divide :: Soft.float128_divide;
+__jaic_float128_negate :: Soft.float128_negate;
+__jaic_float128_compare :: Soft.float128_compare;
+__jaic_float128_from_float64 :: Soft.float128_from_float64;
+__jaic_float128_from_float32 :: Soft.float128_from_float32;
+__jaic_float128_from_s64 :: Soft.float128_from_s64;
+__jaic_float128_from_u64 :: Soft.float128_from_u64;
+__jaic_float128_from_s128 :: Soft.float128_from_s128;
+__jaic_float128_from_u128 :: Soft.float128_from_u128;
+__jaic_float128_to_float64 :: Soft.float128_to_float64;
+__jaic_float128_to_float32 :: Soft.float128_to_float32;
+__jaic_float128_to_s64 :: Soft.float128_to_s64;
+__jaic_float128_to_u64 :: Soft.float128_to_u64;
+__jaic_float128_to_s128 :: Soft.float128_to_s128;
+__jaic_float128_to_u128 :: Soft.float128_to_u128;
+__jaic_float128_to_float16 :: Soft.float128_to_float16;
+__jaic_float16_add :: Soft.float16_add;
+__jaic_float16_subtract :: Soft.float16_subtract;
+__jaic_float16_multiply :: Soft.float16_multiply;
+__jaic_float16_divide :: Soft.float16_divide;
+__jaic_float16_negate :: Soft.float16_negate;
+__jaic_float16_compare :: Soft.float16_compare;
+__jaic_float16_from_float64 :: Soft.float16_from_float64;
+__jaic_float16_from_float32 :: Soft.float16_from_float32;
+__jaic_float16_from_s64 :: Soft.float16_from_s64;
+__jaic_float16_from_u64 :: Soft.float16_from_u64;
+__jaic_float16_from_s128 :: Soft.float16_from_s128;
+__jaic_float16_from_u128 :: Soft.float16_from_u128;
+__jaic_float16_to_float64 :: Soft.float16_to_float64;
+__jaic_float16_to_float32 :: Soft.float16_to_float32;
+__jaic_int128_multiply :: Soft.int128_multiply;
+__jaic_s128_multiply_overflows :: Soft.s128_multiply_overflows;
+__jaic_u128_multiply_overflows :: Soft.u128_multiply_overflows;
+__jaic_s128_divide :: Soft.s128_divide;
+__jaic_u128_divide :: Soft.u128_divide;
+__jaic_s128_remainder :: Soft.s128_remainder;
+__jaic_u128_remainder :: Soft.u128_remainder;
+__jaic_int128_shift_left :: Soft.int128_shift_left;
+__jaic_s128_shift_right :: Soft.s128_shift_right;
+__jaic_u128_shift_right :: Soft.u128_shift_right;
+__jaic_s128_from_float64 :: Soft.s128_from_float64;
+__jaic_u128_from_float64 :: Soft.u128_from_float64;
+__jaic_s128_to_float64 :: Soft.s128_to_float64;
+__jaic_u128_to_float64 :: Soft.u128_to_float64;
+__jaic_s128_to_float32 :: Soft.s128_to_float32;
+__jaic_u128_to_float32 :: Soft.u128_to_float32;
+
+Soft :: #import "internal/soft-numbers";
+
 #if OS == .NONE Impl :: #import "internal/runtime-freestanding";
 
 else {

@@ -67,7 +67,7 @@ A constant can also be computed by running code while compiling, which the calcu
 
 ## Numbers and conversions
 
-Integers are `s8` to `s64` and `u8` to `u64`; `int` is `s64`. Floats are `float32` and `float64`; `float` is `float32`. A float literal with no type around it is `float64`; write `speed: float = 2.5;` for `float32`. `bool` is `true` or `false`.
+Integers are `s8` to `s64` and `u8` to `u64`; `int` is `s64`. Floats are `float32` and `float64`; `float` is `float32`. jaic also has `s128`, `u128` and `float128` ([128-bit numbers](../language/numbers.md#128-bit-numbers)) and the half-precision `float16` ([half-precision floats](../language/numbers.md#half-precision-floats)). A float literal with no type around it is `float64`; write `speed: float = 2.5;` for `float32`. `bool` is `true` or `false`.
 
 Each character of the source is a `u8`, so `c - #char "0"` turns a digit into its value. Jai converts on its own only when nothing can be lost, such as `u8` to `int`. Anything else needs `cast`:
 

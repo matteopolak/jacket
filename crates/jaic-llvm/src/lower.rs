@@ -14,6 +14,7 @@ mod plan;
 mod state;
 mod symbols;
 mod types;
+mod wide;
 
 use std::cell::{OnceCell, RefCell};
 

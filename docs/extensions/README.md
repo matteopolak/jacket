@@ -3,7 +3,7 @@
 `stdlib/Extensions/` holds the modules that only Jacket has. Import them with the `Extensions/` prefix:
 
 ```jai
-#import "Extensions/Long_Double";
+#import "Extensions/Uuid";
 #import "Extensions/WebGPU";
 ```
 
@@ -16,7 +16,6 @@
 | `Environment` | reading environment variables, UTF-8 on every platform | — |
 | `Testing` | `@test` procedures, checks, subtests and a leak-checking allocator, run by `jacket test` | [testing](testing.md) |
 | `Fuzz` | deterministic argument generators and procedure fuzz runners | [stdlib fuzzing](../tools/stdlib-fuzzing.md) |
-| `Long_Double` | C's `long double` in the target's format, for calling C functions that take or return one | [Long_Double](../language/long-double.md) |
 | `Args` | typed, compile-time-generated command-line parser (clap-like); `jaifmt` uses it | [args](args.md) |
 | `Regex` | Rust-`regex` syntax and semantics, linear time; `Regex.Static` patterns give typed groups | [regex](regex.md) |
 | `Toml` | TOML 1.1 values, parsing and semantic writing; formatter configuration | [toml](toml.md), [typed](toml-typed.md) |
@@ -77,8 +76,8 @@ Procedures in these modules follow the same rules, so code that uses one reads l
 ## Changing it
 
 - **New module.** Add `stdlib/Extensions/<Name>/module.jai`, a row in the table above, and a page here if the module needs design notes. Nothing in the compiler lists modules. Tests enumerate modules as `Extensions/<Name>` in `tests/compiler/stdlib-targets.txt`.
-- **Compiler-backed type** (like `Long_Double`). Add a name to `jaic_type` in `sema/expr.rs` and export `Name :: #jaic_type name;`.
+- **Compiler-backed type.** Add a name to `jaic_type` in `sema/expr/idents.rs`. Programs name it with `#jaic_type name`, as with C's [`long double`](../language/long-double.md).
 - **Names.** Do not reuse a name that official Jai code uses. Those names belong in `stdlib/`.
-- **Module lookup.** `#import "Extensions/Long_Double"` is a module name containing a `/`. It is joined onto each search directory (`find_module_in` in `crates/jaic/src/sema/modules.rs`). `Extensions/` itself is not searched, so `#import "Long_Double";` fails with a help line that names the right import.
+- **Module lookup.** `#import "Extensions/Uuid"` is a module name containing a `/`. It is joined onto each search directory (`find_module_in` in `crates/jaic/src/sema/modules.rs`). `Extensions/` itself is not searched, so `#import "Uuid";` fails with a help line that names the right import.
 - **Editor help.** An unknown identifier that an extension declares gets the import as a quick fix, and `#import "` completion lists the folder.
 - **Conventions.** Keep helpers below `#scope_module`. Record public renames in the `Breaking changes` table of `CHANGELOG.md`.

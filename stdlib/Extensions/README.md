@@ -11,7 +11,6 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Time";` | Civil time, exact instants, TZif zones and calendar-aware spans ([docs](../../docs/extensions/time.md)) |
 | `#import "Extensions/Archive";` | ZIP/ZIP64 and TAR codecs with bounded decoding and safe extraction ([docs](../../docs/extensions/archive.md)) |
 | `#import "Extensions/Build_Profile";` | The build profile a build was started with, and `apply_build_profile` for the workspace a metaprogram builds the program in ([docs](../../docs/extensions/build-profile.md)) |
-| `#import "Extensions/Long_Double";` | C's `long double` in the target's format, for C functions that take or return one |
 | `#import "Extensions/Args";` | A typed command-line parser generated at compile time (clap-style: notes, subcommands, help, completions) |
 | `#import "Extensions/Regex";` | Regular expressions like Rust's `regex` crate: Unicode, linear time, and patterns compiled at compile time with typed groups |
 | `#import "Extensions/Uuid";` | RFC 9562 UUIDs: strict text forms, v3/v4/v5/v7, hashing and Json field handlers ([docs](../../docs/extensions/uuid.md)) |

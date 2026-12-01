@@ -18,7 +18,7 @@ The comments hold for the plain {#import.2}, named {#import.3}, `using` {#import
 
 - `#import "Name"` tries `Name.jai`, then `Name/module.jai`. It looks in `<importing file's dir>/modules`, then the `-I` directories, then the stdlib {#import.9}.
 - A miss reports ``module `X` not found``, with the directories searched and the closest module {#import.10}.
-- A name may be a path. `#import "Extensions/Long_Double"` tries `Extensions/Long_Double.jai`, then `.../module.jai`. Importing an extension without its folder, or the folder itself, reports the import to write {#import.19}. See [stdlib extensions](../extensions/README.md).
+- A name may be a path. `#import "Extensions/Uuid"` tries `Extensions/Uuid.jai`, then `.../module.jai`. Importing an extension without its folder, or the folder itself, reports the import to write {#import.19}. See [stdlib extensions](../extensions/README.md).
 - `#load` and `#import,file` resolve relative to the file that wrote them {#import.11}.
 - Loading a file twice into one module is an error: `` `part.jai` is already loaded into this module `` {#import.12}.
 - An instance is keyed by canonical entry path plus parameter values, so two plain `#import "M"` share one {#import.13}. See [module parameters](module-parameters.md).

@@ -356,7 +356,7 @@ fn completion_inside_load_and_import_strings_lists_paths_and_modules() {
 #[test]
 fn import_completion_offers_the_extension_modules_by_their_path() {
     let mut s = session();
-    let text = "#import \"Ext\";\n#import \"Extensions/Lo\";\n";
+    let text = "#import \"Ext\";\n#import \"Extensions/Uu\";\n";
 
     s.open(uri(), 1, text.into()).unwrap();
     assert_eq!(
@@ -368,9 +368,9 @@ fn import_completion_offers_the_extension_modules_by_their_path() {
         )]
     );
     assert_eq!(
-        labels(&s, after(text, "Extensions/Lo", 0, 0)),
+        labels(&s, after(text, "Extensions/Uu", 0, 0)),
         [(
-            "Long_Double".to_string(),
+            "Uuid".to_string(),
             CompletionKind::Module,
             "jaic extension module".to_string()
         )]

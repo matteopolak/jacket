@@ -9,14 +9,29 @@ portable_float :: (value: float64, conversion: u8, precision: s64, round_up := f
 
     binary_scale := ifx exponent == 0 then -1074 else exponent - 1023 - 52;
 
+    return portable_decimal(0, mantissa, binary_scale, conversion, precision, round_up);
+}
+
+// The `f`, `e` or `g` text of the magnitude (high:low) * 2^binary_scale, from its exact decimal
+// digits: what [portable_float] does for a float64, for any binary format up to 128 bits.
+portable_decimal :: (mantissa_high: u64, mantissa_low: u64, binary_scale: s64, conversion: u8, precision: s64, round_up := false) -> string {
+    high := mantissa_high;
+    mantissa := mantissa_low;
+
     // The value is mantissa * 2^binary_scale; factors of two in the mantissa move into the scale,
     // which leaves fewer powers of five to multiply in below (2.5 needs one, not fifty-one).
-    while mantissa != 0 && binary_scale < 0 && (mantissa & 1) == 0 {
-        mantissa >>= 1;
+    while (high != 0 || mantissa != 0) && binary_scale < 0 && (mantissa & 1) == 0 {
+        mantissa = (mantissa >> 1) | (high << 63);
+        high >>= 1;
         binary_scale += 1;
     }
 
-    number := nat_from(mantissa);
+    number := nat_from(high);
+
+    nat_shift(*number, 32);
+    nat_add(*number, cast(u32) (mantissa >> 32));
+    nat_shift(*number, 32);
+    nat_add(*number, cast,trunc(u32) mantissa);
 
     defer array_free(number.words);
     decimal_scale: s64;
@@ -42,7 +57,7 @@ portable_float :: (value: float64, conversion: u8, precision: s64, round_up := f
     rounded := round_decimal(exact, significant, round_up);
 
     defer free(rounded);
-    decimal_exponent := ifx mantissa == 0 then 0 else exact.count - decimal_scale - 1;
+    decimal_exponent := ifx high == 0 && mantissa == 0 then 0 else exact.count - decimal_scale - 1;
 
     if rounded.count > significant {
         decimal_exponent += 1;
@@ -60,10 +75,11 @@ portable_float :: (value: float64, conversion: u8, precision: s64, round_up := f
 }
 
 parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool, remainder: string) {
-    #assert T == float64 || T == float32;
-    sign_mask: u64 = ifx T == float64 then cast(u64) 0x8000000000000000 else 0x80000000;
-    infinity: u64 = ifx T == float64 then cast(u64) 0x7ff0000000000000 else 0x7f800000;
-    quiet_nan: u64 = ifx T == float64 then cast(u64) 0x7ff8000000000000 else 0x7fc00000;
+    #assert T == float64 || T == float32 || T == float128;
+    layout := float_layout(T);
+    sign_mask := layout.sign;
+    infinity := layout.infinity;
+    quiet_nan := layout.quiet_nan;
     cursor: s64;
 
     while cursor < text.count && is_space(text[cursor]) cursor += 1;
@@ -75,7 +91,7 @@ parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool
         cursor += 1;
     }
 
-    sign := ifx negative then sign_mask else cast(u64) 0;
+    sign := ifx negative then sign_mask else .{};
 
     first := ifx cursor < text.count then to_lower(text[cursor]) else 0;
 
@@ -109,9 +125,9 @@ parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool
         }
     }
 
-    if base == 10 {
+    #if T != float128 if base == 10 {
         bits, status, rest := decimal_float_bits(text, cursor, T);
-        if status == .DONE return float_bits(sign | bits, T), true, rest;
+        if status == .DONE return float_bits(sign | Float_Bits.{ low = bits }, T), true, rest;
         if status == .NO_DIGITS return 0, false, text;
     }
 
@@ -182,16 +198,16 @@ parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool
     if base == 10 {
         // Compare decimal order before constructing a potentially enormous power.
         order := digits - first_nonzero - fractional - 1;
-        if exponent > 310 - order return float_bits(sign | infinity, T), true, rest;
-        if exponent < -325 - order return float_bits(sign, T), true, rest;
+        if exponent > layout.decimal_high - order return float_bits(sign | infinity, T), true, rest;
+        if exponent < layout.decimal_low - order return float_bits(sign, T), true, rest;
 
         scale := exponent - fractional;
         if scale >= 0 for i: 0..scale - 1 nat_multiply(*number, 10);
         else for i: 0..(-scale) - 1 nat_multiply(*denominator, 10);
     } else {
         order := nat_bit_count(number) - 1;
-        if exponent > 1024 - order + fractional * 4 return float_bits(sign | infinity, T), true, rest;
-        if exponent < -1076 - order + fractional * 4 return float_bits(sign, T), true, rest;
+        if exponent > layout.bias + 1 - order + fractional * 4 return float_bits(sign | infinity, T), true, rest;
+        if exponent < -layout.bias - layout.mantissa_bits - 1 - order + fractional * 4 return float_bits(sign, T), true, rest;
 
         scale := exponent - fractional * 4;
         if scale >= 0 nat_shift(*number, scale);
@@ -508,19 +524,63 @@ word_at :: (text: string, cursor: s64, word: string) -> bool {
     return true;
 }
 
-float_bits :: (bits: u64, $T: Type) -> T {
-    #if T == float64 return (cast(*float64) *bits).*;
+// The bits of a float of up to 128 bits, as two words: parsing needs no 128-bit arithmetic, which
+// not every backend has.
+Float_Bits :: struct {
+    low: u64;
+    high: u64;
+}
+
+operator | :: (a: Float_Bits, b: Float_Bits) -> Float_Bits {
+    return .{ a.low | b.low, a.high | b.high };
+}
+
+// 2^n, for n below 128.
+bit_value :: (n: s64) -> Float_Bits {
+    if n < 64 return .{ low = (cast(u64) 1) << n };
+    return .{ high = (cast(u64) 1) << (n - 64) };
+}
+
+// The bits of `value` from bit `n` up, for an exponent field.
+shifted_bits :: (value: u64, n: s64) -> Float_Bits {
+    if n >= 64 return .{ high = value << (n - 64) };
+    if n == 0 return .{ low = value };
+    return .{ low = value << n, high = value >> (64 - n) };
+}
+
+// The bit layout of a binary float format, and the decimal exponents past which a number is
+// certainly infinite or zero in it.
+Float_Layout :: struct {
+    mantissa_bits: s64;
+    bias: s64;
+    sign: Float_Bits;
+    infinity: Float_Bits;
+    quiet_nan: Float_Bits;
+    decimal_high: s64;
+    decimal_low: s64;
+}
+
+float_layout :: ($T: Type) -> Float_Layout {
+    #if T == float32 return .{ 23, 127, .{ low = 1 << 31 }, .{ low = 0xff << 23 }, .{ low = 0x1ff << 22 }, 40, -47 };
+    #if T == float64 return .{ 52, 1023, .{ low = 1 << 63 }, .{ low = 0x7ff << 52 }, .{ low = 0xfff << 51 }, 310, -325 };
+    #if T == float128 return .{ 112, 16383, .{ high = 1 << 63 }, .{ high = 0x7fff << 48 }, .{ high = 0xffff << 47 }, 4934, -4967 };
+}
+
+float_bits :: (bits: Float_Bits, $T: Type) -> T {
+    #if T == float128 return (cast(*float128) *bits).*;
+    else #if T == float64 return (cast(*float64) *bits.low).*;
     else {
-        narrow := cast,trunc(u32) bits;
+        narrow := cast,trunc(u32) bits.low;
         return (cast(*float32) *narrow).*;
     }
 }
 
-rational_bits :: (numerator: *Natural, denominator: *Natural, $T: Type) -> u64 {
-    mantissa_bits: s64 = ifx T == float64 then 52 else 23;
-    bias: s64 = ifx T == float64 then 1023 else 127;
+rational_bits :: (numerator: *Natural, denominator: *Natural, $T: Type) -> Float_Bits #no_aoc {
+    layout := float_layout(T);
+    mantissa_bits := layout.mantissa_bits;
+    bias := layout.bias;
     minimum := 1 - bias;
-    infinity: u64 = ifx T == float64 then cast(u64) 0x7ff0000000000000 else 0x7f800000;
+    infinity := layout.infinity;
     exponent := nat_bit_count(numerator.*) - nat_bit_count(denominator.*);
     shifted := ifx exponent >= 0 then nat_copy(denominator.*) else nat_copy(numerator.*);
 
@@ -528,16 +588,16 @@ rational_bits :: (numerator: *Natural, denominator: *Natural, $T: Type) -> u64 {
     nat_shift(*shifted, ifx exponent >= 0 then exponent else -exponent);
     if (ifx exponent >= 0 then nat_compare(numerator.*, shifted) else nat_compare(shifted, denominator.*)) < 0 exponent -= 1;
     if exponent > bias return infinity;
-    if exponent < minimum - mantissa_bits - 1 return 0;
+    if exponent < minimum - mantissa_bits - 1 return .{};
 
     unit := max(exponent - mantissa_bits, minimum - mantissa_bits);
     if unit < 0 nat_shift(numerator, -unit);
     else nat_shift(denominator, unit);
 
-    quotient: u64;
+    quotient: Float_Bits;
     bit := nat_bit_count(numerator.*) - nat_bit_count(denominator.*);
 
-    assert(bit < 64);
+    assert(bit < 128);
 
     while bit >= 0 {
         array_free(shifted.words);
@@ -546,7 +606,7 @@ rational_bits :: (numerator: *Natural, denominator: *Natural, $T: Type) -> u64 {
 
         if nat_compare(numerator.*, shifted) >= 0 {
             nat_subtract(numerator, shifted);
-            quotient |= ((cast(u64) 1) << bit);
+            quotient = quotient | bit_value(bit);
         }
 
         bit -= 1;
@@ -554,15 +614,26 @@ rational_bits :: (numerator: *Natural, denominator: *Natural, $T: Type) -> u64 {
 
     nat_shift(numerator, 1);
     comparison := nat_compare(numerator.*, denominator.*);
-    if comparison > 0 || (comparison == 0 && (quotient & 1) != 0) quotient += 1;
+    if comparison > 0 || (comparison == 0 && (quotient.low & 1) != 0) {
+        quotient.low += 1;
+        if quotient.low == 0 quotient.high += 1;
+    }
+
     if exponent < minimum return quotient;
 
-    if quotient == ((cast(u64) 1) << (mantissa_bits + 1)) {
-        quotient >>= 1;
+    top := bit_value(mantissa_bits + 1);
+
+    if quotient.low == top.low && quotient.high == top.high {
+        quotient = bit_value(mantissa_bits);
         exponent += 1;
     }
 
     if exponent > bias return infinity;
 
-    return ((cast(u64) (exponent + bias)) << mantissa_bits) | (quotient & (((cast(u64) 1) << mantissa_bits) - 1));
+    // The leading bit, at `mantissa_bits`, gives way to the exponent field.
+    fraction := quotient;
+    if mantissa_bits < 64 fraction.low &= ~((cast(u64) 1) << mantissa_bits);
+    else fraction.high &= ~((cast(u64) 1) << (mantissa_bits - 64));
+
+    return shifted_bits(cast(u64) (exponent + bias), mantissa_bits) | fraction;
 }

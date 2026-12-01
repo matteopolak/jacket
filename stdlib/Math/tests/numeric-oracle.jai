@@ -854,8953 +854,8953 @@ main :: () {
     {
         b: B;
         b.u = 0xaa1e5438;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa1e5438");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa1e5438");
     }
 
     {
         b: B;
         b.u = 0x9a7baff6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a7baff6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a7baff6");
     }
 
     {
         b: B;
         b.u = 0x5d27a1da;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d27a1da");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d27a1da");
     }
 
     {
         b: B;
         b.u = 0x62c86ffa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 62c86ffa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 62c86ffa");
     }
 
     {
         b: B;
         b.u = 0x924fc2eb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 924fc2eb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 924fc2eb");
     }
 
     {
         b: B;
         b.u = 0x4987dee2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4987dee2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4987dee2");
     }
 
     {
         b: B;
         b.u = 0x8ed471bf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ed471bf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ed471bf");
     }
 
     {
         b: B;
         b.u = 0x2b4e6635;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b4e6635");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b4e6635");
     }
 
     {
         b: B;
         b.u = 0xd1198c7b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d1198c7b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d1198c7b");
     }
 
     {
         b: B;
         b.u = 0x21fca48e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 21fca48e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 21fca48e");
     }
 
     {
         b: B;
         b.u = 0x4ab448ae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4ab448ae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4ab448ae");
     }
 
     {
         b: B;
         b.u = 0x81bc43c8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81bc43c8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81bc43c8");
     }
 
     {
         b: B;
         b.u = 0xdc286bac;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dc286bac");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dc286bac");
     }
 
     {
         b: B;
         b.u = 0x84f628e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 84f628e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 84f628e7");
     }
 
     {
         b: B;
         b.u = 0x140589b5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 140589b5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 140589b5");
     }
 
     {
         b: B;
         b.u = 0xd7f0f317;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7f0f317");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7f0f317");
     }
 
     {
         b: B;
         b.u = 0xbb3869de;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x99c3, "half oracle bb3869de");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x99c3, "half oracle bb3869de");
     }
 
     {
         b: B;
         b.u = 0x3bbd994a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1ded, "half oracle 3bbd994a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1ded, "half oracle 3bbd994a");
     }
 
     {
         b: B;
         b.u = 0xdd01cd81;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd01cd81");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd01cd81");
     }
 
     {
         b: B;
         b.u = 0x04b24543;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04b24543");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04b24543");
     }
 
     {
         b: B;
         b.u = 0x96d85eab;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 96d85eab");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 96d85eab");
     }
 
     {
         b: B;
         b.u = 0x135a7c8d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 135a7c8d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 135a7c8d");
     }
 
     {
         b: B;
         b.u = 0xb10e2cc8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b10e2cc8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b10e2cc8");
     }
 
     {
         b: B;
         b.u = 0x2a857a61;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a857a61");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a857a61");
     }
 
     {
         b: B;
         b.u = 0x939e886c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 939e886c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 939e886c");
     }
 
     {
         b: B;
         b.u = 0x1dc3ccfe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1dc3ccfe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1dc3ccfe");
     }
 
     {
         b: B;
         b.u = 0x60aa5780;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60aa5780");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60aa5780");
     }
 
     {
         b: B;
         b.u = 0x32686926;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 32686926");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 32686926");
     }
 
     {
         b: B;
         b.u = 0x341dd63b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 341dd63b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 341dd63b");
     }
 
     {
         b: B;
         b.u = 0x8162b2e4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8162b2e4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8162b2e4");
     }
 
     {
         b: B;
         b.u = 0xfead784c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fead784c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fead784c");
     }
 
     {
         b: B;
         b.u = 0xc6ce868c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf674, "half oracle c6ce868c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf674, "half oracle c6ce868c");
     }
 
     {
         b: B;
         b.u = 0x9cbbf41a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9cbbf41a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9cbbf41a");
     }
 
     {
         b: B;
         b.u = 0x36fad963;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x007d, "half oracle 36fad963");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x007d, "half oracle 36fad963");
     }
 
     {
         b: B;
         b.u = 0x5bbb8132;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5bbb8132");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5bbb8132");
     }
 
     {
         b: B;
         b.u = 0x5f69f143;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f69f143");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f69f143");
     }
 
     {
         b: B;
         b.u = 0x92329b0d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 92329b0d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 92329b0d");
     }
 
     {
         b: B;
         b.u = 0x53b58713;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 53b58713");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 53b58713");
     }
 
     {
         b: B;
         b.u = 0x0366f023;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0366f023");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0366f023");
     }
 
     {
         b: B;
         b.u = 0xd25fe90d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d25fe90d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d25fe90d");
     }
 
     {
         b: B;
         b.u = 0xfc78818d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc78818d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc78818d");
     }
 
     {
         b: B;
         b.u = 0x8284a7fa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8284a7fa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8284a7fa");
     }
 
     {
         b: B;
         b.u = 0xa3e57d6f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a3e57d6f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a3e57d6f");
     }
 
     {
         b: B;
         b.u = 0x4db35cf5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4db35cf5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4db35cf5");
     }
 
     {
         b: B;
         b.u = 0xcfb7c7e3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cfb7c7e3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cfb7c7e3");
     }
 
     {
         b: B;
         b.u = 0x16749fd8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 16749fd8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 16749fd8");
     }
 
     {
         b: B;
         b.u = 0x49583e02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49583e02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49583e02");
     }
 
     {
         b: B;
         b.u = 0x0907d185;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0907d185");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0907d185");
     }
 
     {
         b: B;
         b.u = 0x2db0d648;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2db0d648");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2db0d648");
     }
 
     {
         b: B;
         b.u = 0x2c7978be;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c7978be");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c7978be");
     }
 
     {
         b: B;
         b.u = 0x86c4a3ec;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 86c4a3ec");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 86c4a3ec");
     }
 
     {
         b: B;
         b.u = 0x4935cc4f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4935cc4f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4935cc4f");
     }
 
     {
         b: B;
         b.u = 0xe4a2c663;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e4a2c663");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e4a2c663");
     }
 
     {
         b: B;
         b.u = 0x7dd775b8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7dd775b8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7dd775b8");
     }
 
     {
         b: B;
         b.u = 0xecec4902;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ecec4902");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ecec4902");
     }
 
     {
         b: B;
         b.u = 0x8ecd52bd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ecd52bd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ecd52bd");
     }
 
     {
         b: B;
         b.u = 0xb21e9dc2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b21e9dc2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b21e9dc2");
     }
 
     {
         b: B;
         b.u = 0x3483f94e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 3483f94e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 3483f94e");
     }
 
     {
         b: B;
         b.u = 0xe8eea4b2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8eea4b2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8eea4b2");
     }
 
     {
         b: B;
         b.u = 0x961c3c8c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 961c3c8c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 961c3c8c");
     }
 
     {
         b: B;
         b.u = 0x15db36e4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15db36e4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15db36e4");
     }
 
     {
         b: B;
         b.u = 0x83503017;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83503017");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83503017");
     }
 
     {
         b: B;
         b.u = 0x46b60e68;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x75b0, "half oracle 46b60e68");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x75b0, "half oracle 46b60e68");
     }
 
     {
         b: B;
         b.u = 0x0abbc234;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0abbc234");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0abbc234");
     }
 
     {
         b: B;
         b.u = 0x59a6a798;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 59a6a798");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 59a6a798");
     }
 
     {
         b: B;
         b.u = 0x56a99d58;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 56a99d58");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 56a99d58");
     }
 
     {
         b: B;
         b.u = 0xcc430f12;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc430f12");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc430f12");
     }
 
     {
         b: B;
         b.u = 0x9cb3c484;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9cb3c484");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9cb3c484");
     }
 
     {
         b: B;
         b.u = 0x7b8f5343;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b8f5343");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b8f5343");
     }
 
     {
         b: B;
         b.u = 0x2711a83b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2711a83b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2711a83b");
     }
 
     {
         b: B;
         b.u = 0xdb90e317;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db90e317");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db90e317");
     }
 
     {
         b: B;
         b.u = 0x7edd3c76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7edd3c76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7edd3c76");
     }
 
     {
         b: B;
         b.u = 0x9e3877bd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e3877bd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e3877bd");
     }
 
     {
         b: B;
         b.u = 0xcc6b70ff;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc6b70ff");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc6b70ff");
     }
 
     {
         b: B;
         b.u = 0xfc01dbb1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc01dbb1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc01dbb1");
     }
 
     {
         b: B;
         b.u = 0x627be523;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 627be523");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 627be523");
     }
 
     {
         b: B;
         b.u = 0x64d9335a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 64d9335a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 64d9335a");
     }
 
     {
         b: B;
         b.u = 0xdf3b5721;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df3b5721");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df3b5721");
     }
 
     {
         b: B;
         b.u = 0x23315667;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23315667");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23315667");
     }
 
     {
         b: B;
         b.u = 0x8679cea5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8679cea5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8679cea5");
     }
 
     {
         b: B;
         b.u = 0xa29453a7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a29453a7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a29453a7");
     }
 
     {
         b: B;
         b.u = 0x1a4e4862;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1a4e4862");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1a4e4862");
     }
 
     {
         b: B;
         b.u = 0x91fda0ff;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91fda0ff");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91fda0ff");
     }
 
     {
         b: B;
         b.u = 0xfa47b679;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fa47b679");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fa47b679");
     }
 
     {
         b: B;
         b.u = 0xdf913f94;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df913f94");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df913f94");
     }
 
     {
         b: B;
         b.u = 0x47f32ed0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 47f32ed0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 47f32ed0");
     }
 
     {
         b: B;
         b.u = 0x87b83ee7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 87b83ee7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 87b83ee7");
     }
 
     {
         b: B;
         b.u = 0x3067632b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3067632b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3067632b");
     }
 
     {
         b: B;
         b.u = 0xf844bde8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f844bde8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f844bde8");
     }
 
     {
         b: B;
         b.u = 0xcb0a6893;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cb0a6893");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cb0a6893");
     }
 
     {
         b: B;
         b.u = 0x7b6c3976;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b6c3976");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b6c3976");
     }
 
     {
         b: B;
         b.u = 0x479da8de;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 479da8de");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 479da8de");
     }
 
     {
         b: B;
         b.u = 0xf4877a1b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4877a1b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4877a1b");
     }
 
     {
         b: B;
         b.u = 0x59642fdc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 59642fdc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 59642fdc");
     }
 
     {
         b: B;
         b.u = 0x8ec386fc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ec386fc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ec386fc");
     }
 
     {
         b: B;
         b.u = 0xe9ffb787;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e9ffb787");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e9ffb787");
     }
 
     {
         b: B;
         b.u = 0x75e2e5de;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 75e2e5de");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 75e2e5de");
     }
 
     {
         b: B;
         b.u = 0x90572e9d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 90572e9d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 90572e9d");
     }
 
     {
         b: B;
         b.u = 0xacf9f719;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle acf9f719");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle acf9f719");
     }
 
     {
         b: B;
         b.u = 0x396319f2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0b19, "half oracle 396319f2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0b19, "half oracle 396319f2");
     }
 
     {
         b: B;
         b.u = 0x3b753ed4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1baa, "half oracle 3b753ed4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1baa, "half oracle 3b753ed4");
     }
 
     {
         b: B;
         b.u = 0x1d3d3c8f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d3d3c8f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d3d3c8f");
     }
 
     {
         b: B;
         b.u = 0xeab80a8f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eab80a8f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eab80a8f");
     }
 
     {
         b: B;
         b.u = 0x0a8b2f64;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0a8b2f64");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0a8b2f64");
     }
 
     {
         b: B;
         b.u = 0xc12e9285;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc975, "half oracle c12e9285");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc975, "half oracle c12e9285");
     }
 
     {
         b: B;
         b.u = 0x0d0d27c9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d0d27c9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d0d27c9");
     }
 
     {
         b: B;
         b.u = 0xf7f6b398;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7f6b398");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7f6b398");
     }
 
     {
         b: B;
         b.u = 0xc01fcdcf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc0fe, "half oracle c01fcdcf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc0fe, "half oracle c01fcdcf");
     }
 
     {
         b: B;
         b.u = 0x4a18c62d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a18c62d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a18c62d");
     }
 
     {
         b: B;
         b.u = 0x059797af;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 059797af");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 059797af");
     }
 
     {
         b: B;
         b.u = 0x7b44c38b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b44c38b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b44c38b");
     }
 
     {
         b: B;
         b.u = 0xf15620de;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f15620de");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f15620de");
     }
 
     {
         b: B;
         b.u = 0x88821f05;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 88821f05");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 88821f05");
     }
 
     {
         b: B;
         b.u = 0x91161d21;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91161d21");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91161d21");
     }
 
     {
         b: B;
         b.u = 0xeebe3714;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eebe3714");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eebe3714");
     }
 
     {
         b: B;
         b.u = 0xf3b59fa5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3b59fa5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3b59fa5");
     }
 
     {
         b: B;
         b.u = 0x440a398e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x6052, "half oracle 440a398e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x6052, "half oracle 440a398e");
     }
 
     {
         b: B;
         b.u = 0x3d757110;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2bac, "half oracle 3d757110");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2bac, "half oracle 3d757110");
     }
 
     {
         b: B;
         b.u = 0x1f657525;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1f657525");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1f657525");
     }
 
     {
         b: B;
         b.u = 0xe257a7eb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e257a7eb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e257a7eb");
     }
 
     {
         b: B;
         b.u = 0x51db41a0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51db41a0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51db41a0");
     }
 
     {
         b: B;
         b.u = 0xd4b56251;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4b56251");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4b56251");
     }
 
     {
         b: B;
         b.u = 0x003eabb1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 003eabb1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 003eabb1");
     }
 
     {
         b: B;
         b.u = 0xa4b43e47;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a4b43e47");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a4b43e47");
     }
 
     {
         b: B;
         b.u = 0x46608046;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7304, "half oracle 46608046");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7304, "half oracle 46608046");
     }
 
     {
         b: B;
         b.u = 0x6c132b30;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c132b30");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c132b30");
     }
 
     {
         b: B;
         b.u = 0xde9e69f7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle de9e69f7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle de9e69f7");
     }
 
     {
         b: B;
         b.u = 0x1af9000c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1af9000c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1af9000c");
     }
 
     {
         b: B;
         b.u = 0xbfaf2004;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xbd79, "half oracle bfaf2004");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xbd79, "half oracle bfaf2004");
     }
 
     {
         b: B;
         b.u = 0x3b2b113a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1959, "half oracle 3b2b113a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1959, "half oracle 3b2b113a");
     }
 
     {
         b: B;
         b.u = 0xb7ae0b71;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x815c, "half oracle b7ae0b71");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x815c, "half oracle b7ae0b71");
     }
 
     {
         b: B;
         b.u = 0x5965d57c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5965d57c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5965d57c");
     }
 
     {
         b: B;
         b.u = 0x96832ba3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 96832ba3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 96832ba3");
     }
 
     {
         b: B;
         b.u = 0xb6bfc5cc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8060, "half oracle b6bfc5cc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8060, "half oracle b6bfc5cc");
     }
 
     {
         b: B;
         b.u = 0x492d913f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 492d913f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 492d913f");
     }
 
     {
         b: B;
         b.u = 0x373f2b6f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x00bf, "half oracle 373f2b6f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x00bf, "half oracle 373f2b6f");
     }
 
     {
         b: B;
         b.u = 0x101aaf3a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 101aaf3a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 101aaf3a");
     }
 
     {
         b: B;
         b.u = 0x4aeac469;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4aeac469");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4aeac469");
     }
 
     {
         b: B;
         b.u = 0x2166553e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2166553e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2166553e");
     }
 
     {
         b: B;
         b.u = 0x721c88c5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 721c88c5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 721c88c5");
     }
 
     {
         b: B;
         b.u = 0x5b25d598;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b25d598");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b25d598");
     }
 
     {
         b: B;
         b.u = 0xaed30bed;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aed30bed");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aed30bed");
     }
 
     {
         b: B;
         b.u = 0x104abc6c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 104abc6c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 104abc6c");
     }
 
     {
         b: B;
         b.u = 0x19e5e6d3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 19e5e6d3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 19e5e6d3");
     }
 
     {
         b: B;
         b.u = 0x1300a8ea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1300a8ea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1300a8ea");
     }
 
     {
         b: B;
         b.u = 0x3457af4b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0003, "half oracle 3457af4b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0003, "half oracle 3457af4b");
     }
 
     {
         b: B;
         b.u = 0xc8acc670;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c8acc670");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c8acc670");
     }
 
     {
         b: B;
         b.u = 0xce65f0a9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce65f0a9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce65f0a9");
     }
 
     {
         b: B;
         b.u = 0xc369909c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xdb4d, "half oracle c369909c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xdb4d, "half oracle c369909c");
     }
 
     {
         b: B;
         b.u = 0xb4f43fa1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8008, "half oracle b4f43fa1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8008, "half oracle b4f43fa1");
     }
 
     {
         b: B;
         b.u = 0xd60733ee;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d60733ee");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d60733ee");
     }
 
     {
         b: B;
         b.u = 0xd28fac15;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d28fac15");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d28fac15");
     }
 
     {
         b: B;
         b.u = 0xbe1f86ea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb0fc, "half oracle be1f86ea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb0fc, "half oracle be1f86ea");
     }
 
     {
         b: B;
         b.u = 0x081d6439;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 081d6439");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 081d6439");
     }
 
     {
         b: B;
         b.u = 0x7e801b05;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e801b05");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e801b05");
     }
 
     {
         b: B;
         b.u = 0xaa7f8867;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa7f8867");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa7f8867");
     }
 
     {
         b: B;
         b.u = 0x59dfd19b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 59dfd19b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 59dfd19b");
     }
 
     {
         b: B;
         b.u = 0xaaab5e14;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aaab5e14");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aaab5e14");
     }
 
     {
         b: B;
         b.u = 0x5b173772;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b173772");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b173772");
     }
 
     {
         b: B;
         b.u = 0xb394a7bf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b394a7bf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b394a7bf");
     }
 
     {
         b: B;
         b.u = 0x47e1c16b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 47e1c16b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 47e1c16b");
     }
 
     {
         b: B;
         b.u = 0xe468fa83;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e468fa83");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e468fa83");
     }
 
     {
         b: B;
         b.u = 0x24471415;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 24471415");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 24471415");
     }
 
     {
         b: B;
         b.u = 0x4cc5ae32;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4cc5ae32");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4cc5ae32");
     }
 
     {
         b: B;
         b.u = 0x193582d8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 193582d8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 193582d8");
     }
 
     {
         b: B;
         b.u = 0x2a852a8d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a852a8d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a852a8d");
     }
 
     {
         b: B;
         b.u = 0x6e61e614;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e61e614");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e61e614");
     }
 
     {
         b: B;
         b.u = 0x3157a437;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3157a437");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3157a437");
     }
 
     {
         b: B;
         b.u = 0xe13065c8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e13065c8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e13065c8");
     }
 
     {
         b: B;
         b.u = 0x4070adcd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4385, "half oracle 4070adcd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4385, "half oracle 4070adcd");
     }
 
     {
         b: B;
         b.u = 0x12d7ab2e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 12d7ab2e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 12d7ab2e");
     }
 
     {
         b: B;
         b.u = 0xda2faf22;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da2faf22");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da2faf22");
     }
 
     {
         b: B;
         b.u = 0xe7530b2d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7530b2d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7530b2d");
     }
 
     {
         b: B;
         b.u = 0x89393c5d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89393c5d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89393c5d");
     }
 
     {
         b: B;
         b.u = 0xee469004;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee469004");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee469004");
     }
 
     {
         b: B;
         b.u = 0x5b3a7646;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b3a7646");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b3a7646");
     }
 
     {
         b: B;
         b.u = 0xaa2e04c3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa2e04c3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa2e04c3");
     }
 
     {
         b: B;
         b.u = 0x5a25d395;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a25d395");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a25d395");
     }
 
     {
         b: B;
         b.u = 0xec961290;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec961290");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec961290");
     }
 
     {
         b: B;
         b.u = 0xf63b81ed;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f63b81ed");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f63b81ed");
     }
 
     {
         b: B;
         b.u = 0xcd6d5c5a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd6d5c5a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd6d5c5a");
     }
 
     {
         b: B;
         b.u = 0xf46d5efa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f46d5efa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f46d5efa");
     }
 
     {
         b: B;
         b.u = 0xcfdd5da6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cfdd5da6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cfdd5da6");
     }
 
     {
         b: B;
         b.u = 0x13163c08;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 13163c08");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 13163c08");
     }
 
     {
         b: B;
         b.u = 0x32859a46;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 32859a46");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 32859a46");
     }
 
     {
         b: B;
         b.u = 0x7bbd63dc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7bbd63dc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7bbd63dc");
     }
 
     {
         b: B;
         b.u = 0x019cc006;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 019cc006");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 019cc006");
     }
 
     {
         b: B;
         b.u = 0xa8bd816e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8bd816e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8bd816e");
     }
 
     {
         b: B;
         b.u = 0xce834aff;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce834aff");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce834aff");
     }
 
     {
         b: B;
         b.u = 0xa160565b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a160565b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a160565b");
     }
 
     {
         b: B;
         b.u = 0xf08985b6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f08985b6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f08985b6");
     }
 
     {
         b: B;
         b.u = 0x027982f0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 027982f0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 027982f0");
     }
 
     {
         b: B;
         b.u = 0xc39c6757;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xdce3, "half oracle c39c6757");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xdce3, "half oracle c39c6757");
     }
 
     {
         b: B;
         b.u = 0x208c6c6e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 208c6c6e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 208c6c6e");
     }
 
     {
         b: B;
         b.u = 0xfe47711d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe47711d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe47711d");
     }
 
     {
         b: B;
         b.u = 0xbad74835;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x96ba, "half oracle bad74835");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x96ba, "half oracle bad74835");
     }
 
     {
         b: B;
         b.u = 0xf68881b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f68881b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f68881b9");
     }
 
     {
         b: B;
         b.u = 0xa1f8a224;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f8a224");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f8a224");
     }
 
     {
         b: B;
         b.u = 0xb1586912;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b1586912");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b1586912");
     }
 
     {
         b: B;
         b.u = 0x581ba4c1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 581ba4c1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 581ba4c1");
     }
 
     {
         b: B;
         b.u = 0x33e9643c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 33e9643c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 33e9643c");
     }
 
     {
         b: B;
         b.u = 0x9a642069;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a642069");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a642069");
     }
 
     {
         b: B;
         b.u = 0x7e17fac5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e17fac5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e17fac5");
     }
 
     {
         b: B;
         b.u = 0xefcc2c05;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle efcc2c05");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle efcc2c05");
     }
 
     {
         b: B;
         b.u = 0xed11cd7f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed11cd7f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed11cd7f");
     }
 
     {
         b: B;
         b.u = 0x6ec2ab8d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6ec2ab8d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6ec2ab8d");
     }
 
     {
         b: B;
         b.u = 0x81015f99;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81015f99");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81015f99");
     }
 
     {
         b: B;
         b.u = 0x4fe1cab0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4fe1cab0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4fe1cab0");
     }
 
     {
         b: B;
         b.u = 0x585635b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 585635b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 585635b9");
     }
 
     {
         b: B;
         b.u = 0x5c91c787;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c91c787");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c91c787");
     }
 
     {
         b: B;
         b.u = 0xee55cfbf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee55cfbf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee55cfbf");
     }
 
     {
         b: B;
         b.u = 0x8b412485;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b412485");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b412485");
     }
 
     {
         b: B;
         b.u = 0x1bb13c36;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1bb13c36");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1bb13c36");
     }
 
     {
         b: B;
         b.u = 0x3dcfee7c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2e7f, "half oracle 3dcfee7c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2e7f, "half oracle 3dcfee7c");
     }
 
     {
         b: B;
         b.u = 0xbc35b2b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa1ae, "half oracle bc35b2b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa1ae, "half oracle bc35b2b9");
     }
 
     {
         b: B;
         b.u = 0xc178e686;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xcbc7, "half oracle c178e686");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xcbc7, "half oracle c178e686");
     }
 
     {
         b: B;
         b.u = 0x0bd55523;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bd55523");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bd55523");
     }
 
     {
         b: B;
         b.u = 0x4fa3a403;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4fa3a403");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4fa3a403");
     }
 
     {
         b: B;
         b.u = 0x28efe513;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 28efe513");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 28efe513");
     }
 
     {
         b: B;
         b.u = 0x46879279;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x743d, "half oracle 46879279");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x743d, "half oracle 46879279");
     }
 
     {
         b: B;
         b.u = 0xbf5d0f4d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xbae8, "half oracle bf5d0f4d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xbae8, "half oracle bf5d0f4d");
     }
 
     {
         b: B;
         b.u = 0xec594934;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec594934");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec594934");
     }
 
     {
         b: B;
         b.u = 0x35512182;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x000d, "half oracle 35512182");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x000d, "half oracle 35512182");
     }
 
     {
         b: B;
         b.u = 0x073dd660;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 073dd660");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 073dd660");
     }
 
     {
         b: B;
         b.u = 0x02db27e0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 02db27e0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 02db27e0");
     }
 
     {
         b: B;
         b.u = 0x8a536ef9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a536ef9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a536ef9");
     }
 
     {
         b: B;
         b.u = 0x562a5bae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 562a5bae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 562a5bae");
     }
 
     {
         b: B;
         b.u = 0xc95311cb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c95311cb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c95311cb");
     }
 
     {
         b: B;
         b.u = 0x0130a382;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0130a382");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0130a382");
     }
 
     {
         b: B;
         b.u = 0x9828b861;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9828b861");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9828b861");
     }
 
     {
         b: B;
         b.u = 0x9407a9d9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9407a9d9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9407a9d9");
     }
 
     {
         b: B;
         b.u = 0xd339697b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d339697b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d339697b");
     }
 
     {
         b: B;
         b.u = 0x7c768ec1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c768ec1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c768ec1");
     }
 
     {
         b: B;
         b.u = 0xd6a9b5fa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6a9b5fa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6a9b5fa");
     }
 
     {
         b: B;
         b.u = 0x30e3323a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 30e3323a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 30e3323a");
     }
 
     {
         b: B;
         b.u = 0xec29eb6c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec29eb6c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec29eb6c");
     }
 
     {
         b: B;
         b.u = 0xe8a9c1cf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8a9c1cf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8a9c1cf");
     }
 
     {
         b: B;
         b.u = 0xfcb0e547;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fcb0e547");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fcb0e547");
     }
 
     {
         b: B;
         b.u = 0xc957ba06;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c957ba06");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c957ba06");
     }
 
     {
         b: B;
         b.u = 0xbd44fdb5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xaa28, "half oracle bd44fdb5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xaa28, "half oracle bd44fdb5");
     }
 
     {
         b: B;
         b.u = 0x8abd57b5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8abd57b5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8abd57b5");
     }
 
     {
         b: B;
         b.u = 0x2e7b0b01;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2e7b0b01");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2e7b0b01");
     }
 
     {
         b: B;
         b.u = 0x2e88ac7f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2e88ac7f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2e88ac7f");
     }
 
     {
         b: B;
         b.u = 0xb628f159;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x802a, "half oracle b628f159");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x802a, "half oracle b628f159");
     }
 
     {
         b: B;
         b.u = 0x9ba999e5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ba999e5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ba999e5");
     }
 
     {
         b: B;
         b.u = 0x6759d806;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6759d806");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6759d806");
     }
 
     {
         b: B;
         b.u = 0x3167b762;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3167b762");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3167b762");
     }
 
     {
         b: B;
         b.u = 0xb797433a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x812f, "half oracle b797433a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x812f, "half oracle b797433a");
     }
 
     {
         b: B;
         b.u = 0x4157982b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4abd, "half oracle 4157982b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4abd, "half oracle 4157982b");
     }
 
     {
         b: B;
         b.u = 0x959d7ff9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 959d7ff9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 959d7ff9");
     }
 
     {
         b: B;
         b.u = 0x2df23cf9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2df23cf9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2df23cf9");
     }
 
     {
         b: B;
         b.u = 0xf432db1a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f432db1a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f432db1a");
     }
 
     {
         b: B;
         b.u = 0x428987c9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x544c, "half oracle 428987c9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x544c, "half oracle 428987c9");
     }
 
     {
         b: B;
         b.u = 0x7d6cb4d2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7d6cb4d2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7d6cb4d2");
     }
 
     {
         b: B;
         b.u = 0x91445511;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91445511");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91445511");
     }
 
     {
         b: B;
         b.u = 0xe73cb889;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e73cb889");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e73cb889");
     }
 
     {
         b: B;
         b.u = 0xc510b68a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe886, "half oracle c510b68a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe886, "half oracle c510b68a");
     }
 
     {
         b: B;
         b.u = 0xdc1edaab;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dc1edaab");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dc1edaab");
     }
 
     {
         b: B;
         b.u = 0xb596c19f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8013, "half oracle b596c19f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8013, "half oracle b596c19f");
     }
 
     {
         b: B;
         b.u = 0x1369fb42;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1369fb42");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1369fb42");
     }
 
     {
         b: B;
         b.u = 0xc9939717;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c9939717");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c9939717");
     }
 
     {
         b: B;
         b.u = 0xeceaac3c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eceaac3c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eceaac3c");
     }
 
     {
         b: B;
         b.u = 0x6f50bba2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6f50bba2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6f50bba2");
     }
 
     {
         b: B;
         b.u = 0xf6667734;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f6667734");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f6667734");
     }
 
     {
         b: B;
         b.u = 0x4c30eaa4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c30eaa4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c30eaa4");
     }
 
     {
         b: B;
         b.u = 0x3ad70089;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x16b8, "half oracle 3ad70089");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x16b8, "half oracle 3ad70089");
     }
 
     {
         b: B;
         b.u = 0x7c29f641;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c29f641");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c29f641");
     }
 
     {
         b: B;
         b.u = 0xc874e286;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c874e286");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c874e286");
     }
 
     {
         b: B;
         b.u = 0xd67b925e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d67b925e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d67b925e");
     }
 
     {
         b: B;
         b.u = 0x8f16e8f7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f16e8f7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f16e8f7");
     }
 
     {
         b: B;
         b.u = 0x9df4f08e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9df4f08e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9df4f08e");
     }
 
     {
         b: B;
         b.u = 0x68027651;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 68027651");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 68027651");
     }
 
     {
         b: B;
         b.u = 0x3c470efc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2238, "half oracle 3c470efc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2238, "half oracle 3c470efc");
     }
 
     {
         b: B;
         b.u = 0xfc9b5fc0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc9b5fc0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc9b5fc0");
     }
 
     {
         b: B;
         b.u = 0x03f5958d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 03f5958d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 03f5958d");
     }
 
     {
         b: B;
         b.u = 0xd82120f0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d82120f0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d82120f0");
     }
 
     {
         b: B;
         b.u = 0x699756c5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 699756c5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 699756c5");
     }
 
     {
         b: B;
         b.u = 0x9b1bdf07;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9b1bdf07");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9b1bdf07");
     }
 
     {
         b: B;
         b.u = 0x7b2226a1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b2226a1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b2226a1");
     }
 
     {
         b: B;
         b.u = 0xc3e4d5d1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xdf27, "half oracle c3e4d5d1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xdf27, "half oracle c3e4d5d1");
     }
 
     {
         b: B;
         b.u = 0x7e97253d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e97253d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e97253d");
     }
 
     {
         b: B;
         b.u = 0x4eb4bea6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4eb4bea6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4eb4bea6");
     }
 
     {
         b: B;
         b.u = 0x585c07c9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 585c07c9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 585c07c9");
     }
 
     {
         b: B;
         b.u = 0x130ba33e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 130ba33e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 130ba33e");
     }
 
     {
         b: B;
         b.u = 0xad571578;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ad571578");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ad571578");
     }
 
     {
         b: B;
         b.u = 0xf1634289;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1634289");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1634289");
     }
 
     {
         b: B;
         b.u = 0x885d05d3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 885d05d3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 885d05d3");
     }
 
     {
         b: B;
         b.u = 0xe397cf04;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e397cf04");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e397cf04");
     }
 
     {
         b: B;
         b.u = 0x36655227;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0039, "half oracle 36655227");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0039, "half oracle 36655227");
     }
 
     {
         b: B;
         b.u = 0x7a5d019e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7a5d019e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7a5d019e");
     }
 
     {
         b: B;
         b.u = 0x82892f0e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82892f0e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82892f0e");
     }
 
     {
         b: B;
         b.u = 0x433e6647;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x59f3, "half oracle 433e6647");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x59f3, "half oracle 433e6647");
     }
 
     {
         b: B;
         b.u = 0x470383d5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x781c, "half oracle 470383d5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x781c, "half oracle 470383d5");
     }
 
     {
         b: B;
         b.u = 0x60fce337;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60fce337");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60fce337");
     }
 
     {
         b: B;
         b.u = 0xd876ed92;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d876ed92");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d876ed92");
     }
 
     {
         b: B;
         b.u = 0xb84a2b46;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8329, "half oracle b84a2b46");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8329, "half oracle b84a2b46");
     }
 
     {
         b: B;
         b.u = 0x656fcfcc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 656fcfcc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 656fcfcc");
     }
 
     {
         b: B;
         b.u = 0x202ca86e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 202ca86e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 202ca86e");
     }
 
     {
         b: B;
         b.u = 0x25f532b6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 25f532b6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 25f532b6");
     }
 
     {
         b: B;
         b.u = 0xfe499c3a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe499c3a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe499c3a");
     }
 
     {
         b: B;
         b.u = 0xaed03ebb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aed03ebb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aed03ebb");
     }
 
     {
         b: B;
         b.u = 0xc315a4f7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xd8ad, "half oracle c315a4f7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xd8ad, "half oracle c315a4f7");
     }
 
     {
         b: B;
         b.u = 0x7765fa58;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7765fa58");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7765fa58");
     }
 
     {
         b: B;
         b.u = 0x8000901f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8000901f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8000901f");
     }
 
     {
         b: B;
         b.u = 0xbf1cda67;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb8e7, "half oracle bf1cda67");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb8e7, "half oracle bf1cda67");
     }
 
     {
         b: B;
         b.u = 0x485c2226;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 485c2226");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 485c2226");
     }
 
     {
         b: B;
         b.u = 0xe23057b3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e23057b3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e23057b3");
     }
 
     {
         b: B;
         b.u = 0x8ab52065;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ab52065");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ab52065");
     }
 
     {
         b: B;
         b.u = 0xdb9a340e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db9a340e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db9a340e");
     }
 
     {
         b: B;
         b.u = 0xd5aaf645;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d5aaf645");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d5aaf645");
     }
 
     {
         b: B;
         b.u = 0x85859661;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85859661");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85859661");
     }
 
     {
         b: B;
         b.u = 0x36f2d0e3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0079, "half oracle 36f2d0e3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0079, "half oracle 36f2d0e3");
     }
 
     {
         b: B;
         b.u = 0xb4e85410;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8007, "half oracle b4e85410");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8007, "half oracle b4e85410");
     }
 
     {
         b: B;
         b.u = 0xb42a67ce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8003, "half oracle b42a67ce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8003, "half oracle b42a67ce");
     }
 
     {
         b: B;
         b.u = 0x9a3ef74f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a3ef74f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a3ef74f");
     }
 
     {
         b: B;
         b.u = 0x69922db0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 69922db0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 69922db0");
     }
 
     {
         b: B;
         b.u = 0xbff7e411;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xbfbf, "half oracle bff7e411");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xbfbf, "half oracle bff7e411");
     }
 
     {
         b: B;
         b.u = 0xb25bbcd1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b25bbcd1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b25bbcd1");
     }
 
     {
         b: B;
         b.u = 0x496667ca;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 496667ca");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 496667ca");
     }
 
     {
         b: B;
         b.u = 0xd93ea94e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d93ea94e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d93ea94e");
     }
 
     {
         b: B;
         b.u = 0x9be14529;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9be14529");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9be14529");
     }
 
     {
         b: B;
         b.u = 0xcbb92512;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cbb92512");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cbb92512");
     }
 
     {
         b: B;
         b.u = 0x32a5ba3d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 32a5ba3d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 32a5ba3d");
     }
 
     {
         b: B;
         b.u = 0x42d15b0d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x568b, "half oracle 42d15b0d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x568b, "half oracle 42d15b0d");
     }
 
     {
         b: B;
         b.u = 0x1c1d90f2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1c1d90f2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1c1d90f2");
     }
 
     {
         b: B;
         b.u = 0x7bdb2021;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7bdb2021");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7bdb2021");
     }
 
     {
         b: B;
         b.u = 0x7f56b395;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f56b395");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f56b395");
     }
 
     {
         b: B;
         b.u = 0x9d7c4d62;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d7c4d62");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d7c4d62");
     }
 
     {
         b: B;
         b.u = 0x41f01529;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4f81, "half oracle 41f01529");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4f81, "half oracle 41f01529");
     }
 
     {
         b: B;
         b.u = 0x5d5195b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d5195b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d5195b9");
     }
 
     {
         b: B;
         b.u = 0xdae81d6f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dae81d6f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dae81d6f");
     }
 
     {
         b: B;
         b.u = 0x38da7d2b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x06d4, "half oracle 38da7d2b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x06d4, "half oracle 38da7d2b");
     }
 
     {
         b: B;
         b.u = 0x3c10c934;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2086, "half oracle 3c10c934");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2086, "half oracle 3c10c934");
     }
 
     {
         b: B;
         b.u = 0xb33f6606;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b33f6606");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b33f6606");
     }
 
     {
         b: B;
         b.u = 0x096454ee;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 096454ee");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 096454ee");
     }
 
     {
         b: B;
         b.u = 0x7220570d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7220570d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7220570d");
     }
 
     {
         b: B;
         b.u = 0xb75cd320;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x80dd, "half oracle b75cd320");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x80dd, "half oracle b75cd320");
     }
 
     {
         b: B;
         b.u = 0x2499fc6a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2499fc6a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2499fc6a");
     }
 
     {
         b: B;
         b.u = 0xcbe9bf40;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cbe9bf40");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cbe9bf40");
     }
 
     {
         b: B;
         b.u = 0x997ecf83;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 997ecf83");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 997ecf83");
     }
 
     {
         b: B;
         b.u = 0x1d221205;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d221205");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d221205");
     }
 
     {
         b: B;
         b.u = 0x79182995;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79182995");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79182995");
     }
 
     {
         b: B;
         b.u = 0x3b87aed1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1c3d, "half oracle 3b87aed1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1c3d, "half oracle 3b87aed1");
     }
 
     {
         b: B;
         b.u = 0xda8e6fa8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da8e6fa8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da8e6fa8");
     }
 
     {
         b: B;
         b.u = 0xcf6599f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf6599f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf6599f4");
     }
 
     {
         b: B;
         b.u = 0x7f32cabb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f32cabb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f32cabb");
     }
 
     {
         b: B;
         b.u = 0xc4656bb9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe32b, "half oracle c4656bb9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe32b, "half oracle c4656bb9");
     }
 
     {
         b: B;
         b.u = 0x04f248ab;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04f248ab");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04f248ab");
     }
 
     {
         b: B;
         b.u = 0xb4c9a62b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8006, "half oracle b4c9a62b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8006, "half oracle b4c9a62b");
     }
 
     {
         b: B;
         b.u = 0xe70d28b3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e70d28b3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e70d28b3");
     }
 
     {
         b: B;
         b.u = 0xdbe5988b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dbe5988b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dbe5988b");
     }
 
     {
         b: B;
         b.u = 0x0bb4dec6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bb4dec6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bb4dec6");
     }
 
     {
         b: B;
         b.u = 0x9627075c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9627075c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9627075c");
     }
 
     {
         b: B;
         b.u = 0x63aeb293;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 63aeb293");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 63aeb293");
     }
 
     {
         b: B;
         b.u = 0xe898aef5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e898aef5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e898aef5");
     }
 
     {
         b: B;
         b.u = 0xd614c571;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d614c571");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d614c571");
     }
 
     {
         b: B;
         b.u = 0xaed4feea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aed4feea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aed4feea");
     }
 
     {
         b: B;
         b.u = 0x15e6d342;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15e6d342");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15e6d342");
     }
 
     {
         b: B;
         b.u = 0xbb0db6b0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x986e, "half oracle bb0db6b0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x986e, "half oracle bb0db6b0");
     }
 
     {
         b: B;
         b.u = 0xaaecd35e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aaecd35e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aaecd35e");
     }
 
     {
         b: B;
         b.u = 0xaf20b5f3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af20b5f3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af20b5f3");
     }
 
     {
         b: B;
         b.u = 0x44ed4b5a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x676a, "half oracle 44ed4b5a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x676a, "half oracle 44ed4b5a");
     }
 
     {
         b: B;
         b.u = 0xd4ae6050;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4ae6050");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4ae6050");
     }
 
     {
         b: B;
         b.u = 0xd4218d04;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4218d04");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4218d04");
     }
 
     {
         b: B;
         b.u = 0xcf4450a7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf4450a7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf4450a7");
     }
 
     {
         b: B;
         b.u = 0x219e3673;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 219e3673");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 219e3673");
     }
 
     {
         b: B;
         b.u = 0x05ff5b63;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05ff5b63");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05ff5b63");
     }
 
     {
         b: B;
         b.u = 0xdfb063ef;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dfb063ef");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dfb063ef");
     }
 
     {
         b: B;
         b.u = 0x6d3b82f6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d3b82f6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d3b82f6");
     }
 
     {
         b: B;
         b.u = 0xe826d465;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e826d465");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e826d465");
     }
 
     {
         b: B;
         b.u = 0x855c647a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 855c647a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 855c647a");
     }
 
     {
         b: B;
         b.u = 0x15a52bb7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15a52bb7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15a52bb7");
     }
 
     {
         b: B;
         b.u = 0xb2bffca1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2bffca1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2bffca1");
     }
 
     {
         b: B;
         b.u = 0x85587a7f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85587a7f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85587a7f");
     }
 
     {
         b: B;
         b.u = 0x0fdc02e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0fdc02e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0fdc02e7");
     }
 
     {
         b: B;
         b.u = 0x10e79211;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 10e79211");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 10e79211");
     }
 
     {
         b: B;
         b.u = 0x4c7bfbf7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c7bfbf7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c7bfbf7");
     }
 
     {
         b: B;
         b.u = 0xb6f22052;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8079, "half oracle b6f22052");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8079, "half oracle b6f22052");
     }
 
     {
         b: B;
         b.u = 0x47676f1e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7b3b, "half oracle 47676f1e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7b3b, "half oracle 47676f1e");
     }
 
     {
         b: B;
         b.u = 0x44bc7499;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x65e4, "half oracle 44bc7499");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x65e4, "half oracle 44bc7499");
     }
 
     {
         b: B;
         b.u = 0x9f9ab8e5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f9ab8e5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f9ab8e5");
     }
 
     {
         b: B;
         b.u = 0xf306d4fd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f306d4fd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f306d4fd");
     }
 
     {
         b: B;
         b.u = 0x2f9563e5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f9563e5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f9563e5");
     }
 
     {
         b: B;
         b.u = 0x96dbd836;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 96dbd836");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 96dbd836");
     }
 
     {
         b: B;
         b.u = 0x4c91c9d4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c91c9d4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c91c9d4");
     }
 
     {
         b: B;
         b.u = 0xc2e401e8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xd720, "half oracle c2e401e8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xd720, "half oracle c2e401e8");
     }
 
     {
         b: B;
         b.u = 0xcd09a1c1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd09a1c1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd09a1c1");
     }
 
     {
         b: B;
         b.u = 0xbb43a094;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x9a1d, "half oracle bb43a094");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x9a1d, "half oracle bb43a094");
     }
 
     {
         b: B;
         b.u = 0xe6f8b95c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e6f8b95c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e6f8b95c");
     }
 
     {
         b: B;
         b.u = 0x46f95d6e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x77cb, "half oracle 46f95d6e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x77cb, "half oracle 46f95d6e");
     }
 
     {
         b: B;
         b.u = 0xa03b3697;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a03b3697");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a03b3697");
     }
 
     {
         b: B;
         b.u = 0x0dea04e8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0dea04e8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0dea04e8");
     }
 
     {
         b: B;
         b.u = 0x590c9fa3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 590c9fa3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 590c9fa3");
     }
 
     {
         b: B;
         b.u = 0x624b46e0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 624b46e0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 624b46e0");
     }
 
     {
         b: B;
         b.u = 0x4606c3d2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7036, "half oracle 4606c3d2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7036, "half oracle 4606c3d2");
     }
 
     {
         b: B;
         b.u = 0x5f5aacc6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f5aacc6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f5aacc6");
     }
 
     {
         b: B;
         b.u = 0xa19c9381;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a19c9381");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a19c9381");
     }
 
     {
         b: B;
         b.u = 0x308d25e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 308d25e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 308d25e7");
     }
 
     {
         b: B;
         b.u = 0xf63f7996;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f63f7996");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f63f7996");
     }
 
     {
         b: B;
         b.u = 0x15cdcd58;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15cdcd58");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15cdcd58");
     }
 
     {
         b: B;
         b.u = 0xbed98ee4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb6cc, "half oracle bed98ee4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb6cc, "half oracle bed98ee4");
     }
 
     {
         b: B;
         b.u = 0xd2669aa3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2669aa3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2669aa3");
     }
 
     {
         b: B;
         b.u = 0xd3061426;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d3061426");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d3061426");
     }
 
     {
         b: B;
         b.u = 0x653db950;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 653db950");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 653db950");
     }
 
     {
         b: B;
         b.u = 0x37f8773e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x01f1, "half oracle 37f8773e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x01f1, "half oracle 37f8773e");
     }
 
     {
         b: B;
         b.u = 0x989ed692;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 989ed692");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 989ed692");
     }
 
     {
         b: B;
         b.u = 0x5e3d6b3f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e3d6b3f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e3d6b3f");
     }
 
     {
         b: B;
         b.u = 0x0be737cb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0be737cb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0be737cb");
     }
 
     {
         b: B;
         b.u = 0xdca3b972;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dca3b972");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dca3b972");
     }
 
     {
         b: B;
         b.u = 0xf45b158d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f45b158d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f45b158d");
     }
 
     {
         b: B;
         b.u = 0xf7418d40;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7418d40");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7418d40");
     }
 
     {
         b: B;
         b.u = 0xec147b3f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec147b3f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec147b3f");
     }
 
     {
         b: B;
         b.u = 0x44a54f32;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x652a, "half oracle 44a54f32");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x652a, "half oracle 44a54f32");
     }
 
     {
         b: B;
         b.u = 0x9848089f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9848089f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9848089f");
     }
 
     {
         b: B;
         b.u = 0x8b1f0b39;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b1f0b39");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b1f0b39");
     }
 
     {
         b: B;
         b.u = 0x7a197de5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7a197de5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7a197de5");
     }
 
     {
         b: B;
         b.u = 0x9f5dd1c0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f5dd1c0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f5dd1c0");
     }
 
     {
         b: B;
         b.u = 0x250d2d87;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 250d2d87");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 250d2d87");
     }
 
     {
         b: B;
         b.u = 0xa89fb971;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a89fb971");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a89fb971");
     }
 
     {
         b: B;
         b.u = 0xccb61bb6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ccb61bb6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ccb61bb6");
     }
 
     {
         b: B;
         b.u = 0x56defb1c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 56defb1c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 56defb1c");
     }
 
     {
         b: B;
         b.u = 0xb7af6f5c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x815f, "half oracle b7af6f5c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x815f, "half oracle b7af6f5c");
     }
 
     {
         b: B;
         b.u = 0x284bd677;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 284bd677");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 284bd677");
     }
 
     {
         b: B;
         b.u = 0x1568adb2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1568adb2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1568adb2");
     }
 
     {
         b: B;
         b.u = 0xa24be13e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a24be13e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a24be13e");
     }
 
     {
         b: B;
         b.u = 0xf2069e37;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f2069e37");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f2069e37");
     }
 
     {
         b: B;
         b.u = 0xe2aae58b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e2aae58b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e2aae58b");
     }
 
     {
         b: B;
         b.u = 0xd5ce4e61;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d5ce4e61");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d5ce4e61");
     }
 
     {
         b: B;
         b.u = 0xda08ee9e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da08ee9e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da08ee9e");
     }
 
     {
         b: B;
         b.u = 0x1fd3c609;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1fd3c609");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1fd3c609");
     }
 
     {
         b: B;
         b.u = 0xc6b9965e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf5cd, "half oracle c6b9965e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf5cd, "half oracle c6b9965e");
     }
 
     {
         b: B;
         b.u = 0xf6ef9dce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f6ef9dce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f6ef9dce");
     }
 
     {
         b: B;
         b.u = 0x42ad97e9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x556d, "half oracle 42ad97e9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x556d, "half oracle 42ad97e9");
     }
 
     {
         b: B;
         b.u = 0x63be1560;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 63be1560");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 63be1560");
     }
 
     {
         b: B;
         b.u = 0xe7e6f08c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7e6f08c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7e6f08c");
     }
 
     {
         b: B;
         b.u = 0xa53df218;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a53df218");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a53df218");
     }
 
     {
         b: B;
         b.u = 0x97e83304;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97e83304");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97e83304");
     }
 
     {
         b: B;
         b.u = 0x3c479bba;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x223d, "half oracle 3c479bba");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x223d, "half oracle 3c479bba");
     }
 
     {
         b: B;
         b.u = 0x6949c8a9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6949c8a9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6949c8a9");
     }
 
     {
         b: B;
         b.u = 0xbc4d7e09;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa26c, "half oracle bc4d7e09");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa26c, "half oracle bc4d7e09");
     }
 
     {
         b: B;
         b.u = 0x17896bae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 17896bae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 17896bae");
     }
 
     {
         b: B;
         b.u = 0x8288566d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8288566d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8288566d");
     }
 
     {
         b: B;
         b.u = 0x04b34cf1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04b34cf1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04b34cf1");
     }
 
     {
         b: B;
         b.u = 0x930dd1a9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 930dd1a9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 930dd1a9");
     }
 
     {
         b: B;
         b.u = 0x066866d9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 066866d9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 066866d9");
     }
 
     {
         b: B;
         b.u = 0xfadc7878;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fadc7878");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fadc7878");
     }
 
     {
         b: B;
         b.u = 0x3517ca05;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0009, "half oracle 3517ca05");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0009, "half oracle 3517ca05");
     }
 
     {
         b: B;
         b.u = 0xfded7263;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fded7263");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fded7263");
     }
 
     {
         b: B;
         b.u = 0x781bf0b2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 781bf0b2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 781bf0b2");
     }
 
     {
         b: B;
         b.u = 0xd71b5db9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d71b5db9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d71b5db9");
     }
 
     {
         b: B;
         b.u = 0x8c059098;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8c059098");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8c059098");
     }
 
     {
         b: B;
         b.u = 0xce9b1c46;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce9b1c46");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce9b1c46");
     }
 
     {
         b: B;
         b.u = 0x1c0e23a9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1c0e23a9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1c0e23a9");
     }
 
     {
         b: B;
         b.u = 0x02cab44c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 02cab44c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 02cab44c");
     }
 
     {
         b: B;
         b.u = 0xd6f3d234;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6f3d234");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6f3d234");
     }
 
     {
         b: B;
         b.u = 0x2db4dd72;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2db4dd72");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2db4dd72");
     }
 
     {
         b: B;
         b.u = 0xfe178fb1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe178fb1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe178fb1");
     }
 
     {
         b: B;
         b.u = 0x8b54cd48;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b54cd48");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b54cd48");
     }
 
     {
         b: B;
         b.u = 0xb93be783;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x89df, "half oracle b93be783");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x89df, "half oracle b93be783");
     }
 
     {
         b: B;
         b.u = 0x77270a3c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77270a3c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77270a3c");
     }
 
     {
         b: B;
         b.u = 0x430179b7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x580c, "half oracle 430179b7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x580c, "half oracle 430179b7");
     }
 
     {
         b: B;
         b.u = 0x2d3571ad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2d3571ad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2d3571ad");
     }
 
     {
         b: B;
         b.u = 0x3572bce2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x000f, "half oracle 3572bce2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x000f, "half oracle 3572bce2");
     }
 
     {
         b: B;
         b.u = 0x52ba09f3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 52ba09f3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 52ba09f3");
     }
 
     {
         b: B;
         b.u = 0x8f82f087;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f82f087");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f82f087");
     }
 
     {
         b: B;
         b.u = 0x08a34910;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 08a34910");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 08a34910");
     }
 
     {
         b: B;
         b.u = 0x45290647;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x6948, "half oracle 45290647");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x6948, "half oracle 45290647");
     }
 
     {
         b: B;
         b.u = 0x43aaaed5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5d55, "half oracle 43aaaed5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5d55, "half oracle 43aaaed5");
     }
 
     {
         b: B;
         b.u = 0x0257f913;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0257f913");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0257f913");
     }
 
     {
         b: B;
         b.u = 0x3a3fa8b8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x11fd, "half oracle 3a3fa8b8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x11fd, "half oracle 3a3fa8b8");
     }
 
     {
         b: B;
         b.u = 0xc6ac0dad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf560, "half oracle c6ac0dad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf560, "half oracle c6ac0dad");
     }
 
     {
         b: B;
         b.u = 0x7d9f4d18;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7d9f4d18");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7d9f4d18");
     }
 
     {
         b: B;
         b.u = 0x1251c353;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1251c353");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1251c353");
     }
 
     {
         b: B;
         b.u = 0x5c1a2031;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c1a2031");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c1a2031");
     }
 
     {
         b: B;
         b.u = 0x524b0719;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 524b0719");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 524b0719");
     }
 
     {
         b: B;
         b.u = 0xf33c971c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f33c971c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f33c971c");
     }
 
     {
         b: B;
         b.u = 0x44423880;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x6212, "half oracle 44423880");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x6212, "half oracle 44423880");
     }
 
     {
         b: B;
         b.u = 0xe5170db3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e5170db3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e5170db3");
     }
 
     {
         b: B;
         b.u = 0x63fb9a5b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 63fb9a5b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 63fb9a5b");
     }
 
     {
         b: B;
         b.u = 0x5228ec8c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5228ec8c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5228ec8c");
     }
 
     {
         b: B;
         b.u = 0x49d50512;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49d50512");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49d50512");
     }
 
     {
         b: B;
         b.u = 0xd9714b62;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9714b62");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9714b62");
     }
 
     {
         b: B;
         b.u = 0xd6024d72;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6024d72");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6024d72");
     }
 
     {
         b: B;
         b.u = 0x8d7a6d02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8d7a6d02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8d7a6d02");
     }
 
     {
         b: B;
         b.u = 0x892e7d48;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 892e7d48");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 892e7d48");
     }
 
     {
         b: B;
         b.u = 0x05723c9d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05723c9d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05723c9d");
     }
 
     {
         b: B;
         b.u = 0x11d6649c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11d6649c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11d6649c");
     }
 
     {
         b: B;
         b.u = 0xc0381f1a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc1c1, "half oracle c0381f1a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc1c1, "half oracle c0381f1a");
     }
 
     {
         b: B;
         b.u = 0x1fcf12f6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1fcf12f6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1fcf12f6");
     }
 
     {
         b: B;
         b.u = 0xd66a4283;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d66a4283");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d66a4283");
     }
 
     {
         b: B;
         b.u = 0xb1f7715d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b1f7715d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b1f7715d");
     }
 
     {
         b: B;
         b.u = 0x091a194f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 091a194f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 091a194f");
     }
 
     {
         b: B;
         b.u = 0x3ea5fe7d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x3530, "half oracle 3ea5fe7d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x3530, "half oracle 3ea5fe7d");
     }
 
     {
         b: B;
         b.u = 0x9ed04a46;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ed04a46");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ed04a46");
     }
 
     {
         b: B;
         b.u = 0xcf0a4d0d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf0a4d0d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf0a4d0d");
     }
 
     {
         b: B;
         b.u = 0xf913438e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f913438e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f913438e");
     }
 
     {
         b: B;
         b.u = 0x79839d02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79839d02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79839d02");
     }
 
     {
         b: B;
         b.u = 0x9e1e936b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e1e936b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e1e936b");
     }
 
     {
         b: B;
         b.u = 0x65d28a97;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 65d28a97");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 65d28a97");
     }
 
     {
         b: B;
         b.u = 0xa88f160d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a88f160d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a88f160d");
     }
 
     {
         b: B;
         b.u = 0x66220e1b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66220e1b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66220e1b");
     }
 
     {
         b: B;
         b.u = 0xe90b97e2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e90b97e2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e90b97e2");
     }
 
     {
         b: B;
         b.u = 0x38221a3e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0288, "half oracle 38221a3e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0288, "half oracle 38221a3e");
     }
 
     {
         b: B;
         b.u = 0x5205406a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5205406a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5205406a");
     }
 
     {
         b: B;
         b.u = 0x5f7e5758;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f7e5758");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f7e5758");
     }
 
     {
         b: B;
         b.u = 0x489a40b0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 489a40b0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 489a40b0");
     }
 
     {
         b: B;
         b.u = 0x955af9ec;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 955af9ec");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 955af9ec");
     }
 
     {
         b: B;
         b.u = 0x12b9ddec;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 12b9ddec");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 12b9ddec");
     }
 
     {
         b: B;
         b.u = 0xe27b76e9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e27b76e9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e27b76e9");
     }
 
     {
         b: B;
         b.u = 0xcd94da26;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd94da26");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd94da26");
     }
 
     {
         b: B;
         b.u = 0x949ce5f0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 949ce5f0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 949ce5f0");
     }
 
     {
         b: B;
         b.u = 0xeb108732;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb108732");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb108732");
     }
 
     {
         b: B;
         b.u = 0x4bc1493b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4bc1493b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4bc1493b");
     }
 
     {
         b: B;
         b.u = 0xf7076f8a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7076f8a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7076f8a");
     }
 
     {
         b: B;
         b.u = 0x143f0fbf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 143f0fbf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 143f0fbf");
     }
 
     {
         b: B;
         b.u = 0x29fb81fb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 29fb81fb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 29fb81fb");
     }
 
     {
         b: B;
         b.u = 0x9a4f0d62;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a4f0d62");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a4f0d62");
     }
 
     {
         b: B;
         b.u = 0xbf1f8201;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb8fc, "half oracle bf1f8201");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb8fc, "half oracle bf1f8201");
     }
 
     {
         b: B;
         b.u = 0xd13bcab9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d13bcab9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d13bcab9");
     }
 
     {
         b: B;
         b.u = 0xc97e9438;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c97e9438");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c97e9438");
     }
 
     {
         b: B;
         b.u = 0xf3568b67;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3568b67");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3568b67");
     }
 
     {
         b: B;
         b.u = 0x8bd1e841;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8bd1e841");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8bd1e841");
     }
 
     {
         b: B;
         b.u = 0x0dd33e41;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0dd33e41");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0dd33e41");
     }
 
     {
         b: B;
         b.u = 0x340f54f5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 340f54f5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 340f54f5");
     }
 
     {
         b: B;
         b.u = 0x9e7fe597;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e7fe597");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e7fe597");
     }
 
     {
         b: B;
         b.u = 0x38d5b284;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x06ae, "half oracle 38d5b284");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x06ae, "half oracle 38d5b284");
     }
 
     {
         b: B;
         b.u = 0xcee6df8c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cee6df8c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cee6df8c");
     }
 
     {
         b: B;
         b.u = 0xeaf42b94;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eaf42b94");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eaf42b94");
     }
 
     {
         b: B;
         b.u = 0x887c0531;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 887c0531");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 887c0531");
     }
 
     {
         b: B;
         b.u = 0x07d4b585;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 07d4b585");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 07d4b585");
     }
 
     {
         b: B;
         b.u = 0x11a72e79;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11a72e79");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11a72e79");
     }
 
     {
         b: B;
         b.u = 0x58f384c1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58f384c1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58f384c1");
     }
 
     {
         b: B;
         b.u = 0x91e9c791;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91e9c791");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91e9c791");
     }
 
     {
         b: B;
         b.u = 0x7e3ffbb9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e3ffbb9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e3ffbb9");
     }
 
     {
         b: B;
         b.u = 0x10e3feed;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 10e3feed");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 10e3feed");
     }
 
     {
         b: B;
         b.u = 0xc0d02373;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc681, "half oracle c0d02373");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc681, "half oracle c0d02373");
     }
 
     {
         b: B;
         b.u = 0x89cf2eea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89cf2eea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89cf2eea");
     }
 
     {
         b: B;
         b.u = 0x3d272181;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2939, "half oracle 3d272181");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2939, "half oracle 3d272181");
     }
 
     {
         b: B;
         b.u = 0xa6e171ab;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a6e171ab");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a6e171ab");
     }
 
     {
         b: B;
         b.u = 0xcf601b7d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf601b7d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf601b7d");
     }
 
     {
         b: B;
         b.u = 0x1931ec89;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1931ec89");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1931ec89");
     }
 
     {
         b: B;
         b.u = 0x20d44f2d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 20d44f2d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 20d44f2d");
     }
 
     {
         b: B;
         b.u = 0x020285ec;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 020285ec");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 020285ec");
     }
 
     {
         b: B;
         b.u = 0x820f4844;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 820f4844");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 820f4844");
     }
 
     {
         b: B;
         b.u = 0x2049bbad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2049bbad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2049bbad");
     }
 
     {
         b: B;
         b.u = 0x5e5afbeb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e5afbeb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e5afbeb");
     }
 
     {
         b: B;
         b.u = 0x23cb4c1a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23cb4c1a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23cb4c1a");
     }
 
     {
         b: B;
         b.u = 0x2939916a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2939916a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2939916a");
     }
 
     {
         b: B;
         b.u = 0x82a89fc1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82a89fc1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82a89fc1");
     }
 
     {
         b: B;
         b.u = 0xfc3b908f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc3b908f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc3b908f");
     }
 
     {
         b: B;
         b.u = 0xf9c28bd2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f9c28bd2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f9c28bd2");
     }
 
     {
         b: B;
         b.u = 0x9c2bddb6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c2bddb6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c2bddb6");
     }
 
     {
         b: B;
         b.u = 0x8ca9ac68;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ca9ac68");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ca9ac68");
     }
 
     {
         b: B;
         b.u = 0x4d55b759;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4d55b759");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4d55b759");
     }
 
     {
         b: B;
         b.u = 0x0bfaf1ba;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bfaf1ba");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bfaf1ba");
     }
 
     {
         b: B;
         b.u = 0xfd87c35e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fd87c35e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fd87c35e");
     }
 
     {
         b: B;
         b.u = 0xf4ddcb9d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4ddcb9d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4ddcb9d");
     }
 
     {
         b: B;
         b.u = 0x3cd8f211;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x26c8, "half oracle 3cd8f211");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x26c8, "half oracle 3cd8f211");
     }
 
     {
         b: B;
         b.u = 0x5e43e03f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e43e03f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e43e03f");
     }
 
     {
         b: B;
         b.u = 0x62ac7ab4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 62ac7ab4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 62ac7ab4");
     }
 
     {
         b: B;
         b.u = 0x81ce9355;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81ce9355");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81ce9355");
     }
 
     {
         b: B;
         b.u = 0xf66c2d7b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f66c2d7b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f66c2d7b");
     }
 
     {
         b: B;
         b.u = 0x38e681ea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0734, "half oracle 38e681ea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0734, "half oracle 38e681ea");
     }
 
     {
         b: B;
         b.u = 0x2f58f4c0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f58f4c0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f58f4c0");
     }
 
     {
         b: B;
         b.u = 0x2b882ed6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b882ed6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b882ed6");
     }
 
     {
         b: B;
         b.u = 0xe73b106d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e73b106d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e73b106d");
     }
 
     {
         b: B;
         b.u = 0x651c025f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 651c025f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 651c025f");
     }
 
     {
         b: B;
         b.u = 0xc9607a36;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c9607a36");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c9607a36");
     }
 
     {
         b: B;
         b.u = 0xbcf7b39d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa7be, "half oracle bcf7b39d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa7be, "half oracle bcf7b39d");
     }
 
     {
         b: B;
         b.u = 0x97ff204a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97ff204a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97ff204a");
     }
 
     {
         b: B;
         b.u = 0xdea5f615;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dea5f615");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dea5f615");
     }
 
     {
         b: B;
         b.u = 0x186f1b26;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 186f1b26");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 186f1b26");
     }
 
     {
         b: B;
         b.u = 0x1a5a763b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1a5a763b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1a5a763b");
     }
 
     {
         b: B;
         b.u = 0x0b35f434;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b35f434");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b35f434");
     }
 
     {
         b: B;
         b.u = 0xee866559;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee866559");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee866559");
     }
 
     {
         b: B;
         b.u = 0x4a904327;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a904327");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a904327");
     }
 
     {
         b: B;
         b.u = 0xc2be3ef0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xd5f2, "half oracle c2be3ef0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xd5f2, "half oracle c2be3ef0");
     }
 
     {
         b: B;
         b.u = 0x8c137c9c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8c137c9c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8c137c9c");
     }
 
     {
         b: B;
         b.u = 0xe880cd84;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e880cd84");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e880cd84");
     }
 
     {
         b: B;
         b.u = 0xc8cbf9e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c8cbf9e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c8cbf9e7");
     }
 
     {
         b: B;
         b.u = 0xe1d501b4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e1d501b4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e1d501b4");
     }
 
     {
         b: B;
         b.u = 0xff191988;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ff191988");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ff191988");
     }
 
     {
         b: B;
         b.u = 0xaf41edd1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af41edd1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af41edd1");
     }
 
     {
         b: B;
         b.u = 0xdfc2e3a3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dfc2e3a3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dfc2e3a3");
     }
 
     {
         b: B;
         b.u = 0x8a1088ba;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a1088ba");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a1088ba");
     }
 
     {
         b: B;
         b.u = 0x5979e9f6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5979e9f6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5979e9f6");
     }
 
     {
         b: B;
         b.u = 0x343a8180;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0003, "half oracle 343a8180");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0003, "half oracle 343a8180");
     }
 
     {
         b: B;
         b.u = 0xaa10dc19;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa10dc19");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa10dc19");
     }
 
     {
         b: B;
         b.u = 0xc34cb79b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xda66, "half oracle c34cb79b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xda66, "half oracle c34cb79b");
     }
 
     {
         b: B;
         b.u = 0xa8bf410f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8bf410f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8bf410f");
     }
 
     {
         b: B;
         b.u = 0x48bd1933;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48bd1933");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48bd1933");
     }
 
     {
         b: B;
         b.u = 0x71cc6743;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 71cc6743");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 71cc6743");
     }
 
     {
         b: B;
         b.u = 0xb43759e0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8003, "half oracle b43759e0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8003, "half oracle b43759e0");
     }
 
     {
         b: B;
         b.u = 0x914f8fb7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 914f8fb7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 914f8fb7");
     }
 
     {
         b: B;
         b.u = 0x10bbdde0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 10bbdde0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 10bbdde0");
     }
 
     {
         b: B;
         b.u = 0x297c8fae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 297c8fae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 297c8fae");
     }
 
     {
         b: B;
         b.u = 0xb15fc9e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b15fc9e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b15fc9e7");
     }
 
     {
         b: B;
         b.u = 0x6e81dc62;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e81dc62");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e81dc62");
     }
 
     {
         b: B;
         b.u = 0x5fc66d11;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fc66d11");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fc66d11");
     }
 
     {
         b: B;
         b.u = 0x9d8b14aa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d8b14aa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d8b14aa");
     }
 
     {
         b: B;
         b.u = 0x5b9b365b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b9b365b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b9b365b");
     }
 
     {
         b: B;
         b.u = 0x85e239f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85e239f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85e239f4");
     }
 
     {
         b: B;
         b.u = 0x70003e4c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 70003e4c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 70003e4c");
     }
 
     {
         b: B;
         b.u = 0xfe638bae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe638bae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe638bae");
     }
 
     {
         b: B;
         b.u = 0xa1f93d4e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f93d4e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f93d4e");
     }
 
     {
         b: B;
         b.u = 0x7c9ca77c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c9ca77c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c9ca77c");
     }
 
     {
         b: B;
         b.u = 0xe7b9f0b8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7b9f0b8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7b9f0b8");
     }
 
     {
         b: B;
         b.u = 0xd95dbf7d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d95dbf7d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d95dbf7d");
     }
 
     {
         b: B;
         b.u = 0x1bd5c0d8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1bd5c0d8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1bd5c0d8");
     }
 
     {
         b: B;
         b.u = 0xa18bee86;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a18bee86");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a18bee86");
     }
 
     {
         b: B;
         b.u = 0x5fa6336c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fa6336c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fa6336c");
     }
 
     {
         b: B;
         b.u = 0xc3c78ad7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xde3c, "half oracle c3c78ad7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xde3c, "half oracle c3c78ad7");
     }
 
     {
         b: B;
         b.u = 0x73edef76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73edef76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73edef76");
     }
 
     {
         b: B;
         b.u = 0x812f9a2a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 812f9a2a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 812f9a2a");
     }
 
     {
         b: B;
         b.u = 0xaa99f221;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa99f221");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aa99f221");
     }
 
     {
         b: B;
         b.u = 0x19d208b0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 19d208b0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 19d208b0");
     }
 
     {
         b: B;
         b.u = 0x729b261b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 729b261b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 729b261b");
     }
 
     {
         b: B;
         b.u = 0x1e4c6b5b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1e4c6b5b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1e4c6b5b");
     }
 
     {
         b: B;
         b.u = 0x9b930199;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9b930199");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9b930199");
     }
 
     {
         b: B;
         b.u = 0xd65d3dad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d65d3dad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d65d3dad");
     }
 
     {
         b: B;
         b.u = 0x697eeb16;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 697eeb16");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 697eeb16");
     }
 
     {
         b: B;
         b.u = 0xe3b08020;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e3b08020");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e3b08020");
     }
 
     {
         b: B;
         b.u = 0xeb8d3acf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb8d3acf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb8d3acf");
     }
 
     {
         b: B;
         b.u = 0xe75f3fdf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e75f3fdf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e75f3fdf");
     }
 
     {
         b: B;
         b.u = 0x13d8c61c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 13d8c61c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 13d8c61c");
     }
 
     {
         b: B;
         b.u = 0x0d869c92;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d869c92");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d869c92");
     }
 
     {
         b: B;
         b.u = 0xd4085198;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4085198");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4085198");
     }
 
     {
         b: B;
         b.u = 0x654ccc66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 654ccc66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 654ccc66");
     }
 
     {
         b: B;
         b.u = 0x7e0afa6d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e0afa6d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e0afa6d");
     }
 
     {
         b: B;
         b.u = 0x0cc5248d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0cc5248d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0cc5248d");
     }
 
     {
         b: B;
         b.u = 0xa1c78c01;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1c78c01");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1c78c01");
     }
 
     {
         b: B;
         b.u = 0x5caf8ab7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5caf8ab7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5caf8ab7");
     }
 
     {
         b: B;
         b.u = 0x00900b40;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 00900b40");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 00900b40");
     }
 
     {
         b: B;
         b.u = 0xbf279c02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb93d, "half oracle bf279c02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb93d, "half oracle bf279c02");
     }
 
     {
         b: B;
         b.u = 0x8ac2853a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ac2853a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ac2853a");
     }
 
     {
         b: B;
         b.u = 0x4a603c34;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a603c34");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a603c34");
     }
 
     {
         b: B;
         b.u = 0xe69e2155;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e69e2155");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e69e2155");
     }
 
     {
         b: B;
         b.u = 0xa5311f39;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a5311f39");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a5311f39");
     }
 
     {
         b: B;
         b.u = 0x928cb85b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 928cb85b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 928cb85b");
     }
 
     {
         b: B;
         b.u = 0x803b53b6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 803b53b6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 803b53b6");
     }
 
     {
         b: B;
         b.u = 0x3eebd459;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x375f, "half oracle 3eebd459");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x375f, "half oracle 3eebd459");
     }
 
     {
         b: B;
         b.u = 0xf27fb312;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f27fb312");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f27fb312");
     }
 
     {
         b: B;
         b.u = 0xca6ef62e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca6ef62e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca6ef62e");
     }
 
     {
         b: B;
         b.u = 0xf076e780;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f076e780");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f076e780");
     }
 
     {
         b: B;
         b.u = 0x668a7406;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 668a7406");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 668a7406");
     }
 
     {
         b: B;
         b.u = 0xa1f4f003;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f4f003");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f4f003");
     }
 
     {
         b: B;
         b.u = 0xd7fea19b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7fea19b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7fea19b");
     }
 
     {
         b: B;
         b.u = 0xf1f1e756;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1f1e756");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1f1e756");
     }
 
     {
         b: B;
         b.u = 0x3547e19e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x000c, "half oracle 3547e19e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x000c, "half oracle 3547e19e");
     }
 
     {
         b: B;
         b.u = 0x46c7b770;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x763e, "half oracle 46c7b770");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x763e, "half oracle 46c7b770");
     }
 
     {
         b: B;
         b.u = 0xa0b7d73b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a0b7d73b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a0b7d73b");
     }
 
     {
         b: B;
         b.u = 0x4e47a55d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4e47a55d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4e47a55d");
     }
 
     {
         b: B;
         b.u = 0xfca89185;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fca89185");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fca89185");
     }
 
     {
         b: B;
         b.u = 0x7b08e630;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b08e630");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b08e630");
     }
 
     {
         b: B;
         b.u = 0x40358ea6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x41ac, "half oracle 40358ea6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x41ac, "half oracle 40358ea6");
     }
 
     {
         b: B;
         b.u = 0xadddbbbd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle adddbbbd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle adddbbbd");
     }
 
     {
         b: B;
         b.u = 0x74bc5199;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 74bc5199");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 74bc5199");
     }
 
     {
         b: B;
         b.u = 0x5a09b0d3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a09b0d3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a09b0d3");
     }
 
     {
         b: B;
         b.u = 0xb38c0c52;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b38c0c52");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b38c0c52");
     }
 
     {
         b: B;
         b.u = 0xe8185e61;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8185e61");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8185e61");
     }
 
     {
         b: B;
         b.u = 0x4f005179;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4f005179");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4f005179");
     }
 
     {
         b: B;
         b.u = 0xa12e7d65;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a12e7d65");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a12e7d65");
     }
 
     {
         b: B;
         b.u = 0x83da4697;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83da4697");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83da4697");
     }
 
     {
         b: B;
         b.u = 0x50573996;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 50573996");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 50573996");
     }
 
     {
         b: B;
         b.u = 0x19ec12d0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 19ec12d0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 19ec12d0");
     }
 
     {
         b: B;
         b.u = 0x1d10415d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d10415d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d10415d");
     }
 
     {
         b: B;
         b.u = 0x233b0d78;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 233b0d78");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 233b0d78");
     }
 
     {
         b: B;
         b.u = 0x0871dbfc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0871dbfc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0871dbfc");
     }
 
     {
         b: B;
         b.u = 0x48cd1b9c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48cd1b9c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48cd1b9c");
     }
 
     {
         b: B;
         b.u = 0xe47cb544;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e47cb544");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e47cb544");
     }
 
     {
         b: B;
         b.u = 0x91889de3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91889de3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 91889de3");
     }
 
     {
         b: B;
         b.u = 0x217a5de4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 217a5de4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 217a5de4");
     }
 
     {
         b: B;
         b.u = 0xda84ae76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da84ae76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da84ae76");
     }
 
     {
         b: B;
         b.u = 0x0bd594b8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bd594b8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bd594b8");
     }
 
     {
         b: B;
         b.u = 0xfdc52b41;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fdc52b41");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fdc52b41");
     }
 
     {
         b: B;
         b.u = 0xa6bbfe11;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a6bbfe11");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a6bbfe11");
     }
 
     {
         b: B;
         b.u = 0xa78f8bb5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a78f8bb5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a78f8bb5");
     }
 
     {
         b: B;
         b.u = 0x989a2a76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 989a2a76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 989a2a76");
     }
 
     {
         b: B;
         b.u = 0xd8a6df86;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8a6df86");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8a6df86");
     }
 
     {
         b: B;
         b.u = 0x7beddbce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7beddbce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7beddbce");
     }
 
     {
         b: B;
         b.u = 0x2d572a4d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2d572a4d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2d572a4d");
     }
 
     {
         b: B;
         b.u = 0xa526ab42;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a526ab42");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a526ab42");
     }
 
     {
         b: B;
         b.u = 0x3a15ca6a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x10ae, "half oracle 3a15ca6a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x10ae, "half oracle 3a15ca6a");
     }
 
     {
         b: B;
         b.u = 0x04c0831b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04c0831b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 04c0831b");
     }
 
     {
         b: B;
         b.u = 0x58ede9d7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58ede9d7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58ede9d7");
     }
 
     {
         b: B;
         b.u = 0xd6314b26;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6314b26");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6314b26");
     }
 
     {
         b: B;
         b.u = 0xfdad4c6d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fdad4c6d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fdad4c6d");
     }
 
     {
         b: B;
         b.u = 0x4b39dbf2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4b39dbf2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4b39dbf2");
     }
 
     {
         b: B;
         b.u = 0x9f3aead9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f3aead9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f3aead9");
     }
 
     {
         b: B;
         b.u = 0x8f270918;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f270918");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f270918");
     }
 
     {
         b: B;
         b.u = 0x03fb69a5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 03fb69a5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 03fb69a5");
     }
 
     {
         b: B;
         b.u = 0xeb952f81;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb952f81");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb952f81");
     }
 
     {
         b: B;
         b.u = 0xeeb5d2e8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eeb5d2e8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eeb5d2e8");
     }
 
     {
         b: B;
         b.u = 0x1fc1fc55;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1fc1fc55");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1fc1fc55");
     }
 
     {
         b: B;
         b.u = 0x9c2c0a91;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c2c0a91");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c2c0a91");
     }
 
     {
         b: B;
         b.u = 0xcca359ff;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cca359ff");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cca359ff");
     }
 
     {
         b: B;
         b.u = 0x768ca963;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 768ca963");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 768ca963");
     }
 
     {
         b: B;
         b.u = 0x42f9e010;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x57cf, "half oracle 42f9e010");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x57cf, "half oracle 42f9e010");
     }
 
     {
         b: B;
         b.u = 0x48992308;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48992308");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48992308");
     }
 
     {
         b: B;
         b.u = 0x80cbf29a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80cbf29a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80cbf29a");
     }
 
     {
         b: B;
         b.u = 0x8ab3a708;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ab3a708");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ab3a708");
     }
 
     {
         b: B;
         b.u = 0x11f30cdc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11f30cdc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11f30cdc");
     }
 
     {
         b: B;
         b.u = 0x6661c447;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6661c447");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6661c447");
     }
 
     {
         b: B;
         b.u = 0x77951f20;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77951f20");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77951f20");
     }
 
     {
         b: B;
         b.u = 0x8e7e608b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8e7e608b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8e7e608b");
     }
 
     {
         b: B;
         b.u = 0x41c36b99;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4e1b, "half oracle 41c36b99");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4e1b, "half oracle 41c36b99");
     }
 
     {
         b: B;
         b.u = 0x0b03c39b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b03c39b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b03c39b");
     }
 
     {
         b: B;
         b.u = 0x1192615d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1192615d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1192615d");
     }
 
     {
         b: B;
         b.u = 0xa4214f76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a4214f76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a4214f76");
     }
 
     {
         b: B;
         b.u = 0x0aac2c06;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0aac2c06");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0aac2c06");
     }
 
     {
         b: B;
         b.u = 0x5a8f5cd7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a8f5cd7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a8f5cd7");
     }
 
     {
         b: B;
         b.u = 0xf69d8a8a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f69d8a8a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f69d8a8a");
     }
 
     {
         b: B;
         b.u = 0x30410c4a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 30410c4a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 30410c4a");
     }
 
     {
         b: B;
         b.u = 0xcb4d900e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cb4d900e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cb4d900e");
     }
 
     {
         b: B;
         b.u = 0x895dce82;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 895dce82");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 895dce82");
     }
 
     {
         b: B;
         b.u = 0x3d513be5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2a8a, "half oracle 3d513be5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2a8a, "half oracle 3d513be5");
     }
 
     {
         b: B;
         b.u = 0x54effacb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54effacb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54effacb");
     }
 
     {
         b: B;
         b.u = 0x22bdb4e5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 22bdb4e5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 22bdb4e5");
     }
 
     {
         b: B;
         b.u = 0x81fdc33d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81fdc33d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81fdc33d");
     }
 
     {
         b: B;
         b.u = 0x4c1e3082;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c1e3082");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c1e3082");
     }
 
     {
         b: B;
         b.u = 0x68798acf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 68798acf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 68798acf");
     }
 
     {
         b: B;
         b.u = 0xd7f090b1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7f090b1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7f090b1");
     }
 
     {
         b: B;
         b.u = 0xdb9e1b4d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db9e1b4d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db9e1b4d");
     }
 
     {
         b: B;
         b.u = 0x33a5f34f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0001, "half oracle 33a5f34f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0001, "half oracle 33a5f34f");
     }
 
     {
         b: B;
         b.u = 0xb03e0683;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b03e0683");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b03e0683");
     }
 
     {
         b: B;
         b.u = 0x3a1491fe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x10a5, "half oracle 3a1491fe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x10a5, "half oracle 3a1491fe");
     }
 
     {
         b: B;
         b.u = 0x65de1458;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 65de1458");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 65de1458");
     }
 
     {
         b: B;
         b.u = 0xa2a5c715;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a2a5c715");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a2a5c715");
     }
 
     {
         b: B;
         b.u = 0xf67daaf8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f67daaf8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f67daaf8");
     }
 
     {
         b: B;
         b.u = 0x3f0a2a50;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x3851, "half oracle 3f0a2a50");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x3851, "half oracle 3f0a2a50");
     }
 
     {
         b: B;
         b.u = 0xbaf1fbfc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x9790, "half oracle baf1fbfc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x9790, "half oracle baf1fbfc");
     }
 
     {
         b: B;
         b.u = 0x290eb717;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 290eb717");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 290eb717");
     }
 
     {
         b: B;
         b.u = 0x8332c2b6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8332c2b6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8332c2b6");
     }
 
     {
         b: B;
         b.u = 0x72bb7652;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 72bb7652");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 72bb7652");
     }
 
     {
         b: B;
         b.u = 0x097f60ce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 097f60ce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 097f60ce");
     }
 
     {
         b: B;
         b.u = 0x7bce36c4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7bce36c4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7bce36c4");
     }
 
     {
         b: B;
         b.u = 0x6c6dce2e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c6dce2e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c6dce2e");
     }
 
     {
         b: B;
         b.u = 0x4fb1119a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4fb1119a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4fb1119a");
     }
 
     {
         b: B;
         b.u = 0x2e447935;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2e447935");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2e447935");
     }
 
     {
         b: B;
         b.u = 0xcde7d32d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cde7d32d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cde7d32d");
     }
 
     {
         b: B;
         b.u = 0x80f45262;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80f45262");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80f45262");
     }
 
     {
         b: B;
         b.u = 0x3beb55de;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1f5b, "half oracle 3beb55de");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1f5b, "half oracle 3beb55de");
     }
 
     {
         b: B;
         b.u = 0xb2b70640;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2b70640");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2b70640");
     }
 
     {
         b: B;
         b.u = 0x85847caf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85847caf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85847caf");
     }
 
     {
         b: B;
         b.u = 0x4a0b9c66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a0b9c66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a0b9c66");
     }
 
     {
         b: B;
         b.u = 0x81a759ee;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81a759ee");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81a759ee");
     }
 
     {
         b: B;
         b.u = 0x350681bc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0008, "half oracle 350681bc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0008, "half oracle 350681bc");
     }
 
     {
         b: B;
         b.u = 0xff5e2b0d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ff5e2b0d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ff5e2b0d");
     }
 
     {
         b: B;
         b.u = 0xf80ba364;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f80ba364");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f80ba364");
     }
 
     {
         b: B;
         b.u = 0xa70d0730;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a70d0730");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a70d0730");
     }
 
     {
         b: B;
         b.u = 0x8758f684;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8758f684");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8758f684");
     }
 
     {
         b: B;
         b.u = 0xef479807;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ef479807");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ef479807");
     }
 
     {
         b: B;
         b.u = 0x2434a818;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2434a818");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2434a818");
     }
 
     {
         b: B;
         b.u = 0x82665a45;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82665a45");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82665a45");
     }
 
     {
         b: B;
         b.u = 0x53e70100;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 53e70100");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 53e70100");
     }
 
     {
         b: B;
         b.u = 0xf0abff41;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f0abff41");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f0abff41");
     }
 
     {
         b: B;
         b.u = 0x8dc97f09;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8dc97f09");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8dc97f09");
     }
 
     {
         b: B;
         b.u = 0x38370644;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x02dc, "half oracle 38370644");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x02dc, "half oracle 38370644");
     }
 
     {
         b: B;
         b.u = 0x0325bce8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0325bce8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0325bce8");
     }
 
     {
         b: B;
         b.u = 0xe7d8e1b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7d8e1b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e7d8e1b9");
     }
 
     {
         b: B;
         b.u = 0xe568f8c5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e568f8c5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e568f8c5");
     }
 
     {
         b: B;
         b.u = 0x2b646899;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b646899");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b646899");
     }
 
     {
         b: B;
         b.u = 0x33d010b7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 33d010b7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 33d010b7");
     }
 
     {
         b: B;
         b.u = 0x6802f566;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6802f566");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6802f566");
     }
 
     {
         b: B;
         b.u = 0x54781348;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54781348");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54781348");
     }
 
     {
         b: B;
         b.u = 0x17b3d733;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 17b3d733");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 17b3d733");
     }
 
     {
         b: B;
         b.u = 0xe279b9e1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e279b9e1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e279b9e1");
     }
 
     {
         b: B;
         b.u = 0x8bd941fb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8bd941fb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8bd941fb");
     }
 
     {
         b: B;
         b.u = 0x2fd6ac03;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2fd6ac03");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2fd6ac03");
     }
 
     {
         b: B;
         b.u = 0xc592a298;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xec95, "half oracle c592a298");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xec95, "half oracle c592a298");
     }
 
     {
         b: B;
         b.u = 0x163be469;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 163be469");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 163be469");
     }
 
     {
         b: B;
         b.u = 0x0d16f6ca;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d16f6ca");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d16f6ca");
     }
 
     {
         b: B;
         b.u = 0x2496f6aa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2496f6aa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2496f6aa");
     }
 
     {
         b: B;
         b.u = 0x598a169c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 598a169c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 598a169c");
     }
 
     {
         b: B;
         b.u = 0x901a3523;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 901a3523");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 901a3523");
     }
 
     {
         b: B;
         b.u = 0xe627c46b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e627c46b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e627c46b");
     }
 
     {
         b: B;
         b.u = 0x4927004b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4927004b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4927004b");
     }
 
     {
         b: B;
         b.u = 0x7c2fe10a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c2fe10a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c2fe10a");
     }
 
     {
         b: B;
         b.u = 0x7e7de164;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e7de164");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e7de164");
     }
 
     {
         b: B;
         b.u = 0xa8933b8c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8933b8c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8933b8c");
     }
 
     {
         b: B;
         b.u = 0x6f94305e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6f94305e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6f94305e");
     }
 
     {
         b: B;
         b.u = 0x3050c0f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3050c0f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3050c0f4");
     }
 
     {
         b: B;
         b.u = 0x588490a7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 588490a7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 588490a7");
     }
 
     {
         b: B;
         b.u = 0xed4c4b04;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed4c4b04");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed4c4b04");
     }
 
     {
         b: B;
         b.u = 0xf0fc9b06;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f0fc9b06");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f0fc9b06");
     }
 
     {
         b: B;
         b.u = 0x6fa2e374;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6fa2e374");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6fa2e374");
     }
 
     {
         b: B;
         b.u = 0xef227d49;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ef227d49");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ef227d49");
     }
 
     {
         b: B;
         b.u = 0x4b667a5f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4b667a5f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4b667a5f");
     }
 
     {
         b: B;
         b.u = 0x33eed118;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 33eed118");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0002, "half oracle 33eed118");
     }
 
     {
         b: B;
         b.u = 0xfd36de78;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fd36de78");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fd36de78");
     }
 
     {
         b: B;
         b.u = 0xd22dd64b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d22dd64b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d22dd64b");
     }
 
     {
         b: B;
         b.u = 0x589095f9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 589095f9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 589095f9");
     }
 
     {
         b: B;
         b.u = 0x667550ca;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 667550ca");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 667550ca");
     }
 
     {
         b: B;
         b.u = 0x5bbc6c45;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5bbc6c45");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5bbc6c45");
     }
 
     {
         b: B;
         b.u = 0x654c89f8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 654c89f8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 654c89f8");
     }
 
     {
         b: B;
         b.u = 0x46cb3ce0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x765a, "half oracle 46cb3ce0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x765a, "half oracle 46cb3ce0");
     }
 
     {
         b: B;
         b.u = 0xb6921fb2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8049, "half oracle b6921fb2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8049, "half oracle b6921fb2");
     }
 
     {
         b: B;
         b.u = 0x8150ae42;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8150ae42");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8150ae42");
     }
 
     {
         b: B;
         b.u = 0x8e6dd68f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8e6dd68f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8e6dd68f");
     }
 
     {
         b: B;
         b.u = 0xf767c391;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f767c391");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f767c391");
     }
 
     {
         b: B;
         b.u = 0x971e6c03;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 971e6c03");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 971e6c03");
     }
 
     {
         b: B;
         b.u = 0xac39bd8b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac39bd8b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac39bd8b");
     }
 
     {
         b: B;
         b.u = 0x8499f9ae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8499f9ae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8499f9ae");
     }
 
     {
         b: B;
         b.u = 0x262c3872;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 262c3872");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 262c3872");
     }
 
     {
         b: B;
         b.u = 0xdd4a3fb3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd4a3fb3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd4a3fb3");
     }
 
     {
         b: B;
         b.u = 0x18b6abb0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 18b6abb0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 18b6abb0");
     }
 
     {
         b: B;
         b.u = 0xbda8f64f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xad48, "half oracle bda8f64f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xad48, "half oracle bda8f64f");
     }
 
     {
         b: B;
         b.u = 0x0a6a230b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0a6a230b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0a6a230b");
     }
 
     {
         b: B;
         b.u = 0x11c82368;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11c82368");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11c82368");
     }
 
     {
         b: B;
         b.u = 0x74e509b5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 74e509b5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 74e509b5");
     }
 
     {
         b: B;
         b.u = 0xdfb4f20c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dfb4f20c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dfb4f20c");
     }
 
     {
         b: B;
         b.u = 0xcace2af1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cace2af1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cace2af1");
     }
 
     {
         b: B;
         b.u = 0xba193833;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x90ca, "half oracle ba193833");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x90ca, "half oracle ba193833");
     }
 
     {
         b: B;
         b.u = 0x25e64fed;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 25e64fed");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 25e64fed");
     }
 
     {
         b: B;
         b.u = 0x7e55e861;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e55e861");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e55e861");
     }
 
     {
         b: B;
         b.u = 0x258069f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 258069f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 258069f4");
     }
 
     {
         b: B;
         b.u = 0x8121e06d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8121e06d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8121e06d");
     }
 
     {
         b: B;
         b.u = 0xd6707af6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6707af6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d6707af6");
     }
 
     {
         b: B;
         b.u = 0xba6d3df4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x936a, "half oracle ba6d3df4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x936a, "half oracle ba6d3df4");
     }
 
     {
         b: B;
         b.u = 0xc1ef2dbe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xcf79, "half oracle c1ef2dbe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xcf79, "half oracle c1ef2dbe");
     }
 
     {
         b: B;
         b.u = 0x4bd49710;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4bd49710");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4bd49710");
     }
 
     {
         b: B;
         b.u = 0x8a636e8b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a636e8b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a636e8b");
     }
 
     {
         b: B;
         b.u = 0x0e48fa08;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e48fa08");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e48fa08");
     }
 
     {
         b: B;
         b.u = 0x5a374e9d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a374e9d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5a374e9d");
     }
 
     {
         b: B;
         b.u = 0x9d4c23e3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d4c23e3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d4c23e3");
     }
 
     {
         b: B;
         b.u = 0x7c608c91;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c608c91");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c608c91");
     }
 
     {
         b: B;
         b.u = 0x6ad738bc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6ad738bc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6ad738bc");
     }
 
     {
         b: B;
         b.u = 0x39547b87;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0aa4, "half oracle 39547b87");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0aa4, "half oracle 39547b87");
     }
 
     {
         b: B;
         b.u = 0x834c8a90;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 834c8a90");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 834c8a90");
     }
 
     {
         b: B;
         b.u = 0x6c59535b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c59535b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c59535b");
     }
 
     {
         b: B;
         b.u = 0x7e680068;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e680068");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e680068");
     }
 
     {
         b: B;
         b.u = 0xc83b3acb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c83b3acb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c83b3acb");
     }
 
     {
         b: B;
         b.u = 0xf75b31fd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f75b31fd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f75b31fd");
     }
 
     {
         b: B;
         b.u = 0x055e3bfb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 055e3bfb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 055e3bfb");
     }
 
     {
         b: B;
         b.u = 0x675f9015;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 675f9015");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 675f9015");
     }
 
     {
         b: B;
         b.u = 0x58c341b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58c341b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58c341b9");
     }
 
     {
         b: B;
         b.u = 0xd21175fe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d21175fe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d21175fe");
     }
 
     {
         b: B;
         b.u = 0xdcee3c7b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dcee3c7b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dcee3c7b");
     }
 
     {
         b: B;
         b.u = 0x9d241d28;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d241d28");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9d241d28");
     }
 
     {
         b: B;
         b.u = 0xe6a8d2be;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e6a8d2be");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e6a8d2be");
     }
 
     {
         b: B;
         b.u = 0x60020ee2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60020ee2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60020ee2");
     }
 
     {
         b: B;
         b.u = 0x2f3354c4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f3354c4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f3354c4");
     }
 
     {
         b: B;
         b.u = 0x95e085cd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 95e085cd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 95e085cd");
     }
 
     {
         b: B;
         b.u = 0x0e3e0c7f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e3e0c7f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e3e0c7f");
     }
 
     {
         b: B;
         b.u = 0xd9578200;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9578200");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9578200");
     }
 
     {
         b: B;
         b.u = 0xc628bcb8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf146, "half oracle c628bcb8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf146, "half oracle c628bcb8");
     }
 
     {
         b: B;
         b.u = 0xca95272c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca95272c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca95272c");
     }
 
     {
         b: B;
         b.u = 0xc6f050f1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf783, "half oracle c6f050f1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf783, "half oracle c6f050f1");
     }
 
     {
         b: B;
         b.u = 0x35b7fc72;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0017, "half oracle 35b7fc72");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0017, "half oracle 35b7fc72");
     }
 
     {
         b: B;
         b.u = 0x5650cce5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5650cce5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5650cce5");
     }
 
     {
         b: B;
         b.u = 0x58ada64a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58ada64a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58ada64a");
     }
 
     {
         b: B;
         b.u = 0x2b6a2503;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b6a2503");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b6a2503");
     }
 
     {
         b: B;
         b.u = 0x8e5ee831;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8e5ee831");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8e5ee831");
     }
 
     {
         b: B;
         b.u = 0x7de55841;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7de55841");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7de55841");
     }
 
     {
         b: B;
         b.u = 0xb32cbf4d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b32cbf4d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b32cbf4d");
     }
 
     {
         b: B;
         b.u = 0xed5268e9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed5268e9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed5268e9");
     }
 
     {
         b: B;
         b.u = 0xee640b9b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee640b9b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ee640b9b");
     }
 
     {
         b: B;
         b.u = 0xf1614475;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1614475");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1614475");
     }
 
     {
         b: B;
         b.u = 0xd2ec0813;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2ec0813");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2ec0813");
     }
 
     {
         b: B;
         b.u = 0xfc49d37e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc49d37e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc49d37e");
     }
 
     {
         b: B;
         b.u = 0x45c74f66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x6e3a, "half oracle 45c74f66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x6e3a, "half oracle 45c74f66");
     }
 
     {
         b: B;
         b.u = 0x737cd192;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 737cd192");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 737cd192");
     }
 
     {
         b: B;
         b.u = 0x85f5f88e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85f5f88e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 85f5f88e");
     }
 
     {
         b: B;
         b.u = 0x048a1beb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 048a1beb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 048a1beb");
     }
 
     {
         b: B;
         b.u = 0x9ed15144;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ed15144");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ed15144");
     }
 
     {
         b: B;
         b.u = 0x5fb1213e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fb1213e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fb1213e");
     }
 
     {
         b: B;
         b.u = 0xe522013d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e522013d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e522013d");
     }
 
     {
         b: B;
         b.u = 0xbd0a3ce8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa852, "half oracle bd0a3ce8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa852, "half oracle bd0a3ce8");
     }
 
     {
         b: B;
         b.u = 0xadff5aaa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle adff5aaa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle adff5aaa");
     }
 
     {
         b: B;
         b.u = 0x78a4c691;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 78a4c691");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 78a4c691");
     }
 
     {
         b: B;
         b.u = 0xe4bccc7c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e4bccc7c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e4bccc7c");
     }
 
     {
         b: B;
         b.u = 0x2351a5d5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2351a5d5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2351a5d5");
     }
 
     {
         b: B;
         b.u = 0xbdf392a9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xaf9d, "half oracle bdf392a9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xaf9d, "half oracle bdf392a9");
     }
 
     {
         b: B;
         b.u = 0x5f651159;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f651159");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f651159");
     }
 
     {
         b: B;
         b.u = 0x23a39c78;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23a39c78");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23a39c78");
     }
 
     {
         b: B;
         b.u = 0x55a59c6a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 55a59c6a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 55a59c6a");
     }
 
     {
         b: B;
         b.u = 0xbdf5b8d7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xafae, "half oracle bdf5b8d7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xafae, "half oracle bdf5b8d7");
     }
 
     {
         b: B;
         b.u = 0x373690ce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x00b7, "half oracle 373690ce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x00b7, "half oracle 373690ce");
     }
 
     {
         b: B;
         b.u = 0x7b302a4e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b302a4e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7b302a4e");
     }
 
     {
         b: B;
         b.u = 0x58cfe271;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58cfe271");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58cfe271");
     }
 
     {
         b: B;
         b.u = 0x2537ed7b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2537ed7b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2537ed7b");
     }
 
     {
         b: B;
         b.u = 0x8ddebc7d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ddebc7d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ddebc7d");
     }
 
     {
         b: B;
         b.u = 0x954e29dd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 954e29dd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 954e29dd");
     }
 
     {
         b: B;
         b.u = 0x82b41b24;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82b41b24");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82b41b24");
     }
 
     {
         b: B;
         b.u = 0x664f83ae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 664f83ae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 664f83ae");
     }
 
     {
         b: B;
         b.u = 0x665d791d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 665d791d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 665d791d");
     }
 
     {
         b: B;
         b.u = 0x177c2f93;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 177c2f93");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 177c2f93");
     }
 
     {
         b: B;
         b.u = 0xd16d836a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d16d836a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d16d836a");
     }
 
     {
         b: B;
         b.u = 0x3a11af41;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x108d, "half oracle 3a11af41");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x108d, "half oracle 3a11af41");
     }
 
     {
         b: B;
         b.u = 0x27381d2d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 27381d2d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 27381d2d");
     }
 
     {
         b: B;
         b.u = 0x318de3ee;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 318de3ee");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 318de3ee");
     }
 
     {
         b: B;
         b.u = 0x602deaff;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 602deaff");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 602deaff");
     }
 
     {
         b: B;
         b.u = 0x36d39fb2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x006a, "half oracle 36d39fb2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x006a, "half oracle 36d39fb2");
     }
 
     {
         b: B;
         b.u = 0x707dd2fb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 707dd2fb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 707dd2fb");
     }
 
     {
         b: B;
         b.u = 0x981173a5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 981173a5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 981173a5");
     }
 
     {
         b: B;
         b.u = 0xdba0bfd0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dba0bfd0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dba0bfd0");
     }
 
     {
         b: B;
         b.u = 0xfbe0be37;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fbe0be37");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fbe0be37");
     }
 
     {
         b: B;
         b.u = 0x319d38d0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 319d38d0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 319d38d0");
     }
 
     {
         b: B;
         b.u = 0x1647c1a2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1647c1a2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1647c1a2");
     }
 
     {
         b: B;
         b.u = 0xf8c814fe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f8c814fe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f8c814fe");
     }
 
     {
         b: B;
         b.u = 0xe477278e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e477278e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e477278e");
     }
 
     {
         b: B;
         b.u = 0x2ee42ddf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ee42ddf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ee42ddf");
     }
 
     {
         b: B;
         b.u = 0x43eadc12;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5f57, "half oracle 43eadc12");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5f57, "half oracle 43eadc12");
     }
 
     {
         b: B;
         b.u = 0x019e3d18;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 019e3d18");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 019e3d18");
     }
 
     {
         b: B;
         b.u = 0x5d95de1f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d95de1f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d95de1f");
     }
 
     {
         b: B;
         b.u = 0x198d53f3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 198d53f3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 198d53f3");
     }
 
     {
         b: B;
         b.u = 0xd8cff6b3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8cff6b3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8cff6b3");
     }
 
     {
         b: B;
         b.u = 0xcdc14880;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cdc14880");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cdc14880");
     }
 
     {
         b: B;
         b.u = 0x043fe30d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 043fe30d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 043fe30d");
     }
 
     {
         b: B;
         b.u = 0x64824e3e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 64824e3e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 64824e3e");
     }
 
     {
         b: B;
         b.u = 0x4e94bf06;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4e94bf06");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4e94bf06");
     }
 
     {
         b: B;
         b.u = 0x6baa6d31;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6baa6d31");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6baa6d31");
     }
 
     {
         b: B;
         b.u = 0xe657173b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e657173b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e657173b");
     }
 
     {
         b: B;
         b.u = 0x0a77221b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0a77221b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0a77221b");
     }
 
     {
         b: B;
         b.u = 0x0c872b02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0c872b02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0c872b02");
     }
 
     {
         b: B;
         b.u = 0x80139328;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80139328");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80139328");
     }
 
     {
         b: B;
         b.u = 0xb7a454b9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8149, "half oracle b7a454b9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8149, "half oracle b7a454b9");
     }
 
     {
         b: B;
         b.u = 0x16b82097;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 16b82097");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 16b82097");
     }
 
     {
         b: B;
         b.u = 0x8fc73089;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8fc73089");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8fc73089");
     }
 
     {
         b: B;
         b.u = 0x01ee89d9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 01ee89d9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 01ee89d9");
     }
 
     {
         b: B;
         b.u = 0xc695a94a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf4ad, "half oracle c695a94a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf4ad, "half oracle c695a94a");
     }
 
     {
         b: B;
         b.u = 0x6e3e473b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e3e473b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e3e473b");
     }
 
     {
         b: B;
         b.u = 0x1347ba24;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1347ba24");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1347ba24");
     }
 
     {
         b: B;
         b.u = 0x92b16971;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 92b16971");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 92b16971");
     }
 
     {
         b: B;
         b.u = 0x60264fb2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60264fb2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60264fb2");
     }
 
     {
         b: B;
         b.u = 0x5aa05887;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5aa05887");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5aa05887");
     }
 
     {
         b: B;
         b.u = 0xf9b03386;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f9b03386");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f9b03386");
     }
 
     {
         b: B;
         b.u = 0x2f4ee195;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f4ee195");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f4ee195");
     }
 
     {
         b: B;
         b.u = 0xa487e22f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a487e22f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a487e22f");
     }
 
     {
         b: B;
         b.u = 0x5e037f99;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e037f99");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e037f99");
     }
 
     {
         b: B;
         b.u = 0xcdc09c99;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cdc09c99");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cdc09c99");
     }
 
     {
         b: B;
         b.u = 0x2c75817d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c75817d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c75817d");
     }
 
     {
         b: B;
         b.u = 0x219ca21c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 219ca21c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 219ca21c");
     }
 
     {
         b: B;
         b.u = 0x5686c665;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5686c665");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5686c665");
     }
 
     {
         b: B;
         b.u = 0x6e074b4d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e074b4d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e074b4d");
     }
 
     {
         b: B;
         b.u = 0xc621bfa4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf10e, "half oracle c621bfa4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf10e, "half oracle c621bfa4");
     }
 
     {
         b: B;
         b.u = 0x8323722b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8323722b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8323722b");
     }
 
     {
         b: B;
         b.u = 0x34827eb7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 34827eb7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 34827eb7");
     }
 
     {
         b: B;
         b.u = 0x1b893a18;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1b893a18");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1b893a18");
     }
 
     {
         b: B;
         b.u = 0xdd7a0518;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd7a0518");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd7a0518");
     }
 
     {
         b: B;
         b.u = 0x1824888f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1824888f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1824888f");
     }
 
     {
         b: B;
         b.u = 0xbd07e71c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa83f, "half oracle bd07e71c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa83f, "half oracle bd07e71c");
     }
 
     {
         b: B;
         b.u = 0x29effed7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 29effed7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 29effed7");
     }
 
     {
         b: B;
         b.u = 0x9f0b3919;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f0b3919");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f0b3919");
     }
 
     {
         b: B;
         b.u = 0xf3cf8752;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3cf8752");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3cf8752");
     }
 
     {
         b: B;
         b.u = 0x05c9250a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05c9250a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05c9250a");
     }
 
     {
         b: B;
         b.u = 0xaf81ef4c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af81ef4c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af81ef4c");
     }
 
     {
         b: B;
         b.u = 0xc1727ba2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xcb94, "half oracle c1727ba2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xcb94, "half oracle c1727ba2");
     }
 
     {
         b: B;
         b.u = 0xd9dba9f7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9dba9f7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9dba9f7");
     }
 
     {
         b: B;
         b.u = 0xae3d899f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ae3d899f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ae3d899f");
     }
 
     {
         b: B;
         b.u = 0x8472b964;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8472b964");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8472b964");
     }
 
     {
         b: B;
         b.u = 0x5f70b54a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f70b54a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f70b54a");
     }
 
     {
         b: B;
         b.u = 0xafed52cc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle afed52cc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle afed52cc");
     }
 
     {
         b: B;
         b.u = 0x43ad8f66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5d6c, "half oracle 43ad8f66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5d6c, "half oracle 43ad8f66");
     }
 
     {
         b: B;
         b.u = 0x5c65e378;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c65e378");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c65e378");
     }
 
     {
         b: B;
         b.u = 0x9fced320;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9fced320");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9fced320");
     }
 
     {
         b: B;
         b.u = 0xbd3d7822;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa9ec, "half oracle bd3d7822");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa9ec, "half oracle bd3d7822");
     }
 
     {
         b: B;
         b.u = 0x2715e0ea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2715e0ea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2715e0ea");
     }
 
     {
         b: B;
         b.u = 0x285d1358;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 285d1358");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 285d1358");
     }
 
     {
         b: B;
         b.u = 0x05b4cbe6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05b4cbe6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 05b4cbe6");
     }
 
     {
         b: B;
         b.u = 0x9c211897;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c211897");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c211897");
     }
 
     {
         b: B;
         b.u = 0x575fcd0b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 575fcd0b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 575fcd0b");
     }
 
     {
         b: B;
         b.u = 0xb4187608;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8002, "half oracle b4187608");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8002, "half oracle b4187608");
     }
 
     {
         b: B;
         b.u = 0x0c97fe17;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0c97fe17");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0c97fe17");
     }
 
     {
         b: B;
         b.u = 0x9a831c95;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a831c95");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a831c95");
     }
 
     {
         b: B;
         b.u = 0x3e280ade;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x3140, "half oracle 3e280ade");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x3140, "half oracle 3e280ade");
     }
 
     {
         b: B;
         b.u = 0xdd502714;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd502714");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd502714");
     }
 
     {
         b: B;
         b.u = 0x5fee03a6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fee03a6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fee03a6");
     }
 
     {
         b: B;
         b.u = 0x721a488d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 721a488d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 721a488d");
     }
 
     {
         b: B;
         b.u = 0x43cc90f2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5e65, "half oracle 43cc90f2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5e65, "half oracle 43cc90f2");
     }
 
     {
         b: B;
         b.u = 0xa3d9ad36;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a3d9ad36");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a3d9ad36");
     }
 
     {
         b: B;
         b.u = 0xd2989bc9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2989bc9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2989bc9");
     }
 
     {
         b: B;
         b.u = 0x7be31dd8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7be31dd8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7be31dd8");
     }
 
     {
         b: B;
         b.u = 0x92a561ae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 92a561ae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 92a561ae");
     }
 
     {
         b: B;
         b.u = 0x132179dd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 132179dd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 132179dd");
     }
 
     {
         b: B;
         b.u = 0x4b82ce7e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4b82ce7e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4b82ce7e");
     }
 
     {
         b: B;
         b.u = 0xb1485d51;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b1485d51");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b1485d51");
     }
 
     {
         b: B;
         b.u = 0x4f529bd8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4f529bd8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4f529bd8");
     }
 
     {
         b: B;
         b.u = 0xf860435f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f860435f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f860435f");
     }
 
     {
         b: B;
         b.u = 0xbfdc0f11;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xbee0, "half oracle bfdc0f11");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xbee0, "half oracle bfdc0f11");
     }
 
     {
         b: B;
         b.u = 0x513392ef;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 513392ef");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 513392ef");
     }
 
     {
         b: B;
         b.u = 0xbb6e0725;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x9b70, "half oracle bb6e0725");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x9b70, "half oracle bb6e0725");
     }
 
     {
         b: B;
         b.u = 0x7a8aac09;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7a8aac09");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7a8aac09");
     }
 
     {
         b: B;
         b.u = 0x6ce93c76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6ce93c76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6ce93c76");
     }
 
     {
         b: B;
         b.u = 0xd0db23c7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0db23c7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0db23c7");
     }
 
     {
         b: B;
         b.u = 0x97060d7c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97060d7c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97060d7c");
     }
 
     {
         b: B;
         b.u = 0x732c6713;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 732c6713");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 732c6713");
     }
 
     {
         b: B;
         b.u = 0x5e9d7b84;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e9d7b84");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5e9d7b84");
     }
 
     {
         b: B;
         b.u = 0x1645349c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1645349c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1645349c");
     }
 
     {
         b: B;
         b.u = 0x98dfa822;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 98dfa822");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 98dfa822");
     }
 
     {
         b: B;
         b.u = 0x0fa32296;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0fa32296");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0fa32296");
     }
 
     {
         b: B;
         b.u = 0x26fee6db;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 26fee6db");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 26fee6db");
     }
 
     {
         b: B;
         b.u = 0x97f42459;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97f42459");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97f42459");
     }
 
     {
         b: B;
         b.u = 0xca460751;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca460751");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca460751");
     }
 
     {
         b: B;
         b.u = 0x48df4c70;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48df4c70");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48df4c70");
     }
 
     {
         b: B;
         b.u = 0x08e48cdd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 08e48cdd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 08e48cdd");
     }
 
     {
         b: B;
         b.u = 0x934d41a5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 934d41a5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 934d41a5");
     }
 
     {
         b: B;
         b.u = 0xcc3ff130;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc3ff130");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc3ff130");
     }
 
     {
         b: B;
         b.u = 0x941b3800;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 941b3800");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 941b3800");
     }
 
     {
         b: B;
         b.u = 0x486fb0f2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 486fb0f2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 486fb0f2");
     }
 
     {
         b: B;
         b.u = 0x3dd104ab;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x2e88, "half oracle 3dd104ab");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x2e88, "half oracle 3dd104ab");
     }
 
     {
         b: B;
         b.u = 0x7f12a61e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f12a61e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f12a61e");
     }
 
     {
         b: B;
         b.u = 0x3e3afd55;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x31d8, "half oracle 3e3afd55");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x31d8, "half oracle 3e3afd55");
     }
 
     {
         b: B;
         b.u = 0x760ad029;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 760ad029");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 760ad029");
     }
 
     {
         b: B;
         b.u = 0x2ed97aa7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ed97aa7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ed97aa7");
     }
 
     {
         b: B;
         b.u = 0xedfe6829;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle edfe6829");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle edfe6829");
     }
 
     {
         b: B;
         b.u = 0x3a080cbe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1040, "half oracle 3a080cbe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1040, "half oracle 3a080cbe");
     }
 
     {
         b: B;
         b.u = 0xc12814bb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc941, "half oracle c12814bb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc941, "half oracle c12814bb");
     }
 
     {
         b: B;
         b.u = 0x06abf8db;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 06abf8db");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 06abf8db");
     }
 
     {
         b: B;
         b.u = 0x0bd62898;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bd62898");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bd62898");
     }
 
     {
         b: B;
         b.u = 0xfe9856d7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe9856d7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe9856d7");
     }
 
     {
         b: B;
         b.u = 0x391189cb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x088c, "half oracle 391189cb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x088c, "half oracle 391189cb");
     }
 
     {
         b: B;
         b.u = 0x9cc159aa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9cc159aa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9cc159aa");
     }
 
     {
         b: B;
         b.u = 0xe062eaa8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e062eaa8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e062eaa8");
     }
 
     {
         b: B;
         b.u = 0xe611ce20;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e611ce20");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e611ce20");
     }
 
     {
         b: B;
         b.u = 0x6184c31e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6184c31e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6184c31e");
     }
 
     {
         b: B;
         b.u = 0x18266e61;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 18266e61");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 18266e61");
     }
 
     {
         b: B;
         b.u = 0xec0b9c02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec0b9c02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec0b9c02");
     }
 
     {
         b: B;
         b.u = 0x66890a87;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66890a87");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66890a87");
     }
 
     {
         b: B;
         b.u = 0xdb074119;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db074119");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db074119");
     }
 
     {
         b: B;
         b.u = 0x8a25c0e6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a25c0e6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a25c0e6");
     }
 
     {
         b: B;
         b.u = 0x48b1eaec;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48b1eaec");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48b1eaec");
     }
 
     {
         b: B;
         b.u = 0xd3dcaaa0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d3dcaaa0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d3dcaaa0");
     }
 
     {
         b: B;
         b.u = 0x7f2ad0f8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f2ad0f8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f2ad0f8");
     }
 
     {
         b: B;
         b.u = 0x6aea8d44;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6aea8d44");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6aea8d44");
     }
 
     {
         b: B;
         b.u = 0xcd161e50;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd161e50");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd161e50");
     }
 
     {
         b: B;
         b.u = 0x93e55436;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 93e55436");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 93e55436");
     }
 
     {
         b: B;
         b.u = 0x93126c76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 93126c76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 93126c76");
     }
 
     {
         b: B;
         b.u = 0xb3a33a9a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b3a33a9a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b3a33a9a");
     }
 
     {
         b: B;
         b.u = 0xb5a651ef;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8015, "half oracle b5a651ef");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8015, "half oracle b5a651ef");
     }
 
     {
         b: B;
         b.u = 0xf372be4a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f372be4a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f372be4a");
     }
 
     {
         b: B;
         b.u = 0x42660153;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5330, "half oracle 42660153");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5330, "half oracle 42660153");
     }
 
     {
         b: B;
         b.u = 0x76f41251;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 76f41251");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 76f41251");
     }
 
     {
         b: B;
         b.u = 0xca6a8338;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca6a8338");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca6a8338");
     }
 
     {
         b: B;
         b.u = 0x4339fe19;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x59d0, "half oracle 4339fe19");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x59d0, "half oracle 4339fe19");
     }
 
     {
         b: B;
         b.u = 0x1c82881b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1c82881b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1c82881b");
     }
 
     {
         b: B;
         b.u = 0x7c823d7c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c823d7c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7c823d7c");
     }
 
     {
         b: B;
         b.u = 0x1cfd4b36;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1cfd4b36");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1cfd4b36");
     }
 
     {
         b: B;
         b.u = 0xaee670ae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aee670ae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle aee670ae");
     }
 
     {
         b: B;
         b.u = 0xbcd76821;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xa6bb, "half oracle bcd76821");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xa6bb, "half oracle bcd76821");
     }
 
     {
         b: B;
         b.u = 0x739ca28d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 739ca28d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 739ca28d");
     }
 
     {
         b: B;
         b.u = 0x7dee0662;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7dee0662");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7dee0662");
     }
 
     {
         b: B;
         b.u = 0x6b70dc2c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6b70dc2c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6b70dc2c");
     }
 
     {
         b: B;
         b.u = 0x51eed924;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51eed924");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51eed924");
     }
 
     {
         b: B;
         b.u = 0xce8c6651;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce8c6651");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce8c6651");
     }
 
     {
         b: B;
         b.u = 0xa9e38419;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a9e38419");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a9e38419");
     }
 
     {
         b: B;
         b.u = 0xe9385952;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e9385952");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e9385952");
     }
 
     {
         b: B;
         b.u = 0x0d3d0276;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d3d0276");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d3d0276");
     }
 
     {
         b: B;
         b.u = 0xa1734028;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1734028");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1734028");
     }
 
     {
         b: B;
         b.u = 0xf1983e6c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1983e6c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1983e6c");
     }
 
     {
         b: B;
         b.u = 0x36760ae8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x003e, "half oracle 36760ae8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x003e, "half oracle 36760ae8");
     }
 
     {
         b: B;
         b.u = 0xda2c5235;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da2c5235");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da2c5235");
     }
 
     {
         b: B;
         b.u = 0x09e47848;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 09e47848");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 09e47848");
     }
 
     {
         b: B;
         b.u = 0x5ea712e1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5ea712e1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5ea712e1");
     }
 
     {
         b: B;
         b.u = 0x787bbe51;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 787bbe51");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 787bbe51");
     }
 
     {
         b: B;
         b.u = 0x73a13ac1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73a13ac1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73a13ac1");
     }
 
     {
         b: B;
         b.u = 0x67a2669c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 67a2669c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 67a2669c");
     }
 
     {
         b: B;
         b.u = 0x66ae00f5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66ae00f5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66ae00f5");
     }
 
     {
         b: B;
         b.u = 0x79d79130;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79d79130");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79d79130");
     }
 
     {
         b: B;
         b.u = 0x4052fd0c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4298, "half oracle 4052fd0c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4298, "half oracle 4052fd0c");
     }
 
     {
         b: B;
         b.u = 0xd8f9d2dd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8f9d2dd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8f9d2dd");
     }
 
     {
         b: B;
         b.u = 0xda0039da;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da0039da");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da0039da");
     }
 
     {
         b: B;
         b.u = 0x1ec6ba36;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1ec6ba36");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1ec6ba36");
     }
 
     {
         b: B;
         b.u = 0x11370a65;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11370a65");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11370a65");
     }
 
     {
         b: B;
         b.u = 0xa1bf1b33;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1bf1b33");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1bf1b33");
     }
 
     {
         b: B;
         b.u = 0x2a888c02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a888c02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a888c02");
     }
 
     {
         b: B;
         b.u = 0xf3471ccd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3471ccd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3471ccd");
     }
 
     {
         b: B;
         b.u = 0xc97994d0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c97994d0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c97994d0");
     }
 
     {
         b: B;
         b.u = 0x99320b10;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99320b10");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99320b10");
     }
 
     {
         b: B;
         b.u = 0xf748f449;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f748f449");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f748f449");
     }
 
     {
         b: B;
         b.u = 0xfe802ab4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe802ab4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe802ab4");
     }
 
     {
         b: B;
         b.u = 0xe5bbbc54;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e5bbbc54");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e5bbbc54");
     }
 
     {
         b: B;
         b.u = 0x591cf2c4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 591cf2c4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 591cf2c4");
     }
 
     {
         b: B;
         b.u = 0xc645f15e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf230, "half oracle c645f15e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf230, "half oracle c645f15e");
     }
 
     {
         b: B;
         b.u = 0x73f40ff4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73f40ff4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73f40ff4");
     }
 
     {
         b: B;
         b.u = 0x402e56b3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4173, "half oracle 402e56b3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4173, "half oracle 402e56b3");
     }
 
     {
         b: B;
         b.u = 0xb4a5b185;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8005, "half oracle b4a5b185");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8005, "half oracle b4a5b185");
     }
 
     {
         b: B;
         b.u = 0x79991ccd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79991ccd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 79991ccd");
     }
 
     {
         b: B;
         b.u = 0xdbf55030;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dbf55030");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dbf55030");
     }
 
     {
         b: B;
         b.u = 0x3ac7a544;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x163d, "half oracle 3ac7a544");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x163d, "half oracle 3ac7a544");
     }
 
     {
         b: B;
         b.u = 0x2da57907;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2da57907");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2da57907");
     }
 
     {
         b: B;
         b.u = 0x8855225d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8855225d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8855225d");
     }
 
     {
         b: B;
         b.u = 0x0cabf154;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0cabf154");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0cabf154");
     }
 
     {
         b: B;
         b.u = 0xe3d2f110;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e3d2f110");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e3d2f110");
     }
 
     {
         b: B;
         b.u = 0xc3636abe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xdb1b, "half oracle c3636abe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xdb1b, "half oracle c3636abe");
     }
 
     {
         b: B;
         b.u = 0xdb7ccc66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db7ccc66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db7ccc66");
     }
 
     {
         b: B;
         b.u = 0x6d425d25;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d425d25");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d425d25");
     }
 
     {
         b: B;
         b.u = 0xf4da6b9e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4da6b9e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4da6b9e");
     }
 
     {
         b: B;
         b.u = 0x5618bf68;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5618bf68");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5618bf68");
     }
 
     {
         b: B;
         b.u = 0x736a2df8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 736a2df8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 736a2df8");
     }
 
     {
         b: B;
         b.u = 0x9805f09b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9805f09b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9805f09b");
     }
 
     {
         b: B;
         b.u = 0x83002ed5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83002ed5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83002ed5");
     }
 
     {
         b: B;
         b.u = 0x50696e06;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 50696e06");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 50696e06");
     }
 
     {
         b: B;
         b.u = 0x8a19a401;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a19a401");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a19a401");
     }
 
     {
         b: B;
         b.u = 0x54398cd7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54398cd7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54398cd7");
     }
 
     {
         b: B;
         b.u = 0x4f86bf9d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4f86bf9d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4f86bf9d");
     }
 
     {
         b: B;
         b.u = 0xeeb063c1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eeb063c1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eeb063c1");
     }
 
     {
         b: B;
         b.u = 0x9dafda3b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9dafda3b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9dafda3b");
     }
 
     {
         b: B;
         b.u = 0x8080c308;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8080c308");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8080c308");
     }
 
     {
         b: B;
         b.u = 0x48b9aaf9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48b9aaf9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48b9aaf9");
     }
 
     {
         b: B;
         b.u = 0x300e1283;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 300e1283");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 300e1283");
     }
 
     {
         b: B;
         b.u = 0x5d8e9ce2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d8e9ce2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d8e9ce2");
     }
 
     {
         b: B;
         b.u = 0x305b6325;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 305b6325");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 305b6325");
     }
 
     {
         b: B;
         b.u = 0x9ab7bed9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ab7bed9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9ab7bed9");
     }
 
     {
         b: B;
         b.u = 0x947d90bd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 947d90bd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 947d90bd");
     }
 
     {
         b: B;
         b.u = 0x73b47bf5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73b47bf5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73b47bf5");
     }
 
     {
         b: B;
         b.u = 0x5fe2bb8a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fe2bb8a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5fe2bb8a");
     }
 
     {
         b: B;
         b.u = 0x41fde5c7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4fef, "half oracle 41fde5c7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4fef, "half oracle 41fde5c7");
     }
 
     {
         b: B;
         b.u = 0x7f3633f8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f3633f8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f3633f8");
     }
 
     {
         b: B;
         b.u = 0x201d47b4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 201d47b4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 201d47b4");
     }
 
     {
         b: B;
         b.u = 0xbe383207;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb1c2, "half oracle be383207");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb1c2, "half oracle be383207");
     }
 
     {
         b: B;
         b.u = 0x0afb2a21;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0afb2a21");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0afb2a21");
     }
 
     {
         b: B;
         b.u = 0xccb3157f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ccb3157f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ccb3157f");
     }
 
     {
         b: B;
         b.u = 0xd7fce745;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7fce745");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d7fce745");
     }
 
     {
         b: B;
         b.u = 0x9720b00c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9720b00c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9720b00c");
     }
 
     {
         b: B;
         b.u = 0xd8ae5b82;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8ae5b82");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d8ae5b82");
     }
 
     {
         b: B;
         b.u = 0x7760dea7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7760dea7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7760dea7");
     }
 
     {
         b: B;
         b.u = 0x304ebfde;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 304ebfde");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 304ebfde");
     }
 
     {
         b: B;
         b.u = 0xd3d9bea2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d3d9bea2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d3d9bea2");
     }
 
     {
         b: B;
         b.u = 0xf4b39ece;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4b39ece");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f4b39ece");
     }
 
     {
         b: B;
         b.u = 0xaf35c52f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af35c52f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af35c52f");
     }
 
     {
         b: B;
         b.u = 0xcf4f71a7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf4f71a7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cf4f71a7");
     }
 
     {
         b: B;
         b.u = 0xe1a5c716;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e1a5c716");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e1a5c716");
     }
 
     {
         b: B;
         b.u = 0x677595c4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 677595c4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 677595c4");
     }
 
     {
         b: B;
         b.u = 0x15d9fc21;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15d9fc21");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 15d9fc21");
     }
 
     {
         b: B;
         b.u = 0x3a004b66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1002, "half oracle 3a004b66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1002, "half oracle 3a004b66");
     }
 
     {
         b: B;
         b.u = 0x2f05b0b6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f05b0b6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f05b0b6");
     }
 
     {
         b: B;
         b.u = 0x0e96a188;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e96a188");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e96a188");
     }
 
     {
         b: B;
         b.u = 0x228d733d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 228d733d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 228d733d");
     }
 
     {
         b: B;
         b.u = 0x99759bec;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99759bec");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99759bec");
     }
 
     {
         b: B;
         b.u = 0x5502462b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5502462b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5502462b");
     }
 
     {
         b: B;
         b.u = 0xe49c8a9e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e49c8a9e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e49c8a9e");
     }
 
     {
         b: B;
         b.u = 0x87db4616;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 87db4616");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 87db4616");
     }
 
     {
         b: B;
         b.u = 0x0e38a587;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e38a587");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e38a587");
     }
 
     {
         b: B;
         b.u = 0x5c3f5567;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c3f5567");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5c3f5567");
     }
 
     {
         b: B;
         b.u = 0x73e4574d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73e4574d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73e4574d");
     }
 
     {
         b: B;
         b.u = 0xac199ee5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac199ee5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac199ee5");
     }
 
     {
         b: B;
         b.u = 0x8a794192;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a794192");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a794192");
     }
 
     {
         b: B;
         b.u = 0xe27d5adf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e27d5adf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e27d5adf");
     }
 
     {
         b: B;
         b.u = 0x87b5a8dd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 87b5a8dd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 87b5a8dd");
     }
 
     {
         b: B;
         b.u = 0x811c296b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 811c296b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 811c296b");
     }
 
     {
         b: B;
         b.u = 0xd93e6fea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d93e6fea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d93e6fea");
     }
 
     {
         b: B;
         b.u = 0x7438ab48;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7438ab48");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7438ab48");
     }
 
     {
         b: B;
         b.u = 0x0b9099d8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b9099d8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b9099d8");
     }
 
     {
         b: B;
         b.u = 0x3526b439;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x000a, "half oracle 3526b439");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x000a, "half oracle 3526b439");
     }
 
     {
         b: B;
         b.u = 0x68cc01f9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 68cc01f9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 68cc01f9");
     }
 
     {
         b: B;
         b.u = 0xb2029995;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2029995");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2029995");
     }
 
     {
         b: B;
         b.u = 0x0348aa2e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0348aa2e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0348aa2e");
     }
 
     {
         b: B;
         b.u = 0xc002fb09;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc018, "half oracle c002fb09");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc018, "half oracle c002fb09");
     }
 
     {
         b: B;
         b.u = 0x285f1139;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 285f1139");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 285f1139");
     }
 
     {
         b: B;
         b.u = 0xfe1a43cf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe1a43cf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe1a43cf");
     }
 
     {
         b: B;
         b.u = 0x2f0560da;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f0560da");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2f0560da");
     }
 
     {
         b: B;
         b.u = 0x41225e8b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x4913, "half oracle 41225e8b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x4913, "half oracle 41225e8b");
     }
 
     {
         b: B;
         b.u = 0x6973f68d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6973f68d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6973f68d");
     }
 
     {
         b: B;
         b.u = 0x2b543163;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b543163");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2b543163");
     }
 
     {
         b: B;
         b.u = 0x5626e031;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5626e031");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5626e031");
     }
 
     {
         b: B;
         b.u = 0xb3496de4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b3496de4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b3496de4");
     }
 
     {
         b: B;
         b.u = 0x313d9192;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 313d9192");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 313d9192");
     }
 
     {
         b: B;
         b.u = 0xdbcd40ff;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dbcd40ff");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dbcd40ff");
     }
 
     {
         b: B;
         b.u = 0x77c0bcae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77c0bcae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77c0bcae");
     }
 
     {
         b: B;
         b.u = 0x952a0b1a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 952a0b1a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 952a0b1a");
     }
 
     {
         b: B;
         b.u = 0x44b6b9f3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x65b6, "half oracle 44b6b9f3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x65b6, "half oracle 44b6b9f3");
     }
 
     {
         b: B;
         b.u = 0xc4a18ab5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe50c, "half oracle c4a18ab5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe50c, "half oracle c4a18ab5");
     }
 
     {
         b: B;
         b.u = 0xce9d3aae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce9d3aae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce9d3aae");
     }
 
     {
         b: B;
         b.u = 0xb18a6c48;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b18a6c48");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b18a6c48");
     }
 
     {
         b: B;
         b.u = 0x99c85de3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99c85de3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99c85de3");
     }
 
     {
         b: B;
         b.u = 0xa625ef32;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a625ef32");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a625ef32");
     }
 
     {
         b: B;
         b.u = 0xac806059;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac806059");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac806059");
     }
 
     {
         b: B;
         b.u = 0x9209db2e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9209db2e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9209db2e");
     }
 
     {
         b: B;
         b.u = 0x58324ec5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58324ec5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58324ec5");
     }
 
     {
         b: B;
         b.u = 0x8a8e6602;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a8e6602");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a8e6602");
     }
 
     {
         b: B;
         b.u = 0x83f7c721;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83f7c721");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83f7c721");
     }
 
     {
         b: B;
         b.u = 0xddaf7504;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ddaf7504");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ddaf7504");
     }
 
     {
         b: B;
         b.u = 0xf1770dd4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1770dd4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1770dd4");
     }
 
     {
         b: B;
         b.u = 0x1b4b92c0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1b4b92c0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1b4b92c0");
     }
 
     {
         b: B;
         b.u = 0xe1d7f308;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e1d7f308");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e1d7f308");
     }
 
     {
         b: B;
         b.u = 0xcc076c74;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc076c74");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc076c74");
     }
 
     {
         b: B;
         b.u = 0xb55e8c63;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x800e, "half oracle b55e8c63");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x800e, "half oracle b55e8c63");
     }
 
     {
         b: B;
         b.u = 0x925661fe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 925661fe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 925661fe");
     }
 
     {
         b: B;
         b.u = 0xc4bc85ae;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe5e4, "half oracle c4bc85ae");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe5e4, "half oracle c4bc85ae");
     }
 
     {
         b: B;
         b.u = 0xa56af871;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a56af871");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a56af871");
     }
 
     {
         b: B;
         b.u = 0x019b5d9b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 019b5d9b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 019b5d9b");
     }
 
     {
         b: B;
         b.u = 0x46f1e088;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x778f, "half oracle 46f1e088");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x778f, "half oracle 46f1e088");
     }
 
     {
         b: B;
         b.u = 0x80ed6f16;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80ed6f16");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 80ed6f16");
     }
 
     {
         b: B;
         b.u = 0xf7935ea6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7935ea6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f7935ea6");
     }
 
     {
         b: B;
         b.u = 0xec587b3c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec587b3c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ec587b3c");
     }
 
     {
         b: B;
         b.u = 0xb697e552;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x804c, "half oracle b697e552");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x804c, "half oracle b697e552");
     }
 
     {
         b: B;
         b.u = 0x2621b9e8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2621b9e8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2621b9e8");
     }
 
     {
         b: B;
         b.u = 0xeb98c5fe;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb98c5fe");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb98c5fe");
     }
 
     {
         b: B;
         b.u = 0x23d64b9f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23d64b9f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 23d64b9f");
     }
 
     {
         b: B;
         b.u = 0xdf8fef94;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df8fef94");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df8fef94");
     }
 
     {
         b: B;
         b.u = 0x71bf1a19;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 71bf1a19");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 71bf1a19");
     }
 
     {
         b: B;
         b.u = 0xb746ad0d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x80c7, "half oracle b746ad0d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x80c7, "half oracle b746ad0d");
     }
 
     {
         b: B;
         b.u = 0x3293ea9a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3293ea9a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 3293ea9a");
     }
 
     {
         b: B;
         b.u = 0x75878285;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 75878285");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 75878285");
     }
 
     {
         b: B;
         b.u = 0xfb6fbc0e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fb6fbc0e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fb6fbc0e");
     }
 
     {
         b: B;
         b.u = 0xd0a7a792;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0a7a792");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0a7a792");
     }
 
     {
         b: B;
         b.u = 0x6c5f31ac;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c5f31ac");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6c5f31ac");
     }
 
     {
         b: B;
         b.u = 0x824c97fc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 824c97fc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 824c97fc");
     }
 
     {
         b: B;
         b.u = 0x6636ed55;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6636ed55");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6636ed55");
     }
 
     {
         b: B;
         b.u = 0xcc6546ad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc6546ad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc6546ad");
     }
 
     {
         b: B;
         b.u = 0x003ced3b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 003ced3b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 003ced3b");
     }
 
     {
         b: B;
         b.u = 0x69309861;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 69309861");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 69309861");
     }
 
     {
         b: B;
         b.u = 0xa13c9d77;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a13c9d77");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a13c9d77");
     }
 
     {
         b: B;
         b.u = 0x81e1c6ed;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81e1c6ed");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 81e1c6ed");
     }
 
     {
         b: B;
         b.u = 0x9a57a5db;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a57a5db");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9a57a5db");
     }
 
     {
         b: B;
         b.u = 0xef98ef5a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ef98ef5a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ef98ef5a");
     }
 
     {
         b: B;
         b.u = 0x3aa95af3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x154b, "half oracle 3aa95af3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x154b, "half oracle 3aa95af3");
     }
 
     {
         b: B;
         b.u = 0x44821271;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x6411, "half oracle 44821271");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x6411, "half oracle 44821271");
     }
 
     {
         b: B;
         b.u = 0x60ee055f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60ee055f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 60ee055f");
     }
 
     {
         b: B;
         b.u = 0xfe61ac00;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe61ac00");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fe61ac00");
     }
 
     {
         b: B;
         b.u = 0x21df321a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 21df321a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 21df321a");
     }
 
     {
         b: B;
         b.u = 0x2c67ff21;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c67ff21");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c67ff21");
     }
 
     {
         b: B;
         b.u = 0x57456d8b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 57456d8b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 57456d8b");
     }
 
     {
         b: B;
         b.u = 0xddbfcae5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ddbfcae5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ddbfcae5");
     }
 
     {
         b: B;
         b.u = 0xa9edc032;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a9edc032");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a9edc032");
     }
 
     {
         b: B;
         b.u = 0xd01a29aa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d01a29aa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d01a29aa");
     }
 
     {
         b: B;
         b.u = 0x5ed3dd44;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5ed3dd44");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5ed3dd44");
     }
 
     {
         b: B;
         b.u = 0x8fd15105;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8fd15105");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8fd15105");
     }
 
     {
         b: B;
         b.u = 0xd5ed04f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d5ed04f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d5ed04f4");
     }
 
     {
         b: B;
         b.u = 0x5140e41c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5140e41c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5140e41c");
     }
 
     {
         b: B;
         b.u = 0x502d4ecf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 502d4ecf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 502d4ecf");
     }
 
     {
         b: B;
         b.u = 0xbdeb5117;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xaf5b, "half oracle bdeb5117");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xaf5b, "half oracle bdeb5117");
     }
 
     {
         b: B;
         b.u = 0x57d12ff8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 57d12ff8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 57d12ff8");
     }
 
     {
         b: B;
         b.u = 0x58fd8ee7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58fd8ee7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58fd8ee7");
     }
 
     {
         b: B;
         b.u = 0xcd503b00;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd503b00");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cd503b00");
     }
 
     {
         b: B;
         b.u = 0xa1e51166;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1e51166");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1e51166");
     }
 
     {
         b: B;
         b.u = 0x83fab740;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83fab740");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83fab740");
     }
 
     {
         b: B;
         b.u = 0xf5e7bf08;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f5e7bf08");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f5e7bf08");
     }
 
     {
         b: B;
         b.u = 0xa211d5fc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a211d5fc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a211d5fc");
     }
 
     {
         b: B;
         b.u = 0x42287a61;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5144, "half oracle 42287a61");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5144, "half oracle 42287a61");
     }
 
     {
         b: B;
         b.u = 0x22ad3e08;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 22ad3e08");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 22ad3e08");
     }
 
     {
         b: B;
         b.u = 0x73d79c89;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73d79c89");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73d79c89");
     }
 
     {
         b: B;
         b.u = 0xda85cdfa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da85cdfa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle da85cdfa");
     }
 
     {
         b: B;
         b.u = 0x51c1f3e2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51c1f3e2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51c1f3e2");
     }
 
     {
         b: B;
         b.u = 0xb68ca877;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8046, "half oracle b68ca877");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8046, "half oracle b68ca877");
     }
 
     {
         b: B;
         b.u = 0xa229bbcb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a229bbcb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a229bbcb");
     }
 
     {
         b: B;
         b.u = 0x6157a25c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6157a25c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6157a25c");
     }
 
     {
         b: B;
         b.u = 0xab71e3f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ab71e3f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ab71e3f4");
     }
 
     {
         b: B;
         b.u = 0x00368a8a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 00368a8a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 00368a8a");
     }
 
     {
         b: B;
         b.u = 0xc7c49d55;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c7c49d55");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c7c49d55");
     }
 
     {
         b: B;
         b.u = 0x5946b50d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5946b50d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5946b50d");
     }
 
     {
         b: B;
         b.u = 0x670cc0de;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 670cc0de");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 670cc0de");
     }
 
     {
         b: B;
         b.u = 0x3ad84672;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x16c2, "half oracle 3ad84672");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x16c2, "half oracle 3ad84672");
     }
 
     {
         b: B;
         b.u = 0x2c9211d8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c9211d8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2c9211d8");
     }
 
     {
         b: B;
         b.u = 0x02710228;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 02710228");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 02710228");
     }
 
     {
         b: B;
         b.u = 0x6d3f7382;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d3f7382");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d3f7382");
     }
 
     {
         b: B;
         b.u = 0x200ac033;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 200ac033");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 200ac033");
     }
 
     {
         b: B;
         b.u = 0x9c7e75cd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c7e75cd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9c7e75cd");
     }
 
     {
         b: B;
         b.u = 0x20adee2f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 20adee2f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 20adee2f");
     }
 
     {
         b: B;
         b.u = 0xabc379bf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle abc379bf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle abc379bf");
     }
 
     {
         b: B;
         b.u = 0xd26aa81a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d26aa81a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d26aa81a");
     }
 
     {
         b: B;
         b.u = 0x6d05d64e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d05d64e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6d05d64e");
     }
 
     {
         b: B;
         b.u = 0x010d0f54;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 010d0f54");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 010d0f54");
     }
 
     {
         b: B;
         b.u = 0xf9fa3823;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f9fa3823");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f9fa3823");
     }
 
     {
         b: B;
         b.u = 0x068f8899;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 068f8899");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 068f8899");
     }
 
     {
         b: B;
         b.u = 0x38b2427f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0592, "half oracle 38b2427f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0592, "half oracle 38b2427f");
     }
 
     {
         b: B;
         b.u = 0x2d4be5f2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2d4be5f2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2d4be5f2");
     }
 
     {
         b: B;
         b.u = 0x5413806d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5413806d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5413806d");
     }
 
     {
         b: B;
         b.u = 0x56af2af0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 56af2af0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 56af2af0");
     }
 
     {
         b: B;
         b.u = 0x01e00a6e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 01e00a6e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 01e00a6e");
     }
 
     {
         b: B;
         b.u = 0xc498e2bb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe4c7, "half oracle c498e2bb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe4c7, "half oracle c498e2bb");
     }
 
     {
         b: B;
         b.u = 0x0b95666d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b95666d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b95666d");
     }
 
     {
         b: B;
         b.u = 0xd09a8faa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d09a8faa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d09a8faa");
     }
 
     {
         b: B;
         b.u = 0xdd860005;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd860005");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dd860005");
     }
 
     {
         b: B;
         b.u = 0xd0b1b5ed;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0b1b5ed");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0b1b5ed");
     }
 
     {
         b: B;
         b.u = 0x501d515d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 501d515d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 501d515d");
     }
 
     {
         b: B;
         b.u = 0xfd892e34;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fd892e34");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fd892e34");
     }
 
     {
         b: B;
         b.u = 0x598fb298;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 598fb298");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 598fb298");
     }
 
     {
         b: B;
         b.u = 0x66c83415;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66c83415");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66c83415");
     }
 
     {
         b: B;
         b.u = 0x8bdb1f1e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8bdb1f1e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8bdb1f1e");
     }
 
     {
         b: B;
         b.u = 0xbbd27a00;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x9e94, "half oracle bbd27a00");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x9e94, "half oracle bbd27a00");
     }
 
     {
         b: B;
         b.u = 0xd651b0a4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d651b0a4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d651b0a4");
     }
 
     {
         b: B;
         b.u = 0x1cb0396a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1cb0396a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1cb0396a");
     }
 
     {
         b: B;
         b.u = 0xc2200dc8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xd100, "half oracle c2200dc8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xd100, "half oracle c2200dc8");
     }
 
     {
         b: B;
         b.u = 0xc68c5c82;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xf463, "half oracle c68c5c82");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xf463, "half oracle c68c5c82");
     }
 
     {
         b: B;
         b.u = 0x5f0dfc19;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f0dfc19");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5f0dfc19");
     }
 
     {
         b: B;
         b.u = 0xa527c066;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a527c066");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a527c066");
     }
 
     {
         b: B;
         b.u = 0xd793dab3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d793dab3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d793dab3");
     }
 
     {
         b: B;
         b.u = 0x62d1e6e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 62d1e6e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 62d1e6e7");
     }
 
     {
         b: B;
         b.u = 0x8349ea0c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8349ea0c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8349ea0c");
     }
 
     {
         b: B;
         b.u = 0x1d3e4f95;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d3e4f95");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1d3e4f95");
     }
 
     {
         b: B;
         b.u = 0x73d0ddaf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73d0ddaf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73d0ddaf");
     }
 
     {
         b: B;
         b.u = 0x4ee5539f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4ee5539f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4ee5539f");
     }
 
     {
         b: B;
         b.u = 0x2ddfa5f4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ddfa5f4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ddfa5f4");
     }
 
     {
         b: B;
         b.u = 0x7824520c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7824520c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7824520c");
     }
 
     {
         b: B;
         b.u = 0x58dc1d47;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58dc1d47");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 58dc1d47");
     }
 
     {
         b: B;
         b.u = 0x42708858;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x5384, "half oracle 42708858");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x5384, "half oracle 42708858");
     }
 
     {
         b: B;
         b.u = 0xc2693a4a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xd34a, "half oracle c2693a4a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xd34a, "half oracle c2693a4a");
     }
 
     {
         b: B;
         b.u = 0x5ee1587b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5ee1587b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5ee1587b");
     }
 
     {
         b: B;
         b.u = 0xe26a73e0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e26a73e0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e26a73e0");
     }
 
     {
         b: B;
         b.u = 0x679670ad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 679670ad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 679670ad");
     }
 
     {
         b: B;
         b.u = 0x3c35813b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x21ac, "half oracle 3c35813b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x21ac, "half oracle 3c35813b");
     }
 
     {
         b: B;
         b.u = 0x12dbfa18;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 12dbfa18");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 12dbfa18");
     }
 
     {
         b: B;
         b.u = 0x291ee90b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 291ee90b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 291ee90b");
     }
 
     {
         b: B;
         b.u = 0xad9ab6a1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ad9ab6a1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ad9ab6a1");
     }
 
     {
         b: B;
         b.u = 0xfdf79c44;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fdf79c44");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fdf79c44");
     }
 
     {
         b: B;
         b.u = 0xc46a5012;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe353, "half oracle c46a5012");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe353, "half oracle c46a5012");
     }
 
     {
         b: B;
         b.u = 0xfddb87ea;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fddb87ea");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fddb87ea");
     }
 
     {
         b: B;
         b.u = 0xcabe4d40;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cabe4d40");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cabe4d40");
     }
 
     {
         b: B;
         b.u = 0x289fc641;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 289fc641");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 289fc641");
     }
 
     {
         b: B;
         b.u = 0xd12c9403;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d12c9403");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d12c9403");
     }
 
     {
         b: B;
         b.u = 0xd60881c6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d60881c6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d60881c6");
     }
 
     {
         b: B;
         b.u = 0x635fdd5c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 635fdd5c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 635fdd5c");
     }
 
     {
         b: B;
         b.u = 0xf444e6bc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f444e6bc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f444e6bc");
     }
 
     {
         b: B;
         b.u = 0xfc8c6a92;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc8c6a92");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle fc8c6a92");
     }
 
     {
         b: B;
         b.u = 0x4aa9106a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4aa9106a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4aa9106a");
     }
 
     {
         b: B;
         b.u = 0x953c57b3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 953c57b3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 953c57b3");
     }
 
     {
         b: B;
         b.u = 0x73c878ba;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73c878ba");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 73c878ba");
     }
 
     {
         b: B;
         b.u = 0xc50cd14e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe867, "half oracle c50cd14e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe867, "half oracle c50cd14e");
     }
 
     {
         b: B;
         b.u = 0x6e770af1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e770af1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e770af1");
     }
 
     {
         b: B;
         b.u = 0x0baa827b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0baa827b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0baa827b");
     }
 
     {
         b: B;
         b.u = 0x89eb5ddb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89eb5ddb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89eb5ddb");
     }
 
     {
         b: B;
         b.u = 0x7f363e7a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f363e7a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f363e7a");
     }
 
     {
         b: B;
         b.u = 0x89ccbf70;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89ccbf70");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 89ccbf70");
     }
 
     {
         b: B;
         b.u = 0x51e6bb46;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51e6bb46");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 51e6bb46");
     }
 
     {
         b: B;
         b.u = 0xf2ccd064;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f2ccd064");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f2ccd064");
     }
 
     {
         b: B;
         b.u = 0xe420a0fb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e420a0fb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e420a0fb");
     }
 
     {
         b: B;
         b.u = 0xf3965f02;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3965f02");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f3965f02");
     }
 
     {
         b: B;
         b.u = 0xcebfaf41;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cebfaf41");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cebfaf41");
     }
 
     {
         b: B;
         b.u = 0xb848ab7e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8323, "half oracle b848ab7e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8323, "half oracle b848ab7e");
     }
 
     {
         b: B;
         b.u = 0x8a50ad8b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a50ad8b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a50ad8b");
     }
 
     {
         b: B;
         b.u = 0xdb047173;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db047173");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle db047173");
     }
 
     {
         b: B;
         b.u = 0x2abb0fce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2abb0fce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2abb0fce");
     }
 
     {
         b: B;
         b.u = 0xa1616939;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1616939");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1616939");
     }
 
     {
         b: B;
         b.u = 0xc5de0bd6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xeef0, "half oracle c5de0bd6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xeef0, "half oracle c5de0bd6");
     }
 
     {
         b: B;
         b.u = 0x915a1c49;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 915a1c49");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 915a1c49");
     }
 
     {
         b: B;
         b.u = 0x139af0d3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 139af0d3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 139af0d3");
     }
 
     {
         b: B;
         b.u = 0x97bcf0f7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97bcf0f7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97bcf0f7");
     }
 
     {
         b: B;
         b.u = 0x2a4fb8cf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a4fb8cf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2a4fb8cf");
     }
 
     {
         b: B;
         b.u = 0x8cb927b5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8cb927b5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8cb927b5");
     }
 
     {
         b: B;
         b.u = 0x34b843b1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0006, "half oracle 34b843b1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0006, "half oracle 34b843b1");
     }
 
     {
         b: B;
         b.u = 0xa53aa215;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a53aa215");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a53aa215");
     }
 
     {
         b: B;
         b.u = 0xce85717a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce85717a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ce85717a");
     }
 
     {
         b: B;
         b.u = 0xc0235fee;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc11b, "half oracle c0235fee");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc11b, "half oracle c0235fee");
     }
 
     {
         b: B;
         b.u = 0xb3b531f1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b3b531f1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b3b531f1");
     }
 
     {
         b: B;
         b.u = 0xd9cf02a2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9cf02a2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d9cf02a2");
     }
 
     {
         b: B;
         b.u = 0xa1f4695b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f4695b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f4695b");
     }
 
     {
         b: B;
         b.u = 0x9f363be1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f363be1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f363be1");
     }
 
     {
         b: B;
         b.u = 0xefdb6e53;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle efdb6e53");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle efdb6e53");
     }
 
     {
         b: B;
         b.u = 0xf5532356;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f5532356");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f5532356");
     }
 
     {
         b: B;
         b.u = 0x0002eecc;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0002eecc");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0002eecc");
     }
 
     {
         b: B;
         b.u = 0x832c7012;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 832c7012");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 832c7012");
     }
 
     {
         b: B;
         b.u = 0xb8b9a5f8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x85cd, "half oracle b8b9a5f8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x85cd, "half oracle b8b9a5f8");
     }
 
     {
         b: B;
         b.u = 0xf89f88b1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f89f88b1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f89f88b1");
     }
 
     {
         b: B;
         b.u = 0x536d9b04;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 536d9b04");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 536d9b04");
     }
 
     {
         b: B;
         b.u = 0x459a0f8f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x6cd0, "half oracle 459a0f8f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x6cd0, "half oracle 459a0f8f");
     }
 
     {
         b: B;
         b.u = 0xa3376311;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a3376311");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a3376311");
     }
 
     {
         b: B;
         b.u = 0xed97fe40;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed97fe40");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ed97fe40");
     }
 
     {
         b: B;
         b.u = 0x3bb4700e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1da4, "half oracle 3bb4700e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1da4, "half oracle 3bb4700e");
     }
 
     {
         b: B;
         b.u = 0xdc6dbba4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dc6dbba4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle dc6dbba4");
     }
 
     {
         b: B;
         b.u = 0x4c2339ce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c2339ce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4c2339ce");
     }
 
     {
         b: B;
         b.u = 0x9f38019a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f38019a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9f38019a");
     }
 
     {
         b: B;
         b.u = 0xddb6d36f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ddb6d36f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ddb6d36f");
     }
 
     {
         b: B;
         b.u = 0xe11443d2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e11443d2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e11443d2");
     }
 
     {
         b: B;
         b.u = 0xf47989eb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f47989eb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f47989eb");
     }
 
     {
         b: B;
         b.u = 0x6aed71f6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6aed71f6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6aed71f6");
     }
 
     {
         b: B;
         b.u = 0x8ca120f6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ca120f6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8ca120f6");
     }
 
     {
         b: B;
         b.u = 0xdf22e69d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df22e69d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df22e69d");
     }
 
     {
         b: B;
         b.u = 0xb7961b45;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x812c, "half oracle b7961b45");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x812c, "half oracle b7961b45");
     }
 
     {
         b: B;
         b.u = 0xeef6515c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eef6515c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eef6515c");
     }
 
     {
         b: B;
         b.u = 0x836056a0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 836056a0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 836056a0");
     }
 
     {
         b: B;
         b.u = 0x77a8f1b3;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77a8f1b3");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 77a8f1b3");
     }
 
     {
         b: B;
         b.u = 0xa58211fa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a58211fa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a58211fa");
     }
 
     {
         b: B;
         b.u = 0x07f8280c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 07f8280c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 07f8280c");
     }
 
     {
         b: B;
         b.u = 0xd0806089;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0806089");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d0806089");
     }
 
     {
         b: B;
         b.u = 0xd4c8b9b5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4c8b9b5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4c8b9b5");
     }
 
     {
         b: B;
         b.u = 0x537e2630;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 537e2630");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 537e2630");
     }
 
     {
         b: B;
         b.u = 0x66a99e2e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66a99e2e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 66a99e2e");
     }
 
     {
         b: B;
         b.u = 0x534371e5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 534371e5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 534371e5");
     }
 
     {
         b: B;
         b.u = 0xd4a296ad;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4a296ad");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4a296ad");
     }
 
     {
         b: B;
         b.u = 0x97084e7c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97084e7c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 97084e7c");
     }
 
     {
         b: B;
         b.u = 0x5d490205;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d490205");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5d490205");
     }
 
     {
         b: B;
         b.u = 0xcc973194;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc973194");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc973194");
     }
 
     {
         b: B;
         b.u = 0x82b78304;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82b78304");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 82b78304");
     }
 
     {
         b: B;
         b.u = 0xd496fdb4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d496fdb4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d496fdb4");
     }
 
     {
         b: B;
         b.u = 0x0e2d759c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e2d759c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0e2d759c");
     }
 
     {
         b: B;
         b.u = 0x3474174f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 3474174f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 3474174f");
     }
 
     {
         b: B;
         b.u = 0xa2b32f11;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a2b32f11");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a2b32f11");
     }
 
     {
         b: B;
         b.u = 0xf148bdaf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f148bdaf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f148bdaf");
     }
 
     {
         b: B;
         b.u = 0xa9519b8f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a9519b8f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a9519b8f");
     }
 
     {
         b: B;
         b.u = 0xbf353c26;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb9aa, "half oracle bf353c26");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb9aa, "half oracle bf353c26");
     }
 
     {
         b: B;
         b.u = 0x562a88e6;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 562a88e6");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 562a88e6");
     }
 
     {
         b: B;
         b.u = 0x007a6521;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 007a6521");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 007a6521");
     }
 
     {
         b: B;
         b.u = 0x7e8bfe76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e8bfe76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e8bfe76");
     }
 
     {
         b: B;
         b.u = 0xae04605f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ae04605f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ae04605f");
     }
 
     {
         b: B;
         b.u = 0xf49251cf;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f49251cf");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f49251cf");
     }
 
     {
         b: B;
         b.u = 0xd90bbb66;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d90bbb66");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d90bbb66");
     }
 
     {
         b: B;
         b.u = 0x631b9812;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 631b9812");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 631b9812");
     }
 
     {
         b: B;
         b.u = 0x3904befb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0826, "half oracle 3904befb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0826, "half oracle 3904befb");
     }
 
     {
         b: B;
         b.u = 0xe51485c5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e51485c5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e51485c5");
     }
 
     {
         b: B;
         b.u = 0xca50fd08;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca50fd08");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca50fd08");
     }
 
     {
         b: B;
         b.u = 0xf1fdb251;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1fdb251");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1fdb251");
     }
 
     {
         b: B;
         b.u = 0x06acc113;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 06acc113");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 06acc113");
     }
 
     {
         b: B;
         b.u = 0xcc12aea0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc12aea0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc12aea0");
     }
 
     {
         b: B;
         b.u = 0x903eb9e9;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 903eb9e9");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 903eb9e9");
     }
 
     {
         b: B;
         b.u = 0xf8e00b36;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f8e00b36");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f8e00b36");
     }
 
     {
         b: B;
         b.u = 0x36a1b8fb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0051, "half oracle 36a1b8fb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0051, "half oracle 36a1b8fb");
     }
 
     {
         b: B;
         b.u = 0x0019ac0a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0019ac0a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0019ac0a");
     }
 
     {
         b: B;
         b.u = 0xa742955e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a742955e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a742955e");
     }
 
     {
         b: B;
         b.u = 0x7f0b7afa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f0b7afa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7f0b7afa");
     }
 
     {
         b: B;
         b.u = 0xb4614622;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8004, "half oracle b4614622");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8004, "half oracle b4614622");
     }
 
     {
         b: B;
         b.u = 0xb2290e3f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2290e3f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b2290e3f");
     }
 
     {
         b: B;
         b.u = 0xd1aae1d7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d1aae1d7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d1aae1d7");
     }
 
     {
         b: B;
         b.u = 0x50a73d2b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 50a73d2b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 50a73d2b");
     }
 
     {
         b: B;
         b.u = 0xd2ff4ec4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2ff4ec4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d2ff4ec4");
     }
 
     {
         b: B;
         b.u = 0xbd57b302;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xaabe, "half oracle bd57b302");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xaabe, "half oracle bd57b302");
     }
 
     {
         b: B;
         b.u = 0x8a9a2e73;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a9a2e73");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8a9a2e73");
     }
 
     {
         b: B;
         b.u = 0x346c657a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 346c657a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0004, "half oracle 346c657a");
     }
 
     {
         b: B;
         b.u = 0x31986934;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 31986934");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 31986934");
     }
 
     {
         b: B;
         b.u = 0x8be4d144;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8be4d144");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8be4d144");
     }
 
     {
         b: B;
         b.u = 0xe28c51b8;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e28c51b8");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e28c51b8");
     }
 
     {
         b: B;
         b.u = 0xeb7f88d7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb7f88d7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb7f88d7");
     }
 
     {
         b: B;
         b.u = 0xb35bbf88;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b35bbf88");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8001, "half oracle b35bbf88");
     }
 
     {
         b: B;
         b.u = 0x299debfa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 299debfa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 299debfa");
     }
 
     {
         b: B;
         b.u = 0xac54f125;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac54f125");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac54f125");
     }
 
     {
         b: B;
         b.u = 0x6f4f27e0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6f4f27e0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6f4f27e0");
     }
 
     {
         b: B;
         b.u = 0xc0525cc1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xc293, "half oracle c0525cc1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xc293, "half oracle c0525cc1");
     }
 
     {
         b: B;
         b.u = 0xdf916698;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df916698");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle df916698");
     }
 
     {
         b: B;
         b.u = 0x4a7c6e84;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a7c6e84");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4a7c6e84");
     }
 
     {
         b: B;
         b.u = 0xf5fa19c4;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f5fa19c4");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f5fa19c4");
     }
 
     {
         b: B;
         b.u = 0x11904365;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11904365");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 11904365");
     }
 
     {
         b: B;
         b.u = 0xba23b7f2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x911e, "half oracle ba23b7f2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x911e, "half oracle ba23b7f2");
     }
 
     {
         b: B;
         b.u = 0xa690617d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a690617d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a690617d");
     }
 
     {
         b: B;
         b.u = 0x3e625e27;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x3313, "half oracle 3e625e27");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x3313, "half oracle 3e625e27");
     }
 
     {
         b: B;
         b.u = 0x31a970ca;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 31a970ca");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 31a970ca");
     }
 
     {
         b: B;
         b.u = 0xc52575da;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xe92c, "half oracle c52575da");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xe92c, "half oracle c52575da");
     }
 
     {
         b: B;
         b.u = 0x0b5d58a2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b5d58a2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0b5d58a2");
     }
 
     {
         b: B;
         b.u = 0x881e6e6a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 881e6e6a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 881e6e6a");
     }
 
     {
         b: B;
         b.u = 0x8f59ed27;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f59ed27");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8f59ed27");
     }
 
     {
         b: B;
         b.u = 0xb207733f;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b207733f");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b207733f");
     }
 
     {
         b: B;
         b.u = 0xeb8b98aa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb8b98aa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle eb8b98aa");
     }
 
     {
         b: B;
         b.u = 0x710687ba;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 710687ba");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 710687ba");
     }
 
     {
         b: B;
         b.u = 0x2bf87c74;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2bf87c74");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2bf87c74");
     }
 
     {
         b: B;
         b.u = 0x3b30f3ce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x1988, "half oracle 3b30f3ce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x1988, "half oracle 3b30f3ce");
     }
 
     {
         b: B;
         b.u = 0x6e1f73ee;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e1f73ee");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6e1f73ee");
     }
 
     {
         b: B;
         b.u = 0xa13d608b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a13d608b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a13d608b");
     }
 
     {
         b: B;
         b.u = 0xca17aed1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca17aed1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ca17aed1");
     }
 
     {
         b: B;
         b.u = 0xcc3f3ca5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc3f3ca5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle cc3f3ca5");
     }
 
     {
         b: B;
         b.u = 0xa8cc7c37;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8cc7c37");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a8cc7c37");
     }
 
     {
         b: B;
         b.u = 0x6fb3285d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6fb3285d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 6fb3285d");
     }
 
     {
         b: B;
         b.u = 0xd4556787;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4556787");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle d4556787");
     }
 
     {
         b: B;
         b.u = 0xaf46688c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af46688c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle af46688c");
     }
 
     {
         b: B;
         b.u = 0xa35eeeb0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a35eeeb0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a35eeeb0");
     }
 
     {
         b: B;
         b.u = 0xac802ae7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac802ae7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle ac802ae7");
     }
 
     {
         b: B;
         b.u = 0x7578a030;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7578a030");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7578a030");
     }
 
     {
         b: B;
         b.u = 0x2ca7b18e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ca7b18e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2ca7b18e");
     }
 
     {
         b: B;
         b.u = 0x761c03e7;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 761c03e7");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 761c03e7");
     }
 
     {
         b: B;
         b.u = 0x9e4d0409;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e4d0409");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 9e4d0409");
     }
 
     {
         b: B;
         b.u = 0x4445cf64;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x622e, "half oracle 4445cf64");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x622e, "half oracle 4445cf64");
     }
 
     {
         b: B;
         b.u = 0xbe5de23e;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xb2ef, "half oracle be5de23e");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xb2ef, "half oracle be5de23e");
     }
 
     {
         b: B;
         b.u = 0x65d24c59;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 65d24c59");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 65d24c59");
     }
 
     {
         b: B;
         b.u = 0xba29cfd2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x914e, "half oracle ba29cfd2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x914e, "half oracle ba29cfd2");
     }
 
     {
         b: B;
         b.u = 0x14b403e2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 14b403e2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 14b403e2");
     }
 
     {
         b: B;
         b.u = 0x86e367d5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 86e367d5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 86e367d5");
     }
 
     {
         b: B;
         b.u = 0xece93a79;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ece93a79");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ece93a79");
     }
 
     {
         b: B;
         b.u = 0x7e289cc1;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e289cc1");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 7e289cc1");
     }
 
     {
         b: B;
         b.u = 0x0bebe946;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bebe946");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0bebe946");
     }
 
     {
         b: B;
         b.u = 0x54985b29;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54985b29");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 54985b29");
     }
 
     {
         b: B;
         b.u = 0xe60dd198;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e60dd198");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e60dd198");
     }
 
     {
         b: B;
         b.u = 0x8b4ccc76;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b4ccc76");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 8b4ccc76");
     }
 
     {
         b: B;
         b.u = 0x49c5d71d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49c5d71d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49c5d71d");
     }
 
     {
         b: B;
         b.u = 0xe8ef8aa2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8ef8aa2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8ef8aa2");
     }
 
     {
         b: B;
         b.u = 0x84d1303b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 84d1303b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 84d1303b");
     }
 
     {
         b: B;
         b.u = 0x376ea7ca;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x00ef, "half oracle 376ea7ca");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x00ef, "half oracle 376ea7ca");
     }
 
     {
         b: B;
         b.u = 0x664a5253;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 664a5253");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 664a5253");
     }
 
     {
         b: B;
         b.u = 0x357a72fb;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0010, "half oracle 357a72fb");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0010, "half oracle 357a72fb");
     }
 
     {
         b: B;
         b.u = 0x99bbf21c;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99bbf21c");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 99bbf21c");
     }
 
     {
         b: B;
         b.u = 0x4d0efac2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4d0efac2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4d0efac2");
     }
 
     {
         b: B;
         b.u = 0x0d54de71;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d54de71");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 0d54de71");
     }
 
     {
         b: B;
         b.u = 0x49ae3707;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49ae3707");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 49ae3707");
     }
 
     {
         b: B;
         b.u = 0xb08410fa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b08410fa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle b08410fa");
     }
 
     {
         b: B;
         b.u = 0x115b39dd;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 115b39dd");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 115b39dd");
     }
 
     {
         b: B;
         b.u = 0xedbacf53;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle edbacf53");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle edbacf53");
     }
 
     {
         b: B;
         b.u = 0xb52f8daa;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x800b, "half oracle b52f8daa");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x800b, "half oracle b52f8daa");
     }
 
     {
         b: B;
         b.u = 0xccbfa497;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ccbfa497");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle ccbfa497");
     }
 
     {
         b: B;
         b.u = 0x28bc576a;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 28bc576a");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 28bc576a");
     }
 
     {
         b: B;
         b.u = 0xf1caef45;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1caef45");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle f1caef45");
     }
 
     {
         b: B;
         b.u = 0x729d87f5;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 729d87f5");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 729d87f5");
     }
 
     {
         b: B;
         b.u = 0xe0e4c8f0;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e0e4c8f0");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e0e4c8f0");
     }
 
     {
         b: B;
         b.u = 0xc9706a4d;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c9706a4d");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle c9706a4d");
     }
 
     {
         b: B;
         b.u = 0xafa7ce78;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle afa7ce78");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle afa7ce78");
     }
 
     {
         b: B;
         b.u = 0x5b3649df;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b3649df");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5b3649df");
     }
 
     {
         b: B;
         b.u = 0x83a9ae32;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83a9ae32");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle 83a9ae32");
     }
 
     {
         b: B;
         b.u = 0xa1f2c3ce;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f2c3ce");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x8000, "half oracle a1f2c3ce");
     }
 
     {
         b: B;
         b.u = 0xe8f6e8ca;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8f6e8ca");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0xfc00, "half oracle e8f6e8ca");
     }
 
     {
         b: B;
         b.u = 0x496338af;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 496338af");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 496338af");
     }
 
     {
         b: B;
         b.u = 0x5522d786;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5522d786");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 5522d786");
     }
 
     {
         b: B;
         b.u = 0x4cdb902b;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4cdb902b");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 4cdb902b");
     }
 
     {
         b: B;
         b.u = 0x48f07853;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48f07853");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x7c00, "half oracle 48f07853");
     }
 
     {
         b: B;
         b.u = 0x2351d5c2;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2351d5c2");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 2351d5c2");
     }
 
     {
         b: B;
         b.u = 0x1f65c437;
-        assert(cast(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1f65c437");
+        assert(cast,force(u16) H.float32_to_float16(b.f) == 0x0000, "half oracle 1f65c437");
     }
 
     assert(M.abs((cast(float64) H.float16_to_float32(H.float32_to_float16(cast(float32) -2.9802322387695312e-08))) - cast(float64) -0.0) <= cast(float64) 0, "oracle 2339");

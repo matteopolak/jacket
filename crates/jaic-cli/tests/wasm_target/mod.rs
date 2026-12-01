@@ -560,3 +560,36 @@ fn corpus_runs_as_wasm_like_the_interpreter() {
         failures.join("\n")
     );
 }
+
+/// `s128`, `u128` and `float128` arithmetic on wasm, whose toolchain has none of the 128-bit
+/// routines: `Runtime_Support`'s do the work, and agree with the folded constants.
+#[test]
+fn wasm_wide_scalars_agree_with_folded_constants() {
+    let dir = TempDir::new("wasm-wide-scalars");
+    let program = super::wide_scalars::wide_scalars_program(&dir);
+
+    for flag in ["-O0", "-O2"] {
+        let module = dir.join(format!("wide{flag}.wasm"));
+        let args = [
+            program.to_str().unwrap(),
+            "-os",
+            "wasm",
+            flag,
+            "-exe",
+            module.to_str().unwrap(),
+        ];
+
+        if jaic(&dir, &args).is_none() {
+            return;
+        }
+
+        let output = wasi_run(&module, &[], "");
+
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{flag}: {}",
+            text(&output.stderr)
+        );
+    }
+}

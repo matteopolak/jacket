@@ -107,7 +107,7 @@ mod trap_report;
 mod type_state;
 mod typeinfo;
 pub(crate) mod using;
-mod wide;
+pub(crate) mod wide;
 
 use std::path::PathBuf;
 use std::rc::Rc;

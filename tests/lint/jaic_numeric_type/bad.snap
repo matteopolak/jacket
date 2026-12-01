@@ -1,0 +1,47 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[jaic_numeric_type]: `s128` is a jaic type; other Jai compilers do not have it
+  --> tests/lint/jaic_numeric_type/bad.jai:3:15
+   |
+ 3 | square :: (x: s128) -> u128 {
+   |               ^^^^
+   |
+   = help: use a 64-bit integer, or Basic's `S128` and `U128` records
+   = note: see https://jacket.matteopolak.com/lint-rules/jaic_numeric_type
+
+warning[jaic_numeric_type]: `u128` is a jaic type; other Jai compilers do not have it
+  --> tests/lint/jaic_numeric_type/bad.jai:3:24
+   |
+ 3 | square :: (x: s128) -> u128 {
+   |                        ^^^^
+   |
+   = help: use a 64-bit integer, or Basic's `S128` and `U128` records
+   = note: see https://jacket.matteopolak.com/lint-rules/jaic_numeric_type
+
+warning[jaic_numeric_type]: `u128` is a jaic type; other Jai compilers do not have it
+  --> tests/lint/jaic_numeric_type/bad.jai:4:17
+   |
+ 4 |     return cast(u128) (x * x);
+   |                 ^^^^
+   |
+   = help: use a 64-bit integer, or Basic's `S128` and `U128` records
+   = note: see https://jacket.matteopolak.com/lint-rules/jaic_numeric_type
+
+warning[jaic_numeric_type]: `float128` is a jaic type; other Jai compilers do not have it
+  --> tests/lint/jaic_numeric_type/bad.jai:8:12
+   |
+ 8 |     third: float128 = 1;
+   |            ^^^^^^^^
+   |
+   = help: use `float64` where its precision is enough
+   = note: see https://jacket.matteopolak.com/lint-rules/jaic_numeric_type
+
+warning[jaic_numeric_type]: `float16` is a jaic type; other Jai compilers do not have it
+  --> tests/lint/jaic_numeric_type/bad.jai:9:11
+   |
+ 9 |     half: float16 = 0.5;
+   |           ^^^^^^^
+   |
+   = help: compute in `float32`, and store halves with the Float16 module's conversions
+   = note: see https://jacket.matteopolak.com/lint-rules/jaic_numeric_type

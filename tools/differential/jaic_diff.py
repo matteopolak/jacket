@@ -51,9 +51,6 @@ WASM_UNSUPPORTED = {"unavailable", "unknown-library"}
 # Programs whose output legitimately differs between targets. Only their status (exit code or
 # runtime error) is compared. Keep this list short: each entry needs a reason a reviewer can check.
 OUTPUT_VARIES = {
-    # Long_Double is float64 on arm64 macOS and binary128 on wasm32 (each target's C ABI); the
-    # program prints which representation it tested.
-    "extensions-long-double": "prints whether Long_Double is wide, which depends on the target ABI",
     # A profiler report: the numbers are measured times (a virtual clock on wasm).
     # trace_assert prints the native call stack: return addresses and the running executable's
     # symbols (the interpreter's own frames under `jaic -interp`).

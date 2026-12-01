@@ -18,10 +18,6 @@ stb_print_float :: (builder: *String_Builder, format: FormatFloat) -> int {
 }
 
 #scope_file
-// The compiler selects x87 or binary128 for this type on wide targets.
-// Identity, rather than storage size, determines whether this conversion applies.
-Formatter_Extended_Float :: #jaic_type long_double;
-
 emit_float :: (builder: *String_Builder, format: FormatFloat) {
     item := format.value;
     if !item.type || !item.value_pointer {
@@ -31,12 +27,15 @@ emit_float :: (builder: *String_Builder, format: FormatFloat) {
 
     item.type = formatter_base_type(item.type);
     assert(item.type.type == .FLOAT, "FormatFloat requires a float value");
-    converted: float64;
 
-    if item.type.runtime_size != 4 && item.type.runtime_size != 8 {
-        assert(item.type == type_info(Formatter_Extended_Float), "unsupported reflected float representation");
-        converted = extended_to_float64(item.value_pointer);
-        item = Any.{ type_info(float64), *converted };
+    if item.type.runtime_size == 16 {
+        emit_wide_float(builder, format, item);
+        return;
+    }
+
+    if item.type.runtime_size == 2 {
+        emit_half(builder, format, item);
+        return;
     }
 
     bits := get_u64_from_void_pointer(item.value_pointer, item.type.runtime_size);
@@ -51,16 +50,7 @@ emit_float :: (builder: *String_Builder, format: FormatFloat) {
     else if format.positive_number_prefix == .SPACE prefix = 32;
 
     if exponent == (ifx wide then cast(u64) 0x7ff else 0xff) {
-        text := ifx fraction != 0 then "NaN" else "Inf";
-        count := text.count;
-
-        if prefix != 0 count += 1;
-
-        formatter_repeat(builder, 32, max(cast(s64) 0, format.width - count));
-        if prefix != 0 append(builder, prefix);
-
-        append(builder, text);
-
+        emit_special(builder, format, prefix, fraction != 0);
         return;
     }
 
@@ -96,6 +86,229 @@ emit_float :: (builder: *String_Builder, format: FormatFloat) {
     defer free(raw);
     if raw.data text = raw;
 
+    lay_out_float(builder, format, text, prefix);
+}
+
+// `NaN` or `Inf` after `prefix`, right-aligned to `format.width`.
+emit_special :: (builder: *String_Builder, format: FormatFloat, prefix: u8, nan: bool) {
+    text := ifx nan then "NaN" else "Inf";
+    count := text.count;
+
+    if prefix != 0 count += 1;
+
+    formatter_repeat(builder, 32, max(cast(s64) 0, format.width - count));
+    if prefix != 0 append(builder, prefix);
+
+    append(builder, text);
+}
+
+// A 16-byte float, `float128` or an x87 `long double`, from the exact decimal digits of its
+// significand; the shortest form of a `float128` is the fewest digits that read back as it.
+emit_wide_float :: (builder: *String_Builder, format: FormatFloat, item: Any) {
+    words := cast(*u64) item.value_pointer;
+    low := words[0];
+    high := words[1];
+    x87 := item.type != type_info(float128);
+    negative: bool;
+    biased: s64;
+    mantissa_high: u64;
+    nan: bool;
+
+    if x87 {
+        negative = (high & 0x8000) != 0;
+        biased = cast(s64) (high & 0x7fff);
+        nan = (low << 1) != 0;
+    } else {
+        negative = (high >> 63) != 0;
+        biased = cast(s64) ((high >> 48) & 0x7fff);
+        mantissa_high = high & 0xffff_ffff_ffff;
+        nan = mantissa_high != 0 || low != 0;
+        if biased != 0 mantissa_high |= 0x1_0000_0000_0000;
+    }
+
+    prefix: u8;
+
+    if negative prefix = 45;
+    else if format.positive_number_prefix == .PLUS prefix = 43;
+    else if format.positive_number_prefix == .SPACE prefix = 32;
+
+    if biased == 0x7fff {
+        emit_special(builder, format, prefix, nan);
+        return;
+    }
+
+    scale := (ifx biased == 0 then 1 else biased) - 16383 - (ifx x87 then 63 else 112);
+    precision := format.trailing_width;
+
+    if precision < 0 precision = 6;
+
+    raw: string;
+
+    if format.mode == .SHORTEST {
+        if x87 {
+            // 21 significant digits always read back as the same 64-bit significand.
+            raw = portable_decimal(0, low, scale, #char "g", 21);
+        } else {
+            power_of_two := mantissa_high == 0x1_0000_0000_0000 && low == 0 && biased > 1;
+            raw = shortest_binary_text(mantissa_high, low, scale, power_of_two, 36);
+        }
+    } else {
+        conversion: u8 = ifx format.mode == .SCIENTIFIC then cast(u8) #char "e" else #char "f";
+        raw = portable_decimal(mantissa_high, low, scale, conversion, precision);
+    }
+
+    defer free(raw);
+    lay_out_float(builder, format, raw, prefix);
+}
+
+// A `float16`, from the exact decimal digits of its significand like a 16-byte float.
+emit_half :: (builder: *String_Builder, format: FormatFloat, item: Any) {
+    bits := (cast(*u16) item.value_pointer).*;
+    biased := cast(s64) ((bits >> 10) & 0x1f);
+    mantissa := cast(u64) (bits & 0x3ff);
+    prefix: u8;
+
+    if (bits & 0x8000) != 0 prefix = 45;
+    else if format.positive_number_prefix == .PLUS prefix = 43;
+    else if format.positive_number_prefix == .SPACE prefix = 32;
+
+    if biased == 0x1f {
+        emit_special(builder, format, prefix, mantissa != 0);
+        return;
+    }
+
+    if biased != 0 mantissa |= 0x400;
+
+    scale := (ifx biased == 0 then 1 else biased) - 15 - 10;
+    raw: string;
+
+    if format.mode == .SHORTEST {
+        raw = shortest_binary_text(0, mantissa, scale, mantissa == 0x400 && biased > 1, 5);
+    } else {
+        precision := format.trailing_width;
+        if precision < 0 precision = 6;
+
+        conversion: u8 = ifx format.mode == .SCIENTIFIC then cast(u8) #char "e" else #char "f";
+        raw = portable_decimal(0, mantissa, scale, conversion, precision);
+    }
+
+    defer free(raw);
+    lay_out_float(builder, format, raw, prefix);
+}
+
+// The `g` text with the fewest significant digits (at most `limit`, which must suffice for the
+// format) that reads back as the binary float mantissa * 2^scale. A decimal reads back when it
+// lies between the midpoints to the neighbouring floats (on them too for an even mantissa, which
+// wins ties). Below a `power_of_two` the lower neighbour is half as far.
+shortest_binary_text :: (mantissa_high: u64, mantissa_low: u64, scale: s64, power_of_two: bool, limit: s64) -> string {
+    // The midpoints, in units of 2^(scale - 2): 4 * mantissa - 2 and + 2, but - 1 below a power
+    // of two, whose lower neighbour is half as far.
+    mantissa := nat_from(mantissa_high);
+
+    nat_shift(*mantissa, 32);
+    nat_add(*mantissa, cast(u32) (mantissa_low >> 32));
+    nat_shift(*mantissa, 32);
+    nat_add(*mantissa, cast,trunc(u32) mantissa_low);
+    nat_shift(*mantissa, 2);
+    defer array_free(mantissa.words);
+
+    below := nat_copy(mantissa);
+
+    defer array_free(below.words);
+    gap := nat_from(ifx power_of_two then cast(u64) 1 else 2);
+
+    defer array_free(gap.words);
+    nat_subtract(*below, gap);
+
+    above := nat_copy(mantissa);
+
+    defer array_free(above.words);
+    nat_add(*above, 2);
+
+    inclusive := (mantissa_low & 1) == 0;
+    low := 1;
+    high := limit;
+
+    // A digit count that reads back keeps doing so with more digits: bisect.
+    while low < high {
+        middle := (low + high) / 2;
+        text := portable_decimal(mantissa_high, mantissa_low, scale, #char "e", middle - 1);
+        digits, decimal_scale := scientific_digits(text);
+        lower := compare_scaled(digits, decimal_scale, below, scale - 2);
+        upper := compare_scaled(digits, decimal_scale, above, scale - 2);
+
+        free(text);
+        array_free(digits.words);
+
+        inside := ifx inclusive then lower >= 0 && upper <= 0 else lower > 0 && upper < 0;
+        if inside high = middle;
+        else low = middle + 1;
+    }
+
+    return portable_decimal(mantissa_high, mantissa_low, scale, #char "g", low);
+}
+
+// The digits of an `e` text from [portable_decimal] as an integer, and the power of ten it is
+// scaled by.
+scientific_digits :: (text: string) -> Natural, s64 {
+    digits: Natural;
+    after_point: s64;
+    point := false;
+    cursor: s64;
+
+    while cursor < text.count && text[cursor] != #char "e" {
+        byte := text[cursor];
+
+        if byte == #char "." {
+            point = true;
+        } else {
+            nat_multiply(*digits, 10);
+            nat_add(*digits, cast(u32) byte - #char "0");
+            if point after_point += 1;
+        }
+
+        cursor += 1;
+    }
+
+    cursor += 1;
+    negative := cursor < text.count && text[cursor] == #char "-";
+
+    if cursor < text.count && (text[cursor] == #char "-" || text[cursor] == #char "+") cursor += 1;
+
+    exponent: s64;
+
+    while cursor < text.count {
+        exponent = exponent * 10 + cast(s64) text[cursor] - #char "0";
+        cursor += 1;
+    }
+
+    if negative exponent = -exponent;
+
+    return digits, exponent - after_point;
+}
+
+// The order of digits * 10^decimal_scale against bound * 2^binary_scale: -1, 0 or 1.
+compare_scaled :: (digits: Natural, decimal_scale: s64, bound: Natural, binary_scale: s64) -> s64 {
+    left := nat_copy(digits);
+    right := nat_copy(bound);
+
+    defer array_free(left.words);
+    defer array_free(right.words);
+
+    // 10^n is 5^n * 2^n.
+    if decimal_scale >= 0 nat_multiply_five_power(*left, decimal_scale);
+    else nat_multiply_five_power(*right, -decimal_scale);
+
+    twos := decimal_scale - binary_scale;
+    if twos >= 0 nat_shift(*left, twos);
+    else nat_shift(*right, -twos);
+
+    return nat_compare(left, right);
+}
+
+// Appends `text`, the digits of a finite float, after `prefix`, with `format`'s width, separators,
+// zero removal and exponent character.
+lay_out_float :: (builder: *String_Builder, format: FormatFloat, text: string, prefix: u8) {
     point: s64 = -1;
     exponent_at := text.count;
 
@@ -259,73 +472,4 @@ float_text :: (value: float64, conversion: u8, precision: s64) -> string {
     text, fast := fast_float_text(value, conversion, precision, *storage);
     if fast return copy_string(text);
     return portable_float(value, conversion, precision);
-}
-
-// Reads a long_double in memory without the target's runtime library: a wasm module that has no
-// support for 128-bit floats must still be able to format values. x87 extended precision is used
-// on x86-64 and IEEE binary128 elsewhere; both reduce to a sign, a 15-bit exponent and a 64-bit
-// significand, and the single u64 to float64 conversion rounds it.
-extended_to_float64 :: (pointer: *void) -> float64 {
-    words := cast(*u64) pointer;
-    low := words[0];
-    high := words[1];
-
-    negative: bool;
-    exponent: s64;
-    significand: u64;
-    has_payload: bool;
-
-    #if CPU == .X64 {
-        negative = (high & 0x8000) != 0;
-        exponent = cast(s64) (high & 0x7fff);
-        significand = low;
-        has_payload = (low << 1) != 0;
-    } else {
-        fraction_high := high & 0xffff_ffff_ffff;
-
-        negative = (high >> 63) != 0;
-        exponent = cast(s64) ((high >> 48) & 0x7fff);
-        significand = (fraction_high << 15) | (low >> 49);
-        // Bits below the 64-bit significand only decide ties, so they collapse into its last bit.
-        if (low & ((cast(u64) 1 << 49) - 1)) != 0 significand |= 1;
-        if exponent != 0 significand |= cast(u64) 1 << 63;
-
-        has_payload = fraction_high != 0 || low != 0;
-    }
-
-    sign_bit: u64 = ifx negative then (cast(u64) 1 << 63) else 0;
-
-    if exponent == 0x7fff {
-        bits := sign_bit | 0x7ff0_0000_0000_0000;
-        if has_payload bits |= 0x0008_0000_0000_0000;
-
-        return (cast(*float64) *bits).*;
-    }
-
-    if significand == 0 return (cast(*float64) *sign_bit).*;
-
-    if exponent == 0 exponent = 1;
-
-    scale := exponent - 16383 - 63;
-
-    // Outside float64's range after the 64-bit significand: overflow or underflow to zero.
-    if scale > 1023 + 64 {
-        bits := sign_bit | 0x7ff0_0000_0000_0000;
-
-        return (cast(*float64) *bits).*;
-    }
-
-    if scale < -1074 - 64 return (cast(*float64) *sign_bit).*;
-
-    result := cast(float64) significand;
-
-    while scale != 0 {
-        step := clamp(scale, -1000, 1000);
-        factor_bits := cast(u64) (step + 1023) << 52;
-
-        result *= (cast(*float64) *factor_bits).*;
-        scale -= step;
-    }
-
-    return ifx negative then -result else result;
 }

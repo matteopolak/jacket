@@ -8,8 +8,8 @@ use crate::sema::{Compiler, Diagnostic, PathBuf, Span};
 
 impl Compiler {
     /// For a missing module that is one of jaic's `stdlib/Extensions/` modules imported without
-    /// the `Extensions/` path (or the folder itself, or the old `Jaic_Extensions`): `d` with that
-    /// help, which replaces the general search help. `Err(d)` unchanged otherwise.
+    /// the `Extensions/` path (or the folder itself, or a removed `long double` module): `d` with
+    /// that help, which replaces the general search help. `Err(d)` unchanged otherwise.
     fn with_extension_help(
         &self,
         d: Diagnostic,
@@ -17,6 +17,17 @@ impl Compiler {
         span: Span,
     ) -> std::result::Result<Diagnostic, Diagnostic> {
         let folder = crate::STDLIB_EXTENSIONS_DIR;
+
+        // The `long double` modules gave way to built-in types.
+        if matches!(
+            name,
+            "Jaic_Extensions" | "Long_Double" | "Extensions/Long_Double"
+        ) {
+            return Ok(d.with_help(format!(
+                "`{name}` was removed: use the built-in `float128`, or `#jaic_type long_double` for C's `long double`"
+            )));
+        }
+
         let Some(stdlib) = self.options.stdlib_root() else {
             return Err(d);
         };
@@ -45,26 +56,15 @@ impl Compiler {
             return Err(d);
         }
 
-        // `Jaic_Extensions` held only Long_Double, which is now a module of its own.
-        let wanted = if name == "Jaic_Extensions" {
-            "Long_Double"
-        } else {
-            name
-        };
-        let path = format!("{folder}/{wanted}");
-        let exists = module_file_in(&*self.src.fs, &stdlib.join(folder), wanted).is_some();
+        let path = format!("{folder}/{name}");
 
-        if !exists {
+        if module_file_in(&*self.src.fs, &stdlib.join(folder), name).is_none() {
             return Err(d);
         }
 
-        let message = if wanted == name {
-            format!(
-                "`{name}` is a jaic extension (not official Jai), imported by its path: `#import \"{path}\";`"
-            )
-        } else {
-            format!("`{name}` was replaced by `{path}`: `#import \"{path}\";`")
-        };
+        let message = format!(
+            "`{name}` is a jaic extension (not official Jai), imported by its path: `#import \"{path}\";`"
+        );
 
         Ok(
             match self.src.sources.snippet(span).find(&format!("\"{name}\"")) {

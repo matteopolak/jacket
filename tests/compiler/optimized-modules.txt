@@ -14,7 +14,6 @@ rpmalloc
 Unmapping_Allocator
 Extensions/Json
 Extensions/Image
-Extensions/Long_Double
 lz4
 stb_image
 Ico_File

@@ -372,7 +372,10 @@ impl Compiler {
             | TypeKind::Float {
                 ..
             }
-            | TypeKind::WideFloat(_) => true,
+            | TypeKind::WideFloat(_)
+            | TypeKind::WideInt {
+                ..
+            } => true,
             TypeKind::Array {
                 elem,
                 kind: ArrayKind::Fixed(_),

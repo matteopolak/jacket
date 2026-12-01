@@ -42,6 +42,9 @@ pub(in crate::sema) fn descriptor_of(kind: &TypeKind) -> (PreludeType, i128) {
     match kind {
         TypeKind::Int {
             ..
+        }
+        | TypeKind::WideInt {
+            ..
         } => (PreludeType::TypeInfoInteger, tag::INTEGER),
         TypeKind::Float {
             ..

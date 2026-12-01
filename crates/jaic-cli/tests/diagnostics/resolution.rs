@@ -257,19 +257,24 @@ fn modify_without_polymorph_variables_is_reported_at_the_block() {
 
 // rules: import.19
 /// jaic's own modules live in stdlib/Extensions and are imported by that path: a bare name
-/// (or the folder, or the old `Jaic_Extensions`) says which import to write.
+/// (or the folder) says which import to write, and a removed `long double` module names the
+/// built-in types that replace it.
 #[test]
 fn an_extension_module_without_its_path_names_the_extensions_import() {
     let dir = TempDir::new("extension-module-path");
-    let cases: [(&str, &str); 4] = [
+    let cases: [(&str, &str); 5] = [
         (
-            "Long_Double",
-            "help: `Long_Double` is a jaic extension (not official Jai), imported by its path: `#import \"Extensions/Long_Double\";`",
+            "Csv",
+            "help: `Csv` is a jaic extension (not official Jai), imported by its path: `#import \"Extensions/Csv\";`",
         ),
         ("Wasi_Runtime", "`#import \"Extensions/Wasi_Runtime\";`"),
         (
             "Jaic_Extensions",
-            "help: `Jaic_Extensions` was replaced by `Extensions/Long_Double`: `#import \"Extensions/Long_Double\";`",
+            "help: `Jaic_Extensions` was removed: use the built-in `float128`, or `#jaic_type long_double` for C's `long double`",
+        ),
+        (
+            "Extensions/Long_Double",
+            "help: `Extensions/Long_Double` was removed: use the built-in `float128`",
         ),
         (
             "Extensions",
@@ -304,7 +309,7 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
     let output = jaic_on(
         &dir,
         "ok.jai",
-        "#import \"Extensions/Long_Double\";\nmain :: () { x: Long_Double = 1; }\n",
+        "#import \"Extensions/Csv\";\nmain :: () {}\n",
         "-check",
         &[],
     );

@@ -191,7 +191,7 @@ impl Compiler {
         let mut k = 0;
         let mut c_vararg_values = Vec::new();
         // The aggregate layout of each variadic argument that travels as one (a struct, or a wide
-        // `Long_Double`).
+        // `float128` or `long double`).
         let mut c_vararg_layouts: Vec<Option<ir::AggLayout>> = Vec::new();
 
         for (i, slot) in c.slots.iter().enumerate() {
@@ -209,8 +209,8 @@ impl Compiler {
                         let op = self.arg_operand(f, &args[a], None)?;
                         let op = self.settle_untyped(op, None);
                         let op = c_vararg_promote(self, f, op, span)?;
-                        // A wide `Long_Double` or a struct travels by value, as its layout.
-                        let by_value = self.ty.types.wide_float(op.ty()).is_some()
+                        // A 16-byte scalar or a struct travels by value, as its layout.
+                        let by_value = self.ty.types.is_wide(op.ty())
                             || (matches!(self.ty.types.kind(op.ty()), TypeKind::Struct(_))
                                 && self.size_of(op.ty(), span)? > 0);
                         let layout = if by_value {

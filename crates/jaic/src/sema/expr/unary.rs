@@ -313,11 +313,12 @@ impl Compiler {
                     ..
                 }
             )
-            && self
+            && (self
                 .ty
                 .types
                 .int_info(inner.ty())
                 .is_some_and(|(_, signed)| !signed)
+                || self.ty.types.wide_int(inner.ty()) == Some(false))
         {
             return Err(Box::new(self.unsigned_negation(inner.ty(), span)));
         }
@@ -350,7 +351,10 @@ impl Compiler {
     /// means, so it is an error with the signed spelling as the help.
     fn unsigned_negation(&self, ty: TypeId, span: Span) -> Diagnostic {
         let name = self.ty.types.name(ty);
-        let bits = self.ty.types.int_info(ty).map_or(64, |(bits, _)| bits);
+        let bits = match self.ty.types.wide_int(ty) {
+            Some(_) => 128,
+            None => self.ty.types.int_info(ty).map_or(64, |(bits, _)| bits),
+        };
 
         Diagnostic::new(
             Code::CannotNegateUnsigned,
@@ -424,7 +428,7 @@ impl Compiler {
         if op != UnOp::Not
             && !self.ty.types.is_integer(ty)
             && !self.ty.types.is_float(ty)
-            && self.ty.types.wide_float(ty).is_none()
+            && !self.ty.types.is_wide(ty)
         {
             let what = if op == UnOp::Neg {
                 "negate"
@@ -449,9 +453,8 @@ impl Compiler {
                     val: f.b.bin(ir::BinOp::Xor, Ty::I8, b, one),
                 })
             }
-            UnOp::Neg if self.ty.types.wide_float(ty).is_some() => {
-                let fmt = self.ty.types.wide_float(ty).expect("checked above");
-                Ok(self.wide_negate(f, fmt, ty, v))
+            UnOp::Neg | UnOp::BitNot if let Some(wide) = self.ty.wide(ty) => {
+                self.wide_unary(f, wide, (ty, op == UnOp::BitNot), v, span)
             }
             UnOp::Neg => {
                 let t = self.ir_ty(ty).ok_or_else(|| {
@@ -513,6 +516,21 @@ impl Compiler {
                         _ => false,
                     }
                 });
+
+                // An integer literal meeting `s128` or `u128` takes it, when it fits.
+                if let Value::Int(_) = value
+                    && let Some(to) = expected
+                    && let Some(signed) = self.ty.types.wide_int(to)
+                    && let Some(bytes) = self.wide_int_const(signed, &value)
+                {
+                    return Operand::Const {
+                        ty: to,
+                        value: bytes,
+                        untyped: false,
+                        origin: Origin::Computed,
+                    };
+                }
+
                 let ty = target.unwrap_or_else(|| self.ty.default_untyped(ty, &value));
                 let value = match value {
                     Value::Int(i) if self.ty.types.is_float(ty) => Value::float(i as f64),
@@ -534,6 +552,10 @@ impl Compiler {
     pub fn truthy(&mut self, f: &mut FnCtx, ty: TypeId, v: ir::Val, span: Span) -> Result<ir::Val> {
         if self.is_stand_in(ty) {
             return Ok(f.b.iconst(Ty::I8, 1));
+        }
+
+        if let Some(nonzero) = self.wide_truthy(f, ty, v, span)? {
+            return Ok(nonzero);
         }
 
         let Some(t) = self.ir_ty(ty) else {

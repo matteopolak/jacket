@@ -608,6 +608,9 @@ impl Compiler {
             } => None,
             TypeKind::String
             | TypeKind::WideFloat(_)
+            | TypeKind::WideInt {
+                ..
+            }
             | TypeKind::Any
             | TypeKind::Array {
                 ..
@@ -800,10 +803,16 @@ impl Compiler {
         ty: TypeId,
         span: Span,
     ) -> Result<Val> {
-        if let Some(fmt) = self.ty.types.wide_float(ty)
-            && let Some(bytes) = Self::wide_const(fmt, value)
-        {
-            return self.materialize(f, &bytes, ty, span);
+        if !matches!(value, Value::Bytes(_)) {
+            let bytes = match self.ty.wide(ty) {
+                Some(crate::sema::wide::Wide::Float(fmt)) => Self::wide_const(fmt, value),
+                Some(crate::sema::wide::Wide::Int(signed)) => self.wide_int_const(signed, value),
+                None => None,
+            };
+
+            if let Some(bytes) = bytes {
+                return self.materialize(f, &bytes, ty, span);
+            }
         }
 
         match value {

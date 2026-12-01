@@ -237,6 +237,9 @@ impl Compiler {
             TypeKind::Bool => DebugTypeKind::Bool,
             TypeKind::Int {
                 signed, ..
+            }
+            | TypeKind::WideInt {
+                signed,
             } => DebugTypeKind::Int {
                 signed,
             },

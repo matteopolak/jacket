@@ -35,29 +35,33 @@ string_to_int :: (t: string, base := 10, $T := int) -> result: T, success: bool,
     }
 
     start := cursor;
-    limit: u64 = 0xffffffffffffffff;
+
+    // The digits accumulate in the widest integer that holds every value of `T`.
+    #if size_of(T) == 16 Word :: u128;
+    else Word :: u64;
+    limit: Word = ~cast(Word) 0;
     bits := size_of(T) * 8;
 
-    if bits < 64 limit = ((cast(u64) 1) << bits) - 1;
+    if bits < size_of(Word) * 8 limit = ((cast(Word) 1) << bits) - 1;
 
     if info.signed {
         limit >>= 1;
         if negative limit += 1;
     } else if negative return 0, false, t;
 
-    value: u64;
+    value: Word;
 
     while cursor < t.count {
         byte := to_lower(t[cursor]);
-        digit: u64;
+        digit: Word;
 
         if byte >= #char "0" && byte <= #char "9" digit = byte - #char "0";
         else if byte >= #char "a" && byte <= #char "z" digit = byte - #char "a" + 10;
         else break;
-        if digit >= cast(u64) base break;
-        if value > (limit - digit) / cast(u64) base return 0, false, t;
+        if digit >= cast(Word) base break;
+        if value > (limit - digit) / cast(Word) base return 0, false, t;
 
-        value = value * cast(u64) base + digit;
+        value = value * cast(Word) base + digit;
         cursor += 1;
     }
 

@@ -35,11 +35,11 @@ main :: () {
     overflow := Float16.float32_to_float16(70000.0);
     tie_even := Float16.float32_to_float16(cast(float32) 1.00048828125);
 
-    assert(cast(u16) one == 0x3c00);
-    assert(cast(u16) negative_zero == 0x8000);
-    assert(cast(u16) largest_finite == 0x7bff);
-    assert(cast(u16) overflow == 0x7c00);
-    assert(cast(u16) tie_even == 0x3c00);
+    assert(cast,force(u16) one == 0x3c00);
+    assert(cast,force(u16) negative_zero == 0x8000);
+    assert(cast,force(u16) largest_finite == 0x7bff);
+    assert(cast,force(u16) overflow == 0x7c00);
+    assert(cast,force(u16) tie_even == 0x3c00);
     assert(Float16.float16_to_float32(one) == 1.0);
 
     half_matrix: Float16.Matrix3_Float16;

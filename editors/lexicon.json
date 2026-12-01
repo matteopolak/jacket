@@ -11,7 +11,7 @@
     "intrinsic": ["size_of", "type_of", "code_of", "type_info", "initializer_of", "is_constant", "align_of", "offset_of"]
   },
   "reserved": ["if", "ifx", "then", "else", "case", "for", "while", "break", "continue", "return", "remove", "defer", "push_context", "using", "struct", "union", "enum", "enum_flags", "operator", "inline", "no_inline", "interface", "cast", "xx", "true", "false", "null", "context", "size_of", "type_of", "code_of", "type_info", "initializer_of", "is_constant"],
-  "types": ["bool", "int", "float", "float32", "float64", "string", "void", "s8", "s16", "s32", "s64", "s128", "u8", "u16", "u32", "u64", "u128", "Type", "Any", "Code"],
+  "types": ["bool", "int", "float", "float16", "float32", "float64", "float128", "string", "void", "s8", "s16", "s32", "s64", "s128", "u8", "u16", "u32", "u64", "u128", "Type", "Any", "Code"],
   "cast_flags": ["no_check", "trunc", "truncate", "force"],
   "directives": {
     "import": ["foreign_library", "foreign_system_library", "import", "library", "load", "system_library"],

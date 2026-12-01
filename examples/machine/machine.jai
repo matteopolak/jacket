@@ -1,6 +1,4 @@
-// Close to the machine: inline x64 assembly with #asm, and C's `long double`.
-
-#import "Extensions/Long_Double";
+// Close to the machine: inline x64 assembly with #asm, and the 128-bit float.
 
 demo_machine :: () {
     // #asm blocks name Jai variables directly. jaic lowers each instruction
@@ -33,16 +31,14 @@ demo_machine :: () {
     #asm { mul high, low, three; }
     print("(2^64 - 1) * 3 = % * 2^64 + %\n", high, low);
 
-    // Long_Double is C's `long double` for the target. On WebAssembly it is a
-    // 128-bit float with a 113-bit mantissa, done in software by the compiler.
-    // Where it is the same as float64 (Apple arm64, Windows) both rows match.
-    print("Long_Double is % bytes; wider than float64: %\n",
-        size_of(Long_Double), LONG_DOUBLE_IS_WIDE);
-    print("  sqrt(2) as float64:     ");
+    // float128 is IEEE binary128: a 113-bit mantissa, in software where the
+    // machine has no 128-bit float instructions (WebAssembly among them).
+    print("float128 is % bytes\n", size_of(float128));
+    print("  sqrt(2) as float64:  ");
     print_digits(square_root(cast(float64) 2), 34);
-    print("  sqrt(2) as Long_Double: ");
-    print_digits(square_root(cast(Long_Double) 2), 34);
-    print("  the true value:         1.414213562373095048801688724209698\n");
+    print("  sqrt(2) as float128: ");
+    print_digits(square_root(cast(float128) 2), 34);
+    print("  the true value:      1.414213562373095048801688724209698\n");
 }
 
 // Newton's method, for any float type.

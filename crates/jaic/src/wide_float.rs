@@ -1,13 +1,14 @@
 //! Software arithmetic for the C `long double` formats wider than `f64`: the x87 80-bit
 //! extended format (x86-64 System V, MinGW) and IEEE binary128 (Linux `AArch64`, wasm32).
 //!
-//! The interpreter evaluates `Long_Double` (module `Extensions/Long_Double`) operations with these
+//! The interpreter evaluates `float128` and `#jaic_type long_double` operations with these
 //! on every host, so compile-time code and `jaic -interp` get the target's full precision, and
 //! sema uses them to encode constants. Values are 16 little-endian bytes, the target's memory
 //! image; for x87 the last six bytes are padding and written as zero.
 //!
-//! Rounding is to nearest, ties to even, everywhere. NaN payloads are not kept: a NaN result
-//! is the format's default quiet NaN.
+//! Rounding is to nearest, ties to even, everywhere. A conversion keeps a NaN's sign and the top
+//! bits of its payload and makes it quiet, as the hardware does; an operation on a NaN gives
+//! back the first NaN operand, quieted, and an invalid one (`0 / 0`) the default quiet NaN.
 use std::cmp::Ordering;
 
 /// A `long double` format wider than `f64`.
@@ -18,6 +19,19 @@ pub enum WideFloat {
     X87,
     /// IEEE 754 binary128: 113-bit significand (112 stored), 15-bit exponent.
     Binary128,
+    /// IEEE 754 binary16 (`float16`): 11-bit significand (10 stored), 5-bit exponent; stored in
+    /// 2 bytes.
+    Binary16,
+}
+
+impl WideFloat {
+    /// The bytes a value takes in memory, which `Bytes` holds at its start.
+    pub fn size(self) -> usize {
+        match self {
+            WideFloat::X87 | WideFloat::Binary128 => 16,
+            WideFloat::Binary16 => 2,
+        }
+    }
 }
 
 /// Operations of the `Wide` IR intrinsic that take two operands.
@@ -40,6 +54,12 @@ struct Prec {
     emin: i32,
     emax: i32,
 }
+
+const P16: Prec = Prec {
+    bits: 11,
+    emin: -14,
+    emax: 15,
+};
 
 const P32: Prec = Prec {
     bits: 24,
@@ -65,6 +85,9 @@ const P128: Prec = Prec {
     emax: 16383,
 };
 
+/// The NaN an invalid operation gives: positive, with only the quiet bit set.
+const DEFAULT_NAN: Num = Num::Nan(false, 0);
+
 impl Prec {
     /// Exponent of the least significant bit of the smallest subnormal.
     fn min_lsb(self) -> i32 {
@@ -72,10 +95,11 @@ impl Prec {
     }
 }
 
-/// A decoded value. `Fin(sign, m, e)` is `±m * 2^e` with `m != 0`.
+/// A decoded value. `Fin(sign, m, e)` is `±m * 2^e` with `m != 0`. `Nan(sign, payload)` holds
+/// the fraction bits below the exponent, the quiet bit first, aligned to bit 127.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Num {
-    Nan,
+    Nan(bool, u128),
     Inf(bool),
     Zero(bool),
     Fin(bool, u128, i32),
@@ -163,7 +187,11 @@ fn encode_ieee(n: Num, p: Prec, exp_bits: u32) -> u128 {
     let max_exp = (1u128 << exp_bits) - 1;
 
     match n {
-        Num::Nan => (max_exp << frac_bits) | (1u128 << (frac_bits - 1)),
+        Num::Nan(s, payload) => {
+            let frac = (payload >> (128 - frac_bits)) | (1u128 << (frac_bits - 1));
+
+            ((s as u128) << sign_at) | (max_exp << frac_bits) | frac
+        }
         Num::Inf(s) => ((s as u128) << sign_at) | (max_exp << frac_bits),
         Num::Zero(s) => (s as u128) << sign_at,
         Num::Fin(s, m, e) => {
@@ -186,7 +214,7 @@ fn decode_ieee(bits: u128, p: Prec, exp_bits: u32) -> Num {
         return if frac == 0 {
             Num::Inf(sign)
         } else {
-            Num::Nan
+            Num::Nan(sign, frac << (128 - frac_bits))
         };
     }
 
@@ -207,7 +235,7 @@ fn decode_ieee(bits: u128, p: Prec, exp_bits: u32) -> Num {
 
 fn encode_x87(n: Num) -> u128 {
     let (sign, exp, sig): (bool, u128, u128) = match n {
-        Num::Nan => (false, 0x7fff, 0xc000_0000_0000_0000),
+        Num::Nan(s, payload) => (s, 0x7fff, 0xc000_0000_0000_0000 | (payload >> 65)),
         Num::Inf(s) => (s, 0x7fff, 0x8000_0000_0000_0000),
         Num::Zero(s) => (s, 0, 0),
         Num::Fin(s, m, e) => {
@@ -228,7 +256,7 @@ fn decode_x87(bits: u128) -> Num {
         return if sig == 1u128 << 63 {
             Num::Inf(sign)
         } else {
-            Num::Nan
+            Num::Nan(sign, sig << 65)
         };
     }
 
@@ -243,7 +271,7 @@ fn decode_x87(bits: u128) -> Num {
 
     if !integer_bit {
         // Unnormals are invalid operands on every x87 since the 387.
-        return Num::Nan;
+        return Num::Nan(false, 0);
     }
 
     Num::Fin(sign, sig, exp - P80.emax - 63)
@@ -253,6 +281,7 @@ fn prec(fmt: WideFloat) -> Prec {
     match fmt {
         WideFloat::X87 => P80,
         WideFloat::Binary128 => P128,
+        WideFloat::Binary16 => P16,
     }
 }
 
@@ -262,6 +291,7 @@ fn decode(fmt: WideFloat, b: &Bytes) -> Num {
     match fmt {
         WideFloat::X87 => decode_x87(bits & ((1u128 << 80) - 1)),
         WideFloat::Binary128 => decode_ieee(bits, P128, 15),
+        WideFloat::Binary16 => decode_ieee(bits & 0xffff, P16, 5),
     }
 }
 
@@ -270,6 +300,7 @@ fn encode(fmt: WideFloat, n: Num) -> Bytes {
     match fmt {
         WideFloat::X87 => encode_x87(n),
         WideFloat::Binary128 => encode_ieee(n, P128, 15),
+        WideFloat::Binary16 => encode_ieee(n, P16, 5),
     }
     .to_le_bytes()
 }
@@ -312,6 +343,280 @@ pub fn from_u64(fmt: WideFloat, v: u64) -> Bytes {
     from_num(fmt, Num::Fin(false, v as u128, 0))
 }
 
+/// The value of `v` in `fmt`, rounded to nearest, ties to even.
+pub fn from_i128(fmt: WideFloat, v: i128) -> Bytes {
+    if v == 0 {
+        return encode(fmt, Num::Zero(false));
+    }
+
+    from_num(fmt, Num::Fin(v < 0, v.unsigned_abs(), 0))
+}
+
+/// The value of `v` in `fmt`, rounded to nearest, ties to even.
+pub fn from_u128(fmt: WideFloat, v: u128) -> Bytes {
+    if v == 0 {
+        return encode(fmt, Num::Zero(false));
+    }
+
+    from_num(fmt, Num::Fin(false, v, 0))
+}
+
+/// The integer part of `b` (truncated toward zero) as a sign and a magnitude, `None` when the
+/// magnitude needs more than 128 bits (or `b` is infinite); NaN is 0.
+fn integer_part(fmt: WideFloat, b: &Bytes) -> (bool, Option<u128>) {
+    match decode(fmt, b) {
+        Num::Nan(..) | Num::Zero(_) => (false, Some(0)),
+        Num::Inf(s) => (s, None),
+        Num::Fin(s, m, e) if e >= 0 => (s, (bit_len(m) + e <= 128).then(|| m << e as u32)),
+        Num::Fin(s, m, e) => (
+            s,
+            Some(if -e >= 128 {
+                0
+            } else {
+                m >> (-e) as u32
+            }),
+        ),
+    }
+}
+
+/// Conversion to `s128`: toward zero, saturating at its range; NaN is 0.
+pub fn to_i128(fmt: WideFloat, b: &Bytes) -> i128 {
+    match integer_part(fmt, b) {
+        (false, Some(m)) => i128::try_from(m).unwrap_or(i128::MAX),
+        (true, Some(m)) if m <= i128::MIN.unsigned_abs() => 0i128.wrapping_sub_unsigned(m),
+        (false, _) => i128::MAX,
+        (true, _) => i128::MIN,
+    }
+}
+
+/// Conversion to `u128`: toward zero, saturating at its range; NaN is 0.
+pub fn to_u128(fmt: WideFloat, b: &Bytes) -> u128 {
+    match integer_part(fmt, b) {
+        (true, _) => 0,
+        (false, m) => m.unwrap_or(u128::MAX),
+    }
+}
+
+/// The decimal number `text` (digits with an optional `.`, `_` separators and an optional
+/// `e`/`E` exponent) in `fmt`, rounded once to nearest, ties to even. `None` when `text` is not
+/// such a number.
+pub fn parse_decimal(fmt: WideFloat, text: &str) -> Option<Bytes> {
+    let (mantissa, exponent) = match text.find(['e', 'E']) {
+        Some(i) => (
+            &text[..i],
+            text[i + 1..].replace('_', "").parse::<i64>().ok()?,
+        ),
+        None => (text, 0),
+    };
+    let mut digits = Big::default();
+    let mut scale = exponent;
+    let mut seen_point = false;
+    let mut any = false;
+
+    for c in mantissa.chars() {
+        match c {
+            '_' => {}
+            '.' if !seen_point => seen_point = true,
+            '0'..='9' => {
+                any = true;
+                digits.mul_add(10, u64::from(c as u8 - b'0'));
+                scale -= i64::from(seen_point);
+            }
+            _ => return None,
+        }
+    }
+
+    if !any {
+        return None;
+    }
+
+    let p = prec(fmt);
+
+    if digits.is_zero() {
+        return Some(encode(fmt, Num::Zero(false)));
+    }
+
+    // Far outside the format's range either way (binary128's largest is about 1.2e4932 and its
+    // smallest subnormal 6.5e-4966); the bound keeps the big numbers small.
+    let order = digits.bit_len() as i64 * 3 / 10 + scale;
+
+    if order > 5000 {
+        return Some(encode(fmt, Num::Inf(false)));
+    }
+
+    if order < -5100 {
+        return Some(encode(fmt, Num::Zero(false)));
+    }
+
+    let (mut numerator, mut denominator) = (digits, Big::from(1));
+
+    for _ in 0..scale.unsigned_abs() {
+        if scale > 0 {
+            numerator.mul_add(10, 0);
+        } else {
+            denominator.mul_add(10, 0);
+        }
+    }
+
+    // Enough quotient bits for the format's precision plus a round and a sticky bit.
+    let want = p.bits as i64 + 3;
+    let shift = (want + denominator.bit_len() as i64 - numerator.bit_len() as i64).max(0);
+
+    numerator.shl(shift as u32);
+    let (quotient, exact) = numerator.div(&denominator);
+    // Keep the top 120 bits of the quotient; anything below joins the sticky bit.
+    let extra = quotient.bit_len().saturating_sub(120);
+    let sticky = !exact || quotient.any_below(extra);
+    let top = quotient.shr_to_u128(extra);
+
+    Some(encode(
+        fmt,
+        round(false, top, extra as i32 - shift as i32, sticky, p),
+    ))
+}
+
+/// A natural number in little-endian 64-bit words, for `parse_decimal`.
+#[derive(Clone, Default)]
+struct Big(Vec<u64>);
+
+impl From<u64> for Big {
+    fn from(v: u64) -> Self {
+        Big(vec![v])
+    }
+}
+
+impl Big {
+    fn is_zero(&self) -> bool {
+        self.0.iter().all(|&w| w == 0)
+    }
+
+    fn trim(&mut self) {
+        while self.0.last() == Some(&0) {
+            self.0.pop();
+        }
+    }
+
+    fn bit_len(&self) -> u32 {
+        let mut words = self.0.len();
+
+        while words > 0 && self.0[words - 1] == 0 {
+            words -= 1;
+        }
+
+        match words {
+            0 => 0,
+            n => (n as u32 - 1) * 64 + 64 - self.0[n - 1].leading_zeros(),
+        }
+    }
+
+    /// `self = self * factor + add`.
+    fn mul_add(&mut self, factor: u64, add: u64) {
+        let mut carry = u128::from(add);
+
+        for w in &mut self.0 {
+            let t = u128::from(*w) * u128::from(factor) + carry;
+
+            *w = t as u64;
+            carry = t >> 64;
+        }
+
+        if carry != 0 {
+            self.0.push(carry as u64);
+        }
+    }
+
+    fn shl(&mut self, bits: u32) {
+        let (words, bits) = ((bits / 64) as usize, bits % 64);
+        let mut out = vec![0u64; words];
+        let mut carry = 0u64;
+
+        for &w in &self.0 {
+            out.push((w << bits) | carry);
+            carry = if bits == 0 {
+                0
+            } else {
+                w >> (64 - bits)
+            };
+        }
+
+        out.push(carry);
+        self.0 = out;
+        self.trim();
+    }
+
+    fn bit(&self, i: u32) -> bool {
+        self.0
+            .get((i / 64) as usize)
+            .is_some_and(|w| (w >> (i % 64)) & 1 == 1)
+    }
+
+    fn any_below(&self, bits: u32) -> bool {
+        (0..bits).any(|i| self.bit(i))
+    }
+
+    /// The bits from `from` up, which must fit in 128.
+    fn shr_to_u128(&self, from: u32) -> u128 {
+        (0..128).fold(0u128, |acc, i| acc | (u128::from(self.bit(from + i)) << i))
+    }
+
+    fn ge(&self, other: &Big) -> bool {
+        let n = self.0.len().max(other.0.len());
+
+        for i in (0..n).rev() {
+            let (a, b) = (
+                self.0.get(i).copied().unwrap_or(0),
+                other.0.get(i).copied().unwrap_or(0),
+            );
+
+            if a != b {
+                return a > b;
+            }
+        }
+
+        true
+    }
+
+    fn sub(&mut self, other: &Big) {
+        let mut borrow = false;
+
+        for (i, w) in self.0.iter_mut().enumerate() {
+            let (d, b1) = w.overflowing_sub(other.0.get(i).copied().unwrap_or(0));
+            let (d, b2) = d.overflowing_sub(u64::from(borrow));
+
+            *w = d;
+            borrow = b1 || b2;
+        }
+
+        self.trim();
+    }
+
+    /// The quotient and whether the remainder is zero, by shift and subtract.
+    fn div(&self, d: &Big) -> (Big, bool) {
+        let mut rem = Big::default();
+        let mut quotient = Big(vec![0; self.0.len()]);
+
+        for i in (0..self.bit_len()).rev() {
+            rem.shl(1);
+
+            if self.bit(i) {
+                if rem.0.is_empty() {
+                    rem.0.push(1);
+                } else {
+                    rem.0[0] |= 1;
+                }
+            }
+
+            if rem.ge(d) {
+                rem.sub(d);
+                quotient.0[(i / 64) as usize] |= 1 << (i % 64);
+            }
+        }
+
+        quotient.trim();
+        (quotient, rem.is_zero())
+    }
+}
+
 /// Round to a narrower format `p`, encoded `exp_bits` wide.
 fn narrow(fmt: WideFloat, b: &Bytes, p: Prec, exp_bits: u32) -> u128 {
     let n = match decode(fmt, b) {
@@ -323,7 +628,7 @@ fn narrow(fmt: WideFloat, b: &Bytes, p: Prec, exp_bits: u32) -> u128 {
 
 /// The value `b` of format `from`, as the nearest value of format `to`. Exact toward a format
 /// with at least as much precision and range (x87 to binary128), rounded to nearest, ties to
-/// even, otherwise; a NaN becomes the default quiet NaN.
+/// even, otherwise. A NaN keeps its sign and the top bits of its payload, made quiet.
 pub fn convert(from: WideFloat, to: WideFloat, b: &Bytes) -> Bytes {
     from_num(to, decode(from, b))
 }
@@ -342,7 +647,7 @@ pub fn to_f32(fmt: WideFloat, b: &Bytes) -> f32 {
 /// range; NaN is 0.
 fn truncate(fmt: WideFloat, b: &Bytes) -> i128 {
     match decode(fmt, b) {
-        Num::Nan | Num::Zero(_) => 0,
+        Num::Nan(..) | Num::Zero(_) => 0,
         Num::Inf(s) => {
             if s {
                 i128::MIN
@@ -380,7 +685,7 @@ pub fn to_i64(fmt: WideFloat, b: &Bytes) -> i64 {
     let in_range = v >= i64::MIN as i128 && v <= i64::MAX as i128;
 
     match fmt {
-        WideFloat::X87 if !in_range || decode(fmt, b) == Num::Nan => i64::MIN,
+        WideFloat::X87 if !in_range || matches!(decode(fmt, b), Num::Nan(..)) => i64::MIN,
         _ => v.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
     }
 }
@@ -397,6 +702,7 @@ pub fn neg(fmt: WideFloat, b: &Bytes) -> Bytes {
     match fmt {
         WideFloat::X87 => out[9] ^= 0x80,
         WideFloat::Binary128 => out[15] ^= 0x80,
+        WideFloat::Binary16 => out[1] ^= 0x80,
     }
 
     out
@@ -407,7 +713,7 @@ pub fn compare(fmt: WideFloat, a: &Bytes, b: &Bytes) -> Option<Ordering> {
     let key = |n: Num| -> Option<(i8, i32, u128)> {
         // (sign class, exponent of the leading bit, significand aligned to bit 127)
         Some(match n {
-            Num::Nan => return None,
+            Num::Nan(..) => return None,
             Num::Zero(_) => (0, 0, 0),
             Num::Inf(s) => (
                 if s {
@@ -454,7 +760,7 @@ pub fn arith(fmt: WideFloat, op: Arith, a: &Bytes, b: &Bytes) -> Bytes {
 
 fn negate(n: Num) -> Num {
     match n {
-        Num::Nan => Num::Nan,
+        Num::Nan(s, payload) => Num::Nan(s, payload),
         Num::Inf(s) => Num::Inf(!s),
         Num::Zero(s) => Num::Zero(!s),
         Num::Fin(s, m, e) => Num::Fin(!s, m, e),
@@ -474,8 +780,8 @@ fn align(m: u128, e: i32, top: i32) -> (u128, i32) {
 
 fn add(x: Num, y: Num, p: Prec) -> Num {
     match (x, y) {
-        (Num::Nan, _) | (_, Num::Nan) => Num::Nan,
-        (Num::Inf(a), Num::Inf(b)) if a != b => Num::Nan,
+        (nan @ Num::Nan(..), _) | (_, nan @ Num::Nan(..)) => nan,
+        (Num::Inf(a), Num::Inf(b)) if a != b => DEFAULT_NAN,
         (Num::Inf(s), _) | (_, Num::Inf(s)) => Num::Inf(s),
         (Num::Zero(a), Num::Zero(b)) => Num::Zero(a && b),
         (Num::Zero(_), v) | (v, Num::Zero(_)) => v,
@@ -530,8 +836,8 @@ fn mul_wide(a: u128, b: u128) -> (u128, u128) {
 
 fn mul(x: Num, y: Num, p: Prec) -> Num {
     match (x, y) {
-        (Num::Nan, _) | (_, Num::Nan) => Num::Nan,
-        (Num::Inf(_), Num::Zero(_)) | (Num::Zero(_), Num::Inf(_)) => Num::Nan,
+        (nan @ Num::Nan(..), _) | (_, nan @ Num::Nan(..)) => nan,
+        (Num::Inf(_), Num::Zero(_)) | (Num::Zero(_), Num::Inf(_)) => DEFAULT_NAN,
         (Num::Inf(a), Num::Inf(b) | Num::Fin(b, ..)) | (Num::Fin(a, ..), Num::Inf(b)) => {
             Num::Inf(a != b)
         }
@@ -559,8 +865,8 @@ fn mul(x: Num, y: Num, p: Prec) -> Num {
 
 fn div(x: Num, y: Num, p: Prec) -> Num {
     match (x, y) {
-        (Num::Nan, _) | (_, Num::Nan) => Num::Nan,
-        (Num::Inf(_), Num::Inf(_)) | (Num::Zero(_), Num::Zero(_)) => Num::Nan,
+        (nan @ Num::Nan(..), _) | (_, nan @ Num::Nan(..)) => nan,
+        (Num::Inf(_), Num::Inf(_)) | (Num::Zero(_), Num::Zero(_)) => DEFAULT_NAN,
         (Num::Inf(a), Num::Zero(b) | Num::Fin(b, ..)) => Num::Inf(a != b),
         (Num::Zero(a) | Num::Fin(a, ..), Num::Inf(b)) => Num::Zero(a != b),
         (Num::Fin(a, ..), Num::Zero(b)) => Num::Inf(a != b),
@@ -634,6 +940,51 @@ mod tests {
             bits(from_f64(WideFloat::Binary128, -2.5)),
             0xc000_4000_0000_0000_0000_0000_0000_0000
         );
+    }
+
+    #[test]
+    fn binary16_rounds_to_nearest_even() {
+        let h = WideFloat::Binary16;
+        let half = |x: f64| bits(from_f64(h, x));
+
+        assert_eq!(half(1.0), 0x3c00);
+        // Halfway cases go to the even neighbour; just past halfway rounds up.
+        assert_eq!(half(1.0 + 2f64.powi(-11)), 0x3c00);
+        assert_eq!(half(1.0 + 3.0 * 2f64.powi(-11)), 0x3c02);
+        assert_eq!(half(1.0 + 2f64.powi(-11) + 2f64.powi(-40)), 0x3c01);
+        assert_eq!(half(65504.0), 0x7bff);
+        assert_eq!(half(65519.0), 0x7bff);
+        assert_eq!(half(65520.0), 0x7c00);
+        assert_eq!(half(2f64.powi(-25)), 0);
+        assert_eq!(half(1.5 * 2f64.powi(-24)), 2);
+        assert_eq!(half(-0.0), 0x8000);
+        assert_eq!(half(f64::NEG_INFINITY), 0xfc00);
+        assert_eq!(to_f64(h, &from_f64(h, 0.1)), 0.099_975_585_937_5);
+        assert_eq!(bits(neg(h, &from_f64(h, 2.0))), 0xc000);
+    }
+
+    #[test]
+    fn conversions_keep_a_nan_sign_and_payload() {
+        // A signalling float32 NaN with payload bits at the top and the bottom.
+        let nan = f32::from_bits(0xff90_0001);
+        let half = from_f32(WideFloat::Binary16, nan);
+
+        // Negative, quiet, and the top payload bits kept; the bottom ones do not fit.
+        assert_eq!(bits(half), 0xfe80);
+        assert_eq!(to_f32(WideFloat::Binary16, &half).to_bits(), 0xffd0_0000);
+
+        for fmt in ALL {
+            assert_eq!(
+                to_f64(fmt, &from_f64(fmt, -f64::NAN)).to_bits(),
+                (-f64::NAN).to_bits()
+            );
+        }
+
+        // An invalid operation gives the default quiet NaN.
+        let zero = from_f64(WideFloat::Binary128, 0.0);
+        let q = arith(WideFloat::Binary128, Arith::Div, &zero, &zero);
+
+        assert_eq!(bits(q), 0x7fff_8000_0000_0000_0000_0000_0000_0000);
     }
 
     #[test]
@@ -778,6 +1129,57 @@ mod tests {
 
             assert_eq!(to_f64(fmt, &t2), 1e-323);
         }
+    }
+
+    #[test]
+    fn decimal_text_rounds_once_to_binary128() {
+        let q = WideFloat::Binary128;
+        let tenth = parse_decimal(q, "0.1").unwrap();
+
+        // binary128's nearest value to 0.1, as C's `0.1L` on a binary128 target.
+        assert_eq!(bits(tenth), 0x3ffb_9999_9999_9999_9999_9999_9999_999a);
+        assert_eq!(
+            bits(parse_decimal(q, "1.5").unwrap()),
+            bits(from_f64(q, 1.5))
+        );
+        assert_eq!(
+            bits(parse_decimal(q, "1_000e-3").unwrap()),
+            bits(from_f64(q, 1.0))
+        );
+        assert_eq!(
+            bits(parse_decimal(q, "2.5E2").unwrap()),
+            bits(from_f64(q, 250.0))
+        );
+        assert_eq!(
+            decode(q, &parse_decimal(q, "1e5000").unwrap()),
+            Num::Inf(false)
+        );
+        assert_eq!(
+            decode(q, &parse_decimal(q, "1e-5000").unwrap()),
+            Num::Zero(false)
+        );
+        // The smallest subnormal, 2^-16494, written with enough digits.
+        let smallest =
+            parse_decimal(q, "6.4751751194380251109244389582276465524996e-4966").unwrap();
+
+        assert_eq!(bits(smallest), 1);
+        assert!(parse_decimal(q, "1.2.3").is_none());
+        assert!(parse_decimal(q, "").is_none());
+    }
+
+    #[test]
+    fn integers_of_128_bits() {
+        let q = WideFloat::Binary128;
+
+        assert_eq!(to_i128(q, &from_i128(q, i128::MIN)), i128::MIN);
+        assert_eq!(to_u128(q, &from_u128(q, 1 << 112)), 1 << 112);
+        // u128::MAX rounds up to 2^128, which saturates on the way back.
+        assert_eq!(to_u128(q, &from_u128(q, u128::MAX)), u128::MAX);
+        assert_eq!(to_i128(q, &from_f64(q, 1e300)), i128::MAX);
+        assert_eq!(to_i128(q, &from_f64(q, -1e300)), i128::MIN);
+        assert_eq!(to_u128(q, &from_f64(q, -5.0)), 0);
+        assert_eq!(to_i128(q, &from_f64(q, -7.9)), -7);
+        assert_eq!(to_i128(q, &from_f64(q, f64::NAN)), 0);
     }
 
     #[test]

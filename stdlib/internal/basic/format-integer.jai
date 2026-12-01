@@ -49,6 +49,25 @@ print_integer :: (builder: *String_Builder, format: FormatInt) #no_aoc {
     assert(info != null && info.type == .INTEGER, "FormatInt requires an integer value");
     integer := cast(*Type_Info_Integer) info;
     pointer := format.value.value_pointer;
+
+    if info.runtime_size == 16 {
+        // Two little-endian words, so printing needs no 128-bit arithmetic of its own.
+        words := cast(*u64) pointer;
+        low, high := words[0], words[1];
+
+        if integer.signed && format.base == 10 && (high >> 63) != 0 {
+            append(builder, cast(u8) 45);
+            // The magnitude: the two's complement of both words.
+            low = ~low + 1;
+            high = ~high;
+            if low == 0 high += 1;
+        }
+
+        print_u128_base_n(builder, high, low, format);
+
+        return;
+    }
+
     value: u64 = ---;
 
     // One read of the value; signed base-10 values are sign-extended so the minus sign can be split off.
@@ -88,8 +107,48 @@ print_u64_base_n :: (builder: *String_Builder, v: u64, format: FormatInt) #no_ab
     // Digits are written from the end of the buffer towards the front, so they come out in order.
     text: [64] u8 = ---;
     start := write_digits(*text, v, cast(u64) format.base);
+
+    append_digits(builder, text, start, format);
+}
+
+#scope_file
+// The `u128` `high:low`, too big for [print_u64_base_n] when `high` is not 0: its digits, then
+// the same padding and separators. The value is divided as four 32-bit limbs, so each step's
+// remainder and next limb fit a `u64`.
+print_u128_base_n :: (builder: *String_Builder, high: u64, low: u64, format: FormatInt) #no_abc {
+    if high == 0 {
+        print_u64_base_n(builder, low, format);
+        return;
+    }
+
+    assert(format.base >= 2 && format.base <= 64);
+    assert(format.minimum_digits >= 0);
+    text: [128] u8 = ---;
+    start := text.count;
+    base := cast(u64) format.base;
+    limbs: [4] u64 = .[high >> 32, high & 0xffff_ffff, low >> 32, low & 0xffff_ffff];
+
+    while limbs[0] | limbs[1] | limbs[2] | limbs[3] {
+        remainder: u64;
+
+        for *limbs {
+            current := (remainder << 32) | it.*;
+            it.* = current / base;
+            remainder = current % base;
+        }
+
+        start -= 1;
+        text[start] = DIGITS[cast(s64) remainder];
+    }
+
+    append_digits(builder, text, start, format);
+}
+
+// Appends the digits at `text[start..]`, padded to `format.minimum_digits` (at most the size of
+// `text`) and with the format's digit separators.
+append_digits :: (builder: *String_Builder, text: [] u8, start: s64, format: FormatInt) #no_abc {
     count := text.count - start;
-    remaining := max(count, min(format.minimum_digits, 64));
+    remaining := max(count, min(format.minimum_digits, text.count));
 
     if format.digits_per_comma == 0 {
         // No separators: the padding goes in front of the digits and everything is appended at once.
@@ -112,7 +171,6 @@ print_u64_base_n :: (builder: *String_Builder, v: u64, format: FormatInt) #no_ab
     }
 }
 
-#scope_file
 DIGITS :: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_.";
 
 // Writes the digits of `value` at the end of `text` and returns the index of the first one.

@@ -32,8 +32,8 @@ pub use self::func::{
 };
 pub use self::insts::{
     AggLayout, AtomicOp, CAbi, CallInst, Callee, Inst, Intrinsic, IntrinsicInst, ORDER_ACQ_REL,
-    ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term, WideOp, X86Fence,
-    X86Prefetch,
+    ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term, WideIntOp, WideOp,
+    X86Fence, X86Prefetch,
 };
 pub use self::null_checks::NullChecks;
 pub use self::program::{
@@ -41,6 +41,7 @@ pub use self::program::{
     TraceNodeLayout,
 };
 pub use self::string_compare::{StringCompare, string_compare};
+pub use crate::int128::Arith as WideIntArith;
 pub use crate::wide_float::{Arith as WideArith, WideFloat};
 
 /// Index into `Program::funcs`.
@@ -130,11 +131,12 @@ impl Ty {
         }
     }
 
-    /// The memory-only class of a `long double` format.
-    pub fn wide(fmt: WideFloat) -> Ty {
+    /// The memory-only class of a `long double` format; `float16` has none.
+    pub fn wide(fmt: WideFloat) -> Option<Ty> {
         match fmt {
-            WideFloat::X87 => Ty::F80,
-            WideFloat::Binary128 => Ty::F128,
+            WideFloat::X87 => Some(Ty::F80),
+            WideFloat::Binary128 => Some(Ty::F128),
+            WideFloat::Binary16 => None,
         }
     }
 

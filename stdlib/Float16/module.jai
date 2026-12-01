@@ -1,6 +1,6 @@
-// The 16-bit IEEE half-precision storage format, with conversions to and from `float32` and the `Math` vector and matrix types.
+// Half-precision vectors and matrices for the built-in `float16`, with conversions to and from the `Math` types.
 //
-// A `Float16` holds only the bits (1 sign, 5 exponent, 10 significand) and has no arithmetic: convert to `float32` with [float16_to_float32], compute, and convert back with [float32_to_float16]. Halves have about three decimal digits and top out at 65504.
+// `Float16` is `float16`, the IEEE half-precision type: `cast(float16) x` rounds to the nearest half and a half widens to `float32` without a cast. The procedures here are those casts under their usual names. Halves have about three decimal digits and top out at 65504.
 //
 // ```jai
 // half := float32_to_float16(1.5);
@@ -12,12 +12,12 @@
     ASSERT_ON_OVERFLOW := false
 );
 
-// A half-precision float stored as 16 bits. It is distinct from `u16`, so it cannot be mixed with integers by accident; `cast(u16) h` gives the raw bits and `cast(Float16) bits` builds one from them.
+// The built-in `float16`. `cast,force(u16) h` gives its raw bits and `cast,force(Float16) bits` builds one from them.
 //
 // ```jai
 // one := float32_to_float16(1.0);
-// assert(cast(u16) one == 0x3c00);
-// assert(float16_to_float32(cast(Float16) 0x4000) == 2.0);
+// assert(cast,force(u16) one == 0x3c00);
+// assert(float16_to_float32(cast,force(Float16) cast(u16) 0x4000) == 2.0);
 // ```
 Float16 :: Impl.Float16;
 // Two `Float16` components. Convert with [vector2_float32] and [vector2_float16].
@@ -25,7 +25,7 @@ Float16 :: Impl.Float16;
 // ```jai
 // #import "Math";
 // h := vector2_float16(xy(1, 2));
-// assert(float16_to_float32(h.y) == 2);
+// assert(h.y == 2);
 // ```
 Vector2_Float16 :: Impl.Vector2_Float16;
 // Three `Float16` components. Convert with [vector3_float32] and [vector3_float16].
@@ -34,40 +34,43 @@ Vector3_Float16 :: Impl.Vector3_Float16;
 Vector4_Float16 :: Impl.Vector4_Float16;
 // A 3x3 matrix of `Float16` with the same fields as `Math.Matrix3` (`_11` to `_33`). Convert with [matrix3_float32] and [matrix3_float16].
 Matrix3_Float16 :: Impl.Matrix3_Float16;
-// Converts a half to `float32`. The conversion is exact, including subnormals, signed zero, infinities and NaN.
+// Converts a half to `float32`, as the implicit conversion does. It is exact, including subnormals, signed zero, infinities and NaN.
 //
 // ```jai
-// assert(half_to_float_fast4(cast(Float16) 0x3c00) == 1.0);
-// assert(half_to_float_fast4(cast(Float16) 0xc000) == -2.0);
-// assert(half_to_float_fast4(cast(Float16) 0x7bff) == 65504.0);
-// assert(half_to_float_fast4(cast(Float16) 0x0001) == 5.9604644775390625e-8); // smallest subnormal
+// bits :: (b: u16) -> Float16 {
+//     return cast,force(Float16) b;
+// }
+// assert(half_to_float_fast4(bits(0x3c00)) == 1.0);
+// assert(half_to_float_fast4(bits(0xc000)) == -2.0);
+// assert(half_to_float_fast4(bits(0x7bff)) == 65504.0);
+// assert(half_to_float_fast4(bits(0x0001)) == 5.9604644775390625e-8); // smallest subnormal
 // ```
 half_to_float_fast4 :: Impl.half_to_float_fast4;
-// Converts a `float32` to the nearest half, rounding ties to even.
+// Converts a `float32` to the nearest half, rounding ties to even, as `cast(Float16)` does.
 //
 // - From 65520 up the result is infinity (or a failed assert with `ASSERT_ON_OVERFLOW`).
 // - Tiny values become subnormals, and ones too small for that become zero.
 // - A NaN stays a NaN.
 //
 // ```jai
-// assert(cast(u16) float_to_half_fast3(1.0) == 0x3c00);
-// assert(cast(u16) float_to_half_fast3(-2.0) == 0xc000);
-// assert(cast(u16) float_to_half_fast3(65504.0) == 0x7bff);
-// assert(cast(u16) float_to_half_fast3(1.0 / 3.0) == 0x3555);
-// assert(cast(u16) float_to_half_fast3(100000.0) == 0x7c00); // overflow: infinity
-// assert(cast(u16) float_to_half_fast3(cast(float32) 1.00048828125) == 0x3c00); // tie rounds to even
+// assert(cast,force(u16) float_to_half_fast3(1.0) == 0x3c00);
+// assert(cast,force(u16) float_to_half_fast3(-2.0) == 0xc000);
+// assert(cast,force(u16) float_to_half_fast3(65504.0) == 0x7bff);
+// assert(cast,force(u16) float_to_half_fast3(1.0 / 3.0) == 0x3555);
+// assert(cast,force(u16) float_to_half_fast3(100000.0) == 0x7c00); // overflow: infinity
+// assert(cast,force(u16) float_to_half_fast3(cast(float32) 1.00048828125) == 0x3c00); // tie rounds to even
 // ```
 float_to_half_fast3 :: Impl.float_to_half_fast3;
 // Converts a half to `float32`; the usual name for `half_to_float_fast4`.
 //
 // ```jai
-// assert(float16_to_float32(cast(Float16) 0x4000) == 2.0);
+// assert(float16_to_float32(cast,force(Float16) cast(u16) 0x4000) == 2.0);
 // ```
 float16_to_float32 :: Impl.float16_to_float32;
 // Converts a `float32` to the nearest half; the usual name for `float_to_half_fast3`.
 //
 // ```jai
-// assert(cast(u16) float32_to_float16(-2.0) == 0xc000);
+// assert(cast,force(u16) float32_to_float16(-2.0) == 0xc000);
 // ```
 float32_to_float16 :: Impl.float32_to_float16;
 // Converts a `Math.Matrix3` to half precision, element by element.
@@ -76,7 +79,7 @@ float32_to_float16 :: Impl.float32_to_float16;
 // #import "Math";
 // m := Matrix3_Identity;
 // h := matrix3_float16(m);
-// assert(cast(u16) h._11 == 0x3c00 && cast(u16) h._12 == 0);
+// assert(h._11 == 1 && h._12 == 0);
 // assert(matrix3_float32(h)._22 == 1.0);
 // ```
 matrix3_float16 :: Impl.matrix3_float16;
@@ -137,8 +140,8 @@ vector4_float32 :: Impl.vector4_float32;
 // ```jai
 // #import "Math";
 // h := vector4_float16(xyzw(1, 2, 3, 70000));
-// assert(float16_to_float32(h.w) > 1.0e30); // 70000 overflows to infinity
-// assert(float16_to_float32(h.y) == 2);
+// assert(h.w > 65504); // 70000 overflows to infinity
+// assert(h.y == 2);
 // ```
 vector4_float16 :: Impl.vector4_float16;
 

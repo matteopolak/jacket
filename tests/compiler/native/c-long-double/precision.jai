@@ -2,7 +2,10 @@
 // soft-float output (`jaic -interp -target x86_64-...`) must match the hardware's (a native x86-64
 // build) byte for byte.
 #import "Basic";
-#import "Extensions/Long_Double";
+
+// C's `long double` on the target: float64, float128 or the x87 format.
+Long_Double :: #jaic_type long_double;
+LONG_DOUBLE_IS_WIDE :: Long_Double != float64;
 
 state: u64 = 0x1234_5678_9abc_def1;
 

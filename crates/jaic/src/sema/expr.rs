@@ -249,8 +249,25 @@ impl Compiler {
                 name, ..
             } => self.check_ident(f, scope, *name, span),
             E::Int(v, spelling) => {
-                let v = v.get() as i128;
                 let origin = Origin::Literal(*spelling);
+
+                // Past `s128`'s range only a `u128` holds the literal.
+                let big = v.get();
+
+                if big > i128::MAX as u128 {
+                    let to = expected
+                        .filter(|&t| self.ty.types.wide_int(t) == Some(false))
+                        .unwrap_or(TypeId::U128);
+
+                    return Ok(Operand::Const {
+                        ty: to,
+                        value: self.wide_int_value(big),
+                        untyped: false,
+                        origin,
+                    });
+                }
+
+                let v = v.get() as i128;
 
                 match expected.map(|t| self.ty.types.repr(t)) {
                     Some(t) if self.ty.types.is_float(t) => Ok(Operand::Const {
@@ -266,6 +283,23 @@ impl Compiler {
                         origin,
                     }),
                 }
+            }
+            // A decimal literal meeting a wide float is read again from its text, so it holds
+            // that format's nearest value rather than float64's.
+            E::Float(_, _, ast::Spelling::Decimal | ast::Spelling::Fractional)
+                if let Some(to) = expected
+                    && let Some(fmt) = self.ty.types.wide_float(to)
+                    && let Some(bytes) = crate::wide_float::parse_decimal(
+                        fmt,
+                        self.src.sources.snippet(span).trim_start_matches('-'),
+                    ) =>
+            {
+                Ok(Operand::Const {
+                    ty: to,
+                    value: crate::sema::wide::float_value(fmt, bytes),
+                    untyped: false,
+                    origin: Origin::Computed,
+                })
             }
             E::Float(v, precision, spelling) => Ok(Operand::Const {
                 ty: unary::float_literal_type(*precision),

@@ -1,6 +1,6 @@
 # Integers, floats, literals and overflow checks
 
-The scalar types are `s8`..`s64`, `u8`..`u64`, `float32` (also `float`), `float64` and `bool`. `int` is `s64` {#num.1}.
+The scalar types are `s8`..`s64`, `u8`..`u64`, `float32` (also `float`), `float64` and `bool`. `int` is `s64` {#num.1}. jaic adds `s128`, `u128` and `float128` ([128-bit numbers](#128-bit-numbers)), and `float16` ([half-precision floats](#half-precision-floats)).
 
 Literals are untyped until a declaration, argument or operator types them. An untyped integer defaults to `s64` {#num.2}.
 
@@ -21,7 +21,7 @@ z: s8 = 0xff;              // -1: hex, binary and ~ constants may fill the bits
 - `f: float32 = 0.1`, a `float32` field or parameter, and `x * 2.5` with `x: float32` keep the literal `float32` without a cast.
 - Between `float32` and `float64` overloads, an untyped literal, float or integer, prefers `float64` {#num.4}.
 - A float magnitude beyond `float32` can't be stored implicitly. `x: float32 = 1.0e39;` is an error, while `cast(float32) 1.0e39` is infinity {#num.18}.
-- An integer literal must fit 64 bits {#num.19}. `18446744073709551615` is a valid `u64` {#num.9}, and `-9223372036854775808` is a valid `s64` {#num.10}.
+- An integer literal must fit 128 bits {#num.19}. Past `s64` and `u64` it needs a 128-bit type. `18446744073709551615` is a valid `u64` {#num.9}, and `-9223372036854775808` is a valid `s64` {#num.10}.
 - `1_000`, `0xFF_FF` and `0b1010` work {#num.11}.
 - `0h` bit-pattern literals take exactly 4, 8 or 16 hex digits. 4 or 8 digits select `float32`, and 16 select `float64`.
 
@@ -34,7 +34,7 @@ z: s8 = 0xff;              // -1: hex, binary and ~ constants may fill the bits
 - Division and remainder truncate toward zero: `-7/2` is `-3`, and `-7 % 3` is `-1` {#num.8}.
 - A constant division by zero is a compile error, for floats too. A zero variable divisor gives `inf` or `-inf` at run time {#num.12}.
 - Integers wrap at their width, so `v: u8 = 255; v += 1` gives `0` {#num.13}. With overflow checks on, they report instead {#num.14}.
-- 128-bit integers are a library feature, `Basic/Int128.jai` {#num.15}.
+- Basic's `S128` and `U128` records and their procedures stay for code written before the built-in types {#num.15}.
 
 ## How literals meet other operands
 
@@ -54,6 +54,54 @@ Typing flows up the tree. An untyped literal takes the other operand's type.
 - An integer and a float meet in the float under every binary operator, comparisons included. `n < x` with `n: s64` and `x: float32` converts `n` to `float32`, as `n + x` does. An untyped literal takes the other side's type.
 - A cast is none of these. `cast(T) expr` types `expr` on its own ([casts](casts-and-conversions.md)) {#num.17}.
 
+## 128-bit numbers
+
+`s128` and `u128` are two's-complement integers and `float128` is IEEE binary128 (113-bit significand). Each is 16 bytes, aligned to 16, and passed like C's `__int128` and `_Float128` {#num.23}. They are jaic types: the names are keywords, so an identifier called `s128`, `u128` or `float128` no longer compiles.
+
+```jai
+big: u128 = 340282366920938463463374607431768211455;
+n: s128 = some_s64;        // implicit: s128 holds every s64
+x: float128 = 1;
+third := x / 3;            // 0.3333333333333333333333333333333333
+back := cast(float64) third;
+```
+
+- Implicitly, every integer up to 64 bits converts to `s128`, unsigned ones to `u128`, and every integer up to 64 bits and every float to `float128`. `s64` to `u128`, `s128` or `u128` to a float, and `float128` to a smaller float need a cast {#num.24}.
+- `+ - *` wrap, `MIN / -1` is `MIN`, a shift by 128 or more gives `0` (`-1` for a negative `>>`), and overflow checks cover `+ - *` as for other integers {#num.25}.
+- A float cast to `s128` or `u128` saturates, and NaN gives `0` {#num.26}.
+- An untyped integer literal prefers an `s64` overload over an `s128` one {#num.27}.
+- `print` and `formatInt`/`formatFloat` show all the digits; `float128` prints the shortest text that reads back exactly. `string_to_int` parses `s128` and `u128`.
+
+## Half-precision floats
+
+`float16` is IEEE binary16 (11-bit significand, largest finite value 65504), 2 bytes aligned to 2. It is a jaic keyword, and the Float16 module's `Float16` is this type {#num.28}.
+
+```jai
+h: float16 = 0.1;          // 0.0999755859375, the nearest half
+x: float32 = h * 3;        // float16 arithmetic, then widened without a cast
+back := cast(float16) x;   // rounds to nearest, ties to even
+bits := cast,force(u16) h; // 0x2e66
+```
+
+- Implicitly, a `float16` converts to `float32`, `float64` and `float128`. Into `float16`, only untyped literals and integers of up to 8 bits convert. Anything else needs a cast, which rounds once to nearest, ties to even, from any float or integer type {#num.29}.
+- `cast,force` between `float16` and `u16` or `s16` keeps the bits, as between `float128` and `u128`. A conversion keeps a NaN's sign and the top bits of its payload, and makes it quiet {#num.30}.
+- A `float16` can't be passed to or returned from a C procedure by value, so pass a pointer. As a C variadic argument it goes as a `double`.
+- `print` shows the shortest text that reads back as the same half.
+
+## Runtime support per target
+
+Where the target has no instructions or C runtime routines for an operation, jaic calls its own soft-float in `Runtime_Support` (`stdlib/internal/soft-numbers`):
+
+| Target | `float128` | `float16` | `s128` / `u128` multiply, divide, shift |
+|---|---|---|---|
+| Linux x64 | libgcc (`__addtf3` and friends) | libgcc (`__extendhfsf2`, `__truncsfhf2`) | native |
+| Linux arm64 | libgcc | native | native |
+| macOS arm64, Windows arm64 | soft-numbers | native | native on macOS, soft-numbers on Windows |
+| macOS x64 | soft-numbers | soft-numbers | native |
+| Windows x64, wasm32 | soft-numbers | soft-numbers | soft-numbers |
+
+Integer to `float16` and `float128` to `float16` conversions always use soft-numbers, which rounds them once. The interpreter and constant folding use the same soft-float as the compiled code, so `#run` results match.
+
 ## Overflow checks
 
 `Build_Options.arithmetic_overflow_check` is `.OFF` (default), `.NONFATAL` or `.FATAL`. It makes integer `+`, `-`, `*` and their compound forms report results that don't fit {#overflow.1}.
@@ -70,6 +118,8 @@ file.jai:12: arithmetic overflow computing 250 + 10 as u8: the result does not f
 
 ## Changing it
 
+- 128-bit integers are `TypeKind::WideInt`, and `float128` and `float16` are `TypeKind::WideFloat`. Values live in memory, and each operation is one `Intrinsic::WideInt` or `Intrinsic::Wide`, built in `sema/wide.rs`. `float128_needs_runtime`, `float16_needs_runtime` and `int128_needs_runtime` there pick the targets that call `Runtime_Support`.
+- A new wide operation needs the interpreter (`interp/intrinsics.rs`), `jaic-llvm` (`lower/wide.rs`) and a `soft-numbers` entry point. Cranelift hands these functions to LLVM.
 - Folding wraps with `int_arith::wrap` ([integer arithmetic](../compiler/integer-arithmetic.md)). Conversions are `implicit_cost` and `scalar_convert` in `sema/convert.rs`. Literal meeting is `literal_meets` in `sema/binary.rs`.
 - Untyped constants carry `untyped: true` on `Operand::Const` until `settle_untyped`. Keep that flag in new folding paths, or a literal silently becomes `s64`.
 - A new path that lowers `+ - *` must call `emit_overflow_check` and honour `no_aoc`. Stdlib code that overflows on purpose needs `#no_aoc`. `Hash`, `PCG`, `Crc`, `xxHash`, `Random` and `Runtime_Support` have it.

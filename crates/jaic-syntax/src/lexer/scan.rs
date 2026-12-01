@@ -5,6 +5,7 @@ use super::api::{Comment, CommentKind, PlatformTarget};
 use super::conditions::fold_or;
 use super::punct::{INTEGER_TOO_BIG, P, match_punct};
 use super::{Tok, Token};
+use crate::ast::Int128;
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
 use crate::intern::Sym;
@@ -802,8 +803,14 @@ impl<'a> Lexer<'a> {
                     break;
                 };
 
-                value = value.wrapping_mul(base as u128).wrapping_add(d as u128);
-                too_big |= value > u64::MAX as u128;
+                match value
+                    .checked_mul(base as u128)
+                    .and_then(|v| v.checked_add(d as u128))
+                {
+                    Some(v) => value = v,
+                    None => too_big = true,
+                }
+
                 self.at += 1;
             }
 
@@ -811,7 +818,7 @@ impl<'a> Lexer<'a> {
                 let error = self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG);
 
                 self.soft_err(error)?;
-                value = u64::MAX as u128;
+                value = u128::MAX;
             }
 
             if self.at == digits_start {
@@ -823,7 +830,7 @@ impl<'a> Lexer<'a> {
 
                 self.soft_err(error)?;
 
-                return Ok(Tok::Int(0));
+                return Ok(Tok::Int(Int128::new(0)));
             }
 
             if radix == 0 {
@@ -847,7 +854,7 @@ impl<'a> Lexer<'a> {
                 });
             }
 
-            return Ok(Tok::Int(value as u64));
+            return Ok(Tok::Int(Int128::new(value)));
         }
 
         let mut text = String::new();
@@ -891,15 +898,14 @@ impl<'a> Lexer<'a> {
                 .map(Tok::Float)
                 .map_err(|_| self.err(Code::LexInvalidFloatLiteral, start, "invalid float literal"))
         } else {
-            match text.parse::<u128>() {
-                Ok(v) if v <= u64::MAX as u128 => Ok(Tok::Int(v as u64)),
-                _ => {
-                    let error = self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG);
-
-                    self.soft_err(error)?;
-                    Ok(Tok::Int(u64::MAX))
-                }
+            if let Ok(v) = text.parse::<u128>() {
+                return Ok(Tok::Int(Int128::new(v)));
             }
+
+            let error = self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG);
+
+            self.soft_err(error)?;
+            Ok(Tok::Int(Int128::new(u128::MAX)))
         }
     }
 

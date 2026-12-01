@@ -1,7 +1,6 @@
-//! Lowering compiler intrinsics, wide floats, fibers and inline assembly.
+//! Lowering compiler intrinsics, fibers and inline assembly.
 use inkwell::AtomicOrdering;
 use inkwell::AtomicRMWBinOp;
-use inkwell::FloatPredicate;
 use inkwell::IntPredicate;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
@@ -9,7 +8,7 @@ use inkwell::values::{
     BasicMetadataValueEnum, BasicValue, BasicValueEnum, FunctionValue, IntValue, PointerValue,
 };
 use jaic::abi::Arch;
-use jaic::ir::{self, AtomicOp, CmpOp, Intrinsic, Ty, WideArith, WideFloat, WideOp};
+use jaic::ir::{self, AtomicOp, Intrinsic, Ty};
 
 use super::error::Error;
 use super::inst::basic;
@@ -24,86 +23,6 @@ impl<'ctx> Backend<'ctx, '_> {
             builder: &self.builder,
             module: self.module,
             target: &self.simd,
-        }
-    }
-
-    /// `long double` operations: native `x86_fp80` / `fp128` arithmetic on values in memory.
-    fn wide(
-        &self,
-        op: WideOp,
-        fmt: WideFloat,
-        args: &[BasicValueEnum<'ctx>],
-    ) -> R<Vec<BasicValueEnum<'ctx>>> {
-        let b = &self.builder;
-        let ft = self.wide_ty(fmt);
-        let ptr = |i: usize| -> R<PointerValue<'ctx>> {
-            Ok(self.coerce(args[i], Ty::Ptr)?.into_pointer_value())
-        };
-        let load = |i: usize| -> R<inkwell::values::FloatValue<'ctx>> {
-            Ok(b.build_load(ft, ptr(i)?, "")?.into_float_value())
-        };
-        let store = |v: inkwell::values::FloatValue<'ctx>| -> R<Vec<BasicValueEnum<'ctx>>> {
-            b.build_store(ptr(0)?, v)?;
-            Ok(Vec::new())
-        };
-        let scalar = |i: usize, ty: Ty| -> R<inkwell::values::FloatValue<'ctx>> {
-            Ok(self.coerce(args[i], ty)?.into_float_value())
-        };
-
-        match op {
-            WideOp::Arith(kind) => {
-                let (x, y) = (load(1)?, load(2)?);
-
-                store(match kind {
-                    WideArith::Add => b.build_float_add(x, y, "")?,
-                    WideArith::Sub => b.build_float_sub(x, y, "")?,
-                    WideArith::Mul => b.build_float_mul(x, y, "")?,
-                    WideArith::Div => b.build_float_div(x, y, "")?,
-                })
-            }
-            WideOp::Neg => store(b.build_float_neg(load(1)?, "")?),
-            WideOp::Cmp(cmp) => {
-                let pred = match cmp {
-                    CmpOp::FEq => FloatPredicate::OEQ,
-                    CmpOp::FNe => FloatPredicate::UNE,
-                    CmpOp::FLt => FloatPredicate::OLT,
-                    CmpOp::FLe => FloatPredicate::OLE,
-                    CmpOp::FGt => FloatPredicate::OGT,
-                    CmpOp::FGe => FloatPredicate::OGE,
-                    _ => return Err("integer comparison on a long double".into()),
-                };
-                let r = b.build_float_compare(pred, load(0)?, load(1)?, "")?;
-
-                Ok(vec![
-                    b.build_int_z_extend(r, self.ctx.i8_type(), "")?.into(),
-                ])
-            }
-            WideOp::FromF64 => store(b.build_float_ext(scalar(1, Ty::F64)?, ft, "")?),
-            WideOp::FromF32 => store(b.build_float_ext(scalar(1, Ty::F32)?, ft, "")?),
-            WideOp::FromS64 => {
-                let v = self.i64_of(self.as_int(args[1])?)?;
-                store(b.build_signed_int_to_float(v, ft, "")?)
-            }
-            WideOp::FromU64 => {
-                let v = self.i64_of(self.as_int(args[1])?)?;
-                store(b.build_unsigned_int_to_float(v, ft, "")?)
-            }
-            WideOp::ToF64 => Ok(vec![
-                b.build_float_trunc(load(0)?, self.ctx.f64_type(), "")?
-                    .into(),
-            ]),
-            WideOp::ToF32 => Ok(vec![
-                b.build_float_trunc(load(0)?, self.ctx.f32_type(), "")?
-                    .into(),
-            ]),
-            WideOp::ToS64 => Ok(vec![
-                b.build_float_to_signed_int(load(0)?, self.ctx.i64_type(), "")?
-                    .into(),
-            ]),
-            WideOp::ToU64 => Ok(vec![
-                b.build_float_to_unsigned_int(load(0)?, self.ctx.i64_type(), "")?
-                    .into(),
-            ]),
         }
     }
 
@@ -178,6 +97,7 @@ impl<'ctx> Backend<'ctx, '_> {
                 self.intrinsic_fibers(st, op, args, want)
             }
             Intrinsic::Wide(op, fmt) => self.wide(op, fmt, args),
+            Intrinsic::WideInt(op, signed) => self.wide_int(op, signed, args),
             Intrinsic::ByteLookup(width) => {
                 let (dst, table, idx) = (ptr_arg(0)?, ptr_arg(1)?, ptr_arg(2)?);
 

@@ -35,11 +35,14 @@ impl Compiler {
             return Ok(None);
         };
 
-        if self.ty.types.wide_float(*lt).is_some() || self.ty.types.wide_float(*rt).is_some() {
-            let folded = self.wide_fold(op, (*lt, lv), (*rt, rv));
+        if self.ty.wide(*lt).is_some() || self.ty.wide(*rt).is_some() {
+            let folded = self.wide_fold(op, (*lt, lv), (*rt, rv)).map_err(|mut e| {
+                e.span = node.b.span;
+                e
+            })?;
 
             if folded.is_some() {
-                let ty = if self.ty.types.wide_float(*lt).is_some() {
+                let ty = if self.ty.wide(*lt).is_some() {
                     *lt
                 } else {
                     *rt

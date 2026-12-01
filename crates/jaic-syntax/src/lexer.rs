@@ -23,6 +23,7 @@ pub use self::quote::{QuoteMode, quote, quote_bytes};
 pub use self::scan::STOP_POLL_TOKENS;
 pub(crate) use self::scan::is_ident_char;
 pub use self::value_map::string_value_map;
+use crate::ast::Int128;
 use crate::intern::Sym;
 use crate::source::Span;
 
@@ -34,9 +35,9 @@ pub enum Tok {
     Directive(Sym),
     /// `@name` or `@"text"`, stored without the at-sign.
     Note(Arc<str>),
-    /// Every literal the lexer accepts fits 64 bits (a larger one is `LexIntegerTooBig`); the
-    /// narrow value keeps `Tok` from being 16-byte aligned, which would make a `Token` 48 bytes.
-    Int(u64),
+    /// Every literal the lexer accepts fits 128 bits (a larger one is `LexIntegerTooBig`);
+    /// `Int128` keeps `Tok` from being 16-byte aligned, which would make a `Token` 48 bytes.
+    Int(Int128),
     Float(f64),
     Str(Arc<[u8]>),
     Punct(P),
@@ -81,9 +82,9 @@ mod tests {
 
         assert_eq!(t[0], Tok::Ident(Sym::intern("x")));
         assert_eq!(t[1], Tok::Punct(P::ColonEq));
-        assert_eq!(t[2], Tok::Int(1));
+        assert_eq!(t[2], Tok::Int(Int128::new(1)));
         assert_eq!(t[3], Tok::Punct(P::DotDot));
-        assert_eq!(t[8], Tok::Int(255));
+        assert_eq!(t[8], Tok::Int(Int128::new(255)));
         assert_eq!(t[12], Tok::Float(1500.0));
         assert_eq!(t[14], Tok::Directive(Sym::intern("run")));
         assert!(matches!(&t[19], Tok::Note(n) if &**n == "note"));

@@ -52,10 +52,15 @@ pub enum TypeKind {
     Float {
         bits: u8,
     },
-    /// C `long double` where it is wider than `float64` (a jaic extension, reached only through
-    /// `#jaic_type long_double`, see `docs/language/long-double.md`). Its values live in
+    /// A float wider than `float64`: `float128` (IEEE binary128), or C's x87 `long double`
+    /// (`#jaic_type long_double`, see `docs/native/c-abi.md#long-double`). Its values live in
     /// 16 bytes of memory, like a small struct.
     WideFloat(crate::wide_float::WideFloat),
+    /// `s128` or `u128`. Like a wide float, its values live in 16 bytes of memory and every
+    /// operation on them is an `ir::Intrinsic::WideInt`.
+    WideInt {
+        signed: bool,
+    },
     String,
     /// The type of types (`Type`).
     Type,
@@ -222,6 +227,10 @@ builtin! {
     VOID_PTR = 18 => TypeKind::Pointer(TypeId(0)),
     U8_PTR = 19 => TypeKind::Pointer(TypeId(6)),
     POLY_PARAM = 20 => TypeKind::PolyParam,
+    S128 = 21 => TypeKind::WideInt { signed: true },
+    U128 = 22 => TypeKind::WideInt { signed: false },
+    F128 = 23 => TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128),
+    F16 = 24 => TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16),
 }
 
 /// Largest size in bytes of any type: a 48-bit address space, which is what 64-bit hosts
@@ -457,6 +466,25 @@ impl Types {
         }
     }
 
+    /// The signedness of `s128` or `u128` (through enums and distinct wrappers).
+    pub fn wide_int(&self, ty: TypeId) -> Option<bool> {
+        match self.kind(self.repr(ty)) {
+            TypeKind::WideInt {
+                signed,
+            } => Some(*signed),
+            _ => None,
+        }
+    }
+
+    /// Whether `ty` is a 16-byte scalar kept in memory: `s128`, `u128`, `float128` or an x87
+    /// `long double` (through enums and distinct wrappers).
+    pub fn is_wide(&self, ty: TypeId) -> bool {
+        matches!(
+            self.kind(self.repr(ty)),
+            TypeKind::WideInt { .. } | TypeKind::WideFloat(_)
+        )
+    }
+
     /// Whether `ty` is a pointer, through distinct wrappers.
     pub fn is_pointer(&self, ty: TypeId) -> bool {
         matches!(self.kind(self.repr(ty)), TypeKind::Pointer(_))
@@ -500,7 +528,11 @@ impl Types {
                 bits,
             } => *bits as u64 / 8,
             TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => self.layout.f80_size as u64,
-            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128) => 16,
+            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) => 2,
+            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128)
+            | TypeKind::WideInt {
+                ..
+            } => 16,
             TypeKind::String => self.builtins.view.size,
             TypeKind::Type | TypeKind::Code => self.layout.ptr_bytes(),
             TypeKind::Any => self.builtins.any.size,
@@ -542,7 +574,12 @@ impl Types {
                 bits,
             } => self.layout.float_align_of(*bits as u64 / 8),
             TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => self.layout.f80_align as u64,
-            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128) => 16,
+            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) => 2,
+            // `__int128` and `__float128` are 16-byte aligned in every C ABI that has them.
+            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128)
+            | TypeKind::WideInt {
+                ..
+            } => 16,
             TypeKind::String => self.builtins.view.align,
             TypeKind::Any => self.builtins.any.align,
             TypeKind::Type | TypeKind::Code => self.layout.pointer_align as u64,
@@ -627,7 +664,17 @@ impl Types {
             TypeKind::Float {
                 bits,
             } => format!("float{bits}"),
-            TypeKind::WideFloat(_) => "Long_Double".into(),
+            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128) => "float128".into(),
+            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) => "float16".into(),
+            TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => "long_double".into(),
+            TypeKind::WideInt {
+                signed,
+            } => if *signed {
+                "s128"
+            } else {
+                "u128"
+            }
+            .into(),
             TypeKind::String => "string".into(),
             TypeKind::Type => "Type".into(),
             TypeKind::Any => "Any".into(),
@@ -750,7 +797,7 @@ mod scramble_tests {
         let (first, first_count) = chain(Some(1));
         let (second, _) = chain(Some(2));
 
-        assert_eq!(plain_count, 21 + 6);
+        assert_eq!(plain_count, 25 + 6);
         assert!(first_count > plain_count);
         assert_ne!(first, plain);
         assert_ne!(first, second);

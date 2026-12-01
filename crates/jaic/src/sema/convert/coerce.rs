@@ -204,7 +204,7 @@ impl Compiler {
     }
 
     /// Numeric/pointer conversion between scalar register classes.
-    pub(super) fn scalar_convert(
+    pub(in crate::sema) fn scalar_convert(
         &mut self,
         f: &mut FnCtx,
         op: Operand,

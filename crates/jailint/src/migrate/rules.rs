@@ -16,6 +16,7 @@ pub static MIGRATIONS: &[Migration] = &[
     ASSERT_MESSAGE_POSITIONAL,
     VERSIONED_MODULE_IMPORT,
     REMOVED_MODULES,
+    LONG_DOUBLE_MODULE,
     IFX_SEMICOLON_BEFORE_ELSE,
     TABLE_FIND_RESULT_ORDER,
     PLACE_DIRECTIVE,
@@ -440,6 +441,58 @@ fn removed_module(e: &CompileError, source: &Source) -> Option<Answer> {
         start: e.start,
         end: e.end,
         message: message.into(),
+    })
+}
+
+/// `Extensions/Long_Double` gave way to the built-in `float128`.
+const LONG_DOUBLE_MODULE: Migration = Migration {
+    name: "long-double-module",
+    summary: "`#import \"Extensions/Long_Double\"` and its `Long_Double` are the built-in `float128`",
+    ambiguous: false,
+    detect: Detect::Error {
+        codes: &["module-not", "unknown-identifier"],
+        answer: long_double_module,
+    },
+};
+
+/// The import of the removed module goes, with the line it was on; then each name it declared,
+/// now unknown, becomes what it stood for with a `float128`.
+fn long_double_module(e: &CompileError, source: &Source) -> Option<Answer> {
+    let span = source.slice(e.start, e.end);
+
+    if e.code == "module-not" {
+        if !span.contains("\"Extensions/Long_Double\"") && !span.contains("\"Jaic_Extensions\"") {
+            return None;
+        }
+
+        let rest = source.text.get(e.end..)?;
+        let mut end = e.end + rest.find(';')? + 1;
+
+        for newline in ["\r\n", "\n"] {
+            if source.text[end..].starts_with(newline) {
+                end += newline.len();
+                break;
+            }
+        }
+
+        return Some(Answer::Edit {
+            start: e.start,
+            end,
+            text: String::new(),
+        });
+    }
+
+    let text = match span {
+        "Long_Double" => "float128",
+        // float128 is always wider than float64.
+        "LONG_DOUBLE_IS_WIDE" => "true",
+        _ => return None,
+    };
+
+    Some(Answer::Edit {
+        start: e.start,
+        end: e.end,
+        text: text.into(),
     })
 }
 

@@ -117,6 +117,25 @@ impl Compiler {
             return Ok(());
         }
 
+        if let TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) =
+            self.ty.types.kind(self.ty.types.repr(ty))
+        {
+            return err(
+                Code::UnsupportedOperation,
+                span,
+                "a float16 cannot be passed to or from C by value; pass a pointer to it",
+            );
+        }
+
+        // `__int128` is classified as two 64-bit integers, aligned to 16 (the type's own
+        // alignment, which the aggregate's layout carries).
+        if self.ty.types.wide_int(ty).is_some() {
+            out.push((base, Ty::I64));
+            out.push((base + 8, Ty::I64));
+
+            return Ok(());
+        }
+
         match self.ty.types.kind(ty).clone() {
             TypeKind::Struct(s) => {
                 self.layout_struct(s, span)?;

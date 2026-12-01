@@ -10,11 +10,16 @@ Untyped float literals default to `float64`, the Learn book builds one calculato
 - `jailsp` answers every request after an edit inside a procedure body from the kept compile, with errors in milliseconds.
 - `jacket` and `jailsp` tell you about a newer release from a cached background lookup; `JACKET_NO_UPDATE_CHECK=1` turns it off.
 - `jailint` has a `compatibility` category, off by default, for code other compilers read differently.
+- `s128`, `u128` and `float128` are built-in types on every target, with soft-float where the machine has none.
+- `float16` is a built-in IEEE half-precision type, using the hardware's conversions where it has them.
 
 ### Breaking changes
 
 - An untyped float literal is `float64` unless context types it; `x := 0.5` no longer passes as `float`.
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
+- `s128`, `u128`, `float128` and `float16` are keywords, so identifiers with those names no longer compile.
+- Float16's `Float16` is the built-in `float16`, so `cast(u16) h` converts the value; `cast,force(u16) h` gives the bits.
+- `Extensions/Long_Double` is removed: use `float128`, or `#jaic_type long_double` for C's `long double`. `jacket migrate` rewrites the import and names.
 
 ### Fixes
 

@@ -1,7 +1,7 @@
 // rules: ext.9
-// Like float64, Long_Double takes an s64 only through an explicit cast.
-#import "Extensions/Long_Double";
+// An s128 converts to `long double` only through an explicit cast, as no format holds every value.
+Long_Double :: #jaic_type long_double;
 main :: () {
-    n: s64 = 7;
+    n: s128 = 7;
     x: Long_Double = n;
 }

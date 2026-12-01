@@ -19,6 +19,7 @@ pub mod doc_inserts;
 pub mod fiber;
 pub mod format_string;
 pub mod ide;
+pub mod int128;
 pub mod int_arith;
 pub mod interp;
 pub mod interpolate;
