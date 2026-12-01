@@ -27,7 +27,7 @@ main :: () {
 
     x: s32 = 5;
     y := cast(s32) x; // jailint: allow(all)
-    a := 0.1;
+    a: float64 = 0.1;
     b := a * 3;
 
     if a == b print("same\n");
