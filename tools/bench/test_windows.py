@@ -193,7 +193,7 @@ class PlatformSwitchTests(unittest.TestCase):
             elsewhere.touch()
             read, write = Path(folder).resolve() / 'read', Path(folder).resolve() / 'write'
             box = Sandbox(reads=[read], writes=[write], loopback=True)
-            with mock.patch.object(sandbox, 'LOCKDOWN_ROOT', root):
+            with mock.patch.object(sandbox, 'LOCKDOWN_ROOT', root), mock.patch.object(sys, 'platform', 'win32'):
                 self.assertTrue(sandbox.is_launcher(launcher))
                 self.assertFalse(sandbox.is_launcher(elsewhere))
                 self.assertFalse(sandbox.is_launcher(launcher.with_suffix('.dll')))

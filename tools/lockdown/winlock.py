@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'lockdown'
@@ -118,6 +118,7 @@ def data_folder_commands(folder: Path, service_sid: str) -> list[list[str]]:
 
 def service_command(account: str, install: Path) -> list[str]:
     name = service_name(account)
+    install = PureWindowsPath(install)
     broker = install / 'broker.exe'
     config = install / 'config.txt'
     return ['sc.exe', 'create', name, 'binPath=', f'"{broker}" --service {account} "{config}"',
