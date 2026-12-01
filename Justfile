@@ -69,6 +69,13 @@ tools-scripts fix="":
 nvim-test unit="false" jobs=default_jobs:
     {{ py }} tools/dev/dev.py nvim -j {{ jobs }} {{ if unit == "true" { "--unit" } else { "" } }}
 
+# Run the Emacs package's ERT tests (editors/emacs); builds a debug jailsp for the Eglot ones. Fails without Emacs 29.
+[group('test')]
+[arg("unit", long, value="true")]
+[arg("jobs", long, short="j")]
+emacs-test unit="false" jobs=default_jobs:
+    {{ py }} tools/dev/dev.py emacs -j {{ jobs }} {{ if unit == "true" { "--unit" } else { "" } }}
+
 # What CI's format and lint steps run: fmt --check, then lint, over everything, plus the editor checks.
 [group('check')]
 [arg("jobs", long, short="j")]
@@ -91,7 +98,7 @@ test suite="all" crate="" jobs=default_jobs *filter:
 hooks:
     {{ py }} tools/dev/dev.py hooks
 
-# The text checks CI runs on every push: style (file length, banners), paths (repo paths named in docs), ci-sources (include_str! inputs), guide-files (guide code blocks against docs/examples), stdlib-docs (undocumented public stdlib declarations; builds jaic). Names narrow them.
+# The text checks CI runs on every push: style (file length, banners), paths (repo paths named in docs), ci-sources (include_str! inputs), guide-files (guide code blocks against docs/examples), stdlib-docs (undocumented public stdlib declarations; builds jaic), stdlib-sources (unknown `Sources:` keys, and how many declarations have none; builds jaic). Names narrow them.
 [group('check')]
 repo-checks *names:
     {{ py }} tools/dev/dev.py repo-checks {{ names }}

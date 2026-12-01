@@ -62,8 +62,6 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 Example editors, highlighting and the playground in `jacket doc` sites.
 
-<details><summary>10 changes</summary>
-
 - Doc editors show line numbers, error underlines and gutter icons at load, and hover types start the language server.
 - Doc examples use floating icon buttons and a plain output pane; run errors are coloured and name `main.jai`.
 - `jacket doc` and the playground colour procedure names, declared names and `@notes` in Jai code.
@@ -75,13 +73,9 @@ Example editors, highlighting and the playground in `jacket doc` sites.
 - The playground editor uses the book's code background.
 - An example opened in the playground no longer shows unstyled first; a reload no longer flashes the default layout.
 
-</details>
-
 #### Compiler
 
 Diagnostics, memory limits and front-end speed.
-
-<details><summary>5 changes</summary>
 
 - Compile-time code asking for more memory than the machine has stops with exit 120 instead of swapping.
 - A front end run through a metaprogram checks library declarations only once used, with 19% fewer allocations.
@@ -89,13 +83,9 @@ Diagnostics, memory limits and front-end speed.
 - Diagnostics from `jaic`, `jailint` and `jailsp` show standard library files as `<stdlib>/...` instead of absolute paths.
 - A chain of over a thousand operators, member accesses or calls is a nesting error, not a stack overflow.
 
-</details>
-
 #### jacket
 
 Fixes in `jacket dep`, `test`, `bench` and the command-line output.
-
-<details><summary>11 changes</summary>
 
 - `jacket test --check-only` for a second OS or part reuses the tests found earlier until a source changes.
 - `jacket dep add` and `update` take `--min-release-age AGE` to waive the release-age policy for one entry.
@@ -109,21 +99,13 @@ Fixes in `jacket dep`, `test`, `bench` and the command-line output.
 - `jacket new`, `upgrade`, `migrate`, errors and warnings use coloured labels; `jacket bench` prints one aligned, coloured table.
 - `jacket` writes `-build_settings` without braces, so macOS programs no longer print an AppKit property-list error.
 
-</details>
-
 #### Standard library
 
-<details><summary>1 change</summary>
-
 - `Json` reads documents nested to its default 256-level limit inside an `Extensions/Io` fiber without overflowing the stack.
-
-</details>
 
 #### jailsp, jaifmt and editors
 
 Language-server, formatter and VS Code fixes, including linear-time handling of huge broken files.
-
-<details><summary>10 changes</summary>
 
 - `jailsp` no longer fails outline, folding, highlighting, lens and link requests on an open `jacket.toml`.
 - `jailsp` hovers break procedure signatures wider than 80 columns over several lines, one parameter per line.
@@ -136,18 +118,12 @@ Language-server, formatter and VS Code fixes, including linear-time handling of 
 - `jailsp` finds the parenthesis closing each `(` once, so thousands of unclosed ones no longer take quadratic time.
 - `jailsp` reports a bad `#char`, escape or number on the literal and keeps the declaration it initializes.
 
-</details>
-
 #### Repository tools
 
 Fixes for contributors.
 
-<details><summary>2 changes</summary>
-
 - The pre-commit hook no longer waits for a build slot while `git commit -- <paths>` holds the index lock.
 - `tools/bench compare --linker PATH` links both compilers with one linker and records it in `summary.md`.
-
-</details>
 
 ## [0.41.0] - 2026-11-29
 
@@ -198,8 +174,6 @@ Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvi
 
 Language, diagnostics and `jaic` command-line fixes.
 
-<details><summary>26 changes</summary>
-
 - An intercepted build no longer exports every declaration because the program imports a library naming `Message_Typechecked`; `jails` front end halves.
 - A named `#import` inside a procedure body no longer leaves `context.io_scheduler` garbage in `jacket test` doc examples.
 - On Windows, a build in a developer prompt without `VSCMD_ARG_TGT_ARCH` no longer starts `cl.exe` before linking.
@@ -231,13 +205,9 @@ Language, diagnostics and `jaic` command-line fixes.
 - An unwritable cache folder, a missing `dsymutil` or a missing standard library each give an error with the next step.
 - A compile-time `#if` case follows `#through;`, and takes `case;` only when nothing matches (#89, @ElectronPie).
 
-</details>
-
 #### Standard library and Extensions
 
 Fixes in `Simp`, `GetRect`, `Http`, `Tls`, `Postgres`, `Toml` and other modules.
-
-<details><summary>30 changes</summary>
 
 - Simp's `draw_prepared_text` and `generate_quads_for_prepared_text` apply small-caps and lining-figure effects.
 - Simp's `get_font_at_size` no longer mixes up fonts that share a file name in different folders.
@@ -272,13 +242,9 @@ Fixes in `Simp`, `GetRect`, `Http`, `Tls`, `Postgres`, `Toml` and other modules.
 - `Testing` runs a test's cleanups in the context the test started with, so an allocator the test installs never frees them.
 - `Bindings_Generator` calls the caller's logger in the caller's context, not with the generator's temporary allocator.
 
-</details>
-
 #### jacket
 
 Fixes in `jacket dep`, `test`, `doc`, `bench`, `migrate` and `upgrade`.
-
-<details><summary>36 changes</summary>
 
 - `jacket dep add` and `update` note a newer version skipped by `min-release-age`, with its age.
 - The pre-push check fails when the generated native bindings differ from `tools/native_bindings/generate.py` output.
@@ -318,13 +284,9 @@ Fixes in `jacket dep`, `test`, `doc`, `bench`, `migrate` and `upgrade`.
 - `jacket doc` checks and reads modules on every core.
 - `jacket test` type-checks roots in parallel, and `--partition` splits that checking between the parts.
 
-</details>
-
 #### jailint, jailsp, jaifmt and editors
 
 Lint rules, language-server behaviour, formatter configuration and editor support.
-
-<details><summary>26 changes</summary>
 
 - `jailint` on a lone file lints a module's shared part outside its folder as the module that loads it.
 - `jailint`'s `broken_doc_link` accepts links to declarations in another target's `#if` branch, as `jacket doc` does.
@@ -356,13 +318,9 @@ Lint rules, language-server behaviour, formatter configuration and editor suppor
 - `jailint`'s `broken_doc_link` accepts links to what `Windows`, `POSIX`, `Objective_C` and `Curl` re-export for another target.
 - An extension's doc link may name a declaration of the base module it builds on, found through its imports.
 
-</details>
-
 #### Windows, macOS and Android
 
 Platform-specific fixes.
-
-<details><summary>16 changes</summary>
 
 - The Windows `toggle_fullscreen` names its first result `success`.
 - `reader_create_channel` on Windows logs the call that failed, as it does on Unix.
@@ -383,13 +341,9 @@ Platform-specific fixes.
 - On Windows, a fiber that overflows its stack prints which fiber and exits 139, instead of crashing silently.
 - The nix package links through the store's `cc` on macOS, so it builds without Xcode.
 
-</details>
-
 #### Cross and bare-metal targets
 
 Fixes for compile-time code, runners and linking on other targets.
-
-<details><summary>17 changes</summary>
 
 - On 32- and 16-bit targets, interpreted pointer arithmetic and integer-to-pointer casts wrap at the pointer width; faults name program addresses.
 - A cross build runs a top-level `#insert #run` once, on the host, and reports its error once.
@@ -408,8 +362,6 @@ Fixes for compile-time code, runners and linking on other targets.
 - Integers cast to procedures or pointers at compile time, like `SIG_ERR`, keep their values on 32-bit targets.
 - `GetCommandLineW` in compile-time code for 32-bit Windows programs returns an address in the program's memory.
 - `jacket test --target BOARD` reports golden tests and running doc examples as skipped, and runs compile-fail tests.
-
-</details>
 
 ## [0.40.0] - 2026-11-24
 

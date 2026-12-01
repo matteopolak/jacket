@@ -599,8 +599,11 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
             "error after the grown body compiled"
         );
         r.set("main.jai", &longer);
-        // A body that failed is checked again as a whole program.
-        r.check_compile_stage("error fixed");
+        assert_eq!(
+            r.check_compile_stage("error fixed"),
+            0,
+            "error fixed compiled"
+        );
 
         // Code that never runs, and an edit in a body in front of one replaced earlier: what
         // the later body points at moved with it.
@@ -650,7 +653,7 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
             "error in lib compiled"
         );
         r.set("lib.jai", LIB);
-        r.check_compile_stage("lib fixed");
+        assert_eq!(r.check_compile_stage("lib fixed"), 0, "lib fixed compiled");
 
         r.check("ends the same as a fresh session");
     });

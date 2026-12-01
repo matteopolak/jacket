@@ -713,3 +713,58 @@ fn replacing_a_body_matches_a_fresh_compile() {
         same(&edited, &compiler);
     });
 }
+
+/// A body that failed to check can be replaced by one that passes, one that fails differently,
+/// and the other way round, leaving the facts a compile of the edited text has.
+#[test]
+fn replacing_a_body_that_fails_matches_a_fresh_compile() {
+    const GOOD: &str = "{\n    x := 1;\n    y := x + 1;\n    z := 2;\n}";
+    const BAD: &str = "{\n    x := 1;\n    y := nothing_here + x;\n    z := 2;\n}";
+    const WORSE: &str = "{\n    x := 1;\n    y := x + also_missing;\n    w := other(x);\n}";
+    const TAIL: &str = "\n\nother :: (a: int) -> int {\n    return a + 7;\n}\n";
+
+    big_stack(|| {
+        let naming = Naming {
+            root: repo(),
+            library: None,
+            placed: true,
+        };
+        let digest = |c: &Compiler| verify::facts_digest(c, &naming, Vec::new());
+        let same = |fresh: &str, c: &Compiler| {
+            let (a, b) = (digest(&checked(fresh)), digest(c));
+
+            assert!(a == b, "{}", a.diff(&b));
+        };
+        let text = |body: &str| format!("main :: () {body}{TAIL}");
+        let mut compiler = checked(&text(BAD));
+        let main = proc_named(&compiler, "main");
+        let errors = replace_errors(&mut compiler, main, &text(GOOD), GOOD);
+
+        assert!(errors.is_empty(), "{errors:?}");
+        same(&text(GOOD), &compiler);
+
+        let errors = replace_errors(&mut compiler, main, &text(WORSE), WORSE);
+
+        assert!(!errors.is_empty());
+        same(&text(WORSE), &compiler);
+
+        let errors = replace_errors(&mut compiler, main, &text(BAD), BAD);
+
+        assert!(!errors.is_empty());
+        same(&text(BAD), &compiler);
+    });
+}
+
+/// `replace_in`, giving the errors of the new body.
+fn replace_errors(
+    compiler: &mut Compiler,
+    id: jaic::sema::ProcId,
+    full: &str,
+    block: &str,
+) -> Vec<jaic::diagnostics::Diagnostic> {
+    let at = full.find(block).unwrap();
+
+    compiler
+        .ide_replace_body(id, &Arc::from(full), at..at + block.len())
+        .unwrap()
+}
