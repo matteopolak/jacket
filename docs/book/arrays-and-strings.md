@@ -1,175 +1,432 @@
 # Arrays and strings
 
-Most programs deal with many values of one kind: scores, pixels, lines of a file. Jai has three kinds of array for that, and a string is a close relative of one of them.
+calc's errors say "not an expression" and nothing about where. To point at the token that went wrong, a token has to know where it is in the source. And `peek_token` tokenizes every token twice, once to look and once to take it. This chapter tokenizes the source once into an array, has each token point at its own text inside the source, and builds error messages that underline the place. Names arrive too: `width * height` with values supplied by the caller.
+
+Jai has three kinds of array, and a string is a close relative of one of them.
 
 ## Fixed arrays
 
-`[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, and `.count` is the length:
+`[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, or `string.[ ... ]` to name the element type when nothing else does, and `.count` is the length:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    scores: [5] int = .[90, 72, 85, 64, 100];
+    inputs: [3] string = .["1 + 2", "width * height", "2 * (3 +"];
+    print("% inputs, the last is \"%\"\n", inputs.count, inputs[inputs.count - 1]);
 
-    total := 0;
-
-    for scores total += it;
-
-    print("% scores, average %\n", scores.count, total / scores.count);
-    print("first %, last %\n", scores[0], scores[scores.count - 1]);
+    lengths: [3] int;
+    for inputs lengths[it_index] = it.count;
+    print("lengths %\n", lengths);
 }
 ```
 
-Indices start at 0.
-
-Reading outside the array is caught. In a debug build every index is checked, and a bad one stops the program with a message that names the index and the length:
+Indices start at 0. Reading outside the array is caught: in a debug build every index is checked, and a bad one stops the program with a message that names the index and the length. A parser that reads one token past the end, because nothing marked the end, stops here:
 
 ```jai should_fail
 #import "Basic";
 
 main :: () {
-    scores := int.[90, 72, 85];
-    i := 3;
-    print("%\n", scores[i]);
+    tokens := string.["2", "*", "("]; // no END token after the last one
+    index := 0;
+    while tokens[index] != "" index += 1;
+    print("%\n", index);
 }
 ```
 
-`int.[90, 72, 85]` is a literal that names its element type, for when nothing else does.
-
-`for` copies each element into `it`. To change the elements, loop over pointers with `for *`, and `it.*` is then the element itself:
-
-```jai
-#import "Basic";
-
-main :: () {
-    prices := float.[1.5, 2.25, 10];
-    for *prices it.* *= 1.1;
-    print("%\n", prices);
-}
-```
+calc's tokenizer always adds an `END` token, so the parser can look at the next token without checking the count first.
 
 ## Array views
 
-A procedure that takes `[5] int` only accepts arrays of exactly five. `[] int` is an array view: a pointer to the first element and a count. Any array of `int` turns into one, so a procedure taking a view works for every length:
+`[] T` is an array view: a pointer to the first element and a count. Any array of `T` turns into one, so a procedure that takes a view works for every length. calc's parser holds its tokens as a `[] Token` and does not care where they are stored:
 
 ```jai
 #import "Basic";
 
-largest :: (values: [] int) -> int {
-    best := values[0];
-    for values if it > best best = it;
+longest :: (inputs: [] string) -> string {
+    best := inputs[0];
+    for inputs if it.count > best.count best = it;
     return best;
 }
 
 main :: () {
-    a := int.[3, 9, 4];
-    b := int.[12, 7, 30, 2, 18];
+    a := string.["1", "2 + 2"];
+    b := string.["6 * 7", "(1 + 2) * 3", "8"];
 
-    print("% %\n", largest(a), largest(b));
+    print("% | %\n", longest(a), longest(b));
 
-    middle := array_view(b, 1, 3);
-
-    print("% has largest %\n", middle, largest(middle));
+    tail := array_view(b, 1, 2);
+    print("% has longest %\n", tail, longest(tail));
 }
 ```
 
-A view does not own its elements. `array_view(b, 1, 3)` looks at three elements of `b`, so changing `middle[0]` changes `b[1]`.
+A view does not own its elements. `array_view(b, 1, 2)` looks at two elements of `b`, so changing `tail[0]` changes `b[1]`.
 
 ## Resizable arrays
 
-`[..] T` grows as you add to it. `array_add` appends, `remove` inside a `for` drops the current element, and `array_find` searches:
+`[..] T` grows as you add to it, which suits tokens, since their number is not known until the source is read. `array_add` appends, `remove` inside a `for` drops the current element, and `array_find` searches:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    todo: [..] string;
+    tokens: [..] string;
+    defer array_free(tokens);
 
-    defer array_free(todo);
+    source := "12+3*4";
+    for c, i: source {
+        if is_digit(c) && tokens.count > 0 && is_digit(tokens[tokens.count - 1][0]) {
+            // Extend the number token before it.
+            tokens[tokens.count - 1].count += 1;
+        } else {
+            array_add(*tokens, string.{ 1, source.data + i });
+        }
+    }
 
-    array_add(*todo, "write chapter");
-    array_add(*todo, "run examples");
-    array_add(*todo, "fix typos");
-
-    for todo if it == "run examples" remove it;
-
-    print("% left: %\n", todo.count, todo);
-    print("has typos: %\n", array_find(todo, "fix typos"));
+    print("% tokens: %\n", tokens.count, tokens);
+    print("has *: %\n", array_find(tokens, "*"));
 }
 ```
 
-A resizable array allocates memory as it grows, and `array_free` gives it back; `defer` makes sure that happens. [The context and allocators](memory.md) explains where that memory comes from. `array_add` takes `*todo`, the array's address, because it changes the array itself. `remove` swaps the last element into the hole, so it does not keep the order; `array_ordered_remove_by_index` does.
+A resizable array allocates memory as it grows, and `array_free` gives it back; `defer` makes sure that happens. [The context and allocators](memory.md) explains where that memory comes from. `array_add` takes `*tokens`, the array's address, because it changes the array itself.
 
 ## Strings
 
-A `string` is text as UTF-8 bytes: a count and a pointer, like an array view of `u8`. Indexing gives a byte, and `.count` is the number of bytes, not characters:
+A `string` is text as UTF-8 bytes: a count and a pointer, like an array view of `u8`. Indexing gives a byte, and `.count` is the number of bytes, not characters. `==` compares the bytes of two strings.
+
+Because a string is only a count and a pointer, a token's text can point straight into the source with no copy. `string.{ count, data }` builds one from its two members. The example above did that with `string.{ 1, source.data + i }`, and grew `.count` to take in the next digit. Pointing at `it` instead would not work: `it` is a copy of the byte, which the next pass overwrites.
 
 ```jai
 #import "Basic";
 
 main :: () {
-    word := "naïve";
-    print("% bytes\n", word.count);
-    print("first byte %, which is %\n", word[0], "n");
-    print("same text: %\n", word == "naïve");
+    source := "width * height";
+
+    name := string.{ 5, source.data };
+    rest := string.{ source.count - 8, source.data + 8 };
+
+    print("[%] [%]\n", name, rest);
+    print("same text as \"width\": %\n", name == "width");
+    print("starts at offset %\n", rest.data - source.data);
 }
 ```
 
-`ï` takes two bytes in UTF-8, so the five letters are six bytes. `==` compares the bytes of two strings.
+Subtracting the source's pointer from a token's pointer gives the token's offset, which is the column an error message needs.
 
-The `String` module has the everyday operations. Each returns a string that points into the original where it can, so no text is copied:
-
-```jai
-#import "Basic";
-#import "String";
-
-main :: () {
-    line := "  name = Ada Lovelace  ";
-    found, key, value := split_from_left(line, #char "=");
-
-    print("found: %\n", found);
-    print("key: [%]\n", trim(key));
-    print("value: [%]\n", trim(value));
-    print("starts with Ada: %\n", starts_with(trim(value), "Ada"));
-}
-```
-
-`split` cuts a string at every separator and returns the pieces in an array, and `join` puts them back together:
+The `String` module has the everyday operations, and each returns a string that points into the original where it can. Variables for calc could come from text such as `width = 12`:
 
 ```jai
 #import "Basic";
 #import "String";
 
 main :: () {
-    words := split("the quick brown fox", " ");
-    print("% words: %\n", words.count, words);
-    print("%\n", join(..words, separator = "_"));
+    for string.["width = 12", "  height=5 ", "depth"] {
+        found, name, value := split_from_left(it, #char "=");
+        if !found {
+            print("% is not a definition\n", trim(it));
+            continue;
+        }
+
+        number, ok := string_to_int(trim(value));
+        print("[%] is % (%)\n", trim(name), number, ok);
+    }
+
+    print("%\n", split("1 + 2 + 3", " + "));
 }
 ```
 
-`..words` passes the array's elements as separate arguments to `join`, which takes any number of strings.
+`string_to_int` from `Basic` returns the number, whether it worked and the text after the number, which calc's tokenizer uses to find where a number token ends.
 
 ## Building text
 
-`String_Builder` collects text in pieces and turns it into one string at the end. `print_to_builder` formats into it the way `print` writes to the screen:
+`String_Builder` collects text in pieces and turns it into one string at the end. `print_to_builder` formats into it the way `print` writes to the screen. calc's error message is the source, then a `^` under the token at fault:
 
 ```jai
 #import "Basic";
 
 main :: () {
+    source := "width * depth";
+    at := string.{ 5, source.data + 8 }; // the token `depth`
+
     builder: String_Builder;
+    print_to_builder(*builder, "  %\n  ", source);
+    for 1..at.data - source.data append(*builder, " ");
+    for 1..at.count append(*builder, "^");
+    append(*builder, " unknown name");
 
-    append(*builder, "Squares:");
-    for 1..5 print_to_builder(*builder, " %", it * it);
+    message := builder_to_string(*builder);
+    defer free(message);
 
-    text := builder_to_string(*builder);
-
-    defer free(text);
-
-    print("%\n", text);
+    print("%\n", message);
 }
 ```
 
-`builder_to_string` copies the pieces into a new string that belongs to the caller, hence the `free`. For a short-lived string, `tprint("Squares: %", ...)` formats straight into temporary memory that needs no `free`.
+`builder_to_string` copies the pieces into a new string that belongs to the caller, hence the `free`. For a short-lived string, `tprint` formats straight into temporary memory that needs no `free`.
+
+## calc so far
+
+`tokenize` reads the whole source into a `[..] Token`, each token with its `text` pointing into the source. The `Parser` walks a `[] Token` with an index, so `peek` is an array read. A name is looked up among the caller's variables with `==`. Errors record the first token at fault, and `format_error` underlines it. Now that names exist, `x` is a name like any other, so it no longer means multiplication:
+
+```jai
+#import "Basic";
+
+Token_Kind :: enum {
+    END;
+    NUMBER;
+    NAME;
+    OPERATOR;
+    LEFT_PAREN;
+    RIGHT_PAREN;
+    UNKNOWN;
+}
+
+Operator :: enum {
+    ADD;
+    SUBTRACT;
+    MULTIPLY;
+    DIVIDE;
+    POWER;
+}
+
+Token :: struct {
+    kind: Token_Kind;
+    text: string; // points into the source
+    union {
+        value: int;
+        op: Operator;
+    }
+}
+
+Variable :: struct {
+    name: string;
+    value: int;
+}
+
+Node_Kind :: enum {
+    NUMBER;
+    BINARY;
+}
+
+Node :: struct {
+    kind: Node_Kind;
+}
+
+Number_Node :: struct {
+    using #as base: Node;
+    value: int;
+}
+
+Binary_Node :: struct {
+    using #as base: Node;
+    op: Operator;
+    left, right: *Node;
+}
+
+Parser :: struct {
+    tokens: [] Token;
+    index: int;
+    variables: [] Variable;
+    error: string;
+    error_at: Token;
+}
+
+main :: () {
+    variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
+
+    for string.["width * height", "2 * (width + height)", "2 * (3 +", "width * depth", "4 $ 4"] {
+        result, error := calculate(it, variables);
+        if error print("%:\n%\n", it, error);
+        else print("% = %\n", it, result);
+    }
+}
+
+calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
+    tokens := tokenize(source);
+    defer array_free(tokens);
+
+    parser := Parser.{ tokens = tokens, variables = variables };
+    tree := parse_expression(*parser);
+    if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
+    if parser.error return 0, format_error(source, parser.error_at, parser.error);
+
+    return evaluate(tree), "";
+}
+
+// Splits the source into tokens. The last one is always END.
+tokenize :: (source: string) -> [..] Token {
+    tokens: [..] Token;
+    pos := 0;
+
+    while true {
+        while pos < source.count && source[pos] == #char " " pos += 1;
+
+        token: Token;
+        start := pos;
+        if pos == source.count {
+            token.kind = .END;
+        } else if is_digit(source[pos]) {
+            token.kind = .NUMBER;
+            value, _, rest := string_to_int(string.{ source.count - pos, source.data + pos });
+            token.value = value;
+            pos = source.count - rest.count;
+        } else if is_alpha(source[pos]) {
+            token.kind = .NAME;
+            while pos < source.count && (is_alnum(source[pos]) || source[pos] == #char "_") pos += 1;
+        } else {
+            c := source[pos];
+            pos += 1;
+            if c == {
+                case #char "+"; token = .{ kind = .OPERATOR, op = .ADD };
+                case #char "-"; token = .{ kind = .OPERATOR, op = .SUBTRACT };
+                case #char "*"; token = .{ kind = .OPERATOR, op = .MULTIPLY };
+                case #char "/"; token = .{ kind = .OPERATOR, op = .DIVIDE };
+                case #char "^"; token = .{ kind = .OPERATOR, op = .POWER };
+                case #char "("; token.kind = .LEFT_PAREN;
+                case #char ")"; token.kind = .RIGHT_PAREN;
+                case; token.kind = .UNKNOWN;
+            }
+        }
+
+        token.text = string.{ pos - start, source.data + start };
+        array_add(*tokens, token);
+        if token.kind == .END break;
+    }
+
+    return tokens;
+}
+
+peek :: (p: *Parser) -> Token {
+    return p.tokens[p.index];
+}
+
+next :: (p: *Parser) -> Token {
+    token := p.tokens[p.index];
+    if token.kind != .END p.index += 1;
+    return token;
+}
+
+// Records the first error, at the token about to be read.
+fail :: (p: *Parser, message: string) -> *Node {
+    if !p.error {
+        p.error = message;
+        p.error_at = peek(p);
+    }
+    return null;
+}
+
+parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
+    left := parse_primary(p);
+    if !left return null;
+
+    while true {
+        token := peek(p);
+        if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+        next(p);
+
+        next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
+        right := parse_expression(p, next_min);
+        if !right return null;
+
+        node := New(Binary_Node);
+        node.kind = .BINARY;
+        node.op = token.op;
+        node.left = left;
+        node.right = right;
+        left = node;
+    }
+
+    return left;
+}
+
+parse_primary :: (p: *Parser) -> *Node {
+    token := peek(p);
+
+    if token.kind == {
+        case .NUMBER;
+            next(p);
+            return number(token.value);
+
+        case .NAME;
+            for p.variables {
+                if it.name == token.text {
+                    next(p);
+                    return number(it.value);
+                }
+            }
+            return fail(p, "unknown name");
+
+        case .LEFT_PAREN;
+            next(p);
+            inner := parse_expression(p);
+            if !inner return null;
+            if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `)`");
+            next(p);
+            return inner;
+    }
+
+    return fail(p, "expected a number");
+}
+
+number :: (value: int) -> *Node {
+    node := New(Number_Node);
+    node.kind = .NUMBER;
+    node.value = value;
+    return node;
+}
+
+// Shows the source with a `^` under the token the error is about.
+format_error :: (source: string, at: Token, message: string) -> string {
+    builder: String_Builder;
+    column := at.text.data - source.data;
+
+    print_to_builder(*builder, "  %\n  ", source);
+    for 1..column append(*builder, " ");
+    for 1..max(at.text.count, 1) append(*builder, "^");
+    print_to_builder(*builder, " %", message);
+
+    return builder_to_string(*builder);
+}
+
+precedence :: (op: Operator) -> int {
+    if #complete op == {
+        case .ADD; #through;
+        case .SUBTRACT; return 1;
+        case .MULTIPLY; #through;
+        case .DIVIDE; return 2;
+        case .POWER; return 3;
+    }
+
+    return 0;
+}
+
+evaluate :: (node: *Node) -> int {
+    if #complete node.kind == {
+        case .NUMBER;
+            return (cast(*Number_Node) node).value;
+        case .BINARY;
+            binary := cast(*Binary_Node) node;
+            return apply(binary.op, evaluate(binary.left), evaluate(binary.right));
+    }
+
+    return 0;
+}
+
+apply :: (op: Operator, a: int, b: int) -> int {
+    if #complete op == {
+        case .ADD; return a + b;
+        case .SUBTRACT; return a - b;
+        case .MULTIPLY; return a * b;
+        case .DIVIDE; return a / b;
+        case .POWER;
+            result := 1;
+            for 1..b result *= a;
+            return result;
+    }
+
+    return 0;
+}
+```
+
+The errors are useful now. What the program still does not do is give memory back. Every node comes from `New`, every error message from a `String_Builder`, and none of it is freed. One expression leaks a few hundred bytes; a calculator that evaluates a line at a time for hours leaks without end. The next chapter fixes that without a single `free` in the parser.
+
 More in the reference: [pointers and arrays](../language/pointers-and-arrays.md), [strings and literals](../language/strings-and-literals.md), and the [String](../../stdlib/String) and [Basic](../../stdlib/Basic) modules.
