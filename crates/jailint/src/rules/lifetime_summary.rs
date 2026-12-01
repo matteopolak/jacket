@@ -119,6 +119,86 @@ pub(super) enum Kind {
     Mutation(Mutation),
 }
 
+/// A place in a procedure's code that an effect's chain names (the call, free or write that
+/// has the effect), kept as an offset from the start of the procedure's header. An edit in
+/// another procedure moves this one, not the place within it, so the summary of a procedure
+/// that only moved still holds (see `ProgramSummaries::moved`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Site {
+    /// Where a long chain was cut.
+    Cut,
+    /// `start..end`, in bytes from the start of `proc`'s header, in the header's file.
+    In {
+        proc: ProcId,
+        start: i64,
+        end: i64,
+    },
+    /// A span in another file than the procedure's header: code a macro or an `#insert` put
+    /// there.
+    At(Span),
+}
+
+impl Site {
+    /// `span`, in the code of `proc`.
+    pub(super) fn new(compiler: &Compiler, proc: ProcId, span: Span) -> Self {
+        if span == Span::NONE {
+            return Self::Cut;
+        }
+
+        let header = compiler.proc(proc).lit.header.span;
+
+        if span.file != header.file {
+            return Self::At(span);
+        }
+
+        Self::In {
+            proc,
+            start: i64::from(span.start) - i64::from(header.start),
+            end: i64::from(span.end) - i64::from(header.start),
+        }
+    }
+
+    /// Where the site is in the compile now.
+    pub(super) fn span(self, compiler: &Compiler) -> Span {
+        match self {
+            Self::Cut => Span::NONE,
+            Self::In {
+                proc,
+                start,
+                end,
+            } => {
+                let header = compiler.proc(proc).lit.header.span;
+                let at = |offset: i64| u32::try_from(i64::from(header.start) + offset).unwrap_or(0);
+
+                Span {
+                    file: header.file,
+                    start: at(start),
+                    end: at(end),
+                }
+            }
+            Self::At(span) => span,
+        }
+    }
+
+    /// Orders the sites of one procedure as their places in the text do.
+    pub(super) fn order(self) -> (u8, u32, u32, i64, i64) {
+        match self {
+            Self::Cut => (0, 0, 0, 0, 0),
+            Self::In {
+                proc,
+                start,
+                end,
+            } => (1, proc.0, 0, start, end),
+            Self::At(span) => (2, 0, span.file.0, span.start.into(), span.end.into()),
+        }
+    }
+
+    /// `chain`'s sites where they are in the compile now.
+    pub(super) fn spans(compiler: &Compiler, chain: &[Self]) -> Vec<Span> {
+        chain.iter().map(|s| s.span(compiler)).collect()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Effect {
     pub target: Path,
@@ -140,8 +220,8 @@ pub(super) struct Summary {
     pub unknown_write: HashSet<usize>,
     pub escapes: HashSet<usize>,
     pub normal_return: Option<bool>,
-    pub may: HashMap<Effect, Vec<Span>>,
-    pub guaranteed: HashMap<Effect, Vec<Span>>,
+    pub may: HashMap<Effect, Vec<Site>>,
+    pub guaranteed: HashMap<Effect, Vec<Site>>,
     pub returns: HashMap<usize, (Path, Option<(usize, u64)>)>,
     pub may_returns: HashSet<usize>,
     pub may_return_fields: HashSet<(usize, Vec<Step>)>,
@@ -168,6 +248,18 @@ pub(super) struct Summary {
 }
 
 impl Summary {
+    /// Whether a chain names code of one of `files` by its span: `Site::At`, which a move of
+    /// the file leaves behind.
+    fn names_code_in(&self, files: &HashSet<jaic::source::FileId>) -> bool {
+        !files.is_empty()
+            && self
+                .may
+                .values()
+                .chain(self.guaranteed.values())
+                .flatten()
+                .any(|site| matches!(site, Site::At(span) if files.contains(&span.file)))
+    }
+
     pub(super) fn preserves_address(&self, formal: usize) -> bool {
         !self.unknown_write.contains(&formal)
     }
@@ -238,6 +330,11 @@ fn value(arg: &LifetimeArgument) -> Option<Val> {
 }
 
 impl Resolver<'_> {
+    /// `span`, in the body being solved.
+    fn site(&self, span: Span) -> Site {
+        Site::new(self.compiler, self.body.procedure, span)
+    }
+
     pub(super) fn value(&self, v: Val, summaries: &HashMap<ProcId, Summary>) -> Option<Path> {
         if self
             .return_guard(v, summaries, &mut HashSet::default())?
@@ -590,7 +687,7 @@ impl Resolver<'_> {
         args: &[LifetimeArgument],
         all: &HashMap<ProcId, Summary>,
         guaranteed: bool,
-    ) -> Vec<(Effect, Vec<Span>)> {
+    ) -> Vec<(Effect, Vec<Site>)> {
         if reads::address_query(self.compiler, callee, args) {
             return Vec::new();
         }
@@ -607,7 +704,7 @@ impl Resolver<'_> {
         args: &[LifetimeArgument],
         all: &HashMap<ProcId, Summary>,
         guaranteed: bool,
-    ) -> Vec<(Effect, Vec<Span>)> {
+    ) -> Vec<(Effect, Vec<Site>)> {
         let map = if guaranteed {
             &summary.guaranteed
         } else {
@@ -830,7 +927,7 @@ impl Resolver<'_> {
 }
 
 struct Writes {
-    effects: Vec<(Effect, Vec<Span>)>,
+    effects: Vec<(Effect, Vec<Site>)>,
     unknown: HashSet<usize>,
     escapes: HashSet<usize>,
     retains: HashMap<Path, usize>,
@@ -840,7 +937,7 @@ struct Writes {
     free_then_write: HashSet<(Path, Path)>,
 }
 
-fn insert(map: &mut HashMap<Effect, Vec<Span>>, effect: Effect, chain: Vec<Span>) -> bool {
+fn insert(map: &mut HashMap<Effect, Vec<Site>>, effect: Effect, chain: Vec<Site>) -> bool {
     // Unknown reaches everything below its target; a parent write already forgets all
     // descendant places. Retain an antichain instead of enumerating redundant recursive
     // field paths. Allocation-specific resize/free effects deliberately do not use this.
@@ -868,7 +965,7 @@ fn insert(map: &mut HashMap<Effect, Vec<Span>>, effect: Effect, chain: Vec<Span>
     prefer
 }
 
-fn chain(site: Span, rest: &[Span]) -> Vec<Span> {
+fn chain(site: Site, rest: &[Site]) -> Vec<Site> {
     let mut result = vec![site];
 
     result.extend(rest.iter().copied().filter(|span| *span != site));
@@ -878,7 +975,7 @@ fn chain(site: Span, rest: &[Span]) -> Vec<Span> {
         let tail = result.split_off(result.len() - 3);
 
         result.truncate(3);
-        result.push(Span::NONE);
+        result.push(Site::Cut);
         result.extend(tail);
     }
 

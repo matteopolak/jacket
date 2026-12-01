@@ -11,7 +11,7 @@ impl Resolver<'_> {
         summary: &Summary,
         args: &[super::LifetimeArgument],
         all: &HashMap<ProcId, Summary>,
-    ) -> Vec<(Effect, Vec<super::Span>)> {
+    ) -> Vec<(Effect, Vec<super::Site>)> {
         let mut out = Vec::new();
 
         for (effect, witness) in &summary.may {

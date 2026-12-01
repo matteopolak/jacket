@@ -2,15 +2,15 @@
 //! nullable cleanup wrappers without turning unrelated conditions into releases.
 use jaic::ir::CmpOp;
 
-use super::{Effect, Event, HashMap, HashSet, Kind, ProcId, Resolver, Span, Summary};
+use super::{Effect, Event, HashMap, HashSet, Kind, ProcId, Resolver, Summary};
 
 impl Resolver<'_> {
     pub(super) fn nullable_guarantee(
         &self,
-        effects: &[Vec<(Effect, Vec<Span>)>],
+        effects: &[Vec<(Effect, Vec<super::Site>)>],
         target: &Effect,
         all: &HashMap<ProcId, Summary>,
-    ) -> Option<Vec<Span>> {
+    ) -> Option<Vec<super::Site>> {
         if target.kind != Kind::Free {
             return None;
         }

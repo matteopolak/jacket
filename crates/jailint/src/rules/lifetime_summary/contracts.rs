@@ -23,6 +23,8 @@ pub(super) fn seed(
 
     for id in ids {
         let i = id.0 as usize;
+        // Where a contract's effects are written: the procedure's declaration.
+        let declared = super::Site::new(compiler, id, compiler.pr.procs[i].span);
         let mut summary = Summary {
             pushes_context: super::templates::pushes_context(&compiler.pr.procs[i].lit),
             ordering: super::ordering::scalar(&compiler.pr.procs[i].lit),
@@ -56,7 +58,7 @@ pub(super) fn seed(
                 guard: None,
             };
 
-            summary.may.insert(effect, vec![compiler.pr.procs[i].span]);
+            summary.may.insert(effect, vec![declared]);
         }
 
         if valid.contains_key(&id) || summary.observable.exit {
@@ -83,12 +85,8 @@ pub(super) fn seed(
                 guard: None,
             };
 
-            summary
-                .may
-                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
-            summary
-                .guaranteed
-                .insert(effect, vec![compiler.pr.procs[i].span]);
+            summary.may.insert(effect.clone(), vec![declared]);
+            summary.guaranteed.insert(effect, vec![declared]);
         }
 
         for (formal, mutation) in super::lifetime_movement::contracts(compiler, id) {
@@ -101,14 +99,10 @@ pub(super) fn seed(
                 guard: None,
             };
 
-            summary
-                .may
-                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
+            summary.may.insert(effect.clone(), vec![declared]);
 
             if mutation.guaranteed() {
-                summary
-                    .guaranteed
-                    .insert(effect, vec![compiler.pr.procs[i].span]);
+                summary.guaranteed.insert(effect, vec![declared]);
             }
         }
 
@@ -122,12 +116,8 @@ pub(super) fn seed(
                 guard: None,
             };
 
-            summary
-                .may
-                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
-            summary
-                .guaranteed
-                .insert(effect, vec![compiler.pr.procs[i].span]);
+            summary.may.insert(effect.clone(), vec![declared]);
+            summary.guaranteed.insert(effect, vec![declared]);
         }
 
         if let Some(formal) = super::lifetime_movement::released_formal(compiler, id) {
@@ -140,12 +130,8 @@ pub(super) fn seed(
                 guard: None,
             };
 
-            summary
-                .may
-                .insert(effect.clone(), vec![compiler.pr.procs[i].span]);
-            summary
-                .guaranteed
-                .insert(effect, vec![compiler.pr.procs[i].span]);
+            summary.may.insert(effect.clone(), vec![declared]);
+            summary.guaranteed.insert(effect, vec![declared]);
         }
 
         for (formal, key, result) in super::lifetime_movement::borrowed(compiler, id) {
@@ -221,12 +207,8 @@ pub(super) fn seed(
                     guard: None,
                 };
 
-                summary
-                    .may
-                    .insert(e.clone(), vec![compiler.pr.procs[i].span]);
-                summary
-                    .guaranteed
-                    .insert(e, vec![compiler.pr.procs[i].span]);
+                summary.may.insert(e.clone(), vec![declared]);
+                summary.guaranteed.insert(e, vec![declared]);
             }
         }
 
@@ -256,7 +238,11 @@ pub(super) fn seed(
                                 kind: Kind::Write,
                                 guard: None,
                             },
-                            vec![compiler.pr.procs[callee.0 as usize].span],
+                            vec![super::Site::new(
+                                compiler,
+                                *callee,
+                                compiler.pr.procs[callee.0 as usize].span,
+                            )],
                         );
                     }
 

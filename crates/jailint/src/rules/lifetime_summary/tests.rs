@@ -178,10 +178,10 @@ fn intrinsic_memory_and_vector_search_have_no_release_effects() {
                 chain
                     .iter()
                     .map(|s| {
-                        if *s == Span::NONE {
+                        if *s == super::Site::Cut {
                             "...".to_owned()
                         } else {
-                            c.src.sources.snippet(*s).to_owned()
+                            c.src.sources.snippet(s.span(&c)).to_owned()
                         }
                     })
                     .collect::<Vec<_>>(),

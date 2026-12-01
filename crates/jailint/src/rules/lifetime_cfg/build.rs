@@ -1,6 +1,7 @@
 //! Lower selected events into common storage, resource and logical-element operations.
 use std::rc::Rc;
 
+use super::super::lifetime_summary::Site as SummarySite;
 use super::{
     Action, Block, Cell, Cells, Cx, Event, Facts, HashMap, HashSet, Kind, LifetimeBody,
     LifetimeOperand, Mutation, Op, Places, Prepared, Resolver, Selector, Site, Span, Summaries,
@@ -698,8 +699,16 @@ impl Builder<'_> {
             }
         }
 
-        let guaranteed = resolver.call_effects(event, &summaries.procs, true);
-        let mut may = resolver.call_effects(event, &summaries.procs, false);
+        // The chains name places in the compile as it is now.
+        let effects = |guaranteed| {
+            resolver
+                .call_effects(event, &summaries.procs, guaranteed)
+                .into_iter()
+                .map(|(e, chain)| (e, SummarySite::spans(cx.compiler, &chain)))
+                .collect::<Vec<_>>()
+        };
+        let guaranteed = effects(true);
+        let mut may = effects(false);
 
         may.extend(
             resolver

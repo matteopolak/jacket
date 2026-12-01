@@ -35,12 +35,14 @@ impl Resolver<'_> {
                 self.infer_allocations(event, (b, ordinal), all, &mut next);
 
                 for (effect, span, definite) in self.temporary_writes(event, all) {
+                    let site = self.site(span);
+
                     if effect.exported() {
-                        insert(&mut next.may, effect.clone(), vec![span]);
+                        insert(&mut next.may, effect.clone(), vec![site]);
                     }
 
                     if definite {
-                        effects[b].push((effect, vec![span]));
+                        effects[b].push((effect, vec![site]));
                     }
                 }
 
@@ -55,15 +57,15 @@ impl Resolver<'_> {
                         },
                     )
                 }) {
-                    let span = match event {
+                    let site = match event {
                         Event::Call {
                             span, ..
-                        } => *span,
-                        _ => Span::NONE,
+                        } => self.site(*span),
+                        _ => super::Site::Cut,
                     };
 
-                    insert(&mut next.may, effect.clone(), vec![span]);
-                    effects[b].push((effect, vec![span]));
+                    insert(&mut next.may, effect.clone(), vec![site]);
+                    effects[b].push((effect, vec![site]));
                 }
 
                 for effect in self.unknown_effects(event, all) {
@@ -77,8 +79,8 @@ impl Resolver<'_> {
                                 }
                                 | Event::IndirectCall {
                                     span, ..
-                                } => *span,
-                                _ => Span::NONE,
+                                } => self.site(*span),
+                                _ => super::Site::Cut,
                             }],
                         );
                     }
@@ -92,8 +94,8 @@ impl Resolver<'_> {
                         _ => Span::NONE,
                     };
 
-                    insert(&mut next.may, effect.clone(), vec![span]);
-                    effects[b].push((effect, vec![span]));
+                    insert(&mut next.may, effect.clone(), vec![self.site(span)]);
+                    effects[b].push((effect, vec![self.site(span)]));
                 }
 
                 match event {
@@ -109,12 +111,12 @@ impl Resolver<'_> {
                     } => {
                         for (effect, witness) in self.call_effects(event, all, false) {
                             if effect.exported() {
-                                insert(&mut next.may, effect, chain(*span, &witness));
+                                insert(&mut next.may, effect, chain(self.site(*span), &witness));
                             }
                         }
 
                         for (effect, witness) in self.call_effects(event, all, true) {
-                            effects[b].push((effect, chain(*span, &witness)));
+                            effects[b].push((effect, chain(self.site(*span), &witness)));
                         }
                     }
                     Event::IndirectCall {
@@ -125,10 +127,10 @@ impl Resolver<'_> {
                     } => {
                         for effect in self.allocator(args, all) {
                             if effect.exported() {
-                                insert(&mut next.may, effect.clone(), vec![*span]);
+                                insert(&mut next.may, effect.clone(), vec![self.site(*span)]);
                             }
 
-                            effects[b].push((effect, vec![*span]));
+                            effects[b].push((effect, vec![self.site(*span)]));
                         }
                     }
                     _ => {}

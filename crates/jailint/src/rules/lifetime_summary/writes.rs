@@ -43,7 +43,7 @@ impl Resolver<'_> {
         let mut unknown_write = HashSet::default();
         let mut escapes = HashSet::default();
         let live = returning_blocks(body, all, self.targets);
-        let mut block_writes: Vec<Vec<(Effect, Vec<jaic::source::Span>)>> =
+        let mut block_writes: Vec<Vec<(Effect, Vec<super::Site>)>> =
             vec![Vec::new(); body.blocks.len()];
         // What each block writes and frees of its parameters, in the order it does it. One event's
         // own writes come before its frees: a call's effects carry no order of their own, and
@@ -124,7 +124,7 @@ impl Resolver<'_> {
         &mut self,
         event: &Event,
         all: &HashMap<ProcId, Summary>,
-        writes: &mut Vec<(Effect, Vec<jaic::source::Span>)>,
+        writes: &mut Vec<(Effect, Vec<super::Site>)>,
         unknown_write: &mut HashSet<usize>,
         escapes: &mut HashSet<usize>,
     ) {
@@ -146,7 +146,7 @@ impl Resolver<'_> {
                                 kind: Kind::Write,
                                 guard: None,
                             },
-                            vec![*span],
+                            vec![self.site(*span)],
                         ));
                     } else if self.places.unresolved(p) {
                         unknown_write.extend(self.potential(self.places.paths[p].0.0));
@@ -221,7 +221,7 @@ impl Resolver<'_> {
                                     kind: Kind::Write,
                                     guard: None,
                                 },
-                                vec![*span],
+                                vec![self.site(*span)],
                             ));
                         }
                     }
@@ -261,7 +261,7 @@ impl Resolver<'_> {
 
                     for (effect, witness) in self.call_effects(event, all, false) {
                         if effect.kind == Kind::Write && effect.exported() {
-                            writes.push((effect, chain(*span, &witness)));
+                            writes.push((effect, chain(self.site(*span), &witness)));
                         }
                     }
                 }

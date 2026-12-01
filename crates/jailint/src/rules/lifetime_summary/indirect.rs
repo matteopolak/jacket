@@ -1,6 +1,6 @@
 //! Indirect calls intersect guarantees over every closed target; an open-world member
 //! removes guarantees without erasing known may effects.
-use super::{Effect, Event, HashMap, HashSet, ProcId, Resolver, Span, Summary};
+use super::{Effect, Event, HashMap, HashSet, ProcId, Resolver, Summary};
 use crate::rules::lifetime_targets::Set;
 
 impl Resolver<'_> {
@@ -99,7 +99,7 @@ impl Resolver<'_> {
         event: &Event,
         all: &HashMap<ProcId, Summary>,
         guaranteed: bool,
-    ) -> Vec<(Effect, Vec<Span>)> {
+    ) -> Vec<(Effect, Vec<super::Site>)> {
         let (Event::Call {
             args, ..
         }

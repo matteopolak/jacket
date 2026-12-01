@@ -1,7 +1,7 @@
 //! Contracts belong to the actual lexical callable, never to an equal ABI type.
-use super::{Effect, Event, HashMap, Kind, LifetimeBody, Path, Root, Summary};
+use super::{Compiler, Effect, Event, HashMap, Kind, LifetimeBody, Path, Root, Summary};
 
-pub(super) fn collect(body: &LifetimeBody) -> HashMap<*const Event, Summary> {
+pub(super) fn collect(compiler: &Compiler, body: &LifetimeBody) -> HashMap<*const Event, Summary> {
     let mut out = HashMap::default();
 
     for pair in body.blocks.iter().flat_map(|b| b.events.windows(2)) {
@@ -57,8 +57,10 @@ pub(super) fn collect(body: &LifetimeBody) -> HashMap<*const Event, Summary> {
                 guard: None,
             };
 
-            summary.may.insert(effect.clone(), vec![note.span]);
-            summary.guaranteed.insert(effect, vec![note.span]);
+            let site = super::Site::new(compiler, body.procedure, note.span);
+
+            summary.may.insert(effect.clone(), vec![site]);
+            summary.guaranteed.insert(effect, vec![site]);
         }
 
         if recognized {
