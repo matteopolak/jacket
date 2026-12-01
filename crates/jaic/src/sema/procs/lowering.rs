@@ -28,9 +28,10 @@ impl Compiler {
             self.epochs.placeholder_misses,
             self.epochs.in_progress_misses,
         );
-        let result = self
-            .lower_body_uncached(id)
-            .map_err(|error| self.note_instantiation(id, error));
+        let result = self.lower_body_uncached(id).map_err(|mut error| {
+            self.note_instantiation(id, &mut error);
+            error
+        });
 
         self.ide_record_body_result(id, self.lower_epoch(), misses, &result);
         result
@@ -38,7 +39,7 @@ impl Compiler {
 
     /// Adds a note at the call that made the instance `id` of a polymorphic procedure, so an
     /// error in its body shows what the variables were bound to.
-    fn note_instantiation(&self, id: ProcId, mut error: Box<Diagnostic>) -> Box<Diagnostic> {
+    fn note_instantiation(&self, id: ProcId, error: &mut Diagnostic) {
         let p = self.proc(id);
 
         if let Some(scope) = p.bindings
@@ -50,8 +51,6 @@ impl Compiler {
                 error.notes.push((p.instantiated_at, note));
             }
         }
-
-        error
     }
 
     fn lower_body_uncached(&mut self, id: ProcId) -> Result<()> {
