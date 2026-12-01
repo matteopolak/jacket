@@ -3322,19 +3322,11 @@ dialog:focus-visible,
   margin: 48px 0 8px;
 }
 
-.pager a {
+.pager-prev,
+.pager-next {
   display: flex;
   flex: 1 1 220px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--fg);
   min-width: 0;
-}
-
-.pager a:hover {
-  border-color: var(--accent);
 }
 
 .pager-next {
@@ -3342,4 +3334,3 @@ dialog:focus-visible,
   margin-left: auto;
   text-align: right;
 }
-

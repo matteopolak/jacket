@@ -72,6 +72,7 @@ Faster startup, indexing and edits.
 - The docs colour the names an assignment writes to, as in `kind, _, next = next_token(...)`, as variables.
 - Docs site links are pale cream in dark mode and muted brown in light mode, with fainter underlines.
 - Inline code in a heading, such as `## \`defer\``, keeps the heading's size and colour on the code background.
+- Learn pages end with plain text links to the previous and next page, without a box.
 
 ## [0.42.0] - 2026-11-30
 
