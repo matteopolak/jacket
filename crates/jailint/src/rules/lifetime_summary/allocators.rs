@@ -10,7 +10,7 @@ use jaic::types::TypeId;
 
 use super::{Compiler, Event, HashMap, HashSet, LifetimeBody, ProcId};
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub(in crate::rules) struct Allocators {
     pub constants: HashMap<jaic::ir::GlobalId, super::allocator_context::Selection>,
     pub ty: Option<TypeId>,

@@ -161,7 +161,7 @@ impl Resolver<'_> {
 
 /// Read summaries have only one consumer: captures of a registered asynchronous callback.
 /// Solve its full callee closure, without paying for unrelated procedures in every root.
-fn needed(
+pub(super) fn needed(
     compiler: &super::Compiler,
     valid: &HashMap<ProcId, &super::LifetimeBody>,
     all: &super::Summaries,
@@ -221,8 +221,9 @@ pub(super) fn solve<'a>(
     valid: &HashMap<ProcId, &'a super::LifetimeBody>,
     graph: &HashMap<ProcId, Vec<ProcId>>,
     all: &mut super::Summaries,
+    needed: &HashSet<ProcId>,
+    wanted: super::Wanted<'_>,
 ) -> usize {
-    let needed = needed(compiler, valid, all, graph);
     let mut ids: Vec<_> = needed
         .iter()
         .filter(|p| valid.contains_key(p))
@@ -231,14 +232,14 @@ pub(super) fn solve<'a>(
 
     ids.sort_unstable_by_key(|p| p.0);
 
-    for component in super::sccs(&ids, graph) {
-        let once = super::acyclic(&component, graph);
+    for component in super::sccs(&ids, graph).iter().filter(|c| wanted(c)) {
+        let once = super::acyclic(component, graph);
         let mut resolvers = HashMap::default();
 
         loop {
             let mut changed = false;
 
-            for id in &component {
+            for id in component {
                 let resolver = resolvers.entry(*id).or_insert_with(|| {
                     Resolver::cached(
                         cache,

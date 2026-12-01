@@ -279,9 +279,10 @@ impl super::Summaries {
         valid: &HashMap<ProcId, &'a super::LifetimeBody>,
         components: &[Vec<ProcId>],
         graph: &HashMap<ProcId, Vec<ProcId>>,
+        wanted: super::Wanted<'_>,
     ) {
         // Returns are stable. Solve callees before callers, iterating only recursive SCCs.
-        for component in components {
+        for component in components.iter().filter(|c| wanted(c)) {
             if jaic::interrupt::should_stop() {
                 return;
             }

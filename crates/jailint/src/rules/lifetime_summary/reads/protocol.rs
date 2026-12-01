@@ -62,20 +62,19 @@ pub(in crate::rules::lifetime_summary) fn solve<'a>(
     valid: &super::HashMap<ProcId, &'a jaic::ide::lifetimes::LifetimeBody>,
     graph: &super::HashMap<ProcId, Vec<ProcId>>,
     all: &mut super::super::Summaries,
+    components: &[Vec<ProcId>],
+    wanted: super::super::Wanted<'_>,
 ) {
-    use super::super::{Event, Resolver, Root, acyclic, sccs};
-    let mut ids: Vec<_> = valid.keys().copied().collect();
+    use super::super::{Event, Resolver, Root, acyclic};
 
-    ids.sort_unstable_by_key(|p| p.0);
-
-    for component in sccs(&ids, graph) {
-        let once = acyclic(&component, graph);
+    for component in components.iter().filter(|c| wanted(c)) {
+        let once = acyclic(component, graph);
         let mut resolvers = super::HashMap::default();
 
         loop {
             let mut changed = false;
 
-            for id in &component {
+            for id in component {
                 let calls: Vec<_> = valid[id]
                     .blocks
                     .iter()
