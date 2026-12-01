@@ -2,7 +2,7 @@
 
 How `jaic` passes C structs by value, variadic arguments and C++ method receivers across `#foreign` calls and `#c_call` callbacks. One classification drives both the interpreter's native foreign calls and the LLVM backend.
 
-## How it works
+## Classification rules
 
 `crates/jaic/src/abi.rs` (`classify_arg`, `classify_vararg`, `classify_ret`) classifies an `AggLayout` (size, alignment, flattened scalar fields) under one of four conventions, chosen by `Target::arch` for builds or `Arch::host()` for the interpreter.
 
@@ -43,7 +43,7 @@ GetCPUDescriptorHandleForHeapStart: #type (this: *ID3D12DescriptorHeap) -> D3D12
 
 The LLVM backend puts the `sret` pointer at `Lowered::sret_at`; the interpreter's Windows calls (`native/windows.rs`, `native.rs` on arm64) and callbacks place it the same way.
 
-## How to change it
+## Changing the ABI code
 
 - New architecture or rule: extend `abi.rs` (it has unit tests), then `bind_params` and call lowering in `crates/jaic-llvm/src/lower.rs`, and `interp/native.rs`. Keep all three in step.
 - To compare with clang: `clang --target=<triple> -S -emit-llvm structs.c` next to `jaic ... -target <same triple> -emit_ir out.ll`.

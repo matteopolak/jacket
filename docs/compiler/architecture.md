@@ -26,7 +26,7 @@ From the bottom up. The last column lists workspace crates, then the external cr
 
 Only the syntax layer is a separate crate; sema, interp and build call each other both ways.
 
-## How it works
+## Pipeline and runtime structure
 
 ```
 lexer -> parser (ast) -> sema (demand-driven checking + lowering) -> ir -> interp | jaic-llvm
@@ -80,7 +80,7 @@ Process arguments, paths and environment values are OS strings, and Clang and th
 
 The metaprogram's `additional_linker_arguments` are Jai strings, held as `String` in `jaic::build::BuildSettings` and turned into `OsString`s by `jaic-cli`.
 
-## How to change it
+## Changing the compiler
 
 - New syntax: `lexer.rs`, `parser/`, `ast.rs` (tests in `parser/tests.rs`), then sema, then a program under `tests/compiler/regressions/` or `tests/corpus/`.
 - Unsupported constructs must produce a diagnostic, never a silent success.
@@ -90,7 +90,7 @@ The metaprogram's `additional_linker_arguments` are Jai strings, held as `String
 - When a field only means something given another, make the two one enum rather than a `bool` beside an `Option`.
 - A new browser-lacks-X difference: add a constant or small wrapper to `platform.rs` and branch on it instead of adding a `cfg`. A native-only subsystem is a module with a wasm stub. A new CPU for fibers is its `.s` file and one arm in `fiber.rs`.
 
-## Configuration
+## Running from source and cargo features
 
 ```sh
 cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos]
@@ -101,6 +101,6 @@ cargo run -p jaic-cli -- file.jai -interp
 - `mimalloc` is on with either LLVM feature ([allocator](compile-speed.md#allocator)).
 - `--no-default-features` builds a check-and-interpret `jaic` without LLVM.
 
-## Dependencies
+## External dependencies
 
 `rayon`; Inkwell and LLVM for `jaic-llvm`; `serde` for the language server.

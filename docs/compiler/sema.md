@@ -4,7 +4,7 @@ Notes on `crates/jaic/src/sema`: module loading, declarations, calls and polymor
 
 Sema is demand-driven: a declaration is resolved when something needs it, and checking a body lowers it to [IR](ir.md) in the same pass.
 
-## How it works
+## Checker structure
 
 ### Compiler state
 
@@ -83,7 +83,7 @@ A :: G;          // error: constant declaration needs a constant value, but `G` 
 - `drain_bodies_lenient` lowers what it can before a thunk runs; a body that failed, including one whose compile-time code trapped, is skipped until `lower_epoch` moves, so its `#insert`s do not run again on every call; `drain_bodies` retries failures while any progress is made, then reports the first error.
 - The parser keeps how a literal was spelled; sema carries it on the constant for messages.
 
-## How to change it
+## Changing sema
 
 - Per-module state goes on `Module`. Anything needed before compile-time code runs belongs in the plain pass of `expand_all`, which must stay free of calls.
 - New operator forms go next to `try_operator_assign`; `#modify` features in `run_modify_block`; a binary-operator rule in the `check_binary` phase it belongs to.
@@ -91,6 +91,6 @@ A :: G;          // error: constant declaration needs a constant value, but `G` 
 - A new condition form for unreachability needs a rule in both `compute_ainfo` and `IdeFacts::eval`.
 - Tests: `tests/compiler/regressions/` (`module-member-resolution.jai`, `struct-modify.jai`, ...) and `tests/corpus/negative/`.
 
-## Dependencies
+## Related code
 
 The parser, `consteval.rs`, `structs.rs`, `interp`, `calls/`.

@@ -13,7 +13,7 @@ Native builds (target equals host) take none of this path.
 
 Sema never asks the operating system what the host is; it reads `Options::host`. A test can replace it.
 
-## How it works
+## The host twin
 
 A cross build keeps a second compiler, the **host twin**: the same `Compiler` type with the host `OS`/`CPU`, its own type table, modules, IR and interpreter. It never generates code.
 
@@ -41,7 +41,7 @@ target Compiler                          host twin Compiler (host OS/CPU)
 - A run that stays on the target and calls the target's C library on a host with another one: between Linux and macOS its file, directory and `errno` calls are answered in the target's ABI. Calls with no answer, and Windows C runtime calls that differ from the host's library, fail with `unavailable` ([interpreter](interpreter.md#compile-time-code-for-another-target)).
 - `Code`-valued results, procedures without a file-level declaration, and results with differing layouts are errors.
 
-## How to change it
+## Changing the host twin
 
 - Entry point: `Compiler::run_on_host_twin` (`sema/host_twin.rs`), called from `check_run` and `eval_const_all`. To make another kind of compile-time execution see the host, call it where the thunk is built and import with `import_host_result`.
 - To widen what crosses back, extend `import_type` / `import_value` in `sema/host_import.rs`.
@@ -50,7 +50,7 @@ target Compiler                          host twin Compiler (host OS/CPU)
 - Test a cross build without running it with `-interp -os linux`; `crates/jaic-cli/tests/host_runs.rs` does this.
 - `#run,host` (`sema/host_run.rs`) is the older strict form: a fresh compiler with no program, primitives only.
 
-## Configuration
+## Flags and environment
 
 No flags. `IS_CROSS_COMPILING` is true exactly when the twin can be used (false inside it). `JAIC_NO_HOST_TWIN=1` turns it off; `JAIC_HOST_TWIN_DEBUG=1` prints why a twin could not be made or a run stayed on the target.
 
@@ -58,6 +58,6 @@ No flags. `IS_CROSS_COMPILING` is true exactly when the twin can be used (false 
 
 A native build pays nothing. In a cross build the twin costs a front end (bootstrap modules, the program's imports, bodies reached by `#run`) and no codegen. It parses its own copies of files, since library syntax trees are platform-specific.
 
-## Dependencies
+## Related code
 
 `sema/host_run.rs`, `build/registry.rs`, `interp` (`Host::native_linking`), `source.rs`.

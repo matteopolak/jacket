@@ -2,7 +2,7 @@
 
 `crates/jaic-llvm` translates the `jaic::ir::Program` into LLVM IR and writes object files; `crates/jaic-native` links them with the system `cc` ([native linking](native-linking.md)). A release `jaic` loads `jaic-llvm` from a library beside it on the first native build ([lazy backend](../compiler/lazy-backend.md)). Optimized builds use it, and so do unoptimized ones with `-backend llvm` or that [Cranelift](cranelift-backend.md) cannot write; `-interp` uses the interpreter and `-check` only type-checks.
 
-## How it works
+## Emitting an object file
 
 `emit_object` in `lib.rs`:
 
@@ -69,7 +69,7 @@ Turns `ByteLookup` and `SignMask` ([intrinsics](../language/intrinsics.md)) into
 
 `StringCompare` (the SSE4.2 string compares of `#asm`) lowers to a call to `jaic.string_compare.<ctl>.<i|e>`, an internal helper made once per module and control byte from lane-wide vector compares. `ir::string_compare` is the reference both the helper and the interpreter follow. Keep it a call: expanded at each use, the element compares made blocks so long that LLVM's AArch64 code layout and copy propagation passes, which grow with the square of a block's length, took minutes on a few hundred uses.
 
-## How to change it
+## Changing the backend
 
 - New IR instruction or intrinsic: `Backend::inst`/`Backend::intrinsic` in `lower.rs`, with semantics identical to `interp/mod.rs`.
 - New architecture: an `Arch` variant and classification in `abi.rs`, plus inline-asm intrinsics in `lower.rs`.
@@ -81,13 +81,13 @@ Turns `ByteLookup` and `SignMask` ([intrinsics](../language/intrinsics.md)) into
 - Testing units: CI runs `JACKET_TEST_CODEGEN_UNITS=4 cargo test -p jaic-cli --test native --test optimized_split --test debug_info --test embedded_data`. With several units `-emit_ir` writes `x.n.ll` per unit; tests reading IR must read every part (`read_ir_parts`) or pin `-codegen_units 1`. `-dev_split_units 4` forces the post-optimizer split.
 - Windows: `#program_export` is `dllexport` ([Windows](windows.md)). WebAssembly: foreign procedures become imports ([wasm target](wasm-target.md)).
 
-## Configuration
+## Options and constants
 
 - `-dev_verify_ir`, `-codegen_units N` (`-no_split` is 1, for whole-program optimisation), `-dev_split_units N`, `[experimental] codegen_units` in `jacket.toml`.
 - Constants: `INSTS_PER_UNIT`, `UNITS_PER_CORE`, `OPT_INSTS_PER_UNIT`, `MAX_OPT_UNITS`, `COLD_MIN` (`emit.rs`), `INSTS_PER_UNIT`, `MAX_UNITS` (`split.rs`), `IMPORT_MAX`, `IMPORT_BUDGET_PERCENT`, `INLINE_CAP`, `INLINE_SMALL` (`partition.rs`). Measurements behind them: [compile speed](../compiler/compile-speed.md#optimized-builds).
 - `-O0..-O3`, `-emit_ir file.ll`, `-no_debug_info`, `-sanitize` ([sanitizers](sanitizers.md)), `-os`, `-target triple`.
 - Building needs `llvm-sys` (or `LLVM_PREFIX`) pointing at the pinned LLVM ([LLVM setup](../tools/llvm-setup.md)).
 
-## Dependencies
+## Building and testing
 
 `inkwell`, the system `cc` for linking, `jaic` for the IR and `jaic::abi::Arch`. SIMD tests: `cargo test -p jaic-llvm simd`.

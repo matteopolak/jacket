@@ -2,8 +2,6 @@
 
 Compile-time code, `jaic -interp` and the playground see program memory as the target lays it out: the target's pointer width, byte order and record layouts, from its `DataLayout` ([targets](targets.md)). This page says which part of the interpreter owns each of those facts, so a new path that touches program memory knows which helper to use.
 
-## What it is
-
 Program memory is host memory that holds the target's bytes. Three facts can differ from the host:
 
 | Fact | Where it is handled |
@@ -14,7 +12,7 @@ Program memory is host memory that holds the target's bytes. Three facts can dif
 
 A program whose memory differs from the compiler's in any of them (`DataLayout::is_foreign_memory`) never calls native C: its foreign calls go to the sandbox host's emulated library, and plain `#run` stays on the target compiler instead of the [host twin](compile-time-host-execution.md).
 
-## How it works
+## The address map
 
 `AddressMap` is the one owner of how a program address relates to host memory. It is `Copy`; the interpreter keeps one (`Interp::addresses`) and hands it to whatever else reaches program memory.
 
@@ -38,7 +36,7 @@ Every path that moves a value between the host and program memory goes through o
 - **Addresses the interpreter hands out.** Anything the program gets a pointer to (a `setlocale` result, an allocation, a mapping) lives in program memory: `SandboxHost::alloc` and the window's page allocator. A host static's address is not a program address on a narrow target.
 - **Mappings.** `mmap`, `mprotect` and `munmap` reserve and commit host pages through `interp/host_pages.rs` on every host, or take pages from the window. Unmapping part of a mapping decommits that part; the reservation is released with the last part.
 
-## How to change it
+## Changing the memory model
 
 - New libc stand-in: read and write through `guest`; use `write_word` for pointers and `write_size` for `size_t`, never `write_u64` for them.
 - New filled record: add its member list to `sandbox/records.rs` and pick it by OS and CPU in the matching `*_members` function; check it against the stdlib's declaration for every CPU (the unit test there compares record sizes).
@@ -47,10 +45,10 @@ Every path that moves a value between the host and program memory goes through o
 - New way to make or show an address (an op, a host call returning a pointer, an error naming an address): go through `AddressMap`; never add the window base or mask by hand.
 - New target: if its record layouts follow an existing list, nothing changes here; otherwise add a list.
 
-## Configuration
+## Settings
 
 None. Everything follows `Options::layout`, chosen by `Target::data_layout`.
 
-## Dependencies
+## Related code
 
 `crate::layout::DataLayout`, `interp/addresses.rs`, `interp/window.rs`, `interp/host_pages.rs`, `interp/sandbox/guest.rs`, `interp/atomics.rs`. Tests: `crates/jaic-cli/tests/n_bit_targets.rs` runs programs for i686, armv7, wasm32, s390x and powerpc64 in the interpreter; `crates/jaic/src/interp/sandbox/tests.rs` checks the records byte by byte.

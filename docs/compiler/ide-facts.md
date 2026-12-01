@@ -2,7 +2,7 @@
 
 While `Compiler::ed` records, checking keeps what each name resolved to, each expression's type, and which bodies checked to the end (`IdeFacts`, `crates/jaic/src/ide/facts.rs`). Features holding a piece of syntax (language server, `jailint`) ask about it by source span through the lookups in `ide/span_index.rs`.
 
-## How it works
+## Lookups
 
 Each lookup is a `Compiler` method, built on first use and shared until the record changes.
 
@@ -136,7 +136,7 @@ With lint facts on (`IdeFacts::lint`), each checked body also records a compact 
 
 A use of a constant written `X :: Y;` records what `X` stands for in `IdeRef::what` (the procedures, the type) and the constant itself in `IdeRef::alias` (`ide_is_alias`). Features that need the procedure (signature help, hover, inlay hints, call hierarchy through `ide_procedure_definition`) read `what`; definition, references and rename follow `alias`, so they stop at the `X :: Y;` line. The `Y` on that line is an ordinary use of `Y`.
 
-## How to change it
+## Adding a lookup
 
 - A new lookup: add a `OnceCell` to `Sections` in `span_index.rs`, build it from the record before the mark, return `Found`.
 - Prefer a lookup here over a map in a feature; the second copy forgets the sketch mark.

@@ -8,7 +8,7 @@ What to expect:
 - **Slower programs.** Generated code takes 1.0 to 1.7 times the cycles of LLVM's `-O0` output.
 - **Single-pass register allocation.** Cranelift's fastest allocator, which is why code generation is fast and the code is slower.
 
-## How it works
+## How objects are written
 
 `emit_objects` in `lib.rs`:
 
@@ -72,7 +72,7 @@ Before fibers were supported they were the third corpus fallback (`http`). A run
 
 `-codegen_units` does not apply: there is one object. `#target_features` procedures are compiled for the baseline, since this backend emits no vector instructions that the features would allow.
 
-## How to change it
+## Changing the backend
 
 - A new IR instruction or intrinsic: add it to `inst.rs` or `intrinsics.rs`. If it cannot be lowered, return `self.unsupported(...)`.
 - A new option LLVM honours: honour it, or return `unsupported(...)` from `check_options` so LLVM builds it. Never ignore an option that changes behaviour.
@@ -80,13 +80,13 @@ Before fibers were supported they were the third corpus fallback (`http`). A run
 - Debug info: positions come from `Cx::set_loc`, variable homes from `Cx::place_vars`, and `debuginfo.rs` writes the DWARF. A new type kind goes in `Writer::ty`, as in `jaic-llvm`'s `DebugInfo::ty`. Test with `cargo nextest run -p jaic-cli --test debug_info cranelift`. CodeView: a new type kind goes in `codeview.rs`'s `Writer::ty` too, and `cargo nextest run -p jaic-cranelift --test codeview` reads the records back with `llvm-readobj` and `llvm-pdbutil`; on Windows, `--test visualizers cdb_natvis` checks them in a debugger.
 - Test with `cargo nextest run -p jaic-cli --test native cranelift`. Those tests run the corpus, the compiler regressions, the C ABI fixtures (x86-64 too, under Rosetta) and the examples with Cranelift.
 
-## Configuration
+## Choosing the backend
 
 - `-backend llvm|cranelift` (`jaic-cli-args`). Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
 - The `cranelift` feature of `jaic-cli` (on by default) builds it in. Without it, `-backend cranelift` builds with LLVM and says why.
 - `MACOSX_DEPLOYMENT_TARGET` sets the macOS version recorded in objects, as for LLVM (`jaic_native::macos_deployment_target`).
 
-## Dependencies
+## Crates it uses
 
 - `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object` (Apache-2.0 WITH LLVM-exception), pinned to one version; `gimli` and `object`, the versions Cranelift uses.
 - `jaic` (IR, ABI classification, null-check elision, thread pool) and `jaic-native` (options, link).

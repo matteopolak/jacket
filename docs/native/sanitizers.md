@@ -8,7 +8,7 @@ $ jacket run uaf.jai -sanitize address
     #5 0x000102bff350 in main.7 uaf.jai:7
 ```
 
-## How it works
+## How instrumentation works
 
 Compile side (`Sanitize` in `crates/jaic-native/src/options.rs`, applied in `emit_module`):
 
@@ -45,17 +45,17 @@ Changing this split means updating the matrix and workflow together and checking
 mode-by-suite coverage in `test_ci_changes.py`. Keep the sweep commands, case shards and
 per-test limits unchanged; splitting jobs duplicates setup rather than reducing coverage.
 
-## How to change it
+## Changing the sanitizers
 
 - Another IR-level pass (say `tysan`): a field on `Sanitize`, its name in `Sanitize::parse` and `driver_flag`, its pass in `Sanitize::passes`, and a function attribute in `emit_module` if needed.
 - A sweep report is a codegen or ABI bug, a stdlib bug or a test bug. Fix the cause and add a regression test (`tests/compiler/regressions/*.jai`, or `crates/jaic-cli/tests/native.rs`). Silence only a proven false positive, and say why here.
 - A native executable cannot call into the compiler (libclang, `compiler_*`); such a test does the work in `#run`.
 - Unsupported targets fail in `check_sanitizer_target`: cross builds, wasm, and Windows hosts. Static libraries and objects come out instrumented but unlinked; whoever links them needs a Clang of the same version.
 
-## Configuration
+## Flags and environment variables
 
 `-sanitize address|undefined|fuzzer` or a comma list. `JAIC_LINKER`, `LLVM_PREFIX`, `ASAN_OPTIONS`, `UBSAN_OPTIONS`. Sweep: `--sanitize`, `--native`, `--opt`, `--jobs` (ASan roughly doubles memory; keep jobs low on small machines).
 
-## Dependencies
+## Requirements
 
 LLVM's `asan` and `bounds-checking` passes through `inkwell`, and compiler-rt runtimes of the same LLVM. CI runs the sweep under ASan and UBSan on Linux and macOS at `-O0` and `-O2` (`.github/workflows/ci.yml`).

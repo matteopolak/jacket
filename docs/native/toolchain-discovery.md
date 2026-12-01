@@ -2,7 +2,7 @@
 
 Cross and bare-metal builds need tools beyond `jaic`: a linker for the target, the target's C library (a sysroot) for hosted targets, and the compiler builtins for freestanding ones. Jacket finds them from the host and the triple, with no configuration. `jacket toolchain` shows what was found and fetches the pieces no package manager provides.
 
-## Rules
+## Principles
 
 - **`jacket.toml` never names a machine's tools.** It holds `triple`, `board`, `runner` (tool names with placeholders) and link settings written by meaning. Never a linker, archiver, sysroot or builtins path.
 - **The system's tools come first.** Jacket ships no linker. It uses the installed `cc`, `ld`, `ld.lld`, `lld-link`, `link.exe`, `wasm-ld` or a GNU cross driver.
@@ -67,7 +67,7 @@ gc-sections = true
 - Raw linker arguments (`-link_arg`, `additional_linker_arguments`) use `ld.lld`'s spelling and go through the same translation. They are OS strings: bytes that are not UTF-8 reach the linker unchanged.
 - Flashing takes the port from `--port` or `JACKET_PORT`, never from the file.
 
-## How to change it
+## Changing it
 
 - Lookup and notes: `crates/jaic-toolchain/src/` (`lookup.rs` finds programs, `linker.rs` linkers and sysroots, `builtins.rs` builtins, `apple.rs` the selected Xcode's `ld`, SDK, runtime and `libclang.dylib`, `msvc.rs` a Clang outside `PATH` and the `link.exe` check, `native_libs.rs` the built third-party library folders, `package.rs` the notes, `pins.rs` the pins). Visual Studio, Windows SDK and `LIB` discovery is in `jaic::toolchain::discover` on the `find-msvc-tools` crate, because the interpreter needs `LIB` too ([crate layout](../compiler/architecture.md#crates)). It reads the machine through the `Host` trait, so tests build a `FakeHost` instead of needing real tools.
 - Pins: `crates/jaic-toolchain/data/sysroots.txt` and `compiler-rt.txt` are generated. Rewrite them with `PYTHONPATH=tools python3 tools/embedded/pin_sysroots.py` or `pin_compiler_rt.py`; `--check` fails when they are stale.
@@ -76,7 +76,7 @@ gc-sections = true
 - Link-setting translation: `crates/jaic-native/src/link_options.rs`.
 - Tests that need a tool call `test_support::toolchain::buildable(triple)` (`buildable_with_builtins` when the program needs the compiler builtins): it skips with the note when the tool is missing, and fails under `CI`.
 
-## Configuration
+## Overrides and environment variables
 
 | Name | Effect |
 | --- | --- |
@@ -86,7 +86,7 @@ gc-sections = true
 | `JAIC_AR` | the archiver |
 | `XDG_CACHE_HOME` | moves jacket's cache |
 
-## Dependencies
+## Crates that use it
 
 `jaic-toolchain` depends on `jaic` (for `Target`). `jaic-native` links with it, `jaic` (the binary) takes the interpreter's library folders from it, `jacket` lists and fills the cache with it, and `test-support` finds tools with it. Downloads use `curl`; `.deb` files are read by a small `ar` parser, then unpacked with `tar`.
 

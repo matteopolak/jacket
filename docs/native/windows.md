@@ -7,11 +7,11 @@ jacket build main.jai -os windows              # x64
 jacket build main.jai -os windows -cpu arm64   # Windows on Arm
 ```
 
-## How it works
+## How a Windows build works
 
 **Target.** `Cli::target_triple` (`crates/jaic-cli/src/main.rs`): no flags means the host triple. `-os windows` off Windows gives `x86_64-pc-windows-gnu` (MinGW-w64), or `aarch64-pc-windows-gnu` with `-cpu arm64`; x64 is the default even on an arm64 Mac. `-cpu` on a Windows host picks the other CPU's MSVC triple. `-target <triple>` is taken as given.
 
-**Backend.** Unoptimized `x86_64-pc-windows-msvc` builds are written by Cranelift, with CodeView and `.pdata` unwind tables ([Cranelift backend](cranelift-backend.md#how-it-works)); MinGW, arm64 and optimized builds are written by LLVM.
+**Backend.** Unoptimized `x86_64-pc-windows-msvc` builds are written by Cranelift, with CodeView and `.pdata` unwind tables ([Cranelift backend](cranelift-backend.md#how-objects-are-written)); MinGW, arm64 and optimized builds are written by LLVM.
 
 `Target::arch` maps x86-64 to `Arch::Win64` and aarch64 to `Arch::Win64Arm` ([C ABI](c-abi.md)). Lowering differences are small: `#program_export` is `dllexport`, `CompilerWrite` calls `_write`, and `#asm` is lowered to portable IR so x64 `#asm` works on arm64 ([#asm](../compiler/asm.md)).
 
@@ -39,7 +39,7 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 `Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native/windows_cross.py build --stdlib` builds the DLL and import library into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. [BuildCpp](../specs/stdlib/modules/buildcpp.md) and [Autorun](../specs/stdlib/modules/autorun.md) need a Windows host.
 
-## How to change it
+## Changing the Windows support
 
 - ABI rules: `abi.rs` (tests compare with Clang's IR). Linker discovery and library naming: `jaic-toolchain/src/linker.rs`, `msvc.rs`, `jaic/src/toolchain/discover.rs`. Start-up: the Windows block at the end of `Runtime_Support/module.jai`.
 - Foreign data (`x: T #elsewhere lib`) of a `#system_library` is `dllimport`. C runtime data is `dllimport` on MSVC only when the library is named `ucrt` or `ucrtbase`; `msvcrt.lib` defines some data statically and `dllimport` of it fails to link. MinGW links its runtime statically, so no import.
@@ -51,13 +51,13 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 - Debug info: MinGW gets DWARF; MSVC gets CodeView and a `.pdb` next to the output (`pdb_args`).
 - Third-party libraries: `tools/native/build_native_libs.py` builds them into `target/native-libs/windows-<cpu>/`; MinGW cross builds link the static archives in `target/native-libs/windows-<cpu>-mingw/` ([native libraries](../tools/native-libs.md)). The [Windows probe](../tools/windows-probe.md) reproduces a report on a real runner.
 
-## Configuration
+## Flags, environment and toolchains
 
 - `-os windows`, `-cpu x64|arm64`, `-target <triple>`.
 - `JAIC_LINKER`: a program named `link` or `lld-link` gets `link.exe` arguments; `clang-cl` uses its `/link` boundary; others get C-driver arguments. `JAIC_AR`: archiver.
 - Cross builds need MinGW-w64 for x64 (`brew install mingw-w64`, `apt install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64`) and llvm-mingw for arm64. On Windows you need the Visual Studio build tools or the Windows SDK.
 - Building `jaic` itself on Windows against the official LLVM archive: link the static CRT (`CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`, or the AARCH64 variable; the build stops with this line in its message if the flag is missing, because the two C runtimes crash when mixed) and run `tools/ci/windows-llvm/prepare.sh` on the archive ([LLVM setup](../tools/llvm-setup.md#ci-installs)).
 
-## Dependencies
+## Related code and tests
 
 `jaic::abi`, `jaic::toolchain`, `jaic-llvm`, `jaic-cranelift`, `stdlib/Runtime_Support`. Tests: `tests/compiler/native/windows/runtime.jai`, `windows_runtime_program` in `crates/jaic-cli/tests/native.rs`, `tools/native/windows_cross.py`. CI: the `windows-cross`, `windows-run-cross` and `windows-native` jobs; `windows-native` also runs all of `jaic`'s unit tests (`cargo nextest run -p jaic --lib`) on x64 and arm64.

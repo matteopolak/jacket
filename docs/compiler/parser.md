@@ -2,7 +2,7 @@
 
 The recursive-descent parser in `crates/jaic-syntax/src/parser/` turns tokens from `lexer::lex` into an `ast::File`. It stops at the first error; there is no recovery. (The editor has a recovering variant, `parse_file_ide`.)
 
-## How it works
+## Parsing rules
 
 - Keywords are plain identifiers, recognised only where expected (`kw()`, `at_kw("if")`). Directives arrive as `Tok::Directive(name)`.
 - Types are ordinary expressions: `*T` is `Unary(Star)`, `[N] T` is `ArrayType`, a bodiless procedure header is `ProcType`.
@@ -29,7 +29,7 @@ An ordinary `"` string missing its closing quote runs on to the next quote, poss
 
 The trade-off: while a string is broken, a valid multiline `"…"` literal after it is reported as unterminated, until the broken string is fixed. Multiline literals before it, and every literal in a file without a broken string, keep their tokens. `#string` here-strings are unaffected. Builds never use this path.
 
-## How to change it
+## Changing the parser
 
 - Expression directive: an arm in `parse_directive_expr` (`directive.rs`) and an `ExprKind` variant. Statement directive: `parse_directive_stmt`.
 - Procedure flag: `apply_directive_flag` plus a `ProcFlags` field, or `OTHER_FLAGS`. Declaration flag: `DECL_FLAGS` in `decl.rs`.

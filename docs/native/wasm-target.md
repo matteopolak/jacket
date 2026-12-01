@@ -22,7 +22,7 @@ options.additional_linker_arguments = .["-z", "stack-size=1048576"];  // passed 
 
 `tests/compiler/native/wasm/build_wasi.jai` is a complete example.
 
-## How it works
+## How a wasm build works
 
 - **Target.** `-os wasm` is `wasm64-unknown-wasi`; `-target` is taken as given, so `wasm32-wasi` and `wasm32-unknown-unknown` build programs with 4-byte pointers (`DataLayout`, [targets](../compiler/targets.md)). `+bulk-memory` is always on. `link_wasm` (`crates/jaic-native/src/wasm.rs`) runs `wasm-ld -mwasm64` (`-mwasm32` for a 32-bit triple) with `--stack-first`, an 8 MiB stack, `--no-entry` unless the program exports `_start`, and `--strip-debug` with `-no_debug_info`.
 - **Machine level.** At `-O0` LLVM gives every IR value a local, and a function that inlines a lot passes the engines' limit of 50000 locals. `wasm_machine_level` (`machine.rs`) runs the target machine one level up unless the program set `machine_code_optimization_setting`. If a function still passes the limit, make its inlined code smaller.
@@ -49,7 +49,7 @@ WASI preview 1 has no threads and wasm cannot switch stacks, so Thread-module pr
 
 Debug info keeps lines and scopes for rewritten procedures but drops their variables.
 
-## How to change it
+## Changing the wasm support
 
 - New libc entry point used under `OS == .WASM`: add a `#program_export` with the C name to Wasi_Runtime and keep `SandboxHost` answering it. A symbol neither defines becomes an `env` import and the module fails to instantiate (`wasm link error`); so does a libcall Wasi_Runtime lacks (`sinh`, `cbrt`, ...). `fp128` arguments arrive as two `u64`s, low first, and results go through a pointer passed first.
 - New WASI call: declare it `#foreign wasi "<name>"` with `u32` offsets (preview 1 pointers are 32-bit, fine while stack and heap stay under 4 GiB). Tables of pointers (`argv`, `environ`) are filled as offsets and widened in place, which is a no-op on wasm32; size them with `size_of(*u8)`.
@@ -60,7 +60,7 @@ Debug info keeps lines and scopes for rewritten procedures but drops their varia
 - Gotchas: nothing preempts, so a busy wait never yields. A `#c_call` procedure that may block and takes a struct by value gets a pointer into a stack that is gone after a resume. Rewritten procedures keep locals in memory and are slower.
 - Tests: `crates/jaic-cli/tests/wasm_target/` builds hello, `program.jai` at `-O0`/`-O2`, the metaprogram build, jaifmt.wasm and every corpus case and runs them under node. `PYTHONPATH=tools python3 tools/differential/jaic_diff.py --backends interp,wasm-native corpus gen:1:200` compares the interpreter with WASI builds ([testing](../tools/testing.md)).
 
-## Configuration
+## Settings and runtime requirements
 
 | Setting | Effect |
 | --- | --- |
@@ -71,6 +71,6 @@ Debug info keeps lines and scopes for rewritten procedures but drops their varia
 
 Install LLD with `brew install lld` or Debian's `lld-23`. Runtimes need Memory64: Node.js 24, Chrome/Edge 133, Firefox 134, Deno 2.2, Wasmtime 30, Safari Technology Preview 251 or later.
 
-## Dependencies
+## Requirements
 
 LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`, `green.rs`), `crates/jaic/src/abi.rs`, `stdlib/Extensions/Wasi_Runtime`.

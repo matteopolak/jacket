@@ -21,7 +21,7 @@ The prototype shows the commit protocol keeps output identical. It also shows wh
 - Process-wide state stays global: the symbol interner and record field names (a `Sym` must mean the same spelling everywhere), AST ids (threads take blocks of 256), interpreter callback tables and crash buffers, profile totals, the render style and the allocator's memory-limit counters.
 - `JAIC_SYM_SCRAMBLE` and `JAIC_ID_SCRAMBLE` (symbol and AST ids) find places where id order leaks into output ([architecture](architecture.md#threading)). `JAIC_TYPE_SCRAMBLE` does the same for type ids (`Types::scrambled`). Procedure ids have no such knob: a gap would need placeholder `ProcInfo` entries, and the passes that walk every procedure (metaprogram messages, `perf.rs`, the editor's audits) would have to skip them.
 
-## How to change it
+## Rules for sharing state
 
 Keep `Probed` table writes inside the hooks in `body_probe.rs`; a new shared table the speculative path must intercept needs a `Probed` wrapper. A new field in the frozen world must pass `sync_world.rs`.
 
@@ -29,6 +29,6 @@ Work every body may do for the first time (resolving an entity, a procedure's ta
 
 What every body asks, such as `check_not_stopped`, must borrow the compiler state shared (`Host::stop_requested` takes `&self`): a mutable borrow of `ct.interp` counts as a write to it. The tests in `speculative_tests.rs` (feature `speculative-bodies`) fail when that happens. Their programs export `main`, since a program with no entry point checks every procedure as unreferenced code in one batch, with no first calls.
 
-## Dependencies
+## Cargo features
 
 `crates/jaic/Cargo.toml` features `body-probe` and `speculative-bodies`.
