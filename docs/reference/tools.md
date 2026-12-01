@@ -696,6 +696,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_DIGEST_DIR` | The folder `ide_facts_golden::sweep` writes the editor-fact digests of the examples and compiler regressions to, to compare two builds. | unset: the sweep test refuses to run | tests |
 | `JAIC_KEEP_TEST_TMP` | When set, test scratch directories are kept after the test. | unset: scratch directories are removed | tests |
 | `JAIC_PRELUDE_TEST_CHILD` | Marks the child process of the prelude-selection tests, which run themselves again with `JAIC_PRELUDE` set. | unset | tests |
+| `JAIC_REPLACE_BENCH` | A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn. | unset: the measurement skips | tests |
 | `JAIC_SPECULATIVE_BODIES` | When set, checks queued bodies speculatively first, like `-dev_speculative_bodies` (only in a `jaic` built with the `speculative-bodies` feature). | unset | jaic, tests |
 | `JAIC_TEST_FONT_PATH` | A font file for stdlib tests that render text; without it they fail, unless they declare `optional(JAIC_TEST_FONT_PATH)`, which skips them. | unset | jacket |
 | `JAIC_TEST_LIBRARY_MARKER` | A file the native-link test's library writes to, to show it was loaded. | unset | tests |

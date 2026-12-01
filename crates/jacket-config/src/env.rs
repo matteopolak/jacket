@@ -309,6 +309,11 @@ vars! {
         default: "unset: the sweep test refuses to run",
         summary: "The folder `ide_facts_golden::sweep` writes the editor-fact digests of the examples and compiler regressions to, to compare two builds.",
     }
+    REPLACE_BENCH {
+        name: "JAIC_REPLACE_BENCH", group: Testing, readers: [Tests],
+        default: "unset: the measurement skips",
+        summary: "A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn.",
+    }
     KEEP_TEST_TMP {
         name: "JAIC_KEEP_TEST_TMP", group: Testing, readers: [Tests],
         default: "unset: scratch directories are removed",
