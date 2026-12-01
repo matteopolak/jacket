@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.43.0] - 2026-12-01
 
 Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.
 
