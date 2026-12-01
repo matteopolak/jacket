@@ -45,6 +45,8 @@ env:
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
+  # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
+  CARGO_BUILD_WARNINGS: deny
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

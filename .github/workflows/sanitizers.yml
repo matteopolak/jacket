@@ -16,6 +16,8 @@ env:
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
+  # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
+  CARGO_BUILD_WARNINGS: deny
   # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
   JACKET_TEST_REQUIRE_TOOLS: '1'
   CARGO_INCREMENTAL: '0'

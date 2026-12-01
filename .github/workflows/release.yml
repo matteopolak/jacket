@@ -35,6 +35,8 @@ concurrency:
 env:
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
+  # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
+  CARGO_BUILD_WARNINGS: deny
   CARGO_INCREMENTAL: '0'
 jobs:
   release-meta:
