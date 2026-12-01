@@ -1,6 +1,6 @@
 # Files and modules
 
-Every program so far has been one file that starts with `#import "Basic"`. `Basic` is a module: a set of Jai files compiled together under one name.
+calc is close to three hundred lines in one file, and a program that wants to evaluate an expression has to copy all of them. This chapter splits calc into a module: a set of Jai files compiled together under one name, which any program can import. `Basic`, imported by every program so far, is one.
 
 ## Importing a module
 
@@ -18,145 +18,187 @@ main :: () {
 
 A named import is useful when two modules both have a `sqrt`, or when you want a reader to see where a name comes from. The [module list](../../stdlib/) shows everything the standard library has.
 
-## Splitting a program into files
-
-A program that grows past one screen can be split with `#load`. The loaded file becomes part of the same module, so its declarations are visible everywhere, as if they had been written in the first file. Here is a program that reports the area of some shapes, in two files:
-
-```jai fragment
-// shapes/main.jai
-#import "Basic";
-#import "Geometry";
-#load "report.jai";
-
-main :: () {
-    shapes := Shape.[
-        .{ kind = .CIRCLE, size = 1 },
-        .{ kind = .SQUARE, size = 2 },
-    ];
-
-    report(shapes);
-}
-```
-
-```jai fragment
-// shapes/report.jai
-report :: (shapes: [] Shape) {
-    for shapes print("% of size %: area %\n", it.kind, it.size, area(it));
-}
-```
-
-`report.jai` uses `print` without importing `Basic` itself. It doesn't need to: `main.jai` imported it, and both files are one module. A path in `#load` is relative to the file that wrote it.
-
 ## Writing a module
 
-`Shape` and `area` come from `#import "Geometry"`. The compiler looks for a module first in a `modules` folder next to the importing file, then in the folders passed with `-I` or set in `jacket.toml`, then in the standard library. A module is either `modules/Geometry.jai` or a folder `modules/Geometry/` whose entry is `module.jai`:
+The compiler looks for a module first in a `modules` folder next to the importing file, then in the folders passed with `-I` or set in `jacket.toml`, then in the standard library. A module is either `modules/Calc.jai` or a folder `modules/Calc/` whose entry is `module.jai`. calc becomes a folder:
+
+```text
+calc/
+  main.jai
+  modules/Calc/
+    module.jai      calculate, Variable, Named, Builtin
+    tokenize.jai    Token, tokenize
+    parse.jai       the nodes, Parser, the parse procedures, format_error
+    evaluate.jai    FUNCTIONS, the builtins, precedence, evaluate, apply
+```
+
+`#load` adds a file to the module that loads it. Its declarations are visible everywhere in the module, as if they had been written in the first file, and a path in `#load` is relative to the file that wrote it. `module.jai` loads the other three and holds what programs use:
 
 ```jai fragment
-// shapes/modules/Geometry/module.jai
-Shape :: struct {
-    kind: enum {
-        CIRCLE;
-        SQUARE;
-    };
-    size: float;
+// calc/modules/Calc/module.jai
+// Evaluates arithmetic with variables and functions: `calculate("2 * (width + 1)", variables)`.
+#module_parameters(SHOW_TOKENS := false);
+
+#import "Basic";
+
+#load "tokenize.jai";
+#load "parse.jai";
+#load "evaluate.jai";
+
+#add_context calc_trace: bool;
+
+// One entry of a table looked up by name.
+Named :: struct(T: Type) {
+    name: string;
+    value: T;
 }
 
-area :: (shape: Shape) -> float {
-    if shape.kind == .CIRCLE return PI * squared(shape.size);
-    return squared(shape.size);
+Builtin :: #type (args: [] int) -> int;
+
+Variable :: Named(int);
+
+calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
+    tokens := tokenize(source);
+    defer array_free(tokens);
+
+    #if SHOW_TOKENS {
+        for tokens print("% `%`\n", it.kind, it.text);
+    }
+
+    parser := Parser.{ tokens = tokens, variables = variables };
+    tree := parse_expression(*parser);
+    if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
+    if parser.error return 0, format_error(source, parser.error_at, parser.error);
+
+    return evaluate(tree), "";
 }
 
-#scope_file
+#scope_module
 
-PI :: 3.14159;
+Function :: Named(Builtin);
 
-squared :: (x: float) -> float {
-    return x * x;
+find :: (table: [] Named($T), name: string) -> value: T, found: bool {
+    for table if it.name == name return it.value, true;
+    return .{}, false;
+}
+```
+
+`tokenize.jai`, `parse.jai` and `evaluate.jai` hold the code from [Polymorphism](polymorphism.md) unchanged. None of them imports `Basic`: `module.jai` did, and all four files are one module.
+
+The program is now short:
+
+```jai fragment
+// calc/main.jai
+#import "Basic";
+#import "Calc";
+
+main :: () {
+    variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
+
+    for string.["max(width, height) - min(width, height)", "abs(3 - width) * 2", "sqrt(4)"] {
+        result, error := calculate(it, variables,, temp);
+        if error print("%:\n%\n", it, error);
+        else print("% = %\n", it, result);
+        reset_temporary_storage();
+    }
 }
 ```
 
 `jacket run` builds and runs a single file when you name it:
 
-```console cwd=../examples/modules/shapes
+```console cwd=../examples/modules/calc
 $ jacket run main.jai
    Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling shapes (main.jai)
+   Compiling calc (main.jai)
      Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.11s
+    Finished debug [unoptimized] in 0.29s
      Running `target/out/host/debug/main`
-CIRCLE of size 1: area 3.14159
-SQUARE of size 2: area 4
+max(width, height) - min(width, height) = 7
+abs(3 - width) * 2 = 18
+sqrt(4):
+  sqrt(4)
+  ^^^^ unknown function
 ```
 
 ## Deciding what a module exports
 
-Everything above `#scope_file` is exported. `PI` and `squared` come after it, so only `module.jai` can see them. That keeps helpers from leaking into every program that imports `Geometry`, and leaves you free to rename or remove them later. Try calling `squared` from outside:
+A program that imports `Calc` needs `calculate`, `Variable` and the types they mention, not the tokenizer or the parser. Everything is exported unless a scope directive says otherwise. `module.jai` puts `#scope_module` before `find`, and each of the other three files starts with it:
 
 ```jai fragment
-// shapes/private.jai
-#import "Basic";
-#import "Geometry";
+// calc/modules/Calc/tokenize.jai
+#scope_module
 
-main :: () {
-    print("%\n", squared(3));
+Token_Kind :: enum {
+    END;
+    NUMBER;
+    NAME;
+    OPERATOR;
+    LEFT_PAREN;
+    RIGHT_PAREN;
+    COMMA;
+    UNKNOWN;
 }
 ```
 
-```console cwd=../examples/modules/shapes
-$ jacket run private.jai
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling shapes (private.jai)
-private.jai:5:18: error[unknown-identifier]: unknown identifier `squared`
-        print("%\n", squared(3));
-                     ^^^^^^^
+So the tokenizer is visible to the module's own files and to no importer. Try calling it from outside:
+
+```jai fragment
+// calc/private.jai
+#import "Basic";
+#import "Calc";
+
+main :: () {
+    tokens := tokenize("1 + 2");
+    print("%\n", tokens);
+}
 ```
 
-There are three scopes. `#scope_export` is the default and visible to importers. `#scope_module` is visible to every file of the module but not to importers, which is the right place for helpers shared between a module's files. `#scope_file` is visible to one file. A scope directive applies to the declarations after it, until the next one. The [scoping reference](../language/scoping.md) has the details.
+```console cwd=../examples/modules/calc
+$ jacket run private.jai
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
+   Compiling calc (private.jai)
+private.jai:5:15: error[unknown-identifier]: unknown identifier `tokenize`
+        tokens := tokenize("1 + 2");
+                  ^^^^^^^^
+```
+
+That leaves calc free to rename or rewrite its parser without breaking a program that uses it. There are three scopes. `#scope_export` is the default and visible to importers. `#scope_module` is visible to every file of the module but not to importers, which is the right place for helpers shared between a module's files. `#scope_file` is visible to one file. A scope directive applies to the declarations after it in the same file, until the next one. The [scoping reference](../language/scoping.md) has the details.
 
 ## Module parameters
 
-A module can take parameters, set at the import. `#module_parameters` declares them with defaults, and code in the module reads them as constants, often with `#if`:
+A module can take parameters, set at the import. `#module_parameters` declares them with defaults, and code in the module reads them as constants, often with `#if`. `Calc` has one, `SHOW_TOKENS`, and `calculate` prints its tokens when it is set. Without it the printing is not compiled at all:
 
 ```jai fragment
-// greet/modules/Greet.jai
-#module_parameters(LOUD := false);
-
+// calc/tokens.jai
 #import "Basic";
-
-hello :: (name: string) {
-    #if LOUD print("HELLO, %!\n", name);
-    else print("hello, %\n", name);
-}
-
-plain :: () {
-    print("plain\n");
-}
-```
-
-Each set of values makes a separate copy of the module, so one program can import both:
-
-```jai fragment
-// greet/main.jai
-G :: #import "Greet"(LOUD = true);
-using,only(plain) P :: #import "Greet";
+#import "Calc"(SHOW_TOKENS = true);
 
 main :: () {
-    G.hello("you");
-    P.hello("you");
-    plain();
+    result, _ := calculate("2 * (width + 1)", .[.{ "width", 4 }]);
+    print("= %\n", result);
 }
 ```
 
-```console cwd=../examples/modules/greet
-$ jacket run main.jai
+```console cwd=../examples/modules/calc
+$ jacket run tokens.jai
    Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling greet (main.jai)
+   Compiling calc (tokens.jai)
      Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.11s
-     Running `target/out/host/debug/main`
-HELLO, you!
-hello, you
-plain
+    Finished debug [unoptimized] in 0.23s
+     Running `target/out/host/debug/tokens`
+NUMBER `2`
+OPERATOR `*`
+LEFT_PAREN `(`
+NAME `width`
+OPERATOR `+`
+NUMBER `1`
+RIGHT_PAREN `)`
+END ``
+= 10
 ```
 
-`using,only(plain)` brings only `plain` into the file unprefixed, while `P.hello` stays behind the name. `using,except(...)` does the opposite. [Modules and imports](../language/modules-and-imports.md) lists every form of `#import`, and [module parameters](../language/module-parameters.md) covers how they are matched.
+Each set of values makes a separate copy of the module, so one program can import `Calc` twice with different settings. The copies do not share their types: a `Variable` of one is not a `Variable` of the other. `G :: #import "Calc"(SHOW_TOKENS = true);` keeps a copy behind a name, and `using,only(calculate) C :: #import "Calc";` brings only `calculate` into the file unprefixed. [Modules and imports](../language/modules-and-imports.md) lists every form of `#import`, and [module parameters](../language/module-parameters.md) covers how they are matched.
+
+## calc so far
+
+calc is the module `Calc` in `docs/examples/modules/calc/modules/Calc/`, with `calculate` as its interface and everything else private to it. Its code has not changed since [Polymorphism](polymorphism.md), which leaves two problems from there. `FUNCTIONS` repeats the name of every builtin, and the only check that calc computes the right answers is reading what a program prints. The next chapter fixes both while compiling. Its examples go back to one file, so that they run on this page.

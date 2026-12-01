@@ -292,9 +292,10 @@ fn recovery_from_unfinished_statements_takes_time_in_proportion_to_their_number(
     // Found by fuzzing the language server: a statement looked ahead for its `,,` or its closing
     // parenthesis through all the statements after it, and the diagnostics were deduplicated
     // by comparing each with all the earlier ones, so 20,000 lines of `[[a]]` or `x := (` took
-    // tens of seconds. Forty times the lines should take about forty times as long; the
+    // tens of seconds. A line each with an unterminated string relexed the rest of the file
+    // once per line. Forty times the lines should take about forty times as long; the
     // quadratic scans took about sixteen hundred.
-    for line in ["[[a]]\n", "x := (\n"] {
+    for line in ["[[a]]\n", "x := (\n", "x := \"a;\n"] {
         let time = |count: usize| {
             let text = line.repeat(count);
             let start = std::time::Instant::now();
@@ -311,4 +312,67 @@ fn recovery_from_unfinished_statements_takes_time_in_proportion_to_their_number(
             "{line:?}: 1000 lines took {small:?}, 40000 took {large:?}"
         );
     }
+}
+
+/// The string tokens of an editor parse, as source text.
+fn ide_strings(text: &str) -> Vec<&str> {
+    crate::parser::parse_file_ide(FileId(0), text)
+        .tokens
+        .iter()
+        .filter(|t| matches!(t.tok, crate::lexer::Tok::Str(_)))
+        .map(|t| &text[t.span.start as usize..t.span.end as usize])
+        .collect()
+}
+
+#[test]
+fn a_valid_multiline_string_stays_one_literal_in_editor_recovery() {
+    // The statement after it fails, so recovery runs, but no string ran past its line by mistake.
+    let text = "a := \"one\ntwo\";\nb := ;\nc := \"three\";\n";
+    let parsed = crate::parser::parse_file_ide(FileId(0), text);
+
+    assert_eq!(ide_strings(text), ["\"one\ntwo\"", "\"three\""]);
+    assert!(parsed.rescans.is_empty());
+    assert!(
+        parsed
+            .diagnostics
+            .iter()
+            .all(|d| !d.message.contains("unterminated")),
+        "{:?}",
+        parsed.diagnostics
+    );
+}
+
+#[test]
+fn after_a_string_runs_past_its_line_the_rest_of_the_file_has_one_line_strings() {
+    // The first string is missing its quote. Once recovery relexes after it, every later string
+    // ends at its line, so the valid multiline literal below is reported as unterminated too
+    // until the first one is fixed.
+    let text = "x := \"broken;\ny := 1;\nz := \"one\ntwo\";\nw := 2;\n";
+    let parsed = crate::parser::parse_file_ide(FileId(0), text);
+    let z = text.find("\"one").unwrap() as u32;
+
+    assert_eq!(parsed.rescans, [text.find("y :=").unwrap() as u32]);
+    assert!(!ide_strings(text).iter().any(|s| s.contains('\n')));
+    assert!(
+        parsed
+            .diagnostics
+            .iter()
+            .any(|d| d.span.start == z && d.message.contains("unterminated")),
+        "{:?}",
+        parsed.diagnostics
+    );
+    let names: Vec<_> = parsed
+        .file
+        .stmts
+        .iter()
+        .filter_map(|s| match &s.kind {
+            StmtKind::Decl(d) => Some(d.names[0].name.as_str().to_string()),
+            _ => None,
+        })
+        .collect();
+
+    assert!(
+        names.contains(&"y".to_string()) && names.contains(&"w".to_string()),
+        "{names:?}"
+    );
 }

@@ -21,6 +21,14 @@ Lookahead decisions:
 - `a=, b := f()` is one `Decl` with `existing` set per name.
 - `cast(T)` / `xx` reach is `parse_cast_value` ([casts](../language/casts-and-conversions.md#reach-of-a-prefix-cast)).
 
+## Editor recovery
+
+`parse_file_ide` (`parser/ide.rs`) runs only after the strict parse fails, and only for the editor. It reports a failing statement and resumes at the next one, so the rest of the file still becomes a tree.
+
+An ordinary `"` string missing its closing quote runs on to the next quote, possibly many lines down. When the statement holding such a string fails and the string crossed a line, recovery drops that statement and relexes the rest of the file once, from the next line, with `lexer::lex_ide_line_strings`: every ordinary string there ends at the end of its line. No string in that relexed text crosses a line, so a file is relexed at most once and recovery takes time linear in its length.
+
+The trade-off: while a string is broken, a valid multiline `"…"` literal after it is reported as unterminated, until the broken string is fixed. Multiline literals before it, and every literal in a file without a broken string, keep their tokens. `#string` here-strings are unaffected. Builds never use this path.
+
 ## How to change it
 
 - Expression directive: an arm in `parse_directive_expr` (`directive.rs`) and an `ExprKind` variant. Statement directive: `parse_directive_stmt`.

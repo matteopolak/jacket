@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 pub use self::api::{
     CPU_TAGS, Comment, CommentKind, Lexed, OS_TAGS, PlatformTarget, lex, lex_for_target, lex_ide,
-    lex_stoppable, lex_with_trivia, lexical_regions,
+    lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexical_regions,
 };
 pub use self::floats::{FloatLiteralPrecision, float_literal_precision, has_big_float32_exponent};
 pub use self::here::{LANGUAGE_TAGS, here_string_tag, names_language};

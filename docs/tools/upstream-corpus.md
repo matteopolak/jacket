@@ -6,12 +6,12 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 
 ## Fetching
 
-`tools/fetch_upstreams.py` downloads the pinned `.jai` files, READMEs, licences, C-family sources and compile-time data into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project.
+`tools/fetch_upstreams.py` downloads every file of each pinned repository into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project.
 
 - Existing pins are kept. `--since YYYY-MM-DD` is the recency cutoff for new repositories.
-- Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`).
+- Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored official modules (`vendored_official_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.
 - Every file must hash to its object id, so a truncated download fails instead of being pinned.
-- `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for a file.
+- `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for one repository.
 - A build that writes into the corpus leaves a hash mismatch; restore with `fetch_upstreams.py` and give the case a `setup` step that avoids the write.
 
 ## Sweep cases

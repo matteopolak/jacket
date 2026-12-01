@@ -610,7 +610,7 @@ impl Compiler {
         } else {
             let results = f.b.intrinsic(op, args, &returns);
 
-            f.b.ret(results);
+            f.b.ret(results.collect());
         }
 
         self.out.program.funcs[func_id.0 as usize] = Some(f.b.finish());

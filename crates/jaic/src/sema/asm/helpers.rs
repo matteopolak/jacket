@@ -82,7 +82,7 @@ pub(super) fn sign_flag_of(f: &mut FnCtx, ty: Ty, a: Val, b: Val, res: Val, sub:
 
 pub(super) fn bit_intrinsic(f: &mut FnCtx, op: Intrinsic, ty: Ty, x: Val) -> Val {
     let width = konst(f, Ty::I64, bits(ty));
-    f.b.intrinsic(op, vec![x, width], &[ty])[0]
+    f.b.intrinsic(op, vec![x, width], &[ty]).get(0)
 }
 
 pub(super) fn ptr_of(f: &mut FnCtx, addr: Val) -> Val {

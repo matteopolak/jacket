@@ -1,6 +1,6 @@
 # Metaprograms
 
-A metaprogram is a program whose `#run` drives the compiler, where [`#run`](compile-time.md) alone computes values inside one compilation. It decides which files make up the program, sets the options they are built with, and watches every declaration as it is checked, so it can write more code in reply. The `build.jai` that `jacket new` wrote in [Getting started](getting-started.md) is a metaprogram.
+calc's function table still comes from `FUNCTION_NAMES`, a list kept next to the procedures by hand, and nothing checks that a builtin follows calc's conventions. Both need a view of the whole program as it compiles. A metaprogram is a program whose `#run` drives the compiler, where [`#run`](compile-time.md) alone computes values inside one compilation. It decides which files make up the program, sets the options they are built with, and watches every declaration as it is checked, so it can write more code in reply. The `build.jai` that `jacket new` wrote in [Getting started](getting-started.md) is a metaprogram.
 
 ## Workspaces
 
@@ -34,56 +34,54 @@ build :: () {
 
 A metaprogram that calls `compiler_begin_intercept` gets a message for each step of the build: a file loaded, a batch of declarations type-checked, a phase reached. It can answer by adding code, and the compiler checks that code like the rest.
 
-This program lets any procedure register itself as a command with a `@command` note. Nothing in `main.jai` lists them. `COMMANDS` is a `#placeholder`, a name the program promises the metaprogram will define:
+calc's builtins mark themselves with a `@builtin` note, and the table that lists them is gone from `main.jai`. In its place is a `#placeholder`, a name the program promises the metaprogram will define:
 
 ```jai fragment
-// commands/main.jai
-#import "Basic";
-
-Command :: struct {
-    name: string;
-    run: () -> ();
-}
-
-// The build program writes this list: every procedure marked @command.
-#placeholder COMMANDS;
-
-greet :: () {
-    print("hello\n");
-} @command
-
-count :: () {
-    for 1..3 print("% ", it);
-    print("\n");
-} @command
-
-main :: () {
-    for COMMANDS {
-        print("%: ", it.name);
-        it.run();
-    }
-}
+// calc/main.jai
+// build.jai writes this table: every procedure marked @builtin, named without its `builtin_`.
+#placeholder FUNCTIONS;
 ```
 
-The metaprogram collects the names from each `TYPECHECKED` message. When the compiler reports `TYPECHECKED_ALL_WE_CAN`, everything that doesn't depend on `COMMANDS` is checked, so the list is complete, and the metaprogram adds it as source text:
+At the end of the file, each builtin carries the note:
 
 ```jai fragment
-// commands/build.jai
+// calc/main.jai
+builtin_max :: (args: [] int) -> int {
+    best := args[0];
+    for args if it > best best = it;
+    return best;
+} @builtin
+
+builtin_min :: (args: [] int) -> int {
+    best := args[0];
+    for args if it < best best = it;
+    return best;
+} @builtin
+
+builtin_abs :: (args: [] int) -> int {
+    return ifx args[0] < 0 then -args[0] else args[0];
+} @builtin
+```
+
+The rest of `main.jai` is calc from [Type info and generated code](type-info.md), with `FUNCTION_NAMES` and its `#insert` removed. The metaprogram collects the marked procedures from each `TYPECHECKED` message. When the compiler reports `TYPECHECKED_ALL_WE_CAN`, everything that doesn't depend on `FUNCTIONS` is checked, so the list is complete, and the metaprogram adds the table as source text. The same loop checks calc's one naming rule, since the table's names come from cutting `builtin_` off the front, and `compiler_report` stops the build at the procedure that breaks it:
+
+```jai fragment
+// calc/build.jai
 #import "Basic";
 #import "Compiler";
 
 build :: () {
     set_build_options_dc(.{ do_output = false });
 
-    w := compiler_create_workspace("commands");
+    w := compiler_create_workspace("calc");
     options := get_build_options(w);
-    options.output_executable_name = "commands";
+    options.output_executable_name = "calc";
     set_build_options(options, w);
 
     compiler_begin_intercept(w);
     add_build_file("main.jai", w);
 
-    commands: [..] string;
+    builtins: [..] string;
     written := false;
 
     while true {
@@ -94,14 +92,21 @@ build :: () {
                 checked := cast(*Message_Typechecked) message;
                 for checked.procedure_headers {
                     header := it.expression;
-                    for header.notes if it.text == "command" array_add(*commands, copy_string(header.name));
+                    for header.notes {
+                        if it.text != "builtin" continue;
+                        _, has_prefix := calc_name(header.name);
+                        if !has_prefix {
+                            compiler_report(tprint("`%` is marked @builtin, so its name must start with `%`", header.name, PREFIX), make_location(header));
+                        }
+                        array_add(*builtins, copy_string(header.name));
+                    }
                 }
 
             case .PHASE;
                 phase := cast(*Message_Phase) message;
                 if phase.phase == .TYPECHECKED_ALL_WE_CAN && !written {
                     written = true;
-                    add_build_string(command_list(commands), w);
+                    add_build_string(function_table(builtins), w);
                 }
 
             case .COMPLETE;
@@ -112,16 +117,23 @@ build :: () {
     compiler_end_intercept(w);
 }
 
-// `COMMANDS :: Command.[ .{ "greet", greet }, ... ];` for the names found.
-command_list :: (names: [] string) -> string {
+// `FUNCTIONS :: Function.[ .{ "max", builtin_max }, ... ];` for the procedures found.
+function_table :: (procedures: [] string) -> string {
     builder: String_Builder;
 
-    append(*builder, "COMMANDS :: Command.[\n");
-    for names print_to_builder(*builder, "    .{ \"%\", % },\n", it, it);
-
+    append(*builder, "FUNCTIONS :: Function.[\n");
+    for procedures print_to_builder(*builder, "    .{ \"%\", % },\n", calc_name(it), it);
     append(*builder, "];\n");
 
     return builder_to_string(*builder);
+}
+
+PREFIX :: "builtin_";
+
+// The name calc uses for a builtin: its procedure's name without PREFIX, and whether it had it.
+calc_name :: (procedure: string) -> name: string, has_prefix: bool {
+    if procedure.count <= PREFIX.count || string.{ PREFIX.count, procedure.data } != PREFIX return procedure, false;
+    return string.{ procedure.count - PREFIX.count, procedure.data + PREFIX.count }, true;
 }
 
 #run build();
@@ -129,18 +141,65 @@ command_list :: (names: [] string) -> string {
 
 The project's `jacket.toml` names `build.jai` as its entry, so `jacket run` builds through it:
 
-```console cwd=../examples/metaprograms/commands
+```console cwd=../examples/metaprograms/calc
 $ jacket run
    Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling commands (build.jai)
+   Compiling calc (build.jai)
      Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.20s
-     Running `commands`
-greet: hello
-count: 1 2 3 
+    Finished debug [unoptimized] in 0.55s
+     Running `calc`
+max(width, height) - min(width, height) = 7
+abs(3 - width) * 2 = 18
+max():
+  max()
+      ^ expected a number
+sqrt(4):
+  sqrt(4)
+  ^^^^ unknown function
+Binary_Node
+  op: MULTIPLY
+  left: Number_Node
+    value: 2
+  right: Call_Node
+    name: max
+    args: 
+    - Number_Node
+        value: 1
+    - Binary_Node
+        op: SUBTRACT
+        left: Number_Node
+          value: 5
+        right: Number_Node
+          value: 1
+    - Number_Node
+        value: 3
 ```
 
-Add a third procedure with `@command` and it shows up in the list with no other change. The same loop can check rules a project cares about, such as "every exported procedure has a doc comment", and stop the build with `compiler_report` when one is broken.
+Add a procedure with `@builtin` and calc can call it, with no other change. The `#assert`s still run calc while compiling: they use `FUNCTIONS`, so the compiler checks them after the metaprogram has added it. A builtin that breaks the rule is reported where it is declared:
+
+```jai fragment
+// calc/main.jai
+double :: (args: [] int) -> int {
+    return args[0] * 2;
+} @builtin
+```
+
+```console cwd=../examples/metaprograms/misnamed/calc
+$ jacket run
+   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
+   Compiling calc (build.jai)
+main.jai:422:1: error[metaprogram-report]: `double` is marked @builtin, so its name must start with `builtin_`
+    double :: (args: [] int) -> int {
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+build.jai:30:29: note: reported by the metaprogram here
+                                compiler_report(tprint("`%` is marked @builtin, so its name must start with `%`", header.name, PREFIX), make_location(header));
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+build.jai:70:1: note: while running compile-time code started here
+    #run build();
+    ^^^^^^^^^^^^
+```
+
+The message points at `double` in `main.jai`, with a note at the `compiler_report` that made it. The same loop can check any rule a project cares about, such as "every exported procedure has a doc comment".
 
 ## Plugins
 
@@ -148,4 +207,4 @@ A metaprogram written for one project can't be reused easily. A plugin is a modu
 
 [Workspaces and plugins](../metaprogramming/workspaces.md) describes every message, the plugin hooks and how options reach a plugin, and the [Compiler module](../metaprogramming/compiler-module.md) describes the checked syntax tree that messages carry.
 
-The executable `commands` above landed in the project folder, not under `target/out/` with the profile's name, because the metaprogram chose its own name and place. [Build programs](build-programs.md) shows how a metaprogram keeps the profile's settings and Jacket's output folder.
+The executable `calc` above landed in the project folder, not under `target/out/` with the profile's name, because the metaprogram chose its own name and place. [Build programs](build-programs.md) shows how a metaprogram keeps the profile's settings and Jacket's output folder.

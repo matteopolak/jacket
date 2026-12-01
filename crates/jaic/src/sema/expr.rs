@@ -949,7 +949,7 @@ impl Compiler {
 
                 Ok(Operand::Value {
                     ty: TypeId::BOOL,
-                    val: v[0],
+                    val: v.get(0),
                 })
             }
             E::Exists(e, other) => {

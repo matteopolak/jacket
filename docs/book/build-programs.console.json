@@ -2,26 +2,26 @@
   "blocks": [
     [
       {
-        "command": "jacket run - loud",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m greeter (build.jai)\nbuild.jai:19:73: \u001b[1;31merror[unknown-identifier]\u001b[0m\u001b[1m: unknown identifier `join`\u001b[0m\n        add_build_string(tprint(\"LOUD :: %;\\nBUILT_WITH :: \\\"%\\\";\\n\", loud, join(..arguments, \" \",, temp)), w);\n                                                                            \u001b[1;31m^^^^\u001b[0m\n\u001b[1;32mhelp\u001b[0m\u001b[1m: `join` is declared in the `String` module: add `#import \"String\";` to this file\u001b[0m"
+        "command": "jacket run - trace",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m calc (build.jai)\nbuild.jai:19:75: \u001b[1;31merror[unknown-identifier]\u001b[0m\u001b[1m: unknown identifier `join`\u001b[0m\n        add_build_string(tprint(\"TRACE :: %;\\nBUILT_WITH :: \\\"%\\\";\\n\", trace, join(..arguments, \" \",, temp)), w);\n                                                                              \u001b[1;31m^^^^\u001b[0m\n\u001b[1;32mhelp\u001b[0m\u001b[1m: `join` is declared in the `String` module: add `#import \"String\";` to this file\u001b[0m"
       }
     ],
     [
       {
-        "command": "jacket run - loud fast",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m greeter (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\nbuild.jai: wrote bin/greeter\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.24s\n\u001b[1;35m     Running\u001b[0m `bin/greeter`\nHELLO!\nbuilt with: loud fast"
+        "command": "jacket run - trace fast",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m calc (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\nbuild.jai: wrote bin/calc\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.41s\n\u001b[1;35m     Running\u001b[0m `bin/calc`\ncalc built with: trace fast\n  2 MULTIPLY 12 -> 24\n2 * max(width, height) = 24"
       }
     ],
     [
       {
-        "command": "jacket run --release - loud",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, release profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m greeter (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\nbuild.jai: wrote bin/greeter\n\u001b[1;33mwarning[unapplied-build-profile]\u001b[0m\u001b[1m: build profile `release` reached no workspace that wrote output\u001b[0m\n\u001b[1;36mnote\u001b[0m\u001b[1m: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings\u001b[0m\n\u001b[1;32mhelp\u001b[0m\u001b[1m: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`\u001b[0m\n\n\u001b[1;32m    Finished\u001b[0m optimized in 0.23s\n\u001b[1;35m     Running\u001b[0m `bin/greeter`\nHELLO!\nbuilt with: loud"
+        "command": "jacket run --release - trace",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, release profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m calc (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\nbuild.jai: wrote bin/calc\n\u001b[1;33mwarning[unapplied-build-profile]\u001b[0m\u001b[1m: build profile `release` reached no workspace that wrote output\u001b[0m\n\u001b[1;36mnote\u001b[0m\u001b[1m: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings\u001b[0m\n\u001b[1;32mhelp\u001b[0m\u001b[1m: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`\u001b[0m\n\n\u001b[1;32m    Finished\u001b[0m optimized in 0.54s\n\u001b[1;35m     Running\u001b[0m `bin/calc`\ncalc built with: trace\n  2 MULTIPLY 12 -> 24\n2 * max(width, height) = 24"
       }
     ],
     [
       {
-        "command": "jacket run --release - loud",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, release profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m greeter (build.jai)\n\u001b[1;36m     Backend\u001b[0m llvm 23.1.6\nbuild.jai: wrote bin/greeter\n\u001b[1;32m    Finished\u001b[0m optimized in 0.43s\n\u001b[1;35m     Running\u001b[0m `bin/greeter`\nHELLO!\nbuilt with: loud"
+        "command": "jacket run --release - trace",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, release profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m calc (build.jai)\n\u001b[1;36m     Backend\u001b[0m llvm 23.1.6\nbuild.jai: wrote bin/calc\n\u001b[1;32m    Finished\u001b[0m optimized in 0.96s\n\u001b[1;35m     Running\u001b[0m `bin/calc`\ncalc built with: trace\n  2 MULTIPLY 12 -> 24\n2 * max(width, height) = 24"
       }
     ]
   ]

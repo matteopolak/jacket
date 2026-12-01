@@ -103,6 +103,18 @@ pub fn lex_ide(file: FileId, text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
     (lx.out, errors)
 }
 
+/// `lex_ide` for editor recovery after an ordinary string ran past its line by mistake: every
+/// ordinary string ends at the end of its line, so none can swallow the lines after it. A valid
+/// multiline literal in the text is reported as unterminated.
+pub fn lex_ide_line_strings(file: FileId, text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
+    let mut lx = Lexer::new(file, text, expected_tokens(text));
+
+    lx.line_strings = true;
+    let errors = lx.recover();
+
+    (lx.out, errors)
+}
+
 /// A comment found by `lex_with_trivia`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Comment {

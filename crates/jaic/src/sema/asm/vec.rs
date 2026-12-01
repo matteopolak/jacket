@@ -399,7 +399,7 @@ pub(super) fn float_unary(f: &mut FnCtx, op: Intrinsic, ty: Ty, x: Val) -> Val {
     } else {
         x
     };
-    let r = f.b.intrinsic(op, vec![wide], &[Ty::F64])[0];
+    let r = f.b.intrinsic(op, vec![wide], &[Ty::F64]).get(0);
 
     if ty == Ty::F32 {
         f.b.conv(ConvOp::FTrunc, Ty::F64, Ty::F32, r)
@@ -464,13 +464,15 @@ pub(super) fn float_to_s32(f: &mut FnCtx, x: Val, mode: char) -> Val {
             'u' => Intrinsic::Ceil,
             _ => Intrinsic::Trunc,
         };
-        f.b.intrinsic(op, vec![x], &[Ty::F64])[0]
+        f.b.intrinsic(op, vec![x], &[Ty::F64]).get(0)
     } else {
         // Round half to even: `Round` rounds half away from zero, so step back on odd ties.
-        let away = f.b.intrinsic(Intrinsic::Round, vec![x], &[Ty::F64])[0];
-        let whole = f.b.intrinsic(Intrinsic::Trunc, vec![x], &[Ty::F64])[0];
+        let away = f.b.intrinsic(Intrinsic::Round, vec![x], &[Ty::F64]).get(0);
+        let whole = f.b.intrinsic(Intrinsic::Trunc, vec![x], &[Ty::F64]).get(0);
         let frac = bin(f, BinOp::FSub, Ty::F64, x, whole);
-        let frac = f.b.intrinsic(Intrinsic::Fabs, vec![frac], &[Ty::F64])[0];
+        let frac =
+            f.b.intrinsic(Intrinsic::Fabs, vec![frac], &[Ty::F64])
+                .get(0);
         let half = f.b.fconst(Ty::F64, 0.5);
         let tie = cmp(f, CmpOp::FEq, Ty::F64, frac, half);
         let as_int = f.b.conv(ConvOp::FToS, Ty::F64, Ty::I64, away);

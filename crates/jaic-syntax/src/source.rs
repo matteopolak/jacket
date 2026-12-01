@@ -596,6 +596,10 @@ pub const TYPECHECKED_NAMED: u8 = 1;
 /// `SourceMap::reads_procedure_bodies`).
 pub const TYPECHECKED_BODIES: u8 = 2;
 
+/// Some source names `compiler_get_nodes` outside the `Compiler` module's declaration of it:
+/// compile-time code may ask for typed code trees, which carry each expression's type.
+pub const CODE_NODES_NAMED: u8 = 4;
+
 /// Where the `#string` at byte `at` ends: after its delimiter, or at the end of the text.
 fn here_string_end(text: &str, at: usize) -> usize {
     let rest = &text[at + "#string".len()..];
@@ -720,6 +724,14 @@ fn can_read_procedure_bodies(text: &str) -> bool {
 }
 
 fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &SourcePath, text: &str) {
+    if usage.get() & CODE_NODES_NAMED == 0 && text.contains("compiler_get_nodes") {
+        let own = crate::paths::to_slash(&path.to_string());
+
+        if !own.ends_with("Compiler/workspace.jai") {
+            usage.set(usage.get() | CODE_NODES_NAMED);
+        }
+    }
+
     if table.bits.get() & TYPECHECKED_NAMED != 0 || !text.contains("Message_Typechecked") {
         return;
     }
@@ -763,6 +775,13 @@ impl SourceMap {
         }
 
         false
+    }
+
+    /// Whether compile-time code of the build may see the types of checked expressions: some
+    /// source names `Message_Typechecked` or `compiler_get_nodes` (`CODE_NODES_NAMED`). Bits only
+    /// turn on, as sources are added.
+    pub fn may_export_typed_code(&self) -> bool {
+        self.typechecked_use.get() & (TYPECHECKED_NAMED | CODE_NODES_NAMED) != 0
     }
 
     /// What the sources of the build's other maps say about reading this map's TYPECHECKED

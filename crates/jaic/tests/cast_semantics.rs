@@ -89,6 +89,8 @@ fn casts_that_change_sign_check_the_value() {
         ("s16", "u32", "-2"),
         ("s32", "u32", "-1"),
         ("u16", "s16", "65535"),
+        ("s64", "u64", "-1"),
+        ("u64", "s64", "18446744073709551615"),
     ] {
         rejected(
             &format!("flip :: (x: {from}) -> {to} {{ return cast({to}) x; }}\n#run flip({value});"),
@@ -98,14 +100,11 @@ fn casts_that_change_sign_check_the_value() {
 }
 
 #[test]
-fn sixty_four_bit_sign_changes_reinterpret_the_bits_at_compile_time() {
-    holds(
-        "flip :: (x: s64) -> u64 { return cast(u64) x; }\n#assert(flip(-1) == 18446744073709551615);",
+fn sixty_four_bit_sign_changes_are_checked_at_compile_time() {
+    rejected(
+        "flip :: (x: s64) -> u64 { return xx x; }\n#run flip(-1);",
+        "overflows",
     );
-    holds(
-        "flip :: (x: u64) -> s64 { return cast(s64) x; }\n#assert(flip(18446744073709551615) == -1);",
-    );
-    holds("flip :: (x: s64) -> u64 { return xx x; }\n#assert(flip(-1) == 18446744073709551615);");
 }
 
 #[test]

@@ -254,7 +254,7 @@ impl Compiler {
 
                 return Ok(Operand::Value {
                     ty: TypeId::BOOL,
-                    val: f.b.cmp(cmp, Ty::I16, r[0], zero),
+                    val: f.b.cmp(cmp, Ty::I16, r.get(0), zero),
                 });
             }
 
@@ -414,7 +414,9 @@ impl Compiler {
             );
         };
         let width = f.b.iconst(Ty::I64, t.size(&self.options.layout));
-        let overflowed = f.b.intrinsic(intrinsic, vec![x, y, width], &[Ty::I8])[0];
+        let overflowed =
+            f.b.intrinsic(intrinsic, vec![x, y, width], &[Ty::I8])
+                .get(0);
         let fail = f.b.new_block();
         let cont = f.b.new_block();
 

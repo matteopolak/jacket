@@ -81,7 +81,7 @@ impl Compiler {
             vec![pa, pb, la, lb],
             &[Ty::I32, Ty::I8, Ty::I8],
         );
-        let (res, b_ends, a_ends) = (r[0], r[1], r[2]);
+        let (res, b_ends, a_ends) = (r.get(0), r.get(1), r.get(2));
         let zero = konst(f, Ty::I32, 0);
         let any = cmp(f, CmpOp::Ne, Ty::I32, res, zero);
 

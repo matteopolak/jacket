@@ -358,6 +358,10 @@ pub struct Options {
     /// never come from them. Whatever needs a body (compile-time code that calls it, the
     /// lints, a library file open in the editor) gets it lowered first. Off for builds.
     pub defer_library_bodies: bool,
+    /// Record the type of every checked expression, for a caller that exports typed code
+    /// itself (`export_typechecked`). Without it the types are recorded only when the build's
+    /// sources can ask for them (`SourceMap::may_export_typed_code`).
+    pub keep_expression_types: bool,
 }
 
 /// The C `long double` of a target, when wider than `float64`: x87 extended on x86-64 System V
@@ -510,6 +514,7 @@ impl Options {
             eval_step_limit: None,
             eval_step_flag: None,
             defer_library_bodies: false,
+            keep_expression_types: false,
         }
     }
 }

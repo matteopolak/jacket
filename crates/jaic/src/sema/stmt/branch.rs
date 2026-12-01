@@ -238,10 +238,11 @@ impl Compiler {
             }
 
             for cv in &case.values {
+                let mark = f.b.mark();
                 let raw = self.check_expr(f, scope, cv, Some(vty))?;
                 let c = self.convert(f, raw.clone(), vty, cv)?;
 
-                Self::check_case_value(f, &raw, &c, cv.span, &mut seen)?;
+                Self::check_case_value(f, mark, &raw, &c, cv.span, &mut seen)?;
 
                 if let Some(Value::Int(n)) = c.const_value() {
                     covered.push(n);
@@ -307,6 +308,7 @@ impl Compiler {
     /// does the address of a program-wide object (`type_info(T)`).
     fn check_case_value(
         f: &FnCtx,
+        mark: ir::Mark,
         raw: &Operand,
         c: &Operand,
         span: Span,
@@ -316,7 +318,7 @@ impl Compiler {
             Operand::Procs(p) if p.len() == 1 => Value::Proc(p[0]),
             _ => match c.const_value().or_else(|| raw.const_value()) {
                 Some(value) => value,
-                None if Self::is_fixed_address(f, c) => return Ok(()),
+                None if Self::is_fixed_address(f, mark, c) => return Ok(()),
                 None => {
                     return err(
                         Code::ConditionsListedCase,
@@ -339,8 +341,9 @@ impl Compiler {
     }
 
     /// Whether the operand is a value the program fixes before it runs: the address of a
-    /// global or a procedure, or a literal the converter materialised.
-    fn is_fixed_address(f: &FnCtx, c: &Operand) -> bool {
+    /// global or a procedure, or a literal the converter materialised. The case expression
+    /// defined it after `mark`, so only the instructions since then are searched.
+    fn is_fixed_address(f: &FnCtx, mark: ir::Mark, c: &Operand) -> bool {
         let Operand::Value {
             val, ..
         } = c
@@ -348,7 +351,7 @@ impl Compiler {
             return false;
         };
 
-        f.b.func.blocks.iter().flat_map(|b| &b.insts).any(|inst| {
+        f.b.insts_since(mark).any(|inst| {
             matches!(
                 inst,
                 ir::Inst::GlobalAddr { dst, .. }
@@ -382,10 +385,11 @@ impl Compiler {
 
         for case in cases {
             for cv in &case.values {
+                let mark = f.b.mark();
                 let raw = self.check_expr(f, scope, cv, Some(vty))?;
                 let c = self.convert(f, raw.clone(), vty, cv)?;
 
-                Self::check_case_value(f, &raw, &c, cv.span, &mut seen)?;
+                Self::check_case_value(f, mark, &raw, &c, cv.span, &mut seen)?;
 
                 if let Some(Value::Int(n)) = c.const_value() {
                     covered.push(n);
@@ -515,7 +519,7 @@ impl Compiler {
                     f.b.intrinsic(ir::Intrinsic::Memcmp, vec![a, b, n], &[Ty::I16]);
                 let zero = f.b.iconst(Ty::I16, 0);
 
-                Ok(f.b.cmp(CmpOp::Eq, Ty::I16, r[0], zero))
+                Ok(f.b.cmp(CmpOp::Eq, Ty::I16, r.get(0), zero))
             }
         }
     }
@@ -539,7 +543,7 @@ impl Compiler {
         let r =
             f.b.intrinsic(ir::Intrinsic::Memcmp, vec![xd, yd, lc], &[Ty::I16]);
         let zero = f.b.iconst(Ty::I16, 0);
-        let eq = f.b.cmp(CmpOp::Eq, Ty::I16, r[0], zero);
+        let eq = f.b.cmp(CmpOp::Eq, Ty::I16, r.get(0), zero);
 
         f.b.store(Ty::I8, result, eq);
         f.b.jump(done);

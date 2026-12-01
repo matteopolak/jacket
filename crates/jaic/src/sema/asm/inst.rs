@@ -190,7 +190,7 @@ impl Compiler {
                     Vec::new(),
                     result_types,
                 );
-                let t = results[0];
+                let t = results.get(0);
                 let s32 = konst(f, Ty::I64, 32);
                 let hi = bin(f, BinOp::LShr, Ty::I64, t, s32);
                 let hi = resize(f, hi, Ty::I64, Ty::I32, false);
@@ -200,7 +200,7 @@ impl Compiler {
                 self.asm_write(f, opds[1], Ty::I32, lo, span)?;
 
                 if n == 3 {
-                    self.asm_write(f, opds[2], Ty::I32, results[1], span)?;
+                    self.asm_write(f, opds[2], Ty::I32, results.get(1), span)?;
                 }
             }
             Op::Rdrand | Op::Rdseed => {
@@ -237,11 +237,11 @@ impl Compiler {
                     &[sz, Ty::I8],
                 );
 
-                self.asm_write(f, opds[0], sz, result[0], span)?;
+                self.asm_write(f, opds[0], sz, result.get(0), span)?;
                 let zero = konst(f, Ty::I8, 0);
 
                 cx.flags = Flags {
-                    cf: Some(result[1]),
+                    cf: Some(result.get(1)),
                     zf: Some(zero),
                     sf: Some(zero),
                     of: Some(zero),
@@ -324,7 +324,7 @@ impl Compiler {
                     });
                 }
 
-                let ret = f.b.intrinsic(Intrinsic::Syscall, args, &[Ty::I64])[0];
+                let ret = f.b.intrinsic(Intrinsic::Syscall, args, &[Ty::I64]).get(0);
 
                 for &o in &opds[..2] {
                     let z = konst(f, Ty::I64, 0);

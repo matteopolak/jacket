@@ -18,7 +18,7 @@ On Windows, in PowerShell:
 irm https://jacket.matteopolak.com/install.ps1 | iex
 ```
 
-Building a native program also needs a linker and the system libraries, which most machines that build C already have. [Prerequisites](../tools/prerequisites.md) lists them per system, and [install channels](../tools/releases.md#install-channels) lists every other way to install, Nix and the editor extensions among them.
+Building a native program also needs a linker and the system libraries, which most development machines already have. [Prerequisites](../tools/prerequisites.md) lists them per system, and [install channels](../tools/releases.md#install-channels) lists every other way to install, Nix and the editor extensions among them.
 
 Check that the tools are on your `PATH`:
 

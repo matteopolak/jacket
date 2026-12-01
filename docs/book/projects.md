@@ -1,8 +1,8 @@
 # Projects
 
-The programs in the first half of the book were single files. Real code has more than one file, a name, tests and settings, and the tools need to agree on all of them. A `jacket.toml` holds that in one place: `jacket build`, `jacket lint`, `jacket fmt`, `jacket test` and the editor all read it.
+calc, the program of the language chapters, was built from single files and a `modules` folder, each run by naming it. Real code also has a name, tests and settings, and the tools need to agree on all of them. A `jacket.toml` holds that in one place: `jacket build`, `jacket lint`, `jacket fmt`, `jacket test` and the editor all read it.
 
-The library used in this part turns a title such as "Hello, World!" into a URL slug, `hello-world`.
+The chapters in this part use a library small enough that each tool's output fits on the page: `slugs`, which turns a title such as "Hello, World!" into a URL slug, `hello-world`.
 
 ## A library project
 

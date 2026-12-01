@@ -285,27 +285,10 @@ SUBMODULE_REVISIONS = {
 SOURCE_PREFIXES = {
     "wolfpld/tracy": ("public/",),
 }
-# Data files a project reads at compile time (`#run read_entire_file`, fonts...),
-# by path prefix.
-RESOURCE_PREFIXES = {
-    "focus-editor/focus": ("config/", "fonts/", "images/", "themes/"),
-    # sgpu examples compile their Slang shaders at run time and one loads a sample texture.
-    "roeyb1/sgpu": ("examples/shaders/", "examples/sample.png"),
-    # JoltC builds with CMake (tools/native/build_vk_engine_libs.py); Jolt Physics itself is cloned there.
-    "ostef/JoltC": ("CMakeLists.txt", "Examples/"),
-    # chess-jai reads its NNUE network at compile time and its fonts, images and sounds at run time.
-    "danieltan1517/chess-jai": ("resources/",),
-    "kooparse/ui_builder": ("demo/assets/",),
-    "gabrielmfern/forbear": ("apps/Inter.ttf",),
-    # 30.15_global_data embeds this image with #run add_global_data and prints its size.
-    "Ivo-Balbaert/The_Way_to_Jai": ("examples/30/pixel.png",),
-    # jai-xml's test.jai parses every file under test_data/ (the committed subset of its suite).
-    "smari/jai-xml": ("test_data/",),
-    # jai-protobuf's tests generate Jai code from these schemas.
-    "segcore/jai-protobuf": ("examples/protos/",),
-}
-# Per-repository download cap where a needed data file is bigger than the default 8 MiB
-# (chess-jai's network is 21 MB).
+# Largest file pinned, in bytes: a repository's asset-heavy files stay out of the corpus.
+DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024
+# Per-repository cap where a needed data file is bigger than the default (chess-jai's network is
+# 21 MB).
 MAX_FILE_BYTES = {"danieltan1517/chess-jai": 32 * 1024 * 1024}
 # Submodule mount points: (consumer directory link, target relative to corpus/upstream).
 MODULE_LINKS = (
@@ -381,7 +364,7 @@ def safe_path(path: str) -> PurePosixPath:
 def download(repo: str, revision: str, path: str) -> bytes:
     safe_path(path)
     url = f"https://raw.githubusercontent.com/{repo}/{revision}/{urllib.parse.quote(path)}"
-    limit = MAX_FILE_BYTES.get(repo, 8 * 1024 * 1024)
+    limit = MAX_FILE_BYTES.get(repo, DEFAULT_MAX_FILE_BYTES)
     try:
         return fetch_url(
             url,
@@ -395,12 +378,13 @@ def download(repo: str, revision: str, path: str) -> bytes:
 
 # C-family sources a project builds its own helper libraries from (never prebuilt binaries).
 NATIVE_SOURCE_SUFFIXES = (".c", ".h", ".m", ".mm", ".cpp", ".cc", ".hpp", ".inl")
-# Never pinned from any repository, whatever a RESOURCE_PREFIXES entry says: compiled code,
-# object files, archives and installers. (Fonts, images and data files stay allowed by prefix.)
+# Never pinned from any repository: compiled code, object files, archives and installers.
+# (Fonts, images and data files are pinned.)
 BINARY_SUFFIXES = (
     ".dll", ".so", ".dylib", ".exe", ".a", ".lib", ".o", ".obj", ".bin", ".pdb", ".sys", ".node",
     ".wasm", ".jar", ".class", ".apk", ".ipa", ".msi", ".dmg", ".pkg", ".deb", ".rpm", ".app",
     ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".7z", ".rar", ".cab", ".iso", ".pyc",
+    ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".epub", ".whl", ".nupkg", ".tmp",
 )
 # Leading bytes of executables, libraries and archives: refused even under a harmless name.
 BINARY_MAGIC = (
@@ -482,22 +466,24 @@ def blob_id(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def tree_blobs(cache: Path, revision: str) -> dict[str, str]:
+def tree_blobs(cache: Path, revision: str, sizes: dict[str, int] | None = None) -> dict[str, str]:
     """path -> Git object id of every file at `revision` (submodules excluded). Needs no file
-    contents, so it works on the blobless cache."""
+    contents, so it works on the blobless cache. `sizes`, when given, gets each path's size."""
     blobs = {}
-    for entry in git(cache, "ls-tree", "-r", "-z", revision).split("\0"):
+    for entry in git(cache, "ls-tree", "-r", "-l", "-z", revision).split("\0"):
         if entry:
             meta, path = entry.split("\t", 1)
-            _mode, kind, oid = meta.split()
+            _mode, kind, oid, size = meta.split()
             if kind == "blob":
                 blobs[path] = oid
+                if sizes is not None:
+                    sizes[path] = int(size)
     return blobs
 
 
-def select_paths(repo: str, paths: list[str]) -> list[str]:
-    """The files of a repository that are pinned: Jai and C-family sources, READMEs, licences and
-    the repository's resource prefixes, never binaries or vendored official modules."""
+def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = None) -> list[str]:
+    """The files of a repository that are pinned: every file, except binaries, vendored official
+    modules, `.psd` files and files over the repository's size cap (when `sizes` says how big they are)."""
     if repo in SOURCE_PREFIXES:
         paths = [p for p in paths if p.startswith(SOURCE_PREFIXES[repo]) or "/" not in p]
     every_path = set(paths)
@@ -510,21 +496,17 @@ def select_paths(repo: str, paths: list[str]) -> list[str]:
             and vendored_official_module(p, every_path)
             and not p.startswith(OWN_MODULE_PREFIXES.get(repo, ()))
         )
-        and (
-            p.endswith(".jai")
-            or p.endswith(NATIVE_SOURCE_SUFFIXES)
-            or PurePosixPath(p).name.lower() in {"copying", "readme.md"}
-            or PurePosixPath(p).name.lower().startswith("license")
-            or (p.startswith(RESOURCE_PREFIXES.get(repo, ())) and not p.endswith(".psd"))
-        )
+        and not p.endswith(".psd")
+        and (sizes is None or sizes.get(p, 0) <= MAX_FILE_BYTES.get(repo, DEFAULT_MAX_FILE_BYTES))
     )
 
 
 def pinned_blobs(cache: Path, repo: str, revision: str) -> dict[str, str]:
     """The pinned files of `repo` at `revision` with their Git object ids. The manifest records only
     the revision: the commit fixes every file's content, and this selection fixes which files."""
-    blobs = tree_blobs(cache, revision)
-    return {p: blobs[p] for p in select_paths(repo, list(blobs))}
+    sizes: dict[str, int] = {}
+    blobs = tree_blobs(cache, revision, sizes)
+    return {p: blobs[p] for p in select_paths(repo, list(blobs), sizes)}
 
 
 def cache_dir(repo: str) -> Path:
@@ -592,13 +574,17 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None) -> dict:
     blobs = pinned_blobs(cache, repo, revision)
     destination = DATA / "corpus/upstream" / key
 
+    refused: list[str] = []
+
     def one(path: str) -> None:
         target = destination.joinpath(*safe_path(path).parts)
         if target.is_file() and blob_id(target.read_bytes()) == blobs[path]:
             return
         data = download(repo, revision, path)
         if is_forbidden_file(path, data):
-            raise ValueError(f"binary content refused: {repo}/{path}")
+            # A binary under a plain name (an executable without a suffix): never written.
+            refused.append(path)
+            return
         if blob_id(data) != blobs[path]:
             raise ValueError(f"download differs from the Git object (truncated?): {repo}/{path}")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -606,7 +592,9 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None) -> dict:
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(one, sorted(blobs)))
-    return record | {"selection": "recent-source", "file_count": len(blobs)}
+    for path in sorted(refused):
+        print(f"{repo}: binary content left out: {path}", flush=True)
+    return record | {"selection": "recent-source", "file_count": len(blobs) - len(refused)}
 
 
 # Windows: "A required privilege is not held by the client" (creating a symlink).

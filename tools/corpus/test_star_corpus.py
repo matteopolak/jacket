@@ -1,9 +1,7 @@
 """The star-qualified (unreviewed) part of the upstream corpus: lists, binary guard, review gate."""
 
 import json
-import sys
 import unittest
-from pathlib import Path
 
 import fetch_upstreams as fetch
 import select_upstream_cases as sel
@@ -40,7 +38,7 @@ class BinaryGuard(unittest.TestCase):
         self.assertFalse(fetch.is_forbidden_file("x.jai", b"main :: () {}"))
 
     def test_selection_takes_no_binary(self):
-        paths = ["a.jai", "lib/x.dll", "bin/tool.exe", "src/b.c", "README.md", "LICENSE", "data/c.png", "d.so.1"]
+        paths = ["a.jai", "lib/x.dll", "bin/tool.exe", "src/b.c", "README.md", "LICENSE", "d.so.1"]
         self.assertEqual(fetch.select_paths("someone/star", paths), ["LICENSE", "README.md", "a.jai", "src/b.c"])
 
     def test_manifest_lists_no_files(self):
@@ -49,8 +47,13 @@ class BinaryGuard(unittest.TestCase):
         for project in manifest["projects"]:
             self.assertNotIn("files", project, project["repository"])
 
-    def test_star_repositories_take_no_resource_prefixes(self):
-        self.assertFalse(set(fetch.STAR_REPOSITORIES) & set(fetch.RESOURCE_PREFIXES))
+    def test_selection_takes_data_files_but_not_psd_or_huge_files(self):
+        paths = ["a.jai", "data/c.png", "fonts/d.ttf", "art/e.psd", "big.dat", "input.txt"]
+        sizes = {"big.dat": fetch.DEFAULT_MAX_FILE_BYTES + 1}
+        self.assertEqual(
+            fetch.select_paths("someone/star", paths, sizes),
+            ["a.jai", "data/c.png", "fonts/d.ttf", "input.txt"],
+        )
 
     def test_vendored_official_modules_are_left_out(self):
         paths = {"modules/Basic/module.jai", "modules/Basic/x.jai", "modules/Mine/module.jai", "modules/Math.jai", "src/Basic.jai"}

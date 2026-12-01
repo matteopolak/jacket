@@ -1,6 +1,8 @@
 # Learn Jai with Jacket
 
-This book teaches the Jai language and the Jacket toolchain to programmers who already know C, C++, Rust, Zig or a similar language. It spends little time on what every language has and most of it on what Jai does differently: several results without tuples, switches that cannot fall through by accident, the implicit context, macros that reach into their caller, and ordinary Jai code that runs while compiling.
+This book teaches the Jai language and the Jacket toolchain to people who already program. It spends little time on what every language has and most of it on what Jai does differently: several results without tuples, switches that cannot fall through by accident, the implicit context, macros that reach into their caller, and ordinary Jai code that runs while compiling.
+
+The language chapters build one program, `calc`, an evaluator for expressions such as `2 * max(width, 3)`. Each chapter starts from a problem the previous version of calc has, and fixes it with the feature the chapter teaches.
 
 Most chapters are made of small programs you can edit and run on the page. The ones that need a real machine (files, threads, a native linker) show what they printed when the docs were built. The [reference pages](../README.md) list everything; the book links to them instead of repeating them.
 
@@ -10,22 +12,22 @@ Most chapters are made of small programs you can edit and run on the page. The o
 
 ## The language
 
-2. [Jai for C and Rust programmers](tour.md): declarations, constants, numbers and casts, loops, printing, and what Jai leaves out.
-3. [Procedures and multiple results](procedures.md): several results, named and default arguments, `..` arguments, overloads, no closures, procedures as values.
-4. [Switches, loops and defer](control-flow.md): `if ==` as a switch, `#through`, `#complete`, `remove` and pointer iteration, and `defer`.
-5. [Structs, enums and unions](structs-and-enums.md): literals, `using` and `#as`, enums and flags, unions, `#overlay` and distinct types.
-6. [Arrays and strings](arrays-and-strings.md): fixed arrays, array views, resizable arrays, strings and building text.
-7. [The context and allocators](memory.md): pointers, `New` and `free`, the implicit context, `#add_context`, allocators and temporary storage.
-8. [Polymorphism](polymorphism.md): `$T` parameters, polymorphic structs, `#modify`, `$T/Base`, `$$` and `#bake_arguments`.
-9. [Files and modules](modules.md): `#load`, `#import`, writing a module, scopes and module parameters.
+2. [A first look at Jai](first-look.md): declarations, constants, numbers and casts, loops and printing, in a first calc that adds and subtracts.
+3. [Procedures and multiple results](procedures.md): a tokenizer that returns several results; named and default arguments, `..` arguments, overloads, procedures as values.
+4. [Switches, loops and defer](control-flow.md): token kinds as an enum, `if ==` as a switch, `#complete` catching a missed operator, `remove`, and `defer`.
+5. [Structs, enums and unions](structs-and-enums.md): tokens and a tree of nodes with `using` and `#as`, unions, flags and distinct types.
+6. [Arrays and strings](arrays-and-strings.md): tokens in a resizable array, text as views into the source, and error messages built with a `String_Builder`.
+7. [The context and allocators](memory.md): calc's leak, the implicit context, `#add_context`, allocators and temporary storage.
+8. [Polymorphism](polymorphism.md): one lookup for every table, `$T` parameters, polymorphic structs, `#modify`, `$T/Base`, `$$` and `#bake_arguments`.
+9. [Files and modules](modules.md): calc as a module, `#load`, `#import`, scopes and module parameters.
 
 ## Compile-time code
 
-10. [Running code while compiling](compile-time.md): `#run`, `#assert`, `#if` and `#insert`.
-11. [Macros and custom iteration](macros.md): `#expand`, backtick names, `Code` and `#code`, and `for_expansion`.
-12. [Type info and generated code](type-info.md): `Type` values, `type_info`, notes, `Any`, and generating a structure of arrays.
-13. [Metaprograms](metaprograms.md): workspaces, build options, compiler messages and plugins.
-14. [Build programs](build-programs.md): a `build.jai` that reads its own arguments, adds constants to the program and decides where the executable goes.
+10. [Running code while compiling](compile-time.md): checking calc's answers with `#run` and `#assert`, `#if`, and a table written by `#insert`.
+11. [Macros and custom iteration](macros.md): error checks as macros, backtick names, `Code` and `#code`, and `for_expansion` over a node's children.
+12. [Type info and generated code](type-info.md): `Type` values, `type_info`, notes, `Any`, and a tree printer generated from the node types.
+13. [Metaprograms](metaprograms.md): workspaces, compiler messages, a function table built from `@builtin` notes, a check over calc's code, and plugins.
+14. [Build programs](build-programs.md): calc's `build.jai` reads its own arguments, adds constants to the program, applies the build profile and decides where the executable goes.
 
 ## Working with Jacket
 

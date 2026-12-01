@@ -288,12 +288,12 @@ impl Compiler {
         &mut self,
         f: &mut FnCtx,
         returns: &[TypeId],
-        results: Vec<ir::Val>,
+        results: ir::Vals,
         outs: Vec<Option<ir::Val>>,
         callables: &[Option<Arc<ProcTypeParams>>],
     ) -> Operand {
         let mut values = Vec::new();
-        let mut regs = results.into_iter();
+        let mut regs = results;
 
         for (i, &rt) in returns.iter().enumerate() {
             let v = match outs[i] {
