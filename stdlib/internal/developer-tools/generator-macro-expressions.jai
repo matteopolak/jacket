@@ -236,6 +236,15 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
                 }
 
                 append(*builder, "\"");
+            } else if gme_float32_literal(token.text) {
+                // An untyped float constant is float64, so a C `float` literal keeps its type with a cast,
+                // parenthesized inside a longer expression because a cast's operand takes in binary operators.
+                alone := limit - start == 1;
+                if !alone append(*builder, "(");
+
+                append(*builder, "cast(float32) ");
+                append(*builder, converted);
+                if !alone append(*builder, ")");
             } else append(*builder, converted);
         } else if token.text == "(" {
             fragment: String_Builder;
@@ -295,6 +304,16 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
     }
 
     return result, true, "";
+}
+
+// Whether the C literal `text`, already accepted by `convert_literal_value`, is a `float` one: it has an `f` or `F`
+// suffix and is not hexadecimal, whose digits can end in `f`.
+gme_float32_literal :: (text: string) -> bool {
+    if text.count < 2 || text[0] == #char "\"" return false;
+    if text[0] == #char "0" && (text[1] == #char "x" || text[1] == #char "X") return false;
+
+    last := text[text.count - 1];
+    return last == #char "f" || last == #char "F";
 }
 
 gme_continuation :: (text: string) -> bool {
