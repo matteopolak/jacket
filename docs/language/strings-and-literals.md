@@ -14,17 +14,25 @@ The first literal has count 9 and exactly those bytes {#str.3}.
 
 ## Literals
 
-- Escapes: `\n \r \t \0 \e \a \b \f \v \\ \" \'`, `\%` (byte 0x1f), `\xHH`, `\dDDD` (three decimal digits), `\uHHHH` and `\UHHHHHHHH` (UTF-8) {#str.4}. Anything else is a lexer error {#str.5}.
-- `#char "A"` is the byte `65` {#str.6}. A one-byte string constant next to an integer is that byte too: `c == "-"`, `c - "0"`, a `u8` argument (`split(s, ".")`), `cast(u8, "\u001F")` {#str.19}. It applies only where the target is `u8`: with `u16`, `int` and the like it is a type mismatch, a longer string never converts, and it doesn't pass through `ifx`.
-- Here strings: the body starts on the line after the header and ends at a line whose first non-blank text is the terminator word {#str.7}; a longer identifier doesn't count {#str.8}. Indentation is kept {#str.9}. Line endings become `\n` {#str.10}; `#string,cr` makes them `\r\n` {#str.11}; `#string,\%` turns `\%` into byte 0x1f for `print` format strings {#str.12}.
-- The terminator tag has no compiler meaning, but editors highlight the body by it (`WGSL`, `GLSL`, `SQL`, `JSON`, `JAI`); see [the VS Code extension](../tools/vscode-extension.md#what-the-extension-does).
+- Escapes are `\n \r \t \0 \e \a \b \f \v \\ \" \'`, `\%` (byte 0x1f), `\xHH`, `\dDDD` (three decimal digits), and `\uHHHH` and `\UHHHHHHHH` (UTF-8) {#str.4}. Anything else is a lexer error {#str.5}.
+- `#char "A"` is the byte `65` {#str.6}.
+- A one-byte string constant next to an integer is that byte too: `c == "-"`, `c - "0"`, a `u8` argument such as `split(s, ".")`, and `cast(u8, "\u001F")` {#str.19}. It applies only where the target is `u8`. With `u16`, `int` and the like it is a type mismatch. A longer string never converts, and it doesn't pass through `ifx`.
+
+### Here strings
+
+- The body starts on the line after the header. It ends at a line whose first non-blank text is the terminator word {#str.7}. A longer identifier doesn't count {#str.8}.
+- Indentation is kept {#str.9}.
+- Line endings become `\n` {#str.10}. `#string,cr` makes them `\r\n` {#str.11}.
+- `#string,\%` turns `\%` into byte 0x1f for `print` format strings {#str.12}.
+- The terminator tag has no compiler meaning, but editors highlight the body by it: `WGSL`, `GLSL`, `SQL`, `JSON`, `JAI`. See [the VS Code extension](../tools/vscode-extension.md#what-the-extension-does).
 
 ## Strings as values
 
 - `==` and `!=` compare length and bytes: `"x\0y" == "x\0z"` is false {#str.13}.
-- A string literal in a `*u8` context becomes a pointer to static bytes with a NUL appended, which is how literals reach C {#str.14}; `inspect("A\0B")` sees `A`, `0`, `B` {#str.15}.
-- A `string` variable doesn't convert to `*u8` {#str.16}; use `.data` or the library's C-string helpers.
-- `advance(*s, n)` (Basic) drops `n` leading bytes from a string view {#str.17}. `for c: "hey"` iterates bytes as `u8` {#str.18}.
+- A string literal in a `*u8` context becomes a pointer to static bytes with a NUL appended. This is how literals reach C {#str.14}. `inspect("A\0B")` sees `A`, `0`, `B` {#str.15}.
+- A `string` variable doesn't convert to `*u8` {#str.16}. Use `.data` or the library's C-string helpers.
+- `advance(*s, n)` (Basic) drops `n` leading bytes from a string view {#str.17}.
+- `for c: "hey"` iterates bytes as `u8` {#str.18}.
 
 ## Changing it
 

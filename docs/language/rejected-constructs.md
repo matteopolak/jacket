@@ -1,19 +1,11 @@
 # Unsupported constructs
 
-Some forms are not supported. Each is an error with a code of its own and a help line naming the supported spelling, in the program and in imported modules alike:
+Some forms are not supported. Each one is an error with a code of its own and a help line that names the supported spelling. The error appears in the program and in imported modules alike.
 
 ```
 error[address-of-macro-constant]: `x` is a constant here, and a constant has no address
 help: copy it first: `copy := x;` and take `*copy`
 ```
-
-## How a construct is rejected
-
-- The parser records constructs it can read by spelling (`note_lenient`) and `report_parsed_leniencies` turns each into a rejection when the file is declared. The checker rejects where it once took a lenient path (member lookup for `loose`, `for_expansion`, operator and identifier lookup, and the sweep for declarations that hide imports).
-- `Compiler::reject` records the error without stopping the pass, so one run reports every occurrence; `finish_program` then fails with the first one. A rejection recorded in speculation that is rolled back (an overload that did not fit) is dropped with it.
-- `note-with-spaces` is a warning in every module, and the note keeps its text.
-- `#target_features` stays a warning for the program's own files and is silent in libraries: the standard library's SIMD dispatch uses it.
-- Rejected forms documented elsewhere: `implicit-narrowing` ([casts](casts-and-conversions.md)), `ambiguous-procedure-value` ([procedures](procedures.md)), `shadows-builtin-type` ([declarations](declarations-and-constants.md)), and the reserved words (`parse-keyword-declared`, [parser](../compiler/parser.md)).
 
 ## The list
 
@@ -45,10 +37,20 @@ help: copy it first: `copy := x;` and take `*copy`
 | `bare-procedure-type` | `Callback :: (s32) -> s32;`, a procedure type as a constant's value; parameter, field and return types, casts and `#type` aliases are unaffected, and so is a bodyless `#entry_point` declaration | `Callback :: #type (s32) -> s32;` |
 | `note-with-spaces` | `@skip_on(.MACOS, reason = "x y")` (a warning) | a note without whitespace: `@range(1,64)` |
 
-`declaration-hides-import` is rejected whether or not the declaration is used; the check covers the program's own files, since a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
+`declaration-hides-import` is rejected whether or not the declaration is used. The check covers the program's own files only, because a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
+
+## How a construct is rejected
+
+- The parser records constructs it can read by spelling (`note_lenient`). `report_parsed_leniencies` turns each into a rejection when the file is declared.
+- The checker rejects in the places where it once took a lenient path: member lookup for `loose`, `for_expansion`, operator and identifier lookup, and the sweep for declarations that hide imports.
+- `Compiler::reject` records the error without stopping the pass, so one run reports every occurrence. `finish_program` then fails with the first one.
+- A rejection recorded in speculation that is rolled back, such as an overload that did not fit, is dropped with it.
+- `note-with-spaces` is a warning in every module, and the note keeps its text.
+- `#target_features` stays a warning for the program's own files and is silent in libraries. The standard library's SIMD dispatch uses it.
+- Other rejected forms are documented elsewhere: `implicit-narrowing` ([casts](casts-and-conversions.md)), `ambiguous-procedure-value` ([procedures](procedures.md)), `shadows-builtin-type` ([declarations](declarations-and-constants.md)), and the reserved words (`parse-keyword-declared`, [parser](../compiler/parser.md)).
 
 ## Changing it
 
-- A new rejection: add a code to the catalog (`diagnostics/catalog.rs`, severity `Error`), call `Compiler::reject` where the construct is checked (`sema/calls/lenient.rs`) or record it in the parser with `note_lenient` and describe it in `report_parsed_leniencies`, and add a row above.
-- Rejecting inside speculative checking (overload resolution, branch sketches) loses the error with the rollback; record it where the choice is final.
+- A new rejection: add a code to the catalog (`diagnostics/catalog.rs`, severity `Error`). Then either call `Compiler::reject` where the construct is checked (`sema/calls/lenient.rs`), or record it in the parser with `note_lenient` and describe it in `report_parsed_leniencies`. Add a row to the table above.
+- Rejecting inside speculative checking (overload resolution, branch sketches) loses the error with the rollback. Record it where the choice is final.
 - Tests: `crates/jaic/tests/rejected_constructs.rs` has one test per code and checks that the same text in an imported module is rejected too. `tools/ci/check_diagnostics_covered.py` needs each code named by a test.

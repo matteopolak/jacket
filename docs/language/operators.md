@@ -1,8 +1,8 @@
 # Operator precedence
 
-How an expression with several operators groups. Jai's table is not C's: the bitwise and shift operators share one level that binds tighter than `*`, and `%` sits between `*`/`/` and `+`/`-`.
+Precedence decides how an expression with several operators groups. Jai's table is not C's. The bitwise and shift operators share one level that binds tighter than `*`, and `%` sits between `*`/`/` and `+`/`-`.
 
-Tightest first. Every binary level is left associative (`8 / 2 / 2` is 2, `1 << 1 << 2` is 8) {#ops.1}.
+The table lists levels from tightest to loosest. Every binary level is left associative: `8 / 2 / 2` is 2, and `1 << 1 << 2` is 8 {#ops.1}.
 
 | Level | Operators | Example |
 | --- | --- | --- |
@@ -20,14 +20,15 @@ Tightest first. Every binary level is left associative (`8 / 2 / 2` is 2, `1 << 
 
 ## Notes
 
-- A prefix cast's operand runs through the bitwise level: `cast(float) (hex >> 16) & 0xFF` casts the masked integer {#ops.13}, while `cast(s64) p - cast(s64) q` subtracts two integers {#ops.14}. See [casts](casts-and-conversions.md).
-- The cast doesn't type its operand's literals: `cast(float32) (0 - w)` with `w: u16` subtracts in `u16`, because an untyped operand takes the other operand's type, never the context's ([numbers](numbers.md)) {#ops.17}.
-- Parenthesize shifts combined with `|`: `b | a << 8` means `(b | a) << 8` {#ops.15}.
-- A procedure name compared with `null` (`proc != null`) is the procedure's own address, so it is never null {#ops.18}.
-- Prefix `-` and `~` need an integer, enum or float operand, or an `operator -`/`operator ~` overload. On `Type`, `bool`, pointers or strings they are errors (`cannot negate Type`); use `!` for `bool`. Prefix `-` also rejects an unsigned operand, variable or constant (`-x` with `x: u32`): cast it to a signed type first, or write `~x + 1` for the wrapped value. A number literal (`-5`) is untyped and stays legal {#ops.16}.
+- A prefix cast's operand runs through the bitwise level. `cast(float) (hex >> 16) & 0xFF` casts the masked integer {#ops.13}, while `cast(s64) p - cast(s64) q` subtracts two integers {#ops.14}. See [casts](casts-and-conversions.md).
+- The cast doesn't type its operand's literals. With `w: u16`, `cast(float32) (0 - w)` subtracts in `u16`, because an untyped operand takes the other operand's type, never the context's ([numbers](numbers.md)) {#ops.17}.
+- Parenthesize shifts combined with `|`. `b | a << 8` means `(b | a) << 8` {#ops.15}.
+- A procedure name compared with `null`, as in `proc != null`, is the procedure's own address, so it is never null {#ops.18}.
+- Prefix `-` and `~` need an integer, enum or float operand, or an `operator -` or `operator ~` overload. On `Type`, `bool`, pointers or strings they are errors, such as `cannot negate Type`. Use `!` for `bool`.
+- Prefix `-` also rejects an unsigned operand, variable or constant, such as `-x` with `x: u32`. Cast it to a signed type first, or write `~x + 1` for the wrapped value. A number literal such as `-5` is untyped and stays legal {#ops.16}.
 
 ## Changing it
 
-The table is `binary_op` in `parser/expr.rs` (`BITWISE_PREC`, `CAST_PREC`). Changing a level silently changes existing code: parse the stdlib, tests and examples with both tables, list every expression whose tree differs, and parenthesize those. Update the parser tests (`binary_precedence*`) and `tests/compiler/regressions/operator-precedence.jai`.
+The table is `binary_op` in `parser/expr.rs` (`BITWISE_PREC`, `CAST_PREC`). Changing a level silently changes existing code. Parse the stdlib, tests and examples with both tables, list every expression whose tree differs, and parenthesize those. Update the parser tests (`binary_precedence*`) and `tests/compiler/regressions/operator-precedence.jai`.
 
 `stdlib/internal/program-print` and `Bindings_Generator` keep their own copy of the table. jaifmt needs no change.
