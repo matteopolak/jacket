@@ -125,6 +125,16 @@
               "default": "allow",
               "markdownDescription": "Every restriction rule: checks that forbid things a project may choose to avoid (default `allow`). A rule's own entry wins. [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#rules)"
             },
+            "compatibility": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "Every compatibility rule: code that other Jai compilers read differently or reject (default `allow`). A rule's own entry wins. [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#rules)"
+            },
             "absurd_comparison": {
               "type": "string",
               "enum": [
@@ -255,6 +265,16 @@
               "default": "allow",
               "markdownDescription": "a procedure whose branching scores above `max-complexity` (default 25) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#cognitive_complexity)"
             },
+            "constant_cast_range": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a constant cast other Jai compilers range-check (`cast,trunc(u8)` of a negative constant) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#constant_cast_range)"
+            },
             "constant_condition": {
               "type": "string",
               "enum": [
@@ -264,6 +284,16 @@
               ],
               "default": "warn",
               "markdownDescription": "an `if` or `while` whose condition the compiler shows is always true or false (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#constant_condition)"
+            },
+            "constant_fold": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a constant expression other Jai compilers fold differently (`cast(float64) cast(float32) 724.301127`) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#constant_fold)"
             },
             "defer_frees_returned": {
               "type": "string",
@@ -425,6 +455,16 @@
               "default": "allow",
               "markdownDescription": "`==` or `!=` between two computed floats (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_equality)"
             },
+            "float_literal_digits": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a float literal with more digits than `float32` holds, used as a `float32` (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_literal_digits)"
+            },
             "freestanding": {
               "type": "string",
               "enum": [
@@ -464,6 +504,16 @@
               ],
               "default": "warn",
               "markdownDescription": "an operator with the same expression on both sides (`a == a`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#identical_operands)"
+            },
+            "ifx_untyped_unsigned": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`ifx c 1 else 0` with two integer literals, used as an unsigned integer (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#ifx_untyped_unsigned)"
             },
             "identity_op": {
               "type": "string",
@@ -524,6 +574,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a `while` whose condition nothing in the loop changes (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#infinite_loop)"
+            },
+            "int_float_comparison": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a comparison of an integer with a float (`count < limit`) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#int_float_comparison)"
             },
             "int_plus_one": {
               "type": "string",
@@ -795,6 +855,16 @@
               "default": "allow",
               "markdownDescription": "a pointer used after its storage moves or its element becomes invalid (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#pointer_lifetime)"
             },
+            "pointer_overload_ambiguity": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "two overloads that differ only in `*$T` against `$T` (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#pointer_overload_ambiguity)"
+            },
             "print_in_module": {
               "type": "string",
               "enum": [
@@ -814,6 +884,16 @@
               ],
               "default": "warn",
               "markdownDescription": "a scoped push directly in an `#if` arm, which lasts past the arm (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#push_in_static_if)"
+            },
+            "range_it_index": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`it_index` or a named index in a loop over a range (`for 0..9 print(\"%\", it_index);`) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#range_it_index)"
             },
             "range_past_count": {
               "type": "string",
@@ -1194,6 +1274,16 @@
               ],
               "default": "allow",
               "markdownDescription": "a `using` of a struct whose members share names with parameters, locals or globals already in scope (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#using_pollution)"
+            },
+            "variadic_type_recursion": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "a recursive struct reached through a variadic `..Type` parameter (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#variadic_type_recursion)"
             },
             "wrapping_constant": {
               "type": "string",

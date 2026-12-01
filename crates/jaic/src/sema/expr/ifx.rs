@@ -20,6 +20,28 @@ impl Compiler {
         }
     }
 
+    /// Whether the else-value of an `ifx` is a `ty` already: a value of that type, or an untyped
+    /// integer constant that fits it.
+    fn ifx_arm_has_type(&self, op: &Operand, ty: TypeId) -> bool {
+        match op {
+            Operand::Const {
+                value: Value::Int(v),
+                untyped: true,
+                ..
+            } => self
+                .ty
+                .types
+                .int_info(self.ty.types.repr(ty))
+                .is_some_and(|(bits, signed)| int_fits(*v, bits, signed)),
+            Operand::Const {
+                untyped: true, ..
+            }
+            | Operand::Procs(_)
+            | Operand::Void => false,
+            other => other.ty() == ty,
+        }
+    }
+
     /// With no target type, an untyped integer constant that does not fit the other arm's
     /// integer type makes the result `s64` when that holds both (`ifx c then 300 else a_u8`).
     fn ifx_overflow_widening(&mut self, (a, b): (&Operand, &Operand)) -> Option<TypeId> {
@@ -424,6 +446,13 @@ impl Compiler {
             self.ifx_branch_agreement((&then_op, else_op), (then_e, else_e), expected, span)?;
             self.reject_narrowed_constant_ifx((&then_op, else_op), expected, span)?;
         }
+
+        // A wider target widens the result only when the else-value needs it: arms of one type
+        // keep it, so `(ifx c then a else b) * a` with `s8` arms multiplies in `s8`.
+        let result_ty = match (widen, then_ty, &else_op) {
+            (Some(_), Some(t), Some(op)) if self.ifx_arm_has_type(op, t) => Some(t),
+            _ => result_ty,
+        };
 
         // Without a target type, a narrower numeric then-value widens to the else-value's
         // type (`ifx hit then entry.score_s16 else evaluate()` is an `s64`).

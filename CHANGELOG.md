@@ -6,11 +6,14 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 ### Fixes
 
+- `jailint` adds `compatibility` rules: `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
+- `jailint` has a `compatibility` category, off by default; `range_it_index` flags `it_index` and named indexes in range loops.
 - `jailsp` shows errors and unreachable code in milliseconds after an edit inside a procedure body, without a full check.
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
 - A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
 - A procedure type as a constant's value without `#type`, such as `F :: (s32) -> s32;`, is an error.
 - UTF-8 decoding replaces each maximal ill-formed subpart with U+FFFD and reports `SOURCE_ILLEGAL`, as Rust and browsers do.
+- An `ifx` with arms of one type keeps it under a wider target, so arithmetic on it wraps there.
 - An integer variable compares with a float variable under the same conversion as arithmetic.
 - Unary minus on an unsigned variable or constant is an error instead of wrapping.
 - `jacket build` and `jacket run` show the toolchain and code generator, marking LLVM fallbacks; verbs are coloured by kind.

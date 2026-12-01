@@ -1,6 +1,6 @@
 // Checks the claims of docs/language/control-flow.md, one group per rule.
 // rules: flow.1 flow.2 flow.3 flow.4 flow.5 flow.6 flow.7 flow.8 flow.9 flow.10 flow.11 flow.12 flow.13 flow.14
-// rules: flow.16 flow.17 flow.18 flow.19 flow.20 flow.21 flow.22 flow.23 flow.24 flow.25
+// rules: flow.16 flow.17 flow.18 flow.19 flow.20 flow.21 flow.22 flow.23 flow.24 flow.25 flow.33
 #import "Basic";
 
 Hue :: enum {
@@ -334,6 +334,21 @@ main :: () {
     }
 
     assert(got == 3 && stopped_by_macro, "replaced break");
+
+    // flow.33: a range binds `it_index` from 0; inside a nested range it is the range's.
+    range_index_sum := 0;
+    named_index_sum := 0;
+
+    for 5..7 range_index_sum += it_index;
+    for v, i: 5..7 named_index_sum += i;
+
+    nested_ok := true;
+
+    for arr {
+        for 10..11 if it_index != it - 10 nested_ok = false;
+    }
+
+    assert(range_index_sum == 3 && named_index_sum == 3 && nested_ok, "range index");
 
     print("ok\n");
 }
