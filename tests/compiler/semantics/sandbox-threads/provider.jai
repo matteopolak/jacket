@@ -28,6 +28,8 @@ starting_context: #Context;
 
 initialize :: () {
     starting_context = context;
+    // The trace nodes are in this frame, which the threads outlive.
+    starting_context.stack_trace = null;
     assert(pthread_mutex_init(*mutex, null) == 0);
     assert(pthread_cond_init(*condition, null) == 0);
 }
