@@ -52,10 +52,7 @@ impl Exporter<'_> {
                 rec.ptr("pointer_to", pointee);
             }
             ast::ExprKind::ProcType(header) => {
-                let lit = ast::ProcLit {
-                    header: header.clone(),
-                    body: None,
-                };
+                let lit = ast::ProcLit::new(header.clone(), None);
                 let value = self.proc(&lit, &[], None, expr.span);
 
                 rec.ptr("type_valued_expression", value)

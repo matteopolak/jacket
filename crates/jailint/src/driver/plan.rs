@@ -134,7 +134,7 @@ pub(super) fn declares_entry(text: &str, entry: &str) -> bool {
 
         decl.names.iter().any(|n| n.name.as_str() == entry)
             && decl.value.as_ref().is_some_and(
-                |v| matches!(&v.kind, jaic::ast::ExprKind::Proc(proc) if proc.body.is_some()),
+                |v| matches!(&v.kind, jaic::ast::ExprKind::Proc(proc) if proc.has_body()),
             )
     })
 }

@@ -322,7 +322,7 @@ impl Compiler {
                 let p = self.proc(id);
 
                 p.body_state == procs::BodyState::Done
-                    && p.lit.body.is_some()
+                    && p.lit.has_body()
                     && !p.is_poly
                     && !p.is_macro
                     && !self.meta.export.scheduled_bodies.contains(&id)
@@ -415,7 +415,7 @@ impl Compiler {
     fn track_body(&mut self, p: ProcId, home: ScopeId) {
         let proc = self.proc(p);
 
-        if proc.is_poly || proc.is_macro || proc.lit.body.is_none() {
+        if proc.is_poly || proc.is_macro || !proc.lit.has_body() {
             return;
         }
 

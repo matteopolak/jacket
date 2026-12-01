@@ -411,7 +411,7 @@ fn without_body_notes(c: &mut Compiler) {
     // Remove every body annotation after checking, including annotations on
     // imported polymorphic declarations. Bodyless primitive contracts survive.
     for i in 0..c.pr.procs.len() {
-        if c.pr.procs[i].lit.body.is_none() {
+        if !c.pr.procs[i].lit.has_body() {
             continue;
         }
 

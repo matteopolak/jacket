@@ -19,6 +19,7 @@ mod aggregate;
 mod asm;
 pub mod asm_ide;
 mod decl;
+mod deferred;
 mod directive;
 mod directive_stmt;
 mod expr;
@@ -30,6 +31,7 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use deferred::DeferredBody;
 pub use directive_stmt::GENERIC_DIRECTIVES;
 pub use ide::{
     IdeParse, ParseReuse, SharedParse, SharedParseReuse, parse_file_ide, parse_tokens_ide,
@@ -99,20 +101,52 @@ pub fn parse_file_stoppable(
 pub const STOP_POLL_STATEMENTS: u32 = 256;
 
 /// `parse_file`, for a library file whose dead file-level `#if` branches need be neither
-/// lexed nor parsed (see [`PlatformTarget`]).
-/// Everything a branch could declare is absent from the tree, so a syntax error inside a branch
-/// the target rules out goes unreported: use it only for files the project ships and tests on
-/// every platform.
+/// lexed nor parsed (see [`PlatformTarget`]), and whose procedure bodies are parsed on first
+/// use ([`ast::ProcLit::body`](crate::ast::ProcLit::body)).
+/// Everything a branch could declare is absent from the tree, and a body nothing asks for is
+/// never parsed, so a syntax error in either goes unreported: use it only for files the project
+/// ships and tests on every platform.
+///
+/// ```
+/// use jaic_syntax::parser::{PlatformTarget, parse_file_for_target};
+/// use jaic_syntax::source::FileId;
+///
+/// let target = PlatformTarget { os: "LINUX", cpu: "X64" };
+/// let file = parse_file_for_target(FileId(0), &"f :: () { g(); }".into(), target).unwrap();
+/// # let jaic_syntax::ast::StmtKind::Decl(decl) = &file.stmts[0].kind else { unreachable!() };
+/// # let Some(jaic_syntax::ast::ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind) else { unreachable!() };
+///
+/// assert!(lit.body_pending());
+/// assert_eq!(lit.body().unwrap().stmts.len(), 1);
+/// ```
 pub fn parse_file_for_target(
     file: FileId,
-    text: &str,
+    text: &std::sync::Arc<str>,
     target: PlatformTarget,
+) -> Result<File, Diagnostic> {
+    parse_library_file(file, text, target, true)
+}
+
+/// `parse_file_for_target`, with bodies parsed at once unless `defer`.
+fn parse_library_file(
+    file: FileId,
+    text: &std::sync::Arc<str>,
+    target: PlatformTarget,
+    defer: bool,
 ) -> Result<File, Diagnostic> {
     let tokens = crate::lexer::lex_for_target(file, text, target)?;
     let mut parser = Parser::new(text, tokens);
+    let source = defer
+        .then(|| std::sync::Arc::new(deferred::BodySource::new(text.clone(), file, Some(target))));
 
     parser.platform = Some(target);
+    parser.deferred.clone_from(&source);
     let stmts = parser.parse_file_stmts()?;
+
+    // The deferred bodies hold the tokens; with none, they go with `source`.
+    if let Some(source) = source {
+        source.finish(std::mem::take(&mut parser.toks));
+    }
 
     Ok(File {
         file,
@@ -223,6 +257,9 @@ pub(crate) struct Parser<'a> {
     ide_rescans: Vec<u32>,
     /// Set by `parse_file_for_target`.
     platform: Option<PlatformTarget>,
+    /// Where procedure bodies are kept to be parsed on first use, when this parse defers them
+    /// (`parse_file_for_target`).
+    deferred: Option<std::sync::Arc<deferred::BodySource>>,
     /// The `depth` at which a statement is still at file level: `#if` branches at file level
     /// are file level too, anything else (a block, a struct body) is not, since a name such as
     /// `OS` may be declared there.
@@ -266,6 +303,7 @@ impl<'a> Parser<'a> {
             ide_call_callees: crate::fxhash::HashMap::default(),
             ide_rescans: Vec::new(),
             platform: None,
+            deferred: None,
             file_level_depth: 1,
             static_if_depth: 0,
             lenient: Vec::new(),

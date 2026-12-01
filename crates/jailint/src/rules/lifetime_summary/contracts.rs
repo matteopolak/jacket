@@ -27,7 +27,7 @@ pub(super) fn seed(
             ..Default::default()
         };
 
-        if compiler.pr.procs[i].lit.body.is_none() {
+        if !compiler.pr.procs[i].lit.has_body() {
             summary.ordering = if compiler.proc_has_note(id, "ReturnsSmaller") {
                 Some(super::ordering::Ordering::Minimum)
             } else if compiler.proc_has_note(id, "ReturnsLarger") {
@@ -144,13 +144,13 @@ pub(super) fn seed(
             ("Allocates", Root::Heap),
             ("TempAllocates", Root::Temporary),
         ] {
-            if note == "Allocates" && compiler.pr.procs[i].lit.body.is_some() {
+            if note == "Allocates" && compiler.pr.procs[i].lit.has_body() {
                 continue;
             }
 
             let indices = super::lifetime_movement::result_indices(compiler, id, note);
 
-            if compiler.pr.procs[i].lit.body.is_none() && !indices.is_empty() {
+            if !compiler.pr.procs[i].lit.has_body() && !indices.is_empty() {
                 summary.allocation_effects.insert((root.clone(), None));
             }
 

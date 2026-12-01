@@ -190,7 +190,7 @@ impl Exporter<'_> {
 
         // Called ordinary procedures and polymorph instances both need a body
         // event once lowered, regardless of where their declarations live.
-        if !own && !is_poly && !info.is_macro && lit.body.is_some() {
+        if !own && !is_poly && !info.is_macro && lit.has_body() {
             let scope = info.bindings.unwrap_or(info.scope);
 
             c.meta.export.schedule_body(p, id, scope);

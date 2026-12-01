@@ -229,7 +229,7 @@ impl Compiler {
         let scope = self.new_scope(ScopeKind::Proc, Some(sig.scope), module, None);
 
         self.scope_mut(scope).proc = Some(id);
-        let Some(body) = &lit.body else {
+        let Some(body) = self.proc_body(module, &lit)? else {
             // Intrinsic or #compiler without a body: synthesize a forwarding body.
             let Some(func_id) = func_id else {
                 return Ok(());

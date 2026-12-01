@@ -212,7 +212,7 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
         .pr
         .procs
         .iter()
-        .filter(|p| p.span.file == cx.file && !p.is_poly && p.lit.body.is_none())
+        .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
         .count();
     let mut rejected = BTreeMap::<&str, usize>::new();
     let mut rejected_candidates = BTreeMap::<&str, usize>::new();
@@ -225,7 +225,7 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
                 continue;
             }
 
-            if proc.lit.body.is_none() {
+            if !proc.lit.has_body() {
                 continue;
             }
 
@@ -265,7 +265,7 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
         }
 
         let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
-        let Some(syntax) = &body.syntax.body else {
+        let Some(syntax) = body.syntax.body() else {
             continue;
         };
 
@@ -320,7 +320,7 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
                     args,
                     ..
                 } if summaries.procs.contains_key(callee)
-                    && (cx.compiler.pr.procs[callee.0 as usize].lit.body.is_some()
+                    && (cx.compiler.pr.procs[callee.0 as usize].lit.has_body()
                         || summaries.procs[callee].memory.is_some()
                         || cx.compiler.proc_has_note(*callee, "NoLifetimeEffects")
                         || !summaries.procs[callee].may.is_empty()

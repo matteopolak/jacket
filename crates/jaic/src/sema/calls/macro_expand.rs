@@ -455,7 +455,9 @@ impl Compiler {
         self.check_not_stopped(span)?;
         let sig = self.signature(proc, span)?;
         let header = self.proc(proc).lit.header.clone();
-        let Some(body) = self.proc(proc).lit.body.clone() else {
+        let lit = self.proc(proc).lit.clone();
+        let module = self.scope(sig.scope).module;
+        let Some(body) = self.proc_body(module, &lit)?.cloned() else {
             return err(Code::CallMacroNoBody, span, "macro has no body");
         };
 

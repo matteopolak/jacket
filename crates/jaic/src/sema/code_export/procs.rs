@@ -239,7 +239,7 @@ impl Exporter<'_> {
             (Some((p, _)), Some(c)) => {
                 let info = c.proc(*p);
 
-                lit.body.is_some()
+                lit.has_body()
                     && !info.is_poly
                     && !info.is_macro
                     && info.body_state != procs::BodyState::Done
@@ -253,7 +253,7 @@ impl Exporter<'_> {
             let c = self.c.as_deref_mut().unwrap();
 
             c.meta.export.schedule_body(*p, header_id, scope);
-        } else if let Some(body) = &lit.body {
+        } else if let Some(body) = lit.body() {
             if self.omit_body(resolved.as_ref().map(|(p, _)| *p)) {
             } else {
                 body_id = match self.r.field(header_id, "body_or_null") {

@@ -80,7 +80,7 @@ impl Resolver<'_> {
 
         let a = params[0].name?.name;
         let b = params[1].name?.name;
-        let statements = &self.body.syntax.body.as_ref()?.stmts;
+        let statements = &self.body.syntax.body()?.stmts;
         let [prefix, returned] = statements.as_slice() else {
             return None;
         };

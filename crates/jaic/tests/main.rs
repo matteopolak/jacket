@@ -122,6 +122,8 @@ mod layout;
 mod lexer_target_tags;
 #[path = "lexicon_json.rs"]
 mod lexicon_json;
+#[path = "library_bodies.rs"]
+mod library_bodies;
 #[path = "library_phases.rs"]
 mod library_phases;
 #[path = "literals.rs"]

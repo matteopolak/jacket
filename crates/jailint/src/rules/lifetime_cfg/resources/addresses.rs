@@ -182,8 +182,7 @@ fn foreign_handle_slot(
 ) -> bool {
     let p = &compiler.pr.procs[proc.0 as usize];
 
-    if p.lit.body.is_some() || !matches!(p.target, Some(jaic::sema::procs::ProcTarget::Foreign(_)))
-    {
+    if p.lit.has_body() || !matches!(p.target, Some(jaic::sema::procs::ProcTarget::Foreign(_))) {
         return false;
     }
 

@@ -800,7 +800,7 @@ pub(super) fn is_binding_file(file: &crate::ast::File) -> bool {
 pub(super) fn is_foreign_proc(decl: &Decl) -> bool {
     decl.kind == DeclKind::Const
         && matches!(decl.value.as_ref().map(|v| &v.kind),
-            Some(ExprKind::Proc(lit)) if lit.body.is_none() && lit.header.foreign.is_some())
+            Some(ExprKind::Proc(lit)) if !lit.has_body() && lit.header.foreign.is_some())
 }
 
 /// The documentation model of the library in `dir`. `stdlib` is where the `internal/` modules

@@ -199,12 +199,14 @@ impl Compiler {
                 }
 
                 // A procedure's body `#import`s are visible to the whole module (`#if`-guarded
-                // ones once their branch is checked).
+                // ones once their branch is checked). A body still to be parsed has none: the
+                // parser defers only bodies without `#import`.
                 if let Some(ast::Expr {
                     kind: ast::ExprKind::Proc(lit),
                     ..
                 }) = &decl.value
-                    && let Some(body) = &lit.body
+                    && !lit.body_pending()
+                    && let Some(body) = lit.body()
                 {
                     self.hoist_body_imports(file_scope, &body.stmts, true);
                 }

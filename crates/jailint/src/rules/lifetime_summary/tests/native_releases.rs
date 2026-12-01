@@ -61,7 +61,7 @@ fn fallible_windows_release_symbols_export_only_possible_frees() {
     let named = ProcId(
         c.pr.procs
             .iter()
-            .position(|p| p.name.as_str() == "LocalFree" && p.lit.body.is_some())
+            .position(|p| p.name.as_str() == "LocalFree" && p.lit.has_body())
             .unwrap() as u32,
     );
 

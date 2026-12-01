@@ -481,9 +481,8 @@ impl Compiler {
             .iter()
             .filter(|p| {
                 p.lit
-                    .body
-                    .as_ref()
-                    .is_some_and(|b| b.span.file != file && ours(b.span))
+                    .body_span()
+                    .is_some_and(|span| span.file != file && ours(span))
             })
             .map(|p| (Arc::as_ptr(&p.lit.header), p.lit.clone()))
             .collect();

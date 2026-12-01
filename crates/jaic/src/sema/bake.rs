@@ -45,12 +45,13 @@ impl Compiler {
                 self.ide_note_bake_proc_args(def_scope, &lit.header, args);
                 let (kept, mut consts) =
                     self.bake_params(scope, def_scope, &params, &param_args, span)?;
+                // Without context overrides the body stays as written (and unparsed if deferred).
                 let body = if context_args.is_empty() {
-                    lit.body.clone()
+                    None
                 } else {
                     Some(self.bake_context_overrides(
                         scope,
-                        lit.body.as_ref(),
+                        lit.body(),
                         &context_args,
                         &mut consts,
                         span,
@@ -89,9 +90,9 @@ impl Compiler {
                 header.baked = true;
                 // The copy is a new procedure, not another export of the original.
                 header.flags.program_export = None;
-                let lit = Arc::new(ast::ProcLit {
-                    header: Arc::new(header),
-                    body,
+                let lit = Arc::new(match body {
+                    Some(body) => ast::ProcLit::new(Arc::new(header), Some(body)),
+                    None => lit.with_header(Arc::new(header)),
                 });
                 let baked_scope = self.const_scope(def_scope, consts, span);
                 let fixed: Vec<EntityId> = self

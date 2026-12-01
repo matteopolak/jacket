@@ -200,7 +200,7 @@ impl Suppressions {
                         if let jaic::ast::ExprKind::Proc(lit) = &e.kind {
                             self.note_list(&lit.header.notes, e.span);
 
-                            if let Some(body) = &lit.body {
+                            if let Some(body) = lit.body() {
                                 self.notes(&body.stmts, conditional);
                             }
                         }

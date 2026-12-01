@@ -138,7 +138,7 @@ impl Compiler {
             }
 
             return Ok(Some(Arc::new(ProcTypeParams {
-                declaration: (!matches!(&expression.kind, E::Proc(p) if p.body.is_some()))
+                declaration: (!matches!(&expression.kind, E::Proc(p) if p.has_body()))
                     .then(|| header.clone()),
                 names: parameters.iter().map(|p| p.name).collect(),
                 defaults: parameters.iter().map(|p| p.default.clone()).collect(),
@@ -301,7 +301,9 @@ impl Compiler {
         procedure: ProcId,
     ) -> Result<Arc<ProcTypeParams>> {
         let signature = self.signature(procedure, self.proc(procedure).span)?;
-        let declaration = if self.proc(procedure).lit.body.is_none() {
+        let declaration = if self.proc(procedure).lit.has_body() {
+            None
+        } else {
             let mut header = (*self.proc(procedure).lit.header).clone();
 
             if let Some(notes) = self.pr.proc_decl_notes.get(&procedure) {
@@ -309,8 +311,6 @@ impl Compiler {
             }
 
             Some(Arc::new(header))
-        } else {
-            None
         };
         // A name points at the header's parameter of that name; instances and generated
         // procedures may have parameters no header declares.

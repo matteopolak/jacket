@@ -183,7 +183,7 @@ impl Compiler {
                 // that never selected it. Keep the cache for later selected uses.
                 || p.bindings.is_some()
                 || p.is_macro
-                || p.lit.body.is_none()
+                || !p.lit.has_body()
                 || p.body_state != crate::sema::procs::BodyState::NotNeeded
             {
                 continue;
@@ -228,7 +228,7 @@ impl Compiler {
             let _ = self.refresh_implicit_poly(id);
             let p = self.proc(id);
 
-            if p.is_poly || p.lit.body.is_some() {
+            if p.is_poly || p.lit.has_body() {
                 continue;
             }
 

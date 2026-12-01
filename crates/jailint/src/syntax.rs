@@ -590,7 +590,7 @@ fn collect_code_operands(stmts: &[Stmt], out: &mut Vec<Span>) {
 
         match node.expr().map(|e| &e.kind) {
             Some(E::Proc(lit)) => {
-                if let Some(body) = &lit.body {
+                if let Some(body) = lit.body() {
                     collect_code_operands(&body.stmts, out);
                 }
             }
@@ -653,7 +653,7 @@ fn find_procs<'a>(
                 // The declaration names this procedure only when it is its value.
                 let named = decl.filter(|d| d.value.as_ref().is_some_and(|v| v.span == x.span));
 
-                if let Some(body) = &lit.body {
+                if let Some(body) = lit.body() {
                     out.push(ProcSite {
                         header,
                         body,

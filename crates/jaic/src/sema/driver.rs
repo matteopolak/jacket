@@ -691,7 +691,7 @@ impl Compiler {
             return Ok(());
         }
 
-        if self.proc(id).lit.body.is_none() {
+        if !self.proc(id).lit.has_body() {
             // `#foreign`, `#compiler`, `#intrinsic`: only the types. Reserving a target would
             // add a foreign symbol (and link its library).
             self.signature(id, span)?;

@@ -13,6 +13,7 @@ Faster doc examples and golden programs in `jacket test`.
 #### Compiler
 
 - An error in a polymorphic instance's body has a note at the call that made it, with the bound types.
+- Programs compile with about 8–10% fewer allocations: standard library procedure bodies are parsed only when first used.
 
 #### Docs site
 

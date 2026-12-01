@@ -548,10 +548,7 @@ impl Convert<'_, '_> {
             || header.flags.elsewhere.is_some();
         let header = Arc::new(header);
         let kind = if body.is_some() || external {
-            ExprKind::Proc(Arc::new(ProcLit {
-                header,
-                body,
-            }))
+            ExprKind::Proc(Arc::new(ProcLit::new(header, body)))
         } else {
             ExprKind::ProcType(header)
         };

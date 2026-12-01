@@ -63,7 +63,7 @@ impl Compiler {
             return Err(Refused::NotChecked);
         }
 
-        let Some(old) = info.lit.body.as_ref() else {
+        let Some(old) = info.lit.body() else {
             return Err(Refused::NoSingleBody);
         };
 
@@ -127,10 +127,7 @@ impl Compiler {
             }
         }
 
-        self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit {
-            header,
-            body: Some(block),
-        });
+        self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit::new(header, Some(block)));
         let made = self.pr.procs.len();
         let selected = self.ed.facts().map_or_else(Vec::new, |facts| {
             facts.selected_polymorphs.of(crate::ide::Owner::Body(id))
@@ -180,7 +177,7 @@ impl Compiler {
     ) -> Option<(ProcId, crate::source::Span)> {
         self.pr
             .iter()
-            .filter_map(|(id, p)| Some((id, p.lit.body.as_ref()?.span)))
+            .filter_map(|(id, p)| Some((id, p.lit.body_span()?)))
             .filter(|(id, _)| self.body_was_checked(*id))
             .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
             .min_by_key(|(_, span)| span.end - span.start)

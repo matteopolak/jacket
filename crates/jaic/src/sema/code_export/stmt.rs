@@ -641,10 +641,7 @@ impl Exporter<'_> {
             operator: None,
             baked: false,
         };
-        let lit = ast::ProcLit {
-            header: Arc::new(header),
-            body: None,
-        };
+        let lit = ast::ProcLit::new(Arc::new(header), None);
 
         self.proc(&lit, &[], None, span)
     }

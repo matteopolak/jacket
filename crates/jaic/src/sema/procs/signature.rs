@@ -667,7 +667,7 @@ impl Compiler {
                 continue;
             };
 
-            if self.proc(proc).is_poly || self.proc(proc).lit.body.is_none() {
+            if self.proc(proc).is_poly || !self.proc(proc).lit.has_body() {
                 continue;
             }
 

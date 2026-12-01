@@ -115,7 +115,7 @@ impl Compiler {
             .procs
             .iter()
             .filter(|p| p.is_poly && p.bindings.is_none())
-            .filter_map(|p| p.lit.body.as_ref().map(|body| body.span))
+            .filter_map(|p| p.lit.body_span())
             .collect()
     }
 

@@ -324,7 +324,7 @@ pub fn procedures(file: &File) -> Vec<Procedure<'_>> {
 fn push_children<'a>(stmt: &'a Stmt, out: &mut Vec<&'a Stmt>) {
     match &stmt.kind {
         StmtKind::Decl(decl) => match decl.value.as_ref().map(|v| &v.kind) {
-            Some(ExprKind::Proc(lit)) => out.extend(lit.body.iter().flat_map(|b| &b.stmts)),
+            Some(ExprKind::Proc(lit)) => out.extend(lit.body().into_iter().flat_map(|b| &b.stmts)),
             Some(ExprKind::Struct(lit)) => out.extend(&lit.body),
             _ => {}
         },

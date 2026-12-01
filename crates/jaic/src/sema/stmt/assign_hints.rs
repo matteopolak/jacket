@@ -159,9 +159,9 @@ impl Compiler {
                     && outer.start <= declared.span.start
                     && declared.span.end <= outer.end
             };
-            let body = lit.body.as_ref()?;
+            let body = lit.body_span()?;
 
-            (declared.name == name && inside(lit.header.span)).then_some(body.span)
+            (declared.name == name && inside(lit.header.span)).then_some(body)
         });
 
         Box::new(match body {

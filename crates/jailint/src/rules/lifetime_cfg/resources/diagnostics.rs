@@ -735,7 +735,7 @@ fn stack_name(cx: &Cx, body: &LifetimeBody, origin: Span) -> String {
 fn statement_call(body: &LifetimeBody, site: Span) -> bool {
     let mut found = false;
 
-    if let Some(block) = &body.syntax.body {
+    if let Some(block) = body.syntax.body() {
         jaic::ast::walk::walk(&block.stmts, &mut |node, _| {
             if let Some(jaic::ast::StmtKind::Expr(e)) = node.stmt().map(|s| &s.kind) {
                 found |= e.span == site;
@@ -934,7 +934,7 @@ impl Proof<'_> {
 fn expression_name(cx: &Cx, body: &LifetimeBody, span: Span) -> String {
     let mut source = span;
 
-    if let Some(syntax) = &body.syntax.body {
+    if let Some(syntax) = body.syntax.body() {
         jaic::ast::walk::walk(&syntax.stmts, &mut |node, _| {
             if let Some(expr) = node.expr()
                 && expr.span == span

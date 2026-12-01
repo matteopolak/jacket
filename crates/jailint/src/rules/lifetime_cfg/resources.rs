@@ -275,7 +275,7 @@ impl<'a> Builder<'a> {
             }
         }
 
-        if let Some(syntax) = &body.syntax.body {
+        if let Some(syntax) = body.syntax.body() {
             jaic::ast::walk::walk(&syntax.stmts, &mut |node, _| {
                 if let Some(expr) = node.expr()
                     && let jaic::ast::ExprKind::Member(base, member) = &expr.kind
@@ -594,7 +594,7 @@ fn analyze(cx: &Cx) -> Reports {
         .pr
         .procs
         .iter()
-        .filter(|p| p.span.file == cx.file && !p.is_poly && p.lit.body.is_none())
+        .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
         .count();
     let mut cfgs = 0;
     let mut bytes = 0;
@@ -609,7 +609,7 @@ fn analyze(cx: &Cx) -> Reports {
                 continue;
             }
 
-            if p.lit.body.is_none() {
+            if !p.lit.has_body() {
                 continue;
             }
 

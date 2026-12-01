@@ -1,4 +1,5 @@
 //! Parser unit tests, focused on the ambiguous corners of the grammar.
+mod deferred;
 mod expressions;
 mod headers_and_types;
 mod recovery;
@@ -56,8 +57,8 @@ fn body_of(src: &str) -> Vec<Stmt> {
     let stmts = parse(&format!("f :: () {{\n{src}\n}}"));
 
     proc_of(decl(&stmts[0]).value.as_ref().unwrap())
-        .body
-        .clone()
+        .body()
         .unwrap()
         .stmts
+        .clone()
 }

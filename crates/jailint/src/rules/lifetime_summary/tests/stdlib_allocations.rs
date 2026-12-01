@@ -264,9 +264,7 @@ fn debug_backtrace_cleanup_contract_follows_the_native_release_abi() {
         let fake = ProcId(
             c.pr.procs
                 .iter()
-                .position(|p| {
-                    p.name.as_str() == "developer_debug_free_symbols" && p.lit.body.is_some()
-                })
+                .position(|p| p.name.as_str() == "developer_debug_free_symbols" && p.lit.has_body())
                 .unwrap() as u32,
         );
 

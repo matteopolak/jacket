@@ -316,8 +316,9 @@ mod imp {
 
         fn parse(&self, path: &Path) -> Option<Prepared> {
             let bytes = std::fs::read(path).ok()?;
-            let text = String::from_utf8(bytes)
-                .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+            let text: Arc<str> = String::from_utf8(bytes)
+                .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+                .into();
             let parsed = match self.library_platform(path) {
                 Some(target) => {
                     crate::parser::parse_file_for_target(relocate::PLACEHOLDER_FILE, &text, target)
@@ -333,7 +334,7 @@ mod imp {
             let lines = LineIndex::new(&text);
 
             Some(Prepared {
-                text: text.into(),
+                text,
                 lines,
                 tree: PreparedTree {
                     file,

@@ -310,14 +310,20 @@ impl Parser<'_> {
         }
 
         if self.at(P::LBrace) {
+            if let Some(body) = self.defer_body() {
+                let span = start.to(body.span());
+
+                return Ok(mk(
+                    ExprKind::Proc(Arc::new(ProcLit::deferred(header, body))),
+                    span,
+                ));
+            }
+
             let body = self.parse_proc_body()?;
             let span = start.to(body.span);
 
             return Ok(mk(
-                ExprKind::Proc(Arc::new(ProcLit {
-                    header,
-                    body: Some(body),
-                })),
+                ExprKind::Proc(Arc::new(ProcLit::new(header, Some(body)))),
                 span,
             ));
         }
@@ -326,10 +332,7 @@ impl Parser<'_> {
 
         if has_external_body {
             return Ok(mk(
-                ExprKind::Proc(Arc::new(ProcLit {
-                    header,
-                    body: None,
-                })),
+                ExprKind::Proc(Arc::new(ProcLit::new(header, None))),
                 span,
             ));
         }
@@ -703,7 +706,7 @@ impl Parser<'_> {
     }
 
     /// The braces of a procedure body.
-    fn parse_proc_body(&mut self) -> PResult<crate::ast::Block> {
+    pub(super) fn parse_proc_body(&mut self) -> PResult<crate::ast::Block> {
         let outer = std::mem::replace(&mut self.code_in_args, false);
         let block = self.parse_block();
 

@@ -29,7 +29,7 @@ pub(in crate::rules) fn swaps_arguments(c: &Compiler, id: ProcId) -> bool {
         return false;
     }
 
-    let Some(body) = &proc.lit.body else {
+    let Some(body) = proc.lit.body() else {
         return false;
     };
     let [save, first, second] = body.stmts.as_slice() else {

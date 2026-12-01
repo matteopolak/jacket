@@ -56,7 +56,7 @@ fn around(text: &str, stmts: &[Stmt], byte: usize, out: &mut Vec<(usize, usize)>
                 match &x.kind {
                     E::Block(b) => inner(b, &mut add),
                     E::Proc(lit) => {
-                        if let Some(body) = &lit.body {
+                        if let Some(body) = lit.body() {
                             inner(body, &mut add);
                             nested.push(&body.stmts);
                         }
