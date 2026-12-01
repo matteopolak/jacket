@@ -120,28 +120,53 @@ fn casting_an_argument_resolves_a_conflict() {
     assert!(result.is_ok());
 }
 
-#[test]
-fn slice_pattern_mismatch_names_the_argument_type_and_pattern() {
-    let (source, error) = failure("v :: (a: [] $T) {}\nmain :: () { x: int = 3; v(x); }");
-    let notes = located(&source, &error);
+/// The source text `span` covers.
+fn text(source: &str, span: Span) -> &str {
+    &source[span.start as usize..span.end as usize]
+}
 
+#[test]
+fn slice_pattern_mismatch_is_reported_at_the_argument() {
+    let (source, error) = failure("v :: (a: [] $T) {}\nmain :: () { x: int = 3; v(x); }");
+
+    assert_eq!(text(&source, error.span), "x", "{}", error.message);
     assert!(
-        notes.iter().any(|(at, n)| at == "x"
-            && n.contains("argument has type `s64`, which does not match `[] $T`")),
-        "{notes:?}"
+        error.message.contains("expected an array, found s64"),
+        "{}",
+        error.message
+    );
+    assert!(
+        located(&source, &error)
+            .iter()
+            .any(|(at, n)| at == "[] $T" && n.contains("the parameter's type is `[] $T`")),
+        "{:?}",
+        error.notes
     );
 }
 
 #[test]
-fn array_pattern_mismatch_names_the_argument_type_and_pattern() {
+fn array_pattern_mismatch_is_reported_at_the_argument() {
     let (source, error) = failure("r :: (a: [..] $T) {}\nmain :: () { arr: [3] int; r(arr); }");
-    let notes = located(&source, &error);
 
+    assert_eq!(text(&source, error.span), "arr", "{}", error.message);
     assert!(
-        notes
+        located(&source, &error)
             .iter()
-            .any(|(at, n)| at == "arr" && n.contains("which does not match `[..] $T`")),
-        "{notes:?}"
+            .any(|(_, n)| n.contains("the parameter's type is `[..] $T`")),
+        "{:?}",
+        error.notes
+    );
+}
+
+#[test]
+fn nested_pattern_mismatch_is_reported_at_the_argument() {
+    let (source, error) = failure("p :: (a: [] *$T) {}\nmain :: () { xs: [2] int; p(xs); }");
+
+    assert_eq!(text(&source, error.span), "xs", "{}", error.message);
+    assert!(
+        error.message.contains("expected a pointer, found s64"),
+        "{}",
+        error.message
     );
 }
 

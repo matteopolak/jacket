@@ -149,6 +149,22 @@ impl<T> OwnedLog<T> {
     pub fn has(&self, owner: Owner) -> bool {
         self.runs.iter().any(|&(o, _)| o == owner)
     }
+
+    /// The facts `owner` recorded, in order.
+    pub fn of(&self, owner: Owner) -> impl Iterator<Item = &T> {
+        self.runs
+            .iter()
+            .enumerate()
+            .filter(move |(_, (o, _))| *o == owner)
+            .flat_map(move |(i, &(_, start))| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |&(_, next)| next);
+
+                self.items[start..end].iter()
+            })
+    }
 }
 
 /// One fact per key and owner, merged by the caller as the owner records the key again. A key
@@ -251,6 +267,16 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
     /// `owner` notes `item`.
     pub fn insert(&mut self, owner: Owner, item: T) {
         self.notes.record(owner, item, (), |(), ()| {});
+    }
+
+    /// `owner` notes `item`; true when no owner had noted it before. For work that is done once
+    /// however many owners reach it: an owner that was not first holds the note too, but the
+    /// work stays with the first.
+    pub fn insert_first(&mut self, owner: Owner, item: T) -> bool {
+        let first = !self.contains(&item);
+
+        self.insert(owner, item);
+        first
     }
 
     /// Whether any owner noted `item`.

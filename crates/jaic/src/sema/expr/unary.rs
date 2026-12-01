@@ -305,6 +305,23 @@ impl Compiler {
             },
         )?;
 
+        if op == UnOp::Neg
+            && !matches!(
+                inner,
+                Operand::Const {
+                    untyped: true,
+                    ..
+                }
+            )
+            && self
+                .ty
+                .types
+                .int_info(inner.ty())
+                .is_some_and(|(_, signed)| !signed)
+        {
+            return Err(Box::new(self.unsigned_negation(inner.ty(), span)));
+        }
+
         if let Operand::Const {
             ty,
             value,
@@ -327,6 +344,23 @@ impl Compiler {
         let (ty, v) = self.rvalue(f, inner, span)?;
 
         self.lower_unary(f, op, ty, v, span)
+    }
+
+    /// `-x` of an unsigned `x` (`-n` with `n: u32`): the wrapped result is never what a negation
+    /// means, so it is an error with the signed spelling as the help.
+    fn unsigned_negation(&self, ty: TypeId, span: Span) -> Diagnostic {
+        let name = self.ty.types.name(ty);
+        let bits = self.ty.types.int_info(ty).map_or(64, |(bits, _)| bits);
+
+        Diagnostic::new(
+            Code::CannotNegateUnsigned,
+            span,
+            "unary minus only applies to signed numbers",
+        )
+        .with_note(span, format!("the operand is `{name}`"))
+        .with_help(format!(
+            "cast the operand to a signed type first (`cast(s{bits})`), or use `~x + 1` for the wrapped negation"
+        ))
     }
 
     /// The constant `op value` folds to, if it does.

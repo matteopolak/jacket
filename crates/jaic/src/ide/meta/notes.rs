@@ -132,8 +132,12 @@ impl Compiler {
             mode,
         };
 
-        if ide.interpolations.len() < MAX_CALLS && !ide.interpolations.contains(&fact) {
-            ide.interpolations.push(fact);
+        let owner = ide.owner;
+
+        if ide.interpolation_notes.len() < MAX_CALLS
+            && !ide.interpolation_notes.of(owner).any(|f| *f == fact)
+        {
+            ide.interpolation_notes.push(owner, fact);
         }
     }
 

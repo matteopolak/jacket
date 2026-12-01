@@ -7,7 +7,12 @@ use super::{
     Value, ast, err, ir, scope,
 };
 use crate::diagnostics::Code;
-use crate::types::{ArrayKind, TypeKind};
+use crate::types::{ArrayKind, StructId, TypeKind};
+
+/// The note at a `using` that brought `name` into scope.
+pub(in crate::sema) fn using_note(name: Sym) -> String {
+    format!("`{name}` comes into scope through this `using`")
+}
 
 pub(crate) fn filter_target(filter: &ast::UsingFilter, name: Sym) -> Option<Sym> {
     let public_name = public_filter_name(name);
@@ -458,10 +463,14 @@ impl Compiler {
     /// Add the `using` entry of a variable to `scope`. Constants and procedures the block
     /// already declared (they are declared before its statements run) may not share a name with
     /// a member the entry brings in.
+    ///
+    /// `at` is where the `using` is written. The clash is reported at the member's declaration,
+    /// which comes after the block's own constant.
     pub(in crate::sema) fn push_variable_using(
         &mut self,
         scope: ScopeId,
         entry: UsingEntry,
+        at: Span,
     ) -> Result<()> {
         let mut declared: Vec<(Sym, Span)> = Vec::new();
 
@@ -473,8 +482,19 @@ impl Compiler {
 
         for (name, span) in declared {
             if name.as_str() != "_" && self.aggregate_using_member(&entry, name)?.is_some() {
-                return Err(self.using_member_clash(name, span, &entry));
+                let member = self.using_member_declaration(&entry, name)?;
+
+                return Err(match member {
+                    Some(member) => {
+                        self.using_member_clash(name, member, Some(span), Some(at), &entry)
+                    }
+                    None => self.using_member_clash(name, span, None, Some(at), &entry),
+                });
             }
+        }
+
+        if let Some(entity) = entry.place_entity() {
+            self.scope_mut(scope).using_sites.push((entity, at));
         }
 
         self.push_using(scope, entry);
@@ -500,36 +520,91 @@ impl Compiler {
             if entry.place_entity().is_some()
                 && self.aggregate_using_member(&entry, name)?.is_some()
             {
-                return Err(self.using_member_clash(name, span, &entry));
+                let member = self.using_member_declaration(&entry, name)?;
+                let at = entry.place_entity().and_then(|entity| {
+                    let sites = &self.scope(scope).using_sites;
+
+                    sites.iter().find(|(e, _)| *e == entity).map(|&(_, at)| at)
+                });
+
+                return Err(self.using_member_clash(name, span, member, at, &entry));
             }
         }
 
         Ok(())
     }
 
-    /// The error for declaring `name` at `span` in a scope where `using` already brings in a
-    /// member of that name through the variable of `entry`.
-    fn using_member_clash(&self, name: Sym, span: Span, entry: &UsingEntry) -> Box<Diagnostic> {
+    /// Where the member `name` that `entry` brings in is declared: a field of the struct, or of
+    /// a struct it `using`s in turn. `None` for a member with no field, such as a constant.
+    fn using_member_declaration(&mut self, entry: &UsingEntry, name: Sym) -> Result<Option<Span>> {
+        let Some((base, target)) = self.aggregate_using_member(entry, name)? else {
+            return Ok(None);
+        };
+
+        Ok(base
+            .member_type()
+            .and_then(|ty| self.field_declaration(ty, target, &mut Vec::new())))
+    }
+
+    fn field_declaration(
+        &self,
+        ty: TypeId,
+        name: Sym,
+        searched: &mut Vec<StructId>,
+    ) -> Option<Span> {
+        let ty = self.ty.types.repr_struct(ty);
+        let ty = self.ty.types.pointee(ty).unwrap_or(ty);
+        let s = self.ty.types.as_struct(self.ty.types.repr_struct(ty))?;
+
+        if searched.contains(&s) {
+            return None;
+        }
+
+        searched.push(s);
+        let info = self.ty.types.struct_info(s);
+
+        if let Some(field) = info.fields.iter().find(|f| f.name == Some(name)) {
+            return Some(field.span).filter(|&span| span != Span::NONE);
+        }
+
+        info.fields
+            .iter()
+            .filter(|f| f.using)
+            .find_map(|f| self.field_declaration(f.ty, name, searched))
+    }
+
+    /// The error for declaring `name` twice in a scope, where `using` brings in one of the two.
+    /// It stands at `at`, the later declaration; `other` is the earlier one and `using_at` is the
+    /// `using` that brought a name in.
+    fn using_member_clash(
+        &self,
+        name: Sym,
+        at: Span,
+        other: Option<Span>,
+        using_at: Option<Span>,
+        entry: &UsingEntry,
+    ) -> Box<Diagnostic> {
         let mut d = Diagnostic::new(
             Code::AlreadyDeclaredScope,
-            span,
+            at,
             format!("`{name}` is already declared in this scope"),
         )
         .with_label("declared again here");
-        let Some(owner) = entry.place_entity().map(|id| self.entity(id)) else {
-            return Box::new(d);
-        };
-        let owner_name = owner.name;
 
-        if owner.span != Span::NONE {
-            d = d.with_note(
-                owner.span,
-                format!("`{name}` is a member of `{owner_name}`, which `using` brings into scope"),
-            );
+        if let Some(other) = other.filter(|&span| span != Span::NONE) {
+            d = d.with_note(other, format!("`{name}` is also declared here"));
         }
 
+        if let Some(using_at) = using_at.filter(|&span| span != Span::NONE) {
+            d = d.with_note(using_at, using_note(name));
+        }
+
+        let Some(owner) = entry.place_entity().map(|id| self.entity(id).name) else {
+            return Box::new(d);
+        };
+
         Box::new(d.with_help(format!(
-            "use another name, or write `{owner_name}.{name}` for the member"
+            "use another name, or write `{owner}.{name}` for the member"
         )))
     }
 

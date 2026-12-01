@@ -123,7 +123,7 @@ fn sketching_does_not_retry_unrelated_failed_bodies_after_compile_time_progress(
 
     assert!(ide.refs.len() > ide.sketch_from.as_ref().unwrap().refs);
     assert_eq!(
-        ide.expansions.len(),
+        ide.expansion_count(),
         2,
         "both sketches must actually check their #run expressions"
     );

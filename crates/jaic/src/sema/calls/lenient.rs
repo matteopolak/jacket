@@ -349,6 +349,12 @@ impl Compiler {
                     ),
                     None,
                 ),
+                Code::BareProcedureType => (
+                    "a procedure type needs `#type` in a constant".to_string(),
+                    "this names a procedure type",
+                    Some(format!("write `#type {text}` for a procedure type")),
+                    Some((format!("#type {text}"), Applicability::MachineApplicable)),
+                ),
                 Code::ForOverArrayLiteral => (
                     "`for` over an array literal needs its element type".to_string(),
                     "this literal names no element type",

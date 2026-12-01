@@ -112,9 +112,8 @@ impl Compiler {
                 IdeWhat::Type(ty) => {
                     !matches!(self.ty.types.kind(*ty), TypeKind::Distinct(_))
                         && !ide
-                            .type_names
-                            .get(&r.span)
-                            .is_some_and(|id| self.entity(*id).span != Span::NONE)
+                            .type_name(r.span)
+                            .is_some_and(|id| self.entity(id).span != Span::NONE)
                         && builtin_type(*ty)
                 }
                 IdeWhat::Member(_) => ide.receiver_type(r.span).is_some_and(builtin_type),
@@ -295,15 +294,15 @@ impl Compiler {
             // was sketched; a name that refers to its own parameter goes there.
             IdeWhat::Type(t)
                 if self.is_stand_in(*t)
-                    && let Some(&e) = self.ed.facts().and_then(|i| i.type_names.get(&r.span)) =>
+                    && let Some(e) = self.ed.facts().and_then(|i| i.type_name(r.span)) =>
             {
                 vec![(self.entity(e).span, name)]
             }
             IdeWhat::Type(t) => match self.ty.types.kind(*t) {
                 TypeKind::Struct(s) => vec![(self.ty.types.struct_info(*s).span, name)],
                 TypeKind::Enum(e) => vec![(self.ty.types.enum_info(*e).span, name)],
-                _ => match self.ed.facts().and_then(|i| i.type_names.get(&r.span)) {
-                    Some(&e) => vec![(self.entity(e).span, name)],
+                _ => match self.ed.facts().and_then(|i| i.type_name(r.span)) {
+                    Some(e) => vec![(self.entity(e).span, name)],
                     None => Vec::new(),
                 },
             },

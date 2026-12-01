@@ -149,6 +149,19 @@ pub fn parse_expression(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Ex
     Ok(expr)
 }
 
+/// Parses `tokens` (the lexing of `text`) as one braced block that fills them all: the new
+/// body of a procedure whose declaration is not parsed again.
+pub fn parse_block(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Block, Diagnostic> {
+    let mut parser = Parser::new(text, tokens);
+    let block = parser.parse_block()?;
+
+    if !parser.at_eof() {
+        return Err(parser.expected("the end of the body", ""));
+    }
+
+    Ok(block)
+}
+
 pub(crate) struct Parser<'a> {
     src: &'a str,
     toks: Vec<Token>,

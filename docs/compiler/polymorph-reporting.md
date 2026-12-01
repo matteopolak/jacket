@@ -21,6 +21,6 @@ When a call can't infer `$T`, `sema/calls/poly_hints.rs` adds located notes to t
 
 - Unbound: notes at the `$T` and at arguments that gave nothing, plus help `T = s64`.
 - Conflict: notes at both arguments with their types, and help to `cast` one.
-- Pattern mismatch: a note at the argument with its type and the pattern.
+- Pattern mismatch: the error points at the argument, as for a monomorphic parameter, with a note at the parameter's type.
 - Literal arguments (`arg_cost_for`, `calls/matching.rs`): notes on the parameter and the literal, and for `.{...}` the reason it doesn't fit (unknown member, wrong value, too many or too few).
 - Array lengths: when `[N] T` follows `[$N] T` and lengths differ, notes at both arguments with their lengths.

@@ -22,6 +22,8 @@ pub use self::note_readers::{NoteReader, share_note_reads};
 mod polymorphs;
 pub use self::polymorphs::{IdePolymorph, IdeSpecialization};
 mod recorder;
+mod replace;
+pub use self::replace::Refused;
 mod recording;
 mod sketch;
 mod span_index;

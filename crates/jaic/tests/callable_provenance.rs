@@ -14,8 +14,8 @@ fn names(header: &jaic::sema::ProcTypeParams) -> Vec<Option<jaic::intern::Sym>> 
 fn globals_parameters_and_inferred_procedure_values_keep_their_own_headers() {
     compile(
         r"
-        Public :: (public_flag:=true)->s64;
-        Other :: (hidden_flag:=false)->s64;
+        Public :: #type (public_flag:=true)->s64;
+        Other :: #type (hidden_flag:=false)->s64;
         choose :: (actual:bool)->s64 {if actual return 19; return 23;}
         direct :: (own_flag:=true)->s64 {if own_flag return 31; return 37;}
         first:Public=choose;
@@ -39,8 +39,8 @@ fn globals_parameters_and_inferred_procedure_values_keep_their_own_headers() {
 fn promoted_filtered_and_overlaid_fields_keep_declaration_identity() {
     compile(
         r"
-        Public :: (public_flag:=true)->s64;
-        Other :: (hidden_flag:=false)->s64;
+        Public :: #type (public_flag:=true)->s64;
+        Other :: #type (hidden_flag:=false)->s64;
         Inner :: struct {callback:Public; hidden:s64;}
         Outer :: struct {using,only(callback) inner:Inner;}
         Overlay :: struct {first:Public; #overlay(first) second:Other;}
@@ -66,7 +66,7 @@ fn promoted_filtered_and_overlaid_fields_keep_declaration_identity() {
 fn duplicate_named_arguments_reject_instead_of_overwriting() {
     let error = compile(
         r"
-        C :: (first:s64,second:s64)->s64;
+        C :: #type (first:s64,second:s64)->s64;
         identity :: (a:s64,b:s64)->s64 {return a+b;}
         main :: () {value:C=identity; value(first=1,first=2,second=3);}
     ",
@@ -80,8 +80,8 @@ fn duplicate_named_arguments_reject_instead_of_overwriting() {
 fn unknown_names_without_defaults_reject() {
     let error = compile(
         r"
-        C :: (public_name:s64)->s64;
-        D :: (private_name:s64)->s64;
+        C :: #type (public_name:s64)->s64;
+        D :: #type (private_name:s64)->s64;
         main :: () {a:C;b:D;a(private_name=3);}
     ",
     )
@@ -97,8 +97,8 @@ fn unknown_names_without_defaults_reject() {
 fn type_queries_and_plain_type_aliases_retain_selected_field_header() {
     compile(
         r"
-        Public :: (public_flag:=true)->s64;
-        Other :: (hidden_flag:=false)->s64;
+        Public :: #type (public_flag:=true)->s64;
+        Other :: #type (hidden_flag:=false)->s64;
         Holder :: struct {callback:Public;}
         Same :: #type Public;
         choose :: (actual:bool)->s64 {if actual return 19; return 23;}
@@ -120,11 +120,11 @@ fn type_queries_and_plain_type_aliases_retain_selected_field_header() {
 fn a_factory_result_uses_its_declared_return_header() {
     compile(
         r"
-        Public :: (public_flag:=true)->s64;
-        Other :: (hidden_flag:=false)->s64;
+        Public :: #type (public_flag:=true)->s64;
+        Other :: #type (hidden_flag:=false)->s64;
         choose :: (actual:bool)->s64 {if actual return 19; return 23;}
         make :: ()->Public {return choose;}
-        Maker :: ()->Public;
+        Maker :: #type ()->Public;
         verify :: ()->bool {
             factory:Maker=make;
             direct:=make();
@@ -141,11 +141,11 @@ fn a_factory_result_uses_its_declared_return_header() {
 fn multiple_callback_results_retain_each_declared_header() {
     compile(
         r"
-        Public :: (public_flag:=true)->s64;
-        Other :: (hidden_flag:=false)->s64;
+        Public :: #type (public_flag:=true)->s64;
+        Other :: #type (hidden_flag:=false)->s64;
         choose :: (actual:bool)->s64 {if actual return 19; return 23;}
         make :: ()->(Public,Other) {return choose,choose;}
-        Maker :: ()->(Public,Other);
+        Maker :: #type ()->(Public,Other);
         verify :: ()->bool {
             factory:Maker=make;
             first,second:=make();
@@ -163,7 +163,7 @@ fn multiple_callback_results_retain_each_declared_header() {
 fn c_ellipsis_arguments_are_preserved_after_the_named_fixed_prefix() {
     compile(
         r#"
-        C :: (first:s64,values:..Any)->s64 #c_call;
+        C :: #type (first:s64,values:..Any)->s64 #c_call;
         target :: (actual:s64,values:..Any)->s64 #foreign "callable_provenance_unavailable";
         main :: () {callback:C=target; callback(first=1,2,3);}
     "#,
@@ -200,8 +200,8 @@ fn filtered_module_alias_defaults_evaluate_in_the_declaring_private_scope() {
         "/lib/Backing/module.jai",
         br"
         #scope_file DEFAULT::true;
-        #scope_export Callback :: (public_flag:=DEFAULT)->s64;
-        #scope_file Secret :: (secret_flag:=false)->s64;
+        #scope_export Callback :: #type (public_flag:=DEFAULT)->s64;
+        #scope_file Secret :: #type (secret_flag:=false)->s64;
     "
         .as_slice(),
     );
@@ -214,7 +214,7 @@ fn filtered_module_alias_defaults_evaluate_in_the_declaring_private_scope() {
         br#"
         Facade :: #import "Facade";
         DEFAULT::false;
-        Other :: (private_flag:=false)->s64;
+        Other :: #type (private_flag:=false)->s64;
         choose :: (actual:bool)->s64 {if actual return 19; return 23;}
         verify :: ()->bool {
             first:Facade.Callback=choose;
@@ -250,8 +250,8 @@ fn ide_metadata_api_selects_fields_instead_of_equal_types_or_offsets() {
     compiler
         .compile_sources(&[ProgramSource::String(
             r"
-        Public :: (public_flag:=true)->s64;
-        Other :: (hidden_flag:=false)->s64;
+        Public :: #type (public_flag:=true)->s64;
+        Other :: #type (hidden_flag:=false)->s64;
         R :: struct {first:Public; #overlay(first) second:Other;}
         #assert size_of(R)>0;
     "
@@ -334,8 +334,8 @@ fn metadata_discovery_does_not_evaluate_runtime_default_expressions() {
         r"
         calls:s64;
         next :: ()->bool {calls+=1;return true;}
-        Public :: (public_flag:bool=next())->s64;
-        Other :: (hidden_flag:bool=false)->s64;
+        Public :: #type (public_flag:bool=next())->s64;
+        Other :: #type (hidden_flag:bool=false)->s64;
         choose :: (flag:bool)->s64 {if flag return 19; return 23;}
         Holder :: struct {callback:Public;}
         verify :: ()->bool {
@@ -400,7 +400,7 @@ fn named_arguments_without_defaults_follow_the_selected_declaration_order() {
 fn procedure_constant_from_run_binds_typed_struct_argument_without_losing_identity() {
     compile(
         r"
-        Callback :: (value:s64)->s64;
+        Callback :: #type (value:s64)->s64;
         identity :: (value:s64)->s64 { return value; }
         factory :: ()->Callback { return identity; }
         Holder :: struct(callback:Callback) { storage:s64; }

@@ -473,7 +473,7 @@ impl Compiler {
         let t = self.new_struct_type(name, lit, scope, Vec::new(), None);
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.stand_ins.insert(t);
+            ide.stand_ins.insert(ide.owner, t);
         }
 
         t
@@ -722,11 +722,15 @@ impl Compiler {
             .filter(|_| !self.ide_is_own_stand_in(base))
             .unwrap_or(base);
 
-        if let Some(&t) = self
+        if let Some(t) = self
             .ed
             .facts()
-            .and_then(|ide| ide.stand_in_members.get(&(base, name)))
+            .and_then(|ide| ide.stand_in_member(base, name))
         {
+            if let Some(ide) = self.ed.facts_mut() {
+                ide.note_stand_in_member(base, name, t);
+            }
+
             return t;
         }
 
@@ -739,7 +743,7 @@ impl Compiler {
         let t = self.ide_stand_in(Sym::intern(&full), span, scope);
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.stand_in_members.insert((base, name), t);
+            ide.note_stand_in_member(base, name, t);
         }
 
         t

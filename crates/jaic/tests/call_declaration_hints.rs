@@ -184,26 +184,33 @@ fn a_declaration_reusing_a_member_from_using_names_the_variable() {
     let (_, error) = failure(source);
 
     assert_eq!(error.message, "`x` is already declared in this scope");
-    let (note_span, note) = &error.notes[0];
+    let text = |span: &Span| &source[span.start as usize..span.end as usize];
+    let (member, note) = &error.notes[0];
 
-    assert_eq!(
-        note,
-        "`x` is a member of `o`, which `using` brings into scope"
-    );
-    assert_eq!(
-        &source[note_span.start as usize..note_span.end as usize],
-        "o"
-    );
+    assert_eq!(note, "`x` is also declared here");
+    assert_eq!(text(member), "x");
+    let (using, note) = &error.notes[1];
+
+    assert_eq!(note, "`x` comes into scope through this `using`");
+    assert_eq!(text(using), "o");
     assert_eq!(
         error.help,
         ["use another name, or write `o.x` for the member"]
     );
-    // The constant declared before the `using` is the one reported, with the same advice.
+    // A constant declared before the `using` is reported at the member, with the same advice.
     let constant = source.replace("x := 100;", "x :: 5;");
+    let constant = format!(
+        "{}\n",
+        constant.replace("    using o;\n    x :: 5;", "    x :: 5;\n    using o;")
+    );
     let (_, error) = failure(&constant);
 
     assert_eq!(error.message, "`x` is already declared in this scope");
-    assert_eq!(error.notes.len(), 1);
+    assert_eq!(error.notes.len(), 2);
+    assert_eq!(
+        error.help,
+        ["use another name, or write `o.x` for the member"]
+    );
 }
 
 #[test]

@@ -279,9 +279,90 @@ impl Compiler {
         self.proc_memo_mut(id).sig_resolving = false;
         let sig = Arc::new(result?);
 
+        if self.proc(id).bindings.is_some() {
+            self.check_instance_defaults(id, &sig, span)?;
+        }
+
         crate::sema::speculative::keep_signature_movable(&sig);
         self.proc_memo_mut(id).sig = Some(sig.clone());
         Ok(sig)
+    }
+
+    /// Checks each default of the instance `id` of a polymorphic procedure against its
+    /// parameter's type, as a call that takes the default would. A default can depend on the
+    /// bindings (`y: T = 5`), so it has to fit every instance, not only those whose calls use it.
+    /// It runs once, when the instance's signature is made; the error stands at the default, with
+    /// a note at the call (`span`) that instantiated the procedure.
+    fn check_instance_defaults(&mut self, id: ProcId, sig: &Signature, span: Span) -> Result<()> {
+        let header = self.proc(id).lit.header.clone();
+        let runtime = header.params.iter().filter(|p| !p.baked);
+
+        for (declared, param) in runtime.zip(&sig.params) {
+            let Some(default) = &param.default else {
+                continue;
+            };
+
+            if declared.ty.is_none()
+                || param.variadic
+                || matches!(
+                    default.kind,
+                    ast::ExprKind::CallerCode | ast::ExprKind::CallerLocation
+                )
+            {
+                continue;
+            }
+
+            let mut scratch = self.scratch_ctx(sig.scope);
+            let checked = self
+                .check_expr(&mut scratch, sig.scope, default, Some(param.ty))
+                .and_then(|op| self.convert(&mut scratch, op, param.ty, default));
+
+            if let Err(mut error) = checked {
+                if span != Span::NONE {
+                    let note = self.instantiation_note(id, sig.scope, &header);
+
+                    error.notes.push((span, note));
+                }
+
+                return Err(error);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// `` `f` is instantiated here with `T = string` ``: the types the polymorphic variables of
+    /// the instance `id` were bound to in `scope`.
+    fn instantiation_note(&self, id: ProcId, scope: ScopeId, header: &ast::ProcHeader) -> String {
+        let mut bound = Vec::new();
+
+        for name in super::super::calls::header_poly_names(header) {
+            let ty = self.scope(scope).names.get(&name).and_then(|ids| {
+                match &self.entity(*ids.first()?).kind {
+                    EntityKind::Const {
+                        value: Value::Type(ty),
+                        ..
+                    } => Some(*ty),
+                    _ => None,
+                }
+            });
+
+            if let Some(ty) = ty {
+                let text = format!("`{name} = {}`", self.ty.types.name(ty));
+
+                if !bound.contains(&text) {
+                    bound.push(text);
+                }
+            }
+        }
+
+        let name = self.proc(id).name;
+
+        if bound.is_empty() {
+            format!("`{name}` is instantiated here")
+        } else {
+            format!("`{name}` is instantiated here with {}", bound.join(", "))
+        }
     }
 
     /// A parameter or result type naming parameters: checked with the parameters in scope

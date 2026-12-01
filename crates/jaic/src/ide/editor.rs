@@ -163,12 +163,14 @@ impl Recorder for Editor {
 
     fn run_failed(&mut self, span: Span, ty: TypeId) {
         if let Some(facts) = &mut self.facts {
-            facts.failed_runs.insert(span, ty);
+            facts
+                .failed_runs
+                .record(facts.owner, span, ty, |old, new| *old = new);
         }
     }
 
     fn failed_run_type(&self, span: Span) -> Option<TypeId> {
-        self.facts()?.failed_runs.get(&span).copied()
+        self.facts()?.failed_run(span)
     }
 
     fn inferred(&mut self, span: Span, ty: TypeId) {
@@ -244,7 +246,7 @@ impl Recorder for Editor {
     fn refuse_untrusted(&mut self, span: Span) -> bool {
         match self.facts.as_mut().filter(|facts| facts.untrusted) {
             Some(facts) => {
-                facts.refused.push(span);
+                facts.refused.push(facts.owner, span);
                 true
             }
             None => false,
@@ -255,7 +257,7 @@ impl Recorder for Editor {
     fn refuse_unavailable(&mut self, span: Span) -> bool {
         match self.facts.as_mut() {
             Some(facts) => {
-                facts.refused.push(span);
+                facts.refused.push(facts.owner, span);
                 true
             }
             None => false,
@@ -310,7 +312,15 @@ impl Recorder for Editor {
     fn errors<'a>(&mut self, errors: impl IntoIterator<Item = (ProcId, &'a Diagnostic)>) {
         if let Some(facts) = &mut self.facts {
             for (body, error) in errors {
-                facts.errors.push(Owner::Body(body), error.clone());
+                // The block that failed already recorded the error it returned.
+                let known = facts
+                    .errors
+                    .iter()
+                    .any(|e| e.span == error.span && e.message == error.message);
+
+                if !known {
+                    facts.errors.push(Owner::Body(body), error.clone());
+                }
             }
         }
     }
@@ -395,7 +405,7 @@ impl Recorder for Editor {
 
     fn signature_only(&mut self, inst: crate::sema::ProcId) {
         if let Some(facts) = &mut self.facts {
-            facts.sketch_signatures.insert(inst);
+            facts.sketch_signatures.insert(facts.owner, inst);
         }
     }
 

@@ -40,6 +40,7 @@ The calls give the commented results: defaults and named arguments {#proc.1}, mu
 ## Headers
 
 - `#deprecated "msg"` is parsed and exported to metaprograms {#proc.10}; calls compile and run {#proc.11} with no warning. `#no_debug` is a header flag.
+- A procedure type bound to a constant needs `#type`: `Callback :: #type (s32) -> s32;`. The bare `Callback :: (s32) -> s32;` is `bare-procedure-type` ([rejected constructs](rejected-constructs.md)). Parameter, field and return types, casts and `#type` aliases take the type as written.
 - A returned procedure type without parentheses can't be followed by a body: `f :: () -> (A, B) -> C { ... }` is a parse error; write `-> ((A, B) -> C) { ... }`.
 - In an argument or field list a comma normally ends a return type. When the tokens after the comma run up to a `{` before any `,`, `;` or closing bracket, they are another return type and the `{` starts a body, so `proc = (data: *u8) -> bool, Pad { ... }` parses {#proc.13}.
 

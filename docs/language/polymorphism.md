@@ -31,6 +31,7 @@ The results in the comments: `$T` inferred from an argument {#poly.2}, an explic
 - A parameter typed with a bare polymorphic struct (`r: *Reflector`) makes the procedure polymorphic and accepts any instance {#poly.15}. A struct holding an instance as an `#as` member also matches and keeps its own type inside the body {#poly.16}.
 - `$$x` is baked when the argument (or default) is constant and stays a runtime parameter otherwise, so `#if x` works in the body: `skip :: (p: *$T, $$must := false) { #if must ... }` {#poly.17}.
 - An `ifx` argument binds `$T` from its first branch with a type of its own.
+- A parameter's default is checked against the instance's parameter type once per instantiation, even when the call passes that parameter. With `f :: (x: $T, y: T = 5)`, `f("a", "b")` is an error at the `5`, with a note at the call (``f` is instantiated here with `T = string` ``). A default that fits the instance changes nothing. Defaults that are `#caller_location` or `#caller_code`, and parameters without a declared type, are not checked this way.
 
 ## #modify
 

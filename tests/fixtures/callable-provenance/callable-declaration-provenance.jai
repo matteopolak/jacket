@@ -1,7 +1,7 @@
 #import "Basic";
 
-Public_Callback :: (public_option := true) -> s64;
-Other_Callback :: (private_option := false) -> s64;
+Public_Callback :: #type (public_option := true) -> s64;
+Other_Callback :: #type (private_option := false) -> s64;
 #assert Public_Callback == Other_Callback;
 
 Holder :: struct {
@@ -32,7 +32,7 @@ make :: () -> Public_Callback {
     return choose;
 }
 
-Maker :: () -> Public_Callback;
+Maker :: #type () -> Public_Callback;
 
 Frozen_Holder :: struct(callback: Public_Callback) {
     storage: s64;
@@ -45,7 +45,7 @@ make_pair :: () -> (Public_Callback, Other_Callback) {
     return choose, choose;
 }
 
-Pair_Maker :: () -> (Public_Callback, Other_Callback);
+Pair_Maker :: #type () -> (Public_Callback, Other_Callback);
 
 Wrapped :: struct {
     using,only(callback) inner: Holder;

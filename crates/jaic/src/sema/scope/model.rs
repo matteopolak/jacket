@@ -149,6 +149,8 @@ pub struct Scope {
     pub pending_done: usize,
     /// The `using` entries in effect in the scope.
     pub usings: Vec<UsingEntry>,
+    /// Where each `using` of a variable is written, by the variable it brings members in from.
+    pub using_sites: Vec<(EntityId, Span)>,
     /// Procedure whose body this scope belongs to (locals are only visible inside it).
     pub proc_depth: u32,
     /// The procedure whose parameters and body a `Proc` scope holds (for `#this`).

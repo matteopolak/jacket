@@ -241,7 +241,7 @@ impl Compiler {
         if self
             .ed
             .facts_mut()
-            .is_some_and(|i| i.param_names.insert(span))
+            .is_some_and(|i| i.param_names.insert_first(i.owner, span))
         {
             self.ide_note_named_field(span, name, span, ty);
         }

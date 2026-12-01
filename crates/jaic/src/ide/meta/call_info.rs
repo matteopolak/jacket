@@ -17,10 +17,9 @@ impl Compiler {
         self.ed
             .facts()
             .map(|ide| {
-                ide.expansions
-                    .iter()
+                ide.expansions()
+                    .into_iter()
                     .filter(|e| e.span.file == file)
-                    .cloned()
                     .collect()
             })
             .unwrap_or_default()
@@ -52,10 +51,9 @@ impl Compiler {
         self.ed
             .facts()
             .map(|ide| {
-                ide.interpolations
-                    .iter()
+                ide.interpolations()
+                    .into_iter()
                     .filter(|i| i.string.file == file)
-                    .copied()
                     .collect()
             })
             .unwrap_or_default()

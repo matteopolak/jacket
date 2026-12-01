@@ -130,6 +130,8 @@ mod loaded_import_scope;
 mod machine_intrinsics;
 #[path = "meta_op_names.rs"]
 mod meta_op_names;
+#[path = "mixed_comparisons.rs"]
+mod mixed_comparisons;
 #[path = "module_written_defaults.rs"]
 mod module_written_defaults;
 #[path = "modules.rs"]
@@ -160,6 +162,8 @@ mod parser_hints;
 mod placeholder_dependencies;
 #[path = "pointer_subscript.rs"]
 mod pointer_subscript;
+#[path = "poly_default_check.rs"]
+mod poly_default_check;
 #[path = "poly_inference_errors.rs"]
 mod poly_inference_errors;
 #[path = "polymorph_hints.rs"]
@@ -220,10 +224,14 @@ mod typed_nodes;
 mod typed_program_config;
 #[path = "unit_test_policy.rs"]
 mod unit_test_policy;
+#[path = "unsigned_negation.rs"]
+mod unsigned_negation;
 #[path = "unused_struct_defaults.rs"]
 mod unused_struct_defaults;
 #[path = "use_before_declaration.rs"]
 mod use_before_declaration;
+#[path = "using_clash_spans.rs"]
+mod using_clash_spans;
 #[path = "using_parameter_writes.rs"]
 mod using_parameter_writes;
 #[path = "using_redeclaration.rs"]

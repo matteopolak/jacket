@@ -18,7 +18,7 @@ get_x(*d);                                // get_x :: (b: *Base) -> int
 - The member has `USING | AS` in its `type_info` flags {#using.5}.
 - A `using` member of pointer type (`using meta: *Meta`) promotes the pointee's members {#using.6}; writes go through the pointer {#using.7}.
 - `member = value;` in a struct body overrides a promoted member's default {#using.8}, also through a dotted path (`base.f = show;`) {#using.9}. Both `Derived` and `New(Derived)` get it; other `Base` members keep their defaults {#using.10}.
-- Direct members shadow promoted ones {#using.15}. Two `using` members bringing in the same field name are an error (``the name `x` is brought in twice``).
+- Direct members shadow promoted ones {#using.15}. Two `using` members bringing in the same field name are an error (``the name `x` is brought in twice``). The error stands at the second field `x`, with a note at the first (```x` is also declared here``) and one at each `using` that brought a name in.
 - `using g;` of a global pointer to a struct doesn't make the struct contain itself {#using.17}.
 
 ## In scopes
@@ -27,7 +27,7 @@ get_x(*d);                                // get_x :: (b: *Base) -> int
 - `using basket.tag;` on an enum-typed value brings in the enum's members, so `case MANGO;` works {#using.14}.
 - `using Type.{...};` copies the literal into a writable anonymous local {#using.12}.
 - `using name := value;` at file scope works for variables, not only constants {#using.13}.
-- A declaration in the scope that holds `using o;` can't reuse the name of one of `o`'s members: `x := 1;` is `` `x` is already declared in this scope ``. A nested block can shadow it as any outer name.
+- A declaration in the scope that holds `using o;` can't reuse the name of one of `o`'s members: `x := 1;` is `` `x` is already declared in this scope ``. A nested block can shadow it as any outer name. The error stands at the later of the two declarations, with a note at the other and one at the `using`; when a `using` comes after a constant of the same name, it stands at the member's declaration.
 - If two `using` locals or parameters of one scope both provide a name, using it is `` `model` is ambiguous ``; a `using` in an inner block takes the name over.
 - `using,only(...)` and `using,except(...)` filter locals and statements; names in a filter need not exist.
 - `using,map(mapper) value;` runs a compile-time procedure over copied member-name strings: a replacement resolves to the original member, an empty one omits the short name. On an import (`using,map(f) M :: #import "X"`), the mapper sees the module's exports, including re-exports; names it doesn't keep are hidden, while the alias `M` keeps the original names. The mapper runs at the import's first use, with the module visible unmapped meanwhile.

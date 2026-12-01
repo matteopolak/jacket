@@ -96,17 +96,20 @@ pub struct IdeFacts {
     /// Static filter selectors may denote an entire exported overload set.
     pub(super) filter_targets: HashMap<Span, Vec<EntityId>>,
     /// Each scope with the source span it covers.
-    pub scopes: Vec<(Span, ScopeId)>,
+    pub scopes: OwnedLog<(Span, ScopeId)>,
     /// What `#insert`, `#run`, `#if` and macro calls produced (see `ide::meta`).
-    pub expansions: Vec<crate::ide::meta::IdeExpansion>,
+    pub(crate) expansion_notes: Contributions<
+        (Span, crate::ide::meta::IdeExpansionKind),
+        (u64, crate::ide::meta::IdeExpansion),
+    >,
+    /// Counts the first notes of `expansion_notes`, to list expansions in the order they began.
+    pub(crate) expansion_clock: u64,
     /// Keep the whole text of each `#insert` in `insert_sources`: `expansions` cuts long texts
     /// for display, which a reader that parses the text cannot accept.
     pub keep_insert_text: bool,
     /// Each `#insert`'s operand, with the span from the directive and the whole text it produced.
     /// Only while `keep_insert_text` is set.
-    pub insert_sources: HashMap<Span, (Span, String)>,
-    /// Position in `expansions` of each (span, kind), so recording one is not a scan.
-    pub(crate) expansion_index: HashMap<(Span, crate::ide::meta::IdeExpansionKind), usize>,
+    pub(crate) insert_sources: Contributions<Span, (Span, String)>,
     /// Calls and the procedure and parameters they resolved to, as each owner checked them: a
     /// call is recorded once per owner (a polymorphic body's calls once per instance), and
     /// `calls()` lists the first of each span.
@@ -119,11 +122,10 @@ pub struct IdeFacts {
     /// out on first use after `calls` changes.
     visible_calls: std::cell::OnceCell<Vec<u32>>,
     /// String literals read for `@Interpolates` holes.
-    pub interpolations: Vec<crate::ide::meta::IdeInterpolation>,
+    pub(crate) interpolation_notes: OwnedLog<crate::ide::meta::IdeInterpolation>,
     /// Compile-time code that read notes, this compiler's and (after `share_note_reads`) the
     /// other workspaces' of the check.
-    pub note_readers: Vec<crate::ide::note_readers::NoteReader>,
-    pub(crate) note_reader_keys: HashSet<(crate::interp::note_watch::NotePlace, String, u32)>,
+    pub(crate) note_reader_notes: OwnedLog<crate::ide::note_readers::NoteReader>,
     /// The procedure each direct call expression resolved to, in any file (`None`: checks of it
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
     pub(crate) callees: Contributions<Span, Option<ProcId>>,
@@ -145,22 +147,22 @@ pub struct IdeFacts {
     pub(crate) last_entity: Option<(Span, EntityId)>,
     /// The type of each `#run` expression that checked but failed when run, by its span: a
     /// constant it initializes still has that type for member accesses on it.
-    pub(crate) failed_runs: HashMap<Span, TypeId>,
+    pub(crate) failed_runs: Contributions<Span, TypeId>,
     /// Field the identifier being checked reached through a `using` (set by `check_ident`).
     pub(crate) last_using_member: Option<Sym>,
     /// Names of a type that is neither a struct nor an enum (a polymorph's `T`, an alias of a
     /// builtin): the constant each resolved to, for go to definition.
-    pub(crate) type_names: HashMap<Span, EntityId>,
+    pub(crate) type_names: Contributions<Span, EntityId>,
     /// Procedure type parameter names already recorded.
-    pub(crate) param_names: HashSet<Span>,
+    pub(crate) param_names: OwnedSet<Span>,
     /// Where `ide_sketch_polymorphs` began: the refs, entities and procedures from there on
     /// come from sketches with stand-in types, which lints skip.
     pub sketch_from: Option<SketchMark>,
     /// The stand-in types of sketches: anything may be done with a value of one (see
     /// `ide_sketch`).
-    pub(crate) stand_ins: HashSet<TypeId>,
+    pub(crate) stand_ins: OwnedSet<TypeId>,
     /// The stand-in for member `name` of stand-in type `t`.
-    pub(crate) stand_in_members: HashMap<(TypeId, Sym), TypeId>,
+    pub(crate) stand_in_members: Contributions<(TypeId, Sym), TypeId>,
     /// Macros (and instances of polymorphic ones) that were expanded somewhere.
     pub(crate) expanded_macros: OwnedSet<ProcId>,
     /// The sketch's own instance is being made, which binds stand-ins.
@@ -176,9 +178,9 @@ pub struct IdeFacts {
     pub(crate) failed_exprs: HashMap<Span, Owner>,
     /// Instances a sketch made with stand-ins for a call's types: only their signatures are
     /// needed, so their bodies are never checked (a body would call on, without end).
-    pub(crate) sketch_signatures: HashSet<ProcId>,
+    pub(crate) sketch_signatures: OwnedSet<ProcId>,
     /// The code an `#if` on `OS` or `CPU` did not take: another target's compile has its facts.
-    pub skipped: Vec<Span>,
+    pub skipped: OwnedLog<Span>,
     /// Each arm of the `#if`s (header included) and branch of the `ifx`s of the recorded files,
     /// and whether any evaluation ran it.
     pub(crate) static_branches: Contributions<Span, bool>,
@@ -216,7 +218,7 @@ pub struct IdeFacts {
     pub untrusted: bool,
     /// Where compile-time code was refused for that reason, or ended with an unknown result
     /// (`DiagnosticKind::Unknown`).
-    pub refused: Vec<Span>,
+    pub refused: OwnedLog<Span>,
     /// The unit of checking that is running, which owns the facts recorded now.
     pub(crate) owner: Owner,
     /// Type of each checked expression of the recorded files, by span, as each owner checked
@@ -653,6 +655,81 @@ impl IdeFacts {
         }
     }
 
+    /// The constant the type name at `span` resolved to: the latest owner's (a sketch's
+    /// stand-in is declared at the parameter of the polymorph it sketched).
+    pub fn type_name(&self, span: Span) -> Option<EntityId> {
+        self.type_names.contributions(&span).last().copied()
+    }
+
+    /// Records that the running owner resolved the type name at `span` to `entity`.
+    pub(crate) fn note_type_name(&mut self, span: Span, entity: EntityId) {
+        self.type_names
+            .record(self.owner, span, entity, |old, new| *old = new);
+    }
+
+    /// The type of the `#run` at `span` that checked but failed when run.
+    pub fn failed_run(&self, span: Span) -> Option<TypeId> {
+        self.failed_runs.contributions(&span).last().copied()
+    }
+
+    /// Every failed `#run` with its type.
+    pub fn failed_run_sites(&self) -> impl Iterator<Item = (Span, TypeId)> + '_ {
+        self.failed_runs
+            .keys()
+            .filter_map(|&s| self.failed_run(s).map(|t| (s, t)))
+    }
+
+    /// The `#insert` whose text was read for the operand at `site`: the span from the directive
+    /// and the whole text.
+    pub fn insert_source(&self, site: Span) -> Option<&(Span, String)> {
+        self.insert_sources.contributions(&site).next()
+    }
+
+    /// Every `#insert` with its text, in no order.
+    pub fn insert_source_list(&self) -> impl Iterator<Item = (Span, &(Span, String))> + '_ {
+        self.insert_sources
+            .keys()
+            .filter_map(|&s| self.insert_source(s).map(|v| (s, v)))
+    }
+
+    /// The stand-in type for member `name` of stand-in `base`, when a sketch made one.
+    pub(crate) fn stand_in_member(&self, base: TypeId, name: Sym) -> Option<TypeId> {
+        self.stand_in_members
+            .contributions(&(base, name))
+            .next()
+            .copied()
+    }
+
+    /// The running owner made or used stand-in `t` for member `name` of `base`.
+    pub(crate) fn note_stand_in_member(&mut self, base: TypeId, name: Sym, t: TypeId) {
+        self.stand_in_members
+            .record(self.owner, (base, name), t, |_, _| {});
+        self.stand_ins.insert(self.owner, t);
+    }
+
+    /// The literals read for `@Interpolates` holes, once each, in the order they were first read.
+    pub fn interpolations(&self) -> Vec<crate::ide::meta::IdeInterpolation> {
+        let mut seen: Vec<crate::ide::meta::IdeInterpolation> = Vec::new();
+
+        for fact in &self.interpolation_notes {
+            if !seen.contains(fact) {
+                seen.push(*fact);
+            }
+        }
+
+        seen
+    }
+
+    /// The compile-time code that read notes, once for each note and place, in the order they
+    /// were found.
+    pub fn note_readers(&self) -> impl Iterator<Item = &crate::ide::note_readers::NoteReader> {
+        let mut keys = HashSet::default();
+
+        self.note_reader_notes
+            .iter()
+            .filter(move |r| keys.insert(r.key()))
+    }
+
     /// The cast at `span`: the first owner's types, `conflicting` when two checks disagreed.
     pub fn cast(&self, span: Span) -> Option<IdeCast> {
         let mut all = self.casts.contributions(&span).copied();
@@ -740,6 +817,19 @@ impl IdeFacts {
         self.macro_returners.retract(owner);
         self.selected_polymorphs.retract(owner);
         self.errors.retract(owner);
+        self.expansion_notes.retract(owner);
+        self.interpolation_notes.retract(owner);
+        self.note_reader_notes.retract(owner);
+        self.type_names.retract(owner);
+        self.param_names.retract(owner);
+        self.failed_runs.retract(owner);
+        self.skipped.retract(owner);
+        self.scopes.retract(owner);
+        self.refused.retract(owner);
+        self.insert_sources.retract(owner);
+        self.stand_ins.retract(owner);
+        self.stand_in_members.retract(owner);
+        self.sketch_signatures.retract(owner);
         self.static_branches.retract(owner);
         self.body_evals.retract(owner);
         self.dead_runs.retract(owner);
@@ -747,6 +837,11 @@ impl IdeFacts {
 
         if let Owner::Body(id) = owner {
             self.provisional_errors.remove(&id);
+            self.lifetime_bodies.remove(&id);
+
+            for ids in self.lifetime_files.values_mut() {
+                ids.retain(|p| *p != id);
+            }
         }
 
         if self.member_uses.has(owner) {

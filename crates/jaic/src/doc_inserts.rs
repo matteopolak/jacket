@@ -44,7 +44,7 @@ fn place_of(compiler: &Compiler, file: FileId) -> Option<PathBuf> {
     let at = compiler
         .ed
         .facts()
-        .and_then(|f| f.insert_sources.get(&site))
+        .and_then(|f| f.insert_source(site))
         .map_or(site, |(span, _)| *span);
     let parent = place_of(compiler, at.file)?;
     let text = &compiler.src.sources.try_get(at.file)?.text;
@@ -96,10 +96,9 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
     let program = format!("{import}\nmain :: () {{}}\n");
     let result = compiler.begin_sources(&[ProgramSource::String(program)]);
     let mut texts = HashMap::default();
-    let inserted: Vec<_> = compiler
-        .ed
-        .facts()
-        .map_or_else(Vec::new, |f| f.insert_sources.values().cloned().collect());
+    let inserted: Vec<_> = compiler.ed.facts().map_or_else(Vec::new, |f| {
+        f.insert_source_list().map(|(_, v)| v.clone()).collect()
+    });
 
     for (span, text) in inserted {
         if let Some(file) = place_of(compiler, span.file) {

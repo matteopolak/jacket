@@ -6,6 +6,11 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 ### Fixes
 
+- A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
+- A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
+- A procedure type as a constant's value without `#type`, such as `F :: (s32) -> s32;`, is an error.
+- An integer variable compares with a float variable under the same conversion as arithmetic.
+- Unary minus on an unsigned variable or constant is an error instead of wrapping.
 - `jacket build` and `jacket run` show the toolchain and code generator, marking LLVM fallbacks; verbs are coloured by kind.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 - `jaic` resolves each source file's real path from its folder's, so a check spends less time in path lookups.
@@ -23,6 +28,8 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - Windows builds of a dotted source such as `21.3_check.jai` get `.exe` and their own PDB (#92, @AregevDev).
 - `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
 - A struct-typed global names the struct's constant members, such as types, in a type position (`Sys.Window`).
+- An argument that does not fit a polymorphic parameter such as `[] $T` is reported at the argument.
+- A constant literal setting a string, `Type` or procedure over another union member's default no longer corrupts the pointer.
 
 ## [0.42.0] - 2026-11-30
 

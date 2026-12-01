@@ -246,7 +246,7 @@ impl Compiler {
                         if let Some(e) = entity
                             && let Some(ide) = self.ed.facts_mut()
                         {
-                            ide.type_names.insert(span, e);
+                            ide.note_type_name(span, e);
                         }
 
                         IdeWhat::Type(*t)
@@ -489,7 +489,7 @@ impl Compiler {
             && self.ide_wants(span.file)
             && let Some(ide) = self.ed.facts_mut()
         {
-            ide.scopes.push((span, scope));
+            ide.scopes.push(ide.owner, (span, scope));
         }
     }
 

@@ -206,9 +206,7 @@ impl Compiler {
         match &r.what {
             // A type written by a name: what the name declares (`T` bound to `int` is not every
             // `int`).
-            IdeWhat::Type(_)
-                if let Some(&e) = self.ed.facts().and_then(|i| i.type_names.get(&r.span)) =>
-            {
+            IdeWhat::Type(_) if let Some(e) = self.ed.facts().and_then(|i| i.type_name(r.span)) => {
                 self.ide_entity_targets(e)
             }
             IdeWhat::Entity(e) => self.ide_entity_targets(*e),

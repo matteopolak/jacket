@@ -147,6 +147,7 @@ impl Replay {
         Naming {
             root: self.dir.path().to_path_buf(),
             library: Some(test_support::lsp::stdlib()),
+            placed: false,
         }
     }
 

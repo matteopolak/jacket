@@ -486,9 +486,14 @@ impl Compiler {
         let o = offset as usize;
         let r = self.ty.types.repr(ty);
 
-        // Overwriting (a literal field over the struct's default): drop the old pointers there.
-        agg.relocs
-            .retain(|reloc| reloc.offset < offset || reloc.offset >= offset + size);
+        // Overwriting (a literal field over the struct's default): drop the old pointers and
+        // bytes there. A pointer is written as a relocation, which adds the bytes under it, so a
+        // default left there (another union member's) would offset the pointer.
+        if !matches!(value, Value::Void) {
+            agg.relocs
+                .retain(|reloc| reloc.offset < offset || reloc.offset >= offset + size);
+            agg.bytes[o..o + size as usize].fill(0);
+        }
 
         match value {
             Value::Int(i) => {
@@ -512,9 +517,9 @@ impl Compiler {
                 }
             }
             Value::Bool(b) => agg.bytes[o] = *b as u8,
-            // `null` over a default (a union member sharing a string's storage) clears it.
-            Value::Null => agg.bytes[o..o + size as usize].fill(0),
-            Value::Void => {}
+            // Cleared above, so `null` over a default (a union member sharing a string's
+            // storage) leaves zeros.
+            Value::Null | Value::Void => {}
             Value::String(s) => {
                 if r != TypeId::STRING {
                     return err(

@@ -74,8 +74,8 @@ impl Compiler {
         written.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// Notes on a pattern that `arg`, of type `ty`, failed to match: the argument's type and
-    /// the pattern. For two arguments that bound `$T` differently, a note at each with the
+    /// Points the error of a pattern that `arg`, of type `ty`, failed to match at the argument,
+    /// with a note at the pattern. For two arguments that bound `$T` differently, a note at each with the
     /// type it gave.
     pub(super) fn with_pattern_notes(
         &self,
@@ -111,13 +111,18 @@ impl Compiler {
             return d;
         }
 
+        // The call is what is wrong, so the error points at the argument and a note at the
+        // parameter's type, as for a monomorphic parameter.
         if arg.span != Span::NONE {
+            let parameter = std::mem::replace(&mut d.span, arg.span);
+
             d = d.with_note(
-                arg.span,
-                format!(
-                    "argument has type `{shown}`, which does not match `{}`",
-                    self.pattern_text(pattern)
-                ),
+                if parameter == Span::NONE {
+                    pattern.span
+                } else {
+                    parameter
+                },
+                format!("the parameter's type is `{}`", self.pattern_text(pattern)),
             );
         }
 
