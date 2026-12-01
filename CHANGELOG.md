@@ -84,6 +84,7 @@ Faster startup, indexing and edits.
 - Learn chapters show the calculator in ranges of the full program that expand up and down and run whole.
 - Editing a Learn or guide example starts the language server again, so errors, hovers and colours follow the edit.
 - Learn editors show inlay hints again once the language server answers for edited code.
+- A site with a home page and no guides no longer shows an empty link in its header.
 
 ## [0.42.0] - 2026-11-30
 

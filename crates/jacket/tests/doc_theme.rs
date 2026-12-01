@@ -230,6 +230,15 @@ mod doc {
         );
         assert!(html.contains("<img src=\"/assets/logo.svg\""), "{html}");
         assert!(temp.join("site/assets/icon.png").is_file());
+        // A home page is not a guide: without guides the header links nothing but the API and
+        // the playground.
+        temp.write("home.md", "# Tiny\n\nA tiny library.\n");
+        let html = index("[doc]\npath = 'lib'\nhome = 'home.md'\n");
+
+        assert!(
+            html.contains(">API</a><a href=\"/playground\">Playground</a>"),
+            "{html}"
+        );
     }
 
     #[test]
