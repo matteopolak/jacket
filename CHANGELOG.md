@@ -75,6 +75,7 @@ Faster startup, indexing and edits.
 - `Bindings_Generator` writes C function-pointer typedefs with `#type`, so the generated bindings compile.
 - `Bindings_Generator` writes a C `float` literal in a macro, such as `1.5f`, as `cast(float32) 1.5`, so the constant stays `float32`.
 - `load_zip_directory` reads entries that have a data descriptor (flag bit 3) instead of failing.
+- `FD_ISSET` on Windows returns 0 for a null set instead of crashing.
 
 #### Docs site
 
