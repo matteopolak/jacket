@@ -1,132 +1,10 @@
-# Control flow
+# Switches, loops and defer
 
-A Jai program decides what to run with `if` and the `if ==` switch, and how often with loops. `defer` runs code when a block ends.
-
-## if and else
-
-`if` runs a block when a condition is true. The condition needs no parentheses, and it must be a `bool` or something that can stand for one: a number is true when it is not zero, a pointer or string when it is not empty.
-
-```jai
-#import "Basic";
-
-main :: () {
-    hour := 15;
-
-    if hour < 12 {
-        print("Good morning\n");
-    } else if hour < 18 {
-        print("Good afternoon\n");
-    } else {
-        print("Good evening\n");
-    }
-}
-```
-
-When the body is a single statement, the braces can go, and `then` separates the condition from it where that reads better: `if hour < 12 then print("morning\n");`.
-
-`if` is a statement and has no value. For a value that depends on a condition, use `ifx`:
-
-```jai
-#import "Basic";
-
-main :: () {
-    count := 1;
-    noun := ifx count == 1 then "apple" else "apples";
-    print("% %\n", count, noun);
-}
-```
-
-## Counting with for
-
-`for` over a range runs its body once for each number, both ends included. Inside the body, `it` is the current value.
-
-```jai
-#import "Basic";
-
-main :: () {
-    for 1..5 {
-        print("% squared is %\n", it, it * it);
-    }
-}
-```
-
-Naming the value replaces `it` with the name, which helps when loops are nested:
-
-```jai
-#import "Basic";
-
-main :: () {
-    for row: 1..3 {
-        for column: 1..3 {
-            print("% ", row * column);
-        }
-
-        print("\n");
-    }
-}
-```
-
-`for < 5..1` counts down. The same `for` walks the elements of an array, which [Arrays and strings](arrays-and-strings.md) shows; `it_index` then holds the position.
-
-FizzBuzz uses everything so far. Predict what it prints for 15 before running it:
-
-```jai
-#import "Basic";
-
-main :: () {
-    for 1..15 {
-        if it % 15 == 0 print("FizzBuzz\n");
-        else if it % 3 == 0 print("Fizz\n");
-        else if it % 5 == 0 print("Buzz\n");
-        else print("%\n", it);
-    }
-}
-```
-
-The order of the tests matters: 15 is also divisible by 3, so the `% 15` test has to come first.
-
-## while, break and continue
-
-`while` repeats as long as its condition holds, for loops that do not know their count in advance. This one follows the Collatz rule until it reaches 1:
-
-```jai
-#import "Basic";
-
-main :: () {
-    n := 27;
-    steps := 0;
-
-    while n != 1 {
-        if n % 2 == 0 n /= 2;
-        else n = 3 * n + 1;
-        steps += 1;
-    }
-
-    print("27 reaches 1 after % steps\n", steps);
-}
-```
-
-`break` leaves the innermost loop and `continue` skips to its next round. Both take the name of a loop's value to act on an outer loop instead:
-
-```jai
-#import "Basic";
-
-main :: () {
-    // The first pair of numbers below 20 whose product is 91.
-    for a: 1..19 {
-        for b: a..19 {
-            if a * b == 91 {
-                print("% x % = 91\n", a, b);
-                break a;
-            }
-        }
-    }
-}
-```
+Jai has no `switch` keyword. Comparing one value against many is a form of `if`, with cases that never fall through by accident and an optional check that every enum value is handled. Loops add removal while iterating and pointer iteration, and `defer` replaces destructors and `goto cleanup`.
 
 ## if == as a switch
 
-Comparing one value against many is common enough to have its own form. `if value == { ... }` lists the cases, each starting with `case` and ending at the next one. A `case;` with no value is the default.
+`if value == { ... }` lists cases. Each `case` takes a constant and runs until the next `case`; a bare `case;` is the default:
 
 ```jai
 #import "Basic";
@@ -146,28 +24,130 @@ main :: () {
 }
 ```
 
-Cases do not fall into the next one unless they end with `#through`, so a forgotten `break` cannot run the wrong case. The `if ==` form works on integers, enums, strings and types. With an enum, the compiler can also check that every value has a case; [Structs, enums and unions](structs-and-enums.md) shows how.
+A case runs only its own statements. To continue into the next case's statements, end a case with `#through`, which is how `2` and `3` share one body above. A forgotten `break` cannot run the wrong case, because there is nothing to forget.
 
-## defer
+The switch works on integers, enums, strings and types. A procedure that takes a `Type` can branch on it:
 
-`defer` schedules a statement to run when the enclosing block ends, however it ends: falling off the end, `return`, or `break`.
+```jai
+#import "Basic";
+
+name_of :: (T: Type) -> string {
+    if T == {
+        case int; return "a whole number";
+        case string; return "some text";
+        case; return "something else";
+    }
+}
+
+main :: () {
+    command := "stop";
+
+    if command == {
+        case "go"; print("going\n");
+        case "stop"; print("stopping\n");
+    }
+
+    print("%, %, %\n", name_of(int), name_of(string), name_of(float));
+}
+```
+
+Case values must be constants and may not repeat. Switching on a struct or an array is an error.
+
+## #complete
+
+Marking a switch on an enum `#complete` makes the compiler check that every value has a case. A default `case;` does not count, so adding a value to the enum later points at every switch that needs updating:
+
+```jai compile_fail
+#import "Basic";
+
+Direction :: enum {
+    NORTH;
+    EAST;
+    SOUTH;
+    WEST;
+}
+
+arrow :: (d: Direction) -> string {
+    if #complete d == {
+        case .NORTH; return "^";
+        case .EAST; return ">";
+        case .SOUTH; return "v";
+    }
+
+    return "?";
+}
+
+main :: () {
+    print("%\n", arrow(.WEST));
+}
+```
+
+Add `case .WEST; return "<";` and it compiles. A value outside the enum's members can still reach the switch at run time, through a cast; a `#complete` switch with no default then stops the program with a message instead of running no case.
+
+## More than counting
+
+Over an array, `for` gives each element as `it` and its index as `it_index`. Naming both, `for value, index: array`, replaces the two names. Two prefixes change the walk: `for *` gives a pointer to each element, so the body can change the array, and `for <` walks backwards.
+
+Inside a `for` over a resizable array, `remove it;` deletes the current element. It moves the last element into the hole, which keeps removal cheap but does not keep the order, and the moved element is visited next:
 
 ```jai
 #import "Basic";
 
 main :: () {
-    print("open the file\n");
-    defer print("close the file\n");
+    prices := float.[1.5, 2.25, 10];
+    for *prices it.* *= 2; // it is a pointer to the element
+    print("doubled: %\n", prices);
 
-    for 1..3 {
-        defer print("  end of round %\n", it);
-        print("  round %\n", it);
-    }
+    for value, index: prices print("%: % ", index, value);
+    print("\n");
 
-    print("done with the file\n");
+    numbers: [..] int;
+    defer array_free(numbers);
+    for 1..6 array_add(*numbers, it);
+
+    for numbers if it % 2 == 0 remove it;
+    print("odd numbers: %\n", numbers);
 }
 ```
 
-Several `defer`s in one block run in reverse order, last first. Keeping the cleanup next to the setup means a new `return` added later cannot skip it, which matters most for memory. [Memory and allocators](memory.md) uses `defer free(...)` in almost every example.
+`while name := condition` binds the condition's value to `name` and names the loop, so `break name` can leave it from inside a nested loop. Ranges can be written as `for 0..count - 1` for zero-based counts; both ends are always included. A `for` over your own data structure goes through a macro you write, covered in [Macros and custom iteration](macros.md).
 
-The [control flow reference](../language/control-flow.md) has the rest: `for` over custom data, `remove` while looping, and labeled loops.
+## defer
+
+`defer` schedules a statement for the end of the enclosing block, however the block ends: falling off the end, `return`, `break` or `continue`. Several `defer`s run in reverse order, last first:
+
+```jai
+#import "Basic";
+
+process :: (name: string, fail: bool) -> bool {
+    print("open %\n", name);
+    defer print("close %\n", name);
+
+    buffer := NewArray(64, u8);
+    defer array_free(buffer);
+
+    if fail {
+        print("  % failed, returning early\n", name);
+        return false;
+    }
+
+    print("  work on %\n", name);
+    return true;
+}
+
+main :: () {
+    process("a.txt", fail = false);
+    process("b.txt", fail = true);
+
+    for 1..2 {
+        defer print("  end of round %\n", it);
+        print("round %\n", it);
+    }
+}
+```
+
+The early `return` in `process` still closes the file and frees the buffer. Cleanup sits next to the setup it undoes, so a `return` added later cannot skip it. A `defer` only runs if it was reached: one written after an early `return` does not run on that return.
+
+`defer` works on blocks, not on objects. Nothing runs when a struct goes out of scope or is copied, which keeps copies cheap and makes every cleanup visible in the code.
+
+The [control flow reference](../language/control-flow.md) lists every loop and case rule.

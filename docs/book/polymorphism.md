@@ -1,6 +1,6 @@
 # Polymorphism
 
-`largest` in [Arrays and strings](arrays-and-strings.md) worked on `[] int`. A version for floats would be the same code with a different type, and so would one for bytes. Polymorphic procedures and structs take the type as a parameter instead, and the compiler writes a copy for each type they are used with.
+Jai's generics are ordinary procedures and structs with compile-time parameters. A `$` marks a parameter whose value the compiler fixes at each call, and the compiler writes a copy of the procedure for each set of values it sees. There is no separate trait or concept language: constraints are a base struct to match, or Jai code that runs while compiling.
 
 ## Polymorphic procedures
 
@@ -42,7 +42,7 @@ main :: () {
 
 ## Types as values
 
-A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Node)` from [Memory and allocators](memory.md) knows what to make:
+A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Node)` from [The context and allocators](memory.md) knows what to make:
 
 ```jai
 #import "Basic";
@@ -93,7 +93,82 @@ main :: () {
 }
 ```
 
-Call `sum(string.["a"])` to see the message. The `Type_Info` it reads is how a program looks at types, the subject of [Running code while compiling](compile-time.md).
+Call `sum(string.["a"])` to see the message. The `Type_Info` it reads is how a program looks at types, the subject of [Type info and generated code](type-info.md).
+
+## Restricting to a base struct
+
+`$T/Entity` accepts `Entity` or any struct that has an `Entity` as an `#as` member ([Structs, enums and unions](structs-and-enums.md)). Inside the procedure the members of `Entity` are available, and `T` is still the caller's own type, so the procedure can return it:
+
+```jai
+#import "Basic";
+
+Entity :: struct {
+    name: string;
+    health := 100;
+}
+
+Monster :: struct {
+    using #as base: Entity;
+    damage := 5;
+}
+
+heal :: (target: *$T/Entity, amount: int) -> T {
+    target.health += amount;
+    return target.*;
+}
+
+main :: () {
+    orc: Monster;
+    orc.name = "orc";
+    healed := heal(*orc, 5);
+    print("% is a %\n", healed, type_of(healed));
+}
+```
+
+A type that does not match makes this overload not apply, so another overload of `heal` can take it instead.
+
+## Baking a value when it is known
+
+`$$x` is a parameter that becomes a compile-time constant when the caller passes a constant, and stays an ordinary parameter otherwise. `is_constant` tells the body which case it is in, so one procedure can have a fast path for known values:
+
+```jai
+#import "Basic";
+
+repeat :: (text: string, $$times: int) {
+    #if is_constant(times) print("[% known while compiling] ", times);
+    else print("[known at run time] ");
+
+    for 1..times print("%", text);
+    print("\n");
+}
+
+main :: () {
+    repeat("ab", 3);
+
+    n := 2;
+    repeat("ab", n);
+}
+```
+
+`#bake_arguments` goes the other way: it makes a new procedure from an existing one with some arguments fixed. Unlike a default, the baked parameters are gone from the new procedure:
+
+```jai
+#import "Basic";
+
+limit :: (x: int, low: int, high: int) -> int {
+    if x < low return low;
+    if x > high return high;
+    return x;
+}
+
+percent :: #bake_arguments limit(low = 0, high = 100);
+
+main :: () {
+    print("% % %\n", percent(-5), percent(42), percent(300));
+}
+```
+
+The target must be a single procedure, not an overloaded name, or a polymorphic struct; baking a struct gives a struct with fewer parameters.
 
 ## Polymorphic structs
 
@@ -128,4 +203,4 @@ main :: () {
 
 `Stack(string, 2)` is a type of its own, made from the struct with those parameters. `push` takes any `*Stack` and reads the element type back as `stack.T`, so one procedure serves every kind of stack.
 
-The [polymorphism reference](../language/polymorphism.md) covers the details: how arguments are matched, `$T/interface` constraints and baking constants with `$$`.
+The [polymorphism reference](../language/polymorphism.md) covers the details: how arguments are matched, `$T/.[A, B]` lists of allowed types, and what a `#modify` block may change.

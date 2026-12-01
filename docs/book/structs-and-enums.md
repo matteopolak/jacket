@@ -1,33 +1,10 @@
 # Structs, enums and unions
 
-A game has players with a name, a position and health; a parser has tokens of several kinds. Structs group values, enums name a fixed set of choices, and unions store one of several types in the same place.
+A Jai struct is plain data with no methods, constructors or destructors. Instead of inheritance it has `using`, which pulls one struct's members into another, and `#as`, which lets the outer struct pass where the inner one is expected. Enums can be flags, unions can overlap members inside a struct, and `#type,distinct` makes a new type out of an existing one.
 
-## Structs
+## Structs and literals
 
-A struct is a type made of named members. Each member is declared like a variable, and a member with a value after `=` starts with it:
-
-```jai
-#import "Basic";
-
-Player :: struct {
-    name: string;
-    x, y: float;
-    health := 100;
-}
-
-main :: () {
-    hero: Player;
-    hero.name = "Ada";
-    hero.x = 3;
-
-    print("%\n", hero);
-    print("% is at (%, %) with % health\n", hero.name, hero.x, hero.y, hero.health);
-}
-```
-
-`hero: Player;` makes a `Player` with every member at its starting value: the empty string, zeros, and `100` for `health`. `print` shows a struct's members in order between braces.
-
-A struct literal sets members by name. `.{ ... }` takes its type from where it goes, so the type name can usually be left out:
+Members are declared like variables, and a member with a value starts with it. `.{ ... }` is a struct literal; it takes its type from where it goes, so the type name is often left out. Members a literal does not name keep their starting values:
 
 ```jai
 #import "Basic";
@@ -43,49 +20,24 @@ spawn :: (name: string) -> Player {
 }
 
 main :: () {
+    hero: Player; // every member at its starting value
     a := Player.{ name = "Ada", health = 80 };
     b := spawn("Grace");
-    print("%\n%\n", a, b);
+    c := b; // assignment copies the whole struct
+    c.health = 1;
+
+    print("%\n%\n%\n%\n", hero, a, b, c);
 }
 ```
 
-Members not named keep their starting values, so `b.health` is `100`.
-
-Assigning a struct copies it. Changing the copy leaves the original alone:
-
-```jai
-#import "Basic";
-
-Point :: struct {
-    x, y: int;
-}
-
-main :: () {
-    a := Point.{ 1, 2 };
-    b := a;
-    b.x = 99;
-    print("a = %, b = %\n", a, b);
-}
-```
-
-`Point.{ 1, 2 }` sets members by position, which suits small structs.
-
-## Procedures on structs
-
-Jai has no methods. A procedure that works on a struct takes it as a parameter, and to change it, takes its address: `*Player` is a pointer to a `Player`, and `*hero` is the address of `hero`. Pointers get their own section in [Memory and allocators](memory.md); here they only let a procedure change the caller's struct.
+A procedure that works on a struct takes it as a parameter, and takes a pointer (`*Player`) to change it. `.` reaches members through a pointer as well, so there is no `->`:
 
 ```jai
 #import "Basic";
 
 Player :: struct {
     name: string;
-    x, y: float;
     health := 100;
-}
-
-move :: (player: *Player, dx: float, dy: float) {
-    player.x += dx;
-    player.y += dy;
 }
 
 take_hit :: (player: *Player, damage: int) -> alive: bool {
@@ -95,106 +47,64 @@ take_hit :: (player: *Player, damage: int) -> alive: bool {
 
 main :: () {
     hero := Player.{ name = "Ada" };
-    move(*hero, 2, 1);
     alive := take_hit(*hero, 30);
     print("%, alive: %\n", hero, alive);
 }
 ```
 
-`player.x` works on a pointer the same as on a struct: the `.` follows the pointer.
+`*hero` is the address of `hero`, and `*Player` is the type of a pointer to a `Player`. [The context and allocators](memory.md) covers pointers and allocation.
 
-## using
+## using and #as
 
-`using` on a member pulls that member's own members into the struct, so an `Entity` inside a `Player` can be reached without spelling the path:
+`using` on a member makes that member's own members reachable directly. Add `#as` and the outer struct also converts to the member's type, so a `Monster` passes wherever an `Entity` or `*Entity` is expected. That gives the code reuse of a base class with no virtual calls and no hidden fields:
 
 ```jai
 #import "Basic";
 
 Entity :: struct {
+    name: string;
     x, y: float;
 }
 
-Player :: struct {
-    using entity: Entity;
-    name: string;
+Monster :: struct {
+    using #as base: Entity;
+    damage := 5;
+}
+
+move :: (e: *Entity, dx: float) {
+    e.x += dx;
+}
+
+describe :: (using e: Entity) {
+    print("% at (%, %)\n", name, x, y);
 }
 
 main :: () {
-    p: Player;
-    p.x = 5; // the same as p.entity.x = 5
-    p.name = "Ada";
-    print("% at %, %\n", p.name, p.entity.x, p.y);
+    orc: Monster;
+    orc.name = "orc"; // the same as orc.base.name
+    move(*orc, 2);
+    describe(orc);
+    print("%\n", orc);
 }
 ```
 
-`using` works on parameters and local variables too; [using](../language/using.md) has the details.
+`using` works on parameters too: `describe` reads `name`, `x` and `y` without writing `e.` in front. It also works on local variables (`using hero;`) and on enum values.
 
-## Enums
+Without `#as`, passing a `Monster` to `describe` is an error, because `using` alone only changes how names are found, not which types convert.
 
-An enum is a type with a fixed set of named values. Inside a context that knows the enum, a value can be written with a leading dot:
+## Enums and flags
+
+An enum is a set of named integer values. Where the expected enum type is known, a value is written with a leading dot. `print` shows the name, `cast(int)` the number:
 
 ```jai
 #import "Basic";
 
-Direction :: enum {
+Direction :: enum u8 {
     NORTH;
     EAST;
     SOUTH;
     WEST;
 }
-
-turn_right :: (d: Direction) -> Direction {
-    if d == .WEST return .NORTH;
-    return cast(Direction) (cast(int) d + 1);
-}
-
-main :: () {
-    d := Direction.SOUTH;
-
-    for 1..3 {
-        d = turn_right(d);
-        print("% (%)\n", d, cast(int) d);
-    }
-}
-```
-
-Values count up from zero unless given: `OK :: 200;` inside an enum sets that value, and the next one continues from it. `enum u8 { ... }` stores the enum in one byte.
-
-The `if ==` switch from [Control flow](control-flow.md) pairs well with enums. Marking it `#complete` makes the compiler check that every value has a case, so adding a value later points you at every switch that needs it:
-
-```jai compile_fail
-#import "Basic";
-
-Direction :: enum {
-    NORTH;
-    EAST;
-    SOUTH;
-    WEST;
-}
-
-arrow :: (d: Direction) -> string {
-    if #complete d == {
-        case .NORTH; return "^";
-        case .EAST; return ">";
-        case .SOUTH; return "v";
-    }
-
-    return "?";
-}
-
-main :: () {
-    print("%\n", arrow(.WEST));
-}
-```
-
-Add `case .WEST; return "<";` and it compiles.
-
-## Flags
-
-`enum_flags` gives each value its own bit, so a variable can hold any combination. `|` adds flags, `&` tests them, and `print` lists the ones that are set:
-
-```jai
-#import "Basic";
 
 Access :: enum_flags {
     READ;
@@ -203,21 +113,22 @@ Access :: enum_flags {
 }
 
 main :: () {
+    d: Direction = .SOUTH;
+    print("% is % and the enum takes % byte\n", d, cast(int) d, size_of(Direction));
+
     mode := Access.READ | .WRITE;
-
     print("%\n", mode);
-
     if mode & .WRITE print("can write\n");
-    if !(mode & .EXECUTE) print("cannot run\n");
-
     mode &= ~Access.WRITE;
     print("now %\n", mode);
 }
 ```
 
-## Unions
+Values count up from zero unless one is given (`OK :: 200;` inside the enum), and `enum u8` picks the storage type. `enum_flags` gives each value its own bit. A switch over an enum can be checked for completeness with `#complete` ([Switches, loops and defer](control-flow.md)).
 
-A union stores one of its members at a time, all in the same memory. It is as big as its biggest member. Nothing records which member was written last, so a union usually sits next to an enum that says so:
+## Unions and overlapping members
+
+A union stores one of its members at a time, all at the same address. A union does not record which member was written last, so it usually sits in a struct next to an enum that does. A `union` with no name inside a struct has its members reached directly:
 
 ```jai
 #import "Basic";
@@ -239,19 +150,49 @@ show :: (t: Token) {
 }
 
 main :: () {
-    a: Token;
-    a.kind = .NUMBER;
-    a.number = 42;
-
-    b: Token;
-    b.kind = .NAME;
-    b.name = "width";
-
+    a := Token.{ kind = .NUMBER, number = 42 };
+    b := Token.{ kind = .NAME, name = "width" };
     show(a);
     show(b);
+    print("a Token takes % bytes\n", size_of(Token));
 }
 ```
 
-The `union { ... }` inside the struct has no name, so its members are reached directly as `t.number` and `t.name`. Reading the member that was not written last reads the other member's bytes; `jacket lint` can flag such reads ([union_read](../reference/lint-rules.md)). For a checked choice of types, see [Extensions/Variant](../extensions/variant.md).
+`#overlay(member)` puts one member on top of another in an ordinary struct, without a union around it. Here four bytes can be read as one `u32`:
 
-The references have every detail: [structs](../language/structs.md), [enums](../language/enums.md) and [unions](../language/unions.md).
+```jai
+#import "Basic";
+
+Color :: struct {
+    r, g, b, a: u8;
+    #overlay(r) packed: u32;
+}
+
+main :: () {
+    c := Color.{ r = 0x11, g = 0x22, b = 0x33, a = 0x44 };
+    print("% bytes, packed = 0x%\n", size_of(Color), formatInt(c.packed, base = 16));
+}
+```
+
+The struct stays four bytes, and `packed` reads `r`, `g`, `b` and `a` together (in little-endian order). `#place member;` is the older spelling, which jaic reports as deprecated. `jacket lint` flags reading a union member other than the one written last ([union_read](../reference/lint-rules.md)), and [Extensions/Variant](../extensions/variant.md) is a checked alternative.
+
+## Distinct types
+
+`#type,distinct T` makes a new type with `T`'s representation that does not mix with `T` or with other distinct types of it. Two kinds of length can then never be added by mistake:
+
+```jai compile_fail
+#import "Basic";
+
+Meters :: #type,distinct float;
+Feet :: #type,distinct float;
+
+main :: () {
+    runway: Meters = 1200;
+    climb: Feet = 300;
+    print("%\n", runway + climb);
+}
+```
+
+A `cast(Meters)` converts on purpose. `#type,isa T` is the looser variant: a value of the new type converts to `T` on its own.
+
+The references have every detail: [structs](../language/structs.md), [using](../language/using.md), [enums](../language/enums.md) and [unions](../language/unions.md).
