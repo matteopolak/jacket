@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-Faster doc examples and golden programs in `jacket test`.
+Highlighted code in diagnostics, faster `jacket test` doc examples and fewer allocations per compile.
 
 ### Highlights
 
+- Code under errors, warnings, notes and help is syntax-highlighted in `jaic`, `jailint` and the docs when colour is on.
 - `jacket test` builds a root's doc examples and golden programs as shared programs; a stdlib run takes 46s, not 140s.
 
 ### Fixes

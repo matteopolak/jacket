@@ -66,6 +66,7 @@ Warnings about the build as a whole have no source location. They take `-A`, `-W
 ## Colour and layout
 
 - `--color auto|always|never`; `NO_COLOR`; `CLICOLOR_FORCE`/`FORCE_COLOR`; `TERM=dumb` (plain, no colour).
+- With colour on, the Jai code under an error, warning, note or help is coloured by token: keywords and directives magenta, types cyan, strings green, numbers and `@notes` yellow, comments grey. Names stay uncoloured. Each line is read on its own, so a block comment that began on an earlier line is not known to a later one. `jaic_syntax::highlight` splits the code; the docs site colours code with the same pieces.
 - `JAIC_DIAGNOSTICS=plain|ascii|unicode` forces a layout; a UTF-8 locale or `WT_SESSION` picks `unicode` on a terminal.
 
 ## Related code

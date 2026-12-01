@@ -216,7 +216,7 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 **Run while building.** `jacket doc` runs every editor block before it renders, with the engine that tests examples (`--runtime`: the bundle under Node; otherwise `jaic -interp -os wasm`). It writes what the block printed into the pane: the text, or a muted "No output".
 
 - A status icon in the pane's corner is a check (tooltip "Ran"), or a red cross and a red edge for a failure ("Failed").
-- Compiler messages are coloured as diagnostics.
+- Compiler messages are coloured as diagnostics, and the numbered source lines in them as Jai code.
 - The page shows the output without JavaScript and without the bundle.
 - A block that fails stops the build with its file and line, unless its fence marks it. `compile_fail` means the output is the compiler's message, coloured as a diagnostic. `should_fail` means a failure at run time.
 - A block marked to fail that runs is an error too.

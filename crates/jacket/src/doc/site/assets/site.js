@@ -2115,7 +2115,7 @@
    */
   function resultPane(out, failed, label, text) {
     return paneModule().then(function (m) {
-      var html = failed ? m.diagnosticHtml(text) : m.escapeHtml(text);
+      var html = failed ? m.diagnosticHtml(text, highlight) : m.escapeHtml(text);
       swapPane(out, m.paneClass(failed ? 'bad' : 'ok'), m.paneHtml(label, html));
     });
   }

@@ -520,3 +520,63 @@ fn warning_fix_deletion_marker_is_red() {
     assert!(text.contains("\x1b[1;33mwarning"), "{text}");
     assert!(text.contains("\x1b[31m-\x1b[0m"), "{text}");
 }
+
+/// Source lines and fix lines are coloured by token; the underlines and the text around the
+/// code keep their own colours.
+#[test]
+fn colour_highlights_the_code_lines() {
+    let source = "main :: () {\n    n: int = 1; // count\n    print(\"%\", nn);\n}\n";
+    let primary = label(source, "nn)", Some("not found"));
+    let at = primary.start;
+    let mut report = Report::new(Code::UnknownIdentifier, "unknown identifier `nn`");
+
+    report.primary = Some(Label {
+        end: at + 2,
+        ..primary
+    });
+    report.help.push(Help {
+        message: "a similar name exists: `n`".into(),
+        fix: Some(Fix {
+            text: source,
+            edits: vec![(at, at + 2, "n".into())],
+            lines: None,
+        }),
+    });
+    report.notes.push("names are case-sensitive".into());
+
+    let text = report.render_with(Style {
+        layout: Layout::Unicode,
+        color: true,
+    });
+    let g = "\x1b[34m";
+    let r = "\x1b[0m";
+
+    assert!(
+        text.contains(&format!(
+            "{g} 2{r} {g}│{r}     n: \x1b[36mint\x1b[0m = \x1b[33m1\x1b[0m; \x1b[90m// count\x1b[0m\n"
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "{g} 3{r} {g}│{r}     print(\x1b[32m\"%\"\x1b[0m, nn);\n"
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains("\x1b[1;31m━━\x1b[0m \x1b[1;31mnot found\x1b[0m"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "{g} 3{r} {g}~{r}     print(\x1b[32m\"%\"\x1b[0m, n);"
+        )),
+        "{text}"
+    );
+
+    // Without colour the text is the same as ever.
+    let plain = report.render_with(UNICODE_STYLE);
+
+    assert!(!plain.contains('\x1b'));
+    assert!(plain.contains("│     n: int = 1; // count\n"), "{plain}");
+}

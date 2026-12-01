@@ -17,7 +17,22 @@ const fixture = new URL(
 const cases: { text: string; html: string }[] = JSON.parse(readFileSync(fixture, 'utf8'));
 
 test('diagnostics are coloured as the site build colours them', () => {
-  for (const { text, html } of cases) assert.equal(diagnosticHtml(text), html, text);
+  // The page colours source lines with its Jai highlighter, which this test does not load: the
+  // expected markup loses the token spans, and a highlighter given to `diagnosticHtml` is
+  // asked for exactly the source lines.
+  const tokens = /<span class="[kntscdafv]">([^<]*)<\/span>/g;
+  for (const { text, html } of cases) {
+    assert.equal(diagnosticHtml(text), html.replace(tokens, '$1'), text);
+  }
+});
+
+test('source lines and fix lines go through the highlighter, other lines do not', () => {
+  const seen: string[] = [];
+  diagnosticHtml(' 2 |     x := 1;\n   |     ^ here\n 2 ~     y := 1;\nhelp: x := 2', (code) => {
+    seen.push(code);
+    return code;
+  });
+  assert.deepEqual(seen, ['     x := 1;', '     y := 1;']);
 });
 
 test('a note after its place gets the place muted and the label coloured', () => {

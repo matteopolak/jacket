@@ -12,6 +12,7 @@ pub mod doc_comments;
 pub mod docs;
 pub mod filesystem;
 pub mod fxhash;
+pub mod highlight;
 pub mod intern;
 pub mod knobs;
 pub mod lexer;
