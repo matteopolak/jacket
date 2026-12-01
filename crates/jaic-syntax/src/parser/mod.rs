@@ -190,6 +190,9 @@ pub(crate) struct Parser<'a> {
     /// Token index just past a brace-terminated construct that ended with trailing flags
     /// (`struct {..} #no_padding`); such a statement needs no `;`.
     block_end: usize,
+    /// Where an unclosed block recovered at a token index ended (the next token's start, past
+    /// trailing comments): a node that ends there covers its block (`prev_span`).
+    unclosed_end: Option<(usize, u32)>,
     /// Notes parsed in the middle of a construct, attached when it completes.
     pending_notes: Vec<Note>,
     /// Declarations an expression needs before its statement (`(#import "M").f()`), moved in
@@ -249,6 +252,7 @@ impl<'a> Parser<'a> {
             in_asm_size: false,
             pending_operator: None,
             block_end: usize::MAX,
+            unclosed_end: None,
             pending_notes: Vec::new(),
             hoisted: Vec::new(),
             in_code_stmt: false,
@@ -366,8 +370,18 @@ impl<'a> Parser<'a> {
         self.token_at(0).span
     }
 
+    /// The previous token's span; after an unclosed block recovered here, reaching to the
+    /// block's end, so a node ending with the block covers it.
     fn prev_span(&self) -> Span {
-        self.toks[self.pos.saturating_sub(1)].span
+        let span = self.toks[self.pos.saturating_sub(1)].span;
+
+        match self.unclosed_end {
+            Some((pos, end)) if pos == self.pos && end > span.end => Span {
+                end,
+                ..span
+            },
+            _ => span,
+        }
     }
 
     fn newline_before(&self) -> bool {

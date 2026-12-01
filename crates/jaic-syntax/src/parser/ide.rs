@@ -174,9 +174,14 @@ impl Parser<'_> {
                     ..error
                 });
                 self.block_end = self.pos;
+                // The block reaches the next token, so a cursor in the trailing blank lines
+                // and comments is in the body.
+                let end = self.span().start;
+
+                self.unclosed_end = Some((self.pos, end));
 
                 return Ok(Span {
-                    end: self.span().start,
+                    end,
                     ..open
                 });
             }

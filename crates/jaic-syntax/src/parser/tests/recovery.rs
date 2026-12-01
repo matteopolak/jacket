@@ -376,3 +376,29 @@ fn after_a_string_runs_past_its_line_the_rest_of_the_file_has_one_line_strings()
         "{names:?}"
     );
 }
+
+#[test]
+fn a_statement_ending_in_an_unclosed_block_covers_the_block() {
+    // An unclosed block reaches the next token, past trailing comments and blank lines, so a
+    // cursor there is in the body; the declaration holding it must reach as far, or an edit
+    // in that stretch lies in the body but outside its statement.
+    for text in [
+        "f :: () {\n  x:=1;\n.y    /* block *\n}\n",
+        "f :: () {\n  x := 1;\n\n  // more\n\ng :: () {}\n",
+    ] {
+        let parsed = crate::parser::parse_file_ide(FileId(0), text);
+        let first = &parsed.file.stmts[0];
+        let StmtKind::Decl(decl) = &first.kind else {
+            panic!("{text:?}: not a declaration: {:?}", first.kind);
+        };
+        let value = decl.value.as_ref().expect("a value");
+
+        eprintln!(
+            "{text:?}: statement {:?}, declaration {:?}, value {:?}",
+            first.span, decl.span, value.span
+        );
+        assert!(value.span.end > 16, "{text:?}: the block was not recovered");
+        assert!(decl.span.end >= value.span.end, "{text:?}");
+        assert!(first.span.end >= decl.span.end, "{text:?}");
+    }
+}
