@@ -19,7 +19,7 @@ A bundle (`tools/browser/build_scripting_wasm.py --output <dir>`) holds:
 | `build-metadata.json` | commit, toolchain, Wasm SHA-256 |
 | `examples.json`, `<name>/**` | The [examples](#examples) the playground lists |
 
-## How it works
+## What happens in a run
 
 1. `crates/jai-wasm/build.rs` embeds `stdlib/` (the `.jai` sources, deflate-compressed into one blob that `play.rs` expands once on first use, about 20 ms) and links a 256 MiB shadow stack, because the compiler recurses deeply.
 2. `play.rs::run(files, main)` builds a `VirtualFs` with the stdlib at `/stdlib/...` and user files at `/workspace/<path>`, uses `Options::for_program` (target WASM, `OS == .WASM`), installs a `SandboxHost` (libc shims, in-memory files, captured output), compiles, runs, and returns a JSON `PlayResult`. `exitCode` is null both when compilation failed and when the program hit a runtime error; the diagnostic `code` (`runtime-error`) tells them apart. `PlayOptions { budget }` bounds the interpreter in steps.
@@ -73,22 +73,25 @@ PYTHONPATH=tools python3 tools/browser/package_browser_release.py --output targe
 
 `.github/workflows/browser-release.yml` runs this for one SHA on manual dispatch.
 
-## How to change it
+## Sandbox behaviour
 
-- Target or options: `options()` in `play.rs`. More host services: `SandboxHost::foreign` in `crates/jaic/src/interp/`. Result shape: `PlayResult::to_json`, `engine.mjs` and the portfolio's `src/lib/jai/engine.ts` together.
-- Bundle contents: `BUNDLED_GLUE` in `build_scripting_wasm.py`, `REQUIRED` and `MAX_FILES` in `package_browser_release.py` and `BUNDLE_FILES` in `check_browser_release.ts` must agree; coordinate with the portfolio. Probes must run staged files, not the source tree.
 - Panics abort on wasm32, so a compiler bug traps the instance. `engine.mjs::play` throws `The compiler crashed: <message>` with `compilerCrashed = true`; recreate the engine.
 - There is no real clock: `#cycle_counter` counts calls, and `SandboxHost` gives a virtual clock (+1 microsecond per call) whose sleeps never block. Other native `#foreign` symbols fail with ``foreign procedure `x` is not available here``.
 - Files: reads see `/workspace` (the cwd) and `/stdlib`; writes go to an in-memory overlay (`/tmp` exists) that lasts one `play`.
 - Example assets (`.png`, at most 256 KiB) are not sources; the program fetches them with `load_asset` when the page creates the engine with `assets: { base: "<name>/" }` ([assets](../extensions/assets.md)).
 - Threads take turns on one host thread ([interpreter](../compiler/interpreter.md#threads)); a busy wait must poll (atomic read, `pause`, `sched_yield`).
 
-## Configuration
+## Changing it
+
+- Target or options: `options()` in `play.rs`. More host services: `SandboxHost::foreign` in `crates/jaic/src/interp/`. Result shape: `PlayResult::to_json`, `engine.mjs` and the portfolio's `src/lib/jai/engine.ts` together.
+- Bundle contents: `BUNDLED_GLUE` in `build_scripting_wasm.py`, `REQUIRED` and `MAX_FILES` in `package_browser_release.py` and `BUNDLE_FILES` in `check_browser_release.ts` must agree; coordinate with the portfolio. Probes must run staged files, not the source tree.
+
+## Build and test commands
 
 - `cargo build -p jai-wasm --release --target wasm32-unknown-unknown`, or the build script. `--target-dir`/`CARGO_TARGET_DIR` select the build directory.
 - Tests: `python3 tools/run_tests.py -p 'test_*.py'`, `node --test tools/browser/test_*.ts`.
 - `tests/corpus/examples.json` keys: `id`, `directory`, `main`, `title`, `summary`, `args`, `budget`, `bundle`, `mode`, `exit_code`, `stdout_contains`, `stdout_excludes`.
 
-## Dependencies
+## Requirements
 
 `jaic` (no external crates) and `jai-language-server`. No `SharedArrayBuffer`, so any static host works. Tooling needs Python 3.11+, Node 24 (Memory64) and a pinned Rust nightly with `wasm32-unknown-unknown`; no npm dependencies.

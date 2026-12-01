@@ -11,7 +11,7 @@ PYTHONPATH=tools python3 tools/differential/determinism.py --jaic target/release
 
 CI runs the full set with `--scramble 1,2` nightly (`determinism.yml`), split into `--shard`s.
 
-## How it works
+## What is compared
 
 | Check | Compared |
 | --- | --- |
@@ -28,14 +28,14 @@ CI runs the full set with `--scramble 1,2` nightly (`determinism.yml`), split in
 - **Host addresses.** Compile-time values placed in the program hold compiler memory addresses, so the check normalizes byte-string payloads of `@compiler.global_data.g<id>` globals (`strip_global_data`). LLVM renders bytes as printable characters, hex escapes or escaped backslashes; the matcher accepts all three. It still compares symbol identity, storage layout, alignment and all other globals. `HOST_ADDRESS_CASES` lists programs that do this on purpose and compare only diagnostics.
 - A timeout is repeated once. A second timeout fails the run, reported as a timeout and not as a difference in output (a hang under one configuration or seed is a bug). When every run of a case timed out, the failure says it is too slow to compare.
 
-## How to change it
+## Adding configurations and sets
 
 - New configuration: add to `PARSE_CONFIGS`, `UNIT_COUNTS` or `LEVELS` (the first entry is the reference).
 - New set: add to `SETS` (`BUILDABLE` sets are also built).
 - More language-server facts: add requests to `lsp_session`.
 - Reproduce a difference with the printed flags; hash-order bugs need several repeats.
 
-## Configuration
+## Options and tests
 
 `--jaic`, `--jailsp`, `--repeat` (2), `--filter`, `--jobs`, `--shard K/N`, `--no-lsp`, `--no-build`, `--scramble`.
 

@@ -14,7 +14,16 @@ note: jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`
 
 Nothing is checked or shown when `CI` is set, `JACKET_NO_UPDATE_CHECK` is set to anything non-empty, or (for `jacket`) standard error is not a terminal. `jacket upgrade`, `jacket lsp`, `jacket completions` and the internal commands never check.
 
-## The cache
+## Turning the notice off
+
+| Variable | Effect |
+| --- | --- |
+| `JACKET_NO_UPDATE_CHECK` | Any non-empty value turns the check and the note off in `jacket` and `jailsp`. |
+| `CI` | Same, for CI services. |
+| `GITHUB_TOKEN` | Sent with the lookup to lift GitHub's rate limit. |
+| `XDG_CACHE_HOME`, `LOCALAPPDATA` | Where the cache file lives. |
+
+## The cache file
 
 `jacket/update-check` in the user cache folder (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux, `%LOCALAPPDATA%` on Windows):
 
@@ -38,22 +47,10 @@ A failed lookup says nothing. It records the time it tried and keeps the release
 
 The VS Code extension and the Neovim plugin set `handlesUpdates`, because `jacket upgrade` is the wrong advice for a toolchain they downloaded: that one is the release the editor plugin pins, so it moves with the plugin. For a toolchain from `PATH` or a setting they show `jailsp`'s text; for the downloaded one they say to update the extension or plugin. Both show a release once per session. This keeps one source (the cache `jailsp` reads) and puts the wording where the install method is known, with no cache parsing in TypeScript or Lua.
 
-## How to change it
+## Changing it
 
 - Intervals, the file format and the rule for when to look or speak: `crates/jacket-config/src/update.rs` (`CHECK_INTERVAL`, `NOTICE_INTERVAL`, `plan`). Both tools use `plan`, so they cannot disagree.
 - `jacket`: `crates/jacket/src/update.rs` (before and after a command, the hidden `internal-update-check`); the lookup is `upgrade::latest_version`, which takes the same `Source` trait `jacket upgrade`'s tests fake, so no test reaches the network.
 - `jailsp`: `JsonSession::set_update_check` takes the check as a closure; `main.rs` supplies the real one and tests supply a fake.
 - A second writer is not locked: the lookup re-reads the file before writing, so the worst a race does is repeat a note.
-
-## Configuration
-
-| Name | Effect |
-| --- | --- |
-| `JACKET_NO_UPDATE_CHECK` | Any non-empty value turns the check and the note off in `jacket` and `jailsp`. |
-| `CI` | Same, for CI services. |
-| `GITHUB_TOKEN` | Sent with the lookup to lift GitHub's rate limit. |
-| `XDG_CACHE_HOME`, `LOCALAPPDATA` | Where the cache file lives. |
-
-## Dependencies
-
-`curl` (a missing `curl` is a failed lookup), GitHub's releases API, `jacket_config::update` shared by `jacket` and `jailsp`.
+- The lookup needs `curl` (a missing `curl` is a failed lookup) and GitHub's releases API; `jacket_config::update` is shared by `jacket` and `jailsp`.

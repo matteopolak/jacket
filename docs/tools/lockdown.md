@@ -19,7 +19,7 @@ just compare SET... [--mode run] [--b BIN] [--out DIR] [--jobs N]
 
 The logic is in `tools/lockdown/workflow.py`; `tools/lockdown/test_workflow.py` covers its argument handling.
 
-## How it works
+## What locking does
 
 ```sh
 sudo python3 tools/lockdown/lockdown.py lock FOLDER [--bin BIN] [--account _name] [--move]
@@ -52,16 +52,16 @@ launcher -version
 
 ## Using it with the bench tools
 
-`tools/bench/sandbox.py` treats a set-user-ID binary owned by another account as a launcher (`is_launcher`). A sandboxed process cannot start one, so the bench passes the paths its sandbox would allow as launcher options. The launcher writes as the account, so a run with one keeps its scratch under `/private/tmp` with umask `0` (`share_with_launchers`). For `tools/differential/compare_compilers.py`, `--out` must be a folder every account can open. See [benchmarks](benchmarks.md#how-it-works).
+`tools/bench/sandbox.py` treats a set-user-ID binary owned by another account as a launcher (`is_launcher`). A sandboxed process cannot start one, so the bench passes the paths its sandbox would allow as launcher options. The launcher writes as the account, so a run with one keeps its scratch under `/private/tmp` with umask `0` (`share_with_launchers`). For `tools/differential/compare_compilers.py`, `--out` must be a folder every account can open. See [benchmarks](benchmarks.md#measurements-and-subcommands).
 
-## How to change it
+## Changing it
 
 - `launcher.c` holds the sandbox rules for both platforms. Keep them in step with `Sandbox.seatbelt_profile` and `Sandbox.bwrap_arguments` in `tools/bench/sandbox.py`.
 - `FOLDER` and `BINARY` are compiled into each launcher. Moving `FOLDER` means locking it again.
 - `tools/lockdown/test_winlock.py` builds the broker and launcher and runs `cmd.exe` through them with the broker in console mode (`broker.exe --console ACCOUNT CONFIG`: you are the account). It covers output, exit codes, reads, writes, the network and the overlap check; it cannot check that only the service reads `FOLDER`.
 - `tools/bench/test_sandbox.py` (`LauncherProgramTests`) builds the launcher for a fake folder and checks its reads and writes. It runs as you, not set-user-ID, and on macOS only.
 
-## Gotchas
+## Limits
 
 - **External drives on macOS.** An account that never logs in can't be granted the Removable Volumes privacy permission, so it can't read an external drive. `lock` refuses a folder on one; `--move` moves it to `/usr/local/lockdown/ACCOUNT/` first (with `BIN` inside `FOLDER`). External volumes also mount `nosuid`, which is why launchers live on the internal disk.
 - **Ownership on macOS.** A volume ignores permissions until `sudo diskutil enableOwnership MOUNT` (internal disks have it on). `lock` checks.
@@ -111,6 +111,6 @@ Windows specifics:
 - The working folder must be readable by the container: a granted path or a system folder.
 - Loopback needs the container exempted from the loopback block: `lock` does it with `CheckNetIsolation` and `unlock` undoes it.
 
-## Dependencies
+## What it needs
 
 `cc`, `sandbox-exec` (macOS) or `bwrap` (Linux), `dscl` and `diskutil` (macOS) or `useradd` and `userdel` (Linux); on Windows the Visual Studio C++ tools, `sc`, `icacls`, `takeown` and `CheckNetIsolation`. Python 3.11+ with the standard library only.

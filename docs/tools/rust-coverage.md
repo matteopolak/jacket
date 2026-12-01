@@ -2,7 +2,7 @@
 
 Line and function coverage of the Rust crates (`jaic`, `jaic-cli`, `jaic-llvm`, `jai-language-server`, `jailint`), measured with [`cargo llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) over the test suite and the regression sweep. It points new tests at cold sema, interpreter and codegen paths. Coverage of Jai code is separate: [coverage](coverage.md).
 
-## How it works
+## The weekly run
 
 `.github/workflows/rust-coverage.yml` runs weekly and on demand (optional `sweep` input):
 
@@ -26,7 +26,7 @@ PYTHONPATH=tools python3 tools/coverage/rust_cold.py
 
 Generic and macro-expanded code counts once per instantiation. Percentages are a guide, not a gate.
 
-## How to change it
+## Adjusting scope and versions
 
 - Crates measured: the `-p` list in the workflow and the default `--root` list in `rust_cold.py`.
 - Exclusions: `--ignore-filename-regex` in the Reports step.

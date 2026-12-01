@@ -7,7 +7,7 @@ tools/differential/jaic_sweep.py --coverage target/cov modules
 tools/coverage/report.py report target/cov --lcov target/cov.info --least 10
 ```
 
-## How it works
+## From build to report
 
 - **Compile.** After optimization, LLVM's `sancov-module` pass numbers every basic block (`trace-pc-guard` plus `pc-table`, level 2; `set_coverage_options` in `crates/jaic-llvm/src/lib.rs`). `-coverage` travels in the sanitizer list, so it shares the single-codegen-unit rule and `.dSYM` of sanitized builds.
 - **Run.** `crates/jaic-native/runtime/coverage.c` counts each block and, at exit, writes `<dir>/<exe>.<pid>.cov` with un-slid addresses. Counts are saturating but not atomic, so threads can lose some.
@@ -28,14 +28,14 @@ file /abs/path/a.jai
 
 Only procedures that were entered are listed; `jacket test --coverage` adds the rest from source ([jacket test](jacket-test.md)). Compile-time code in the same process (`#run`, plugins) is counted too.
 
-## Gotchas
+## Limits
 
 - Use `-O0`: optimized code merges and moves blocks.
 - Functions no program references don't appear, so percentages are an upper bound. Generic procedures count once per instantiation.
 - Limits: 32 Mi blocks and 64 modules per process. Windows, wasm and cross builds are rejected like other sanitizers.
 - To change granularity, edit `-sanitizer-coverage-level=` in `set_coverage_options`. The runtime and tool assume one guard per pc-table row.
 
-## Configuration
+## Options
 
 - `jaic -coverage` (also with `-sanitize` and `-interp`), `JAIC_COVERAGE_DIR`, `JAIC_COVERAGE_FILE`.
 - `report.py report --root`, `--files`, `--least N`, `--lcov FILE`, `--json`.

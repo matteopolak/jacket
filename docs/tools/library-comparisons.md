@@ -7,7 +7,7 @@ PYTHONPATH=tools python3 tools/bench/library_compare.py json --libraries jacket,
 PYTHONPATH=tools python3 tools/bench/library_compare.py regex --libraries jacket,uniform,rematch --bench-arguments "-E 'test(log_)'"
 ```
 
-## How it works
+## Sandbox, naming and databases
 
 - **Sandbox.** The community sources are third-party and unreviewed, so every build and run goes inside `bench.sandbox.Sandbox`: no network, limited reads, writes to a scratch folder. Postgres uses the `loopback` setting. Libraries are imported from `corpus/upstream` through `-import_dir`, never copied.
 - **Naming.** Benchmarks are called `WORKLOAD__LIBRARY` (`decode_api__jaison`). The driver makes one row per workload, one column per library, with ratios to the first `--libraries` entry. `--per-item` divides by `set_items`.
@@ -20,17 +20,17 @@ createdb -h 127.0.0.1 -p 54329 -U postgres bench
 psql -h 127.0.0.1 -p 54329 -U postgres bench -f benchmarks/compare/postgres/setup.sql
 ```
 
-## How to change it
+## Adding a comparison
 
 - **New comparison:** add `benchmarks/compare/<name>/benches/<name>.jai` with `WORKLOAD__LIBRARY` benchmarks. List a library in `LOOPBACK` only when it talks to a local server. A shim only the scratch copy needs goes through `write_shims`.
 - Check that every library gives the same answer before trusting a number.
 - Don't run a comparison while a build or another benchmark runs. The report header prints the load average.
 
-## Configuration
+## Options and environment
 
 - `--jacket` (default `target/release/jacket`), `--upstream` (default `corpus/upstream`), `--libraries`, `--bench-arguments`, `--compiler-flags`.
 - `PG_BENCH_URL`, `LIBPQ_DIR` for the Postgres comparison.
 
-## Dependencies
+## Requirements
 
 `tools/bench/sandbox.py`, `jacket bench`, `Extensions/Testing`, the [upstream corpus](upstream-corpus.md), and for Postgres a local server and `libpq`.

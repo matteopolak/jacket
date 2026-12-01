@@ -57,7 +57,17 @@ LLDB, at a breakpoint in `tests/compiler/native/visualizers/main.jai` (the full 
 
 The natvis shows less than the Python formatters, because natvis expressions cannot loop in a display string: an `Any` holding a struct or array shows its address, enums use the debugger's own display, which shows a value no member has as the members whose bits it holds (`READ | EXEC (0x5)`) for every enum, so a plain enum's unnamed `3` reads `ONE | TWO (0x3)`, and a `String_Builder` shows the text of its first buffer, with every buffer listed when expanded.
 
-## How it works
+## Settings
+
+- `JACKET_TEST_REQUIRE_DEBUGGERS`: missing debuggers fail the tests instead of skipping them.
+- `-no_debug_info` leaves out the PDB, and with it the natvis.
+- `use_natvis_compatible_types` and `-natvis` are accepted and change nothing: CodeView names are always the natvis-compatible ones.
+
+## Requirements
+
+LLDB with Python (LLDB 18 or newer; `--recognizer-function` picks out Jai enums), GDB with Python, and natvis support in Visual Studio, WinDbg or cdb. Related: [debug info](../native/debug-info.md), [Cranelift backend](../native/cranelift-backend.md), [reflection](../metaprogramming/reflection-and-type-info.md).
+
+## How the formatters read debug information
 
 The formatters match the type names `jaic` writes into the debug information (`crates/jaic/src/sema/debug_info.rs`), so the debug information is what they are built on:
 
@@ -90,19 +100,9 @@ Addresses print as `0x…`. A test whose debugger is missing, or cannot run a pr
 
 To check GDB or Linux LLDB on a Mac, build the fixture for `aarch64-unknown-linux-gnu` (`jacket toolchain add aarch64-unknown-linux-gnu` first) and run the debugger in an arm64 Ubuntu container ([Linux container](linux-container.md)) with `apt-get install gdb lldb`.
 
-## How to change it
+## Changing it
 
 - A new type: a function in `jai_values.py` if it reads memory, then a summary or provider in `jai_lldb.py` (registered in `__lldb_init_module`), a printer in `jai_gdb.py` (`JaiPrinter.__call__` and its subprinter names) and a `<Type>` in `jai.natvis`. Add a local of that type to the fixture before the stop line and rewrite the goldens; read the new text before accepting it.
 - A changed name in the debug information (`describe_debug_type`) or in `codeview_name` needs the matching pattern changed in all three files.
 - A changed `Type_Info` layout in `stdlib/prelude/reflection.jai`: update `LAYOUTS` and the offsets in `jai.natvis`. `jai-check-layouts` in the LLDB and GDB goldens fails until they agree.
 - The scripts run in the debugger's own Python: keep them to the standard library, and to the LLDB API of LLDB 18 and the GDB API of GDB 12.
-
-## Configuration
-
-- `JACKET_TEST_REQUIRE_DEBUGGERS`: missing debuggers fail the tests instead of skipping them.
-- `-no_debug_info` leaves out the PDB, and with it the natvis.
-- `use_natvis_compatible_types` and `-natvis` are accepted and change nothing: CodeView names are always the natvis-compatible ones.
-
-## Dependencies
-
-LLDB with Python (LLDB 18 or newer; `--recognizer-function` picks out Jai enums), GDB with Python, and natvis support in Visual Studio, WinDbg or cdb. Related: [debug info](../native/debug-info.md), [Cranelift backend](../native/cranelift-backend.md), [reflection](../metaprogramming/reflection-and-type-info.md).

@@ -14,7 +14,7 @@ PYTHONPATH=tools python3 tools/bench/main.py compare --baseline OLD/jaic --candi
 
 Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`.
 
-## How it works
+## Measurements and subcommands
 
 Every result has three numbers, each as median, min, max, MAD and p95: `wall` seconds, `cpu` seconds (POSIX process plus waited-for children, or the Windows Job), and `rss_mib` (peak of the largest measured process). The harness warms the file cache (`--warmup`, default 1) and then takes `--repeat` timed runs (default 5).
 
@@ -58,7 +58,7 @@ python tools\bench\main.py compare --baseline C:\jai\bin\jai.exe --candidate C:\
 - For a stronger wall, `main.py wsb` writes a Windows Sandbox configuration that runs the harness in an offline VM.
 - Windows numbers are not comparable with macOS or Linux numbers. Code: `winapi.py`, `winjob.py`, `winsandbox.py`, `cmd_wsb.py`.
 
-## How to change it
+## Extending the harness
 
 - **New compile workload:** add it to `all_workloads()` in `workloads.py` (source, category, a `Plan` per mode). Set `compare_output` when output is deterministic and `runtime` to time the executable.
 - **Corpus projects with native libraries** (`native_libs=True`, such as `focus`): both harnesses set `JAIC_NATIVE_LIBS` to the built libraries, put them first on `PATH` on Windows, and copy the host's `platform_files` from `tools/corpus/upstream-smoke.json` into the project, as the upstream smoke does. A missing library skips the workload with the `build_native_libs.py` command that builds it.
@@ -70,7 +70,7 @@ python tools\bench\main.py compare --baseline C:\jai\bin\jai.exe --candidate C:\
 - **A compiler with another command line:** subclass `Dialect` in `dialects.py`.
 - **`compare` internals:** workloads in `cmd_compare.py`, noise thresholds in `quiet.py`, statistics in `pairing.py`.
 - **Process ownership:** `measure.py` handles POSIX cleanup and file destinations; `winjob.py` owns Windows job lifetime. Preserve exception cleanup and caller-owned streams when extending either path; regressions are in `test_compile_cmd.py` and `test_windows.py`.
-- Gotchas: `jaic -timings` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
+- `jaic -timings` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
 - **Reference executables vary between builds:** the same optimized program from the reference compiler comes out in two sizes (about 191 KB and 208 KB for `jai-crypto-run`, about 1 in 3 builds, with 7 KB more code: a few procedures such as `print_u64_base_n` are laid out differently), whatever the output path or scratch folder. Its retired instructions stay within 0.1% in both cases and jaic's output is byte-identical every build, so compare retired instructions; read `file bytes`, `instructions in code` and `cycles` of a reference build only as one of two outcomes.
 
 ## Profiling
@@ -79,10 +79,10 @@ python tools\bench\main.py compare --baseline C:\jai\bin\jai.exe --candidate C:\
 - **Native:** `cargo build --profile profiling -p jaic-cli`, then `samply record --save-only --unstable-presymbolicate -o prof.json.gz -- target/profiling/jaic first.jai -check`, then `just profile-report prof.json.gz --top 30` (`--callers NAME`, `--within NAME`, `--without NAME`).
 - **Comparing two builds:** keep the old binary, alternate both on the same workload at least five times, and compare medians and minimums (`bench compile --compiler before=... --compiler after=...`).
 
-## Configuration
+## Options and environment
 
 `CARGO_TARGET_DIR` locates the default binaries; `--compiler`, `--server`, `--jailint`, `--jaifmt` override. `JACKET_OUTPUT_DIR` moves `target/bench/`. `compare` also takes `--max-load`, `--force`, `--no-purge`, `--program-runs`, `--baseline-env`/`--candidate-env`, `--linker`, `--reference-linker`, `--out-dir`. The `compile-bench.yml` workflow is a manual dispatch on `macos-15` and never fails a PR.
 
-## Dependencies
+## Requirements
 
 Python 3.11+ (standard library only), release builds of the tools being measured, the corpus (`tools/fetch_upstreams.py`) and native libraries for the real-project workloads, node for the wasm formatter, samply for native profiles.

@@ -62,7 +62,7 @@ brace-style = "same_line"   # or "preserve"
 ignore = ["generated/**"]
 ```
 
-A few more options add blank lines in specific places (between `case`s, before a `return`, ...). They are all off by default. The [full reference](../docs/tools/jaifmt.md#configuration) lists them. An unknown key is an error, so a typo can't go unnoticed.
+A few more options add blank lines in specific places (between `case`s, before a `return`, ...). They are all off by default. The [full reference](../docs/tools/jaifmt.md#settings) lists them. An unknown key is an error, so a typo can't go unnoticed.
 
 ## Building from source
 

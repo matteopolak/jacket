@@ -62,7 +62,7 @@ Not in the folder: the jaic cache (`JAIC_CACHE_DIR`, the crash runtime), jacket'
 
 **Transactions.** Every change is one short `BEGIN IMMEDIATE` transaction, so concurrent jackets serialise only for the length of a transaction. A claim costs about 0.1 ms.
 
-**Layout version.** The index records the layout it was made with. A jacket that finds another version refuses the folder and names it, rather than reading it as its own; `jacket clean` or the jacket that made it fixes that. A future layout change (incremental builds, shared compiled modules) bumps the version.
+**Layout version.** The index records the layout it was made with. A jacket that finds another version refuses the folder and names it, rather than reading it as its own; `jacket clean` or the jacket that made it fixes that. Any layout change bumps the version.
 
 ## Removing entries
 
@@ -96,6 +96,15 @@ max-size = "5 GiB"      # B, KB, MB, GB, TB (powers of 1000), KiB, MiB, GiB, TiB
 
 **Why not a watcher process.** The folder grows only when jacket writes to it, and jacket checks the limit right then, with one `SUM`. A watcher would be a process to start, supervise and stop, idle between builds, and it can't run in CI, containers or sandboxes that forbid background processes. The detached deleter is not a watcher: it starts only when there are files to delete and exits when they are gone. `jacket test --watch` already exists, and each of its runs checks the limit.
 
+## Choosing the folder and the limit
+
+| Setting | `jacket.toml` | Environment | Default |
+|---|---|---|---|
+| Folder | `[output] dir` (from `jacket.toml`) | `JACKET_TARGET_DIR` (from the working directory) | `target` |
+| Limit | `[output] max-size` | `JACKET_TARGET_MAX_SIZE` | `5 GiB` |
+
+`JACKET_OUTPUT_DIR` is unrelated: it is this repository's own build tree (native libraries, test prerequisites), below the toolchain checkout.
+
 ## `jacket clean`
 
 ```sh
@@ -119,15 +128,6 @@ Entries another running jacket holds stay and are listed. A full clean with no o
 
 On Unix `jacket run` replaces itself with the program (`exec`), so signals, the process id and the exit status are the program's. Before the `exec` it clears close-on-exec on its lock file. The program then holds the lock, and with it the claim on `out/<platform>/<profile>`, until it exits, so no other jacket evicts or cleans the folder it runs from. On Windows jacket starts the program and waits, holding the claim itself.
 
-## Configuration
-
-| Setting | `jacket.toml` | Environment | Default |
-|---|---|---|---|
-| Folder | `[output] dir` (from `jacket.toml`) | `JACKET_TARGET_DIR` (from the working directory) | `target` |
-| Limit | `[output] max-size` | `JACKET_TARGET_MAX_SIZE` | `5 GiB` |
-
-`JACKET_OUTPUT_DIR` is unrelated: it is this repository's own build tree (native libraries, test prerequisites), below the toolchain checkout.
-
 ## Benchmarks
 
 `crates/jacket-output/benches/contention.rs` measures opening the index, claims from 1 and N holders on separate entries and on one shared entry, size queries over 20 000 entries, eviction and deletion. Threads stand in for processes: each opens its own index, with its own connection and lock file. `--dir` puts the folder on another file system.
@@ -139,14 +139,14 @@ tools/dev/cargo-slot bench -p jacket-output --bench contention -- --dir "$OTHER_
 
 On an M-series Mac (APFS, internal SSD): a claim is 0.1–0.3 ms; the total over 20 000 entries is 0.5 ms; evicting all 20 000 is 61 ms; deleting their files, which the detached deleter does, is 6 s. Renames and deletions dominate, at about 0.25 ms each on APFS and 2–3 ms on exFAT.
 
-## How to change it
+## Changing it
 
 - **A new kind of output**: pick its folder under `out/`, `cache/` or `keep/`, and claim it (`Session::claim`, or `Session::hold` for the whole command) before writing. Add a `Kind` only for a new eviction rule.
 - **A layout change**: bump `LAYOUT` in `crates/jacket-output/src/lib.rs`. Old folders are then refused with a message to clean them.
-- **Incremental builds**: `cache/build/<key>` already survives between runs of the same configuration. Shared pieces (a module compiled once for several builds) would be entries of their own, `cache/unit/<hash>`, with a table of which builds use which unit; eviction would remove a unit once nothing uses it. That is a layout bump.
+- **Build reuse**: `cache/build/<key>` survives between runs of the same configuration.
 - **Tests**: `crates/jacket-output/src/index/tests.rs` (claims, crashes, eviction, deletion, cleaning), `crates/jacket/src/output.rs` (folder, limit, profile, platform, key) and `crates/jacket/tests/output_folder.rs` (the commands end to end).
 
-## Dependencies
+Dependencies:
 
 - `rusqlite` with `bundled`: SQLite compiled into jacket, so nothing is needed on the machine.
 - `rustix` (Unix only): clearing close-on-exec on the lock file for `jacket run`.

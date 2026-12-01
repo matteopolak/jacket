@@ -12,7 +12,7 @@ To regenerate, follow the commands in the script's docstring. It needs Python wi
 
 ## README terminal captures
 
-`docs/assets/readme/*.svg` are the command outputs the README shows: `users.svg`, `new.svg`, `run.svg` and `test.svg`. They are made from real runs, not drawn: `docs/assets/readme/screens.md` lists the commands, `jacket doc` runs them in `docs/examples/readme/` and keeps the coloured output in `screens.console.json`, and `crates/jacket/src/doc/console_svg.rs` writes the SVGs. The files are listed under `console-files` in the root `jacket.toml`, so `jacket doc --check` (run by CI) fails when a command's output or an image is out of date. Details of the `svg=` setting are in [jacket doc](jacket-doc.md#how-it-works).
+`docs/assets/readme/*.svg` are the command outputs the README shows: `users.svg`, `new.svg`, `run.svg` and `test.svg`. They are made from real runs, not drawn: `docs/assets/readme/screens.md` lists the commands, `jacket doc` runs them in `docs/examples/readme/` and keeps the coloured output in `screens.console.json`, and `crates/jacket/src/doc/console_svg.rs` writes the SVGs. The files are listed under `console-files` in the root `jacket.toml`, so `jacket doc --check` (run by CI) fails when a command's output or an image is out of date. Details of the `svg=` setting are in [jacket doc](jacket-doc.md#settings-doc-in-jackettoml).
 
 To regenerate after the tools' output changes:
 

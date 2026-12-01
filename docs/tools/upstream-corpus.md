@@ -62,7 +62,7 @@ Where no sandbox exists (Windows), runs are unconfined on CI runners only: `tool
 - **Excluded** (`EXCLUDED_REPOSITORIES`): jaithon (its own language), this repository, repositories whose `.jai` files are incidental, vendored copies of official modules, forks of pinned upstreams, and mostly-binary repositories.
 - **Review gate.** A new star repository's cases carry `"review": "pending"` until someone has read the code they reach. Pending cases are never selected for unconfined jobs and run only inside the sandbox. `test_star_corpus.py` enforces this.
 
-## How to change it
+## Adding projects
 
 - **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add entry points to `upstream-cases.json`, and a smoke check if it can run. Prefer projects that check themselves.
 - **Add a star repository:** append to `STAR_REPOSITORIES`, fetch, run `scan_upstream.py`, read any `high` finding, then add `"review": "pending"` cases.

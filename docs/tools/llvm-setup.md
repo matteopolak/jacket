@@ -12,7 +12,7 @@ cargo build -p jaic-cli --locked
 
 Any LLVM 23.1 install with `llvm-config` and shared `libLLVM` works. The official macOS tarballs ship only static LTO-bitcode libraries, usable only by the release workflow's lld-based link ([releases](releases.md)).
 
-## How it works
+## How LLVM is found and installed
 
 `llvm-sys` finds LLVM through `LLVM_SYS_<major><minor>_PREFIX`. CI sets it per platform through `.github/actions/setup-llvm` (`setup-windows` on Windows), which also exports `LLVM_VERSION`, `LLVM_MAJOR`, `LLVM_SYS_PREFIX_VAR` and `LLVM_PREFIX`. The version is `llvm` in `.github/pins.json` and nowhere else; `tools/ci/pins.py check` fails when the full version is spelled out in `.github/`, `tools/` or `docs/`.
 
@@ -36,7 +36,7 @@ The Rust side takes the version from `crates/jacket-config/src/llvm/version.rs`;
 
 - **macOS arm64:** Homebrew via `tools/ci/install_ci_llvm_macos.sh`. **macOS Intel:** Homebrew has no bottles, so the script installs conda-forge's LLVM with a pinned micromamba and puts only LLVM's tools on `PATH`.
 - **Linux (Ubuntu 24.04):** `tools/ci/install_ci_llvm_linux.sh` adds the signed apt.llvm.org archive after checking its key fingerprint. Fresh CI runners only; it needs `sudo`.
-- **Windows MSVC:** the official archives aren't linkable by llvm-sys as shipped (`llvm-config --system-libs` prints absolute build-machine paths and some `.lib` files are missing). `tools/ci/windows-llvm/prepare.sh <llvm dir>` adds the missing libraries, builds zlib and zstd, and compiles an `llvm-config-<major>.exe` shim that rewrites the paths. Locally, run it from Git Bash, set the `llvm-sys` variable with forward slashes and build with `+crt-static` ([Windows](../native/windows.md#configuration)). If the flag comes from `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`, also pass `--target x86_64-pc-windows-msvc`, or the CRT isn't linked statically.
+- **Windows MSVC:** the official archives aren't linkable by llvm-sys as shipped (`llvm-config --system-libs` prints absolute build-machine paths and some `.lib` files are missing). `tools/ci/windows-llvm/prepare.sh <llvm dir>` adds the missing libraries, builds zlib and zstd, and compiles an `llvm-config-<major>.exe` shim that rewrites the paths. Locally, run it from Git Bash, set the `llvm-sys` variable with forward slashes and build with `+crt-static` ([Windows](../native/windows.md#flags-environment-and-toolchains)). If the flag comes from `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`, also pass `--target x86_64-pc-windows-msvc`, or the CRT isn't linked statically.
 
 `jaic -os wasm` also needs LLD's `wasm-ld` (`lld`, `lld-<major>`; [wasm target](../native/wasm-target.md)).
 
@@ -53,7 +53,7 @@ The Rust side takes the version from `crates/jacket-config/src/llvm/version.rs`;
 
 The release workflow strips packaged binaries, so their backtraces have no function names; build from source for symbolised ones.
 
-## How to change it
+## Changing it
 
 - **New target architecture:** an `Arch` variant in `crates/jaic/src/abi.rs`, then either the `target-<name>` inkwell feature and `Target::initialize_<name>` in `target_machine` (if every LLVM release has the backend), or an `OPTIONAL` entry in `crates/jaic-llvm/build.rs` and a `register_backend!` call in `initialize_optional_backends`. Expect the binary to grow.
 - **New LLVM version:** change `llvm` in `.github/pins.json`; for a patch release that's the only edit. A new major or minor also changes the inkwell feature (`llvm23-1`; then `cargo update -p inkwell` and `check_dependency_age.py`), `crates/jacket-config/src/llvm/version.rs`, the apt key fingerprint in `install_ci_llvm_linux.sh`, the Homebrew formula in `release.yml`, `llvmPackages_NN` in `flake.nix` and `nix/jaic.nix`, and the Windows shim in `prepare.sh`. Recheck the workarounds in [LLVM backend](../native/llvm-backend.md). Search for `LLVM_SYS_`, `llvm@` and `llvm-[0-9]+` to find the rest.

@@ -20,7 +20,7 @@ They land in `target/native-libs/sources/<name>/<revision>/`. The checks call `s
 
 Not shipped (the OS's or the user's to install): SDL2 on most platforms, libcurl, Vulkan, GL/EGL, Metal and Apple frameworks, X11, ALSA, Windows system libraries. wgpu-native is downloaded, not built (`tools/bindings/fetch_wgpu_native.py`, see [WebGPU](../extensions/webgpu.md)).
 
-## How it works
+## How the libraries are built
 
 - `tools/native/native-libs.json` pins each source (a repository and revision with a sha256 per file, or an archive URL) and lists the licence files. A library is a C unit or a list of `units` with `include`, `defines` and `cflags`; extra fields cover support glue, repo-local files, `platforms`/`except` limits and `prebuilt` downloads.
 - Units compile once with `cc -O2 -fPIC` into `lib<name>.a` and `lib<name>.dylib`/`.so`. On Windows it uses clang with the static CRT and writes `<name>.lib` plus `<name>.dll`. MinGW cross builds produce static archives only; `jaic` finds them in `native-libs/windows-<cpu>-mingw/`.
@@ -54,17 +54,17 @@ native_runtime :: #library "crash-native/platform_io_windows_crash"; @native(run
 
 The Windows crash provider (`tools/stdlib/build_platform_io_runtime.py`) writes its DLL, `.lib` import or static library, and `.exp` linker metadata under `stdlib/internal/runtime/crash-native/`. That directory ignores these generated outputs so building the provider leaves the source checkout clean. Keep new provider output suffixes in its local `.gitignore`.
 
-## How to change it
+## Adding or changing a library
 
 - **Bind a system library:** put `@native(external)` after the `;` of its `#library` line. The check names any undeclared file.
 - **New library:** add the source under `sources` (with `shasum -a 256` and licence files) and an entry under `libraries`. The name must match the Jai library name without `lib`. Add a runtime test under `tests/compiler/regressions/`.
 - **Library written in this repo** (`jai_audio_output`, `portable_clipboard`): `"source": "repo"` with `local` and `local_units`. No download or licence entry.
 - **rpmalloc** profiles come from `ci-rpmalloc-profiles.json`; a new profile needs no change here.
 
-## Configuration
+## Choosing the library folder
 
 `JAIC_NATIVE_LIBS` replaces the default directory. Each folder it lists must exist: one that does not is an error before the program runs.
 
-## Dependencies
+## What building needs
 
 `cc`, `c++`, `ar` on macOS and Linux; `clang`, `llvm-lib`, `llvm-nm` on Windows; network access on first build.

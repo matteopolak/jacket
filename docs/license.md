@@ -18,6 +18,6 @@ The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) i
 
 Third-party projects in `corpus/upstream/` are fetched for testing only, are not committed, and keep their own licenses. LLVM (`Apache-2.0 WITH LLVM-exception`) is compatible.
 
-## How to change it
+## Changing the license
 
 Changing the license or the exception needs every copyright holder's agreement. If a new directory ships code into compiled programs, add it to `LICENSE-EXCEPTION`, `README.md` and here. The license lives in `LICENSE`, `LICENSE-EXCEPTION`, `stdlib/LICENSE.md` (with `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`), `docs/specs/LICENSE.md` (with `docs/specs/LICENSE-CC0`), `editors/LICENSE.md`, `editors/nvim/LICENSE.md`, the `license` field of `crates/argdef`, `crates/argdef-derive` and `tools/rust-spacing`, and `[workspace.package]` of the root `Cargo.toml`. Third-party code added to `stdlib/` must bring its own license file, which the MIT and Apache-2.0 grant does not cover.

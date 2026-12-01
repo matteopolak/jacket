@@ -9,7 +9,7 @@ jacket migrate --list               # every migration, one line each
 jacket migrate --only context-type-directive
 ```
 
-## How it works
+## What a migration does
 
 Each migration is named after the feature that changed (`context-type-directive`), not a language version. Migrations recognise the old form on their own, so there's no "from" version to give: every migration runs, and those that find nothing do nothing.
 
@@ -53,18 +53,6 @@ If the code is in a git repository but `git` isn't installed, the command fails 
 | 1 | A migration was left out because it would add errors; the others were planned, and written with `--apply` |
 | 2 | A usage problem, an unknown migration, or a refusal from the git guard |
 
-## How to add a migration
-
-1. Write the test first, in `crates/jacket/tests/migrate.rs` or the unit tests in `crates/jailint/src/migrate/tests.rs`: old code in, the expected new code out.
-2. Add a `Migration` constant to `crates/jailint/src/migrate/rules.rs`. List it in `MIGRATIONS`, which runs in the order the language changed.
-   - Use `Detect::Tokens` for a form the current lexer reads but the language rejects.
-   - Use `Detect::Error` to answer a diagnostic code. Copy the code from the compiler's output (`error[unknown-identifier]`).
-3. Make the detection decide from the code alone, and mark the migration `ambiguous` if it can't. A rename that is only a table entry goes in the table of `renamed-identifiers`, `renamed-members` or `renamed-arguments`.
-4. When no rewrite can be right, return `Answer::Manual` with what to do instead.
-5. Add a line to the table below.
-
-Migrations are written from what changed, not from another compiler's sources. Never name a language version in a migration's name or text.
-
 ## Migrations
 
 | Name | Old form | New form |
@@ -87,17 +75,29 @@ Migrations are written from what changed, not from another compiler's sources. N
 - `ifx-semicolon-before-else` removes the `;` only when an `ifx` with no `else` of its own opens the same expression.
 - `place-directive` handles `#place name;` with a plain member name.
 
-## Configuration
+## Caveats
+
+- `bubble_sort` is stable and `quick_sort` is not: equal elements may change places after the rewrite.
+- `seconds_since_init` counts seconds as a `float64` from the program's start. Code that compares it with another clock needs a look.
+
+## Which files are migrated
 
 There's no configuration of its own. The project's `jacket.toml` sets which files belong to the project, as for `jacket lint`. The standard library comes from `JAIC_STDLIB`, or from beside the installed tools.
 
-## Dependencies
+## Requirements
 
 - `jailint::driver` compiles roots and collects compile errors, with an in-memory overlay.
 - `similar` prints the diffs.
 - `git` is needed for `--apply` inside a repository.
 
-## Caveats
+## Adding a migration
 
-- `bubble_sort` is stable and `quick_sort` is not: equal elements may change places after the rewrite.
-- `seconds_since_init` counts seconds as a `float64` from the program's start. Code that compares it with another clock needs a look.
+1. Write the test first, in `crates/jacket/tests/migrate.rs` or the unit tests in `crates/jailint/src/migrate/tests.rs`: old code in, the expected new code out.
+2. Add a `Migration` constant to `crates/jailint/src/migrate/rules.rs`. List it in `MIGRATIONS`, which runs in the order the language changed.
+   - Use `Detect::Tokens` for a form the current lexer reads but the language rejects.
+   - Use `Detect::Error` to answer a diagnostic code. Copy the code from the compiler's output (`error[unknown-identifier]`).
+3. Make the detection decide from the code alone, and mark the migration `ambiguous` if it can't. A rename that is only a table entry goes in the table of `renamed-identifiers`, `renamed-members` or `renamed-arguments`.
+4. When no rewrite can be right, return `Answer::Manual` with what to do instead.
+5. Add a line to the table below.
+
+Migrations are written from what changed, not from another compiler's sources. Never name a language version in a migration's name or text.

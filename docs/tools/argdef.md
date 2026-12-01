@@ -2,7 +2,7 @@
 
 `argdef` (`crates/argdef`, with the derive in `crates/argdef-derive`) declares a tool's command-line options as one struct. `jaic` is the user: its options are the fields of `jaic_cli_args::cli::Cli`. Parsing, `-help`, "did you mean" suggestions, shell completions and the inspection `jacket` does of a compiler command line all read that struct.
 
-## How it works
+## Declaring options
 
 `#[derive(Args)]` turns each field with an `#[arg(...)]` into an `Opt` (spellings, kind, value name, help, section, tag) and writes `apply`, which stores a value into the field. `Args::spec()` collects the options; `Args::parse(&args)` walks the arguments against that spec.
 
@@ -41,15 +41,13 @@ Headings and flags are bold in colour. `jaic` decides colour with `jaic::render:
 
 `Spec::completions(Shell::Bash | Zsh | Fish)` writes a script for the options that are not `hidden`. A value option with `hint = "file"` or `"dir"` completes paths. `jaic -completions <shell>` prints jaic's; `jacket completions <shell>` prints jacket's own (made by `clap_complete`), and `jacket completions <shell> --tool jaic` prints jaic's.
 
-## How to change it
+## Changing it
 
-- A new option is a new field. See [the jaic command line](cli.md#how-to-change-it).
+- A new option is a new field. See [the jaic command line](cli.md#adding-an-option).
 - A new kind of value is a `FromArg` impl (`FromOsArg` for an `os` option) or a `parse` function.
 - A new attribute key is a field of `Arg` in `crates/argdef-derive/src/lib.rs` and, if the parser needs it, of `Opt` in `crates/argdef/src/spec.rs`.
 - Tests are `crates/argdef/tests/args.rs`: a struct shaped like jaic's, with the parsing, help and completions output they must produce.
 
 `jacket` itself is parsed by `clap`, not `argdef`: its commands are subcommands, which `argdef` does not model.
-
-## Dependencies
 
 `argdef-derive` uses `syn`, `quote` and `proc-macro2`, which `serde_derive` already brings in. `argdef` has no other dependency. `jacket completions` adds `clap_complete`.

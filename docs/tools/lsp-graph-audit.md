@@ -13,7 +13,7 @@ PYTHONPATH=tools python3 tools/lsp/project_graph.py --upstream \
 
 The nightly [LSP oracle](lsp-oracle.md) workflow runs it over the fixtures in `tools/lsp/fixtures/graph/`: `two-entry` (a `jacket.toml` with two entries, `first.jai` and `second.jai`, sharing one loaded file; audit each with `--entry`) and `metaprogram` (an entry that starts a second compilation in a workspace of its own and loads a helper file).
 
-## How it works
+## What the audit does
 
 `jaic -deps` discovers the actual loaded source files while executing the entry in the repository sandbox. On a CI runner without a sandbox it runs unconfined, as the [oracle](lsp-oracle.md) does; elsewhere a missing sandbox is an error. The audit includes every dependency inside the project root and lists dependencies outside it separately. A failed dependency check or empty graph fails that case; it is not treated as a successful LSP check.
 
@@ -21,14 +21,14 @@ The existing `ide_coverage` example receives the graph as explicit inputs, prese
 
 All children run without network access and with writes restricted to scratch. Reports are copied out by the driver. Each case writes `graph.json`, per-order output and progress records, and `summary.json`. Top-level `summary.json` retains every case, including discovery failures, incomplete runs and order-dependent responses. Progress snapshots contain response fingerprints and compile counts, not source payloads. `--details` additionally retains full local feature responses for diagnosing differences. Source diagnostics remain in the explicit stderr artifacts.
 
-## How to change it
+## Where the code lives
 
 Discovery and cross-order comparisons live in `tools/lsp/project_graph.py`. The `--order-seed` handling in `ide_coverage/runner.rs` shuffles stable inputs; `ide_coverage/order.rs` captures observations. Keep missing observations and failed processes as failures. Do not filter files based on whether their LSP check succeeds.
 
-## Configuration
+## Options
 
 `--seeds 0,1,8675309` chooses reproducible orders; `--check-timeout` bounds dependency discovery (default 60 seconds); `--timeout` bounds each full order (default 600 seconds). `--audit` selects the `ide_coverage` binary. Project roots and entry context are discovered by the language server from the real workspace and `jacket.toml`; the driver does not silently replace that configuration.
 
-## Dependencies
+## Requirements
 
 macOS (`sandbox-exec`) or Linux (`bwrap`), Python, `jaic`, `jai-language-server`'s `ide_coverage` example, and the repository's `tools/bench` sandbox. `--upstream` uses the reviewed entrypoint selection from the [LSP oracle](lsp-oracle.md).

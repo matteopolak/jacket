@@ -18,21 +18,6 @@ jacket lint --list                # rules and default levels
 
 Exit status: 0 clean, 1 a denied finding or a program that did not compile fully (`--allow-incomplete` skips that; each is reported on standard error as `warning[lint-incomplete]`, one line for all of them with `--allow-incomplete` unless `-v` lists them), 2 usage or configuration error.
 
-## How it works
-
-- **Plan** (`driver/plan.rs`): paths become `.jai` files minus `exclude`. A module is compiled by importing it from an empty program so every procedure is checked; a file that a module `#load`s is compiled as part of it. Only the listed files are reported.
-  - A file under an import folder (the standard library, say) is a module unless it sets program parameters, `#import "M"()(X = 1)`: only a workspace's main program may, so such a file (a test beside its module) is compiled as its own program (`project::sets_program_parameters`, used by `resolve_root`). A `module.jai` is always a module. A module in a `modules` folder (`tests/modules/Facade`) finds the modules beside it (`project::module_of`).
-  - A directory scan leaves out files marked `// test: compile_fail`, `should_fail` or `xfail`, and every `tests/compile_fail/*.jai`, so negative fixtures aren't reported; name the file to lint it.
-  - A file whose `// test:` header restricts where it runs (`only(.WINDOWS)`, `skip_on(.MACOS)`, `mode =`, `interp_only`, `native_only`) is compiled for the nearest system that passes the notes (the host's first), not the system being linted for. A file no system the compiler can target passes (`only(.ANDROID)`) is left out of a directory scan and, when named, compiled on the host. A note that doesn't parse (an unknown target) is ignored and reported once as `warning[lint-test-note]`. Notes are read once per run (`FileNotes` in `driver/plan.rs`) and the decision is made by `jaic::test_notes::TargetNotes`, shared with `jacket test` (`driver/marked_target.rs`).
-- **Compile** (`driver/compile.rs`): the same lint compile the language server uses, with lint facts on (`IdeFacts::lint`): expression types, constness, cast types and what each name resolved to. Compile-time code runs sandboxed ([limits](../compiler/compile-time-limits.md)). Roots of one run share parsed files (`SharedParseReuse` in `RunCaches`, keyed by path, file id and text, so the standard library is parsed once) and resolved paths. The binary uses mimalloc (`main.rs`): with the system allocator parallel roots waited on each other. `tests/shared_parses.rs` checks that shared roots report what each reports alone.
-- **Lint** (`lib.rs`, `driver/lint_root.rs`): re-parse, build suppressions, run each enabled rule. Where the compiler did not look (an `#if` branch left out, a failed body) rules fall back to text and stay quiet.
-- **Compiler warnings** (`compiler_warnings` in `driver/lint_root.rs`): each compile's warnings in the files it owns become findings named by their code, at the levels of `Config::compiler_level`, with the compiler's suggestions as help lines and the first one's edits as the fix. Only the command line adds them; the language server already shows the compiler's diagnostics.
-- **Leak pass** (`driver/leak.rs`, only with `platform_leak`): portable roots are compiled again for every target system and the imports and failed asserts are traced.
-- **Fix** (`fix.rs`): `--fix` applies non-overlapping machine-applicable fixes and re-lints, up to 5 passes. A fix that removes a statement goes through `Cx::statement_removal`, which keeps the `;` of a statement that is the whole brace-less body of a loop, `if`, `defer` or `#if` arm, so the file still parses.
-- **Metaprogram operands.** Style rules that exclude `#code`, `#run` or `#insert` operands use `Cx::in_code_operand` (`crates/jailint/src/syntax.rs`), which indexes ownership in the full source before procedures are collected separately; `redundant_alias` and `unused_variable` share it. Ordinary procedures called by `#run` stay eligible. Keep the lookup and the `rules/accuracy.rs` regressions together when extending source traversal.
-
-In editors, diagnostics carry the rule as `code` and link to its `### <rule>` section below; `deny` rules are errors. Settings come from the `[lint]` table of the nearest `jacket.toml` ([language server](../compiler/language-server.md#lints-and-quick-fixes)).
-
 ## Project and explicit-path runs
 
 With no paths, `jailint` and `jacket lint` use the nearest `[project] entry` list, or the first existing inferred entry (`build.jai`, `first.jai`, `main.jai`, `src/main.jai`, `module.jai`). The build metaprogram supplies each child workspace's source and module parameters, and only project sources those checks visited are linted. Without a project entry, the default is a recursive scan. `driver/lint_root.rs` uses the actual child compilers rather than reconstructing their parameters; change entry selection in the CLI and root planning in `driver/plan.rs`.
@@ -581,7 +566,7 @@ callback :: (event: int, data: *void) {
 
 Rules are comma-separated; `all` means every rule. An unknown name is reported by `unknown_allow`, one that silences nothing by `unused_suppression`. A `_` prefix marks an unused variable or parameter as intentional.
 
-## Configuration
+## Configuring lints
 
 The `[lint]` table of `jacket.toml`, found by walking up from the first path (or `--config`). Files from other listed roots use their own nearest `jacket.toml`. `-A`/`-W`/`-D` override the file. Unknown settings warn; unknown rules or levels are errors so a typo cannot leave a rule on.
 
@@ -629,7 +614,38 @@ Path patterns: `*` and `?` stay within a path component, `**` crosses components
 
 The repository's own `jacket.toml` excludes negative compiler cases, lint `bad` cases and fuzzer seeds, and CI runs `just lint` over `stdlib examples tools jaifmt tests benchmarks`. Deliberate findings in tests carry an `allow` with the reason.
 
-## How to change it
+## What a lint run does
+
+- **Plan** (`driver/plan.rs`): paths become `.jai` files minus `exclude`. A module is compiled by importing it from an empty program so every procedure is checked; a file that a module `#load`s is compiled as part of it. Only the listed files are reported.
+  - A file under an import folder (the standard library, say) is a module unless it sets program parameters, `#import "M"()(X = 1)`: only a workspace's main program may, so such a file (a test beside its module) is compiled as its own program (`project::sets_program_parameters`, used by `resolve_root`). A `module.jai` is always a module. A module in a `modules` folder (`tests/modules/Facade`) finds the modules beside it (`project::module_of`).
+  - A directory scan leaves out files marked `// test: compile_fail`, `should_fail` or `xfail`, and every `tests/compile_fail/*.jai`, so negative fixtures aren't reported; name the file to lint it.
+  - A file whose `// test:` header restricts where it runs (`only(.WINDOWS)`, `skip_on(.MACOS)`, `mode =`, `interp_only`, `native_only`) is compiled for the nearest system that passes the notes (the host's first), not the system being linted for. A file no system the compiler can target passes (`only(.ANDROID)`) is left out of a directory scan and, when named, compiled on the host. A note that doesn't parse (an unknown target) is ignored and reported once as `warning[lint-test-note]`. Notes are read once per run (`FileNotes` in `driver/plan.rs`) and the decision is made by `jaic::test_notes::TargetNotes`, shared with `jacket test` (`driver/marked_target.rs`).
+- **Compile** (`driver/compile.rs`): the same lint compile the language server uses, with lint facts on (`IdeFacts::lint`): expression types, constness, cast types and what each name resolved to. Compile-time code runs sandboxed ([limits](../compiler/compile-time-limits.md)). Roots of one run share parsed files (`SharedParseReuse` in `RunCaches`, keyed by path, file id and text, so the standard library is parsed once) and resolved paths. The binary uses mimalloc (`main.rs`): with the system allocator parallel roots waited on each other. `tests/shared_parses.rs` checks that shared roots report what each reports alone.
+- **Lint** (`lib.rs`, `driver/lint_root.rs`): re-parse, build suppressions, run each enabled rule. Where the compiler did not look (an `#if` branch left out, a failed body) rules fall back to text and stay quiet.
+- **Compiler warnings** (`compiler_warnings` in `driver/lint_root.rs`): each compile's warnings in the files it owns become findings named by their code, at the levels of `Config::compiler_level`, with the compiler's suggestions as help lines and the first one's edits as the fix. Only the command line adds them; the language server already shows the compiler's diagnostics.
+- **Leak pass** (`driver/leak.rs`, only with `platform_leak`): portable roots are compiled again for every target system and the imports and failed asserts are traced.
+- **Fix** (`fix.rs`): `--fix` applies non-overlapping machine-applicable fixes and re-lints, up to 5 passes. A fix that removes a statement goes through `Cx::statement_removal`, which keeps the `;` of a statement that is the whole brace-less body of a loop, `if`, `defer` or `#if` arm, so the file still parses.
+- **Metaprogram operands.** Style rules that exclude `#code`, `#run` or `#insert` operands use `Cx::in_code_operand` (`crates/jailint/src/syntax.rs`), which indexes ownership in the full source before procedures are collected separately; `redundant_alias` and `unused_variable` share it. Ordinary procedures called by `#run` stay eligible. Keep the lookup and the `rules/accuracy.rs` regressions together when extending source traversal.
+
+In editors, diagnostics carry the rule as `code` and link to its `### <rule>` section below; `deny` rules are errors. Settings come from the `[lint]` table of the nearest `jacket.toml` ([language server](../compiler/language-server.md#lints-and-quick-fixes)).
+
+## Lint reuse in the language server
+
+The language server lints a file again after every edit. When the compile changed only by replacing procedure bodies (`Compiler::ide_replace_body`), the next pass over a file reuses the findings of procedure-scope rules in each top-level statement that cannot have changed (`crates/jailint/src/reuse.rs`). `ProgramSummaries`, which the server keeps for the compile, holds what each pass kept: the text, the statements with the procedures declared in each, the findings before suppressions, the settings and the summaries' version.
+
+A statement's findings are reused when all of these hold:
+
+- the settings (configuration, levels, `complete`, entry), the number of the compile's procedures, the number of top-level statements and the text between statements are the same as last time;
+- the statement's text and its procedures are the same;
+- no procedure of it has a lifetime summary that changed besides its spans since the pass (`Summaries::changed_since`; an update records which summaries changed, a full build changes all);
+- it declares no macro and not the program's entry point, unless nothing changed at all;
+- every offset of its kept findings (range, secondary labels in the file, fix edits) lies in a reused statement or between statements, so it can be moved to the new text.
+
+Procedure-scope rules skip reused statements (`Cx::checks`, set while such a rule runs); their findings there are the kept ones, moved. File-scope rules and suppressions run as before. Debug builds lint every file that reused findings again without reuse and assert the lints are equal. `jailint::statements_reused` counts reused statements; the test `compile_time_lints::a_body_edit_reuses_the_lints_of_the_other_procedures` checks that an edit reuses some.
+
+To change it: a new rule input that an edited body can change for another statement (a fact aggregated over bodies) makes the rule file-scope, or needs a condition in `Kept::reuse`.
+
+## Adding a rule
 
 **Add a rule:**
 
@@ -648,22 +664,4 @@ Gotchas:
 - A body that failed in any polymorph instance is not clean.
 - A metaprogram needing a foreign call the sandbox lacks stops there; only what compiled is linted (`-v` shows the root).
 
-## Dependencies
-
-`crates/jaic` (parser, checker with lint facts, sandboxed host). `crates/jai-language-server` depends on `jailint`.
-
-## Lint reuse in the language server
-
-The language server lints a file again after every edit. When the compile changed only by replacing procedure bodies (`Compiler::ide_replace_body`), the next pass over a file reuses the findings of procedure-scope rules in each top-level statement that cannot have changed (`crates/jailint/src/reuse.rs`). `ProgramSummaries`, which the server keeps for the compile, holds what each pass kept: the text, the statements with the procedures declared in each, the findings before suppressions, the settings and the summaries' version.
-
-A statement's findings are reused when all of these hold:
-
-- the settings (configuration, levels, `complete`, entry), the number of the compile's procedures, the number of top-level statements and the text between statements are the same as last time;
-- the statement's text and its procedures are the same;
-- no procedure of it has a lifetime summary that changed besides its spans since the pass (`Summaries::changed_since`; an update records which summaries changed, a full build changes all);
-- it declares no macro and not the program's entry point, unless nothing changed at all;
-- every offset of its kept findings (range, secondary labels in the file, fix edits) lies in a reused statement or between statements, so it can be moved to the new text.
-
-Procedure-scope rules skip reused statements (`Cx::checks`, set while such a rule runs); their findings there are the kept ones, moved. File-scope rules and suppressions run as before. Debug builds lint every file that reused findings again without reuse and assert the lints are equal. `jailint::statements_reused` counts reused statements; the test `compile_time_lints::a_body_edit_reuses_the_lints_of_the_other_procedures` checks that an edit reuses some.
-
-To change it: a new rule input that an edited body can change for another statement (a fact aggregated over bodies) makes the rule file-scope, or needs a condition in `Kept::reuse`.
+`jailint` builds on `crates/jaic` (parser, checker with lint facts, sandboxed host), and `crates/jai-language-server` depends on `jailint`.

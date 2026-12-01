@@ -18,7 +18,7 @@ Preview a past release without publishing anything: run the workflow by hand (Ac
 
 After editing a release's notes, run the same workflow with `channel` set to `announcements` and `update` ticked. It finds the bot's earlier post for that tag in the topic and rewrites it.
 
-## Configuration
+## Bot setup
 
 - Repository secrets `ZULIP_BOT_EMAIL` and `ZULIP_BOT_KEY`: the Zulip bot "Releases" (a generic bot). Rotate the key in Zulip (Settings, Bots) and update the secret with `gh secret set ZULIP_BOT_KEY`.
 - The bot is a member of `announcements`' "who can post" group, next to administrators. Without that it cannot post there.

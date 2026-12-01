@@ -7,12 +7,12 @@ PYTHONPATH=tools python3 tools/generators/gen_regex_unicode.py          # downlo
 PYTHONPATH=tools python3 tools/generators/gen_regex_unicode.py --check  # exit 1 if the committed file differs
 ```
 
-## How it works
+## Generated file format
 
 - The generated file is plain strings: range sets stored once as varints, plus a sorted name index (`<kind><name>=<offset>`).
 - `unicode_property` binary-searches the index and decodes only the set it needs. The fold table is decoded on first use.
 
-## How to change it
+## Updating or extending the tables
 
 - Move Unicode versions by changing `UCD_VERSION`, `UCD_URL` and `UCD_SHA256` together. The zip is cached under `$XDG_CACHE_HOME/jaic/`.
 - A new property family needs a reader in `build_sets` and a kind letter in `unicode.jai` (`unicode_property`, `find_name`).

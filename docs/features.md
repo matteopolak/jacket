@@ -28,6 +28,6 @@ What jaic, its standard library and tools support, and what is missing.
 
 Anything unsupported fails with a compile error rather than being silently accepted.
 
-## How to change it
+## Changing it
 
 Update this page when a feature lands or a limitation goes away. The root README lists only the standout features of each tool and links here for the rest.

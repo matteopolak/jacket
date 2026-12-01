@@ -11,7 +11,7 @@ jacket doc --check                          # build in memory and check links on
 
 Flags are in the [command-line reference](../reference/tools.md#documentation). Without `--runtime` the Run buttons are disabled; hovering one says why. Serve the output with a static server that finds `/api/Basic/print` in `api/Basic/print.html` (`npx serve target/out/doc`; in this repository `python3 tools/dev/doc_serve.py`); `python3 -m http.server` does not. Links are absolute from `--base-url`, so opening files from disk won't style.
 
-## How it works
+## How a site is built
 
 1. **Facts from the compiler.** `jaic -doc_model <dir>` (`crates/jaic-syntax/src/doc_comments/model.rs`) reads a library with the language server's parser and prints a JSON model: public constants, aliases followed to their targets, overloads, parameter and result types, doc comments with links resolved, fields and members, platform limits, and for each type name the declaration the compiler resolved it to. A module with a public top-level `#insert` is also run once (see Top-level `#insert` below).
 2. **The view (Rust).** `crates/jacket/src/doc/` works out everything a page shows and writes it as JSON: `site.json`, `modules/<n>.json` (a module page and its item pages) and `guides/<n>.json`. `view.rs` holds the structs, `view/build.rs` fills them, `site.rs` decides where pages live, signatures and links, and `categories.rs`, `markdown.rs`, `highlight.rs`, `search.rs`, `since.rs` and `metadata.rs` do the rest. Prose, highlighted code and linked signatures arrive as ready HTML in `*_html` fields; everything else is plain data. A type name links to the item the compiler resolved it to, never by matching the name.
@@ -227,7 +227,7 @@ A successful build does not show that the public site serves it. To check a depl
 
 The implicit `#Context` reference is a configured Markdown section at `implicit-context`, linked from the home page. Directive identifiers such as `#Context` are not declaration names, so the doc model does not resolve them to a same-spelled user type.
 
-## How to change it
+## Customising the site and the theme
 
 - **What a page says** comes from the doc comment ([doc comments](../compiler/doc-comments.md)). Document parameters with `- name: text` or a comment on the parameter.
 - **Module names.** A module has three: `id` (its page's place below the documented folder, so `Json` when only `stdlib/Extensions/Json` is documented), `doc_key` (what the compiler's `jaidoc:` links call it) and `import-path` (what an example imports). Links resolve through `doc_key` (`Site::module_for_link`); examples and the import line use `import-path` (`Module::import_name`). Two modules with one `doc_key` leave their links unresolved rather than guessing.
@@ -261,7 +261,7 @@ The implicit `#Context` reference is a configured Markdown section at `implicit-
 - **Long blocks.** A `.fold` taller than 440px shows its top with a faded edge and a "Show more" button. The first six folds are measured by an inline `fold()` call while the page loads (`EARLY` in `shell.jai`) so the top never flashes; `site.js` measures the rest in one pass.
 - **Big pages.** The rail's scroll handler binary-searches the headings for the visible range, touches only entries that changed and reads positions before writing. A marked entry only changes colour, so marking never triggers a layout; a `font-weight`, `text-shadow` or `content-visibility` change on rail entries brings the cost back (the SDL3 page has about 78k elements).
 
-## Configuration
+## Command-line flags
 
 | Flag | Default | |
 | --- | --- | --- |
@@ -282,6 +282,6 @@ The implicit `#Context` reference is a configured Markdown section at `implicit-
 
 `JAIC_STDLIB` picks the standard library, as for `jacket test`; the default is the `stdlib/` of the project you run it in. The `[doc]` keys are listed above.
 
-## Dependencies
+## What it needs
 
 `jaic` (`-doc_model`, and compiling the theme), `stdlib/Extensions/Web` and `Extensions/Json` (the theme), `jacket-config` (the `[doc]` schema and path patterns), `pulldown-cmark`, `serde_json`, `sha2`, and `crates/jacket/src/test/doctest.rs`. The Run button needs module workers and WebAssembly; the compiler's wasm build is `crates/jai-wasm`.

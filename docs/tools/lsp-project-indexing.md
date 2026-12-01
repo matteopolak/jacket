@@ -2,7 +2,7 @@
 
 The language server checks source files in their enclosing program, including files loaded by other sources and programs created by a build metaprogram. Opening a fragment first must give it the same context as opening the entry first.
 
-## How it works
+## Entries, graphs and diagnostics
 
 Project entries come from `[project] entry` in `jacket.toml`, or the existing inferred entry names (`build.jai`, `first.jai`, `main.jai`, `src/main.jai`, `module.jai`). The server indexes entries while idle, recording the actual sources, generated strings and import directories supplied by their metaprograms. Each entry's compiler checks its inclusion graph. The recorded graph includes imports, `#import,file`, and child workspaces; lexical load closures remain separate because imported names have different visibility. Inferred entries already included by an earlier entry are not checked again as standalone programs. Explicit configured entries remain independent.
 
@@ -14,7 +14,7 @@ A project file that no entry reaches is in no program. The server cannot type ch
 
 The native transport uses standard `window/workDoneProgress/create` and `$/progress` messages. It waits for the client's token acknowledgement, then sends a begin notification before checking. The title is `jailsp`. Begin and each report carry a `percentage` and a `done/total` message such as `3/17`. The count is the work the server actually does: entries analysed, then diagnostic roots checked, as one combined total. The percentage and the done count never go back within one begin/end, even when a build metaprogram adds entries or an edit restarts a phase; the total shown may grow. Until the first step finishes the message is `indexing` at 0%. The indicator disappears when project checks finish. Publishing cached diagnostics or summarizing code lenses does not start the indexing indicator. VS Code and Neovim can display these through their LSP progress integration. Clients that do not support work-done progress keep receiving normal language features.
 
-## How to change it
+## Where the code lives
 
 `session/indexing.rs` schedules entries, and `session/workspace_diagnostics.rs` caches whole-program diagnostic batches. `auto_import/programs.rs` selects their owning program, and `session/compile.rs` records build facts. Keep compiler-recorded edges authoritative and invalidate derived loader graphs when those edges change.
 
@@ -28,7 +28,7 @@ The entry set (`Session::workspace_entry_set`) is memoized on the session genera
 
 Use the [graph audit](lsp-graph-audit.md) to check every included repository file in several open orders.
 
-## Configuration
+## Configuring entries
 
 ```toml
 [project]
@@ -38,6 +38,6 @@ import-path = ["modules"]
 
 Explicit entries override inference. Existing compile-time budgets and workspace trust settings still apply. The checker has no executable output backend; indexing follows build metaprograms without linking their output.
 
-## Dependencies
+## Components used
 
 `jaic::project`, the shared lint compiler and sandbox, the semantic analysis cache, workspace build observers, and the client's standard LSP work-done progress support.

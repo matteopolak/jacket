@@ -15,23 +15,23 @@ A `jacket.toml` with a problem gives no settings. `jailsp` publishes the problem
 
 Edits to an open file update its own diagnostics at once; what the Jai files show waits for the save (or the watcher), as before.
 
-## How it works
+## Dependency hints without network access
+
+`dependency-hints` (a default feature of `jai-language-server`) builds the live source. `jai-wasm` turns it off because the browser has neither git nor `curl`. `JACKET_FORGE_API`, `GITHUB_TOKEN` and `GITLAB_TOKEN` are read as `jacket dep` reads them.
+
+The editors send `jacket.toml` buffers to the server: the VS Code extension through its document selector, Neovim through `filetypes` and `root_dir` in `lsp/jailsp.lua`.
+
+## How the server answers
 
 - `jacket-config` owns the checks. `issues(text, dir, checks)` returns each problem with its byte span, and `schema::{known_keys, tables, describe, describe_table}` describe the schema. The server adds no validation of its own.
 - `manifest.rs` answers the requests; `manifest/lines.rs` reads the text a line at a time, because a file being typed rarely parses.
 - `config.rs` loads the settings for the Jai side and returns `Broken` for a file with a problem. `Session::config_broken` is what `add_semantic_diagnostics` and `lint_config` ask.
 - `manifest/dependencies.rs` defines `DependencySource`. A request never waits: `lookup` answers from what it has and starts a fetch when it has nothing or the answer is ten minutes old. `manifest/live.rs` runs `jacket_dep::dep::standing::lookup` (git for the remote tags, the forges for release times, the release-time cache of `jacket dep`) on at most four background threads. When one finishes, the server sends `workspace/inlayHint/refresh`.
 
-## How to change it
+## Changing it
 
 - **A new key:** add it to the struct, to `known_keys` and to `docs.rs` in `jacket-config`; a test fails until it has a description. Path-valued keys are listed in `path_kind` in `manifest/lines.rs`.
 - **A new check:** pass it in `jailint::config::CHECKS`; name the offending key in backticks in its message so the problem lands on it.
 - **How "newer" is decided:** `crates/jacket/src/dep/standing.rs`, which shares the release-age gate with `jacket dep update`.
 
-## Configuration
-
-`dependency-hints` (a default feature of `jai-language-server`) builds the live source; `jai-wasm` turns it off because the browser has neither git nor `curl`. `JACKET_FORGE_API`, `GITHUB_TOKEN` and `GITLAB_TOKEN` are read as `jacket dep` reads them. The editors send `jacket.toml` buffers: the VS Code extension through its document selector, Neovim through `filetypes` and `root_dir` in `lsp/jailsp.lua`.
-
-## Dependencies
-
-`jacket-config`, `jailint` (the lint check), and `jacket` as a library (`jacket_dep`: `dep`, `git`, `net`, `prerequisite`).
+The server uses `jacket-config`, `jailint` (the lint check), and `jacket` as a library (`jacket_dep`: `dep`, `git`, `net`, `prerequisite`).

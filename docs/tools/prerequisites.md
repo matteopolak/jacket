@@ -2,7 +2,7 @@
 
 What jacket, jaic, jaifmt, jailint and jailsp need from the machine, and what each says when it is missing.
 
-## The rule
+## When something is missing
 
 A missing prerequisite is found before the command does any work or changes any state. The command exits with an `error:` that names the need and the command that needs it, then a `note:` with the next step:
 
@@ -13,13 +13,7 @@ note: install curl with `apt install curl`
 
 The note is the install command for the detected package manager (`brew`, `apt`, `dnf`, `pacman`, `winget`), the flag or variable to set, or `jacket toolchain add`. Jacket never runs it. There is no fallback to another tool.
 
-## How to change it
-
-- Install advice lives in one table: `Need` in `crates/jaic-toolchain/src/package.rs`. Add a variant and a row for a new program.
-- In `jacket`, `crates/jacket/src/prerequisite.rs` builds the error: `missing`, `require` (a program on `PATH`), `spawn_error` (for a spawn that fails), `runner` and `writable_dir`. Check before the first side effect, not at the spawn.
-- Tests live in `crates/jacket/tests/prerequisites.rs` (a copy of `jacket` run with an empty `PATH`) and `crates/jaic-cli/tests/missing_prerequisites.rs`.
-
-## Inventory
+## What each command needs
 
 | Need | Needed by | When missing |
 | --- | --- | --- |
@@ -35,3 +29,9 @@ The note is the install command for the detected package manager (`brew`, `apt`,
 | `node` | `jacket doc --runtime` | error and install note when the arguments are read, or drop `--runtime` |
 | `python3` | `jacket test` building native test libraries, only when one is missing | error with install note and the command to run by hand, before any test is built |
 | `llvm-dwarfdump` | `jacket test --coverage` | error with the LLVM install note, or set `LLVM_PREFIX` |
+
+## Changing it
+
+- Install advice lives in one table: `Need` in `crates/jaic-toolchain/src/package.rs`. Add a variant and a row for a new program.
+- In `jacket`, `crates/jacket/src/prerequisite.rs` builds the error: `missing`, `require` (a program on `PATH`), `spawn_error` (for a spawn that fails), `runner` and `writable_dir`. Check before the first side effect, not at the spawn.
+- Tests live in `crates/jacket/tests/prerequisites.rs` (a copy of `jacket` run with an empty `PATH`) and `crates/jaic-cli/tests/missing_prerequisites.rs`.

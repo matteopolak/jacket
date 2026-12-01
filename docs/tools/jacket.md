@@ -174,7 +174,11 @@ codegen-units = 4
 
 Precedence: command-line flags, then `jacket.toml`, then defaults. An unknown key is an error in every tool, as an unknown `jailint` rule is: it names the file, the line and the nearest known key (`unknown setting `lint.max-nestng` in jacket.toml (line 2)`, then `help: did you mean `lint.max-nesting`?`). A file that isn't valid TOML, or has a wrongly typed value, is an error naming file and line. `jacket config show` prints the effective settings and where each came from.
 
-## How to change it
+## Requirements
+
+`serde`, `toml`, `toml_edit`, `clap`, `serde_json`. `upgrade` needs `curl` and `tar` on `PATH`. The tools it fronts are separate programs. Environment variables are in the [reference](../reference/tools.md#environment-variables).
+
+## Changing it
 
 - **A jaic-flag-backed setting:** add the field to `Experimental` in `crates/jacket-config/src/schema.rs`, forward it in `defaults` in `crates/jacket/src/compile.rs`, add a test case there, and rerun `editors/vscode/scripts/build.ts` for the schema.
 - **A new section:** add a typed struct in `schema.rs` (no catch-all map; `parse` rejects unknown keys and `known_keys` feeds the did-you-mean, which a test keeps in step) and read it from `Loaded`. A tool that validates its own values passes a `Check` to `load_checked`.
@@ -182,7 +186,3 @@ Precedence: command-line flags, then `jacket.toml`, then defaults. An unknown ke
 - **`[format]`:** `FORMAT_SETTINGS` in `schema.rs` is the authority. `jacket fmt` only starts `jaifmt`, which reads them itself; `jaifmt` and the browser use the Jai TOML reader in `stdlib/Extensions/Jai_Format`, and `jai_format_sync.rs` fails when the two drift. To add a key: the table, `Format` in `schema.rs`, then `Format_Config`, `apply_key` and `FORMAT_KEYS` in `Jai_Format`.
 - `crates/jaic` never reads `jacket.toml`; `jaic` takes settings as flags from `jacket`, including `-package_import_dir` for each dependency's own `import-path`.
 - **Dependencies:** `crates/jacket/src/dep/` holds the commands (see [dependencies](dependencies.md)); `jacket_config::packages` reads what dependencies add to the module search and is shared by `jacket`, `jailint` and the compiler tests.
-
-## Dependencies
-
-`serde`, `toml`, `toml_edit`, `clap`, `serde_json`. `upgrade` needs `curl` and `tar` on `PATH`. The tools it fronts are separate programs. Environment variables are in the [reference](../reference/tools.md#environment-variables).

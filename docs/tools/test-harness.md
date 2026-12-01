@@ -34,7 +34,7 @@
 - A helper used by one test belongs in that test. `crates/jacket/tests/support/installed.rs` holds the scratch directory and unpacked-archive helpers its installed-binary tests share.
 - `jacket test` goldens (`--accept`) are a separate workflow.
 
-## Configuration
+## Environment variables
 
 | Variable | Effect |
 | --- | --- |

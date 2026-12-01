@@ -11,7 +11,7 @@ fuzz/run.sh lsp_typing 600                                      # libFuzzer
 
 Run one process at a time; a session compiles the document many times. A failure prints the file, seed, oracle, the last edits and the text, and exit status is 1. Oracle d failures are minimized by delta debugging.
 
-## How it works
+## What a session checks
 
 `crates/jai-language-server/examples/support/typing_session.rs` opens real files in a `Session`, records a baseline (diagnostics, semantic tokens, definition and hover at sampled identifiers), then sends incremental edits with rising versions and queries between them. It needs no expected answers, only oracles:
 
@@ -30,7 +30,7 @@ Every session, the fresh ones too, runs without a wall-clock check limit: a limi
 
 Traffic includes typing one character at a time (with auto-closed brackets), backspacing, retyping, pastes, unclosed brackets closed later, undo to the original, and the same edits in a second open document. The libFuzzer target runs oracles a, c, d and e; saved crashes go in `fuzz/regressions/lsp_typing/` and replay in `cargo test`.
 
-## How to change it
+## Adding traffic, queries and exemptions
 
 - New edit traffic: a `scenario_*` method on `Rig`, picked in `run_scenario`.
 - New query: a `Query` variant (so a failing run can replay it) and a field of `Snapshot`.
@@ -38,10 +38,10 @@ Traffic includes typing one character at a time (with auto-closed brackets), bac
 - A fixed failure becomes a test in `crates/jai-language-server/tests/fuzz_regressions.rs` or a fixture under `tests/lsp/typing/`.
 - Oracle b has exemptions where a difference is legitimate (samples at `#run` and `#string` bodies, usage lints, compile-time errors, the procedure header line, hover text inside polymorphic structs). Add a new one to `sample_identifiers`, `usage_lint`, `near_region` or `in_poly_struct`, and check it with a fuzz run without it. Remaining differences are decided by a fresh session (`fresh_agrees`, `fresh_probe_agrees`).
 
-## Configuration
+## Options
 
 `Config` in `typing_session.rs`: `scenarios`, `diff_every`, `probes`, `full_probes`, `budget`, `hang`, `outside`, `max_failures`. The example takes `--seeds A..B`, `--scenarios N`, `--diff-every N`, `--stdlib DIR`, `--list FILE`. `TYPING_FUZZ_DUMP=DIR` writes each failing document's text to `DIR`.
 
-## Dependencies
+## Requirements
 
 `jai-language-server` (public `Session` API only) and `jaic`. The libFuzzer target adds `jai-wasm` and `arbitrary`.

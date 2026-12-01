@@ -44,7 +44,7 @@ The [testing chapter](../book/testing.md) has examples of tests, checks, `@cases
 | `@timeout(N)` | kill after N seconds (0: no limit); default `--timeout`, else `[test] timeout`, else 120 |
 | `@slow` | known slow: started first, no `SLOW` line |
 | `@serial` | runs while no other test in this run does |
-| `@cases(LIST)` | once per entry, each a subtest ([Testing](../extensions/testing.md#how-it-works)) |
+| `@cases(LIST)` | once per entry, each a subtest ([Testing](../extensions/testing.md#checks-cases-snapshots-and-the-test-program)) |
 | `@property`, `@property(N)` | once per generated input (100 by default); `@generate(NAME)` supplies values |
 | `@compile_time` | run inside the compiler, once per build, and replayed by the program |
 | `@retries(N)` | retries for this test |
@@ -177,7 +177,43 @@ jacket test --target Qemu_Virt_Aarch64 --path stdlib/Extensions/Embedded
 
 `kind` is `test`, `golden`, `compile_fail`, `doc` or `bench` (`subtest` for `@cases` cases in `list`). `--junit FILE` also writes JUnit XML. The VS Code extension and `jailsp` are built on this JSON ([VS Code extension](vscode-extension.md)); the fields are a format others read, so add freely and change or remove only with a changelog line.
 
-## How it works
+## Configuring tests
+
+```toml
+[test]
+paths = ["stdlib/**"]    # test roots, folders or patterns; default: the project folder
+jobs = 8                 # -j
+timeout = 120            # seconds; 0: no limit
+slow = 30                # seconds before a SLOW line
+retries = 0
+fail-fast = false
+flaky-fails = false      # FLAKY fails the run
+runner = "node --no-warnings tools/wasi_run.ts"
+needs = ["network"]
+
+[test.profile.ci]        # --profile ci: these over [test]
+retries = 2
+fail-fast = true
+```
+
+Flags win over the profile, the profile over `[test]`. `--profile NAME` also picks the [build profile](build-profiles.md) the tests are compiled with (`debug` by default, `--release` for `release`); a name with only a `[test.profile.NAME]` builds as `debug`. Environment: `JAIC_STDLIB`, `TMPDIR` (the work folder), and `JACKET_TEST_DEPS_DIR` (the [dependency store](#dependency-store)), and `JACKET_TEST_DLLS`, a path list of folders whose `.dll` files are hard-linked next to every native test program (how a Windows test finds `SDL3.dll`, or a replacement `opengl32.dll`).
+
+## Target selection
+
+Target filters, cross-target skips and runner routing use the final compiler arguments: `jacket test --os windows -- -os=wasm` selects wasm tests and needs a wasm runner. Repeated OS or CPU flags keep the last value, and `-target` overrides both whatever the order. CPU aliases and defaults come from the compiler's shared `Selection` policy; cross-OS checking defaults to x64 and wasm builds have the wasm CPU in every mode.
+
+- Host-side discovery removes target options, including inline values and triples, using the option table of `jaic-cli-args`. Values of unrelated flags, plugin options and arguments after `-` or `--` keep their meaning. Target-side builds keep the user's argument bytes.
+- A metaprogram that changes its workspace target is outside this selection; its target can't be known before it runs.
+- Forwarded compiler mode switches are resolved once, then removed before the per-case commands are built. Compile-fail cases keep `-check` during an interpreted run, and host discovery keeps its own interpreter mode. Conflicts such as `-check -interp` stay errors, including with `--check-only`. Forwarded `-interp` selects interpreted execution too. Use `jacket test --list --deps` for dependency lists: forwarding `-deps` is rejected.
+- Compile-only cases use checking target rules, and native link support is validated when a program is built, so compile-fail and check-only examples can select cross-target filters without a foreign linker.
+
+To extend target selection, update the shared policy in `jaic::target` and the option metadata in `jaic-cli-args`, then exercise `crates/jacket/tests/forwarded_targets.rs`; keep selection and build/runner behaviour in the same regression.
+
+## Requirements
+
+`jaic` and the `Extensions/Testing` module; `serde_json` for JSON output and `regex-lite` for `/regex/` filters. `--coverage` needs `llvm-dwarfdump` and `jaic -coverage`. `--runner` programs such as `node` are the user's.
+
+## How a test run works
 
 Per root, `jacket` writes `tests.jai` (one `#load` per unit test file) into a work folder under the temp directory and compiles it:
 
@@ -211,7 +247,7 @@ A stored list can be older than the files, which is sound for selection: a progr
 
 Listing a root compiles it in the interpreter, and its result does not depend on the target OS or the part of a split. `--list` and `--check-only` keep what the Discovery plugin found in the store, as a `.listing` file named like the root's dependency entry, so a second `--check-only --os <os>` (or another `--partition`) over unchanged sources finds the tests without compiling. The entry holds the tests and cases and a SHA-256 of every source file the compile read. It is used only while the dependency entry exists and every one of those files hashes the same. A changed compiler, standard library path, flag or test file list names another entry. A file modified within two seconds of the compile's start is not trusted, and no entry is written. A run that measures coverage always compiles. A listing that is wrong after a change that adds a file the compile never read (a module that now shadows an earlier import folder) is cleared by removing the store's `.listing` files.
 
-## How to change it
+## Changing it
 
 - **A flag:** `TestArgs` in `crates/jacket/src/cli.rs`, read in `settings` in `crates/jacket/src/test/mod.rs`; with a `jacket.toml` key, add it to `test_settings!` in `crates/jacket-config/src/schema.rs` and to `editors/vscode/scripts/build.ts`.
 - **A note:** `TestOptions::apply` and `skip_reason` in `options.rs`, then `jobs.rs` (`resolve`, `expectations`); list it in the table above.
@@ -222,39 +258,3 @@ Listing a root compiles it in the interpreter, and its result does not depend on
 - **Coverage:** `coverage/` (`mod.rs`, `dwarf.rs`, `procedures.rs`, `report.rs`, `baseline.rs`, `html.rs`).
 - **Scheduling, processes, output:** `jobs.rs`, `exec.rs`, `report.rs`; watching is `watch.rs`; snapshot review is `review.rs`.
 - Run the runner's unit tests with `cargo test -p jacket`, and the Testing module's with `jacket test` in `stdlib/Extensions/Testing`.
-
-## Configuration
-
-```toml
-[test]
-paths = ["stdlib/**"]    # test roots, folders or patterns; default: the project folder
-jobs = 8                 # -j
-timeout = 120            # seconds; 0: no limit
-slow = 30                # seconds before a SLOW line
-retries = 0
-fail-fast = false
-flaky-fails = false      # FLAKY fails the run
-runner = "node --no-warnings tools/wasi_run.ts"
-needs = ["network"]
-
-[test.profile.ci]        # --profile ci: these over [test]
-retries = 2
-fail-fast = true
-```
-
-Flags win over the profile, the profile over `[test]`. `--profile NAME` also picks the [build profile](build-profiles.md) the tests are compiled with (`debug` by default, `--release` for `release`); a name with only a `[test.profile.NAME]` builds as `debug`. Environment: `JAIC_STDLIB`, `TMPDIR` (the work folder), and `JACKET_TEST_DEPS_DIR` (the [dependency store](#dependency-store)), and `JACKET_TEST_DLLS`, a path list of folders whose `.dll` files are hard-linked next to every native test program (how a Windows test finds `SDL3.dll`, or a replacement `opengl32.dll`).
-
-## Dependencies
-
-`jaic` and the `Extensions/Testing` module; `serde_json` for JSON output and `regex-lite` for `/regex/` filters. `--coverage` needs `llvm-dwarfdump` and `jaic -coverage`. `--runner` programs such as `node` are the user's.
-
-## Effective compiler target
-
-Target filters, cross-target skips and runner routing use the final compiler arguments: `jacket test --os windows -- -os=wasm` selects wasm tests and needs a wasm runner. Repeated OS or CPU flags keep the last value, and `-target` overrides both whatever the order. CPU aliases and defaults come from the compiler's shared `Selection` policy; cross-OS checking defaults to x64 and wasm builds have the wasm CPU in every mode.
-
-- Host-side discovery removes target options, including inline values and triples, using the option table of `jaic-cli-args`. Values of unrelated flags, plugin options and arguments after `-` or `--` keep their meaning. Target-side builds keep the user's argument bytes.
-- A metaprogram that changes its workspace target is outside this selection; its target can't be known before it runs.
-- Forwarded compiler mode switches are resolved once, then removed before the per-case commands are built. Compile-fail cases keep `-check` during an interpreted run, and host discovery keeps its own interpreter mode. Conflicts such as `-check -interp` stay errors, including with `--check-only`. Forwarded `-interp` selects interpreted execution too. Use `jacket test --list --deps` for dependency lists: forwarding `-deps` is rejected.
-- Compile-only cases use checking target rules, and native link support is validated when a program is built, so compile-fail and check-only examples can select cross-target filters without a foreign linker.
-
-To extend target selection, update the shared policy in `jaic::target` and the option metadata in `jaic-cli-args`, then exercise `crates/jacket/tests/forwarded_targets.rs`; keep selection and build/runner behaviour in the same regression.

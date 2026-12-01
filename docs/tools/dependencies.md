@@ -2,7 +2,7 @@
 
 Jai projects share code as module folders under `modules/`, today mostly copied in by hand. `jacket dep` manages them as git submodules pinned in `jacket.toml`, with version ranges, version schemes and a release-age policy. The submodule's commit (its gitlink) is the lock, so there is no lockfile.
 
-## Rules
+## What `dep` promises
 
 - **Builds never touch the network.** `dep add`, `update` and `init` fetch, and only when run. `dep check` also asks each remote for its tags (to find moved ones) unless run with `--offline`. Builds use the pinned commits and an uninitialised submodule is an error, never a fetch.
 - **Nothing is committed for you.** `dep` edits `jacket.toml` and the submodules; the user commits them.
@@ -159,7 +159,7 @@ On by default; `[resolver] dedupe = false` turns it off.
   - Disagreeing schemes, a pinned entry the requirer rejects and a moved shared tag: each an error naming the packages.
   - A fresh clone: `dep sync` checks out the shared copies and leaves the nested ones empty.
 
-## How to change it
+## Changing it
 
 - **A command:** `crates/jacket/src/dep/commands.rs` (`dispatch` is the table); the clap definitions are `Action` in `dep/mod.rs`. Git and forge access go through the `Git` and `Forge` traits (`dep/git.rs`, `dep/forge.rs`), which tests replace with local bare repositories and a fake forge server (`crates/jacket/tests/dep_support/`).
 - **`jacket.toml` fields:** `Dependency`, `Resolver` and `Package` in `crates/jacket-config/src/schema.rs`, then `editors/vscode/scripts/build.ts` and `node scripts/build.ts schemas`. Entries are written as text by `dep/manifest.rs`, which touches only `[dependencies]` lines and `[resolver] seed`, so comments and layout survive; add a new field to `manifest::inline` too.
@@ -170,17 +170,17 @@ On by default; `[resolver] dedupe = false` turns it off.
 - **Sharing:** `dep/dedupe.rs` (`partition` makes the groups; `round` applies them). The stress suite is `crates/jacket/tests/dep_dedupe.rs`; add a shape there with `observe`, which builds it with dedupe off and on and compiles both. Routing is `dependency_roots` in `jacket-config/src/packages.rs`.
 - **Gotchas:** `add` and `sync` check out only the dependency itself; `Git::nested` checks out what is inside it, skipping what the project shares. Git blocks local-path submodule URLs by default; `add` allows the one the user typed, and tests allow them through `GIT_CONFIG_*`.
 
-## Configuration
+## Settings and environment variables
 
 - `[dependencies]`, `[resolver]` and `[package]` in `jacket.toml`, described above.
 - `GITHUB_TOKEN`, `GITLAB_TOKEN`: sent only to their own forge's API host.
 - `JACKET_FORGE_API`: replaces the forge API base URL, for tests.
 - The release-time cache is `dep-release-times.json` under `jacket/` in the user cache folder (`XDG_CACHE_HOME`, `~/Library/Caches` or `LOCALAPPDATA`).
 
-## Types
+## Types inside `dep`
 
 `types.rs` holds values parsed once where they enter `dep`: `CommitId` (a full hash from git), `Rev` (a user's abbreviated `rev`), `Target` (either, for a pin), `Revision` (a commit, abbreviation or tag to look up in a clone), `RefName` (a tag name), `SubPath` (a folder inside the project: relative, no `.` or `..` part) and `Age` (a release-age duration). `spec.rs` holds `Source` (a repository as written: path, URL or `owner/repo`), `RepoUrl` (an address git can fetch) and `At` (what follows `@` or `--to`). `version.rs` holds `Requirement` (a version range read under its scheme) and `Scheme`. `resolve.rs` holds `Asked`, what an entry of `jacket.toml` asks for: a range, a tag, a commit or nothing. The clap arguments parse into `Spec`, `At` and `Scheme` before a command runs. `Dependency` in `jacket-config` still holds strings read from `jacket.toml`; `Project::open` and `save` check each entry once (the repository, the folder and a single choice of `version`, `tag` or `rev`) and refuse one that fails, so a command that reads an entry into these types is not surprised. Functions take the types, so none checks its input again. The `[resolver]` policy is held as `Age` values in `Policy`.
 
-## Dependencies
+## What it needs
 
 `git` on `PATH`, run only from `crates/jacket/src/git.rs` (and, to build the offline repositories of `jacket doc` console blocks, `doc/world.rs`) (`Repo` has one method per operation and owns the environment and the error text; `jacket migrate` uses it too; `dep/git.rs` holds the `Git` trait and the parsers of its output); `curl` on `PATH` for the forge APIs, run only from `forge.rs`; the `semver` crate; `jacket-config`. Related: [jacket](jacket.md), [module search order](../compiler/project.md#module-search-order), [toolchain discovery](../native/toolchain-discovery.md).

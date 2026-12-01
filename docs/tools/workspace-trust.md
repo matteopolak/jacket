@@ -2,7 +2,7 @@
 
 Opening a folder in an editor must not run that folder's code. Jai runs code at compile time (`#run`, build metaprograms, computed `#insert`, `#modify`) and the language server compiles the open project, so `jailsp` has a `trusted` mode (default on) and an untrusted mode that never starts compile-time execution.
 
-## How it works
+## What untrusted mode does
 
 **One choke point.** Every way of running compile-time code ends in `Compiler::call_thunk` (`crates/jaic/src/sema/consteval.rs`). When `IdeFacts::untrusted` is set (only the language server sets it), `call_thunk` returns a `DiagnosticKind::Untrusted` error before touching the interpreter. Constant folding that doesn't need the interpreter (`#if` on literals, `size_of`) is unaffected.
 
@@ -31,13 +31,11 @@ Opening a folder in an editor must not run that folder's code. Jai runs code at 
 
 **Neovim**'s `trusted` also makes `:Jai run`, `build` and `check` refuse.
 
-## How to change it
+## Changing it
 
 - A new way to run compile-time code must go through `call_thunk` (or check `ide.untrusted` itself); don't add a second interpreter entry point.
 - A new editor client sends `initializationOptions.trusted` from its host's trust state and `jai/setTrusted` on a grant.
 - A new setting that names an executable, library or download source goes in `restrictedConfigurations`.
 - Tests: `crates/jai-language-server/tests/workspace_trust.rs`, `editors/vscode/test/unit/manifest.test.ts`, `editors/nvim/tests/config_spec.lua`.
 
-## Dependencies
-
-`jaic` (`sema/consteval.rs`, `ide.rs`, `sema/stmt.rs`), `crates/jai-language-server` (`semantic.rs`, `session.rs`, `protocol.rs`), VS Code's workspace trust API.
+The feature uses `jaic` (`sema/consteval.rs`, `ide.rs`, `sema/stmt.rs`), `crates/jai-language-server` (`semantic.rs`, `session.rs`, `protocol.rs`) and VS Code's workspace trust API.

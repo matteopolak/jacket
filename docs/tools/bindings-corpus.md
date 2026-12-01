@@ -2,7 +2,7 @@
 
 Pinned C libraries that `Bindings_Generator` binds, checked struct by struct against clang at each target triple. It catches generator layout bugs that the hand-written C tests do not reach: field offsets, sizes and alignments on 64-bit, 32-bit, 16-bit and bare-metal targets.
 
-## How it works
+## Checking a library
 
 `tools/corpus/bindings_corpus.py` runs every library in `corpus/bindings/libraries.json` against every triple in the same file:
 
@@ -57,14 +57,14 @@ Top level: `triples` maps each triple to its generator `os` (`linux` or `none`) 
 
 Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `corpus/bindings/libc/` holds declaration-only headers for the parts the libraries name (`string.h`, `stdio.h`, `stdlib.h`, `ctype.h`, `assert.h`, `limits.h`, ...). `-ffreestanding` makes clang take `stdint.h`, `stddef.h` and `stdbool.h` from its own resource directory. The generator and the oracle use the same shim, so both see the same typedef widths. The comparison checks the generator, not glibc.
 
-## Change it
+## Adding libraries and triples
 
 - New library: add an entry; put its config headers in `corpus/bindings/config/<id>/`. Run the driver with `--library <id>` and fix the first `ERROR` line it prints.
 - New triple: add it to the top-level `triples` with its `os` and flags, then give each library a row (a run or a reason to skip).
 - Changing the generator: rerun the driver. A regression shows as a new `MISMATCH` or `ERROR`.
 - Tests: `PYTHONPATH=tools python3 -m unittest corpus.test_bindings_corpus` covers the manifest checks, the parsers and the comparison. It needs no network and no jaic. One test compiles a packed record with `clang` from `PATH`: a local run skips it without clang, and with `CI` set it fails.
 
-## Configuration
+## Environment and options
 
 | Name | Meaning |
 |---|---|
@@ -75,7 +75,7 @@ Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `
 
 The generator also needs the Bindings_Generator helper library, built by `tools/developer_checks/build_generator_platform.py` (see [development](development.md)).
 
-## Dependencies
+## Requirements
 
 - `toolkit.download` (pinned downloads, cache), `corpus.upstream_sandbox` (sandboxing), `toolkit.repo` (paths).
 - `stdlib/Bindings_Generator` through `generate.jai`.

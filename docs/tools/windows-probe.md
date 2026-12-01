@@ -25,6 +25,6 @@ git push origin HEAD:refs/heads/tmp/win-probe-foo
 git push origin --delete tmp/win-probe-foo
 ```
 
-## How to change it
+## Adding inputs
 
 Add inputs under `on.workflow_dispatch.inputs` and read them through `env:` (never interpolate them into a script). Keep setup in the shared composite actions (`setup-windows`, `native-libs-cache`) so the probe tracks what CI builds. The LLVM version comes from `.github/pins.json`.

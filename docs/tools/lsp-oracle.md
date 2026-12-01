@@ -12,7 +12,7 @@ target/release/examples/lsp_oracle --probe 12:8 path/to/file.jai  # one position
 
 CI runs it nightly in four shards (`.github/workflows/lsp-oracle.yml`). Upstream runs are local only.
 
-## How it works
+## What the oracle runs
 
 `tools/lsp/oracle.py` picks files, keeps those `jaic -check` accepts, and passes them in chunks to the `lsp_oracle` example (`crates/jai-language-server/examples/lsp_oracle.rs` and `lsp_oracle/`). It opens each file in a `Session` and prints one JSON report per file.
 
@@ -34,13 +34,13 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 - A crashing chunk is rerun file by file. Upstream files run inside the corpus sandbox; cases needing special setup or still pending review are skipped.
 - Findings are keyed `path|kind|name` and compared with `tools/lsp/oracle-known.json`. A new key fails the run (exit 1); a known key no longer found is printed so it can be removed.
 
-## How to change it
+## Adding checks and handling findings
 
 - **New check:** add a finding kind in `checks.rs` (or `metamorphic.rs` for edit-based ones) and gate it on a letter in `--checks`.
 - **False positive:** narrow the check. A real server gap that won't be fixed now: run with `--update-known` and commit the new `oracle-known.json` lines. It only rewrites keys for the files checked in that run.
 - Each oracle process compiles each file several times. Keep `--jobs` low on a 16 GiB machine and don't run it next to `cargo test`.
 
-## Configuration
+## Flags
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -56,6 +56,6 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 | `--update-known` | off | rewrite `oracle-known.json` |
 | `--no-sandbox` | off | run upstream unconfined (CI only) |
 
-## Dependencies
+## Related tools
 
 `jaic`, `jai-language-server`'s `Session`, `target/jaifmt`, `tools/differential/jaigen.py`, `tools/corpus/upstream_sandbox.py`. See also [typing sessions](lsp-fuzzing.md). `tools/dev/lsp_partial_edits.py <paths>` is a hand-run companion that runs the `partial_edit_coverage` example once per file with a timeout.

@@ -2,7 +2,7 @@
 
 `.github/workflows/release-smoke.yml` checks that a published release installs and works from every channel on every OS. It runs when `release.yml` finishes for a tag push (a `workflow_run` trigger) and by hand (Actions, "release smoke", with a `version` tag; empty means the latest).
 
-## How it works
+## Checks and channels
 
 A release run that publishes nothing (a forced tag update, or a tag that is not the current version) finishes successfully with its `publish` job skipped. The `published` job reads that run's jobs (`release_smoke.py published --run <id>`) and, when `publish` did not succeed, posts a notice and leaves every other job skipped. A manual run skips this check.
 
@@ -24,13 +24,13 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 
 `release.yml` runs the `project` check on each archive before upload, fails a package whose `native-libs/<platform>` lacks a library the stdlib binds (`tools/ci/check_native_libs.py`), and builds small programs against the shipped libraries. A new native module should get one ([releases](releases.md)). The PowerShell installer's own tests (`tools/ci/test_install_ps1.ps1`) run in `ci.yml`'s `install-ps1` job.
 
-## How to change it
+## Adding channels and platforms
 
 - New channel: add a job that puts the tools in a folder and runs `version` and `project`.
 - New platform: add its runner to the matrices; archive names come from `platform_name()` in `release_smoke.py` ([releases](releases.md#install-channels)).
 - The project check: `project()` and `hover()` in `release_smoke.py`, using the small JSON-RPC client in `tools/toolkit/lsp.py`.
 - By hand (needs `gh` and `GH_TOKEN`): `PYTHONPATH=tools python3 tools/ci/release_smoke.py fetch --tag v0.20.0 --dest /tmp/smoke`, then `project --bin <printed folder>`.
 
-## Configuration
+## Pinned Neovim
 
 `NVIM_VERSION` and `NVIM_SHA256` pin Neovim (kept in step with `ci.yml` by `tools/ci/pins.py`). Everything else comes from the release.

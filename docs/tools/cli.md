@@ -61,7 +61,11 @@ On a terminal `jaic` prints a `Compiling` line, a live status line (`Parsing`, `
 
 With `-interp`, a program that runs to the end exits with its own status. See [diagnostics](../compiler/diagnostics.md#exit-status).
 
-## How to change it
+## Environment variables and completions
+
+Environment variables are in the [reference](../reference/tools.md#environment-variables), and completion scripts in its [shell completions](../reference/tools.md#shell-completions) section. See also [metaprogram plugins](../metaprogramming/workspaces.md), [build options](../metaprogramming/build-options.md) and the [diagnostics](../compiler/diagnostics.md) renderer.
+
+## Adding an option
 
 Options are the fields of `Cli` (`crates/jaic-cli-args/src/cli.rs`, and `Tuning` in `tuning.rs`), declared with [`argdef`](argdef.md). The doc comment on a field is its `-help` line, so the struct drives parsing, "did you mean" suggestions, `-name=value` splitting, help and shell completions. To add one:
 
@@ -77,7 +81,3 @@ Options are the fields of `Cli` (`crates/jaic-cli-args/src/cli.rs`, and `Tuning`
 2. Checks involving several options go in `Cli::finish`.
 
 Tests are in `crates/jaic-cli/tests/` (`cli.rs`, `diagnostics.rs`, `native.rs`).
-
-## Configuration and dependencies
-
-Environment variables are in the [reference](../reference/tools.md#environment-variables), and completion scripts in its [shell completions](../reference/tools.md#shell-completions) section. Depends on [metaprogram plugins](../metaprogramming/workspaces.md), [build options](../metaprogramming/build-options.md) and the [diagnostics](../compiler/diagnostics.md) renderer.
