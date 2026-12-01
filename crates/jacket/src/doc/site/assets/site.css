@@ -3302,3 +3302,33 @@ dialog:focus-visible,
 [tabindex='-1']:focus-visible {
   outline: none;
 }
+
+/* Previous and next page links at the foot of a book page. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 48px 0 8px;
+}
+
+.pager a {
+  display: flex;
+  flex: 1 1 220px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  min-width: 0;
+}
+
+.pager a:hover {
+  border-color: var(--accent);
+}
+
+.pager-next {
+  justify-content: flex-end;
+  margin-left: auto;
+  text-align: right;
+}
+

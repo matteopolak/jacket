@@ -1038,7 +1038,7 @@
                   : KW[m] ||
                     TY[m] ||
                     (/^[A-Za-z_]/.test(m) &&
-                      role(m, code.slice(at + m.length, at + m.length + 40)));
+                      role(m, code.slice(at + m.length, at + m.length + 200)));
       return cls ? '<span class="' + cls + '">' + escapeHtml(m) + '</span>' : escapeHtml(m);
     });
   }
@@ -1049,6 +1049,8 @@
   function role(name, after) {
     if (after.charAt(0) === '(') return /^[A-Z]/.test(name) ? 't' : 'f';
     var rest = after.replace(/^[ \t]+/, '');
+    var list = /^(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)+\s*(:[\s\S]*)$/.exec(rest);
+    if (list) rest = list[1];
     if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' ? 'v' : '';
     var value = rest.slice(2).replace(/^[ \t]+/, '');
     var word = (/^[A-Za-z0-9_]*/.exec(value) || [''])[0];

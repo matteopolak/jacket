@@ -1,6 +1,7 @@
 # Arrays and strings
 
 Most programs deal with many values of one kind: scores, pixels, lines of a file. Jai has three kinds of array for that, and a string is a close relative of one of them.
+
 ## Fixed arrays
 
 `[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, and `.count` is the length:
@@ -20,7 +21,7 @@ main :: () {
 }
 ```
 
-`for` over an array gives each element as `it` and its position as `it_index`. Indices start at 0.
+Indices start at 0.
 
 Reading outside the array is caught. In a debug build every index is checked, and a bad one stops the program with a message that names the index and the length:
 
@@ -98,7 +99,7 @@ main :: () {
 }
 ```
 
-A resizable array allocates memory as it grows, and `array_free` gives it back; `defer` makes sure that happens. [Memory and allocators](memory.md) explains where that memory comes from. `array_add` takes `*todo`, the array's address, because it changes the array itself. `remove` swaps the last element into the hole, so it does not keep the order; `array_ordered_remove_by_index` does.
+A resizable array allocates memory as it grows, and `array_free` gives it back; `defer` makes sure that happens. [The context and allocators](memory.md) explains where that memory comes from. `array_add` takes `*todo`, the array's address, because it changes the array itself. `remove` swaps the last element into the hole, so it does not keep the order; `array_ordered_remove_by_index` does.
 
 ## Strings
 

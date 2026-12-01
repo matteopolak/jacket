@@ -50,6 +50,8 @@ pub(super) struct Block {
     /// The folder of offline repositories the commands run against (see [`world`]), from the
     /// guide's folder.
     pub world: Option<String>,
+    /// The name of the image the capture is also written as, beside the guide (`name.svg`).
+    pub svg: Option<String>,
     /// The text between the fences, in the markdown.
     pub body: Range<usize>,
     pub runs: Vec<Run>,
@@ -90,15 +92,17 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                 let mut cwd = None;
                 let mut cache = false;
                 let mut world = None;
+                let mut svg = None;
 
                 for word in words {
                     match word.split_once('=') {
                         Some(("cwd", dir)) => cwd = Some(dir.to_owned()),
                         Some(("world", dir)) => world = Some(dir.to_owned()),
+                        Some(("svg", name)) => svg = Some(name.to_owned()),
                         None if word == "cache" => cache = true,
                         _ => {
                             return Err(format!(
-                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER` and `cache`"
+                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME` and `cache`"
                             ));
                         }
                     }
@@ -109,6 +113,7 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                     cwd,
                     cache,
                     world,
+                    svg,
                     body: 0..0,
                     runs: Vec::new(),
                 };
@@ -666,6 +671,32 @@ pub(super) fn check(
         }
     }
 
+    // The images of the blocks that name one, from the captures just made.
+    if accept || problems.is_empty() {
+        for (block, shot) in blocks.iter().zip(&fresh.blocks) {
+            let Some(name) = &block.svg else {
+                continue;
+            };
+            let file = here.join(format!("{name}.svg"));
+            let svg = super::console_svg::render(shot);
+
+            if std::fs::read_to_string(&file).is_ok_and(|have| have == svg) {
+                continue;
+            }
+
+            if accept {
+                std::fs::write(&file, svg)
+                    .map_err(|e| format!("cannot write {}: {e}", file.display()))?;
+            } else {
+                problems.push(format!(
+                    "{shown}:{}: {} is missing or out of date; `jacket doc --accept` writes it",
+                    block.line,
+                    file.display()
+                ));
+            }
+        }
+    }
+
     if stored.blocks.len() > blocks.len() && !accept && problems.is_empty() {
         problems.push(format!(
             "{capture_shown}: it has more blocks than {shown}; `jacket doc --accept` writes it again"
@@ -732,74 +763,63 @@ fn html(runs: &[Run]) -> String {
     out
 }
 
-/// Text with SGR escape sequences as HTML spans: bold, dim, italic, underline and the 16
-/// colours, as `ansi-*` classes the theme styles. Other sequences are dropped.
-pub(super) fn ansi_html(text: &str) -> String {
-    #[derive(Clone, Copy, Default, PartialEq)]
-    struct Pen {
-        bold: bool,
-        dim: bool,
-        italic: bool,
-        underline: bool,
-        color: Option<u8>,
-    }
+/// The text style SGR escape sequences select.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(super) struct Pen {
+    pub bold: bool,
+    pub dim: bool,
+    pub italic: bool,
+    pub underline: bool,
+    /// 0 to 7 the colours, 8 to 15 their bright forms.
+    pub color: Option<u8>,
+}
 
-    const NAMES: [&str; 8] = [
-        "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
-    ];
+/// The colour names, in SGR order.
+pub(super) const COLOR_NAMES: [&str; 8] = [
+    "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+];
 
-    let classes = |pen: Pen| {
+impl Pen {
+    fn classes(self) -> String {
         let mut c = Vec::new();
 
-        if pen.bold {
+        if self.bold {
             c.push("ansi-bold".to_owned());
         }
 
-        if pen.dim {
+        if self.dim {
             c.push("ansi-dim".to_owned());
         }
 
-        if pen.italic {
+        if self.italic {
             c.push("ansi-italic".to_owned());
         }
 
-        if pen.underline {
+        if self.underline {
             c.push("ansi-underline".to_owned());
         }
 
-        if let Some(n) = pen.color {
+        if let Some(n) = self.color {
             let bright = if n >= 8 {
                 "bright-"
             } else {
                 ""
             };
 
-            c.push(format!("ansi-{bright}{}", NAMES[usize::from(n % 8)]));
+            c.push(format!("ansi-{bright}{}", COLOR_NAMES[usize::from(n % 8)]));
         }
 
         c.join(" ")
-    };
-    let mut out = String::new();
+    }
+}
+
+/// `text` cut where the style changes: each piece with the pen it was printed in. Pieces may hold
+/// line breaks. Sequences other than SGR are dropped.
+pub(super) fn pieces(text: &str) -> Vec<(Pen, String)> {
+    let mut out = Vec::new();
     let mut pen = Pen::default();
     let mut chars = text.chars().peekable();
     let mut run = String::new();
-    let flush = |out: &mut String, run: &mut String, pen: Pen| {
-        if run.is_empty() {
-            return;
-        }
-
-        if pen == Pen::default() {
-            out.push_str(&escape(run));
-        } else {
-            out.push_str(&format!(
-                "<span class=\"{}\">{}</span>",
-                classes(pen),
-                escape(run)
-            ));
-        }
-
-        run.clear();
-    };
 
     while let Some(c) = chars.next() {
         if c != '\x1b' || chars.peek() != Some(&'[') {
@@ -824,8 +844,10 @@ pub(super) fn ansi_html(text: &str) -> String {
             continue;
         }
 
-        flush(&mut out, &mut run, pen);
-        let mut next = pen;
+        if !run.is_empty() {
+            out.push((pen, std::mem::take(&mut run)));
+        }
+
         let codes: Vec<u8> = if params.is_empty() {
             vec![0]
         } else {
@@ -837,24 +859,45 @@ pub(super) fn ansi_html(text: &str) -> String {
 
         for code in codes {
             match code {
-                0 => next = Pen::default(),
-                1 => next.bold = true,
-                2 => next.dim = true,
-                3 => next.italic = true,
-                4 => next.underline = true,
-                22 => (next.bold, next.dim) = (false, false),
-                23 => next.italic = false,
-                24 => next.underline = false,
-                30..=37 => next.color = Some(code - 30),
-                39 => next.color = None,
-                90..=97 => next.color = Some(code - 90 + 8),
+                0 => pen = Pen::default(),
+                1 => pen.bold = true,
+                2 => pen.dim = true,
+                3 => pen.italic = true,
+                4 => pen.underline = true,
+                22 => (pen.bold, pen.dim) = (false, false),
+                23 => pen.italic = false,
+                24 => pen.underline = false,
+                30..=37 => pen.color = Some(code - 30),
+                39 => pen.color = None,
+                90..=97 => pen.color = Some(code - 90 + 8),
                 _ => {}
             }
         }
-
-        pen = next;
     }
 
-    flush(&mut out, &mut run, pen);
+    if !run.is_empty() {
+        out.push((pen, run));
+    }
+
+    out
+}
+
+/// Text with SGR escape sequences as HTML spans: bold, dim, italic, underline and the 16
+/// colours, as `ansi-*` classes the theme styles. Other sequences are dropped.
+pub(super) fn ansi_html(text: &str) -> String {
+    let mut out = String::new();
+
+    for (pen, run) in pieces(text) {
+        if pen == Pen::default() {
+            out.push_str(&escape(&run));
+        } else {
+            out.push_str(&format!(
+                "<span class=\"{}\">{}</span>",
+                pen.classes(),
+                escape(&run)
+            ));
+        }
+    }
+
     out
 }

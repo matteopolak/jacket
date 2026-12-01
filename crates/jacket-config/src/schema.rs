@@ -739,6 +739,10 @@ pub struct Doc {
     /// relative to jacket.toml.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+    /// Markdown files that are not published, whose `console` blocks are run and checked like a
+    /// guide's; a block with `svg=NAME` is also written as `NAME.svg` beside the file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub console_files: Vec<String>,
     /// `[format]` settings that differ for the examples in doc comments; a key left out is the
     /// file's `[format]` value. `ignore` and `format-doc-examples` are not allowed here.
     #[serde(default, skip_serializing_if = "Format::is_empty")]
@@ -1045,6 +1049,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "category",
             "group",
             "pages-title",
+            "console-files",
             "page",
             "section",
             "book",

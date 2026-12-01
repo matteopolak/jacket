@@ -611,6 +611,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "doc",
+        "console-files",
+        "Unpublished Markdown files whose `console` blocks are run and checked; `svg=NAME` blocks are also written as images.",
+    ),
+    (
+        "doc",
         "format",
         "`[format]` settings that differ for the examples in doc comments.",
     ),

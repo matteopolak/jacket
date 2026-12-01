@@ -1,0 +1,28 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run users.jai",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m users (users.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.52s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/users`\nAda writes [\"Jai\", \"C\"]\n{\"name\":\"Grace\",\"languages\":[]}"
+      }
+    ],
+    [
+      {
+        "command": "jacket new hello",
+        "output": "\u001b[1;32m    Creating\u001b[0m program `hello`\n\u001b[1;32m     Created\u001b[0m jacket.toml, build.jai, main.jai\n\u001b[1;36m        Next\u001b[0m cd hello && jacket run"
+      }
+    ],
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m hello (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.32s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\nHello from hello!"
+      }
+    ],
+    [
+      {
+        "command": "jacket test",
+        "output": "\u001b[1;32m    Starting\u001b[0m 1 test\n\u001b[1;32m        PASS\u001b[0m [   0.057s] greets_by_name\n\u001b[1;32m     Summary\u001b[0m [   0.061s] 1 test run: 1 passed"
+      }
+    ]
+  ]
+}

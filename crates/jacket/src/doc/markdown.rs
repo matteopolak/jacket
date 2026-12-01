@@ -137,6 +137,51 @@ fn alert_title(kind: BlockQuoteKind) -> &'static str {
     }
 }
 
+/// The length of a rule marker `{#id}` at the start of `text`, `id` being letters, digits, `.`,
+/// `_` and `-`.
+fn marker_len(text: &str) -> Option<usize> {
+    let body = text.strip_prefix("{#")?;
+    let end = body.find('}')?;
+    let id = &body[..end];
+
+    (!id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')))
+    .then_some(end + 3)
+}
+
+/// Pushes `text`, turning each `{#id}` marker (and the space before it) into an empty
+/// `<span id="id">`, so a `#id` link lands there and the marker is not shown.
+fn push_anchored(buf: &mut Vec<Event<'_>>, text: &str) {
+    let mut plain = String::new();
+    let mut rest = text;
+
+    while let Some(at) = rest.find("{#") {
+        if let Some(len) = marker_len(&rest[at..]) {
+            plain.push_str(rest[..at].strip_suffix(' ').unwrap_or(&rest[..at]));
+
+            if !plain.is_empty() {
+                buf.push(Event::Text(std::mem::take(&mut plain).into()));
+            }
+
+            let id = &rest[at + 2..at + len - 1];
+
+            buf.push(Event::Html(format!("<span id=\"{id}\"></span>").into()));
+            rest = &rest[at + len..];
+        } else {
+            plain.push_str(&rest[..at + 2]);
+            rest = &rest[at + 2..];
+        }
+    }
+
+    plain.push_str(rest);
+
+    if !plain.is_empty() {
+        buf.push(Event::Text(plain.into()));
+    }
+}
+
 /// `md` as HTML blocks and code blocks. Alerts (`> [!NOTE]`, `> [!WARNING]`, ...) render as
 /// GitHub does: a `markdown-alert-<kind>` block quote that starts with its title.
 pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
@@ -275,6 +320,7 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
                     base,
                 ))));
             }
+            Event::Text(text) if text.contains("{#") => push_anchored(&mut buf, &text),
             other => buf.push(other),
         }
 
@@ -359,6 +405,28 @@ mod tests {
         let parts = render("a <b>bold</b> claim");
 
         assert!(matches!(&parts[0], Segment::Html(h) if h.contains("&lt;b&gt;")));
+    }
+
+    #[test]
+    fn rule_markers_become_invisible_anchors() {
+        let parts = render(
+            "- restores the context on `return` {#ctx.6}.\n- one {#a.1} and two {#a.2}\n- keep {#not an id} text\n",
+        );
+        let Segment::Html(html) = &parts[0] else {
+            panic!("{parts:?}");
+        };
+
+        assert!(
+            html.contains(
+                "<li>restores the context on <code>return</code><span id=\"ctx.6\"></span>.</li>"
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains("one<span id=\"a.1\"></span> and two<span id=\"a.2\"></span></li>"),
+            "{html}"
+        );
+        assert!(html.contains("keep {#not an id} text"), "{html}");
     }
 
     #[test]

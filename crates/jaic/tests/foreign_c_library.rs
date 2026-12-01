@@ -114,11 +114,14 @@ const FILE_CALLS: &str = r#"
         assert(found_at == 0 && info.st_size == 5, "fstatat with a directory: % %", found_at, info.st_size);
         close(directory);
 
-        // `mkdtemp` fills the template in place and means the same in both libraries.
+        // `mkdtemp` fills the template in place and means the same in both libraries. A filled
+        // character may be `X` itself, so two calls must make two directories.
         template := tprint("%/tmp-XXXXXX\0", dir);
-        assert(mkdtemp(template.data) != null, "mkdtemp: %", errno());
-        assert(template[template.count - 7] != #char "X", "mkdtemp replaced the template");
+        other := tprint("%/tmp-XXXXXX\0", dir);
+        assert(mkdtemp(template.data) != null && mkdtemp(other.data) != null, "mkdtemp: %", errno());
+        assert(template != other, "mkdtemp made two names: % %", template, other);
         assert(is_directory(string.{ count = template.count - 1, data = template.data }), "mkdtemp made a directory");
+        assert(is_directory(string.{ count = other.count - 1, data = other.data }), "mkdtemp made another directory");
     }
 "#;
 

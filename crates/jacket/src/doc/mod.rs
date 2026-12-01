@@ -6,6 +6,7 @@
 //! (style, script, the example programs, and optionally the browser compiler that runs them).
 mod categories;
 mod console;
+mod console_svg;
 mod example;
 mod example_check;
 mod highlight;
@@ -1089,6 +1090,7 @@ fn check_consoles(
         .iter()
         .chain(doc.page.iter().map(|p| &p.file))
         .chain(doc.section.iter().map(|s| &s.file))
+        .chain(&doc.console_files)
         .chain(&book);
     let mut ok = true;
 

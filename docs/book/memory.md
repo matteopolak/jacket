@@ -1,6 +1,6 @@
-# Memory and allocators
+# The context and allocators
 
-Jai has no garbage collector. Memory a program asks for stays until the program gives it back, which makes the cost of every allocation visible and puts its lifetime in your hands. The context and allocators decide where memory comes from without changing the code that asks for it.
+Jai has no garbage collector and no ownership checker. Memory a program asks for stays until the program gives it back. What Jai adds is the context: a value every procedure receives without declaring it, which carries the allocator, the logger and anything else you add. A caller can change where a whole call tree allocates, or where it logs, without that code taking a parameter for it.
 
 ## Pointers
 
@@ -99,7 +99,40 @@ helper :: () {
 }
 ```
 
-`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. [The implicit context](../language/context.md) lists every field.
+`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. The [implicit context reference](../language/context.md) lists every field and the exact rules.
+
+For a single call, `,,` after the arguments overrides context fields for that call only. `sprint("...",, temp)` builds its string in temporary storage, because `temp` is an allocator and the bare form sets `context.allocator`; `allocator = temp` spells the field out.
+
+## Adding to the context
+
+`#add_context` at file level adds a field to the context of the whole program, with a starting value. Every procedure can read and change it, and a change is seen by everything called afterwards. Paired with `defer`, that gives a dynamically scoped variable:
+
+```jai
+#import "Basic";
+
+#add_context indent: int;
+
+show :: (text: string) {
+    for 1..context.indent print("  ");
+    print("%\n", text);
+}
+
+visit :: (depth: int) {
+    show(tprint("level %", depth));
+    if depth == 3 return;
+
+    context.indent += 1;
+    defer context.indent -= 1;
+    visit(depth + 1);
+}
+
+main :: () {
+    visit(1);
+    show(sprint("back at indent %", context.indent,, temp));
+}
+```
+
+`show` never takes the indent as a parameter. A library can add a field this way for its own state, such as a profiler's current zone, without changing the signatures of the procedures between where it is set and where it is read.
 
 ## Allocators
 

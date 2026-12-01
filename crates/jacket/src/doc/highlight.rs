@@ -217,12 +217,35 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
     out
 }
 
+/// What follows the rest of a name list when it ends in a declaration: `a, b, c := f()` gives
+/// `:= f()` from `, b, c := f()`, so every name in the list is a declared one. None when the list
+/// is not followed by a colon.
+fn after_name_list(mut rest: &str) -> Option<&str> {
+    if !rest.starts_with(',') {
+        return None;
+    }
+
+    while let Some(next) = rest.strip_prefix(',') {
+        let next = next.trim_start();
+        let len = next.find(|c: char| !ident_char(c)).unwrap_or(next.len());
+
+        if !next.starts_with(ident_start) {
+            return None;
+        }
+
+        rest = next[len..].trim_start();
+    }
+
+    rest.starts_with(':').then_some(rest)
+}
+
 /// The class of `name` from what follows it: `f` for a procedure it declares or calls, `t` for a
 /// struct, enum or union it declares or a polymorphic type it instantiates (`Box(T)`: types are
 /// capitalized, procedures are not), `v` for any other name it declares (a variable, a parameter,
 /// a field or a constant), and none for a plain use.
 fn role(after: &str, name: &str) -> Option<&'static str> {
     let rest = after.trim_start_matches([' ', '\t']);
+    let rest = after_name_list(rest).unwrap_or(rest);
 
     if after.starts_with('(') {
         return Some(if name.starts_with(|c: char| c.is_ascii_uppercase()) {
@@ -327,6 +350,31 @@ mod tests {
         );
         // A plain use keeps no class.
         assert!(html.contains("(p.x)"), "{html}");
+    }
+
+    #[test]
+    fn every_name_in_a_list_of_declarations_is_a_variable() {
+        for code in [
+            "a, b, c := f();",
+            "a,b,c:=f();",
+            "a, b,\n    c := f();",
+            "a, b, c : int = f();",
+            "a, b, c :: f();",
+        ] {
+            let html = jai(code, &|_| None);
+
+            for name in ["a", "b", "c"] {
+                assert!(
+                    html.contains(&format!("<span class=\"v\">{name}</span>")),
+                    "{code}: {html}"
+                );
+            }
+        }
+
+        // A list of uses declares nothing.
+        let html = jai("a, b, c = f();", &|_| None);
+
+        assert!(!html.contains("class=\"v\""), "{html}");
     }
 
     #[test]

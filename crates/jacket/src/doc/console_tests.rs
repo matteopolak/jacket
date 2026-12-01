@@ -258,6 +258,7 @@ fn shell_block(script: &str) -> Block {
         cwd: None,
         cache: false,
         world: None,
+        svg: None,
         body: 0..0,
         runs: vec![Run {
             command: format!("jacket -c '{script}'"),

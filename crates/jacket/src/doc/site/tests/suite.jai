@@ -556,3 +556,39 @@ a_site_without_the_compiler_says_how_to_build_one :: () {
     expect(!contains(page, "id=\"pg\""));
     expect(!contains(page, "playground.js"));
 } @test
+
+a_book_page_links_to_the_pages_beside_it :: () {
+    site := fixture(Site_View, "site");
+    view := fixture(Page_View, "guide");
+    defer {
+        free_json(*site);
+        free_json(*view);
+    }
+    both := render(*site, *view);
+    defer free(both);
+    expect(contains(both, "<a class=\"pager-prev\" rel=\"prev\" href=\"/learn/control-flow\">&larr; Control &amp; flow</a>"));
+    expect(contains(both, "<a class=\"pager-next\" rel=\"next\" href=\"/learn/structs\">"));
+    expect(contains(both, "Structs &rarr;</a>"));
+
+    // The first page has no previous link and the last has no next link.
+    content := get_pointer(*view.content, Content_Guide);
+    prev := content.prev;
+    next := content.next;
+    content.prev = null;
+    first := render(*site, *view);
+    defer free(first);
+    expect(!contains(first, "pager-prev"));
+    expect(contains(first, "pager-next"));
+    content.prev = prev;
+    content.next = null;
+    last := render(*site, *view);
+    defer free(last);
+    expect(contains(last, "pager-prev"));
+    expect(!contains(last, "pager-next"));
+    content.prev = null;
+    neither := render(*site, *view);
+    defer free(neither);
+    expect(!contains(neither, "class=\"pager\""));
+    content.prev = prev;
+    content.next = next;
+} @test

@@ -51,7 +51,7 @@ Generated from the code by `tools/generators/generate_reference_docs.py`: [tools
 
 ## Building and testing
 
-- Workflow: [development](tools/development.md), [Rust style](tools/rust-style.md), [testing](tools/testing.md), [test harness](tools/test-harness.md), [tools layout](tools/tools-layout.md), [tools scripts](tools/tools-scripts.md), [CI job selection and wall time](tools/ci-job-selection.md), [action pins](tools/action-pins.md), [pin updates](tools/pin-updates.md), [LLVM setup](tools/llvm-setup.md), [Linux container](tools/linux-container.md), [generated images](tools/generated-images.md).
+- Workflow: [development](tools/development.md), [Rust style](tools/rust-style.md), [testing](tools/testing.md), [test harness](tools/test-harness.md), [tools layout](tools/tools-layout.md), [tools scripts](tools/tools-scripts.md), [CI job selection and wall time](tools/ci-job-selection.md), [action pins](tools/action-pins.md), [pin updates](tools/pin-updates.md), [LLVM setup](tools/llvm-setup.md), [Linux container](tools/linux-container.md), [generated images](tools/generated-images.md) ([README captures](assets/readme/screens.md)).
 - Quality: [diagnostic coverage](tools/diagnostic-coverage.md), [stdlib doc gaps](tools/stdlib-doc-gaps.md), [determinism](tools/determinism.md), [coverage](tools/coverage.md), [Rust coverage](tools/rust-coverage.md), [sanitizers and Miri](tools/sanitizers.md), [mutation testing](tools/mutation-testing.md).
 - Fuzzing: [stdlib fuzzing](tools/stdlib-fuzzing.md).
 - Conformance: [image codecs](tools/image-conformance.md), [gRPC interoperability](tools/grpc-interop.md).

@@ -12,8 +12,8 @@ use super::super::markdown::{self, Segment, Settings};
 use super::super::site::Site;
 use super::super::{console, example, highlight};
 use super::{
-    Content, DocSegment, GroupPart, NavCategory, NavGroup, NavLink, Outline, PageHead, PageView,
-    Sidebar,
+    Content, DocSegment, GroupPart, Link, NavCategory, NavGroup, NavLink, Outline, PageHead,
+    PageView, Sidebar,
 };
 use crate::markup::escape;
 
@@ -69,6 +69,21 @@ pub(crate) struct Guides {
     book_nav: Vec<NavCategory>,
     /// The book's header link: its name and the contents page.
     pub book_link: Option<(String, String)>,
+    /// The book's pages in reading order, for the previous and next links: the contents page,
+    /// then the chapters as its sidebar lists them. Each is its written path and its link.
+    book_order: Vec<(String, Link)>,
+}
+
+/// The pages before and after the one written at `path` in `order`, if it is there.
+fn neighbours(order: &[(String, Link)], path: &str) -> (Option<Link>, Option<Link>) {
+    let Some(at) = order.iter().position(|(p, _)| p == path) else {
+        return (None, None);
+    };
+
+    (
+        at.checked_sub(1).map(|i| order[i].1.clone()),
+        order.get(at + 1).map(|(_, l)| l.clone()),
+    )
 }
 
 /// The book's heading and folder when `[doc.book]` names none.
@@ -298,6 +313,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
         anchors: HashMap::default(),
         book_nav: Vec::new(),
         book_link: None,
+        book_order: Vec::new(),
     };
 
     if let Some(file) = home {
@@ -461,6 +477,13 @@ fn collect_book(
 
     out.files.insert(repo.clone(), contents.clone());
     out.book_link = Some((name.clone(), contents.clone()));
+    out.book_order.push((
+        format!("{folder}.html"),
+        Link {
+            href: contents.clone(),
+            label: "Contents".into(),
+        },
+    ));
     let mut groups = vec![NavGroup {
         label: String::new(),
         key: format!("{name}/"),
@@ -484,6 +507,13 @@ fn collect_book(
         }
 
         out.files.insert(chapter_repo.clone(), site.href(&page));
+        out.book_order.push((
+            format!("{page}.html"),
+            Link {
+                href: site.href(&page),
+                label: label.clone(),
+            },
+        ));
 
         if groups.last().is_none_or(|g| g.label != part) {
             groups.push(NavGroup {
@@ -906,6 +936,11 @@ impl Guides {
                     fences: editor_fences(&page.md, page.book),
                     next: std::cell::Cell::new(0),
                 };
+                let (prev, next) = if page.book {
+                    neighbours(&self.book_order, &page.path)
+                } else {
+                    (None, None)
+                };
                 let side = if page.book {
                     &self.book_nav[..]
                 } else {
@@ -925,6 +960,8 @@ impl Guides {
                     outline: outline(&page.md),
                     content: Content::Guide {
                         segments: segments(&segs, &page.consoles, Some(&editors)),
+                        prev,
+                        next,
                     },
                 }
             })
@@ -935,8 +972,37 @@ impl Guides {
 #[cfg(test)]
 mod tests {
     use super::{
-        DocSegment, Segment, chapters, editor_fences, promote, repo_path, segments, split,
+        DocSegment, Link, Segment, chapters, editor_fences, neighbours, promote, repo_path,
+        segments, split,
     };
+
+    #[test]
+    fn book_pages_link_to_the_pages_beside_them() {
+        let order: Vec<(String, Link)> = ["Contents", "One", "Two"]
+            .iter()
+            .enumerate()
+            .map(|(n, label)| {
+                (
+                    format!("learn/{n}.html"),
+                    Link {
+                        href: format!("/learn/{n}"),
+                        label: (*label).into(),
+                    },
+                )
+            })
+            .collect();
+        let at = |n: usize| {
+            let (prev, next) = neighbours(&order, &format!("learn/{n}.html"));
+
+            (prev.map(|l| l.label), next.map(|l| l.label))
+        };
+
+        // The first page has nothing before it and the last nothing after.
+        assert_eq!(at(0), (None, Some("One".into())));
+        assert_eq!(at(1), (Some("Contents".into()), Some("Two".into())));
+        assert_eq!(at(2), (Some("One".into()), None));
+        assert_eq!(neighbours(&order, "other.html").0.map(|l| l.label), None);
+    }
 
     #[test]
     fn a_book_lists_the_chapters_its_contents_link_under_each_part() {

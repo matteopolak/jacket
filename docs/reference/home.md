@@ -44,9 +44,8 @@ Every module is in the sidebar. Press <kbd>/</kbd> to search by name, or by sign
 
 ## Learn
 
-[The book](../book/README.md) teaches the language from the first program, then the tools: [testing](../book/testing.md), [benchmarking](../book/benchmarking.md), [documenting a library](../book/documenting.md), [dependencies](../book/dependencies.md), [memory safety](../book/memory-safety.md) and [other targets](../book/other-targets.md).
+[The book](../book/README.md) teaches the language from the first program, then the tools: [testing](../book/testing.md), [benchmarking](../book/benchmarking.md), [documenting a library](../book/documenting.md), [dependencies](../book/dependencies.md), [the context and allocators](../book/memory.md), [memory safety](../book/memory-safety.md) and [other targets](../book/other-targets.md).
 
 ## Reference
 
-- [Implicit context](../language/context.md): `#Context`, the active `context` value and scoped overrides.
 - [Tools](tools.md), [lint rules](lint-rules.md) and [format rules](../tools/jaifmt-rules.md) list every command, check and setting.
