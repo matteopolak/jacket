@@ -304,3 +304,43 @@ fn overload_notes_say_why_a_short_literal_was_rejected() {
 
     assert_eq!(reasons, 2, "{:?}", error.notes);
 }
+
+/// The overload notes for `put(<literal>)` with `w` a `float64`, against two `float32` structs.
+fn float64_member_notes(literal: &str) -> Vec<String> {
+    let (_, error) = failure(&format!(
+        "V2 :: struct {{ x: float32; y: float32; }}\n\
+         V3 :: struct {{ x: float32; y: float32; z: float32; }}\n\
+         put :: (p: V2) {{}}\n\
+         put :: (p: V3) {{}}\n\
+         main :: () {{ n: s32 = 8; w := n / 2.0; put({literal}); }}"
+    ));
+
+    assert_eq!(error.code, Code::CallNoOverloadMatchesArguments);
+    error.notes.into_iter().map(|(_, n)| n).collect()
+}
+
+#[test]
+fn overload_notes_name_the_types_of_a_member_value_that_does_not_convert() {
+    for literal in [".{0, w}", ".{y = w}"] {
+        let notes = float64_member_notes(literal);
+        let reasons = notes
+            .iter()
+            .filter(|n| n.contains("the value for member `y` is `float64`, and `y` is `float32`"))
+            .count();
+
+        assert_eq!(reasons, 2, "{literal}: {notes:?}");
+    }
+}
+
+#[test]
+fn a_literal_member_value_takes_the_member_type() {
+    let (_, result) = compile_source(
+        "V2 :: struct { x: float32; y: float32; }\n\
+         V3 :: struct { x: float32; y: float32; z: float32; }\n\
+         put :: (p: V2) {}\n\
+         put :: (p: V3) {}\n\
+         main :: () { k :: 1.0; x: float32 = 2; put(.{x, 0.5}); put(.{0.25, k, 0.5}); put(.{y = 0.5}); }",
+    );
+
+    assert!(result.is_ok(), "{result:?}");
+}

@@ -18,8 +18,12 @@ fn listed(names: &[Sym]) -> String {
 pub(in crate::sema) enum LitMisfit {
     /// A value is named for a member the type does not have.
     NoMember(Sym),
-    /// The value for this member (unnamed if the member has no name) does not fit its type.
-    Value(Option<Sym>),
+    /// The value for `member` (`None` if the member has no name) does not fit its type.
+    /// `found` is the value's type and the member's, when the value has a type of its own.
+    Value {
+        member: Option<Sym>,
+        found: Option<(TypeId, TypeId)>,
+    },
     /// A positional value after the last member.
     TooMany,
     /// Only positional values, and fewer than the members without a default.
@@ -99,10 +103,29 @@ impl Compiler {
 
         Ok(match misfit {
             LitMisfit::NoMember(member) => format!("`{name}` has no member `{member}`"),
-            LitMisfit::Value(Some(member)) => {
-                format!("the value for member `{member}` does not fit its type")
+            LitMisfit::Value {
+                member,
+                found: Some((value, slot)),
+            } => {
+                let (value, slot) = (self.ty.types.name(*value), self.ty.types.name(*slot));
+
+                match member {
+                    Some(member) => {
+                        format!(
+                            "the value for member `{member}` is `{value}`, and `{member}` is `{slot}`"
+                        )
+                    }
+                    None => format!("a `{value}` value does not fit the `{slot}` member it fills"),
+                }
             }
-            LitMisfit::Value(None) => "a value does not fit the member it fills".to_string(),
+            LitMisfit::Value {
+                member: Some(member),
+                found: None,
+            } => format!("the value for member `{member}` does not fit its type"),
+            LitMisfit::Value {
+                member: None,
+                found: None,
+            } => "a value does not fit the member it fills".to_string(),
             LitMisfit::TooMany => format!("too many values for `{name}`"),
             LitMisfit::NotEnough {
                 given,
