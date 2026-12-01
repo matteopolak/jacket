@@ -1,6 +1,8 @@
 [
   {"path": "666rayen999--hash_map/Hash_Map.jai"},
-  {"path": "666rayen999--recs/build.jai"},
+  {"path": "666rayen999--recs/build.jai", "expected_failure": {
+    "reason": "a compile-time `xx` cast of -1 to u64 is range-checked as at run time; the project would need `xx,no_check`",
+    "output_contains": "src/recs.jai:5:52: error[runtime-trap]: error during compile-time execution: cast of -1 to `u64` overflows"}},
   {"path": "666rayen999--rjyv/rjyv.jai"},
   {"path": "Breush--lava-jai-bindings/Xcb/module.jai"},
   {"path": "Chowdhury-DSP--wdf_compiler/compiler/netlist_converter_standalone.jai"},
