@@ -5,7 +5,6 @@ Which one to run:
 - `jaic_sweep` for any compiler change.
 - `jaic_diff` after touching the interpreter, constant folding, lowering or the LLVM backend.
 - [`jacket test`](jacket-test.md) for stdlib module behaviour.
-- `stdlib_runtime.py` for the compiler regressions.
 - The `jaic-cli` target and selector checks run in `cargo test`.
 - Fuzzing is mostly nightly CI.
 
@@ -19,7 +18,6 @@ Rust test helpers and the snapshot workflow (`INSTA_UPDATE=always`) are in [the 
 |---|---|
 | `corpus` | `tests/corpus/manifest.json` cases with a `runtime` record |
 | `negative` | `kind: negative` manifest cases: check mode, non-zero exit, recorded text in stderr |
-| `regressions` | `tests/compiler/regressions/*.jai`, refined by its `manifest.json` |
 | `examples` | `tests/corpus/examples.json`, one folder per example in `examples/` |
 | `upstream` | `tools/upstream-cases.json` ([upstream corpus](upstream-corpus.md)) |
 | a path | that file |
@@ -128,7 +126,6 @@ To add a target: `pub fn <name>(data: &[u8])` in `harness/src/lib.rs`, a file in
 
 Stdlib tests run under [`jacket test`](jacket-test.md) (every folder under `[test] paths` in `jacket.toml`): natively, interpreted, at `-O2`, as WebAssembly on Linux x64 (`tools/ci/stdlib_jacket_test.sh`) and under sanitizers (`stdlib_jacket_sanitize.sh`). Put a module's tests in its `tests/` directory.
 
-`tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. The folder's `manifest.json` refines cases (expected output, platform, unsupported modes); `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
 
 ```sh
 PYTHONPATH=tools python3 tools/native/build_native_libs.py
@@ -139,6 +136,20 @@ PYTHONPATH=tools python3 tools/stdlib/check_stdlib_suites.py --jaic target/relea
 The CI jobs run these with a release build of `jaic` and `jacket`, Windows included: the interpreter runs the tests' programs and is much slower in a debug build, so a slow Windows test usually means the wrong build.
 
 `check_stdlib_suites.py` runs the module drivers that need native setup or target matrices; `--suite`, `--exclude` and `--jobs` select and parallelize. `GROUPS` keeps suites with shared mutable resources together. Tooling rebuilds and reconfigures the private native-tool package while bindings snapshots and executes it, so they run consecutively in one group. Portable/platform and audio/window keep their independent groups. When adding a suite, group it with existing readers/writers of the same package, scratch directory or device; `--jobs` limits concurrent groups.
+
+
+
+The folder is part of the `regressions` catalogue: `stdlib_runtime.py` and `jaic_sweep.py ... regressions` run it with the regressions, so CI checks that every program passes on jaic. A `manifest.json` row takes the same keys as in `tests/compiler/regressions/` (for example `unsupported_modes` for a program that needs threads).
+
+Adding one:
+
+- Write the program first and check that it fails without the fix.
+- The comment says what is correct and what the program checks, e.g. "`float32_to_float16` rounds to nearest, ties to even". It doesn't describe other implementations.
+- A program that writes a file deletes it (`defer file_delete(path)`).
+
+A difference that a program can't assert (which stream an error line goes to, how a console shows text) has no program.
+
+`expected.json` in the same folder is a local file, not tracked: the differences the generated and grid programs of `compare_compilers.py` are known to show. `just compare` passes it as `--expected` when it exists.
 
 ## Stdlib target check
 

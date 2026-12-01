@@ -22,6 +22,9 @@ from stdlib.case_capabilities import user_deferred_reason
 from toolkit.repo import ROOT
 
 COMPILER_REGRESSIONS = "tests/compiler/regressions"
+# Test directory -> the prefix of its case IDs.
+SPEC_CONFORMANCE = "tests/spec"
+COMPILER_DIRECTORIES = {COMPILER_REGRESSIONS: "compiler/", SPEC_CONFORMANCE: "spec/"}
 
 ROW_KEYS = frozenset(
     {
@@ -77,8 +80,9 @@ def visible(path):
 
 
 def test_directories(root=ROOT):
-    """The test directories this catalogue covers: the compiler regressions."""
-    yield root / COMPILER_REGRESSIONS
+    """The test directories this catalogue covers: the compiler regressions and the spec conformance tests."""
+    for directory in COMPILER_DIRECTORIES:
+        yield root / directory
 
 
 def load_rows(directory):
@@ -102,8 +106,9 @@ def load_rows(directory):
 
 
 def case_id(root, directory, name):
-    if directory == root / COMPILER_REGRESSIONS:
-        return "compiler/" + name
+    prefix = COMPILER_DIRECTORIES.get(directory.relative_to(root).as_posix())
+    if prefix is not None:
+        return prefix + name
     return (directory.relative_to(root / "stdlib") / name).as_posix()
 
 
@@ -117,7 +122,7 @@ def entries(root=ROOT):
             for path in directory.glob("*.jai")
             if visible(path.relative_to(root))
         } | set(rows)
-        family = "compiler" if directory == root / COMPILER_REGRESSIONS else "modules"
+        family = "compiler" if directory.relative_to(root).as_posix() in COMPILER_DIRECTORIES else "modules"
         for name in sorted(names):
             row = rows.get(name, {})
             source = row.get("source", name + ".jai")
