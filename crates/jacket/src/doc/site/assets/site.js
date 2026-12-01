@@ -1091,16 +1091,17 @@
   }
   /**
    * `code` as HTML. `roles` gives the class of a name the language server knows, by its
-   * `line:character` from zero; other names get the class `role` finds.
-   * @param {string} code @param {Map<string, string>} [roles]
+   * `line:character` from zero; other names get the class `role` finds. `hints` are the server's
+   * inlay hints by the same place, drawn as `.ih` spans before the text there.
+   * @param {string} code @param {Map<string, string>} [roles] @param {Map<string, string>} [hints]
    */
-  function highlight(code, roles) {
+  function highlight(code, roles, hints) {
     /** The offset where each line starts. */
     var starts = [0];
-    if (roles) for (var i = 0; i < code.length; i++) if (code[i] === '\n') starts.push(i + 1);
-    /** @param {number} at */
-    var known = function (at) {
-      if (!roles) return '';
+    if (roles || hints)
+      for (var i = 0; i < code.length; i++) if (code[i] === '\n') starts.push(i + 1);
+    /** The `line:character` of an offset. @param {number} at */
+    var place = function (at) {
       var lo = 0;
       var hi = starts.length - 1;
       while (lo < hi) {
@@ -1108,7 +1109,11 @@
         if (starts[mid] <= at) lo = mid;
         else hi = mid - 1;
       }
-      return roles.get(lo + ':' + (at - starts[lo])) || '';
+      return lo + ':' + (at - starts[lo]);
+    };
+    /** @param {number} at */
+    var known = function (at) {
+      return (roles && roles.get(place(at))) || '';
     };
     var re =
       /\/\/[^\n]*|"(?:[^"\\]|\\[\s\S])*"?|[#@][A-Za-z_][A-Za-z0-9_]*|\d(?:[A-Za-z0-9_]|\.(?!\.))*|[A-Za-z_][A-Za-z0-9_]*|[\s\S]/g;
@@ -1129,7 +1134,11 @@
                     TY[m] ||
                     (/^[A-Za-z_]/.test(m) &&
                       (known(at) || role(m, code.slice(at + m.length, at + m.length + 200))));
-      return cls ? '<span class="' + cls + '">' + escapeHtml(m) + '</span>' : escapeHtml(m);
+      var hint = hints && hints.get(place(at));
+      var before = hint ? '<span class="ih" data-ih="' + escapeHtml(hint) + '"></span>' : '';
+      return (
+        before + (cls ? '<span class="' + cls + '">' + escapeHtml(m) + '</span>' : escapeHtml(m))
+      );
     });
   }
   // The class of a name from what follows it, as the build-time highlighter gives it: `f` for a
@@ -1378,11 +1387,11 @@
             var w = windowOf(figure);
             return { text: shownText(figure), from: w.from };
           },
-          recolour: function (figure, text, roles) {
+          recolour: function (figure, text, roles, hints) {
             var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
             var code = figure.querySelector('pre.code > code');
             if (area && code && area.value === text && text !== shownText(figure))
-              code.innerHTML = highlight(text, roles) + (text.endsWith('\n') ? ' ' : '');
+              code.innerHTML = highlight(text, roles, hints) + (text.endsWith('\n') ? ' ' : '');
           },
           busy: function () {
             return running > 0;

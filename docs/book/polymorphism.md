@@ -6,10 +6,10 @@ A `$` marks a parameter whose value the compiler fixes at each call, and the com
 
 ## Polymorphic procedures
 
-A `$` before a name in a parameter list declares a type variable. `$T` takes its value from the argument, and every other `T` in the header must then match. One `find` serves both tables, because all it needs from an entry is a `name`:
+A `$` before a name in a parameter list declares a type variable. `$T` takes its value from the argument, and every other `T` in the header must then match. Variables and functions are both tables of entries with a `name`; `FUNCTIONS` is a constant table of procedures:
 
-```jai
-#import "Basic";
+```jai program=calculator/polymorphism-1.jai
+Builtin :: #type (args: [] int) -> int;
 
 Variable :: struct {
     name: string;
@@ -18,24 +18,26 @@ Variable :: struct {
 
 Function :: struct {
     name: string;
-    arguments: int;
+    value: Builtin;
 }
 
+FUNCTIONS :: Function.[
+    .{ "max", builtin_max },
+    .{ "min", builtin_min },
+    .{ "abs", builtin_abs },
+];
+```
+
+One `find` serves both tables, because all it needs from an entry is a `name`:
+
+```jai program=calculator/polymorphism-1.jai
 find :: (table: [] $T, name: string) -> entry: T, found: bool {
     for table if it.name == name return it, true;
     return .{}, false;
 }
-
-main :: () {
-    variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
-    functions := Function.[.{ "max", 2 }, .{ "abs", 1 }];
-
-    print("%\n", find(variables, "height"));
-    print("%\n", find(functions, "abs"));
-    _, found := find(functions, "sqrt");
-    print("sqrt found: %\n", found);
-}
 ```
+
+`parse_primary` calls it with the variables, and the new `parse_call` with `FUNCTIONS`.
 
 Each call makes its own copy of `find`, called a polymorph: one where `T` is `Variable`, one for `Function`. Each copy is checked and compiled like hand-written code, so there is no cost at run time for the generality.
 
@@ -85,9 +87,8 @@ The `Type_Info` it reads is how a program looks at types, the subject of [Type i
 
 A struct can take parameters too, which states the constraint in the type instead of checking it. A `Named(T)` is a name with a value of any type, so variables are `Named(int)`, functions are `Named(Builtin)`, and `find` takes a `[] Named($T)` and returns the `T`:
 
-```jai
-#import "Basic";
-
+```jai program=calculator/polymorphism.jai
+// One entry of a table looked up by name.
 Named :: struct(T: Type) {
     name: string;
     value: T;
@@ -95,22 +96,18 @@ Named :: struct(T: Type) {
 
 Builtin :: #type (args: [] int) -> int;
 
+Variable :: Named(int);
+Function :: Named(Builtin);
+
+FUNCTIONS :: Function.[
+    .{ "max", builtin_max },
+    .{ "min", builtin_min },
+    .{ "abs", builtin_abs },
+];
+
 find :: (table: [] Named($T), name: string) -> value: T, found: bool {
     for table if it.name == name return it.value, true;
     return .{}, false;
-}
-
-builtin_abs :: (args: [] int) -> int {
-    return ifx args[0] < 0 then -args[0] else args[0];
-}
-
-main :: () {
-    variables := Named(int).[.{ "width", 12 }, .{ "height", 5 }];
-    functions := Named(Builtin).[.{ "abs", builtin_abs }];
-
-    width := find(variables, "width");
-    abs := find(functions, "abs");
-    print("abs(3 - width) = %\n", abs(.[3 - width]));
 }
 ```
 
@@ -118,46 +115,14 @@ main :: () {
 
 ## Types as values
 
-A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Number_Node)` knows what to make. A struct can hold constants as well as members, so each node type can say which kind it is, and one procedure makes any node:
+A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Number_Node)` knows what to make. A struct can hold constants as well as members, so each node type can say which kind it is. A name followed by `(` is a call, a third kind of node with its function and its arguments:
 
-```jai
-#import "Basic";
-
-Node_Kind :: enum { NUMBER; BINARY; }
-
-Node :: struct {
-    kind: Node_Kind;
+```jai program=calculator/polymorphism.jai
+Node_Kind :: enum {
+    NUMBER;
+    BINARY;
+    CALL;
 }
-
-Number_Node :: struct {
-    KIND :: Node_Kind.NUMBER; // a constant: takes no space in a node
-    using #as base: Node;
-    value: int;
-}
-
-new_node :: ($T: Type) -> *T {
-    node := New(T);
-    node.kind = T.KIND;
-    return node;
-}
-
-main :: () {
-    node := new_node(Number_Node);
-    node.value = 7;
-    print("% (% bytes)\n", node.*, size_of(Number_Node));
-}
-```
-
-`$` also works on values that must be known while compiling. `$N: int` makes a constant parameter, and a fixed array's size can depend on it.
-
-## Restricting to a base struct
-
-`$T/Node` accepts `Node` or any struct that has a `Node` as an `#as` member ([Structs, enums and unions](structs-and-enums.md)). Inside the procedure the members of `Node` are available, and `T` is still the caller's own type, so the procedure can return it. `make` takes a whole node as a struct literal and returns a pointer to a copy, so building a node is one expression:
-
-```jai
-#import "Basic";
-
-Node_Kind :: enum { NUMBER; BINARY; }
 
 Node :: struct {
     kind: Node_Kind;
@@ -172,20 +137,65 @@ Number_Node :: struct {
 Binary_Node :: struct {
     KIND :: Node_Kind.BINARY;
     using #as base: Node;
-    symbol: u8;
+    op: Operator;
     left, right: *Node;
 }
 
+Call_Node :: struct {
+    KIND :: Node_Kind.CALL;
+    using #as base: Node;
+    name: string;
+    function: Builtin;
+    args: [] *Node;
+}
+```
+
+`KIND` is a constant, so it takes no space in a node. `$` also works on values that must be known while compiling. `$N: int` makes a constant parameter, and a fixed array's size can depend on it.
+
+## Restricting to a base struct
+
+`$T/Node` accepts `Node` or any struct that has a `Node` as an `#as` member ([Structs, enums and unions](structs-and-enums.md)). Inside the procedure the members of `Node` are available, and `T` is still the caller's own type, so the procedure can return it. `make` takes a whole node as a struct literal and returns a pointer to a copy:
+
+```jai program=calculator/polymorphism.jai
+// A copy of `value` in a new node, with its kind filled in.
 make :: (value: $T/Node) -> *T {
     node := New(T);
     node.* = value;
     node.kind = T.KIND;
     return node;
 }
+```
 
-main :: () {
-    sum := make(Binary_Node.{ symbol = #char "+", left = make(Number_Node.{ value = 1 }), right = make(Number_Node.{ value = 2 }) });
-    print("a % with kind %\n", type_of(sum), sum.kind);
+Building a node is now one expression. `parse_call` reads the arguments and makes a `Call_Node`:
+
+```jai program=calculator/polymorphism.jai
+// name(argument, ...)
+parse_call :: (p: *Parser) -> *Node {
+    name := peek(p).text;
+    function, found := find(FUNCTIONS, name);
+
+    if !found return fail(p, "unknown function");
+
+    next(p);
+    next(p); // (
+
+    args: [..] *Node;
+
+    while true {
+        arg := parse_expression(p);
+        if !arg return null;
+
+        array_add(*args, arg);
+        if peek(p).kind != .COMMA break;
+
+        next(p);
+    }
+
+    if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `,` or `)`");
+
+    next(p);
+
+    return make(Call_Node.{ name = name, function = function, args = args });
 }
 ```
 
@@ -233,34 +243,6 @@ main :: () {
 ```
 
 The target must be a single procedure, not an overloaded name, or a polymorphic struct; baking a struct gives a struct with fewer parameters.
-
-## The calculator so far
-
-Variables and functions are both `Named` tables searched by one `find`. `FUNCTIONS` is a constant table of procedures. A name followed by `(` is a call, parsed into a `Call_Node` with its arguments, and every node is built with `make`:
-
-```jai program=calculator/polymorphism.jai
-// One entry of a table looked up by name.
-Named :: struct(T: Type) {
-    name: string;
-    value: T;
-}
-
-Builtin :: #type (args: [] int) -> int;
-
-Variable :: Named(int);
-Function :: Named(Builtin);
-
-FUNCTIONS :: Function.[
-    .{ "max", builtin_max },
-    .{ "min", builtin_min },
-    .{ "abs", builtin_abs },
-];
-
-find :: (table: [] Named($T), name: string) -> value: T, found: bool {
-    for table if it.name == name return it.value, true;
-    return .{}, false;
-}
-```
 
 Every function is written twice: once as a procedure, `builtin_max`, and once as a row of `FUNCTIONS`. Forgetting the row leaves a function that is never found. And the behaviour is checked only by reading what `main` prints. The next chapter has the compiler check both, by running the calculator while it compiles.
 

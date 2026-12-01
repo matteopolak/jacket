@@ -49,31 +49,32 @@ Nothing limits `#run` to small helpers. `#run calculate("6 * 7", .[])` tokenizes
 
 ## Checking assumptions
 
-`#assert` stops the build when a condition known at compile time is false. With `#run` in the condition, it runs code and checks the result. Here someone rewrote the `POWER` case of `apply` and started the loop at 0:
+`#assert` stops the build when a condition known at compile time is false. With `#run` in the condition, it runs code and checks the result. Three of them run the calculator on expressions with known answers:
 
-```jai compile_fail
-#import "Basic";
+```jai program=calculator/compile-time.jai
+// Checked while compiling: a change that breaks one of these stops the build.
+#assert #run calculate("1 + 2 * 3", .[]) == 7;
+#assert #run calculate("2 ^ 3 ^ 2", .[]) == 512;
+#assert #run calculate("max(1, 5, 2) - abs(0 - 3)", .[]) == 2;
+```
 
-Operator :: enum { ADD; MULTIPLY; POWER; }
+Here someone rewrote the `POWER` case of `apply` and started the loop at 0:
 
+```jai compile_fail program=calculator/fails/compile-time.jai
 apply :: (op: Operator, a: int, b: int) -> int {
     if #complete op == {
         case .ADD; return a + b;
+        case .SUBTRACT; return a - b;
         case .MULTIPLY; return a * b;
+        case .DIVIDE; return a / b;
         case .POWER;
             result := 1;
             for 0..b result *= a;
+
             return result;
     }
 
     return 0;
-}
-
-#assert #run apply(.ADD, 2, 3) == 5;
-#assert #run apply(.POWER, 2, 10) == 1024, "2 ^ 10 should be 1024";
-
-main :: () {
-    print("%\n", apply(.POWER, 2, 10));
 }
 ```
 
@@ -100,43 +101,52 @@ The build stops at the assertion, and no program with the bug is written. Change
 }
 
 main :: () {
-    print("calc running on %%", PLATFORM, NEWLINE);
+    print("The calculator runs on %%", PLATFORM, NEWLINE);
 }
 ```
 
-Examples in this book run in your browser as WebAssembly, so the first branch is the one compiled here. `OS` and `CPU` describe the target; a build for another machine ([Other targets](other-targets.md)) compiles the branch for that machine. Any constant works as a condition, including one a `#run` computed and the module parameters of [Files and modules](modules.md). `SHOW_TOKENS` is one.
+Examples in this book run in your browser as WebAssembly, so the first branch is the one compiled here. `OS` and `CPU` describe the target; a build for another machine ([Other targets](other-targets.md)) compiles the branch for that machine. Any constant works as a condition, including one a `#run` computed and the module parameters of [Files and modules](modules.md). `SHOW_TOKENS :: false;` at the top of the calculator decides whether `calculate` prints its tokens. Set it to `true` and Run to see them:
+
+```jai program=calculator/compile-time.jai
+calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
+    tokens := tokenize(source);
+
+    defer array_free(tokens);
+
+    #if SHOW_TOKENS {
+        for tokens print("% `%`\n", it.kind, it.text);
+    }
+
+    parser := Parser.{ tokens = tokens, variables = variables };
+    tree := parse_expression(*parser);
+
+    if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
+    if parser.error return 0, format_error(source, parser.error_at, parser.error);
+
+    return evaluate(tree), "";
+}
+```
 
 ## Writing code with `#insert`
 
 `#insert` takes a string or a piece of code and compiles it as if you had typed it in that place. Together with `#run` it lets a procedure write declarations. The function table comes from a list of names, each of which needs a procedure `builtin_<name>`:
 
-```jai
-#import "Basic";
-
-FUNCTION_NAMES :: string.["double", "negate"];
+```jai program=calculator/compile-time.jai
+// Each name needs a procedure builtin_<name>.
+FUNCTION_NAMES :: string.["max", "min", "abs"];
 
 function_table :: () -> string {
     builder: String_Builder;
+
     append(*builder, "FUNCTIONS :: Function.[\n");
     for FUNCTION_NAMES print_to_builder(*builder, "    .{ \"%1\", builtin_%1 },\n", it);
+
     append(*builder, "];\n");
+
     return builder_to_string(*builder);
 }
 
 #insert #run function_table();
-
-Function :: struct {
-    name: string;
-    call: (int) -> int;
-}
-
-builtin_double :: (x: int) -> int { return x * 2; }
-builtin_negate :: (x: int) -> int { return -x; }
-
-main :: () {
-    for FUNCTIONS print("%(21) = %\n", it.name, it.call(21));
-    print("the generated text:\n%", function_table());
-}
 ```
 
 A name with no `builtin_` procedure is now an error at compile time, pointing into the generated text. Error messages that point into generated text are harder to read than ones that point into a file, so use string generation only when a polymorphic procedure or a `#if` can't do the job. The list still has to be kept in step with the procedures; [Metaprograms](metaprograms.md) removes it.
@@ -144,18 +154,5 @@ A name with no `builtin_` procedure is now an error at compile time, pointing in
 ## Code values and metaprograms
 
 `#insert` also takes a `Code` value: a piece of syntax that has been parsed but not compiled into the program yet. Procedures that take and insert code are macros, the subject of [Macros and custom iteration](macros.md). Generating code from the description of a type is in [Type info and generated code](type-info.md), and [Compile-time execution](../metaprogramming/compile-time-execution.md) covers what a `#run` may and may not do. `#run` can also take over the build itself: choose what to compile, set the compiler's options and read every declaration as it is checked. A program that does this is a metaprogram ([Metaprograms](metaprograms.md)).
-
-## The calculator so far
-
-Three `#assert`s run the calculator on expressions with known answers each time it compiles. `FUNCTIONS` is written by `function_table` from `FUNCTION_NAMES`, and `SHOW_TOKENS` decides whether `calculate` prints its tokens. Set `SHOW_TOKENS :: true;` and Run, or break a case of `apply` and watch the build stop:
-
-```jai program=calculator/compile-time.jai
-SHOW_TOKENS :: false;
-
-// Checked while compiling: a change that breaks one of these stops the build.
-#assert #run calculate("1 + 2 * 3", .[]) == 7;
-#assert #run calculate("2 ^ 3 ^ 2", .[]) == 512;
-#assert #run calculate("max(1, 5, 2) - abs(0 - 3)", .[]) == 2;
-```
 
 The parser has grown repetitive. After nearly every call it checks for a null node and returns null itself, and after every expected token it checks the kind, fails, or moves on. Printing a tree to see what the parser built would need another switch over the node kinds, like `evaluate`'s. The next chapter folds both into macros.

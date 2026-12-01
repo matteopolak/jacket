@@ -2382,6 +2382,16 @@ pre {
   .ex:has(.ex-tools) {
     --tools-top: 34px;
   }
+
+  /* The bar above part of a program is the tools' row, so the code needs no room of its own. */
+  .ex:has(.ex-more[data-act='more-up']:not([hidden])) {
+    --tools-top: 0px;
+  }
+
+  .ex-more[data-act='more-up'] {
+    padding-block: 14px;
+    padding-right: 160px;
+  }
 }
 
 .ex.compact .ex-tools {
@@ -2908,6 +2918,17 @@ pre {
   .site-nav .icon-btn {
     width: 32px;
     height: 32px;
+  }
+
+  /* On a phone the logo alone keeps the module button and the links on the first row. */
+  @media (width < 420px) {
+    .logo:has(img) .wordmark {
+      display: none;
+    }
+
+    .site-nav {
+      gap: 8px;
+    }
   }
 
   .search-wrap {

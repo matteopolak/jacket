@@ -9,10 +9,8 @@
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: formatter golden inputs, whose code is only there to be
 #   formatted.
 # - fuzz: fuzzer seeds and byte-exact regressions, many deliberately broken.
-# - docs/book/calculator: the book's calculator as each chapter leaves it, shown in the chapters
-#   line for line; its code is what the chapter teaches so far.
+# - docs/book/calculator/fails: versions of the book's calculator that must fail to compile.
 exclude = [
-    "docs/book/calculator/**",
     ".claude/**",
     "tests/corpus/negative/**",
     "tests/lint/**",
@@ -22,6 +20,7 @@ exclude = [
     "stdlib/Extensions/Jai_Format/tests/fixtures/**",
     "stdlib/Extensions/Jai_Format/tests/range-fixtures/**",
     "fuzz/**",
+    "docs/book/calculator/fails/**",
     # Tests that must fail to compile because they use a construct the checker rejects.
     "stdlib/Basic/tests/apollo-comparisons/type-module-*.jai",
     "stdlib/Basic/tests/public-filter-facades/internal-name-type-module.jai",
@@ -202,8 +201,7 @@ blank-line-before-return = true # above a return in a longer body
 # - tests/compiler/native/debug-info: the debugger test sets breakpoints at fixed line numbers.
 # - fuzz: seeds are fuzzer inputs (odd layout is the point, and the jaifmt target starts from
 #   them) and regressions are byte-exact reproducers.
-# - docs/book/calculator: shown in the book's chapters line for line (see [lint]).
-ignore = ["docs/book/calculator/**", "tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "fuzz/**"]
+ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "fuzz/**"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`

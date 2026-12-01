@@ -23,11 +23,9 @@ is_operator :: (c: u8) -> bool {
 
 ## Several results
 
-List several result types after `->` and return as many values, separated by commas. The caller assigns them to as many variables as it wants, from the left, and drops the rest. Giving the results names in the header documents what each one is:
+List several result types after `->` and return as many values, separated by commas. Giving the results names in the header documents what each one is. `next_token` returns a token's kind, its value if it is a number, and where the token after it starts:
 
-```jai
-#import "Basic";
-
+```jai program=calculator/procedures.jai
 // The kind of the token at `pos` (the operator's character, `0` for a number,
 // 0 at the end), its value, and where the next token starts.
 next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
@@ -38,6 +36,7 @@ next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
     if !is_digit(source[i]) return source[i], 0, i + 1;
 
     value := 0;
+
     while i < source.count && is_digit(source[i]) {
         value = value * 10 + (source[i] - #char "0");
         i += 1;
@@ -45,57 +44,58 @@ next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
 
     return #char "0", value, i;
 }
+```
 
-main :: () {
-    source := "12 + 345";
+`is_digit` comes from `Basic`. The caller assigns the results to as many variables as it wants, from the left, and drops the rest; `_` skips one. `evaluate` reads a number, then pairs of an operator and a number, and applies each operator to the total. It skips the value of an operator token:
 
-    kind, value, next := next_token(source, 0);
-    print("kind '%', value %, next at %\n", string.{ 1, *kind }, value, next);
+```jai program=calculator/procedures.jai
+evaluate :: (source: string, trace := false) -> result: int, ok: bool #must {
+    kind, value, pos := next_token(source, 0);
+    if kind != #char "0" return 0, false;
 
-    kind, _, next = next_token(source, next); // skip the value with _
-    print("kind '%', next at %\n", string.{ 1, *kind }, next);
+    total := value;
 
-    only_kind := next_token(source, next); // the other two are dropped
-    print("kind '%'\n", string.{ 1, *only_kind });
+    while true {
+        kind, _, pos = next_token(source, pos);
+        if kind == 0 break;
+
+        apply, is_operator := operator_for(kind);
+        if !is_operator return 0, false;
+
+        kind, value, pos = next_token(source, pos);
+        if kind != #char "0" return 0, false;
+
+        total = apply(total, value);
+        if trace print("  % -> %\n", value, total);
+    }
+
+    return total, true;
 }
 ```
 
-This is not a tuple: nothing is allocated or packed, and there is no value that holds all three results. They go straight into the variables of the call. `is_digit` comes from `Basic`.
+This is not a tuple: nothing is allocated or packed, and there is no value that holds all three results. They go straight into the variables of the call. Results can also be assigned to existing variables and struct members, in the same statement as new ones: `found:, config.port = lookup(...)` declares `found` and writes `config.port`.
 
-The usual way to report failure in Jai is a value together with whether it worked. The calculator's `evaluate` returns the result and `ok`. Jacket adds `#must` after a result type, and dropping that result is then a compile error, which suits an `ok` flag that should never be ignored:
+The usual way to report failure in Jai is a value together with whether it worked, like `evaluate`'s `result` and `ok`. Jacket adds `#must` after a result type, and dropping that result is then a compile error, which suits an `ok` flag that should never be ignored. A `run` that keeps only the result does not compile:
 
-```jai compile_fail
-#import "Basic";
-
-evaluate :: (source: string) -> result: int, ok: bool #must {
-    if source == "" return 0, false;
-    return 42, true;
-}
-
-main :: () {
-    result := evaluate("");
-    print("%\n", result);
+```jai compile_fail program=calculator/fails/procedures.jai
+run :: (sources: ..string, trace := false) {
+    for sources {
+        result := evaluate(it, trace);
+        show(it, result);
+    }
 }
 ```
 
-Write `result, ok := ...` or `result, _ := ...` to compile it. Results can also be assigned to existing variables and struct members, in the same statement as new ones: `found:, config.port = lookup(...)` declares `found` and writes `config.port`.
+Write `result, ok := ...` or `result, _ := ...` to compile it.
 
 ## Default and named arguments
 
-A parameter with a default can be left out of a call. Any argument can be passed by name, and a named argument can skip earlier parameters that have defaults. The calculator gets a `trace` switch that prints each step, off unless a caller asks for it:
+A parameter with a default can be left out of a call. Any argument can be passed by name, and a named argument can skip earlier parameters that have defaults. `evaluate` and `run` take a `trace` switch that prints each step, off unless a caller asks for it:
 
-```jai
-#import "Basic";
-
-evaluate :: (source: string, trace := false, indent := "  ") -> int {
-    if trace print("%evaluating %\n", indent, source);
-    return 42;
-}
-
+```jai program=calculator/procedures.jai
 main :: () {
-    evaluate("6 * 7");
-    evaluate("6 * 7", true);
-    evaluate("6 * 7", indent = "> ", trace = true);
+    run("12 + 30 - 2", "6 * 7", "1 + 2 * 3", "4 $ 4", "2 +");
+    run("8 / 2 / 2", trace = true);
 }
 ```
 
@@ -103,22 +103,15 @@ main :: () {
 
 ## Any number of arguments
 
-`..T` as a parameter takes any number of arguments, which arrive as an array view `[] T`. `run` takes every source to evaluate. Parameters with defaults may follow it, set by name. An existing array passes its elements with `..` in front:
+`..T` as a parameter takes any number of arguments, which arrive as an array view `[] T`. `run` takes every source to evaluate, and its `trace` after them is set by name. An existing array passes its elements with `..` in front: `run(..saved)`.
 
-```jai
-#import "Basic";
-
+```jai program=calculator/procedures.jai
 run :: (sources: ..string, trace := false) {
-    print("sources: %, trace: %\n", sources.count, trace);
-    for sources print("  %\n", it);
-}
-
-main :: () {
-    run("1 + 1", "2 * 3");
-    run("8 / 2", trace = true);
-
-    saved := string.["10 - 4", "7"];
-    run(..saved);
+    for sources {
+        result, ok := evaluate(it, trace);
+        if ok show(it, result);
+        else show(it, "not an expression");
+    }
 }
 ```
 
@@ -126,22 +119,15 @@ main :: () {
 
 ## Overloading
 
-Several procedures can share a name when their parameters differ. The compiler picks the one whose parameters fit the call, and reports an error when none fits or two fit equally well. The calculator prints a result or an error message through one name:
+Several procedures can share a name when their parameters differ. The compiler picks the one whose parameters fit the call, and reports an error when none fits or two fit equally well. `run` prints a result or an error message through one name:
 
-```jai
-#import "Basic";
-
+```jai program=calculator/procedures.jai
 show :: (source: string, result: int) {
     print("% = %\n", source, result);
 }
 
 show :: (source: string, error: string) {
     print("%: %\n", source, error);
-}
-
-main :: () {
-    show("6 * 7", 42);
-    show("4 $ 4", "not an expression");
 }
 ```
 
@@ -176,11 +162,9 @@ The fix is to pass `source` and `i` as parameters. A procedure in Jai is a plain
 
 ## Procedures as values
 
-A procedure type is written like a header: `(int, int) -> int`. Procedures can be stored, passed and returned like any other value, and `(a, b) => a + b` is a short procedure literal that takes its types from where it goes. The calculator maps each operator character to the procedure that applies it:
+A procedure type is written like a header: `(int, int) -> int`. Procedures can be stored, passed and returned like any other value, and `(a, b) => a + b` is a short procedure literal that takes its types from where it goes. `operator_for` maps each operator character to the procedure that applies it:
 
-```jai
-#import "Basic";
-
+```jai program=calculator/procedures.jai
 Operator :: #type (int, int) -> int;
 
 operator_for :: (c: u8) -> apply: Operator, ok: bool {
@@ -188,47 +172,12 @@ operator_for :: (c: u8) -> apply: Operator, ok: bool {
     if c == #char "-" return (a, b) => a - b, true;
     if c == #char "*" return (a, b) => a * b, true;
     if c == #char "/" return (a, b) => a / b, true;
+
     return null, false;
-}
-
-main :: () {
-    apply, ok := operator_for(#char "*");
-    print("6 * 7 = %\n", apply(6, 7));
-
-    _, ok = operator_for(#char "$");
-    print("$ is an operator: %\n", ok);
 }
 ```
 
 `#type` marks the right side of `Operator ::` as a type rather than the start of a procedure literal. Like nested procedures, `(a, b) => a + b` captures nothing.
-
-## The calculator so far
-
-`evaluate` reads a number, then pairs of an operator and a number, and applies each operator to the total. `next_token` does the reading, `operator_for` turns a character into arithmetic, and `run` evaluates any number of sources:
-
-```jai program=calculator/procedures.jai
-evaluate :: (source: string, trace := false) -> result: int, ok: bool #must {
-    kind, value, pos := next_token(source, 0);
-    if kind != #char "0" return 0, false;
-    total := value;
-
-    while true {
-        kind, _, pos = next_token(source, pos);
-        if kind == 0 break;
-
-        apply, is_operator := operator_for(kind);
-        if !is_operator return 0, false;
-
-        kind, value, pos = next_token(source, pos);
-        if kind != #char "0" return 0, false;
-
-        total = apply(total, value);
-        if trace print("  % -> %\n", value, total);
-    }
-
-    return total, true;
-}
-```
 
 `4 $ 4` and `2 +` are now reported instead of skipped. `1 + 2 * 3` gives 9, because operators are applied from left to right; [Structs, enums and unions](structs-and-enums.md) fixes that with a tree. A token's kind is a character, so `#char "0"` for a number and `0` for the end are one typo away from a bug. `operator_for` is a chain of `if`s that the compiler does not check: an operator added to `next_token` and forgotten here is only found by running the program. The next chapter replaces both with an enum and a switch the compiler checks.
 

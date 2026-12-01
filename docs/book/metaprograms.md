@@ -130,7 +130,7 @@ function_table :: (procedures: [] string) -> string {
 
 PREFIX :: "builtin_";
 
-// The name calc uses for a builtin: its procedure's name without PREFIX, and whether it had it.
+// The calculator's name for a builtin: its procedure's name without PREFIX, and whether it had it.
 calc_name :: (procedure: string) -> name: string, has_prefix: bool {
     if procedure.count <= PREFIX.count || string.{ PREFIX.count, procedure.data } != PREFIX return procedure, false;
     return string.{ procedure.count - PREFIX.count, procedure.data + PREFIX.count }, true;

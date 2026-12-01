@@ -875,14 +875,14 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
 
 impl Guides {
     /// The page to link a header button to: the first `[[doc.page]]`, else the overview of the
-    /// section named like `pages-title`.
+    /// section named like `pages-title`. The home page is under no heading, so it is never one.
     pub(crate) fn first_href(&self, site: &Site) -> Option<String> {
         let overview = format!("{}.html", site.pages_dir());
+        let guides = || self.pages.iter().filter(|p| p.path != HOME);
 
-        self.pages
-            .iter()
+        guides()
             .find(|p| p.heading == site.pages_title && p.path != overview)
-            .or_else(|| self.pages.iter().find(|p| p.path == overview))
+            .or_else(|| guides().find(|p| p.path == overview))
             .map(|p| site.page_href(&p.path))
     }
 

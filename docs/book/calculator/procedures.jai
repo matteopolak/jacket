@@ -1,7 +1,5 @@
 #import "Basic";
 
-Operator :: #type (int, int) -> int;
-
 main :: () {
     run("12 + 30 - 2", "6 * 7", "1 + 2 * 3", "4 $ 4", "2 +");
     run("8 / 2 / 2", trace = true);
@@ -26,6 +24,7 @@ show :: (source: string, error: string) {
 evaluate :: (source: string, trace := false) -> result: int, ok: bool #must {
     kind, value, pos := next_token(source, 0);
     if kind != #char "0" return 0, false;
+
     total := value;
 
     while true {
@@ -55,6 +54,7 @@ next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
     if !is_digit(source[i]) return source[i], 0, i + 1;
 
     value := 0;
+
     while i < source.count && is_digit(source[i]) {
         value = value * 10 + (source[i] - #char "0");
         i += 1;
@@ -63,10 +63,13 @@ next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
     return #char "0", value, i;
 }
 
+Operator :: #type (int, int) -> int;
+
 operator_for :: (c: u8) -> apply: Operator, ok: bool {
     if c == #char "+" return (a, b) => a + b, true;
     if c == #char "-" return (a, b) => a - b, true;
     if c == #char "*" return (a, b) => a * b, true;
     if c == #char "/" return (a, b) => a / b, true;
+
     return null, false;
 }

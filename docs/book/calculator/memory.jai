@@ -66,12 +66,14 @@ main :: () {
     variables := Variable.[.{ "width", 12 }, .{ "height", 5 }];
     inputs := string.["width * height", "2 * (width + height)", "2 * (3 +", "width * depth"];
 
-    // The default allocator: count what calc asks for and what it gives back.
+    // The default allocator: count what the calculator asks for and gives back.
     counts: Counts;
+
     {
         push_allocator(.{ counting, *counts });
         for inputs calculate(it, variables);
     }
+
     print("% allocations, % frees\n", counts.allocations, counts.frees);
 
     // Temporary storage, reset after each input.
@@ -83,6 +85,7 @@ main :: () {
     }
 
     result := calculate("1 + 2 * 3", variables,, allocator = temp, calc_trace = true);
+
     print("= %\n", result);
 }
 
@@ -101,10 +104,12 @@ counting :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, 
 
 calculate :: (source: string, variables: [] Variable) -> result: int, error: string {
     tokens := tokenize(source);
+
     defer array_free(tokens);
 
     parser := Parser.{ tokens = tokens, variables = variables };
     tree := parse_expression(*parser);
+
     if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
     if parser.error return 0, format_error(source, parser.error_at, parser.error);
 
@@ -121,6 +126,7 @@ tokenize :: (source: string) -> [..] Token {
 
         token: Token;
         start := pos;
+
         if pos == source.count {
             token.kind = .END;
         } else if is_digit(source[pos]) {
@@ -133,7 +139,9 @@ tokenize :: (source: string) -> [..] Token {
             while pos < source.count && (is_alnum(source[pos]) || source[pos] == #char "_") pos += 1;
         } else {
             c := source[pos];
+
             pos += 1;
+
             if c == {
                 case #char "+"; token = .{ kind = .OPERATOR, op = .ADD };
                 case #char "-"; token = .{ kind = .OPERATOR, op = .SUBTRACT };
@@ -170,6 +178,7 @@ fail :: (p: *Parser, message: string) -> *Node {
         p.error = message;
         p.error_at = peek(p);
     }
+
     return null;
 }
 
@@ -180,10 +189,12 @@ parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
     while true {
         token := peek(p);
         if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+
         next(p);
 
         next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
         right := parse_expression(p, next_min);
+
         if !right return null;
 
         node := New(Binary_Node);
@@ -212,6 +223,7 @@ parse_primary :: (p: *Parser) -> *Node {
                     return number(it.value);
                 }
             }
+
             return fail(p, "unknown name");
 
         case .LEFT_PAREN;
@@ -219,11 +231,14 @@ parse_primary :: (p: *Parser) -> *Node {
             inner := parse_expression(p);
             if !inner return null;
             if peek(p).kind != .RIGHT_PAREN return fail(p, "expected `)`");
-            next(p);
-            return inner;
-    }
 
-    return fail(p, "expected a number");
+            next(p);
+
+            return inner;
+
+        case;
+            return fail(p, "expected a number");
+    }
 }
 
 number :: (value: int) -> *Node {
@@ -241,6 +256,7 @@ format_error :: (source: string, at: Token, message: string) -> string {
     print_to_builder(*builder, "  %\n  ", source);
     for 1..column append(*builder, " ");
     for 1..max(at.text.count, 1) append(*builder, "^");
+
     print_to_builder(*builder, " %", message);
 
     return builder_to_string(*builder);
@@ -267,7 +283,9 @@ evaluate :: (node: *Node) -> int {
             left := evaluate(binary.left);
             right := evaluate(binary.right);
             result := apply(binary.op, left, right);
+
             if context.calc_trace print("  % % % -> %\n", left, binary.op, right, result);
+
             return result;
     }
 
@@ -283,6 +301,7 @@ apply :: (op: Operator, a: int, b: int) -> int {
         case .POWER;
             result := 1;
             for 1..b result *= a;
+
             return result;
     }
 
