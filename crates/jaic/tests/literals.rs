@@ -156,6 +156,30 @@ fn only_an_out_of_range_literal_refuses_float32_through_aliases_and_constant_ari
     );
 }
 
+#[test]
+fn a_call_expected_to_give_a_float_type_gives_it_to_its_untyped_number_arguments() {
+    check(
+        r"
+        twice :: (x: float32) -> float32 { return x * 2; }
+        twice :: (x: float64) -> float64 { return x * 2; }
+        larger :: (a: $T, b: T) -> T { return ifx a > b then a else b; }
+        log2 :: (x: $T) -> T { return twice(x) / twice(2); }
+        main :: () {
+            from_integer: float32 = twice(2);
+            from_float: float32 = twice(0.5);
+            inferred: float32 = larger(0.5, 1.5);
+            x: float32 = 8;
+            #assert(type_of(x / twice(2)) == float32);
+            #assert(type_of(log2(x)) == float32);
+            #assert(type_of(log2(cast(float64) 8)) == float64);
+            #assert(type_of(twice(2)) == float64);
+            #assert(type_of(larger(0.5, 1.5)) == float64);
+            wide: float64 = twice(2);
+        }
+        ",
+    );
+}
+
 fn literal_record_flags(literal: &str) -> i64 {
     use jaic::records::{FieldRef, Item, RecordTag, Records};
     let mut c = bare_compiler();

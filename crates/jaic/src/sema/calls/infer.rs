@@ -487,7 +487,8 @@ impl Compiler {
                     ..
                 } => TypeId::U8,
                 // An untyped float literal takes the float type another argument gives the same
-                // variable (`max(0.0, x)` with a `float32` `x`), else its default.
+                // variable (`max(0.0, x)` with a `float32` `x`), else the one the call's context
+                // expects (`x: float32 = max(0.5, 1.5)`), else its default.
                 Operand::Const {
                     ty,
                     value: value @ Value::Float(..),
@@ -495,6 +496,7 @@ impl Compiler {
                     ..
                 } => self
                     .typed_float_sibling(st.header, st.slots, st.args, pattern, arg.span)
+                    .or(self.pr.context_float)
                     .unwrap_or_else(|| self.ty.default_untyped(*ty, value)),
                 Operand::Const {
                     ty,

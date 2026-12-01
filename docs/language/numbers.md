@@ -19,7 +19,7 @@ z: s8 = 0xff;              // -1: hex, binary and ~ constants may fill the bits
 
 - An untyped decimal float takes its type from context. It is `float64` when nothing types it, whatever its digits {#num.3}.
 - `f: float32 = 0.1`, a `float32` field or parameter, and `x * 2.5` with `x: float32` keep the literal `float32` without a cast.
-- Between `float32` and `float64` overloads, an untyped literal, float or integer, prefers `float64` {#num.4}.
+- Between `float32` and `float64` overloads, an untyped literal, float or integer, prefers `float64` {#num.4}. A call whose result context expects a float type gives that type to its literal arguments instead: `x: float32 = log(2)` and `log(x) / log(2)` with `x: float32` call `log(float32)`, and `y: float32 = max(0.5, 1.5)` makes `$T` `float32`.
 - A float magnitude beyond `float32` can't be stored implicitly. `x: float32 = 1.0e39;` is an error, while `cast(float32) 1.0e39` is infinity {#num.18}.
 - An integer literal must fit 128 bits {#num.19}. Past `s64` and `u64` it needs a 128-bit type. `18446744073709551615` is a valid `u64` {#num.9}, and `-9223372036854775808` is a valid `s64` {#num.10}.
 - `1_000`, `0xFF_FF` and `0b1010` work {#num.11}.

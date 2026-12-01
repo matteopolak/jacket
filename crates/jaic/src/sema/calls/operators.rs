@@ -271,7 +271,7 @@ impl Compiler {
         let mut taken = None;
 
         for attempt in &attempts {
-            let (best, _) = self.rank_candidates(&attempt.procs, &attempt.args, span);
+            let (best, _) = self.rank_candidates(&attempt.procs, &attempt.args, None, span);
 
             if best.is_empty() {
                 continue;
@@ -466,7 +466,7 @@ impl Compiler {
         let attempts = self.operator_attempts(scope, op, &args)?;
 
         for attempt in attempts {
-            let (best, _) = self.rank_candidates(&attempt.procs, &attempt.args, span);
+            let (best, _) = self.rank_candidates(&attempt.procs, &attempt.args, None, span);
 
             if best.is_empty() {
                 continue;
@@ -565,7 +565,7 @@ impl Compiler {
         args: Vec<CallArg>,
         span: Span,
     ) -> Result<Operand> {
-        let (best, _) = self.rank_candidates(procs, &args, span);
+        let (best, _) = self.rank_candidates(procs, &args, None, span);
 
         if best.is_empty() {
             return err(Code::CallNoOperator, span, "no operator overload matches");
