@@ -533,7 +533,7 @@ impl Parser<'_> {
         };
         let mut depth = 0usize;
 
-        for token in &self.toks[self.pos + 1..close] {
+        for token in crate::work::counted(&self.toks[self.pos + 1..close]) {
             match &token.tok {
                 Tok::Punct(P::LParen | P::LBracket | P::LBrace) => depth += 1,
                 Tok::Punct(P::RParen | P::RBracket | P::RBrace) => {

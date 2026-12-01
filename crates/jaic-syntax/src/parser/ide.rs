@@ -122,7 +122,7 @@ impl Parser<'_> {
         self.ide_closed_braces.clear();
         let mut open = Vec::new();
 
-        for token in &self.toks {
+        for token in crate::work::counted(&self.toks) {
             match token.tok {
                 Tok::Punct(P::LBrace | P::DotBrace) => open.push(token.span.start),
                 Tok::Punct(P::RBrace) => {
@@ -326,8 +326,7 @@ impl Parser<'_> {
         let Some(newline) = self.src[from..].find('\n').map(|n| from + n + 1) else {
             return false;
         };
-        let crossed = self.toks[start..=self.pos.min(self.toks.len() - 1)]
-            .iter()
+        let crossed = crate::work::counted(&self.toks[start..=self.pos.min(self.toks.len() - 1)])
             .any(|token| {
                 matches!(token.tok, Tok::Str(_))
                     && (token.span.start as usize) < newline

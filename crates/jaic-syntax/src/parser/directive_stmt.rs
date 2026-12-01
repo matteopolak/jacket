@@ -433,8 +433,7 @@ impl Parser<'_> {
         let cond_start = self.pos;
         let cond = self.parse_expr()?;
 
-        self.assert_cond_has_body = self.toks[cond_start..self.pos]
-            .iter()
+        self.assert_cond_has_body = crate::work::counted(&self.toks[cond_start..self.pos])
             .any(|token| matches!(token.tok, Tok::Punct(P::RBrace)));
 
         if self.at(P::Comma) && matches!(self.tok_at(1), Tok::Str(_)) {

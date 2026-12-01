@@ -359,10 +359,12 @@ impl<'a> Parser<'a> {
     }
 
     fn tok_at(&self, n: usize) -> &Tok {
+        crate::work::visit(1);
         &self.toks[(self.pos + n).min(self.toks.len() - 1)].tok
     }
 
     fn token_at(&self, n: usize) -> &Token {
+        crate::work::visit(1);
         &self.toks[(self.pos + n).min(self.toks.len() - 1)]
     }
 

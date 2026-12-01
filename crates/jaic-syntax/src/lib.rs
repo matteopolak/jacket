@@ -22,6 +22,7 @@ pub mod paths;
 pub mod render;
 pub mod source;
 pub mod suggest;
+mod work;
 pub use paths::{canonicalize, default_stdlib_dir, strip_verbatim};
 
 /// The folder of the standard library that holds the modules only jaic has (`Uuid`,

@@ -87,7 +87,7 @@ fn paren_closes(toks: &[crate::lexer::Token]) -> Vec<u32> {
     let mut closes = vec![u32::MAX; toks.len()];
     let mut open = Vec::new();
 
-    for (i, token) in toks.iter().enumerate() {
+    for (i, token) in crate::work::counted(toks).enumerate() {
         match &token.tok {
             Tok::Punct(P::LParen) => open.push(i),
             Tok::Punct(P::RParen) => {
@@ -139,7 +139,11 @@ impl Parser<'_> {
         if opens && self.paren_closes.get().is_none() {
             let mut depth = 0usize;
 
-            for (i, token) in self.toks.iter().enumerate().skip(start).take(PAREN_SCAN) {
+            for (i, token) in crate::work::counted(&self.toks[start..])
+                .take(PAREN_SCAN)
+                .enumerate()
+                .map(|(i, token)| (start + i, token))
+            {
                 match &token.tok {
                     Tok::Punct(P::LParen) => depth += 1,
                     Tok::Punct(P::RParen) => {
@@ -166,7 +170,10 @@ impl Parser<'_> {
 
         let mut depth = 0usize;
 
-        for (i, token) in self.toks.iter().enumerate().skip(start) {
+        for (i, token) in crate::work::counted(self.toks.get(start..).unwrap_or_default())
+            .enumerate()
+            .map(|(i, token)| (start + i, token))
+        {
             match &token.tok {
                 Tok::Punct(P::LParen) => depth += 1,
                 Tok::Punct(P::RParen) => {
@@ -229,7 +236,7 @@ impl Parser<'_> {
                 && word(i + 1).is_some_and(is_cast_flag)
         };
 
-        for (i, token) in self.toks[from..close].iter().enumerate() {
+        for (i, token) in crate::work::counted(&self.toks[from..close]).enumerate() {
             match &token.tok {
                 Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
                     depth += 1;
@@ -621,7 +628,7 @@ impl Parser<'_> {
     fn return_list_precedes_body(&self) -> bool {
         let mut depth = 0usize;
 
-        for token in &self.toks[self.pos + 1..] {
+        for token in crate::work::counted(&self.toks[self.pos + 1..]) {
             match &token.tok {
                 Tok::Punct(P::LParen | P::LBracket) => depth += 1,
                 Tok::Punct(P::RParen | P::RBracket) if depth > 0 => depth -= 1,
