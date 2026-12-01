@@ -20,7 +20,7 @@ Config :: struct {
     header_color_hilit := Vector4.{ 1, 1, .7, 1 };
     bar_color_a := Vector4.{ .1, 0, .03, .93 };
     bar_color_b := Vector4.{ .14, .05, .06, .93 };
-    selected_bar_whiten_amount := 0.35;
+    selected_bar_whiten_amount: float = 0.35;
     graph_zone_under_cursor_text_color := Vector4.{ .8, 1, 1, 1 };
     graph_zone_under_cursor_background_color := Vector4.{ 0, 0, .1, .9 };
     graph_current_time_marker_color := Vector4.{ 1, 1, .9, 1 };
@@ -68,7 +68,7 @@ graph_select_sample :: () {
 //     /* draw with your renderer */
 // };
 // config.text_width = (text: string) -> float {
-//     return 8.0 * text.count;
+//     return 8.0 * cast(float) text.count;
 // };
 // config.draw_rectangle = (x0: float, y0: float, x1: float, y1: float, color: Vector4) {
 //     /* ... */

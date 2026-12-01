@@ -36,8 +36,8 @@ main :: () {
     scale: Scale_Mapping;
 
     accum_scale_target_2_source_mono(*stream, .{ 1, 0 }, 1, *scale);
-    assert(near(scale.source_scale_for_this_output_index[0], sqrt(0.5)));
-    assert(near(scale.source_scale_for_this_output_index[1], sqrt(0.5)));
+    assert(near(scale.source_scale_for_this_output_index[0], sqrt(cast(float) 0.5)));
+    assert(near(scale.source_scale_for_this_output_index[1], sqrt(cast(float) 0.5)));
     scale = .{};
     stream.position = .{ 0, 10, 0 };
     accum_scale_target_2_source_mono(*stream, .{ 0, 1 }, 1, *scale);

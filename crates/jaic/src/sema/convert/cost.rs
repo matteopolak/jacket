@@ -76,9 +76,10 @@ impl Compiler {
                 .then_some(LITERAL);
             }
 
-            // Between float overloads a literal prefers float32 (`log(2)` is `log(float32)`).
+            // Between float overloads an integer literal prefers float64 (`log(2)` is
+            // `log(float64)`), the type an untyped float literal defaults to.
             let float_cost = |c: &Self| {
-                if c.ty.types.repr(to) == TypeId::F64 {
+                if c.ty.types.repr(to) == TypeId::F32 {
                     LITERAL + 1
                 } else {
                     LITERAL
@@ -97,8 +98,11 @@ impl Compiler {
                 return None;
             }
 
+            // A float literal is `float64` already, so `float64` costs nothing; `float32` costs
+            // less than widening a `float32` argument, which lets the typed argument decide
+            // between `(float32, float32)` and `(float64, float64)`.
             if self.ty.types.is_float(from) {
-                return self.ty.types.is_float(to).then(|| float_cost(self));
+                return self.ty.types.is_float(to).then_some(LITERAL);
             }
         }
 

@@ -20,15 +20,19 @@ main :: () {
 
     #assert type_of(small) == s64;
 
-    // num.3: an untyped float literal is float32 unless it needs float64 precision.
+    // num.3: an untyped float literal is float64 unless context types it.
     short := 0.75;
     long := 9876543210.125;
+    typed: float32 = 0.1;
+    scaled: float32 = 2;
 
-    #assert type_of(short) == float32;
-    #assert type_of(long) == float32; // integer-side digits do not count
+    #assert type_of(short) == float64;
+    #assert type_of(long) == float64;
+    #assert type_of(typed) == float32;
+    #assert type_of(scaled * 2.5) == float32;
 
-    // num.4: an untyped float literal prefers a float32 overload.
-    assert(which(1.5) == 32, "untyped float literal picks the float32 overload");
+    // num.4: an untyped float literal prefers a float64 overload.
+    assert(which(1.5) == 64, "untyped float literal picks the float64 overload");
 
     // num.5: widening conversions are implicit.
     byte: u8 = 200;

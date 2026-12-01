@@ -156,7 +156,7 @@ fn mixed_numeric_comparisons_export_the_arithmetic_operand_type() {
 
     assert_eq!(result.len(), 2);
     assert!(
-        result.iter().all(|(tag, size, _)| *tag == 1 && *size == 4),
+        result.iter().all(|(tag, size, _)| *tag == 1 && *size == 8),
         "{result:?}"
     );
 }

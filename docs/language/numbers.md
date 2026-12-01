@@ -4,8 +4,8 @@ The scalar types are `s8`..`s64`, `u8`..`u64`, `float32`/`float`, `float64` and 
 
 ```jai
 a := 5;                    // s64
-b := 2.25193;              // float32
-c := 0.12345678;           // float64
+b := 2.25193;              // float64
+c: float = 0.12345678;     // float32
 u: u8 = 200;
 w: u16 = u;                // widening is implicit
 x: u8 = some_u16;          // error: type mismatch
@@ -15,8 +15,8 @@ z: s8 = 0xff;              // -1: hex, binary and ~ constants may fill the bits
 
 ## Literals
 
-- A decimal float is `float64` when it has eight or more counted fractional digits (whole digits, trailing zeros and, below one, leading zeros don't count: `0.000000001` is one digit), or a binary exponent outside -126..127. Otherwise it is `float32` {#num.3}. An untyped float prefers a `float32` overload {#num.4}.
-- A float magnitude beyond `float32` can't be stored implicitly: `x: float32 = 1.0e39;` is an error, while `cast(float32) 1.0e39` is infinity {#num.18}. A decimal literal that becomes a different `float32` value (`16777217.0` is `16777216`) warns with the value it becomes.
+- An untyped decimal float takes its type from context and is `float64` when nothing types it, whatever its digits {#num.3}. `f: float32 = 0.1`, a `float32` field or parameter, and `x * 2.5` with `x: float32` keep it `float32` without a cast. Between `float32` and `float64` overloads an untyped literal, float or integer, prefers `float64` {#num.4}.
+- A float magnitude beyond `float32` can't be stored implicitly: `x: float32 = 1.0e39;` is an error, while `cast(float32) 1.0e39` is infinity {#num.18}.
 - An integer literal must fit 64 bits {#num.19}. `18446744073709551615` is a valid `u64` {#num.9} and `-9223372036854775808` a valid `s64` {#num.10}. `1_000`, `0xFF_FF` and `0b1010` work {#num.11}.
 - `0h` bit-pattern literals take exactly 4, 8 or 16 hex digits: 4 or 8 select `float32`, 16 `float64`.
 
@@ -38,7 +38,9 @@ Typing flows up the tree. An untyped literal takes the other operand's type.
 - A hex or binary literal that fits as a bit pattern keeps the operand's type (`x & 0xffff_fff8` with a `u32` is `u32`).
 - The complement of a constant (`~0x7`, `~0`) is a 64-bit pattern that doesn't adapt: next to a `u8`, `u16`, `u32` or `s32` it makes the operation `s64`, so `y: u32 = x & ~0x7;` is an error. Write `~cast(u32) 7`. Next to a `u64` it is the `u64` pattern. `y: u32 = ~0;` still fills the declared type.
 - Two typed integer constants meet in the wider type: `cast(s16) 1 + cast(s32) 2` is `s32`.
-- A `float32` operand meeting a float literal that needs `float64` (`x + 0.1591549431`) widens the operation to `float64`; only a declaration, argument or return taking it as `float32` is an error {#num.22}.
+- A `float32` operand meeting an untyped float literal stays `float32`. Only a literal whose binary exponent is outside -126..127 (`1.0e39`) widens the operation to `float64`; a declaration, argument or return taking that as `float32` is an error {#num.22}.
+- An integer meeting an untyped float literal gives `float64`: with `n: s64`, `n / 64.0` is `float64`, and `cast(float) n / 64.0` is `float32`.
+- A polymorphic `$T` shared by an untyped float literal and a typed float argument takes the typed argument's type: `max(0.0, x)` with `x: float32` is `float32`. Among overloads, a typed argument decides before the literal does.
 - An integer and a float meet in the float under every binary operator, comparisons included: `n < x` with `n: s64` and `x: float32` converts `n` to `float32`, as `n + x` does. An untyped literal takes the other side's type.
 - A cast is none of these: `cast(T) expr` types `expr` on its own ([casts](casts-and-conversions.md)) {#num.17}.
 

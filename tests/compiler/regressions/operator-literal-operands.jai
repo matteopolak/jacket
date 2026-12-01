@@ -20,7 +20,7 @@ PARTICLE_HEIGHT :: 2.0;
 
 main :: () {
     // The literal is the left operand and nothing else names its type.
-    f := 1.0;
+    f: float = 1.0;
     size := .{ 6.0, 6.0 } * f;
 
     assert(type_of(size) == Vector2);
@@ -45,7 +45,7 @@ main :: () {
     assert(v.x == 11 && v.y == 22);
 
     // The issue's program: a literal operand next to overloaded constructors and constants.
-    scale := 1.5;
+    scale: float = 1.5;
     r := make_rect(.{ 1, 2 }, .{ PARTICLE_WIDTH, PARTICLE_HEIGHT } * scale);
 
     assert(r.x == 1 && r.y == 2 && r.w == 6 && r.h == 3);

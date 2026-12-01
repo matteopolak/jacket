@@ -4,8 +4,8 @@ rebuild :: (code: Code) -> Code {
     return compiler_get_code(compiler_get_nodes(code), code);
 }
 
-PI :: #insert #run rebuild(#code 3.14159265358979);
+HUGE :: #insert #run rebuild(#code 1.0e39);
 
 main :: () {
-    narrowed: float32 = PI;
+    narrowed: float32 = HUGE;
 }

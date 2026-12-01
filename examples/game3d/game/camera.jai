@@ -45,7 +45,7 @@ camera_apply :: (camera: *Camera, controls: Controls, dt: float) {
     camera.yaw += controls.turn.x;
     camera.pitch = clamp(camera.pitch + controls.turn.y, -1.4, 1.4);
 
-    speed := ifx controls.fast then 36.0 else 14.0;
+    speed: float = ifx controls.fast then 36.0 else 14.0;
     forward := camera_forward(camera);
     right := camera_right(camera);
     movement := forward * controls.move.z + right * controls.move.x + Vector3.{ 0, controls.move.y, 0 };
@@ -107,7 +107,7 @@ read_controls :: (window: Window_Type, last_mouse: *Vector2, dt: float) -> Contr
 scripted_camera :: (t: float) -> Camera {
     camera: Camera;
     angle := t * 0.35;
-    radius := 46.0;
+    radius: float = 46.0;
 
     camera.position = .{ sin(angle) * radius, 12 + sin(t * 0.5) * 3, cos(angle) * radius };
 

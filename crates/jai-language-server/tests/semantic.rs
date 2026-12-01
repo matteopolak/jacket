@@ -1021,10 +1021,10 @@ main :: () {
     assert_eq!(hover(&s, after(SWITCH, "first := ", 0, 7)), "first: s64");
     assert_eq!(
         hover(&s, after(SWITCH, "second := ", 0, 8)),
-        "second: float32"
+        "second: float64"
     );
     assert_eq!(
         hover(&s, after(SWITCH, "\"%\\n\", second", 0, 1)),
-        "second: float32"
+        "second: float64"
     );
 }

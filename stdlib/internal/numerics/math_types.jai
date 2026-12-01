@@ -22,7 +22,7 @@ Vector4 :: struct {
 
 Quaternion :: struct {
     x, y, z: float;
-    w := 1.0;
+    w: float = 1.0;
     #overlay(x) xyz: Vector3;
     #overlay(x) component: [4] float;
 }

@@ -819,7 +819,7 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
         theme := state.theme;
 
         rounded_rectangle(r, theme.scrollbar_background.shape, theme.scrollbar_background.color, theme.scrollbar_background.frame_color);
-        ratio := 1.0;
+        ratio: float = 1.0;
         if extent > 0 ratio = min(1.0, visible / extent);
 
         nib := r;

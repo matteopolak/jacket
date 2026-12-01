@@ -31,7 +31,7 @@ File_Change_Event :: enum_flags {
 File_Change :: struct {
     full_path: string;
     events: File_Change_Event;
-    time_of_last_change := 0.0;
+    time_of_last_change: float = 0.0;
 }
 
 DEFAULT_BUFFER_SIZE :: 8000;

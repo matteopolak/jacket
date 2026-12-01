@@ -139,8 +139,8 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
 
     defer destroy_renderer(renderer);
 
-    last_x := -1.0;
-    last_y := -1.0;
+    last_x: float = -1.0;
+    last_y: float = -1.0;
     frames := 0;
     must_draw := true;
 

@@ -73,7 +73,7 @@ main :: () {
     // poly.2: $T inferred from arguments.
     assert(bigger(3, 4) == 4, "bigger ints");
     assert(bigger(1.5, 0.5) == 1.5, "bigger floats");
-    #assert type_of(bigger(1.5, 0.5)) == float32;
+    #assert type_of(bigger(1.5, 0.5)) == float64;
     // poly.3: an explicit type argument.
     m := make(float, 3);
 
@@ -116,7 +116,7 @@ main :: () {
     // poly.12: type variables declared inside a struct parameter's type.
     h: Holder(2.5);
 
-    #assert type_of(h.value) == float32;
+    #assert type_of(h.value) == float64;
     fx: Fixed(int.[1, 2, 3, 4]);
 
     assert(fx.items.count == 4, "N bound from the array argument");

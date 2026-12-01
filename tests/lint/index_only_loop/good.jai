@@ -2,7 +2,7 @@
 
 // Two arrays walked in step.
 dot :: (a: [] float, b: [] float) -> float {
-    total := 0.0;
+    total: float = 0.0;
     for i: 0..a.count - 1 total += a[i] * b[i];
     return total;
 }

@@ -58,14 +58,14 @@ shrink_y :: (rect: Rect, amount: float) -> Rect {
 // Splits `rect` into a strip of width about `amount` at its left edge and the remainder to the right of it.
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
-cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder: Rect) {
+cut_left :: (rect: Rect, amount: float, margin: float = 0.0) -> (left: Rect, remainder: Rect) {
     return .{ rect.x, rect.y, amount - margin / 2, rect.h }, .{ rect.x + amount + margin / 2, rect.y, rect.w - amount - margin / 2, rect.h };
 }
 
 // Splits `rect` into a strip of width about `amount` at its right edge and the remainder to the left of it.
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
-cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remainder: Rect) {
+cut_right :: (rect: Rect, amount: float, margin: float = 0.0) -> (right: Rect, remainder: Rect) {
     return .{ rect.x + rect.w - amount + margin / 2, rect.y, amount - margin / 2, rect.h }, .{ rect.x, rect.y, rect.w - amount - margin / 2, rect.h };
 }
 
@@ -73,7 +73,7 @@ cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remaind
 //
 // The y axis points up in GetRect, so the bottom strip is the one with the lowest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the highest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
-cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remainder: Rect) {
+cut_bottom :: (rect: Rect, amount: float, margin: float = 0.0) -> (bottom: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_high_y(rect, amount, margin);
     else return cut_low_y(rect, amount, margin);
 }
@@ -82,7 +82,7 @@ cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remai
 //
 // The y axis points up in GetRect, so the top strip is the one with the highest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the lowest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
-cut_top :: (rect: Rect, amount: float, margin := 0.0) -> (top: Rect, remainder: Rect) {
+cut_top :: (rect: Rect, amount: float, margin: float = 0.0) -> (top: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_low_y(rect, amount, margin);
     else return cut_high_y(rect, amount, margin);
 }
@@ -243,7 +243,7 @@ rescale :: (v: Vector2, old_w: s32, old_h: s32) -> Vector2 {
 // `type` says how to read `roundedness`: a fraction of the height or of the width of `r`, a pixel count as given, or `global_value`
 // (ignoring `roundedness`). The result is at least 0 and at most the smaller side of `r` times `limit`. It is used for corner radii and
 // frame and divider thicknesses.
-get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float, global_value: float, limit := 0.5) -> float {
+get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float, global_value: float, limit: float = 0.5) -> float {
     n := roundedness;
     if type == .RELATIVE_TO_HEIGHT n *= r.h;
     else if type == .RELATIVE_TO_WIDTH n *= r.w;

@@ -77,7 +77,7 @@ program_result :: () -> int {
         small := 0.1234567;
         large := 0.123456789;
 
-        if !(type_of(small) == float32 && type_of(large) == float64) return 8;
+        if !(type_of(small) == float64 && type_of(large) == float64) return 8;
         if !(small == 0.1234567 && large == 0.123456789) return 9;
 
         narrowed := cast,no_check(u8) 257;

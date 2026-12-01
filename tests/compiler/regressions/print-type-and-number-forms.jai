@@ -48,7 +48,7 @@ program_result :: () -> s64 {
 
     wide: float64 = 1.0e22;
     if tprint("%", wide) != "10000000000000000000000" return 9;
-    if tprint("%", 123456789.0) != "123456792" return 10;
+    if tprint("%", cast(float32) 123456789.0) != "123456792" return 10;
 
     // Members are listed in declaration order, overlays included.
     names: [..] string;

@@ -291,17 +291,11 @@ impl Compiler {
         })
     }
 
-    /// Returns the type a constant has when it is used with no declared type: integers are `s64`, a float is `float32` unless it requires or defaults to `float64`, a procedure has its procedure type (a void pointer if its signature does not resolve), and aggregates and `void` are `void`.
+    /// Returns the type a constant has when it is used with no declared type: integers are `s64`, a float is `float64` unless it is a `0h` pattern of fewer than 16 digits, a procedure has its procedure type (a void pointer if its signature does not resolve), and aggregates and `void` are `void`.
     pub fn type_of_value(&mut self, value: &Value) -> TypeId {
         match value {
             Value::Int(_) => TypeId::S64,
-            Value::Float(_, p) => {
-                if p.defaults_to_float64 || p.requires_float64 {
-                    TypeId::F64
-                } else {
-                    TypeId::F32
-                }
-            }
+            Value::Float(_, p) => crate::sema::expr::unary::float_literal_type(*p),
             Value::Bool(_) => TypeId::BOOL,
             Value::String(_) => TypeId::STRING,
             Value::Type(_) => TypeId::TYPE,
@@ -499,7 +493,6 @@ impl Compiler {
             let what = "constant declaration needs a constant value";
             self.eval_const_as(scope, value, expected, Some(what))?
         };
-        let value_span = value.span;
 
         match op.without_callable() {
             Operand::Type(t) => Ok(Resolved::Const {
@@ -510,7 +503,7 @@ impl Compiler {
                 ty,
                 value,
                 untyped,
-                origin,
+                ..
             } => {
                 let ty = match expected {
                     Some(t) => t,
@@ -533,7 +526,6 @@ impl Compiler {
                                     }
                                 ) =>
                         {
-                            self.warn_float32_rounding(x, origin, value_span);
                             Value::float(x as f32 as f64)
                         }
                         v => v,
