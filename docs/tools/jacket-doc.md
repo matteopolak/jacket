@@ -198,7 +198,7 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - Hints are empty `<span class="ih" data-ih="label">` elements, drawn by CSS and hidden while the editor has focus, since the textarea has no hints.
 - Hover text goes into the block's `examples/<id>.json` as `hovers: {texts, at: [line, char, length, text index]}`.
 - Hovers on the unedited text read the shipped data and start no server.
-- The server (`engine.lsp` in the compiler worker) starts only when the reader edits a block or rests the pointer on a name in it. Its messages then replace the shipped ones. Editing back to the built text restores them. After an edit the hints go, and the server recolours the edited names.
+- The server (`engine.lsp` in the compiler worker) starts only when the reader edits a block or rests the pointer on a name in it. Its messages then replace the shipped ones. Editing back to the built text restores them. An edit hides the hints until the server answers for the new text. Then it recolours the edited names and draws its hints again.
 - All blocks of a page share one session and the file `main.jai`.
 - Hover shows the block's messages at once and the server's types when they arrive.
 - The popover, here and in the playground, fades in and out over 140 ms (at once under `prefers-reduced-motion`). It closes 200 ms after the pointer leaves its name, unless the pointer moves onto it. It never waits for the server to close.
@@ -211,7 +211,7 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - The "N more above" and "N more below" bars show 20 more lines at a time. An edit is kept, with the new lines around it.
 - Run, the build-time run, the language server and the playground link all use the whole program, with the shown lines replaced by the editor's text.
 - Blocks that show parts of one file run it once while building.
-- `docs/book/calculator/<chapter>.jai` holds the calculator as each chapter leaves it.
+- `docs/book/calculator/<chapter>.jai` holds the calculator as each chapter leaves it. `<chapter>-<n>.jai` holds a version from partway through, and `fails/<chapter>.jai` a version that a `compile_fail` block shows, which the linter skips.
 
 **Run while building.** `jacket doc` runs every editor block before it renders, with the engine that tests examples (`--runtime`: the bundle under Node; otherwise `jaic -interp -os wasm`). It writes what the block printed into the pane: the text, or a muted "No output".
 
@@ -553,7 +553,7 @@ The site targets WCAG 2.2 AA: landmarks, a skip link, one `h1` per page, real li
   - `early.js` closes the drawer and restores saved groups as their nodes are parsed, and drops the buttons of folds that fit.
   - `jacketRestore()` (after the footer) finishes a scroll restore that the unparsed footer cut short.
   - Runnable examples render their `.ed` wrapper before paint. `site.js` only adds the textarea.
-- **Unit tests** that need no Chrome: `node --test tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts`.
+- **Unit tests** that need no Chrome: `node --test tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts`.
 
 ## What it needs
 
