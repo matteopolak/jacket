@@ -34,7 +34,7 @@ for number, path in files.items():
 if '-check' in args:
     raise SystemExit(0)
 exe = pathlib.Path(args[args.index('-exe') + 1])
-exe.write_text('#!/usr/bin/env python3\nimport sys\nb = %r\nimport os\nn = os.environ.get("JACKET_SHARED_CASE") or (sys.argv[1] if len(sys.argv) > 1 else "")\npath, line, said = b[n]\nif line:\n    sys.stderr.write(f"{path}:{line}: boom\\n")\n    raise SystemExit(1)\nprint(said or f"ran {n}")\n' % (behaviours,))
+exe.write_text('#!/usr/bin/env python3\nimport sys\nb = %r\nimport os\nn = os.environ.get("JACKET_SHARED_CASE") or (sys.argv[1] if len(sys.argv) > 1 else "")\npath, line, said = b[n]\nif line:\n    sys.stderr.write(f"{path}:{line}: boom\\n")\n    raise SystemExit(1)\nimport os.path\nneed = os.environ.get("NEED_LIBRARY")\nif need and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), need)):\n    sys.stderr.write("missing " + need + "\\n")\n    raise SystemExit(1)\nprint(said or f"ran {n}")\n' % (behaviours,))
 exe.chmod(0o755)
 with open(os.environ['JAIC_REPORT_EXE'], 'a') as report:
     report.write(str(exe.resolve()) + '\n')
@@ -209,9 +209,15 @@ fn golden_programs_share_one_build_and_each_checks_its_own_output() {
 
     std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
     let log = root.join("args.jsonl");
+    let libraries = root.join("libraries");
+
+    std::fs::create_dir_all(&libraries).unwrap();
+    std::fs::write(libraries.join("driver.dll"), "").unwrap();
     let output = Command::new(&jacket)
         .current_dir(&root)
         .args(["test", "--no-doc", "--format", "json"])
+        .env("JACKET_TEST_DLLS", &libraries)
+        .env("NEED_LIBRARY", "driver.dll")
         .env("JAIC_STDLIB", root.join("stdlib"))
         .env("DOC_LOG", &log)
         .env("DOC_RECORDS", root.join("none.tsv"))
@@ -229,6 +235,7 @@ fn golden_programs_share_one_build_and_each_checks_its_own_output() {
             .map(|e| e["event"].clone())
     };
 
+    // Each runs from a link of the shared program with the libraries staged beside it.
     assert_eq!(status("a"), Some("passed".into()), "{text}");
     assert_eq!(status("d"), Some("passed".into()), "{text}");
     assert_eq!(status("b"), Some("failed".into()), "{text}");
