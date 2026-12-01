@@ -1,6 +1,6 @@
 # Writing stdlib doc comments
 
-How doc comments in `stdlib/` and `stdlib/Extensions` are written. The model is the API docs of well-documented Rust crates (jiff, regex, serde, bitflags, bytes, indexmap). The syntax (what counts as a doc, links, fence options) is in [doc comments](../compiler/doc-comments.md); this page is about content.
+Doc comments in `stdlib/` and `stdlib/Extensions` follow the style of the API docs of well-documented Rust crates (jiff, regex, serde, bitflags, bytes, indexmap). The syntax (what counts as a doc, links, fence options) is in [doc comments](../compiler/doc-comments.md).
 
 ## Module comment
 
@@ -11,7 +11,7 @@ The comment that opens `module.jai` is the module's front page.
 3. One runnable example of the common case, ending in an `assert`.
 4. Anything that applies to every item: who frees results, which allocator is used, thread safety, limits on untrusted input.
 
-Keep it under about 30 lines. Longer material goes in a guide under `docs/extensions/` and is linked.
+Keep it under about 30 lines. Put longer material in a guide under `docs/extensions/` and link it.
 
 ## Item comment
 
@@ -52,7 +52,7 @@ find_from :: (haystack: string, needle: string, start := 0) -> int { ... }
 
 ## Generated files
 
-Edit the generator's inputs, not its output, or the next run drops the comments.
+Edit the generator's inputs, not its output. The next run drops comments written in the output.
 
 - Native bindings (`tools/native_bindings/generate.py`): the module comment is `module_docs/<Module>.jai`, and item comments are `module_docs/<Module>.toml`, one multi-line string per declaration name. Every overload and platform branch of a name gets the same comment. Run `python3 generate.py --module <Module> --formatter <jaifmt>` from `tools/native_bindings` with `PYTHONPATH` set to `tools` and `tools/native_bindings`.
 
@@ -73,10 +73,12 @@ Edit the generator's inputs, not its output, or the next run drops the comments.
 
 ## Checking
 
+These commands check links, run the examples and list gaps:
+
 ```sh
 jacket doc --check --module Json        # links and types in signatures
 jacket test --doc --path stdlib/Extensions/Json   # runs the examples
 PYTHONPATH=tools python3 tools/ci/check_stdlib_docs.py --report --examples --module Json
 ```
 
-The last one lists public items without a doc comment or without an example. [Stdlib doc gaps](../tools/stdlib-doc-gaps.md) explains the CI list of undocumented items; run `--update` after documenting some.
+The last one lists public items without a doc comment or without an example. [Stdlib doc gaps](../tools/stdlib-doc-gaps.md) explains the CI list of undocumented items. Run `--update` after documenting some.
