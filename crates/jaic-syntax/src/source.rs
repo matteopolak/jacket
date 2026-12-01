@@ -240,6 +240,11 @@ impl LineIndex {
 
 /// The length of `text` in UTF-16 units, the language server protocol's column unit.
 pub fn utf16_len(text: &str) -> u32 {
+    // Most source lines are ASCII, where a byte is a unit; the check is cheaper than decoding.
+    if text.is_ascii() {
+        return text.len() as u32;
+    }
+
     text.chars().map(|c| c.len_utf16() as u32).sum()
 }
 

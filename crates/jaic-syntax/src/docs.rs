@@ -53,7 +53,8 @@ struct Body<'t> {
 
 /// A file's tokens and comments, lexed once.
 struct Trivia {
-    text: String,
+    /// Kept alive here, so a caller's text at the same address is this text.
+    text: std::sync::Arc<str>,
     tokens: Vec<Token>,
     comments: Vec<Comment>,
 }
@@ -69,12 +70,42 @@ const KEPT_BYTES: usize = 4 << 20;
 
 /// `text` lexed, reusing a recent lexing on this thread when the text is the same.
 fn trivia(text: &str) -> Rc<Trivia> {
+    trivia_of(text, None)
+}
+
+/// Lex `text` now unless a recent lexing on this thread is of the same text, and keep this
+/// allocation of it: a lookup of the same allocation later (any of the `&str` functions of this
+/// module given `&text`) finds it by address, without comparing the text. A file's text is
+/// shared this way between the compiler and the editor, and compared once.
+pub fn share(text: &std::sync::Arc<str>) {
+    trivia_of(text, Some(text));
+}
+
+fn trivia_of(text: &str, shared: Option<&std::sync::Arc<str>>) -> Rc<Trivia> {
     LAST.with(|kept| {
         let mut kept = kept.borrow_mut();
+        // The kept text is alive, so the same address and length is the same text.
+        let same_allocation = |found: &Rc<Trivia>| {
+            std::ptr::eq(found.text.as_ptr(), text.as_ptr()) && found.text.len() == text.len()
+        };
+        let at = kept
+            .iter()
+            .position(same_allocation)
+            .or_else(|| kept.iter().position(|found| *found.text == *text));
 
-        if let Some(at) = kept.iter().position(|found| found.text == text) {
+        if let Some(at) = at {
             // Most recently used first.
-            let found = kept.remove(at);
+            let mut found = kept.remove(at);
+
+            if let Some(shared) = shared
+                && !same_allocation(&found)
+            {
+                found = Rc::new(Trivia {
+                    text: shared.clone(),
+                    tokens: found.tokens.clone(),
+                    comments: found.comments.clone(),
+                });
+            }
 
             kept.insert(0, Rc::clone(&found));
 
@@ -83,7 +114,7 @@ fn trivia(text: &str) -> Rc<Trivia> {
 
         let lexed = Lexed::new(FileId(0), text);
         let found = Rc::new(Trivia {
-            text: text.to_owned(),
+            text: shared.cloned().unwrap_or_else(|| text.into()),
             tokens: lexed.tokens,
             comments: lexed.comments,
         });
@@ -259,7 +290,7 @@ impl Trivia {
         } else {
             end
         };
-        let text = self.text.as_str();
+        let text = &*self.text;
         let mut lines: Vec<(usize, usize)> = Vec::new();
         let mut from = inner_start;
 
