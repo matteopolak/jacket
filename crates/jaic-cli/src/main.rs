@@ -63,6 +63,8 @@ mod timings {
     pub(crate) fn enable() {
         ENABLED.store(true, Ordering::Relaxed);
         jaic::memory_limit::count_allocations(true);
+        #[cfg(feature = "llvm")]
+        jaic_cranelift::track_functions();
     }
 
     /// What the build status line calls `phase`.
@@ -113,7 +115,8 @@ mod timings {
     /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
     /// requested during it (phases nest, so `total` holds the others), then `bodies`: what lowering
-    /// procedure bodies took of `front end`.
+    /// procedure bodies took of `front end`. Last, up to five `jaic-slow-function: <seconds> <instructions> <name>`
+    /// lines: the functions the Cranelift backend took longest on.
     pub(crate) fn report() {
         if !ENABLED.load(Ordering::Relaxed) {
             return;
@@ -138,6 +141,15 @@ mod timings {
             eprintln!(
                 "jaic-alloc: {} {} {}",
                 p.name, p.allocated.allocations, p.allocated.bytes
+            );
+        }
+
+        // The functions that took the backend longest, whichever one compiled them.
+        #[cfg(feature = "llvm")]
+        for f in jaic_cranelift::slowest_functions() {
+            eprintln!(
+                "jaic-slow-function: {:.6} {} {}",
+                f.seconds, f.instructions, f.name
             );
         }
 

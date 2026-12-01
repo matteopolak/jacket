@@ -270,6 +270,58 @@ fn plug_hooks_a_plugin_into_check() {
     assert_eq!(check(&["-shout"]).status.code(), Some(2));
 }
 
+/// `-timings` of a build names the functions the backend spent the most time on, so a huge generated
+/// function shows up without a profiler: `jaic-slow-function: <seconds> <IR instructions> <name>`.
+#[test]
+fn timings_name_the_slowest_functions() {
+    let dir = TempDir::new("cli-timings-functions");
+    let source = dir.join("slow.jai");
+
+    std::fs::write(
+        &source,
+        "helper :: (n: s64) -> s64 { return n * 2 + 1; }\nmain :: () { x := helper(21); if x == 0 then return; }\n",
+    )
+    .unwrap();
+
+    let output = Command::new(JAIC)
+        .arg(&source)
+        .arg("-quiet")
+        .arg("-timings")
+        .arg("-exe")
+        .arg(dir.join("slow"))
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&output.stderr).into_owned();
+
+    assert!(output.status.success(), "{report}");
+
+    let lines: Vec<&str> = report
+        .lines()
+        .filter(|l| l.starts_with("jaic-slow-function: "))
+        .collect();
+
+    assert!(!lines.is_empty(), "no slow function lines in {report}");
+
+    for line in &lines {
+        let fields: Vec<&str> = line.splitn(4, ' ').collect();
+
+        assert!(
+            fields[1].parse::<f64>().is_ok()
+                && fields[2].parse::<u64>().is_ok()
+                && !fields[3].is_empty(),
+            "{line}"
+        );
+    }
+
+    // Slowest first.
+    let seconds: Vec<f64> = lines
+        .iter()
+        .map(|l| l.split(' ').nth(1).unwrap().parse().unwrap())
+        .collect();
+
+    assert!(seconds.is_sorted_by(|a, b| a >= b), "{report}");
+}
+
 /// `-timings` prints one `jaic-timing: <phase> <seconds> <calls>` line per phase (read by
 /// `tools/bench`) and one `jaic-alloc: <phase> <blocks> <bytes>` line; without it nothing is printed.
 #[test]
