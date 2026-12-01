@@ -264,6 +264,11 @@ vars! {
         default: "10 seconds for jailsp; none for jailint",
         summary: "Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`.",
     }
+    NO_UPDATE_CHECK {
+        name: "JACKET_NO_UPDATE_CHECK", group: Settings, readers: [Jacket, Jailsp],
+        default: "unset",
+        summary: "Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md).",
+    }
     TEST_DEPS_DIR {
         name: "JACKET_TEST_DEPS_DIR", group: Settings, readers: [Jacket],
         default: "`jacket/test-deps` in the user cache folder",
@@ -461,9 +466,9 @@ vars! {
         summary: "The Windows user cache root; jacket caches its compiled documentation theme here.",
     }
     CI {
-        name: "CI", group: Standard, readers: [Jaic, Jacket, Tests],
+        name: "CI", group: Standard, readers: [Jaic, Jacket, Jailsp, Tests],
         default: "unset",
-        summary: "Set by CI services: the build status lines are plain, and a missing test tool fails instead of skipping.",
+        summary: "Set by CI services: the build status lines are plain, no update notice is shown, and a missing test tool fails instead of skipping.",
     }
     NO_COLOR {
         name: "NO_COLOR", group: Standard, readers: [Jaic, Jacket, Jailint],

@@ -20,6 +20,7 @@ pub mod profile;
 pub mod schema;
 pub mod test_roots;
 pub mod tools;
+pub mod update;
 pub mod version;
 
 pub use issues::{Issue, issues, key_span};
