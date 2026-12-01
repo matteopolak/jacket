@@ -169,7 +169,8 @@ apk_entry :: (apk: Android_Apk, index: s64) -> Android_Apk_Entry {
     }
 
     payload := at + ZIP_LOCAL_HEADER_SIZE + apk_u16(p + 26) + apk_u16(p + 28);
-    compressed := zip_wire_u32(p + 18);
+    // The central directory's sizes: a local header with flag bit 3 leaves them to a data descriptor.
+    compressed := source.compressed_len;
 
     if payload > apk.content.count || compressed > cast(u64) (apk.content.count - payload) || payload > 0xffffffff {
         zip_wire_failure("APK local payload is out of bounds");
@@ -177,7 +178,7 @@ apk_entry :: (apk: Android_Apk, index: s64) -> Android_Apk_Entry {
     }
 
     return .{ source.filename, cast(Zip_Compression_Method) apk_u16(p + 8), compressed,
-        zip_wire_u32(p + 22), cast(u32) payload };
+        source.chunk_len, cast(u32) payload };
 }
 
 apk_u16 :: (p: *u8) -> u16 {

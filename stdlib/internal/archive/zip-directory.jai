@@ -11,8 +11,9 @@ deinit :: (dir: *Zip_Directory) {
 }
 
 // Reads the central directory of a zip file. Returns false when the file cannot be opened or is not
-// a classic zip (zip64 archives and entries with a trailing data descriptor are refused). Call
-// `deinit` on the result. The file is closed afterwards unless `close_file` is false.
+// a classic zip (zip64 archives are refused). An entry with a trailing data descriptor (flag bit 3)
+// is read like any other: its CRC and sizes are in the central directory. Call `deinit` on the
+// result. The file is closed afterwards unless `close_file` is false.
 //
 // ```jai,no_run
 // ok, dir := load_zip_directory("assets.zip");
@@ -97,8 +98,6 @@ load_zip_directory :: (zip_filename: string, close_file := true) -> (success: bo
         entry.version_made_by = read_u16(bytes + 4);
         entry.version_needed_to_extract = read_u16(bytes + 6);
         entry.bit_flag = read_u16(bytes + 8);
-        if entry.bit_flag & 8 != 0 return false, .{};
-
         entry.crc = read_u32(bytes + 16);
         entry.compressed_len = read_u32(bytes + 20);
         entry.chunk_len = read_u32(bytes + 24);
