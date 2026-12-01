@@ -217,9 +217,17 @@ fn tokens(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>, names: Nam
     out
 }
 
-/// What follows the rest of a name list when it ends in a declaration: `a, b, c := f()` gives
-/// `:= f()` from `, b, c := f()`, so every name in the list is a declared one. None when the list
-/// is not followed by a colon.
+/// Whether `rest` starts with an assignment: `=` or an operator with `=` (`+=`, `<<=`), not `==`.
+fn assigns(rest: &str) -> bool {
+    const OPERATORS: [&str; 10] = ["+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "<<=", ">>="];
+
+    (rest.starts_with('=') && !rest.starts_with("==") && !rest.starts_with("=>"))
+        || OPERATORS.iter().any(|op| rest.starts_with(op))
+}
+
+/// What follows the rest of a name list when it ends in a declaration or an assignment:
+/// `a, b, c := f()` gives `:= f()` from `, b, c := f()`, and `a, b = b, a` gives `= b, a`, so every
+/// name in the list is a variable. None when the list is followed by neither.
 fn after_name_list(mut rest: &str) -> Option<&str> {
     if !rest.starts_with(',') {
         return None;
@@ -236,13 +244,13 @@ fn after_name_list(mut rest: &str) -> Option<&str> {
         rest = next[len..].trim_start();
     }
 
-    rest.starts_with(':').then_some(rest)
+    (rest.starts_with(':') || assigns(rest)).then_some(rest)
 }
 
 /// The class of `name` from what follows it: `f` for a procedure it declares or calls, `t` for a
 /// struct, enum or union it declares or a polymorphic type it instantiates (`Box(T)`: types are
 /// capitalized, procedures are not), `v` for any other name it declares (a variable, a parameter,
-/// a field or a constant), and none for a plain use.
+/// a field or a constant) or assigns to, and none for a plain use.
 fn role(after: &str, name: &str) -> Option<&'static str> {
     let rest = after.trim_start_matches([' ', '\t']);
     let rest = after_name_list(rest).unwrap_or(rest);
@@ -256,7 +264,7 @@ fn role(after: &str, name: &str) -> Option<&'static str> {
     }
 
     let Some(value) = rest.strip_prefix("::") else {
-        return rest.starts_with(':').then_some("v");
+        return (rest.starts_with(':') || assigns(rest)).then_some("v");
     };
     let value = value.trim_start_matches([' ', '\t']);
     let word = value.split(|c: char| !ident_char(c)).next().unwrap_or("");
@@ -370,11 +378,43 @@ mod tests {
                 );
             }
         }
+    }
 
-        // A list of uses declares nothing.
-        let html = jai("a, b, c = f();", &|_| None);
+    #[test]
+    fn the_names_an_assignment_writes_to_are_variables() {
+        for (code, names) in [
+            (
+                "kind, _, next = next_token(source, next);",
+                &["kind", "_", "next"][..],
+            ),
+            ("a,b = b,a;", &["a", "b"]),
+            ("total = 0;", &["total"]),
+            ("total += x;", &["total"]),
+            ("bits <<= 1;", &["bits"]),
+        ] {
+            let html = jai(code, &|_| None);
 
-        assert!(!html.contains("class=\"v\""), "{html}");
+            for name in names {
+                assert!(
+                    html.contains(&format!("<span class=\"v\">{name}</span>")),
+                    "{code}: {html}"
+                );
+            }
+        }
+
+        // A comparison writes nothing, and neither do the values read on the right.
+        for code in ["a == b;", "if a, b == c {}", "x = y;"] {
+            let html = jai(code, &|_| None);
+
+            assert!(
+                !html.contains("<span class=\"v\">a</span>"),
+                "{code}: {html}"
+            );
+            assert!(
+                !html.contains("<span class=\"v\">y</span>"),
+                "{code}: {html}"
+            );
+        }
     }
 
     #[test]

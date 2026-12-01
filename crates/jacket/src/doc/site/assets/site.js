@@ -1044,14 +1044,16 @@
   }
   // The class of a name from what follows it, as the build-time highlighter gives it: `f` for a
   // procedure declared or called, `t` for a struct, enum or union declared or a polymorphic type
-  // instantiated (`Box(T)`), `v` for any other declared name, and none for a plain use.
+  // instantiated (`Box(T)`), `v` for any other name declared or assigned to, and none for a plain
+  // use.
   /** @param {string} name @param {string} after */
   function role(name, after) {
     if (after.charAt(0) === '(') return /^[A-Z]/.test(name) ? 't' : 'f';
     var rest = after.replace(/^[ \t]+/, '');
-    var list = /^(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)+\s*(:[\s\S]*)$/.exec(rest);
-    if (list) rest = list[1];
-    if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' ? 'v' : '';
+    var assigns = /^(?:=(?![=>])|(?:[-+*/%|&^]|<<|>>)=)/;
+    var list = /^(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)+\s*([:=+\-*/%|&^<>][\s\S]*)$/.exec(rest);
+    if (list && (list[1].charAt(0) === ':' || assigns.test(list[1]))) rest = list[1];
+    if (rest.slice(0, 2) !== '::') return rest.charAt(0) === ':' || assigns.test(rest) ? 'v' : '';
     var value = rest.slice(2).replace(/^[ \t]+/, '');
     var word = (/^[A-Za-z0-9_]*/.exec(value) || [''])[0];
     if (word === 'struct' || word === 'enum' || word === 'enum_flags' || word === 'union')

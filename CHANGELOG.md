@@ -69,6 +69,7 @@ Faster startup, indexing and edits.
 - Each Learn page ends with links to the previous and next page, in the order of the contents.
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
+- The docs colour the names an assignment writes to, as in `kind, _, next = next_token(...)`, as variables.
 
 ## [0.42.0] - 2026-11-30
 
