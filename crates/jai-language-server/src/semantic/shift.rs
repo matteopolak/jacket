@@ -170,7 +170,7 @@ fn move_range(
 
 /// The lengths of the longest common prefix of `old` and `new` and of the longest common
 /// suffix of what follows it.
-fn common_ends(old: &[u8], new: &[u8]) -> (usize, usize) {
+pub(super) fn common_ends(old: &[u8], new: &[u8]) -> (usize, usize) {
     let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
     let room = old.len().min(new.len()) - prefix;
     let suffix = old

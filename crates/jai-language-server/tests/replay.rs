@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use jai_language_server::{DocumentUri, Range, Session, TextChange};
+use jai_language_server::{DocumentUri, Range, Session, Stage, TextChange};
 use jaic::ide::verify::{Digest, Naming};
 use test_support::lsp::{position, uri_of, workspace_session};
 use test_support::tmp::TempDir;
@@ -218,6 +218,44 @@ impl Replay {
         }
 
         (session, docs)
+    }
+
+    /// What the first publication after an edit (the compile's findings) says, sorted. A
+    /// session that kept its compile and replaced the edited body in it says what a fresh one
+    /// says, and does not need its program checked again.
+    fn compile_stage(&self, session: &Session) -> Vec<String> {
+        let mut lines: Vec<String> = session
+            .staged_unless_interrupted(Stage::Compile)
+            .expect("not interrupted")
+            .into_iter()
+            .flat_map(|(uri, _, found)| found.into_iter().map(move |d| format!("{uri} {d:?}")))
+            .collect();
+
+        lines.sort_unstable();
+        lines
+    }
+
+    /// The first publication equals a fresh session's, without the exact checks `check` makes
+    /// (which would give the session a new compile to replace bodies in).
+    /// Returns how many programs the session compiled to answer.
+    fn check_compile_stage(&mut self, step: &str) -> usize {
+        self.steps += 1;
+
+        let before = self.session.compile_counts().0;
+        let actual = self.compile_stage(&self.session);
+        let compiled = self.session.compile_counts().0 - before;
+        let (fresh, _) = self.fresh();
+        let expected = self.compile_stage(&fresh);
+
+        assert!(
+            actual == expected,
+            "step {} ({step}) first publication differs from a fresh session:
+{actual:#?}
+vs
+{expected:#?}",
+            self.steps
+        );
+        compiled
     }
 
     /// The session answers as a fresh one does. With requests not compiling, the answers asked
@@ -518,5 +556,102 @@ fn the_digest_sees_the_text() {
 
         assert_ne!(before, after);
         assert!(count(&after, "refs") > count(&before, "refs"));
+    });
+}
+
+/// Edits inside procedure bodies, one after another with only the first publication asked for
+/// in between: the session replaces each body in the compile it kept.
+#[test]
+fn body_edits_replace_the_body_in_the_kept_compile() {
+    on_big_stack(|| {
+        let mut r = Replay::start(&files(), &["main.jai", "lib.jai"], false);
+
+        r.check("opened");
+
+        // Typing in one body, a type error that appears and goes away.
+        for state in typing(MAIN, "//@here", "v : string = add(p.x, z);") {
+            r.set("main.jai", &state);
+            r.check_compile_stage("typing in main");
+        }
+
+        r.set("main.jai", MAIN);
+        r.check_compile_stage("undo");
+
+        // An edit in a body after an earlier one moved the code between them.
+        let longer = MAIN.replace(
+            "//@here",
+            "extra := 1000000 + p.x + p.y;\n    other := extra * 2;",
+        );
+
+        r.set("main.jai", &longer);
+        assert_eq!(
+            r.check_compile_stage("first body grows"),
+            0,
+            "first body grows compiled"
+        );
+
+        let again = longer.replace("w := helper(z);", "w := helper(z) + undefined_name;");
+
+        r.set("main.jai", &again);
+        assert_eq!(
+            r.check_compile_stage("error after the grown body"),
+            0,
+            "error after the grown body compiled"
+        );
+        r.set("main.jai", &longer);
+        // A body that failed is checked again as a whole program.
+        r.check_compile_stage("error fixed");
+
+        // Code that never runs, and an edit in a body in front of one replaced earlier: what
+        // the later body points at moved with it.
+        let dead = longer.replace(
+            "    print(\"%\\n\", w);",
+            "    return;\n    print(\"%\\n\", w);",
+        );
+
+        r.set("main.jai", &dead);
+        assert_eq!(
+            r.check_compile_stage("unreachable code"),
+            0,
+            "unreachable code compiled"
+        );
+
+        assert!(
+            r.compile_stage(&r.session)
+                .iter()
+                .any(|l| l.contains("Unreachable")),
+            "the dead code is reported"
+        );
+
+        let earlier = dead.replace("return a + b;", "sum := a;\n    sum += b;\n    return sum;");
+
+        r.set("main.jai", &earlier);
+        assert_eq!(
+            r.check_compile_stage("body in front"),
+            0,
+            "body in front compiled"
+        );
+
+        let both = earlier.replace("return;\n    print", "return 7;\n    print");
+
+        r.set("main.jai", &both);
+        r.check_compile_stage("error after a moved body");
+
+        r.set("main.jai", &longer);
+        r.check_compile_stage("back to the long text");
+
+        // The loaded file, whose bodies sit after main's in the program.
+        let lib = LIB.replace("total += 1;", "total += \"x\";");
+
+        r.set("lib.jai", &lib);
+        assert_eq!(
+            r.check_compile_stage("error in lib"),
+            0,
+            "error in lib compiled"
+        );
+        r.set("lib.jai", LIB);
+        r.check_compile_stage("lib fixed");
+
+        r.check("ends the same as a fresh session");
     });
 }

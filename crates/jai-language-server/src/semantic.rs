@@ -4,8 +4,8 @@
 mod cache;
 mod compile;
 mod digest;
-#[allow(dead_code, reason = "the session wiring that uses it is not in yet")]
 mod doc_map;
+mod edited;
 mod overlay;
 mod parses;
 mod queries;
@@ -227,6 +227,9 @@ pub(crate) struct Analysis {
     /// The programs the metaprogram built (`compiler_create_workspace`, as a `first.jai` does):
     /// the files they compiled are answered from them (see `focus`).
     others: Vec<Program>,
+    /// Set when bodies of one file were replaced since the last full check: its facts are
+    /// then in the compile's own offsets, and only `Cache::analyze_mapped` hands it out.
+    edits: Option<edited::Edits>,
 }
 
 /// A program one compile produced, with what is known of it so far. The answering one lives in

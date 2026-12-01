@@ -10,10 +10,14 @@ use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 use super::compile::{Compiled, Mode, Shared, compile};
+use super::doc_map::Place;
 use super::parses::parse_error;
 use super::{
     ALTERNATES, Analysis, Buffers, BuildFacts, CACHED, Environment, SMALL_COST, SMALL_KEPT,
 };
+
+/// Bodies of one file replaced in a compile before the next edit checks the program again.
+const MAX_REPLACED: usize = 64;
 
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
@@ -74,6 +78,15 @@ fn shared_parses() -> jaic::parser::SharedParseReuse {
         static PARSES: jaic::parser::SharedParseReuse = jaic::parser::SharedParseReuse::default();
     }
     PARSES.with(Clone::clone)
+}
+
+/// What `Cache::lookup` is asked for.
+#[derive(Clone, Copy)]
+struct Ask {
+    /// The analysis found takes the inputs as its own.
+    remember: bool,
+    /// An analysis with replaced bodies may answer.
+    edited: bool,
 }
 
 /// A compile's open texts by canonical path, with the keys they are known by.
@@ -371,6 +384,7 @@ impl Cache {
         let path = self.canonical.identity(&*env.fs, path);
         let at = self.entries.iter().rposition(|a| {
             a.usable
+                && a.edits.is_none()
                 && a.os.is_none()
                 && a.root == root
                 && a.dirs == dirs
@@ -407,8 +421,48 @@ impl Cache {
         files: Buffers,
         os: Option<TargetOs>,
     ) -> Option<&mut Analysis> {
-        let at = match self.lookup(env, root, dirs, &files, os, true) {
+        self.analyze_with(env, root, dirs, files, os, false)
+    }
+
+    /// Like `analyze`, for a caller that answers from an analysis with replaced bodies too
+    /// (see `Cache::replace_body`): one body edited in the one file that changed is replaced
+    /// in the kept compile instead of checking the program again.
+    pub(crate) fn analyze_edited(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: Buffers,
+    ) -> Option<&mut Analysis> {
+        self.analyze_with(env, root, dirs, files, None, true)
+    }
+
+    fn analyze_with(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: Buffers,
+        os: Option<TargetOs>,
+        edited: bool,
+    ) -> Option<&mut Analysis> {
+        let at = match self.lookup(
+            env,
+            root,
+            dirs,
+            &files,
+            os,
+            Ask {
+                remember: true,
+                edited,
+            },
+        ) {
             Ok(at) => at,
+            Err(inputs)
+                if edited && let Some(at) = self.replace_body(root, dirs, &files, &inputs) =>
+            {
+                at
+            }
             Err(inputs) => {
                 // Idle time did not come between the edits: what was retired then goes now,
                 // rather than piling up beside the compile this one makes.
@@ -453,7 +507,19 @@ impl Cache {
         dirs: &[PathBuf],
         files: &Buffers,
     ) -> Option<&mut Analysis> {
-        let at = self.lookup(env, root, dirs, files, None, false).ok()?;
+        let at = self
+            .lookup(
+                env,
+                root,
+                dirs,
+                files,
+                None,
+                Ask {
+                    remember: false,
+                    edited: false,
+                },
+            )
+            .ok()?;
         Some(&mut self.entries[at])
     }
 
@@ -563,17 +629,19 @@ impl Cache {
         dirs: &[PathBuf],
         given: &Buffers,
         os: Option<TargetOs>,
-        remember: bool,
+        ask: Ask,
     ) -> Result<usize, Inputs> {
+        let Ask {
+            remember,
+            edited,
+        } = ask;
         // The same buffers as last time (the session hands out its inputs again until a
         // document changes): no need to hash megabytes of text to know it is the same program.
         let quick = quick_key(root, dirs, given, os);
 
-        if let Some(at) = self
-            .entries
-            .iter()
-            .position(|a| a.quick.as_ref().is_some_and(|(k, _)| *k == quick))
-        {
+        if let Some(at) = self.entries.iter().position(|a| {
+            (edited || a.edits.is_none()) && a.quick.as_ref().is_some_and(|(k, _)| *k == quick)
+        }) {
             return Ok(at);
         }
 
@@ -583,10 +651,11 @@ impl Cache {
         let at = self
             .entries
             .iter()
-            .position(|a| a.key == inputs.key)
+            .position(|a| (edited || a.edits.is_none()) && a.key == inputs.key)
             .or_else(|| {
                 self.entries.iter().rposition(|a| {
-                    a.os == os
+                    (edited || a.edits.is_none())
+                        && a.os == os
                         && a.root == root
                         && a.dirs == dirs
                         && unaffected(a, &inputs.files, &*env.fs)
@@ -608,6 +677,93 @@ impl Cache {
         }
 
         Ok(at)
+    }
+
+    /// Make the newest kept compile of `root` answer for `inputs` by replacing the one
+    /// procedure body they edited, and where it is now. Only when a single open file differs
+    /// from what the compile read, and the difference lies inside one body that
+    /// `Compiler::ide_replace_body` takes; otherwise `None` and nothing is changed.
+    fn replace_body(
+        &mut self,
+        root: &Path,
+        dirs: &[PathBuf],
+        given: &Buffers,
+        inputs: &Inputs,
+    ) -> Option<usize> {
+        let at = self.entries.iter().rposition(|a| {
+            a.os.is_none()
+                && a.root == root
+                && a.dirs == dirs
+                && a.usable
+                && a.others.is_empty()
+                // Stopped before it was done: facts are missing that an edit might need.
+                && (!a.errors.is_empty() || a.complete)
+        })?;
+        let entry = &mut self.entries[at];
+
+        if !entry.files.keys().eq(inputs.files.keys()) {
+            return None;
+        }
+
+        let mut differing = inputs.files.iter().filter(|(path, new)| {
+            let old = &entry.files[*path];
+
+            !(Arc::ptr_eq(old, new) || old == *new)
+        });
+        let (path, new) = differing.next()?;
+
+        if differing.next().is_some() {
+            return None;
+        }
+
+        let old = entry.files[path].clone();
+        let file = entry.file(path)?;
+        let new_text: Arc<str> = Arc::from(std::str::from_utf8(new).ok()?);
+        let (prefix, suffix) = super::shift::common_ends(&old, new);
+        let (start, old_end) = (prefix, old.len() - suffix);
+        let growth = new.len() as isize - old.len() as isize;
+        let mut edits = entry.edits.clone().unwrap_or_else(|| super::edited::Edits {
+            file,
+            map: super::doc_map::DocMap::default(),
+            text: Arc::from(""),
+        });
+
+        // Many bodies replaced already: a check of the program starts the map over.
+        if edits.map.len() >= MAX_REPLACED {
+            return None;
+        }
+
+        let (target, from, to) = match (edits.map.to_compile(start), edits.map.to_compile(old_end))
+        {
+            (Place::Checked(from), Place::Checked(to)) => (file, from, to),
+            (Place::Replaced(a, from), Place::Replaced(b, to)) if a == b => (a, from, to),
+            _ => return None,
+        };
+        let (id, block) = entry
+            .compiler
+            .ide_body_containing(target, from as u32, to as u32)?;
+        let (block_start, block_end) = edits.place(block)?;
+        let block_now = (block_start, block_end.wrapping_add_signed(growth));
+        let segment = FileId(entry.compiler.src.sources.len() as u32);
+        let errors = entry
+            .compiler
+            .ide_replace_body(id, &new_text, block_now.0..block_now.1)
+            .ok()?;
+
+        edits.map.replace(block_now, growth, segment);
+        edits.text = new_text;
+        entry.edits = Some(edits);
+        entry.errors.retain(|e| {
+            !(e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end)
+        });
+        entry.errors.extend(errors);
+        entry.enriched = None;
+        entry.lints.clear();
+        entry.complete = entry.errors.is_empty();
+        entry.key = inputs.key;
+        entry.files = inputs.files.clone();
+        entry.quick = Some((inputs.quick, given.clone()));
+        Some(at)
     }
 
     /// Compile `root` (counted, and its metaprogram's run recorded).
@@ -708,6 +864,7 @@ impl Cache {
             enriched: None,
             found: RefCell::default(),
             others,
+            edits: None,
         })
     }
 }
