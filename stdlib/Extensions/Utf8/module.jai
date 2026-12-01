@@ -132,7 +132,8 @@ is_scalar :: inline (code: u32) -> bool {
 }
 
 // Whether every byte of `bytes` belongs to a strictly valid UTF-8 sequence. An empty slice is
-// valid. Takes `O(n)` time, with ASCII runs checked eight bytes at a time.
+// valid. Takes `O(n)` time; ASCII is checked eight bytes at a time, also between non-ASCII
+// characters.
 //
 // - bytes: the text to check.
 //
@@ -143,23 +144,22 @@ is_scalar :: inline (code: u32) -> bool {
 // assert(!Utf8.is_valid("na\xefve")); // Latin-1, not UTF-8
 // ```
 is_valid :: (bytes: [] u8) -> bool {
-    i: s64;
-    // Skip the ASCII prefix in complete unaligned words, then use the strict scalar
-    // validator for the tail and non-ASCII text. Short strings pay one prefix check.
-    while bytes.count - i >= 8 {
-        word: u64;
-        memcpy(*word, bytes.data + i, 8);
-        if (word & 0x8080808080808080) != 0 break;
-        i += 8;
-    }
+    if is_ascii(bytes) return true;
 
-    if bytes.count - i >= 4 {
-        word: u32;
-        memcpy(*word, bytes.data + i, 4);
-        if (word & 0x80808080) == 0 i += 4;
-    }
+    i: s64;
 
     while i < bytes.count {
+        if bytes.count - i >= 8 {
+            word: u64;
+
+            memcpy(*word, bytes.data + i, 8);
+
+            if (word & 0x8080808080808080) == 0 {
+                i += 8;
+                continue;
+            }
+        }
+
         a := bytes[i];
 
         i += 1;
@@ -188,6 +188,49 @@ is_valid :: (bytes: [] u8) -> bool {
     }
 
     return true;
+}
+
+// Whether every byte of `bytes` is below 128. Checks eight bytes at a time, with the tail
+// covered by one more word that overlaps the last full one.
+//
+// - bytes: the text to check.
+//
+// ```jai
+// Utf8 :: #import "Extensions/Utf8";
+//
+// assert(Utf8.is_ascii(cast([] u8) "plain"));
+// assert(!Utf8.is_ascii(cast([] u8) "na\xc3\xafve"));
+// ```
+is_ascii :: inline (bytes: [] u8) -> bool {
+    n := bytes.count;
+    p := bytes.data;
+
+    if n >= 8 {
+        bits, word: u64;
+        i: s64;
+
+        while n - i >= 8 {
+            memcpy(*word, p + i, 8);
+            bits |= word;
+            i += 8;
+        }
+
+        memcpy(*word, p + n - 8, 8);
+
+        return ((bits | word) & 0x8080808080808080) == 0;
+    }
+
+    if n >= 4 {
+        first, last: u32;
+        memcpy(*first, p, 4);
+        memcpy(*last, p + n - 4, 4);
+        return ((first | last) & 0x80808080) == 0;
+    }
+
+    bits: u8;
+    for 0..n - 1 bits |= p[it];
+
+    return bits < 128;
 }
 
 // [is_valid] for a string.
