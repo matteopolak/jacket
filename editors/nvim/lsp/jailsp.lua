@@ -20,11 +20,16 @@ return {
     ['jai/compileTimeLimit'] = function(_, notice)
       require('jai.limits').notice(notice)
     end,
+    -- A newer release exists: worded here, since the advice depends on where jailsp came from.
+    ['jai/updateAvailable'] = function(_, update)
+      require('jai.update').notice(update)
+    end,
   },
   before_init = function(params, cfg)
     -- Read when the server starts, so `setup()` and `vim.g.jai` may come later than this file.
     local settings = config.server_settings()
-    params.initializationOptions = settings
+    -- `handlesUpdates`: jailsp sends `jai/updateAvailable` and no message of its own.
+    params.initializationOptions = vim.tbl_extend('force', settings, { handlesUpdates = true })
     cfg.settings = { jai = settings }
   end,
 }

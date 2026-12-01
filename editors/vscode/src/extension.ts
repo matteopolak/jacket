@@ -12,6 +12,7 @@ import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
+import { OfferedUpdates, type ServerSource, type UpdateAvailable, offerFor } from "./updateNotice";
 import { JacketTests, type JacketTool, type LensArgument } from "./testing";
 import { ToolchainManager, type Installed } from "./toolchainManager";
 
@@ -27,6 +28,8 @@ let lifecycle: Promise<void> = Promise.resolve();
 /** Tells the user when a compile-time limit stopped code, once for each evaluation until they edit. */
 const limitPopups = new LimitPopups(vscodeLimitUi);
 const ACCEPTED_KEY = "jai.toolchain.acceptedStale";
+/** The releases the user has been told are available, so a restarted server does not repeat them. */
+const offeredUpdates = new OfferedUpdates();
 let extensionContext: vscode.ExtensionContext;
 /** Per client: resolves once the didOpens it is sending are out (see `orderPendingOpens`). */
 const openings = new WeakMap<LanguageClient, () => Promise<void>>();
@@ -262,7 +265,9 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
     // the nearest jacket.toml (else inferred), lint levels from its `[lint]` section. Editor
     // settings go as initialization options and, when they change, as
     // `workspace/didChangeConfiguration` with the whole `jai` section.
-    initializationOptions: () => serverSettings(),
+    // `handlesUpdates`: this extension words the newer-release notice itself (`offerUpdate`), so
+    // jailsp sends `jai/updateAvailable` and no message of its own.
+    initializationOptions: () => ({ ...serverSettings(), handlesUpdates: true }),
     // File watching is registered by jailsp itself (`workspace/didChangeWatchedFiles`).
     middleware: {
       executeCommand: async (command, args, next) => expansions.handle(command, await next(command, args)),
@@ -270,6 +275,7 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
   };
   const next = new LanguageClient("jai", "Jai Language Server", serverOptions, clientOptions);
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
+  next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
   const opens = next.getFeature(DidOpenTextDocumentNotification.method);
   if (hasPendingOpens(opens)) openings.set(next, orderPendingOpens(opens));
   client = next;
@@ -281,6 +287,16 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
       if (choice) serverOutput.show();
     });
   }
+}
+
+/** Tells the user, once per release, that a newer Jacket exists and how to get it. */
+async function offerUpdate(update: UpdateAvailable, source: ServerSource): Promise<void> {
+  if (!offeredUpdates.first(update)) return;
+  const offer = offerFor(update, source);
+  log.info(`Jacket ${update.latest} is available; the server is ${update.current} (${source})`);
+  const copy = "Copy Command";
+  const choice = await vscode.window.showInformationMessage(offer.text, ...(offer.command ? [copy] : []));
+  if (choice === copy && offer.command) await vscode.env.clipboard.writeText(offer.command);
 }
 
 /**

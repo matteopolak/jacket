@@ -334,6 +334,7 @@ impl JsonSession {
                 == Some(true),
         );
         self.configure(&params["initializationOptions"]);
+        self.queue_update_message(&params["initializationOptions"]);
 
         // A server started untrusted (`--untrusted`) stays so unless the client grants
         // trust later; initialization options can only withhold it.

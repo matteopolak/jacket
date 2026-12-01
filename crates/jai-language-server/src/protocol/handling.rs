@@ -8,7 +8,7 @@ use super::methods::{
     ErrorCode, Failure, Incoming, Notification, OUTPUT_LIMIT, Reply, debug_panic, incoming,
 };
 use super::params::CancelParams;
-use super::{JsonSession, Lifecycle, ProtocolError, RequestId};
+use super::{JsonSession, Lifecycle, ProtocolError, RequestId, UpdateAvailable};
 use crate::{Error, Limits, MarkupKind, Session, Stage};
 
 impl JsonSession {
@@ -37,6 +37,8 @@ impl JsonSession {
             index_progress: super::progress::IndexProgress::default(),
             workspace_published: std::collections::BTreeSet::new(),
             open_generated: std::collections::BTreeSet::new(),
+            update_check: None,
+            update_message: std::cell::RefCell::new(None),
             refresh_diagnostics: false,
             refreshes: 0,
             watch_files: false,
@@ -49,6 +51,37 @@ impl JsonSession {
             token_results: std::collections::BTreeMap::new(),
             token_result_ids: 0,
         }
+    }
+
+    /// Tells the client about a newer release, once, when it initializes: `check` returns the
+    /// release when the cache knows one (and starts a lookup when the cache is old). A client that
+    /// sets `initializationOptions.handlesUpdates` gets the `jai/updateAvailable` notification
+    /// and words it itself; any other gets `window/showMessage`. See `docs/tools/update-notice.md`.
+    pub fn set_update_check(&mut self, check: Box<dyn Fn() -> Option<UpdateAvailable>>) {
+        self.update_check = Some(check);
+    }
+
+    /// The message that tells the client of a newer release, for a client that has initialized.
+    pub(super) fn queue_update_message(&self, options: &Value) {
+        let Some(found) = self.update_check.as_ref().and_then(|check| check()) else {
+            return;
+        };
+        let message = found.message();
+        let wire = if options["handlesUpdates"].as_bool() == Some(true) {
+            json!({
+                "jsonrpc": "2.0",
+                "method": "jai/updateAvailable",
+                "params": { "latest": found.latest, "current": found.current, "message": message },
+            })
+        } else {
+            json!({
+                "jsonrpc": "2.0",
+                "method": "window/showMessage",
+                "params": { "type": 3, "message": message },
+            })
+        };
+
+        *self.update_message.borrow_mut() = Some(wire);
     }
 
     /// The document session behind the protocol.
@@ -549,6 +582,7 @@ impl JsonSession {
             })
             .chain(logs)
             .chain(self.session.take_limit_notices())
+            .chain(self.update_message.borrow_mut().take())
             .collect()
     }
 

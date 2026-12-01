@@ -18,6 +18,7 @@ require('jai').setup({
 ## How to change it
 
 - **A setting:** add it to the defaults and `jai.Config` annotation in `config.lua` and the README table. If `jailsp` should receive it, add it to `config.server_settings()` and the server side (`JsonSession::configure` in `protocol.rs`).
+- **Updates.** The plugin sets `handlesUpdates`, so a newer release arrives as `jai/updateAvailable` and `lua/jai/update.lua` words it: `jacket upgrade` for a toolchain from `PATH` or `server.path`, "update the plugin" for the downloaded one ([update notice](update-notice.md#in-editors)).
 - **Compile-time limits** (`compile_time.*`) go to `jailsp` like the VS Code `jai.compileTime.*` settings; `jai/compileTimeLimit` notices are shown by `lua/jai/limits.lua` ([limits](../compiler/compile-time-limits.md)).
 - **Trust:** `trusted` (default `true`) is sent to `jailsp` and gates `:Jai run/build/check` ([workspace trust](workspace-trust.md)).
 - **A `:Jai` subcommand:** `subcommands` in `commands.lua`. **A platform:** a row in `install.asset_for` and the VS Code `RELEASE_ASSETS`. **The archive layout** changes here, in the install scripts and in VS Code together.

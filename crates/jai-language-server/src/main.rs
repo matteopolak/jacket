@@ -18,7 +18,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     let mut session =
         jai_language_server::JsonSession::with_environment(limits, native_environment(stdlib));
 
-    session.set_index_store(index_store());
+    use_cache_folder(&mut session);
     session.defer_publications(true);
     session.defer_compiles(true);
 
@@ -444,6 +444,75 @@ fn command_line() -> Result<bool, std::process::ExitCode> {
     }
 
     Ok(untrusted)
+}
+
+/// What the server keeps in the user cache folder: the auto-import index, and the update notice's
+/// cache (read once, when the client initializes).
+#[cfg(not(target_arch = "wasm32"))]
+fn use_cache_folder(session: &mut jai_language_server::JsonSession) {
+    session.set_index_store(index_store());
+    session.set_update_check(Box::new(update_check));
+}
+
+/// A release newer than this server, from the cache `jacket` keeps (`jacket_config::update`).
+/// When the cache is old this also starts `jacket internal-update-check`, detached, which looks
+/// the release up for the next session; nothing here waits for the network.
+#[cfg(not(target_arch = "wasm32"))]
+fn update_check() -> Option<jai_language_server::UpdateAvailable> {
+    use jacket_config::update;
+
+    if update::disabled_here() {
+        return None;
+    }
+
+    let current = env!("CARGO_PKG_VERSION");
+    let path = update::cache_file().ok()?;
+    let plan = update::plan(&update::State::read(&path), current, update::now(), false);
+
+    if plan.refresh {
+        start_lookup();
+    }
+
+    plan.notice
+        .map(|notice| jai_language_server::UpdateAvailable {
+            latest: notice.version,
+            current: current.to_owned(),
+        })
+}
+
+/// Starts `jacket internal-update-check` with no standard streams and its own process group, so
+/// the editor closing its pipes or sending Ctrl-C does not stop it. A `jacket` that cannot be
+/// found or started is the same as a failed lookup: the next session tries again.
+#[cfg(not(target_arch = "wasm32"))]
+fn start_lookup() {
+    use std::process::{Command, Stdio};
+
+    let Some(jacket) = jacket_config::tools::locate("jacket") else {
+        return;
+    };
+    let mut command = Command::new(jacket);
+
+    command
+        .arg("internal-update-check")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP.
+        command.creation_flags(0x0000_0008 | 0x0000_0200);
+    }
+
+    if let Ok(mut child) = command.spawn() {
+        std::thread::spawn(move || child.wait());
+    }
 }
 
 /// Where the stdlib's auto-import index is kept between runs: `jailsp` in the jaic cache folder.
