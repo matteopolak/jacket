@@ -6,6 +6,10 @@ abs_half :: (h: float16) -> float16 {
     return cast,force(float16) ((cast,force(u16) h) & 0x7fff);
 }
 
+abs_quad :: (q: float128) -> float128 {
+    return cast,force(float128) ((cast,force(u128) q) & ~(cast(u128) 1 << 127));
+}
+
 main :: () {
     big: s128 = -12345678901234567890;
     big *= 1000000000000;
@@ -31,7 +35,9 @@ main :: () {
     zero: float128;
     infinity := 1 / zero;
 
-    print("% % %\n", infinity, -infinity, zero / zero);
+    quad_nan := zero / zero; // its sign is the machine's
+
+    print("% % % % %\n", infinity, -infinity, quad_nan != quad_nan, abs_quad(quad_nan), -abs_quad(quad_nan));
 
     // float16: the shortest text is the fewest digits that read back as the same half.
     half_third := cast(float16) (1.0 / 3.0);
