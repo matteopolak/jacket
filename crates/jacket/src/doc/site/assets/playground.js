@@ -546,6 +546,35 @@ export function mount() {
   const caretDone = new AbortController();
   window.jacketCaret(area, pre, caretDone.signal);
 
+  // `data-typing` hides the header and the view switcher on phones (playground.css). After the
+  // editor loses focus it stays until the on-screen keyboard has closed, so they come back at the
+  // bottom of the page instead of above the keyboard as it slides away.
+  let fullHeight = 0;
+  let keyboardWatch = null;
+  area.addEventListener('focus', () => {
+    keyboardWatch?.abort();
+    if (!document.body.hasAttribute('data-typing'))
+      fullHeight = window.visualViewport?.height ?? window.innerHeight;
+    document.body.toggleAttribute('data-typing', true);
+  });
+  area.addEventListener('blur', () => {
+    const viewport = window.visualViewport;
+    const closed = () => !viewport || viewport.height >= fullHeight - 1;
+    if (closed()) {
+      document.body.toggleAttribute('data-typing', false);
+      return;
+    }
+    keyboardWatch = new AbortController();
+    const watch = keyboardWatch;
+    const done = () => {
+      watch.abort();
+      document.body.toggleAttribute('data-typing', false);
+    };
+    viewport.addEventListener('resize', () => closed() && done(), { signal: watch.signal });
+    // A keyboard that closes without resizing the viewport (or never opened) must not keep them hidden.
+    setTimeout(() => watch.signal.aborted || done(), 1000);
+  });
+
   let escaped = false;
   area.addEventListener('blur', () => (escaped = false));
   area.addEventListener('keydown', (e) => {
