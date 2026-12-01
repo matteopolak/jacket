@@ -139,6 +139,8 @@ impl Shared {
                     std::fs::hard_link(exe, &linked)
                         .or_else(|_| std::fs::copy(exe, &linked).map(|_| ()))
                         .ok()?;
+                    // Libraries are found beside the program, so the link gets them too.
+                    super::build::stage_dlls(&linked).ok()?;
                 }
 
                 (linked, Vec::new())
