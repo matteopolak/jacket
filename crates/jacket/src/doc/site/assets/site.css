@@ -2325,19 +2325,32 @@ pre {
   padding: 5px calc(18px + var(--tools-w)) 5px 18px;
   font: inherit;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11px;
   text-align: left;
   color: var(--muted);
-  background: color-mix(in oklch, var(--sunken) 94%, var(--fg));
+  background: none;
   cursor: pointer;
 }
 
-.ex-more[data-act='more-up'] {
-  border-bottom: 1px solid var(--hair);
+/* A chevron pointing the way the hidden lines are. */
+.ex-more::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 8px;
+  border: solid currentcolor;
+  border-width: 1.5px 1.5px 0 0;
+  vertical-align: 1px;
 }
 
-.ex-more[data-act='more-down'] {
-  border-top: 1px solid var(--hair);
+.ex-more[data-act='more-up']::before {
+  transform: rotate(-45deg);
+}
+
+.ex-more[data-act='more-down']::before {
+  vertical-align: 3px;
+  transform: rotate(135deg);
 }
 
 .ex-more:hover,
