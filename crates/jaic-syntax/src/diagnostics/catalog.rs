@@ -213,6 +213,8 @@ catalog! {
             "`*x` of a macro parameter that the call binds to a number or bool constant";
         PositionalLiteralDefaults = "positional-literal-defaults", Error,
             "`.{1, 2}` that leaves trailing members with defaults to those defaults";
+        BareProcedureType = "bare-procedure-type", Error,
+            "`F :: (s32) -> s32;`, a procedure type that is a constant's value without `#type`";
         NoteWithSpaces = "note-with-spaces", Warning,
             "a note with whitespace inside its parentheses: `@skip_on(.MACOS, reason = \"x y\")`";
     }

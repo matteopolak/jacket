@@ -42,6 +42,7 @@ help: copy it first: `copy := x;` and take `*copy`
 | `procedure-cast-to-integer` | `cast(u64) some_procedure` | `cast(u64) cast(*void) some_procedure` |
 | `address-of-macro-constant` | `*x` in a macro whose parameter the call binds to a constant | `copy := x;` and take `*copy` |
 | `positional-literal-defaults` | `.{1, 2}` for a struct whose trailing members have defaults | `.{1, 2, 7}` or `.{a = 1, b = 2}` |
+| `bare-procedure-type` | `Callback :: (s32) -> s32;`, a procedure type as a constant's value; parameter, field and return types, casts and `#type` aliases are unaffected, and so is a bodyless `#entry_point` declaration | `Callback :: #type (s32) -> s32;` |
 | `note-with-spaces` | `@skip_on(.MACOS, reason = "x y")` (a warning) | a note without whitespace: `@range(1,64)` |
 
 `declaration-hides-import` is rejected whether or not the declaration is used; the check covers the program's own files, since a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).

@@ -270,7 +270,7 @@ fn retained_startup_aggregate_and_global_cycles_preserve_reachability() {
         #scope_file
         __jaic_runtime_temporary_storage_size :: () -> s64 #intrinsic #no_context;
         read_size :: () -> s64 #no_context {return __jaic_runtime_temporary_storage_size();}
-        Getter :: () -> s64 #no_context;
+        Getter :: #type () -> s64 #no_context;
         Node :: struct {next:*Node; callbacks:[1]Getter;}
         #no_reset node:Node;
         #no_reset root:*Node;

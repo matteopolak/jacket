@@ -28,7 +28,7 @@ check :: #insert #run copy(#code () -> bool {
     cast(*u32, cast(*void, cells.data)) [1] = 43;
     if cells[1] != 43 return false;
 
-    Fn :: (x: s64) -> s64;
+    Fn :: #type (x: s64) -> s64;
 
     plus_one :: (x: s64) -> s64 {
         return x + 1;

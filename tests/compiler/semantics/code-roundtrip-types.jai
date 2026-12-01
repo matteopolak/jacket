@@ -30,7 +30,7 @@ main :: () {
             return x - y;
         }
 
-        F :: (int) -> int;
+        F :: #type (int) -> int;
         pointer: *int;
         view: [] int;
         resizable: [..] int;

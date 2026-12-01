@@ -561,7 +561,7 @@ main :: () {
 fn addressing_an_annotated_procedure_slot_records_its_real_storage() {
     let c = compile(
         r"
-F :: (value := 1) -> int;
+F :: #type (value := 1) -> int;
 identity :: (value: int) -> int { return value; }
 slot: F = identity;
 take :: (p: *F) {}

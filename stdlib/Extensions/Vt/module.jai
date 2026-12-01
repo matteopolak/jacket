@@ -72,7 +72,7 @@ Vt_Action :: struct {
 }
 
 // Receives each [Vt_Action]; `data` is what you gave [vt_feed]. Do not reenter the parser from it.
-Vt_Callback :: (data: *void, action: Vt_Action);
+Vt_Callback :: #type (data: *void, action: Vt_Action);
 
 // The parser's position in the escape-sequence grammar, between bytes.
 Vt_State :: enum u8 {

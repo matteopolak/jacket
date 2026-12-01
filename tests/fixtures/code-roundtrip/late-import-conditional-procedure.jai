@@ -1,7 +1,7 @@
 // Original Focus lookup reduction. Compile-time and runtime check the public
 // procedure's type without invoking an OS working-directory change.
 #run,stallable verify();
-Expected :: (string) -> bool;
+Expected :: #type (string) -> bool;
 
 verify :: () -> bool {
     procedure: Expected = set_working_directory;

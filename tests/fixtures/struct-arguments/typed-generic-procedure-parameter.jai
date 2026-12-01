@@ -47,7 +47,7 @@ inspect :: () -> bool {
     if proc_info.argument_types.count != 1 || proc_info.argument_types[0] != type_info(Item) return false;
     if proc_info.return_types.count != 1 || proc_info.return_types[0] != type_info(s64) return false;
 
-    Callback :: (Item) -> s64;
+    Callback :: #type (Item) -> s64;
     callback: Callback = (cast(*Callback) (info.constant_storage.data + parameter.offset_into_constant_storage)).*;
     value: Specialized;
     any: Any = value;

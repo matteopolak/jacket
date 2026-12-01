@@ -819,3 +819,48 @@ fn whitespace_inside_a_notes_parentheses_warns() {
             .all(|w| w.code != Code::NoteWithSpaces)
     );
 }
+
+#[test]
+fn a_bare_procedure_type_constant_is_rejected() {
+    for (bare, fixed) in [
+        ("(s32) -> s32", "#type (s32) -> s32"),
+        (
+            "(a: int, b: int) -> bool #c_call",
+            "#type (a: int, b: int) -> bool #c_call",
+        ),
+    ] {
+        let text = rejected_in_the_program_and_in_a_module(
+            Code::BareProcedureType,
+            &format!("F :: {bare}; main :: () {{ }}"),
+            &format!("F :: {bare}; go :: () {{ }}"),
+        );
+
+        assert!(
+            text.contains("a procedure type needs `#type` in a constant"),
+            "{text}"
+        );
+        assert!(text.contains(&format!("write `{fixed}`")), "{text}");
+    }
+}
+
+#[test]
+fn procedure_types_with_type_or_in_other_positions_are_accepted() {
+    let found = rejections(
+        "Callback :: #type (s32) -> s32;
+        Distinct :: #type,distinct (s32) -> s32;
+        Alias :: Callback;
+        S :: struct { cb: (s32) -> s32; }
+        take :: (cb: (s32) -> s32) -> ((s32) -> s32) { return cb; }
+        double :: (x: s32) -> s32 { return x * 2; }
+        main :: () {
+            f: (s32) -> s32 = double;
+            g := cast((s32) -> s32) double;
+            h :: (x: s32) -> s32 { return x; };
+            s: S; s.cb = double; take(f); g(1); h(2);
+        }",
+        &[],
+        Code::BareProcedureType,
+    );
+
+    assert!(found.is_empty(), "{found:?}");
+}

@@ -473,7 +473,22 @@ impl Parser<'_> {
 
     /// One value, or several for `a, b := 1, 2;`.
     fn parse_decl_values(&mut self, decl: &mut Decl) -> PResult<()> {
-        decl.value = Some(self.parse_expr()?);
+        let value = self.parse_expr()?;
+
+        // `F :: (s32) -> s32;` names a procedure type without `#type`. An `#entry_point`
+        // header with no body declares the procedure the program starts in.
+        if decl.kind == DeclKind::Const
+            && let ExprKind::ProcType(header) = &value.kind
+            && !header
+                .flags
+                .other
+                .iter()
+                .any(|f| f.name.as_str() == "entry_point")
+        {
+            self.note_lenient(crate::diagnostics::Code::BareProcedureType, value.span);
+        }
+
+        decl.value = Some(value);
 
         while decl.names.len() > 1 && self.eat(P::Comma) {
             let comma = self.prev_span();

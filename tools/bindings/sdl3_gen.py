@@ -439,7 +439,7 @@ def generate(src, plat, work, clang):
         emit(
             name,
             "callback" if "(*" in t else "alias",
-            f"{name} :: {named_callback(t, preprocessed, name)};",
+            f"{name} :: #type {named_callback(t, preprocessed, name)};",
             n["_header"],
         )
         tag = re.sub(r"^(struct|union) ", "", t)

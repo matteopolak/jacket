@@ -56,21 +56,21 @@ SDL_alignment_test :: struct {
 
 SDL_iconv_data_t :: struct {}
 
-SDL_CompareCallback :: (a: *void, b: *void) -> s32 #c_call;
+SDL_CompareCallback :: #type (a: *void, b: *void) -> s32 #c_call;
 
-SDL_CompareCallback_r :: (userdata: *void, a: *void, b: *void) -> s32 #c_call;
+SDL_CompareCallback_r :: #type (userdata: *void, a: *void, b: *void) -> s32 #c_call;
 
-SDL_FunctionPointer :: () -> void #c_call;
+SDL_FunctionPointer :: #type () -> void #c_call;
 
-SDL_HintCallback :: (userdata: *void, name: *u8, oldValue: *u8, newValue: *u8) -> void #c_call;
+SDL_HintCallback :: #type (userdata: *void, name: *u8, oldValue: *u8, newValue: *u8) -> void #c_call;
 
-SDL_calloc_func :: (nmemb: u64, size: u64) -> *void #c_call;
+SDL_calloc_func :: #type (nmemb: u64, size: u64) -> *void #c_call;
 
-SDL_free_func :: (mem: *void) -> void #c_call;
+SDL_free_func :: #type (mem: *void) -> void #c_call;
 
-SDL_malloc_func :: (size: u64) -> *void #c_call;
+SDL_malloc_func :: #type (size: u64) -> *void #c_call;
 
-SDL_realloc_func :: (mem: *void, size: u64) -> *void #c_call;
+SDL_realloc_func :: #type (mem: *void, size: u64) -> *void #c_call;
 
 SDL_CreateEnvironment :: (populated: bool) -> *SDL_Environment #foreign SDL3;
 
@@ -1222,27 +1222,27 @@ SDL_AssertData :: struct {
 
 _XEvent :: union {}
 
-SDL_AppEvent_func :: (appstate: *void, event: *SDL_Event) -> SDL_AppResult #c_call;
+SDL_AppEvent_func :: #type (appstate: *void, event: *SDL_Event) -> SDL_AppResult #c_call;
 
-SDL_AppInit_func :: (appstate: **void, argc: s32, argv: **u8) -> SDL_AppResult #c_call;
+SDL_AppInit_func :: #type (appstate: **void, argc: s32, argv: **u8) -> SDL_AppResult #c_call;
 
-SDL_AppIterate_func :: (appstate: *void) -> SDL_AppResult #c_call;
+SDL_AppIterate_func :: #type (appstate: *void) -> SDL_AppResult #c_call;
 
-SDL_AppQuit_func :: (appstate: *void, result: SDL_AppResult) -> void #c_call;
+SDL_AppQuit_func :: #type (appstate: *void, result: SDL_AppResult) -> void #c_call;
 
-SDL_AssertionHandler :: (data: *SDL_AssertData, userdata: *void) -> SDL_AssertState #c_call;
+SDL_AssertionHandler :: #type (data: *SDL_AssertData, userdata: *void) -> SDL_AssertState #c_call;
 
-SDL_CleanupPropertyCallback :: (userdata: *void, value: *void) -> void #c_call;
+SDL_CleanupPropertyCallback :: #type (userdata: *void, value: *void) -> void #c_call;
 
-SDL_EnumeratePropertiesCallback :: (userdata: *void, props: SDL_PropertiesID, name: *u8) -> void #c_call;
+SDL_EnumeratePropertiesCallback :: #type (userdata: *void, props: SDL_PropertiesID, name: *u8) -> void #c_call;
 
-SDL_LogOutputFunction :: (userdata: *void, category: s32, priority: SDL_LogPriority, message: *u8) -> void #c_call;
+SDL_LogOutputFunction :: #type (userdata: *void, category: s32, priority: SDL_LogPriority, message: *u8) -> void #c_call;
 
-SDL_MainThreadCallback :: (userdata: *void) -> void #c_call;
+SDL_MainThreadCallback :: #type (userdata: *void) -> void #c_call;
 
-SDL_X11EventHook :: (userdata: *void, xevent: *XEvent) -> bool #c_call;
+SDL_X11EventHook :: #type (userdata: *void, xevent: *XEvent) -> bool #c_call;
 
-SDL_main_func :: (argc: s32, argv: **u8) -> s32 #c_call;
+SDL_main_func :: #type (argc: s32, argv: **u8) -> s32 #c_call;
 
 SDL_CreateProperties :: () -> SDL_PropertiesID #foreign SDL3;
 
@@ -1632,15 +1632,15 @@ SDL_StorageInterface :: struct {
 
 SDL_Thread :: struct {}
 
-SDL_EnumerateDirectoryCallback :: (userdata: *void, dirname: *u8, fname: *u8) -> SDL_EnumerationResult #c_call;
+SDL_EnumerateDirectoryCallback :: #type (userdata: *void, dirname: *u8, fname: *u8) -> SDL_EnumerationResult #c_call;
 
-SDL_NSTimerCallback :: (userdata: *void, timerID: SDL_TimerID, interval: Uint64) -> Uint64 #c_call;
+SDL_NSTimerCallback :: #type (userdata: *void, timerID: SDL_TimerID, interval: Uint64) -> Uint64 #c_call;
 
-SDL_TLSDestructorCallback :: (value: *void) -> void #c_call;
+SDL_TLSDestructorCallback :: #type (value: *void) -> void #c_call;
 
-SDL_ThreadFunction :: (data: *void) -> s32 #c_call;
+SDL_ThreadFunction :: #type (data: *void) -> s32 #c_call;
 
-SDL_TimerCallback :: (userdata: *void, timerID: SDL_TimerID, interval: Uint32) -> Uint32 #c_call;
+SDL_TimerCallback :: #type (userdata: *void, timerID: SDL_TimerID, interval: Uint32) -> Uint32 #c_call;
 
 SDL_CreateAsyncIOQueue :: () -> *SDL_AsyncIOQueue #foreign SDL3;
 
@@ -3347,17 +3347,17 @@ SDL_hid_device_info :: struct {
     next: *SDL_hid_device_info;
 }
 
-SDL_ClipboardCleanupCallback :: (userdata: *void) -> void #c_call;
+SDL_ClipboardCleanupCallback :: #type (userdata: *void) -> void #c_call;
 
-SDL_ClipboardDataCallback :: (userdata: *void, mime_type: *u8, size: *u64) -> *void #c_call;
+SDL_ClipboardDataCallback :: #type (userdata: *void, mime_type: *u8, size: *u64) -> *void #c_call;
 
-SDL_DialogFileCallback :: (userdata: *void, filelist: **u8, filter: s32) -> void #c_call;
+SDL_DialogFileCallback :: #type (userdata: *void, filelist: **u8, filter: s32) -> void #c_call;
 
-SDL_EventFilter :: (userdata: *void, event: *SDL_Event) -> bool #c_call;
+SDL_EventFilter :: #type (userdata: *void, event: *SDL_Event) -> bool #c_call;
 
-SDL_MouseMotionTransformCallback :: (userdata: *void, timestamp: Uint64, window: *SDL_Window, mouseID: SDL_MouseID, x: *float32, y: *float32) -> void #c_call;
+SDL_MouseMotionTransformCallback :: #type (userdata: *void, timestamp: Uint64, window: *SDL_Window, mouseID: SDL_MouseID, x: *float32, y: *float32) -> void #c_call;
 
-SDL_TrayCallback :: (userdata: *void, entry: *SDL_TrayEntry) -> void #c_call;
+SDL_TrayCallback :: #type (userdata: *void, entry: *SDL_TrayEntry) -> void #c_call;
 
 SDL_CreateAnimatedCursor :: (frames: *SDL_CursorFrameInfo, frame_count: s32, hot_x: s32, hot_y: s32) -> *SDL_Cursor #foreign SDL3;
 
@@ -5273,11 +5273,11 @@ VkPhysicalDevice_T :: struct {}
 
 VkSurfaceKHR_T :: struct {}
 
-SDL_EGLAttribArrayCallback :: (userdata: *void) -> *SDL_EGLAttrib #c_call;
+SDL_EGLAttribArrayCallback :: #type (userdata: *void) -> *SDL_EGLAttrib #c_call;
 
-SDL_EGLIntArrayCallback :: (userdata: *void, display: SDL_EGLDisplay, config: SDL_EGLConfig) -> *SDL_EGLint #c_call;
+SDL_EGLIntArrayCallback :: #type (userdata: *void, display: SDL_EGLDisplay, config: SDL_EGLConfig) -> *SDL_EGLint #c_call;
 
-SDL_HitTest :: (win: *SDL_Window, area: *SDL_Point, data: *void) -> SDL_HitTestResult #c_call;
+SDL_HitTest :: #type (win: *SDL_Window, area: *SDL_Point, data: *void) -> SDL_HitTestResult #c_call;
 
 SDL_AcquireCameraFrame :: (camera: *SDL_Camera, timestampNS: *Uint64) -> *SDL_Surface #foreign SDL3;
 
@@ -7468,11 +7468,11 @@ SDL_AudioSpec :: struct {
 
 SDL_AudioStream :: struct {}
 
-SDL_AudioPostmixCallback :: (userdata: *void, spec: *SDL_AudioSpec, buffer: *float32, buflen: s32) -> void #c_call;
+SDL_AudioPostmixCallback :: #type (userdata: *void, spec: *SDL_AudioSpec, buffer: *float32, buflen: s32) -> void #c_call;
 
-SDL_AudioStreamCallback :: (userdata: *void, stream: *SDL_AudioStream, additional_amount: s32, total_amount: s32) -> void #c_call;
+SDL_AudioStreamCallback :: #type (userdata: *void, stream: *SDL_AudioStream, additional_amount: s32, total_amount: s32) -> void #c_call;
 
-SDL_AudioStreamDataCompleteCallback :: (userdata: *void, buf: *void, buflen: s32) -> void #c_call;
+SDL_AudioStreamDataCompleteCallback :: #type (userdata: *void, buf: *void, buflen: s32) -> void #c_call;
 
 SDL_CreateAudioStream :: (src_spec: *SDL_AudioSpec, dst_spec: *SDL_AudioSpec) -> *SDL_AudioStream #foreign SDL3;
 
