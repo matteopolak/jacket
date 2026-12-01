@@ -105,8 +105,11 @@ impl Compiler {
                     return Ok(Err(LitMisfit::NoMember(name.name)));
                 };
 
-                if !self.value_fits_member(scope, &field.value, member) {
-                    return Ok(Err(LitMisfit::Value(Some(name.name))));
+                if let Err(found) = self.value_fits_member(scope, &field.value, member) {
+                    return Ok(Err(LitMisfit::Value {
+                        member: Some(name.name),
+                        found,
+                    }));
                 }
 
                 named += 1;
@@ -121,11 +124,17 @@ impl Compiler {
                         TypeKind::Array { .. }
                     )
                 {
-                    return Ok(Err(LitMisfit::Value(member_name)));
+                    return Ok(Err(LitMisfit::Value {
+                        member: member_name,
+                        found: None,
+                    }));
                 }
 
-                if !self.value_fits_member(scope, &field.value, member) {
-                    return Ok(Err(LitMisfit::Value(member_name)));
+                if let Err(found) = self.value_fits_member(scope, &field.value, member) {
+                    return Ok(Err(LitMisfit::Value {
+                        member: member_name,
+                        found,
+                    }));
                 }
 
                 positional += 1;
@@ -171,14 +180,35 @@ impl Compiler {
     }
 
     /// Whether a value of a literal can be stored in a member of type `member`. A value that
-    /// takes its type from the member (`.A`, `.{...}`) always can.
-    fn value_fits_member(&mut self, scope: ScopeId, value: &ast::Expr, member: TypeId) -> bool {
+    /// takes its type from the member (`.A`, `.{...}`) always can. When it cannot, the error
+    /// holds the value's own type and the member's, unless the value is an untyped constant
+    /// (out of range rather than of the wrong type).
+    fn value_fits_member(
+        &mut self,
+        scope: ScopeId,
+        value: &ast::Expr,
+        member: TypeId,
+    ) -> std::result::Result<(), Option<(TypeId, TypeId)>> {
         if is_deferred(value) {
-            return true;
+            return Ok(());
         }
 
         let Ok(op) = self.check_expr_no_emit(scope, value) else {
-            return true;
+            return Ok(());
+        };
+        let found = match op {
+            Operand::Value {
+                ty, ..
+            }
+            | Operand::Place {
+                ty, ..
+            }
+            | Operand::Const {
+                ty,
+                untyped: false,
+                ..
+            } => Some((ty, member)),
+            _ => None,
         };
         let probe = CallArg {
             name: None,
@@ -189,7 +219,9 @@ impl Compiler {
             scope,
         };
 
-        self.arg_cost(&probe, member, false).is_ok()
+        self.arg_cost(&probe, member, false)
+            .map(drop)
+            .map_err(|_| found)
     }
 
     /// The fit of a deferred argument to `param` that breaks ties between equally cheap

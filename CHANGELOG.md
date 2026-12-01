@@ -27,6 +27,7 @@ Built-in `s128`, `u128`, `float16` and `float128`, `float64` float literals, a L
 Checking rules that were missing or wrong, and less work per check.
 
 - A call whose context expects a float type gives it to untyped number arguments: `x: float32 = log(2)` calls `log(float32)`.
+- A rejected overload's note names both types when a `.{...}` argument's member value has the wrong type.
 - Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
 - A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
