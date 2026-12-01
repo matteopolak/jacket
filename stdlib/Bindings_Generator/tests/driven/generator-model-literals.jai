@@ -3,7 +3,7 @@ B :: #import "Bindings_Generator";
 
 S :: type_of(context._bindings_generator_session.*);
 
-#import "generator-model-template-layout-oracle";
+#import "generator-model-template-layout-expected";
 
 Capture :: struct {
     saved: #Context;

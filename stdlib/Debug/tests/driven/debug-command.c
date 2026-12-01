@@ -1,4 +1,4 @@
-// Original bounds/substitution oracle. This runs on Mac as well as Windows.
+// Original bounds/substitution cross-check. This runs on Mac as well as Windows.
 #include <assert.h>
 #include <stdint.h>
 #include <stdlib.h>

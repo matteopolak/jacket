@@ -1,6 +1,6 @@
-name: lsp-oracle
-# Nightly language-server oracle checks over every file `jaic -check` accepts (docs/tools/lsp-oracle.md).
-# A finding missing from tools/lsp/oracle-known.json fails the shard.
+name: lsp-compare
+# Nightly language-server comparison with the compiler over every file `jaic -check` accepts (docs/tools/lsp-compare.md).
+# A finding missing from tools/lsp/compare-known.json fails the shard.
 on:
   schedule:
     - cron: '47 4 * * *'
@@ -17,8 +17,8 @@ env:
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
 jobs:
-  oracle:
-    name: oracle shard ${{ matrix.shard }}/4
+  compare:
+    name: compare shard ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -35,18 +35,18 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           alsa: 'true'
-      - name: Build jaic, jaifmt and the oracle
+      - name: Build jaic, jaifmt and the comparison
         run: |
           python3 tools/dev/dev.py build --release --no-native
-          cargo build --release --locked -p jai-language-server --example lsp_oracle
-      - name: Run the oracle
-        run: python3 tools/lsp/oracle.py --sets "$SETS" --shard ${{ matrix.shard }}/4 --jobs "$(nproc)" --out target/lsp-oracle
+          cargo build --release --locked -p jai-language-server --example lsp_compare
+      - name: Run the comparison
+        run: python3 tools/lsp/compare.py --sets "$SETS" --shard ${{ matrix.shard }}/4 --jobs "$(nproc)" --out target/lsp-compare
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lsp-oracle-${{ matrix.shard }}
-          path: target/lsp-oracle
+          name: lsp-compare-${{ matrix.shard }}
+          path: target/lsp-compare
           if-no-files-found: ignore
   graph-fixtures:
     # The inclusion-graph audit over the repository's own two-entry project and metaprogram

@@ -52,7 +52,7 @@ pub(crate) struct Review {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Oracle {
+pub(crate) struct ExactLocation {
     pub case_id: String,
     pub input_id: String,
     pub fingerprint: String,
@@ -67,7 +67,7 @@ pub(crate) struct Manifest {
     #[serde(default)]
     pub reviews: Vec<Review>,
     #[serde(default)]
-    pub oracles: Vec<Oracle>,
+    pub exact_locations: Vec<ExactLocation>,
 }
 
 impl Manifest {
@@ -101,18 +101,18 @@ impl Manifest {
             }
         }
 
-        let mut oracles = jaic::fxhash::HashSet::default();
+        let mut exact_locations = jaic::fxhash::HashSet::default();
 
-        for oracle in &self.oracles {
-            if oracle.fingerprint.is_empty()
-                || !oracles.insert((
-                    &oracle.case_id,
-                    &oracle.input_id,
-                    oracle.line,
-                    oracle.character,
+        for location in &self.exact_locations {
+            if location.fingerprint.is_empty()
+                || !exact_locations.insert((
+                    &location.case_id,
+                    &location.input_id,
+                    location.line,
+                    location.character,
                 ))
             {
-                return Err("invalid or duplicate exact-location oracle".into());
+                return Err("invalid or duplicate exact-location entry".into());
             }
         }
 
@@ -169,7 +169,7 @@ pub(crate) struct Counts {
     pub unexpected_gaps: usize,
     pub reviewed_gaps: usize,
     pub stale_reviews: usize,
-    pub missing_oracles: usize,
+    pub missing_locations: usize,
     pub failures: usize,
     pub by_role: BTreeMap<String, usize>,
     pub by_missing: BTreeMap<String, usize>,
@@ -204,10 +204,10 @@ pub(crate) fn fingerprint(text: &str) -> String {
 }
 
 impl Report {
-    pub(crate) fn finish(&mut self, reviews: &[Review], used: &[bool], missing_oracles: usize) {
+    pub(crate) fn finish(&mut self, reviews: &[Review], used: &[bool], missing_locations: usize) {
         let mut counts = Counts {
             stale_reviews: used.iter().filter(|used| !**used).count(),
-            missing_oracles,
+            missing_locations,
             ..Counts::default()
         };
 
@@ -275,7 +275,7 @@ impl Report {
             && counts.semantic_unreached_files == 0
             && counts.incomplete_context_files == 0
             && counts.stale_reviews == 0
-            && counts.missing_oracles == 0
+            && counts.missing_locations == 0
             && reviews.iter().all(|r| !r.evidence.trim().is_empty());
         self.counts = counts;
     }
@@ -411,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn exact_definition_oracles_compare_sets_and_preserve_wrong_locations() {
+    fn exact_definition_locations_compare_sets_and_preserve_wrong_locations() {
         let a = Target {
             uri: "input:f0".into(),
             line: 1,

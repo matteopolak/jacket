@@ -248,7 +248,7 @@ typedef struct { u8 a; u32 b; } plain;
         self.assertEqual(layouts["plain"], {"size": 8, "align": 4, "fields": {"b": 4}})
 
 
-ORACLE = {
+EXPECTED = {
     "P": {"size": 12, "align": 4, "fields": {"a": 0, "b": 4, "bits": 8}},
     "Q": {"size": 2, "align": 2, "fields": {"x": 0}},
 }
@@ -256,19 +256,19 @@ ORACLE = {
 
 class CompareTest(unittest.TestCase):
     def test_matching_layouts_count_records_and_fields(self):
-        result = bc.compare(bc.generated_layouts(GENERATED), ORACLE)
+        result = bc.compare(bc.generated_layouts(GENERATED), EXPECTED)
         self.assertEqual(result.mismatches, [])
         self.assertEqual(result.records, 2)
         self.assertEqual(result.fields, 3 + 1)
 
     def test_a_wrong_offset_is_a_mismatch(self):
         generated = {"P": {"size": 12, "align": 4, "fields": {"b": 8}}}
-        result = bc.compare(generated, ORACLE)
+        result = bc.compare(generated, EXPECTED)
         self.assertEqual(result.mismatches, ["P.b: offset generator 8 clang 4"])
 
     def test_a_wrong_size_and_alignment_are_mismatches(self):
         generated = {"P": {"size": 8, "align": 2, "fields": {}}}
-        result = bc.compare(generated, ORACLE)
+        result = bc.compare(generated, EXPECTED)
         self.assertEqual(result.mismatches, ["P: size generator 8 clang 12", "P: align generator 2 clang 4"])
 
     def test_a_record_clang_has_no_layout_for_is_unmatched(self):

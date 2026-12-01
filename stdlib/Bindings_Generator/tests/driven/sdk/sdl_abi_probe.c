@@ -1,4 +1,4 @@
-// Official SDL 2.0.1 headers are the layout oracle; no SDK function is replaced.
+// Official SDL 2.0.1 headers are the layout cross-check; no SDK function is replaced.
 #include "SDL.h"
 #include <stddef.h>
 #include <stdint.h>

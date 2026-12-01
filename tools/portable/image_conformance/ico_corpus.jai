@@ -46,7 +46,7 @@ main :: () {
         expected, expected_ok := read_entire_file(expected_path);
 
         defer free(expected);
-        check(expected_ok && expected.count == image.pixels.count, it.name, "independent oracle length");
+        check(expected_ok && expected.count == image.pixels.count, it.name, "independent expected pixel length");
 
         if expected_ok && expected.count == image.pixels.count {
             same := true;

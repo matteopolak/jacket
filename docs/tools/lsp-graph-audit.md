@@ -11,11 +11,11 @@ PYTHONPATH=tools python3 tools/lsp/project_graph.py --upstream \
   --jaic target/release/jaic --out /tmp/corpus-graphs
 ```
 
-The nightly [LSP oracle](lsp-oracle.md) workflow runs it over the fixtures in `tools/lsp/fixtures/graph/`: `two-entry` (a `jacket.toml` with two entries, `first.jai` and `second.jai`, sharing one loaded file; audit each with `--entry`) and `metaprogram` (an entry that starts a second compilation in a workspace of its own and loads a helper file).
+The nightly [LSP comparison](lsp-compare.md) workflow runs it over the fixtures in `tools/lsp/fixtures/graph/`: `two-entry` (a `jacket.toml` with two entries, `first.jai` and `second.jai`, sharing one loaded file; audit each with `--entry`) and `metaprogram` (an entry that starts a second compilation in a workspace of its own and loads a helper file).
 
 ## What the audit does
 
-`jaic -deps` discovers the actual loaded source files while executing the entry in the repository sandbox. On a CI runner without a sandbox it runs unconfined, as the [oracle](lsp-oracle.md) does; elsewhere a missing sandbox is an error. The audit includes every dependency inside the project root and lists dependencies outside it separately. A failed dependency check or empty graph fails that case; it is not treated as a successful LSP check.
+`jaic -deps` discovers the actual loaded source files while executing the entry in the repository sandbox. On a CI runner without a sandbox it runs unconfined, as the [LSP comparison](lsp-compare.md) does; elsewhere a missing sandbox is an error. The audit includes every dependency inside the project root and lists dependencies outside it separately. A failed dependency check or empty graph fails that case; it is not treated as a successful LSP check.
 
 The existing `ide_coverage` example receives the graph as explicit inputs, preserving stable input IDs while changing the open order. Source bytes are decoded with replacement for invalid UTF-8, matching the compiler and editor document text. Its ordinary audit requests hover and definitions at every identifier and checks semantic coverage and compilation health. Compiler-recorded built-in types and members are distinguished from source declarations; missing navigation to a real declaration still fails. A call to a procedure must also go where a plain scope lookup of its name goes (`wrong_definition` otherwise); other names are not cross-checked. Order observations compare diagnostics, inlay hints, symbols, hover, definitions and member completion; up to 64 identifier positions per file are sampled for response comparisons. Zero is the canonical seed; the default shuffled seeds are `1` and `8675309`.
 
@@ -31,4 +31,4 @@ Discovery and cross-order comparisons live in `tools/lsp/project_graph.py`. The 
 
 ## Requirements
 
-macOS (`sandbox-exec`) or Linux (`bwrap`), Python, `jaic`, `jai-language-server`'s `ide_coverage` example, and the repository's `tools/bench` sandbox. `--upstream` uses the reviewed entrypoint selection from the [LSP oracle](lsp-oracle.md).
+macOS (`sandbox-exec`) or Linux (`bwrap`), Python, `jaic`, `jai-language-server`'s `ide_coverage` example, and the repository's `tools/bench` sandbox. `--upstream` uses the reviewed entrypoint selection from the [LSP comparison](lsp-compare.md).

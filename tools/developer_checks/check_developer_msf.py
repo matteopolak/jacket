@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Produce original MSF fixtures and independent official-tool stream oracles."""
+"""Produce original MSF fixtures and independent official-tool stream cross-checks."""
 import os
 from developer_checks import build_developer_bindings
 import json
@@ -20,7 +20,7 @@ def main():
     if not Path(linker).is_file():
         raise RuntimeError(f"MSF native fixtures require official lld-link: {linker} does not exist; "
                            "install LLVM or set DEVELOPER_TOOLS_LLD_LINK to its path")
-    page_evidence = {"format": "https://www.llvm.org/docs/PDB/MsfFile.html", "scope": "original native PDB active FPM SDK byte oracles; host public-map operations, not target execution or public parser initialization", "fixtures": []}
+    page_evidence = {"format": "https://www.llvm.org/docs/PDB/MsfFile.html", "scope": "original native PDB active FPM SDK byte cross-checks; host public-map operations, not target execution or public parser initialization", "fixtures": []}
     for architecture, target in WINDOWS_ARCHES:
         base = output_dir(f"developer-tools-msf-{architecture}")
         run([llvm / "clang", "-target", target, "-g", "-gcodeview", "-O0", "-std=c11",
@@ -36,7 +36,7 @@ def main():
         pdb = base.with_suffix(".pdb").read_bytes()
         page_size, active_page = struct.unpack_from("<II", pdb, 32)
         if page_size != 4096 or active_page not in (1, 2) or len(fpm) != page_size:
-            raise RuntimeError("Extend original SDK FPM oracle support for this layout")
+            raise RuntimeError("Extend original SDK FPM cross-check support for this layout")
         cursor = active_page * page_size
         for offset, row in rows:
             if int(offset, 16) != cursor:

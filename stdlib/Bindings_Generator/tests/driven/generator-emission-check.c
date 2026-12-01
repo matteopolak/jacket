@@ -1,4 +1,4 @@
-/* Original SDK oracle: no generated or reference implementation input. */
+/* Original SDK cross-check: no generated or reference implementation input. */
 #include <clang-c/Index.h>
 #include <stdio.h>
 

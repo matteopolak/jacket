@@ -1,4 +1,4 @@
-// Independent reduction of target-typed decimal output; compatibility oracle pending.
+// Independent reduction of target-typed decimal output; compatibility comparison pending.
 #import "Basic";
 
 main :: () {

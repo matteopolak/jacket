@@ -42,7 +42,7 @@ RULES = {
     ],
     # Separate from `python`: interop.py rejects any other patch release, so tooling Python can move without it.
     "python_grpc": [(WORKFLOWS, r"GRPC_PEER_PYTHON: '([\d.]+)'")],
-    "python_toml": [(WORKFLOWS, r"TOML_ORACLE_PYTHON: '([\d.]+)'")],
+    "python_toml": [(WORKFLOWS, r"TOML_PYTHON_VERSION: '([\d.]+)'")],
     "cargo_fuzz": [(WORKFLOWS, r"tool: cargo-fuzz@([\d.]+)")],
     "ruff": [(WORKFLOWS, r"ruff==([\d.]+)")],
     "llvm_mingw": [(WORKFLOWS, r"LLVM_MINGW_VERSION: '(\d+)'")],

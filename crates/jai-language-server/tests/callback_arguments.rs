@@ -1,4 +1,4 @@
-//! Original callable-provenance fixtures. Structural type equality is never a name oracle.
+//! Original callable-provenance fixtures. Structural type equality is never evidence of a name match.
 use test_support::lsp::{cursor, file_uri, lean_session};
 
 fn names(source: &str) -> Vec<String> {

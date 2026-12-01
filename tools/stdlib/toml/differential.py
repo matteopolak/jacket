@@ -1,6 +1,6 @@
 """Reproducible authored-value and byte-mutation differential checks on the shared profile.
 
-    python3 differential.py --own /path/decoder --rust /path/toml-oracle --report /tmp/differential.json
+    python3 differential.py --own /path/decoder --rust /path/toml-rust --report /tmp/differential.json
 
 Every input and outcome is retained, including disagreement or crashes. Temporal cases use
 millisecond fractions, so this shared-profile check does not erase our stronger exact-digit

@@ -4,7 +4,7 @@ Env_Output :: #import "Extensions/Environment";
 #import "File";
 D :: #import "Debug_Info";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-eh-frame-oracle.jai"));
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-eh-frame-expected.jai"));
 
 main :: () {
     for fixture: native_eh_frames {

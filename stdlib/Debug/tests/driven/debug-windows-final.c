@@ -1,4 +1,4 @@
-// Original SDK oracle: real minidump files and explicit/automatic separation.
+// Original SDK cross-check: real minidump files and explicit/automatic separation.
 #define _WIN32_WINNT 0x0600
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

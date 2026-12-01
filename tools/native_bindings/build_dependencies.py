@@ -25,8 +25,8 @@ from toolkit.repo import ROOT
 INPUTS = {
     'lz4': {'lz4'}, 'xxhash070': {'xxhash'}, 'meshoptimizer': {'meshoptimizer'},
     'graphics_macro_probe': set(),
-    'sdl_abi_probe': {'sdl2-oracle'}, 'imgui': {'imgui'},
-    'sdl_runtime_abi_probe': {'sdl2-runtime-oracle'},
+    'sdl_abi_probe': {'sdl2-headers'}, 'imgui': {'imgui'},
+    'sdl_runtime_abi_probe': {'sdl2-runtime-headers'},
     'stb_image': {'stb'}, 'stb_image_resize': {'stb'},
     'stb_image_write': {'stb'}, 'stb_vorbis': {'stb'}, 'mojoshader': {'mojoshader'},
     'binding_rpmalloc_sdk': {'rpmalloc'}, 'rpmalloc_sdk_probe': {'rpmalloc'},
@@ -96,7 +96,7 @@ def write_stb_units(objects):
     """Write the stb_image, stb_image_resize and stb_image_write sources, returning them by library name.
 
     The sources come from the shared native manifest, so every builder of these libraries exports the same
-    symbols (stb_image_write carries the `jai_stbiw_free` the Deflate oracle test links).
+    symbols (stb_image_write carries the `jai_stbiw_free` the Deflate cross-check test links).
     """
     libraries = json.loads((ROOT / 'tools/native/native-libs.json').read_text())['libraries']
     units = {}
@@ -135,7 +135,7 @@ def main():
              '-framework','Foundation','-framework','Metal',
              '-o',args.output/'libapple_abi_probe.dylib'])
     runtime_sdl_headers = (prepare_runtime_headers(
-        vendor/manifest['sdl2-runtime-oracle']['archive']['root'],
+        vendor/manifest['sdl2-runtime-headers']['archive']['root'],
         args.output/'sdl2-runtime-headers')
         if 'sdl_runtime_abi_probe' in selected else [])
     objects = args.output / 'objects'
@@ -168,7 +168,7 @@ def main():
         compiled = []
         for i, path in enumerate(sources):
             obj = objects / (name + str(i) + '.o')
-            includes = ['-isystem',vendor/manifest['sdl2-oracle']['archive']['root']/'include'] if name=='sdl_abi_probe' else []
+            includes = ['-isystem',vendor/manifest['sdl2-headers']['archive']['root']/'include'] if name=='sdl_abi_probe' else []
             if name == 'sdl_runtime_abi_probe':
                 includes = [flag for root in runtime_sdl_headers for flag in ('-isystem', root)]
             if name == 'imgui_abi_probe':

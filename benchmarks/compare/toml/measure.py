@@ -2,9 +2,9 @@
 
 Build/verify through the shared heavy gate; pilot/run require its exclusive quiet gate:
     python3 measure.py --scratch /tmp/toml --jaic /path/jaic --community-dir /opaque/import/root --community-archive /opaque/source.tar.gz --build
-    python3 measure.py --scratch /tmp/toml --rust /path/oracle --rust-receipt /tmp/oracle.json --workloads /tmp/inputs --pilot
+    python3 measure.py --scratch /tmp/toml --rust /path/toml-rust --rust-receipt /tmp/rust.json --workloads /tmp/inputs --pilot
     python3 measure.py --scratch /tmp/toml --freeze-plan
-    python3 measure.py --scratch /tmp/toml --rust /path/oracle --rust-receipt /tmp/oracle.json --workloads /tmp/inputs --run --batch-plan /tmp/toml/batch-plan.json
+    python3 measure.py --scratch /tmp/toml --rust /path/toml-rust --rust-receipt /tmp/rust.json --workloads /tmp/inputs --run --batch-plan /tmp/toml/batch-plan.json
 
 Each child warms three operations before its clock. The measured run retains three unscored
 warmup batches plus twelve rotated paired rounds, without retakes or outlier removal. UTF-8
@@ -349,11 +349,11 @@ def main():
                 jobs.append(Job(library + '-lookup', command_for('lookup'), None, checksum=len(expected)))
         jobs.append(Job('python-reject' if invalid else 'python-read', [sys.executable, str(HERE / 'python_batch.py'), str(path), '1', *(['reject'] if invalid else [])], None))
         if not invalid and 'config' in path.stem and receipt['consumers']:
-            oracle, expected_settings = probe(sandbox, env, [str(args.rust.resolve()), 'settings'], data, 'settings', None, rust=True)
-            oracle.update(input=path.name, library='rust-settings')
-            report['validation'].append(oracle)
-            if not oracle['pass_check']:
-                raise RuntimeError('Rust consumer oracle rejected shared valid configuration')
+            rust_result, expected_settings = probe(sandbox, env, [str(args.rust.resolve()), 'settings'], data, 'settings', None, rust=True)
+            rust_result.update(input=path.name, library='rust-settings')
+            report['validation'].append(rust_result)
+            if not rust_result['pass_check']:
+                raise RuntimeError('Rust consumer rejected shared valid configuration')
             checksum = expected_settings['resolved']['indent-width'] + expected_settings['resolved']['max-width'] + len(expected_settings['ignore']) + len(expected_settings['overrides'])
             consumers = [(name, consumer, scratch / ('formatter-' + name)) for name, consumer in receipt['consumers'].items()]
             if previous:
@@ -366,7 +366,7 @@ def main():
                 report['validation'].append(row)
                 if not row['pass_check']:
                     output.write_text(json.dumps(report, indent=2) + '\n')
-                    raise RuntimeError('actual consumer full schema projection differs from oracle')
+                    raise RuntimeError('actual consumer full schema projection differs from the Rust parser')
                 jobs.append(Job('formatter-' + name, [str(executable), str(path), '1'], None, checksum=checksum))
         output.write_text(json.dumps(report, indent=2) + '\n')
         if args.verify_only:

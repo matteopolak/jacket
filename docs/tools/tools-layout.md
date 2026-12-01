@@ -22,10 +22,10 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | `differential/` | `jaic_diff.py`, `jaic_reduce.py`, `jaic_sweep.py`, `jaigen.py` ([testing](testing.md)) |
 | `fuzz/` | The stdlib fuzzer ([stdlib fuzzing](stdlib-fuzzing.md)) |
 | `generators/` | Generators of checked-in files |
-| `lsp/` | Language-server oracle checks ([oracle checks](lsp-oracle.md)) |
+| `lsp/` | Language-server comparison with the compiler ([LSP comparison](lsp-compare.md)) |
 | `native/` | Native dependency stages: `build_native_libs.py`, `ci_native_deps.sh` |
 | `native_bindings/` | The native binding generator and its verifiers |
-| `numerics/` | The numeric oracle for `stdlib/Math` tests |
+| `numerics/` | The expected-value generator for `stdlib/Math` tests |
 | `portable/` | Portable stdlib fixtures and checks |
 | `stdlib/` | The stdlib test engine, suite runners, conformance runners |
 | `toolkit/` | Shared helpers (below) |

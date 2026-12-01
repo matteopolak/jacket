@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Produce original DWARF4 debug_frame bytes and native SDK FDE range oracles."""
+"""Produce original DWARF4 debug_frame bytes and native SDK FDE range cross-checks."""
 import json
 from developer_checks import build_developer_bindings
 import re
@@ -38,7 +38,7 @@ def main():
                                          "instruction_types": names,
                                          "bytes_sha256": sha256_file(base.with_suffix('.bin'))})
     source.append("];")
-    path = output_dir("developer-tools-dwarf-frame-oracle.jai")
+    path = output_dir("developer-tools-dwarf-frame-expected.jai")
     path.write_text("\n".join(source) + "\n")
     run([JAIFMT, "--config", ROOT / "jacket.toml", path])
     (output_dir("developer-tools-dwarf-frames-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")

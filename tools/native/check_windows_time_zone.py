@@ -168,13 +168,13 @@ def main():
                 ],
                 cwd=work,
             )
-            oracle = (
+            native_result = (
                 run("msvc-sdk-execute", [native], cwd=work) if c["passed"] else None
             )
             expected = None
-            if oracle and oracle["passed"]:
+            if native_result and native_result["passed"]:
                 try:
-                    expected = metrics(oracle["stdout"])
+                    expected = metrics(native_result["stdout"])
                 except ValueError as error:
                     rows.append(
                         dict(

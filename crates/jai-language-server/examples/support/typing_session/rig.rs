@@ -141,7 +141,7 @@ impl<'a, C: Choices> Rig<'a, C> {
             })
             .collect();
         // Asking again must change nothing: the second snapshot is the baseline, and a difference
-        // from the first is oracle h's.
+        // from the first is check h's.
         let mut docs: Vec<Doc> = docs;
         let mut asked_twice = Vec::new();
 
@@ -174,7 +174,7 @@ impl<'a, C: Choices> Rig<'a, C> {
 
         for (uri, message) in asked_twice {
             rig.report.failures.push(format!(
-                "oracle h in {uri}: the same requests answered differently the second time:\n{message}"
+                "check h in {uri}: the same requests answered differently the second time:\n{message}"
             ));
         }
 
@@ -199,8 +199,8 @@ impl<'a, C: Choices> Rig<'a, C> {
         self.hard_failures >= self.config.max_failures || self.clock.past(self.config.deadline)
     }
 
-    pub(super) fn fail(&mut self, oracle: &str, doc: usize, detail: String) {
-        if oracle != "h" {
+    pub(super) fn fail(&mut self, check: &str, doc: usize, detail: String) {
+        if check != "h" {
             self.hard_failures += 1;
         }
 
@@ -218,7 +218,7 @@ impl<'a, C: Choices> Rig<'a, C> {
             }
         }
 
-        if oracle == "d" {
+        if check == "d" {
             self.flush_log();
             self.report.histories.push((
                 doc,
@@ -230,7 +230,7 @@ impl<'a, C: Choices> Rig<'a, C> {
         }
 
         self.report.failures.push(format!(
-            "oracle {oracle} in {} (scenario {}, version {}, {} edits so far):\n{detail}\nlast edits:\n  {}\ntext:\n{text}",
+            "check {check} in {} (scenario {}, version {}, {} edits so far):\n{detail}\nlast edits:\n  {}\ntext:\n{text}",
             self.docs[doc].uri.as_str(),
             self.scenario,
             self.report.versions,
@@ -532,7 +532,7 @@ impl<'a, C: Choices> Rig<'a, C> {
         }
     }
 
-    /// Oracle b for one document: baseline answers outside the region, mapped through the edits.
+    /// Check b for one document: baseline answers outside the region, mapped through the edits.
     pub(super) fn outside_difference(&mut self, doc: usize) -> Option<String> {
         self.report.outside_comparisons += 1;
         let d = &self.docs[doc];
@@ -810,7 +810,7 @@ impl<'a, C: Choices> Rig<'a, C> {
         sorted_debug(&reference) == sorted_debug(actual)
     }
 
-    /// Oracle c: the original text again must give the baseline back exactly.
+    /// Check c: the original text again must give the baseline back exactly.
     pub(super) fn check_baseline(&mut self) {
         if self.failed() {
             return;
@@ -840,7 +840,7 @@ impl<'a, C: Choices> Rig<'a, C> {
         }
     }
 
-    /// Oracle d: a session opened on the current text answers the same.
+    /// Check d: a session opened on the current text answers the same.
     pub(super) fn check_fresh(&mut self) {
         self.report.fresh_comparisons += 1;
         let texts: Vec<String> = self.docs.iter().map(|d| d.text.clone()).collect();

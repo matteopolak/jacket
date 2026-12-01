@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Language-server oracle checks over every file `jaic -check` accepts (docs/tools/lsp-oracle.md).
+"""Language-server comparison over every file `jaic -check` accepts (docs/tools/lsp-compare.md).
 
 Picks the files (stdlib, tests/compiler, examples, the reviewed upstream corpus, jaigen programs),
-keeps those `jaic -check` accepts, runs the `lsp_oracle` example over them in chunks, then runs each
+keeps those `jaic -check` accepts, runs the `lsp_compare` example over them in chunks, then runs each
 program whose unreachable regions can hold a statement with a marker there: if the marker prints,
-the region was reachable. Findings are compared with `tools/lsp/oracle-known.json`; a new one fails.
+the region was reachable. Findings are compared with `tools/lsp/compare-known.json`; a new one fails.
 
-    python3 tools/lsp/oracle.py --sets examples,compiler --jobs 2
-    python3 tools/lsp/oracle.py --sets upstream            # inside tools/bench/sandbox.py
-    python3 tools/lsp/oracle.py --sets stdlib --shard 1/4 --out target/lsp-oracle
+    python3 tools/lsp/compare.py --sets examples,compiler --jobs 2
+    python3 tools/lsp/compare.py --sets upstream            # inside tools/bench/sandbox.py
+    python3 tools/lsp/compare.py --sets stdlib --shard 1/4 --out target/lsp-compare
 """
 
 
@@ -27,15 +27,15 @@ from corpus import upstream_sandbox
 from toolkit.repo import ROOT, cargo_target_dir, jaifmt_path
 
 SETS = ("stdlib", "compiler", "examples", "upstream", "jaigen")
-KNOWN = ROOT / "tools/lsp/oracle-known.json"
-MARKER = "@@LSP_ORACLE_REACHED@@"
+KNOWN = ROOT / "tools/lsp/compare-known.json"
+MARKER = "@@LSP_COMPARE_REACHED@@"
 UPSTREAM = ROOT / "corpus/upstream"
 # Case keys that change how a case compiles: such a case cannot be opened as a plain file.
 UPSTREAM_SPECIAL = ("args", "setup", "copy", "link", "files", "only", "run_after", "disabled")
 
 
 def rel(path: Path) -> str:
-    if path.parent.name == "lsp-oracle-jaigen":
+    if path.parent.name == "lsp-compare-jaigen":
         return f"jaigen/{path.name}"  # wherever the target directory is
     try:
         return path.resolve().relative_to(ROOT).as_posix()
@@ -78,18 +78,18 @@ def files_of(name: str, generated: Path, jaigen_count: int) -> list[Path]:
 
 
 class Runner:
-    """Runs jaic and the oracle, inside the sandbox for upstream files."""
+    """Runs jaic and the example, inside the sandbox for upstream files."""
 
     def __init__(self, args):
         self.args = args
-        self.scratch = Path(tempfile.mkdtemp(prefix="lsp-oracle-"))
+        self.scratch = Path(tempfile.mkdtemp(prefix="lsp-compare-"))
         self.sandbox = None
         self.sandboxed = False
 
     def use_sandbox(self):
         if upstream_sandbox.policy(self.args.no_sandbox):
             reads = upstream_sandbox.jaic_reads(str(self.args.jaic), ROOT / "stdlib", UPSTREAM)
-            reads += [self.args.oracle.resolve().parent.parent, self.args.jaifmt.resolve().parent]
+            reads += [self.args.example.resolve().parent.parent, self.args.jaifmt.resolve().parent]
             self.sandbox = upstream_sandbox.make_sandbox(reads, [self.scratch])
         self.sandboxed = True
 
@@ -135,16 +135,16 @@ def only_in_rejected_programs(runner: Runner, path: Path) -> bool:
     return any(not accepted(runner, loader) for loader in loaders(path))
 
 
-def oracle_chunk(runner: Runner, paths: list[Path]) -> list[dict]:
-    """The oracle's reports for `paths`; a chunk that crashes or hangs is retried file by file."""
+def compare_chunk(runner: Runner, paths: list[Path]) -> list[dict]:
+    """The example's reports for `paths`; a chunk that crashes or hangs is retried file by file."""
     a = runner.args
-    command = [a.oracle, "--jaifmt", a.jaifmt, "--probes", str(a.probes), "--checks", a.checks]
+    command = [a.example, "--jaifmt", a.jaifmt, "--probes", str(a.probes), "--checks", a.checks]
     code, out, err = runner.run(command + [str(p) for p in paths], timeout=a.timeout * len(paths))
     reports = [json.loads(line) for line in out.splitlines() if line.startswith("{")]
     if code in (0, 1) and len(reports) == len(paths):
         return reports
     if len(paths) > 1:
-        return [r for p in paths for r in oracle_chunk(runner, [p])]
+        return [r for p in paths for r in compare_chunk(runner, [p])]
     what = "hang" if code is None else f"exit {code}"
     tail = err.strip().splitlines()[-3:]
     return [{"path": str(paths[0]), "status": "crash", "detail": what,
@@ -168,7 +168,7 @@ def reached(runner: Runner, report: dict) -> list[dict]:
     for d in probes:
         at = len(data[: d["probe"]].decode(errors="replace"))
         marked = text[:at] + f' write_string("{MARKER}\\n"); ' + text[at:]
-        probe = path.with_name(f".{path.stem}.lsp-oracle-probe.jai")
+        probe = path.with_name(f".{path.stem}.lsp-compare-probe.jai")
         try:
             probe.write_text(marked)
             code, out, _ = runner.run([runner.args.jaic, probe, "-interp"], timeout=runner.args.check_timeout,
@@ -189,7 +189,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sets", default="stdlib,compiler,examples,jaigen", help=f"comma list of {', '.join(SETS)}")
     ap.add_argument("--jaic", type=Path, default=cargo_target_dir() / "release/jaic")
-    ap.add_argument("--oracle", type=Path, default=cargo_target_dir() / "release/examples/lsp_oracle")
+    ap.add_argument("--example", type=Path, default=cargo_target_dir() / "release/examples/lsp_compare")
     ap.add_argument("--jaifmt", type=Path, default=jaifmt_path())
     ap.add_argument("--jaigen", type=int, default=20, help="jaigen programs (seeds 0..N)")
     ap.add_argument("--shard", default="1/1", help="I/N: every Nth file from the I-th")
@@ -200,17 +200,17 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=120, help="seconds per file")
     ap.add_argument("--check-timeout", type=int, default=60)
     ap.add_argument("--out", type=Path, help="write reports.jsonl and summary.json here")
-    ap.add_argument("--update-known", action="store_true", help="rewrite oracle-known.json with what was found")
+    ap.add_argument("--update-known", action="store_true", help="rewrite compare-known.json with what was found")
     ap.add_argument("--no-sandbox", action="store_true", help="run upstream files unconfined (CI only)")
     ap.add_argument("files", nargs="*", type=Path, help="check these files instead of the sets")
     a = ap.parse_args()
-    a.jaic, a.oracle, a.jaifmt = a.jaic.resolve(), a.oracle.resolve(), a.jaifmt.resolve()
-    for tool in (a.jaic, a.oracle, a.jaifmt):
+    a.jaic, a.example, a.jaifmt = a.jaic.resolve(), a.example.resolve(), a.jaifmt.resolve()
+    for tool in (a.jaic, a.example, a.jaifmt):
         if not tool.exists():
             raise SystemExit(f"missing {tool}")
     index, count = (int(x) for x in a.shard.split("/"))
     sets = [s for s in a.sets.split(",") if s]
-    generated = cargo_target_dir() / "lsp-oracle-jaigen"
+    generated = cargo_target_dir() / "lsp-compare-jaigen"
     groups = {"files": [p.resolve() for p in a.files]} if a.files else {s: files_of(s, generated, a.jaigen) for s in sets}
 
     reports = []
@@ -226,7 +226,7 @@ def main() -> int:
             ok = [p for p in ok if p not in alone]
             print(f"{name}: left out {len(alone)} loaded by programs that fail jaic -check", flush=True)
             chunks = [ok[i:i + a.chunk] for i in range(0, len(ok), a.chunk)]
-            for chunk_reports in pool.map(lambda c: oracle_chunk(runner, c), chunks):
+            for chunk_reports in pool.map(lambda c: compare_chunk(runner, c), chunks):
                 for r in chunk_reports:
                     r["findings"] += reached(runner, r)
                     r["set"] = name
@@ -242,7 +242,7 @@ def main() -> int:
         r, f = found[k]
         print(f"NEW {rel(Path(r['path']))}:{f['line']}:{f['character']} {f['check']} {f['name']}: {f['detail'][:300]}")
     for k in stale:
-        print(f"no longer found (remove from oracle-known.json): {k}")
+        print(f"no longer found (remove from compare-known.json): {k}")
     statuses = {}
     for r in reports:
         statuses[r["status"]] = statuses.get(r["status"], 0) + 1

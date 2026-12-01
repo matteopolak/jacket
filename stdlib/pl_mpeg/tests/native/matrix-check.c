@@ -1,4 +1,4 @@
-/* Licensed public C algorithm comparison, not a Jai API oracle. */
+/* Licensed public C algorithm comparison, not a Jai API check. */
 #include <stddef.h>
 #include <stdio.h>
 #define PL_MPEG_IMPLEMENTATION

@@ -1,6 +1,6 @@
 //! A language-server session over a small workspace of up to three files that load one another
 //! (`main.jai`, `a.jai`, `b.jai`), driven by a script of edits in any file and cross-file renames,
-//! checked against oracles that need no expected answer:
+//! checked by properties that need no expected answer:
 //!
 //! - a rename of a name in an error-free workspace, applied to every file it touches, leaves the
 //!   workspace error-free, and renaming back restores every file byte for byte;

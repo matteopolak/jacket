@@ -1,5 +1,5 @@
 // Default Type values denote void, including record fields.
-// Independently confirmed by the coordinator official native oracle.
+// Independently confirmed by the coordinator against the official native toolchain.
 #import "Basic";
 
 Tagged :: struct {

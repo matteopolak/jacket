@@ -209,7 +209,7 @@ def machine_fixtures():
             [str(executable)], check=True, capture_output=True
         ).stdout
     if len(words) != 48:
-        raise RuntimeError(f"the CPUID oracle wrote {len(words)} bytes, expected 48")
+        raise RuntimeError(f"the CPUID check wrote {len(words)} bytes, expected 48")
     output.write_bytes(words)
     return 0
 

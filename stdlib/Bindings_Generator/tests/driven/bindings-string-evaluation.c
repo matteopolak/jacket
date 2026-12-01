@@ -1,4 +1,4 @@
-/* Independent SDK oracle: evaluated declaration initializers in C and C++. */
+/* Independent SDK cross-check: evaluated declaration initializers in C and C++. */
 #include <clang-c/Index.h>
 #include <string.h>
 typedef struct { unsigned variables; int failed; } State;

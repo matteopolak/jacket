@@ -4,7 +4,7 @@ Env_Output_File :: #import "File";
 D :: #import "Debug_Info";
 BA :: #import "Bucket_Array";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-dwarf-type-oracle.jai"));
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-dwarf-type-expected.jai"));
 
 errors: s64;
 

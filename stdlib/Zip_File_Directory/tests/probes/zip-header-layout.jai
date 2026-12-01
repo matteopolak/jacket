@@ -1,4 +1,4 @@
-// Reviewed public field directives; sizes/alignments need oracle clarification.
+// Reviewed public field directives; sizes/alignments need clarification.
 #import "Basic";
 
 Local_Header :: struct {

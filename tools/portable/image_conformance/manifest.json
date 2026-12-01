@@ -282,7 +282,7 @@
       }
     }
   ],
-  "png_oracle": {
+  "png_expected": {
     "PngSuite.png": "fb2975f11bf0ffd57dec293e6767a8bde13d7090fdf837d8b623ab23666b8626",
     "basi0g01.png": "661985e83f94a569510ded43e65edb11f4ced1121c611209f7abe9a9c40c71a8",
     "basi0g02.png": "166bd68377b119b5e93e73ef554e35de7471bdd2fc3bc2070f0f7bd5be82ae97",

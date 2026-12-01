@@ -1,4 +1,4 @@
-//! Original passive-observation fixtures; no Jai program execution or library API oracle.
+//! Original passive-observation fixtures; no Jai program execution and no library API as the expected answer.
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use jai_language_server::{DocumentUri, Environment, Limits, Session};

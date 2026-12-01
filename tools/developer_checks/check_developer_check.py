@@ -58,17 +58,17 @@ def prepare():
                 raise RuntimeError(f"Original native signature must have one symbol: {target}/{field}")
             selected[field] = matches[0]
         rows.append(selected)
-    oracle = output_dir("developer-tools-check-names.jai")
-    oracle.write_text("Entry :: struct {\n" + "\n".join(f"{field}: string;" for field in fields) +
+    names = output_dir("developer-tools-check-names.jai")
+    names.write_text("Entry :: struct {\n" + "\n".join(f"{field}: string;" for field in fields) +
                       "\n}\nsymbols :: Entry.[\n" + ",\n".join(".{ " + ", ".join(
                           f"{field} = {json.dumps(row[field])}" for field in fields) + " }" for row in rows) + "];\n")
-    run([JAIFMT, "--config", ROOT / "jacket.toml", staged, debug_staged, oracle], expected="")
-    return staged, oracle
+    run([JAIFMT, "--config", ROOT / "jacket.toml", staged, debug_staged, names], expected="")
+    return staged, names
 
 
 def main():
     build_developer_check.main()
-    staged, oracle = prepare()
+    staged, names = prepare()
     jaic = cargo_binary("jaic")
     source = ROOT / "stdlib/Bindings_Generator/tests/driven/check-bindings.jai"
     run([jaic, source, "-interp", "-I", output_dir()], expected="ok\n")
@@ -108,7 +108,7 @@ def main():
         if result.stdout.count("Check:") != 1 or not result.stdout.endswith("ok\n") or result.stderr:
             raise RuntimeError("Unsupported target must log once, skip parsing and return true")
     paths = [source, stats_source, skip_source, staged,
-             output_dir("developer-tools-check-debug-staged.jai"), oracle]
+             output_dir("developer-tools-check-debug-staged.jai"), names]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths,
          ROOT / "stdlib/internal/developer-tools/check-bindings.jai"], expected="")
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths], expected="")

@@ -63,7 +63,7 @@ class SdlFixturePaths(unittest.TestCase):
     def test_missing_canonical_fixture_is_fatal_even_if_old_path_exists(self):
         old = self.root / "stdlib/Bindings_Generator/tests/driven/sdk/sdl-layout.jai"
         old.parent.mkdir(parents=True)
-        old.write_text("stale path fixture, never an ABI oracle\n")
+        old.write_text("stale path fixture, never an ABI check\n")
         with self.assertRaises(FileNotFoundError):
             self.paths.fixture_source(self.root, "sdl-layout.jai")
 

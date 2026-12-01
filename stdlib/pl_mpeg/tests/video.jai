@@ -4,7 +4,7 @@ F :: #import "File";
 S :: #import "String";
 
 // One valid 16x16 intra picture with zero differential DC and no AC values.
-// Six blocks reconstruct their initial predictors (128); no decoder oracle is
+// Six blocks reconstruct their initial predictors (128); no decoder cross-check is
 // needed for this elementary bitstream's constant luma/chroma result.
 main :: () {
     #assert !#exists(M.decode_slice_inner);

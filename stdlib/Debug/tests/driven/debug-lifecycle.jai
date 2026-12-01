@@ -7,11 +7,11 @@ R :: #import "Runtime_Support";
 
 #run Compiler_Output.compiler_add_library_search_directory(Env_Output.output_directory());
 
-oracle :: #library "developer_tools_debug_lifecycle";
-install_prior :: () -> s32 #foreign oracle "original_debug_install_prior";
-changed_actions :: () -> s32 #foreign oracle "original_debug_changed_actions";
-prior_restored :: () -> s32 #foreign oracle "original_debug_prior_restored";
-restore_original :: () -> s32 #foreign oracle "original_debug_restore_original";
+lifecycle_lib :: #library "developer_tools_debug_lifecycle";
+install_prior :: () -> s32 #foreign lifecycle_lib "original_debug_install_prior";
+changed_actions :: () -> s32 #foreign lifecycle_lib "original_debug_changed_actions";
+prior_restored :: () -> s32 #foreign lifecycle_lib "original_debug_prior_restored";
+restore_original :: () -> s32 #foreign lifecycle_lib "original_debug_restore_original";
 
 custom_assert :: (loc: Source_Code_Location, message: string) -> bool {
     assert(loc.line_number == 29 && message == "original assertion");

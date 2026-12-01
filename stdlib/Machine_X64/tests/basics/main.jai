@@ -1,5 +1,5 @@
 // test: only(.LINUX,.MACOS,.X64)
-// Reviewed Machine_X64 records/feature masks, plus official native C CPUID oracle.
+// Reviewed Machine_X64 records/feature masks, plus official native C CPUID cross-check.
 #import "Basic";
 M :: #import "Machine_X64";
 #import "Extensions/Environment";
@@ -57,7 +57,7 @@ main :: () {
         assert(cast(u32) cpu.vendor == read_word(bytes, 0));
         for i: 0..10 assert(cpu.feature_leaves[i] == read_word(bytes, i + 1));
     } else {
-        assert(false, "native C oracle fixture requires its Unix-hosted runner");
+        assert(false, "native C fixture requires its Unix-hosted runner");
     }
 
     print("ok\n");

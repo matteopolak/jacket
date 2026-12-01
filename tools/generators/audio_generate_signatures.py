@@ -3,7 +3,7 @@
 
 These preserve parameter labels/defaults and procedure flags where accepted by
 the type grammar. An inferred bool return is spelled explicitly in the probe.
-They are not a behavioral oracle.
+They are not a behavioral check.
 """
 
 import re

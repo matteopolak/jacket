@@ -1,4 +1,4 @@
-// Independent native ISA oracle. Optional instructions execute only after real CPUID.
+// Independent native ISA cross-check. Optional instructions execute only after real CPUID.
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -42,7 +42,7 @@ static uint64_t counter_aux(uint32_t *aux) {
     return ((uint64_t)hi << 32) | lo;
 }
 
-static unsigned oracle_random(uint64_t *value, int seed) {
+static unsigned random_ok(uint64_t *value, int seed) {
     unsigned char carry;
     uint64_t result;
     if (seed) {
@@ -106,13 +106,13 @@ int main(void) {
     }
     if (rand) {
         uint64_t value;
-        unsigned ok = oracle_random(&value, 0);
+        unsigned ok = random_ok(&value, 0);
         if (ok > 1 || (!ok && value)) return 12;
         if (random_checks(machine_random16, 16) || random_checks(machine_random32, 32) || random_checks(machine_random64, 64)) return 13;
     }
     if (seed) {
         uint64_t value;
-        unsigned ok = oracle_random(&value, 1);
+        unsigned ok = random_ok(&value, 1);
         if (ok > 1 || (!ok && value)) return 14;
         if (random_checks(machine_seed16, 16) || random_checks(machine_seed32, 32) || random_checks(machine_seed64, 64)) return 15;
     }

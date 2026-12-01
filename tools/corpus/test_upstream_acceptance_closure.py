@@ -1,4 +1,4 @@
-"""Independent output-oracle regressions; no compiler/application execution.
+"""Independent expected-output regressions; no compiler/application execution.
 
 Use an explicitly selected accepted/staged runner, not this older producer tree.
 """

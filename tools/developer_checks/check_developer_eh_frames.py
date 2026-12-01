@@ -81,7 +81,7 @@ def main():
                                          "pc_range": end - begin, "instruction_types": names, "augmentation": augmentation, "encoding": 0,
                                          "bytes_sha256": sha256_file(base.with_suffix('.bin'))})
     source.append("];")
-    path = output_dir("developer-tools-eh-frame-oracle.jai")
+    path = output_dir("developer-tools-eh-frame-expected.jai")
     path.write_text("\n".join(source) + "\n")
     run([JAIFMT, "--config", ROOT / "jacket.toml", path])
     (output_dir("developer-tools-eh-frames-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")

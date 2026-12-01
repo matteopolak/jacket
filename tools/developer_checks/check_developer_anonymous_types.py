@@ -12,13 +12,13 @@ run = labeled_runner('Anonymous typedef workflow', stdout=True)
 def main():
     prefix = llvm_prefix()
     native = ROOT / "stdlib/internal/developer-tools/clang-bindings"
-    oracle = output_dir("developer-tools-anonymous-oracle")
+    exe = output_dir("developer-tools-anonymous-check")
     run([prefix / "bin/clang", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-         "-I", prefix / "include", driven("bindings-anonymous-oracle.c"), "-L", native,
-         "-Wl,-rpath," + str(native), "-lclang", "-o", oracle])
-    observations = [line.split("|") for line in run([oracle, driven("bindings-anonymous.h")], None).splitlines()]
+         "-I", prefix / "include", driven("bindings-anonymous-check.c"), "-L", native,
+         "-Wl,-rpath," + str(native), "-lclang", "-o", exe])
+    observations = [line.split("|") for line in run([exe, driven("bindings-anonymous.h")], None).splitlines()]
     # SDK inferred tag spelling/anonymous-query values are observations, not
-    # compatibility oracles. Source location and canonical identity are tested.
+    # compatibility cross-checks. Source location and canonical identity are tested.
     if [(row[0], row[2], row[5]) for row in observations] != [
             ("Anonymous_Record", "2", "struct"), ("Anonymous_Union", "3", "union"),
             ("Anonymous_Mode", "5", "enum"), ("Record_Alias", "2", "struct"),

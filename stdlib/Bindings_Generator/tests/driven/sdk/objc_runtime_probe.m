@@ -1,4 +1,4 @@
-/* Independent native SDK oracle: parse real Objective-C encodings and method
+/* Independent native SDK cross-check: parse real Objective-C encodings and method
  * signatures rather than inspecting the Jai implementation. */
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>

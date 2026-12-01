@@ -1,4 +1,4 @@
-//! Independent TOML test oracle. Runtime configuration continues using the same pinned Rust parser.
+//! Independent TOML parser for tests. Runtime configuration continues using the same pinned Rust parser.
 use std::io::{self, Read};
 use std::process::ExitCode;
 

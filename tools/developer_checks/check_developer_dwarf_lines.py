@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original native DWARF4 line fixtures and independently decoded SDK row oracles."""
+"""Original native DWARF4 line fixtures and independently decoded SDK row cross-checks."""
 import json
 from developer_checks import build_developer_bindings
 import re
@@ -31,7 +31,7 @@ def main():
             if len(rows) < 3 or "end_sequence" not in rows[-1]["flags"]:
                 raise RuntimeError("Native fixture did not produce a complete line sequence")
             if any("end_sequence" in row["flags"] for row in rows[:-1]):
-                raise RuntimeError("Original fixture now has multiple sequences; extend the independent oracle")
+                raise RuntimeError("Original fixture now has multiple sequences; extend the independent cross-check")
             generated += ["    {", "        info: D.Line_Info;", "        sequence: D.Line_Info_Sequence;"]
             for row in rows:
                 flag_map = {"is_stmt": "STATEMENT", "basic_block": "BASIC_BLOCK", "prologue_end": "PROLOGUE_END", "epilogue_begin": "EPILOGUE_BEGIN"}
@@ -62,7 +62,7 @@ def main():
             evidence["fixtures"].append({"target": target, "optimization": optimization, "rows": rows,
                                          "line_bytes_sha256": sha256_file(base.with_suffix('.bin'))})
     generated.append("}")
-    path = output_dir("developer-tools-dwarf-line-oracle.jai")
+    path = output_dir("developer-tools-dwarf-line-expected.jai")
     path.write_text("\n".join(generated) + "\n")
     run([JAIFMT, "--config", ROOT / "jacket.toml", path])
     evidence["clang_version"] = run([prefix / "bin/clang", "--version"])

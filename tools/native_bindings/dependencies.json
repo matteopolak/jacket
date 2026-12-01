@@ -132,7 +132,7 @@
       "LICENSE": "992dc09524f6c215f1ae0ff7d26e8ce548b7212df65a09919dbafc98e2323b41"
     }
   },
-  "sdl2-oracle": {
+  "sdl2-headers": {
     "repository": "libsdl-org/SDL",
     "revision": "release-2.0.1",
     "files": {
@@ -150,7 +150,7 @@
       "root": "SDL-release-2.0.1"
     }
   },
-  "sdl2-runtime-oracle": {
+  "sdl2-runtime-headers": {
     "repository": "libsdl-org/sdl2-compat",
     "revision": "release-2.32.70",
     "files": {},
@@ -199,6 +199,6 @@
       "docs/SPIR-V.rst": "09cf683be5c02395deb42fb8b0b6db1ad19786ccf69854abacb0f252582d1d8a",
       "include/dxc/Support/HLSLOptions.td": "6f99e52ff20b95f48860c70e82da37b3dfe50295b07cc3267bcb30289d818f2f"
     },
-    "usage": "Official native SDK header and native implementation only, for COM reflection ABI and accepted buffer/ownership contracts; not a Jai compatibility oracle"
+    "usage": "Official native SDK header and native implementation only, for COM reflection ABI and accepted buffer/ownership contracts; not a Jai compatibility check"
   }
 }

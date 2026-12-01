@@ -11,7 +11,7 @@ import subprocess
 
 
 def prepare_runtime_headers(source, output):
-    """Return generated-first include roots for the complete SDL2 runtime oracle.
+    """Return generated-first include roots for the complete SDL2 runtime check.
 
     CMake script mode performs upstream configure_file on its real template.
     Generated headers use explicit LF bytes on every host; input bytes stay intact.

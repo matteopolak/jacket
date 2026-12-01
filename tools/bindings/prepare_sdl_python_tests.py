@@ -28,8 +28,8 @@ def prepare(scratch, cache, offline=False):
     cache.mkdir(parents=True, exist_ok=True)
     pin = json.loads(
         (repository_root() / "tools/native_bindings/dependencies.json").read_text()
-    )["sdl2-runtime-oracle"]["archive"]
-    archive = cache / ("sdl2-runtime-oracle-" + pin["sha256"] + ".tar.gz")
+    )["sdl2-runtime-headers"]["archive"]
+    archive = cache / ("sdl2-runtime-headers-" + pin["sha256"] + ".tar.gz")
     if not archive.exists():
         if offline:
             raise FileNotFoundError(
@@ -57,7 +57,7 @@ def prepare(scratch, cache, offline=False):
         path = source / member
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    # A previous SDK configure output must not become this source-only oracle.
+    # A previous SDK configure output must not become this source-only fixture.
     (source / "include/SDL2/SDL_config_unix.h").unlink(missing_ok=True)
     (scratch / "sdl-sdk-test-inputs.json").write_text(
         json.dumps(

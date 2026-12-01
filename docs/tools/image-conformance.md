@@ -14,7 +14,7 @@ Every file of each pinned corpus is accounted for as accepted, rejected or expli
 
 | Corpus | What is checked |
 | --- | --- |
-| Original PngSuite | Valid files compare with pinned independent RGBA oracles; invalid files are rejected. The HTTPS mirror is pinned and its PNG bytes match the original archive. |
+| Original PngSuite | Valid files compare with pinned independent expected RGBA pixels; invalid files are rejected. The HTTPS mirror is pinned and its PNG bytes match the original archive. |
 | BMP Suite | Mandatory good cases compare with the author's PNG references. Questionable, bad and related-format cases execute too; the author's rule requires safe handling, not universal rejection. |
 | `imazen/codec-corpus` PNM | Supported P2/P3/P5/P6, malformed cases, and explicit PBM/PAM rejections (outside the declared API). |
 | Official QOI reference | Reference-encoded cases, exhaustive opcode-range cases, reference-rejected negatives, and normative framing negatives the permissive reference accepts. |
@@ -22,7 +22,7 @@ Every file of each pinned corpus is accounted for as accepted, rejected or expli
 | JPEG community and upstream corpora | Every pinned file at the production cap in every mode, including crash reproducers; above-cap inputs get actual rejection calls. |
 | Encoders | Every valid PngSuite image, its native decoded format and BGRA conversion, all PNG levels 0-9, plus BMP/QOI/PNM. Independent Pillow and official QOI decoding check pixels; separate checks inspect PNG CRC/zlib framing, BMP/PNM framing and QOI padding. PNM drops alpha. |
 
-The PNG oracle also agrees with an independent stb decode. Its low-depth `tRNS` comparison happens before rescaling, as [PNG specifies](https://www.w3.org/TR/2003/REC-PNG-20031110/#11tRNS). Regenerated oracle hashes must match `png_oracle` in the manifest.
+The expected PNG pixels also agree with an independent stb decode. Its low-depth `tRNS` comparison happens before rescaling, as [PNG specifies](https://www.w3.org/TR/2003/REC-PNG-20031110/#11tRNS). Regenerated expected-pixel hashes must match `png_expected` in the manifest.
 
 The standalone JPEG API requires tables within the input: abbreviated MJPEG that needs external tables is rejected. P8 streams using 16-bit quantization tables are a documented extension, counted separately.
 
@@ -32,16 +32,16 @@ The official classic JPEG T.83 test package is not part of the corpora. DNL regr
 
 ## Run and update
 
-Needs the source-built compiler with its LLVM/sanitizer runtime, a C compiler, CMake, Node 24 and Python 3.10+ with the pinned Pillow oracle. The default modes are native O0 with `address,undefined`, native O2 and Node WASI O2. Leak detection is off, `undefined` checks LLVM local bounds only, and WASI has no sanitizer claim. WASI probes see only explicit input, oracle and output mounts. Non-JPEG probes time out after 600 seconds; JPEG probes use per-case CPU, wall and file-size limits. Timeouts kill the runner's process group, not descendants that start a new session.
+Needs the source-built compiler with its LLVM/sanitizer runtime, a C compiler, CMake, Node 24 and Python 3.10+ with the pinned Pillow. The default modes are native O0 with `address,undefined`, native O2 and Node WASI O2. Leak detection is off, `undefined` checks LLVM local bounds only, and WASI has no sanitizer claim. WASI probes see only explicit input, expected-pixel and output mounts. Non-JPEG probes time out after 600 seconds; JPEG probes use per-case CPU, wall and file-size limits. Timeouts kill the runner's process group, not descendants that start a new session.
 
 ```sh
-python3 -m venv target/image-oracle
-. target/image-oracle/bin/activate
+python3 -m venv target/image-venv
+. target/image-venv/bin/activate
 python3 -m pip install --only-binary=:all: -r tools/portable/image_conformance/requirements.txt
 PYTHONPATH=tools python3 tools/portable/image_conformance/run.py --jaic target/debug/jaic --output target/image-corpus-run
 ```
 
-Use a fresh output directory per run; `result.json` from an earlier run is never overwritten. `--modes` is for diagnosis and proves only the modes it names. `--expected-source SHA` requires a clean checkout at that commit. `result.json` records source and compiler identity, input and oracle pins, every case outcome and the independent encoder counts. The JPEG runner takes its corpus, reference and output folders as arguments; see its [README](../../tools/portable/image_conformance/jpeg/README.md).
+Use a fresh output directory per run; `result.json` from an earlier run is never overwritten. `--modes` is for diagnosis and proves only the modes it names. `--expected-source SHA` requires a clean checkout at that commit. `result.json` records source and compiler identity, input and expected-pixel pins, every case outcome and the independent encoder counts. The JPEG runner takes its corpus, reference and output folders as arguments; see its [README](../../tools/portable/image_conformance/jpeg/README.md).
 
 The manual-only `image-conformance` CI job runs everything on Linux and uploads no corpus files. Windows native legs run `portable_data`, including `GetIconInfo` mask extraction and `DrawIconEx` compositing on x64 and ARM64. UI acceptance uses WebGPU renderer readback; a missing adapter is a skip, never a pass.
 
@@ -49,7 +49,7 @@ Standalone regression programs need `.exit` expectations so Jacket runs them sep
 
 ## Pins
 
-Each corpus is pinned in `manifest.json` (`jpeg/manifest.json` for JPEG) as repository, revision and the SHA-256 of every file; the BMP Suite is one pinned zip. The case lists are derived from the downloaded files: PngSuite files starting with `x` are invalid, sizes come from IHDR, and JPEG classes come from the corpus folders. Only facts the files cannot show are stored: the independent PNG oracle hashes, JPEG expectation exceptions, unsupported processes and reference baselines. Downloads go through `toolkit.download` and are checked before use.
+Each corpus is pinned in `manifest.json` (`jpeg/manifest.json` for JPEG) as repository, revision and the SHA-256 of every file; the BMP Suite is one pinned zip. The case lists are derived from the downloaded files: PngSuite files starting with `x` are invalid, sizes come from IHDR, and JPEG classes come from the corpus folders. Only facts the files cannot show are stored: the independent expected PNG pixel hashes, JPEG expectation exceptions, unsupported processes and reference baselines. Downloads go through `toolkit.download` and are checked before use.
 
 To extend a codec, add a regression and the full corpus first, then update the pins, license notes and expectations together. Keep tolerances and reference baselines fixed unless an independent review supports a change. Mixed-license corpora are downloaded into the output folder and never checked in.
 

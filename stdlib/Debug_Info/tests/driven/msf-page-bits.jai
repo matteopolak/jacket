@@ -10,10 +10,10 @@ main :: () {
 
         assert(ok);
         defer free(bytes);
-        oracle, oracle_ok := read_entire_file(tprint("%/developer-tools-msf-%.fpm.bin", Env_Output.output_directory(), architecture));
+        expected_bits, expected_ok := read_entire_file(tprint("%/developer-tools-msf-%.fpm.bin", Env_Output.output_directory(), architecture));
 
-        assert(oracle_ok && oracle.count == 4096);
-        defer free(oracle);
+        assert(expected_ok && expected_bits.count == 4096);
+        defer free(expected_bits);
         msf: D.Msf;
         msf.header = cast(type_of(msf.header)) bytes.data;
         map: D.Free_Page_Map;
@@ -39,7 +39,7 @@ main :: () {
         used_count: s64;
 
         for page: 0..32767 {
-            expected := (oracle[page / 8] & (cast(u8) 1 << (page % 8))) != 0;
+            expected := (expected_bits[page / 8] & (cast(u8) 1 << (page % 8))) != 0;
             assert(D.is_free_page(map, cast(u32) page) == expected);
             if expected free_count += 1;
             else used_count += 1;

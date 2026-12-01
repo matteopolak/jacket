@@ -1,4 +1,4 @@
-// Native ownership oracle for the public lifecycle's serialized context handoff.
+// Native ownership cross-check for the public lifecycle's serialized context handoff.
 Env_Output :: #import "Extensions/Environment";
 Compiler_Output :: #import "Compiler";
 #import "Basic";
@@ -8,8 +8,8 @@ native :: #library "../../../internal/developer-tools/debug-native/developer_too
 Callback :: #type (trace: *string, count: s64, data: *void) #c_call;
 install :: (callback: Callback, data: *void, count: s64) -> s32 #foreign native "developer_debug_enable_handlers";
 #run Compiler_Output.compiler_add_library_search_directory(Env_Output.output_directory());
-oracle :: #library "developer_tools_debug_lifecycle";
-raise_trap :: () -> s32 #foreign oracle "original_debug_raise_trap";
+lifecycle_lib :: #library "developer_tools_debug_lifecycle";
+raise_trap :: () -> s32 #foreign lifecycle_lib "original_debug_raise_trap";
 
 received :: (trace: *string, count: s64, data: *void) #c_call {
     push_context {

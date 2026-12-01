@@ -12,11 +12,11 @@ run = labeled_runner('String macros')
 def main():
     prefix = llvm_prefix()
     build_developer_bindings.build(prefix)
-    oracle = output_dir("developer-tools-string-evaluation")
+    exe = output_dir("developer-tools-string-evaluation")
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", prefix / "include",
          ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-string-evaluation.c", "-L", prefix / "lib",
-         "-Wl,-rpath," + str(prefix / "lib"), "-lclang", "-o", oracle])
-    run([oracle])
+         "-Wl,-rpath," + str(prefix / "lib"), "-lclang", "-o", exe])
+    run([exe])
     jaic = cargo_binary("jaic")
     source = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-string-macros.jai"
     consumer = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-string-macros-roundtrip.jai"

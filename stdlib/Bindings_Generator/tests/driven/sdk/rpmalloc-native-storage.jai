@@ -1,5 +1,5 @@
-// ABI oracle: complete pinned official rpmalloc C source, with SDK build flags.
-// Public type oracle: reviewed rpmalloc.md contextual shapes. This private unit
+// ABI cross-check: complete pinned official rpmalloc C source, with SDK build flags.
+// Public type cross-check: reviewed rpmalloc.md contextual shapes. This private unit
 // proves storage separation; it is not a public heap implementation.
 #import "Basic";
 Native :: #import "internal/bindings/rpmalloc-sdk";

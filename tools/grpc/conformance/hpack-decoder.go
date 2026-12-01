@@ -1,6 +1,6 @@
 // Usage: hpack-decoder RECORDS_JSONL (the owning HPACK fixture output).
 // Independently decode every emitted block, preserving each story's HPACK context.
-// Build inside the pinned grpc-go oracle module to use its exact x/net dependency.
+// Build inside the pinned grpc-go module to use its exact x/net dependency.
 package main
 
 import (

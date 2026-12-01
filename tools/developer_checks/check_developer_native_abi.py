@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare reviewed native model layouts/enum values with official public C headers.
 
-Only installed clang-c public headers supply the native oracle. Generated probes
+Only installed clang-c public headers supply the native cross-check. Generated probes
 are durable products of this source under our own target directory.
 """
 import json
@@ -96,7 +96,7 @@ def main():
                 "public_symbol_lookups": len(exports), "missing_public_symbols": missing,
                 "native_expressions": [{"c": c, "jai": j, "value": int(value)} for (c, j), value in zip(expressions, values)]}
     (output_dir("developer-tools-native-abi-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
-    print(f"Native SDK oracle prepared {len(expressions)} layout/enum comparisons; {len(exports)} public symbols resolve (not invoked)")
+    print(f"Native SDK cross-check prepared {len(expressions)} layout/enum comparisons; {len(exports)} public symbols resolve (not invoked)")
 
 
 if __name__ == "__main__":

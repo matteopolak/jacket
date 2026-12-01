@@ -49,7 +49,7 @@ decode_direct :: (codec: Codec, data: [] u8, cap: s64) -> Image.Image, bool {
     return image, ok;
 }
 
-run_case :: (test: File_Case, source: string, output: string, oracle: string) {
+run_case :: (test: File_Case, source: string, output: string, expected_dir: string) {
     defer print("DONE %\n", test.name);
     path := sprint("%/%", source, test.name);
 
@@ -140,13 +140,13 @@ run_case :: (test: File_Case, source: string, output: string, oracle: string) {
     if test.required != 1 return;
 
     check(image.width == test.width && image.height == test.height, test.name, "reference dimensions");
-    expected_path := sprint("%/%.rgba", oracle, test.name);
+    expected_path := sprint("%/%.rgba", expected_dir, test.name);
 
     defer free(expected_path);
     expected, expected_ok := F.read_entire_file(expected_path);
 
     defer free(expected);
-    check(expected_ok && expected.count == raw.count, test.name, "independent oracle length");
+    check(expected_ok && expected.count == raw.count, test.name, "independent expected pixel length");
     if !expected_ok || expected.count != raw.count return;
 
     largest: s32;

@@ -69,7 +69,7 @@ class GateTests(unittest.TestCase):
         )
         suite = [p for p in files if p.startswith("pngsuite/png/")]
         self.assertEqual(len(suite) + 1, 176)
-        self.assertEqual(len(manifest["png_oracle"]), 162)
+        self.assertEqual(len(manifest["png_expected"]), 162)
 
     def test_png_cases_come_from_the_downloaded_files(self):
         header = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + struct.pack(">II", 32, 16)
@@ -88,7 +88,7 @@ class GateTests(unittest.TestCase):
                 ("xs1n0g01.png", False, 0, 0),
             ],
         )
-        self.assertEqual([c.get("oracle_sha256") for c in cases], ["a", "b", None])
+        self.assertEqual([c.get("expected_sha256") for c in cases], ["a", "b", None])
 
     def test_missing_case_is_unexecuted_instead_of_rejected(self):
         self.assertEqual(observed_result("decode_corpus", None), {"executed": False})

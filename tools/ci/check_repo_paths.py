@@ -59,7 +59,7 @@ GENERATED = (
     "artifacts/",
     "benchmarks/regex/target",
     "node_modules/",
-    "tools/corpus/regex_oracle/target",
+    "tools/corpus/regex_rust/target",
     "editors/vscode/jacket-vscode.vsix",
 )
 # Mentions of files that exist only in a user's project, or relative to some other folder.

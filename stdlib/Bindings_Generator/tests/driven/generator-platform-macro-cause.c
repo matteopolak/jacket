@@ -1,4 +1,4 @@
-/* Original public-SDK oracle: a discarded string expression is not evaluated. */
+/* Original public-SDK cross-check: a discarded string expression is not evaluated. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

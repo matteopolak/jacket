@@ -1,6 +1,6 @@
 """Observe precision, profile and limit boundaries without conflating differences with failures.
 
-    python3 features.py --own /path/decoder --rust /path/toml-oracle --community /path/community --scratch /tmp/feature-run --report /tmp/features.json
+    python3 features.py --own /path/decoder --rust /path/toml-rust --community /path/community --scratch /tmp/feature-run --report /tmp/features.json
 
 All libraries receive the same independently authored bytes. Community execution is sandboxed;
 its public read/write output is retained verbatim, rather than converted through a precision-

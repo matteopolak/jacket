@@ -77,7 +77,7 @@ def main():
         "compiler_sha256": sha256_file(compiler),
         "commands": [],
         "native_platform": "Mac host only",
-        "retired_oracle": "Cursor concatenation is not compilable C++ reconstruction",
+        "retired_check": "Cursor concatenation is not compilable C++ reconstruction",
     }
 
     def run(command, expected="", negative=False):

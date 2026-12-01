@@ -16,9 +16,9 @@ inventory = {
     ]
 }
 inputs = root / "ico-inputs"
-oracle = root / "ico-oracle"
+expected_dir = root / "ico-expected"
 inputs.mkdir(exist_ok=True)
-oracle.mkdir(exist_ok=True)
+expected_dir.mkdir(exist_ok=True)
 cases = []
 for item in inventory["files"]:
     path = source / item["path"]
@@ -72,7 +72,7 @@ for item in inventory["files"]:
             }
         )
         if expected is not None:
-            (oracle / (cases[-1]["name"] + ".rgba")).write_bytes(expected)
+            (expected_dir / (cases[-1]["name"] + ".rgba")).write_bytes(expected)
     chosen = areas.index(max(areas))
     (supported, w, h, expected) = frames[chosen]
     cases.append(
@@ -86,7 +86,7 @@ for item in inventory["files"]:
         }
     )
     if expected is not None:
-        (oracle / (cases[-1]["name"] + ".rgba")).write_bytes(expected)
+        (expected_dir / (cases[-1]["name"] + ".rgba")).write_bytes(expected)
     for index in (count, count + 17):
         cases.append(
             {

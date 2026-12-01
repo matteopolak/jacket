@@ -352,7 +352,7 @@ main :: () {
     }
 
     // CPUID reports real processor data. Leaf zero has stable vendor fields;
-    // leaf one's EBX contains topology data and is not a fixed-value oracle.
+    // leaf one's EBX contains topology data and is not a fixed value.
     {
         maximum: u32 = 0;
         vendor_b: u32;

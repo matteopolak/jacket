@@ -1,5 +1,5 @@
 // A struct literal inside `type_of` is a literal of its own type, not of the type of the whole
-// expression: the language server oracle (docs/tools/lsp-oracle.md) matches literals by their
+// expression: the language server comparison (docs/tools/lsp-compare.md) matches literals by their
 // closing brace, because `(Outer.{}).first` starts where `Outer.{}` does.
 #import "Basic";
 

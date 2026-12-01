@@ -1,4 +1,4 @@
-// Reviewed Debug_Info MSF layout/read APIs; original native streams use SDK byte oracles.
+// Reviewed Debug_Info MSF layout/read APIs; original native streams use SDK byte cross-checks.
 Env_Output_File :: #import "File";
 #import "Basic";
 Env_Output :: #import "Extensions/Environment";

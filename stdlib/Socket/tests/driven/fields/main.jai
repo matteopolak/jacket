@@ -1,4 +1,4 @@
-// Native SDK field assignments are the independent ABI oracle.
+// Native SDK field assignments are the independent ABI cross-check.
 #import "Basic";
 Env_Output :: #import "Extensions/Environment";
 S :: #import "Socket";

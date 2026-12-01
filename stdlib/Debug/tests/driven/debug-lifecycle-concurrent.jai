@@ -9,13 +9,13 @@ D :: #import "Debug";
 
 #run Compiler_Output.compiler_add_library_search_directory(Env_Output.output_directory());
 
-oracle :: #library "developer_tools_debug_lifecycle";
+lifecycle_lib :: #library "developer_tools_debug_lifecycle";
 Work :: #type (tag: s64) #c_call;
-run_threads :: (work: Work) -> s32 #foreign oracle "original_debug_run_threads";
-install_prior :: () -> s32 #foreign oracle "original_debug_install_prior";
-changed_actions :: () -> s32 #foreign oracle "original_debug_changed_actions";
-prior_restored :: () -> s32 #foreign oracle "original_debug_prior_restored";
-raise_trap :: () -> s32 #foreign oracle "original_debug_raise_trap";
+run_threads :: (work: Work) -> s32 #foreign lifecycle_lib "original_debug_run_threads";
+install_prior :: () -> s32 #foreign lifecycle_lib "original_debug_install_prior";
+changed_actions :: () -> s32 #foreign lifecycle_lib "original_debug_changed_actions";
+prior_restored :: () -> s32 #foreign lifecycle_lib "original_debug_prior_restored";
+raise_trap :: () -> s32 #foreign lifecycle_lib "original_debug_raise_trap";
 
 work :: (tag: s64) #c_call {
     push_context {

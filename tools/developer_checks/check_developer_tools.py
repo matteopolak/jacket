@@ -147,12 +147,12 @@ def prepare_cpp_visitors(prefix):
          f"-Wl,-rpath,{prefix / 'lib'}", "-o", output_dir("developer-tools-cpp-visitors")])
     visitor_results = run([output_dir("developer-tools-cpp-visitors"), ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-clang-cpp.h"]).split()
     if len(visitor_results) != 8 or any(not value.isdecimal() for value in visitor_results):
-        raise RuntimeError("Independent C++ native visitor oracle is incomplete")
-    visitor_oracle = output_dir("developer-tools-cpp-visitor-oracle.jai")
-    visitor_oracle.write_text("SDK_Visitor_Results :: u32.[" + ", ".join(visitor_results) + "];\n")
-    run([JAIFMT, "--config", ROOT / "jacket.toml", visitor_oracle])
+        raise RuntimeError("Independent C++ native visitor cross-check is incomplete")
+    visitor_expected = output_dir("developer-tools-cpp-visitor-expected.jai")
+    visitor_expected.write_text("SDK_Visitor_Results :: u32.[" + ", ".join(visitor_results) + "];\n")
+    run([JAIFMT, "--config", ROOT / "jacket.toml", visitor_expected])
     visitor_names = ["fields_return", "fields_count", "bases_return", "bases_count", "methods_return", "methods_count", "stopped_return", "stopped_count"]
-    visitor_evidence = {"scope": "host official SDK C++17 AST queries and independent C visitor return/count oracle; C++ method bodies not executed",
+    visitor_evidence = {"scope": "host official SDK C++17 AST queries and independent C visitor return/count cross-check; C++ method bodies not executed",
                         "native_c_results": dict(zip(visitor_names, map(int, visitor_results))),
                         "return_comment_discrepancy": "Installed public Index.h describes nonzero only for early termination; this SDK returns1 for complete and stopped visits. Direct Jai bindings preserve raw native returns.",
                         "sdk_evidence": "developer-tools-clang-evidence.json",
@@ -162,7 +162,7 @@ def prepare_cpp_visitors(prefix):
     for triple in [TRIPLES["linux-x64"], TRIPLES["windows-x64"], TRIPLES["windows-arm64"]]:
         run([prefix / "bin/clang++", "-target", triple, "-x", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
              "-fsyntax-only", ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-clang-cpp.h"])
-    return visitor_oracle
+    return visitor_expected
 
 
 def check_bridge_consumers(prefix, emitter, workflow=False):
@@ -212,11 +212,11 @@ def check_profiler_client_children():
 
 
 
-VISITOR_ORACLE = output_dir("developer-tools-cpp-visitor-oracle.jai")
+VISITOR_EXPECTED = output_dir("developer-tools-cpp-visitor-expected.jai")
 
 
 def inline_setup():
-    """The fixtures the cases and the format/lint step share: libraries, generated bindings and oracles under target/."""
+    """The fixtures the cases and the format/lint step share: libraries, generated bindings and expected-value fragments under target/."""
     prefix = build_developer_bindings.llvm_prefix()
     prepare_cpp_visitors(prefix)
     framework = output_dir("developer-tools-frameworks", "OriginalNative.framework")
@@ -411,14 +411,14 @@ def inline_lint():
              *sorted((ROOT / "stdlib/Bindings_Generator").glob("*.jai")),
              *sorted((ROOT / "stdlib/internal/developer-tools").rglob("*.jai")),
              *driven_matching("*.jai"),
-             output_dir("developer-tools-native-abi.jai"), VISITOR_ORACLE,
-             output_dir("developer-tools-dwarf-line-oracle.jai"),
-             output_dir("developer-tools-dwarf-frame-oracle.jai"),
-             output_dir("developer-tools-eh-frame-oracle.jai"),
-             output_dir("developer-tools-dwarf-type-oracle.jai"),
-             output_dir("developer-tools-codeview-string-oracle.jai"),
+             output_dir("developer-tools-native-abi.jai"), VISITOR_EXPECTED,
+             output_dir("developer-tools-dwarf-line-expected.jai"),
+             output_dir("developer-tools-dwarf-frame-expected.jai"),
+             output_dir("developer-tools-eh-frame-expected.jai"),
+             output_dir("developer-tools-dwarf-type-expected.jai"),
+             output_dir("developer-tools-codeview-string-expected.jai"),
              output_dir("developer-tools-dwarf-line-wire.jai"),
-             output_dir("developer-tools-dwarf-line-wire-oracle.jai")]
+             output_dir("developer-tools-dwarf-line-wire-expected.jai")]
     format_paths = [*paths, *sorted((ROOT / "tests/compiler/rejections").glob("*.jai")),
                     *sorted((ROOT / "tests/compiler/metaprograms").glob("*.jai")),
                     ROOT / "stdlib/Iprof/tests/driven/iprof-client-input.jai.inc"]
@@ -439,7 +439,7 @@ def inline_lint():
         return (any(not (output_dir(f"{name}.jai")).exists() for name in names)
                 or any(not (path.parent / name).resolve().exists() for name in loads))
 
-    # Generated oracle fragments are #loaded into the driven programs, which are linted with them;
+    # Generated expected-value fragments are #loaded into the driven programs, which are linted with them;
     # on their own they lack the imports of the program that loads them.
     consumers = "".join(path.read_text() for path in driven_matching("*.jai"))
 
@@ -596,7 +596,7 @@ def case_groups():
     return groups
 
 
-# What a test reads that a manifest check leaves under target/ (fixture binaries, oracle fragments the check
+# What a test reads that a manifest check leaves under target/ (fixture binaries, expected-value fragments the check
 # generates and a case #loads, evidence JSON). Everything else comes from `inline_setup`.
 NEEDS = {
     "check_developer_dwarf_line_wire": ["check_developer_dwarf_lines"],
@@ -619,7 +619,7 @@ NEEDS = {
 
 
 def setup():
-    """The fixtures the cases and the format/lint step share: libraries, generated bindings and oracles under target/."""
+    """The fixtures the cases and the format/lint step share: libraries, generated bindings and expected-value fragments under target/."""
     run_check("check_developer_bindings")
     once("setup", inline_setup)
 

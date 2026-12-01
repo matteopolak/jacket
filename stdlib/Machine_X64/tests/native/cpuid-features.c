@@ -1,4 +1,4 @@
-/* Independent official-native-header oracle; no Jai implementation input. */
+/* Independent official-native-header cross-check; no Jai implementation input. */
 #include <cpuid.h>
 #include <stdint.h>
 #include <stdio.h>

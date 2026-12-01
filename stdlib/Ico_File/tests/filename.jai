@@ -53,7 +53,7 @@ check_rgba :: (folder: string, name: string, with_alpha: bool = true) {
     assert(encoded.count == cursor);
     offset := cast(int) u32_at(encoded, 18 + 16 * 4) + 40;
 
-    // Independent same-size bottom-up BGRA oracle; includes alpha 0, 128 and 255.
+    // Independent same-size bottom-up BGRA expected pixels; includes alpha 0, 128 and 255.
     for row: 0..15 for column : 0..15 {
         at := offset + (row * 16 + column) * 4;
         // Alpha-weighted resizing canonicalizes fully transparent colors to black.

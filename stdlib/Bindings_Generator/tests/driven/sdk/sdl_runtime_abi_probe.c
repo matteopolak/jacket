@@ -1,4 +1,4 @@
-// Complete, pinned official SDL2-compatible SDK header is the native oracle.
+// Complete, pinned official SDL2-compatible SDK header is the native cross-check.
 #include "SDL.h"
 #include "SDL_syswm.h"
 #include <stddef.h>

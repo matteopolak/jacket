@@ -521,7 +521,7 @@ def main() -> None:
                              'target/native-libs/<platform>); release.yml builds into the package')
     parser.add_argument('--fetch', action='store_true',
                         help='only download and verify the named sources (not libraries), e.g. the '
-                             'pl_mpeg and meow_hash headers the native test oracles include')
+                             'pl_mpeg and meow_hash headers the native test checks include')
     parser.add_argument('--missing', action='store_true',
                         help='build only the libraries missing from the default output directory '
                              '(CI restores it from a cache keyed on this manifest)')

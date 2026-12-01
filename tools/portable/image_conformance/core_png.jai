@@ -61,7 +61,7 @@ same_pixels :: (image: Image.Image, expected: string) -> bool {
     return true;
 }
 
-run_case :: (test: Case, source: string, output: string, oracle: string) {
+run_case :: (test: Case, source: string, output: string, expected_dir: string) {
     defer print("DONE %\n", test.name);
     path := sprint("%/%", source, test.name);
 
@@ -87,13 +87,13 @@ run_case :: (test: Case, source: string, output: string, oracle: string) {
     }
 
     check(image.width == test.width && image.height == test.height, test.name, "dimensions");
-    expected_path := sprint("%/%.rgba", oracle, test.name);
+    expected_path := sprint("%/%.rgba", expected_dir, test.name);
 
     defer free(expected_path);
     expected, expected_ok := F.read_entire_file(expected_path);
 
     defer free(expected);
-    check(expected_ok, test.name, "read independent oracle");
+    check(expected_ok, test.name, "read independent expected pixels");
     if !expected_ok return;
 
     check(same_pixels(image, expected), test.name, "decode_image vs independent RGBA");

@@ -150,7 +150,7 @@ static const Field *find_field(const char *key) {
 }
 
 // A size, alignment or member offset in bytes; -1 when the record has no such fact.
-long long oracle_fact(const char *key) {
+long long native_fact(const char *key) {
     for (size_t i = 0; i < sizeof(facts) / sizeof(facts[0]); i++) {
         if (strcmp(facts[i].key, key) == 0) return facts[i].value;
     }
@@ -158,15 +158,15 @@ long long oracle_fact(const char *key) {
     return -1;
 }
 
-long long oracle_field_count(void) { return (long long) (sizeof(fields) / sizeof(fields[0])); }
+long long native_field_count(void) { return (long long) (sizeof(fields) / sizeof(fields[0])); }
 
-long long oracle_get(const char *key, const void *record) {
+long long native_get(const char *key, const void *record) {
     const Field *field = find_field(key);
 
     return field ? field->get(record) : 0;
 }
 
-long long oracle_set(const char *key, void *record, long long value) {
+long long native_set(const char *key, void *record, long long value) {
     const Field *field = find_field(key);
     if (!field) return 0;
 

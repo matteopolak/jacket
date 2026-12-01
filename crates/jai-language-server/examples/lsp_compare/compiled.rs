@@ -55,7 +55,7 @@ pub(crate) struct ReadNote {
     pub readers: Vec<(PathBuf, u32)>,
 }
 
-pub(crate) struct Oracle {
+pub(crate) struct Compiled {
     pub refs: Vec<Ref>,
     pub literals: Vec<Literal>,
     pub notes: Vec<ReadNote>,
@@ -96,7 +96,7 @@ fn declared(compiler: &Compiler, t: TypeId) -> bool {
 }
 
 /// Compiles `path` as a program with `options`. `Err` is the compiler's first error.
-pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Oracle, String> {
+pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compiled, String> {
     let fs: Rc<dyn jaic::sema::FileSystem> = Rc::new(jaic::sema::NativeFs);
     let mut compiler = Compiler::new(options.clone(), fs.clone());
     // Compile-time code runs as the server runs it: output kept in memory, not on stdout.
@@ -210,7 +210,7 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Oracl
     let literals = literals(&compiler, file, text);
     let notes = read_notes(&compiler, path, text);
 
-    Ok(Oracle {
+    Ok(Compiled {
         refs,
         literals,
         notes,

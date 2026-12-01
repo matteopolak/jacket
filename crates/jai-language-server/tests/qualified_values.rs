@@ -1,5 +1,5 @@
 //! Independent language/IDE regression: module-qualified declarations retain identity.
-//! No replaced-stdlib implementation or convenience API is the test oracle.
+//! No replaced-stdlib implementation or convenience API is the expected answer.
 use jai_language_server::{DocumentUri, Position, Session, TextChange};
 use test_support::lsp::{at, file_uri, virtual_session};
 

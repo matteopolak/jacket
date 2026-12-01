@@ -1,4 +1,4 @@
-// This oracle uses only the host's official public C SDK headers.
+// This cross-check uses only the host's official public C SDK headers.
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>

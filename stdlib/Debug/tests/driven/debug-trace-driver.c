@@ -1,4 +1,4 @@
-// Original public SDK oracle: run a real child under the macOS tracing API.
+// Original public SDK cross-check: run a real child under the macOS tracing API.
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>

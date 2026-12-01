@@ -11,7 +11,7 @@ Pinned C libraries that `Bindings_Generator` binds, checked struct by struct aga
 3. Parses the same header with clang (`-ast-dump=json`, same triple and include paths) to learn each record's C name (the dump goes to a file and is read node by node, keeping only records and typedefs, so its size does not bound memory), then compiles a probe that includes the header and holds `sizeof`, `_Alignof` and `offsetof` of every record and field the generator asserts on. The numbers are read from the probe's LLVM IR.
 4. Compares every record and field both sides name. Any difference is a `MISMATCH` line.
 
-Each library is one row, each triple one column. A cell is `ok`, `MISMATCH`, `ERROR` (generation or the oracle failed) or `skip` (the manifest gives a reason).
+Each library is one row, each triple one column. A cell is `ok`, `MISMATCH`, `ERROR` (generation or the clang check failed) or `skip` (the manifest gives a reason).
 
 ```bash
 JAIC=/path/to/target/debug/jaic PYTHONPATH=tools python3 tools/corpus/bindings_corpus.py
@@ -32,7 +32,7 @@ The probe is compiled instead of dumping layouts with `-fdump-record-layouts-com
 
 ### Sandbox
 
-The headers are third-party code, so the generator and the clang oracle run under `tools/corpus/upstream_sandbox.py` (no network; reads limited to the libc shim, config, tree and stdlib; writes limited to a scratch directory). Each command starts in that scratch directory, because the repository as working directory is not readable inside the sandbox. Outside CI, a platform without a sandbox refuses to run unless `--no-sandbox` is given.
+The headers are third-party code, so the generator and the clang check run under `tools/corpus/upstream_sandbox.py` (no network; reads limited to the libc shim, config, tree and stdlib; writes limited to a scratch directory). Each command starts in that scratch directory, because the repository as working directory is not readable inside the sandbox. Outside CI, a platform without a sandbox refuses to run unless `--no-sandbox` is given.
 
 ## Manifest
 
@@ -55,7 +55,7 @@ Top level: `triples` maps each triple to its generator `os` (`linux` or `none`) 
 
 ## The libc shim
 
-Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `corpus/bindings/libc/` holds declaration-only headers for the parts the libraries name (`string.h`, `stdio.h`, `stdlib.h`, `ctype.h`, `assert.h`, `limits.h`, ...). `-ffreestanding` makes clang take `stdint.h`, `stddef.h` and `stdbool.h` from its own resource directory. The generator and the oracle use the same shim, so both see the same typedef widths. The comparison checks the generator, not glibc.
+Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `corpus/bindings/libc/` holds declaration-only headers for the parts the libraries name (`string.h`, `stdio.h`, `stdlib.h`, `ctype.h`, `assert.h`, `limits.h`, ...). `-ffreestanding` makes clang take `stdint.h`, `stddef.h` and `stdbool.h` from its own resource directory. The generator and clang use the same shim, so both see the same typedef widths. The comparison checks the generator, not glibc.
 
 ## Adding libraries and triples
 
@@ -69,7 +69,7 @@ Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `
 | Name | Meaning |
 |---|---|
 | `JAIC` | The jaic that builds `generate.jai`. Use a build of this checkout (`cargo build -p jaic-cli --bin jaic`); the PATH `jaic` may be an older release. |
-| `clang` on PATH | The oracle. Use the LLVM that the generator loads (`llvm-config`'s prefix). |
+| `clang` on PATH | Compares layouts. Use the LLVM that the generator loads (`llvm-config`'s prefix). |
 | `--no-sandbox` | Run the upstream headers without the sandbox. Not for CI. |
 | `--json PATH` | Write every cell's result, including unmatched records and mismatches. |
 
@@ -79,5 +79,5 @@ The generator also needs the Bindings_Generator helper library, built by `tools/
 
 - `toolkit.download` (pinned downloads, cache), `corpus.upstream_sandbox` (sandboxing), `toolkit.repo` (paths).
 - `stdlib/Bindings_Generator` through `generate.jai`.
-- LLVM with clang (generator and oracle).
+- LLVM with clang (generator and layout check).
 - Upstream archives at the URLs in the manifest; nothing else is fetched.

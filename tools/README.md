@@ -171,7 +171,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_bitfield_layout.py` | Generated bitfield storage and accessors against the C compiler's layout of the same header. | tools |
 | `check_developer_check.py` | SDK-derived mangled signatures through staged Windows-only Check on the Mac host. | tools |
 | `check_developer_check_plugin.py` | Real persistent Check factory and compiler-message callback effects. | tools |
-| `check_developer_codeview_strings.py` | Original native C13 strings/checksums with independent official SDK file-ID oracles. | tools |
+| `check_developer_codeview_strings.py` | Original native C13 strings/checksums with independent official SDK file-ID cross-checks. | tools |
 | `check_developer_cpp_custom.py` | Targeted original C++ customization and C-model regression effects on the host. | tools |
 | `check_developer_cpp_scopes.py` | Canonical C++ scopes, explicit callback flattening and real native adapters. | tools |
 | `check_developer_cpp_wrappers.py` | Generated wrappers for C++ virtual methods, called against objects built by a C++ library. | tools |
@@ -179,13 +179,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_debug_windows.py` | Cross-build owned Windows Debug code; never claim Windows execution on macOS. | tools |
 | `check_developer_declaration_visitors.py` | Public callable omission visitor over real canonical model/closure storage. | tools |
 | `check_developer_doc_comments.py` | Check header comment emission and the same parameter doc model used by hover. | tools |
-| `check_developer_dwarf_frames.py` | Produce original DWARF4 debug_frame bytes and native SDK FDE range oracles. | tools |
-| `check_developer_dwarf_line_wire.py` | Stage the owned DWARF line decoder and compare native bytes with existing SDK row oracles. | tools |
-| `check_developer_dwarf_lines.py` | Original native DWARF4 line fixtures and independently decoded SDK row oracles. | tools |
+| `check_developer_dwarf_frames.py` | Produce original DWARF4 debug_frame bytes and native SDK FDE range cross-checks. | tools |
+| `check_developer_dwarf_line_wire.py` | Stage the owned DWARF line decoder and compare native bytes with existing SDK row cross-checks. | tools |
+| `check_developer_dwarf_lines.py` | Original native DWARF4 line fixtures and independently decoded SDK row cross-checks. | tools |
 | `check_developer_dwarf_types.py` | Original C DWARF type metadata drives public lookup; no Jai byte parser claim. | tools |
 | `check_developer_eh_frames.py` | Link original C objects with official LLD to obtain relocated eh_frame data. | tools |
-| `check_developer_integer_range.py` | Public signed-range checks against an original native Clang integer oracle. | tools |
-| `check_developer_msf.py` | Produce original MSF fixtures and independent official-tool stream oracles. | tools |
+| `check_developer_integer_range.py` | Public signed-range checks against an original native Clang integer cross-check. | tools |
+| `check_developer_msf.py` | Produce original MSF fixtures and independent official-tool stream cross-checks. | tools |
 | `check_developer_multi_input.py` | Public multiple-header bindings and C++ bridges with actual native calls. | tools |
 | `check_developer_native_abi.py` | Compare reviewed native model layouts/enum values with official public C headers. | tools |
 | `check_developer_native_package.py` | Actual relocated Mac native package loading, independent of SDK load paths. | tools |
@@ -280,7 +280,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `oracle.py` | Language-server oracle checks over every file `jaic -check` accepts (docs/tools/lsp-oracle.md). | CI, tools |
+| `compare.py` | Language-server comparison with the compiler over every file `jaic -check` accepts (docs/tools/lsp-compare.md). | CI, tools |
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
 
@@ -343,7 +343,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_portable_watcher.py` | Build and execute the real FSEvents watcher tests against the production stdlib (macOS). | tools |
 | `image_conformance/check_registration.py` | Require discovery and actual execution of the standalone codec regressions. | CI |
 | `image_conformance/fetch.py` | Fetch the pinned PNG, BMP, PNM, QOI and ICO corpora and derive their case lists. | - |
-| `image_conformance/jpeg/build_reference.py` | Build and test the exact libjpeg-turbo release used by the independent JPEG oracle. | CI |
+| `image_conformance/jpeg/build_reference.py` | Build and test the exact libjpeg-turbo release used by the independent JPEG comparison. | CI |
 | `image_conformance/jpeg/check.py` | Check pinned inventory and gate-policy invariants without running a compiler or decoder. | CI |
 | `image_conformance/jpeg/check_node_sandbox.py` | Exercise the Linux sandbox with setup-node's external installation. | CI |
 | `image_conformance/jpeg/fetch.py` | Download the pinned JPEG corpus and attribution files and verify every byte. | CI |
@@ -374,7 +374,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `profile_tests.py` | Ranks the cases of a `jacket test` run by wall time and shows where each slow case spends it. | - |
 | `stdlib_runtime.py` | Run the compiler regressions through one catalogue. | CI, tools |
 | `stdlib_test_catalog.py` | Discovery and per-case metadata for the compiler regression tests the Python runner executes. | tools |
-| `toml/build_oracle.py` | Build the independent release Rust oracle with a checked source/binary receipt. | CI |
+| `toml/build_rust.py` | Build the independent release Rust TOML parser with a checked source/binary receipt. | CI |
 | `toml/community_pipeline.py` | Black-box community-library interoperability adapter, not a pure parser/writer result. | tools |
 | `toml/compare_conformance.py` | Run the same pinned cases against independent Rust/Python and a permitted Jai black box. | - |
 | `toml/differential.py` | Reproducible authored-value and byte-mutation differential checks on the shared profile. | CI |

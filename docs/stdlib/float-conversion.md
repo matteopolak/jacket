@@ -37,7 +37,7 @@ When the fast path declines, `portable_float` builds the full decimal expansion.
 - **Limits.** Raising them needs wider arithmetic. `FIVE_POWERS` stops at `5^27` because `m * 5^27` must stay under 2^117, and the limit table stops at `10^19`.
 - **Formatting must not call the parser.** Everything `print` reaches is compiled into every program that prints. Check shortest output against format-then-parse.
 - **`powers-of-five.jai`** is generated. Edit `tools/generators/generate_float_powers.py` and rerun it. The fast path relies on every entry being a lower bound. A table rounded another way needs a new rejection test.
-- **Parsing changes.** Compare against the big-integer path and an independent oracle (Python's `float()` and `fractions.Fraction`). Cover random bit patterns at every precision, midpoints between adjacent floats and their 17-21 digit truncations, subnormal and overflow edges, and malformed text.
+- **Parsing changes.** Compare against the big-integer path and an independent implementation (Python's `float()` and `fractions.Fraction`). Cover random bit patterns at every precision, midpoints between adjacent floats and their 17-21 digit truncations, subnormal and overflow edges, and malformed text.
 - **Tests.** Edge cases live in `stdlib/Basic/tests/format-floats.jai`, `float-parsing.jai` and `float-roundtrip.jai`.
 
 ## What it relies on

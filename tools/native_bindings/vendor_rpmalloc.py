@@ -201,7 +201,7 @@ def storage_outputs(vendor, functions, work, formatter):
         jai += '    assert(size_of(type_of('+variable+'.'+jpath+')) == storage_field_size('+str(i)+'));\n'
     jai += '}\n'
     # Differences are derived by name, never guessed field indexes. The public
-    # record oracle is the reviewed spec; the native oracle is pinned C source.
+    # record is checked against the reviewed spec and the native side against pinned C source.
     jai += 'public_storage_separation_checks :: () {\n    heap: Heap;\n    span: Span;\n'
     for public, native, variable, member in [('Heap','heap_t','heap','span_cache'),
                                            ('Heap','heap_t','heap','span_free_deferred'),

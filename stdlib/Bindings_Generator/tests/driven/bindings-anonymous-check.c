@@ -1,4 +1,4 @@
-// Original official C API oracle for the source tag/typedef relationship.
+// Original official C API cross-check for the source tag/typedef relationship.
 #include <clang-c/Index.h>
 #include <stdio.h>
 #include <string.h>

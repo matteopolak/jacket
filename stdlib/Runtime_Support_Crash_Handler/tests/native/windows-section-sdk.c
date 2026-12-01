@@ -1,4 +1,4 @@
-// Independent fixture oracle: SDK image queries, not the production PE walker.
+// Independent fixture cross-check: SDK image queries, not the production PE walker.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>

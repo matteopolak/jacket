@@ -7,7 +7,7 @@
 /result-*
 /rustc-ice-*.txt
 /benchmarks/regex/target/
-/tools/corpus/regex_oracle/target/
+/tools/corpus/regex_rust/target/
 
 # Files builds and tests write inside the source tree
 /stdlib/internal/developer-tools/libgenerator_platform.dylib

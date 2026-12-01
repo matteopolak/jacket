@@ -1,4 +1,4 @@
-// Focused independent SDK oracle for the unchanged FreeType fixture indices.
+// Focused independent SDK cross-check for the unchanged FreeType fixture indices.
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include <stddef.h>

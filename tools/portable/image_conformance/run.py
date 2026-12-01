@@ -79,7 +79,7 @@ def independent_outputs(root, mode, cases):
     for case in cases:
         if not case["valid"]:
             continue
-        original = (root / "oracle" / (case["name"] + ".rgba")).read_bytes()
+        original = (root / "expected" / (case["name"] + ".rgba")).read_bytes()
         opaque = bytearray(original)
         opaque[3::4] = bytes([255]) * (len(opaque) // 4)
         for variant in ("direct", "bgra"):
@@ -183,17 +183,17 @@ def main():
                 for stem, arguments in (
                     (
                         "core_png",
-                        (root / "inputs", root / ("core-" + mode), root / "oracle"),
+                        (root / "inputs", root / ("core-" + mode), root / "expected"),
                     ),
                     (
                         "decode_corpus",
                         (
                             root / "decode-inputs",
                             root / ("decode-" + mode),
-                            root / "decode-oracle",
+                            root / "decode-expected",
                         ),
                     ),
-                    ("ico_corpus", (root / "ico-inputs", root / "ico-oracle")),
+                    ("ico_corpus", (root / "ico-inputs", root / "ico-expected")),
                 ):
                     for directory in arguments:
                         directory.mkdir(exist_ok=True)

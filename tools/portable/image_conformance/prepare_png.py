@@ -1,4 +1,4 @@
-"""Prepare all original PngSuite cases and pinned independent 8-bit RGBA oracles."""
+"""Prepare all original PngSuite cases and pinned independent 8-bit RGBA expected pixels."""
 
 import hashlib
 import json
@@ -10,9 +10,9 @@ from PIL import Image
 root = Path(sys.argv[1]).resolve()
 manifest = json.loads((root / "source-manifest.json").read_text())
 cases = manifest["png_cases"]
-inputs, oracle = root / "inputs", root / "oracle"
+inputs, expected_dir = root / "inputs", root / "expected"
 inputs.mkdir(exist_ok=True)
-oracle.mkdir(exist_ok=True)
+expected_dir.mkdir(exist_ok=True)
 for case in cases:
     name = case["name"]
     source = root / "pngsuite" / (name if name == "PngSuite.png" else "png/" + name)
@@ -41,8 +41,8 @@ for case in cases:
                     rgba[pixel * 4 + 3] = 0 if rgba[pixel * 4] == key else 255
             rgba = bytes(rgba)
     digest = hashlib.sha256(rgba).hexdigest()
-    assert digest == case["oracle_sha256"], (name, "independent oracle changed", digest)
-    (oracle / (name + ".rgba")).write_bytes(rgba)
+    assert digest == case["expected_sha256"], (name, "independent expected pixels changed", digest)
+    (expected_dir / (name + ".rgba")).write_bytes(rgba)
 (root / "png-cases.json").write_text(json.dumps(cases, indent=2) + "\n")
 (root / "cases.jai").write_text(
     "Case :: struct { name: string; valid: bool; width: s32; height: s32; }\nCASES :: Case.[\n"

@@ -1,4 +1,4 @@
-// ISA-only independent C oracle. No SDK/private implementation is included.
+// ISA-only independent C cross-check. No SDK/private implementation is included.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
@@ -13,16 +13,16 @@ static void query(uint32_t leaf, uint32_t subleaf, uint32_t out[4]) {
     __asm__ volatile("cpuid" : "=a"(out[0]), "=b"(out[1]), "=c"(out[2]), "=d"(out[3])
                      : "0"(leaf), "2"(subleaf));
 }
-static uint64_t oracle(uint32_t index) {
+static uint64_t read_xcr(uint32_t index) {
     uint32_t lo, hi;
     __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(index));
     return ((uint64_t)hi << 32) | lo;
 }
 static int check(uint32_t index, uint64_t enabled, uint64_t defined) {
     uint64_t hi = UINT64_MAX, lo = UINT64_MAX;
-    uint64_t before = oracle(index);
+    uint64_t before = read_xcr(index);
     uint64_t actual = xgetbv_read(index, &hi, &lo);
-    uint64_t after = oracle(index);
+    uint64_t after = read_xcr(index);
     if (hi > UINT32_MAX || lo > UINT32_MAX || actual != ((hi << 32) | lo)) return 1;
     if (index == 0 && (((actual ^ enabled) & defined) || ((actual ^ before) & defined) || ((actual ^ after) & defined))) return 2;
     // XINUSE can change inside the compiled call even if adjacent observations
@@ -52,7 +52,7 @@ int main(void) {
     if ((info[2] & (UINT32_C(3)<<26)) != (UINT32_C(3)<<26)) {
         puts("UNAVAILABLE XGETBV: XSAVE/OSXSAVE absent"); return 77;
     }
-    uint64_t enabled = oracle(0);
+    uint64_t enabled = read_xcr(0);
     // XCR0.x87 is mandatory, proving that fabricated zero is not valid.
     if (!(enabled & 1)) return 10;
     // SDM leaves unimplemented result bits undefined. Compare only enumerated

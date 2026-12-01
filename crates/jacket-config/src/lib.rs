@@ -303,8 +303,8 @@ pub fn parse_noting(text: &str) -> Result<(Config, Vec<String>), String> {
 }
 
 /// The settings, and the dotted path of every key the schema does not know
-/// (`lint.max-nestng`), which is dropped from them. Only the schema oracle
-/// (`examples/toml-oracle.rs`) and tests read a file this way; every tool uses [`parse`].
+/// (`lint.max-nestng`), which is dropped from them. Only the schema check
+/// (`examples/toml-rust.rs`) and tests read a file this way; every tool uses [`parse`].
 pub fn parse_lenient(text: &str) -> Result<(Config, Vec<String>), String> {
     let invalid = |e: toml::de::Error| e.to_string().trim_end().to_string();
     let deserializer = toml::de::Deserializer::parse(text).map_err(invalid)?;

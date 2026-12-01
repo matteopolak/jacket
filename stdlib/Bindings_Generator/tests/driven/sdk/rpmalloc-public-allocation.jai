@@ -1,4 +1,4 @@
-// Oracle: docs/specs/stdlib/modules/rpmalloc.md allocation ownership contract.
+// Cross-check: docs/specs/stdlib/modules/rpmalloc.md allocation ownership contract.
 // Independently authored public lifecycle, allocation and statistics tests.
 #import "Basic";
 RPM :: #import "rpmalloc";

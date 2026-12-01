@@ -80,7 +80,7 @@ P :: #import "Extensions/Meow_Portable";
     }
 
     // A mutable shuffle selecting outside the logical input sees zero, even
-    // when the mask would expose it. Portable is an oracle only after restore.
+    // when the mask would expose it. Portable is a valid comparison only after restore.
     bounded_mutations :: () {
         source := exact_alloc(1);
 

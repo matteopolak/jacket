@@ -176,7 +176,7 @@ def check_model(run, prefix, jaic, source, work, system):
     slots = sum("| OriginalVirtualDestructor::~" in line for line in section.splitlines())
     assert slots > 0
     values = run([executable]).stdout
-    (work / "generator-model-vtable-layout-oracle.jai").write_text(values + f"Native_Virtual_Destructor_Slots :: {slots};\n")
+    (work / "generator-model-vtable-layout-expected.jai").write_text(values + f"Native_Virtual_Destructor_Slots :: {slots};\n")
     run([jaic, source / "generator-model-vtables.jai", "-interp", "-I", work], "ok\n")
     program = work / ("model.exe" if system == "Windows" else "model")
     run([jaic, source / "generator-model-vtables.jai", "-O2", "-I", work, "-exe", program])

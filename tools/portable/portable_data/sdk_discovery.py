@@ -1,4 +1,4 @@
-"""Native Windows registry/filesystem oracle; never claims success on another OS."""
+"""Native Windows registry/filesystem check; never claims success on another OS."""
 import csv
 import os
 from pathlib import Path

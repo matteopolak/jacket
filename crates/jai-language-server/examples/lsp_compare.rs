@@ -1,8 +1,8 @@
-//! Language-server oracle checks: the compiler is the oracle for what the server answers on files
-//! `jaic -check` accepts (see `docs/tools/lsp-oracle.md`; `tools/lsp/oracle.py` picks the files).
+//! Language-server comparison: the compiler decides what the server must answer on files
+//! `jaic -check` accepts (see `docs/tools/lsp-compare.md`; `tools/lsp/compare.py` picks the files).
 //!
 //! ```sh
-//! cargo run --release -p jai-language-server --example lsp_oracle -- [--jaifmt PATH] FILE...
+//! cargo run --release -p jai-language-server --example lsp_compare -- [--jaifmt PATH] FILE...
 //! ```
 //!
 //! For each file: (a) no error diagnostics, and its unreachable regions listed for a run check;
@@ -22,12 +22,12 @@ use serde::Serialize;
 #[path = "support/typing_files.rs"]
 mod typing_files;
 
-#[path = "lsp_oracle/checks.rs"]
+#[path = "lsp_compare/checks.rs"]
 mod checks;
-#[path = "lsp_oracle/metamorphic.rs"]
+#[path = "lsp_compare/compiled.rs"]
+mod compiled;
+#[path = "lsp_compare/metamorphic.rs"]
 mod metamorphic;
-#[path = "lsp_oracle/oracle.rs"]
-mod oracle;
 
 #[derive(Serialize)]
 pub struct Finding {
@@ -64,7 +64,7 @@ struct Counts {
 #[derive(Serialize)]
 struct FileReport {
     path: String,
-    /// `checked`, or why the file was left out (`compile`: the oracle compile failed).
+    /// `checked`, or why the file was left out (`compile`: the compiler rejected it).
     status: String,
     detail: Option<String>,
     findings: Vec<Finding>,
@@ -153,7 +153,7 @@ fn parse_args() -> Result<Args, String> {
                     .extend(list.lines().filter(|l| !l.is_empty()).map(PathBuf::from));
             }
             "--help" => {
-                return Err("lsp_oracle [--stdlib DIR] [--jaifmt PATH] [--checks abcde] [--probes N] [--probe LINE:COL] [--list FILE] FILE...".into());
+                return Err("lsp_compare [--stdlib DIR] [--jaifmt PATH] [--checks abcde] [--probes N] [--probe LINE:COL] [--list FILE] FILE...".into());
             }
             _ if arg.starts_with('-') => return Err(format!("unknown option {arg}")),
             _ => parsed.files.push(PathBuf::from(arg)),
@@ -232,14 +232,14 @@ fn check_file(args: &Args, path: &Path) -> FileReport {
         return skip(report, "unreadable", String::new());
     };
     let env = typing_files::native_environment(args.stdlib.clone());
-    let oracle = match oracle::compile((env.options)(&path), &path, &text) {
+    let compiled = match compiled::compile((env.options)(&path), &path, &text) {
         Ok(o) => o,
         Err(e) => return skip(report, "compile", e),
     };
 
-    report.counts.resolved = oracle.refs.len();
-    report.counts.literals = oracle.literals.len();
-    report.counts.read_notes = oracle.notes.len();
+    report.counts.resolved = compiled.refs.len();
+    report.counts.literals = compiled.literals.len();
+    report.counts.read_notes = compiled.notes.len();
     let Ok(uri) = DocumentUri::from_path(&path) else {
         return skip(report, "uri", String::new());
     };
@@ -283,7 +283,7 @@ fn check_file(args: &Args, path: &Path) -> FileReport {
             &session,
             &uri,
             &text,
-            &oracle,
+            &compiled,
             args.probes,
             &mut report.findings,
         );
@@ -294,14 +294,14 @@ fn check_file(args: &Args, path: &Path) -> FileReport {
             &session,
             &uri,
             &text,
-            &oracle,
+            &compiled,
             args.probes / 3,
             &mut report.findings,
         );
     }
 
     if has('e') {
-        checks::notes(&session, &uri, &text, &oracle, &mut report.findings);
+        checks::notes(&session, &uri, &text, &compiled, &mut report.findings);
     }
 
     if has('c') {
@@ -389,7 +389,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("lsp-oracle-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lsp-compare-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
 
         std::fs::create_dir_all(dir.join("driven")).unwrap();

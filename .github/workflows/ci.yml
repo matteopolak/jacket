@@ -934,7 +934,7 @@ jobs:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
       # TOML1.1 independent reader; managed separately from the tools Python pin.
-      TOML_ORACLE_PYTHON: '3.15.0'
+      TOML_PYTHON_VERSION: '3.15.0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -1077,7 +1077,7 @@ jobs:
           "${run[@]}" python3 -u tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test window --frames 120 "${require[@]}"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
-        with: {python-version: '${{ env.TOML_ORACLE_PYTHON }}'}
+        with: {python-version: '${{ env.TOML_PYTHON_VERSION }}'}
       - name: Focused TOML CI routing and pin regressions
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: |
@@ -1086,14 +1086,14 @@ jobs:
             python3 -m unittest discover -s tools/ci -p "$suite" || status=1
           done
           exit "$status"
-      - name: TOML independent settings and mutation oracles
+      - name: TOML independent settings and mutation comparisons
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: |
-          python3 tools/stdlib/toml/build_oracle.py --target-dir target --receipt target/toml-oracles/rust-build.json
-          target/release/jaic tools/stdlib/toml/settings.jai -O0 -exe settings -output_path target/toml-oracles
+          python3 tools/stdlib/toml/build_rust.py --target-dir target --receipt target/toml-compare/rust-build.json
+          target/release/jaic tools/stdlib/toml/settings.jai -O0 -exe settings -output_path target/toml-compare
           status=0
           python3 -m unittest discover -s tools/stdlib/toml -p 'test_*.py' || status=1
-          python3 tools/stdlib/toml/settings.py --own target/toml-oracles/settings --rust target/release/examples/toml-oracle --report target/toml-oracles/settings.json || status=1
+          python3 tools/stdlib/toml/settings.py --own target/toml-compare/settings --rust target/release/examples/toml-rust --report target/toml-compare/settings.json || status=1
           exit "$status"
       - name: Complete pinned TOML decoder and encoder conformance
         if: ${{ !cancelled() && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
@@ -1104,13 +1104,13 @@ jobs:
           exit "$status"
       - name: TOML authored values and mutation agreement
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
-        run: python3 tools/stdlib/toml/differential.py --own target/toml-conformance/decoder --rust target/release/examples/toml-oracle --report target/toml-oracles/differential.json
-      - name: Keep independent TOML oracle outcomes
+        run: python3 tools/stdlib/toml/differential.py --own target/toml-conformance/decoder --rust target/release/examples/toml-rust --report target/toml-compare/differential.json
+      - name: Keep independent TOML comparison outcomes
         if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: toml-independent-oracles
-          path: target/toml-oracles/*.json
+          name: toml-independent-comparisons
+          path: target/toml-compare/*.json
           if-no-files-found: error
       - name: Complete pinned TOML conformance under WASI
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
@@ -1225,7 +1225,7 @@ jobs:
         run: |
           bash tools/ci/apt_install.sh cmake nasm ninja-build bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Install the pinned independent pixel oracle
+      - name: Install the pinned Pillow for pixel comparison
         run: |
           python3 -m pip install --only-binary=:all: -r tools/portable/image_conformance/requirements.txt
       - name: Conformance runner and inventory regressions

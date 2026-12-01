@@ -41,7 +41,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "regex-oracle"
+name = "regex-rust"
 version = "0.1.0"
 dependencies = [
  "regex",

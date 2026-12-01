@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the owned DWARF line decoder and compare native bytes with existing SDK row oracles."""
+"""Stage the owned DWARF line decoder and compare native bytes with existing SDK row cross-checks."""
 import json
 import shutil
 import subprocess
@@ -29,11 +29,11 @@ def main():
         output += ["        for prefix: 0..bytes.count - 1 {", f"            partial, partial_ok := line_wire_decode(.{{prefix, bytes.data}}, 0, {address_size});",
                    "            assert(!partial_ok && partial.rows.count == 0 && partial.files.count == 0 && partial.dirs.count == 0);", "        }", "    }"]
     output.append("}")
-    oracle = output_dir("developer-tools-dwarf-line-wire-oracle.jai")
-    oracle.write_text("\n".join(output) + "\n")
+    expected = output_dir("developer-tools-dwarf-line-wire-expected.jai")
+    expected.write_text("\n".join(output) + "\n")
     shutil.copyfile(ROOT / "stdlib/internal/developer-tools/debug-formats/dwarf-line-wire.jai",
                     output_dir("developer-tools-dwarf-line-wire.jai"))
-    subprocess.run([str(JAIFMT), "--config", str(ROOT / "jacket.toml"), str(oracle)], cwd=ROOT, check=True)
+    subprocess.run([str(JAIFMT), "--config", str(ROOT / "jacket.toml"), str(expected)], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

@@ -31,8 +31,8 @@ def pins(manifest):
     return found
 
 
-def png_cases(corpus, oracle):
-    """One case per PngSuite file: valid unless it starts with `x`, with its IHDR size and oracle pin.
+def png_cases(corpus, expected):
+    """One case per PngSuite file: valid unless it starts with `x`, with its IHDR size and expected-pixel pin.
 
     For example `png_cases(corpus, {"basi0g01.png": digest})[1]["width"] == 32`.
     """
@@ -51,7 +51,7 @@ def png_cases(corpus, oracle):
             "sha256": sha256_bytes(data),
         }
         if valid:
-            case["oracle_sha256"] = oracle[name]
+            case["expected_sha256"] = expected[name]
         cases.append(case)
     return cases
 
@@ -86,7 +86,7 @@ def fetch_all(output):
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(bundle.read(member))
-    manifest["png_cases"] = png_cases(output, manifest["png_oracle"])
+    manifest["png_cases"] = png_cases(output, manifest["png_expected"])
     (output / "source-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

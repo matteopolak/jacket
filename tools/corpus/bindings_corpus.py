@@ -236,12 +236,12 @@ class Comparison:
     mismatches: list = dataclasses.field(default_factory=list)
 
 
-def compare(generated: dict, oracle: dict) -> Comparison:
+def compare(generated: dict, expected: dict) -> Comparison:
     """Compare the generator's records with clang's by name. A record clang has no layout for is
     unmatched, never silently passed."""
     result = Comparison()
     for record, gen in sorted(generated.items()):
-        ref = oracle.get(record)
+        ref = expected.get(record)
         if ref is None:
             result.unmatched.append(record)
             continue
@@ -300,7 +300,7 @@ def include_flags(manifest: dict, lib: dict, plan: dict, tree: Path) -> dict:
 
 
 def run_sandboxed(command: list[str], scratch: Path, reads: list[Path], sandboxed: bool, stdout_to: Path | None = None) -> subprocess.CompletedProcess:
-    """Run one generator or oracle command. It starts in the scratch directory: the repository as
+    """Run one generator or clang command. It starts in the scratch directory: the repository as
     working directory is not readable inside the sandbox, and nothing here should depend on it.
     `stdout_to` sends standard output to a file instead of memory (`stdout` is then empty)."""
     env = None
@@ -356,7 +356,7 @@ def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str
             ast_path = scratch / f"{Path(header).stem}-ast.json"
             tree_dump = run_sandboxed([*frontend, "-fsyntax-only", "-Xclang", "-ast-dump=json", source], scratch, reads, sandboxed, stdout_to=ast_path)
             if tree_dump.returncode != 0:
-                return failed(result, "error", f"{header}: clang oracle: {first_error(tree_dump.stderr)}", tree_dump.stderr)
+                return failed(result, "error", f"{header}: clang: {first_error(tree_dump.stderr)}", tree_dump.stderr)
             try:
                 records = clang_records(top_level_nodes(ast_path))
             except (ValueError, KeyError, TypeError, AttributeError) as error:
@@ -374,12 +374,12 @@ def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str
             compiled = run_sandboxed([*frontend, "-S", "-emit-llvm", "-o", "-", str(probe)], scratch, reads, sandboxed)
             if compiled.returncode != 0:
                 text = compiled.stdout + compiled.stderr
-                return failed(result, "error", f"{header}: clang oracle: {first_error(text)}", text)
+                return failed(result, "error", f"{header}: clang: {first_error(text)}", text)
             try:
-                oracle = probe_layouts(compiled.stdout, order)
+                expected = probe_layouts(compiled.stdout, order)
             except (ValueError, KeyError) as error:
                 return failed(result, "error", f"{header}: clang layout probe: {error}", repr(error))
-            comparison = compare(generated, oracle)
+            comparison = compare(generated, expected)
             total.records += comparison.records
             total.fields += comparison.fields
             total.unmatched += [f"{header}: {name}" for name in comparison.unmatched]
@@ -415,7 +415,7 @@ def main(argv=None) -> int:
         raise SystemExit("set JAIC to the jaic built from this checkout")
     clang = shutil.which("clang")
     if not clang:
-        raise SystemExit("clang is required for the layout oracle")
+        raise SystemExit("clang is required for the layout comparison")
     sandboxed = usb.policy(args.no_sandbox)
     generator = build_generator(jaic)
 

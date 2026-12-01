@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """Writes stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai: random patterns and texts,
-with what Rust's regex crate matches for each (via tools/corpus/regex_oracle). The Jai test checks that
+with what Rust's regex crate matches for each (via tools/corpus/regex_rust). The Jai test checks that
 Extensions/Regex finds the same matches and capture spans. See docs/extensions/regex.md.
 
-    cargo build --release --manifest-path tools/corpus/regex_oracle/Cargo.toml
-    python3 tools/corpus/gen_regex_corpus.py --oracle tools/corpus/regex_oracle/target/release/regex-oracle
+    cargo build --release --manifest-path tools/corpus/regex_rust/Cargo.toml
+    python3 tools/corpus/gen_regex_corpus.py --regex-rust tools/corpus/regex_rust/target/release/regex-rust
 """
 
-import sys as _sys
-from pathlib import Path as _Path
 
 import argparse
 import random
@@ -196,7 +194,7 @@ def jai_string(s):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--oracle", required=True, help="the built tools/corpus/regex_oracle binary"
+        "--regex-rust", required=True, help="the built tools/corpus/regex_rust binary"
     )
     args = parser.parse_args()
     all_cases = cases()
@@ -204,7 +202,7 @@ def main():
         p.encode().hex() + "\t" + t.encode().hex() + "\n" for p, t in all_cases
     )
     result = subprocess.run(
-        [args.oracle], input=lines, capture_output=True, text=True, check=True
+        [args.regex_rust], input=lines, capture_output=True, text=True, check=True
     )
     expected = result.stdout.splitlines()
     assert len(expected) == len(all_cases)

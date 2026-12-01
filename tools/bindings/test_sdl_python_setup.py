@@ -80,7 +80,7 @@ class SdlPythonSetup(unittest.TestCase):
                     support.repository_root()
                     / "tools/native_bindings/dependencies.json"
                 ).read_text()
-            )["sdl2-runtime-oracle"]["archive"]
+            )["sdl2-runtime-headers"]["archive"]
             with patch.object(
                 prepare.urllib.request,
                 "urlopen",
@@ -91,7 +91,7 @@ class SdlPythonSetup(unittest.TestCase):
                 archive = (
                     root
                     / "cache"
-                    / ("sdl2-runtime-oracle-" + pin["sha256"] + ".tar.gz")
+                    / ("sdl2-runtime-headers-" + pin["sha256"] + ".tar.gz")
                 )
                 archive.write_bytes(b"corrupt test cache; never a native artifact")
                 with self.assertRaisesRegex(ValueError, "cache checksum mismatch"):
@@ -127,7 +127,7 @@ class SdlPythonSetup(unittest.TestCase):
             (
                 support.repository_root() / "tools/native_bindings/dependencies.json"
             ).read_text()
-        )["sdl2-runtime-oracle"]["archive"]
+        )["sdl2-runtime-headers"]["archive"]
         self.assertEqual(receipt["sha256"], pin["sha256"])
         self.assertEqual(receipt["root"], pin["root"])
         archive = Path(receipt["archive"])

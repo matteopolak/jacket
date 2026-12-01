@@ -5,7 +5,7 @@ use jai_language_server::{
 };
 use serde::Serialize;
 
-use super::oracle::{Oracle, Resolved};
+use super::compiled::{Compiled, Resolved};
 use super::{Finding, pos_of};
 
 /// A region the server fades as unreachable, with where a statement could be put to see whether
@@ -133,13 +133,13 @@ pub(crate) fn resolutions(
     session: &Session,
     uri: &DocumentUri,
     text: &str,
-    oracle: &Oracle,
+    compiled: &Compiled,
     cap: usize,
     findings: &mut Vec<Finding>,
 ) -> usize {
     let mut probed = 0;
 
-    for r in evenly(&oracle.refs, cap) {
+    for r in evenly(&compiled.refs, cap) {
         probed += 1;
         let name = &text[r.start..r.end];
         let at = pos_of(text, r.start);
@@ -233,12 +233,12 @@ pub(crate) fn completions(
     session: &Session,
     uri: &DocumentUri,
     text: &str,
-    oracle: &Oracle,
+    compiled: &Compiled,
     cap: usize,
     findings: &mut Vec<Finding>,
 ) -> usize {
     let bytes = text.as_bytes();
-    let members: Vec<_> = oracle
+    let members: Vec<_> = compiled
         .refs
         .iter()
         .filter(|r| r.start >= 2 && bytes[r.start - 1] == b'.' && bytes[r.start - 2] != b'.')
@@ -265,7 +265,7 @@ pub(crate) fn completions(
         }
     }
 
-    for literal in evenly(&oracle.literals, cap) {
+    for literal in evenly(&compiled.literals, cap) {
         probed += 1;
         let at = pos_of(text, literal.at);
 
@@ -304,12 +304,12 @@ pub(crate) fn notes(
     session: &Session,
     uri: &DocumentUri,
     text: &str,
-    oracle: &Oracle,
+    compiled: &Compiled,
     findings: &mut Vec<Finding>,
 ) {
     let canonical = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
 
-    for note in &oracle.notes {
+    for note in &compiled.notes {
         let at = pos_of(text, note.at);
         let name: String = text[note.at..]
             .chars()

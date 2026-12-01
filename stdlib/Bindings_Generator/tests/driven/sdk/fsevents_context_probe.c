@@ -1,4 +1,4 @@
-// Official Apple SDK is the native layout/lifetime oracle. This public-layout
+// Official Apple SDK is the native layout/lifetime cross-check. This public-layout
 // mirror is independently written from the reviewed specification.
 #include <CoreServices/CoreServices.h>
 #include <stddef.h>

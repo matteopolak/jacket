@@ -1,10 +1,10 @@
-"""Which files the language server oracle leaves out."""
+"""Which files the language server comparison leaves out."""
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from lsp import oracle
+from lsp import compare
 
 
 class LoadedFileTests(unittest.TestCase):
@@ -25,9 +25,9 @@ class LoadedFileTests(unittest.TestCase):
             "support/helper.jai": "",
             "unrelated.jai": '#load "elsewhere.jai";\n',
         })
-        self.assertEqual(oracle.loaders(root / "other.jai"), [root / "module.jai"])
-        self.assertEqual(oracle.loaders(root / "support/helper.jai"), [root / "fixture.jai"])
-        self.assertEqual(oracle.loaders(root / "unrelated.jai"), [])
+        self.assertEqual(compare.loaders(root / "other.jai"), [root / "module.jai"])
+        self.assertEqual(compare.loaders(root / "support/helper.jai"), [root / "fixture.jai"])
+        self.assertEqual(compare.loaders(root / "unrelated.jai"), [])
 
     def test_a_file_only_a_rejected_loader_reaches_is_left_out(self):
         root = self.tree({
@@ -37,9 +37,9 @@ class LoadedFileTests(unittest.TestCase):
             "other.jai": "",
         })
         rejected = {root / "broken.jai"}
-        with patch.object(oracle, "accepted", side_effect=lambda _, path: path not in rejected):
-            self.assertTrue(oracle.only_in_rejected_programs(None, root / "part.jai"))
-            self.assertFalse(oracle.only_in_rejected_programs(None, root / "other.jai"))
+        with patch.object(compare, "accepted", side_effect=lambda _, path: path not in rejected):
+            self.assertTrue(compare.only_in_rejected_programs(None, root / "part.jai"))
+            self.assertFalse(compare.only_in_rejected_programs(None, root / "other.jai"))
 
 
 if __name__ == "__main__":

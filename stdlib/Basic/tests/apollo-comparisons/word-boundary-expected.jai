@@ -1,4 +1,4 @@
-// Independently generated Python signed-integer oracle: seed1282026.
+// Independently generated Python signed-integer expected values: seed1282026.
 B :: #import "Basic";
 
 using,only(.["<", "<=", ">", ">=", "==", "!"]) B;

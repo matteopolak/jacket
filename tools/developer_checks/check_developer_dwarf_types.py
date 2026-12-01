@@ -43,7 +43,7 @@ def main():
             evidence["fixtures"].append({"architecture": architecture, "optimization": optimization, "types": records,
                                          "debug_info_sha256": sha256_file(base.with_suffix('.bin'))})
     generated.append("}")
-    destination = output_dir("developer-tools-dwarf-type-oracle.jai")
+    destination = output_dir("developer-tools-dwarf-type-expected.jai")
     destination.write_text("\n".join(generated) + "\n")
     run([JAIFMT, "--config", ROOT / "jacket.toml", destination])
     (output_dir("developer-tools-dwarf-type-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")

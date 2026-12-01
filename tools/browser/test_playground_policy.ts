@@ -38,7 +38,7 @@ test('mode-specific negatives require their precise failure and reject crashes',
   assert.equal(playgroundCaseResult({ mode: 'check-fail' }, { exitCode: 1 }).pass, false);
 });
 
-test('positive stdout and explicit runtime rejection oracles stay exact', () => {
+test('positive stdout and explicit runtime rejection expectations stay exact', () => {
   assert.equal(
     playgroundCaseResult({ stdout: 'ok\n' }, { exitCode: 0, stdout: 'ok\n' }).pass,
     true,

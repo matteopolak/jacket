@@ -1,4 +1,4 @@
-// Independent layout oracle compiled against the installed public Apple SDK.
+// Independent layout cross-check compiled against the installed public Apple SDK.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <OpenGL/OpenGL.h>

@@ -2,10 +2,10 @@
 
 `Extensions/Toml` is an in-memory TOML 1.1 parser and semantic writer, plus a typed path (`from_toml`, `to_toml`) that maps structs without building a document ([toml-typed](toml-typed.md)). It keeps semantic values, not comments or layout, so it is not an in-place configuration editor. It has no null value and supports TOML 1.1 only, with no 1.0 switch.
 
-| Parser | Conformance oracle | Benchmarked | Notes |
+| Parser | Conformance comparison | Benchmarked | Notes |
 | --- | --- | --- | --- |
 | `Extensions/Toml` | subject of the suite | yes | TOML 1.1 |
-| Rust `toml` crate | yes | yes (`toml-oracle` example) | built by `tools/stdlib/toml/build_oracle.py` |
+| Rust `toml` crate | yes | yes (`toml-rust` example) | built by `tools/stdlib/toml/build_rust.py` |
 | Python `tomllib` | yes | yes | needs TOML 1.1 support |
 | Community Jai parser | no | yes | only inside the `tools/bench` sandbox |
 
@@ -82,16 +82,16 @@ The core does no file or network access and depends on `Basic` and `String`. The
 
 The decoder and encoder run the whole applicable `toml-lang/toml-test` inventory with the explicit 1.1 profile. The version, commit and hashes are pinned in `tools/stdlib/toml/pin.json`; updating the pin means reviewing hashes, licensing and case counts.
 
-The runner compares every result id against the profile manifest and rejects missing, duplicate or skipped cases. Decoder errors must exit exactly 1, so a crash is not a valid rejection. The suite checks only millisecond date precision and treats signed float zeros as equal, so local tests cover those. Rust `toml` and Python `tomllib` are independent oracles.
+The runner compares every result id against the profile manifest and rejects missing, duplicate or skipped cases. Decoder errors must exit exactly 1, so a crash is not a valid rejection. The suite checks only millisecond date precision and treats signed float zeros as equal, so local tests cover those. Rust `toml` and Python `tomllib` are the independent parsers the results are compared with.
 
 ```sh
 export PYTHONPATH="$PWD/tools"
 python3 tools/stdlib/toml/run.py --jaic /absolute/path/to/jaic --cache /tmp/toml-suite --report /tmp/toml-result.json
 python3 tools/stdlib/toml/run.py --jaic /absolute/path/to/jaic --cache /tmp/toml-suite --report /tmp/toml-statements.json --record-statements
 python3 tools/stdlib/toml/run_wasi.py --jaic /absolute/path/to/jaic --cache /tmp/toml-wasi --report /tmp/toml-wasi.json
-python3 tools/stdlib/toml/compare_conformance.py --cache /tmp/toml-suite --python --rust /absolute/path/to/toml-oracle
-python3 tools/stdlib/toml/settings.py --own /absolute/path/to/settings-adapter --rust /absolute/path/to/toml-oracle --report /tmp/toml-settings.json
-python3 tools/stdlib/toml/differential.py --own /tmp/toml-suite/decoder --rust /absolute/path/to/toml-oracle --report /tmp/toml-differential.json
+python3 tools/stdlib/toml/compare_conformance.py --cache /tmp/toml-suite --python --rust /absolute/path/to/toml-rust
+python3 tools/stdlib/toml/settings.py --own /absolute/path/to/settings-adapter --rust /absolute/path/to/toml-rust --report /tmp/toml-settings.json
+python3 tools/stdlib/toml/differential.py --own /tmp/toml-suite/decoder --rust /absolute/path/to/toml-rust --report /tmp/toml-differential.json
 ```
 
 The Python reader needs TOML 1.1 support. Its version is `python_toml` in `.github/pins.json`, separate from the ordinary CI Python; `tools/ci/pins.py sync` updates the job-local setting.
@@ -100,7 +100,7 @@ CI runs both profiles (default and `--record-statements`) once per native platfo
 
 ## Performance
 
-`benchmarks/compare/toml/measure.py` times four tasks against the Rust `toml-oracle` example, the pinned community Jai parser and Python:
+`benchmarks/compare/toml/measure.py` times four tasks against the Rust `toml-rust` example, the pinned community Jai parser and Python:
 
 - read: parse and free the tree
 - lookup: every root key
@@ -117,12 +117,12 @@ Method:
 
 ```sh
 python3 tools/stdlib/toml/prepare_community.py --archive /tmp/toml-jai.tar.gz --output /tmp/toml-imports
-python3 tools/stdlib/toml/build_oracle.py --target-dir /tmp/toml-target --receipt /tmp/toml-oracle.json
+python3 tools/stdlib/toml/build_rust.py --target-dir /tmp/toml-target --receipt /tmp/toml-rust.json
 python3 tools/stdlib/toml/workloads.py --output /tmp/toml-inputs
 python3 benchmarks/compare/toml/measure.py --scratch /tmp/toml-bench --jaic /path/to/jaic \
   --community-dir /tmp/toml-imports --community-archive /tmp/toml-jai.tar.gz --build
-python3 benchmarks/compare/toml/measure.py --scratch /tmp/toml-bench --rust /tmp/toml-target/release/examples/toml-oracle \
-  --rust-receipt /tmp/toml-oracle.json --workloads /tmp/toml-inputs --invalid-workloads /tmp/toml-inputs/invalid --verify-only
+python3 benchmarks/compare/toml/measure.py --scratch /tmp/toml-bench --rust /tmp/toml-target/release/examples/toml-rust \
+  --rust-receipt /tmp/toml-rust.json --workloads /tmp/toml-inputs --invalid-workloads /tmp/toml-inputs/invalid --verify-only
 ```
 
 Replace `--verify-only` with `--pilot`, then `--freeze-plan` and `--batch-plan <plan> --run` for a full comparison. `benchmarks/compare/toml/formatter_batch.jai <file> <iterations>` times the `jaifmt` config load.

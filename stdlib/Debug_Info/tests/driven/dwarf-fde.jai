@@ -4,7 +4,7 @@ Env_Output :: #import "Extensions/Environment";
 #import "File";
 D :: #import "Debug_Info";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-dwarf-frame-oracle.jai"));
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-dwarf-frame-expected.jai"));
 
 main :: () {
     for fixture: native_frames {

@@ -64,7 +64,7 @@ for mode in sys.argv[2:]:
     for case in json.loads((root / "png-cases.json").read_text()):
         if not case["valid"]:
             continue
-        expected = (root / "oracle" / (case["name"] + ".rgba")).read_bytes()
+        expected = (root / "expected" / (case["name"] + ".rgba")).read_bytes()
         for variant in ("direct", "bgra"):
             data = (
                 root / ("core-" + mode) / (case["name"] + "." + variant + ".qoi")

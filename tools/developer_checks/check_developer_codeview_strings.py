@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original native C13 strings/checksums with independent official SDK file-ID oracles."""
+"""Original native C13 strings/checksums with independent official SDK file-ID cross-checks."""
 import hashlib
 import json
 from pathlib import Path
@@ -18,7 +18,7 @@ def main():
     header = ROOT / "stdlib/Debug_Info/tests/driven/codeview-strings-native.h"
     allowed_paths = {str(source), str(header)}
     generated = ["check_native_codeview_strings :: () {"]
-    evidence = {"scope": "original C Windows x64/arm64 O0/O2 C13 sections and SDK filename/file-ID/checksum oracles; host queries, no target execution or Jai symbol-parser claim", "fixtures": []}
+    evidence = {"scope": "original C Windows x64/arm64 O0/O2 C13 sections and SDK filename/file-ID/checksum cross-checks; host queries, no target execution or Jai symbol-parser claim", "fixtures": []}
     for architecture, target in WINDOWS_ARCHES:
         for optimization in [0, 2]:
             base = output_dir(f"developer-tools-codeview-strings-{architecture}-o{optimization}")
@@ -71,7 +71,7 @@ def main():
                 end = strings.find(b"\0", name_offset)
                 actual_digest = checksums[at + 6:at + 6 + size]
                 if end < 0 or strings[name_offset:end].decode("utf-8") != name or actual_digest != expected_digest or hashlib.md5(Path(name).read_bytes()).digest() != actual_digest or sdk_file_ids.get(at) != name:
-                    raise RuntimeError("Native bytes differ from independent SDK filename/file-ID/source checksum oracle")
+                    raise RuntimeError("Native bytes differ from independent SDK filename/file-ID/source checksum cross-check")
                 records.append({"id": at, "filename_id": name_offset, "name": name, "digest_offset": at + 6, "digest_size": size})
                 at = (at + 6 + size + 3) & ~3
             if len(records) < 2:
@@ -88,7 +88,7 @@ def main():
             evidence["fixtures"].append({"architecture": architecture, "optimization": optimization, "files": records,
                                          "debug_s_sha256": sha256_bytes(data)})
     generated.append("}")
-    destination = output_dir("developer-tools-codeview-string-oracle.jai")
+    destination = output_dir("developer-tools-codeview-string-expected.jai")
     destination.write_text("\n".join(generated) + "\n")
     run([JAIFMT, "--config", ROOT / "jacket.toml", destination])
     (output_dir("developer-tools-codeview-string-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")

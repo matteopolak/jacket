@@ -1,4 +1,4 @@
-// Oracle: reviewed Objective_C.md Type encoding and method registration.
+// Cross-check: reviewed Objective_C.md Type encoding and method registration.
 // Tests exact public text independently of native C spelling preferences.
 #import "Basic";
 O :: #import "Objective_C";

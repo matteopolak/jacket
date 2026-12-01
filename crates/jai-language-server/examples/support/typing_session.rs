@@ -1,5 +1,5 @@
 //! Typing-session stability checker: simulated editor traffic against a [`Session`], checked
-//! against oracles that do not need to know the right answer.
+//! against checks that do not need to know the right answer.
 //!
 //! A session opens real source files, records every query over them (definition and hover at each
 //! identifier, semantic tokens, diagnostics) and then replays what an editor sends while someone
@@ -9,7 +9,7 @@
 //! document the first one loads. Edits stay inside one *region* (a procedure body, or the end of
 //! the file), so what lies outside it has a known answer.
 //!
-//! Oracles:
+//! Checks:
 //! * a: no request panics or exceeds the time budget (a watchdog ends a hung process);
 //! * b: with the region's brackets, strings and comments balanced, every probe outside it keeps the
 //!   baseline definition, hover, tokens and diagnostics, mapped through the edits;
@@ -91,17 +91,17 @@ impl Choices for Seeded {
 pub(crate) struct Config {
     /// Scenarios per session (a scenario is one typed statement, retyped line, paste, ...).
     pub scenarios: usize,
-    /// Every this many versions, compare with a fresh session (oracle d). 0 turns it off.
+    /// Every this many versions, compare with a fresh session (check d). 0 turns it off.
     pub diff_every: usize,
-    /// Identifier positions compared per version outside the region (oracle b).
+    /// Identifier positions compared per version outside the region (check b).
     pub probes: usize,
     /// Identifier positions in a full snapshot (baseline, undo and fresh comparisons).
     pub full_probes: usize,
-    /// The longest one request may take (oracle a).
+    /// The longest one request may take (check a).
     pub budget: Duration,
     /// A request running this long ends the process; `None` leaves hangs to the caller.
     pub hang: Option<Duration>,
-    /// Check oracle b. Off, only the oracles that need no edit mapping run (a, c, d, e).
+    /// Check b. Off, only the checks that need no edit mapping run (a, c, d, e).
     pub outside: bool,
     /// Stop after this many failures.
     pub max_failures: usize,
@@ -142,7 +142,7 @@ pub(crate) struct Report {
     pub baseline_comparisons: usize,
     pub outside_comparisons: usize,
     pub failures: Vec<String>,
-    /// For a failure of oracle d: the document's index and what the session went through.
+    /// For a failure of check d: the document's index and what the session went through.
     pub histories: Vec<(usize, History)>,
 }
 

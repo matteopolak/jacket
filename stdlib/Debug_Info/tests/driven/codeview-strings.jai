@@ -4,7 +4,7 @@ Env_Output_File :: #import "File";
 #import "File";
 D :: #import "Debug_Info";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-codeview-string-oracle.jai"));
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("developer-tools-codeview-string-expected.jai"));
 
 errors: s64;
 

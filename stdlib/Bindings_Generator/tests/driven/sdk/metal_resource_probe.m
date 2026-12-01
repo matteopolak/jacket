@@ -1,4 +1,4 @@
-// Independent SDK ownership/label oracle. No Jai wrapper field is assumed.
+// Independent SDK ownership/label cross-check. No Jai wrapper field is assumed.
 #import <Metal/Metal.h>
 #include <stdbool.h>
 #include <stdint.h>

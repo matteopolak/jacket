@@ -4,7 +4,7 @@ H :: #import "Hash_Table";
 
 S :: type_of(context._bindings_generator_session.*);
 
-#import "generator-model-vtable-layout-oracle";
+#import "generator-model-vtable-layout-expected";
 
 Capture :: struct {
     children: [..] B.CXCursor;

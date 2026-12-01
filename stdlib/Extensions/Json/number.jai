@@ -449,7 +449,7 @@ append_decimal_ascii :: (builder: *String_Builder, negative: bool, digits: *u8, 
 // `digits * 10^exponent` with no trailing zero in `digits`. `magnitude` is the bits without the
 // sign, of a finite normal number (a subnormal can need a single digit, and this gives at least two). This is Schubfach (Giulietti, "The Schubfach way to render
 // doubles"), following the reference implementation, with the 126-bit powers of ten of pow10.jai.
-// Tests compare the result with canonical public formatting and native parsing oracles.
+// Tests compare the result with canonical public formatting and native parsing cross-checks.
 shortest_decimal :: (magnitude: u64) -> u64, s64 #no_abc #no_aoc {
     biased := cast(s64) (magnitude >> 52);
     mq := 1075 - biased;

@@ -43,7 +43,7 @@ int main(void) {
     API(release)(heap);
     API(leave)();
   }
-  /* SDK-private failure oracle: exhaust actual reusable heaps, then deny a new
+  /* SDK-private failure cross-check: exhaust actual reusable heaps, then deny a new
    * native mapping. No public test assumes a particular SDK pool size. */
   size_t available = 0;
   for (heap_t *heap = _memory_first_class_orphan_heaps; heap;

@@ -1,4 +1,4 @@
-// Independent Windows SDK oracle. Build only with real Windows SDK headers.
+// Independent Windows SDK cross-check. Build only with real Windows SDK headers.
 #include <stddef.h>
 #include <stdio.h>
 #include <windows.h>

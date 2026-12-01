@@ -256,12 +256,12 @@ fn parse_args() -> Result<Args, String> {
     Ok(parsed)
 }
 
-/// The audit of every input root: the report so far, and which reviews and oracles matched.
+/// The audit of every input root: the report so far, and which reviews and exact locations matched.
 struct Audit {
     args: Args,
     report: Report,
     used_reviews: Vec<bool>,
-    used_oracles: Vec<bool>,
+    used_locations: Vec<bool>,
 }
 
 impl Audit {
@@ -297,7 +297,7 @@ impl Audit {
 
         Self {
             used_reviews: vec![false; args.manifest.reviews.len()],
-            used_oracles: vec![false; args.manifest.oracles.len()],
+            used_locations: vec![false; args.manifest.exact_locations.len()],
             args,
             report,
         }
@@ -679,10 +679,10 @@ impl Audit {
             let definition = role == Role::Directive || !definitions.is_empty() || builtin;
             let mut wrong = false;
 
-            for (i, oracle) in self
+            for (i, location) in self
                 .args
                 .manifest
-                .oracles
+                .exact_locations
                 .iter()
                 .enumerate()
                 .filter(|(_, o)| {
@@ -693,8 +693,8 @@ impl Audit {
                         && o.character == at.character
                 })
             {
-                self.used_oracles[i] = true;
-                let expected = oracle
+                self.used_locations[i] = true;
+                let expected = location
                     .definitions
                     .iter()
                     .cloned()
@@ -785,7 +785,7 @@ fn run() -> Result<(Report, bool, bool), String> {
     audit.report.finish(
         &audit.args.manifest.reviews,
         &audit.used_reviews,
-        audit.used_oracles.iter().filter(|used| !**used).count(),
+        audit.used_locations.iter().filter(|used| !**used).count(),
     );
 
     if audit.args.redacted {

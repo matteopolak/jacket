@@ -9,7 +9,7 @@ capture_error :: (_text: string, _data: *void, info: Log_Info) {
     if (info.common_flags & .ERROR) != 0 errors += 1;
 }
 
-#import "generator-model-layout-oracle";
+#import "generator-model-layout-expected";
 
 Capture :: struct {
     saved: #Context;

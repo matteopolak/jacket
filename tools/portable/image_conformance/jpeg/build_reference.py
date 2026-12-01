@@ -1,4 +1,4 @@
-"""Build and test the exact libjpeg-turbo release used by the independent JPEG oracle.
+"""Build and test the exact libjpeg-turbo release used by the independent JPEG comparison.
 
     python3 build_reference.py --output target/jpeg-reference
 

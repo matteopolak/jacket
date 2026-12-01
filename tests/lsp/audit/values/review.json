@@ -71,7 +71,7 @@
       "evidence": "Reviewed intrinsic int/context uses in this independently authored fixture; typed hover is required, no source declaration exists. Independent builtin/context IDE regressions retain this distinction."
     }
   ],
-  "oracles": [
+  "exact_locations": [
     {
       "case_id": "values",
       "input_id": "f000000",

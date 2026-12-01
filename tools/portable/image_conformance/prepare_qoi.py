@@ -46,7 +46,7 @@ ref.qoi_decode.restype = C.c_void_p
 free = C.CDLL(None).free
 free.argtypes = [C.c_void_p]
 inputs = root / "decode-inputs"
-oracles = root / "decode-oracle"
+expected_dir = root / "decode-expected"
 basecases = json.loads((root / "decode-cases.json").read_text())
 basecases = [c for c in basecases if not c["name"].startswith("qoi-")]
 new = []
@@ -96,7 +96,7 @@ def add(
     if required == 1:
         assert result, name
         (desc, rgba) = result
-        (oracles / (name + ".rgba")).write_bytes(rgba)
+        (expected_dir / (name + ".rgba")).write_bytes(rgba)
         width = desc.width
         height = desc.height
     else:
@@ -118,7 +118,7 @@ def add(
 for case in json.loads((root / "png-cases.json").read_text()):
     if not case["valid"]:
         continue
-    rgba = (root / "oracle" / (case["name"] + ".rgba")).read_bytes()
+    rgba = (root / "expected" / (case["name"] + ".rgba")).read_bytes()
     for channels in (3, 4):
         raw = (
             rgba

@@ -1,6 +1,6 @@
-"""Build the independent release Rust oracle with a checked source/binary receipt.
+"""Build the independent release Rust TOML parser with a checked source/binary receipt.
 
-    python3 build_oracle.py --target-dir /tmp/toml-target --receipt /tmp/oracle-build.json
+    python3 build_rust.py --target-dir /tmp/toml-target --receipt /tmp/rust-build.json
 
 Invoke through the shared heavy gate locally. This builds only an example; production Rust
 configuration parsing and dependencies are unchanged.
@@ -30,11 +30,11 @@ def main():
     args = parser.parse_args()
     sources = snapshot()
     target = args.target_dir.resolve()
-    command = ['cargo', 'build', '--locked', '--release', '-p', 'jacket-config', '--example', 'toml-oracle', '--target-dir', str(target), '-j', '2']
+    command = ['cargo', 'build', '--locked', '--release', '-p', 'jacket-config', '--example', 'toml-rust', '--target-dir', str(target), '-j', '2']
     subprocess.run(command, cwd=ROOT, env=dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_JOBS='2'), check=True)
     if snapshot() != sources:
-        raise RuntimeError('oracle sources changed during compilation')
-    binary = target / 'release/examples' / ('toml-oracle.exe' if os.name == 'nt' else 'toml-oracle')
+        raise RuntimeError('Rust parser sources changed during compilation')
+    binary = target / 'release/examples' / ('toml-rust.exe' if os.name == 'nt' else 'toml-rust')
     report = dict(command=command, source_sha256=sources, binary_sha256=sha256_file(binary), rustc=subprocess.check_output(['rustc', '--version'], cwd=ROOT, text=True, encoding='utf-8').strip(), rustflags=os.environ.get('RUSTFLAGS', ''))
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
     args.receipt.write_text(json.dumps(report, indent=2) + '\n')

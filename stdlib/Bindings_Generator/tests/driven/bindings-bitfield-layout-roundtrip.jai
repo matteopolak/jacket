@@ -8,10 +8,10 @@ Native_Compiler :: #import "Compiler";
 
 #run Native_Compiler.compiler_add_library_search_directory(Native_Search.output_directory());
 native :: #library "developer_tools_bitfield_layout";
-oracle_fact :: (key: *u8) -> s64 #foreign native;
-oracle_field_count :: () -> s64 #foreign native;
-oracle_get :: (key: *u8, record: *void) -> s64 #foreign native;
-oracle_set :: (key: *u8, record: *void, value: s64) -> s64 #foreign native;
+native_fact :: (key: *u8) -> s64 #foreign native;
+native_field_count :: () -> s64 #foreign native;
+native_get :: (key: *u8, record: *void) -> s64 #foreign native;
+native_set :: (key: *u8, record: *void, value: s64) -> s64 #foreign native;
 
 failures: int;
 checked_fields: int;
@@ -25,7 +25,7 @@ expect :: (condition: bool, format: string, args: ..Any) {
 }
 
 fact :: (key: string) -> s64 {
-    return oracle_fact(temp_c_string(key));
+    return native_fact(temp_c_string(key));
 }
 
 check_record :: ($T: Type, name: string) {
@@ -111,12 +111,12 @@ check_field :: ($T: Type, $V: Type, key: string, get: (T) -> V, set: (*T, V), wi
             }
 
             set(*jai, from_bits(bits, V));
-            expect(oracle_set(c_key, *native_record, bits) == 1, "% is not a field C knows", key);
+            expect(native_set(c_key, *native_record, bits) == 1, "% is not a field C knows", key);
 
             expect(bytes_equal(cast(*u8) *jai, cast(*u8) *native_record, size_of(T)), "% = % over %: bytes differ from C", key, bits, fill);
             expect(to_bits(get(jai)) == bits, "% = %: jai reads back %", key, bits, to_bits(get(jai)));
             expect(to_bits(get(native_record)) == bits, "% = %: jai reads % from C bytes", key, bits, to_bits(get(native_record)));
-            expect(oracle_get(c_key, *jai) == bits, "% = %: C reads % from jai bytes", key, bits, oracle_get(c_key, *jai));
+            expect(native_get(c_key, *jai) == bits, "% = %: C reads % from jai bytes", key, bits, native_get(c_key, *jai));
         }
     }
 }
@@ -248,7 +248,7 @@ main :: () {
     check_field(G.BfPackedUnion, u32, "BfPackedUnion.wide", G.get_wide, G.set_wide, 21);
 
     // Every field C knows about has a check above.
-    expect(checked_fields == oracle_field_count(), "% fields checked, C has %", checked_fields, oracle_field_count());
+    expect(checked_fields == native_field_count(), "% fields checked, C has %", checked_fields, native_field_count());
 
     // One record written field by field matches C doing the same, so neighbours do not disturb each other.
     jai: G.BfIssue;
@@ -257,8 +257,8 @@ main :: () {
     G.set_type(*jai, 0x9c);
     G.set_size(*jai, 0xabcdef);
     jai.offset = 77;
-    expect(oracle_set(temp_c_string("BfIssue.type"), *native_record, 0x9c) == 1, "BfIssue.type");
-    expect(oracle_set(temp_c_string("BfIssue.size"), *native_record, 0xabcdef) == 1, "BfIssue.size");
+    expect(native_set(temp_c_string("BfIssue.type"), *native_record, 0x9c) == 1, "BfIssue.type");
+    expect(native_set(temp_c_string("BfIssue.size"), *native_record, 0xabcdef) == 1, "BfIssue.size");
     native_record.offset = 77;
     expect(bytes_equal(cast(*u8) *jai, cast(*u8) *native_record, size_of(G.BfIssue)), "BfIssue written field by field differs from C");
     expect(G.get_type(jai) == 0x9c && G.get_size(jai) == 0xabcdef && jai.offset == 77, "BfIssue reads back wrongly");

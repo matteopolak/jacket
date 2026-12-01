@@ -371,7 +371,7 @@ pub(super) fn check(
                         // A suffix deletion can produce valid *different* syntax, e.g.
                         // `#run f();` -> `#run` followed by a declaration becomes a run
                         // statement containing that declaration. Strictly valid current
-                        // scopes are the oracle; do not pretend the old scope survives.
+                        // scopes are the expected answer; do not pretend the old scope survives.
                         if !names.contains(name.name.as_str())
                             && strict_edit.as_ref().is_some_and(|file| {
                                 file.stmts.iter().any(|s| covers_edit(s, a, mapped))

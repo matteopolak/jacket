@@ -275,12 +275,12 @@ pub(super) fn any_omits_literal<'a>(
     })
 }
 
-/// Oracle g: text that lexes without error has nothing left out.
+/// Check g: text that lexes without error has nothing left out.
 pub(super) fn stale_damage(incremental: &Snapshot, text: &str) -> bool {
     omits_literal(incremental) && jaic::lexer::lexical_regions(FileId(0), text).is_ok()
 }
 
-/// Oracle e on one document's diagnostics.
+/// Check e on one document's diagnostics.
 pub(super) fn sanity(text: &str, diagnostics: &[Diagnostic]) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
     let valid = |p: Position| {

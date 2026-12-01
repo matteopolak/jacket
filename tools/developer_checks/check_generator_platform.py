@@ -99,13 +99,13 @@ def main():
         flags = ["-target", triple] if triple else []
         run([PREFIX / "bin/clang", *flags, f"-O{optimization}", "-Wall", "-Wextra", "-Werror",
              "-c", source, "-o", output])
-        oracle = run([PREFIX / "bin/llvm-readobj", "--symbols", output])
+        symbols = run([PREFIX / "bin/llvm-readobj", "--symbols", output])
         for symbol in ["gp_add", "gp_value", "gp_unresolved", "gp_external"]:
-            if symbol not in oracle:
-                raise RuntimeError(f"SDK oracle lacks original symbol {symbol}")
-        (output_dir(f"generator-platform-{suffix}.symbols.txt")).write_text(oracle)
+            if symbol not in symbols:
+                raise RuntimeError(f"SDK symbols lack original symbol {symbol}")
+        (output_dir(f"generator-platform-{suffix}.symbols.txt")).write_text(symbols)
         evidence["objects"][suffix] = {"sha256": sha256_file(output),
-                                       "oracle_sha256": sha256_bytes(oracle.encode())}
+                                       "expected_sha256": sha256_bytes(symbols.encode())}
     archive = output_dir("generator-platform-a.a")
     archive.unlink(missing_ok=True)
     run([PREFIX / "bin/llvm-ar", "rcs", archive, output_dir("generator-platform-macho.o"),

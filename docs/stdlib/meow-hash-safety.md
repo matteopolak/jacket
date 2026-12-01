@@ -36,7 +36,7 @@ The old 4096-byte alignment rule remains solely to select the legacy shuffle win
 
 `MeowMaskLen` and `MeowShiftAdjust` remain mutable. Valid residual bytes keep the legacy transformations. Selecting a byte outside the residual object now yields zero, so earlier results that depended on neighboring memory are not guaranteed.
 
-The streamed overload still loads within its own 256-byte buffer, so a mutated mask may expose stale buffered bytes. Default masks exclude them. Portable hashing is an independent default-table oracle, not an oracle for mutated native tables.
+The streamed overload still loads within its own 256-byte buffer, so a mutated mask may expose stale buffered bytes. Default masks exclude them. Portable hashing is an independent check of the default table only; it says nothing about mutated native tables.
 
 ## What it relies on
 

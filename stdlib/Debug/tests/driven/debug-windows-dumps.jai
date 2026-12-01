@@ -1,4 +1,4 @@
-// Native-ready public Windows fixture; the SDK C oracle checks dump contents.
+// Native-ready public Windows fixture; the SDK C cross-check checks dump contents.
 #import "Basic";
 D :: #import "Debug";
 N :: #import "Debug"(USE_GRAPHICS = false);

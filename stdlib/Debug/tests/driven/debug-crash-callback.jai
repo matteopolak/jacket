@@ -5,8 +5,8 @@ D :: #import "Debug";
 
 #run Compiler_Output.compiler_add_library_search_directory(Env_Output.output_directory());
 
-oracle :: #library "developer_tools_debug_lifecycle";
-raise_trap :: () -> s32 #foreign oracle "original_debug_raise_trap";
+lifecycle_lib :: #library "developer_tools_debug_lifecycle";
+raise_trap :: () -> s32 #foreign lifecycle_lib "original_debug_raise_trap";
 
 on_crash :: (trace: [] string) {
     if trace.count != 1 || trace[0].count != size_of(*void) * 2 + 2 D.abort(.Failure);

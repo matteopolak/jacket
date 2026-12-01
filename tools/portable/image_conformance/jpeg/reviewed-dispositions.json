@@ -7,49 +7,49 @@
       "id": "codec-corpus/jpeg-conformance/crash-repro/jpeg-decoder/jd_169_corrupt_no_error.jpg",
       "sha256": "cf0b1a160da784d51cc7144e31d8b91902e5da4a9c8e6ba3d67806c9f1e60ed1",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Corrupt JPEG data: premature end of data segment"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Corrupt JPEG data: premature end of data segment"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/jpeg-decoder/jd_251_fill_buffer.jpg",
       "sha256": "a24684611e112bb6ec13f38ece3ad2960bf39387b09467f703e0c9a776bc67a1",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/jpeg-decoder-257/1133349251_i_5957_full.jpg",
       "sha256": "0a36c17fb4a03ea398f0c039485399c38d26d478878fc0ab9e0956489e6918c4",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/jpeg-decoder-257/Greenwich 80.JPG",
       "sha256": "5f187c4f04026afd5203ca3c5fc503c2312c653873b22fe54e0bc33c103edbaf",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/jpeg-decoder-257/fantasy-20180613-the-shrine-zhenshchina-koloss-kamni.jpg",
       "sha256": "01a748d05b3f7c5f6c9b459ef764799e169ba2401cc61aa64b8b1c1a43f315ec",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/jpeg-decoder-257/textures-20181017-osen-listia-fon-background-autumn-leaves-osennie-maple.jpg",
       "sha256": "2ba653ff8aec270bdec9dcb219829617042d6e4bf85f9eb9e3847f0911a0c38e",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/zune-jpeg/zj_008_shifted_rows.jpg",
       "sha256": "5a00bdfcdfab403d2f366bfca7e246373cc5bdb09a3a770a5e16f1606b0ff504",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Corrupt JPEG data: 33 extraneous bytes before marker 0xd2"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Corrupt JPEG data: 33 extraneous bytes before marker 0xd2"
     },
     {
       "id": "codec-corpus/jpeg-conformance/crash-repro/zune-jpeg/zj_067_no_more_bytes.jpg",
       "sha256": "3125bafa9aa26e58dc408f9b376f61f1b8c85a8829b4a113e22d54f05804dc6d",
       "expectation": "documented-recovery",
-      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative oracle. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
+      "reason": "Recovery/safety/interoperability observation only; retain exact warnings and pixel mismatches. Reference-reported damage is not independently validated entropy or a valid-input pixel pass. Reference-reported damaged-data recovery; different recovered pixels have no claimed normative expected result. Preserve measured maximum/mean errors and existing reference diagnostics, with no tolerance changes. Reference diagnostic: Premature end of JPEG file"
     },
     {
       "id": "codec-corpus/jpeg-conformance/invalid/1cbb1bb37d62c44f67374cd451643dc4.jpg",

@@ -10,11 +10,11 @@ run = labeled_runner('C++ scope workflow')
 
 def main():
     prefix = llvm_prefix()
-    oracle = output_dir("developer-tools-cpp-function-types")
+    exe = output_dir("developer-tools-cpp-function-types")
     run([prefix / "bin/clang", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", prefix / "include",
          ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-function-types.c", "-L", prefix / "lib",
-         "-Wl,-rpath," + str(prefix / "lib"), "-lclang", "-o", oracle])
-    run([oracle])
+         "-Wl,-rpath," + str(prefix / "lib"), "-lclang", "-o", exe])
+    run([exe])
     jaic = cargo_binary("jaic")
     source = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-scopes.jai"
     consumer = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-scopes-roundtrip.jai"

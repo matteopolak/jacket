@@ -1,4 +1,4 @@
-// Public oracle: reviewed rpmalloc.md heap signatures/contextual records.
+// Public cross-check: reviewed rpmalloc.md heap signatures/contextual records.
 // Behavioral assertions cover ownership and real allocation, not SDK internals.
 #import "Basic";
 RPM :: #import "rpmalloc";

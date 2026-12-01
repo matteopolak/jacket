@@ -1,4 +1,4 @@
-/* Original public SDK function-pointer/qualified-type oracle. */
+/* Original public SDK function-pointer/qualified-type cross-check. */
 #include <clang-c/Index.h>
 #include <string.h>
 static enum CXChildVisitResult visit(CXCursor cursor, CXCursor parent, CXClientData data) {

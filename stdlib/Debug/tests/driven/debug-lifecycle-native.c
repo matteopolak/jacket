@@ -1,4 +1,4 @@
-// Original SDK oracle: actual process signal actions, no replacement Debug code.
+// Original SDK cross-check: actual process signal actions, no replacement Debug code.
 #define _GNU_SOURCE
 #include <signal.h>
 #include <stdint.h>

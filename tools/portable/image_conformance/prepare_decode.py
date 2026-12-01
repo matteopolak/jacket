@@ -1,4 +1,4 @@
-"""Prepare every BMP Suite and pinned PNM case with independent pixel oracles.
+"""Prepare every BMP Suite and pinned PNM case with independent expected pixels.
 
 python3 prepare_decode.py CORPUS
 """
@@ -15,9 +15,9 @@ import sys
 
 root = Path(sys.argv[1]).resolve()
 inputs = root / "decode-inputs"
-oracle = root / "decode-oracle"
+expected_dir = root / "decode-expected"
 inputs.mkdir(exist_ok=True)
-oracle.mkdir(exist_ok=True)
+expected_dir.mkdir(exist_ok=True)
 cases = []
 
 
@@ -82,7 +82,7 @@ for path in sorted(bmp.glob("*/*.bmp")):
                     )
         assert possible, (rel, width, height, refs[rel])
         expected = possible[0][1]
-        (oracle / (name + ".rgba")).write_bytes(expected)
+        (expected_dir / (name + ".rgba")).write_bytes(expected)
     cases.append(
         {
             "name": name,
@@ -124,7 +124,7 @@ for path in sorted(pnm.rglob("*")):
                 )
             else:
                 expected = im.convert("RGBA").tobytes()
-        (oracle / (name + ".rgba")).write_bytes(expected)
+        (expected_dir / (name + ".rgba")).write_bytes(expected)
     cases.append(
         {
             "name": name,

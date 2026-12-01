@@ -260,12 +260,12 @@ def main():
     cases = []
     if args.upstream:
         spec = importlib.util.spec_from_file_location(
-            "lsp_oracle", ROOT / "tools/lsp/oracle.py"
+            "lsp_compare", ROOT / "tools/lsp/compare.py"
         )
-        oracle = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(oracle)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
         upstream = ROOT / "corpus/upstream"
-        for entry in oracle.files_of("upstream", Path("/unused"), 0):
+        for entry in module.files_of("upstream", Path("/unused"), 0):
             relative = entry.relative_to(upstream)
             cases.append(((upstream / relative.parts[0]).resolve(), entry.resolve()))
     elif args.project and args.entry:
