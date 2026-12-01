@@ -89,6 +89,31 @@ is_valid_checks_whole_strings :: () {
     expect(Utf8.is_valid(bytes));
 } @test
 
+// A bad byte, a good two-byte character or a cut-short lead at every position of every length up
+// to 40 is judged the same, wherever it falls among whole words and the tail.
+is_valid_finds_a_byte_at_any_position :: () {
+    for count: 1..40 {
+        text := alloc_string(count,, temp);
+
+        for at: 0..count - 1 {
+            memset(text.data, #char "a", count);
+            text[at] = 0xff;
+            expect(!Utf8.is_valid(text), tprint("0xff at % of %", at, count));
+
+            text[at] = 0xc3;
+            expect(!Utf8.is_valid(text), tprint("a lone lead at % of %", at, count));
+
+            if at + 1 < count {
+                text[at + 1] = 0xa9;
+                expect(Utf8.is_valid(text), tprint("e acute at % of %", at, count));
+            }
+        }
+
+        memset(text.data, #char "a", count);
+        expect(Utf8.is_valid(text), tprint("ascii of %", count));
+    }
+} @test
+
 encode_leaves_the_bytes_past_the_character_alone :: () {
     buffer := u8.[0xaa, 0xaa, 0xaa, 0xaa];
 

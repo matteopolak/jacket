@@ -16,15 +16,15 @@
 <!-- bench-results:postgres -->
 | Workload | jacket | libpq |
 | --- | --- | --- |
-| point_select | 31.4 us | 31.3 us 0.99x |
-| point_select_prepared | 21.9 us | n/a |
-| point_select_tls | 34.9 us | 35.1 us 1.01x |
-| bulk_insert | 24.7 ms | 25.8 ms 1.05x |
-| bulk_insert_pipeline | 6.51 ms | n/a |
-| bulk_insert_copy | 1.66 ms | n/a |
-| wide_fetch | 920 us | 1.28 ms 1.39x |
+| point_select | 33.5 us | 33.4 us 1.00x |
+| point_select_prepared | 21.8 us | n/a |
+| point_select_tls | 36.1 us | 34.4 us 0.95x |
+| bulk_insert | 24.9 ms | 25.7 ms 1.03x |
+| bulk_insert_pipeline | 6.56 ms | n/a |
+| bulk_insert_copy | 1.69 ms | n/a |
+| wide_fetch | 889 us | 1.29 ms 1.46x |
 
-Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 81bae83d6; `library_compare.py postgres --libraries jacket,libpq`.
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 075956fec; `library_compare.py postgres --libraries jacket,libpq`.
 <!-- /bench-results:postgres -->
 
 `benchmarks/compare/postgres` runs point selects, 1,000 single-row inserts in a transaction, and a fetch of 1,000 rows of 24 columns, and point selects over TLS, against a local server over loopback, so it measures the client and protocol rather than the network. Both clients send parameters and read results in binary. Only Postgres has the `point_select_prepared`, `bulk_insert_pipeline` and `bulk_insert_copy` cases. Single statements are level, because the time is the server round trip; the differences are in pipelining, COPY and wide-row decoding. See [library comparisons](../tools/library-comparisons.md) for the server setup.

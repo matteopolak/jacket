@@ -19,13 +19,13 @@
 <!-- bench-results:csv -->
 | Workload | jacket | jacket_borrow | jaicsv |
 | --- | --- | --- | --- |
-| records | 46.1 ms | n/a | 77.7 ms 1.68x |
-| typed | 76.6 ms | 69.6 ms 0.91x | 122 ms 1.59x |
-| write | 6.27 ms | n/a | 7.75 ms 1.24x |
-| records_plain | 30.8 ms | n/a | 51.1 ms 1.66x |
-| typed_plain | 63.6 ms | 40.1 ms 0.63x | 95.5 ms 1.50x |
+| records | 46.7 ms | n/a | 76.1 ms 1.63x |
+| typed | 76.1 ms | 68.4 ms 0.90x | 129 ms 1.69x |
+| write | 6.78 ms | n/a | 7.87 ms 1.16x |
+| records_plain | 30.8 ms | n/a | 54.1 ms 1.75x |
+| typed_plain | 63.6 ms | 40.2 ms 0.63x | 99.8 ms 1.57x |
 
-Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket e74a3c9ad; `library_compare.py csv --libraries jacket,jacket_borrow,jaicsv`.
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 9125f40cd; `library_compare.py csv --libraries jacket,jacket_borrow,jaicsv`.
 <!-- /bench-results:csv -->
 
 `benchmarks/compare/csv` reads two files of about 50 MB and a million rows, and writes 100,000 records. "Quoted" repeats one row with a quoted comma and doubled quotes; "plain" has varied ids, names, numbers and notes, with a quoted comma in one row of twenty. The files use LF endings so jai-csv can read them, and both libraries must produce the same counts, rows and bytes before the timer starts. jai-csv "records" calls `csv_consume_col` per field; "typed" uses `csv_parse` into the same struct without the `bool` column. `jacket_borrow` is Csv with `borrow = true`. See [library comparisons](../tools/library-comparisons.md).

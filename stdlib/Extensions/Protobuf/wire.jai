@@ -475,6 +475,78 @@ skip :: (r: *Reader, tag: u64) -> bool {
     return r.error.kind == .NONE;
 }
 
+// Counts the run of occurrences of the field whose tag starts at `r.tag_start`: encoders write a
+// repeated field's occurrences next to each other. Every occurrence has the same tag bytes and wire
+// type, so it compares raw bytes and skips payloads without decoding tags. It stops at another
+// field, a group or anything malformed; the decode itself reports errors.
+count_occurrences :: (r: *Reader) -> s64 {
+    data := r.bytes.data;
+    end := ifx r.end < 0 then r.bytes.count else r.end;
+    start := r.tag_start;
+    width := r.pos - start;
+
+    if width < 1 || width > 5 return 1;
+
+    first := data[start];
+    wire := first & 7;
+    pos := start;
+    count := 0;
+
+    while end - pos > width {
+        if data[pos] != first return count;
+        if width > 1 && memcmp(data + pos, data + start, width) != 0 return count;
+
+        pos += width;
+
+        if wire == 2 {
+            n := cast(s64) data[pos];
+
+            pos += 1;
+
+            if n >= 128 {
+                // A longer length: at most ten bytes, and never past the message.
+                n &= 127;
+                shift := 7;
+
+                while true {
+                    if pos >= end || shift > 56 return count;
+
+                    byte := data[pos];
+
+                    pos += 1;
+                    n |= (cast(s64) (byte & 127)) << shift;
+                    if byte < 128 break;
+
+                    shift += 7;
+                }
+            }
+
+            if n > end - pos return count;
+
+            pos += n;
+        } else if wire == 0 {
+            while pos < end && data[pos] >= 128 pos += 1;
+            if pos >= end return count;
+            pos += 1;
+        } else if wire == 1 pos += 8;
+        else if wire == 5 pos += 4;
+        else return max(count, 1);
+
+        if pos > end return count;
+
+        count += 1;
+    }
+
+    return max(count, 1);
+}
+
+// Counts the varints in `n` bytes at the reader: one per byte without the continuation bit.
+count_varints :: (r: *Reader, n: s64) -> s64 {
+    count := 0;
+    for 0..n - 1 count += xx ((r.bytes.data + r.pos + it).* < 128);
+    return count;
+}
+
 // Allocates byte storage whose caller must completely initialize before exposing it.
 allocate_bytes :: (count: s64) -> [] u8 {
     if !count return .{};

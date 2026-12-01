@@ -17,6 +17,11 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Programs compile with about 8–10% fewer allocations: standard library procedure bodies are parsed only when first used.
 - Checking a program makes about 22% fewer allocations: lowering procedure bodies allocates about a third less.
 
+#### Standard library
+
+- `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
+- Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
+
 #### Docs site
 
 - Code blocks, editable examples and the playground wrap long lines instead of scrolling sideways, with line numbers and underlines following.
