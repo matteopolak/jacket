@@ -2,6 +2,23 @@
 
 `tools/lockdown/` locks a folder so only the binaries in one of its folders can read it. Nothing else running as you can: not your shell, not tools or agents, not programs those binaries write and you run later. It is a one-time setup run with `sudo` on macOS and Linux, and from an elevated prompt on Windows ([below](#windows)).
 
+## Recipes
+
+```sh
+just lockdown setup FOLDER [--bin BIN] [--account _name] [--move]   # calls sudo
+just lockdown status
+just lockdown unlock FOLDER
+just locked FILE.jai [--read PATH,PATH] [-- PROGRAM-ARGS]
+just compare SET... [--mode run] [--b BIN] [--out DIR] [--jobs N]
+```
+
+- `setup` and `unlock` run `lockdown.py lock` and `unlock` through `sudo` (on Windows, from an elevated prompt) and print the locked compiler.
+- `locked` copies FILE into a scratch folder under `/private/tmp` (or `/tmp`), links FILE's siblings beside it, builds it with the locked compiler and runs the result. Both steps are sandboxed; the program runs as you and can't read `FOLDER`. It prints the program's stdout and stderr and its exit status, and exits with that status. `--read` adds paths both steps may read.
+- `compare` runs [`compare_compilers.py`](testing.md#comparing-two-compilers) with A = the locked compiler and B = `target/release/jaic` (built first; `--b` names another), `--sandbox`, `--expected bugs/expected.json` when that file exists, and `--out` under the shared temporary folder (default `compare-$USER`). For one file it prints both sides' outcome and output side by side.
+- The locked compiler is `LOCKED_COMPILER` when set, otherwise the first launcher (by name) of the only locked folder. With several locked folders, set `LOCKED_COMPILER`.
+
+The logic is in `tools/lockdown/workflow.py`; `tools/lockdown/test_workflow.py` covers its argument handling.
+
 ## How it works
 
 ```sh

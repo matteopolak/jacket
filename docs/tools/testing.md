@@ -101,7 +101,7 @@ Error text is compared only for clustering, never for the class. A runtime failu
 
 `program` is a glob over program names or a list of globs (`["gen_31", "gen_124"]`), `message` an optional regex over the rejecting side's first error, and `reason` says why the difference is kept.
 
-When a side is a launcher from [`tools/lockdown`](lockdown.md), `--out` must be a folder every account can open, such as one under `/private/tmp`.
+When a side is a launcher from [`tools/lockdown`](lockdown.md), `--out` must be a folder every account can open, such as one under `/private/tmp`. `just compare SET...` does this setup for a locked compiler: A is the locked compiler, B a fresh release jaic, sandboxed, with `bugs/expected.json` when it exists ([recipes](lockdown.md#recipes)).
 
 ## Fuzzing
 
