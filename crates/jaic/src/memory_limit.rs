@@ -36,6 +36,7 @@ static LIVE: AtomicIsize = AtomicIsize::new(0);
 static PROGRAM_LIMIT: AtomicUsize = AtomicUsize::new(0);
 
 /// Bytes the program's `malloc` family holds, counted only for [`PROGRAM_LIMIT`].
+#[cfg(unix)]
 static PROGRAM_LIVE: AtomicIsize = AtomicIsize::new(0);
 
 /// Set by the first allocation over the limit, so the report itself is not limited.
@@ -179,6 +180,7 @@ fn charge(size: usize) {
 
 /// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
 /// it is set, else against [`PROGRAM_LIMIT`].
+#[cfg(unix)]
 #[inline]
 fn charge_program(size: usize) {
     if LIMIT.load(Relaxed) != 0 {
@@ -198,6 +200,7 @@ fn charge_program(size: usize) {
     }
 }
 
+#[cfg(unix)]
 #[inline]
 fn refund_program(size: usize) {
     if LIMIT.load(Relaxed) != 0 {

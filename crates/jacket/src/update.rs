@@ -68,6 +68,7 @@ fn decide(path: &Path, now: u64, current: &str, start: &dyn Fn()) -> Option<Noti
 }
 
 /// Whether a notice waits to be shown.
+#[cfg(unix)]
 pub(crate) fn pending() -> bool {
     PENDING.lock().unwrap().is_some()
 }
