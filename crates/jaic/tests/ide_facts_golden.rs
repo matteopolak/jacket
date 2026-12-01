@@ -520,7 +520,7 @@ fn replacing_bodies_by_themselves_keeps_the_facts() {
                 let text = compiler.src.sources.get(body.file).text.clone();
 
                 match compiler.ide_replace_body(id, &text, body.start as usize..body.end as usize) {
-                    Ok(()) => replaced += 1,
+                    Ok(_) => replaced += 1,
                     Err(Refused::Syntax) => panic!("{example}: `{name}` did not parse again"),
                     Err(_) => {
                         refused += 1;
@@ -648,7 +648,9 @@ fn replace_in(
 ) -> Result<(), jaic::ide::Refused> {
     let at = full.find(block).unwrap();
 
-    compiler.ide_replace_body(id, &Arc::from(full), at..at + block.len())
+    compiler
+        .ide_replace_body(id, &Arc::from(full), at..at + block.len())
+        .map(|_| ())
 }
 
 fn proc_named(compiler: &Compiler, name: &str) -> jaic::sema::ProcId {
