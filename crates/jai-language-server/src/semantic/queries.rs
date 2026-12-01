@@ -444,14 +444,30 @@ impl Analysis {
         warning: bool,
     ) -> Option<CheckFinding> {
         let files = &self.compiler.src.sources;
-        let here = d.span.file == file;
+        // Where a span is in the file's text now: as compiled, unless bodies of it were
+        // replaced since.
+        let edits = self.edits.as_ref().filter(|e| e.file == file);
+        let at = |span: jaic::source::Span| match edits {
+            Some(edits) => edits.place(span),
+            None => (span.file == file).then_some((span.start as usize, span.end as usize)),
+        };
+        // A span of the file whose text moved on: it is not shown from the compile's source.
+        let of_file = |span: jaic::source::Span| {
+            edits.is_some()
+                && (span.file == file
+                    || files
+                        .try_get(span.file)
+                        .and_then(jaic::source::SourceFile::segment_of)
+                        .is_some_and(|s| s.of == file))
+        };
+        let here = at(d.span).is_some();
         // A diagnostic elsewhere shows at its first note in this file, with that note's text.
         let at_note = (!here)
             .then(|| {
                 d.secondary_labels()
                     .iter()
                     .chain(&d.notes)
-                    .find(|(span, _)| span.file == file)
+                    .find(|(span, _)| at(*span).is_some())
             })
             .flatten();
         let (span, base) = match at_note {
@@ -459,11 +475,30 @@ impl Analysis {
             None if here => (d.span, d.message.clone()),
             None => return None,
         };
+        let (start, end) = at(span)?;
         let mut display = base.clone();
         let mut related = Vec::new();
 
         for (span, note) in d.secondary_labels().iter().chain(&d.notes) {
             if at_note.is_some_and(|(at, _)| at == span) {
+                continue;
+            }
+
+            if let Some(edits) = edits
+                && let Some((start, end)) = at(*span)
+            {
+                related.push(Related {
+                    path: files.get(file).path.to_string(),
+                    text: edits.text.clone(),
+                    start,
+                    end,
+                    message: note.clone(),
+                });
+                continue;
+            }
+
+            if of_file(*span) {
+                display.push_str(&format!("\nnote: {note}"));
                 continue;
             }
 
@@ -493,15 +528,16 @@ impl Analysis {
             .suggestions()
             .iter()
             .filter(|s| {
-                s.replacements().all(|(span, _)| span.file == file)
+                edits.is_none()
+                    && s.replacements().all(|(span, _)| span.file == file)
                     && (here || s.imports().next().is_none())
             })
             .cloned()
             .collect();
 
         Some(CheckFinding {
-            start: span.start as usize,
-            end: span.end as usize,
+            start,
+            end,
             message: base,
             display,
             warning,
@@ -570,10 +606,14 @@ impl Analysis {
                     .iter()
                     .any(|b| b.file == s.file && b.start <= s.start && s.end <= b.end)
             });
+        let edits = self.edits.as_ref().filter(|e| e.file == file);
         let mut found: Vec<(usize, usize)> = dead
             .chain(inactive)
-            .filter(|s| s.file == file && s.start < s.end)
-            .map(|s| (s.start as usize, s.end as usize))
+            .filter(|s| s.start < s.end)
+            .filter_map(|s| match edits {
+                Some(edits) => edits.place(s),
+                None => (s.file == file).then_some((s.start as usize, s.end as usize)),
+            })
             .collect();
 
         found.sort_unstable_by_key(|&(start, end)| (start, std::cmp::Reverse(end)));
@@ -587,6 +627,13 @@ impl Analysis {
         }
 
         kept
+    }
+
+    /// Bodies were replaced since the check: only the queries that place what they find
+    /// through `edits` (the check findings and the unreachable ranges) may answer from it,
+    /// which `Cache::analyze_edited` is the one way to ask for.
+    pub(crate) fn is_edited(&self) -> bool {
+        self.edits.is_some()
     }
 
     pub(crate) fn file(&self, path: &Path) -> Option<FileId> {

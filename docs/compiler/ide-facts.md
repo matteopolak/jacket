@@ -72,6 +72,19 @@ Chosen over offsets relative to a declaration anchor: that makes every span comp
 
 Tests: `replacing_a_body_matches_a_fresh_compile` (edits that add and remove lines, compared with a compile of the edited text) and `replacing_bodies_by_themselves_keeps_the_facts` (every plain body of six examples) in `crates/jaic/tests/ide_facts_golden.rs`. `Naming::placed` writes places as `line:column`, which is how the two compare.
 
+### Callers: the language server
+
+`Compiler::ide_body_containing(file, start, end)` finds the innermost checked body whose braces enclose an edit; `ide_replace_body` returns the errors of the new body. A caller drops its own errors that lay inside the old block and adds those.
+
+`jai-language-server` keeps the compile of the program and, when one open file differs from what the compile read and the difference lies inside one such body, replaces that body (`Cache::replace_body`) instead of checking the program. A body that failed to check, a program with build metaprograms, a compile stopped before it finished and more than 64 replaced bodies make it check the program as before.
+
+- `semantic/doc_map.rs` holds the edits of the file since the check: per replaced body its range in the compiled text, its range in the document, its segment and how far later edits moved it. `to_doc` and `to_compile` are binary searches over the runs, `segment_to_doc` places a span of a segment. Everything else keeps the compile's offsets and is never rewritten.
+- `semantic/edited.rs` (`Edits`) pairs the map with the file and its current text; `Edits::place(span)` is the one crossing from a compile span to a range of the document.
+- An analysis with edits is handed out only by `Cache::analyze_edited` (`Session::run_semantic_edited`); every other lookup skips it and checks the program, so a query that does not place its spans through `Edits` cannot see compile offsets as document offsets. Two queries do today: `check_findings` and `unreachable`, which is what the first publication after an edit (`Stage::Compile`) needs. A quick fix of a finding is left out while the file has edits, since its edits are in compile offsets.
+- Hover, lints, completion and the other queries still check the program; the program is then compiled once and the next edit replaces a body in that compile.
+
+Test: `replay::body_edits_replace_the_body_in_the_kept_compile`, which also asserts no program was compiled for the body edits ([language server edit replay](../tools/lsp-replay.md)). `edit_bench` prints the first publication's time separately.
+
 ## Lifetime sidecar
 
 With lint facts on (`IdeFacts::lint`), each checked body also records a compact event list for `pointer_lifetime` (`ide/lifetimes.rs`, `IdeFacts::lifetime_bodies`, per file through `lifetime_bodies_in`). It holds per-instance local identities, typed loads, stores and memory reads, index and field projections, view conversions, pointer copies (offsets, casts), returns and call results, selected callees with argument-to-parameter mapping, `#if` choices, macro and `#insert` output, and the final control edges from IR lowering (branches, switch, labelled jumps, short circuits, `defer` cleanup). No IR or second syntax tree is kept.

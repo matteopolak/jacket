@@ -216,6 +216,28 @@ impl Session {
         text: &str,
         query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
     ) -> Result<Option<T>, Unchecked> {
+        self.run_semantic_in(uri, text, false, query)
+    }
+
+    /// `run_semantic` for a query that also answers from an analysis whose procedure bodies
+    /// were replaced since its check: what it returns is already in the text of `text` (see
+    /// `semantic::Edits`). An edit inside one body then costs that body, not the program.
+    pub(crate) fn run_semantic_edited<T>(
+        &self,
+        uri: &DocumentUri,
+        text: &str,
+        query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
+    ) -> Result<Option<T>, Unchecked> {
+        self.run_semantic_in(uri, text, true, query)
+    }
+
+    fn run_semantic_in<T>(
+        &self,
+        uri: &DocumentUri,
+        text: &str,
+        edited: bool,
+        query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
+    ) -> Result<Option<T>, Unchecked> {
         let environment = self.environment.as_ref().ok_or(Unchecked::NoEnvironment)?;
 
         if !self.may_compile() {
@@ -227,9 +249,12 @@ impl Session {
 
         let (files, root, dirs) = self.compile_inputs(uri, text).ok_or(Unchecked::Failed)?;
         let mut cache = self.semantic.borrow_mut();
-        let analysis = cache
-            .analyze(environment, &root, &dirs, files)
-            .ok_or(Unchecked::Failed)?;
+        let analysis = if edited {
+            cache.analyze_edited(environment, &root, &dirs, files)
+        } else {
+            cache.analyze(environment, &root, &dirs, files)
+        }
+        .ok_or(Unchecked::Failed)?;
         let path = Path::new(uri.path());
 
         analysis.focus(path);
