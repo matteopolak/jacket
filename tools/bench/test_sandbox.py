@@ -101,6 +101,12 @@ class EnvironmentTests(unittest.TestCase):
         for name in secrets:
             self.assertNotIn(name, env)
 
+    def test_caches_live_in_the_scratch_folder(self):
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.dict(os.environ, {'XDG_CACHE_HOME': '/elsewhere'}):
+            env = environment(Path(scratch))
+            self.assertEqual(env['XDG_CACHE_HOME'], str(Path(scratch) / 'cache'))
+            self.assertEqual(env['JAIC_CACHE_DIR'], str(Path(scratch) / 'cache'))
+
 
 @unittest.skipUnless(sys.platform == 'darwin' and not Sandbox.available(), 'needs sandbox-exec')
 class SeatbeltTests(unittest.TestCase):
