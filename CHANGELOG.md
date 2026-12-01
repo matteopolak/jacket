@@ -75,6 +75,7 @@ Faster startup, indexing and edits.
 
 #### Docs site
 
+- The playground's code scrolls with the editor again, instead of only the line numbers and the current-line bar.
 - The tool, extension, language and standard library pages are rewritten in plain sentences with descriptive headings.
 - The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
