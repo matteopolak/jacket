@@ -22,6 +22,18 @@ Enum_Style :: struct {
     tags: [] string;
 }
 
+// `style` as Jai source, for the `$style` argument of a call to a generated procedure.
+style_literal :: (style: Enum_Style) -> string {
+    tags: String_Builder;
+
+    for style.tags {
+        if it_index append(*tags, ", ");
+        append(*tags, jai_quote(it));
+    }
+
+    return tprint("Enum_Style.{ rule = .%, as_number = %, variant_rule = .%, tag = %, content = %, untagged = %, tags = string.[%] }", style.rule, style.as_number, style.variant_rule, jai_quote(style.tag), jai_quote(style.content), style.untagged, builder_to_string(*tags,, temp));
+}
+
 Leaf :: struct {
     member: string; // the Jai name
     path: string; // from the struct being coded, through flattened structs: `address.zip`
@@ -544,7 +556,11 @@ emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
                 emit_encode(g, tprint("%.value", value), maybe_value(info), style);
                 print(out, "} else json_write_null(w);\n");
             } else if is_variant(info) {
-                emit_encode_variant(g, value, info, style);
+                check_variant(g, info, style);
+
+                if !g.ok return;
+
+                print(out, "json_encode_styled(w, %, %);\n", address_of(value), style_literal(style));
             } else if is_table(info) {
                 key, element := table_entry(info);
 
@@ -668,13 +684,15 @@ key_match :: (text: string, key := "key") -> string {
 }
 
 // `tag_key` is the key of an internally tagged variant, which the encoder writes first.
-generate_encoder :: (T: Type, tag_key := "") -> string {
+generate_encoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
     g: Gen;
     info := type_info(T);
 
     if info.type != .STRUCT || is_json_value(info) || is_table(info) || is_maybe(info) || is_variant(info) {
         g.type_name = tprint("%", T);
-        emit_encode(*g, "value.*", info, .{});
+
+        if is_variant(info) emit_encode_variant(*g, "value.*", info, style);
+        else emit_encode(*g, "value.*", info, style);
 
         if !g.ok return "";
 
@@ -947,7 +965,12 @@ emit_decode :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Style, on
             if is_json_value(info) {
                 print(out, "if !json_read_value(r, %) { free_json(%); % }\n", address_of(target), address_of(target), on_fail);
             } else if is_variant(info) {
-                emit_decode_variant(g, target, info, style, on_fail);
+                // The procedure reports a bad note without this field's name, so check them here.
+                check_variant(g, info, style);
+
+                if !g.ok return;
+
+                print(out, "if !json_decode_styled(r, %, %) { % }\n", address_of(target), style_literal(style), on_fail);
             } else if is_maybe(info) {
                 print(out, "if json_next_is_null(r) {\nif !json_read_null(r) { % }\n%.state = .NULL;\n} else {\n", on_fail, target);
                 emit_decode(g, tprint("%.value", target), maybe_value(info), style, on_fail);
@@ -1109,13 +1132,18 @@ emit_decode_table :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Sty
 
 // `tag_key` is the key of an internally tagged variant, which the decoder skips: the variant has
 // read it already.
-generate_decoder :: (T: Type, tag_key := "") -> string {
+generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
     g: Gen;
     info := type_info(T);
 
     if info.type != .STRUCT || is_json_value(info) || is_table(info) || is_maybe(info) || is_variant(info) {
         g.type_name = tprint("%", T);
-        emit_decode(*g, "out.*", info, .{}, "return false;");
+
+        // A variant is a procedure of its own, so that each place it appears calls it and does not
+        // repeat its cases.
+        if is_variant(info) emit_decode_variant(*g, "out.*", info, style, "return false;");
+        else emit_decode(*g, "out.*", info, style, "return false;");
+
         print(*g.out, "return true;\n");
 
         if !g.ok return "return false;";
@@ -1162,7 +1190,8 @@ generate_decoder :: (T: Type, tag_key := "") -> string {
     cleaned := builder_to_string(*cleanup,, temp);
 
     if count print(out, "seen: [%] u8;\n", count);
-    if cleaned.count print(out, "done := false;\ndefer if !done {\n%}\n", cleaned);
+    // One procedure, not a copy of the cleanup at every `return false`.
+    if cleaned.count print(out, "cleanup :: (out: *T, seen: [] u8) {\n%}\ndone := false;\ndefer if !done cleanup(out, seen);\n", cleaned);
 
     print(out, "first := true;\nwhile true {\nkey, status := json_object_next(r, *first);\nif status == .ERROR return false;\nif status == .END break;\n");
 

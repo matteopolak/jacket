@@ -276,6 +276,14 @@ emit_key :: (g: *Gen, first: string, key: string) {
     print(*g.out, "json_key_fixed(w, *%, %, %, %);\n", first, jai_quote(quoted_key), jai_quote(tprint("%:", quoted_key)), jai_quote(tprint(",%:", quoted_key)));
 }
 
+// Reports the notes of a variant that do not fit it, in the context of the field they are on.
+check_variant :: (g: *Gen, info: *Type_Info, style: Enum_Style) {
+    cases := variant_cases(info);
+
+    variant_mode(g, cases, style);
+    variant_tags(g, info, cases, style);
+}
+
 emit_encode_variant :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
     out := *g.out;
     cases := variant_cases(info);

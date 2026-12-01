@@ -619,6 +619,19 @@ json_encode_tagged :: (w: *Json_Writer, value: *$T, $tag_key: string, tag: strin
     };
 }
 
+// A variant read or written as its own procedure, in the style its field's notes give it.
+json_encode_styled :: (w: *Json_Writer, value: *$T, $style: Enum_Style) {
+    #insert -> string {
+        return generate_encoder(T, "", style);
+    };
+}
+
+json_decode_styled :: (r: *Json_Reader, out: *$T, $style: Enum_Style) -> bool {
+    #insert -> string {
+        return generate_decoder(T, "", style);
+    };
+}
+
 json_decode_tagged :: (r: *Json_Reader, out: *$T, $tag_key: string) -> bool {
     #insert -> string {
         return generate_decoder(T, tag_key);
