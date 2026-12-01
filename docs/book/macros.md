@@ -1,12 +1,12 @@
 # Macros and custom iteration
 
-calc's parser checks for failure after nearly every step. Each call to a parse procedure is followed by `if !node return null;`, and each expected token by a test of its kind, a `return fail(...)` and a `next`. A procedure can't factor that out, because a procedure cannot make its caller return. Printing a tree has the same shape of problem: every walk over the nodes repeats a switch on the kind to find the children.
+The parser checks for failure after nearly every step. Each call to a parse procedure is followed by `if !node return null;`, and each expected token by a test of its kind, a `return fail(...)` and a `next`. A procedure can't factor that out, because a procedure cannot make its caller return. Printing a tree has the same shape of problem: every walk over the nodes repeats a switch on the kind to find the children.
 
 A Jai macro is a procedure marked `#expand`. Each call inserts its body at the call site and checks it there, where it can read and declare the caller's variables, return from the caller and schedule the caller's `defer`s. Macros are also how `for` works over your own data structures, such as a node's children.
 
-## Reaching into the caller
+## Backtick names
 
-Inside a macro, a name written with a backtick in front refers to the caller's scope. `` `return `` returns from the procedure that called the macro. calc's `try` passes a node through, or returns null from its caller, and `expect` reads a token or fails its caller. Here they are on a parser for a digit in parentheses:
+Inside a macro, a name written with a backtick in front refers to the caller's scope. `` `return `` returns from the procedure that called the macro. `try` passes a node through, or returns null from its caller, and `expect` reads a token or fails its caller. Here they are on a parser for a digit in parentheses:
 
 ```jai
 #import "Basic";
@@ -62,7 +62,7 @@ main :: () {
 
 A plain procedure could record the error, but it could not make `group` return. Names without a backtick, such as `value` in `try` and `c` in `expect`, belong to the macro and cannot clash with the caller's.
 
-`` `defer `` runs at the end of the caller's block rather than the macro's, so a macro can set something up and schedule its cleanup in one line. calc's trace can show where the parser is, with one line at the top of each procedure:
+`` `defer `` runs at the end of the caller's block rather than the macro's, so a macro can set something up and schedule its cleanup in one line. A trace can show where the parser is, with one line at the top of each procedure:
 
 ```jai
 #import "Basic";
@@ -94,7 +94,7 @@ A backtick declaration, `` `name := value; ``, adds a variable to the caller's s
 
 ## Code as an argument
 
-`#code` turns a piece of syntax into a value of type `Code` without running it. A macro that takes a `Code` parameter inserts it with `#insert`, wherever and as often as it likes. The inserted code is compiled in the caller's scope, so it sees the caller's variables. calc's main loop runs each expression with temporary storage and resets it after; a macro can own that pattern:
+`#code` turns a piece of syntax into a value of type `Code` without running it. A macro that takes a `Code` parameter inserts it with `#insert`, wherever and as often as it likes. The inserted code is compiled in the caller's scope, so it sees the caller's variables. The main loop runs each expression with temporary storage and resets it after; a macro can own that pattern:
 
 ```jai
 #import "Basic";
@@ -118,9 +118,9 @@ main :: () {
 
 `it` inside the code is the caller's loop variable. A `Code` value can also be read and rewritten by compile-time code through the `Compiler` module, and `#insert` accepts a string as well ([Running code while compiling](compile-time.md)).
 
-## for over your own types
+## `for` over your own types
 
-`for x: value` looks for a macro named `for_expansion` whose first parameter takes the type of `value`. It receives the value (or a pointer to it), the loop body as `Code`, and flags such as whether the loop was written `for *` or `for <`. The macro declares `it` and `it_index` in the caller with backticks and inserts the body for each element. calc's expansion takes a `*Node` and walks its operands, whatever the kind:
+`for x: value` looks for a macro named `for_expansion` whose first parameter takes the type of `value`. It receives the value (or a pointer to it), the loop body as `Code`, and flags such as whether the loop was written `for *` or `for <`. The macro declares `it` and `it_index` in the caller with backticks and inserts the body for each element. The expansion takes a `*Node` and walks its operands, whatever the kind:
 
 ```jai
 #import "Basic";
@@ -174,7 +174,7 @@ main :: () {
 }
 ```
 
-`break` and `continue` in the body act on the macro's own loop. Naming the loop variables (`for child, index: node`) works as it does for arrays, and a second macro with another name, used as `for :name node`, walks the same type a different way.
+`break` and `continue` in the body act on the macro's own loop. `for child, index: node` renames the loop variables as it does for arrays, and a second macro with another name, used as `for :name node`, walks the same type a different way.
 
 The loop compiles to the `for` the macro wrote, with the body pasted in: there is no iterator object, no closure and no call per element. The standard library's [Soa](../../stdlib/Soa) module uses a `for_expansion` to loop over a structure of arrays as if it were an array of structs.
 

@@ -1,12 +1,12 @@
 # Arrays and strings
 
-calc's errors say "not an expression" and nothing about where. To point at the token that went wrong, a token has to know where it is in the source. And `peek_token` tokenizes every token twice, once to look and once to take it. This chapter tokenizes the source once into an array, has each token point at its own text inside the source, and builds error messages that underline the place. Names arrive too: `width * height` with values supplied by the caller.
+The calculator's errors are hard to act on at the moment, since they say "not an expression" without saying where. To point at the token that went wrong, a token has to know where it is in the source. Also, `peek_token` tokenizes every token twice, once to look and once to take it. Tokenizing the source once into an array, with each token pointing at its own text inside the source, fixes both and allows error messages that underline the place. Variables arrive too: `width * height` with values supplied by the caller.
 
 Jai has three kinds of array, and a string is a close relative of one of them.
 
 ## Fixed arrays
 
-`[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, or `string.[ ... ]` to name the element type when nothing else does, and `.count` is the length:
+`[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, or `string.[ ... ]` to give the element type when nothing else does, and `.count` is the length:
 
 ```jai
 #import "Basic";
@@ -21,7 +21,7 @@ main :: () {
 }
 ```
 
-Indices start at 0. Reading outside the array is caught: in a debug build every index is checked, and a bad one stops the program with a message that names the index and the length. A parser that reads one token past the end, because nothing marked the end, stops here:
+Indices start at 0. Reading outside the array is caught: in a debug build every index is checked, and a bad one stops the program with a message that shows the index and the length. A parser that reads one token past the end, because nothing marked the end, stops here:
 
 ```jai should_fail
 #import "Basic";
@@ -34,11 +34,11 @@ main :: () {
 }
 ```
 
-calc's tokenizer always adds an `END` token, so the parser can look at the next token without checking the count first.
+The tokenizer always adds an `END` token, so the parser can look at the next token without checking the count first.
 
 ## Array views
 
-`[] T` is an array view: a pointer to the first element and a count. Any array of `T` turns into one, so a procedure that takes a view works for every length. calc's parser holds its tokens as a `[] Token` and does not care where they are stored:
+`[] T` is an array view: a pointer to the first element and a count. Any array of `T` turns into one, so a procedure that takes a view works for every length. The parser holds its tokens as a `[] Token` and does not depend on where they are stored:
 
 ```jai
 #import "Basic";
@@ -113,7 +113,7 @@ main :: () {
 
 Subtracting the source's pointer from a token's pointer gives the token's offset, which is the column an error message needs.
 
-The `String` module has the everyday operations, and each returns a string that points into the original where it can. Variables for calc could come from text such as `width = 12`:
+The `String` module has the everyday operations, and each returns a string that points into the original where it can. Variables could come from text such as `width = 12`:
 
 ```jai
 #import "Basic";
@@ -135,11 +135,11 @@ main :: () {
 }
 ```
 
-`string_to_int` from `Basic` returns the number, whether it worked and the text after the number, which calc's tokenizer uses to find where a number token ends.
+`string_to_int` from `Basic` returns the number, whether it worked and the text after the number, which the tokenizer uses to find where a number token ends.
 
 ## Building text
 
-`String_Builder` collects text in pieces and turns it into one string at the end. `print_to_builder` formats into it the way `print` writes to the screen. calc's error message is the source, then a `^` under the token at fault:
+`String_Builder` collects text in pieces and turns it into one string at the end. `print_to_builder` formats into it the way `print` writes to the screen. An error message is the source followed by a `^` under the token at fault:
 
 ```jai
 #import "Basic";
@@ -427,6 +427,6 @@ apply :: (op: Operator, a: int, b: int) -> int {
 }
 ```
 
-The errors are useful now. What the program still does not do is give memory back. Every node comes from `New`, every error message from a `String_Builder`, and none of it is freed. One expression leaks a few hundred bytes; a calculator that evaluates a line at a time for hours leaks without end. The next chapter fixes that without a single `free` in the parser.
+Errors now show where they happened. The program still never gives memory back: every node comes from `New`, every error message from a `String_Builder`, and none of it is freed. One expression leaks a few hundred bytes, and a calculator that evaluates a line at a time for hours leaks without end. The next chapter fixes that without a single `free` in the parser.
 
 More in the reference: [pointers and arrays](../language/pointers-and-arrays.md), [strings and literals](../language/strings-and-literals.md), and the [String](../../stdlib/String) and [Basic](../../stdlib/Basic) modules.

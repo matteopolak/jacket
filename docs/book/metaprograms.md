@@ -1,6 +1,6 @@
 # Metaprograms
 
-calc's function table still comes from `FUNCTION_NAMES`, a list kept next to the procedures by hand, and nothing checks that a builtin follows calc's conventions. Both need a view of the whole program as it compiles. A metaprogram is a program whose `#run` drives the compiler, where [`#run`](compile-time.md) alone computes values inside one compilation. It decides which files make up the program, sets the options they are built with, and watches every declaration as it is checked, so it can write more code in reply. The `build.jai` that `jacket new` wrote in [Getting started](getting-started.md) is a metaprogram.
+The function table still comes from `FUNCTION_NAMES`, a list kept by hand next to the procedures, and nothing checks that a builtin follows the calculator's conventions. Both need a view of the whole program as it compiles. A metaprogram is a program whose `#run` drives the compiler, where [`#run`](compile-time.md) alone computes values inside one compilation. It chooses which files make up the program, sets the options they are built with, and watches every declaration as it is checked, so it can add code in response. The `build.jai` that `jacket new` creates in [Getting started](getting-started.md) is a metaprogram.
 
 ## Workspaces
 
@@ -28,13 +28,13 @@ build :: () {
 #run build();
 ```
 
-`jacket build` compiles `build.jai`. Its `#run build()` creates a second workspace for the real program, gives it the build profile's settings, names the executable and adds `main.jai`. `set_build_options_dc` with `do_output = false` stops the compiler from also writing `build.jai` out as a program. The `Build_Options` a metaprogram can set include the optimization level, the output folder, the import path and the target. [Build options](../metaprogramming/build-options.md) lists them.
+`jacket build` compiles `build.jai`. Its `#run build()` creates a second workspace for the real program, gives it the build profile's settings, sets the executable's name and adds `main.jai`. `set_build_options_dc` with `do_output = false` stops the compiler from also writing `build.jai` out as a program. The `Build_Options` a metaprogram can set include the optimization level, the output folder, the import path and the target. [Build options](../metaprogramming/build-options.md) lists them.
 
 ## Reading the program as it compiles
 
 A metaprogram that calls `compiler_begin_intercept` gets a message for each step of the build: a file loaded, a batch of declarations type-checked, a phase reached. It can answer by adding code, and the compiler checks that code like the rest.
 
-calc's builtins mark themselves with a `@builtin` note, and the table that lists them is gone from `main.jai`. In its place is a `#placeholder`, a name the program promises the metaprogram will define:
+The builtins are marked with a `@builtin` note, and the table that lists them is gone from `main.jai`. In its place is a `#placeholder`, a declaration that the metaprogram defines while compiling:
 
 ```jai fragment
 // calc/main.jai
@@ -63,7 +63,7 @@ builtin_abs :: (args: [] int) -> int {
 } @builtin
 ```
 
-The rest of `main.jai` is calc from [Type info and generated code](type-info.md), with `FUNCTION_NAMES` and its `#insert` removed. The metaprogram collects the marked procedures from each `TYPECHECKED` message. When the compiler reports `TYPECHECKED_ALL_WE_CAN`, everything that doesn't depend on `FUNCTIONS` is checked, so the list is complete, and the metaprogram adds the table as source text. The same loop checks calc's one naming rule, since the table's names come from cutting `builtin_` off the front, and `compiler_report` stops the build at the procedure that breaks it:
+The rest of `main.jai` is the program from [Type info and generated code](type-info.md), with `FUNCTION_NAMES` and its `#insert` removed. The metaprogram collects the marked procedures from each `TYPECHECKED` message. When the compiler reports `TYPECHECKED_ALL_WE_CAN`, everything that doesn't depend on `FUNCTIONS` is checked, so the list is complete, and the metaprogram adds the table as source text. The same loop checks that every marked procedure's name starts with `builtin_`, which the table's names are cut from, and `compiler_report` stops the build at a procedure that breaks the rule:
 
 ```jai fragment
 // calc/build.jai
@@ -139,7 +139,7 @@ calc_name :: (procedure: string) -> name: string, has_prefix: bool {
 #run build();
 ```
 
-The project's `jacket.toml` names `build.jai` as its entry, so `jacket run` builds through it:
+The project's `jacket.toml` sets `build.jai` as its entry, so `jacket run` builds through it:
 
 ```console cwd=../examples/metaprograms/calc
 $ jacket run
@@ -175,7 +175,7 @@ Binary_Node
         value: 3
 ```
 
-Add a procedure with `@builtin` and calc can call it, with no other change. The `#assert`s still run calc while compiling: they use `FUNCTIONS`, so the compiler checks them after the metaprogram has added it. A builtin that breaks the rule is reported where it is declared:
+Add a procedure with `@builtin` and the calculator can call it, with no other change. The `#assert`s still run the calculator while compiling: they use `FUNCTIONS`, so the compiler checks them after the metaprogram has added it. A builtin that breaks the rule is reported where it is declared:
 
 ```jai fragment
 // calc/main.jai
@@ -207,4 +207,4 @@ A metaprogram written for one project can't be reused easily. A plugin is a modu
 
 [Workspaces and plugins](../metaprogramming/workspaces.md) describes every message, the plugin hooks and how options reach a plugin, and the [Compiler module](../metaprogramming/compiler-module.md) describes the checked syntax tree that messages carry.
 
-The executable `calc` above landed in the project folder, not under `target/out/` with the profile's name, because the metaprogram chose its own name and place. [Build programs](build-programs.md) shows how a metaprogram keeps the profile's settings and Jacket's output folder.
+The executable above landed in the project folder, not under `target/out/` with the profile's name, because the metaprogram chose its own name and place. [Build programs](build-programs.md) shows how a metaprogram keeps the profile's settings and Jacket's output folder.

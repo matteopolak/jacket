@@ -38,7 +38,7 @@ main :: () {
 }
 ```
 
-`#import "Basic"` brings in the `Basic` module, which holds `print` and most of what everyday programs use. `main :: () { ... }` declares a procedure named `main` that takes nothing; the program starts there. And `print` writes its text to standard output.
+`#import "Basic"` imports the `Basic` module, which has `print` and most of what everyday programs need. `main :: () { ... }` declares the procedure `main`, which takes no arguments; the program starts there. `print` writes its text to standard output.
 
 In Jai, `name :: value` declares a constant, and a procedure is a constant whose value is a block of code. The same `::` declares numbers, types and modules.
 
@@ -75,14 +75,14 @@ main :: () {
 }
 ```
 
-`jacket.toml` names the file to build first:
+`jacket.toml` sets the file to build first:
 
 ```toml
 [project]
 entry = ["build.jai"]
 ```
 
-That file, `build.jai`, is itself a small Jai program, which the compiler runs while it compiles. It sets up the build of `main.jai`: the name of the executable, and the options it is built with. Most projects leave it alone until they need something special; [Build programs](build-programs.md) explains how it works.
+That file, `build.jai`, is itself a small Jai program, which the compiler runs while it compiles. It sets the name of the executable and the options `main.jai` is built with. Most projects leave it alone until they need something special; [Build programs](build-programs.md) explains how it works.
 
 ## Building and running
 
@@ -98,7 +98,7 @@ $ jacket run
 Hello from hello!
 ```
 
-`jacket build` does the first half, building without running. Both write into `target/` inside the project: the executable goes to `target/out/<platform>/debug/`. `debug` is the build profile, an unoptimized build with the safety checks on, which is what you want while writing code. `jacket build --release` makes an optimized one; [Build profiles and the output folder](build-profiles.md) covers both.
+`jacket build` builds without running. Both write into `target/` inside the project: the executable goes to `target/out/<platform>/debug/`. `debug` is the build profile, an unoptimized build with the safety checks on, which is what you want while writing code. `jacket build --release` makes an optimized one; [Build profiles and the output folder](build-profiles.md) covers both.
 
 When the compiler finds a mistake, it says where and why. Run this one:
 

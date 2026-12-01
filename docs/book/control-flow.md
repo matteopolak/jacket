@@ -1,12 +1,12 @@
-# Switches, loops and defer
+# Switches, loops and `defer`
 
-calc's tokens have characters for kinds, with `#char "0"` meaning "a number" and `0` meaning "the end", and its operators are a chain of `if`s that nothing checks. This chapter gives the kinds names with an enum, turns the chains into switches, lets the compiler check that every operator is handled, and adds tracing that cannot be skipped by an early `return`.
+Tokens currently use characters as their kinds, with `#char "0"` meaning a number and `0` meaning the end, and the operators are handled by a chain of `if`s that nothing checks. An enum, switches and `#complete` replace both, and `defer` adds tracing that an early `return` cannot skip.
 
 Jai has no `switch` keyword. Comparing one value against many is a form of `if`, with cases that never fall through by accident.
 
-## if == as a switch
+## `if ==` as a switch
 
-`if value == { ... }` lists cases. Each `case` takes a constant and runs until the next `case`; a bare `case;` is the default. calc's operators become an enum, a set of named values written with a leading dot where the type is known ([Structs, enums and unions](structs-and-enums.md) covers enums in full), and a switch maps each character to one:
+`if value == { ... }` lists cases. Each `case` takes a constant and runs until the next `case`; a bare `case;` is the default. The operators become an enum, a set of named values written with a leading dot where the type is known ([Structs, enums and unions](structs-and-enums.md) covers enums in full), and a switch maps each character to one:
 
 ```jai
 #import "Basic";
@@ -40,7 +40,7 @@ main :: () {
 
 A case runs only its own statements. To continue into the next case's statements, end a case with `#through`, which is how `x` and `*` both multiply above. A forgotten `break` cannot run the wrong case, because there is nothing to forget.
 
-The switch works on integers, enums, strings and types. Case values must be constants and may not repeat; switching on a struct or an array is an error. A calc prompt could take commands as well as expressions:
+The switch works on integers, enums, strings and types. Case values must be constants and may not repeat; switching on a struct or an array is an error. A prompt could take commands as well as expressions:
 
 ```jai
 #import "Basic";
@@ -56,9 +56,9 @@ main :: () {
 }
 ```
 
-## #complete
+## `#complete`
 
-Marking a switch on an enum `#complete` makes the compiler check that every value has a case. A default `case;` does not count, so adding a value to the enum later points at every switch that needs updating. Here calc has just learned `^`, and `POWER` was added to the enum and to the tokenizer, but not to `apply`:
+Marking a switch on an enum `#complete` makes the compiler check that every value has a case. A default `case;` does not count, so adding a value to the enum later points at every switch that needs updating. Here `^` has just been added: `POWER` is in the enum and in the tokenizer, but not in `apply`:
 
 ```jai compile_fail
 #import "Basic";
@@ -87,7 +87,7 @@ main :: () {
 }
 ```
 
-The build stops at the switch and names `POWER`. Add the case and it compiles:
+The build stops at the switch and reports `POWER` as missing. Add the case and it compiles:
 
 ```jai fragment
         case .POWER;
@@ -98,11 +98,11 @@ The build stops at the switch and names `POWER`. Add the case and it compiles:
 
 A value outside the enum's members can still reach the switch at run time, through a cast; a `#complete` switch with no default then stops the program with a message instead of running no case.
 
-## More than counting
+## `for` over arrays
 
-Over an array, `for` gives each element as `it` and its index as `it_index`. Naming both, `for value, index: array`, replaces the two names. Two prefixes change the walk: `for *` gives a pointer to each element, so the body can change the array, and `for <` walks backwards.
+Over an array, `for` gives each element as `it` and its index as `it_index`. `for value, index: array` renames them. Two prefixes change the walk: `for *` gives a pointer to each element, so the body can change the array, and `for <` walks backwards.
 
-Inside a `for` over a resizable array, `remove it;` deletes the current element. calc collects its inputs in a resizable array (`[..] string`, from [Arrays and strings](arrays-and-strings.md)) and drops the blank ones:
+Inside a `for` over a resizable array, `remove it;` deletes the current element. The calculator collects its inputs in a resizable array (`[..] string`, from [Arrays and strings](arrays-and-strings.md)) and drops the blank ones:
 
 ```jai
 #import "Basic";
@@ -120,13 +120,13 @@ main :: () {
 }
 ```
 
-`remove` moves the last element into the hole, which keeps removal cheap but does not keep the order, and the moved element is visited next. That is why `4 - 1` now comes second; `array_ordered_remove_by_index` keeps the order. `while name := condition` binds the condition's value to `name` and names the loop, so `break name` can leave it from inside a nested loop. A `for` over your own data structure goes through a macro you write, covered in [Macros and custom iteration](macros.md).
+`remove` moves the last element into the hole, which keeps removal cheap but does not keep the order, and the moved element is visited next. That is why `4 - 1` now comes second; `array_ordered_remove_by_index` keeps the order. `while name := condition` binds the condition's value to `name` and labels the loop, so `break name` can leave it from inside a nested loop. A `for` over your own data structure goes through a macro you write, covered in [Macros and custom iteration](macros.md).
 
-## defer
+## `defer`
 
 `defer` schedules a statement for the end of the enclosing block, however the block ends: falling off the end, `return`, `break` or `continue`. Several `defer`s run in reverse order, last first. `defer array_free(inputs);` above frees the array when `main` ends, written next to the declaration it undoes.
 
-calc's `evaluate` has four `return`s, three of them for errors. Its trace should print a closing line on every one of them, and one `defer` does that:
+`evaluate` has four `return`s, three of them for errors. Its trace should print a closing line on every one of them, and one `defer` does that:
 
 ```jai
 #import "Basic";
@@ -257,6 +257,6 @@ apply :: (op: Operator, a: int, b: int) -> int {
 }
 ```
 
-calc still applies operators from left to right, so `1 + 2 * 3` is 9. It cannot read parentheses either. Both need the expression as a tree, and `next_token` already returns four results that every caller has to unpack. The next chapter adds structs for tokens and nodes.
+Operators are still applied from left to right, so `1 + 2 * 3` is 9, and parentheses are not read. Both need the expression as a tree, and `next_token` already returns four results that every caller has to unpack. The next chapter adds structs for tokens and nodes.
 
 The [control flow reference](../language/control-flow.md) lists every loop and case rule.

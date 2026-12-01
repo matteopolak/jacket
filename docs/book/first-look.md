@@ -1,12 +1,10 @@
-# A first look at Jai
+# Basics
 
-The rest of this book builds one program, `calc`, a calculator for expressions such as `2 * (width + 3)`. Each chapter starts from a problem the previous version has and fixes it with the Jai feature the chapter is about. By the end, calc has a tokenizer, a parser, a tree of nodes, built-in functions, a debug printer written by the compiler, and a build program.
-
-The first version is one loop. It adds and subtracts the numbers in a fixed string, and on the way it shows the parts of Jai every program uses: declarations, constants, numbers, loops and printing.
+The first version of the calculator is one loop that adds and subtracts the numbers in a fixed string. It uses the parts of Jai every program needs: declarations, constants, numbers, loops and printing.
 
 ## Declarations
 
-Every declaration has the shape `name: Type = value`. Leave out the type and the compiler takes it from the value; leave out the value and the variable starts at zero. calc needs a running total, the number being read, and the operator before it:
+Every declaration has the shape `name: Type = value`. Leave out the type and the compiler takes it from the value; leave out the value and the variable starts at zero. The calculator needs a running total, the number being read, and the operator before it:
 
 ```jai
 #import "Basic";
@@ -30,7 +28,7 @@ At file level, the order of declarations does not matter. A procedure can call o
 
 ## Constants
 
-A second colon makes a constant: `name :: value`. A constant is fixed when the program is compiled. It can size an array, name a type, and decide which code is compiled at all. calc's input is a constant for now, and a `TRACE` constant turns on a line per character:
+A second colon makes a constant: `name :: value`. A constant is fixed when the program is compiled, so it can be an array size or a type, and it can decide which code is compiled at all. The input is a constant for now, and a `TRACE` constant turns on a line per character:
 
 ```jai
 #import "Basic";
@@ -51,7 +49,7 @@ main :: () {
 }
 ```
 
-Set `TRACE :: false;` and the `print` is not compiled at all: `#if` drops the branch before it is type-checked, so the dropped branch may even name procedures that do not exist. Procedures and structs are constants too, which is why they are declared with `::`.
+Set `TRACE :: false;` and the `print` is not compiled at all: `#if` drops the branch before it is type-checked, so the dropped branch may refer to procedures that do not exist. Procedures and structs are constants too, which is why they are declared with `::`.
 
 A variable cannot do any of this. Make the source a variable and the array no longer has a size the compiler knows:
 
@@ -65,7 +63,7 @@ main :: () {
 }
 ```
 
-A constant can also be computed by running code while compiling, which calc uses in [Running code while compiling](compile-time.md) to check its own answers before the program exists.
+A constant can also be computed by running code while compiling, which the calculator uses in [Running code while compiling](compile-time.md) to check its own answers before the program exists.
 
 ## Numbers and conversions
 
@@ -105,7 +103,7 @@ main :: () {
 
 Conditions need no parentheses. A number, pointer or string can stand for a `bool`: it is true when it is not zero or empty. A single statement can follow the condition directly, or after `then`. `if` has no value; `ifx` is the expression form.
 
-`for` walks a range, both ends included, or the elements of an array or string. The current value is `it`, the position `it_index`, and naming the value replaces `it`. `for <` walks backwards. `while` is the plain loop. `break` and `continue` take the name of a loop to act on an outer one:
+`for` walks a range, both ends included, or the elements of an array or string. The current value is `it` and the position is `it_index`; `for value: ...` replaces `it` with `value`. `for <` walks backwards. `while` is the plain loop. `break` and `continue` take the name of a loop to act on an outer one:
 
 ```jai
 #import "Basic";
@@ -142,7 +140,7 @@ main :: () {
 }
 ```
 
-`string.{ 1, *it }` makes a one-character string out of a byte and `int.[4, 7, 3, 5]` is an array literal, both of which [Arrays and strings](arrays-and-strings.md) explains. There is no `switch` keyword and no three-part `for`. The switch is a form of `if`, covered in [Switches, loops and defer](control-flow.md).
+`string.{ 1, *it }` makes a one-character string out of a byte and `int.[4, 7, 3, 5]` is an array literal, both of which [Arrays and strings](arrays-and-strings.md) explains. There is no `switch` keyword and no three-part `for`. The switch is a form of `if`, covered in [Switches, loops and `defer`](control-flow.md).
 
 ## Printing
 
@@ -160,18 +158,9 @@ main :: () {
 
 `print` writes to standard output. `sprint` returns the text as a new string and `tprint` returns it in temporary memory; [The context and allocators](memory.md) explains the difference.
 
-## What Jai does not have
-
-- **Classes and methods.** Structs are plain data, and procedures take them as parameters. `using` and `#as` give composition and a form of subtyping ([Structs, enums and unions](structs-and-enums.md)).
-- **Closures.** A procedure inside another one cannot see the outer one's locals. Macros can ([Macros and custom iteration](macros.md)).
-- **Exceptions.** A procedure returns several values, typically a result and whether it worked ([Procedures and multiple results](procedures.md)).
-- **Destructors.** Cleanup is written next to setup with `defer` ([Switches, loops and defer](control-flow.md)).
-- **A separate generics language.** Polymorphic procedures and compile-time code are ordinary Jai ([Polymorphism](polymorphism.md), [Running code while compiling](compile-time.md)).
-- **A garbage collector.** Memory is explicit, and the implicit `context` chooses where it comes from ([The context and allocators](memory.md)).
-
 ## calc so far
 
-The first calc reads the source one character at a time. A digit extends the current number; an operator applies the previous operator to the total and starts a new number:
+The first version reads the source one character at a time. A digit extends the current number; an operator applies the previous operator to the total and starts a new number:
 
 ```jai
 #import "Basic";
@@ -201,6 +190,6 @@ main :: () {
 }
 ```
 
-It prints the right answer for this source, and that is all it can do. Reading characters and doing arithmetic are tangled in one loop, the same operator code appears twice, and a character it does not know, such as `*`, is skipped without a word. The next chapter pulls the reading out into a procedure that returns several results.
+It prints the right answer for this source and little else. Reading characters and doing arithmetic share one loop, the operator code is written twice, and a character it does not know, such as `*`, is skipped silently. The next chapter moves the reading into a procedure that returns several results.
 
 The reference pages have the exact rules: [declarations and constants](../language/declarations-and-constants.md), [numbers](../language/numbers.md), [operators](../language/operators.md) and [control flow](../language/control-flow.md).

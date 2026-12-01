@@ -1,6 +1,6 @@
 # Procedures and multiple results
 
-The first calc does everything in one loop: it reads digits, recognizes operators and keeps the total, all at once. The reading part wants to be a procedure, `next_token`, that finds the next token in the source. But a token is several things at once: what kind it is, its value if it is a number, and where the token after it starts. In Jai a procedure simply returns all of them.
+The first version does everything in one loop: it reads digits, recognizes operators and keeps the total. Reading belongs in a procedure, `next_token`, that finds the next token in the source. A token is several things at once: its kind, its value if it is a number, and where the token after it starts. In Jai a procedure can return all of them.
 
 ## Declaring a procedure
 
@@ -23,7 +23,7 @@ is_operator :: (c: u8) -> bool {
 
 ## Several results
 
-List several result types after `->` and return as many values, separated by commas. The caller assigns them to as many names as it wants, from the left, and drops the rest. Naming the results documents what each one is:
+List several result types after `->` and return as many values, separated by commas. The caller assigns them to as many variables as it wants, from the left, and drops the rest. Giving the results names in the header documents what each one is:
 
 ```jai
 #import "Basic";
@@ -62,7 +62,7 @@ main :: () {
 
 This is not a tuple: nothing is allocated or packed, and there is no value that holds all three results. They go straight into the variables of the call. `is_digit` comes from `Basic`.
 
-The usual way to report failure in Jai is a value together with whether it worked. calc's `evaluate` returns the result and `ok`. Jacket adds `#must` after a result type, and dropping that result is then a compile error, which suits an `ok` flag that should never be ignored:
+The usual way to report failure in Jai is a value together with whether it worked. The calculator's `evaluate` returns the result and `ok`. Jacket adds `#must` after a result type, and dropping that result is then a compile error, which suits an `ok` flag that should never be ignored:
 
 ```jai compile_fail
 #import "Basic";
@@ -82,7 +82,7 @@ Write `result, ok := ...` or `result, _ := ...` to compile it. Results can also 
 
 ## Default and named arguments
 
-A parameter with a default can be left out of a call. Any argument can be passed by name, and a named argument can skip earlier parameters that have defaults. calc gets a `trace` switch that prints each step, off unless a caller asks for it:
+A parameter with a default can be left out of a call. Any argument can be passed by name, and a named argument can skip earlier parameters that have defaults. The calculator gets a `trace` switch that prints each step, off unless a caller asks for it:
 
 ```jai
 #import "Basic";
@@ -103,7 +103,7 @@ main :: () {
 
 ## Any number of arguments
 
-`..T` as a parameter takes any number of arguments, which arrive as an array view `[] T`. calc's `run` takes every source to evaluate. Parameters with defaults may follow it, set by name. An existing array passes its elements with `..` in front:
+`..T` as a parameter takes any number of arguments, which arrive as an array view `[] T`. `run` takes every source to evaluate. Parameters with defaults may follow it, set by name. An existing array passes its elements with `..` in front:
 
 ```jai
 #import "Basic";
@@ -126,7 +126,7 @@ main :: () {
 
 ## Overloading
 
-Several procedures can share a name when their parameters differ. The compiler picks the one whose parameters fit the call, and reports an error when none fits or two fit equally well. calc shows a result or an error message with one name:
+Several procedures can share a name when their parameters differ. The compiler picks the one whose parameters fit the call, and reports an error when none fits or two fit equally well. The calculator prints a result or an error message through one name:
 
 ```jai
 #import "Basic";
@@ -176,7 +176,7 @@ The fix is to pass `source` and `i` as parameters. A procedure in Jai is a plain
 
 ## Procedures as values
 
-A procedure type is written like a header: `(int, int) -> int`. Procedures can be stored, passed and returned like any other value, and `(a, b) => a + b` is a short procedure literal that takes its types from where it goes. calc maps each operator character to the procedure that applies it:
+A procedure type is written like a header: `(int, int) -> int`. Procedures can be stored, passed and returned like any other value, and `(a, b) => a + b` is a short procedure literal that takes its types from where it goes. The calculator maps each operator character to the procedure that applies it:
 
 ```jai
 #import "Basic";
@@ -281,6 +281,6 @@ operator_for :: (c: u8) -> apply: Operator, ok: bool {
 }
 ```
 
-`4 $ 4` and `2 +` are now reported instead of skipped. Three weaknesses remain. `1 + 2 * 3` gives 9, because calc applies operators from left to right; [Structs, enums and unions](structs-and-enums.md) fixes that with a tree. A token's kind is a character, and `#char "0"` for "a number" next to `0` for "the end" is one typo away from a bug. And `operator_for` is a chain of `if`s that nothing checks: an operator added to `next_token` but forgotten here is only found by running it. The next chapter replaces both with an enum and a switch the compiler checks.
+`4 $ 4` and `2 +` are now reported instead of skipped. `1 + 2 * 3` gives 9, because operators are applied from left to right; [Structs, enums and unions](structs-and-enums.md) fixes that with a tree. A token's kind is a character, so `#char "0"` for a number and `0` for the end are one typo away from a bug. `operator_for` is a chain of `if`s that the compiler does not check: an operator added to `next_token` and forgotten here is only found by running the program. The next chapter replaces both with an enum and a switch the compiler checks.
 
 The [procedures reference](../language/procedures.md) covers overload ranking, `#caller_location` and calling conventions.

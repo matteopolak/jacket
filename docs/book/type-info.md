@@ -1,12 +1,12 @@
 # Type info and generated code
 
-calc's `print_tree` knows each node type by hand: for a `Binary_Node` it prints the operator, for a `Call_Node` the name, and nothing else. A member added to a node is invisible until someone remembers to print it, and a new node type needs a new case. Every Jai type can describe itself, though: `type_info(T)` returns a record with the type's kind, size and, for a struct, its members with their names, types, offsets and notes. The same records are available while compiling, so a `#run` can read the node types and write the printer.
+`print_tree` knows each node type by hand: for a `Binary_Node` it prints the operator, for a `Call_Node` the function's name, and nothing else. A member added to a node is invisible until someone remembers to print it, and a new node type needs a new case. Every Jai type can describe itself: `type_info(T)` returns a record with the type's kind, size and, for a struct, its members with their names, types, offsets and notes. The same records are available while compiling, so a `#run` can read the node types and write the printer.
 
 This is also how `print` shows a struct it has never seen, and how a serializer or a structure-of-arrays layout can be written once for every struct.
 
 ## Types are values
 
-A type is a value of type `Type`. It can be stored, compared, printed and passed to a procedure, and `type_of(x)` gives the type of an expression. calc keeps a list of its node types:
+A type is a value of type `Type`. It can be stored, compared, printed and passed to a procedure, and `type_of(x)` gives the type of an expression. The program keeps a list of its node types:
 
 ```jai
 #import "Basic";
@@ -77,7 +77,7 @@ main :: () {
 
 `field` is the member's address: the node's address plus the member's offset. Each plain member is wrapped in an `Any`, which is a type record and a pointer to a value; `print` reads the record to decide how to show the value. Notes are never interpreted by the compiler, so `@NoDump` means whatever the code that reads it decides.
 
-## Any
+## `Any`
 
 A parameter of type `..Any` takes values of every type, each with its type record attached. That is how `print` is declared:
 
@@ -97,7 +97,7 @@ main :: () {
 
 ## Writing code from types
 
-`dump_fields` needs the node's real type, but calc's tree holds `*Node`, whose kind is only known at run time. Something has to switch on the kind and cast to the right type, one case per node type. A `#run` can write that switch from `NODE_TYPES`, and `#insert` compiles it:
+`dump_fields` needs the node's real type, but the tree holds `*Node`, whose kind is only known at run time. Something has to switch on the kind and cast to the right type, one case per node type. A `#run` can write that switch from `NODE_TYPES`, and `#insert` compiles it:
 
 ```jai
 #import "Basic";
@@ -603,6 +603,6 @@ builtin_abs :: (args: [] int) -> int {
 }
 ```
 
-calc is complete as a language program. What remains is how it is built. `FUNCTION_NAMES` from [Running code while compiling](compile-time.md) is still a list kept by hand, and nothing checks that a builtin follows calc's conventions. The next chapter builds calc with a metaprogram that finds the builtins itself.
+The calculator is complete as a program; what remains is how it is built. `FUNCTION_NAMES` from [Running code while compiling](compile-time.md) is still a list kept by hand, and nothing checks that a builtin follows the calculator's conventions. The next chapter builds it with a metaprogram that finds the builtins itself.
 
 The [reflection reference](../metaprogramming/reflection-and-type-info.md) lists every `Type_Info` variant and its fields.
