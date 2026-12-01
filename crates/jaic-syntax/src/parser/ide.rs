@@ -307,8 +307,11 @@ impl Parser<'_> {
     }
 
     /// A malformed ordinary string can swallow later lines up to an unrelated quote.
-    /// Once its containing statement actually fails, rescan after its opening line.
-    /// Valid multiline literals in successful statements keep their original tokens.
+    /// Once its containing statement actually fails, rescan after its opening line, with every
+    /// later ordinary string ending at its line (`lex_ide_line_strings`). No string in the rescan
+    /// crosses a line, so a file is rescanned at most once and recovery stays linear. Valid
+    /// multiline literals before that point keep their original tokens; those after it are
+    /// reported as unterminated until the broken string is fixed.
     fn recover_multiline_token(&mut self, start: usize) -> bool {
         let from = self.toks[start].span.start as usize;
         let Some(newline) = self.src[from..].find('\n').map(|n| from + n + 1) else {
@@ -328,7 +331,7 @@ impl Parser<'_> {
         }
 
         let file = self.toks[start].span.file;
-        let (mut suffix, errors) = crate::lexer::lex_ide(file, &self.src[newline..]);
+        let (mut suffix, errors) = crate::lexer::lex_ide_line_strings(file, &self.src[newline..]);
 
         for token in &mut suffix {
             token.span.start += newline as u32;

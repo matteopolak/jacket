@@ -39,6 +39,9 @@ pub(super) struct Lexer<'a> {
     /// too big or without digits). The literal still becomes a token, so the statement around it
     /// parses and its declaration keeps its name; strict lexing fails on them instead.
     soft: Option<Vec<Diagnostic>>,
+    /// Editor recovery only (`lex_ide_line_strings`): an ordinary string ends at the end of its
+    /// line, unterminated, even after a `\` that would continue it.
+    pub(super) line_strings: bool,
 }
 
 /// How many tokens `lex_stoppable` makes between two questions to `stop`. Long scans inside one
@@ -109,6 +112,7 @@ impl<'a> Lexer<'a> {
             countdown: u32::MAX,
             stopped: false,
             soft: None,
+            line_strings: false,
         }
     }
 
@@ -910,7 +914,12 @@ impl<'a> Lexer<'a> {
 
             // Copy the plain run in one go.
             let rest = self.window();
-            let Some(run) = rest.iter().position(|&c| c == b'"' || c == b'\\') else {
+            let run = if self.line_strings {
+                rest.iter().position(|&c| matches!(c, b'"' | b'\\' | b'\n'))
+            } else {
+                rest.iter().position(|&c| c == b'"' || c == b'\\')
+            };
+            let Some(run) = run else {
                 out.extend_from_slice(rest);
                 self.at += rest.len();
 
@@ -934,6 +943,15 @@ impl<'a> Lexer<'a> {
                     "unterminated string literal",
                 ));
             };
+
+            if c == b'\n' || (self.line_strings && c == b'\\' && self.peek(1) == b'\n') {
+                // Only `line_strings` stops at a newline: the string ends before it.
+                return Err(self.err(
+                    Code::LexUnterminatedStringLiteral,
+                    start,
+                    "unterminated string literal",
+                ));
+            }
 
             self.at += 1;
 

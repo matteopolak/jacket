@@ -7,6 +7,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 ### Highlights
 
 - The Learn book teaches what is specific to Jai, with new chapters on macros and type info.
+
 ### Breaking changes
 
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
@@ -14,6 +15,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 
 ### Fixes
 
+- `jailsp` recovers from many unterminated strings in linear time; after one, later multiline strings show as unterminated.
 - Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
 - `jailint` adds `compatibility` rules: `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
 - `jailint` has a `compatibility` category, off by default; `range_it_index` flags `it_index` and named indexes in range loops.
