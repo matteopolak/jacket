@@ -1289,12 +1289,16 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash tools/native/ci_native_deps.sh clipboard; fi
           bash tools/native/ci_native_deps.sh developer
-      - uses: ./.github/actions/upstream-mirrors-cache
+      - uses: ./.github/actions/upstream-cache
+        with: {job: smoke}
       - name: Fetch the pinned projects
         run: |
           project_list="$(python3 tools/corpus/upstream_smoke.py --jaic x --projects)"
           read -r -a project_names <<< "$project_list"
           python3 tools/fetch_upstreams.py --only "${project_names[@]}"
+      - uses: ./.github/actions/upstream-cache
+        if: always()
+        with: {job: smoke, save: 'true'}
       - name: Build and run the projects
         run: |
           ulimit -c 0
@@ -2075,12 +2079,16 @@ jobs:
         run: bash tools/ci/install_ci_mesa_windows.sh x64 "$RUNNER_TEMP/mesa"
       - name: Prepare Bindings_Generator runtime
         run: python tools/ci/package_bindings_helpers.py --platform windows-x64 --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-x64
-      - uses: ./.github/actions/upstream-mirrors-cache
+      - uses: ./.github/actions/upstream-cache
+        with: {job: smoke}
       - name: Fetch the pinned projects
         run: |
           project_list="$(python tools/corpus/upstream_smoke.py --jaic x --projects)"
           read -r -a project_names <<< "$project_list"
           python tools/fetch_upstreams.py --only "${project_names[@]}"
+      - uses: ./.github/actions/upstream-cache
+        if: always()
+        with: {job: smoke, save: 'true'}
       - name: Build and run the projects
         run: python -u tools/corpus/upstream_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --platform windows-x64 --dlls "$RUNNER_TEMP/mesa"
       - name: Check the x64-only projects
