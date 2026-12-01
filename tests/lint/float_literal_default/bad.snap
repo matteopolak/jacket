@@ -1,0 +1,29 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[float_literal_default]: `1.25` makes this variable a `float64`; other Jai compilers make it a `float32`
+  --> tests/lint/float_literal_default/bad.jai:3:11
+   |
+ 3 | offset := 1.25;
+   |           ^^^^
+   |
+   = help: write the type: `x: float = ...` or `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_default
+
+warning[float_literal_default]: `2.5` makes this variable a `float64`; other Jai compilers make it a `float32`
+  --> tests/lint/float_literal_default/bad.jai:6:14
+   |
+ 6 |     speed := 2.5;
+   |              ^^^
+   |
+   = help: write the type: `x: float = ...` or `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_default
+
+warning[float_literal_default]: `0.5` makes this variable a `float64`; other Jai compilers make it a `float32`
+  --> tests/lint/float_literal_default/bad.jai:7:15
+   |
+ 7 |     drift := -0.5;
+   |               ^^^
+   |
+   = help: write the type: `x: float = ...` or `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_default

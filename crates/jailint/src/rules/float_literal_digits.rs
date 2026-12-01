@@ -1,14 +1,17 @@
-//! `float_literal_digits`: a float literal that `float32` cannot hold to the digits written.
+//! `float_literal_digits`: a float literal with nine or more significant digits, used as a `float32`.
 //!
-//! `f: float32 = 724.301127;` rounds to `724.30115`, and `x := 123456789.0;` is a `float32` in
-//! jaic. Other Jai compilers reject the first as having more digits than `float32` holds, and
-//! make the second a `float64`, so the same code computes with different precision. Write the
-//! literal with the digits `float32` keeps, or give the variable the type it should have.
+//! A `float32` declaration, assignment or operand makes an untyped float literal a `float32`,
+//! rounding it: `f: float32 = 724.301127;` holds `724.30115`. Other Jai compilers make a literal
+//! with nine or more significant digits a `float64` that cannot narrow, so they reject the first
+//! and compute `f32_value * 724.301127` in `float64`. For code that must build the same way
+//! everywhere, write at most eight significant digits, or cast: `cast(float32) 724.301127`.
 //!
-//! Fires on a decimal float literal that ends up a `float32` when the shortest decimal that reads
-//! back as the nearest `float32` is not the literal's own value: the value of a declaration typed
-//! `float32` or `float`, of an untyped `x := 1.5;`, an assignment to a `float32`, or an operand
-//! beside a `float32`. `0h` literals are exact and skipped. Off by default (`compatibility`).
+//! Significant digits are every digit of the whole part after its leading zeros, and the
+//! fractional digits before trailing zeros (below one, after the leading zeros as well), so
+//! `16777216.0` has eight and `0.000000001` one. Fires on a decimal literal with nine or more
+//! that is the value of a declaration typed `float32` or `float`, of an assignment to a
+//! `float32`, or an operand of `+ - * /` beside a `float32`. `0h` literals are skipped. Off by
+//! default (`compatibility`).
 use jaic::ast::walk::Node;
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, StmtKind as S, UnOp};
 use jaic::types::TypeId;
@@ -20,7 +23,7 @@ use crate::syntax::Cx;
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     name: "float_literal_digits",
     category: crate::config::Category::Compatibility,
-    summary: "a float literal with more digits than `float32` holds, used as a `float32`",
+    summary: "a float literal with nine or more significant digits used as a `float32` (`f: float32 = 724.301127;`)",
     check,
 };
 
@@ -32,39 +35,42 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         let E::Float(value, ..) = &e.kind else {
             return;
         };
+        let text = cx.src(e.span);
 
-        if cx.ty(e) != Some(TypeId::F32) || cx.src(e.span).starts_with("0h") || !value.is_finite() {
+        if text.starts_with("0h") || text.starts_with("0H") || !value.is_finite() {
             return;
         }
 
-        if !ends_up_float32(cx, e, chain) {
-            return;
-        }
-
-        if !holds_digits(*value) {
+        if significant_digits(text) >= 9 && ends_up_float32(cx, e, chain) {
             out.push(super::finding(
                 e.span,
                 format!(
-                    "`{}` has more digits than `float32` holds: other Jai compilers reject it as a `float32` and make an untyped variable a `float64`",
-                    cx.src(e.span)
+                    "`{text}` has nine or more significant digits: other Jai compilers make it a `float64` that cannot be a `float32` here"
                 ),
-                Some("write the digits `float32` keeps, or declare the type: `x: float64 = ...`".into()),
+                Some("write at most eight significant digits, or cast: `cast(float32) ...`".into()),
             ));
         }
     });
 }
 
-/// The nearest `float32` prints (shortest, round-trip) as `value`.
-fn holds_digits(value: f64) -> bool {
-    let near = value as f32;
+/// The significant digits of a decimal float literal's spelling: the whole part without its
+/// leading zeros, then the fraction without its trailing zeros (and, when the whole part is
+/// zero, without its leading zeros too). The exponent does not count.
+pub(super) fn significant_digits(text: &str) -> usize {
+    let mantissa = text.split(['e', 'E']).next().unwrap_or("").replace('_', "");
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((&mantissa, ""));
+    let whole = whole.trim_start_matches(['-', '+']).trim_start_matches('0');
+    let fraction = fraction.trim_end_matches('0');
+    let fraction = if whole.is_empty() {
+        fraction.trim_start_matches('0')
+    } else {
+        fraction
+    };
 
-    format!("{near}")
-        .parse::<f64>()
-        .is_ok_and(|shown| shown.to_bits() == value.to_bits())
+    whole.len() + fraction.len()
 }
 
-/// Where the literal goes makes it a `float32` (its own type is `float32` before any
-/// conversion to a wider target).
+/// Where the literal goes makes it a `float32`.
 fn ends_up_float32(cx: &Cx, lit: &Expr, chain: &[Node<'_>]) -> bool {
     // The literal with the signs written before it.
     let mut whole = lit;
@@ -82,10 +88,10 @@ fn ends_up_float32(cx: &Cx, lit: &Expr, chain: &[Node<'_>]) -> bool {
 
     match up.checked_sub(1).map(|i| chain[i]) {
         Some(Node::Stmt(s)) => match &s.kind {
-            S::Decl(d) if d.value.as_ref().is_some_and(|v| v.span == whole.span) => match &d.ty {
-                Some(t) => matches!(cx.src(t.span).trim(), "float32" | "float"),
-                None => d.kind == jaic::ast::DeclKind::Var,
-            },
+            S::Decl(d) if d.value.as_ref().is_some_and(|v| v.span == whole.span) => {
+                d.ty.as_ref()
+                    .is_some_and(|t| matches!(cx.src(t.span).trim(), "float32" | "float"))
+            }
             S::Assign {
                 op: AssignOp::Assign,
                 lhs,

@@ -1,6 +1,6 @@
 # Lint rules
 
-The 117 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 118 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
 
@@ -5616,9 +5616,49 @@ main :: () {
 
 Constant expressions that other Jai compilers fold differently or reject: `cast(float64) cast(float32) <constant>` (they drop the `float32` rounding), a narrow signed constant (`s8`, `s16`, `s32`) compared with a negative number (they evaluate it as false), and the negation of a shift or rotation of a signed constant (they reject it). Off by default (`compatibility`).
 
+### float_literal_default
+
+Finds `x := 2.5;`, a variable typed by a float literal, which is `float64` here and `float32` elsewhere.
+
+Category `compatibility`, `allow` by default.
+
+Off by default; the example is shown with the rule enabled.
+
+```jai example
+#import "Basic";
+
+main :: () {
+    speed := 2.5;
+
+    print("%\n", speed);
+}
+```
+
+```diagnostic
+warning[float_literal_default]: `2.5` makes this variable a `float64`; other Jai compilers make it a `float32`
+  --> example.jai:4:14
+   |
+ 4 |     speed := 2.5;
+   |              ^^^
+   |
+   = help: write the type: `x: float = ...` or `x: float64 = ...`
+```
+
+```jai fixed
+#import "Basic";
+
+main :: () {
+    speed: float64 = 2.5;
+
+    print("%\n", speed);
+}
+```
+
+`x := 2.5;` declares a `float64`: an untyped float literal with nothing around it to type it is a `float64`. Other Jai compilers make a literal with seven or fewer significant digits a `float32` there, so the variable has another type and passes where a `float` is wanted. Write the type (`x: float = 2.5;`). Off by default (`compatibility`).
+
 ### float_literal_digits
 
-Finds a float literal with more digits than `float32` holds, used as a `float32`.
+Finds a float literal with nine or more significant digits used as a `float32` (`f: float32 = 724.301127;`).
 
 Category `compatibility`, `allow` by default.
 
@@ -5635,26 +5675,26 @@ main :: () {
 ```
 
 ```diagnostic
-warning[float_literal_digits]: `724.301127` has more digits than `float32` holds: other Jai compilers reject it as a `float32` and make an untyped variable a `float64`
+warning[float_literal_digits]: `724.301127` has nine or more significant digits: other Jai compilers make it a `float64` that cannot be a `float32` here
   --> example.jai:4:22
    |
  4 |     scale: float32 = 724.301127;
    |                      ^^^^^^^^^^
    |
-   = help: write the digits `float32` keeps, or declare the type: `x: float64 = ...`
+   = help: write at most eight significant digits, or cast: `cast(float32) ...`
 ```
 
 ```jai fixed
 #import "Basic";
 
 main :: () {
-    scale: float64 = 724.301127;
+    scale: float32 = 724.3011;
 
     print("%\n", scale);
 }
 ```
 
-A float literal that `float32` cannot hold to the digits written, used as a `float32`: `f: float32 = 724.301127;` or `x := 123456789.0;`. Other Jai compilers reject the first as having more digits than `float32` holds and make the second a `float64`. Off by default (`compatibility`).
+A float literal with nine or more significant digits where context makes it a `float32`: `f: float32 = 724.301127;`, or an operand beside a `float32`. Other Jai compilers make such a literal a `float64` that cannot narrow, so they reject the declaration and compute the operation in `float64`. Significant digits are the whole part after its leading zeros and the fraction before its trailing zeros (`16777216.0` has eight). Off by default (`compatibility`).
 
 ### ifx_untyped_unsigned
 

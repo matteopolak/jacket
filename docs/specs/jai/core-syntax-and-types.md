@@ -21,14 +21,7 @@ Declaration-order and name-shadowing corner cases are unspecified.
 
 The primitive types are `bool`, signed `s8/s16/s32/s64`, unsigned `u8/u16/u32/u64`, `float32`, and `float64`, plus the aliases `int` for `s64` and `float` for `float32`. Integer literals default to `s64`.
 
-Decimal floating literal precision follows a lexer heuristic, not a test that the value round-trips exactly through `float32`:
-
-- a normal binary exponent outside -126 through 127 selects `float64`;
-- otherwise, more than eight significant fractional digits require `float64`;
-- exactly eight counted fractional digits default to `float64` when the expression has no stronger contextual type;
-- fewer than eight default to `float32`.
-
-Leading integer digits do not count toward this fractional-digit threshold, trailing fractional zeroes are ignored, and so are the leading fractional zeroes of a literal below one (`0.000000001` counts one digit and defaults to `float32`). Thus `12342345234.0`, `16777216.0`, and `9876543210.125` default to `float32`, while `0.123456789` requires `float64`. Context may select a type for a literal that merely defaults to `float64`, but a literal that requires `float64` cannot implicitly narrow to `float32`; use an explicit cast to permit rounding. A numeric literal fits implicitly into a requested numeric type when its precision permits it and the value is in range. A mutable variable's declared type does not shrink merely because its current value would fit.
+An untyped decimal floating literal takes its type from context: a `float32` declaration, field, parameter, return or operand makes it `float32`, rounding as needed. With no such context it is `float64`, whatever its digits (`x := 2.5` is `float64`). A literal whose normal binary exponent is outside -126 through 127 requires `float64` and cannot implicitly narrow to `float32`; use an explicit cast to permit rounding. Between `float32` and `float64` overloads an untyped literal prefers `float64`. A numeric literal fits implicitly into a requested numeric type when its precision permits it and the value is in range. A mutable variable's declared type does not shrink merely because its current value would fit.
 
 Integer syntax includes decimal, `0x` hexadecimal, `0b` binary, and underscores for visual grouping. The `0h` form expresses IEEE bit patterns for floating values. `type_of` yields a compile-time type value, and `size_of` queries a type's storage size.
 
