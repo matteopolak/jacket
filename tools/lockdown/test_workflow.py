@@ -98,10 +98,11 @@ class RunAndCompareTests(unittest.TestCase):
             plain = workflow.outcome_diff(results, colour=False).splitlines()
             coloured = workflow.outcome_diff(results, colour=True)
         self.assertEqual(plain[0], '== file_x: output_differs')
-        for line in ('-runtime, exit 1', '-Assertion failed!', '+ok, exit 0', ' one', '+ok'):
+        self.assertEqual(plain[1:4], ['--- A', '+++ B', '@@ -1,3 +1,3 @@'])
+        for line in (' one', '+ok', '-Assertion failed!', '-exit status 1', '+exit status 0'):
             self.assertIn(line, plain)
         self.assertEqual(plain[-2:], ['== file_y: same', 'A and B match'])
-        self.assertIn('\x1b[31m-runtime, exit 1\x1b[0m', coloured)
+        self.assertIn('\x1b[31m-exit status 1\x1b[0m', coloured)
         self.assertIn('\x1b[32m+ok\x1b[0m', coloured)
 
 

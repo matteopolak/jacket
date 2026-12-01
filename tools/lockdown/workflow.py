@@ -149,9 +149,12 @@ def default_out() -> Path:
 
 
 def outcome_text(side: dict) -> list[str]:
-    """One side of a compare_compilers record as lines: its status, its first error, then what it printed."""
-    return [f'{side["status"]}, exit {side["exit"]}', *([side['error']] if side['error'] else []),
-            *side['stdout'].splitlines(), *side.get('stderr', '').splitlines()]
+    """One side of a compare_compilers record as the lines it printed: stdout, then stderr, then its exit status, as the
+    run above showed them. Paths are `FILE` and colour is gone, so the two sides compare line by line. A compile that
+    failed keeps no stderr, only its first error, which stands in for it."""
+    stderr = side.get('stderr', '').splitlines() or ([side['error']] if side['error'] else [])
+    status = '' if side['status'] in ('ok', 'runtime') else f' ({side["status"]})'
+    return [*side['stdout'].splitlines(), *stderr, f'exit status {side["exit"]}{status}']
 
 
 def outcome_diff(results: Path, colour: bool) -> str:
