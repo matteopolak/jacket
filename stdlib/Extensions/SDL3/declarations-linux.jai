@@ -13,27 +13,27 @@ using SDL_HintPriority :: enum u32 {
     SDL_HINT_OVERRIDE :: 2;
 }
 
-SDL_SpinLock :: s32;
+SDL_SpinLock :: #type s32;
 
-SDL_Time :: Sint64;
+SDL_Time :: #type Sint64;
 
-SDL_iconv_t :: *SDL_iconv_data_t;
+SDL_iconv_t :: #type *SDL_iconv_data_t;
 
-Sint16 :: s16;
+Sint16 :: #type s16;
 
-Sint32 :: s32;
+Sint32 :: #type s32;
 
-Sint64 :: s64;
+Sint64 :: #type s64;
 
-Sint8 :: s8;
+Sint8 :: #type s8;
 
-Uint16 :: u16;
+Uint16 :: #type u16;
 
-Uint32 :: u32;
+Uint32 :: #type u32;
 
-Uint64 :: u64;
+Uint64 :: #type u64;
 
-Uint8 :: u8;
+Uint8 :: #type u8;
 
 SDL_AtomicInt :: struct {
     value: s32;
@@ -1208,11 +1208,11 @@ using SDL_Sandbox :: enum u32 {
     SDL_SANDBOX_MACOS :: 4;
 }
 
-SDL_InitFlags :: Uint32;
+SDL_InitFlags :: #type Uint32;
 
-SDL_PropertiesID :: Uint32;
+SDL_PropertiesID :: #type Uint32;
 
-XEvent :: _XEvent;
+XEvent :: #type _XEvent;
 
 SDL_AssertData :: struct {
     always_ignore: bool;
@@ -1543,13 +1543,13 @@ using SDL_TimeFormat :: enum u32 {
     SDL_TIME_FORMAT_12HR :: 1;
 }
 
-SDL_GlobFlags :: Uint32;
+SDL_GlobFlags :: #type Uint32;
 
-SDL_TLSID :: SDL_AtomicInt;
+SDL_TLSID :: #type SDL_AtomicInt;
 
-SDL_ThreadID :: Uint64;
+SDL_ThreadID :: #type Uint64;
 
-SDL_TimerID :: Uint32;
+SDL_TimerID :: #type Uint32;
 
 SDL_AsyncIO :: struct {}
 
@@ -2634,41 +2634,41 @@ using SDL_hid_bus_type :: enum u32 {
     SDL_HID_API_BUS_SPI :: 4;
 }
 
-SDL_FingerID :: Uint64;
+SDL_FingerID :: #type Uint64;
 
-SDL_HapticDirectionType :: Uint8;
+SDL_HapticDirectionType :: #type Uint8;
 
-SDL_HapticEffectID :: s32;
+SDL_HapticEffectID :: #type s32;
 
-SDL_HapticEffectType :: Uint16;
+SDL_HapticEffectType :: #type Uint16;
 
-SDL_HapticID :: Uint32;
+SDL_HapticID :: #type Uint32;
 
-SDL_JoystickID :: Uint32;
+SDL_JoystickID :: #type Uint32;
 
-SDL_KeyboardID :: Uint32;
+SDL_KeyboardID :: #type Uint32;
 
-SDL_Keycode :: Uint32;
+SDL_Keycode :: #type Uint32;
 
-SDL_Keymod :: Uint16;
+SDL_Keymod :: #type Uint16;
 
-SDL_MessageBoxButtonFlags :: Uint32;
+SDL_MessageBoxButtonFlags :: #type Uint32;
 
-SDL_MessageBoxFlags :: Uint32;
+SDL_MessageBoxFlags :: #type Uint32;
 
-SDL_MouseButtonFlags :: Uint32;
+SDL_MouseButtonFlags :: #type Uint32;
 
-SDL_MouseID :: Uint32;
+SDL_MouseID :: #type Uint32;
 
-SDL_PenID :: Uint32;
+SDL_PenID :: #type Uint32;
 
-SDL_PenInputFlags :: Uint32;
+SDL_PenInputFlags :: #type Uint32;
 
-SDL_SensorID :: Uint32;
+SDL_SensorID :: #type Uint32;
 
-SDL_TouchID :: Uint64;
+SDL_TouchID :: #type Uint64;
 
-SDL_TrayEntryFlags :: Uint32;
+SDL_TrayEntryFlags :: #type Uint32;
 
 SDL_AudioDeviceEvent :: struct {
     type: SDL_EventType;
@@ -5101,45 +5101,45 @@ using SDL_TransferCharacteristics :: enum u32 {
     SDL_TRANSFER_CHARACTERISTICS_CUSTOM :: 31;
 }
 
-SDL_BlendMode :: Uint32;
+SDL_BlendMode :: #type Uint32;
 
-SDL_CameraID :: Uint32;
+SDL_CameraID :: #type Uint32;
 
-SDL_DisplayID :: Uint32;
+SDL_DisplayID :: #type Uint32;
 
-SDL_EGLAttrib :: s64;
+SDL_EGLAttrib :: #type s64;
 
-SDL_EGLConfig :: *void;
+SDL_EGLConfig :: #type *void;
 
-SDL_EGLDisplay :: *void;
+SDL_EGLDisplay :: #type *void;
 
-SDL_EGLSurface :: *void;
+SDL_EGLSurface :: #type *void;
 
-SDL_EGLint :: s32;
+SDL_EGLint :: #type s32;
 
-SDL_GLContext :: *SDL_GLContextState;
+SDL_GLContext :: #type *SDL_GLContextState;
 
-SDL_GLContextFlag :: Uint32;
+SDL_GLContextFlag :: #type Uint32;
 
-SDL_GLContextReleaseFlag :: Uint32;
+SDL_GLContextReleaseFlag :: #type Uint32;
 
-SDL_GLContextResetNotification :: Uint32;
+SDL_GLContextResetNotification :: #type Uint32;
 
-SDL_GLProfile :: Uint32;
+SDL_GLProfile :: #type Uint32;
 
-SDL_MetalView :: *void;
+SDL_MetalView :: #type *void;
 
-SDL_SurfaceFlags :: Uint32;
+SDL_SurfaceFlags :: #type Uint32;
 
-SDL_WindowFlags :: Uint64;
+SDL_WindowFlags :: #type Uint64;
 
-SDL_WindowID :: Uint32;
+SDL_WindowID :: #type Uint32;
 
-VkInstance :: *VkInstance_T;
+VkInstance :: #type *VkInstance_T;
 
-VkPhysicalDevice :: *VkPhysicalDevice_T;
+VkPhysicalDevice :: #type *VkPhysicalDevice_T;
 
-VkSurfaceKHR :: *VkSurfaceKHR_T;
+VkSurfaceKHR :: #type *VkSurfaceKHR_T;
 
 SDL_Camera :: struct {}
 
@@ -6760,13 +6760,13 @@ using SDL_GPUVertexInputRate :: enum u32 {
     SDL_GPU_VERTEXINPUTRATE_INSTANCE :: 1;
 }
 
-SDL_GPUBufferUsageFlags :: Uint32;
+SDL_GPUBufferUsageFlags :: #type Uint32;
 
-SDL_GPUColorComponentFlags :: Uint8;
+SDL_GPUColorComponentFlags :: #type Uint8;
 
-SDL_GPUShaderFormat :: Uint32;
+SDL_GPUShaderFormat :: #type Uint32;
 
-SDL_GPUTextureUsageFlags :: Uint32;
+SDL_GPUTextureUsageFlags :: #type Uint32;
 
 SDL_GPUBlitInfo :: struct {
     source: SDL_GPUBlitRegion;
@@ -7466,7 +7466,7 @@ using SDL_AudioFormat :: enum u32 {
     SDL_AUDIO_F32 :: 33056;
 }
 
-SDL_AudioDeviceID :: Uint32;
+SDL_AudioDeviceID :: #type Uint32;
 
 SDL_AudioSpec :: struct {
     format: SDL_AudioFormat;
