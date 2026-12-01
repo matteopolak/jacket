@@ -248,7 +248,7 @@ impl Compiler {
                 )
             })
             .map(|scope| {
-                scope.names.values().map(Vec::len).sum::<usize>()
+                scope.names.values().map(|ids| ids.len()).sum::<usize>()
                     + scope.imports.len()
                     + scope.usings.len()
                     + scope.pending_done

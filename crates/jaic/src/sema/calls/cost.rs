@@ -477,7 +477,7 @@ impl Compiler {
             }) => {
                 if !scalar
                     || !self
-                        .builtin_members(self.ty.types.repr(param), arg.span)?
+                        .builtin_member_names(self.ty.types.repr(param))
                         .is_empty()
                 {
                     misfit = self

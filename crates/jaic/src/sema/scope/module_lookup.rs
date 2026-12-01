@@ -1,5 +1,6 @@
 //! Looking names up in a module's declarations and `using` members.
 use super::model::{EntityId, Found, UsingEntry};
+use crate::few::Few;
 use crate::sema::Namespaces;
 use crate::sema::{Compiler, ModuleId, Result, Span, Sym, ast};
 
@@ -8,7 +9,7 @@ impl Compiler {
     /// expanding pending items). Only for fixed names the compiler itself looks up
     /// (`__arithmetic_overflow` in `Runtime_Support`); resolving a user's name through a
     /// module needs `module_lookup`, which also sees members of exported `using` globals.
-    pub fn module_declarations(&mut self, module: ModuleId, name: Sym) -> Result<Vec<EntityId>> {
+    pub fn module_declarations(&mut self, module: ModuleId, name: Sym) -> Result<Few<EntityId>> {
         // A search inside a re-export cycle skips modules, so only whole answers are kept.
         if !self.ns.reexport_visiting.is_empty() {
             let ids = self.module_declarations_unbound(module, name)?;
@@ -164,7 +165,7 @@ impl Compiler {
         if self.ns.reexport_visiting.is_empty()
             && self.caches.module_misses.get(&(module, name)) == Some(&generation)
         {
-            return Ok(Found::Entities(Vec::new()));
+            return Ok(Found::Entities(Few::new()));
         }
 
         let ids = self.module_declarations(module, name)?;
@@ -177,7 +178,7 @@ impl Compiler {
             return Ok(Found::Using(entry, member));
         }
 
-        let params: Vec<EntityId> = self.ns.modules[module.0 as usize]
+        let params: Few<EntityId> = self.ns.modules[module.0 as usize]
             .param_entities
             .iter()
             .copied()
@@ -418,7 +419,7 @@ impl Compiler {
     /// `found`; returns the final answer when the lookup is decided.
     pub(super) fn merge_module_lookup(
         &mut self,
-        found: &mut Vec<EntityId>,
+        found: &mut Few<EntityId>,
         module: ModuleId,
         name: Sym,
         contributed: &mut bool,

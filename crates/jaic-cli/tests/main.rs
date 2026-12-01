@@ -8,6 +8,8 @@ mod argument_order;
 mod asm_syscall;
 #[path = "avr.rs"]
 mod avr;
+#[path = "body_allocations.rs"]
+mod body_allocations;
 #[path = "browser_guard.rs"]
 mod browser_guard;
 #[path = "build_profile.rs"]

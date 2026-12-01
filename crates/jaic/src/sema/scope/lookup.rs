@@ -1,6 +1,7 @@
 //! Name lookup through scopes, imports and using entries.
 use super::model::{EntityId, EntityKind, Found, ScopeId, ScopeKind, UsingEntry};
 use super::module_lookup::filter_name;
+use crate::few::Few;
 use crate::sema::ast::UsingFilter;
 use crate::sema::{Arc, Compiler, HashSet, ModuleId, Result, Sym};
 
@@ -9,10 +10,10 @@ const IMPORT_PLAN_MIN: usize = 16;
 
 impl Compiler {
     /// Look up `name` starting at `scope`, ignoring `using` struct members.
-    pub fn lookup(&mut self, scope: ScopeId, name: Sym) -> Result<Vec<EntityId>> {
+    pub fn lookup(&mut self, scope: ScopeId, name: Sym) -> Result<Few<EntityId>> {
         match self.lookup_full(scope, name)? {
             Found::Entities(ids) => Ok(ids),
-            Found::Using(..) => Ok(Vec::new()),
+            Found::Using(..) => Ok(Few::new()),
         }
     }
 
@@ -45,7 +46,7 @@ impl Compiler {
     }
 
     fn lookup_full_raw(&mut self, scope: ScopeId, name: Sym) -> Result<Found> {
-        let mut found: Vec<EntityId> = Vec::new();
+        let mut found: Few<EntityId> = Few::new();
         // Has a scope's own declaration (not an import or a `using`) been collected yet?
         let mut declared = false;
         let mut current = Some(scope);
@@ -361,7 +362,7 @@ impl Compiler {
 
     /// Merge `ids` into `found`; returns true when the lookup must stop
     /// (a non-procedure binding shadows everything outside it).
-    pub(super) fn collect(&mut self, found: &mut Vec<EntityId>, ids: Vec<EntityId>) -> bool {
+    pub(super) fn collect(&mut self, found: &mut Few<EntityId>, ids: Few<EntityId>) -> bool {
         let overloadable = ids.iter().all(|&e| self.overloadable_or_alias(e));
 
         if found.is_empty() {

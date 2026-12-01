@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use super::poly_hints::CANNOT_INFER;
-use super::slots::{SlotParam, assign_slots, header_poly_names, pattern_specificity};
+use super::slots::{assign_slots, header_poly_names, pattern_specificity};
 use super::{AutoBake, CallArg, Candidate, Slot, const_marker};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
@@ -81,7 +81,7 @@ impl Compiler {
         } else {
             Vec::new()
         };
-        let slots = assign_slots(&SlotParam::of(&header.params), args, &poly_vars, span)?;
+        let slots = assign_slots(&header.params, args, &poly_vars, span)?;
 
         // `$$x` parameters receiving a constant argument: match a variant with them baked.
         if header.params.iter().any(|p| p.auto_bake) {
@@ -142,18 +142,16 @@ impl Compiler {
             proc_id = self.instantiate(proc, bindings, span)?;
             self.note_call_instance(span, proc_id);
             // Only inferring a type costs; fixing a constant (`$text: string`) infers nothing.
-            let inferred = u32::from(!header_poly_names(&header).is_empty());
+            let inferred = u32::from(!poly_vars.is_empty());
 
             extra =
                 inferred + self.as_base_matches(proc, &header, &slots, args)? * convert::SUBTYPE;
         }
 
         let sig = self.signature(proc_id, span)?;
-        let runtime_params: Vec<usize> = (0..header.params.len())
-            .filter(|&i| !header.params[i].baked)
-            .collect();
+        let runtime_params = (0..header.params.len()).filter(|&i| !header.params[i].baked);
 
-        if runtime_params.len() != sig.params.len() {
+        if runtime_params.clone().count() != sig.params.len() {
             return err(
                 Code::CallInternalSignatureParameter,
                 span,
@@ -165,7 +163,7 @@ impl Compiler {
         let mut fit = 0;
         let is_macro = self.proc(proc).is_macro;
 
-        for (k, &i) in runtime_params.iter().enumerate() {
+        for (k, i) in runtime_params.enumerate() {
             let param = &sig.params[k];
 
             if sig.c_varargs

@@ -1,6 +1,7 @@
 //! Assignments: indexed, operator and plain targets.
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::few::Few;
 use crate::sema::calls::CallArg;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
@@ -382,7 +383,7 @@ impl Compiler {
             let found = match self.lookup_full(scope, *name)? {
                 Found::Entities(ids) => ids,
                 // A member reached through a pointer the argument holds is not the argument's.
-                Found::Using(entry, _) if self.member_through_pointer(&entry, *name)? => Vec::new(),
+                Found::Using(entry, _) if self.member_through_pointer(&entry, *name)? => Few::new(),
                 Found::Using(entry, _) => entry.place_entity().into_iter().collect(),
             };
 

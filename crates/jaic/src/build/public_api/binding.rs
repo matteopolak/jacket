@@ -145,7 +145,7 @@ fn shared(compiler: &mut Compiler, modules: Option<&[ModuleId]>, span: Span) -> 
                     .scope(scope)
                     .names
                     .values()
-                    .map(Vec::len)
+                    .map(|ids| ids.len())
                     .sum::<usize>()
             })
             .sum()

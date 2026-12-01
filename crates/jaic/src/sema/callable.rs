@@ -281,9 +281,11 @@ impl Compiler {
                     Resolved::Const {
                         value: Value::Type(ty),
                         ..
-                    } => {
-                        Found::Entities(self.struct_constant(ty, member.name)?.unwrap_or_default())
-                    }
+                    } => Found::Entities(
+                        self.struct_constant(ty, member.name)?
+                            .unwrap_or_default()
+                            .into(),
+                    ),
                     _ => return Ok(None),
                 }
             }

@@ -36,17 +36,12 @@ impl Compiler {
             });
         }
 
-        let mut returns = Vec::new();
+        let returns = self.ir_returns(&p.returns);
 
         for (i, &t) in p.returns.iter().enumerate() {
-            // A `void` result takes no register or slot.
-            if t == TypeId::VOID {
-                continue;
-            }
-
-            if let Some(rt) = self.ir_ty(t) {
-                returns.push(rt);
-            } else {
+            // A `void` result takes no register or slot; a memory-class one is written through
+            // an out-pointer parameter.
+            if t != TypeId::VOID && self.ir_ty(t).is_none() {
                 params.push(Ty::Ptr);
 
                 if p.c_call && i == 0 {
@@ -78,6 +73,16 @@ impl Compiler {
             c_fixed,
             c_abi: needs_abi.then(|| Box::new(c_abi)),
         })
+    }
+
+    /// The register classes of the results `returns` of a procedure: a `void` result takes no
+    /// register, and a memory-class one is written through an out-pointer instead.
+    pub fn ir_returns(&self, returns: &[TypeId]) -> Vec<Ty> {
+        returns
+            .iter()
+            .filter(|&&t| t != TypeId::VOID)
+            .filter_map(|&t| self.ir_ty(t))
+            .collect()
     }
 
     /// Flattened scalar layout of an aggregate for C ABI classification.

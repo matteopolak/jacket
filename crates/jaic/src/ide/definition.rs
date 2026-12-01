@@ -415,7 +415,9 @@ impl Compiler {
         let module = alias(self, &text[qualifier_start..qualifier_end])?;
 
         match self.module_member_lookup(module, Sym::intern(&text[start..end])) {
-            Ok(Found::Entities(ids)) if !ids.is_empty() => Some(IdeModuleName::Member(span, ids)),
+            Ok(Found::Entities(ids)) if !ids.is_empty() => {
+                Some(IdeModuleName::Member(span, ids.into_vec()))
+            }
             _ => None,
         }
     }

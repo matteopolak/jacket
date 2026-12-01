@@ -197,7 +197,7 @@ impl Compiler {
             file,
         );
 
-        scratch.set_context(Some(scratch.b.param(0)));
+        scratch.take_context_param(scratch.b.param(0));
         let module = self.scope(scope).module;
         let body_scope = self.new_scope(ScopeKind::Proc, Some(scope), module, None);
 

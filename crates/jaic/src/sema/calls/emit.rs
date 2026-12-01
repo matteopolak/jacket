@@ -251,36 +251,33 @@ impl Compiler {
 
         values.extend(c_vararg_values.iter().copied());
         let target = self.proc_func_in_code(proc, span)?;
-        let mut ir_sig = self.ir_sig(sig.ty, span)?;
-
-        if c_vararg_layouts.iter().any(Option::is_some) {
-            // The variadic arguments follow the fixed ones in `c_abi.params`, as in the signature.
-            let fixed = ir_sig.params.len();
-            let abi = ir_sig.c_abi.get_or_insert_with(Default::default);
-
-            abi.params.resize(fixed, None);
-            abi.params.extend(c_vararg_layouts.iter().cloned());
-        }
-
         let callee = match target {
             ProcTarget::Func(id) => ir::Callee::Func(id),
+            ProcTarget::Foreign(id) if !sig.c_varargs => ir::Callee::Foreign(id),
+            // A variadic call site has its own signature: the actual argument classes follow
+            // the declared ones.
             ProcTarget::Foreign(id) => {
-                if sig.c_varargs {
-                    // Record the actual argument classes for this variadic call site.
-                    record_vararg_types(f, &mut ir_sig, &c_vararg_values);
-                    let fp = f.b.foreign_addr(id);
-                    ir::Callee::Indirect(fp, Box::new(ir_sig.clone()))
-                } else {
-                    ir::Callee::Foreign(id)
+                let mut ir_sig = self.ir_sig(sig.ty, span)?;
+
+                if c_vararg_layouts.iter().any(Option::is_some) {
+                    // The variadic arguments follow the fixed ones in `c_abi.params`, as in the
+                    // signature.
+                    let fixed = ir_sig.params.len();
+                    let abi = ir_sig.c_abi.get_or_insert_with(Default::default);
+
+                    abi.params.resize(fixed, None);
+                    abi.params.extend(c_vararg_layouts.iter().cloned());
                 }
+
+                record_vararg_types(f, &mut ir_sig, &c_vararg_values);
+                let fp = f.b.foreign_addr(id);
+
+                ir::Callee::Indirect(fp, Box::new(ir_sig))
             }
         };
+        let returns = self.ir_returns(&sig.returns);
+        let results = f.b.call(callee, values, &returns);
 
-        if sig.c_varargs && !matches!(callee, ir::Callee::Indirect(..)) {
-            record_vararg_types(f, &mut ir_sig, &c_vararg_values);
-        }
-
-        let results = f.b.call(callee, values, &ir_sig.returns.clone());
         Ok(self.call_results(f, &sig.returns, results, outs, &sig.return_callables))
     }
 
@@ -638,7 +635,6 @@ impl Compiler {
             .map(|i| SlotParam {
                 name: info.and_then(|info| info.names.get(i).copied().flatten().map(|n| n.name)),
                 variadic: pt.variadic && Some(i) == last,
-                span: None,
             })
             .collect();
 
@@ -646,7 +642,6 @@ impl Compiler {
             params.push(SlotParam {
                 name: None,
                 variadic: true,
-                span: None,
             });
         }
 

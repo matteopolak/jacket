@@ -325,7 +325,7 @@ impl Compiler {
                     Ok(Found::Entities(ids)) if !ids.is_empty() => {
                         if let Some(ide) = self.ed.facts_mut() {
                             if ids.len() > 1 {
-                                ide.filter_targets.insert(name.span, ids);
+                                ide.filter_targets.insert(name.span, ids.into_vec());
                             } else {
                                 ide.push_ref(IdeRef {
                                     span: name.span,

@@ -299,5 +299,5 @@ T
 ## lifetime_bodies (3)
 P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350) blocks=6 places=15 aliases=0 ranges=0 comparisons=2 casts=0 globals=3 owners=0 context=0
 P(main@tests/compiler/regressions/dead-code-elimination.jai:2119) blocks=4 places=10 aliases=0 ranges=3 comparisons=1 casts=0 globals=1 owners=1 context=0
-P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242) blocks=1 places=1 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
 ## addr_taken (0)

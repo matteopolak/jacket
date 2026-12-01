@@ -298,14 +298,18 @@ pub struct FnCtx {
     pub runtime_storage_constants: Vec<i64>,
     /// Current `context` pointer (absent in #`c_call/#no_context` code).
     context: Option<Val>,
+    /// The slot the running context lives in, made on first use (`context_slot`).
     context_slot: Option<Val>,
+    /// The context the slot holds on entry, when it arrives as a parameter
+    /// (`take_context_param`): a body that never reads or replaces it needs no slot.
+    entry_context: Option<Val>,
     pub return_types: Vec<TypeId>,
     /// Out-pointers for aggregate results, by result index.
     pub return_outs: Vec<Option<Val>>,
     /// Named result slots (`-> (x: int)`), by result index.
     pub named_results: Vec<Option<Val>>,
     pub defers: Vec<DeferEntry>,
-    _cleanup_root: CleanupMark,
+    /// Live cleanup marks by serial; serial 0 stands for the body itself and has no entry.
     cleanup_marks: Vec<(usize, std::rc::Weak<std::cell::Cell<usize>>)>,
     next_cleanup_mark: usize,
     pub loops: Vec<LoopFrame>,
@@ -399,10 +403,36 @@ impl FnCtx {
     /// the syntax cannot represent that join.
     pub fn current_context(&mut self) -> Option<Val> {
         self.context?;
-        Some(
-            self.b
-                .load(Ty::Ptr, self.context_slot.expect("context storage")),
-        )
+        let slot = self.context_slot();
+
+        Some(self.b.load(Ty::Ptr, slot))
+    }
+
+    /// The context slot, made in the entry block holding the entry context (null when the
+    /// procedure takes none) the first time it is needed.
+    fn context_slot(&mut self) -> Val {
+        *self
+            .context_slot
+            .get_or_insert_with(|| self.b.entry_slot(Ty::Ptr, 8, 8, self.entry_context))
+    }
+
+    /// The context arrives in the parameter `param` (the first one): it is current from the
+    /// procedure's entry on. Call it before any code is emitted.
+    pub fn take_context_param(&mut self, param: Val) {
+        debug_assert!(self.context_slot.is_none() && self.context.is_none());
+        self.entry_context = Some(param);
+        self.context = Some(param);
+
+        if !self.type_only
+            && let Some(record) = &mut self.lifetimes
+        {
+            record.push(
+                self.b.current,
+                crate::ide::lifetimes::LifetimeEvent::ContextSet {
+                    value: param,
+                },
+            );
+        }
     }
 
     /// Capture an address used as a semantic place or saved for runtime restoration.
@@ -425,9 +455,7 @@ impl FnCtx {
     }
 
     pub fn set_context(&mut self, context: Option<Val>) {
-        let slot = *self
-            .context_slot
-            .get_or_insert_with(|| self.b.entry_zeroed_slot(Ty::Ptr, 8, 8));
+        let slot = self.context_slot();
         let value = context.unwrap_or_else(|| self.b.iconst(Ty::Ptr, 0));
 
         self.b.store(Ty::Ptr, slot, value);
@@ -502,10 +530,6 @@ impl FnCtx {
     }
 
     pub fn new(name: String, sig: ir::Sig, file: FileId) -> Self {
-        let root = CleanupMark {
-            position: Rc::new(std::cell::Cell::new(0)),
-            serial: 0,
-        };
         let mut b = Builder::new(name, sig);
 
         // The file its lines are in, for debug info and coverage.
@@ -522,12 +546,12 @@ impl FnCtx {
             runtime_storage_constants: Vec::new(),
             context: None,
             context_slot: None,
+            entry_context: None,
             return_types: Vec::new(),
             return_outs: Vec::new(),
             named_results: Vec::new(),
             defers: Vec::new(),
-            cleanup_marks: vec![(0, Rc::downgrade(&root.position))],
-            _cleanup_root: root,
+            cleanup_marks: Vec::new(),
             next_cleanup_mark: 1,
             loops: Vec::new(),
             immutable: Vec::new(),

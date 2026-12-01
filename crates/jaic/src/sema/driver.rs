@@ -433,7 +433,7 @@ impl Compiler {
 
             for ids in scope.names.values() {
                 if ids.len() > 1 {
-                    sets.push(ids.clone());
+                    sets.push(ids.to_vec());
                 }
             }
         }
