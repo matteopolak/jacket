@@ -250,10 +250,6 @@ file = "docs/reference/tools.md"
 name = "Tools"
 
 [[doc.section]]
-file = "docs/language/context.md"
-name = "Implicit context"
-
-[[doc.section]]
 file = "docs/reference/lint-rules.md"
 name = "Lint rules"
 

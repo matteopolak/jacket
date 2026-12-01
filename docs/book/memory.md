@@ -99,7 +99,7 @@ helper :: () {
 }
 ```
 
-`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. [The implicit context](../language/context.md) lists every field.
+`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. The [implicit context reference](../language/context.md) lists every field and the exact rules.
 
 For a single call, `,,` after the arguments overrides context fields for that call only. `sprint("...",, temp)` builds its string in temporary storage, because `temp` is an allocator and the bare form sets `context.allocator`; `allocator = temp` spells the field out.
 
