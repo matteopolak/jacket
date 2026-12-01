@@ -178,6 +178,7 @@ tokenize :: (source: string) -> [..] Token {
 
         token: Token;
         start := pos;
+
         if pos == source.count {
             token.kind = .END;
         } else if is_digit(source[pos]) {
@@ -190,7 +191,9 @@ tokenize :: (source: string) -> [..] Token {
             while pos < source.count && (is_alnum(source[pos]) || source[pos] == #char "_") pos += 1;
         } else {
             c := source[pos];
+
             pos += 1;
+
             if c == {
                 case #char "+"; token = .{ kind = .OPERATOR, op = .ADD };
                 case #char "-"; token = .{ kind = .OPERATOR, op = .SUBTRACT };

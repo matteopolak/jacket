@@ -201,6 +201,7 @@ parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
     while true {
         token := peek(p);
         if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+
         next(p);
 
         next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;

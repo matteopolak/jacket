@@ -191,10 +191,12 @@ main :: () {
 
     // The default allocator: count what the calculator asks for and gives back.
     counts: Counts;
+
     {
         push_allocator(.{ counting, *counts });
         for inputs calculate(it, variables);
     }
+
     print("% allocations, % frees\n", counts.allocations, counts.frees);
 
     // Temporary storage, reset after each input.
@@ -206,6 +208,7 @@ main :: () {
     }
 
     result := calculate("1 + 2 * 3", variables,, allocator = temp, calc_trace = true);
+
     print("= %\n", result);
 }
 

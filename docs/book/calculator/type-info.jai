@@ -53,9 +53,12 @@ FUNCTION_NAMES :: string.["max", "min", "abs"];
 
 function_table :: () -> string {
     builder: String_Builder;
+
     append(*builder, "FUNCTIONS :: Function.[\n");
     for FUNCTION_NAMES print_to_builder(*builder, "    .{ \"%1\", builtin_%1 },\n", it);
+
     append(*builder, "];\n");
+
     return builder_to_string(*builder);
 }
 
@@ -124,6 +127,7 @@ main :: () {
     }
 
     tree := parse("2 * max(1, height - 1, 3)", variables,, temp);
+
     dump(tree);
 }
 
@@ -135,6 +139,7 @@ calculate :: (source: string, variables: [] Variable) -> result: int, error: str
 
 parse :: (source: string, variables: [] Variable) -> tree: *Node, error: string {
     tokens := tokenize(source);
+
     defer array_free(tokens);
 
     #if SHOW_TOKENS {
@@ -143,8 +148,10 @@ parse :: (source: string, variables: [] Variable) -> tree: *Node, error: string 
 
     parser := Parser.{ tokens = tokens, variables = variables };
     tree := parse_expression(*parser);
+
     if tree && peek(*parser).kind != .END fail(*parser, "expected an operator");
     if parser.error return null, format_error(source, parser.error_at, parser.error);
+
     return tree, "";
 }
 
@@ -158,6 +165,7 @@ tokenize :: (source: string) -> [..] Token {
 
         token: Token;
         start := pos;
+
         if pos == source.count {
             token.kind = .END;
         } else if is_digit(source[pos]) {
@@ -170,7 +178,9 @@ tokenize :: (source: string) -> [..] Token {
             while pos < source.count && (is_alnum(source[pos]) || source[pos] == #char "_") pos += 1;
         } else {
             c := source[pos];
+
             pos += 1;
+
             if c == {
                 case #char "+"; token = .{ kind = .OPERATOR, op = .ADD };
                 case #char "-"; token = .{ kind = .OPERATOR, op = .SUBTRACT };
@@ -208,6 +218,7 @@ fail :: (p: *Parser, message: string) -> *Node {
         p.error = message;
         p.error_at = peek(p);
     }
+
     return null;
 }
 
@@ -229,6 +240,7 @@ parse_expression :: (p: *Parser, min_precedence := 1) -> *Node {
     while true {
         token := peek(p);
         if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+
         next(p);
 
         next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
@@ -250,30 +262,39 @@ parse_primary :: (p: *Parser) -> *Node {
 
         case .NAME;
             if p.tokens[p.index + 1].kind == .LEFT_PAREN return parse_call(p);
+
             value, found := find(p.variables, token.text);
             if !found return fail(p, "unknown name");
+
             next(p);
+
             return number(value);
 
         case .LEFT_PAREN;
             next(p);
             inner := try(parse_expression(p));
-            expect(p, .RIGHT_PAREN, "expected `)`");
-            return inner;
-    }
 
-    return fail(p, "expected a number");
+            expect(p, .RIGHT_PAREN, "expected `)`");
+
+            return inner;
+
+        case;
+            return fail(p, "expected a number");
+    }
 }
 
 // name(argument, ...)
 parse_call :: (p: *Parser) -> *Node {
     name := peek(p).text;
     function, found := find(FUNCTIONS, name);
+
     if !found return fail(p, "unknown function");
+
     next(p);
     expect(p, .LEFT_PAREN, "expected `(`");
 
     args: [..] *Node;
+
     while true {
         array_add(*args, try(parse_expression(p)));
         if peek(p).kind != .COMMA break;
@@ -297,6 +318,7 @@ for_expansion :: (node: *Node, body: Code, flags: For_Flags) #expand {
     if node.kind == {
         case .BINARY;
             binary := cast(*Binary_Node) node;
+
             pair = .[binary.left, binary.right];
             children = pair;
         case .CALL;
@@ -316,9 +338,12 @@ NODE_TYPES :: Type.[Number_Node, Binary_Node, Call_Node];
 // Writes `dump`, with one case per type in NODE_TYPES.
 dump_procedure :: () -> string {
     builder: String_Builder;
+
     append(*builder, "dump :: (node: *Node, depth := 0) {\n    if #complete node.kind == {\n");
     for NODE_TYPES print_to_builder(*builder, "        case %1.KIND; dump_fields(cast(*%1) node, depth);\n", it);
+
     append(*builder, "    }\n}\n");
+
     return builder_to_string(*builder);
 }
 
@@ -330,17 +355,21 @@ dump_fields :: (node: *$T, depth: int) {
 
     for member: type_info(T).members {
         if member.flags & .CONSTANT continue; // KIND
+
         type := cast(Type) member.type;
         if type == Node || array_find(member.notes, "NoDump") continue;
 
         field := (cast(*u8) node) + member.offset_in_bytes;
+
         for 0..depth print("  ");
+
         print("%: ", member.name);
 
         if type == *Node {
             dump((cast(**Node) field).*, depth + 1);
         } else if type == [] *Node {
             print("\n");
+
             for (cast(*[] *Node) field).* {
                 for 0..depth print("  ");
                 print("- ");
@@ -360,6 +389,7 @@ format_error :: (source: string, at: Token, message: string) -> string {
     print_to_builder(*builder, "  %\n  ", source);
     for 1..column append(*builder, " ");
     for 1..max(at.text.count, 1) append(*builder, "^");
+
     print_to_builder(*builder, " %", message);
 
     return builder_to_string(*builder);
@@ -386,12 +416,16 @@ evaluate :: (node: *Node) -> int {
             left := evaluate(binary.left);
             right := evaluate(binary.right);
             result := apply(binary.op, left, right);
+
             if context.calc_trace print("  % % % -> %\n", left, binary.op, right, result);
+
             return result;
         case .CALL;
             call := cast(*Call_Node) node;
             values := NewArray(call.args.count, int);
+
             for call.args values[it_index] = evaluate(it);
+
             return call.function(values);
     }
 
@@ -407,6 +441,7 @@ apply :: (op: Operator, a: int, b: int) -> int {
         case .POWER;
             result := 1;
             for 1..b result *= a;
+
             return result;
     }
 

@@ -200,11 +200,13 @@ parse_expression :: (lexer: *Lexer, min_precedence := 1) -> *Node {
     while true {
         token := peek_token(lexer);
         if token.kind != .OPERATOR || precedence(token.op) < min_precedence break;
+
         next_token(lexer);
 
         // `^` groups to the right: 2 ^ 3 ^ 2 is 2 ^ 9.
         next_min := precedence(token.op) + ifx token.op == .POWER then 0 else 1;
         right := parse_expression(lexer, next_min);
+
         if !right return null;
 
         node := New(Binary_Node);

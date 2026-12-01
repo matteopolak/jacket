@@ -210,6 +210,7 @@ main :: () {
 evaluate :: (source: string, trace := false) -> result: int, ok: bool #must {
     kind, value, pos := next_token(source, 0);
     if kind != #char "0" return 0, false;
+
     total := value;
 
     while true {

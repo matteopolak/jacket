@@ -17,6 +17,7 @@ Operator :: enum {
 
 main :: () {
     inputs: [..] string;
+
     defer array_free(inputs);
 
     array_add(*inputs, "12 + 30 - 2", "", "6 x 7", "2 ^ 10", "", "1 + 2 * 3", "4 $ 4");
@@ -31,6 +32,7 @@ main :: () {
 
 evaluate :: (source: string, trace := false) -> result: int, ok: bool {
     if trace print("> %\n", source);
+
     defer if trace print("< %\n", source);
 
     kind, total, _, pos := next_token(source, 0);
@@ -46,6 +48,7 @@ evaluate :: (source: string, trace := false) -> result: int, ok: bool {
 
         total = apply(op, total, value);
         if trace print("  % % -> %\n", op, value, total);
+
         pos = after_number;
     }
 
@@ -70,6 +73,7 @@ next_token :: (source: string, pos: int) -> kind: Token_Kind, value: int, op: Op
     if !is_digit(c) return .UNKNOWN, 0, .ADD, i + 1;
 
     value := 0;
+
     while i < source.count && is_digit(source[i]) {
         value = value * 10 + (source[i] - #char "0");
         i += 1;
@@ -87,6 +91,7 @@ apply :: (op: Operator, a: int, b: int) -> int {
         case .POWER;
             result := 1;
             for 1..b result *= a;
+
             return result;
     }
 

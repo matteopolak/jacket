@@ -177,9 +177,12 @@ NODE_TYPES :: Type.[Number_Node, Binary_Node, Call_Node];
 // Writes `dump`, with one case per type in NODE_TYPES.
 dump_procedure :: () -> string {
     builder: String_Builder;
+
     append(*builder, "dump :: (node: *Node, depth := 0) {\n    if #complete node.kind == {\n");
     for NODE_TYPES print_to_builder(*builder, "        case %1.KIND; dump_fields(cast(*%1) node, depth);\n", it);
+
     append(*builder, "    }\n}\n");
+
     return builder_to_string(*builder);
 }
 
@@ -191,17 +194,21 @@ dump_fields :: (node: *$T, depth: int) {
 
     for member: type_info(T).members {
         if member.flags & .CONSTANT continue; // KIND
+
         type := cast(Type) member.type;
         if type == Node || array_find(member.notes, "NoDump") continue;
 
         field := (cast(*u8) node) + member.offset_in_bytes;
+
         for 0..depth print("  ");
+
         print("%: ", member.name);
 
         if type == *Node {
             dump((cast(**Node) field).*, depth + 1);
         } else if type == [] *Node {
             print("\n");
+
             for (cast(*[] *Node) field).* {
                 for 0..depth print("  ");
                 print("- ");

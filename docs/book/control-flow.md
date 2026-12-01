@@ -93,6 +93,7 @@ The build stops at the switch and reports `POWER` as missing. Add the case and i
         case .POWER;
             result := 1;
             for 1..b result *= a;
+
             return result;
 ```
 
@@ -170,6 +171,7 @@ apply :: (op: Operator, a: int, b: int) -> int {
         case .POWER;
             result := 1;
             for 1..b result *= a;
+
             return result;
     }
 
