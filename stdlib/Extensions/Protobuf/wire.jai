@@ -32,7 +32,7 @@ Reader :: struct {
     error: Error;
     group: u64;
     group_ended: bool;
-    unknown: *[..] u8;
+    extra: **Message_Extra;
     tag_start: s64;
     enum_tag: u64;
     enum_rejected: bool;
@@ -608,7 +608,7 @@ read_message :: (r: *Reader, value: *$T) -> bool {
         r.depth -= 1;
     }
 
-    if r.storage && value.proto_storage absorb_storage(r, *value.proto_storage);
+    absorb_child(r, value);
 
     return T.proto_merge(value, r);
 }
@@ -725,7 +725,7 @@ read_scalar :: (r: *Reader, value: *$T, $kind: Scalar) -> bool {
             candidate := cast,trunc(T) bits;
             #if kind == .CLOSED_ENUM if !enum_known(candidate) {
                 r.enum_rejected = true;
-                if !r.suppress_enum_unknown && !r.options.discard_unknown && r.unknown {
+                if !r.suppress_enum_unknown && !r.options.discard_unknown && r.extra {
                     tag := r.enum_tag;
                     while tag >= 128 {
                         append_unknown_byte(r, cast(u8) ((tag & 127) | 128));
@@ -777,7 +777,7 @@ read_group :: (r: *Reader, value: *$T) -> bool {
         r.depth -= 1;
     }
 
-    if r.storage && value.proto_storage absorb_storage(r, *value.proto_storage);
+    absorb_child(r, value);
     if !T.proto_merge(value, r) return false;
     if !r.group_ended return fail(r, .TRUNCATED);
 
@@ -817,7 +817,7 @@ skip_unknown :: (r: *Reader, tag: u64) -> bool {
 
     if !skip(r, tag) return false;
 
-    if !r.options.discard_unknown && r.unknown {
+    if !r.options.discard_unknown && r.extra {
         raw: [] u8 = .{ r.pos - start, r.bytes.data + start };
         append_unknown(r, raw);
     }

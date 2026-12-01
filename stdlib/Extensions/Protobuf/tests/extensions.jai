@@ -115,10 +115,10 @@ scalar_extensions :: () {
 
     // Setting again replaces rather than accumulating.
     Proto.set(*m, Api.ext.count, 99);
-    size := m._unknown.count;
+    size := Proto.unknown_fields(*m).count;
 
     Proto.set(*m, Api.ext.count, 98);
-    expect_equal(m._unknown.count, size);
+    expect_equal(Proto.unknown_fields(*m).count, size);
     expect_equal(Proto.get(*m, Api.ext.count), 98);
 
     Proto.set(*m, Api.ext.label, "hello");
@@ -159,10 +159,10 @@ scalar_extensions :: () {
     expect(!Proto.equal(m, back));
 
     // Clearing an absent extension changes nothing.
-    before := back._unknown.count;
+    before := Proto.unknown_fields(*back).count;
 
     Proto.clear(*back, Api.ext.count);
-    expect_equal(back._unknown.count, before);
+    expect_equal(Proto.unknown_fields(*back).count, before);
 } @test
 
 // Last occurrence wins; other fields and wire types are not disturbed.
@@ -183,7 +183,7 @@ last_value_wins :: () {
     // Clear drops matching occurrences and keeps the mistyped one.
     Proto.clear(*m, Api.ext.count);
     expect(!Proto.has(*m, Api.ext.count));
-    expect_equal(m._unknown.count, 5);
+    expect_equal(Proto.unknown_fields(*m).count, 5);
 
     out, e := Proto.encode(m);
 
@@ -297,7 +297,9 @@ message_extensions :: () {
 
     defer Proto.free(*other2);
     Proto.set(*other2, Api.ext.grp, Api.ext.Grp.{ g = .{ true, 3 } });
-    expect(other2._unknown.count == 6 && other2._unknown[0] == 0xdb && other2._unknown[1] == 0x06 && other2._unknown[4] == 0xdc);
+    bytes := Proto.unknown_fields(*other2);
+
+    expect(bytes.count == 6 && bytes[0] == 0xdb && bytes[1] == 0x06 && bytes[4] == 0xdc);
 } @test
 
 // A message value that misses a required field is rejected and leaves the extendee alone.
@@ -312,7 +314,7 @@ required_message :: () {
     defer Proto.free(*error);
 
     expect(error.kind == .MISSING_REQUIRED);
-    expect_equal(b._unknown.count, 0);
+    expect_equal(Proto.unknown_fields(*b).count, 0);
 
     expect(Proto.set(*b, Needs.n, Needs.N.{ a = .{ true, 1 } }).kind == .NONE);
     expect(Proto.has(*b, Needs.n));
@@ -344,7 +346,7 @@ rewrite_after_decode :: () {
     Proto.clear(*m, Api.ext.label);
     Proto.clear(*m, Api.ext.tags);
     Proto.clear(*m, Api.ext.count);
-    expect_equal(m._unknown.count, 0);
+    expect_equal(Proto.unknown_fields(*m).count, 0);
     expect_equal(m.id.value, 5);
 
     // Decoding again on top of the value keeps working.
@@ -366,7 +368,7 @@ build_and_free :: () {
     Proto.free(*m);
 } @test
 
-// get tolerates a malformed _unknown instead of reading past it.
+// get tolerates a malformed unknown field instead of reading past it.
 malformed_unknown :: () {
     m: Base;
 
@@ -374,12 +376,12 @@ malformed_unknown :: () {
 
     bad := u8.[0xa0, 0x06, 0x01, 0xa2, 0x06, 0x7f];
 
-    array_add(*m._unknown, ..bad);
+    array_add(Proto.unknown_bytes(*m), ..bad);
 
     expect_equal(Proto.get(*m, Api.ext.count), 1);
     expect(!Proto.has(*m, Api.ext.label));
     Proto.clear(*m, Api.ext.count);
-    expect_equal(m._unknown.count, 3);
+    expect_equal(Proto.unknown_fields(*m).count, 3);
 } @test
 
 // A string extension is UTF-8 checked when the schema verifies strings, like a plain field.
@@ -491,7 +493,7 @@ json_extensions :: () {
     empty, e1 := Proto.from_json(Base, "{\"[ext.count]\": null, \"[ext.nums]\": null}");
 
     defer Proto.free(*empty);
-    expect(e1.kind == .NONE && !empty._unknown.count);
+    expect(e1.kind == .NONE && !Proto.unknown_fields(*empty).count);
 
     // Unknown names, duplicates and bad values fail like regular fields.
     rejects :: (text: string, kind: Proto.Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {

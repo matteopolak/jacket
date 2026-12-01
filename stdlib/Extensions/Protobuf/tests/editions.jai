@@ -82,7 +82,7 @@ closed_enums_everywhere :: () {
     expect(m.mapped.count == 0 && m.selection.which == .NONE);
     unknown := u8.[16, 7, 24, 7, 34, 4, 8, 1, 16, 7, 64, 7];
 
-    expect(Proto.bytes_equal(m._unknown, unknown));
+    expect(Proto.bytes_equal(Proto.unknown_fields(*m), unknown));
     encoded, ee := Proto.encode(m);
 
     require(ee.kind == .NONE);
@@ -96,7 +96,7 @@ closed_enums_everywhere :: () {
 
     require(disc.kind == .NONE);
     defer Proto.free(*discarded);
-    expect(discarded._unknown.count == 0);
+    expect(Proto.unknown_fields(*discarded).count == 0);
 } @test
 
 group_and_required_merge :: () {
@@ -200,7 +200,7 @@ nested_unknown_enum_is_not_dropped :: () {
 
     require(error.kind == .NONE);
     defer Proto.free(*m);
-    expect(m.n.count == 1 && !m.n[0].e.has && m.n[0]._unknown.count == 2);
+    expect(m.n.count == 1 && !m.n[0].e.has && Proto.unknown_fields(*m.n[0]).count == 2);
     expect(m.m.count == 1 && m.m[0].value == .A);
 } @test
 
@@ -250,7 +250,7 @@ closed_enum_unknowns_inside_map_messages :: () {
     require(error.kind == .NONE);
     defer Proto.free(*value);
     require(value.items.count == 1 && value.items[0].value != null);
-    expect(!value.items[0].value.e.has && value.items[0].value._unknown.count == 2);
+    expect(!value.items[0].value.e.has && Proto.unknown_fields(value.items[0].value).count == 2);
     encoded, ee := Proto.encode(value);
 
     require(ee.kind == .NONE);

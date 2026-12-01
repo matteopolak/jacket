@@ -130,7 +130,7 @@ presence_unknown_groups :: () {
     expect(value.present.has && value.present.value == 0);
     expect(value.child != null);
     expect_equal(value.i64, 7);
-    expect_equal(value._unknown.count, 3);
+    expect_equal(Proto.unknown_fields(*value).count, 3);
     bytes := Proto.encode(value);
 
     defer free(bytes.data);
@@ -144,12 +144,12 @@ presence_unknown_groups :: () {
     require(ge.kind == .NONE);
     defer Proto.free(*group);
     expect_equal(group.i32, 0);
-    expect_equal(group._unknown.count, 4);
+    expect_equal(Proto.unknown_fields(*group).count, 4);
     discarded, de := from_hex(M, "a80607", .{ discard_unknown = true });
 
     require(de.kind == .NONE);
     defer Proto.free(*discarded);
-    expect_equal(discarded._unknown.count, 0);
+    expect_equal(Proto.unknown_fields(*discarded).count, 0);
 } @test
 
 repeated_and_merge :: () {
@@ -513,7 +513,7 @@ payload_decode_ownership :: () {
     expect_equal(value.labels[0], "def");
     expect_equal(value.children[0].label, "kid");
     expect_equal(value.data.count, 2);
-    expect_equal(value._unknown.count, 0); // Field 31 is a known, renamed field.
+    expect_equal(Proto.unknown_fields(*value).count, 0); // Field 31 is a known field.
     Proto.free(*value);
     Proto.free(*value);
 } @test
@@ -587,8 +587,8 @@ payload_hand_built_free :: () {
     value.child.label = copy_string("nested");
     array_add(*value.labels, copy_string("repeated"));
     array_add(*value.children, .{ label = copy_string("child") });
-    array_add(*value._unknown, 8);
-    array_add(*value._unknown, 1);
+    array_add(Proto.unknown_bytes(*value), 8);
+    array_add(Proto.unknown_bytes(*value), 1);
     Proto.free(*value);
     Proto.free(*value);
 } @test
@@ -625,7 +625,7 @@ payload_unknown_storage :: () {
         require(merged.kind == .NONE);
     }
 
-    expect_equal(value._unknown.count, 42);
+    expect_equal(Proto.unknown_fields(*value).count, 42);
     encoded, ee := Proto.encode(value);
 
     require(ee.kind == .NONE);

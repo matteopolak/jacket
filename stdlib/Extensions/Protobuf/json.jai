@@ -49,11 +49,13 @@ Json_Any :: struct(T: Type) {
 
         value: T;
         saved := input.pr;
+        blocks: *Storage_Block;
 
-        input.pr = Reader.{ bytes = saved.bytes, pos = saved.pos, storage = *value.proto_storage };
+        input.pr = Reader.{ bytes = saved.bytes, pos = saved.pos, storage = *blocks };
         ok := json_read_any_body(input, *value);
 
         input.pr = saved;
+        keep_blocks(*value, blocks);
 
         if ok {
             encoded, error := encode(value);
@@ -147,7 +149,11 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Error {
     Json.json_reader_init(*i.r, text, .{ max_depth = options.max_depth });
     defer Json.json_reader_free(*i.r);
 
-    i.pr = Reader.{ bytes = .{ text.count, text.data }, storage = *value.proto_storage };
+    blocks := blocks_of(value);
+
+    defer keep_blocks(value, blocks);
+
+    i.pr = Reader.{ bytes = .{ text.count, text.data }, storage = *blocks };
 
     ok := json_read_message(*i, value);
 
@@ -1850,7 +1856,7 @@ json_plan :: (T: Type) -> [..] Json_Plan, s64 {
     maps := 0;
 
     for *member: info.members {
-        if member.flags & .CONSTANT || member.name == "_unknown" || member.name == "proto_storage" continue;
+        if member.flags & .CONSTANT || member.name == "proto_extra" continue;
 
         type := member.type;
 
@@ -1934,7 +1940,7 @@ json_writer_code :: (T: Type) -> string {
     extensions := json_extensions(T);
 
     if extensions.count {
-        append(*b, "if v._unknown.count {\n");
+        append(*b, "if unknown_fields(v).count {\n");
         for extensions print(*b, "if !json_put_extension(o, first, v, T.%1, #run json_extension_key(T.%1.name, true)) return false;\n", it);
         append(*b, "}\n");
     }

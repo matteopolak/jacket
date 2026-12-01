@@ -20,31 +20,31 @@
 <!-- bench-results:protobuf -->
 | Workload | jacket | borrow | unchecked | jai_protobuf |
 | --- | --- | --- | --- | --- |
-| encode_mixed | 98.4 ns | n/a | n/a | 246 ns 2.50x |
-| decode_mixed | 152 ns | 136 ns 0.89x | 133 ns 0.88x | 143 ns 0.95x |
-| encode_packed | 12.8 us | n/a | n/a | 12.7 us 1.00x |
-| decode_packed | 12.8 us | 12.7 us 0.99x | n/a | 12.8 us 1.00x |
-| encode_deep | 1.42 us | n/a | n/a | n/a |
-| decode_deep | 1.42 us | 1.42 us 1.00x | 1.43 us 1.01x | n/a |
-| encode_logs | 22 us | n/a | n/a | 64.5 us 2.94x |
-| decode_logs | 38.5 us | 27 us 0.70x | 21.7 us 0.56x | 39.8 us 1.03x |
-| encode_spans | 367 us | n/a | n/a | 1.14 ms 3.10x |
-| decode_spans | 699 us | 566 us 0.81x | 455 us 0.65x | 605 us 0.87x |
+| encode_mixed | 93.9 ns | n/a | n/a | 240 ns 2.56x |
+| decode_mixed | 152 ns | 134 ns 0.88x | 133 ns 0.87x | 134 ns 0.89x |
+| encode_packed | 13 us | n/a | n/a | 13 us 1.00x |
+| decode_packed | 12.9 us | 12.9 us 1.00x | n/a | 12.9 us 1.00x |
+| encode_deep | 1.41 us | n/a | n/a | n/a |
+| decode_deep | 1.37 us | 1.41 us 1.03x | 1.41 us 1.03x | n/a |
+| encode_logs | 21.6 us | n/a | n/a | 63.6 us 2.95x |
+| decode_logs | 39.9 us | 25.3 us 0.63x | 21.6 us 0.54x | 40.6 us 1.02x |
+| encode_spans | 352 us | n/a | n/a | 1.08 ms 3.07x |
+| decode_spans | 721 us | 573 us 0.79x | 458 us 0.64x | 562 us 0.78x |
 
 | Allocations per call | jacket | borrow | unchecked | jai_protobuf |
 | --- | --- | --- | --- | --- |
-| decode_deep | 5 (8,116 B) | 5 (8,112 B) | 5 (8,112 B) | n/a |
-| decode_logs | 5 (204,876 B) | 3 (112,264 B) | 3 (112,264 B) | 8 (130,560 B) |
+| decode_deep | 4 (3,644 B) | 4 (3,640 B) | 4 (3,640 B) | n/a |
+| decode_logs | 6 (197,732 B) | 4 (105,120 B) | 4 (105,120 B) | 8 (130,560 B) |
 | decode_mixed | 2 (917 B) | 2 (840 B) | 2 (840 B) | 1 (192 B) |
 | decode_packed | 1 (1,048,576 B) | 1 (1,048,576 B) | n/a | 1 (1,048,576 B) |
-| decode_spans | 13 (2,451,783 B) | 9 (1,988,888 B) | 9 (1,988,888 B) | 5,346 (2,685,952 B) |
+| decode_spans | 12 (1,847,407 B) | 8 (1,384,512 B) | 8 (1,384,512 B) | 5,346 (2,685,952 B) |
 | encode_deep | 2 (649 B) | n/a | n/a | n/a |
 | encode_logs | 5 (105,680 B) | n/a | n/a | 1 (98,000 B) |
 | encode_mixed | 1 (83 B) | n/a | n/a | 1 (83 B) |
 | encode_packed | 1 (1,048,580 B) | n/a | n/a | 1 (1,048,580 B) |
 | encode_spans | 10 (835,995 B) | n/a | n/a | 1 (574,363 B) |
 
-Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 827021de2; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket fbff6ae61; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
 <!-- /bench-results:protobuf -->
 
 `benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. Jacket encodes 2.5 to 3 times faster; decoding like for like (`unchecked`), it is as fast on small messages and faster on logs and spans. The default decode copies and checks every string, which costs 15 to 20% on string-heavy messages. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See [library comparisons](../tools/library-comparisons.md).
@@ -130,7 +130,7 @@ Schema errors point at the `.proto` file, line and column.
 
 - Field names that are Jai keywords get a trailing `_` (`type_`).
 - `json_name` becomes `@json(rename=...)`, so `Extensions/Json` uses it.
-- Every message keeps unknown fields in `_unknown` and writes them back on encode.
+- Every message keeps unknown fields and writes them back on encode. `Proto.unknown_fields(*message)` returns them as wire bytes. A message holds one pointer (`proto_extra`) for them and for its decode storage, so a message with neither costs 8 bytes.
 
 To set a oneof: `c.via.which = .EMAIL; c.via.email = "ada@example.com";`. Free the old member first if it owns memory.
 
@@ -297,4 +297,4 @@ Schemas are cached in `target/protobuf-schemas`, and scratch output goes to `tar
 - **Generation:** `Schema/module.jai` runs `#insert #run` over the module parameters. Each file is lexed and parsed, and imports are loaded into one graph, deduplicated by real path. Then `resolve.jai` handles scoping, names and checks, and `emit.jai` writes the Jai.
 - **Generated code:** each message gets constants `proto_size`, `proto_encode`, `proto_merge`, `proto_free` and `proto_equal`. `Proto.encode(T)` calls `T.proto_encode`, so one runtime serves every schema module. A field is one call to a polymorphic runtime helper (`size_field`, `encode_field` and so on) with the tag folded to a constant. Map entries share one `Entry_Codec(K, V, ...)`.
 - **Encoding:** a size pass fills a cache of nested message sizes, then one exact-size write runs front to back.
-- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`. A message's `proto_storage` links its blocks.
+- **Decoding:** a loop per message checks tags in field order, then falls back to a switch on the field number. Every length is checked against the bytes left before anything is sliced or allocated. Copied payloads and the decode arena live in `storage.jai`. A top-level message's `proto_extra` record links its blocks; the record sits in the first block, and a nested message gets one only when it has unknown fields.

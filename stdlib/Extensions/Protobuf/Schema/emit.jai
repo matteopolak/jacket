@@ -158,7 +158,7 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         append(b, "];\n");
     }
 
-    append(b, "_unknown: [..] u8;\nproto_storage: *proto_r.Storage_Block; @json(skip)\n");
+    append(b, "proto_extra: *proto_r.Message_Extra; @json(skip)\n");
     proto_emit_json_support(s, b, node);
     proto_emit_size(s, b, node);
     proto_emit_encode(s, b, node);
@@ -195,7 +195,7 @@ proto_emit_size :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         } else proto_emit_field_call(b, f, false);
     }
 
-    append(b, "n = proto_b.min(n + v._unknown.count, 2147483648);\nc.data[slot] = cast(u32) n;\nreturn n;\n}\n");
+    append(b, "n = proto_b.min(n + proto_r.unknown_fields(v).count, 2147483648);\nc.data[slot] = cast(u32) n;\nreturn n;\n}\n");
 }
 
 proto_emit_encode :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
@@ -210,7 +210,7 @@ proto_emit_encode :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         } else proto_emit_field_call(b, f, true);
     }
 
-    append(b, "proto_r.write_bytes(w, v._unknown);\n}\n");
+    append(b, "proto_r.write_bytes(w, proto_r.unknown_fields(v));\n}\n");
 }
 
 proto_emit_field_call :: (b: *String_Builder, f: *proto_Field, writing: bool) {
@@ -291,7 +291,7 @@ proto_emit_free :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         }
     }
 
-    append(b, "proto_b.array_free(v._unknown);\nv.* = .{};\n}\n");
+    append(b, "proto_r.release_extra(v);\nv.* = .{};\n}\n");
 }
 
 proto_emit_item_equal :: (b: *String_Builder, f: *proto_Field, a: string, c: string) {
@@ -319,7 +319,7 @@ proto_emit_equal :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         }
     }
 
-    append(b, "\n&& proto_r.bytes_equal(a._unknown, b._unknown);\n}\n");
+    append(b, "\n&& proto_r.bytes_equal(proto_r.unknown_fields(a), proto_r.unknown_fields(b));\n}\n");
 }
 
 proto_emit_equal_custom :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
@@ -370,7 +370,7 @@ proto_emit_equal_custom :: (s: *proto_Schema, b: *String_Builder, node: *proto_N
         }
     }
 
-    append(b, "return proto_r.bytes_equal(a._unknown, b._unknown);\n}\n");
+    append(b, "return proto_r.bytes_equal(proto_r.unknown_fields(a), proto_r.unknown_fields(b));\n}\n");
 }
 
 proto_emit_read_value :: (b: *String_Builder, f: *proto_Field, expr: string, path: string) {
@@ -452,7 +452,7 @@ proto_emit_merge :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         append(b, "return false;\n}\n");
     }
 
-    proto_emit(b, "proto_merge :: (v: *%, r: *proto_r.Reader) -> bool {\nold_unknown := r.unknown;\nr.unknown = *v._unknown;\ndefer r.unknown = old_unknown;\nwhile proto_r.remaining(r) > 0 {\nr.tag_start = r.pos;\ntag := proto_r.read_tag(r);\nif r.error.kind != .NONE return false;\nif tag & 7 == 4 return proto_r.end_group(r, tag);\nif tag == {\n", node.jai);
+    proto_emit(b, "proto_merge :: (v: *%, r: *proto_r.Reader) -> bool {\nold_extra := r.extra;\nr.extra = *v.proto_extra;\ndefer r.extra = old_extra;\nwhile proto_r.remaining(r) > 0 {\nr.tag_start = r.pos;\ntag := proto_r.read_tag(r);\nif r.error.kind != .NONE return false;\nif tag & 7 == 4 return proto_r.end_group(r, tag);\nif tag == {\n", node.jai);
 
     for f: node.fields {
         proto_emit(b, "case %", f.number * 8 + proto_field_wire(f));

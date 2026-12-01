@@ -33,7 +33,7 @@ proto_KEYWORD_PREVIOUS :: #run -> [proto_KEYWORDS.count] s64 {
 };
 
 proto_jai_name :: (name: string) -> string {
-    if name == "_unknown" || begins_with(name, "proto_") return proto_schema_format("%_", name);
+    if begins_with(name, "proto_") return proto_schema_format("%_", name);
 
     if name.count {
         bucket := (name.count * 17 + cast(s64) name[0] * 3 + name[name.count - 1]) % proto_KEYWORD_BUCKETS.count;
