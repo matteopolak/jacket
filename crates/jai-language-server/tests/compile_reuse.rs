@@ -230,3 +230,32 @@ fn a_replaced_compile_is_freed_when_the_server_is_idle() {
     assert_eq!(s.retired_compiles(), 0);
     assert_eq!(s.compile_counts().1, 1);
 }
+
+#[test]
+fn reopening_an_unchanged_document_keeps_its_compile_for_tokens() {
+    let text = "#import \"Basic\";\nmain :: () { print(\"a % b\\n\", 1); }\n";
+    let dir = project("reuse-reopen", &[("main.jai", text)]);
+    let uri = uri_of(&dir.join("main.jai"));
+    let mut s = workspace_session(&dir);
+    let specifiers = |s: &Session| {
+        s.semantic_tokens(&uri)
+            .unwrap()
+            .into_iter()
+            .filter(|t| t.kind == jai_language_server::SemanticTokenKind::FormatSpecifier)
+            .count()
+    };
+
+    s.open(uri.clone(), 1, text.into()).unwrap();
+    s.defer_compiles(true);
+    s.diagnostics(&uri).unwrap();
+    s.warm_pending();
+    assert_eq!(specifiers(&s), 1);
+    let compiled = s.compile_counts().0;
+
+    s.close(&uri).unwrap();
+    s.open(uri.clone(), 1, text.into()).unwrap();
+
+    assert_eq!(specifiers(&s), 1, "the specifier is coloured at once");
+    assert_eq!(s.compile_counts().0, compiled, "no new compile");
+    assert!(!s.compile_pending(), "no compile is queued");
+}
