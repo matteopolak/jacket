@@ -16,6 +16,8 @@ import {
   flagged,
   fromLsp,
   fromMark,
+  HOVER,
+  hoverTip,
   messagesAt,
   metrics,
   pointAt,
@@ -207,29 +209,24 @@ function hover(e, row, column) {
   });
 }
 
-/** One popover for the page. @type {HTMLElement | null} */
-let tip = null;
-/** @type {number | undefined} */
-let leaving;
+/** One popover for the page, made when first needed. @type {{ el: HTMLElement, tip: ReturnType<typeof hoverTip> } | null} */
+let popup = null;
 
 function hideTip() {
-  clearTimeout(leaving);
-  if (tip) tip.hidden = true;
+  popup?.tip.hide();
 }
 
-/** @returns {HTMLElement} */
 function popover() {
-  if (tip) return tip;
-  tip = document.createElement('div');
-  tip.className = 'dg-tip';
-  tip.setAttribute('role', 'tooltip');
-  tip.hidden = true;
-  tip.addEventListener('mouseenter', () => clearTimeout(leaving));
-  tip.addEventListener('mouseleave', hideTip);
-  document.body.append(tip);
+  if (popup) return popup;
+  const el = document.createElement('div');
+  el.className = 'dg-tip';
+  el.setAttribute('role', 'tooltip');
+  el.hidden = true;
+  document.body.append(el);
+  popup = { el, tip: hoverTip(el) };
   window.addEventListener('scroll', hideTip, { passive: true });
   document.addEventListener('keydown', hideTip);
-  return tip;
+  return popup;
 }
 
 /**
@@ -243,8 +240,8 @@ export function attach(figure, area, original) {
   if (!e || !host) return null;
   e.area = area;
   const highlight = host.highlight;
-  /** The place the popover was last asked for, as `row:column`. */
-  let asked = '';
+  /** The name under the pointer, as `row:from`; '' off the text. */
+  let pointed = '';
   /** @type {number | undefined} */
   let dwell;
   area.addEventListener('scroll', () => {
@@ -255,21 +252,19 @@ export function attach(figure, area, original) {
   area.addEventListener('mousemove', (event) => {
     clearTimeout(dwell);
     const { clientX: x, clientY: y } = event;
+    const text = area.value;
+    // Leaving the name the popover is about closes it soon, whatever the server is doing.
+    const at = pointAt(e.pre, text, x, y);
+    pointed = at ? `${at.row}:${at.from}` : '';
+    popup?.tip.at(pointed);
+    if (!at || (popup && pointed === popup.tip.about)) return;
+    const key = pointed;
     dwell = setTimeout(async () => {
-      const text = area.value;
-      const at = pointAt(e.pre, text, x, y);
-      if (!at) {
-        asked = '';
-        return hideTip();
-      }
-      const key = `${at.row}:${at.from}`;
-      if (tip && !tip.hidden && key === asked) return;
-      asked = key;
-      const el = popover();
+      const { el, tip } = popover();
       /** @param {string[]} parts */
       const show = (parts) => {
         renderTip(el, parts.join('\n\n'), highlight);
-        el.hidden = false;
+        tip.show(key);
         const above = y - el.offsetHeight - 12;
         el.style.left = Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8)) + 'px';
         el.style.top = (above > 4 ? above : y + 18) + 'px';
@@ -277,20 +272,18 @@ export function attach(figure, area, original) {
       const notes = () => messagesAt(e.diags, FILE, text.split('\n'), at.row, at.column);
       // What the page already knows shows at once; the server's types join it when they come.
       if (notes().length) show(notes());
-      else hideTip();
       const types = await hover(e, at.row, at.column);
-      if (asked !== key || area.value !== text) return;
+      // An answer for a name the pointer has left, or for other text, is dropped.
+      if (pointed !== key || area.value !== text) return;
       const parts = [...notes(), ...(types ? [types] : [])];
       if (parts.length) show(parts);
-      else hideTip();
-    }, 350);
+    }, HOVER.rest);
   });
   area.addEventListener('mouseleave', () => {
     clearTimeout(dwell);
-    asked = '';
-    leaving = setTimeout(hideTip, 250);
+    pointed = '';
+    popup?.tip.leave();
   });
-  area.addEventListener('mouseenter', () => clearTimeout(leaving));
   return {
     edited() {
       hideTip();

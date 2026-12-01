@@ -4,12 +4,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  HOVER,
   ROOT,
   compact,
   createServer,
   flagged,
   fromLsp,
   fromMark,
+  hoverTip,
   marksOf,
   messagesAt,
   pointAt,
@@ -246,4 +248,65 @@ test('pointing anywhere in a line gives a position, and a name gives its span', 
     assert.deepEqual(at(11), { row: 0, column: 11, from: 11, to: 12 });
     assert.equal(pointAt(box as any, 'x := price * 100;', 30 * 6, 5), null);
   });
+});
+
+/** A popover element: its `hidden`, its classes and its listeners. */
+function tipElement() {
+  const listeners: Record<string, () => void> = {};
+  const classes = new Set<string>();
+  return {
+    hidden: true,
+    listeners,
+    classList: {
+      add: (c: string) => classes.add(c),
+      remove: (c: string) => classes.delete(c),
+      contains: (c: string) => classes.has(c),
+    },
+    addEventListener: (type: string, f: () => void) => (listeners[type] = f),
+  };
+}
+
+test('a popover goes soon after the pointer leaves its name, and stays on it or on itself', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const g = globalThis as any;
+  const saved = g.matchMedia;
+  g.matchMedia = () => ({ matches: false });
+  try {
+    const el = tipElement();
+    const tip = hoverTip(el as any);
+    tip.show('0:4');
+    assert.equal(el.hidden, false);
+    assert.equal(tip.about, '0:4');
+
+    // On its own name it stays, however long.
+    tip.at('0:4');
+    t.mock.timers.tick(5000);
+    assert.equal(el.hidden, false);
+
+    // Off the name it fades out after HOVER.linger, then is hidden after HOVER.fade.
+    tip.at('1:0');
+    t.mock.timers.tick(HOVER.linger - 1);
+    assert.equal(el.classList.contains('dg-out'), false);
+    t.mock.timers.tick(1);
+    assert.equal(el.classList.contains('dg-out'), true);
+    assert.equal(tip.about, '');
+    t.mock.timers.tick(HOVER.fade);
+    assert.equal(el.hidden, true);
+    assert.equal(el.classList.contains('dg-out'), false);
+
+    // Moving onto the popover keeps it.
+    tip.show('2:0');
+    tip.leave();
+    el.listeners.mouseenter();
+    t.mock.timers.tick(5000);
+    assert.equal(el.hidden, false);
+    el.listeners.mouseleave();
+    t.mock.timers.tick(HOVER.linger);
+    t.mock.timers.tick(HOVER.fade);
+    assert.equal(el.hidden, true);
+    assert.ok(HOVER.linger >= 150 && HOVER.linger <= 300);
+    assert.ok(HOVER.fade >= 120 && HOVER.fade <= 150);
+  } finally {
+    g.matchMedia = saved;
+  }
 });

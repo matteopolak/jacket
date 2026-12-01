@@ -16,6 +16,8 @@ import {
   pointAt as nameAt,
   renderTip as renderHover,
   squiggles as drawSquiggles,
+  HOVER,
+  hoverTip,
 } from './editor-lsp.mjs';
 
 /**
@@ -1126,12 +1128,12 @@ export function mount() {
 
   /** @type {number | undefined} */
   let dwell;
-  let hovered = '';
+  const popover = hoverTip(tip);
+  /** The name under the pointer, as `row:from`; '' off the text. */
+  let pointed = '';
   function hideTip() {
     clearTimeout(dwell);
-    clearTimeout(leaving);
-    hovered = '';
-    tip.hidden = true;
+    popover.hide();
   }
 
   /** The character under a pointer: its row, column and the name it is part of, or null. @param {number} x @param {number} y */
@@ -1166,17 +1168,16 @@ export function mount() {
       return;
     }
     if (linking) hideLink();
-    if (!tip.hidden && e.target === area) {
-      // Moving off the word hides it; staying on it keeps it.
-    }
     const x = e.clientX;
     const y = e.clientY;
+    // Leaving the name the popover is about closes it soon, whatever the server is doing.
+    const at = pointAt(x, y);
+    pointed = at ? `${at.row}:${at.from}` : '';
+    popover.at(pointed);
+    if (!at || pointed === popover.about) return;
     dwell = setTimeout(async () => {
-      const at = pointAt(x, y);
-      if (!at) return hideTip();
       const { row, column, from } = at;
       const key = `${row}:${from}`;
-      if (key === hovered && !tip.hidden) return;
       let text = null;
       try {
         text = await hover(row, column);
@@ -1185,28 +1186,25 @@ export function mount() {
       }
       const notes = messagesAt(row, column);
       if (notes.length) text = notes.join('\n\n') + (text ? '\n\n' + text : '');
-      if (!text) return hideTip();
-      hovered = key;
+      // An answer for a name the pointer has left is dropped.
+      if (pointed !== key) return;
+      if (!text) return;
       renderTip(text);
-      tip.hidden = false;
+      popover.show(key);
       const host = /** @type {HTMLElement} */ (tip.offsetParent).getBoundingClientRect();
       const left = Math.min(Math.max(8, x - host.left), host.width - tip.offsetWidth - 8);
       const above = y - host.top - tip.offsetHeight - 12;
       tip.style.left = left + 'px';
       tip.style.top = (above > 4 ? above : y - host.top + 18) + 'px';
-    }, 350);
+    }, HOVER.rest);
   });
   // Leaving the text for the popover keeps it, so its contents can be selected and scrolled.
-  /** @type {number | undefined} */
-  let leaving;
   area.addEventListener('mouseleave', () => {
     clearTimeout(dwell);
+    pointed = '';
     hideLink();
-    leaving = setTimeout(hideTip, 250);
+    popover.leave();
   });
-  tip.addEventListener('mouseenter', () => clearTimeout(leaving));
-  tip.addEventListener('mouseleave', hideTip);
-  area.addEventListener('mouseenter', () => clearTimeout(leaving));
 
   // Controls -----------------------------------------------------------------------------------
 

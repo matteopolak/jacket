@@ -73,6 +73,7 @@ Faster startup, indexing and edits.
 - Docs site links are pale cream in dark mode and muted brown in light mode, with fainter underlines.
 - Inline code in a heading, such as `## \`defer\``, keeps the heading's size and colour on the code background.
 - Learn pages end with plain text links to the previous and next page, without a box.
+- Code hover popovers fade in and out, and close shortly after the pointer leaves, in the book and the playground.
 
 ## [0.42.0] - 2026-11-30
 

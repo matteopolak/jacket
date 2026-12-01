@@ -339,6 +339,77 @@ export function pointAt(of, text, x, y) {
 
 // The popover ---------------------------------------------------------------------------------
 
+/**
+ * The hover popover's timing, shared by the book's editors and the playground: how long the
+ * pointer rests on a name before the popover is asked for, how long it stays after the pointer
+ * leaves the name (unless it moves onto the popover), and how long it takes to fade in or out
+ * (`.dg-tip` in site.css uses the same length).
+ */
+export const HOVER = { rest: 350, linger: 200, fade: 140 };
+
+/**
+ * Shows and hides a hover popover: it fades in, stays while the pointer is on the name it is
+ * about or on the popover itself, and fades out `HOVER.linger` ms after the pointer leaves both.
+ * The close never waits for anything else, such as the server's answer about the name the
+ * pointer moved to. Under `prefers-reduced-motion` it appears and goes at once.
+ * @param {HTMLElement} tip
+ */
+export function hoverTip(tip) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let closing;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let fading;
+  /** The name the popover is about, as its caller keys it. */
+  let about = '';
+  const stay = () => clearTimeout(closing);
+  const shown = () => !tip.hidden && !tip.classList.contains('dg-out');
+  function hide() {
+    stay();
+    about = '';
+    if (!shown()) return;
+    tip.classList.add('dg-out');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    fading = setTimeout(
+      () => {
+        tip.hidden = true;
+        tip.classList.remove('dg-out');
+      },
+      reduced ? 0 : HOVER.fade,
+    );
+  }
+  function leave() {
+    stay();
+    if (shown()) closing = setTimeout(hide, HOVER.linger);
+  }
+  tip.addEventListener('mouseenter', stay);
+  tip.addEventListener('mouseleave', leave);
+  return {
+    /** The key of the name the popover is about, or '' while it is closed or closing. */
+    get about() {
+      return shown() ? about : '';
+    },
+    /** Opens the popover, or keeps it open, about the name `key`. @param {string} key */
+    show(key) {
+      stay();
+      clearTimeout(fading);
+      tip.classList.remove('dg-out');
+      about = key;
+      tip.hidden = false;
+    },
+    /**
+     * The pointer is over the name `key` ('' for none): the popover stays while it is on the
+     * popover's own name and goes soon after it leaves.
+     * @param {string} key
+     */
+    at(key) {
+      if (key && key === about) stay();
+      else leave();
+    },
+    leave,
+    hide,
+  };
+}
+
 /** Text with `code` spans as elements. @param {HTMLElement} into @param {string} text @param {(code: string) => string} highlight */
 export function inlineCode(into, text, highlight) {
   for (const [n, part] of text.split('`').entries()) {

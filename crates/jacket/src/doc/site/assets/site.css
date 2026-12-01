@@ -1114,6 +1114,29 @@ html:not(.mac) .key-mac {
   display: none;
 }
 
+/* The popover fades and slides in, and out while `.dg-out` is set (`hoverTip` in editor-lsp.mjs,
+   whose HOVER.fade is this length). */
+@media (prefers-reduced-motion: no-preference) {
+  .dg-tip {
+    transition:
+      opacity 0.14s ease-out,
+      translate 0.14s ease-out;
+  }
+
+  @starting-style {
+    .dg-tip {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+}
+
+.dg-tip.dg-out {
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
+}
+
 .dg-tip .dg-c {
   padding: 0 4px;
   font-family: var(--mono);
