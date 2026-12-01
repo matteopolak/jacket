@@ -18,9 +18,9 @@ append_template_instantiation_params :: (builder: *String_Builder, params: [] *E
 
 // Appends the Jai source for the typedef `def` to `builder`, as `Name :: type;`.
 //
-// An `.ISA` or `.DISTINCT` typedef is written with `#type,isa` or `#type,distinct`. When the output name is
-// not a valid identifier, both flags are set or the type cannot be written, an error is logged,
-// `builder.failed` is set and nothing is appended.
+// An `.ISA` or `.DISTINCT` typedef is written with `#type,isa` or `#type,distinct`, and a procedure type with
+// `#type`. When the output name is not a valid identifier, both flags are set or the type cannot be written,
+// an error is logged, `builder.failed` is set and nothing is appended.
 print_typedef :: (builder: *String_Builder, def: *Typedef) {
     fragment: String_Builder;
 
@@ -32,12 +32,21 @@ print_typedef :: (builder: *String_Builder, def: *Typedef) {
         print_to_builder(*fragment, "% :: ", def.output_name);
         if def.flags & .ISA append(*fragment, "#type,isa ");
         if def.flags & .DISTINCT append(*fragment, "#type,distinct ");
+        if !(def.flags & (.ISA | .DISTINCT)) && writes_procedure_type(def.type) append(*fragment, "#type ");
 
         valid = jai_model_type(*fragment, def.type, def.parent, 0, 0);
         append(*fragment, ";\n");
     }
 
     commit_type_fragment(builder, *fragment, valid);
+}
+
+// Whether `type` is written as a procedure type: a function, or a pointer to one, which Jai spells the
+// same way. A constant naming such a type needs `#type`.
+writes_procedure_type :: (type: *CType) -> bool {
+    if !type || type.hardcoded_jai_string return false;
+    if type.type_of_function return true;
+    return type.pointer_to != null && type.pointer_to.type_of_function != null;
 }
 
 // Appends the Jai source for the enum `_enum` to `builder`, and counts it.

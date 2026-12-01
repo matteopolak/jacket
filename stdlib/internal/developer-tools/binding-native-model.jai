@@ -929,6 +929,7 @@ emit_model :: (builder: *String_Builder, model: *Native_Model, options: Generate
             emit_model_quoted(builder, ifx cpp then declaration.output_name else ifx declaration.foreign_name then declaration.foreign_name else declaration.name);
             append(builder, ";\n");
         } else {
+            if writes_procedure_type(declaration.type) append(builder, "#type ");
             if !emit_model_type(builder, declaration.type) return false;
             append(builder, ";\n");
         }

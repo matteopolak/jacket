@@ -12,6 +12,7 @@ Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the doc
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
 - A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
 - A procedure type as a constant's value without `#type`, such as `F :: (s32) -> s32;`, is an error.
+- `Bindings_Generator` writes C function-pointer typedefs with `#type`, so the generated bindings compile.
 - UTF-8 decoding replaces each maximal ill-formed subpart with U+FFFD and reports `SOURCE_ILLEGAL`, as Rust and browsers do.
 - An `ifx` with arms of one type keeps it under a wider target, so arithmetic on it wraps there.
 - An integer variable compares with a float variable under the same conversion as arithmetic.

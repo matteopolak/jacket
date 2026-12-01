@@ -634,6 +634,14 @@ static void numeric_macro(Generator *g, CXCursor cursor) {
   clang_disposeString(spelling);
 }
 
+
+/* A function type, or a pointer to one, is written as a procedure type, which a constant must mark with
+   `#type`. The mark is also valid before a name, so a typedef of such a typedef gets it too. */
+static bool writes_procedure_type(CXType type) {
+  type = clang_getCanonicalType(type);
+  if (type.kind == CXType_Pointer) type = clang_getCanonicalType(clang_getPointeeType(type));
+  return type.kind == CXType_FunctionProto || type.kind == CXType_FunctionNoProto;
+}
 static enum CXChildVisitResult declaration(CXCursor cursor, CXCursor parent,
                                            CXClientData data) {
   (void)parent;
@@ -726,7 +734,7 @@ static enum CXChildVisitResult declaration(CXCursor cursor, CXCursor parent,
     CXString underlying_name =
         clang_getCursorSpelling(clang_getTypeDeclaration(underlying));
     if (strcmp(name, clang_getCString(underlying_name)) != 0) {
-      append(&g->output, "%s :: ", name);
+      append(&g->output, "%s :: %s", name, writes_procedure_type(underlying) ? "#type " : "");
       type_text(g, &g->output, underlying, cursor, 0);
       append(&g->output, ";\n\n");
     }
