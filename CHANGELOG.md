@@ -71,6 +71,7 @@ Faster startup, indexing and edits.
 - Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 - The docs colour the names an assignment writes to, as in `kind, _, next = next_token(...)`, as variables.
 - Docs site links are pale cream in dark mode and muted brown in light mode, with fainter underlines.
+- Inline code in a heading, such as `## \`defer\``, keeps the heading's size and colour on the code background.
 
 ## [0.42.0] - 2026-11-30
 

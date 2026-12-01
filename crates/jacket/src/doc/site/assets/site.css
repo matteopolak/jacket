@@ -1499,6 +1499,15 @@ main code {
   padding: 1px 5px;
 }
 
+/* Code in a heading is the heading's size, weight and colour, in monospace on the code tint. */
+main :is(h1, h2, h3, h4) code {
+  font-size: 0.95em;
+  font-weight: inherit;
+  color: inherit;
+  padding: 0 0.25em;
+  border-radius: 5px;
+}
+
 main pre code,
 .sig code,
 .row-head code {
