@@ -1,6 +1,6 @@
 # Files and modules
 
-calc is close to three hundred lines in one file, and a program that wants to evaluate an expression has to copy all of them. This chapter splits calc into a module: a set of Jai files compiled together under one name, which any program can import. `Basic`, imported by every program so far, is one.
+The calculator is close to three hundred lines in one file, and a program that wants to evaluate an expression has to copy all of them. A module is a set of Jai files compiled together under one name, which any program can import, so the calculator can become one. `Basic`, imported by every program so far, is a module too.
 
 ## Importing a module
 
@@ -20,7 +20,7 @@ A named import is useful when two modules both have a `sqrt`, or when you want a
 
 ## Writing a module
 
-The compiler looks for a module first in a `modules` folder next to the importing file, then in the folders passed with `-I` or set in `jacket.toml`, then in the standard library. A module is either `modules/Calc.jai` or a folder `modules/Calc/` whose entry is `module.jai`. calc becomes a folder:
+The compiler looks for a module first in a `modules` folder next to the importing file, then in the folders passed with `-I` or set in `jacket.toml`, then in the standard library. A module is either `modules/Calc.jai` or a folder `modules/Calc/` whose entry is `module.jai`. The calculator becomes a folder:
 
 ```text
 calc/
@@ -104,7 +104,7 @@ main :: () {
 }
 ```
 
-`jacket run` builds and runs a single file when you name it:
+`jacket run` builds and runs a single file when you pass its path:
 
 ```console cwd=../examples/modules/calc
 $ jacket run main.jai
@@ -162,7 +162,7 @@ private.jai:5:15: error[unknown-identifier]: unknown identifier `tokenize`
                   ^^^^^^^^
 ```
 
-That leaves calc free to rename or rewrite its parser without breaking a program that uses it. There are three scopes. `#scope_export` is the default and visible to importers. `#scope_module` is visible to every file of the module but not to importers, which is the right place for helpers shared between a module's files. `#scope_file` is visible to one file. A scope directive applies to the declarations after it in the same file, until the next one. The [scoping reference](../language/scoping.md) has the details.
+That leaves the module free to rename or rewrite its parser without breaking a program that uses it. There are three scopes. `#scope_export` is the default and visible to importers. `#scope_module` is visible to every file of the module but not to importers, which is the right place for helpers shared between a module's files. `#scope_file` is visible to one file. A scope directive applies to the declarations after it in the same file, until the next one. The [scoping reference](../language/scoping.md) has the details.
 
 ## Module parameters
 
@@ -201,4 +201,4 @@ Each set of values makes a separate copy of the module, so one program can impor
 
 ## calc so far
 
-calc is the module `Calc` in `docs/examples/modules/calc/modules/Calc/`, with `calculate` as its interface and everything else private to it. Its code has not changed since [Polymorphism](polymorphism.md), which leaves two problems from there. `FUNCTIONS` repeats the name of every builtin, and the only check that calc computes the right answers is reading what a program prints. The next chapter fixes both while compiling. Its examples go back to one file, so that they run on this page.
+The calculator is the module `Calc` in `docs/examples/modules/calc/modules/Calc/`, with `calculate` as its interface and everything else private to it. Its code is unchanged since [Polymorphism](polymorphism.md), so two problems remain: `FUNCTIONS` repeats the name of every builtin, and the only check that the answers are right is reading what a program prints. The next chapter fixes both while compiling. Its examples go back to one file so that they run on this page.

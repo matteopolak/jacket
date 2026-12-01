@@ -2,7 +2,7 @@
 
 Every program in this book has been built the same way: quickly, unoptimized, with checks that stop a bad array index or a null pointer at the line that caused it. That is what you want while writing code. A program you ship wants the opposite: optimized, with the checks gone. A build profile is a named set of those choices, and `jacket` turns it into compiler flags.
 
-## Debug builds check your work
+## Debug builds
 
 Here is a loop that writes one element too many:
 

@@ -1,8 +1,8 @@
 # Running code while compiling
 
-calc has no tests: the only check that `1 + 2 * 3` is 7 is reading what `main` prints, so a change that breaks precedence ships unless someone looks. And `FUNCTIONS` repeats every builtin's name next to the procedure it names. The Jai compiler can run any Jai code while it compiles, calc included. This chapter uses that to check calc's answers before the program exists, and to write the function table from a list of names.
+The calculator has no tests: the only check that `1 + 2 * 3` is 7 is reading what `main` prints, so a change that breaks precedence ships unless someone looks. And `FUNCTIONS` lists every builtin next to its procedure. The compiler can run any Jai code while it compiles, the calculator included, so it can check the calculator's answers before the program exists and write the function table from a list of names.
 
-There is no separate macro language, restricted compile-time subset or build-script language: the procedures you call at run time can also compute a table, check an assumption or write new declarations. The directives that do it are `#run`, `#assert`, `#if` and `#insert`.
+The procedures you call at run time can also compute a table, check an assumption or write new declarations. The directives that do it are `#run`, `#assert`, `#if` and `#insert`.
 
 ## `#run`
 
@@ -77,7 +77,7 @@ main :: () {
 }
 ```
 
-The build stops at the assertion, and no program with the bug is written. Change `0..b` to `1..b` and it builds. calc gets a line like this for each expression whose answer is known, which makes them tests that run on every build.
+The build stops at the assertion, and no program with the bug is written. Change `0..b` to `1..b` and it builds. A line like this for each expression whose answer is known makes them tests that run on every build.
 
 `#assert` also suits facts other code depends on, such as `#assert size_of(Token) == 32;` for a struct written to a file.
 
@@ -104,11 +104,11 @@ main :: () {
 }
 ```
 
-Examples in this book run in your browser as WebAssembly, so the first branch is the one compiled here. `OS` and `CPU` describe the target; a build for another machine ([Other targets](other-targets.md)) compiles the branch for that machine. Any constant works as a condition, including one a `#run` computed and the module parameters of [Files and modules](modules.md). calc's `SHOW_TOKENS` is one.
+Examples in this book run in your browser as WebAssembly, so the first branch is the one compiled here. `OS` and `CPU` describe the target; a build for another machine ([Other targets](other-targets.md)) compiles the branch for that machine. Any constant works as a condition, including one a `#run` computed and the module parameters of [Files and modules](modules.md). `SHOW_TOKENS` is one.
 
 ## Writing code with `#insert`
 
-`#insert` takes a string or a piece of code and compiles it as if you had typed it in that place. Together with `#run` it lets a procedure write declarations. calc's function table comes from a list of names, each of which needs a procedure `builtin_<name>`:
+`#insert` takes a string or a piece of code and compiles it as if you had typed it in that place. Together with `#run` it lets a procedure write declarations. The function table comes from a list of names, each of which needs a procedure `builtin_<name>`:
 
 ```jai
 #import "Basic";
@@ -147,7 +147,7 @@ A name with no `builtin_` procedure is now an error at compile time, pointing in
 
 ## calc so far
 
-Three `#assert`s run calc on expressions with known answers each time it compiles. `FUNCTIONS` is written by `function_table` from `FUNCTION_NAMES`, and `SHOW_TOKENS` decides whether `calculate` prints its tokens. Set `SHOW_TOKENS :: true;` and Run, or break a case of `apply` and watch the build stop:
+Three `#assert`s run the calculator on expressions with known answers each time it compiles. `FUNCTIONS` is written by `function_table` from `FUNCTION_NAMES`, and `SHOW_TOKENS` decides whether `calculate` prints its tokens. Set `SHOW_TOKENS :: true;` and Run, or break a case of `apply` and watch the build stop:
 
 ```jai
 #import "Basic";

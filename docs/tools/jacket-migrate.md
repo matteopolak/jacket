@@ -30,7 +30,7 @@ Neither kind can touch code that already means something today. A migration whos
 
 If a pass adds an error the original didn't, the plan tries each migration of that pass alone. A migration that adds an error is wrong for this code: the command leaves its rewrites out, prints its errors, and exits 1. The other migrations are still planned, and `--apply` writes them. Errors no migration covers are left alone and counted in a note.
 
-Files that are not UTF-8 text are not read or edited; a `note:` names each.
+Files that are not UTF-8 text are not read or edited; a `note:` lists each.
 
 A migration that finds the old form but can't tell what it should become reports a `note:` with what to do by hand, instead of guessing.
 

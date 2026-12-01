@@ -1,12 +1,12 @@
 # Build programs
 
-calc's trace is switched on in the code: a call with `calc_trace = true`. Turning it on for one build means editing `main.jai`. calc's metaprogram from [Metaprograms](metaprograms.md) also writes its executable into the project folder, ignores `--release`, and says nothing about what it built. A build program is the metaprogram that makes these decisions: read a setting from the command line, turn it into constants, put the executable where a packaging step expects it, and report what was written. Because it is Jai, those decisions are ordinary code.
+The trace is switched on in the code, by a call with `calc_trace = true`, so turning it on for one build means editing `main.jai`. The metaprogram from [Metaprograms](metaprograms.md) also writes its executable into the project folder, ignores `--release`, and reports nothing about what it built. A build program is a metaprogram that decides these things: it reads a setting from the command line, turns it into constants, puts the executable where a packaging step expects it, and reports what was written. Because it is Jai, those decisions are ordinary code.
 
 A [build profile](build-profiles.md) covers what most projects need from a build, optimized or not, checked or not. This chapter is for what it doesn't.
 
 ## Arguments for the build
 
-Words after a lone `-` on the command line go to the build program instead of the compiler. It reads them from `compile_time_command_line` in its own build options. calc's build turns a `trace` argument into a constant, and records every argument in a string. `main.jai` declares both as placeholders and uses them:
+Words after a lone `-` on the command line go to the build program instead of the compiler. It reads them from `compile_time_command_line` in its own build options. The build turns a `trace` argument into a constant, and records every argument in a string. `main.jai` declares both as placeholders and uses them:
 
 ```jai fragment
 // calc/main.jai
@@ -97,11 +97,11 @@ calc built with: trace fast
 2 * max(width, height) = 24
 ```
 
-`jacket run` found the executable in `bin/` because the compiler reports the file it wrote. Without the `trace` argument, `TRACE` is false and calc prints only the answer.
+`jacket run` found the executable in `bin/` because the compiler reports the file it wrote. Without the `trace` argument, `TRACE` is false and the program prints only the answer.
 
 ## Build programs and profiles
 
-`jacket run --release` asks for an optimized build without runtime checks. calc's build program creates its own workspace and sets its options itself:
+`jacket run --release` asks for an optimized build without runtime checks. The build program creates its own workspace and sets its options itself:
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run --release - trace
@@ -120,9 +120,9 @@ calc built with: trace
 2 * max(width, height) = 24
 ```
 
-The program ran, but it was built with the build program's own options: unoptimized and checked. The compiler noticed that the profile reached no workspace that wrote a program, and the warning names the fix.
+The program ran, but it was built with the build program's own options: unoptimized and checked. The compiler noticed that the profile reached no workspace that wrote a program, and the warning says how to fix it.
 
-`Extensions/Build_Profile` holds the settings the command line chose. `apply_build_profile` writes them into a `Build_Options`, and fields set after it win, so calc's own name and `bin/` folder stay. The module also replaces the message loop: `wait_for_build` waits for the workspace to finish and hands each message to a procedure in a `Build_Hooks`, with a `data` pointer the procedures share. calc's build program becomes:
+`Extensions/Build_Profile` holds the settings the command line chose. `apply_build_profile` writes them into a `Build_Options`, and fields set after it win, so the program's own name and `bin/` folder stay. The module also replaces the message loop: `wait_for_build` waits for the workspace to finish and hands each message to a procedure in a `Build_Hooks`, with a `data` pointer the procedures share. The build program becomes:
 
 ```jai fragment
 // calc/build.jai
@@ -206,7 +206,7 @@ calc built with: trace
 
 The warning is gone, and `bin/calc` is now an optimized build without runtime checks.
 
-The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The module has the other chores of a build program: `copy_next_to_output` puts data files beside the executable, `strip_symbols` and `add_linker_arguments` change how it is linked, and `output_file` names the file the compiler will write, with `.exe` on Windows. [Build_Profile](../extensions/build-profile.md) lists them.
+The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The module has the other chores of a build program: `copy_next_to_output` puts data files beside the executable, `strip_symbols` and `add_linker_arguments` change how it is linked, and `output_file` gives the path of the file the compiler will write, with `.exe` on Windows. [Build_Profile](../extensions/build-profile.md) lists them.
 
 ## What the compiler tells a build program
 
@@ -214,4 +214,4 @@ The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The mo
 
 The fields of `Build_Options` cover the rest: `output_path` and `output_executable_name` as above, `import_path`, the target `os_target` and `cpu_target`, and the backend's optimization settings. [Build options](../metaprogramming/build-options.md) describes each one and when it may still change, and [Workspaces and plugins](../metaprogramming/workspaces.md) lists every message.
 
-calc is finished as a program: a module-sized evaluator that checks its own answers while compiling, finds its builtins with a metaprogram and builds with options from the command line. The chapters after this one are about the tools around a project: formatting, linting, dependencies, tests and benchmarks.
+That completes the calculator: a module-sized evaluator that checks its own answers while compiling, finds its builtins with a metaprogram and builds with options from the command line.

@@ -20,7 +20,7 @@ Jacket builds for 32-bit WebAssembly, 32-bit x86 and ARM Linux, big-endian Linux
 
 The Windows `jaic` can't build for AVR, s390x or PowerPC64, because the LLVM it links has no backend for them ([backends](../tools/llvm-setup.md#backends)).
 
-## Start here: a 32-bit program in WebAssembly
+## A 32-bit program in WebAssembly
 
 WebAssembly needs no cross toolchain, only a runtime. Install [wasmtime](https://wasmtime.dev), then:
 
@@ -32,7 +32,7 @@ main :: () {
 }
 ```
 
-Your machine can't start a WebAssembly file itself, so `jacket run` needs a runner for it. Name the target and its runner in `jacket.toml`:
+Your machine can't start a WebAssembly file itself, so `jacket run` needs a runner for it. Set the target and its runner in `jacket.toml`:
 
 ```toml
 [target.wasi]
@@ -218,7 +218,7 @@ note: run `jacket toolchain add thumbv8m.main-none-eabihf` to build its builtins
 
 The build stops with a note that says how to get it, for the package manager it finds (`brew`, `apt`, `dnf`, `pacman` or `winget`). Run the command, then build again.
 
-Two things have no package on most systems: a Linux C library for another CPU (on macOS and Windows), and compiler builtins for a chip. For those the note names a `jacket toolchain add` command:
+Two things have no package on most systems: a Linux C library for another CPU (on macOS and Windows), and compiler builtins for a chip. For those the note gives a `jacket toolchain add` command:
 
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target aarch64-unknown-linux-gnu
@@ -277,7 +277,7 @@ qemu-system-arm: /opt/homebrew/bin/qemu-system-arm
 
 ### `jacket.toml` stays portable
 
-`jacket.toml` names targets, never a machine's tools. Anyone can build the same project with the tools they have:
+`jacket.toml` lists targets, never a machine's tools. Anyone can build the same project with the tools they have:
 
 ```toml
 [target.pi]

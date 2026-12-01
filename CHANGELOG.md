@@ -2,58 +2,71 @@
 
 ## [Unreleased]
 
-Faster `jailsp` startup, indexing and edits, faster checks, and fixes to the docs' editor popovers.
+Untyped float literals default to `float64`, the Learn book builds one calculator, `jailsp` answers edits inside a body without a full check, and new releases are announced.
 
 ### Highlights
 
-- The Learn book teaches what is specific to Jai, with new chapters on macros and type info.
+- The Learn book teaches what is specific to Jai by building one calculator, with chapters on macros and type info.
+- `jailsp` answers every request after an edit inside a procedure body from the kept compile, with errors in milliseconds.
+- `jacket` and `jailsp` tell you about a newer release from a cached background lookup; `JACKET_NO_UPDATE_CHECK=1` turns it off.
+- `jailint` has a `compatibility` category, off by default, for code other compilers read differently.
 
 ### Breaking changes
 
-- Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
-- The Learn book teaches what is specific to Jai by building one calculator, with chapters on macros and type info.
 - An untyped float literal is `float64` unless context types it; `x := 0.5` no longer passes as `float`.
+- Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
 
 ### Fixes
 
-- `jailsp` recovers from many unterminated strings in linear time; after one, later multiline strings show as unterminated.
-- `jacket` and `jailsp` tell you about a newer release from a cached background lookup; `JACKET_NO_UPDATE_CHECK=1` turns it off.
+#### Compiler
+
+Checking rules that were missing or wrong, and less work per check.
+
 - Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
-- `jailint` adds `compatibility` rules: `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
-- `jailint` has a `compatibility` category, off by default; `range_it_index` flags `it_index` and named indexes in range loops.
-- The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
-- Each Learn page ends with links to the previous and next page, in the order of the contents.
-- `jailsp` shows errors and unreachable code in milliseconds after an edit inside a procedure body, without a full check.
-- `jailsp` answers hover, completion, lints and every other request after an edit inside a procedure body without a full check.
-- `jailsp` lints faster after an edit inside a procedure body: it solves again only the lifetime summaries of the edited procedures and their callers.
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
 - A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
 - A procedure type as a constant's value without `#type`, such as `F :: (s32) -> s32;`, is an error.
-- `Bindings_Generator` writes C function-pointer typedefs with `#type`, so the generated bindings compile.
 - UTF-8 decoding replaces each maximal ill-formed subpart with U+FFFD and reports `SOURCE_ILLEGAL`, as Rust and browsers do.
 - An `ifx` with arms of one type keeps it under a wider target, so arithmetic on it wraps there.
 - An integer variable compares with a float variable under the same conversion as arithmetic.
 - Unary minus on an unsigned variable or constant is an error instead of wrapping.
-- `jacket build` and `jacket run` show the toolchain and code generator, marking LLVM fallbacks; verbs are coloured by kind.
-- Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
+- A struct-typed global names the struct's constant members, such as types, in a type position (`Sys.Window`).
+- An argument that does not fit a polymorphic parameter such as `[] $T` is reported at the argument.
+- A constant literal setting a string, `Type` or procedure over another union member's default no longer corrupts the pointer.
 - `jaic` resolves each source file's real path from its folder's, so a check spends less time in path lookups.
 - Unoptimized native builds write their DWARF in several compile units, built in parallel.
+
+#### jailsp and jailint
+
+Faster startup, indexing and edits.
+
+- `jailsp` lints after a body edit by solving again only the lifetime summaries of the edited procedures and their callers.
+- `jailsp` starts faster: the stdlib's auto-import index is kept in the jaic cache until a stdlib file changes.
+- `jailsp` resolves each path once, not on every request, which speeds up workspace symbols and indexing in large projects.
+- `jailsp` scans a project's files on several threads when it indexes and searches workspace symbols.
 - `jailsp` no longer re-checks programs that never read the file you are typing in, though they listed its folder.
 - `jailsp` builds a program's lifetime summaries once per edit, not again for the workspace pass.
 - `jailsp` asks the file system for a path's real location once per session, not once per check.
 - `jailsp` merges the diagnostics of several programs in linear time, and `jailint` reuses the compiler's path lookups.
 - `jailsp` publishes a check's diagnostics before freeing the compile the check replaced.
 - `jailsp` opens a document with many syntax errors in linear time instead of quadratic.
-- `jailint` library: `lint_files` and `lint_each` take a `Pass`, whose `ProgramSummaries` passes over one compile share.
-- `jailsp` starts faster: the stdlib's auto-import index is kept in the jaic cache until a stdlib file changes.
-- `jailsp` resolves each path once, not on every request, which speeds up workspace symbols and indexing in large projects.
-- `jailsp` scans a project's files on several threads when it indexes and searches workspace symbols.
-- Windows builds of a dotted source such as `21.3_check.jai` get `.exe` and their own PDB (#92, @AregevDev).
+- `jailsp` recovers from many unterminated strings in linear time; after one, later multiline strings show as unterminated.
 - `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
-- A struct-typed global names the struct's constant members, such as types, in a type position (`Sys.Window`).
-- An argument that does not fit a polymorphic parameter such as `[] $T` is reported at the argument.
-- A constant literal setting a string, `Type` or procedure over another union member's default no longer corrupts the pointer.
+- `jailint` rules: `range_it_index`, `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_default`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
+- `jailint` library: `lint_files` and `lint_each` take a `Pass`, whose `ProgramSummaries` passes over one compile share.
+
+#### jacket and the standard library
+
+- `jacket build` and `jacket run` show the toolchain and code generator, marking LLVM fallbacks; verbs are coloured by kind.
 - `jacket migrate` rewrites old `ifx c a; else b`, `table_find` result order and `#place a;`.
+- Windows builds of a dotted source such as `21.3_check.jai` get `.exe` and their own PDB (#92, @AregevDev).
+- `Bindings_Generator` writes C function-pointer typedefs with `#type`, so the generated bindings compile.
+
+#### Docs site
+
+- Each Learn page ends with links to the previous and next page, in the order of the contents.
+- The docs colour every name in a declaration list like `a, b, c := f();`, not only the last.
+- Doc editor popovers show messages with a `help:` line, and hovering any character of an underline shows its message.
 
 ## [0.42.0] - 2026-11-30
 

@@ -1,8 +1,8 @@
 # Polymorphism
 
-calc is getting functions: `max(width, height)`, `min`, `abs`. A function is looked up by name, like a variable, so the parser needs a second table and a second copy of the lookup loop that `parse_primary` has for variables. A call is also a third kind of node, and each kind already repeats the same steps: `New`, set the kind, fill in the members. Both are the same code for different types, and Jai writes such code once.
+The calculator is getting functions: `max(width, height)`, `min`, `abs`. A function is looked up by name, like a variable, so the parser needs a second table and a second copy of the lookup loop `parse_primary` has for variables. A call is a third kind of node, and each kind repeats the same steps: `New`, set the kind, fill in the members. Both are the same code for different types, which Jai lets you write once.
 
-A `$` marks a parameter whose value the compiler fixes at each call, and the compiler writes a copy of the procedure for each set of values it sees. There is no separate trait or concept language: constraints are a base struct to match, or Jai code that runs while compiling.
+A `$` marks a parameter whose value the compiler fixes at each call, and the compiler writes a copy of the procedure for each set of values it sees. Constraints are a base struct to match, or Jai code that runs while compiling.
 
 ## Polymorphic procedures
 
@@ -83,7 +83,7 @@ The `Type_Info` it reads is how a program looks at types, the subject of [Type i
 
 ## Polymorphic structs
 
-A struct can take parameters too, which states the constraint in the type instead of checking it. A `Named(T)` is a name with a value of any type, so calc's variables are `Named(int)`, its functions are `Named(Builtin)`, and `find` takes a `[] Named($T)` and returns the `T`:
+A struct can take parameters too, which states the constraint in the type instead of checking it. A `Named(T)` is a name with a value of any type, so variables are `Named(int)`, functions are `Named(Builtin)`, and `find` takes a `[] Named($T)` and returns the `T`:
 
 ```jai
 #import "Basic";
@@ -152,7 +152,7 @@ main :: () {
 
 ## Restricting to a base struct
 
-`$T/Node` accepts `Node` or any struct that has a `Node` as an `#as` member ([Structs, enums and unions](structs-and-enums.md)). Inside the procedure the members of `Node` are available, and `T` is still the caller's own type, so the procedure can return it. calc's `make` takes a whole node as a struct literal and returns a pointer to a copy, so building a node is one expression:
+`$T/Node` accepts `Node` or any struct that has a `Node` as an `#as` member ([Structs, enums and unions](structs-and-enums.md)). Inside the procedure the members of `Node` are available, and `T` is still the caller's own type, so the procedure can return it. `make` takes a whole node as a struct literal and returns a pointer to a copy, so building a node is one expression:
 
 ```jai
 #import "Basic";
@@ -191,7 +191,7 @@ main :: () {
 
 A type that does not match makes this overload not apply, so `make(Variable.{ ... })` is an error, and another overload of `make` could take it instead.
 
-## Baking a value
+## `$$` and `#bake_arguments`
 
 `$$x` is a parameter that becomes a compile-time constant when the caller passes a constant, and stays an ordinary parameter otherwise. `is_constant` tells the body which case it is in, so one procedure can have a fast path for known values:
 
@@ -580,6 +580,6 @@ builtin_abs :: (args: [] int) -> int {
 }
 ```
 
-Every function is written twice: once as a procedure, `builtin_max`, and once as a row of `FUNCTIONS`. Forgetting the row leaves a function that is never found. And calc's behaviour is checked only by reading what `main` prints. The next chapter has the compiler check both, by running calc while it compiles.
+Every function is written twice: once as a procedure, `builtin_max`, and once as a row of `FUNCTIONS`. Forgetting the row leaves a function that is never found. And the behaviour is checked only by reading what `main` prints. The next chapter has the compiler check both, by running the calculator while it compiles.
 
 The [polymorphism reference](../language/polymorphism.md) covers the details: how arguments are matched, `$T/.[A, B]` lists of allowed types, and what a `#modify` block may change.

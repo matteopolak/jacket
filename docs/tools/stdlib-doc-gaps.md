@@ -20,4 +20,4 @@ Document a listed declaration, run `--update`, commit the shorter list. The rule
 
 ## Configuration
 
-`JAIC` names the binary; otherwise the built `jaic` under the cargo target directory is used (built if missing).
+`JAIC` sets the binary; otherwise the built `jaic` under the cargo target directory is used (built if missing).

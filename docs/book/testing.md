@@ -116,7 +116,7 @@ Checks come in two kinds. `expect*` reports a failure and lets the test go on. `
 | `expect_snapshot(t, value)` | the value matches its stored snapshot |
 | `require`, `require_equal`, `require_near`, `require_not_null`, `require_that` | as above, then return |
 
-A failure names the line and shows what differed:
+A failure reports the line and what differed:
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact breaks_on_purpose
@@ -214,7 +214,7 @@ slugifies/  padded  ,padded: subtest
 slugifies/A--B,a-b: subtest
 ```
 
-Run one case with `jacket test --exact 'slugifies/A--B,a-b'`. A failure inside a case names it:
+Run one case with `jacket test --exact 'slugifies/A--B,a-b'`. A failure inside a case shows which one:
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact bad_case

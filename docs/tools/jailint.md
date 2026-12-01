@@ -217,8 +217,11 @@ The fields not named in the literal keep their defaults, as in the declaration, 
 ### float_equality
 Off by default: exact comparison is often deliberate.
 
+### float_literal_default
+`x := 2.5;` declares a `float64`: an untyped float literal with nothing around it to type it is a `float64`. Other Jai compilers make a literal with seven or fewer significant digits a `float32` there, so the variable has another type and passes where a `float` is wanted. Write the type (`x: float = 2.5;`). Off by default (`compatibility`).
+
 ### float_literal_digits
-A float literal that `float32` cannot hold to the digits written, used as a `float32`: `f: float32 = 724.301127;` or `x := 123456789.0;`. Other Jai compilers reject the first as having more digits than `float32` holds and make the second a `float64`. Off by default (`compatibility`).
+A float literal with nine or more significant digits where context makes it a `float32`: `f: float32 = 724.301127;`, or an operand beside a `float32`. Other Jai compilers make such a literal a `float64` that cannot narrow, so they reject the declaration and compute the operation in `float64`. Significant digits are the whole part after its leading zeros and the fraction before its trailing zeros (`16777216.0` has eight). Off by default (`compatibility`).
 
 ### float_loop_counter
 Adding `0.1` ten times does not give `1.0`, so whether the loop runs ten or eleven times depends on rounding error, which grows with the iteration count.

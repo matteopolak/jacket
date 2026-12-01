@@ -57,7 +57,7 @@ error[use_after_free]: `e.message` is used after its temporary storage was reset
 jailint: 1 error and 0 warnings in 1 file (1 program checked)
 ```
 
-Nothing says that `check` returns temporary storage: the linter read its body. That works through any number of calls, through struct fields and through wrappers. A `destroy :: (n: *Node) { free(n); }` frees its argument as far as the linter is concerned, with no note.
+`check` has no annotation saying it returns temporary storage: the linter reads its body. That works through any number of calls, through struct fields and through wrappers. A `destroy :: (n: *Node) { free(n); }` frees its argument as far as the linter is concerned, with no note.
 
 Fix it by printing before the reset, or by building the message with `sprint` and freeing it when you are done.
 

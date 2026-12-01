@@ -73,7 +73,7 @@ A repository with no version tags is pinned by commit, and `jacket dep update` m
 
 ## Day to day
 
-`list` shows each dependency, its pin, and newer versions its range allows. `update` moves every dependency to the newest version its range allows, or just one if you name it. `remove` drops it.
+`list` shows each dependency, its pin, and newer versions its range allows. `update` moves every dependency to the newest version its range allows, or just one if you pass its name. `remove` drops it.
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
@@ -124,7 +124,7 @@ release-age-jitter = "2d"
 seed = "k3v9q2xh"
 ```
 
-- `min-release-age`: `add` and `update` skip releases younger than this (default two weeks; `0` turns the policy off). When they skip one for an older version, a note names it and says why.
+- `min-release-age`: `add` and `update` skip releases younger than this (default two weeks; `0` turns the policy off). When they skip one for an older version, a note says which release was skipped and why.
 - `release-age-jitter`: adds up to this much extra wait (default three days), different for each version. Everyone on the project waits the same amount, because it comes from `seed`. It has no effect when `min-release-age` is `0`.
 - `seed`: random text that `jacket dep init` or the first `jacket dep add` writes. Commit it.
 

@@ -1,10 +1,10 @@
 # The context and allocators
 
-calc allocates and never frees. Each expression makes a token array, a node for every number and operator, and for a bad expression an error message, and only the token array is ever given back. Jai has no garbage collector and no ownership checker: memory a program asks for stays until the program returns it. This chapter shows two ways to return it, by hand and with an allocator chosen by the caller, and the mechanism behind the second: the context, a value every procedure receives without declaring it.
+The calculator allocates and never frees. Each expression makes a token array, a node for every number and operator, and for a bad expression an error message, and only the token array is given back. Jai has no garbage collector and no ownership checker: memory a program asks for stays until the program returns it. It can be returned by hand or through an allocator chosen by the caller. The second works through the context, a value every procedure receives without declaring it.
 
 ## Pointers
 
-`*T` is the type of a pointer to a `T`. `*x` takes the address of `x`, and `p.*` is the value `p` points at. calc's tree is made of pointers: each operator node points at its two operands.
+`*T` is the type of a pointer to a `T`. `*x` takes the address of `x`, and `p.*` is the value `p` points at. The tree is made of pointers: each operator node points at its two operands.
 
 ```jai
 #import "Basic";
@@ -21,11 +21,11 @@ main :: () {
 }
 ```
 
-A pointer starts as `null`, like every other variable starts at zero. Reading through a null pointer stops a debug build with a message, instead of reading address zero. calc's parser returns a null `*Node` to say it failed.
+A pointer starts as `null`, like every other variable starts at zero. Reading through a null pointer stops a debug build with a message, instead of reading address zero. The parser returns a null `*Node` to say it failed.
 
-## New and free
+## `New` and `free`
 
-Local variables live until their block ends. Data that has to outlive the procedure that made it is allocated: `New(T)` makes a `T` with its starting values and returns a pointer, and `free` gives the memory back. calc's nodes outlive `parse_expression`, so they come from `New`. Freeing a tree by hand means walking it:
+Local variables live until their block ends. Data that has to outlive the procedure that made it is allocated: `New(T)` makes a `T` with its starting values and returns a pointer, and `free` gives the memory back. The nodes outlive `parse_expression`, so they come from `New`. Freeing a tree by hand means walking it:
 
 ```jai
 #import "Basic";
@@ -65,7 +65,7 @@ It works, and it is one more procedure to keep in step with the node types, plus
 
 ## The context
 
-Every procedure receives a hidden value called `context`. It carries what most code needs but should not have to pass around by hand: the allocator, the logger, the temporary storage, and the current thread's index. `New`, `array_add`, `sprint` and the rest allocate with `context.allocator`, so the caller of calc can decide where calc's memory comes from without calc taking a parameter for it.
+Every procedure receives a hidden value called `context`. It carries what most code needs but should not have to pass around by hand: the allocator, the logger, the temporary storage, and the current thread's index. `New`, `array_add`, `sprint` and the rest allocate with `context.allocator`, so the caller of the calculator can decide where its memory comes from without the calculator taking a parameter for it.
 
 `push_context` and `push_allocator` change the context for a block and everything that block calls, then put it back:
 
@@ -95,11 +95,11 @@ helper :: () {
 
 `helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. The [implicit context reference](../language/context.md) lists every field and the exact rules.
 
-For a single call, `,,` after the arguments sets context fields for that call only. `calculate(source, variables,, temp)` runs calc with temporary storage as its allocator, because `temp` is an allocator and the bare form sets `context.allocator`; `allocator = temp` spells the field out, and several fields can be set at once.
+For a single call, `,,` after the arguments sets context fields for that call only. `calculate(source, variables,, temp)` runs the calculator with temporary storage as its allocator, because `temp` is an allocator and the bare form sets `context.allocator`; `allocator = temp` spells the field out, and several fields can be set at once.
 
 ## Adding to the context
 
-The trace from [Switches, loops and defer](control-flow.md) was a `trace` parameter. It went away with the parser, because every parse and evaluate procedure would have to take it and pass it on. `#add_context` at file level adds a field to the context of the whole program instead, with a starting value. Every procedure can read and change it, and a change is seen by everything called afterwards:
+The trace from [Switches, loops and `defer`](control-flow.md) was a `trace` parameter, and every parse and evaluate procedure would have to take it and pass it on. `#add_context` at file level adds a field to the context of the whole program instead, with a starting value. Every procedure can read and change it, and a change is seen by everything called afterwards:
 
 ```jai
 #import "Basic";
@@ -159,7 +159,7 @@ The array grows by doubling, so a thousand adds ask for memory only eight times.
 
 ## Temporary storage
 
-Everything calc allocates lives exactly as long as one expression. Temporary storage fits that: a big block handed out from the front and reset all at once, so there is nothing to free one by one. `tprint` formats into it, `talloc` allocates from it, and `temp` is the allocator that hands it out.
+Everything the program allocates lives exactly as long as one expression. Temporary storage fits that: a big block handed out from the front and reset all at once, so there is nothing to free one by one. `tprint` formats into it, `talloc` allocates from it, and `temp` is the allocator that hands it out.
 
 ```jai
 #import "Basic";
@@ -178,11 +178,11 @@ main :: () {
 }
 ```
 
-The program decides when temporary storage is reset: once per frame in a game, once per request in a server, once per expression in calc. A string from `tprint` that is kept past the reset points at memory that will be reused, which is the bug `jacket lint` reports as `temp_storage_escape` ([Memory safety and the linter](memory-safety.md)). To keep such a string, copy it with `copy_string`, which uses `context.allocator`.
+The program decides when temporary storage is reset: once per frame in a game, once per request in a server, once per expression in the calculator. A string from `tprint` that is kept past the reset points at memory that will be reused, which is the bug `jacket lint` reports as `temp_storage_escape` ([Memory safety and the linter](memory-safety.md)). To keep such a string, copy it with `copy_string`, which uses `context.allocator`.
 
 ## calc so far
 
-`main` first runs calc with the counting allocator, which shows the leak. Then it calls `calculate(...,, temp)` and resets temporary storage after each expression, which frees everything calc made for it at once. The parser did not change: it still calls `New` and builds strings, and the caller decided where that memory goes. The last call sets two context fields, the allocator and `calc_trace`:
+`main` first runs the calculator with the counting allocator, which shows the leak. Then it calls `calculate(...,, temp)` and resets temporary storage after each expression, which frees everything calc made for it at once. The parser did not change: it still calls `New` and builds strings, and the caller decided where that memory goes. The last call sets two context fields, the allocator and `calc_trace`:
 
 ```jai
 #import "Basic";
@@ -477,6 +477,6 @@ apply :: (op: Operator, a: int, b: int) -> int {
 }
 ```
 
-calc now has variables and no leaks. Next it gets functions, `max(width, height)`, which need a second table looked up by name, and a third kind of node, which needs a third copy of the code that allocates a node and sets its kind. The next chapter writes each of those once, for every type.
+The calculator now has variables and no leaks. Functions such as `max(width, height)` need a second table looked up by name, and a third kind of node, which needs a third copy of the code that allocates a node and sets its kind. The next chapter writes each of those once, for every type.
 
 Reference: [context](../language/context.md), the [default allocator](../stdlib/default-allocator.md) and the [memory debugger](../stdlib/memory-debugger.md).

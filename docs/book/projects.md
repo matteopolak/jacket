@@ -1,8 +1,8 @@
 # Projects
 
-calc, the program of the language chapters, was built from single files and a `modules` folder, each run by naming it. Real code also has a name, tests and settings, and the tools need to agree on all of them. A `jacket.toml` holds that in one place: `jacket build`, `jacket lint`, `jacket fmt`, `jacket test` and the editor all read it.
+So far programs have been single files and a `modules` folder, each run by its path. Real code also has a name, tests and settings, and the tools need to agree on all of them. `jacket.toml` holds that in one place: `jacket build`, `jacket lint`, `jacket fmt`, `jacket test` and the editor all read it.
 
-The chapters in this part use a library small enough that each tool's output fits on the page: `slugs`, which turns a title such as "Hello, World!" into a URL slug, `hello-world`.
+The examples here use `slugs`, a library small enough that each tool's output fits on the page. It turns a title such as "Hello, World!" into a URL slug, `hello-world`.
 
 ## A library project
 
@@ -26,7 +26,7 @@ name = "slugs"
 version = "0.1.0"
 ```
 
-`[project] entry` lists the files the tools start from. `[package]` names the library for other projects that depend on it, covered in [Dependencies](dependencies.md). A project without an `entry` uses the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai` and `module.jai` that exists.
+`[project] entry` lists the files the tools start from. `[package]` gives the library its name for other projects that depend on it, covered in [Dependencies](dependencies.md). A project without an `entry` uses the first of `build.jai`, `first.jai`, `main.jai`, `src/main.jai` and `module.jai` that exists.
 
 Replace the generated `module.jai` with the library's one procedure:
 
@@ -72,7 +72,7 @@ $ jacket check
 
 ## Where imports are found
 
-`#import "slugs"` finds the library the way [Modules](modules.md) described: in a `modules` folder next to the importing file, then in the import path, then in the standard library. `[project] import-path` adds folders to the import path for every tool at once:
+`#import "slugs"` finds the library the way [Files and modules](modules.md) describes: in a `modules` folder next to the importing file, then in the import path, then in the standard library. `[project] import-path` adds folders to the import path for every tool at once:
 
 ```toml
 [project]
