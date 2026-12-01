@@ -100,13 +100,13 @@ def run(name: str, args: argparse.Namespace) -> dict:
         project = scratch / 'project'
         shutil.copytree(source, project)
         shims = write_shims(scratch, source)
-        sandbox = sandbox_for(jacket, upstream, scratch, [source], loopback=name in LOOPBACK)
+        libpq = [Path(libpq_directory())] if uses_libpq(source) else []
+        sandbox = sandbox_for(jacket, upstream, scratch, [source, *libpq], loopback=name in LOOPBACK)
         command = [str(jacket), 'bench', '--path', str(project), '--format', 'json',
                    *args.bench_arguments, '--',
-                   *(['-import_dir', str(shims)] if shims else []), '-import_dir', str(upstream), *args.compiler_flags]
+                   *(['-import_dir', str(shims)] if shims else []), '-import_dir', str(upstream),
+                   *[flag for directory in libpq for flag in ('-link_arg', f'-L{directory}')], *args.compiler_flags]
         env = native_libraries(environment(scratch))
-        if uses_libpq(source):
-            env['LIBRARY_PATH'] = libpq_directory()
         result = subprocess.run(sandbox.wrap(command), cwd=project, env=env,
                                 stdout=subprocess.PIPE, stderr=None, text=True)
         if result.returncode not in (0, 1):
@@ -158,7 +158,8 @@ def uses_libpq(source: Path) -> bool:
 
 
 def libpq_directory() -> str:
-    """The folder with libpq (the linker finds `-lpq` through LIBRARY_PATH): `LIBPQ_DIR`, which is required."""
+    """The folder with libpq, which the linker searches for `-lpq` and the sandbox lets the benchmark read:
+    `LIBPQ_DIR`, which is required."""
     folder = os.environ.get('LIBPQ_DIR', '')
     if not folder or not any(Path(folder).glob('libpq.*')):
         sys.exit(f'library_compare: LIBPQ_DIR must name the folder holding libpq (it is {folder or "unset"}); '
