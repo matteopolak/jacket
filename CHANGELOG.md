@@ -71,6 +71,7 @@ Faster startup, indexing and edits.
 - `jacket migrate` rewrites old `ifx c a; else b`, `table_find` result order and `#place a;`.
 - Windows builds of a dotted source such as `21.3_check.jai` get `.exe` and their own PDB (#92, @AregevDev).
 - `Bindings_Generator` writes C function-pointer typedefs with `#type`, so the generated bindings compile.
+- `Bindings_Generator` writes a C `float` literal in a macro, such as `1.5f`, as `cast(float32) 1.5`, so the constant stays `float32`.
 - `load_zip_directory` reads entries that have a data descriptor (flag bit 3) instead of failing.
 
 #### Docs site
