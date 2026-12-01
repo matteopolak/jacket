@@ -60,6 +60,7 @@ Only untyped operands take the cast's type: a bare `.NAME`, untyped `.{}`/`.[]`,
 ## `ifx` typing
 
 - Arms must agree on a type, even for a constant `c`: `ifx c then 1 else "a"` is an error. An arm that needs an expected type (`.B`, `.{}`) takes the other arm's type.
+- Arms of one type keep that type under a wider target, so arithmetic on the `ifx` wraps in it: with `s8` arms, `r: s64 = (ifx c then a else b) * a;` multiplies in `s8`. A target widens only arms of different types {#cast.38}.
 - Two untyped integer constants take an unsigned target when both fit (`x: u32 = ifx c then 1 else 0;`); one that doesn't is `constant 300 does not fit in u8`.
 - With no expected type, `ifx` takes the else type when only the then value converts to it, otherwise the then type {#cast.13}. Constant arms are an `s64` unless an unsigned or float type is wanted, so `return ifx c then 1 else 2;` from an `s32` procedure is an `implicit-narrowing` error; write `cast(s32) ifx ..` {#cast.36}.
 - A call whose single result has exactly the base type of an `#type,isa` argument returns the variant {#cast.28}.
