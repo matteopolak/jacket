@@ -59,6 +59,7 @@ Faster startup, indexing and edits.
 - `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
 - `jailint` rules: `range_it_index`, `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_default`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
 - `jailint` library: `lint_files` and `lint_each` take a `Pass`, whose `ProgramSummaries` passes over one compile share.
+- jailsp colours variables declared in a body, including each name of `a, _, b := f()`, as variables, not parameters.
 
 #### jacket and the standard library
 

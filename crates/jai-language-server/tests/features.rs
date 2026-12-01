@@ -372,6 +372,45 @@ fn semantic_tokens_distinguish_jai_constructs() {
 }
 
 #[test]
+fn semantic_tokens_tell_local_variables_from_parameters() {
+    let text = "pair :: (n: int) -> int, int { return n, n + 1; }\n\nmain :: () {\n    x := 1;\n    a, _, b := pair(x);\n    c, d := pair(a);\n    e: int;\n    a, e = pair(b);\n    for item: int.[c, d, e] x += item;\n}\n";
+    let mut s = session();
+
+    s.open(uri(), 1, text.into()).unwrap();
+    let tokens = s.semantic_tokens(&uri()).unwrap();
+    let kind_at = |needle: &str, nth: usize| {
+        let position = at_nth(text, needle, nth, 0);
+
+        tokens
+            .iter()
+            .find(|t| t.position == position)
+            .unwrap_or_else(|| panic!("no token at {needle}"))
+            .kind
+    };
+
+    assert_eq!(kind_at("n: int", 0), SemanticTokenKind::Parameter);
+
+    for (needle, nth) in [
+        ("x := 1", 0),
+        ("a, _", 0),
+        ("b := pair", 0),
+        ("c, d", 0),
+        ("d := pair", 0),
+        ("e: int", 0),
+        ("a, e =", 0),
+        ("e = pair", 0),
+        ("item:", 0),
+        ("x += item", 0),
+    ] {
+        assert_eq!(
+            kind_at(needle, nth),
+            SemanticTokenKind::Variable,
+            "{needle}"
+        );
+    }
+}
+
+#[test]
 fn semantic_tokens_leave_language_tagged_here_strings_to_the_editor() {
     const TEXT: &str =
         "SHADER :: #string,cr wgsl\n@vertex fn vs() {}\nwgsl;\nTEXT :: #string END\nplain\nEND;\n";
