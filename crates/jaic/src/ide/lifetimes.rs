@@ -374,11 +374,24 @@ pub struct LifetimeComparison {
     pub right_constant: Option<u64>,
 }
 
+/// The `LifetimeBody::generation` of the next record.
+static NEXT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many body records were made in this process: unchanged since a consumer last looked
+/// means no compile's records changed.
+pub fn records_made() -> u64 {
+    NEXT_GENERATION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// A successful real body only. `ProcId` distinguishes polymorphic instantiations;
 /// keeping its Arc also lets consumers reject an obsolete retry's record.
 #[derive(Clone, Debug)]
 pub struct LifetimeBody {
     pub procedure: ProcId,
+    /// Unique to this recording: a later record of the procedure (its body checked again, see
+    /// `Compiler::ide_replace_body`) has another, so a consumer that kept what it derived from
+    /// a record can tell which records changed. A rebase moves the spans and keeps it.
+    pub generation: u64,
     pub syntax: Arc<ast::ProcLit>,
     /// The types of the `context` the body reads, in the order it first reads them. What the
     /// body records does not depend on whether `Context` was known when it was checked.
@@ -892,6 +905,7 @@ impl Compiler {
                 id,
                 crate::ide::lifetimes::LifetimeBody {
                     procedure: id,
+                    generation: NEXT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                     syntax: syntax.clone(),
                     context_types: record.context_types,
                     macro_owners: record.macro_owners,

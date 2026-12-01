@@ -964,7 +964,8 @@ fn settle(analysis: &mut Analysis) -> bool {
 
     analysis.enriched = None;
     analysis.lints.clear();
-    analysis.summaries = jailint::ProgramSummaries::new();
+    // Only the summaries the replaced bodies and moved spans touch are solved again.
+    analysis.summaries.moved(edits.file);
     analysis.found.borrow_mut().clear();
     true
 }

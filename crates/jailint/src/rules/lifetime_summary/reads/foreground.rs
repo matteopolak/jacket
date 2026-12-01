@@ -5,7 +5,7 @@ use jaic::intern::Sym;
 use jaic::sema::Compiler;
 
 use super::{Event, HashMap, HashSet, Path, ProcId, Resolver, Root, Summary};
-use crate::rules::lifetime_summary::{Effect, Kind, Summaries, acyclic, guaranteed, sccs};
+use crate::rules::lifetime_summary::{Effect, Kind, Summaries, acyclic, guaranteed};
 
 /// The member names at the start of `steps`, and whether `steps` ends there.
 fn leading_members(steps: &[super::super::Step]) -> (Vec<Sym>, bool) {
@@ -200,19 +200,17 @@ pub(in crate::rules) fn solve<'a>(
     valid: &HashMap<ProcId, &'a jaic::ide::lifetimes::LifetimeBody>,
     graph: &HashMap<ProcId, Vec<ProcId>>,
     all: &mut Summaries,
+    components: &[Vec<ProcId>],
+    wanted: super::super::Wanted<'_>,
 ) {
-    let mut ids: Vec<_> = valid.keys().copied().collect();
-
-    ids.sort_unstable_by_key(|p| p.0);
-
-    for component in sccs(&ids, graph) {
-        let once = acyclic(&component, graph);
+    for component in components.iter().filter(|c| wanted(c)) {
+        let once = acyclic(component, graph);
         let mut resolvers = HashMap::default();
 
         loop {
             let mut changed = false;
 
-            for id in &component {
+            for id in component {
                 let resolver = resolvers.entry(*id).or_insert_with(|| {
                     Resolver::cached(
                         cache,

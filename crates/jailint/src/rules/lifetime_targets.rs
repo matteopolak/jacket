@@ -51,7 +51,7 @@ pub(super) struct Universe {
     globals: HashMap<jaic::ir::GlobalId, Set>,
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Local {
     values: HashMap<Val, Set>,
     returns: HashMap<usize, Set>,
@@ -59,6 +59,22 @@ struct Local {
 }
 
 impl Universe {
+    /// The procedures whose targets differ between `self` and `other`, or `None` when targets
+    /// every procedure may read differ (globals, scoped pointers).
+    pub(super) fn differences(&self, other: &Self) -> Option<Vec<ProcId>> {
+        if self.globals != other.globals || self.scoped_pointers != other.scoped_pointers {
+            return None;
+        }
+
+        let ids = self.bodies.keys().chain(other.bodies.keys());
+
+        Some(
+            ids.filter(|id| self.bodies.get(id) != other.bodies.get(id))
+                .copied()
+                .collect(),
+        )
+    }
+
     pub(super) fn build(
         compiler: &Compiler,
         valid: &HashMap<ProcId, &LifetimeBody>,

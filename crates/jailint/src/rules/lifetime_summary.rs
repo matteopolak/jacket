@@ -181,6 +181,77 @@ pub(super) struct Summaries {
     pub procs: HashMap<ProcId, Summary>,
     pub sccs: usize,
     pub iterations: usize,
+    /// What `Summaries::update` needs, for a build of the whole program.
+    kept: Option<Box<Kept>>,
+}
+
+/// Whether a pass solves a component (callee-first group of procedures) again.
+type Wanted<'w> = &'w dyn Fn(&[ProcId]) -> bool;
+
+/// What a build of the whole program keeps for the next update.
+struct Kept {
+    /// `LifetimeBody::generation` of each procedure solved.
+    generations: HashMap<ProcId, u64>,
+    /// Caller to callees.
+    graph: HashMap<ProcId, Vec<ProcId>>,
+    /// Every summary after each pass but the last: normal return and definitions, writes,
+    /// foreground reads, read queries.
+    stages: Vec<HashMap<ProcId, Summary>>,
+    /// `reads::needed` of the build.
+    needed: HashSet<ProcId>,
+    /// `records_made` when the generations were last found unchanged: while it stays so, no
+    /// record changed (see `Summaries::unchanged`).
+    checked: std::cell::Cell<u64>,
+}
+
+/// The build an update starts from.
+struct Previous<'a> {
+    /// The procedures solved again: the others keep what they had.
+    dirty: &'a HashSet<ProcId>,
+    kept: &'a Kept,
+    /// The summaries as the build left them.
+    last: &'a HashMap<ProcId, Summary>,
+}
+
+/// The procedure bodies whose record is that of the body the compile holds, or `None` when the
+/// compile recorded no editor facts.
+fn valid_bodies(compiler: &Compiler) -> Option<HashMap<ProcId, &LifetimeBody>> {
+    let facts = compiler.ed.facts()?;
+
+    Some(
+        facts
+            .lifetime_bodies
+            .iter()
+            .filter(|(id, body)| {
+                let proc = &compiler.pr.procs[id.0 as usize];
+
+                proc.body_state == BodyState::Done
+                    && std::sync::Arc::ptr_eq(&proc.lit, &body.syntax)
+            })
+            .map(|(&id, body)| (id, body))
+            .collect(),
+    )
+}
+
+/// Caller to callees, among the procedures of `valid`.
+fn call_graph(
+    valid: &HashMap<ProcId, &LifetimeBody>,
+    targets: &super::lifetime_targets::Universe,
+) -> HashMap<ProcId, Vec<ProcId>> {
+    valid
+        .iter()
+        .map(|(&id, body)| {
+            (
+                id,
+                body.blocks
+                    .iter()
+                    .flat_map(|b| &b.events)
+                    .flat_map(|e| indirect::edges(e, id, targets))
+                    .filter(|p| valid.contains_key(p))
+                    .collect(),
+            )
+        })
+        .collect()
 }
 
 #[derive(Clone, Debug)]
@@ -911,7 +982,9 @@ pub(crate) fn built() -> u64 {
 /// first needs them. Give every pass over a compile the same value (clones share) and the
 /// summaries are built once: they cover the whole program, so they answer for any file of it.
 /// They are built again when the program's procedures changed since, as lowering library
-/// bodies adds some.
+/// bodies adds some; for the whole program, when a body was checked again
+/// (`Compiler::ide_replace_body`) or its file rebased (see [`ProgramSummaries::moved`]), only
+/// the summaries that can have changed are (`Summaries::update`).
 #[derive(Clone)]
 pub struct ProgramSummaries(Rc<Shared>);
 
@@ -919,6 +992,8 @@ struct Shared {
     /// Cover only the files of the pass that builds them: cheaper for a pass that runs once.
     whole: bool,
     held: RefCell<Option<(Built, Rc<Summaries>)>>,
+    /// The files whose spans moved since the held summaries were built.
+    moved: RefCell<HashSet<jaic::source::FileId>>,
 }
 
 /// What the summaries held were built from.
@@ -934,6 +1009,7 @@ impl ProgramSummaries {
         Self(Rc::new(Shared {
             whole: true,
             held: RefCell::default(),
+            moved: RefCell::default(),
         }))
     }
 
@@ -942,11 +1018,19 @@ impl ProgramSummaries {
         Self(Rc::new(Shared {
             whole: false,
             held: RefCell::default(),
+            moved: RefCell::default(),
         }))
     }
 
-    /// The summaries of `compiler`'s program, built now unless held. A build that an interrupt
-    /// cut short is returned to the pass that will be discarded, but not held.
+    /// The spans of `file` moved (`Compiler::ide_rebase_file`): the summaries of its
+    /// procedures, which hold spans, are solved again at the next `get`.
+    pub fn moved(&self, file: jaic::source::FileId) {
+        self.0.moved.borrow_mut().insert(file);
+    }
+
+    /// The summaries of `compiler`'s program, built now unless held, or updated from those
+    /// held. A build that an interrupt cut short is returned to the pass that will be
+    /// discarded, but not held.
     pub(super) fn get(
         &self,
         compiler: &Compiler,
@@ -958,25 +1042,57 @@ impl ProgramSummaries {
             entry_module,
         };
 
-        if let Some((built, held)) = &*self.0.held.borrow()
-            && *built == now
+        let moved = self.0.moved.borrow().clone();
+        let updated = match &*self.0.held.borrow() {
+            Some((built, held)) if *built == now && held.unchanged(compiler, &moved) => {
+                return held.clone();
+            }
+            Some((built, held)) if built.entry_module == entry_module => {
+                held.update(compiler, entry_module, &moved)
+            }
+            _ => None,
+        };
+
+        // An update solves what a build would: checked in every debug run that updates.
+        #[cfg(debug_assertions)]
+        if let Some(updated) = &updated
+            && !jaic::interrupt::fired()
         {
-            return held.clone();
+            let built = Summaries::build_for(compiler, &HashSet::default(), entry_module);
+
+            if !jaic::interrupt::fired() {
+                assert!(
+                    updated.procs == built.procs
+                        && updated.compile_time_only == built.compile_time_only
+                        && updated.frozen_returns == built.frozen_returns,
+                    "updated lifetime summaries differ from a build: {:?}",
+                    built
+                        .procs
+                        .iter()
+                        .filter(|(id, s)| updated.procs.get(id) != Some(s))
+                        .map(|(id, _)| compiler.pr.procs[id.0 as usize].name.as_str())
+                        .collect::<Vec<_>>()
+                );
+            }
         }
 
-        let none = HashSet::default();
-        let built = Rc::new(Summaries::build_for(
-            compiler,
-            if self.0.whole {
-                &none
-            } else {
-                files
-            },
-            entry_module,
-        ));
+        let built = Rc::new(updated.unwrap_or_else(|| {
+            let none = HashSet::default();
+
+            Summaries::build_for(
+                compiler,
+                if self.0.whole {
+                    &none
+                } else {
+                    files
+                },
+                entry_module,
+            )
+        }));
 
         if !jaic::interrupt::fired() {
             *self.0.held.borrow_mut() = Some((now, built.clone()));
+            self.0.moved.borrow_mut().clear();
         }
 
         built
@@ -1006,26 +1122,137 @@ impl Summaries {
         entry_module: Option<jaic::sema::ModuleId>,
     ) -> Self {
         BUILT.set(BUILT.get() + 1);
-        let started = jaic::platform::Stopwatch::start();
-        let Some(facts) = compiler.ed.facts() else {
+        let Some(mut valid) = valid_bodies(compiler) else {
             return Self::default();
         };
-        let mut valid: HashMap<_, _> = facts
-            .lifetime_bodies
-            .iter()
-            .filter(|(id, body)| {
-                let proc = &compiler.pr.procs[id.0 as usize];
-
-                proc.body_state == BodyState::Done
-                    && std::sync::Arc::ptr_eq(&proc.lit, &body.syntax)
-            })
-            .map(|(&id, body)| (id, body))
-            .collect();
         let allocators = allocators::Allocators::build(compiler, &valid);
         let needed = selected::retain(compiler, &mut valid, files);
         let mut all = contracts::seed(compiler, &valid, needed.as_ref());
 
-        all.call_sites = valid
+        all.allocators = allocators;
+        all.program_wide(compiler, &valid, entry_module);
+        // A build for a few files is not updated after an edit (`update`); one for the whole
+        // program keeps what an update needs.
+        let keep = files.is_empty();
+
+        all.solve(compiler, &valid, None, keep);
+        all
+    }
+
+    /// Whether nothing the summaries were built from changed: always, for a build that kept
+    /// nothing (see `update`).
+    fn unchanged(&self, compiler: &Compiler, moved: &HashSet<jaic::source::FileId>) -> bool {
+        let Some(kept) = &self.kept else {
+            return true;
+        };
+
+        if !moved.is_empty() {
+            return false;
+        }
+
+        // Asked once per call a rule looks at: compare the records only after some were made.
+        let made = jaic::ide::lifetimes::records_made();
+
+        if kept.checked.get() == made {
+            return true;
+        }
+
+        let unchanged = valid_bodies(compiler).is_some_and(|valid| {
+            valid.len() == kept.generations.len()
+                && valid
+                    .iter()
+                    .all(|(id, body)| kept.generations.get(id) == Some(&body.generation))
+        });
+
+        if unchanged {
+            kept.checked.set(made);
+        }
+
+        unchanged
+    }
+
+    /// The summaries after the program changed in a few bodies: those of procedures that
+    /// cannot have changed are taken from `self`, the others solved again. A procedure's
+    /// summary depends on its body, on what the program-wide tables say about it, and on its
+    /// callees' summaries; every pass works callee-first. So the procedures to solve again are
+    /// those whose body record changed (`LifetimeBody::generation`) or moved (a file in
+    /// `moved`), whose program-wide facts changed, and every caller of one, directly or not.
+    /// `None` when `self` kept nothing to update from, or the allocators changed (a
+    /// program-wide input every summary reads): build again.
+    pub(super) fn update(
+        &self,
+        compiler: &Compiler,
+        entry_module: Option<jaic::sema::ModuleId>,
+        moved: &HashSet<jaic::source::FileId>,
+    ) -> Option<Self> {
+        let kept = self.kept.as_deref()?;
+        let valid = valid_bodies(compiler)?;
+        let allocators = allocators::Allocators::build(compiler, &valid);
+
+        if allocators != self.allocators {
+            return None;
+        }
+
+        BUILT.set(BUILT.get() + 1);
+        let mut all = contracts::seed(compiler, &valid, None);
+
+        all.allocators = allocators;
+        all.program_wide(compiler, &valid, entry_module);
+        let mut roots: Vec<ProcId> = self.targets.differences(&all.targets)?;
+
+        roots.extend(valid.iter().filter_map(|(&id, body)| {
+            (kept.generations.get(&id) != Some(&body.generation)
+                || moved.contains(&body.syntax.header.span.file))
+            .then_some(id)
+        }));
+        roots.extend(kept.generations.keys().filter(|id| !valid.contains_key(id)));
+        roots.extend(
+            self.compile_time_only
+                .symmetric_difference(&all.compile_time_only)
+                .chain(
+                    self.frozen_returns
+                        .symmetric_difference(&all.frozen_returns),
+                ),
+        );
+        let graph = call_graph(&valid, &all.targets);
+        let mut callers: HashMap<ProcId, Vec<ProcId>> = HashMap::default();
+
+        for (&caller, callees) in graph.iter().chain(&kept.graph) {
+            for &callee in callees {
+                callers.entry(callee).or_default().push(caller);
+            }
+        }
+
+        let mut dirty = HashSet::default();
+
+        while let Some(id) = roots.pop() {
+            if dirty.insert(id) {
+                roots.extend(callers.get(&id).into_iter().flatten());
+            }
+        }
+
+        all.solve(
+            compiler,
+            &valid,
+            Some(Previous {
+                dirty: &dirty,
+                kept,
+                last: &self.procs,
+            }),
+            true,
+        );
+        Some(all)
+    }
+
+    /// The tables every summary reads: call sites, value targets, compile-time-only
+    /// procedures.
+    fn program_wide(
+        &mut self,
+        compiler: &Compiler,
+        valid: &HashMap<ProcId, &LifetimeBody>,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) {
+        self.call_sites = valid
             .values()
             .flat_map(|body| &body.blocks)
             .flat_map(|block| &block.events)
@@ -1039,139 +1266,162 @@ impl Summaries {
                 _ => None,
             })
             .collect();
-        all.allocators = allocators;
-        all.targets = super::lifetime_targets::Universe::build(compiler, &valid, entry_module);
-        (all.compile_time_only, all.frozen_returns) =
-            execution::compile_time_only(compiler, &all.targets, entry_module);
-        // Tarjan's pop order is bottom-up for caller -> callee edges.
+        self.targets = super::lifetime_targets::Universe::build(compiler, valid, entry_module);
+        (self.compile_time_only, self.frozen_returns) =
+            execution::compile_time_only(compiler, &self.targets, entry_module);
+    }
+
+    /// Run every pass over the procedures of `valid`, callees first. With `previous`, only the
+    /// components with a procedure in `previous.dirty` are solved: before each pass, the other
+    /// procedures get the summary they had after that pass last time, which is what a caller
+    /// solved in the pass would have read in a full build. `keep` keeps those per-pass
+    /// summaries for the next update.
+    fn solve(
+        &mut self,
+        compiler: &Compiler,
+        valid: &HashMap<ProcId, &LifetimeBody>,
+        previous: Option<Previous<'_>>,
+        keep: bool,
+    ) {
+        let started = jaic::platform::Stopwatch::start();
+        // Records made after this are compared at the next `unchanged`.
+        let made = jaic::ide::lifetimes::records_made();
+        let graph = call_graph(valid, &self.targets);
         let mut ids: Vec<_> = valid.keys().copied().collect();
 
         ids.sort_by_key(|id| id.0);
-        let graph: HashMap<_, Vec<_>> = ids
-            .iter()
-            .map(|&id| {
-                (
-                    id,
-                    valid[&id]
-                        .blocks
-                        .iter()
-                        .flat_map(|b| &b.events)
-                        .flat_map(|e| indirect::edges(e, id, &all.targets))
-                        .filter(|p| valid.contains_key(p))
-                        .collect(),
-                )
-            })
-            .collect();
         let mut cache = prepared::Cache::default();
         let components = sccs(&ids, &graph);
-
-        all.sccs = components.len();
-
-        for component in &components {
-            if jaic::interrupt::should_stop() {
-                return Self::default();
+        let dirty = previous.as_ref().map(|p| p.dirty);
+        let wanted =
+            |component: &[ProcId]| dirty.is_none_or(|d| component.iter().any(|p| d.contains(p)));
+        let mut stages: Vec<HashMap<ProcId, Summary>> = Vec::new();
+        let finish = |all: &mut Self, stage: usize, stages: &mut Vec<HashMap<ProcId, Summary>>| {
+            if keep {
+                stages.push(all.procs.clone());
             }
 
-            let once = acyclic(component, &graph);
-
-            if jacket_config::env::LIFETIME_STATS.is_set()
-                && (component.len() > 1 || graph[&component[0]].contains(&component[0]))
+            // The next pass reads the others as they were after it last time.
+            if let Some(previous) = &previous
+                && let Some(next) = previous.kept.stages.get(stage + 1)
             {
-                eprintln!(
-                    "lifetime-summary-scc {:?}",
-                    component
-                        .iter()
-                        .map(|p| (p.0, compiler.pr.procs[p.0 as usize].name.as_str()))
-                        .collect::<Vec<_>>()
-                );
+                all.restore(valid, previous.dirty, next);
             }
+        };
 
-            // Least fixed point for normal-return reachability, before guarantees. A
-            // recursive cycle with no returning base must not make later caller uses live.
-            loop {
-                let mut changed = false;
+        self.sccs = components.len();
 
-                for id in component {
-                    if jaic::interrupt::should_stop() {
-                        return Self::default();
-                    }
-
-                    if all.procs[id].normal_return == Some(false)
-                        && !returning_blocks(valid[id], &all.procs, &all.targets).is_empty()
-                    {
-                        all.procs.get_mut(id).unwrap().normal_return = Some(true);
-                        changed = true;
-                    }
-                }
-
-                if !changed || once {
-                    break;
-                }
-            }
-
-            // Body definitions are fixed once normal-return reachability settles.
-            let mut resolvers = HashMap::default();
-
-            loop {
-                let mut changed = false;
-
-                for id in component {
-                    if jaic::interrupt::should_stop() {
-                        return Self::default();
-                    }
-
-                    all.iterations += 1;
-                    let resolver = resolvers.entry(*id).or_insert_with(|| {
-                        Resolver::cached(
-                            &mut cache,
-                            compiler,
-                            *id,
-                            valid[id],
-                            &all.procs,
-                            &all.targets,
-                            &all.allocators,
-                        )
-                    });
-                    let next = resolver.infer(&all.procs[id], &all.procs);
-
-                    if next != all.procs[id] {
-                        all.procs.insert(*id, next);
-                        changed = true;
-                    }
-                }
-
-                if !changed || once {
-                    break;
-                }
-            }
+        if let Some(previous) = &previous {
+            self.restore(valid, previous.dirty, &previous.kept.stages[0]);
         }
+
+        for component in components.iter().filter(|c| wanted(c)) {
+            if jaic::interrupt::should_stop() {
+                *self = Self::default();
+                return;
+            }
+
+            self.solve_component(compiler, valid, &graph, &mut cache, component);
+        }
+
+        finish(self, 0, &mut stages);
 
         if jacket_config::env::LIFETIME_STATS.is_set() {
             eprintln!("lifetime-summary-writes-begin bodies={}", valid.len());
         }
 
-        all.propagate_writes(&mut cache, compiler, &valid, &components, &graph);
+        self.propagate_writes(&mut cache, compiler, valid, &components, &graph, &wanted);
 
         if jaic::interrupt::fired() {
-            return Self::default();
+            *self = Self::default();
+            return;
         }
 
         if jacket_config::env::LIFETIME_STATS.is_set() {
             eprintln!("lifetime-summary-writes-end");
         }
 
-        reads::foreground::solve(&mut cache, compiler, &valid, &graph, &mut all);
-        reads::solve_queries(&mut cache, compiler, &valid, &graph, &mut all);
-        let read_summaries = reads::solve(&mut cache, compiler, &valid, &graph, &mut all);
+        finish(self, 1, &mut stages);
+        reads::foreground::solve(
+            &mut cache,
+            compiler,
+            valid,
+            &graph,
+            self,
+            &components,
+            &wanted,
+        );
+        finish(self, 2, &mut stages);
+        reads::solve_queries(
+            &mut cache,
+            compiler,
+            valid,
+            &graph,
+            self,
+            &components,
+            &wanted,
+        );
+
+        if keep {
+            stages.push(self.procs.clone());
+        }
+
+        // Read summaries are solved for the procedures `reads::needed` names, callees
+        // included. One that joins the set is solved; one that leaves it has none.
+        let needed = reads::needed(compiler, valid, self, &graph);
+        let read_dirty: Option<HashSet<ProcId>> = previous.as_ref().map(|previous| {
+            let mut read_dirty = previous.dirty.clone();
+
+            read_dirty.extend(needed.difference(&previous.kept.needed));
+
+            for &id in valid.keys().filter(|id| !read_dirty.contains(id)) {
+                let last = if needed.contains(&id) {
+                    &previous.last[&id]
+                } else {
+                    &previous.kept.stages[3][&id]
+                };
+
+                self.procs.insert(id, last.clone());
+            }
+
+            read_dirty
+        });
+        let wanted_reads = |component: &[ProcId]| {
+            read_dirty
+                .as_ref()
+                .is_none_or(|d| component.iter().any(|p| d.contains(p)))
+        };
+        let read_summaries = reads::solve(
+            &mut cache,
+            compiler,
+            valid,
+            &graph,
+            self,
+            &needed,
+            &wanted_reads,
+        );
+
+        if keep && !jaic::interrupt::fired() {
+            self.kept = Some(Box::new(Kept {
+                checked: std::cell::Cell::new(made),
+                generations: valid
+                    .iter()
+                    .map(|(&id, body)| (id, body.generation))
+                    .collect(),
+                graph,
+                stages,
+                needed,
+            }));
+        }
 
         if jacket_config::env::LIFETIME_STATS.is_set() {
             eprintln!(
                 "lifetime-summary-stats bodies={} sccs={} iterations={} may={} guaranteed={} read_summaries={} wall_ms={:.3}",
                 valid.len(),
-                all.sccs,
-                all.iterations,
-                all.procs.values().map(|s| s.may.len()).sum::<usize>(),
-                all.procs
+                self.sccs,
+                self.iterations,
+                self.procs.values().map(|s| s.may.len()).sum::<usize>(),
+                self.procs
                     .values()
                     .map(|s| s.guaranteed.len())
                     .sum::<usize>(),
@@ -1179,7 +1429,102 @@ impl Summaries {
                 started.elapsed().as_secs_f64() * 1000.0
             );
         }
+    }
 
-        all
+    /// The procedures of `valid` outside `dirty` take their summaries from `stage`.
+    fn restore(
+        &mut self,
+        valid: &HashMap<ProcId, &LifetimeBody>,
+        dirty: &HashSet<ProcId>,
+        stage: &HashMap<ProcId, Summary>,
+    ) {
+        for &id in valid.keys().filter(|id| !dirty.contains(id)) {
+            self.procs.insert(id, stage[&id].clone());
+        }
+    }
+
+    /// Normal-return reachability, then the body definitions, of one component, iterated to a
+    /// fixed point when it is recursive.
+    fn solve_component<'a>(
+        &mut self,
+        compiler: &'a Compiler,
+        valid: &HashMap<ProcId, &'a LifetimeBody>,
+        graph: &HashMap<ProcId, Vec<ProcId>>,
+        cache: &mut prepared::Cache<'a>,
+        component: &[ProcId],
+    ) {
+        let all = self;
+        let once = acyclic(component, graph);
+
+        if jacket_config::env::LIFETIME_STATS.is_set()
+            && (component.len() > 1 || graph[&component[0]].contains(&component[0]))
+        {
+            eprintln!(
+                "lifetime-summary-scc {:?}",
+                component
+                    .iter()
+                    .map(|p| (p.0, compiler.pr.procs[p.0 as usize].name.as_str()))
+                    .collect::<Vec<_>>()
+            );
+        }
+
+        // Least fixed point for normal-return reachability, before guarantees. A
+        // recursive cycle with no returning base must not make later caller uses live.
+        loop {
+            let mut changed = false;
+
+            for id in component {
+                if jaic::interrupt::should_stop() {
+                    return;
+                }
+
+                if all.procs[id].normal_return == Some(false)
+                    && !returning_blocks(valid[id], &all.procs, &all.targets).is_empty()
+                {
+                    all.procs.get_mut(id).unwrap().normal_return = Some(true);
+                    changed = true;
+                }
+            }
+
+            if !changed || once {
+                break;
+            }
+        }
+
+        // Body definitions are fixed once normal-return reachability settles.
+        let mut resolvers = HashMap::default();
+
+        loop {
+            let mut changed = false;
+
+            for id in component {
+                if jaic::interrupt::should_stop() {
+                    return;
+                }
+
+                all.iterations += 1;
+                let resolver = resolvers.entry(*id).or_insert_with(|| {
+                    Resolver::cached(
+                        cache,
+                        compiler,
+                        *id,
+                        valid[id],
+                        &all.procs,
+                        &all.targets,
+                        &all.allocators,
+                    )
+                });
+                let next = resolver.infer(&all.procs[id], &all.procs);
+
+                if next != all.procs[id] {
+                    all.procs.insert(*id, next);
+                    changed = true;
+                }
+            }
+
+            if !changed || once {
+                break;
+            }
+        }
     }
 }
