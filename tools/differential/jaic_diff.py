@@ -50,11 +50,7 @@ WASM_UNSUPPORTED = {"unavailable", "unknown-library"}
 
 # Programs whose output legitimately differs between targets. Only their status (exit code or
 # runtime error) is compared. Keep this list short: each entry needs a reason a reviewer can check.
-OUTPUT_VARIES = {
-    # A profiler report: the numbers are measured times (a virtual clock on wasm).
-    # trace_assert prints the native call stack: return addresses and the running executable's
-    # symbols (the interpreter's own frames under `jaic -interp`).
-}
+OUTPUT_VARIES: dict[str, str] = {}
 
 # A native build of a program whose `main` calls a `#compiler` primitive stops with this message:
 # those primitives (the Bindings_Generator's libclang bridge, for one) exist only inside the compiler.
