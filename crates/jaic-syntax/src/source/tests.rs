@@ -426,3 +426,36 @@ fn line_breaks_are_found_in_every_position() {
 
     assert_eq!(find_line_break(b"ab\xff\x0a\x0d"), Some(3));
 }
+
+#[test]
+fn a_segment_is_placed_by_the_lines_it_replaced() {
+    let mut map = SourceMap::default();
+    let file = map.add("a.jai", "one\ntwo {\n  x;\n}\nfive\nsix\n".into());
+    // Lines 2..=4 become five lines; the text is padded to the column the block had.
+    let segment = map.add_segment(SourceFile::segment(
+        "a.jai".into(),
+        "    {\n  x;\n  y;\n  z;\n}".into(),
+        file,
+        2,
+        4,
+    ));
+
+    assert_eq!(map.real_line_col(file, 0), (1, 1));
+    // The line the block started on keeps its header; the lines after the block moved by two.
+    assert_eq!(map.real_line_col(file, 4), (2, 1));
+    assert_eq!(map.real_line_col(file, 17), (7, 1));
+    assert_eq!(map.real_line_col(segment, 4), (2, 5));
+    assert_eq!(map.real_line_col(segment, 21), (6, 1));
+
+    // Replacing the same block again takes the place of the first replacement.
+    let again = map.add_segment(SourceFile::segment(
+        "a.jai".into(),
+        "    {\n}".into(),
+        file,
+        2,
+        4,
+    ));
+
+    assert_eq!(map.real_line_col(file, 17), (4, 1));
+    assert_eq!(map.real_line_col(again, 6), (3, 1));
+}

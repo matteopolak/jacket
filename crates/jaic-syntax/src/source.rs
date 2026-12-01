@@ -358,6 +358,20 @@ pub struct SourceFile {
     pub path: SourcePath,
     pub text: Arc<str>,
     lines: LineIndex,
+    segment: Option<Segment>,
+}
+
+/// Where a source that replaces part of another one belongs: the new text of one block of
+/// `of`, held as a source of its own so that nothing after the block in `of` has to move.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Segment {
+    /// The file whose text this replaces a part of.
+    pub of: FileId,
+    /// The line of `of` (one-based, as `of`'s own text numbers it) where the replaced part
+    /// started: the first line of the segment's text.
+    pub line: u32,
+    /// The line of `of` where the replaced part ended.
+    pub last: u32,
 }
 
 impl SourceFile {
@@ -369,7 +383,26 @@ impl SourceFile {
             path,
             text,
             lines,
+            segment: None,
         }
+    }
+
+    /// The new text of a block of `of` that took lines `line..=last` of `of`. The text starts at
+    /// that line's first column, padded by the caller, so columns are the ones the file has.
+    pub fn segment(path: SourcePath, text: Arc<str>, of: FileId, line: u32, last: u32) -> Self {
+        let mut file = Self::new(path, text);
+
+        file.segment = Some(Segment {
+            of,
+            line,
+            last,
+        });
+        file
+    }
+
+    /// What this source replaces a part of, when it is a segment.
+    pub fn segment_of(&self) -> Option<Segment> {
+        self.segment
     }
 
     /// A source with no file on disk: `#import,string`, `add_build_string` or an expansion.
@@ -383,6 +416,7 @@ impl SourceFile {
             path,
             text,
             lines,
+            segment: None,
         }
     }
 
@@ -430,6 +464,18 @@ struct FileTable {
     /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
     /// cannot receive its messages, so the build-wide bits are too coarse for its export.
     bits: std::cell::Cell<u8>,
+    /// The blocks that have a segment now.
+    replaced: std::cell::RefCell<Vec<Replaced>>,
+}
+
+/// A block of a file whose current text is a segment: the lines it had in the file's own text
+/// and how many the segment has.
+#[derive(Clone, Copy, Debug)]
+struct Replaced {
+    of: FileId,
+    first: u32,
+    last: u32,
+    lines: u32,
 }
 
 impl FileTable {
@@ -488,6 +534,7 @@ impl Clone for SourceMap {
             (*copy.files.get()).extend(files.iter().cloned());
         }
         copy.bits.set(self.table.bits.get());
+        copy.replaced.replace(self.table.replaced.borrow().clone());
         Self {
             table: Rc::new(copy),
             typechecked_use: self.typechecked_use.clone(),
@@ -811,6 +858,66 @@ impl SourceMap {
     /// Whether there are no sources.
     pub fn is_empty(&self) -> bool {
         self.table.len() == 0
+    }
+
+    /// Adds a segment (`SourceFile::segment`) and makes it what its lines of the file read as.
+    ///
+    /// # Panics
+    ///
+    /// When `file` is not a segment.
+    pub fn add_segment(&mut self, file: SourceFile) -> FileId {
+        let segment = file.segment.expect("invariant: a segment was given");
+        let lines = file.lines.line_count() as u32;
+        let id = self.add_file(file);
+
+        self.replace_lines(segment.of, segment.line, segment.last, lines);
+        id
+    }
+
+    /// Records that lines `first..=last` of file `of` (as its own text numbers them) now read
+    /// as the `lines` lines of a segment. Replacing the same block again takes the place of
+    /// the earlier record.
+    pub fn replace_lines(&self, of: FileId, first: u32, last: u32, lines: u32) {
+        let mut replaced = self.table.replaced.borrow_mut();
+        let new = Replaced {
+            of,
+            first,
+            last,
+            lines,
+        };
+
+        match replaced.iter_mut().find(|r| r.of == of && r.first == first) {
+            Some(known) => *known = new,
+            None => replaced.push(new),
+        }
+    }
+
+    /// The line `line` of file `of` (as its own text numbers it) has in the text the editor
+    /// shows: the blocks replaced above it moved it.
+    pub fn real_line(&self, of: FileId, line: u32) -> u32 {
+        let moved: i64 = self
+            .table
+            .replaced
+            .borrow()
+            .iter()
+            .filter(|r| r.of == of && r.first < line)
+            .map(|r| i64::from(r.lines) - i64::from(r.last - r.first + 1))
+            .sum();
+
+        (i64::from(line) + moved).max(1) as u32
+    }
+
+    /// One-based line and column of byte `offset` of `file` in the text the editor shows: a
+    /// segment is placed by the line it replaced, and the lines of a file are counted after the
+    /// blocks replaced above them. Equal to `SourceFile::line_col` for a file nothing replaced.
+    pub fn real_line_col(&self, file: FileId, offset: u32) -> (u32, u32) {
+        let source = self.get(file);
+        let (line, col) = source.line_col(offset);
+
+        match source.segment {
+            Some(segment) => (self.real_line(segment.of, segment.line) + line - 1, col),
+            None => (self.real_line(file, line), col),
+        }
     }
 
     /// The text of `span`, or "" for a span without a place: no file (`Span::NONE`), or a
