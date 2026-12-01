@@ -137,6 +137,18 @@ The CI jobs run these with a release build of `jaic` and `jacket`, Windows inclu
 
 `check_stdlib_suites.py` runs the module drivers that need native setup or target matrices; `--suite`, `--exclude` and `--jobs` select and parallelize. `GROUPS` keeps suites with shared mutable resources together. Tooling rebuilds and reconfigures the private native-tool package while bindings snapshots and executes it, so they run consecutively in one group. Portable/platform and audio/window keep their independent groups. When adding a suite, group it with existing readers/writers of the same package, scratch directory or device; `--jobs` limits concurrent groups.
 
+## Profiling the tests
+
+`tools/stdlib/profile_tests.py` runs `jacket test --format json` and ranks the cases by wall time, with totals by kind and module:
+
+```sh
+PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --jacket target/release/jacket --top 30 --split 40 --json times.json
+PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --from times.json --top 50
+PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --path stdlib/Extensions/Json --interp
+```
+
+Arguments the tool does not know go to `jacket test`. A full run uses every core, so its case times include waiting for a CPU. `--split N` builds the N slowest golden and compile-fail cases one at a time with `jaic -timings` and runs them, giving front end, codegen, link and run seconds and the function the backend took longest on (`jaic-slow-function:`). A case whose time is mostly codegen, with one function of tens of thousands of instructions, is a generated function that has grown too large: split it into procedures. Use release builds and keep cargo builds off the machine while it runs.
+
 
 
 The folder is part of the `regressions` catalogue: `stdlib_runtime.py` and `jaic_sweep.py ... regressions` run it with the regressions, so CI checks that every program behaves as its row says on jaic. A `manifest.json` row takes the same keys as in `tests/compiler/regressions/` (for example `unsupported_modes` for a program that needs threads).
