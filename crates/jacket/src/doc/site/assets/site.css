@@ -2222,8 +2222,8 @@ pre {
   display: none;
 }
 
-/* The caret's line, tinted under the code as in the playground; the code is positioned so it
-   paints over the tint. */
+/* The caret's line, tinted under the code as in the playground; an example's code is positioned
+   so it paints over the tint. Only an example's: the playground places its code itself. */
 .caret-line {
   position: absolute;
   top: 0;
@@ -2236,7 +2236,7 @@ pre {
   display: none;
 }
 
-.ed > pre.code {
+:where(.ex) .ed > pre.code {
   position: relative;
 }
 

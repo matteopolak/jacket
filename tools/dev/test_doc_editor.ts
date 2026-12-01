@@ -1,21 +1,21 @@
-// The editors of the docs (crates/jacket/src/doc/site/assets/site.js): what an example shows as
-// built, which decides whether the reader has edited it and so whether the language server runs.
+// The editors of the docs (crates/jacket/src/doc/site/assets/site.js and playground.js): what an
+// example shows as built, which decides whether the reader has edited it and so whether the
+// language server runs, and how the code under an editor's textarea follows its scroll.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const site = await readFile(
-  new URL('../../crates/jacket/src/doc/site/assets/site.js', import.meta.url),
-  'utf8',
-);
+const assets = new URL('../../crates/jacket/src/doc/site/assets/', import.meta.url);
+const site = await readFile(new URL('site.js', assets), 'utf8');
+const playground = await readFile(new URL('playground.js', assets), 'utf8');
 
-/** The text of site.js from `from` up to the next `to`. */
-function piece(from: string, to: string) {
-  const start = site.indexOf(from);
-  const end = site.indexOf(to, start + from.length);
-  assert(start >= 0 && end > start, `site.js has ${from.trim()}`);
-  return site.slice(start, end);
+/** The text of a script from `from` up to the next `to`. */
+function piece(from: string, to: string, script = site) {
+  const start = script.indexOf(from);
+  const end = script.indexOf(to, start + from.length);
+  assert(start >= 0 && end > start, `the script has ${from.trim()}`);
+  return script.slice(start, end);
 }
 
 /** A line span of a block showing part of a program. */
@@ -60,4 +60,44 @@ test('an example keeps the text it was built with after a reader edits it', () =
 
   assert.deepEqual(before, ['main :: () {\n    print("hi");\n}', 'b :: 2;']);
   assert.deepEqual(after, before);
+});
+
+/** A scrollable element; `k` is the `--k` it inherits. */
+function scroller(top = 0, left = 0, k = '') {
+  return { scrollTop: top, scrollLeft: left, k, style: { transform: '' } };
+}
+
+/**
+ * Scrolls a textarea to `top` and `left` under `--k` (none on a desktop) and runs the playground's
+ * scroll handling, with site.js's `followScroll` as `window.jacketFollow`.
+ */
+function playgroundScrolled(top: number, left: number, k: string) {
+  const context = {
+    area: scroller(top, left, k),
+    pre: scroller(),
+    gutter: scroller(),
+    marksIn: scroller(),
+    getComputedStyle: (e: { k: string }) => ({ getPropertyValue: () => e.k }),
+    window: {} as Record<string, unknown>,
+  };
+  vm.runInNewContext(
+    `${piece('  function followScroll(', '  window.jacketFollow')}\n` +
+      'window.jacketFollow = followScroll;\n' +
+      `${piece('  function follow() {', '\n  }\n', playground)}\n  }\nfollow();`,
+    context,
+  );
+  return context;
+}
+
+test('the playground scrolls its code, line numbers and underlines with the textarea', () => {
+  const { pre, gutter, marksIn } = playgroundScrolled(300, 40, '');
+  assert.deepEqual([pre.scrollTop, pre.scrollLeft, gutter.scrollTop], [300, 40, 300]);
+  assert.equal(marksIn.style.transform, 'translate(-40px, -300px)');
+});
+
+test('on a phone the drawn code scrolls by the scaled textarea scroll', () => {
+  // The textarea is 16px drawn at 14px, so 320 of its pixels are 280 of the code's.
+  const { pre, gutter, marksIn } = playgroundScrolled(320, 80, '0.875');
+  assert.deepEqual([pre.scrollTop, pre.scrollLeft, gutter.scrollTop], [280, 70, 280]);
+  assert.equal(marksIn.style.transform, 'translate(-70px, -280px)');
 });

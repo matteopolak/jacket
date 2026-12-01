@@ -1307,6 +1307,19 @@
     later();
   }
   window.jacketCaret = drawCaret;
+  /**
+   * Scrolls the coloured code under an editor's textarea to where the textarea is scrolled. On
+   * phones the textarea is drawn scaled by --k (site.css), so its scroll offsets are in larger
+   * pixels than the code's: `followScroll(area, pre)` in the textarea's scroll handler.
+   * @param {HTMLTextAreaElement} area
+   * @param {HTMLElement} pre
+   */
+  function followScroll(area, pre) {
+    var k = parseFloat(getComputedStyle(area).getPropertyValue('--k')) || 1;
+    pre.scrollLeft = area.scrollLeft * k;
+    pre.scrollTop = area.scrollTop * k;
+  }
+  window.jacketFollow = followScroll;
   // A page can hold many examples, so each one's editor is made when a reader reaches for it:
   // the pointer coming over it (before a click lands, so the caret goes where they click), a
   // touch, or focus. Until then the code is a focusable block that becomes the editor on focus.
@@ -1488,11 +1501,8 @@
       }
     }
     area.addEventListener('input', changed);
-    // On phones the textarea is drawn scaled (site.css, --k), so its scroll offsets are too.
     area.addEventListener('scroll', function () {
-      var k = parseFloat(getComputedStyle(wrap).getPropertyValue('--k')) || 1;
-      pre.scrollLeft = area.scrollLeft * k;
-      pre.scrollTop = area.scrollTop * k;
+      followScroll(area, pre);
     });
     drawCaret(area, pre, undefined, true);
     // The language server's messages, once their code is in; it asks the server only when the

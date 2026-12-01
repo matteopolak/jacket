@@ -203,9 +203,7 @@ export function mount() {
         move();
         area.scrollTop = top;
         area.scrollLeft = left;
-        pre.scrollTop = top;
-        pre.scrollLeft = left;
-        gutter.scrollTop = top;
+        follow();
         paint();
       },
       changed(tree, free) {
@@ -396,7 +394,7 @@ export function mount() {
   /** Underlines each message's text with a wavy line, coloured by how serious it is. */
   function squiggles() {
     if (viewing) marksIn.textContent = '';
-    else drawSquiggles(marksIn, { diags: marks(), file: work.active, text: area.value, of: area });
+    else drawSquiggles(marksIn, { diags: marks(), file: work.active, text: area.value, of: pre });
   }
 
   /** The diagnostics at a position, as text. @param {number} row @param {number} column */
@@ -408,10 +406,10 @@ export function mount() {
   function cursor() {
     const before = area.value.slice(0, area.selectionStart).split('\n');
     const at = before.length;
-    const style = getComputedStyle(area);
+    const style = getComputedStyle(pre);
     const height = parseFloat(style.lineHeight) || 20;
     line.style.height = height + 'px';
-    line.style.transform = `translateY(${parseFloat(style.paddingTop) + (at - 1) * height - area.scrollTop}px)`;
+    line.style.transform = `translateY(${parseFloat(style.paddingTop) + (at - 1) * height - pre.scrollTop}px)`;
     line.hidden = document.activeElement !== area;
     for (const [n, row] of [...gutter.children].entries())
       row.classList.toggle('now', n + 1 === at);
@@ -423,7 +421,7 @@ export function mount() {
     area.readOnly = false;
     area.value = work.files[work.active] ?? '';
     area.scrollTop = area.scrollLeft = 0;
-    pre.scrollTop = pre.scrollLeft = gutter.scrollTop = 0;
+    follow();
     paint();
     tabs();
   }
@@ -519,11 +517,20 @@ export function mount() {
     cursor();
   }
 
+  /**
+   * Scrolls the code, the line numbers and the messages' underlines with the textarea. What is
+   * drawn is placed by the code's scroll, which is in drawn pixels even where the textarea is
+   * scaled (phones, `--k` in playground.css).
+   */
+  function follow() {
+    window.jacketFollow(area, pre);
+    gutter.scrollTop = pre.scrollTop;
+    marksIn.style.transform = `translate(${-pre.scrollLeft}px, ${-pre.scrollTop}px)`;
+  }
+
   area.addEventListener('input', edited);
   area.addEventListener('scroll', () => {
-    pre.scrollTop = gutter.scrollTop = area.scrollTop;
-    pre.scrollLeft = area.scrollLeft;
-    marksIn.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`;
+    follow();
     hideTip();
     cursor();
   });
@@ -910,6 +917,7 @@ export function mount() {
     area.readOnly = true;
     area.value = text;
     area.scrollTop = area.scrollLeft = 0;
+    follow();
     hideTip();
     paint();
     tabs();
@@ -1021,9 +1029,9 @@ export function mount() {
       place = null;
     }
     if (token !== linking || !place || !(e.ctrlKey || e.metaKey)) return hideLink();
-    const m = metrics(getComputedStyle(area));
-    link.style.left = m.left + at.from * m.width - area.scrollLeft + 'px';
-    link.style.top = m.top + at.row * m.height - area.scrollTop + 'px';
+    const m = metrics(getComputedStyle(pre));
+    link.style.left = m.left + at.from * m.width - pre.scrollLeft + 'px';
+    link.style.top = m.top + at.row * m.height - pre.scrollTop + 'px';
     link.style.width = (at.to - at.from) * m.width + 'px';
     link.style.height = m.height + 'px';
     link.hidden = false;
@@ -1066,10 +1074,10 @@ export function mount() {
         const list = /** @type {any[]} */ (answer ?? []);
         actions = list.filter((a) => a.edit).map((a) => ({ title: String(a.title), edit: a.edit }));
         if (!actions.length) return;
-        const style = getComputedStyle(area);
+        const style = getComputedStyle(pre);
         const height = parseFloat(style.lineHeight) || 20;
         bulb.style.top =
-          parseFloat(style.paddingTop) + row * height - area.scrollTop + (height - 18) / 2 + 'px';
+          parseFloat(style.paddingTop) + row * height - pre.scrollTop + (height - 18) / 2 + 'px';
         bulb.hidden = false;
       } catch {
         actions = [];
@@ -1137,7 +1145,7 @@ export function mount() {
   }
 
   /** The character under a pointer: its row, column and the name it is part of, or null. @param {number} x @param {number} y */
-  const pointAt = (x, y) => nameAt(area, area.value, x, y);
+  const pointAt = (x, y) => nameAt(pre, area.value, x, y);
 
   // Ctrl or Cmd with a click, or F12, goes to the definition.
   area.addEventListener('mousedown', (e) => {

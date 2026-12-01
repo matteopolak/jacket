@@ -581,6 +581,28 @@ body > .wrap.wide.pg-placed {
   color: transparent;
 }
 
+/* Phones zoom the page into any text field under 16px. As in the book's editors (site.css), the
+   textarea keeps 16px and is drawn scaled by --k to the code's 14px, so the caret lines up with
+   the coloured code; the options' fields simply take 16px. */
+@media (pointer: coarse) {
+  .pg-body-ed {
+    --k: 0.875;
+  }
+
+  .pg-body-ed textarea {
+    font-size: 16px;
+    width: calc(100% / var(--k));
+    height: calc(100% / var(--k));
+    padding: calc(12px / var(--k)) calc(16px / var(--k)) calc(12px / var(--k)) 0;
+    transform: scale(var(--k));
+    transform-origin: 0 0;
+  }
+
+  .pg-field :is(select, input, textarea) {
+    font-size: 16px;
+  }
+}
+
 /* Hover information from the language server; the popover itself is `.dg-tip` in site.css. */
 .pg-tip {
   position: absolute;
@@ -795,6 +817,63 @@ body > .wrap.wide.pg-placed {
     inset-inline: 12px;
     width: auto;
     max-width: none;
+  }
+}
+
+/* Phones: the header keeps to one row, with search as an icon beside the theme button, and the
+   module list is reached through API. */
+@media (width < 720px) {
+  .pg {
+    padding: 8px 0;
+    gap: 8px;
+  }
+
+  .js .modules-btn {
+    display: none;
+  }
+
+  .search-wrap {
+    order: 1;
+    flex: none;
+    margin-left: auto;
+  }
+
+  .site-nav {
+    margin-left: 0;
+  }
+
+  .search {
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--fg2);
+    background: var(--surface);
+    border-color: var(--border);
+    border-radius: 8px;
+    box-shadow: none;
+    cursor: pointer;
+  }
+
+  .search-ph {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .search-keys {
+    display: none;
+  }
+}
+
+/* While the reader types on a phone, the on-screen keyboard takes the bottom of the screen; the
+   header and the view switcher make way so the editor keeps the room that is left. */
+@media (width < 720px) and (pointer: coarse) {
+  body:has(#pg-code:focus) > .top,
+  .pg:has(#pg-code:focus) .pg-views {
+    display: none;
   }
 }
 

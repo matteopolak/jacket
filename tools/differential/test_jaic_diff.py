@@ -1,5 +1,6 @@
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 import jaigen
@@ -55,9 +56,10 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(diff.verdict(case(), results), "invalid")
 
     def test_output_varies_cases_compare_status_only(self):
-        cid = next(iter(diff.OUTPUT_VARIES))
         results = {"interp": diff.Result("exit 0", "a"), "wasm": diff.Result("exit 0", "b")}
-        self.assertEqual(diff.verdict(case(cid), results), "agree")
+        self.assertEqual(diff.verdict(case("varies"), results), "DISAGREE")
+        with mock.patch.dict(diff.OUTPUT_VARIES, {"varies": "prints the target's name"}):
+            self.assertEqual(diff.verdict(case("varies"), results), "agree")
 
     def test_programs_that_test_for_wasm_compare_only_its_status(self):
         c = case()
