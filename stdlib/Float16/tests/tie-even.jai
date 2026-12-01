@@ -9,9 +9,9 @@ bits :: (h: float16) -> u16 {
 
 main :: () {
     // 1 + 2^-11 lies halfway between 1 (0x3c00) and 1 + 2^-10 (0x3c01): even is 0x3c00.
-    below: float32 = 1.00048828125;
+    below := cast(float32) 1.00048828125;
     // 1 + 3 * 2^-11 lies halfway between 0x3c01 and 0x3c02: even is 0x3c02.
-    above: float32 = 1.00146484375;
+    above := cast(float32) 1.00146484375;
     // Just past the first halfway point rounds up.
     past: float32 = 1.0004884;
 
