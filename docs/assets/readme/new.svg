@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="410" height="106" viewBox="0 0 410 106" role="img" aria-label="Terminal: jacket new hello">
+<title>jacket new hello</title>
+<style>
+:root{--bg:#f6f8fa;--border:#d1d9e0;--fg:#1f2328;--dim:#59636e;--red:#cf222e;--green:#1a7f37;--yellow:#7d4e00;--blue:#0969da;--magenta:#8250df;--cyan:#1b7c83;}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--border:#3d444d;--fg:#e6edf3;--dim:#9198a1;--red:#ff7b72;--green:#3fb950;--yellow:#d29922;--blue:#79c0ff;--magenta:#d2a8ff;--cyan:#56d4dd;}}
+rect{fill:var(--bg);stroke:var(--border)}
+text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:var(--fg);white-space:pre}
+.b{font-weight:700}.i{font-style:italic}.u{text-decoration:underline}.dim{fill:var(--dim)}
+.red{fill:var(--red)}.green{fill:var(--green)}.yellow{fill:var(--yellow)}.blue{fill:var(--blue)}.magenta{fill:var(--magenta)}.cyan{fill:var(--cyan)}
+</style>
+<rect x="0.5" y="0.5" width="409" height="105" rx="6"/>
+<text y="28" xml:space="preserve"><tspan x="16" class="dim">$ </tspan><tspan x="32.8">jacket new hello</tspan></text>
+<text y="48" xml:space="preserve"><tspan x="16" class="b green">    Creating</tspan><tspan x="116.80000000000001"> program `hello`</tspan></text>
+<text y="68" xml:space="preserve"><tspan x="16" class="b green">     Created</tspan><tspan x="116.80000000000001"> jacket.toml, build.jai, main.jai</tspan></text>
+<text y="88" xml:space="preserve"><tspan x="16" class="b cyan">        Next</tspan><tspan x="116.80000000000001"> cd hello &amp;&amp; jacket run</tspan></text>
+</svg>

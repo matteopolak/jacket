@@ -220,6 +220,7 @@ icon = "editors/vscode/images/icon.svg"
 repo = "https://github.com/matteopolak/jacket"
 since = "crates/jacket/src/doc/since.tsv"
 files = ["install.sh", "install.ps1"]
+console-files = ["docs/assets/readme/screens.md"]
 
 # Doc comment examples are short; the extra blank lines make them airy.
 [doc.format]
