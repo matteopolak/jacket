@@ -995,24 +995,33 @@
     return out + t.tail;
   }
   // A block showing part of a program holds all of it, one `.ln` span a line, and hides the
-  // lines outside the part shown. Which part that is, by figure; null for a block that is its
-  // whole program.
-  /** @typedef {{ lines: string[], from: number, to: number }} Window */
-  /** @type {WeakMap<Element, Window | null>} */
+  // lines outside the part shown. Which part that is, by figure, read from the page before a
+  // reader's edit replaces the code: the edited text is never the text as built.
+  /** @typedef {{ lines: string[], from: number, to: number, part: boolean }} Window */
+  /** @type {WeakMap<Element, Window>} */
   var windows = new WeakMap();
   /**
    * The lines of its program an example shows: the program's lines (each with its line break)
-   * and the part shown, `from` to `to` (not included), from zero. Read from the page before a
-   * reader's edit replaces the code.
+   * and the part shown, `from` to `to` (not included), from zero. `part` is false for a block
+   * that is its whole program.
    * @param {Element} figure
-   * @returns {Window | null}
+   * @returns {Window}
    */
   function windowOf(figure) {
     var known = windows.get(figure);
-    if (known !== undefined) return known;
+    if (known) return known;
     var spans = figure.querySelectorAll('pre.code > code > .ln');
-    /** @type {Window | null} */
-    var w = null;
+    var text = /** @type {Element} */ (figure.querySelector('pre.code')).textContent || '';
+    var all = text.split('\n');
+    /** @type {Window} */
+    var w = {
+      lines: all.map(function (l, i) {
+        return i < all.length - 1 ? l + '\n' : l;
+      }),
+      from: 0,
+      to: all.length,
+      part: false,
+    };
     if (spans.length) {
       /** @type {string[]} */
       var lines = [];
@@ -1023,7 +1032,7 @@
       while (from < spans.length && spans[from].hasAttribute('hidden')) from++;
       var to = from;
       while (to < spans.length && !spans[to].hasAttribute('hidden')) to++;
-      w = { lines: lines, from: from, to: to };
+      w = { lines: lines, from: from, to: to, part: true };
     }
     windows.set(figure, w);
     return w;
@@ -1031,7 +1040,6 @@
   /** The text an example shows as built. @param {Element} figure */
   function shownText(figure) {
     var w = windowOf(figure);
-    if (!w) return /** @type {Element} */ (figure.querySelector('pre.code')).textContent || '';
     return w.lines.slice(w.from, w.to).join('').replace(/\n$/, '');
   }
   /**
@@ -1042,7 +1050,7 @@
    */
   function templateOf(figure, p) {
     var w = windowOf(figure);
-    if (!w || p.program === undefined) return p.run;
+    if (!w.part || p.program === undefined) return p.run;
     var lines = p.program.replace(/\n$/, '').split('\n');
     var head = lines.slice(0, w.from).join('\n');
     var tail = lines.slice(w.to).join('\n');
@@ -1368,7 +1376,7 @@
           },
           shown: function (figure) {
             var w = windowOf(figure);
-            return { text: shownText(figure), from: w ? w.from : 0 };
+            return { text: shownText(figure), from: w.from };
           },
           recolour: function (figure, text, roles) {
             var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
@@ -1523,7 +1531,7 @@
     });
     more.set(figure, function (/** @type {boolean} */ up) {
       var w = windowOf(figure);
-      if (!w) return;
+      if (!w.part) return;
       var step = 20;
       var from = up ? Math.max(0, w.from - step) : w.from;
       var to = up ? w.to : Math.min(w.lines.length, w.to + step);
