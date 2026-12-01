@@ -749,11 +749,9 @@ impl Compiler {
     }
 }
 
-/// Default precision follows `lexer::float_literal_precision`: `float64` for decimal spellings
-/// and the digit width for `0h` bit patterns.
-pub(in crate::sema) fn float_literal_type(
-    precision: crate::lexer::FloatLiteralPrecision,
-) -> TypeId {
+/// Default precision follows `lexer::float_literal_precision`: the fractional-digit count for
+/// decimal spellings and the digit width for `0h` bit patterns.
+pub(super) fn float_literal_type(precision: crate::lexer::FloatLiteralPrecision) -> TypeId {
     if precision.defaults_to_float64 || precision.requires_float64 {
         TypeId::F64
     } else {

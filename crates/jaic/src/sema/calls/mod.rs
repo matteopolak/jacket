@@ -554,7 +554,7 @@ impl Compiler {
         args[argument].op = None;
         args[argument].expr = None;
         self.probing_types(|this| {
-            let (mut best, _) = this.rank_candidates(procs, &args, None, span);
+            let (mut best, _) = this.rank_candidates(procs, &args, span);
 
             this.order_candidates(&mut best);
             let Some(first) = best.first() else {
@@ -602,6 +602,8 @@ impl Compiler {
         expected: Option<TypeId>,
         span: Span,
     ) -> Result<Operand> {
+        let _ = expected;
+
         // A multi-value call result passes its first value.
         if args.len() == 1
             && let Some(Operand::Multi(values)) = &args[0].op
@@ -618,7 +620,7 @@ impl Compiler {
             }];
         }
 
-        let (mut best, mut errors) = self.rank_candidates(procs, &args, expected, span);
+        let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
 
         // A candidate's own declaration is wrong, whichever overload the call picks.
         if let Some(i) = errors
@@ -640,7 +642,7 @@ impl Compiler {
 
             if !symmetric.is_empty() {
                 let swapped = vec![args[1].clone(), args[0].clone()];
-                let (b, e) = self.rank_candidates(&symmetric, &swapped, expected, span);
+                let (b, e) = self.rank_candidates(&symmetric, &swapped, span);
 
                 if !b.is_empty() {
                     (best, errors, args) = (b, e, swapped);

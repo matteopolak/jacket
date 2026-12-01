@@ -45,7 +45,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        walk(&p.body.stmts, &mut |n, up| match n {
+        walk(&p.body.stmts, &mut |n, _| match n {
             Node::Stmt(s) => !matches!(&s.kind, S::Decl(d) if d.kind == DeclKind::Const),
             Node::Expr(e) => {
                 if let E::Float(v, ..) = e.kind {
@@ -58,26 +58,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                             format!("write `{name}` from `Math` (`{wide}` for `float64`)")
                         };
                         let types = &cx.compiler.ty.types;
-                        // A literal is `float64` unless context types it, so beside a typed
-                        // operand (`3.14159 * r` with a `float32` `r`) that operand's type counts.
-                        let beside = match up.last() {
-                            Some(Node::Expr(parent)) => match &parent.kind {
-                                E::Binary(_, l, r) => {
-                                    let other = if l.span == e.span {
-                                        r
-                                    } else {
-                                        l
-                                    };
-
-                                    cx.ty(other).filter(|&t| {
-                                        matches!(types.kind(t), TypeKind::Float { .. })
-                                    })
-                                }
-                                _ => None,
-                            },
-                            _ => None,
-                        };
-                        let wide_type = beside.or_else(|| cx.ty(e)).is_some_and(|t| {
+                        let wide_type = cx.ty(e).is_some_and(|t| {
                             matches!(
                                 types.kind(t),
                                 TypeKind::Float {

@@ -221,7 +221,7 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:663..664 s64 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:663..670 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:668..670 s64 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:680..687 Type false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:690..693 float64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:690..693 float32 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:704..711 (compile-time entity) false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:704..738 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:712..734 float32 false false

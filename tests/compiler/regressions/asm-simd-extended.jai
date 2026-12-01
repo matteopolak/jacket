@@ -39,8 +39,8 @@ main :: () {
     G: [16] float32;
 
     for 0..15 {
-        F[it] = (cast(float) it - 5.25) * 1.5;
-        G[it] = 3.5 - cast(float) it * 0.75;
+        F[it] = (it - 5.25) * 1.5;
+        G[it] = 3.5 - it * 0.75;
     }
 
     D: [8] float64;

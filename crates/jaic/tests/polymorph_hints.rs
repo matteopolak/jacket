@@ -312,7 +312,7 @@ fn float64_member_notes(literal: &str) -> Vec<String> {
          V3 :: struct {{ x: float32; y: float32; z: float32; }}\n\
          put :: (p: V2) {{}}\n\
          put :: (p: V3) {{}}\n\
-         main :: () {{ n: s32 = 8; w := n / 2.0; put({literal}); }}"
+         main :: () {{ n: s32 = 8; w := cast(float64) n / 2; put({literal}); }}"
     ));
 
     assert_eq!(error.code, Code::CallNoOverloadMatchesArguments);

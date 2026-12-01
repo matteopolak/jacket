@@ -44,7 +44,7 @@ demo_raymarch :: () {
 
 // Returns an index into SHADES for the ray from `origin` in `direction`.
 shade :: (origin: Vector3, direction: Vector3) -> int {
-    distance: float = 0.0;
+    distance := 0.0;
 
     for 1..80 {
         point := origin + direction * distance;
@@ -112,7 +112,7 @@ surface_normal :: (p: Vector3) -> Vector3 {
 }
 
 in_shadow :: (p: Vector3) -> bool {
-    travelled: float = 0.0;
+    travelled := 0.0;
 
     for 1..40 {
         nearest := scene(p + LIGHT_DIRECTION * travelled);

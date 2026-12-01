@@ -455,16 +455,6 @@
               "default": "allow",
               "markdownDescription": "`==` or `!=` between two computed floats (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_equality)"
             },
-            "float_literal_default": {
-              "type": "string",
-              "enum": [
-                "allow",
-                "warn",
-                "deny"
-              ],
-              "default": "allow",
-              "markdownDescription": "`x := 2.5;`, a variable typed by a float literal, which is `float64` here and `float32` elsewhere (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_literal_default)"
-            },
             "float_literal_digits": {
               "type": "string",
               "enum": [
@@ -473,7 +463,7 @@
                 "deny"
               ],
               "default": "allow",
-              "markdownDescription": "a float literal with nine or more significant digits used as a `float32` (`f: float32 = 724.301127;`) (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_literal_digits)"
+              "markdownDescription": "a float literal with more digits than `float32` holds, used as a `float32` (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#float_literal_digits)"
             },
             "freestanding": {
               "type": "string",

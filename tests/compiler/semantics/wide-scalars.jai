@@ -200,8 +200,8 @@ check :: () -> s32 #c_call {
 
     // float16
     if half_bits(half_div(1, 3)) != 0x3555 return 21;
-    if half_bits(half_from_float32(1.00048828125)) != 0x3c00 return 22;
-    if half_bits(half_from_float32(1.00146484375)) != 0x3c02 return 23;
+    if half_bits(half_from_float32(cast(float32) 1.00048828125)) != 0x3c00 return 22;
+    if half_bits(half_from_float32(cast(float32) 1.00146484375)) != 0x3c02 return 23;
     if half_bits(half_from_float64(65520)) != 0x7c00 return 24;
     if half_to_float32(half_from_float64(0.1)) != 0.0999755859375 return 25;
     if half_bits(half_add(65504, 65504)) != 0x7c00 return 26;

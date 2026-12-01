@@ -22,7 +22,7 @@ warning[approx_constant]: `6.2832` is an approximation of `TAU`
    |
 help: write `TAU` from `Math` (`TAU64` for `float64`)
    |
- 8 ~     return angle / TAU64;
+ 8 ~     return angle / TAU;
    |
    = note: `approx_constant` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/approx_constant
@@ -48,7 +48,7 @@ warning[approx_constant]: `0.7854` is an approximation of `PI / 4`
    |
 help: write `PI / 4` from `Math` (`PI64 / 4` for `float64`)
    |
-15 ~     quarter := (PI64 / 4);
+15 ~     quarter := (PI / 4);
    |
    = note: `approx_constant` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/approx_constant

@@ -13,7 +13,7 @@ any_int = (s64) 42
 any_text = (string) "hello"
 point = {x = 3, y = 4}
 any_point = (Point) {x = 3, y = 4}
-any_float = (float64) 2.5
+any_float = (float32) 2.5
 any_color = (Color) GREEN
 any_access = (Access) READ | WRITE
 any_view = ([] s64) [10, 20, 30]

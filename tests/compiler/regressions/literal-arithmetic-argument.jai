@@ -18,7 +18,7 @@ three :: () -> bool, int, float {
 }
 
 main :: () {
-    scale: float = 2.0;
+    scale := 2.0;
 
     assert(width_of(.{ 300, -1 } * scale) == 600);
     assert(width_or_default(.{ 10, 0 } * scale + .{ 1, 0 }) == 21);

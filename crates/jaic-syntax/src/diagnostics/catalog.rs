@@ -756,6 +756,8 @@ catalog! {
             "cannot convert <…> to <…>";
         ConvertNoOverloadMatches = "convert-no-overload-matches", Error,
             "no overload matches procedure type <…>";
+        ConvertLiteralFloat32 = "convert-literal-float32", Warning,
+            "this literal is <…> as a float32";
     }
 
     "checker/expr" => {

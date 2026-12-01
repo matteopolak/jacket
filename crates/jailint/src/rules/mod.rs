@@ -137,7 +137,6 @@ rules! {
     exit_in_module,
     format_push_string,
     float_equality,
-    float_literal_default,
     float_literal_digits,
     freestanding,
     identical_branches,

@@ -359,7 +359,7 @@ step_bullets :: (world: *World) {
             hit := false;
 
             for *enemy: world.enemies {
-                reach: float = ifx enemy.kind == .TANK then 9.0 else 7.0;
+                reach := ifx enemy.kind == .TANK then 9.0 else 7.0;
 
                 if distance_squared(enemy.pos, bullet.pos) > reach * reach continue;
 

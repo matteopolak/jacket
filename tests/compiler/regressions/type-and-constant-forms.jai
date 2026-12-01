@@ -42,7 +42,7 @@ main :: () {
 
     // Literal typing.
     assert(type_of(42) == s64);
-    assert(type_of(3.5) == float64);
+    assert(type_of(3.5) == float);
     narrow: u8 = 10;
 
     assert(narrow == 10);

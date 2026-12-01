@@ -74,7 +74,7 @@ check_nodes :: () -> bool {
     assert(whole.kind == .LITERAL && whole.type == type_info(s64), "records.13: integer literal is s64");
     fraction := compiler_get_nodes(#code 2.5);
 
-    assert(fraction.kind == .LITERAL && fraction.type == type_info(float64), "records.13: float literal is float64");
+    assert(fraction.kind == .LITERAL && fraction.type == type_info(float32), "records.13: float literal is float32");
 
     // records.14: a negated literal is one negative literal.
     negative := compiler_get_nodes(#code -1);
