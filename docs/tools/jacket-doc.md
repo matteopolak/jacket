@@ -146,7 +146,7 @@ Each book page ends with plain text links (no box or background) to the page bef
 
 **Example, finding and fix.** A ```` ```jai example ```` fence, optionally followed directly by a ```` ```diagnostic ```` fence and a ```` ```jai fixed ```` fence, renders as one card with a caption over each block ("Example", "Diagnostic", "Fixed"). `docs/reference/lint-rules.md` is written that way. In a diagnostic, `-` marks a removed line of a fix preview.
 
-Jai fences on these pages are highlighted and scroll sideways. Other fences are plain and wrap long lines (usage lines, shell output).
+Code on these pages never scrolls sideways: a long line wraps, breaking at a space where it can. Jai fences are highlighted. Other fences are plain (usage lines, shell output).
 
 **Alerts.** GitHub's alert syntax (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) in pages and doc comments renders as a block quote with the kind's title and colour.
 
@@ -195,10 +195,10 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - `jacket doc --runtime` collects them while it runs each block, by asking `engine.lsp`. What ships equals what the live server says about the unedited text.
 - A block with diagnostics carries them in `data-marks` on its `figure.ex` as `[line, char, endLine, endChar, severity, message]` tuples. Blocks with none carry nothing.
 - Names are coloured in the HTML by their semantic token type.
-- Hints are empty `<span class="ih" data-ih="label">` elements, drawn by CSS and hidden while the editor has focus, since the textarea has no hints.
+- Hints are empty `<span class="ih" data-ih="label">` elements, drawn by CSS. They stay while the editor has focus. The textarea has no hints, so the editor draws the selection from the code and places a click into code with hints itself.
 - Hover text goes into the block's `examples/<id>.json` as `hovers: {texts, at: [line, char, length, text index]}`.
 - Hovers on the unedited text read the shipped data and start no server.
-- The server (`engine.lsp` in the compiler worker) starts only when the reader edits a block or rests the pointer on a name in it. Its messages then replace the shipped ones. Editing back to the built text restores them. An edit hides the hints until the server answers for the new text. Then it recolours the edited names and draws its hints again.
+- The server (`engine.lsp` in the compiler worker) starts only when the reader edits a block or rests the pointer on a name in it. Its messages then replace the shipped ones. Editing back to the built text restores them. An edit keeps the colours and hints of the lines it leaves alone and drops those of the lines it touches until the server answers for the new text. Then it recolours the edited names and draws its hints again.
 - All blocks of a page share one session and the file `main.jai`.
 - Hover shows the block's messages at once and the server's types when they arrive.
 - The popover, here and in the playground, fades in and out over 140 ms (at once under `prefers-reduced-motion`). It closes 200 ms after the pointer leaves its name, unless the pointer moves onto it. It never waits for the server to close.
@@ -518,7 +518,7 @@ Never deploy a development branch over production to check.
 - **Console blocks.** Rendering of `svg=` images is in `doc/console_svg.rs`. The `world=` setup is in `doc/world.rs`.
 - **Metadata.** `metadata.rs` works out the facts into each page's `head` in the view, and `HeadMeta` in `shell.jai` writes the tags.
 - **Playground page.** `doc/playground.rs` makes `playground.html`. Its markup is the theme's `site/playground.jai`. Its behaviour is in `assets/playground.js`, `assets/playground-layout.js` and `assets/playground.css`. The session, diagnostics, squiggles and hover popover live in `assets/editor-lsp.mjs`, shared with the doc editors.
-- **Editor blocks.** `run_examples.mjs` asks `engine.lsp` through `factsOf` in `assets/editor-lsp.mjs`. Names are coloured by their semantic token type (`ROLES` in `editor-lsp.mjs`, `highlight::editor` in Rust). `assets/doc-lsp.mjs` draws hovers and starts the server. `HOVER` and `hoverTip` in `editor-lsp.mjs` hold the popover timing for both the page and the playground. Styles are `.ed.num`, `.dg-flag`, `.dg-sq` and `.dg-tip` in `site.css`. Compiler messages are coloured by `highlight::diagnostic`. `jacketCaret` in `site.js` draws the caret. `jacketFollow` scrolls the code under a textarea with it. On touch screens the textarea is 16px, so phones do not zoom into it, and drawn scaled by `--k` to the code's size; the book and the playground both do this. `site.js` recolours typed text with a small copy of `highlight.rs`'s rules. The run's markup and message colouring come from `assets/output.mjs`, which prints the same HTML as `ExampleOutput` (in `site/examples.jai`) and `diagnostic`. `tools/browser/test_example_output.ts` and the `matches_the_browser_colouring` unit test check both against `site/tests/fixtures/output.json`.
+- **Editor blocks.** `run_examples.mjs` asks `engine.lsp` through `factsOf` in `assets/editor-lsp.mjs`. Names are coloured by their semantic token type (`ROLES` in `editor-lsp.mjs`, `highlight::editor` in Rust). `assets/doc-lsp.mjs` draws hovers and starts the server. `HOVER` and `hoverTip` in `editor-lsp.mjs` hold the popover timing for both the page and the playground. Styles are `.ed.num`, `.dg-flag`, `.dg-sq` and `.dg-tip` in `site.css`. Compiler messages are coloured by `highlight::diagnostic`. Code wraps in the editors and the playground too. `jacketLayout` in `site.js` measures where the code draws each offset of its text, from Range rects on the `pre`'s text nodes less hidden lines and inlay hints. The caret, the current-line bar, the selection, clicks, underlines, gutter icons and line numbers are placed from it, so they hold at any width. `jacketNumbers` writes an example's line numbers with a blank row under each number for every extra row its line wraps to. Without JavaScript, numbered code does not wrap. `jacketCaret` in `site.js` draws the caret. `jacketFollow` scrolls the code under a textarea with it. On touch screens the textarea is 16px, so phones do not zoom into it, and drawn scaled by `--k` to the code's size; the book and the playground both do this. `site.js` recolours typed text with a small copy of `highlight.rs`'s rules. The run's markup and message colouring come from `assets/output.mjs`, which prints the same HTML as `ExampleOutput` (in `site/examples.jai`) and `diagnostic`. `tools/browser/test_example_output.ts` and the `matches_the_browser_colouring` unit test check both against `site/tests/fixtures/output.json`.
 
 ### Adding to the site
 
@@ -539,7 +539,7 @@ Never deploy a development branch over production to check.
 
 ### Accessibility and layout checks
 
-The site targets WCAG 2.2 AA: landmarks, a skip link, one `h1` per page, real lists and buttons, `aria-expanded` on folds and nav categories, layouts that work at 320px, smooth scrolling only without reduced motion, and a tab stop on wide code blocks, tables and field lists so they can be scrolled.
+The site targets WCAG 2.2 AA: landmarks, a skip link, one `h1` per page, real lists and buttons, `aria-expanded` on folds and nav categories, layouts that work at 320px, smooth scrolling only without reduced motion, and a tab stop on wide tables and field lists so they can be scrolled.
 
 - **Colour.** Every colour in `site.css` and the theme is `oklch(L% C Hdeg)`, and stylelint enforces the notation. `tools/dev/test_doc_palette.py` checks every colour token in both themes at 4.5:1 for text.
 - **Whole-pixel rows.** Every row in the sidebar and the outline has a whole-pixel height (`line-height` in px, not a ratio). A part-pixel row is rounded differently in the page-change transition's snapshot than on the page and would jump.

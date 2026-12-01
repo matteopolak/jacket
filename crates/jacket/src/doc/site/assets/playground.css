@@ -539,7 +539,6 @@ body > .wrap.wide.pg-placed {
 .pg-body-ed .code code {
   font: inherit;
   letter-spacing: inherit;
-  white-space: pre;
 }
 
 .pg-body-ed .code {
@@ -547,7 +546,9 @@ body > .wrap.wide.pg-placed {
   inset: 0;
   overflow: hidden;
   padding-left: 0;
-  padding-right: 16px;
+
+  /* The textarea's scrollbar narrows its text, so the code under it leaves the same room. */
+  padding-right: calc(16px + var(--pg-bar, 0px));
   background: none;
   border: 0;
   pointer-events: none;
@@ -562,8 +563,10 @@ body > .wrap.wide.pg-placed {
   background: transparent;
   color: transparent;
   caret-color: var(--fg);
-  white-space: pre;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
   outline: none;
 }
 
@@ -576,9 +579,8 @@ body > .wrap.wide.pg-placed {
 }
 
 /* The selection tints the text under it instead of covering it. */
-.pg-body-ed textarea::selection {
+.pg-body-ed .caret-sel > span {
   background: color-mix(in oklch, var(--pg-blue), transparent 68%);
-  color: transparent;
 }
 
 /* Phones zoom the page into any text field under 16px. As in the book's editors (site.css), the

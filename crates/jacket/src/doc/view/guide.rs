@@ -856,10 +856,6 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
                         }),
                         None => out.push(DocSegment::Code {
                             code_html: code_html(info, code, consoles),
-                            wrap: !matches!(
-                                words.first(),
-                                Some(&("jai" | "diagnostic" | "console"))
-                            ),
                             console: info.split([' ', ',']).next() == Some("console"),
                         }),
                     },

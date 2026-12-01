@@ -944,6 +944,82 @@
   // What shows more of an example's program, up or down, by its figure.
   /** @type {WeakMap<Element, (up: boolean) => void>} */
   var more = new WeakMap();
+  // What draws an example's text in the language server's colours and inlay hints, by its figure.
+  /** @type {WeakMap<Element, (text: string, roles: Map<string, string>, hints: Map<string, string>) => void>} */
+  var recolours = new WeakMap();
+  /**
+   * The language server's colours for names and its inlay hints, by `line:character` of `text`.
+   * @typedef {{ text: string, roles: Map<string, string>, hints: Map<string, string> }} Colours
+   */
+  /**
+   * The colours and hints drawn in a block's code as built, by the lines it shows.
+   * @param {Element} code @param {string} text
+   * @returns {Colours}
+   */
+  function coloursIn(code, text) {
+    /** @type {Colours} */
+    var out = { text: text, roles: new Map(), hints: new Map() };
+    var line = 0;
+    var column = 0;
+    /** @param {Node} node */
+    var walk = function (node) {
+      for (var c = node.firstChild; c; c = c.nextSibling) {
+        if (c instanceof Text) {
+          for (var i = 0; i < c.data.length; i++)
+            if (c.data.charAt(i) === '\n') {
+              line++;
+              column = 0;
+            } else column++;
+        } else if (c instanceof HTMLElement && !c.hidden) {
+          if (c.classList.contains('ih')) out.hints.set(line + ':' + column, c.dataset.ih || '');
+          else {
+            if (/^[vft]$/.test(c.className)) out.roles.set(line + ':' + column, c.className);
+            walk(c);
+          }
+        }
+      }
+    };
+    walk(code);
+    return out;
+  }
+  /** The line, from zero, of an offset into a text. @param {string} text @param {number} at */
+  function lineOf(text, at) {
+    return text.slice(0, at).split('\n').length - 1;
+  }
+  /**
+   * Carries colours and hints over an edit to `text`: those of the lines it left alone stay, moved
+   * with their lines, and those of the lines it touched go until the server colours them again.
+   * @param {Colours} was @param {string} text
+   * @returns {Colours}
+   */
+  function carried(was, text) {
+    var before = was.text;
+    var n = Math.min(before.length, text.length);
+    var head = 0;
+    while (head < n && before.charCodeAt(head) === text.charCodeAt(head)) head++;
+    var tail = 0;
+    while (
+      tail < n - head &&
+      before.charCodeAt(before.length - 1 - tail) === text.charCodeAt(text.length - 1 - tail)
+    )
+      tail++;
+    var first = lineOf(before, head);
+    var last = lineOf(before, before.length - tail);
+    var shift = lineOf(text, text.length - tail) - last;
+    /** @param {Map<string, string>} map */
+    var move = function (map) {
+      /** @type {Map<string, string>} */
+      var out = new Map();
+      map.forEach(function (value, key) {
+        var at = key.indexOf(':');
+        var l = +key.slice(0, at);
+        if (l < first) out.set(key, value);
+        else if (l > last) out.set(l + shift + key.slice(at), value);
+      });
+      return out;
+    };
+    return { text: text, roles: move(was.roles), hints: move(was.hints) };
+  }
   function runtimeUrls() {
     if (!runtime) {
       runtime = fetch(base + 'runtime.json')
@@ -1160,60 +1236,259 @@
     return word === 'inline' || word === 'no_inline' || value.charAt(0) === '(' ? 'f' : 'v';
   }
   window.jacketHighlight = highlight;
+  // Where a code block draws its text, measured from the page's own layout so it holds at any
+  // width, with long lines wrapped and inlay hints (`.ih`) drawn between the characters. The text
+  // is the block's text nodes in order, less those in hidden elements (lines a block leaves out)
+  // and in hints, so offsets into it are offsets into the editor's text.
   /**
-   * The line height, tab width and character width of a code block's monospaced text.
-   * @param {CSSStyleDeclaration} style the block's computed style
+   * @typedef {{ nodes: Text[], starts: number[], text: string }} TextMap
+   * @typedef {{ map: TextMap | null, seen: MutationObserver }} Layout
    */
-  function codeMetrics(style) {
-    var size = parseFloat(style.fontSize) || 13;
-    var canvas = document.createElement('canvas').getContext('2d');
-    if (canvas) canvas.font = style.fontSize + ' ' + style.fontFamily;
+  /** @type {WeakMap<HTMLElement, Layout>} */
+  var layouts = new WeakMap();
+  /** The text of a code block and where each of its text nodes starts. @param {HTMLElement} pre */
+  function textMap(pre) {
+    var known = layouts.get(pre);
+    if (!known) {
+      known = { map: null, seen: new MutationObserver(function () {}) };
+      known.seen.observe(pre, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['hidden'],
+      });
+      layouts.set(pre, known);
+    }
+    // The records are taken at once, so a change made in this task is seen before it is measured.
+    if (known.seen.takeRecords().length) known.map = null;
+    if (!known.map) {
+      /** @type {TextMap} */
+      var map = { nodes: [], starts: [], text: '' };
+      var pieces = /** @type {string[]} */ ([]);
+      var at = 0;
+      /** @param {Node} node */
+      var walk = function (node) {
+        for (var c = node.firstChild; c; c = c.nextSibling) {
+          if (c instanceof Text) {
+            map.nodes.push(c);
+            map.starts.push(at);
+            pieces.push(c.data);
+            at += c.data.length;
+          } else if (c instanceof HTMLElement && !c.hidden && !c.classList.contains('ih')) walk(c);
+        }
+      };
+      walk(pre);
+      map.text = pieces.join('');
+      known.map = map;
+    }
+    return known.map;
+  }
+  /**
+   * The text node and offset in it of an offset into the text: the node it starts, or for the end
+   * of a range (`end`), the node it ends.
+   * @param {TextMap} map @param {number} offset @param {boolean} end
+   * @returns {[Text, number]}
+   */
+  function nodeAt(map, offset, end) {
+    var lo = 0;
+    var hi = map.nodes.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (end ? map.starts[mid] < offset : map.starts[mid] <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    var node = map.nodes[lo];
+    return [node, Math.max(0, Math.min(node.data.length, offset - map.starts[lo]))];
+  }
+  /**
+   * Where a block's first row starts on the screen, scroll included, and its line height.
+   * @param {HTMLElement} pre
+   */
+  function contentBox(pre) {
+    var style = getComputedStyle(pre);
+    var frame = pre.getBoundingClientRect();
     return {
-      height: parseFloat(style.lineHeight) || size * 1.6,
-      tab: parseInt(style.tabSize, 10) || 4,
-      width: canvas ? canvas.measureText('0000000000').width / 10 : size * 0.6,
+      left: frame.left + pre.clientLeft + parseFloat(style.paddingLeft) - pre.scrollLeft,
+      top: frame.top + pre.clientTop + parseFloat(style.paddingTop) - pre.scrollTop,
+      height: parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 13) * 1.6,
     };
   }
   /**
-   * The offset in `area`'s text of the character nearest a point over `pre`, which shows the same
-   * text with the same metrics.
-   * @param {HTMLTextAreaElement} area
-   * @param {HTMLElement} pre
-   * @param {number} x
-   * @param {number} y
+   * The rows of the block's text from `from` to `to`, on the screen and top to bottom: one per row
+   * the text is drawn on. A row's top and height are its line box's.
+   * @param {HTMLElement} pre @param {number} from @param {number} to
+   * @returns {CodeRow[]}
    */
-  function offsetAt(area, pre, x, y) {
-    var style = getComputedStyle(pre);
-    var m = codeMetrics(style);
-    var height = m.height;
-    var tab = m.tab;
-    var width = m.width;
-    var rect = pre.getBoundingClientRect();
-    var lines = area.value.split('\n');
-    var row = Math.floor((y - rect.top - parseFloat(style.paddingTop) + pre.scrollTop) / height);
-    row = Math.max(0, Math.min(lines.length - 1, row));
-    var want = (x - rect.left - parseFloat(style.paddingLeft) + pre.scrollLeft) / width;
-    var line = lines[row];
-    var column = 0;
-    var index = 0;
-    while (index < line.length) {
-      var next = line[index] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
-      if (want < (column + next) / 2) break;
-      column = next;
-      index++;
+  function rowsOf(pre, from, to) {
+    var map = textMap(pre);
+    /** @type {CodeRow[]} */
+    var out = [];
+    if (!map.nodes.length || to <= from) return out;
+    var start = nodeAt(map, from, false);
+    var end = nodeAt(map, to, true);
+    var range = document.createRange();
+    range.setStart(start[0], start[1]);
+    range.setEnd(end[0], end[1]);
+    var c = contentBox(pre);
+    var rects = range.getClientRects();
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      if (!r.width) continue;
+      // Rows are a line height apart, so a rect's row is the one its middle falls in.
+      var top =
+        c.top + Math.round((r.top + r.height / 2 - c.top - c.height / 2) / c.height) * c.height;
+      var row = null;
+      for (var j = 0; j < out.length; j++) if (out[j].top === top) row = out[j];
+      if (row) {
+        row.left = Math.min(row.left, r.left);
+        row.right = Math.max(row.right, r.right);
+      } else out.push({ left: r.left, right: r.right, top: top, height: c.height });
     }
-    var offset = 0;
-    for (var i = 0; i < row; i++) offset += lines[i].length + 1;
-    return offset + index;
+    out.sort(function (a, b) {
+      return a.top - b.top;
+    });
+    return out;
   }
+  /**
+   * Where a caret at `offset` is drawn, on the screen: the left of the character after it, on that
+   * character's row, else the right of the one before it. An empty line has no characters, so its
+   * row is counted down from the last character above it.
+   * @param {HTMLElement} pre @param {number} offset
+   */
+  function spotAt(pre, offset) {
+    var text = textMap(pre).text;
+    var c = contentBox(pre);
+    var next = text.charAt(offset);
+    var rows = next && next !== '\n' ? rowsOf(pre, offset, offset + 1) : [];
+    if (rows.length) return { left: rows[0].left, top: rows[0].top, height: c.height };
+    if (offset > 0 && text.charAt(offset - 1) !== '\n') {
+      rows = rowsOf(pre, offset - 1, offset);
+      var last = rows[rows.length - 1];
+      if (last) return { left: last.right, top: last.top, height: c.height };
+    }
+    var p = Math.min(offset, text.length) - 1;
+    var below = 0;
+    while (p >= 0 && text.charAt(p) === '\n') {
+      p--;
+      below++;
+    }
+    rows = p >= 0 ? rowsOf(pre, p, p + 1) : [];
+    var top = rows.length ? rows[rows.length - 1].top + below * c.height : c.top + below * c.height;
+    return { left: c.left, top: top, height: c.height };
+  }
+  /**
+   * The rows of the line holding `offset`: the top of its first, and the height of all of them.
+   * @param {HTMLElement} pre @param {number} offset
+   */
+  function lineBoxAt(pre, offset) {
+    var text = textMap(pre).text;
+    var start = text.lastIndexOf('\n', offset - 1) + 1;
+    var end = text.indexOf('\n', offset);
+    var first = spotAt(pre, start);
+    var last = spotAt(pre, end < 0 ? text.length : end);
+    return { top: first.top, height: last.top + last.height - first.top };
+  }
+  /**
+   * How many rows each of the block's first `count` lines takes: more than one where it wraps.
+   * @param {HTMLElement} pre @param {number} count
+   */
+  function rowCounts(pre, count) {
+    var text = textMap(pre).text;
+    var c = contentBox(pre);
+    /** @type {number[]} */
+    var out = [];
+    // A block drawn in as many rows as it has lines wraps none, and needs no line measured.
+    var end = spotAt(pre, text.length);
+    if (Math.round((end.top - c.top) / c.height) + 1 <= count) {
+      for (var n = 0; n < count; n++) out.push(1);
+      return out;
+    }
+    var at = 0;
+    var top = c.top;
+    for (var i = 0; i < count; i++) {
+      var stop = text.indexOf('\n', at);
+      if (stop < 0 || i === count - 1) {
+        var last = spotAt(pre, stop < 0 ? text.length : stop);
+        out.push(Math.max(1, Math.round((last.top - top) / c.height) + 1));
+        break;
+      }
+      var next = spotAt(pre, stop + 1).top;
+      out.push(Math.max(1, Math.round((next - top) / c.height)));
+      top = next;
+      at = stop + 1;
+    }
+    while (out.length < count) out.push(1);
+    return out;
+  }
+  /**
+   * The offset nearest a point on the screen, out of the block's first `length` characters: on
+   * the row the point is on (or the nearest), the nearest gap between characters.
+   * @param {HTMLElement} pre @param {number} x @param {number} y @param {number} length
+   */
+  function offsetNear(pre, x, y, length) {
+    var n = Math.min(length, textMap(pre).text.length);
+    // Carets are in reading order: by row, then left to right in a row.
+    var lo = 0;
+    var hi = n;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (spotAt(pre, mid).top <= y) lo = mid;
+      else hi = mid - 1;
+    }
+    var top = spotAt(pre, lo).top;
+    var first = 0;
+    var b = lo;
+    while (first < b) {
+      var m = (first + b) >> 1;
+      if (spotAt(pre, m).top >= top) b = m;
+      else first = m + 1;
+    }
+    // The first caret of the row at or right of the point, or the one before it if that is nearer.
+    var a = first;
+    b = lo;
+    while (a < b) {
+      var k = (a + b) >> 1;
+      if (spotAt(pre, k).left >= x) b = k;
+      else a = k + 1;
+    }
+    if (a > first && x - spotAt(pre, a - 1).left < spotAt(pre, a).left - x) a--;
+    return a;
+  }
+  /**
+   * The offset of the character drawn under a point, or -1 off the text and on an inlay hint.
+   * @param {HTMLElement} pre @param {number} x @param {number} y @param {number} length
+   */
+  function charAt(pre, x, y, length) {
+    var near = offsetNear(pre, x, y, length);
+    for (var at = Math.max(0, near - 1); at <= near && at < length; at++) {
+      var rows = rowsOf(pre, at, at + 1);
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (x >= r.left && x < r.right && y >= r.top && y < r.top + r.height) return at;
+      }
+    }
+    return -1;
+  }
+  window.jacketLayout = {
+    box: contentBox,
+    rows: rowsOf,
+    spot: spotAt,
+    line: lineBoxAt,
+    counts: rowCounts,
+    near: offsetNear,
+    char: charAt,
+  };
   // A textarea's native caret is one pixel wide and no CSS widens it, so the editors draw their
-  // own over the coloured code: a bar at the caret's row and column in `pre`, which the textarea
-  // lies over with the same font, padding and scroll. Lines never wrap, so the column is enough.
+  // own over the coloured code: a bar where the code draws the caret's offset (`spotAt`). The
+  // selection is drawn from the code too, and a click into code with inlay hints is placed from
+  // it: the hints are drawn in the code but are not in the textarea, which lays its text out
+  // without them.
   /**
    * @param {HTMLTextAreaElement} area
    * @param {HTMLElement} pre
    * @param {AbortSignal} [signal]
-   * @param {boolean} [lineBar] also tint the caret's line, under the code
+   * @param {boolean} [lineBar] also tint the caret's line, all its rows, under the code
    */
   function drawCaret(area, pre, signal, lineBar) {
     var mark = el('span', 'caret');
@@ -1226,28 +1501,49 @@
       lineMark.hidden = true;
       pre.before(lineMark);
     }
+    var chosen = el('span', 'caret-sel');
+    chosen.setAttribute('aria-hidden', 'true');
+    pre.before(chosen);
     area.classList.add('drawn-caret');
     var frame = 0;
+    /** Tints the selected text, row by row, and the line breaks it takes in. */
+    function select() {
+      var from = area.selectionStart;
+      var to = area.selectionEnd;
+      chosen.textContent = '';
+      var parent = chosen.offsetParent;
+      if (document.activeElement !== area || from === to || !parent) return;
+      var origin = parent.getBoundingClientRect();
+      var rows = rowsOf(pre, from, to);
+      var text = area.value;
+      // A line break shows as one character's width, as a native selection draws it.
+      var cell = -1;
+      for (var at = text.indexOf('\n', from); at >= 0 && at < to; at = text.indexOf('\n', at + 1)) {
+        if (cell < 0) {
+          var one = rowsOf(pre, text.search(/[^\n]/), text.search(/[^\n]/) + 1)[0];
+          cell = one ? one.right - one.left : contentBox(pre).height / 2;
+        }
+        var gap = spotAt(pre, at);
+        rows.push({ left: gap.left, right: gap.left + cell, top: gap.top, height: gap.height });
+      }
+      rows.forEach(function (r) {
+        var piece = el('span');
+        piece.style.transform =
+          'translate(' + (r.left - origin.left) + 'px,' + (r.top - origin.top) + 'px)';
+        piece.style.width = r.right - r.left + 'px';
+        piece.style.height = r.height + 'px';
+        chosen.appendChild(piece);
+      });
+    }
     function place() {
       frame = 0;
+      select();
       var start = area.selectionStart;
       if (document.activeElement !== area || start !== area.selectionEnd) {
         mark.hidden = true;
         if (lineMark) lineMark.hidden = true;
         return;
       }
-      var style = getComputedStyle(pre);
-      var m = codeMetrics(style);
-      var height = m.height;
-      var tab = m.tab;
-      var width = m.width;
-      var before = area.value.slice(0, start);
-      var row = before.split('\n').length - 1;
-      var line = before.slice(before.lastIndexOf('\n') + 1);
-      var column = 0;
-      for (var i = 0; i < line.length; i++)
-        column = line[i] === '\t' ? (Math.floor(column / tab) + 1) * tab : column + 1;
-      var frameBox = pre.getBoundingClientRect();
       // A hidden mark has no offset parent, so it is shown before it is measured.
       mark.hidden = false;
       var parent = mark.offsetParent;
@@ -1256,33 +1552,29 @@
         return;
       }
       var origin = parent.getBoundingClientRect();
-      var left = parseFloat(style.paddingLeft) + column * width - pre.scrollLeft;
-      var top = parseFloat(style.paddingTop) + row * height - pre.scrollTop;
-      mark.hidden =
-        left < parseFloat(style.paddingLeft) - 1 ||
-        left > pre.clientWidth ||
-        top < -1 ||
-        top + height > pre.clientHeight + 1;
-      mark.style.height = height + 'px';
+      var bounds = pre.getBoundingClientRect();
+      var left = contentBox(pre).left + pre.scrollLeft;
+      var at = spotAt(pre, start);
+      var shown =
+        at.top >= bounds.top - 1 && at.top + at.height <= bounds.top + pre.clientHeight + 1;
+      mark.hidden = !shown || at.left < left - 1 || at.left > bounds.left + pre.clientWidth;
+      mark.style.height = at.height + 'px';
       if (lineMark) {
-        lineMark.hidden = top < -1 || top + height > pre.clientHeight + 1;
-        lineMark.style.height = height + 'px';
+        var line = lineBoxAt(pre, start);
+        lineMark.hidden = !shown;
+        lineMark.style.height = line.height + 'px';
         // The tint starts where the text does, leaving the padding beside the line numbers bare.
-        lineMark.style.width = pre.clientWidth - parseFloat(style.paddingLeft) + 'px';
+        lineMark.style.width = bounds.left + pre.clientWidth - left + 'px';
         lineMark.style.transform =
-          'translate(' +
-          (frameBox.left - origin.left + parseFloat(style.paddingLeft)) +
-          'px,' +
-          (frameBox.top - origin.top + top) +
-          'px)';
+          'translate(' + (left - origin.left) + 'px,' + (line.top - origin.top) + 'px)';
       }
       // The bar is centred on the caret's position, but never starts left of the code's box: an
       // editor without left padding clips what overflows it, which would halve the bar at column 0.
       mark.style.transform =
         'translate(' +
-        (frameBox.left - origin.left + Math.max(left - 1, 0)) +
+        (Math.max(at.left - 1, bounds.left) - origin.left) +
         'px,' +
-        (frameBox.top - origin.top + top) +
+        (at.top - origin.top) +
         'px)';
       // The mark stays lit while the caret moves, as a native caret does.
       mark.classList.remove('blink');
@@ -1292,15 +1584,67 @@
     function later() {
       if (!frame) frame = requestAnimationFrame(place);
     }
+    /** Selects from `anchor` to `head`, whichever comes first. @param {number} anchor @param {number} head */
+    function selectTo(anchor, head) {
+      if (head < anchor) area.setSelectionRange(head, anchor, 'backward');
+      else area.setSelectionRange(anchor, head, 'forward');
+    }
+    /**
+     * Places a click into code with inlay hints, and the drag after it: a double click takes a
+     * word, a triple click the line, and Shift extends the selection.
+     * @param {MouseEvent} e
+     */
+    function pressed(e) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || !pre.querySelector('.ih')) return;
+      e.preventDefault();
+      area.focus({ preventScroll: true });
+      var text = area.value;
+      var at = offsetNear(pre, e.clientX, e.clientY, text.length);
+      var from = at;
+      var to = at;
+      if (e.detail === 2) {
+        while (from > 0 && /\w/.test(text.charAt(from - 1))) from--;
+        while (to < text.length && /\w/.test(text.charAt(to))) to++;
+        if (from === to && to < text.length) to++;
+      } else if (e.detail >= 3) {
+        from = text.lastIndexOf('\n', at - 1) + 1;
+        to = text.indexOf('\n', at);
+        to = to < 0 ? text.length : to + 1;
+      }
+      var anchor = from;
+      if (e.shiftKey)
+        anchor = area.selectionDirection === 'backward' ? area.selectionEnd : area.selectionStart;
+      if (e.shiftKey) selectTo(anchor, at);
+      else area.setSelectionRange(from, to);
+      /** @param {MouseEvent} m */
+      var dragged = function (m) {
+        if (!(m.buttons & 1)) return released();
+        selectTo(anchor, offsetNear(pre, m.clientX, m.clientY, area.value.length));
+      };
+      var released = function () {
+        document.removeEventListener('mousemove', dragged);
+        document.removeEventListener('mouseup', released);
+      };
+      document.addEventListener('mousemove', dragged);
+      document.addEventListener('mouseup', released);
+    }
     var options = signal ? { signal: signal } : undefined;
+    area.addEventListener('mousedown', pressed, options);
     ['input', 'scroll', 'focus', 'blur', 'keydown', 'pointerdown'].forEach(function (type) {
       area.addEventListener(type, later, options);
     });
     document.addEventListener('selectionchange', later, options);
-    window.addEventListener('resize', later, options);
+    // The code is laid out again when its box changes or its text does (new colours, new hints).
+    var sized = new ResizeObserver(later);
+    sized.observe(pre);
+    var changed = new MutationObserver(later);
+    changed.observe(pre, { childList: true, subtree: true, characterData: true });
     if (signal)
       signal.addEventListener('abort', function () {
+        sized.disconnect();
+        changed.disconnect();
         mark.remove();
+        chosen.remove();
         if (lineMark) lineMark.remove();
         area.classList.remove('drawn-caret');
       });
@@ -1348,7 +1692,7 @@
             'click',
             function (/** @type {MouseEvent} */ click) {
               if (document.activeElement === field) return;
-              var at = offsetAt(field, block, click.clientX, click.clientY);
+              var at = offsetNear(block, click.clientX, click.clientY, field.value.length);
               field.focus();
               field.setSelectionRange(at, at);
             },
@@ -1402,9 +1746,9 @@
           },
           recolour: function (figure, text, roles, hints) {
             var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
-            var code = figure.querySelector('pre.code > code');
-            if (area && code && area.value === text && text !== shownText(figure))
-              code.innerHTML = highlight(text, roles, hints) + (text.endsWith('\n') ? ' ' : '');
+            var draw = recolours.get(figure);
+            if (area && draw && area.value === text && text !== shownText(figure))
+              draw(text, roles, hints);
           },
           busy: function () {
             return running > 0;
@@ -1455,6 +1799,8 @@
     var original = shownText(figure);
     // The code as built, which shows again while the text is the built text.
     var pristine = /** @type {HTMLElement} */ (code.cloneNode(true));
+    // The colours and hints of the text drawn now, which an edit keeps on the lines it leaves.
+    var colours = coloursIn(pristine, original);
     var reset = /** @type {HTMLButtonElement | null} */ (
       figure.querySelector('button[data-act="reset"]')
     );
@@ -1463,20 +1809,23 @@
     var area = el('textarea', wrap.classList.contains('num') ? 'col' : undefined);
     area.value = original;
     area.spellcheck = false;
-    area.wrap = 'off';
     area.setAttribute('autocapitalize', 'off');
     area.setAttribute('autocomplete', 'off');
     area.setAttribute('aria-label', 'Example code, editable');
     wrap.appendChild(area);
     var escaped = false;
-    function changed() {
+    /** @param {boolean} [reframed] the text took in more of the program, which is the same */
+    function changed(reframed) {
       var text = area.value;
       var edited = text !== original;
+      colours = edited ? carried(colours, text) : coloursIn(pristine, original);
       code.innerHTML = edited
-        ? highlight(text) + (text.endsWith('\n') ? ' ' : '')
+        ? highlight(text, colours.roles, colours.hints) + (text.endsWith('\n') ? ' ' : '')
         : pristine.innerHTML;
       if (reset) reset.hidden = !edited;
-      if (marks) marks.edited();
+      numberRows(figure);
+      if (marks && reframed) marks.reframed();
+      else if (marks) marks.edited();
       if (open) {
         var link = open;
         if (!edited) link.setAttribute('href', /** @type {string} */ (openHref));
@@ -1500,7 +1849,9 @@
         changed();
       }
     }
-    area.addEventListener('input', changed);
+    area.addEventListener('input', function () {
+      changed();
+    });
     area.addEventListener('scroll', function () {
       followScroll(area, pre);
     });
@@ -1545,6 +1896,10 @@
         changed();
         area.focus();
       });
+    recolours.set(figure, function (text, roles, hints) {
+      colours = { text: text, roles: roles, hints: hints };
+      code.innerHTML = highlight(text, roles, hints) + (text.endsWith('\n') ? ' ' : '');
+    });
     editors.set(figure, function () {
       return area.value;
     });
@@ -1569,22 +1924,58 @@
         var below = after.replace(/\n$/, '');
         area.value = before + text + (below ? (text.endsWith('\n') ? '' : '\n') + below : '');
       }
-      numbers(figure, from, area.value);
       moreButtons(figure, from, w.lines.length - to);
-      changed();
-      if (marks) marks.reframed();
+      changed(true);
     });
   }
   /**
-   * The gutter of an example showing part of a program: its line numbers from `from` (from zero).
-   * @param {Element} figure @param {number} from @param {string} text
+   * Writes an example's line numbers, from the program's line it starts on, each beside the first
+   * row of its line: a line that wraps leaves the rows below its number blank.
+   * @param {Element} figure
    */
-  function numbers(figure, from, text) {
-    var gut = figure.querySelector('.gut');
-    if (!gut || !gut.firstChild) return;
+  function numberRows(figure) {
+    var gut = figure.querySelector('.ed.num > .gut');
+    var pre = /** @type {HTMLElement | null} */ (figure.querySelector('.ed.num > pre.code'));
+    var number = gut && gut.firstChild;
+    if (!pre || !(number instanceof Text)) return;
+    var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
+    var from = windowOf(figure).from;
+    var count = (area ? area.value : shownText(figure)).split('\n').length;
+    var rows = rowCounts(pre, count);
     var out = [];
-    for (var n = 0; n < text.split('\n').length; n++) out.push(from + n + 1);
-    /** @type {Text} */ (gut.firstChild).data = out.join('\n');
+    for (var n = 0; n < count; n++) out.push(from + n + 1 + '\n'.repeat(rows[n] - 1));
+    var text = out.join('\n');
+    if (number.data !== text) number.data = text;
+  }
+  window.jacketNumbers = numberRows;
+  /**
+   * Keeps the line numbers of the page's examples beside their lines as the code wraps anew: when
+   * a block's box changes and when the page's fonts are in.
+   * @param {AbortSignal} signal
+   */
+  function gutters(signal) {
+    var pres = document.querySelectorAll('figure.ex .ed.num > pre.code');
+    if (!pres.length) return;
+    var seen = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var figure = entry.target.closest('figure.ex');
+        if (figure) numberRows(figure);
+      });
+    });
+    pres.forEach(function (pre) {
+      seen.observe(pre);
+    });
+    signal.addEventListener('abort', function () {
+      seen.disconnect();
+    });
+    if (document.fonts)
+      document.fonts.ready.then(function () {
+        if (signal.aborted) return;
+        pres.forEach(function (pre) {
+          var figure = pre.closest('figure.ex');
+          if (figure) numberRows(figure);
+        });
+      });
   }
   /**
    * The buttons that show more of a program: how many lines are left above and below, or gone.
@@ -2049,6 +2440,7 @@
     page = new AbortController();
     outline(page.signal);
     lazyEditors(page.signal);
+    gutters(page.signal);
     docMarks();
     scrollRegions = /** @type {NodeListOf<HTMLElement>} */ (
       document.querySelectorAll('main pre:not(.ed > pre), main table, main .defs')

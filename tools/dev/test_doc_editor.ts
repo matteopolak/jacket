@@ -1,6 +1,7 @@
 // The editors of the docs (crates/jacket/src/doc/site/assets/site.js and playground.js): what an
 // example shows as built, which decides whether the reader has edited it and so whether the
-// language server runs, and how the code under an editor's textarea follows its scroll.
+// language server runs, how the code under an editor's textarea follows its scroll, and what an
+// edit keeps of the server's inlay hints.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -100,4 +101,33 @@ test('on a phone the drawn code scrolls by the scaled textarea scroll', () => {
   const { pre, gutter, marksIn } = playgroundScrolled(320, 80, '0.875');
   assert.deepEqual([pre.scrollTop, pre.scrollLeft, gutter.scrollTop], [280, 70, 280]);
   assert.equal(marksIn.style.transform, 'translate(-70px, -280px)');
+});
+
+/** `carried` of site.js: the hints at `keys` of `before`, carried over an edit to `after`. */
+function carried(before: string, after: string, keys: string[]) {
+  const context = {
+    was: { text: before, roles: new Map(), hints: new Map(keys.map((k) => [k, k])) },
+    after,
+    out: null as null | { hints: Map<string, string> },
+  };
+  vm.runInNewContext(
+    `${piece('  function lineOf(', '  function runtimeUrls(')}\nout = carried(was, after);`,
+    context,
+  );
+  return [...(context.out?.hints.keys() ?? [])];
+}
+
+test('an edit keeps the hints of the lines it leaves alone and drops those of the lines it touches', () => {
+  const text = 'a := 1;\nfor xs b();\nc := 2;';
+  // A line typed above moves the hints below it down a line.
+  assert.deepEqual(carried(text, 'new;\n' + text, ['1:4', '2:1']), ['2:4', '3:1']);
+  // Typing in a line drops its hints and leaves the others where they are.
+  assert.deepEqual(carried(text, text.replace('b()', 'bb()'), ['0:1', '1:4', '2:1']), [
+    '0:1',
+    '2:1',
+  ]);
+  // Joining two lines drops the hints of both and moves those below up.
+  assert.deepEqual(carried(text, text.replace(';\nfor', '; for'), ['0:1', '1:4', '2:1']), [
+    '1:1',
+  ]);
 });

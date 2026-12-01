@@ -23,12 +23,11 @@ import {
   flagged,
   fromLsp,
   fromMark,
-  hintsIn,
   HOVER,
   inlayHints,
   hoverTip,
   messagesAt,
-  metrics,
+  lineStarts,
   pointAt,
   renderTip,
   rolesOf,
@@ -52,7 +51,7 @@ const FILE = 'main.jai';
  *   onLost: (listener: () => void) => void,
  * }} Host
  * @typedef {{
- *   figure: Element, ed: HTMLElement, pre: HTMLElement, gut: HTMLElement, number: Text,
+ *   figure: Element, ed: HTMLElement, pre: HTMLElement, gut: HTMLElement,
  *   shipped: import('./editor-lsp.mjs').Diagnostic[], diags: import('./editor-lsp.mjs').Diagnostic[],
  *   area: HTMLTextAreaElement | null, layer: HTMLElement | null, syncing?: number,
  * }} Example
@@ -76,9 +75,6 @@ export function setup(given) {
   host.onLost(() => server?.reset());
 }
 
-/** @param {number} count @param {number} from */
-const numbers = (count, from) => Array.from({ length: count }, (_, n) => from + n + 1).join('\n');
-
 /** The example a figure holds, or null for one with no line numbers. @param {Element} figure */
 function exampleOf(figure) {
   const known = examples.get(figure);
@@ -86,8 +82,7 @@ function exampleOf(figure) {
   const ed = /** @type {HTMLElement | null} */ (figure.querySelector('.ed.num'));
   const pre = /** @type {HTMLElement | null} */ (ed?.querySelector(':scope > pre.code'));
   const gut = /** @type {HTMLElement | null} */ (ed?.querySelector(':scope > .gut'));
-  const number = gut?.firstChild;
-  if (!ed || !pre || !gut || !(number instanceof Text)) return null;
+  if (!ed || !pre || !gut || !(gut.firstChild instanceof Text)) return null;
   /** @type {import('./editor-lsp.mjs').Mark[]} */
   let shipped = [];
   try {
@@ -102,7 +97,6 @@ function exampleOf(figure) {
     ed,
     pre,
     gut,
-    number,
     shipped: diags,
     diags,
     area: null,
@@ -132,16 +126,6 @@ const textOf = (e) => (e.area ? e.area.value : builtOf(e).text);
 const pristine = (e) => textOf(e) === builtOf(e).text;
 
 /**
- * The inlay hints drawn in an example's code: none while it has focus, since the textarea the
- * reader types in has none.
- * @param {Example} e
- */
-const hintsOf = (e) =>
-  e.ed.matches(':focus-within')
-    ? undefined
-    : hintsIn(/** @type {HTMLElement} */ (e.pre.firstElementChild));
-
-/**
  * The messages of the lines an example shows, by those lines: the server's are by the program's.
  * @param {Example} e @param {string} text
  */
@@ -165,17 +149,18 @@ function shownDiags(e, text) {
 /** Draws the example's numbers, icons and underlines from its messages. @param {Example} e */
 function draw(e) {
   const text = textOf(e);
-  const lines = text.split('\n').length;
-  const from = builtOf(e).from;
   const diags = shownDiags(e, text);
-  if (e.number.data !== numbers(lines, from)) e.number.data = numbers(lines, from);
+  window.jacketNumbers(e.figure);
   for (const old of e.gut.querySelectorAll('.dg-flag')) old.remove();
-  const m = metrics(getComputedStyle(e.pre));
+  const starts = lineStarts(text);
+  // Each icon sits beside the first row of its line, in the numbers' frame.
+  const gut = e.gut.getBoundingClientRect();
   for (const [line, severity] of flagged(diags, FILE)) {
+    const spot = window.jacketLayout.spot(e.pre, starts[line - 1] ?? text.length);
     const flag = document.createElement('div');
     flag.className = 'dg-flag dg-' + severity;
-    flag.style.top = m.top + (line - 1) * m.height + 'px';
-    flag.style.height = m.height + 'px';
+    flag.style.top = spot.top - gut.top - e.gut.clientTop + 'px';
+    flag.style.height = spot.height + 'px';
     e.gut.append(flag);
   }
   if (!e.layer && !diags.length) return;
@@ -186,7 +171,7 @@ function draw(e) {
     e.layer = marks.appendChild(document.createElement('div'));
     e.ed.append(marks);
   }
-  squiggles(e.layer, { diags, file: FILE, text, of: e.pre, hints: hintsOf(e) });
+  squiggles(e.layer, { diags, file: FILE, text, of: e.pre });
 }
 
 /** Draws what the page carries about each example of the page; no server. @param {ParentNode} root */
@@ -316,9 +301,6 @@ export function attach(figure, area) {
   const e = exampleOf(figure);
   if (!e || !host) return null;
   e.area = area;
-  // The hints go while the reader edits, which moves the text the marks are drawn over.
-  area.addEventListener('focus', () => draw(e));
-  area.addEventListener('blur', () => draw(e));
   const highlight = host.highlight;
   /** The name under the pointer, as `row:from`; '' off the text. */
   let pointed = '';
@@ -334,7 +316,7 @@ export function attach(figure, area) {
     const { clientX: x, clientY: y } = event;
     const text = area.value;
     // Leaving the name the popover is about closes it soon, whatever the server is doing.
-    const at = pointAt(e.pre, text, x, y, hintsOf(e));
+    const at = pointAt(e.pre, text, x, y);
     pointed = at ? `${at.row}:${at.from}` : '';
     popup?.tip.at(pointed);
     if (!at || (popup && pointed === popup.tip.about)) return;
@@ -385,6 +367,11 @@ export function attach(figure, area) {
       void later(() => tell(e));
     }, 400);
   };
-  // Showing more of the program moves the lines; edited text is read again with them.
-  return { edited, reframed: edited };
+  // Showing more of the program leaves the program as it was, so its messages stand: the server
+  // would not send them again. They are drawn again over the lines shown now.
+  const reframed = () => {
+    hideTip();
+    draw(e);
+  };
+  return { edited, reframed };
 }

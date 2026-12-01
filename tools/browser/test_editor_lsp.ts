@@ -17,7 +17,6 @@ import {
   pointAt,
   renderTip,
   rolesOf,
-  shifted,
 } from '../../crates/jacket/src/doc/site/assets/editor-lsp.mjs';
 
 type Diagnostic = {
@@ -232,48 +231,32 @@ test("a note then the server's types lay out as a note and a section", () => {
   });
 });
 
-test('pointing anywhere in a line gives a position, and a name gives its span', () => {
-  // 10px cells, no padding: column n spans x in [10n, 10n + 10).
-  const style = {
-    fontSize: '10px',
-    fontFamily: 'mono',
-    lineHeight: '20px',
-    tabSize: '4',
-    paddingLeft: '0',
-    paddingTop: '0',
-  };
-  const box = { getBoundingClientRect: () => ({ left: 0, top: 0 }), scrollLeft: 0, scrollTop: 0 };
-  withPage(style, () => {
-    const at = (column: number) => pointAt(box as any, 'x := price * 100;', column * 6 + 1, 5);
-    assert.deepEqual(at(5), { row: 0, column: 5, from: 5, to: 10 });
-    assert.deepEqual(at(10), { row: 0, column: 10, from: 10, to: 11 });
-    assert.deepEqual(at(11), { row: 0, column: 11, from: 11, to: 12 });
-    assert.equal(pointAt(box as any, 'x := price * 100;', 30 * 6, 5), null);
-  });
+/**
+ * `pointAt` over a page whose code layout (`window.jacketLayout` of site.js) finds the character
+ * at offset `x` under any point, or none at -1: an inlay hint or a point off the text.
+ */
+function pointing(text: string, x: number) {
+  const g = globalThis as any;
+  const saved = g.window;
+  g.window = { jacketLayout: { char: (_pre: unknown, at: number) => at } };
+  try {
+    return pointAt({} as any, text, x, 0);
+  } finally {
+    g.window = saved;
+  }
+}
+
+test('pointing at a character gives its row and column, and a name gives its span', () => {
+  const text = 'x := price * 100;\ny := x;';
+  assert.deepEqual(pointing(text, 5), { row: 0, column: 5, from: 5, to: 10 });
+  assert.deepEqual(pointing(text, 10), { row: 0, column: 10, from: 10, to: 11 });
+  assert.deepEqual(pointing(text, 23), { row: 1, column: 5, from: 5, to: 6 });
 });
 
-test('an inlay hint pushes the text after it along, and pointing at it gives nothing', () => {
-  const style = {
-    fontSize: '10px',
-    fontFamily: 'mono',
-    lineHeight: '20px',
-    tabSize: '4',
-    paddingLeft: '0',
-    paddingTop: '0',
-  };
-  const box = { getBoundingClientRect: () => ({ left: 0, top: 0 }), scrollLeft: 0, scrollTop: 0 };
-  // `x: int := 1;`: the hint `: int` is drawn before index 1 of row 0.
-  const hints = new Map([[0, [[1, 5]] as [number, number][]]]);
-  assert.equal(shifted(hints, 0, 0, 0), 0);
-  assert.equal(shifted(hints, 0, 1, 1), 6);
-  assert.equal(shifted(hints, 0, 1, 1, true), 1);
-  assert.equal(shifted(hints, 1, 3, 3), 3);
-  const at = (column: number) => pointAt(box as any, 'x := 1;', column * 6 + 1, 5, hints);
-  withPage(style, () => {
-    assert.deepEqual(at(0), { row: 0, column: 0, from: 0, to: 1 });
-    assert.equal(at(2), null);
-    assert.deepEqual(at(7), { row: 0, column: 2, from: 2, to: 3 });
-  });
+test('pointing off the text, at an inlay hint or at the end of a line gives nothing', () => {
+  const text = 'x := 1;\ny := x;';
+  assert.equal(pointing(text, -1), null);
+  assert.equal(pointing(text, 7), null);
 });
 
 test("the server's token types colour names as the highlighter does", () => {

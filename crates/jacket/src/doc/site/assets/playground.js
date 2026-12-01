@@ -12,7 +12,6 @@ import {
   flagged,
   fromLsp,
   messagesAt as messagesIn,
-  metrics,
   pointAt as nameAt,
   renderTip as renderHover,
   squiggles as drawSquiggles,
@@ -172,6 +171,7 @@ export function mount() {
   const code = find('.pg-ed .code code');
   const gutter = find('.pg-gutter');
   const pre = find('.pg-ed .code');
+  const editor = find('.pg-body-ed');
   const line = find('.pg-line');
   const marksIn = find('.dg-marks > div');
   const bulb = find('.pg-bulb');
@@ -387,6 +387,29 @@ export function mount() {
       frag.append(row);
     }
     gutter.append(frag);
+    laidOut();
+  }
+
+  /**
+   * Places what is drawn by the code's rows: each line number beside the first row of its line
+   * (a line that wraps takes the height of all its rows), the underlines and the caret's line.
+   */
+  function laidOut() {
+    // The textarea's scrollbar, in the code's pixels (the textarea is scaled by --k on phones).
+    const k = parseFloat(getComputedStyle(area).getPropertyValue('--k')) || 1;
+    const bar = (area.offsetWidth - area.clientWidth) * k + 'px';
+    if (editor.style.getPropertyValue('--pg-bar') !== bar)
+      editor.style.setProperty('--pg-bar', bar);
+    const rows = window.jacketLayout.counts(pre, gutter.children.length);
+    const height = window.jacketLayout.box(pre).height;
+    for (const [n, row] of [...gutter.children].entries()) {
+      const tall = rows[n] > 1 ? rows[n] * height + 'px' : '';
+      const span = /** @type {HTMLElement} */ (row);
+      if (span.style.height !== tall) {
+        span.style.height = tall;
+        span.style.setProperty('--rows', String(rows[n]));
+      }
+    }
     squiggles();
     cursor();
   }
@@ -404,12 +427,11 @@ export function mount() {
 
   /** Puts the current-line bar under the caret. */
   function cursor() {
-    const before = area.value.slice(0, area.selectionStart).split('\n');
-    const at = before.length;
-    const style = getComputedStyle(pre);
-    const height = parseFloat(style.lineHeight) || 20;
-    line.style.height = height + 'px';
-    line.style.transform = `translateY(${parseFloat(style.paddingTop) + (at - 1) * height - pre.scrollTop}px)`;
+    const at = area.value.slice(0, area.selectionStart).split('\n').length;
+    const rows = window.jacketLayout.line(pre, area.selectionStart);
+    const frame = /** @type {HTMLElement} */ (line.parentElement).getBoundingClientRect();
+    line.style.height = rows.height + 'px';
+    line.style.transform = `translateY(${rows.top - frame.top}px)`;
     line.hidden = document.activeElement !== area;
     for (const [n, row] of [...gutter.children].entries())
       row.classList.toggle('now', n + 1 === at);
@@ -512,8 +534,11 @@ export function mount() {
     offset += Math.min(Math.max(column - 1, 0), lines[at - 1].length);
     area.focus();
     area.setSelectionRange(offset, offset);
-    const height = parseFloat(getComputedStyle(area).lineHeight) || 20;
-    area.scrollTop = Math.max(0, (at - 1) * height - area.clientHeight / 3);
+    // The row is measured in the code's pixels; the textarea scrolls in its own, scaled by --k on
+    // phones.
+    const k = parseFloat(getComputedStyle(area).getPropertyValue('--k')) || 1;
+    const y = window.jacketLayout.spot(pre, offset).top - window.jacketLayout.box(pre).top;
+    area.scrollTop = Math.max(0, y / k - area.clientHeight / 3);
     cursor();
   }
 
@@ -545,6 +570,9 @@ export function mount() {
   document.addEventListener('selectionchange', moved);
   const caretDone = new AbortController();
   window.jacketCaret(area, pre, caretDone.signal);
+  // A new width wraps the code's lines anew.
+  const rewrapped = new ResizeObserver(laidOut);
+  rewrapped.observe(pre);
 
   // `data-typing` hides the header and the view switcher on phones (playground.css). After the
   // editor loses focus it stays until the on-screen keyboard has closed, so they come back at the
@@ -1058,11 +1086,14 @@ export function mount() {
       place = null;
     }
     if (token !== linking || !place || !(e.ctrlKey || e.metaKey)) return hideLink();
-    const m = metrics(getComputedStyle(pre));
-    link.style.left = m.left + at.from * m.width - pre.scrollLeft + 'px';
-    link.style.top = m.top + at.row * m.height - pre.scrollTop + 'px';
-    link.style.width = (at.to - at.from) * m.width + 'px';
-    link.style.height = m.height + 'px';
+    const start = area.value.split('\n').slice(0, at.row).join('\n').length + (at.row ? 1 : 0);
+    const row = window.jacketLayout.rows(pre, start + at.from, start + at.to)[0];
+    if (!row) return hideLink();
+    const frame = /** @type {HTMLElement} */ (link.parentElement).getBoundingClientRect();
+    link.style.left = row.left - frame.left + 'px';
+    link.style.top = row.top - frame.top + 'px';
+    link.style.width = row.right - row.left + 'px';
+    link.style.height = row.height + 'px';
     link.hidden = false;
     area.classList.add('goto');
   }
@@ -1090,6 +1121,7 @@ export function mount() {
       const before = area.value.slice(0, area.selectionStart).split('\n');
       const row = before.length - 1;
       const character = before[row].length;
+      const lineStart = area.selectionStart - character;
       const context = (live[work.active] ?? [])
         .filter((d) => d.raw && d.raw.range.start.line <= row && d.raw.range.end.line >= row)
         .map((d) => d.raw);
@@ -1103,10 +1135,9 @@ export function mount() {
         const list = /** @type {any[]} */ (answer ?? []);
         actions = list.filter((a) => a.edit).map((a) => ({ title: String(a.title), edit: a.edit }));
         if (!actions.length) return;
-        const style = getComputedStyle(pre);
-        const height = parseFloat(style.lineHeight) || 20;
-        bulb.style.top =
-          parseFloat(style.paddingTop) + row * height - pre.scrollTop + (height - 18) / 2 + 'px';
+        const spot = window.jacketLayout.spot(pre, lineStart);
+        const frame = /** @type {HTMLElement} */ (bulb.parentElement).getBoundingClientRect();
+        bulb.style.top = spot.top - frame.top + (spot.height - 18) / 2 + 'px';
         bulb.hidden = false;
       } catch {
         actions = [];
@@ -1457,6 +1488,7 @@ export function mount() {
     window.removeEventListener('popstate', popped);
     docking.destroy();
     toolbarWatch.disconnect();
+    rewrapped.disconnect();
     caretDone.abort();
     wrap?.classList.remove('pg-free');
     placeWorkspace(null);

@@ -311,8 +311,6 @@ pub(super) enum DocSegment {
     },
     Code {
         code_html: String,
-        /// Not Jai (a usage line, shell output): long lines wrap instead of scrolling.
-        wrap: bool,
         /// Commands and what they printed (a `console` block): shown as a terminal.
         console: bool,
     },

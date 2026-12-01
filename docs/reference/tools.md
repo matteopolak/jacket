@@ -675,6 +675,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
 | `JACKET_PROJECT` | The project name `jaic` shows in its `Compiling` line; `jacket` sets it. | the main file's name | jaic |
+| `JACKET_SHARED_CASE` | The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run. | unset | jacket |
 | `JAIC_COVERAGE_DIR` | The directory a `-interp` run writes its line coverage to, one file per program. `jacket test --coverage` sets it. | the working directory | jaic |
 | `JAIC_COVERAGE_FILE` | The file a `-interp` run writes its line coverage to. | unset: the file is named for the program, in `JAIC_COVERAGE_DIR` | jaic |
 | `JAIC_REPORT_EXE` | A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build. | unset | jaic |
