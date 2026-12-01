@@ -373,6 +373,112 @@ main :: () {
 }
 
 #[test]
+fn an_ifx_loses_the_semicolon_before_its_else() {
+    assert_migrates(
+        "migrate-ifx-else",
+        r#"#import "Basic";
+main :: () {
+    ok := true;
+    print("%\n", ifx ok "yes"; else "no");
+}
+"#,
+        r#"#import "Basic";
+main :: () {
+    ok := true;
+    print("%\n", ifx ok "yes" else "no");
+}
+"#,
+    );
+}
+
+#[test]
+fn table_find_results_are_taken_in_their_current_order() {
+    assert_migrates(
+        "migrate-table-find",
+        r#"#import "Basic";
+#import "Hash_Table";
+look :: (table: *Table(int, int), key: int) -> int {
+    value, found := table_find(table, key);
+    if found return value;
+    return -1;
+}
+total :: (table: *Table(int, [] int), key: int) -> int {
+    items, _ := table_find(table, key);
+    sum := 0;
+    for items sum += it;
+    return sum;
+}
+main :: () {}
+"#,
+        r#"#import "Basic";
+#import "Hash_Table";
+look :: (table: *Table(int, int), key: int) -> int {
+    found, value := table_find(table, key);
+    if found return value;
+    return -1;
+}
+total :: (table: *Table(int, [] int), key: int) -> int {
+    _, items := table_find(table, key);
+    sum := 0;
+    for items sum += it;
+    return sum;
+}
+main :: () {}
+"#,
+    );
+}
+
+#[test]
+fn table_find_with_a_bool_value_is_left_alone() {
+    let old = r#"#import "Basic";
+#import "Hash_Table";
+main :: () {
+    table: Table(int, bool);
+    value, found := table_find(*table, 1);
+    if found print("%\n", value);
+}
+"#;
+    let (after, shown) = migrated("migrate-table-find-bool", old);
+
+    assert_eq!(after, old, "{shown}");
+}
+
+#[test]
+fn a_place_directive_becomes_an_overlay() {
+    assert_migrates(
+        "migrate-place",
+        r#"#import "Basic";
+#import "Math";
+Segment :: struct {
+    p1: Vector3;
+    p2: Vector3;
+    #place p1;
+    points: [2] Vector3;
+}
+main :: () {
+    s: Segment;
+    s.points[1] = .{1, 2, 3};
+    print("%\n", size_of(Segment));
+}
+"#,
+        r#"#import "Basic";
+#import "Math";
+Segment :: struct {
+    p1: Vector3;
+    p2: Vector3;
+    #overlay(p1)
+    points: [2] Vector3;
+}
+main :: () {
+    s: Segment;
+    s.points[1] = .{1, 2, 3};
+    print("%\n", size_of(Segment));
+}
+"#,
+    );
+}
+
+#[test]
 fn a_removed_module_gets_a_note_and_no_rewrite() {
     let old = "#import \"Basic\";\n#import \"Render\";\nmain :: () {}\n";
     let (after, shown) = migrated("migrate-removed-module", old);

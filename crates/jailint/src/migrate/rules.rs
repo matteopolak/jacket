@@ -16,6 +16,9 @@ pub static MIGRATIONS: &[Migration] = &[
     ASSERT_MESSAGE_POSITIONAL,
     VERSIONED_MODULE_IMPORT,
     REMOVED_MODULES,
+    IFX_SEMICOLON_BEFORE_ELSE,
+    TABLE_FIND_RESULT_ORDER,
+    PLACE_DIRECTIVE,
 ];
 
 /// `Context` as a type became `#Context`.
@@ -437,6 +440,183 @@ fn removed_module(e: &CompileError, source: &Source) -> Option<Answer> {
         start: e.start,
         end: e.end,
         message: message.into(),
+    })
+}
+
+/// `ifx c a; else b` ended the then-expression with a `;`.
+const IFX_SEMICOLON_BEFORE_ELSE: Migration = Migration {
+    name: "ifx-semicolon-before-else",
+    summary: "`ifx c a; else b` is `ifx c a else b`",
+    ambiguous: false,
+    detect: Detect::Error {
+        codes: &["parse-expected-token"],
+        answer: ifx_semicolon,
+    },
+};
+
+/// The parse error says it found a `;` where an expression continues, and is reported at the
+/// start of the enclosing statement; the first `;` after that is the one. When `else` follows it
+/// and an `ifx` with no `else` of its own opens the same expression, the `;` goes.
+fn ifx_semicolon(e: &CompileError, source: &Source) -> Option<Answer> {
+    let tokens = source.tokens;
+    let from = tokens.iter().position(|t| t.span.end as usize > e.start)?;
+    let semi = from
+        + tokens[from..]
+            .iter()
+            .position(|t| t.tok == Tok::Punct(P::Semi))?;
+
+    if !e.message.ends_with("found `;`")
+        || !matches!(&tokens.get(semi + 1)?.tok, Tok::Ident(n) if n.as_str() == "else")
+    {
+        return None;
+    }
+
+    // Walk back through the expression: nested brackets are skipped, and the walk ends at the
+    // statement's start or the bracket that holds the expression.
+    let mut depth = 0usize;
+
+    for t in tokens[..semi].iter().rev() {
+        match &t.tok {
+            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => depth += 1,
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
+                depth = depth.checked_sub(1)?;
+            }
+            Tok::Punct(P::Semi) if depth == 0 => return None,
+            Tok::Ident(n) if depth == 0 && n.as_str() == "else" => return None,
+            Tok::Ident(n) if depth == 0 && n.as_str() == "ifx" => {
+                return Some(Answer::Edit {
+                    start: tokens[semi].span.start as usize,
+                    end: tokens[semi].span.end as usize,
+                    text: String::new(),
+                });
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
+/// `table_find` returned `(value, found)` and now returns `(found, value)`.
+const TABLE_FIND_RESULT_ORDER: Migration = Migration {
+    name: "table-find-result-order",
+    summary: "`value, found := table_find(t, k)` is `found, value := table_find(t, k)`",
+    ambiguous: false,
+    detect: Detect::Error {
+        codes: &["type-mismatch", "cannot-iterate-over", "value-type"],
+        answer: table_find_order,
+    },
+};
+
+/// The error is the proof that the order is the old one: a name taken as the first result is
+/// used as a `bool` where something else is wanted (`return value;`, `for value`), or the second
+/// is used where a `bool` is wanted (`if found`). A file written for the old order uses it
+/// throughout, and a later declaration may show no error until an earlier one is fixed, so every
+/// `table_find` declaration of the file is swapped together. A table whose values are `bool`
+/// type-checks either way, so it is never rewritten without such an error.
+fn table_find_order(e: &CompileError, source: &Source) -> Option<Answer> {
+    let tokens = source.tokens;
+    let name = source.slice(e.start, e.end);
+    let at = tokens
+        .iter()
+        .position(|t| t.span.start as usize == e.start)?;
+    let first = e.message.contains("`bool`") && !e.message.contains("expected `bool`")
+        || e.message.ends_with("type bool");
+    let second = e.message.contains("expected `bool`")
+        || e.message.ends_with("cannot be used as a condition");
+
+    if !matches!(&tokens[at].tok, Tok::Ident(_)) || !(first || second) {
+        return None;
+    }
+
+    let is = |t: &Token, p: P| t.tok == Tok::Punct(p);
+    let ident = |t: &Token| match &t.tok {
+        Tok::Ident(n) => Some(n.as_str().to_string()),
+        _ => None,
+    };
+    let declarations: Vec<&[Token]> = tokens
+        .windows(6)
+        .filter(|w| {
+            ident(&w[0]).is_some()
+                && ident(&w[2]).is_some()
+                && is(&w[1], P::Comma)
+                && (is(&w[3], P::ColonEq) || is(&w[3], P::Eq))
+                && ident(&w[4]).as_deref() == Some("table_find")
+                && is(&w[5], P::LParen)
+        })
+        .collect();
+    let shown = declarations.iter().any(|w| {
+        (w[0].span.start as usize) < e.start
+            && ident(if first {
+                &w[0]
+            } else {
+                &w[2]
+            })
+            .as_deref()
+                == Some(name)
+    });
+
+    if !shown {
+        return None;
+    }
+
+    let start = declarations.first()?[0].span.start as usize;
+    let end = declarations.last()?[2].span.end as usize;
+    let mut text = String::new();
+    let mut done = start;
+
+    for w in &declarations {
+        let (a, b) = (&w[0], &w[2]);
+
+        text.push_str(source.slice(done, a.span.start as usize));
+        text.push_str(source.slice(b.span.start as usize, b.span.end as usize));
+        text.push_str(source.slice(a.span.end as usize, b.span.start as usize));
+        text.push_str(source.slice(a.span.start as usize, a.span.end as usize));
+        done = b.span.end as usize;
+    }
+
+    Some(Answer::Edit {
+        start,
+        end,
+        text,
+    })
+}
+
+/// `#place a;` before a member put it at the offset of `a`; `#overlay(a)` does the same.
+const PLACE_DIRECTIVE: Migration = Migration {
+    name: "place-directive",
+    summary: "`#place a;` before a struct member is `#overlay(a)`",
+    ambiguous: false,
+    detect: Detect::Error {
+        codes: &["place-directive"],
+        answer: place_directive,
+    },
+};
+
+/// The error is reported on `#place`; `#place name;` becomes `#overlay(name)`.
+fn place_directive(e: &CompileError, source: &Source) -> Option<Answer> {
+    let tokens = source.tokens;
+    let at = tokens
+        .iter()
+        .position(|t| t.span.start as usize == e.start)?;
+    let [place, name, semi] = tokens.get(at..at + 3)? else {
+        return None;
+    };
+
+    if place.tok.directive() != Some("place")
+        || !matches!(name.tok, Tok::Ident(_))
+        || semi.tok != Tok::Punct(P::Semi)
+    {
+        return None;
+    }
+
+    Some(Answer::Edit {
+        start: place.span.start as usize,
+        end: semi.span.end as usize,
+        text: format!(
+            "#overlay({})",
+            source.slice(name.span.start as usize, name.span.end as usize)
+        ),
     })
 }
 
