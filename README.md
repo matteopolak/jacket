@@ -22,7 +22,7 @@ Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programmi
 ### Documentation
 
 - [API reference](https://jacket.matteopolak.com) for the standard library, with runnable examples
-- [Guides](docs/README.md#guides): testing, benchmarking, documenting a library, memory safety, other targets, dependencies
+- [Guides](docs/README.md#tools-and-editors): testing, benchmarking, documenting a library, memory safety, other targets, dependencies
 - [Command-line reference](docs/reference/tools.md) and [lint rules](docs/reference/lint-rules.md)
 - [Features](docs/features.md): what works and what is missing
 - [Playground](https://jacket.matteopolak.com/playground), [chat on Zulip](https://jacket.zulipchat.com/register/) and [changelog](CHANGELOG.md)

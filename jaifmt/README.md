@@ -31,7 +31,7 @@ jaifmt comes with every Jacket install, next to `jaic`, `jailsp` and `jailint`:
 brew install matteopolak/tap/jacket
 ```
 
-The [main README](../README.md#install) lists the other ways to install.
+The [main README](../README.md#usage) lists the other ways to install.
 
 **Editors:** the [VS Code extension](../docs/tools/vscode-extension.md) and [jacket.nvim](../editors/nvim/README.md) format with jaifmt. In any other editor, set `jaifmt --stdin` as the external formatter.
 

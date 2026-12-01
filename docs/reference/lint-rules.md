@@ -171,7 +171,7 @@ main :: () {
 }
 ```
 
-`x & m` has only bits of `m`, so a constant with a bit outside `m` is never equal to it; `x | m` always has the bits of `m`, so a constant missing one never equals it.
+`x & m` has only bits of `m`, so a constant with a bit outside `m` is never equal to it. `x | m` always has the bits of `m`, so a constant missing one never equals it.
 
 ### defer_frees_returned
 
@@ -473,7 +473,7 @@ main :: () {
 }
 ```
 
-The same operator on both sides, a side-effect-free target of a number type spelled the same in both places (`a op= a op b`), and for `+ * & | ^` on integers also `a op= b op a`.
+The same operator on both sides, and a side-effect-free target of a number type spelled the same in both places (`a op= a op b`). For `+ * & | ^` on integers it also covers `a op= b op a`.
 
 ### range_past_count
 
@@ -573,7 +573,7 @@ main :: () {
 }
 ```
 
-The loop steps past the element moved into the removed slot. Fires when a removal at the cursor reaches the loop's step on every path; `break`, `return` or writing the index yourself stops it. Removal inferred through a wrapper counts.
+The loop steps past the element moved into the removed slot. Fires when a removal at the cursor reaches the loop's step on every path. `break`, `return` or writing the index yourself stops it. Removal inferred through a wrapper counts.
 
 ### returned_local_address
 
@@ -765,7 +765,7 @@ main :: () {
 }
 ```
 
-The first mention after the declaration, in the same block, decides; a write anywhere (even inside an `if`) ends the check, so only straight-line reads are reported.
+The first mention after the declaration, in the same block, decides. A write anywhere (even inside an `if`) ends the check, so only straight-line reads are reported.
 
 ### use_after_free
 
@@ -968,7 +968,7 @@ main :: () {
 }
 ```
 
-Reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, the code the editor fades): reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds.
+Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, the code the editor fades).
 
 ### defer_in_loop
 
@@ -1068,7 +1068,7 @@ main :: () {
 }
 ```
 
-A declaration or assignment whose right side is one call that returns more values than the left side names, where the first dropped value, the one right after the last kept, is a `bool`: `value := parse(text);` quietly turns a failed parse into `0`.
+A declaration or assignment whose right side is one call that returns more values than the left side names, where the first dropped value (the one right after the last kept) is a `bool`. `value := parse(text);` quietly turns a failed parse into `0`.
 
 ### duplicate_condition
 
@@ -1118,7 +1118,7 @@ main :: () {
 }
 ```
 
-Conditions must be side-effect-free; a call in between restarts the comparison.
+Conditions must be side-effect-free. A call in between restarts the comparison.
 
 ### erasing_op
 
@@ -1317,7 +1317,7 @@ main :: () {
 }
 ```
 
-Condition reads only locals, parameters and literals; skipped for bodies with `break`, `return`, `#insert`, `#asm`, `using`, macro calls or taken addresses.
+The condition reads only locals, parameters and literals. Bodies with `break`, `return`, `#insert`, `#asm`, `using`, macro calls or taken addresses are skipped.
 
 ### integer_division_in_float
 
@@ -1459,7 +1459,7 @@ main :: () {
 }
 ```
 
-Only locals named directly in a range end (`n` in `0..n-1`); `xs.count` bounds are left alone.
+Only locals named directly in a range end (`n` in `0..n-1`). `xs.count` bounds are left alone.
 
 ### no_effect
 
@@ -1569,7 +1569,7 @@ main :: () {
 }
 ```
 
-A resizable array that outgrows its storage gets a new block and frees the old one, so a pointer taken into the old block dangles. Uses the [lifetime engine](../tools/jailint.md#lifetime-rules); `pointer_lifetime` also covers removals and moves.
+A resizable array that outgrows its storage gets a new block and frees the old one, so a pointer taken into the old block dangles. It uses the [lifetime engine](../tools/jailint.md#lifetime-rules). `pointer_lifetime` also covers removals and moves.
 
 By default it reports growth that happens on every path. Strict mode also reports growth on one branch:
 
@@ -1936,7 +1936,7 @@ main :: () {
 }
 ```
 
-A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mutex);`) at the top level of a procedure body, followed by a path that reaches a.
+A statement-level call of a `@Locks` procedure with an argument (`lock(*state.mutex);`) at the top level of a procedure body, followed by a path that reaches a `return` or the end of the body without an `@Unlocks` call on the same first argument or a `defer` of one.
 
 ### unsigned_range_end_minus_one
 
@@ -1993,7 +1993,7 @@ main :: () {
 }
 ```
 
-Ranges include their end, so `0..n-1` visits the `n` indices below `n`, but with an unsigned `n` of `0` the end wraps around (or stops the program with overflow checks on) instead of giving an empty loop.
+Ranges include their end, so `0..n-1` visits the `n` indices below `n`. With an unsigned `n` of `0` the end wraps around (or stops the program with overflow checks on) instead of giving an empty loop.
 
 ### unused_private_declaration
 
@@ -2032,7 +2032,7 @@ main :: () {
 }
 ```
 
-A procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in its file (mentions in its own declaration do not count, so a procedure that only calls itself is unused; mentions in code an `#if` left out do).
+A procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in its file. Mentions in its own declaration do not count, so a procedure that only calls itself is unused. Mentions in code an `#if` left out do count.
 
 ### unused_result
 
@@ -2080,7 +2080,7 @@ main :: () {
 }
 ```
 
-Procedures declared with `@UseResult` (many in `Basic`/`String`/`Math`), so a program's own `trim` is left alone unless it carries the note.
+Procedures declared with `@UseResult` (many in `Basic`, `String` and `Math`). A program's own `trim` is left alone unless it carries the note.
 
 ### unused_suppression
 
@@ -2220,7 +2220,7 @@ main :: () {
 }
 ```
 
-`0 + x`, operations inside indexes/array literals and shifts by `0` are left alone (they line up with neighbours).
+`0 + x`, operations inside indexes and array literals, and shifts by `0` are left alone (they line up with neighbours).
 
 ### index_only_loop
 
@@ -2279,7 +2279,7 @@ main :: () {
 }
 ```
 
-Becomes `for xs` (or `for *xs` when elements are written), other uses of `i` become `it_index`.
+Becomes `for xs` (or `for *xs` when elements are written). Other uses of `i` become `it_index`.
 
 ### int_plus_one
 
@@ -2325,7 +2325,7 @@ main :: () {
 }
 ```
 
-Integers only, and only the literal `1`. The editor offers the strict comparison; `--fix` leaves it, since where `y + 1` wraps (the top of the type) the two forms differ.
+Integers only, and only the literal `1`. The editor offers the strict comparison. `--fix` leaves it, since where `y + 1` wraps (the top of the type) the two forms differ.
 
 ### loop_with_break_condition
 
@@ -2431,7 +2431,7 @@ main :: () {
 }
 ```
 
-Fires on a `for` over an array whose body is one `if` without an `else`: it compares the loop's value (`it`, or the name given to.
+Fires on a `for` over an array whose body is one `if` without an `else`. The `if` compares the loop's value (`it`, or the name given to it) with another expression of the same type that does not mention the loop's names. Its body is assignments of `true`, `false`, the value or the index to variables outside the loop, followed by `break`. Loops over a pointer, in reverse, or with a custom iterator are left alone. So are searches that compare a member (`it.id == key`), which need a comparison function. No fix.
 
 ### manual_assign_op
 
@@ -2479,7 +2479,7 @@ main :: () {
 }
 ```
 
-Target must be side-effect-free and the operation must keep its type.
+The target must be side-effect-free and the operation must keep its type.
 
 ### manual_clamp
 
@@ -2577,7 +2577,7 @@ main :: () {
 }
 ```
 
-`n := 0` right before a forward `for` (in a block, a `case` body or a `#if` branch), `n += 1` at the end of the body (or `defer n += 1`), `n` unused after the loop.
+`n := 0` right before a forward `for` (in a block, a `case` body or a `#if` branch), `n += 1` at the end of the body (or `defer n += 1`), and `n` unused after the loop.
 
 ### needless_bool
 
@@ -2675,7 +2675,12 @@ main :: () {
 }
 ```
 
-Style rule, deliberately narrow so the fix never changes behaviour: the two statements are adjacent with nothing (not even a comment) between, the first name appears exactly twice in the body, the types are identical, and no `#insert`, `using`, notes or flags are involved.
+A narrow style rule, so the fix never changes behaviour. All of these must hold:
+
+- The two statements are adjacent with nothing (not even a comment) between them.
+- The first name appears exactly twice in the body.
+- The types are identical.
+- No `#insert`, `using`, notes or flags are involved.
 
 ### redundant_cast
 
@@ -2817,7 +2822,7 @@ main :: () {
 }
 ```
 
-`,force` reinterprets the bits of a number as a float (or back) or of an aggregate as another of the same size, and also skips the range check a plain cast makes when it narrows an integer.
+`,force` reinterprets the bits of a number as a float (or back) or of an aggregate as another of the same size. It also skips the range check a plain cast makes when it narrows an integer.
 
 ### useless_format
 
@@ -3070,7 +3075,15 @@ main :: () {
 }
 ```
 
-Only comments directly above a declaration (or trailing a field or parameter) are read, and links resolve like the language server's. A name declared only in another target's `#if` branch is in no scope of this compile, so a link the compile cannot resolve is also looked up in the module's declarations on every target, read by parsing the files its entry reaches in both branches of each `#if` (`jaic::module_files::declarations`, the same files `jacket doc` reads, including those of the `internal/` modules a facade module such as `Windows` re-exports): `[name]` and `[name.member]` when the documented file's module declares `name` where that file can see it, and `[Module.name]` when that module exports `name`. Members of such a declaration are not checked. A bare `[name]` is also accepted when a module the documented file imports exports `name` (`module_files::publishing_modules`, as the doc site resolves it).
+Only comments directly above a declaration (or trailing a field or parameter) are read. Links resolve like the language server's.
+
+A name declared only in another target's `#if` branch is in no scope of this compile. A link the compile cannot resolve is therefore also looked up in the module's declarations on every target. Those are read by parsing the files its entry reaches in both branches of each `#if` (`jaic::module_files::declarations`, the same files `jacket doc` reads, including those of the `internal/` modules that a facade module such as `Windows` re-exports):
+
+- `[name]` and `[name.member]` resolve when the documented file's module declares `name` where that file can see it.
+- `[Module.name]` resolves when that module exports `name`.
+- Members of such a declaration are not checked.
+
+A bare `[name]` is also accepted when a module the documented file imports exports `name` (`module_files::publishing_modules`, as the doc site resolves it).
 
 ### enum_member_prefix
 
@@ -3117,7 +3130,7 @@ main :: () {
 }
 ```
 
-Two or more members, all beginning with the enum's name once case and `_` are ignored (`Token_Kind` and `TOKEN_KIND_IDENT`) and each with something left after it.
+Two or more members, all beginning with the enum's name once case and `_` are ignored (`Token_Kind` and `TOKEN_KIND_IDENT`), and each with something left after it.
 
 ### mixed_case_hex_literals
 
@@ -3157,7 +3170,7 @@ main :: () {
 }
 ```
 
-Read from the tokens, so it needs no types; literals in macros and generated files are skipped.
+Read from the tokens, so it needs no types. Literals in macros and generated files are skipped.
 
 ### needless_continue
 
@@ -3402,7 +3415,7 @@ main :: () {
 }
 ```
 
-Unnamed imports count as used when any lookup went through them, or (guard for unchecked code) when the module's files mention a name it exports.
+Unnamed imports count as used when any lookup went through them, or (as a guard for unchecked code) when the module's files mention a name it exports.
 
 ### unused_parameter
 
@@ -3448,7 +3461,7 @@ main :: () {
 }
 ```
 
-Only for procedures whose every caller is in view: named, only called (never taken as a value), called at least once, not overloaded or exported, no `#c_call`/`#foreign`/`#expand`/notes.
+Only for procedures whose every caller is in view: named, only called (never taken as a value), called at least once, not overloaded or exported, and with no `#c_call`, `#foreign`, `#expand` or notes.
 
 ### unused_variable
 
@@ -3487,7 +3500,7 @@ main :: () {
 }
 ```
 
-A name that appears anywhere else in its block is never reported (covers `#if`-excluded code and `#asm`).
+A name that appears anywhere else in its block is never reported (this covers `#if`-excluded code and `#asm`).
 
 ### zero_ptr
 
@@ -3640,7 +3653,7 @@ main :: () {
 }
 ```
 
-Fires on a `for` over a range starting at `0` whose only statement is `dst[i] = src[i];` with `i` the loop's variable, `dst` and `src` different names or member paths, both arrays or pointers, and the same element type on both sides.
+Fires on a `for` over a range starting at `0` whose only statement is `dst[i] = src[i];` with `i` the loop's variable. `dst` and `src` must be different names or member paths, both arrays or pointers, with the same element type on both sides.
 
 ### useless_resizable
 
@@ -3684,7 +3697,7 @@ main :: () {
 }
 ```
 
-A resizable array allocates and has to be freed; a handful of elements known up front fit in a fixed array on the stack (`parts: [2] string`).
+A resizable array allocates and has to be freed. A handful of elements known up front fit in a fixed array on the stack (`parts: [2] string`).
 
 ## Pedantic
 
@@ -3848,7 +3861,7 @@ main :: () {
 }
 ```
 
-A top-level procedure, struct or enum with a blank line between its declaration and a comment above that reads as a sentence (three or more words.
+A top-level procedure, struct or enum with a blank line between its declaration and a comment above that reads as a sentence: at least three words, starting with a capital letter or a backtick and ending in `.`, `!` or `?`. Section headings, commented-out code, `jailint:` directives and `TODO`-style markers are not sentences. A comment at the very top of the file, before any code, is a file header and is left alone. The editor offers to close the gap. `--fix` does not, since a comment above a gap may be meant for the section below it.
 
 ### excessive_nesting
 
@@ -3925,7 +3938,7 @@ main :: () {
 }
 ```
 
-Off by default. A level is a braced block or a `switch`; `else if` chains and `#if` add none.
+Off by default. A level is a braced block or a `switch`. `else if` chains and `#if` add none.
 
 ### field_reassign_with_default
 
@@ -3991,7 +4004,7 @@ main :: () {
 }
 ```
 
-The fields not named in the literal keep their defaults, as in the declaration, and the values are set where the variable is made instead of in statements a later edit can separate from it.
+The fields not named in the literal keep their defaults, as in the declaration. The values are set where the variable is made, instead of in statements that a later edit can separate from it.
 
 ### float_equality
 
@@ -4079,7 +4092,7 @@ main :: () {
 }
 ```
 
-Adding `0.1` ten times does not give `1.0`, so whether the loop runs ten or eleven times depends on rounding error, which grows with the iteration count.
+Adding `0.1` ten times does not give `1.0`. Whether the loop runs ten or eleven times depends on rounding error, which grows with the iteration count.
 
 ### identical_case_bodies
 
@@ -4321,7 +4334,7 @@ main :: () {
 }
 ```
 
-Locals live on the stack, which is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it with no message beyond a crash.
+Locals live on the stack. It is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it with no message beyond a crash.
 
 ### leaked_allocation
 
@@ -4686,7 +4699,7 @@ main :: () {
 }
 ```
 
-Off by default; the repository turns it on for `stdlib/**` outside tests. A union records nothing about which member was written last, so a read is only as safe as the code around it. A read of `v.m` counts as checked when it is:
+Off by default. The repository turns it on for `stdlib/**` outside tests. A union records nothing about which member was written last, so a read is only as safe as the code around it. A read of `v.m` counts as checked when it is:
 
 - inside an `if`, `while`, `ifx` or `switch` whose condition reads another member of `v` (the tag) or passes `v` to a call (`if is_table(v)`), or after an `&&` or `||` whose left side does;
 - after an earlier `if` or `assert(...)` on the tag in an enclosing block (`if v.kind != .TEXT return "";`);
@@ -4695,7 +4708,7 @@ Off by default; the repository turns it on for `stdlib/**` outside tests. A unio
 
 The help names the likely tag: the field the union's members all begin with when there is one (`e.type`, or `p.pong.id` when only struct members share it), else the holder's first enum or integer field outside the union.
 
-Tagged unions are not reported. The check is by shape, so testing the wrong tag value still counts. A helper whose caller checks the tag states it with an `assert` on its first line; a binary-format view that is read as more than one member at once takes an `allow` with the reason.
+Tagged unions are not reported. The check is by shape, so testing the wrong tag value still counts. A helper whose caller checks the tag states it with an `assert` on its first line. A binary-format view that is read as more than one member at once takes an `allow` with the reason.
 
 ### unreachable_declaration
 
@@ -4735,7 +4748,7 @@ main :: () {
 }
 ```
 
-Off by default. Judges a program's own top-level declarations by following uses from its roots, the programs `jailint` compiles (entries, tests, benches, build files, examples); a file several programs share is reported only when none uses the name. Quiet when the program did not compile cleanly. A module's exported names are never reported. `#run`, `#if`, notes, `#program_export` and the entry point are roots.
+Off by default. Judges a program's own top-level declarations by following uses from its roots, the programs `jailint` compiles (entries, tests, benches, build files, examples). A file several programs share is reported only when none uses the name. Quiet when the program did not compile cleanly. A module's exported names are never reported. `#run`, `#if`, notes, `#program_export` and the entry point are roots.
 
 ### unreadable_literal
 
@@ -4832,7 +4845,7 @@ main :: () {
 }
 ```
 
-A `using x;` statement, `using x: T;` declaration or `using` parameter whose struct (its own members and those of structs it `using`s, through a pointer too).
+A `using x;` statement, `using x: T;` declaration or `using` parameter whose struct has a member with the same name as something already in scope: a parameter, a visible variable, a top-level non-procedure non-type declaration of the file, or a member from an earlier `using` in the procedure. The struct's members are its own and those of the structs it `using`s, through a pointer too. `using,only(...)` and `using,except(...)` lists narrow them. The other filter forms are skipped. A member named `_` or with no name is ignored, as are macros (`#expand`). No fix. Off by default: structs often share common member names like `x` or `name` with variables around them, and the program is fine.
 
 ## Restriction
 
@@ -4887,7 +4900,7 @@ main :: () {
 }
 ```
 
-The call site then depends on the parameter types: changing `draw` to take a `float` instead of an `s32` changes what `xx` does at every call, and nothing there says so.
+The call site then depends on the parameter types. Changing `draw` to take a `float` instead of an `s32` changes what `xx` does at every call, and nothing there says so.
 
 ### autocast_used
 
@@ -4932,7 +4945,7 @@ main :: () {
 }
 ```
 
-`xx` takes its target type from the context, so the line does not say what the value becomes, and changing the type on the left silently changes the conversion on the right.
+`xx` takes its target type from the context, so the line does not say what the value becomes. Changing the type on the left silently changes the conversion on the right.
 
 ### excessive_bools
 
@@ -5068,7 +5081,7 @@ main :: () {
 }
 ```
 
-Off by default (`restriction`): for code that is meant to run with no operating system, on `OS == .NONE`. It reads the code the way it is written, so it works for any linted target; it does not replace compiling for the target (`jailint -target aarch64-none-elf`), which reports what simply fails to build.
+Off by default (`restriction`). It is for code that is meant to run with no operating system, on `OS == .NONE`. It reads the code the way it is written, so it works for any linted target. It does not replace compiling for the target (`jailint -target aarch64-none-elf`), which reports what simply fails to build.
 
 ```jai
 main :: () {
@@ -5079,8 +5092,8 @@ main :: () {
 
 It reports:
 
-- **OS-only modules.** An `#import` of a module that asserts its systems and leaves out `NONE` (`Thread`, `Process`, `POSIX`), or that loads or imports one at its top level (`File`, through its unix bindings). The systems are the ones `jacket doc` shows, read from the `#assert`, so there is no list to maintain. A top-level `#if` is followed on the branch that holds for `NONE`; an import under `#if` is skipped. A module that fails for `NONE` without any `#assert` on `OS` in what it pulls in is not found.
-- **Allocation through the default allocator.** `alloc`, `New`, `NewArray`, `array_add` and `tprint` reached from `main`, a `#program_export` procedure or an `@Interrupt` procedure with no `push_allocator` or `push_context` (naming a context) around the call. Calls into other files are followed; the finding is at the call in the linted file that leads there. Calls into the standard library are not followed.
+- **OS-only modules.** An `#import` of a module that asserts its systems and leaves out `NONE` (`Thread`, `Process`, `POSIX`), or that loads or imports one at its top level (`File`, through its unix bindings). The systems are the ones `jacket doc` shows, read from the `#assert`, so there is no list to maintain. A top-level `#if` is followed on the branch that holds for `NONE`. An import under `#if` is skipped. A module that fails for `NONE` without any `#assert` on `OS` in what it pulls in is not found.
+- **Allocation through the default allocator.** `alloc`, `New`, `NewArray`, `array_add` and `tprint` reached from `main`, a `#program_export` procedure or an `@Interrupt` procedure with no `push_allocator` or `push_context` (naming a context) around the call. Calls into other files are followed, and the finding is at the call in the linted file that leads there. Calls into the standard library are not followed.
 - **Interrupt handlers that do too much.** In an `@Interrupt` procedure and what it calls: allocation (even with an allocator pushed), `print`, `write_string`, `log`, locks, and calls that block (`sleep_milliseconds`, `wait`, `wait_for`).
 - **Unbounded stack.** A procedure in a call cycle (once per cycle, at the first member in the file), and a procedure whose locals add up to more than `max-frame-bytes`.
 - **Work the CPU cannot do.** `float64` arithmetic, or `s64` division in a loop, when the target is freestanding and its CPU has no double-precision float unit or 64-bit divide. AArch64 has both, so this is quiet until the 32-bit microcontroller CPUs are added.
@@ -5197,7 +5210,13 @@ main :: () {
 }
 ```
 
-Off by default; turn it on for a project that builds for a 32-bit or 16-bit CPU (`[lint.rules] narrow_pointers = "warn"`). It flags a bit operation that reaches bit 32 or above of a value made from a pointer, `cast(*u64)` or `cast(*s64)` of a `**T`, and an integer constant of 2³² or more cast to a pointer. It reads types only, so it does not depend on `--target`. It does not yet re-evaluate `size_of` constants under a 4-byte pointer, or compare `#foreign` integer widths with the C aliases.
+Off by default. Turn it on for a project that builds for a 32-bit or 16-bit CPU (`[lint.rules] narrow_pointers = "warn"`). It flags:
+
+- a bit operation that reaches bit 32 or above of a value made from a pointer;
+- `cast(*u64)` or `cast(*s64)` of a `**T`;
+- an integer constant of 2³² or more cast to a pointer.
+
+It reads types only, so it does not depend on `--target`. It does not yet re-evaluate `size_of` constants under a 4-byte pointer, or compare `#foreign` integer widths with the C aliases.
 
 ### platform_leak
 
@@ -5226,7 +5245,7 @@ warning[platform_leak]: POSIX is not available on windows
   = note: the `#assert` at stdlib/POSIX/module.jai:6:9 fails on windows: POSIX requires its documented native platform
 ```
 
-Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`), found only when someone builds for that system.
+Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`). The problem shows up only when someone builds for that system.
 
 ### pointer_lifetime
 
@@ -5287,9 +5306,11 @@ main :: () {
 }
 ```
 
-@experimental. Off by default (`-W pointer_lifetime` turns it on). The successor to `pointer_into_resizable`: it follows the checked control flow, so it sees every branch, loop, `defer`, labelled jump, `#if` choice and macro expansion the compiler took, per polymorphic instance.
+@experimental. Off by default (`-W pointer_lifetime` turns it on). The successor to `pointer_into_resizable`. It follows the checked control flow, so it sees every branch, loop, `defer`, labelled jump, `#if` choice and macro expansion the compiler took, per polymorphic instance.
 
-It fires only when every path to a use of `p := *xs[i]` passes a call that grows `xs` after `p` was taken. What a procedure does to its arguments is inferred from its body and the bodies it calls (through allocator calls, wrappers and recursion), so `push :: (s: *Stack, v: int) { array_add(*s.items, v); }` counts as growing `s.items` with no note. A call grows only if it does so on every path that returns; one that grows only when out of capacity is a "may", which strict mode will report. `@GrowsArray` still works as a stated contract. When the growth is several calls deep, the finding lists the chain (up to seven calls, eliding the middle). A path that re-takes the pointer, replaces `xs`, or runs inline assembly makes the use unknown, and unknown is quiet. The finding points at the use, with labels at the derivation and at the last invalidating call on each path:
+It fires only when every path to a use of `p := *xs[i]` passes a call that grows `xs` after `p` was taken. The linter infers what a procedure does to its arguments from its body and the bodies it calls (through allocator calls, wrappers and recursion). So `push :: (s: *Stack, v: int) { array_add(*s.items, v); }` counts as growing `s.items` with no note. A call grows only if it does so on every path that returns. One that grows only when out of capacity is a "may", which strict mode reports. `@GrowsArray` still works as a stated contract.
+
+When the growth is several calls deep, the finding lists the chain (up to seven calls, eliding the middle). A path that re-takes the pointer, replaces `xs`, or runs inline assembly makes the use unknown, and unknown is quiet. The finding points at the use, with labels at the derivation and at the last invalidating call on each path:
 
 ```
 12 |     p := *xs[0];
@@ -5300,9 +5321,16 @@ It fires only when every path to a use of `p := *xs[i]` passes a call that grows
    |          ^ pointer used here after its storage was invalidated
 ```
 
-The pointer is followed through copies: other locals, struct fields, pointer arithmetic, casts, and views or strings made from the array (`v: []int = xs;` then `v.data`). `*outer[0].inner[0]` points into the inner array, so growing `outer` leaves it alone; `*outer[0].inner` points into `outer` and is invalidated. A `@GrowsArray` call that returns a pointer into its argument (`p := array_add(*xs);`) counts as a fresh derivation. Reading `v.count` or replacing `v.data` after growth is not a use.
+The pointer is followed through copies: other locals, struct fields, pointer arithmetic, casts, and views or strings made from the array (`v: []int = xs;` then `v.data`).
 
-Anything reached through a pointer the lint can't resolve (a heap field a callee could rebind, an overlapping union field, a struct passed as a different struct type with `cast(*B) *a` whose member has no twin of the same type at the same byte offset) is unknown, so it stays quiet. A callee that keeps or writes through a pointer argument in a way the lint can't follow makes only that argument unknown. `JAILINT_LIFETIME_STATS=1` prints per-file counts of bodies analysed and why others were skipped.
+- `*outer[0].inner[0]` points into the inner array, so growing `outer` leaves it alone.
+- `*outer[0].inner` points into `outer` and is invalidated.
+- A `@GrowsArray` call that returns a pointer into its argument (`p := array_add(*xs);`) counts as a fresh derivation.
+- Reading `v.count` or replacing `v.data` after growth is not a use.
+
+Anything reached through a pointer the lint can't resolve is unknown, so it stays quiet. That covers a heap field a callee could rebind, an overlapping union field, and a struct passed as a different struct type with `cast(*B) *a` whose member has no twin of the same type at the same byte offset. A callee that keeps or writes through a pointer argument in a way the lint can't follow makes only that argument unknown.
+
+`JAILINT_LIFETIME_STATS=1` prints per-file counts of bodies analysed and why others were skipped.
 
 ### print_in_module
 
@@ -5385,7 +5413,7 @@ main :: () {
 }
 ```
 
-A marker is `TODO`, `FIXME`, `XXX` or `HACK` in capitals, standing alone (`TODO:` and `(FIXME)` count; `todo`, `TODOS` and `AUTODOC` do not).
+A marker is `TODO`, `FIXME`, `XXX` or `HACK` in capitals, standing alone (`TODO:` and `(FIXME)` count. `todo`, `TODOS` and `AUTODOC` do not).
 
 ### too_many_arguments
 
@@ -5530,7 +5558,15 @@ main :: () {
 }
 ```
 
-Off by default. A note counts as read when compile-time code of the check loaded, copied or compared equal its text ([note readers](../compiler/note-readers.md)). Notes the compiler reads, the [declaration notes](../tools/jailint.md#declaration-notes), the notes `jacket test` and the native library build read (`@test`, `@native`) and `@jailint_allow` are not reported. A note in a file several programs load counts as read when any of them read it. Neither are notes in a check that did not finish or ran no compile-time code (untrusted).
+Off by default. A note counts as read when compile-time code of the check loaded, copied or compared equal its text ([note readers](../compiler/note-readers.md)). These notes are not reported:
+
+- notes the compiler reads;
+- the [declaration notes](../tools/jailint.md#declaration-notes);
+- the notes `jacket test` and the native library build read (`@test`, `@native`);
+- `@jailint_allow`;
+- notes in a check that did not finish or ran no compile-time code (untrusted).
+
+A note in a file several programs load counts as read when any of them read it.
 
 ## Compatibility
 
@@ -5574,7 +5610,7 @@ main :: () {
 }
 ```
 
-`cast,trunc` and `cast,no_check` of a negative constant to an unsigned type keep the low bits in jaic. Other Jai compilers range-check a constant operand there, so they reject it; they also reject `cast(s64) (-9223372036854775808)`, which jaic accepts. Off by default (`compatibility`).
+`cast,trunc` and `cast,no_check` of a negative constant to an unsigned type keep the low bits in jaic. Other Jai compilers range-check a constant operand there, so they reject it. They also reject `cast(s64) (-9223372036854775808)`, which jaic accepts. Off by default (`compatibility`).
 
 ### constant_fold
 
@@ -5614,7 +5650,13 @@ main :: () {
 }
 ```
 
-Constant expressions that other Jai compilers fold differently or reject: `cast(float64) cast(float32) <constant>` (they drop the `float32` rounding), a narrow signed constant (`s8`, `s16`, `s32`) compared with a negative number (they evaluate it as false), and the negation of a shift or rotation of a signed constant (they reject it). Off by default (`compatibility`).
+Constant expressions that other Jai compilers fold differently or reject:
+
+- `cast(float64) cast(float32) <constant>`: they drop the `float32` rounding.
+- A narrow signed constant (`s8`, `s16`, `s32`) compared with a negative number: they evaluate it as false.
+- The negation of a shift or rotation of a signed constant: they reject it.
+
+Off by default (`compatibility`).
 
 ### float_literal_default
 
@@ -5736,7 +5778,7 @@ main :: () {
 }
 ```
 
-`ifx c 1 else 0` with two integer literals takes the type of an unsigned target in jaic. Other Jai compilers type the literals as `s64` and reject the conversion; cast an arm to the target type. Off by default (`compatibility`).
+`ifx c 1 else 0` with two integer literals takes the type of an unsigned target in jaic. Other Jai compilers type the literals as `s64` and reject the conversion. Cast an arm to the target type. Off by default (`compatibility`).
 
 ### int_float_comparison
 
@@ -5832,7 +5874,7 @@ main :: () {
 }
 ```
 
-Two top-level overloads of one name that differ only in `*$T` against `$T`. jaic prefers the `*$T` overload for a pointer argument; other Jai compilers call the call ambiguous. Off by default (`compatibility`).
+Two top-level overloads of one name that differ only in `*$T` against `$T`. jaic prefers the `*$T` overload for a pointer argument. Other Jai compilers call the call ambiguous. Off by default (`compatibility`).
 
 ### range_it_index
 
@@ -5868,7 +5910,7 @@ main :: () {
 }
 ```
 
-A range loop binds `it_index`, counting from 0, and accepts an index name (`for v, i: 0..9`). Other Jai compilers bind no index in a range loop, so there `it_index` is an enclosing loop's index or unknown, and the index name is an error. Off by default (`compatibility`); turn it on for code that must build the same way with other compilers.
+A range loop binds `it_index`, counting from 0, and accepts an index name (`for v, i: 0..9`). Other Jai compilers bind no index in a range loop, so there `it_index` is an enclosing loop's index or unknown, and the index name is an error. Off by default (`compatibility`). Turn it on for code that must build the same way with other compilers.
 
 ### variadic_type_recursion
 
@@ -5934,4 +5976,4 @@ main :: () {
 }
 ```
 
-A struct made with a variadic `..Type` parameter (`Tree :: Box(Leaf, Branch);`) whose argument refers back to it through a pointer. jaic sizes it; other Jai compilers report a circular dependency. Fixed type parameters are not affected. Off by default (`compatibility`).
+A struct made with a variadic `..Type` parameter (`Tree :: Box(Leaf, Branch);`) whose argument refers back to it through a pointer. jaic sizes it. Other Jai compilers report a circular dependency. Fixed type parameters are not affected. Off by default (`compatibility`).

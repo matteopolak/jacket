@@ -9,49 +9,7 @@ jacket migrate --list               # every migration, one line each
 jacket migrate --only context-type-directive
 ```
 
-## What a migration does
-
-Each migration is named after the feature that changed (`context-type-directive`), not a language version. Migrations recognise the old form on their own, so there's no "from" version to give: every migration runs, and those that find nothing do nothing.
-
-Migrations come in two kinds:
-
-- **Token migrations** rewrite a form the current language rejects outright, such as a removed directive.
-- **Error migrations** answer a compile error the current compiler reports on the old form. For example, `context-type-directive` rewrites `Context` only where the checker reports `unknown-identifier` for it. A program that declares or imports its own `Context` has no error there, so it is left alone.
-
-Neither kind can touch code that already means something today. A migration whose old form could also be valid current code with a different meaning is marked ambiguous. It runs only when named with `--only`, and `--list` says so.
-
-`jailint::migrate::plan` does the work in memory:
-
-1. Compile the project and record its errors.
-2. Run the migrations and apply the edits that don't overlap.
-3. Compile again over the edited text (`driver::Options::overlay`), without writing anything.
-4. Repeat steps 2 and 3 until nothing changes (at most 8 passes).
-5. Compare the final errors with the original errors, matched by file, code and message.
-
-If a pass adds an error the original didn't, the plan tries each migration of that pass alone. A migration that adds an error is wrong for this code: the command leaves its rewrites out, prints its errors, and exits 1. The other migrations are still planned, and `--apply` writes them. Errors no migration covers are left alone and counted in a note.
-
-Files that are not UTF-8 text are not read or edited; a `note:` lists each.
-
-A migration that finds the old form but can't tell what it should become reports a `note:` with what to do by hand, instead of guessing.
-
-## The git guard
-
-Before `--apply` writes anything, it checks that git could give every file back:
-
-- Each file must be in a git work tree. Otherwise it stops; `--allow-no-vcs` skips this check.
-- Each file must be tracked and have no staged or unstaged changes, so the migration's edits never mix with yours. Otherwise it lists the files and stops; `--allow-dirty` skips this check.
-
-Each file is written through a temporary file in the same folder, and only if it still holds the text the plan started from.
-
-If the code is in a git repository but `git` isn't installed, the command fails with an install hint. It never skips the check.
-
-## Exit status
-
-| Status | Meaning |
-|---|---|
-| 0 | Nothing to migrate, a clean dry run, or the files were written |
-| 1 | A migration was left out because it would add errors; the others were planned, and written with `--apply` |
-| 2 | A usage problem, an unknown migration, or a refusal from the git guard |
+The project's `jacket.toml` sets which files belong to the project, as for `jacket lint`. There is no configuration of its own. The standard library comes from `JAIC_STDLIB`, or from beside the installed tools.
 
 ## Migrations
 
@@ -75,22 +33,66 @@ If the code is in a git repository but `git` isn't installed, the command fails 
 - `ifx-semicolon-before-else` removes the `;` only when an `ifx` with no `else` of its own opens the same expression.
 - `place-directive` handles `#place name;` with a plain member name.
 
-## Caveats
+### Caveats
 
-- `bubble_sort` is stable and `quick_sort` is not: equal elements may change places after the rewrite.
-- `seconds_since_init` counts seconds as a `float64` from the program's start. Code that compares it with another clock needs a look.
+- `bubble_sort` is stable and `quick_sort` is not. Equal elements may change places after the rewrite.
+- `seconds_since_init` counts seconds as a `float64` from the program's start. Check code that compares it with another clock.
 
-## Which files are migrated
+## How migrations run
 
-There's no configuration of its own. The project's `jacket.toml` sets which files belong to the project, as for `jacket lint`. The standard library comes from `JAIC_STDLIB`, or from beside the installed tools.
+Each migration is named after the feature that changed (`context-type-directive`), not a language version. Migrations recognise the old form on their own, so you give no "from" version. Every migration runs, and those that find nothing do nothing.
+
+Migrations come in two kinds:
+
+- **Token migrations** rewrite a form that the current language rejects outright, such as a removed directive.
+- **Error migrations** answer a compile error that the current compiler reports on the old form. For example, `context-type-directive` rewrites `Context` only where the checker reports `unknown-identifier` for it. A program that declares or imports its own `Context` has no error there, so it is left alone.
+
+Neither kind can touch code that already means something today. A migration whose old form could also be valid current code with a different meaning is marked ambiguous. It runs only when you name it with `--only`, and `--list` says so.
+
+`jacket migrate` plans all edits in memory:
+
+1. Compile the project and record its errors.
+2. Run the migrations and apply the edits that don't overlap.
+3. Compile again over the edited text, without writing anything.
+4. Repeat steps 2 and 3 until nothing changes, for at most 8 passes.
+5. Compare the final errors with the original errors, matched by file, code and message.
+
+If a pass adds an error that the original didn't have, the plan tries each migration of that pass alone. A migration that adds an error is wrong for this code. The command leaves its rewrites out, prints its errors, and exits 1. The other migrations are still planned, and `--apply` writes them. Errors that no migration covers are left alone and counted in a note.
+
+Files that are not UTF-8 text are not read or edited. A `note:` lists each one.
+
+When a migration finds the old form but can't tell what it should become, it reports a `note:` with what to do by hand instead of guessing.
+
+## The git guard
+
+Before `--apply` writes anything, it checks that git could give every file back:
+
+- Each file must be in a git work tree. Otherwise it stops. `--allow-no-vcs` skips this check.
+- Each file must be tracked and have no staged or unstaged changes, so the migration's edits never mix with yours. Otherwise it lists the files and stops. `--allow-dirty` skips this check.
+
+Each file is written through a temporary file in the same folder, and only if it still holds the text the plan started from.
+
+If the code is in a git repository but `git` isn't installed, the command fails with an install hint. It never skips the check.
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | Nothing to migrate, a clean dry run, or the files were written |
+| 1 | A migration was left out because it would add errors; the others were planned, and written with `--apply` |
+| 2 | A usage problem, an unknown migration, or a refusal from the git guard |
 
 ## Requirements
 
-- `jailint::driver` compiles roots and collects compile errors, with an in-memory overlay.
-- `similar` prints the diffs.
-- `git` is needed for `--apply` inside a repository.
+`git` is needed for `--apply` inside a repository.
 
-## Adding a migration
+## Changing it
+
+Migrations are written from what changed, not from another compiler's sources. Never name a language version in a migration's name or text.
+
+The planner is `jailint::migrate::plan`. It uses `jailint::driver` to compile roots and collect compile errors, with an in-memory overlay (`driver::Options::overlay`) for the edited text. `similar` prints the diffs.
+
+To add a migration:
 
 1. Write the test first, in `crates/jacket/tests/migrate.rs` or the unit tests in `crates/jailint/src/migrate/tests.rs`: old code in, the expected new code out.
 2. Add a `Migration` constant to `crates/jailint/src/migrate/rules.rs`. List it in `MIGRATIONS`, which runs in the order the language changed.
@@ -98,6 +100,4 @@ There's no configuration of its own. The project's `jacket.toml` sets which file
    - Use `Detect::Error` to answer a diagnostic code. Copy the code from the compiler's output (`error[unknown-identifier]`).
 3. Make the detection decide from the code alone, and mark the migration `ambiguous` if it can't. A rename that is only a table entry goes in the table of `renamed-identifiers`, `renamed-members` or `renamed-arguments`.
 4. When no rewrite can be right, return `Answer::Manual` with what to do instead.
-5. Add a line to the table below.
-
-Migrations are written from what changed, not from another compiler's sources. Never name a language version in a migration's name or text.
+5. Add a line to the table above.

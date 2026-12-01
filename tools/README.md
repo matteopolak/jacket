@@ -269,6 +269,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `peer.py` | Independent grpcio peer using public generic-service APIs and opaque payloads. | tools |
 | `windows_acceptance.py` | Run required Windows Io/TLS and HTTP/gRPC cases with verified execution IDs. | CI |
 
+## `lockdown/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `lockdown.py` | Lock a folder so only the binaries in one of its folders can read it (run with sudo; on Windows, elevated). | tools |
+| `workflow.py` | The `just lockdown`, `just locked` and `just compare` recipes: lock a compiler's folder, build and run | just |
+
 ## `lsp/`
 
 | Script | What it does | Called by |
@@ -285,7 +292,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_ci_native_bindings.py` | Real pinned C provider closure for CI; no Jai implementation or staging overlay. | tools |
 | `build_native_libs.py` | Build the third-party C libraries the stdlib binds (stb_image, ...) from pinned sources. | CI, tools |
 | `build_slang.py` | Build Slang from source and install it where the sgpu corpus project expects it. | tools |
-| `build_vk_engine_libs.py` | Build the native C++ libraries of the Vk-Engine corpus project (macOS / Linux). | tools |
+| `build_vk_engine_libs.py` | Build the native C++ libraries of the Vk-Engine corpus project (macOS / Linux). | - |
 | `build_windows_binding_providers.py` | Build real ABI8 fixture archives for a selected Windows SDK, never the host. | tools |
 | `build_windows_resource_fixture.py` | Build and inspect real resource-only Windows PE fixtures; never execute them. | CI |
 | `check_windows_d3dcompiler_provider.py` | Inspect real SDK import/runtime identities and require both Jai execution modes. | CI |
