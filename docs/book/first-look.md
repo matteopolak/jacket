@@ -158,15 +158,11 @@ main :: () {
 
 `print` writes to standard output. `sprint` returns the text as a new string and `tprint` returns it in temporary memory; [The context and allocators](memory.md) explains the difference.
 
-## calc so far
+## The calculator so far
 
 The first version reads the source one character at a time. A digit extends the current number; an operator applies the previous operator to the total and starts a new number:
 
-```jai
-#import "Basic";
-
-SOURCE :: "12 + 30 - 2";
-
+```jai program=calculator/first-look.jai
 main :: () {
     total := 0;
     number := 0;

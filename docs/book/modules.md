@@ -199,6 +199,6 @@ END ``
 
 Each set of values makes a separate copy of the module, so one program can import `Calc` twice with different settings. The copies do not share their types: a `Variable` of one is not a `Variable` of the other. `G :: #import "Calc"(SHOW_TOKENS = true);` keeps a copy behind a name, and `using,only(calculate) C :: #import "Calc";` brings only `calculate` into the file unprefixed. [Modules and imports](../language/modules-and-imports.md) lists every form of `#import`, and [module parameters](../language/module-parameters.md) covers how they are matched.
 
-## calc so far
+## The calculator so far
 
 The calculator is the module `Calc` in `docs/examples/modules/calc/modules/Calc/`, with `calculate` as its interface and everything else private to it. Its code is unchanged since [Polymorphism](polymorphism.md), so two problems remain: `FUNCTIONS` repeats the name of every builtin, and the only check that the answers are right is reading what a program prints. The next chapter fixes both while compiling. Its examples go back to one file so that they run on this page.

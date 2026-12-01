@@ -202,36 +202,11 @@ main :: () {
 
 `#type` marks the right side of `Operator ::` as a type rather than the start of a procedure literal. Like nested procedures, `(a, b) => a + b` captures nothing.
 
-## calc so far
+## The calculator so far
 
 `evaluate` reads a number, then pairs of an operator and a number, and applies each operator to the total. `next_token` does the reading, `operator_for` turns a character into arithmetic, and `run` evaluates any number of sources:
 
-```jai
-#import "Basic";
-
-Operator :: #type (int, int) -> int;
-
-main :: () {
-    run("12 + 30 - 2", "6 * 7", "1 + 2 * 3", "4 $ 4", "2 +");
-    run("8 / 2 / 2", trace = true);
-}
-
-run :: (sources: ..string, trace := false) {
-    for sources {
-        result, ok := evaluate(it, trace);
-        if ok show(it, result);
-        else show(it, "not an expression");
-    }
-}
-
-show :: (source: string, result: int) {
-    print("% = %\n", source, result);
-}
-
-show :: (source: string, error: string) {
-    print("%: %\n", source, error);
-}
-
+```jai program=calculator/procedures.jai
 evaluate :: (source: string, trace := false) -> result: int, ok: bool #must {
     kind, value, pos := next_token(source, 0);
     if kind != #char "0" return 0, false;
@@ -252,32 +227,6 @@ evaluate :: (source: string, trace := false) -> result: int, ok: bool #must {
     }
 
     return total, true;
-}
-
-// The kind of the token at `pos` (the operator's character, `0` for a number,
-// 0 at the end), its value, and where the next token starts.
-next_token :: (source: string, pos: int) -> kind: u8, value: int, next: int {
-    i := pos;
-    while i < source.count && source[i] == #char " " i += 1;
-    if i == source.count return 0, 0, i;
-
-    if !is_digit(source[i]) return source[i], 0, i + 1;
-
-    value := 0;
-    while i < source.count && is_digit(source[i]) {
-        value = value * 10 + (source[i] - #char "0");
-        i += 1;
-    }
-
-    return #char "0", value, i;
-}
-
-operator_for :: (c: u8) -> apply: Operator, ok: bool {
-    if c == #char "+" return (a, b) => a + b, true;
-    if c == #char "-" return (a, b) => a - b, true;
-    if c == #char "*" return (a, b) => a * b, true;
-    if c == #char "/" return (a, b) => a / b, true;
-    return null, false;
 }
 ```
 
