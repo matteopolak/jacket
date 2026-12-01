@@ -819,13 +819,24 @@ impl Analysis {
     /// Declarations the identifier at `offset` names, or the compile-time code that read the
     /// note there, as (path, text, start, end) with byte offsets into that file's text (which
     /// may be a module or stdlib file, not an open document).
-    pub(crate) fn definition(&mut self, path: &Path, offset: usize) -> Vec<Decl> {
+    ///
+    /// A name bound to another declaration (`half :: half_fast;`) is declared by that binding;
+    /// `through_aliases` goes on to the procedures behind it.
+    pub(crate) fn definition(
+        &mut self,
+        path: &Path,
+        offset: usize,
+        through_aliases: bool,
+    ) -> Vec<Decl> {
         let Some(file) = self.file(path) else {
             return Vec::new();
         };
-        let mut found: Vec<Decl> = self
-            .compiler
-            .ide_definition(file, offset as u32)
+        let spans = if through_aliases {
+            self.compiler.ide_procedure_definition(file, offset as u32)
+        } else {
+            self.compiler.ide_definition(file, offset as u32)
+        };
+        let mut found: Vec<Decl> = spans
             .into_iter()
             .filter_map(|span| self.location(span))
             .collect();

@@ -296,8 +296,13 @@ impl Compiler {
         };
 
         // An alias with docs of its own shows them rather than those of what it names.
-        if let IdeWhat::Entity(e) = &r.what {
-            let span = self.entity(*e).span;
+        let named = match &r.what {
+            IdeWhat::Entity(e) => Some(*e),
+            _ => r.alias,
+        };
+
+        if let Some(e) = named {
+            let span = self.entity(e).span;
             let own = self.src.sources.try_get(span.file).is_some_and(|source| {
                 crate::docs::alias_target(&source.text, span.start as usize).is_some()
                     && crate::docs::declaration(&source.text, span.start as usize).is_some()

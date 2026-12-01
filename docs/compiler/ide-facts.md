@@ -132,6 +132,10 @@ With lint facts on (`IdeFacts::lint`), each checked body also records a compact 
 - Call targets: procedure addresses and callable results keep their finite set of possible procedures; anything else is Unknown. Runtime `if`/`switch`/`while`/`for` decisions keep their spans so strict findings can print the path.
 - To add a fact, record it where the checked operands are known (`FnCtx::lifetime_store` for any store), never by re-reading source text.
 
+## Names bound to another declaration
+
+A use of a constant written `X :: Y;` records what `X` stands for in `IdeRef::what` (the procedures, the type) and the constant itself in `IdeRef::alias` (`ide_is_alias`). Features that need the procedure (signature help, hover, inlay hints, call hierarchy through `ide_procedure_definition`) read `what`; definition, references and rename follow `alias`, so they stop at the `X :: Y;` line. The `Y` on that line is an ordinary use of `Y`.
+
 ## How to change it
 
 - A new lookup: add a `OnceCell` to `Sections` in `span_index.rs`, build it from the record before the mark, return `Found`.

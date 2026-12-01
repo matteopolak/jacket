@@ -1,5 +1,5 @@
-//! Go to declaration stops at the name's own declaration (an alias), go to implementation lists
-//! the procedures with a body that share the name.
+//! Go to declaration and go to definition both stop at the name's own declaration (an alias), go
+//! to implementation lists the procedures with a body that share the name.
 use jai_language_server::{Location, Position, Session};
 use test_support::lsp::{file_uri, lean_session};
 
@@ -36,11 +36,13 @@ fn at(line: u32, character: u32) -> Position {
 }
 
 #[test]
-fn declaration_is_the_alias_where_definition_is_its_target() {
+fn declaration_and_definition_of_an_alias_are_the_alias() {
     let (session, uri) = open();
 
     assert_eq!(lines(&session.declaration(&uri, at(6, 6)).unwrap()), [0]);
-    assert_eq!(lines(&session.definition(&uri, at(6, 6)).unwrap()), [1]);
+    assert_eq!(lines(&session.definition(&uri, at(6, 6)).unwrap()), [0]);
+    // The target named on the alias line reaches its overloads.
+    assert_eq!(lines(&session.definition(&uri, at(0, 12)).unwrap()), [1, 2]);
 }
 
 #[test]

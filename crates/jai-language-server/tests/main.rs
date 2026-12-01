@@ -2,6 +2,8 @@
 //! Every file in this folder is a module here, its own `[[test]]` in `Cargo.toml`, or a
 //! support module another file declares; `every_test_file_is_built` fails otherwise.
 
+#[path = "alias_navigation.rs"]
+mod alias_navigation;
 #[path = "alternate_targets_memory.rs"]
 mod alternate_targets_memory;
 #[path = "auto_import.rs"]

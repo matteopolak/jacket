@@ -1158,6 +1158,10 @@ pub struct IdeRef {
     pub ty: TypeId,
     /// The name of a declaration (not a use).
     pub decl: bool,
+    /// For a use of a constant written `X :: Y;`: the constant `X`. `what` is what it stands
+    /// for (the procedures, the type), which signatures and inlay hints read; the name itself
+    /// is `X`, which definition, references and rename follow.
+    pub alias: Option<EntityId>,
 }
 
 /// What an `IdeRef` names.

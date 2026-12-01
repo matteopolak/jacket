@@ -216,6 +216,7 @@ impl Compiler {
                 what: IdeWhat::Entity(id),
                 ty,
                 decl: false,
+                alias: None,
             });
         }
     }
@@ -302,6 +303,7 @@ impl Compiler {
                 what: IdeWhat::Member(name),
                 ty,
                 decl: false,
+                alias: None,
             });
         }
     }
@@ -406,6 +408,7 @@ impl Compiler {
                     what,
                     ty,
                     decl: false,
+                    alias: None,
                 });
             }
         }
