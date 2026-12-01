@@ -288,28 +288,29 @@ fn dead_platform_branches_are_skipped_for_a_library_target() {
 }
 
 #[test]
-fn recovery_from_unfinished_statements_takes_time_in_proportion_to_their_number() {
+fn recovery_from_unfinished_statements_takes_work_in_proportion_to_their_number() {
     // Found by fuzzing the language server: a statement looked ahead for its `,,` or its closing
     // parenthesis through all the statements after it, and the diagnostics were deduplicated
     // by comparing each with all the earlier ones, so 20,000 lines of `[[a]]` or `x := (` took
     // tens of seconds. A line each with an unterminated string relexed the rest of the file
-    // once per line. Forty times the lines should take about forty times as long; the
-    // quadratic scans took about sixteen hundred.
+    // once per line. Forty times the lines should take about forty times the work (bytes
+    // lexed and tokens read); the quadratic scans took about sixteen hundred.
     for line in ["[[a]]\n", "x := (\n", "x := \"a;\n"] {
-        let time = |count: usize| {
+        let work = |count: usize| {
             let text = line.repeat(count);
-            let start = std::time::Instant::now();
-            let parsed = crate::parser::parse_file_ide(FileId(0), &text);
+            let (parsed, work) =
+                crate::work::measure(|| crate::parser::parse_file_ide(FileId(0), &text));
 
             assert!(!parsed.diagnostics.is_empty());
-            start.elapsed()
+            work
         };
-        let small = time(1_000);
-        let large = time(40_000);
+        let small = work(1_000);
+        let large = work(40_000);
 
+        eprintln!("{line:?}: 1000 lines took {small} units of work, 40000 took {large}");
         assert!(
-            large < std::time::Duration::from_millis(1_000) || large < small * 120,
-            "{line:?}: 1000 lines took {small:?}, 40000 took {large:?}"
+            large < small * 50,
+            "{line:?}: 1000 lines took {small} units of work, 40000 took {large}"
         );
     }
 }
@@ -375,4 +376,30 @@ fn after_a_string_runs_past_its_line_the_rest_of_the_file_has_one_line_strings()
         names.contains(&"y".to_string()) && names.contains(&"w".to_string()),
         "{names:?}"
     );
+}
+
+#[test]
+fn a_statement_ending_in_an_unclosed_block_covers_the_block() {
+    // An unclosed block reaches the next token, past trailing comments and blank lines, so a
+    // cursor there is in the body; the declaration holding it must reach as far, or an edit
+    // in that stretch lies in the body but outside its statement.
+    for text in [
+        "f :: () {\n  x:=1;\n.y    /* block *\n}\n",
+        "f :: () {\n  x := 1;\n\n  // more\n\ng :: () {}\n",
+    ] {
+        let parsed = crate::parser::parse_file_ide(FileId(0), text);
+        let first = &parsed.file.stmts[0];
+        let StmtKind::Decl(decl) = &first.kind else {
+            panic!("{text:?}: not a declaration: {:?}", first.kind);
+        };
+        let value = decl.value.as_ref().expect("a value");
+
+        eprintln!(
+            "{text:?}: statement {:?}, declaration {:?}, value {:?}",
+            first.span, decl.span, value.span
+        );
+        assert!(value.span.end > 16, "{text:?}: the block was not recovered");
+        assert!(decl.span.end >= value.span.end, "{text:?}");
+        assert!(first.span.end >= decl.span.end, "{text:?}");
+    }
 }

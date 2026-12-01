@@ -96,6 +96,7 @@ pub(crate) fn is_ident_char(c: u8) -> bool {
 impl<'a> Lexer<'a> {
     /// A lexer over `text` with room for `tokens` tokens.
     pub(super) fn new(file: FileId, text: &'a str, tokens: usize) -> Self {
+        crate::work::visit(text.len());
         Lexer {
             file,
             text,

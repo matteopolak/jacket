@@ -3,7 +3,7 @@ use super::{CallArg, Candidate, is_deferred};
 use crate::diagnostics::Code;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, ast, err, ir};
-use crate::types::{ArrayKind, TypeKind};
+use crate::types::{ArrayKind, TypeId, TypeKind};
 
 impl Compiler {
     /// A copy of the current context with fields replaced; an unnamed
@@ -237,7 +237,26 @@ impl Compiler {
     }
 
     /// Match `args` against each of `procs`: the cheapest candidates, and why the rest failed.
+    /// `expected` is the type the call's context wants of its result; when it is a float type,
+    /// untyped number arguments take it in place of `float64` (see `ProcState::context_float`).
     pub(super) fn rank_candidates(
+        &mut self,
+        procs: &[ProcId],
+        args: &[CallArg],
+        expected: Option<TypeId>,
+        span: Span,
+    ) -> (Vec<Candidate>, Vec<Diagnostic>) {
+        let context = expected
+            .map(|t| self.ty.types.repr(t))
+            .filter(|&t| self.ty.types.is_float(t));
+        let outer = std::mem::replace(&mut self.pr.context_float, context);
+        let ranked = self.rank_candidates_in_context(procs, args, span);
+
+        self.pr.context_float = outer;
+        ranked
+    }
+
+    fn rank_candidates_in_context(
         &mut self,
         procs: &[ProcId],
         args: &[CallArg],

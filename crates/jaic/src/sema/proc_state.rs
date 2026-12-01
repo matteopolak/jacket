@@ -81,6 +81,10 @@ pub struct ProcState {
     /// The most recently emitted call that has `#must` results: call span, procedure name, and
     /// which results are `#must`.
     pub last_call_must: Option<(Span, Sym, Vec<bool>)>,
+    /// While the overloads of a call are ranked: the float type the call's context expects of
+    /// its result, if it expects one. An untyped number argument takes it in place of `float64`
+    /// (`x: float32 = log(2)` calls `log(float32)`).
+    pub(in crate::sema) context_float: Option<TypeId>,
     /// Macro parameters bound to a constant argument the macro never writes: reading them
     /// gives the constant (`#if n <= 1` in a recursive macro; `message.count` of a constant
     /// string fits a `u64` parameter).

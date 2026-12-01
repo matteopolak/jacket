@@ -26,6 +26,7 @@ Built-in `s128`, `u128`, `float16` and `float128`, `float64` float literals, a L
 
 Checking rules that were missing or wrong, and less work per check.
 
+- A call whose context expects a float type gives it to untyped number arguments: `x: float32 = log(2)` calls `log(float32)`.
 - Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
 - A name `using` brings in twice is reported at its second declaration, with notes at the first and each `using`.
@@ -46,6 +47,7 @@ Faster startup, indexing and edits.
 
 - `jailsp` lints after a body edit by solving again only the lifetime summaries of the edited procedures and their callers.
 - `jailsp` keeps the lifetime summaries of procedures an edit only moved, instead of solving them again.
+- `jailsp` no longer loses its place after an edit below a procedure body missing its `}`.
 - `jailsp` reuses the lints of top-level statements an edit inside another procedure body cannot change.
 - `jailsp` go to definition on a name bound by `half :: half_fast;` lands on that line, not on its target.
 - `jailsp` completes and lists semantic tokens faster in large files: doc lookups no longer compare the file text.
