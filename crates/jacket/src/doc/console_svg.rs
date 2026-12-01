@@ -11,12 +11,13 @@ const CELL: f64 = 8.4;
 const FONT: f64 = 14.0;
 const LINE: f64 = 20.0;
 const PAD: f64 = 16.0;
+/// Every image is at least this many columns wide, so the captures on one page line up.
+const MIN_COLUMNS: usize = 80;
 
 /// The palette of one colour scheme: background, text, dim text and the colours a tool prints.
 /// Each is at least 4.5:1 against the background (`palettes_are_readable`).
 struct Palette {
     bg: &'static str,
-    border: &'static str,
     fg: &'static str,
     dim: &'static str,
     /// Red, green, yellow, blue, magenta, cyan.
@@ -25,29 +26,27 @@ struct Palette {
 
 const LIGHT: Palette = Palette {
     bg: "#f6f8fa",
-    border: "#d1d9e0",
     fg: "#1f2328",
     dim: "#59636e",
     hues: [
-        "#cf222e", "#1a7f37", "#7d4e00", "#0969da", "#8250df", "#1b7c83",
+        "#cf222e", "#008000", "#7d4e00", "#0969da", "#8250df", "#1b7c83",
     ],
 };
 
 const DARK: Palette = Palette {
-    bg: "#0d1117",
-    border: "#3d444d",
+    bg: "#151b23",
     fg: "#e6edf3",
     dim: "#9198a1",
     hues: [
-        "#ff7b72", "#3fb950", "#d29922", "#79c0ff", "#d2a8ff", "#56d4dd",
+        "#ff7b72", "#56d364", "#d29922", "#79c0ff", "#d2a8ff", "#56d4dd",
     ],
 };
 
 /// The CSS variables of `palette`.
 fn variables(palette: &Palette) -> String {
     let mut out = format!(
-        "--bg:{};--border:{};--fg:{};--dim:{};",
-        palette.bg, palette.border, palette.fg, palette.dim
+        "--bg:{};--fg:{};--dim:{};",
+        palette.bg, palette.fg, palette.dim
     );
 
     for (name, value) in COLOR_NAMES[1..7].iter().zip(palette.hues) {
@@ -124,7 +123,8 @@ pub(super) fn render(runs: &[Run]) -> String {
         .iter()
         .map(|l| l.iter().map(|(_, t)| t.chars().count()).sum::<usize>())
         .max()
-        .unwrap_or(0);
+        .unwrap_or(0)
+        .max(MIN_COLUMNS);
     let width = (columns as f64 * CELL + 2.0 * PAD).ceil();
     let height = lines.len() as f64 * LINE + 2.0 * PAD - (LINE - FONT);
     let label = runs
@@ -141,7 +141,7 @@ pub(super) fn render(runs: &[Run]) -> String {
     out.push_str(&format!("<title>{}</title>\n", escape(&label)));
     out.push_str(&format!(
         "<style>\n:root{{{}}}\n@media (prefers-color-scheme:dark){{:root{{{}}}}}\n\
-         rect{{fill:var(--bg);stroke:var(--border)}}\n\
+         rect{{fill:var(--bg)}}\n\
          text{{font:{FONT}px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:var(--fg);white-space:pre}}\n\
          .b{{font-weight:700}}.i{{font-style:italic}}.u{{text-decoration:underline}}.dim{{fill:var(--dim)}}\n",
         variables(&LIGHT),
@@ -154,9 +154,7 @@ pub(super) fn render(runs: &[Run]) -> String {
 
     out.push_str("\n</style>\n");
     out.push_str(&format!(
-        "<rect x=\"0.5\" y=\"0.5\" width=\"{}\" height=\"{}\" rx=\"6\"/>\n",
-        width - 1.0,
-        height - 1.0
+        "<rect width=\"{width}\" height=\"{height}\" rx=\"6\"/>\n"
     ));
 
     for (n, line) in lines.iter().enumerate() {
