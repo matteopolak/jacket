@@ -273,10 +273,10 @@ tests/compiler/regressions/baked-default-uses-poly.jai:664..667 E(s32@-)
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (5)
-P(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:113) blocks=7 places=6 aliases=0 ranges=0 comparisons=2 casts=0 globals=0 owners=0 context=1
-P(lambda@tests/compiler/regressions/baked-default-uses-poly.jai:324) blocks=1 places=3 aliases=0 ranges=0 comparisons=1 casts=0 globals=0 owners=0 context=1
-P(main@tests/compiler/regressions/baked-default-uses-poly.jai:645) blocks=3 places=1 aliases=0 ranges=0 comparisons=2 casts=0 globals=0 owners=0 context=1
-P(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:497) blocks=4 places=6 aliases=2 ranges=0 comparisons=1 casts=0 globals=0 owners=0 context=1
-P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272) blocks=3 places=4 aliases=0 ranges=0 comparisons=1 casts=0 globals=0 owners=0 context=1
+P(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:113) blocks=7 places=6 aliases=0 ranges=0 comparisons=2 casts=0 globals=0 owners=0 context=0
+P(lambda@tests/compiler/regressions/baked-default-uses-poly.jai:324) blocks=1 places=3 aliases=0 ranges=0 comparisons=1 casts=0 globals=0 owners=0 context=0
+P(main@tests/compiler/regressions/baked-default-uses-poly.jai:645) blocks=3 places=1 aliases=0 ranges=0 comparisons=2 casts=0 globals=0 owners=0 context=0
+P(program_result@tests/compiler/regressions/baked-default-uses-poly.jai:497) blocks=4 places=6 aliases=2 ranges=0 comparisons=1 casts=0 globals=0 owners=0 context=0
+P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272) blocks=3 places=4 aliases=0 ranges=0 comparisons=1 casts=0 globals=0 owners=0 context=0
 ## addr_taken (1)
 E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)

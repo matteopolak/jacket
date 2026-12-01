@@ -77,6 +77,15 @@ impl Compiler {
         deferred: &mut Option<Box<Diagnostic>>,
     ) -> std::result::Result<Vec<u64>, crate::interp::Trap> {
         use crate::interp::CompileCall;
+
+        // A finished compile runs no code: what the editor checks now may differ from what a
+        // compile that ran it would find (see `Compiler::ide_replace_body`).
+        if self.ct.interp.is_closed()
+            && let Some(facts) = self.ed.facts_mut()
+        {
+            facts.closed_calls.insert(facts.owner, ());
+        }
+
         let mut call = self
             .ct
             .interp

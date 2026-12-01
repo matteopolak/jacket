@@ -768,3 +768,153 @@ fn replace_errors(
         .ide_replace_body(id, &Arc::from(full), at..at + block.len())
         .unwrap()
 }
+
+/// The compile of `text` as the open document `/w/main.jai`, as an editor checks it.
+fn checked_document(text: &str) -> Compiler {
+    let mut fs = jaic::sema::VirtualFs::default();
+
+    fs.insert("/w/main.jai", text.as_bytes());
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut ide =
+        IdeFacts::new(vec![IdeRoot::under("/w")]).with_files(vec![PathBuf::from("/w/main.jai")]);
+
+    ide.lint = true;
+    compiler.ed.record(ide);
+    compiler
+        .begin_sources(&[ProgramSource::File(PathBuf::from("/w/main.jai"))])
+        .unwrap();
+    let _ = compiler.finish_program();
+    let _ = compiler.ide_check_all();
+
+    compiler.ide_sketch_polymorphs();
+    compiler
+}
+
+/// The edits since the last rebase, to map offsets of the file and of each body's segment
+/// (each holding the whole text when its body was replaced) to the text now.
+#[derive(Default)]
+struct Edits {
+    file: Option<jaic::source::FileId>,
+    /// Per replacement: its segment, the range of the text before it that it replaced, and
+    /// the length of the new body.
+    done: Vec<(jaic::source::FileId, std::ops::Range<u32>, u32)>,
+}
+
+impl Edits {
+    /// Replace the body of `name` in `compiler`, whose document reads `before`, by `new`, and
+    /// return the text after.
+    fn replace(
+        &mut self,
+        compiler: &mut Compiler,
+        name: &str,
+        before: &str,
+        old: &str,
+        new: &str,
+    ) -> String {
+        let at = before.find(old).unwrap();
+        let after = format!("{}{new}{}", &before[..at], &before[at + old.len()..]);
+        let id = proc_named(compiler, name);
+
+        self.file.get_or_insert(compiler.proc(id).span.file);
+        compiler
+            .ide_replace_body(id, &Arc::from(after.as_str()), at..at + new.len())
+            .unwrap();
+        let segment = jaic::source::FileId(compiler.src.sources.len() as u32 - 1);
+
+        self.done.push((
+            segment,
+            at as u32..(at + old.len()) as u32,
+            new.len() as u32,
+        ));
+        after
+    }
+
+    /// Where `offset` of `file` is in the text now.
+    fn to_doc(&self, file: jaic::source::FileId, offset: u32) -> Option<u32> {
+        // The edits after the text `file` reads: all of them for the file, the later ones
+        // for a segment.
+        let later = if Some(file) == self.file {
+            0
+        } else {
+            self.done.iter().position(|(s, ..)| *s == file)? + 1
+        };
+        let mut offset = offset;
+
+        for (_, range, len) in &self.done[later..] {
+            if offset >= range.end {
+                offset = offset - (range.end - range.start) + len;
+            } else if offset > range.start {
+                return None;
+            }
+        }
+
+        Some(offset)
+    }
+
+    /// Move the compile's spans to `text` and start over.
+    fn rebase(&mut self, compiler: &mut Compiler, text: &str) {
+        let file = self.file.unwrap();
+
+        compiler
+            .ide_rebase_file(file, Arc::from(text), &|f, o| self.to_doc(f, o))
+            .unwrap();
+        self.done.clear();
+    }
+}
+
+/// Rebasing a compile whose bodies were replaced leaves the facts a fresh compile of the text
+/// has, at the same byte offsets, whether one body or several were replaced since the last
+/// rebase; and replacing bodies keeps working afterwards.
+#[test]
+fn rebasing_matches_a_fresh_compile() {
+    const BEFORE: &str = "helper :: (a: int) -> int {\n    b := a * 2;\n    return b + 1;\n}\n\nmain :: () {\n    x := helper(3);\n    y := x + 1;\n}\n\nother :: () -> int {\n    return 7;\n}\n";
+    const OLD_HELPER: &str = "{\n    b := a * 2;\n    return b + 1;\n}";
+    const HELPER: &str = "{\n    // scaled\n    b := a * 3;\n    c := b + a;\n    return c;\n}";
+    const OLD_MAIN: &str = "{\n    x := helper(3);\n    y := x + 1;\n}";
+    const MAIN: &str = "{\n    x := helper(3);\n    z := x + other();\n}";
+    const SHORTER: &str = "{\n    return a;\n}";
+    const BROKEN: &str = "{\n    x := helper(3);\n    z := x + missing;\n}";
+
+    big_stack(|| {
+        let naming = Naming {
+            root: PathBuf::from("/w"),
+            library: None,
+            placed: false,
+        };
+        let digest = |c: &Compiler| verify::facts_digest(c, &naming, Vec::new());
+        let same = |fresh: &str, c: &Compiler| {
+            let (a, b) = (digest(&checked_document(fresh)), digest(c));
+
+            assert!(a == b, "{}", a.diff(&b));
+        };
+        let mut compiler = checked_document(BEFORE);
+        let mut edits = Edits::default();
+
+        // One body, then the one below it.
+        let text = edits.replace(&mut compiler, "helper", BEFORE, OLD_HELPER, HELPER);
+
+        edits.rebase(&mut compiler, &text);
+        same(&text, &compiler);
+        let text = edits.replace(&mut compiler, "main", &text, OLD_MAIN, MAIN);
+
+        edits.rebase(&mut compiler, &text);
+        same(&text, &compiler);
+
+        // Two bodies, the second one twice, then one rebase.
+        let text = edits.replace(&mut compiler, "helper", &text, HELPER, SHORTER);
+        let text = edits.replace(&mut compiler, "main", &text, MAIN, BROKEN);
+        let text = edits.replace(&mut compiler, "main", &text, BROKEN, OLD_MAIN);
+
+        edits.rebase(&mut compiler, &text);
+        same(&text, &compiler);
+
+        // A body that fails.
+        let text = edits.replace(&mut compiler, "main", &text, OLD_MAIN, BROKEN);
+
+        edits.rebase(&mut compiler, &text);
+        same(&text, &compiler);
+    });
+}

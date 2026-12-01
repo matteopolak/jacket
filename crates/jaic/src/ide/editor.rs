@@ -287,7 +287,10 @@ impl Recorder for Editor {
 
     fn parse(&mut self, path: &Path, file: FileId, text: &Arc<str>) -> Option<Arc<SharedParse>> {
         let facts = self.facts.as_mut()?;
-        let shared = if let Some((reuse, compile)) = &self.parse_reuse {
+        // An open document's tree is this compile's own, so an edit can move its spans in
+        // place (`Compiler::ide_rebase_file`); the documents are few and parse in moments.
+        let open = facts.files.iter().any(|f| f == path);
+        let shared = if let Some((reuse, compile)) = self.parse_reuse.as_ref().filter(|_| !open) {
             reuse.parse(*compile, path, file, text)
         } else {
             let parsed = crate::parser::parse_file_ide(file, text);
@@ -297,6 +300,10 @@ impl Recorder for Editor {
                 diagnostics: parsed.diagnostics,
             })
         };
+
+        if open {
+            facts.trees.insert(file, shared.clone());
+        }
 
         facts
             .parse_errors

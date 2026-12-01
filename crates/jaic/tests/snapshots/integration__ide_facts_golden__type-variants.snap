@@ -141,6 +141,6 @@ examples/type-variants/main.jai:84..90 E(Handle@examples/type-variants/main.jai:
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (2)
-P(consume@examples/type-variants/main.jai:104) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=1
-P(main@examples/type-variants/main.jai:168) blocks=3 places=4 aliases=0 ranges=0 comparisons=2 casts=0 globals=0 owners=0 context=1
+P(consume@examples/type-variants/main.jai:104) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(main@examples/type-variants/main.jai:168) blocks=3 places=4 aliases=0 ranges=0 comparisons=2 casts=0 globals=0 owners=0 context=0
 ## addr_taken (0)

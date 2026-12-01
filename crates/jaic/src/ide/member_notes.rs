@@ -238,10 +238,11 @@ impl Compiler {
     /// The name of a procedure type's parameter (`#type (a: int)`), once however often the
     /// type is evaluated.
     pub(crate) fn ide_note_param_name(&mut self, span: Span, name: Sym, ty: TypeId) {
-        if self
-            .ed
-            .facts_mut()
-            .is_some_and(|i| i.param_names.insert_first(i.owner, span))
+        if self.ide_wants(span.file)
+            && self
+                .ed
+                .facts_mut()
+                .is_some_and(|i| i.param_names.insert_first(i.owner, span))
         {
             self.ide_note_named_field(span, name, span, ty);
         }

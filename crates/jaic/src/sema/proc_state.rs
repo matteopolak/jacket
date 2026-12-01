@@ -116,4 +116,43 @@ pub struct ProcState {
         Probed<HashMap<EntityId, Arc<ProcTypeParams>>, { W::PrCallableEntities as usize }>,
     pub(in crate::sema) callable_fields:
         Probed<HashMap<(StructId, usize), Arc<ProcTypeParams>>, { W::PrCallableFields as usize }>,
+    /// What each `#modify` block an editor compile ran returned, by the block and its inputs:
+    /// once compile-time code no longer runs (`Compiler::release_lowered_code`), a body checked
+    /// again (`Compiler::ide_replace_body`) is answered from it.
+    pub(in crate::sema) modify_results:
+        Probed<HashMap<ModifyKey, ModifyResult>, { W::PrModifyResults as usize }>,
+}
+
+/// A `#modify` block (where it is written and the scope it runs in) and the values of its
+/// variables and constants.
+pub(in crate::sema) type ModifyKey = (Span, ScopeId, Vec<(Sym, super::InstanceKeyValue)>);
+
+/// What a `#modify` block returned: the values it set, or its error.
+pub(in crate::sema) type ModifyResult = Result<Vec<(Sym, Value, TypeId)>, Box<Diagnostic>>;
+
+impl ProcState {
+    /// The syntax of the file an editor rebases kept in the tables only sema reads (see
+    /// `Compiler::ide_rebase_file`); `ours` says whether a span is of that file.
+    pub(crate) fn rebase_private(
+        &mut self,
+        r: &mut crate::ast::relocate::Relocator,
+        ours: &dyn Fn(Span) -> bool,
+    ) {
+        for params in self.callable_entities.values_mut() {
+            crate::ide::rebase::callable_params(params, r, ours);
+        }
+
+        for params in self.callable_fields.values_mut() {
+            crate::ide::rebase::callable_params(params, r, ours);
+        }
+
+        if self.modify_results.keys().any(|(span, ..)| ours(*span)) {
+            let results = std::mem::take(&mut *self.modify_results);
+
+            for ((mut span, scope, values), result) in results {
+                r.span(&mut span);
+                self.modify_results.insert((span, scope, values), result);
+            }
+        }
+    }
 }

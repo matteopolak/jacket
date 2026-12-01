@@ -12,6 +12,7 @@ mod text;
 use std::sync::Arc;
 
 pub use self::text::dedent;
+use crate::ide::Recorder;
 use crate::intern::Sym;
 use crate::sema::lower::Operand;
 use crate::sema::scope::EntityId;
@@ -257,7 +258,18 @@ impl Compiler {
         }
 
         let scope = self.ide_scope_at(file, callee.span.start)?;
-        let operand = self.check_expr_no_emit(scope, callee).ok()?;
+        // What checking the callee records belongs to the body it is in, which takes it back
+        // when the body is checked again (`ide_replace_body`).
+        let owner = self
+            .ide_body_containing(file, callee.span.start, callee.span.end)
+            .map_or(crate::ide::Owner::Top, |(id, _)| {
+                crate::ide::Owner::Body(id)
+            });
+        let frame = self.ed.enter(owner);
+        let operand = self.check_expr_no_emit(scope, callee);
+
+        self.ed.leave(frame);
+        let operand = operand.ok()?;
         let parameters = match &operand {
             Operand::Callable {
                 parameters, ..

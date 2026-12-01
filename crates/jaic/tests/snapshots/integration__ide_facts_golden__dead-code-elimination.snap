@@ -278,7 +278,7 @@ tests/compiler/regressions/dead-code-elimination.jai:952..957 AInfo { iv: Interv
 ## selected_polymorphs (0)
 ## assigned (1)
 E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654) tests/compiler/regressions/dead-code-elimination.jai:1784..1842
-## type_names (10)
+## type_names (8)
 tests/compiler/regressions/dead-code-elimination.jai:1209..1222 E(Build_Options@stdlib/Compiler/contract-records.jai)
 tests/compiler/regressions/dead-code-elimination.jai:1359..1365 E(string@-)
 tests/compiler/regressions/dead-code-elimination.jai:1373..1377 E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1193)
@@ -287,8 +287,6 @@ tests/compiler/regressions/dead-code-elimination.jai:1796..1812 E(Message_Comple
 tests/compiler/regressions/dead-code-elimination.jai:714..715 E(T@tests/compiler/regressions/dead-code-elimination.jai:708)
 tests/compiler/regressions/dead-code-elimination.jai:729..732 E(int@-)
 tests/compiler/regressions/dead-code-elimination.jai:839..842 E(int@-)
-tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:246..249 E(int@-)
-tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:254..257 E(int@-)
 ## param_names (0)
 ## failed_runs (0)
 ## insert_sources (0)
@@ -299,7 +297,7 @@ T
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (3)
-P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350) blocks=6 places=15 aliases=0 ranges=0 comparisons=2 casts=0 globals=3 owners=0 context=1
-P(main@tests/compiler/regressions/dead-code-elimination.jai:2119) blocks=4 places=10 aliases=0 ranges=3 comparisons=1 casts=0 globals=1 owners=1 context=1
-P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=1
+P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350) blocks=6 places=15 aliases=0 ranges=0 comparisons=2 casts=0 globals=3 owners=0 context=0
+P(main@tests/compiler/regressions/dead-code-elimination.jai:2119) blocks=4 places=10 aliases=0 ranges=3 comparisons=1 casts=0 globals=1 owners=1 context=0
+P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
 ## addr_taken (0)

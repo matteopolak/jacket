@@ -380,7 +380,8 @@ pub struct LifetimeComparison {
 pub struct LifetimeBody {
     pub procedure: ProcId,
     pub syntax: Arc<ast::ProcLit>,
-    /// Actual context types used while this body was checked, before later cache generations.
+    /// The types of the `context` the body reads, in the order it first reads them. What the
+    /// body records does not depend on whether `Context` was known when it was checked.
     pub context_types: Vec<TypeId>,
     pub blocks: Vec<LifetimeBlock>,
     /// Stack slots selected by lowering, including anonymous argument/literal spills.
@@ -787,10 +788,7 @@ impl Compiler {
 
         if self.ed.facts().is_some_and(|i| i.lint) && !self.ed.sketching() {
             self.ed.facts_mut().unwrap().lifetime_bodies.remove(&id);
-            f.lifetimes = Some(Box::new(LifetimeRecording {
-                context_types: self.ty.context_type.into_iter().collect(),
-                ..Default::default()
-            }));
+            f.lifetimes = Some(Box::<LifetimeRecording>::default());
         }
     }
 

@@ -79,8 +79,14 @@ impl Compiler {
         }
 
         self.ide_sketch_structs();
+        let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
 
         if let Some(ide) = self.ed.facts_mut() {
+            ide.sketch_to = Some(crate::ide::SketchMark {
+                refs: ide.refs.len(),
+                entities,
+                procs,
+            });
             ide.lint = lint;
             ide.sketching = false;
             ide.sketch_types.clear();

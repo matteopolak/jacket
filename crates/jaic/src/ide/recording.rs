@@ -244,6 +244,7 @@ impl Compiler {
                 let what = match op {
                     Operand::Type(t) => {
                         if let Some(e) = entity
+                            && self.ide_wants(span.file)
                             && let Some(ide) = self.ed.facts_mut()
                         {
                             ide.note_type_name(span, e);

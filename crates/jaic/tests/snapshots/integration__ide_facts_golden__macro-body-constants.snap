@@ -313,5 +313,5 @@ tests/compiler/regressions/macro-body-constants.jai:692..695 E(int@-)
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (1)
-P(main@tests/compiler/regressions/macro-body-constants.jai:650) blocks=16 places=24 aliases=0 ranges=15 comparisons=4 casts=0 globals=2 owners=4 context=1
+P(main@tests/compiler/regressions/macro-body-constants.jai:650) blocks=16 places=24 aliases=0 ranges=15 comparisons=4 casts=0 globals=2 owners=4 context=0
 ## addr_taken (0)

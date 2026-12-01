@@ -86,6 +86,9 @@ pub struct IdeFacts {
     pub(super) virtual_root: bool,
     /// Files recorded wherever they are: the open documents, as `FileSystem::canonical` keys.
     pub(super) files: Vec<PathBuf>,
+    /// The tree of each open document, parsed for this compile alone: what
+    /// `Compiler::ide_rebase_file` moves when the document's text changed.
+    pub(crate) trees: HashMap<FileId, Arc<crate::parser::SharedParse>>,
     pub(super) wanted: HashMap<FileId, bool>,
     /// The exact body associated with an IDE-final lenient failure. Replacing a
     /// procedure's AST invalidates that failure even without another source load.
@@ -158,6 +161,9 @@ pub struct IdeFacts {
     /// Where `ide_sketch_polymorphs` began: the refs, entities and procedures from there on
     /// come from sketches with stand-in types, which lints skip.
     pub sketch_from: Option<SketchMark>,
+    /// Where the sketches ended, once they have: what a body checked again records afterwards
+    /// (see `Compiler::ide_replace_body`) comes after it and is not a sketch's.
+    pub sketch_to: Option<SketchMark>,
     /// The stand-in types of sketches: anything may be done with a value of one (see
     /// `ide_sketch`).
     pub(crate) stand_ins: OwnedSet<TypeId>,
@@ -219,6 +225,9 @@ pub struct IdeFacts {
     /// Where compile-time code was refused for that reason, or ended with an unknown result
     /// (`DiagnosticKind::Unknown`).
     pub refused: OwnedLog<Span>,
+    /// The owners that asked for compile-time code to run after it no longer runs
+    /// (`Compiler::release_lowered_code`).
+    pub(crate) closed_calls: OwnedSet<()>,
     /// The unit of checking that is running, which owns the facts recorded now.
     pub(crate) owner: Owner,
     /// Type of each checked expression of the recorded files, by span, as each owner checked
@@ -826,6 +835,7 @@ impl IdeFacts {
         self.skipped.retract(owner);
         self.scopes.retract(owner);
         self.refused.retract(owner);
+        self.closed_calls.retract(owner);
         self.insert_sources.retract(owner);
         self.stand_ins.retract(owner);
         self.stand_in_members.retract(owner);
@@ -855,6 +865,14 @@ impl IdeFacts {
         self.receiver_sets.retract(owner);
 
         if self.refs.has(owner) {
+            // The sketches' references stay where they are among the others.
+            for mark in [&mut self.sketch_from, &mut self.sketch_to]
+                .into_iter()
+                .flatten()
+            {
+                mark.refs -= self.refs.count_before(owner, mark.refs);
+            }
+
             self.refs.retract(owner);
             *self.by_position.get_mut() = RefIndex::default();
         }
@@ -874,6 +892,98 @@ impl IdeFacts {
         }
     }
 
+    /// Move every span of the file `r` rebases to the file's text now (see
+    /// `Compiler::ide_rebase_file`); the indexes built from spans start over.
+    pub(crate) fn rebase(&mut self, r: &mut super::rebase::Rebase<'_>) {
+        use super::rebase::{Rebase, Respan, rekey_fact, rekey_map, rekey_set};
+
+        fn log<T: Respan>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
+            for item in log.items_mut() {
+                item.respan(r);
+            }
+        }
+
+        fn by_span<K: Respan + Copy + Eq + std::hash::Hash, V: Respan>(
+            c: &mut Contributions<K, V>,
+            r: &mut Rebase<'_>,
+        ) {
+            c.respan(r, |r, k| rekey_fact(r, k), |r, v| v.respan(r));
+        }
+
+        fn set<T: Respan + Copy + Eq + std::hash::Hash>(s: &mut OwnedSet<T>, r: &mut Rebase<'_>) {
+            s.respan(r, |r, k| rekey_fact(r, k));
+        }
+
+        rekey_map(&mut self.missing_modules, r, |m, r| m.error.respan(r));
+        rekey_map(&mut self.filter_targets, r, |_, _| {});
+        log(&mut self.refs, r);
+        log(&mut self.scopes, r);
+        by_span(&mut self.expansion_notes, r);
+        by_span(&mut self.insert_sources, r);
+        log(&mut self.calls, r);
+        rekey_set(&mut self.call_owned, r);
+        rekey_map(&mut self.call_counts, r, |_, _| {});
+        self.visible_calls.take();
+        log(&mut self.interpolation_notes, r);
+        log(&mut self.note_reader_notes, r);
+        by_span(&mut self.callees, r);
+        self.polymorph_summaries.respan(r);
+        by_span(&mut self.for_expansions, r);
+        by_span(&mut self.implicit_loop_names, r);
+        self.last_entity = None;
+        by_span(&mut self.failed_runs, r);
+        by_span(&mut self.type_names, r);
+        set(&mut self.param_names, r);
+        rekey_map(&mut self.sketch_types, r, |_, _| {});
+        rekey_set(&mut self.sketch_tried, r);
+        rekey_map(&mut self.failed_exprs, r, |_, _| {});
+        log(&mut self.skipped, r);
+        by_span(&mut self.static_branches, r);
+        by_span(&mut self.ainfo_notes, r);
+        by_span(&mut self.assigned, r);
+        by_span(&mut self.body_evals, r);
+        by_span(&mut self.dead_runs, r);
+        *self.by_position.get_mut() = RefIndex::default();
+
+        for body in self.lifetime_bodies.values_mut() {
+            body.respan(r);
+        }
+
+        let file = r.file();
+        let moved: Vec<ProcId> = self
+            .lifetime_files
+            .extract_if(|f, _| *f != file && r.is_of(*f))
+            .flat_map(|(_, ids)| ids)
+            .collect();
+
+        if !moved.is_empty() {
+            self.lifetime_files.entry(file).or_default().extend(moved);
+        }
+
+        log(&mut self.refused, r);
+        by_span(&mut self.exprs, r);
+        by_span(&mut self.casts, r);
+        by_span(&mut self.receivers, r);
+        by_span(&mut self.receiver_sets, r);
+        by_span(&mut self.instances, r);
+        by_span(&mut self.fields, r);
+        set(&mut self.member_uses, r);
+        *self.members_by_position.get_mut() = MemberIndex::default();
+        log(&mut self.errors, r);
+
+        for errors in self.provisional_errors.values_mut() {
+            errors.respan(r);
+        }
+
+        self.parse_errors.respan(r);
+
+        for span in self.enum_decls.values_mut() {
+            span.respan(r);
+        }
+
+        rekey_map(&mut self.inferred_expected, r, |_, _| {});
+    }
+
     /// Successful records for one source file, without scanning all imported instances.
     pub fn lifetime_bodies_in(
         &self,
@@ -888,9 +998,11 @@ impl IdeFacts {
 
     /// Whether `r` (one of `refs`) was recorded by a sketch, with stand-in types.
     pub fn sketched(&self, r: &IdeRef) -> bool {
-        self.sketch_from.as_ref().is_some_and(|mark| {
+        self.sketch_from.as_ref().is_some_and(|from| {
+            let to = self.sketch_to.map_or(self.refs.len(), |to| to.refs);
+
             self.refs
-                .get(mark.refs..)
+                .get(from.refs..to)
                 .is_some_and(|tail| tail.as_ptr_range().contains(&std::ptr::from_ref(r)))
         })
     }
