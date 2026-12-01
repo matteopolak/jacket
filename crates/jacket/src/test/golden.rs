@@ -14,6 +14,7 @@ use super::deps_store::Program;
 use super::exec::{self, Ending, Invocation, Limits, Live};
 use super::jobs::ending_text;
 use super::options::TestOptions;
+use super::shared::{Flavor, Group, Shared, Task, Unit};
 
 /// How a golden or compile-fail test went.
 #[derive(Debug, Default)]
@@ -386,20 +387,130 @@ fn expand_args(
     Ok(expanded)
 }
 
+/// Whether the golden program `source` can be built together with the others of its root: it
+/// has a `main` and reads nothing a shared program would change (its own arguments, the build
+/// options, the context), and the compiler is not asked for its warnings.
+pub(super) fn shareable(source: &Path, options: &TestOptions) -> bool {
+    if !options.args.is_empty() || options.warns.is_some() {
+        return false;
+    }
+
+    let Ok(text) = std::fs::read_to_string(source) else {
+        return false;
+    };
+
+    super::doctest::has_main(&text)
+        && !["#import \"Compiler\"", "#add_context", "command_line"]
+            .iter()
+            .any(|word| text.contains(word))
+}
+
+/// The groups the golden programs `cases` (their case index, file and options) of one root build
+/// in, with their sources under `work`.
+pub(super) fn tasks(
+    cases: &[(usize, PathBuf, &TestOptions)],
+    toolchain: &Toolchain,
+    work: &Path,
+) -> Vec<Task> {
+    if toolchain.interp || toolchain.coverage || toolchain.coverage_dir.is_some() {
+        return Vec::new();
+    }
+
+    // A program run through a runner or on wasm cannot be told its case by the environment.
+    let runs_here = toolchain.os != "wasm" && toolchain.runner.is_empty();
+
+    let mut tasks = Vec::new();
+
+    for kind in [Group::Run, Group::Check] {
+        if kind == Group::Run && !runs_here {
+            continue;
+        }
+
+        let members: Vec<&(usize, PathBuf, &TestOptions)> = cases
+            .iter()
+            .filter(|(_, file, options)| {
+                let checks = toolchain.check_only || options.check_only;
+
+                (kind == Group::Check) == checks && shareable_in(file, options, checks)
+            })
+            .collect();
+
+        for (n, chunk) in members.chunks(super::shared::CHUNK).enumerate() {
+            tasks.push(Task {
+                units: chunk
+                    .iter()
+                    .map(|(index, file, _)| {
+                        let file = std::path::absolute(file).unwrap_or_else(|_| file.clone());
+                        let text = path_text(&file);
+
+                        Unit {
+                            index: *index,
+                            marks: vec![
+                                format!("{text}:"),
+                                format!("{}:", jacket_config::to_slash(&text)),
+                            ],
+                            import: file,
+                        }
+                    })
+                    .collect(),
+                flavor: Flavor::Golden,
+                kind,
+                dir: work.join(format!(
+                    "golden-{}-{n}",
+                    if kind == Group::Run {
+                        "run"
+                    } else {
+                        "check"
+                    }
+                )),
+            });
+        }
+    }
+
+    tasks
+}
+
+/// `shareable`, where only type-checking (`checks`) lets a program keep its arguments.
+fn shareable_in(source: &Path, options: &TestOptions, checks: bool) -> bool {
+    shareable(
+        source,
+        &TestOptions {
+            args: if checks {
+                Vec::new()
+            } else {
+                options.args.clone()
+            },
+            warns: if checks {
+                None
+            } else {
+                options.warns.clone()
+            },
+            ..options.clone()
+        },
+    )
+}
+
 /// Builds and runs the golden test `source`; `options` set its arguments and the warning it
-/// must produce.
+/// must produce. `shared` has the case built with others, when it was.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn golden(
-    source: &Path,
+    (source, index): (&Path, usize),
+    shared: &Shared,
     options: &TestOptions,
     root_flags: &[String],
     toolchain: &Toolchain,
-    work: &Path,
-    cwd: &Path,
+    (work, cwd): (&Path, &Path),
     timeout: Option<Duration>,
     accept: bool,
     live: &mut dyn FnMut(Live),
 ) -> Checked {
+    if shared.is_checked(index) {
+        return Checked {
+            passed: true,
+            ..Checked::default()
+        };
+    }
+
     if options.check_only || toolchain.check_only {
         return check_only(source, root_flags, toolchain, cwd);
     }
@@ -411,19 +522,33 @@ pub(super) fn golden(
         stdout: build_stdout,
         stderr: build_stderr,
         compile_time_only,
-    } = match built(
-        source,
-        root_flags,
+    } = match shared.invocation(
+        index,
         toolchain,
-        work,
         cwd,
-        options.warns.is_none(),
+        Some(&format!("golden-{}", file_name(&source.with_extension("")))),
     ) {
-        Ok(built) => built,
-        Err(problem) => {
-            checked.problems.push(problem);
-            return checked;
-        }
+        Some(invocation) => Built {
+            exe: None,
+            invocation,
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+            compile_time_only: false,
+        },
+        None => match built(
+            source,
+            root_flags,
+            toolchain,
+            work,
+            cwd,
+            options.warns.is_none(),
+        ) {
+            Ok(built) => built,
+            Err(problem) => {
+                checked.problems.push(problem);
+                return checked;
+            }
+        },
     };
     let build_output = format!(
         "{}{}",

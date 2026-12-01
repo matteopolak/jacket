@@ -384,7 +384,12 @@ The Discovery plugin finds the `@test` and `@bench` procedures, adds the test ta
 - **`--list`** builds and runs nothing. `--list --deps` prints the source files the compiles read.
 - **Dependency lists:** every compile above, and each golden program's build or `--interp` run, also passes `-deps_file` (see [Dependency store](#dependency-store)).
 
-Doc examples of a root build as one program too. `doctest::Batch` writes each example as a module (`ex-N/doc.jai`) and a `batch.jai` that imports them all and runs the example whose number it is given. Each example still runs in its own process with its own timeout, output and failure report. An example the compiler rejects is dropped from the batch, and the batch builds again without it. The dropped example then builds alone and reports its own errors. A batch of fewer than two examples, `compile_fail` examples, `--interp` and coverage runs build each example alone. `no_run` examples, and every example under `--check-only`, are type-checked together with `-check -no_dce`.
+Doc examples and golden programs of a root build as shared programs too (`shared.rs`, `batches.rs`). A group of up to 24 cases is one generated program that imports each case's file as a module and runs the case it is told: an example by its number as an argument, a golden program through the `JACKET_SHARED_CASE` environment variable, so its own arguments stay its own, from a link named like its stand-alone program. Each case still runs in its own process with its own timeout, output and exit status. A group builds the first time a worker needs it.
+
+- A case the compiler rejects is dropped from the group, and the group builds again without it. The dropped case then builds alone and reports its own errors. Diagnostics that name no case split the group in halves.
+- A golden program builds alone when it has `args` or `warns`, has no `main`, imports `Compiler`, uses `#add_context` or reads `command_line`. `compile_fail` tests always build alone.
+- `no_run` examples, golden programs marked `check_only`, and every case under `--check-only`, are type-checked together with `-check -no_dce`.
+- `--interp`, coverage runs, a runner and `-os wasm` runs build each case alone, since a program told its case by the environment or by an argument needs a native process. Under `-os wasm --check-only` the cases are still type-checked together.
 
 The test program (`stdlib/Extensions/Testing/runner.jai`) takes these flags:
 
@@ -447,7 +452,7 @@ The entry holds the tests and cases and a SHA-256 of every source file the compi
 - **A filter predicate:** `Parser::predicate` and `eval` in `filter.rs`, and `expr_selects` and `kinds_of` in `mod.rs`.
 - **A kind of file test:** `Root::read` (`discover.rs`), a `Kind`, and a runner in `golden.rs`. Discovery is in `crates/jacket/src/test/discover.rs`.
 - **A matcher:** add a `Matcher_Kind`, a constructor, and a case each in `holds`, `phrase` and `failure_message` in `stdlib/Extensions/Testing/matchers.jai`. Then add a passing and a failing line in `tests/matchers.jai`, and list it in the [book chapter](../book/testing.md#matchers).
-- **Doc tests:** `crates/jacket/src/test/doctest.rs` holds the fence options and the generated program, and `doctest::reported_failures` reads failure reports. `doctest::Batch` builds a root's examples together. `crates/jaic-syntax/src/doc_comments.rs` decides what counts as a doc comment.
+- **Doc tests:** `crates/jacket/src/test/doctest.rs` holds the fence options and the generated program, and `doctest::reported_failures` reads failure reports. `shared.rs` builds cases of a root together. `crates/jaic-syntax/src/doc_comments.rs` decides what counts as a doc comment.
 - **Coverage:** `coverage/` (`mod.rs`, `dwarf.rs`, `procedures.rs`, `report.rs`, `baseline.rs`, `html.rs`). Missing prepared inputs are in `prepare` in `crates/jacket/src/test/prerequisites.rs`. Add a `SETUPS` entry for a new setup.
 - **Target selection:** update the shared policy in `jaic::target` and the option metadata in `jaic-cli-args`, then exercise `crates/jacket/tests/forwarded_targets.rs`. Keep selection and build and runner behaviour in the same regression. The listing view is chosen in `test/build.rs`, apart from the shared compiler argument and target policy.
 - **Scheduling, processes, output:** `jobs.rs`, `exec.rs`, `report.rs`. Watching is `watch.rs`, and snapshot review is `review.rs`.

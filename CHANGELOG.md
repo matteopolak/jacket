@@ -2,11 +2,11 @@
 
 ## [Unreleased]
 
-Faster doc examples in `jacket test`.
+Faster doc examples and golden programs in `jacket test`.
 
 ### Highlights
 
-- `jacket test` builds a library's doc examples as one program, cutting stdlib doc example time from 600s to 70s.
+- `jacket test` builds a root's doc examples and golden programs as shared programs; a stdlib run takes 46s, not 140s.
 
 ## [0.43.0] - 2026-12-01
 
