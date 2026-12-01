@@ -6,13 +6,12 @@ take :: (v: float64) {
 
 main :: () {
     a: float32 = 0.5;
-    b: float32 = 16777216.0; // eight significant digits
-    c: float32 = cast(float32) 724.301127;
+    b: float32 = 1.1;
+    c: float32 = 16777216.0;
     d: float64 = 724.301127;
-    e := 724.301127; // float64 everywhere
+    e := 3.25;
     w: float64;
     w = 724.301127;
     take(724.301127);
-
     print("% % % % % %\n", a, b, c, d, e, w);
 }

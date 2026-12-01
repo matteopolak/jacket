@@ -63,7 +63,7 @@ main :: () {
     assert(lit > 100, "the font atlas has % opaque pixels", lit);
 
     checked := false;
-    value: float = 0.25;
+    value := 0.25;
     button_min, button_max, check_min: ImVec2;
 
     // Frame 1: lay out, no input.

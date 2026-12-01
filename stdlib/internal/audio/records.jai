@@ -158,8 +158,8 @@ Sound_Stream :: struct {
     repeat_start_position: s64;
     repeat_end_position: s64 = -1;
 
-    universe_volume_scale: float = 1.0;
-    user_volume_scale: float = 1.0;
+    universe_volume_scale := 1.0;
+    user_volume_scale := 1.0;
 
     play_cursor: float64 = 0;
     silent_samples_at_start_of_play: s64 = 0;
@@ -169,10 +169,10 @@ Sound_Stream :: struct {
 
     position: Vector3;
     orientation: Quaternion;
-    inner_radius: float = 0.5;
-    outer_radius: float = 10.0;
+    inner_radius := 0.5;
+    outer_radius := 10.0;
 
-    rate_scale: float = 1.0;
+    rate_scale := 1.0;
 
     samples_streamed_since_entity_update: s64;
 

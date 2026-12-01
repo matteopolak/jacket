@@ -1,7 +1,7 @@
 //! What a failed polymorph inference tells the author: where each `$T` is declared, which
 //! argument failed to bind it or bound it differently, and how to give the type by hand. See
 //! docs/compiler/polymorph-reporting.md.
-use super::{CallArg, Compiler, Diagnostic, E, Operand, Slot, Span, Sym, TypeId, ast};
+use super::{CallArg, Compiler, Diagnostic, E, Slot, Span, Sym, TypeId, ast};
 use crate::types::{ArrayKind, TypeKind};
 
 /// Where inference first bound each type variable: the argument and the type it gave.
@@ -330,55 +330,5 @@ impl Compiler {
         }
 
         d
-    }
-}
-
-impl Compiler {
-    /// The type of a typed float argument to another parameter whose type is the variable
-    /// `pattern` names (`$T` in `a: $T` and `b: T`), if there is one. An untyped float literal
-    /// bound to `$T` takes it, so `max(0.0, x)` with a `float32` `x` is a `float32` call.
-    pub(super) fn typed_float_sibling(
-        &mut self,
-        header: &ast::ProcHeader,
-        slots: &[Slot],
-        args: &[CallArg],
-        pattern: &ast::Expr,
-        span: Span,
-    ) -> Option<TypeId> {
-        let (E::PolyVar {
-            name, ..
-        }
-        | E::Ident(name)) = &pattern.kind
-        else {
-            return None;
-        };
-
-        header.params.iter().enumerate().find_map(|(i, param)| {
-            let named = matches!(
-                param.ty.as_ref().map(|t| &t.kind),
-                Some(E::Ident(n) | E::PolyVar { name: n, .. }) if n == name
-            );
-            let Slot::Arg(a) = &slots[i] else {
-                return None;
-            };
-            let Some(
-                op @ (Operand::Place {
-                    ..
-                }
-                | Operand::Value {
-                    ..
-                }
-                | Operand::Const {
-                    untyped: false, ..
-                }),
-            ) = &args[*a].op
-            else {
-                return None;
-            };
-            let ty = op.ty();
-
-            (named && args[*a].span != span && self.ty.types.is_float(self.ty.types.repr(ty)))
-                .then_some(ty)
-        })
     }
 }

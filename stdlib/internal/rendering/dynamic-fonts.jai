@@ -28,7 +28,7 @@ isLegalUTF8 :: (source: *u8, length: s64) -> bool {
 //
 // Sizes are in drawing units. With `pixel_scale` above 1 (a Retina window) the glyphs are made at `pixel_height * pixel_scale`
 // device pixels and drawn at 1/`pixel_scale`, so text stays sharp.
-get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale: float = 1.0) -> *Dynamic_Font {
+get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
     filename := font_file_name(path, name);
 
@@ -70,7 +70,7 @@ device_font_height :: (pixel_height: int, pixel_scale: float) -> int {
 // font := load_font("fonts", "Roboto-Regular.ttf", 24);
 // if !font return;
 // ```
-load_font :: (path: string, basename: string, pixel_height: int, pixel_scale: float = 1.0) -> font: *Dynamic_Font {
+load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 1.0) -> font: *Dynamic_Font {
     persistent := font_context();
 
     push_context, defer_pop persistent;
@@ -95,7 +95,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale: fl
 }
 
 // Loads a font from the bytes of a font file at a size. Returns null if they aren't a usable font.
-get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale: float = 1.0) -> *Dynamic_Font {
+get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
 
     for entry: dynamic_fonts {

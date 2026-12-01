@@ -160,7 +160,7 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     // A scroll container lays children out in a space as large as its content.
     space := inner;
-    scroll_offset: float = 0.0;
+    scroll_offset := 0.0;
 
     if node.scrolls {
         content := node.content;
@@ -182,8 +182,8 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         }
     }
 
-    total_natural: float = 0.0;
-    total_grow: float = 0.0;
+    total_natural := 0.0;
+    total_grow := 0.0;
 
     for node.children {
         total_natural += main_size(node.axis, it.natural);
@@ -195,8 +195,8 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     cross_extent := ifx horizontal then space.h else space.w;
     free := main_extent - total_natural - gap * (count - 1);
 
-    offset: float = 0.0;
-    extra_gap: float = 0.0;
+    offset := 0.0;
+    extra_gap := 0.0;
 
     if free > 0 && total_grow == 0 {
         if style.justify == .CENTER offset = free / 2;

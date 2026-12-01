@@ -449,7 +449,7 @@ MyVectors :: .[Vector2, Vector3, Vector4, Quaternion];
 // - v: the vector to normalize.
 // - epsilon: lengths up to this value count as zero.
 // - fallback: what `*v` is set to when the length counts as zero.
-normalize :: (v: *$T/MyVectors, epsilon: float = 0.0, fallback := T.{}) -> float {
+normalize :: (v: *$T/MyVectors, epsilon := 0.0, fallback := T.{}) -> float {
     wide := length_wide(v.*);
     n := cast(float) wide;
 
@@ -467,7 +467,7 @@ normalize :: (v: *$T/MyVectors, epsilon: float = 0.0, fallback := T.{}) -> float
 // - v: the vector to normalize.
 // - epsilon: lengths up to this value count as zero.
 // - fallback: what is returned when the length counts as zero.
-normalize :: (v: $T/MyVectors, epsilon: float = 0.0, fallback := T.{}) -> T {
+normalize :: (v: $T/MyVectors, epsilon := 0.0, fallback := T.{}) -> T {
     r := v;
     normalize(*r, epsilon, fallback);
     return r;

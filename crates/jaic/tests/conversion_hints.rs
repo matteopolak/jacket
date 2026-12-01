@@ -118,7 +118,7 @@ fn a_call_argument_is_wrapped_in_a_cast() {
 fn a_literal_is_wrapped_without_parentheses() {
     fixes_to(
         "c: s32 = .5;",
-        "type mismatch: expected `s32`, found `float64`",
+        "type mismatch: expected `s32`, found `float32`",
         "convert with `cast(s32)`, which drops the fraction",
         "c: s32 = cast(s32) .5;",
     );

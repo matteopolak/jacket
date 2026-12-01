@@ -167,6 +167,8 @@ impl Compiler {
                     if let Value::Float(_, p) = value {
                         precision.defaults_to_float64 |= p.defaults_to_float64;
                         precision.requires_float64 |= p.requires_float64;
+                        precision.requires_float64_due_to_significant_digits |=
+                            p.requires_float64_due_to_significant_digits;
                     }
                 }
 

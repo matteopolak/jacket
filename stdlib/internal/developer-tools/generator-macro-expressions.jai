@@ -237,7 +237,7 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
 
                 append(*builder, "\"");
             } else if gme_float32_literal(token.text) {
-                // An untyped float constant is float64, so a C `float` literal keeps its type with a cast,
+                // A float constant with eight or more fractional digits is float64, so a C `float` literal keeps its type with a cast,
                 // parenthesized inside a longer expression because a cast's operand takes in binary operators.
                 alone := limit - start == 1;
                 if !alone append(*builder, "(");

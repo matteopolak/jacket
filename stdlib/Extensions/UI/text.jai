@@ -330,9 +330,9 @@ font_metrics :: (text: *Text_System, slot: Font_Slot, size: float) -> Font_Metri
     m := font.face.size.metrics;
 
     result: Font_Metrics;
-    result.ascent = ceil(cast(float) m.ascender / 64.0) / text.scale;
-    result.descent = ceil(cast(float) -m.descender / 64.0) / text.scale;
-    result.line_height = ceil(cast(float) m.height / 64.0) / text.scale;
+    result.ascent = ceil(m.ascender / 64.0) / text.scale;
+    result.descent = ceil(-m.descender / 64.0) / text.scale;
+    result.line_height = ceil(m.height / 64.0) / text.scale;
     table_set(*text.metrics, key, result);
 
     return result;
@@ -350,7 +350,7 @@ font_metrics :: (text: *Text_System, slot: Font_Slot, size: float) -> Font_Metri
 // assert(text_width(*ui.text, "ten chars!", .{ size = 10 }) == 60);
 // ```
 text_width :: (text: *Text_System, string_to_measure: string, style: Text_Style) -> float {
-    total: float = 0.0;
+    total := 0.0;
     i := 0;
     previous: u32;
 
@@ -390,12 +390,12 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
 
     a := FT_Get_Char_Index(font.face, left);
     b := FT_Get_Char_Index(font.face, right);
-    adjustment: float = 0.0;
+    adjustment := 0.0;
 
     if a != 0 && b != 0 {
         FT_Set_Pixel_Sizes(font.face, 0, cast(FT_UInt) pixels);
         delta: FT_Vector;
-        if FT_Get_Kerning(font.face, a, b, 0, *delta) == 0 adjustment = cast(float) delta.x / 64.0;
+        if FT_Get_Kerning(font.face, a, b, 0, *delta) == 0 adjustment = delta.x / 64.0;
     }
 
     table_set(*text.kerning, key, adjustment);
@@ -463,8 +463,8 @@ text_offset_x :: (text: *Text_System, line: string, offset: int, style: Text_Sty
 index_at_x :: (text: *Text_System, string_to_measure: string, style: Text_Style, x: float) -> int {
     if x <= 0 return 0;
 
-    position: float = 0.0;
-    pen: float = 0.0;
+    position := 0.0;
+    pen := 0.0;
     i := 0;
     previous: u32;
 
@@ -584,7 +584,7 @@ rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph
 
     slot := font.face.glyph;
 
-    glyph.advance = round(cast(float) slot.advance.x / 64.0);
+    glyph.advance = round(slot.advance.x / 64.0);
 
     if FT_Render_Glyph(slot, FT_Render_Mode.NORMAL) != 0 return glyph;
 

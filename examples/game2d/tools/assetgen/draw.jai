@@ -62,7 +62,7 @@ sd_box :: (x: float, y: float, hw: float, hh: float) -> float {
 
 // Distance to a convex polygon given counter-clockwise (in y-up terms) as a list of points.
 sd_convex :: (x: float, y: float, points: [] Vector2) -> float {
-    worst: float = -1000.0;
+    worst := -1000.0;
 
     for 0..points.count - 1 {
         a := points[it];

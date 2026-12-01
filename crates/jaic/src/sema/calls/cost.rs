@@ -277,10 +277,6 @@ impl Compiler {
             return Ok(convert::EXACT);
         }
 
-        if untyped && let Some(cost) = self.context_float_cost(from, param) {
-            return Ok(cost);
-        }
-
         if self.ty.auto_deref_arg(from, param) {
             return Ok(convert::SUBTYPE);
         }
@@ -308,34 +304,6 @@ impl Compiler {
             let d = self.with_declaration_notes(d, (from, "argument"), (param, "parameter"));
 
             Box::new(self.with_conversion_hint(d, from, param, arg.site()))
-        })
-    }
-
-    /// The cost of an untyped number `from` for a float parameter `param` while the call's
-    /// context expects a float type (`ProcState::context_float`): that type costs what
-    /// `float64` costs without a context, and every other float type costs more, so
-    /// `x: float32 = log(2)` and `log(x) / log(2)` with a `float32` `x` call `log(float32)`.
-    /// `None` leaves the cost to `implicit_cost`.
-    fn context_float_cost(&mut self, from: TypeId, param: TypeId) -> Option<u32> {
-        let context = self.pr.context_float?;
-        let to = self.ty.types.repr(param);
-        let float = self.ty.types.is_float(from);
-
-        if !self.ty.types.is_float(to) || !(float || self.ty.types.is_integer(from)) {
-            return None;
-        }
-
-        let cost = self.implicit_cost(from, true, param)?;
-        let preferred = if float {
-            convert::EXACT
-        } else {
-            convert::LITERAL
-        };
-
-        Some(if to == context {
-            preferred
-        } else {
-            cost.max(preferred + 1)
         })
     }
 

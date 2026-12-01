@@ -13,8 +13,9 @@
     ];
     for value, index: values {
         original := cast(*Code_Literal) compiler_get_nodes(value);
-        if index <= 2 assert((original.value_flags & .DEFAULTS_TO_FLOAT64) != 0 && !(original.value_flags & .REQUIRES_FLOAT64));
-        if index == 3 assert((original.value_flags & .REQUIRES_FLOAT64) != 0);
+        if index == 0 assert(!(original.value_flags & (.DEFAULTS_TO_FLOAT64 | .REQUIRES_FLOAT64)));
+        if index == 1 assert((original.value_flags & .DEFAULTS_TO_FLOAT64) != 0);
+        if index == 2 assert((original.value_flags & .REQUIRES_FLOAT64) != 0);
 
         copy := cast(*Code_Literal) compiler_get_nodes(compiler_get_code(original, value));
 

@@ -38,7 +38,7 @@ Color :: Vector4;
 // assert(faded.w == 0);
 // ```
 rgb :: (r: int, g: int, b: int, a: int = 255) -> Color {
-    return .{ cast(float) r / 255.0, cast(float) g / 255.0, cast(float) b / 255.0, cast(float) a / 255.0 };
+    return .{ r / 255.0, g / 255.0, b / 255.0, a / 255.0 };
 }
 
 // A colour from a `0xRRGGBB` number.
@@ -53,7 +53,7 @@ rgb :: (r: int, g: int, b: int, a: int = 255) -> Color {
 // assert(glass.w == 0.5);
 // ```
 hex :: (value: u32, alpha: float = 1) -> Color {
-    return .{ cast(float) ((value >> 16) & 0xFF) / 255.0, cast(float) ((value >> 8) & 0xFF) / 255.0, cast(float) (value & 0xFF) / 255.0, alpha };
+    return .{ ((value >> 16) & 0xFF) / 255.0, ((value >> 8) & 0xFF) / 255.0, (value & 0xFF) / 255.0, alpha };
 }
 
 // `color` with its alpha replaced.

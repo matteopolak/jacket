@@ -19,7 +19,7 @@ first_total :: () -> int {
 }
 
 first_root :: () -> float {
-    return sqrt(cast(float) 81.0);
+    return sqrt(81.0);
 }
 
 #scope_module

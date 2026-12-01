@@ -14,6 +14,6 @@ main :: () {
     }
 
     assert(apply(sin, 1.0) == 42);
-    assert(sin(cast(float) 1.0) == 42);
+    assert(sin(1.0) == 42);
     print("ok\n");
 }

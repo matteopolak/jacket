@@ -172,7 +172,7 @@ play_scene :: (game: *Game, cli: Cli) -> bool {
     paused := false;
     last := seconds_since_init();
     last_report := last;
-    accumulator: float = 0.0;
+    accumulator := 0.0;
     last_mouse: Vector2;
     frames := 0;
 

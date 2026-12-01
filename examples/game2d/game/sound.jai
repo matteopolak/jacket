@@ -46,7 +46,7 @@ audio_set_muted :: (audio: *Audio, muted: bool) {
     if audio.ready SP.set_master_volume(ifx muted then 0.0 else 1.0);
 }
 
-audio_play :: (audio: *Audio, assets: *Assets, id: Sound_Id, volume: float = 0.5, rate: float = 1.0) {
+audio_play :: (audio: *Audio, assets: *Assets, id: Sound_Id, volume := 0.5, rate := 1.0) {
     data := assets.sounds[cast(s64) id];
 
     if !audio.ready || audio.muted || !data return;

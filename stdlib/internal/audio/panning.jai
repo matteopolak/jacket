@@ -411,7 +411,7 @@ channel_plane_direction :: (stream: *Sound_Stream, plane: Vector2, input: s64) -
 listener_ready := false;
 listener_position: Vector3;
 listener_orientation: Quaternion;
-master_volume: float = 1.0;
+master_volume := 1.0;
 
 #import "Basic";
 #import "Math";

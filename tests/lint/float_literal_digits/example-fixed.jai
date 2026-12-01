@@ -1,7 +1,7 @@
 #import "Basic";
 
 main :: () {
-    scale: float32 = 724.3011;
+    scale: float64 = 724.301127;
 
     print("%\n", scale);
 }

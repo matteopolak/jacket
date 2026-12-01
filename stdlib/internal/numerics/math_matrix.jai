@@ -395,7 +395,7 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // - x_offset: shifts the view centre horizontally.
 // - y_offset: shifts the view centre vertically.
 // - depth_range_01: true maps depth to `0..1`, false to `-1..1`.
-make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset: float = 0.0, y_offset: float = 0.0, depth_range_01 := false) -> Matrix4 {
+make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset := 0.0, y_offset := 0.0, depth_range_01 := false) -> Matrix4 {
     t := z_near * tan(fov_vertical / 2);
     r := t * aspect_ratio_horizontal_over_vertical;
     m := make_frustum_matrix(-r, r, -t, t, z_near, z_far, depth_range_01);
@@ -422,7 +422,7 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 //
 // - a: the matrix.
 // - epsilon: a determinant closer to 0 than this counts as having no inverse.
-inverse :: (a: Matrix3, epsilon: float = 0.001) -> (success: bool, result: Matrix3) {
+inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
     co := adjoint_transpose(a);
     d := dot(a.v[0], co.v[0]);
 
@@ -515,7 +515,7 @@ determinant :: (m: Matrix4) -> float {
 //
 // - m: the matrix.
 // - epsilon: a determinant with a smaller magnitude counts as having no inverse.
-inverse_lengyel :: (m: Matrix4, epsilon: float = 0.0001) -> (success: bool, result: Matrix4) {
+inverse_lengyel :: (m: Matrix4, epsilon := 0.0001) -> (success: bool, result: Matrix4) {
     d := determinant(m);
     if abs(d) < epsilon return false, Matrix4_Identity;
 

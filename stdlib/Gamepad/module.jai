@@ -76,10 +76,10 @@ Gamepad :: struct {
     generate_left_stick_events: bool;
     vendor_id: u16 = 0xffff;
     product_id: u16 = 0xffff;
-    left_stick_threshold: float = 0.5;
-    right_stick_threshold: float = 0.5;
-    left_trigger_threshold: float = 0.3;
-    right_trigger_threshold: float = 0.3;
+    left_stick_threshold := 0.5;
+    right_stick_threshold := 0.5;
+    left_trigger_threshold := 0.3;
+    right_trigger_threshold := 0.3;
 }
 
 gamepad: Gamepad;

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Built-in `s128`, `u128`, `float16` and `float128`, `float64` float literals, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.
+Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.
 
 ### Highlights
 
@@ -14,7 +14,6 @@ Built-in `s128`, `u128`, `float16` and `float128`, `float64` float literals, a L
 
 ### Breaking changes
 
-- An untyped float literal is `float64` unless context types it; `x := 0.5` no longer passes as `float`.
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
 - `s128`, `u128`, `float128` and `float16` are keywords, so identifiers with those names no longer compile.
 - Float16's `Float16` is the built-in `float16`, so `cast(u16) h` converts the value; `cast,force(u16) h` gives the bits.
@@ -26,7 +25,6 @@ Built-in `s128`, `u128`, `float16` and `float128`, `float64` float literals, a L
 
 Checking rules that were missing or wrong, and less work per check.
 
-- A call whose context expects a float type gives it to untyped number arguments: `x: float32 = log(2)` calls `log(float32)`.
 - A rejected overload's note names both types when a `.{...}` argument's member value has the wrong type.
 - Checking a program whose sources never ask for typed code trees no longer records the type of every expression.
 - A polymorphic parameter's default is checked against every instance, even when the call passes that parameter.
@@ -64,7 +62,7 @@ Faster startup, indexing and edits.
 - `jailsp` opens a document with many syntax errors in linear time instead of quadratic.
 - `jailsp` recovers from many unterminated strings in linear time; after one, later multiline strings show as unterminated.
 - `jailsp` finds the doc comments and files of a module whose name has a dot, such as `Vec.2.jai`.
-- `jailint` rules: `range_it_index`, `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_default`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
+- `jailint` rules: `range_it_index`, `int_float_comparison`, `ifx_untyped_unsigned`, `float_literal_digits`, `constant_cast_range`, `constant_fold`, `variadic_type_recursion`, `pointer_overload_ambiguity`.
 - `jailint` library: `lint_files` and `lint_each` take a `Pass`, whose `ProgramSummaries` passes over one compile share.
 - `jailsp` colours variables declared in a body, including each name of `a, _, b := f()`, as variables, not parameters.
 
