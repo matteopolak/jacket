@@ -1,9 +1,5 @@
 # Learn Jai with Jacket
 
-This book teaches the Jai language and the Jacket toolchain to people who already program. It spends little time on what every language has and most of it on what Jai does differently: several results without tuples, switches that cannot fall through by accident, the implicit context, macros that reach into their caller, and ordinary Jai code that runs while compiling.
-
-The language chapters build a calculator that evaluates expressions such as `2 * max(width, 3)`.
-
 Most chapters are made of small programs you can edit and run on the page. The ones that need a real machine (files, threads, a native linker) show what they printed when the docs were built. The [reference pages](../README.md) list everything; the book links to them instead of repeating them.
 
 ## Getting started
