@@ -23,6 +23,10 @@ use crate::types::{StructId, TypeId};
 pub struct Naming {
     pub root: PathBuf,
     pub library: Option<PathBuf>,
+    /// Write a place as the line and column the editor shows (`file:3:5..3:9`) instead of byte
+    /// offsets, so a compile that replaced a body (`Compiler::ide_replace_body`) and one of the
+    /// edited text compare equal.
+    pub placed: bool,
 }
 
 /// What a compile recorded and answers: the sorted lines of each section of facts, and the
@@ -153,8 +157,66 @@ fn scope_spans(c: &Compiler) -> HashMap<ScopeId, Span> {
         .unwrap_or_default()
 }
 
+/// The spans written out in `line` (`Span { file: FileId(n), start: a, end: b }`), as the place
+/// `span_name` gives them.
+fn placed_spans(c: &Compiler, naming: &Naming, line: &str) -> String {
+    const OPEN: &str = "Span { file: FileId(";
+
+    let number = |text: &str| -> Option<(u32, usize)> {
+        let len = text
+            .find(|ch: char| !ch.is_ascii_digit())
+            .unwrap_or(text.len());
+
+        Some((text[..len].parse().ok()?, len))
+    };
+    let mut out = String::new();
+    let mut rest = line;
+
+    while let Some(at) = rest.find(OPEN) {
+        let after = &rest[at + OPEN.len()..];
+        let span = number(after).and_then(|(file, len)| {
+            let after = after[len..].strip_prefix("), start: ")?;
+            let (start, len) = number(after)?;
+            let after = after[len..].strip_prefix(", end: ")?;
+            let (end, len) = number(after)?;
+            let after = after[len..].strip_prefix(" }")?;
+
+            Some((
+                Span {
+                    file: FileId(file),
+                    start,
+                    end,
+                },
+                after,
+            ))
+        });
+
+        let Some((span, after)) = span else {
+            out.push_str(&rest[..at + OPEN.len()]);
+            rest = after;
+
+            continue;
+        };
+
+        out.push_str(&rest[..at]);
+        out.push_str(&format!("Span {{ {} }}", span_name(c, naming, span)));
+        rest = after;
+    }
+
+    out.push_str(rest);
+    out
+}
+
 /// `FileId(n)`, `EntityId(n)` and the other numbered ids in `line`, as what they name.
 fn symbolic(c: &Compiler, naming: &Naming, scopes: &HashMap<ScopeId, Span>, line: &str) -> String {
+    let placed;
+    let line = if naming.placed {
+        placed = placed_spans(c, naming, line);
+        &placed
+    } else {
+        line
+    };
+
     const IDS: [&str; 6] = [
         "FileId", "EntityId", "ProcId", "TypeId", "ScopeId", "StructId",
     ];
@@ -289,6 +351,22 @@ fn span_name(c: &Compiler, naming: &Naming, s: Span) -> String {
         return file_name(c, naming, s.file);
     }
 
+    if naming.placed {
+        let (from, to) = (
+            c.src.sources.real_line_col(s.file, s.start),
+            c.src.sources.real_line_col(s.file, s.end),
+        );
+
+        return format!(
+            "{}:{}:{}..{}:{}",
+            file_name(c, naming, s.file),
+            from.0,
+            from.1,
+            to.0,
+            to.1
+        );
+    }
+
     format!("{}:{}..{}", file_name(c, naming, s.file), s.start, s.end)
 }
 
@@ -299,6 +377,12 @@ fn at_span(c: &Compiler, naming: &Naming, s: Span) -> String {
 
     if is_library(c, naming, s.file) {
         return file_name(c, naming, s.file);
+    }
+
+    if naming.placed {
+        let (line, col) = c.src.sources.real_line_col(s.file, s.start);
+
+        return format!("{}:{line}:{col}", file_name(c, naming, s.file));
     }
 
     format!("{}:{}", file_name(c, naming, s.file), s.start)

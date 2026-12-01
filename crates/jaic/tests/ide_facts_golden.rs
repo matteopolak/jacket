@@ -60,6 +60,7 @@ fn dump(c: &Compiler, errors: Vec<String>) -> String {
     let naming = Naming {
         root: repo(),
         library: Some(repo().join("stdlib")),
+        placed: false,
     };
 
     let mut digest = verify::facts_digest(c, &naming, errors);
@@ -148,6 +149,7 @@ fn digests_of_one_program_agree_and_include_answers() {
         let naming = Naming {
             root: repo.clone(),
             library: Some(repo.join("stdlib")),
+            placed: false,
         };
         let digest = || {
             let (mut compiler, errors) = compile(&entry, &entry);
@@ -212,6 +214,7 @@ fn sweep() {
         let naming = Naming {
             root: repo.clone(),
             library: Some(repo.join("stdlib")),
+            placed: false,
         };
         let path = program.clone();
         let text = std::thread::Builder::new()
@@ -374,6 +377,7 @@ fn rechecking_a_body_restores_the_facts() {
         let naming = Naming {
             root: repo(),
             library: Some(repo().join("stdlib")),
+            placed: false,
         };
         let mut checked = 0;
 
@@ -464,5 +468,223 @@ fn a_rechecked_body_reports_its_errors_once() {
         let _ = compiler.ide_recheck_body(main);
 
         assert_eq!(messages(&compiler), first);
+    });
+}
+
+/// Every plain body of the example programs, replaced by its own text, leaves the facts as
+/// they were at the lines and columns the editor shows.
+#[test]
+fn replacing_bodies_by_themselves_keeps_the_facts() {
+    use jaic::ide::Refused;
+    use jaic::sema::ProcId;
+
+    big_stack(|| {
+        let naming = Naming {
+            root: repo(),
+            library: Some(repo().join("stdlib")),
+            placed: true,
+        };
+        let (mut replaced, mut refused) = (0, 0);
+
+        for example in [
+            "examples/type-variants/main.jai",
+            "examples/polymorphism/main.jai",
+            "examples/using-records/main.jai",
+            "examples/basics/main.jai",
+            "examples/compile-time-record/main.jai",
+            "examples/memory/main.jai",
+        ] {
+            let entry = repo().join(example);
+            let (mut compiler, errors) = compile(&entry, &entry);
+            let before = verify::facts_digest(&compiler, &naming, errors.clone());
+            let ids: Vec<ProcId> = (0..compiler.pr.procs.len() as u32)
+                .map(ProcId)
+                .filter(|&p| {
+                    let info = compiler.proc(p);
+
+                    info.lit.body.is_some()
+                        && compiler
+                            .src
+                            .sources
+                            .get(info.span.file)
+                            .path
+                            .as_file()
+                            .is_some_and(|f| f.starts_with(entry.parent().unwrap()))
+                })
+                .collect();
+
+            for id in ids {
+                let name = compiler.proc(id).name.as_str().to_string();
+                let body = compiler.proc(id).lit.body.as_ref().unwrap().span;
+                let text = compiler.src.sources.snippet(body).to_string();
+
+                match compiler.ide_replace_body(id, &text) {
+                    Ok(()) => replaced += 1,
+                    Err(Refused::Syntax) => panic!("{example}: `{name}` did not parse again"),
+                    Err(_) => {
+                        refused += 1;
+                        continue;
+                    }
+                }
+
+                let after = verify::facts_digest(&compiler, &naming, errors.clone());
+
+                assert!(
+                    before == after,
+                    "{example}: `{name}` replaced differs:\n{}",
+                    before.diff(&after)
+                );
+            }
+        }
+
+        assert!(
+            replaced > 0 && refused > 0,
+            "{replaced} replaced, {refused} refused"
+        );
+    });
+}
+
+/// `JAIC_REPLACE_BENCH=<entry file>`: the time to check a program as an editor does, then to
+/// replace bodies of its own folder one after another, each with a comment line added.
+#[test]
+#[ignore = "a measurement: set JAIC_REPLACE_BENCH to a program's entry file"]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a measurement of any program, named by the person running it"
+)]
+fn replace_body_latency() {
+    use std::time::Instant;
+
+    use jaic::sema::ProcId;
+
+    let Some(entry) = std::env::var_os("JAIC_REPLACE_BENCH").map(PathBuf::from) else {
+        return;
+    };
+
+    big_stack(move || {
+        let root = entry.parent().unwrap().to_path_buf();
+        let started = Instant::now();
+        let (mut compiler, _) = compile(&entry, &root);
+
+        eprintln!("full check: {:?}", started.elapsed());
+        let ids: Vec<ProcId> = (0..compiler.pr.procs.len() as u32)
+            .map(ProcId)
+            .filter(|&p| {
+                let info = compiler.proc(p);
+
+                info.lit.body.is_some()
+                    && !info.is_poly
+                    && compiler
+                        .src
+                        .sources
+                        .get(info.span.file)
+                        .path
+                        .as_file()
+                        .is_some_and(|f| f.starts_with(&root))
+            })
+            .collect();
+        let step = (ids.len() / 16).max(1);
+        let mut times = Vec::new();
+
+        for &id in ids.iter().step_by(step) {
+            let body = compiler.proc(id).lit.body.as_ref().unwrap().span;
+            let text = compiler.src.sources.snippet(body).to_string();
+            let edited = format!("{{\n// edited{}", &text[1..]);
+            let started = Instant::now();
+
+            if compiler.ide_replace_body(id, &edited).is_ok() {
+                times.push(started.elapsed());
+            }
+        }
+
+        times.sort_unstable();
+        let total: std::time::Duration = times.iter().sum();
+
+        eprintln!(
+            "{} of {} bodies replaced: mean {:?}, min {:?}, max {:?}",
+            times.len(),
+            ids.len(),
+            total / times.len().max(1) as u32,
+            times.first(),
+            times.last()
+        );
+    });
+}
+
+/// The compile of `source` as an editor analysis makes it.
+fn checked(source: &str) -> Compiler {
+    use test_support::compiler::bare_compiler;
+
+    let mut compiler = bare_compiler();
+
+    compiler.ed.record(IdeFacts::new(vec![IdeRoot::Virtual]));
+    compiler
+        .begin_sources(&[ProgramSource::String(source.into())])
+        .unwrap();
+    let _ = compiler.finish_program();
+    let _ = compiler.ide_check_all();
+
+    compiler.ide_sketch_polymorphs();
+    compiler
+}
+
+fn proc_named(compiler: &Compiler, name: &str) -> jaic::sema::ProcId {
+    (0..compiler.pr.procs.len() as u32)
+        .map(jaic::sema::ProcId)
+        .find(|&p| compiler.proc(p).name.as_str() == name)
+        .unwrap()
+}
+
+/// Replacing a body in a finished compile leaves the facts a compile of the edited text has,
+/// at the lines and columns the editor shows, whatever the edit does to the lines after it.
+#[test]
+fn replacing_a_body_matches_a_fresh_compile() {
+    const BEFORE: &str = "helper :: (a: int) -> int {\n    b := a * 2;\n    return b + 1;\n}\n\nmain :: () {\n    x := helper(3);\n    y := x + 1;\n}\n\nother :: () -> int {\n    return 7;\n}\n";
+    const OLD_HELPER: &str = "{\n    b := a * 2;\n    return b + 1;\n}";
+    const HELPER: &str = "{\n    // scaled\n    b := a * 3;\n    c := b + a;\n    return c;\n}";
+    const OLD_MAIN: &str = "{\n    x := helper(3);\n    y := x + 1;\n}";
+    const MAIN: &str = "{\n    x := helper(3);\n    z := x + other();\n}";
+    const SHORTER: &str = "{\n    return a;\n}";
+
+    big_stack(|| {
+        let naming = Naming {
+            root: repo(),
+            library: None,
+            placed: true,
+        };
+        let digest = |c: &Compiler| verify::facts_digest(c, &naming, Vec::new());
+        let same = |fresh: &str, c: &Compiler| {
+            let (a, b) = (digest(&checked(fresh)), digest(c));
+
+            assert!(a == b, "{}", a.diff(&b));
+        };
+        let mut compiler = checked(BEFORE);
+        let main = proc_named(&compiler, "main");
+        let helper = proc_named(&compiler, "helper");
+
+        // A body replaced by itself changes nothing.
+        let unchanged = digest(&compiler);
+
+        compiler.ide_replace_body(main, OLD_MAIN).unwrap();
+        assert!(
+            unchanged == digest(&compiler),
+            "{}",
+            unchanged.diff(&digest(&compiler))
+        );
+
+        let edited = BEFORE.replace(OLD_HELPER, HELPER);
+
+        compiler.ide_replace_body(helper, HELPER).unwrap();
+        same(&edited, &compiler);
+
+        // A body below the first edit, then the first one again.
+        let edited = edited.replace(OLD_MAIN, MAIN);
+
+        compiler.ide_replace_body(main, MAIN).unwrap();
+        same(&edited, &compiler);
+        let edited = edited.replace(HELPER, SHORTER);
+
+        compiler.ide_replace_body(helper, SHORTER).unwrap();
+        same(&edited, &compiler);
     });
 }

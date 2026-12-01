@@ -56,6 +56,22 @@ Not per owner: `sketch_types` and `sketch_tried` (cleared when each sketch ends)
 
 To convert a family, add the accessor, route the writer through it, retract it in `IdeFacts::retract`, add it to `ide::verify`, and compare digests of the examples and regressions before and after (`ide_facts_golden::sweep` with `JAIC_DIGEST_DIR`).
 
+## Replacing one body
+
+`Compiler::ide_replace_body(id, text)` swaps the body of one procedure in a finished compile and checks it again, retracting what the old body recorded (`Owner::Body(id)`) so the facts end as a compile of the edited file leaves them. `text` is the new block, `{` to `}`. It returns `Err(Refused)` and changes nothing when the procedure is polymorphic, a macro, was not checked, or when the old or new body declares a procedure, struct, enum, import or compile-time run of its own (the compile keeps those past the body); the caller then checks the whole program.
+
+An edit moves every byte offset after it, and spans are absolute offsets held by facts, scopes, entities and the retained syntax trees. Rewriting them is O(spans) and the trees are shared. Instead the new text becomes a source of its own, a segment (`SourceFile::segment`, `SourceMap::add_segment`). The new body is parsed with `parser::parse_block` under the segment's file id, so its spans point into the segment, and nothing outside the body changes, however the edit changes the lines after it.
+
+- A segment's text is the block preceded by spaces up to the column the old `{` had, so columns match the file.
+- `SourceMap` keeps, per file, the blocks that have a segment: the lines they had in the file's own text and how many the segment has. `real_line_col(file, offset)` gives the line and column the editor shows: a segment is placed by the line it replaced, and an ordinary file's lines are counted after the blocks replaced above them. That table has one entry per edited body, so an edit costs O(bodies edited), not O(spans).
+- A body edited again replaces its entry; the earlier segment stays in the file table, unused, until the next full check.
+- Spans in different sources do not contain one another, so a lookup by position that needs a procedure's enclosing scopes (completion, signature help) must go through the segment's `Segment::of` and the body's header line; the facts of the new body itself are complete.
+- Facts that used to be global and took part (`IdeFacts::scopes`) are per owner now, so a retracted body takes its scopes with it.
+
+Chosen over offsets relative to a declaration anchor: that makes every span comparison and every slice of the text go through an anchor lookup, in a codebase with hundreds of places that read `span.start` and `span.end` directly. A segment needs no change to any of them: a span stays a plain offset into a text that exists.
+
+Tests: `replacing_a_body_matches_a_fresh_compile` (edits that add and remove lines, compared with a compile of the edited text) and `replacing_bodies_by_themselves_keeps_the_facts` (every plain body of six examples) in `crates/jaic/tests/ide_facts_golden.rs`. `Naming::placed` writes places as `line:column`, which is how the two compare.
+
 ## Lifetime sidecar
 
 With lint facts on (`IdeFacts::lint`), each checked body also records a compact event list for `pointer_lifetime` (`ide/lifetimes.rs`, `IdeFacts::lifetime_bodies`, per file through `lifetime_bodies_in`). It holds per-instance local identities, typed loads, stores and memory reads, index and field projections, view conversions, pointer copies (offsets, casts), returns and call results, selected callees with argument-to-parameter mapping, `#if` choices, macro and `#insert` output, and the final control edges from IR lowering (branches, switch, labelled jumps, short circuits, `defer` cleanup). No IR or second syntax tree is kept.
