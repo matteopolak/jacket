@@ -128,7 +128,7 @@ jobs:
       - name: Verify native Python process architecture
         run: python tools/ci/check_native_python.py ${{ matrix.machine }}
       - name: Exercise real process groups, Job Objects and PGO diagnostics
-        run: python tools/run_tests.py -p test_build_pgo.py -p tools/bench/test_compile_cmd.py -p tools/bench/test_windows.py -j 1
+        run: python tools/run_tests.py -p test_build_pgo.py -p tools/bench/test_compile_cmd.py -p tools/bench/test_windows.py -p tools/lockdown/test_winlock.py -j 1
   fuzz-regressions:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'fuzz-regressions')

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Lock a folder so only the binaries in one of its folders can read it (macOS and Linux; run with sudo).
+"""Lock a folder so only the binaries in one of its folders can read it (run with sudo; on Windows, elevated).
 
     sudo python3 tools/lockdown/lockdown.py lock FOLDER [--bin BIN] [--account _name] [--move]
     sudo python3 tools/lockdown/lockdown.py unlock FOLDER [--account _name]
     python3 tools/lockdown/lockdown.py status [--account _name]
+
+On Windows (see `winlock.py`) the account is a service that owns FOLDER and each binary gets a launcher
+that asks it to run the binary in an AppContainer; `--move` does not apply.
 
 `lock` gives FOLDER to a hidden system account (made if missing) with no access for anyone else, and
 builds a set-user-ID launcher (`launcher.c`) for every executable in BIN (default `FOLDER/bin`; a
@@ -23,13 +26,15 @@ from __future__ import annotations
 import argparse
 import os
 import plistlib
-import pwd
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+if sys.platform != 'win32':
+    import pwd
 
 HERE = Path(__file__).resolve().parent
 LAUNCHERS = Path('/usr/local/libexec/lockdown')
@@ -226,13 +231,20 @@ def main() -> None:
     commands.add_parser('status').add_argument('--account')
     args = parser.parse_args()
 
-    if sys.platform not in ('darwin',) and not sys.platform.startswith('linux'):
+    windows = sys.platform == 'win32'
+    if not windows and sys.platform != 'darwin' and not sys.platform.startswith('linux'):
         die(f'{sys.platform} is not supported yet')
+    if windows:
+        import winlock as platform
+    else:
+        platform = sys.modules[__name__]
     if args.command == 'status':
-        status(args.account)
+        platform.status(args.account)
         return
-    if os.geteuid() != 0 or not os.environ.get('SUDO_USER'):
+    if not windows and (os.geteuid() != 0 or not os.environ.get('SUDO_USER')):
         die('run with sudo from your own account')
+    if windows and getattr(args, 'move', False):
+        die('--move is for macOS')
     folder = args.folder.resolve()
     if not folder.is_dir():
         die(f'{folder} is not a folder')
@@ -241,9 +253,12 @@ def main() -> None:
         die('the account name starts with _ and has only lowercase letters, digits, _ and -')
     if args.command == 'lock':
         bin_folder = (folder / args.bin) if not args.bin.is_absolute() else args.bin
-        lock(folder, bin_folder.resolve(), account, args.move)
+        if windows:
+            platform.lock(folder, bin_folder.resolve(), account)
+        else:
+            lock(folder, bin_folder.resolve(), account, args.move)
     else:
-        unlock(folder, account)
+        platform.unlock(folder, account)
 
 
 if __name__ == '__main__':

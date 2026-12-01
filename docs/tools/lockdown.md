@@ -1,6 +1,6 @@
 # Locked folders
 
-`tools/lockdown/` locks a folder so only the binaries in one of its folders can read it. Nothing else running as you can: not your shell, not tools or agents, not programs those binaries write and you run later. It is a one-time setup run with `sudo`, on macOS and Linux.
+`tools/lockdown/` locks a folder so only the binaries in one of its folders can read it. Nothing else running as you can: not your shell, not tools or agents, not programs those binaries write and you run later. It is a one-time setup run with `sudo` on macOS and Linux, and from an elevated prompt on Windows ([below](#windows)).
 
 ## How it works
 
@@ -41,6 +41,7 @@ launcher -version
 
 - `launcher.c` holds the sandbox rules for both platforms. Keep them in step with `Sandbox.seatbelt_profile` and `Sandbox.bwrap_arguments` in `tools/bench/sandbox.py`.
 - `FOLDER` and `BINARY` are compiled into each launcher. Moving `FOLDER` means locking it again.
+- `tools/lockdown/test_winlock.py` builds the broker and launcher and runs `cmd.exe` through them with the broker in console mode (`broker.exe --console ACCOUNT CONFIG`: you are the account). It covers output, exit codes, reads, writes, the network and the overlap check; it cannot check that only the service reads `FOLDER`.
 - `tools/bench/test_sandbox.py` (`LauncherProgramTests`) builds the launcher for a fake folder and checks its reads and writes. It runs as you, not set-user-ID, and on macOS only.
 
 ## Gotchas
@@ -49,8 +50,50 @@ launcher -version
 - **Ownership on macOS.** A volume ignores permissions until `sudo diskutil enableOwnership MOUNT` (internal disks have it on). `lock` checks.
 - **What the binary does.** A launcher keeps everything else out of `FOLDER`; it doesn't limit the binary. A compiler's compile-time code runs inside it, as the account, so it can read `FOLDER` and write what it read to a write path.
 - **Linux** relies on `/usr/bin/bwrap` and unprivileged user namespaces. It is not covered by the tests.
-- **Windows** has no set-user-ID. `lockdown.py` exits there.
+
+## Windows
+
+Windows has no set-user-ID, so a service does what the launcher does elsewhere. Run from an elevated prompt (`--move` does not apply):
+
+```powershell
+python tools\lockdown\lockdown.py lock C:\tool --bin bin
+python tools\lockdown\lockdown.py status
+python tools\lockdown\lockdown.py unlock C:\tool
+```
+
+`lock`:
+
+1. Builds `broker_win.c` and `launcher_win.c` with the Visual Studio C++ tools (found with `vswhere`).
+2. Installs the broker as the service `lockdown-ACCOUNT`, running as its own virtual account `NT SERVICE\lockdown-ACCOUNT`: no password, no sign-in, nothing in the user list.
+3. Makes that account the owner of `FOLDER` and removes inherited permissions, so only SYSTEM, the service and two AppContainers (`lockdown.ACCOUNT`, and `.lo` with loopback) are listed. Your shell, tools and agents cannot read it. An administrator can take ownership, as root can elsewhere.
+4. Copies the launcher to `%ProgramFiles%\lockdown\ACCOUNT\launchers\NAME.exe` for every `.exe` in `BIN`. Program Files is writable only by administrators; `is_launcher` relies on that.
+
+A launcher takes the same arguments as on macOS (`--read=PATH`, `--write=PATH`, `--loopback`, then `--` and the binary's arguments) and sends them, its environment and its working folder over the pipe `\\.\pipe\lockdown-ACCOUNT`, which only you and the service can open. The broker:
+
+1. Resolves and grants every path **as you** (it impersonates the pipe's client), so it grants only what you could. The service account and the container get read access to a read path; they and you get full control of a write path, so you can remove what the binary makes. A missing read path is left out, a write path must exist, and one overlapping `FOLDER` is refused.
+2. Starts the binary as the service account in the container, in a job that ends when the launcher goes away: no network (loopback with `--loopback`), the system readable, `FOLDER` and the granted paths readable, writes only to the write paths.
+3. Sends its output and exit code back. The binary's standard input is empty.
+
+Grants stay until `unlock`, which removes them (the broker lists them in `%ProgramData%\lockdown\ACCOUNT\grants.txt`), stops and deletes the service, gives `FOLDER` back to you with inherited permissions and removes the launchers.
+
+Checking a real lock (the tests cannot, since they run as you):
+
+```powershell
+python tools\lockdown\lockdown.py status
+Get-Content C:\tool\somefile
+& "$env:ProgramFiles\lockdown\_tool\launchers\tool.exe" --write=$env:TEMP\run -- main.jai -exe main
+```
+
+The read is denied; the launcher builds.
+
+Windows specifics:
+
+- A launcher exits with 70 when it cannot reach the service: check `status`, and that the user who locked is the one running it.
+- Peak memory and CPU of a timed run are the launcher's, not the binary's: the binary lives in the service's job. Wall time includes the pipe round trip (a few milliseconds).
+- A container that only has a file grant cannot list the folder around it, so a program that enumerates it (`cmd /c type FILE`) is denied; grant the folder.
+- The working folder must be readable by the container: a granted path or a system folder.
+- Loopback needs the container exempted from the loopback block: `lock` does it with `CheckNetIsolation` and `unlock` undoes it.
 
 ## Dependencies
 
-`cc`, `sandbox-exec` (macOS) or `bwrap` (Linux), `dscl` and `diskutil` (macOS) or `useradd` and `userdel` (Linux), Python 3.11+ with the standard library only.
+`cc`, `sandbox-exec` (macOS) or `bwrap` (Linux), `dscl` and `diskutil` (macOS) or `useradd` and `userdel` (Linux); on Windows the Visual Studio C++ tools, `sc`, `icacls`, `takeown` and `CheckNetIsolation`. Python 3.11+ with the standard library only.
