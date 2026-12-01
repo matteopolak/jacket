@@ -1,0 +1,11 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[variadic_type_recursion]: `Tree` is made with a variadic `..Type` parameter and refers back to itself: other Jai compilers report a circular dependency
+  --> tests/lint/variadic_type_recursion/bad.jai:11:1
+   |
+11 | Tree :: Box(Leaf, Branch);
+   | ^^^^
+   |
+   = help: use fixed type parameters, or break the cycle with a named struct
+   = note: see https://jacket.matteopolak.com/lint-rules/variadic_type_recursion

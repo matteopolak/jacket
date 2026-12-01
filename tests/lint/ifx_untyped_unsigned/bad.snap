@@ -1,0 +1,29 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[ifx_untyped_unsigned]: an `ifx` of two integer literals used as an unsigned integer: other Jai compilers reject this
+  --> tests/lint/ifx_untyped_unsigned/bad.jai:9:14
+   |
+ 9 |     a: u32 = ifx c 1 else 0;
+   |              ^^^^^^^^^^^^^^
+   |
+   = help: cast an arm to the target type: `ifx c cast(u32) 1 else 0`
+   = note: see https://jacket.matteopolak.com/lint-rules/ifx_untyped_unsigned
+
+warning[ifx_untyped_unsigned]: an `ifx` of two integer literals used as an unsigned integer: other Jai compilers reject this
+  --> tests/lint/ifx_untyped_unsigned/bad.jai:11:9
+   |
+11 |     b = ifx c 200 else 3;
+   |         ^^^^^^^^^^^^^^^^
+   |
+   = help: cast an arm to the target type: `ifx c cast(u32) 1 else 0`
+   = note: see https://jacket.matteopolak.com/lint-rules/ifx_untyped_unsigned
+
+warning[ifx_untyped_unsigned]: an `ifx` of two integer literals used as an unsigned integer: other Jai compilers reject this
+  --> tests/lint/ifx_untyped_unsigned/bad.jai:12:33
+   |
+12 |     print("% % %\n", a, b, take(ifx c 7 else 8));
+   |                                 ^^^^^^^^^^^^^^
+   |
+   = help: cast an arm to the target type: `ifx c cast(u32) 1 else 0`
+   = note: see https://jacket.matteopolak.com/lint-rules/ifx_untyped_unsigned

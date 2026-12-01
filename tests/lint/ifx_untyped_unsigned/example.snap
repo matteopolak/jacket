@@ -1,0 +1,11 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[ifx_untyped_unsigned]: an `ifx` of two integer literals used as an unsigned integer: other Jai compilers reject this
+  --> tests/lint/ifx_untyped_unsigned/example.jai:5:17
+   |
+ 5 |     flag: u32 = ifx enabled 1 else 0;
+   |                 ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: cast an arm to the target type: `ifx c cast(u32) 1 else 0`
+   = note: see https://jacket.matteopolak.com/lint-rules/ifx_untyped_unsigned

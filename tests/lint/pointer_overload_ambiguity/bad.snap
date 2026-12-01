@@ -1,0 +1,20 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[pointer_overload_ambiguity]: `show` has overloads that differ only in `*$T` against `$T`: other Jai compilers call a pointer argument ambiguous
+  --> tests/lint/pointer_overload_ambiguity/bad.jai:7:1
+   |
+ 7 | show :: (x: *$T) {
+   | ^^^^
+   |
+   = help: give the overloads different names
+   = note: see https://jacket.matteopolak.com/lint-rules/pointer_overload_ambiguity
+
+warning[pointer_overload_ambiguity]: `store` has overloads that differ only in `*$T` against `$T`: other Jai compilers call a pointer argument ambiguous
+  --> tests/lint/pointer_overload_ambiguity/bad.jai:15:1
+   |
+15 | store :: (a: int, x: *$U) {
+   | ^^^^^
+   |
+   = help: give the overloads different names
+   = note: see https://jacket.matteopolak.com/lint-rules/pointer_overload_ambiguity

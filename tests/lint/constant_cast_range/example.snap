@@ -1,0 +1,11 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[constant_cast_range]: `cast,trunc` of a negative constant to an unsigned type: other Jai compilers range-check it and reject it
+  --> tests/lint/constant_cast_range/example.jai:4:17
+   |
+ 4 |     low_byte := cast,trunc(u8) (cast(s32) -8);
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the resulting value, or cast a variable
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_cast_range

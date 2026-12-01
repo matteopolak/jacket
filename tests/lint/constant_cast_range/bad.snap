@@ -1,0 +1,29 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[constant_cast_range]: `cast,trunc` of a negative constant to an unsigned type: other Jai compilers range-check it and reject it
+  --> tests/lint/constant_cast_range/bad.jai:4:14
+   |
+ 4 |     a: u16 = cast,trunc(u8) (cast(s32) (-8));
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the resulting value, or cast a variable
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_cast_range
+
+warning[constant_cast_range]: `cast,no_check` of a negative constant to an unsigned type: other Jai compilers range-check it and reject it
+  --> tests/lint/constant_cast_range/bad.jai:5:14
+   |
+ 5 |     b: u64 = cast,no_check(u32) (cast(s8) (-19));
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the resulting value, or cast a variable
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_cast_range
+
+warning[constant_cast_range]: `cast(s64)` of `-9223372036854775808`: other Jai compilers range-check the literal before the minus and reject it
+  --> tests/lint/constant_cast_range/bad.jai:6:10
+   |
+ 6 |     c := cast(s64) (-9223372036854775808);
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the value without a cast: `x: s64 = -9223372036854775808;`
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_cast_range

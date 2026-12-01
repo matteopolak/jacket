@@ -1,0 +1,38 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[constant_fold]: a constant cast to `float32` and back to `float64`: other Jai compilers fold it without the `float32` rounding
+  --> tests/lint/constant_fold/bad.jai:6:23
+   |
+ 6 |     folded: float64 = cast(float64) cast(float32) 724.301127;
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the rounded value, or cast a variable
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_fold
+
+warning[constant_fold]: a negated shift or rotation of a signed constant: other Jai compilers reject this
+  --> tests/lint/constant_fold/bad.jai:7:16
+   |
+ 7 |     shifted :: -((cast(s32) -14) >> 29);
+   |                ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: give the shifted value a name first, or write the result
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_fold
+
+warning[constant_fold]: a narrow signed constant compared with a negative number: other Jai compilers evaluate this as false
+  --> tests/lint/constant_fold/bad.jai:8:41
+   |
+ 8 |     print("% % % %\n", folded, shifted, K == -1, K < -2);
+   |                                         ^^^^^^^
+   |
+   = help: compare a variable, or cast the number to the constant's type
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_fold
+
+warning[constant_fold]: a narrow signed constant compared with a negative number: other Jai compilers evaluate this as false
+  --> tests/lint/constant_fold/bad.jai:8:50
+   |
+ 8 |     print("% % % %\n", folded, shifted, K == -1, K < -2);
+   |                                                  ^^^^^^
+   |
+   = help: compare a variable, or cast the number to the constant's type
+   = note: see https://jacket.matteopolak.com/lint-rules/constant_fold

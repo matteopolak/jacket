@@ -1,0 +1,38 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[float_literal_digits]: `724.301127` has more digits than `float32` holds: other Jai compilers reject it as a `float32` and make an untyped variable a `float64`
+  --> tests/lint/float_literal_digits/bad.jai:4:18
+   |
+ 4 |     f: float32 = 724.301127;
+   |                  ^^^^^^^^^^
+   |
+   = help: write the digits `float32` keeps, or declare the type: `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_digits
+
+warning[float_literal_digits]: `123456789.0` has more digits than `float32` holds: other Jai compilers reject it as a `float32` and make an untyped variable a `float64`
+  --> tests/lint/float_literal_digits/bad.jai:5:10
+   |
+ 5 |     x := 123456789.0;
+   |          ^^^^^^^^^^^
+   |
+   = help: write the digits `float32` keeps, or declare the type: `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_digits
+
+warning[float_literal_digits]: `16777217.0` has more digits than `float32` holds: other Jai compilers reject it as a `float32` and make an untyped variable a `float64`
+  --> tests/lint/float_literal_digits/bad.jai:7:10
+   |
+ 7 |     y = -16777217.0;
+   |          ^^^^^^^^^^
+   |
+   = help: write the digits `float32` keeps, or declare the type: `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_digits
+
+warning[float_literal_digits]: `33554433.0` has more digits than `float32` holds: other Jai compilers reject it as a `float32` and make an untyped variable a `float64`
+  --> tests/lint/float_literal_digits/bad.jai:8:14
+   |
+ 8 |     z := y * 33554433.0;
+   |              ^^^^^^^^^^
+   |
+   = help: write the digits `float32` keeps, or declare the type: `x: float64 = ...`
+   = note: see https://jacket.matteopolak.com/lint-rules/float_literal_digits

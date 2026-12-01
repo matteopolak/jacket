@@ -1,0 +1,11 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[int_float_comparison]: comparing an integer with a float: other Jai compilers reject this
+  --> tests/lint/int_float_comparison/example.jai:7:8
+   |
+ 7 |     if done > budget print("over budget\n");
+   |        ^^^^^^^^^^^^^
+   |
+   = help: convert one side first: `cast(float) count < limit`
+   = note: see https://jacket.matteopolak.com/lint-rules/int_float_comparison
