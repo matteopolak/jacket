@@ -1,8 +1,38 @@
 # Regex
 
-`Extensions/Regex` matches regular expressions with the syntax and rules of Rust's `regex` crate. It supports full Unicode and matches in linear time. It has no backreferences or look-around.
+`Extensions/Regex` matches regular expressions with the syntax and rules of Rust's `regex` crate: full Unicode, linear-time matching, no backreferences or look-around. Compile a pattern at run time with `Regex.compile`, or while the program compiles with `Regex.Static`, which turns named groups into typed fields.
 
-You can compile a pattern at run time with `Regex.compile`, or while the program compiles with `Regex.Static`. A `Static` pattern turns its named groups into typed fields.
+## Compared with other libraries
+
+| | Regex | Uniform | Rematch |
+| --- | --- | --- | --- |
+| Engine | lazy DFA, then one-pass, backtracker or Pike VM for captures | Pike VM only (RE2 port) | ECMAScript backtracker |
+| Time | linear | linear | exponential worst case |
+| Unicode classes | yes | yes | ASCII `\w` |
+| Named groups | yes, typed with `Static` | no | yes |
+| Find all, replace | yes | no | yes |
+| Split | yes | no | no |
+| Compile-time patterns | `Regex.Static` | no | no |
+| Backreferences, look-around | no | no | yes |
+| Match limits, stream input | no | no | yes |
+
+<!-- bench-results:regex -->
+| Workload | jacket_static | jacket | uniform | rematch |
+| --- | --- | --- | --- | --- |
+| log_parse | 11 ms | 10.4 ms 0.95x | 120 ms 10.93x | 44.4 ms 4.04x |
+| log_filter | 1.23 ms | 1.2 ms 0.98x | 10 ms 8.15x | 58.8 ms 47.97x |
+| extract_emails | 396 us | 392 us 0.99x | 112 ms 282.00x | 100 ms 252.75x |
+| extract_urls | 400 us | 397 us 0.99x | 9.4 ms 23.47x | 18 ms 45.02x |
+| search_names | 730 us | 728 us 1.00x | 64.5 ms 88.42x | 273 ms 374.22x |
+| search_ing | 1.11 ms | 1.1 ms 1.00x | 48.8 ms 44.18x | 87.2 ms 78.87x |
+| compile_email | n/a | 5.71 us | 6.81 us | 338 ns |
+
+Time per iteration; the ratio is to jacket_static, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket e74a3c9ad; `library_compare.py regex --libraries jacket_static,jacket,uniform,rematch`.
+<!-- /bench-results:regex -->
+
+`benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`. `jacket_static` is `Regex.Static`, `jacket` is `Regex.compile`. Jacket's DFA skips to where a match can start; Uniform runs its NFA over every byte and Rematch backtracks from every start. Compiling a pattern is where the others tie or win. See [library comparisons](../tools/library-comparisons.md).
+
+## Matching
 
 ```jai
 Regex :: #import "Extensions/Regex";
@@ -18,24 +48,20 @@ for Regex.find_all(*re, "abc αβγ δ") print("[%] ", it.text);
 Regex.free_regex(*re);
 ```
 
-## Matching
+Both kinds support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`), `split` and `escape`. `Static` adds `parse` and `parse_into`; `parse` requires the whole text to match.
 
-Run-time and `Static` patterns both support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`), `split` and `escape`. `Static` adds `parse` and `parse_into`. `parse` requires the whole text to match.
-
-Results are views into the text. Arrays and replaced strings use `context.allocator`.
-
-Matching is leftmost-first, like Rust and Perl. A group inside a repetition keeps its last iteration. A bad pattern gives an error with a byte offset.
+Results are views into the text. Arrays and replaced strings use `context.allocator`. Matching is leftmost-first, like Rust and Perl, and a group inside a repetition keeps its last iteration. A bad pattern gives an error with a byte offset.
 
 ## Typed groups
 
-A `Static` pattern's `R.Groups` type has one field per named group. The field type comes from what the group can match:
+A `Static` pattern's `R.Groups` type has one field per named group, typed by what the group can match:
 
-- Digits give the smallest integer type that fits.
-- Digits, `.`, digits give `float64`.
-- An alternation of 2 to 64 words gives an enum named after the group (`kind` becomes `Kind`).
-- Anything else gives `string`.
+- digits: the smallest integer type that fits,
+- digits, `.`, digits: `float64`,
+- an alternation of 2 to 64 words: an enum named after the group (`kind` becomes `Kind`),
+- anything else: `string`.
 
-A number that does not fit makes the call return `false`. Optional groups set a `bool` in `has`. In `parse_into`, a mismatch between struct fields and groups is a compile error.
+A number that does not fit makes the call return `false`. Optional groups set a `bool` in `has`. In `parse_into`, struct fields that do not match the groups are a compile error.
 
 ## Options and limits
 
@@ -43,44 +69,30 @@ A number that does not fit makes the call return `false`. Optional groups set a 
 
 The limits are `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT` (256), `ONEPASS_STATE_LIMIT` and `MAX_NESTING` (250).
 
-`Static` builds the engine in a `#run` constant, so a search needs no setup. If a `Static` pattern's DFA needs more than `STATIC_STATE_LIMIT` states, the engine is built on first use instead. Large Unicode classes such as `\w` hit this limit. Freezing them would add about a second of compile time per pattern.
+`Static` builds the engine in a `#run` constant, so a search needs no setup. A `Static` DFA that needs more than `STATIC_STATE_LIMIT` states is built on first use instead; large Unicode classes such as `\w` hit this, and freezing them would add about a second of compile time per pattern.
 
 The module depends on [Byte_Search](byte-search.md) and Atomics.
 
 ## Threads
 
-Run-time `Regex` values share a mutable DFA cache. Give each thread its own copy with `Regex.clone`. A clone shares the programs and the one-pass table by reference count, but not the DFAs.
-
-Tables built on first use (word characters, case folding) are guarded by `begin_once` and shared by all threads. Lazily built `Static` engines share a global cache.
+Run-time `Regex` values share a mutable DFA cache, so give each thread its own `Regex.clone`. A clone shares the programs and the one-pass table by reference count, but not the DFAs. Tables built on first use (word characters, case folding) are guarded by `begin_once` and shared. Lazily built `Static` engines share a global cache.
 
 ## How matching works
 
 - The parser accepts Rust's syntax: nested classes, `\p{..}`, flags and `(?<n>..)`.
-- The program is a byte-level NFA, forward and reversed. Classes become UTF-8 byte tries.
-- A lazy forward DFA finds where a match ends, and a reverse DFA finds where it starts.
-- Captures are read from the found span. The engine uses the first of these that applies: a one-pass table, a bounded backtracker, or a Pike VM.
-- Every search costs O(pattern x text).
-- In an unanchored start state, a `Byte_Search` call jumps to the next place a match could begin. It uses rare bytes, byte sets at fixed distances, or a required byte.
-- A pattern is one-pass when each byte leaves at most one way forward. One-pass patterns capture in a single table walk. Unicode classes are often not one-pass, as in `(\w+)\s(\w+)`. ASCII-only or `(?-u)` versions are. `Regex.is_one_pass` reports it.
-
-## Comparing with other libraries
-
-`benchmarks/compare/regex/benches/regex.jai` runs the same patterns over generated ASCII text with Jacket (run-time and `Static`), Uniform and Rematch. Run it with `tools/bench/library_compare.py regex` (see [library comparisons](../tools/library-comparisons.md)). Uniform is an RE2 port with only a Pike VM. Rematch is an ECMAScript backtracker.
-
-The cases are a log parse with captures, a log filter without captures, extracting emails and URLs, and searching names and `[a-zA-Z]+ing`. Times are relative to `Static`.
-
-The gap comes from the engine. Uniform runs its NFA over every byte, and Rematch backtracks from every start. Jacket's DFA skips to where a match can start. Run-time and `Static` are level except in capture-heavy work. Compiling a pattern is where the others tie or win.
-
-Rematch has backreferences, look-around, match limits and stream input, which Jacket does not. Jacket has Unicode classes, linear time, split, typed groups and compile-time patterns. Uniform has no named groups, find-all or replace.
+- The program is a byte-level NFA, forward and reversed; classes become UTF-8 byte tries.
+- A lazy forward DFA finds where a match ends and a reverse DFA where it starts. Captures are then read from that span by the first that applies: a one-pass table, a bounded backtracker, or a Pike VM. Every search costs O(pattern x text).
+- In an unanchored start state, a `Byte_Search` call jumps to the next place a match could begin, using rare bytes, byte sets at fixed distances, or a required byte.
+- A pattern is one-pass when each byte leaves at most one way forward; it captures in a single table walk. Unicode classes are often not one-pass (`(\w+)\s(\w+)`), while ASCII-only or `(?-u)` versions are. `Regex.is_one_pass` reports it.
 
 ## Changing it
 
-The sources are in `stdlib/Extensions/Regex/` (`syntax.jai`, `program.jai`, `search.jai`, `onepass.jai`, `nfa.jai`, `dfa.jai`, `generate.jai`). Tests are in `stdlib/Extensions/Regex/tests/`.
+Sources are in `stdlib/Extensions/Regex/` (`syntax.jai`, `program.jai`, `search.jai`, `onepass.jai`, `nfa.jai`, `dfa.jai`, `generate.jai`), tests in `tests/`.
 
-- Syntax: edit `parse_*` in `syntax.jai`. Add cases to `tests/matching.jai` and to the corpus generator's atoms.
-- New look-around assertion: add it to `Look`, then to `look_holds` (`nfa.jai`), `look_holds_between` (`dfa.jai`) and `compute_byte_classes`.
-- Type inference: `infer_kind`, `number_shape`, `groups_members`, `groups_fill`, `into_fill` in `generate.jai`. The emitted code is plain Jai text. Print it to debug.
-- One-pass rules: `explore` and `fill_state`. Never accept a conflicting pattern. A wrong table shows up in the differential test or the `fill_slots` assert.
-- Skips: `dfa_skip` and its constants. A skip may only move to positions where no match can start. If unsure, return `state = UNKNOWN`.
+- **Syntax:** `parse_*` in `syntax.jai`. Add cases to `tests/matching.jai` and to the corpus generator's atoms.
+- **Look-around assertion:** add it to `Look`, `look_holds` (`nfa.jai`), `look_holds_between` (`dfa.jai`) and `compute_byte_classes`.
+- **Type inference:** `infer_kind`, `number_shape`, `groups_members`, `groups_fill`, `into_fill` in `generate.jai`. The emitted code is plain Jai text; print it to debug.
+- **One-pass rules:** `explore` and `fill_state`. Never accept a conflicting pattern; a wrong table shows up in the differential test or the `fill_slots` assert.
+- **Skips:** `dfa_skip` and its constants. A skip may only move to positions where no match can start; if unsure, return `state = UNKNOWN`.
 - Keep `tests/differential.jai` passing (`tests/data/differential_cases.jai`). Set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM.
 - Regenerate the corpus with `tools/corpus/gen_regex_corpus.py` (see `--help`). Unicode data is described in [Regex Unicode tables](../tools/regex-unicode-tables.md).

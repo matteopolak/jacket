@@ -1,8 +1,66 @@
 # Http server and test client
 
-A routing HTTP/1.1 server on fibers. You register plain functions as handlers and declare what they need as parameter types. The module checks the handlers against the route at compile time and generates the request-reading code.
+A routing HTTP/1.1 server on fibers. Handlers are plain functions that declare what they need as parameter types; the module checks them against the route at compile time and generates the request-reading code. It sits on the [codec](http-codec.md) and [Io](io-engine.md), with the [client](http-client.md) as the other half. It is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json), and runnable examples are in `examples/http/`.
 
-The server sits on the [codec](http-codec.md) and [Io](io-engine.md). The [client](http-client.md) is the other half. It is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json). Runnable examples are in `examples/http/`.
+## Compared with other servers
+
+| | Http | [hyperserve](https://github.com/rluba/hyperserve) | [jai-simplehttp](https://github.com/smari/jai-simplehttp) | [Jai-HTTP-Server](https://github.com/farzher/Jai-HTTP-Server) |
+| --- | --- | --- | --- | --- |
+| Builds on macOS | yes | yes | yes | no (epoll and Windows backends only) |
+| Typed handler parameters | path, query, JSON, form | typed `path` and `query` members | no | no |
+| Path parameters | yes | yes | no; read from the path by hand | yes |
+| Middleware | yes | authentication hooks only | yes | no |
+| Streaming and chunked request bodies | yes | no | no | no |
+| Body size limit | per route | no | fixed 64 MiB | no |
+| Streaming and file responses | yes | no | no | no |
+| Slow-client timeouts | header, body, idle | fixed 30 s | no | no |
+| HTTPS | yes ([Tls](tls.md)) | no | no | OpenSSL module |
+| WebSockets | yes ([WebSocket](websocket.md)) | no | no | yes |
+| Test client without a socket | yes | no | no | no |
+| Errors as values | yes | no | `HTTPServerError` | no |
+| Threads | schedulers | a thread per request | single-threaded | epoll threads |
+
+<!-- bench-results:http -->
+| Server | Connections | Requests/s | p50 | p99 | p99.9 | Connect errors | Request errors | Timeouts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| jacket | 1 | 48,176 | 18 us | 53 us | 104 us | 0 | 0 | 0 |
+| jacket | 64 | 134,740 | 454 us | 807 us | 1.08 ms | 0 | 0 | 0 |
+| jacket | 1024 | 91,778 | 10.9 ms | 16.6 ms | 24.6 ms | 0 | 11 | 0 |
+| hyperserve | 1 | 33,908 | 27 us | 56 us | 87 us | 0 | 0 | 0 |
+| hyperserve | 64 | 83,147 | 768 us | 1.08 ms | 1.31 ms | 0 | 0 | 0 |
+| hyperserve | 1024 | 74,341 | 13.6 ms | 20.2 ms | 67.4 ms | 0 | 0 | 0 |
+| simplehttp | 1 | 15,463 | 58 us | 104 us | 155 us | 0 | 0 | 0 |
+| simplehttp | 64 | 4,755 | 1.7 ms | 2.08 ms | 68.1 ms | 12156 | 3131 | 0 |
+| simplehttp | 1024 | 27,466 | 32 ms | 96.9 ms | 295 ms | 4 | 14166 | 0 |
+
+| Server | Resident at rest | With 1024 idle connections | Per connection |
+| --- | --- | --- | --- |
+| jacket | 6.3 MiB | 28.6 MiB | 22.3 KiB |
+| hyperserve | 6.2 MiB | 29.2 MiB | 23.0 KiB |
+| simplehttp | 2.0 MiB | 0.0 MiB | -2.0 KiB |
+
+simplehttp died under 64 connections in 3 run(s): signal 13.
+
+simplehttp died under 1024 connections in 1 run(s): signal 13.
+
+simplehttp died with 1024 idle connections in 1 run(s): signal 13.
+
+jacket at 1024 connections, first failed request: read of the head after 0 bytes: CONNECTION_RESET
+
+simplehttp at 64 connections, first failed connect: CONNECTION_RESET
+
+simplehttp at 64 connections, first failed request: read of the head after 0 bytes: CONNECTION_RESET
+
+simplehttp at 1024 connections, first failed connect: CONNECTION_RESET
+
+simplehttp at 1024 connections, first failed request: write: BROKEN_PIPE
+
+Median of 3 runs of 5 s over loopback, 4 server threads, 2 load threads. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket e74a3c9ad; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024`.
+<!-- /bench-results:http -->
+
+`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections, in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine, not absolute numbers. See [library comparisons](../tools/library-comparisons.md).
+
+## A first server
 
 ```jai
 #import "Extensions/Http";
@@ -231,10 +289,6 @@ The `Upgrade_Handler` receives `(Link, pending_bytes, data)` on the connection f
 - Keep callback data alive until the callback returns, including across fiber waits.
 - Shutdown counts this fiber as an active connection.
 - Implement new protocols through this callback. `upgrade_connection` in `server.jai` is the shared ownership boundary, not a protocol dispatcher. See [WebSocket](websocket.md) for one implementation.
-
-## Comparing with other servers
-
-`PYTHONPATH=tools python3 tools/bench/http_compare.py` (inputs in `benchmarks/compare/http/`) serves the same small JSON API (`GET /items/{id}` over 1,000 items) from Jacket and from the hyperserve and simplehttp libraries. It uses 1, 64 and 1,024 keep-alive loopback connections, in the bench sandbox. Compare ratios on one machine, not absolute numbers.
 
 ## Changing it
 

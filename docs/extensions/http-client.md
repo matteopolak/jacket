@@ -1,8 +1,8 @@
 # Http client
 
-An HTTP/1.1 client for fibers, with a per-scheduler connection pool, timeouts, redirects and `https://` (over [Tls](tls.md)). A request returns a response that holds the status and headers. The body stays on the connection, and you read it from the response.
+An HTTP/1.1 client for fibers, with a per-scheduler connection pool, timeouts, redirects and `https://` (over [Tls](tls.md)). A request returns a response that holds the status and headers; the body stays on the connection and you read it from the response.
 
-The client shares `#import "Extensions/Http"` with the [server](http-server.md) and [codec](http-codec.md). It is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json). `examples/http/client.jai` is a full program.
+The client shares `#import "Extensions/Http"` with the [server](http-server.md) and [codec](http-codec.md) and is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json). `examples/http/client.jai` is a full program.
 
 ```jai
 api: Client;                                   // zeroed works: TCP, 30 s, no base URL
@@ -26,7 +26,7 @@ Send a request with `send(client, .{ method, url, headers, body, timeout, ... })
 - The client adds `Host`, `User-Agent`, `Content-Length`, and `Content-Type: application/json` for a value body. Headers you pass win.
 - `timeout` is 30 s by default, and 0 means none. It covers the whole exchange, redirects and body reads included.
 - Outside a scheduler, `send` runs one for the call, so the whole body is read inside it.
-- `client.transport` decides how a connection is made. The default is TCP. [`test_client`](http-server.md#testing) connects to an `App` through a pipe.
+- `client.transport` decides how a connection is made. The default is TCP; [`test_client`](http-server.md#testing) connects to an `App` through a pipe.
 
 Redirects:
 
@@ -44,7 +44,7 @@ Read the body once through the response:
 - `error_for_status` turns a status into an error.
 - A second read is a `.BODY` error.
 
-A response holds its connection until the body is read or `close(*response)` runs. Small answers are buffered and release the connection at once. At most `max_open_responses` unread large responses are kept, and the oldest is closed.
+A response holds its connection until the body is read or `close(*response)` runs. Small answers are buffered and release the connection at once. At most `max_open_responses` unread large responses are kept; the oldest is closed.
 
 `Client_Error.kind` is one of `.TRANSPORT`, `.TIMED_OUT`, `.INVALID_URL`, `.INVALID_METHOD`, `.TLS`, `.REDIRECTS`, `.DECODE`, `.BODY`, `.TOO_LARGE` or `.STATUS`.
 
@@ -56,13 +56,12 @@ The pool belongs to a scheduler. The client reuses the newest idle connection to
 
 `https://` runs TLS over whatever link the transport returns.
 
-- The default config uses system roots and checks the host name. Set `client.tls = *config` to change it.
-- The default config offers `h2` and `http/1.1` through ALPN. A custom `client.tls` offers HTTP/2 only if its `alpn` lists `h2`.
-- `client_settings.http2 = false` stops the client from offering `h2` at all, whatever the config lists.
+- The default config uses system roots, checks the host name and offers `h2` and `http/1.1` through ALPN. Set `client.tls = *config` to change it; a custom config offers HTTP/2 only if its `alpn` lists `h2`.
+- `client_settings.http2 = false` stops the client offering `h2` whatever the config lists.
 - `Client_Response.http2` says which protocol answered.
 - A peer that closes without close_notify ends a read-until-close body normally. A cut-off sized body is `.TRANSPORT`.
 
-When the server picks `h2`, requests to an origin share one connection as concurrent streams. Another connection opens when the server's `MAX_CONCURRENT_STREAMS` is reached. The API, redirects, timeouts and streaming are the same as for HTTP/1.1.
+When the server picks `h2`, requests to an origin share one connection as concurrent streams, and another connection opens at the server's `MAX_CONCURRENT_STREAMS`. The API, redirects, timeouts and streaming are the same as for HTTP/1.1.
 
 - `send` retries a request once on a stream the server refused (`REFUSED_STREAM`, GOAWAY).
 - `open_http2_exchange` (and so gRPC) never replays. It reports the refusal through `exchange_terminal`.
@@ -73,8 +72,8 @@ When the server picks `h2`, requests to an origin share one connection as concur
 Free a custom `client.tls` config with `release_tls_config(*config)`, not `Tls.tls_config_free`. It first closes the idle pooled connections (HTTP/1.1 and HTTP/2) made with the config.
 
 - Close or read every response first, and let requests that use the config finish on every scheduler.
-- It can be called from any thread. The running scheduler's pool is cleared at once. Other schedulers' pools close their connections the next time they make or finish a request, or when the scheduler ends. The config's TLS setup is freed after the last of them has.
-- Pooled connections are keyed by the config's address and `Tls.tls_config_generation`. If you switch `client.tls` to another config, the old config's idle connections stay until they time out or the old config is released.
+- It can be called from any thread. The running scheduler's pool is cleared at once; other schedulers' pools close their connections the next time they make or finish a request, or when the scheduler ends. The config's TLS setup is freed after the last of them has.
+- Pooled connections are keyed by the config's address and `Tls.tls_config_generation`. After switching `client.tls` to another config, the old config's idle connections stay until they time out or the old config is released.
 
 ## Protocol upgrades
 
@@ -85,7 +84,7 @@ reply, link, pending, error := client_upgrade(*api, url, headers);
 ```
 
 - The caller supplies the `Upgrade` and `Connection` headers. A successful response must select an offered protocol and contain `Connection: upgrade`.
-- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. Free `pending`, close the returned link once and close `reply`. On failure no link is returned. Close the reply and free the error as usual.
+- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. Free `pending`, close the returned link once and close `reply`. On failure no link is returned; close the reply and free the error as usual.
 - Wrap the call in `Io.with_deadline` to bound the handshake. Higher protocols validate their own response headers, as [WebSocket](websocket.md) does.
 
 ## Changing it

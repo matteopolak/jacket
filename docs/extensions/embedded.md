@@ -1,6 +1,6 @@
 # Embedded
 
-`Extensions/Embedded` is what a program with no operating system (`os_target = .NONE`) needs: a runtime to start, memory maps and linker scripts, volatile access, the section and interrupt notes, CPU hints, flash image formats and boards. [Embedded and freestanding targets](../native/embedded.md) covers the target itself.
+`Extensions/Embedded` is what a program with no operating system (`os_target = .NONE`) needs: a start-up runtime, memory maps and linker scripts, volatile access, the section and interrupt notes, CPU hints, flash image formats and boards. [Embedded and freestanding targets](../native/embedded.md) covers the target itself.
 
 > [!WARNING]
 > Experimental: this module's API may change in any release.
@@ -12,7 +12,7 @@
 
 ## What runs where
 
-Part of the module runs **on the target** (`OS == .NONE`). Part runs **in the metaprogram, on the host**.
+Part of the module runs **on the target** (`OS == .NONE`) and part **in the metaprogram, on the host**.
 
 | Where | Items |
 | --- | --- |
@@ -32,11 +32,11 @@ reset :: () #c_call #no_context {
 }
 ```
 
-- `set_console_hook` receives everything that `print` and `write_string` write. With no hook set, output is dropped.
+- `set_console_hook` receives everything that `print` and `write_string` write. With no hook, output is dropped.
 - `set_exit_hook` sets what `exit(status)` does. A board ends the run, for example through semihosting.
-- `set_arguments` gives the program the command line the board was started with, as `arguments()` returns it. `Extensions/Testing` reads it on a board.
-- `set_panic_hook` runs when a check or assert fails or the default allocator is used. It must not return. With no hook set, the reason goes to the console and the program halts.
-- The default allocator has no heap and panics. Give the context one: `heap_allocator(*heap)` over `make_heap()` hands out the RAM between `.bss` and the stack in order. It never reuses memory, except that freeing or resizing the newest block gives the space back.
+- `set_arguments` sets the command line the board was started with, as `arguments()` returns it. `Extensions/Testing` reads it on a board.
+- `set_panic_hook` runs when a check or assert fails or the default allocator is used, and must not return. With no hook, the reason goes to the console and the program halts.
+- The default allocator has no heap and panics. Give the context one: `heap_allocator(*heap)` over `make_heap()` hands out the RAM between `.bss` and the stack in order. It never reuses memory, except that freeing or resizing the newest block returns its space.
 
 ## Memory maps and linker scripts
 
@@ -56,7 +56,7 @@ reset :: () #c_call #no_context {
 
 `Memory_Map` has these fields:
 
-- `ram`
+- `ram`.
 - `flash`: leave it empty to run from RAM.
 - `stack_size`: 8 KiB by default.
 - `entry`: `_start` by default.
@@ -67,10 +67,8 @@ The script puts `.vector_table`, `.text` and `.rodata` in flash (or RAM), and `.
 
 ## Notes and builtins
 
-These notes are specific to Jacket.
-
-- **`@Section(".name")`** after a variable or procedure puts it in that linker section: `table: [4] u32 = .[1, 2, 3, 4]; @Section(".vector_table")`. A variable with a section is always kept, because the linker script is what wants it.
-- **`@Module_Asm`** after a constant string adds the string to the module's assembly. A board's reset code and the semihosting call are written this way, since there is no `#asm` for AArch64. The assembly is added once, however it is referenced.
+- **`@Section(".name")`** after a variable or procedure puts it in that linker section: `table: [4] u32 = .[1, 2, 3, 4]; @Section(".vector_table")`. A variable with a section is always kept, because the linker script uses it.
+- **`@Module_Asm`** after a constant string adds the string to the module's assembly, once however it is referenced. A board's reset code and the semihosting call use it, since there is no `#asm` for AArch64.
 - **`@Interrupt`** after a procedure marks it as entered by hardware. It must be `#c_call #no_context` with no parameters or results, or the compile fails (`interrupt-signature`). On AArch64 the note is only checked, because the vector stub saves registers.
 - **`volatile_load(p)` and `volatile_store(p, v)`** read and write a 1, 2, 4 or 8-byte scalar exactly once, in order with other volatile accesses. At compile time the address must be ordinary memory. A device register is an error.
 - **Barriers and hints** (AArch64 and 32-bit ARM): `wait_for_interrupt`, `wait_for_event`, `send_event`, `data_sync_barrier`, `data_memory_barrier` and `instruction_barrier`.
@@ -83,7 +81,7 @@ Freestanding code is compiled with `+strict-align`, because an unaligned access 
 
 - BIN is the bytes from the lowest address, with gaps zeroed.
 - HEX is Intel HEX with a start address record.
-- UF2 is 256-byte blocks. `uf2_family` sets the family id flag.
+- UF2 is 256-byte blocks; `uf2_family` sets the family id flag.
 
 `elf_segments`, `binary_image`, `intel_hex` and `uf2_image` are the pieces.
 
@@ -101,7 +99,7 @@ A board lives in `Extensions/Embedded/Boards/<Name>` and holds its memory map an
 Every board has:
 
 - `configure(*options)` sets the target and runtime. A metaprogram of your own then calls `Embedded.link_for(*options, Board.memory_map)` for the linker script. The board's plugin adds the script to the link line and writes it at `PRE_WRITE_EXECUTABLE`, so `jaic -check` writes none.
-- `start(program)` runs from the reset function. It sets up the runtime, a heap, a semihosting console and a panic handler, runs `program`, and exits with status 0. A panic exits with status 1.
+- `start(program)` runs from the reset function. It sets up the runtime, a heap, a semihosting console and a panic handler, runs `program` and exits with status 0 (1 on a panic).
 
 The program exports `jai_start`, which the board's reset code calls:
 
@@ -132,7 +130,7 @@ reset :: () #c_call #no_context { Board.start(main); }
   - string constants `triple` (which `configure` uses) and `runner` (the emulator command, with `{exe}` and `{args}`).
 
   Then add its module to `BOARD_SOURCES` in `crates/jacket/src/target.rs`. A board that uses another CPU needs that CPU's compiler support first.
-- **A Cortex-M board** needs nothing but its memory map and triple. `cortex-m.jai` has the vector table (the stack top, reset, and a fault handler that exits with status 1), the reset code that enables the FPU and calls `jai_start`, and the semihosting trap (`bkpt 0xab`). The core boots from address 0, so the memory map's `flash` region must be there.
-- **Semihosting** (`semihosting.jai`: console, exit, command line) is shared by the boards that use it. A board with a UART sets its own `set_console_hook` instead.
+- **A Cortex-M board** needs only its memory map and triple. `cortex-m.jai` has the vector table (stack top, reset, and a fault handler that exits with status 1), the reset code that enables the FPU and calls `jai_start`, and the semihosting trap (`bkpt 0xab`). The core boots from address 0, so the memory map's `flash` region must be there.
+- **Semihosting** (`semihosting.jai`: console, exit, command line) is shared by the boards that use it. A board with a UART sets its own `set_console_hook`.
 - **A new CPU's hints** go under `#if CPU == ...` in `intrinsics.jai`.
 - **A new output format** needs a flag in `Output_Formats` and a branch in `write_binary`.

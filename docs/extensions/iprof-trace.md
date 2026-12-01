@@ -19,7 +19,7 @@ defer free_trace(*trace);
 
 ## What is recorded
 
-`start_capture` attaches the recorder. It copies zone names and records spans in preorder. Each span has a parent index, and a start and duration relative to its frame.
+`start_capture` attaches the recorder, copies zone names and records spans in preorder. Each span has a parent index and a start and duration relative to its frame.
 
 - Recursive calls stay separate spans.
 - An invocation that is still open at a frame boundary is split across both frames.
@@ -36,12 +36,11 @@ defer free_trace(*trace);
 - Use one Iprof instance, one profiling thread and one recorder at a time.
 - Keep the `Recorder` at a fixed address while it is attached.
 - Capture storage grows until you stop, so keep captures bounded.
-- Recording and Iprof reports require Iprof's native monotonic clock. WebAssembly has no capture clock. Trace serialization and validation work on WebAssembly, including files recorded on a native target.
+- Recording and Iprof reports require Iprof's native monotonic clock, which WebAssembly lacks. Trace serialization and validation work on WebAssembly, including files recorded on a native target.
 
 ## Changing it
 
-- Iprof's private zone and frame code calls a tiny observer (`observer/module.jai`) with each clock sample it already takes: zone enter, zone exit and frame end. With no recorder attached, that is one null check per call. The hook in Iprof's internals is private. New public declarations stay in this extension.
+- Iprof's private zone and frame code calls a small observer (`observer/module.jai`) with each clock sample it already takes (zone enter, zone exit, frame end). With no recorder attached, that is one null check per call. The hook is private; new public declarations stay in this extension.
 - Capture and frame splitting live in `module.jai`, and serialization in `format.jai`. A format change needs a new magic version and round-trip plus malformed-input tests.
 - Depends on `Basic`, `File` and `String`. A client imports `Iprof` to produce samples.
-- Tests: `jacket test --path stdlib/Extensions/Iprof_Trace`.
-- `jacket test --path stdlib/Extensions/Iprof_Trace --interp --os wasm` checks the portable format. The two tests that produce live clock samples declare `@skip_on(.WASM)`. Keep format-only tests independent of Iprof's clock.
+- Tests: `jacket test --path stdlib/Extensions/Iprof_Trace`. Adding `--interp --os wasm` checks the portable format; the two tests that produce live clock samples declare `@skip_on(.WASM)`. Keep format-only tests independent of Iprof's clock.

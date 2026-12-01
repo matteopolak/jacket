@@ -1,8 +1,8 @@
 # Io_Uring
 
-`Extensions/Io_Uring` is the Linux io_uring kernel interface and nothing more. It has the constants, enums and structs, the three system calls, and a small `Ring` that maps the shared rings and keeps the head and tail protocol.
+`Extensions/Io_Uring` is the Linux io_uring kernel interface and nothing more: the constants, enums and structs, the three system calls, and a small `Ring` that maps the shared rings and keeps the head and tail protocol.
 
-It is a low-level binding like `POSIX`, not an IO API. The [Io engine](io-engine.md) is built on it. It works on Linux only (x86-64 and arm64) and needs Linux 5.1 or later.
+It is a low-level binding like `POSIX`, not an IO API, and the [Io engine](io-engine.md) is built on it. It works on Linux only (x86-64 and arm64) and needs Linux 5.1 or later.
 
 ```jai
 Io_Uring :: #import "Extensions/Io_Uring";
@@ -24,10 +24,10 @@ Io_Uring.cqe_seen(*ring, cqe);
 ## Using the ring
 
 - `ring_init` maps the submission ring, completion ring and SQE array. It returns 0, or the kernel's negative errno.
-- Container seccomp profiles and `kernel.io_uring_disabled` make `ring_init` return `-ENOSYS`, `-EPERM` or `-EACCES`. Treat that as "not available", not as a failure.
+- Container seccomp profiles and `kernel.io_uring_disabled` make `ring_init` return `-ENOSYS`, `-EPERM` or `-EACCES`. Treat these as "not available".
 - `NO_MMAP`, `SQE_MIXED`, `CQE_MIXED` and `SQ_REWIND` return `-EINVAL`. Use the raw syscalls for these.
 - With `IORING_SETUP_SQE128`, cast `get_sqe`'s result to `io_uring_sqe128`. With `CQE32`, cast the cqe to `io_uring_cqe32`.
-- Kernel-advanced indices are read with `atomic_load`, and program-advanced ones are written with `atomic_store`. Use one thread at a time per `Ring`. Nothing locks.
+- Kernel-advanced indices are read with `atomic_load` and program-advanced ones written with `atomic_store`. Nothing locks, so use one thread at a time per `Ring`.
 
 ## What is in the module
 
@@ -37,7 +37,7 @@ Io_Uring.cqe_seen(*ring, cqe);
 
 ## Changing it
 
-- Regenerate bindings with `PYTHONPATH=tools python3 tools/generators/gen_io_uring.py`. Use `--header FILE` for a newer header and `--check` for staleness. Move the pin by changing `TAG` and `SHA256` in the script. The script has no libclang, so it stops with a message on C it cannot parse. `ENUM_TYPES`, `ENUM_PREFIXES`, `MACRO_WIDTH`, `MACRO_SIGNED` and `EXTERNAL_STRUCTS` tune it.
+- Regenerate bindings with `PYTHONPATH=tools python3 tools/generators/gen_io_uring.py`. Use `--header FILE` for a newer header and `--check` for staleness. Move the pin by changing `TAG` and `SHA256` in the script. It has no libclang and stops with a message on C it cannot parse. `ENUM_TYPES`, `ENUM_PREFIXES`, `MACRO_WIDTH`, `MACRO_SIGNED` and `EXTERNAL_STRUCTS` tune it.
 - New helpers go in `ring.jai` and stay thin. Policy belongs to the engine.
 - The SQE array is mapped separately at `IORING_OFF_SQES`, and the ring size arithmetic mirrors the kernel. Change both sides together.
 - Tests: `tests/raw.jai` skips with a message where io_uring is unusable. `tests/protocol.jai` tests the queue protocol over caller memory with a second thread.

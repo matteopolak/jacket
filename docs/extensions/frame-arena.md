@@ -1,6 +1,6 @@
 # Frame_Arena
 
-`#import "Extensions/Frame_Arena"` provides two fixed-capacity bump allocators for data that lives one frame:
+`#import "Extensions/Frame_Arena"` provides two fixed-capacity bump allocators for per-frame data:
 
 - `Frame_Arena`: allocate, then `reset`.
 - `Double_Frame_Arena`: two arenas swapped by `next_frame`, so the previous frame's data survives one more frame.
@@ -22,15 +22,15 @@ while running {
 
 ## Allocating and resetting
 
-- `allocate` aligns the cursor (16 bytes by default, or any power of two) and advances it. A full arena returns null. Nothing grows.
+- `allocate` aligns the cursor (16 bytes by default, or any power of two) and advances it. A full arena returns null and never grows.
 - `reset` rewinds the cursor and counts a frame. With `poison_on_reset`, the used bytes become `0xcc`, which makes a stale pointer obvious.
 - `resize` grows the latest allocation in place. Any other block is copied to the end, and its old space stays used until `reset`.
 - Freeing does nothing.
-- `Double_Frame_Arena.next_frame` makes the other arena current and resets it. Its allocator always allocates from the current arena, so it keeps working across frames. Resizing a block from the previous frame copies it into the current one.
+- `Double_Frame_Arena.next_frame` makes the other arena current and resets it. Its allocator always allocates from the current arena, and resizing a block from the previous frame copies it into the current one.
 - `statistics` reports `high_water`, the most the arena has held, so you can size the capacity.
 - Arenas are not thread safe. Give each thread its own.
 
-`Pool` and `Flat_Pool` are also bump allocators. They grow, or assert when their address range runs out, and have no frame lifetime. The arenas have a hard capacity and a high-water mark and return null when full.
+`Pool` and `Flat_Pool` are also bump allocators, but they grow (or assert when their address range runs out) and have no frame lifetime. The arenas have a hard capacity and a high-water mark and return null when full.
 
 ## Options
 

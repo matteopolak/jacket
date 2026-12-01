@@ -2,9 +2,7 @@
 
 `Extensions/WebGPU` is the standard WebGPU C API (`webgpu.h`): every type, enum, struct, callback and `wgpu*` procedure, plus helpers for windows, adapters, mapping and error scopes.
 
-Natively the procedures call [wgpu-native](https://github.com/gfx-rs/wgpu-native). In the browser playground they forward to the page's WebGPU. Both sides are generated from webgpu-headers' `webgpu.yml`, so code that only talks to the GPU (`examples/webgpu-compute`) runs in both places.
-
-Surfaces differ. `webgpu_create_surface` takes a `Window_Creation` window and is native only. The playground binds `wgpuInstanceCreateSurface(instance, null)` to its own canvas.
+Natively the procedures call [wgpu-native](https://github.com/gfx-rs/wgpu-native); in the browser playground they forward to the page's WebGPU. Both sides are generated from webgpu-headers' `webgpu.yml`, so code that only talks to the GPU (`examples/webgpu-compute`) runs in both places. Surfaces differ: `webgpu_create_surface` takes a `Window_Creation` window and is native only, while the playground binds `wgpuInstanceCreateSurface(instance, null)` to its own canvas.
 
 ```jai
 #import "Extensions/WebGPU";
@@ -16,7 +14,7 @@ format  := webgpu_surface_format(surface, adapter);  // pass srgb = true only if
 webgpu_present(surface);
 ```
 
-Examples: `webgpu-triangle` and `webgpu-raymarch` (native only), `webgpu-compute`, and `textured-cube`. `textured-cube` uses depth and a PNG loaded with [Assets](assets.md) and decoded with [Image](image.md), and runs natively and in the playground. `webgpu-raymarch` and `raymarch-gpu` share one WGSL scene, `examples/raymarch-gpu/scene.jai`.
+Examples: `webgpu-triangle` and `webgpu-raymarch` (native only), `webgpu-compute`, and `textured-cube`, which uses depth and a PNG loaded with [Assets](assets.md) and decoded with [Image](image.md) and runs natively and in the playground. `webgpu-raymarch` and `raymarch-gpu` share one WGSL scene, `examples/raymarch-gpu/scene.jai`.
 
 | Where | Backend | Surface |
 | --- | --- | --- |
@@ -30,7 +28,7 @@ Examples: `webgpu-triangle` and `webgpu-raymarch` (native only), `webgpu-compute
 These are in `module.jai`.
 
 - `webgpu_create_surface` has per-OS code in `macos.jai`, `windows.jai` and `linux.jai`. wgpu-native aborts on most calls with a null surface, so check the result.
-- `webgpu_surface_format` picks the surface format. macOS prefers an sRGB format and browsers do not, so without this helper the same shader looks different.
+- `webgpu_surface_format` picks the surface format. macOS prefers an sRGB format and browsers do not, so the same shader looks different without it.
 - `webgpu_request_adapter` and `webgpu_request_device` request the adapter and device.
 - `webgpu_map_buffer` maps a buffer.
 - `webgpu_read_texture` copies a 2D texture to the CPU as packed rows. It waits, so use it for screenshots and tests.
@@ -39,7 +37,7 @@ These are in `module.jai`.
 - `webgpu_window_size` (native) and `webgpu_canvas_size` (browser) give the size.
 - `WEBGPU_SURFACE_OCCLUDED` is wgpu-native's status for a non-visible Metal window. Skip the frame and do not reconfigure.
 
-Callback strings are only valid during the callback, so the helpers copy them.
+Callback strings are valid only during the callback, so the helpers copy them.
 
 ### Callback modes
 
@@ -55,9 +53,7 @@ Natively, `webgpu_wait` loops `ProcessEvents`. In the browser, all threads share
 
 ## Native libraries
 
-`generated.jai` declares the procedures `#foreign libwgpu`. `jaic -interp` loads the shared library from the native-libs directory ([native libraries](../tools/native-libs.md)). Built programs link the static one, with system libraries listed `link_always` in the per-OS files.
-
-Release archives ship wgpu-native ([releases](../tools/releases.md)). In a checkout, run:
+`generated.jai` declares the procedures `#foreign libwgpu`. `jaic -interp` loads the shared library from the native-libs directory ([native libraries](../tools/native-libs.md)); built programs link the static one, with system libraries listed `link_always` in the per-OS files. Release archives ship wgpu-native ([releases](../tools/releases.md)). In a checkout, run:
 
 ```sh
 PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py
@@ -84,10 +80,10 @@ Browser embedders pass `createEngine(bytes, { host: createWebGPUHost({ canvas, o
 
 The program runs in the interpreter inside `jai_wasm.wasm`, in a worker that owns an `OffscreenCanvas`.
 
-1. A `#foreign` procedure the sandbox lacks goes to `crates/jai-wasm/src/host_bridge.rs`. It offers the procedure to the page by name with 64-bit slot arguments. Structs are pointers into module memory that JS reads in place. Every address and length is range-checked.
-2. `crates/jai-wasm/js/webgpu_host.mjs` interprets the generated tables. It turns C structs into JS dictionaries and calls the same-named method. Objects cross as reference-counted integer handles. `OVERRIDES` covers API differences: surfaces, mapping, `writeBuffer` argument order and device callbacks.
-3. A host function may return a promise. The bridge then calls `jai_host.wait`, a `WebAssembly.Suspending` function, so JSPI suspends the whole module until the promise settles.
-4. JS cannot call Jai, so callbacks are queued. A callback-taking function returns a `WGPUFuture`. `wgpuInstanceProcessEvents` and `WaitAny` in `wasm.jai` wait, poll finished records and dispatch them.
+1. A `#foreign` procedure the sandbox lacks goes to `crates/jai-wasm/src/host_bridge.rs`, which offers it to the page by name with 64-bit slot arguments. Structs are pointers into module memory that JS reads in place, and every address and length is range-checked.
+2. `crates/jai-wasm/js/webgpu_host.mjs` interprets the generated tables, turns C structs into JS dictionaries and calls the same-named method. Objects cross as reference-counted integer handles. `OVERRIDES` covers API differences: surfaces, mapping, `writeBuffer` argument order and device callbacks.
+3. If a host function returns a promise, the bridge calls `jai_host.wait`, a `WebAssembly.Suspending` function, so JSPI suspends the whole module until the promise settles.
+4. JS cannot call Jai, so callbacks are queued. A callback-taking function returns a `WGPUFuture`, and `wgpuInstanceProcessEvents` and `WaitAny` in `wasm.jai` wait, poll finished records and dispatch them.
 5. For input, the page posts canvas events, which `stdlib/Input/wasm.jai` reads.
 
 ## Tests
@@ -100,9 +96,9 @@ They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of 
 - Browser bundle packaging: `tools/browser/check_browser_release.ts`.
 - Bridge memory: `cargo test -p jai-wasm`.
 - UI image composition: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window.
-  - The runner tries the software fallback only after exit 77 (no adapter). An assertion, device failure or timeout fails immediately.
+  - The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately.
   - Linux and Windows CI require an adapter. macOS may explicitly skip when neither adapter selection succeeds.
-  - Software adapter pixel assertions validate the rendering pipeline. Hardware Metal and window presentation remain separate checks.
+  - Software adapter pixel assertions validate the rendering pipeline; hardware Metal and window presentation are separate checks.
 
 ## Changing it
 

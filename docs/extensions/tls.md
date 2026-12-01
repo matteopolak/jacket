@@ -1,6 +1,6 @@
 # Tls
 
-`Extensions/Tls` provides TLS 1.2 and 1.3 for fibers, on a vendored mbedTLS (LTS). It wraps any `Io.Reader` and `Io.Writer` pair, such as a TCP stream, in a client or server connection. The connection's reader and writer are again an `Io.Reader` and `Io.Writer`, so the [HTTP client and server](http-client.md) run over it unchanged. It is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Extensions/Tls` provides TLS 1.2 and 1.3 for fibers, on a vendored mbedTLS (LTS). It wraps any `Io.Reader` and `Io.Writer` pair, such as a TCP stream, in a client or server connection whose own reader and writer are again an `Io.Reader` and `Io.Writer`, so the [HTTP client and server](http-client.md) run over it unchanged. It is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ```jai
 Tls :: #import "Extensions/Tls";
@@ -21,13 +21,13 @@ reply, _ := Io.read_all(Tls.reader_of(stream));
 
 ## Connecting and serving
 
-`tls_config_init` parses PEM and builds the mbedTLS configs once. The config is then shared read-only by all threads.
+`tls_config_init` parses PEM and builds the mbedTLS configs once; all threads then share the config read-only.
 
 `tls_connect` checks the server name (SNI plus certificate name check). `tls_accept` serves a connection. Both return `*Tls_Stream, Tls_Error`.
 
 `Tls_Error.kind` is `IO`, `CONFIG`, `HANDSHAKE`, `VERIFY`, `PROTOCOL`, `TRUNCATED` or `CLOSED`. `alert` holds a fatal alert the peer sent.
 
-No mbedTLS type or `WANT_READ` reaches your code. A handshake is an ordinary blocking call. `Io.with_deadline` bounds it and `Io.cancel` ends it.
+No mbedTLS type or `WANT_READ` reaches your code. A handshake is an ordinary blocking call; `Io.with_deadline` bounds it and `Io.cancel` ends it.
 
 ## Reading, writing and closing
 
@@ -35,7 +35,7 @@ No mbedTLS type or `WANT_READ` reaches your code. A handshake is an ordinary blo
 - `read` returns 0 only after the peer's close_notify.
 - A connection that ends without close_notify gives `.CONNECTION_RESET` with `last_error(stream).kind == .TRUNCATED`. Http decides what that means for a message.
 - One fiber can read while another writes.
-- Writes batch up to 64 KiB and reads look ahead up to 64 KiB. That is about 15x fewer system calls. The cipher is the limit (`benches/bench.jai`).
+- Writes batch up to 64 KiB and reads look ahead up to 64 KiB, about 15x fewer system calls. The cipher is the limit (`benches/bench.jai`).
 
 ## Trust and certificates
 
@@ -45,7 +45,7 @@ With `roots_pem` set, mbedTLS checks the chain and name against exactly those ro
 - On macOS, `Security.framework` judges the chain after the handshake.
 - On Windows, CryptoAPI judges the chain, with no revocation check.
 
-The OS stores are not read into mbedTLS, because they do not expose what the system trusts. That check runs on the scheduler thread and may block briefly.
+The OS stores are not read into mbedTLS, because they do not expose what the system trusts. The OS check runs on the scheduler thread and may block briefly.
 
 Other trust options:
 
@@ -63,11 +63,11 @@ To inspect the peer's certificate:
 
 ## Private keys
 
-Private keys can be PEM or DER: PKCS#8, RSA, EC, encrypted PKCS#8, or OpenSSL-style encrypted PEM. A wrong or missing password is `.CONFIG` with `wrong_key_password` set.
+Private keys can be PEM or DER: PKCS#8, RSA, EC, encrypted PKCS#8 or OpenSSL-style encrypted PEM. A wrong or missing password is `.CONFIG` with `wrong_key_password` set.
 
 ## ALPN
 
-A client that offers protocols fails the handshake against a server that has a list and nothing in common. The HTTP server accepts no ALPN, `http/1.1` or `h2`. `h2` must be in its `alpn`.
+A client that offers protocols fails the handshake against a server whose list shares none. The HTTP server accepts no ALPN, `http/1.1` or `h2`; `h2` must be in its `alpn`.
 
 ## Limits
 
@@ -82,27 +82,25 @@ A client that offers protocols fails the handshake against a server that has a l
 
 Each stream uses about 34 KiB: a 16 KiB input buffer, an 8 KiB output buffer, and the library and stream contexts.
 
-Each connection has one mbedTLS context, used only by its scheduler thread. All connections share one immutable `Tls_Config`. mbedTLS is built with `MBEDTLS_THREADING_C`, because TLS 1.3, PSA key slots and the RNG are global.
+Each connection has one mbedTLS context, used only by its scheduler thread, and all connections share one immutable `Tls_Config`. mbedTLS is built with `MBEDTLS_THREADING_C`, because TLS 1.3, PSA key slots and the RNG are global.
 
 ## Why the library never waits for the network
 
-The receive callback makes the fiber wait outside the library (`Io.wait_readable`). The send callback only appends ciphertext to the stream's `out` buffer. `flush` writes that buffer under a separate `Fiber_Mutex` after each library call.
+The receive callback makes the fiber wait outside the library (`Io.wait_readable`). The send callback only appends ciphertext to the stream's `out` buffer, and `flush` writes that buffer under a separate `Fiber_Mutex` after each library call.
 
-No fiber holds the library lock while waiting on the peer. Both ends can write a megabyte into small socket buffers and still read each other. An earlier design parked inside the send callback and deadlocked on IOCP. `test_duplex_with_small_socket_buffers` covers this.
+No fiber holds the library lock while waiting on the peer, so both ends can write a megabyte into small socket buffers and still read each other. Parking inside the send callback deadlocked on IOCP. `test_duplex_with_small_socket_buffers` covers this.
 
 ## Build
 
-`tools/native/native-libs.json` pins the tarball. It builds one merged `mbedtls` library with `tools/native/mbedtls/jai_mbedtls_config.h` ([native-libs](../tools/native-libs.md)). `libmbedtls.a` must be in the native-libs directory. Release archives ship it. Windows links `bcrypt`.
-
-Environment: `SSL_CERT_FILE` and `SSL_CERT_DIR`.
+`tools/native/native-libs.json` pins the tarball. It builds one merged `mbedtls` library with `tools/native/mbedtls/jai_mbedtls_config.h` ([native-libs](../tools/native-libs.md)). `libmbedtls.a` must be in the native-libs directory; release archives ship it. Windows links `bcrypt`. Environment variables: `SSL_CERT_FILE` and `SSL_CERT_DIR`.
 
 ## Benchmarks
 
-Run `jacket bench --path stdlib/Extensions/Tls`. Cases live in `benches/`. Setup precedes the `for b` loop, and inputs and results use `black_box`. The TCP, TLS upload and download, and handshake cases start their own loopback peer using the committed test certificates.
+Run `jacket bench --path stdlib/Extensions/Tls`. Cases live in `benches/`: setup precedes the `for b` loop, and inputs and results use `black_box`. The TCP, TLS upload and download, and handshake cases start their own loopback peer using the committed test certificates.
 
 ## Changing it
 
-- Explicit-parameter EC keys, which LibreSSL writes, are handled by a patch to mbedTLS's `pkparse.c` (`prepare_mbedtls_pkparse` in `tools/native/build_native_libs.py`). A bump of the mbedTLS pin makes the patch fail loudly if the code moved. Recheck it then.
+- Explicit-parameter EC keys, which LibreSSL writes, are handled by a patch to mbedTLS's `pkparse.c` (`prepare_mbedtls_pkparse` in `tools/native/build_native_libs.py`). The patch fails loudly if an mbedTLS pin bump moves the code; recheck it then.
 - Another mbedTLS function: declare it in `bindings.jai` (opaque `*void` objects). A `static inline` function or struct field goes through `tools/native/mbedtls/jai_mbedtls.c`.
 - SNI selection, tickets, OCSP stapling and resumption: `build_server` and `build_client` in `config.jai`. `sni_callback` in `stream.jai` already sees the name first. ALPN-to-protocol choice for HTTP is `choose_protocol` in `Http/server.jai`.
 - Library options (suites, record sizes, versions): edit the config header, then run `PYTHONPATH=tools python3 tools/native/build_native_libs.py mbedtls`.

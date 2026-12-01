@@ -48,6 +48,11 @@ class LibraryCompareTests(unittest.TestCase):
         self.assertIn('2.50x', lines[2])
         self.assertTrue(lines[3].endswith('| n/a |'))
 
+    def test_report_without_interval_keeps_the_estimate_and_ratio(self):
+        document = {'results': [result('decode__ours', 100.0), result('decode__theirs', 250.0)]}
+        self.assertEqual(report(document, ['ours', 'theirs'], interval=False).splitlines()[2],
+                         '| decode | 100 ns | 250 ns 2.50x |')
+
     def test_report_per_item_divides_by_the_item_count(self):
         document = {'results': [result('insert__ours', 1000.0, items=10)]}
         self.assertIn('100 ns', report(document, ['ours'], per_item=True))

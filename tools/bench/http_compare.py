@@ -12,11 +12,13 @@ jacket install, the stdlib and the upstream sources, and writes to a scratch fol
 
     PYTHONPATH=tools python3 tools/bench/http_compare.py --out target/compare/http.md
     PYTHONPATH=tools python3 tools/bench/http_compare.py --servers jacket --connections 1,64
+    PYTHONPATH=tools python3 tools/bench/http_compare.py --update-docs   # rewrites the block in docs/extensions/http-server.md
 """
 from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import shutil
 import socket
 import subprocess
@@ -26,6 +28,7 @@ import threading
 import time
 from pathlib import Path
 
+from bench.doc_results import caption, update_docs
 from bench.sandbox import environment
 from bench.library_compare import ROOT, COMPARE, default_jacket, machine, native_libraries, sandbox_for, scaled
 
@@ -238,6 +241,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--port', type=int, default=18080)
     parser.add_argument('--json')
     parser.add_argument('--out')
+    parser.add_argument('--update-docs', action='store_true',
+                        help='write the tables between the `<!-- bench-results:http -->` markers of docs/extensions/http-server.md')
     args = parser.parse_args(argv)
     args.connections = [int(c) for c in args.connections.split(',')]
 
@@ -270,6 +275,12 @@ def main(argv: list[str]) -> int:
     if args.out:
         Path(args.out).write_text(text, encoding='utf-8')
     print(text)
+    if args.update_docs:
+        command = ['http_compare.py', '--servers', args.servers, '--connections', ','.join(map(str, args.connections))]
+        what = (f'Median of {args.rounds} runs of {args.seconds} s over loopback, {args.server_threads} server threads, '
+                f'{args.load_threads} load threads.')
+        page = update_docs('http', report(results, args.connections), caption(what, shlex.join(command), machine()))
+        print(f'updated {page.relative_to(ROOT)}')
     return 0
 
 
