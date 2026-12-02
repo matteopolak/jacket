@@ -75,6 +75,18 @@ A cold file has no semantic snapshot to query. Integration tests that require it
 
 Lints run on documents that parse. The `[lint]` table of the nearest `jacket.toml` sets levels; a `jacket.toml` with a problem stops the compile and lint diagnostics of the files under it until it is fixed ([`jacket.toml` in the editor](../tools/jacket-toml-in-the-editor.md)). Quick fixes carry the rule in `data.rule`; `source.fixAll.jailint` applies every machine-applicable fix. Compiler errors carry their notes, suggestions and `help` lines, with quick fixes for suggestions.
 
+### Diagnostics' notes
+
+A note with a place (a secondary label, or `note:` with a span) is related information of its diagnostic. A note without one, and each `help` line, is a line of the message. A note in another file shows the diagnostic in that file too, at the note.
+
+Each note placed in the diagnostic's own document is also published as a hint diagnostic at the note's span, so every client can mark it (`protocol::wire::diagnostics_wire`):
+
+- its message is the note, then the whole diagnostic as `error: ...` (or `warning: ...`);
+- its related information lists the diagnostic's place first, then the other notes;
+- it has the diagnostic's `code` and `source`, and `data: {"related": true}`.
+
+A note on the diagnostic's own span gets no hint. Code actions ignore these hints in their context. The VS Code extension and the Neovim plugin draw a green wavy underline under them.
+
 ### Project settings
 
 ```toml

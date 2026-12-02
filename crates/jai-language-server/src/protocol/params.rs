@@ -128,6 +128,9 @@ pub(super) struct WireDiagnostic {
     pub(super) code: Option<Value>,
     #[serde(default)]
     pub(super) source: Option<String>,
+    /// `{"related": true}` on the hint at a note's place, which names no finding.
+    #[serde(default)]
+    pub(super) data: Option<Value>,
 }
 
 #[derive(Deserialize)]

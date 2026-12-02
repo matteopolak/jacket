@@ -264,7 +264,8 @@ impl JsonSession {
                         .unwrap_or_default();
 
                     return Ok(Reply::Value(document_report(
-                        None,
+                        &p.text_document.uri,
+                        false,
                         None,
                         &diagnostics,
                         p.previous_result_id.as_deref(),
@@ -274,7 +275,13 @@ impl JsonSession {
                 let target = uri(&p.text_document.uri)?;
                 let (version, diagnostics) = self.pulled(&target)?;
 
-                document_report(None, version, &diagnostics, p.previous_result_id.as_deref())
+                document_report(
+                    target.as_str(),
+                    false,
+                    version,
+                    &diagnostics,
+                    p.previous_result_id.as_deref(),
+                )
             }
             Request::WorkspaceDiagnostic => self.workspace_diagnostics(params)?,
             Request::Source => self.source(params)?,
@@ -470,6 +477,7 @@ impl JsonSession {
                 .diagnostics
                 .into_iter()
                 .filter(|d| matches!(d.source.as_deref(), Some("jailint" | "jaic")))
+                .filter(|d| d.data.as_ref().is_none_or(|data| data["related"] != true))
                 .filter_map(|d| Some((d.code?.as_str()?.to_string(), d.range)))
                 .collect(),
         };
@@ -530,7 +538,7 @@ impl JsonSession {
                     .iter()
                     .find(|r| r.uri == target)
                     .map(|r| r.value.as_str());
-                document_report(Some(&target), version, &diagnostics, previous)
+                document_report(&target, true, version, &diagnostics, previous)
             })
             .collect();
 
@@ -540,7 +548,8 @@ impl JsonSession {
                     && uri(&previous.uri).is_ok_and(|u| self.session.version(&u).is_err())
                 {
                     items.push(document_report(
-                        Some(&previous.uri),
+                        &previous.uri,
+                        true,
                         None,
                         &[],
                         Some(&previous.value),
