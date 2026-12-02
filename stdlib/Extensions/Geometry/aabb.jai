@@ -67,7 +67,7 @@ volume :: (box: $A/Aabb) -> A.T {
 }
 
 // The area of the six faces of a 3D box and the perimeter of a 2D one: the quantity the surface
-// area heuristic of a [Bvh](../Spatial/module.jai) build minimizes. Zero for an empty box.
+// area heuristic of an `Extensions/Spatial` `Bvh` build minimizes. Zero for an empty box.
 //
 // ```jai
 // #import "Extensions/Linear";
