@@ -35,7 +35,7 @@ jobs:
       - name: Install the pinned toolchain
         run: python3 tools/ci/install_pinned.py rust
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14'}
+        with: {python-version: '3.14.3'}
       - uses: ./.github/actions/setup-llvm
       - name: Build pinned HTTP TLS SDK (static and shared)
         run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
