@@ -33,6 +33,15 @@ Working entry points are cases in `tools/upstream-cases.json`, run by the sweep 
 - `JAIC_UPSTREAM_CASES=<file>` reads cases from another file, for triage.
 - A case that uses `#target_features` passes with a warning ([unsupported constructs](../language/rejected-constructs.md)).
 
+## Nightly sweep
+
+`.github/workflows/upstream-corpus.yml` runs every enabled case of `tools/upstream-cases.json` each night, on Linux (bwrap, windowed programs under `xvfb-run`) and macOS (`sandbox-exec`, windowed programs only built), in four shards each. Each shard sweeps interpreted, then natively for `run` cases (`--native --mode run`). Run cases must exit 0 and match their `expect`. `$GITHUB_STEP_SUMMARY` counts outcomes per mode and lists failures, and the `--results` files are uploaded as artifacts.
+
+```sh
+python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --shard 1/4 --results out.json upstream
+python3 tools/corpus/sweep_summary.py interpreted=out.json
+```
+
 ## Smoke tests
 
 `tools/corpus/upstream_smoke.py` builds each project with its own entry point and runs it unattended. Checks live in `tools/corpus/upstream-smoke.json` (validated by `test_upstream_smoke.py`); CI runs them in the `upstream-smoke` job.
