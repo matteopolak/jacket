@@ -6,7 +6,6 @@
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
 #import "Math";
-#import,dir "generators";
 
 // ---- 2D triangles ----
 
