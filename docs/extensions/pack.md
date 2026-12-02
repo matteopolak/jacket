@@ -42,7 +42,9 @@ Each takes a `float32` or a vector (`Vec(N, u8)` and so on). Out-of-range values
 | `pack_r11g11b10f` | red and green 11-bit floats, blue a 10-bit float, no sign | 0 to 65024 (blue 64512) |
 | `pack_rgb9e5` | three 9-bit mantissas and a shared 5-bit exponent | 0 to 65408 |
 
-Negative values become 0 in the two float formats, and NaN gives 0 in RGB10A2 and RGB9E5 and stays NaN in R11G11B10F. In R11G11B10F, values too large to represent become infinity. RGB9E5 rounds mantissas to nearest with halves up, and its exponent follows the largest channel, so small channels next to a large one lose precision. Each has an `unpack_` form that returns a `Vec4` or `Vec3`.
+Negative values and negative infinity become 0 in the two float formats, and NaN gives 0 in RGB10A2 and RGB9E5 and stays NaN in R11G11B10F. In R11G11B10F, finite values above the largest clamp to it (65024, blue 64512) and positive infinity stays infinity; below the smallest normal, 2^-14, values become subnormals. In RGB9E5, anything above 65408, infinity included, clamps to 65408. RGB9E5 rounds mantissas to nearest with halves up, and its exponent follows the largest channel, so small channels next to a large one lose precision. Each has an `unpack_` form that returns a `Vec4` or `Vec3`.
+
+The rules come from published definitions: R11G11B10F from `EXT_packed_float` sections 2.1.A and 2.1.B (the value of every code is in sections 10.2 and 10.3 of the Khronos Data Format Specification, which Vulkan's "Unsigned 11-Bit Floating-Point Numbers" and "Unsigned 10-Bit Floating-Point Numbers" refer to), RGB9E5 from `EXT_texture_shared_exponent` section 3.8.1, and RGB10A2 from Vulkan's "Conversion from Floating-Point to Normalized Fixed-Point". Vulkan's "Floating-Point Format Conversions" lets an implementation round finite overflow either to the largest finite value or to infinity, and this module takes the first, as the extension does.
 
 ## Unit vectors and rotations
 
@@ -68,7 +70,7 @@ Reading past the end returns zero bits and sets `overrun`. For the byte order of
 
 The tests are in `stdlib/Extensions/Pack/tests/`:
 
-- `conformance.jai` compares against values computed in Python by `tools/generators/generate_pack_expected.py`: all 65,536 half patterns decoded and thousands of float32 values encoded (including every kind of tie) against `struct`'s IEEE binary16 codec, every R11G11B10F code and encodings of random values in exact rational arithmetic, and RGB9E5 by the shared-exponent algorithm in exact rational arithmetic.
+- `conformance.jai` compares against values computed in Python by `tools/generators/generate_pack_expected.py`: all 65,536 half patterns decoded and thousands of float32 values encoded (including every kind of tie) against `struct`'s IEEE binary16 codec, every R11G11B10F code and encodings of random values, ties, overflow and denormals in exact rational arithmetic, and RGB9E5 by the shared-exponent algorithm in exact rational arithmetic.
 - `properties.jai` checks error bounds on random inputs (normalized integers, octahedral directions, quaternions, the color words), exact round trips of every integer, and the bit packer's layout and round trips.
 
 ```sh
@@ -85,5 +87,5 @@ PYTHONPATH=tools python3 tools/generators/generate_pack_expected.py --formatter 
 
 ## Limits
 
-- The R11G11B10F and RGB9E5 expected values come from the format definitions, not from a published table of values.
+- The R11G11B10F and RGB9E5 expected values come from the format definitions cited above, not from a published table of values.
 - There is no `Half` arithmetic: convert to `float32` to calculate.

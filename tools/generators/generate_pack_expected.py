@@ -11,10 +11,16 @@ Python standard library only. Three sources:
   on either side of it, which are the ties and near-ties. Values that overflow become infinity as IEEE
   says; NaN is left to the tests, which check it is a NaN with the sign kept.
 - R11G11B10F: the value of every 11-bit and 10-bit code from the format definition (5 exponent bits,
-  bias 15, subnormals at exponent 0), and encodings of random values by exact rational arithmetic with
-  round to nearest, ties to even.
-- RGB9E5: the shared-exponent algorithm of the EXT_texture_shared_exponent extension (and the Vulkan
-  specification) in exact rational arithmetic, for random triples with mixed magnitudes.
+  bias 15, subnormals at exponent 0; Khronos Data Format Specification sections 10.2 and 10.3, which
+  the Vulkan sections "Unsigned 11-Bit Floating-Point Numbers" and "Unsigned 10-Bit Floating-Point
+  Numbers" refer to), and encodings of random values by exact rational arithmetic with round to
+  nearest, ties to even. The conversion rules are those of EXT_packed_float sections 2.1.A and
+  2.1.B: negatives (and negative infinity) give 0, positive infinity gives infinity, finite values
+  above the largest are clamped to the largest (65024 and 64512), NaN is left to the tests. Vulkan's
+  "Floating-Point Format Conversions" allows this clamping. Denormal inputs round to the nearest code.
+- RGB9E5: the shared-exponent algorithm of EXT_texture_shared_exponent section 3.8.1 in exact
+  rational arithmetic (NaN, negatives and negative infinity give 0, infinity clamps to 65408), for
+  random triples with mixed magnitudes, float32 denormals and the clamp limits.
 
 Inputs are random but fixed by a seed.
 """
@@ -78,17 +84,18 @@ def small_float_value(code, mantissa_bits):
 
 
 def small_float_encode(x, mantissa_bits):
-    """The code of the float32 `x` (finite, any sign) rounded to nearest even; negatives give 0 and values that
-    round past the largest finite code give infinity."""
+    """The code of the float32 `x` (not NaN) as EXT_packed_float defines it: negatives and negative
+    infinity give 0, positive infinity gives infinity, a finite value above the largest is clamped to
+    the largest finite code, and the rest round to nearest even."""
     infinity = 31 << mantissa_bits
     if x <= 0:
         return 0
+    if math.isinf(x):
+        return infinity
     v = Fraction(x)
     largest = small_float_value(infinity - 1, mantissa_bits)
-    # The spacing at the top is 2^(30-15-mantissa_bits); halfway above the largest is the overflow threshold.
-    top_step = Fraction(2) ** (15 - mantissa_bits)
-    if v >= largest + top_step / 2:
-        return infinity
+    if v >= largest:
+        return infinity - 1
     # Smallest unit and where each exponent's spacing changes.
     e = 0
     while e < 30 and v >= Fraction(2) ** (e + 1 - 15):
@@ -106,7 +113,7 @@ def small_float_encode(x, mantissa_bits):
         code = n
     else:
         code = (e << mantissa_bits) + (n - (1 << mantissa_bits))
-    return min(code, infinity)
+    return min(code, infinity - 1)
 
 
 def float_literal(value):
@@ -134,7 +141,7 @@ def floor_log2(v):
 def rgb9e5_encode(rgb):
     clamped = []
     for x in rgb:
-        v = Fraction(x) if x > 0 else Fraction(0)
+        v = Fraction(x) if x > 0 and math.isfinite(x) else Fraction(RGB9E5_MAX if x > 0 else 0)
         clamped.append(min(v, RGB9E5_MAX))
     largest = max(clamped)
     exponent = (
@@ -301,8 +308,26 @@ def generate():
         64512.0,
         64767.0,
         64768.0,
+        65519.0,
+        65520.0,
         1e-9,
         1e30,
+        3.4028235e38,
+        math.inf,
+        -math.inf,
+        # Below the smallest normal, 2^-14: subnormal codes, the ties between them, and float32 denormals.
+        2.0**-14,
+        2.0**-15,
+        2.0**-20,
+        2.0**-21,
+        2.0**-22,
+        1.5 * 2.0**-20,
+        1.5 * 2.0**-19,
+        2.0**-19,
+        2.0**-25,
+        bits_f32(0x00000001),
+        bits_f32(0x007FFFFF),
+        bits_f32(0x00800000),
     ):
         values.append(f)
     for x in values:
@@ -342,6 +367,13 @@ def generate():
             (1e9, 1.0, 0.5),
             (-1.0, 2.0, -0.0),
             (1.0, 1.0, 1.0),
+            (math.inf, 1.0, 0.5),
+            (-math.inf, math.inf, -1.0),
+            (bits_f32(0x00000001), bits_f32(0x007FFFFF), 0.0),
+            (bits_f32(0x00000001), 2.0**-24, 2.0**-25),
+            (2.0**-16, 2.0**-17, 2.0**-25),
+            (65408.0, 65407.0, 65535.0),
+            (65407.0, 65408.5, 3.4028235e38),
         ]
     )
     for t in triples:

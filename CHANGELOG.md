@@ -53,7 +53,9 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Geometry` is new: shapes, ray casts, overlaps with tolerance, closest points, frustum tests and light fitting, in 2D and 3D.
 - `Extensions/Spatial` is new: a uniform grid and a bounding volume tree that takes inserts, deletes and moves.
 - `Extensions/Noise` is new: gradient, simplex, value and cellular noise, fractal layers, domain warping, tiling and integer hashing.
+- `Extensions/Noise` simplex noise has 1D, orientations and tiling to 4D; cellular noise reaches 4D and is exact at any jitter.
 - `Extensions/Pack` is new: half floats, normalized integers, packed color words, octahedral vectors, 32-bit quaternions and a bit packer.
+- `Extensions/Pack` `pack_r11g11b10f` clamps finite overflow to the largest value, as `EXT_packed_float` defines; infinity stays infinity.
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.
