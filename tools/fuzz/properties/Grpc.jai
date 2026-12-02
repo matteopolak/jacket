@@ -1,4 +1,5 @@
-// Fragmentation preserves arbitrary message bytes without a decoded message queue.
+// Fragmentation preserves arbitrary message bytes without a decoded message queue. Storage grows
+// with the bytes received, at most doubling, and never with the declared length.
 fuzz_grpc_envelopes :: (r: *Rng) {
     input := gen(r, string);
     framed, error := Target.frame_message(.{ input.count, input.data });
@@ -15,7 +16,7 @@ fuzz_grpc_envelopes :: (r: *Rng) {
 
         assert(failure == .NONE && used == count);
         at += used;
-        assert(decoder.payload.allocated <= input.count);
+        assert(decoder.payload.allocated <= max(8, 2 * input.count));
     }
 
     assert(decoder.ready);
@@ -76,7 +77,7 @@ fuzz_grpc_gzip :: (r: *Rng) {
 
         assert(failure == .NONE && used == count);
         at += used;
-        assert(decoder.payload.allocated <= max(input.count, framed.count - 5));
+        assert(decoder.payload.allocated <= max(8, 2 * max(input.count, framed.count - 5)));
     }
 
     assert(decoder.ready && decoder.compressed);

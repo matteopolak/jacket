@@ -1,6 +1,6 @@
 # Stdlib fuzzing
 
-A type-driven fuzzer for stdlib procedures. It reads a module's exported procedure signatures, generates arguments from the parameter types, calls each procedure many times with edge-biased values, and reports crashes, failed asserts, check failures, hangs and violated properties. It finds bugs in Jai code, not in `jaic` (for that, see the cargo-fuzz targets in [testing](testing.md)).
+A type-driven fuzzer for stdlib procedures. Every module under `stdlib/` is fuzzed unless `tools/fuzz/targets.json` skips it, and every exported procedure of a fuzzed module unless the entry denies it. It reads a module's exported procedure signatures, generates arguments from the parameter types, calls each procedure many times with edge-biased values, and reports crashes, failed asserts, check failures, hangs and violated properties. It finds bugs in Jai code, not in `jaic` (for that, see the cargo-fuzz targets in [testing](testing.md)).
 
 Two modes share the generators: a seeded mode under `jaic -interp` (deterministic, no native toolchain) and a coverage-guided mode (`--engine`) that builds the harness natively with `-sanitize address,fuzzer`.
 
@@ -9,7 +9,10 @@ PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py String Unicode Base64 --jaic 
 PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py String --engine --time 300
 PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py String --only slice --seed 2 --count 1 --max-len 0   # reproduce
 PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay                                              # stored cases
+PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --list                                                # the fuzzed modules
 ```
+
+With no module names the driver fuzzes every module it finds. The procedures it cannot generate arguments for (polymorphic, `Any`, `Type`, `Code`, resizable arrays, procedure values, foreign) are listed in each run as `not fuzzable: <reason>`, so the gaps stay visible.
 
 Exit status is 1 when a finding is not listed as `known` for its module.
 
@@ -25,30 +28,51 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 - **Postgres.** Its exports need a connection, so `properties/Postgres.jai` builds one whose reader serves the case's bytes as the server reply and whose writer keeps what the client sends. Hooks cover random, truncated and mutated replies, value decoding, round trips and COPY.
 - **Sandbox.** Every `jaic` run goes through `tools/bench/sandbox.py` (no network, writes to scratch). Use `--no-sandbox` when the driver already runs inside a sandbox.
 
-## Choosing targets
+## Opting out
 
-Per module in `tools/fuzz/targets.json`:
+`tools/fuzz/targets.json` holds only exceptions and tweaks. A module with no entry is fuzzed with the defaults. An entry is named for a module (`Extensions/Json`) or a glob over module names (`internal/*`, which may only skip). An exact entry wins over a glob.
 
 | Key | Meaning |
 | --- | --- |
-| `deny` / `allow` | procedures to skip, each with a reason / to fuzz exclusively |
+| `skip` | the whole module is not fuzzed; the value is the reason |
+| `deny` | procedure, with the reason it is not fuzzed |
 | `pointers`, `nullable` | procedures that may get pointers / null pointers |
 | `arity` | `{ "proc": N }` passes only the first N arguments |
 | `hooks` | property file, relative to `tools/fuzz/` |
 | `known` | expected precondition failures, reported as `known` |
 
-Only add modules whose procedures are pure computation. Skip anything touching files, network, processes, allocators, `context` or global state.
+Skip a module that touches files, the network, processes, windows, threads or global state, that only wraps a native library, or that runs only inside a compile. Deny a procedure whose contract is an assertion on its arguments (a negative size, an index outside the text) or that has side effects, and say which. A procedure with a documented precondition belongs under `deny`; a property hook that draws valid arguments covers it. `check_targets.py` runs in CI and fails on an empty reason or a name that no module or declaration has.
+
+Skipped so far, by reason:
+
+- private implementation under `internal/`, reached through the public module that wraps it;
+- foreign bindings and platform APIs (GL, Vulkan, SDL, X11, Windows, POSIX, the codecs written in C);
+- windows, input devices, audio and the desktop;
+- files, the network, processes, threads and global state;
+- compiler and build metaprogram support.
+
+## Scheduled runs
+
+`.github/workflows/fuzz.yml` builds one matrix from the discovered modules (`stdlib_fuzz.py --matrix` prints it, ten modules to a job), so a new module is fuzzed nightly with no edit. Each module gets an engine run (`--time`, default 120 s, or the `stdlib_seconds` input) with ASan, and its corpus is cached between runs.
+
+## Stored cases
+
+A seeded finding is stored with `--write-regressions` as `fuzz/regressions/stdlib/<proc>.<seed>.json`, and committed with its fix. The `stdlib-runtime` job of `ci.yml` runs `stdlib_fuzz.py --replay` on every push and pull request. It fails when a stored case fails again, and when a case no longer exists in the harness (a renamed hook or procedure), because then nothing was checked.
+
+## Property hooks
+
+Modules that parse untrusted input have hooks in `tools/fuzz/properties/<Module>.jai`: Json, Csv, Http, WebSocket, Tls (certificate names), Archive, Regex, Gltf, Protobuf, Grpc, Toml, Postgres, Image, Deflate and others. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
 
 ## Adding modules and value kinds
 
-- **New module:** add an entry to `targets.json`, run it, and sort the first findings into fix, `known` or `deny`. Prefer a property hook over `known` when the surprise is a contract rather than a bug.
+- **New module:** nothing to add; run it and sort the first findings into a fix, a `deny` with its reason, or a property hook. Add a `hooks` entry when the module parses input or has an encoder and a decoder.
 - **New value kind:** edit `values.jai`; keep `can_fill` and `has_pointer` in step with `fill`. `stdlib/Extensions/Fuzz/tests/generators.jai` checks determinism and bounds.
 - **Run by hand:** `jaic -interp <scratch>/harness-<Module>.jai -import_dir stdlib -- --only <proc> --seed N --count 1`.
 - Casts check overflow, so generator code uses `cast,trunc`. `#no_abc` procedures die as signals (`exit -11`) rather than diagnostics.
 
 ## Options
 
-Harness options: `--seed`, `--count`, `--only`, `--max-len`, `--list`. Engine options: `--time`, `--engine-max-len`, `--opt`, `--timeout`. A module that links native libraries (Postgres) needs `JAIC_NATIVE_LIBS` somewhere the sandbox can read.
+Harness options: `--seed`, `--count`, `--only`, `--max-len`, `--matrix`. Engine options: `--time`, `--engine-max-len`, `--opt`, `--timeout`. A module that links native libraries (Postgres) needs `JAIC_NATIVE_LIBS` somewhere the sandbox can read.
 
 ## Requirements
 

@@ -4,7 +4,6 @@
 //   NAMES     the module's top-level constant names, one per line (the driver reads them from its
 //             module.jai: the compiler typechecks an export only once something refers to it)
 //   DENY      procedure names to skip, one per line
-//   ALLOW     when non-empty, the only procedure names to fuzz, one per line
 //   POINTERS  procedure names that may receive pointers (null or a fresh allocation), one per line
 //   NULLABLE  procedure names that also accept null pointers, one per line
 //   ARITY     `name=N` lines: call `name` with only its first N arguments (the rest take defaults)
@@ -44,6 +43,15 @@ listed :: (names: [] string, name: string) -> bool {
 
 // Source text of a type, or an empty string when the harness cannot name or build it.
 type_text :: (info: *Type_Info, exported: [] string) -> string {
+    return type_text_at(info, exported, 0);
+}
+
+// A type nested deeper than this (a struct that points to itself) is not generated.
+MAX_TYPE_DEPTH :: 6;
+
+type_text_at :: (info: *Type_Info, exported: [] string, depth: s64) -> string {
+    if depth > MAX_TYPE_DEPTH return "";
+
     if info.type == {
         case .INTEGER;
             signed := (cast(*Type_Info_Integer) info).signed;
@@ -76,7 +84,7 @@ type_text :: (info: *Type_Info, exported: [] string) -> string {
 
             for m: s.members {
                 if m.flags & .CONSTANT continue;
-                if type_text(m.type, exported).count == 0 return "";
+                if type_text_at(m.type, exported, depth + 1).count == 0 return "";
             }
 
             return tprint("Target.%", s.name);
@@ -84,7 +92,7 @@ type_text :: (info: *Type_Info, exported: [] string) -> string {
             inner := (cast(*Type_Info_Pointer) info).pointer_to;
             if inner.type == .VOID return "*void";
 
-            text := type_text(inner, exported);
+            text := type_text_at(inner, exported, depth + 1);
             if text.count == 0 return "";
 
             return tprint("*%", text);
@@ -92,7 +100,7 @@ type_text :: (info: *Type_Info, exported: [] string) -> string {
             array := cast(*Type_Info_Array) info;
             if array.array_type == .RESIZABLE return "";
 
-            text := type_text(array.element_type, exported);
+            text := type_text_at(array.element_type, exported, depth + 1);
             if text.count == 0 return "";
             if array.array_type == .VIEW return tprint("[] %", text);
 
@@ -113,7 +121,6 @@ Target_Proc :: struct {
 
 #run {
     deny := lines_of(DENY);
-    allow := lines_of(ALLOW);
     pointer_ok := lines_of(POINTERS);
     arity := lines_of(ARITY);
     nullable := lines_of(NULLABLE);
@@ -177,7 +184,6 @@ Target_Proc :: struct {
 
         if d.type == null || d.type.type != .PROCEDURE continue;
         if listed(deny, name) continue;
-        if allow.count > 0 && !listed(allow, name) continue;
 
         info := cast(*Type_Info_Procedure) d.type;
         if info.procedure_flags & .IS_POLYMORPHIC {

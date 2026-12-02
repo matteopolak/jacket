@@ -4,14 +4,30 @@
       "string_tests": "the module's own self-test: no parameters to generate, and it only repeats the unit tests",
       "slice": "asserts index >= 0 && count >= 0 (its doc comment says so); fuzz_string_slice draws arguments that respect it"
     },
-    "pointers": ["parse_token", "match_token", "match_token_nocase", "parse_bool", "parse_int", "parse_float", "eat_trailing_spaces", "eat_until_space", "stop_at_any", "normalize_line_endings", "scan"],
+    "pointers": [
+      "parse_token",
+      "match_token",
+      "match_token_nocase",
+      "parse_bool",
+      "parse_int",
+      "parse_float",
+      "eat_trailing_spaces",
+      "eat_until_space",
+      "stop_at_any",
+      "normalize_line_endings",
+      "scan"
+    ],
     "hooks": "properties/String.jai",
     "known": {}
   },
   "Unicode": {
     "deny": {},
-    "pointers": ["utf8_next_character"],
-    "arity": {"character_utf8_to_utf32": 2},
+    "pointers": [
+      "utf8_next_character"
+    ],
+    "arity": {
+      "character_utf8_to_utf32": 2
+    },
     "hooks": "properties/Unicode.jai",
     "known": {}
   },
@@ -21,7 +37,10 @@
       "test_base64_url": "the module's own self-test: no parameters to generate, and it only repeats the unit tests",
       "test_base64_module": "the module's own self-test: no parameters to generate, and it only repeats the unit tests"
     },
-    "arity": {"base64_encode": 1, "base64_decode": 1},
+    "arity": {
+      "base64_encode": 1,
+      "base64_decode": 1
+    },
     "hooks": "properties/Base64.jai",
     "known": {}
   },
@@ -52,7 +71,6 @@
     "known": {}
   },
   "Extensions/Protobuf": {
-    "allow": ["decode"],
     "hooks": "properties/Protobuf.jai",
     "known": {}
   },
@@ -75,11 +93,438 @@
     "hooks": "properties/Toml.jai",
     "known": {}
   },
+  "Extensions/Json": {
+    "hooks": "properties/Json.jai",
+    "known": {}
+  },
   "Extensions/Grpc": {
-    "allow": [
-      "frame_message"
-    ],
     "hooks": "properties/Grpc.jai",
+    "known": {}
+  },
+  "internal/*": {
+    "skip": "private implementation, fuzzed through the public module that wraps it"
+  },
+  "Android": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Android/*": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Curl": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "GL": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "ImGui": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Metal": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "MojoShader": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Objective_C": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Objective_C/*": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "SDL": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Extensions/SDL3": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Vulkan": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "X11": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Windows": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Windows_Registry": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Windows_Resources": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Windows_Utf8": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "d3d11": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "d3d12": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "d3d_compiler": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "dxc_compiler": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "dxgi": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "freetype": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "iOS": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "lz4": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "macOS": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "meshoptimizer": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "nvidia_aftermath": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "rpmalloc": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "stb_image": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "stb_image_resize": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "stb_image_write": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "stb_vorbis": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "telemetry3": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "xxHash": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "POSIX": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Linux": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Extensions/Io_Uring": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Extensions/WebGPU": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Extensions/Mimalloc": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Extensions/Tlsf": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "Window_Creation": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Window_Type": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Input": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Gamepad": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Gamepad/*": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Sound_Player": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Extensions/Desktop": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Extensions/UI": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Extensions/Audio_Stream": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Clipboard": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Icon": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "GetRect": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "GetRect_LeftHanded": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Keymap": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "Treemap": {
+    "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
+  },
+  "File": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "File_Utilities": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "File_Watcher": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Process": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Socket": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Thread": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "System": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Shared_Memory_Channel": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Io": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Pty": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Service": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Environment": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Wasi_Runtime": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Web": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Mail": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Autorun": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Text_File_Handler": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Iprof": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Iprof_Trace": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Extensions/Iprof_Trace/*": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Protocol_For_Memory_Visualization": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Debug": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Debug_Info": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Runtime_Support": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Runtime_Support_Crash_Handler": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Wasi_Numeric_Runtime": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Overwriting_Allocator": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Unmapping_Allocator": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Default_Allocator": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Remap_Context": {
+    "skip": "touches files, the network, processes, threads or the machine's global state"
+  },
+  "Bindings_Generator": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "BuildCpp": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Check": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Code_Visit": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Codex": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Compiler": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Default_Metaprogram": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "MacOS_Bundler": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Metaprogram_Plugins": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Project_Generator": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Reflection": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Program_Print": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Print_Vars": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Simp": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Jai_Lexer": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Build_Profile": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Build_Settings": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Jai_Format": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/String_Literal": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Testing": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Testing/*": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Fuzz": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Embedded": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Embedded/*": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Assets": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Simple_Package": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Simple_Package": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Machine_X64": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "executable_formats": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "linux_build": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Extensions/Args": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Command_Line": {
+    "skip": "compiler and build metaprogram support: runs only inside a compile"
+  },
+  "Adpcm": {
+    "deny": {
+      "IMA_ADPCM_decode": "asserts a validated format (channel count, block size, output length that divides by the frame size); its caller checks the header first"
+    },
+    "known": {}
+  },
+  "Basic": {
+    "deny": {
+      "alloc": "asserts size >= 0 and aborts when memory runs out; a negative or huge size is a programming error, not input",
+      "alloc_string": "asserts a non-negative size and a non-null buffer, and aborts when memory runs out",
+      "align_forward": "asserts alignment > 0",
+      "parse_number": "asserts the cursor lies inside the string",
+      "talloc": "asserts non-negative sizes and aborts when temporary storage cannot grow",
+      "temporary_alloc": "asserts non-negative sizes and aborts when temporary storage cannot grow",
+      "talloc_string": "asserts a non-negative size and a non-null buffer, and aborts when temporary storage cannot grow"
+    },
+    "known": {}
+  },
+  "Bit_Array": {
+    "deny": {
+      "make_bit_array": "asserts count >= 0 and aborts when the storage cannot be allocated"
+    },
+    "known": {}
+  },
+  "Extensions/Csv": {
+    "deny": {
+      "csv_record_free": "frees a record made by csv_record_copy (its doc comment says never to pass borrowed fields), and generated fields are not owned allocations"
+    },
+    "known": {},
+    "hooks": "properties/Csv.jai"
+  },
+  "Extensions/Utf8": {
+    "deny": {
+      "decode": "its doc comment says `at` must be inside the text; the Utf8 hooks decode at valid positions"
+    },
+    "known": {}
+  },
+  "Extensions/Regex": {
+    "hooks": "properties/Regex.jai",
+    "known": {}
+  },
+  "Extensions/WebSocket": {
+    "hooks": "properties/WebSocket.jai",
+    "known": {}
+  },
+  "Extensions/Archive": {
+    "hooks": "properties/Archive.jai",
+    "known": {}
+  },
+  "Extensions/Http": {
+    "hooks": "properties/Http.jai",
+    "known": {},
+    "deny": {
+      "close_idle_connections": "closes the process-wide pool of client connections: global state",
+      "http_statistics": "reads the process-wide statistics counters: global state",
+      "begin_failure_capture": "switches the process-wide test failure capture on: global state",
+      "end_failure_capture": "switches the process-wide test failure capture off: global state",
+      "test_failure_count": "reads the process-wide test failure counter: global state",
+      "file_response": "opens and reads the file at a generated path"
+    }
+  },
+  "Extensions/Gltf": {
+    "hooks": "properties/Gltf.jai",
+    "known": {}
+  },
+  "Extensions/Tls": {
+    "hooks": "properties/Tls.jai",
     "known": {}
   }
 }

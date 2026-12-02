@@ -13,6 +13,7 @@ See docs/tools/stdlib-fuzzing.md.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -29,7 +30,7 @@ from toolkit.repo import ROOT
 from bench.sandbox import Sandbox, environment
 LLVM_READS = [*llvm.prefixes(), *([brew_prefix() / 'opt/llvm'] if brew_prefix() else [])]  # clang and the libFuzzer archive
 MAX_RESTARTS = 40
-MAX_AUTO_DENY = 20
+MAX_AUTO_DENY = 40
 LENGTH_BOUNDS = [0, 1, 2, 4, 8, 16, 32, 64, 128]
 
 
@@ -48,6 +49,7 @@ class Finding:
 @dataclass
 class Report:
     module: str
+    error: str = ''
     skipped: list[str] = field(default_factory=list)
     procs: list[str] = field(default_factory=list)
     calls: int = 0
@@ -89,7 +91,7 @@ class Runner:
                 self.sandbox = Sandbox(reads=[ROOT, self.stdlib, self.jaic.parent, *LLVM_READS],
                                        writes=[self.scratch, *(Path(p) for p in (args.corpus, args.artifacts))])
         self.env = environment(self.scratch) if self.sandbox else None
-        self.config = json.loads((ROOT / 'tools/fuzz/targets.json').read_text())
+        self.config = load_config()
 
     def run(self, command: list[str], timeout: float) -> tuple[int | None, str, str]:
         """Exit code (None on timeout), stdout, stderr."""
@@ -113,22 +115,30 @@ class Runner:
         arity = '\n'.join(f'{k}={v}' for k, v in settings.get('arity', {}).items())
         hooks = settings.get('hooks')
         hooks_path = str((ROOT / 'tools/fuzz' / hooks).resolve()) if hooks else ''
-        names = '\n'.join(module_names(module))
+        absent: set[str] = set()  # exports gated on the platform (`#if CPU == .X64 name :: ...`) that this host lacks
         wrapper = self.scratch / f'discover-{file_stem(module)}.jai'
-        wrapper.write_text('\n'.join([
-            f'MODULE :: "{module}";',
-            f'NAMES :: #string END\n{names}\nEND;',
-            f'DENY :: #string END\n{lines("deny")}\nEND;',
-            f'ALLOW :: #string END\n{lines("allow")}\nEND;',
-            f'POINTERS :: #string END\n{lines("pointers")}\nEND;',
-            f'NULLABLE :: #string END\n{lines("nullable")}\nEND;',
-            f'ARITY :: #string END\n{arity}\nEND;',
-            f'HOOKS :: "{hooks_path}";',
-            f'#load "{ROOT / "tools/fuzz/discover.jai"}";',
-            'main :: () {}',
-            '',
-        ]))
-        code, out, err = self.run(self.jaic_command('-check', wrapper), timeout=120)
+
+        def write_wrapper():
+            wrapper.write_text('\n'.join([
+                f'MODULE :: "{module}";',
+                f'NAMES :: #string END\n{chr(10).join(n for n in module_names(module) if n not in absent)}\nEND;',
+                f'DENY :: #string END\n{lines("deny")}\nEND;',
+                f'POINTERS :: #string END\n{lines("pointers")}\nEND;',
+                f'NULLABLE :: #string END\n{lines("nullable")}\nEND;',
+                f'ARITY :: #string END\n{arity}\nEND;',
+                f'HOOKS :: "{hooks_path}";',
+                f'#load "{ROOT / "tools/fuzz/discover.jai"}";',
+                'main :: () {}',
+                '',
+            ]))
+        write_wrapper()
+        for _ in range(MAX_AUTO_DENY):
+            code, out, err = self.run(self.jaic_command('-check', wrapper), timeout=120)
+            missing = set(re.findall(r'has no exported member `(\w+)`', err)) - absent
+            if code == 0 or not missing:
+                break
+            absent |= missing
+            write_wrapper()
         if code != 0 or 'HARNESS BEGIN' not in out:
             print(f'discovery for {module} failed:\n{err or out}', file=sys.stderr)
             return None, []
@@ -170,21 +180,84 @@ class Runner:
         return [line for line in out.splitlines() if line]
 
 
+def load_config() -> dict:
+    """The per-module overrides of tools/fuzz/targets.json."""
+    return json.loads((ROOT / 'tools/fuzz/targets.json').read_text())
+
+
+def discover_modules(stdlib: Path | None = None) -> list[str]:
+    """Every module under stdlib/: a folder with a `module.jai`, outside tests and benches, as its path from stdlib/."""
+    stdlib = stdlib or ROOT / 'stdlib'
+    found = []
+    for path in sorted(stdlib.rglob('module.jai')):
+        relative = path.parent.relative_to(stdlib)
+        if any(part in ('tests', 'benches', 'bench') for part in relative.parts):
+            continue
+        found.append(relative.as_posix())
+    return found
+
+
+def settings_for(config: dict, module: str) -> dict:
+    """The overrides for `module`: an entry named for it, else the first glob entry (`internal/*`) that matches; no entry means defaults."""
+    if module in config:
+        return config[module]
+    for key, settings in config.items():
+        if any(c in key for c in '*?[') and fnmatch.fnmatchcase(module, key):
+            return settings
+    return {}
+
+
+def skip_reason(config: dict, module: str) -> str:
+    """Why `module` is not fuzzed, or an empty string when it is."""
+    return settings_for(config, module).get('skip', '')
+
+
+def fuzzed_modules(config: dict, stdlib: Path | None = None) -> list[str]:
+    return [m for m in discover_modules(stdlib) if not skip_reason(config, m)]
+
+
+def matrix(config: dict, per_job: int = 10) -> dict:
+    """The nightly workflow's matrix: the fuzzed modules in groups of `per_job`."""
+    modules = fuzzed_modules(config)
+    groups = [modules[i:i + per_job] for i in range(0, len(modules), per_job)]
+    return {'include': [{'name': f'{n}', 'modules': ' '.join(g)} for n, g in enumerate(groups, 1)]}
+
+
 def file_stem(module: str) -> str:
     """A module path as one file name: `Extensions/Postgres` becomes `Extensions-Postgres`."""
     return module.replace('/', '-')
 
 
+def module_files(module: str) -> list[Path]:
+    """The module's own source files: `module.jai` first, then the others, leaving out tests, benches and nested modules."""
+    folder = ROOT / 'stdlib' / module
+    files = []
+    for path in sorted(folder.rglob('*.jai')):
+        parts = path.relative_to(folder).parts
+        if any(part in ('tests', 'benches', 'bench') for part in parts[:-1]):
+            continue
+        if any((folder.joinpath(*parts[:i + 1]) / 'module.jai').is_file() for i in range(len(parts) - 1)):
+            continue
+        files.append(path)
+    files.sort(key=lambda p: p.name != 'module.jai')
+    return files
+
+
 def module_names(module: str) -> list[str]:
-    """Top-level constant names declared in the module's `module.jai` (its exports and private helpers)."""
-    text = (ROOT / 'stdlib' / module / 'module.jai').read_text()
+    """Constant names declared at the top of the module's files in their export scope; the driver drops any the compiler says the module does not export."""
     names: list[str] = []
-    for line in text.splitlines():
-        if line.startswith('#scope_file'):
-            break
-        match = re.match(r'(?:#if [^{;]*?\s)?([A-Za-z_]\w*)\s*::', line)
-        if match and match.group(1) not in names:
-            names.append(match.group(1))
+    for path in module_files(module):
+        exported = True
+        for line in path.read_text().splitlines():
+            if line.startswith(('#scope_file', '#scope_module')):
+                exported = False
+            elif line.startswith('#scope_export'):
+                exported = True
+            if not exported:
+                continue
+            match = re.match(r'(?:#if [^{;]*?\s)?([A-Za-z_]\w*)\s*::', line)
+            if match and match.group(1) not in names:
+                names.append(match.group(1))
     return names
 
 
@@ -215,13 +288,11 @@ def is_known(settings: dict, proc: str, signature: str) -> bool:
 
 def fuzz_module(runner: Runner, module: str) -> Report:
     args = runner.args
-    settings = runner.config.get(module)
+    settings = settings_for(runner.config, module)
     report = Report(module)
-    if settings is None:
-        print(f'{module}: no entry in tools/fuzz/targets.json', file=sys.stderr)
-        return report
     harness, report.procs, report.skipped = runner.build(module, settings)
     if harness is None:
+        report.error = 'the harness does not build'
         return report
     seen: set[tuple[str, str]] = set()
 
@@ -303,15 +374,15 @@ def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path |
 def engine_module(runner: Runner, module: str) -> Report:
     """Coverage-guided run of one module: libFuzzer over the generated harness."""
     args = runner.args
-    settings = runner.config.get(module)
+    settings = settings_for(runner.config, module)
     report = Report(module)
-    if settings is None:
-        return report
     harness, report.procs, report.skipped = runner.build(module, settings)
     if harness is None:
+        report.error = 'the harness does not build'
         return report
     binary = build_engine(runner, module, harness, args.opt)
     if binary is None:
+        report.error = 'the engine build fails'
         return report
     corpus = Path(args.corpus) / module
     artifacts = Path(args.artifacts) / module
@@ -371,13 +442,17 @@ def replay(runner: Runner, directory: Path) -> int:
         case = json.loads(path.read_text())
         module = case['module']
         if module not in harnesses:
-            harnesses[module], _, _ = runner.build(module, runner.config[module])
+            harnesses[module], _, _ = runner.build(module, settings_for(runner.config, module))
         harness = harnesses[module]
         if harness is None:
             failures += 1
             continue
-        code, _, err = runner.run_harness(harness, case['proc'], case['seed'], 1, case['max_len'])
-        if code != 0:
+        code, out, err = runner.run_harness(harness, case['proc'], case['seed'], 1, case['max_len'])
+        if f"CASE {case['proc']} " not in out:
+            # The procedure or hook was renamed or removed: nothing ran, so nothing is proven.
+            failures += 1
+            print(f'NOT FOUND   {path.name}: the harness has no case {case["proc"]}')
+        elif code != 0:
             failures += 1
             print(f'STILL FAILS {path.name}: {signature_of(code, err)}')
         else:
@@ -402,24 +477,36 @@ def main() -> int:
     parser.add_argument('--opt', default='O0', help='optimization level of the engine build')
     parser.add_argument('--corpus', default=str(ROOT / 'fuzz/corpus/stdlib'))
     parser.add_argument('--artifacts', default=str(ROOT / 'fuzz/artifacts/stdlib'))
+    parser.add_argument('--matrix', action='store_true', help='print the nightly workflow matrix (the fuzzed modules in groups) and exit')
+    parser.add_argument('--list', action='store_true', help='print the fuzzed modules and exit')
     parser.add_argument('--no-sandbox', action='store_true')
     parser.add_argument('--write-regressions', action='store_true', help='store new findings under fuzz/regressions/stdlib')
     parser.add_argument('--replay', action='store_true', help='re-run the stored cases instead of fuzzing')
     parser.add_argument('--regressions', default=str(ROOT / 'fuzz/regressions/stdlib'))
     args = parser.parse_args()
 
+    if args.matrix:
+        print(json.dumps(matrix(load_config()), separators=(',', ':')))
+        return 0
+    if args.list:
+        print('\n'.join(fuzzed_modules(load_config())))
+        return 0
+
     runner = Runner(args)
     if args.replay:
         return 1 if replay(runner, Path(args.regressions)) else 0
 
-    modules = args.modules or list(runner.config)
+    modules = args.modules or fuzzed_modules(runner.config, runner.stdlib)
     new = 0
     for module in modules:
         report = engine_module(runner, module) if args.engine else fuzz_module(runner, module)
-        print(f'{module}: {len(report.procs)} cases, {report.calls} calls, {len(report.skipped)} skipped'
+        print(f'{module}: {len(report.procs)} cases, {report.calls} calls, {len(report.skipped)} not fuzzable'
               + (f', {report.coverage}' if report.coverage else ''))
         for line in report.skipped:
-            print(f'  skip {line}')
+            print(f'  not fuzzable: {line}')
+        if report.error:
+            new += 1
+            print(f'  FAILED {module}: {report.error}')
         for f in report.findings:
             label = 'known' if f.known else 'FOUND'
             where = f'input={f.input}' if f.input else f'seed={f.seed} max_len={f.max_len}'

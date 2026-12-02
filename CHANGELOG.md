@@ -50,6 +50,16 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - TYPECHECKED gives a type to assignments, struct literal fields, module-qualified callees and `size_of` arguments.
 - TYPECHECKED no longer lists the untaken branch of an `#if` among a body's subexpressions.
 
+#### Standard library
+
+Fuzzing and parser fixes.
+
+- Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
+- Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.
+- `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
+- `Http.header_name_string` gives `""` for a value the enum does not declare.
+- The HTTP parser reports the same error offset, error kind and body bytes however the input is split.
+
 #### Language server
 
 Semantic colours, diagnostics order, edits near local constants, hovers over unknown types, repeated errors, and renames through operators.

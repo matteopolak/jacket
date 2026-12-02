@@ -26,12 +26,43 @@ class SignatureTests(unittest.TestCase):
 
 
 class TargetsTests(unittest.TestCase):
-    def test_every_denied_procedure_says_why(self):
-        for module, settings in sf.json.loads((sf.ROOT / 'tools/fuzz/targets.json').read_text()).items():
-            deny = settings.get('deny', {})
-            self.assertIsInstance(deny, dict, f'{module}: deny maps each procedure to its reason')
-            for proc, reason in deny.items():
-                self.assertTrue(reason.strip(), f'{module}.{proc} has no reason')
+    def test_every_module_is_fuzzed_unless_skipped(self):
+        modules = sf.discover_modules()
+        for expected in ('String', 'Extensions/Json', 'Extensions/Protobuf/Schema'):
+            self.assertIn(expected, modules)
+        self.assertFalse([m for m in modules if m.split('/')[-1] in ('tests', 'benches')])
+        fuzzed = sf.fuzzed_modules({'String': {'skip': 'why'}, 'internal/*': {'skip': 'private'}})
+        self.assertNotIn('String', fuzzed)
+        self.assertFalse([m for m in fuzzed if m.startswith('internal/')])
+        self.assertIn('Unicode', fuzzed)
+
+    def test_exact_entry_beats_glob(self):
+        config = {'internal/*': {'skip': 'private'}, 'internal/hash': {'deny': {}}}
+        self.assertEqual(sf.skip_reason(config, 'internal/hash'), '')
+        self.assertEqual(sf.skip_reason(config, 'internal/bits'), 'private')
+        self.assertEqual(sf.settings_for(config, 'Math'), {})
+
+    def test_matrix_covers_each_fuzzed_module_once(self):
+        config = {'internal/*': {'skip': 'private'}}
+        groups = sf.matrix(config, per_job=7)['include']
+        listed = [m for g in groups for m in g['modules'].split()]
+        self.assertEqual(listed, sf.fuzzed_modules(config))
+        self.assertTrue(all(len(g['modules'].split()) <= 7 for g in groups))
+
+    def test_checker_finds_empty_reasons_and_unknown_names(self):
+        import check_targets as ct
+        modules = ['String', 'Base64']
+        bad = ct.problems({'String': {'deny': {'slice': ' '}}, 'Nope': {'skip': 'x'}, 'Base64': {'skip': ''}, 'internal/*': {'skip': 'x'}}, modules)
+        text = '\n'.join(bad)
+        self.assertIn('String.slice: deny needs a reason', text)
+        self.assertIn('Nope: names no module', text)
+        self.assertIn('Base64: skip needs a reason', text)
+        self.assertIn('internal/*: names no module', text)
+        self.assertEqual(ct.problems({'String': {'deny': {'slice': 'asserts'}}}, modules), [])
+
+    def test_the_checked_in_targets_pass_the_checker(self):
+        import check_targets as ct
+        self.assertEqual(ct.problems(sf.load_config(), sf.discover_modules()), [])
 
 
 if __name__ == '__main__':
