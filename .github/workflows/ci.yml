@@ -1082,7 +1082,7 @@ jobs:
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: |
           status=0
-          for suite in test_pins.py test_job_inputs.py test_ci_changes.py test_rust_notices.py; do
+          for suite in test_pins.py test_job_inputs.py test_ci_changes.py test_rust_notices.py test_third_party_page.py; do
             python3 -m unittest discover -s tools/ci -p "$suite" || status=1
           done
           exit "$status"

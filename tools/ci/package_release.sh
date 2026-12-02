@@ -31,7 +31,7 @@ cp -R stdlib "$dir/stdlib"
 cp README.md CHANGELOG.md "$dir/"
 # The license, its runtime exception and the credits for third-party material (docs/third-party.md).
 cp LICENSE LICENSE-EXCEPTION "$dir/"
-cp docs/third-party.md "$dir/THIRD_PARTY.md"
+python3 tools/ci/third_party_page.py --output "$dir/THIRD_PARTY.md"
 # The Rust crates linked into the tools, with their license texts (tools/ci/rust_notices.py).
 python3 tools/ci/rust_notices.py --output "$dir/THIRD_PARTY_RUST.txt"
 # The debugger visualizers; `jacket debugger` prints how to load them (docs/tools/debugger-visualizers.md).
