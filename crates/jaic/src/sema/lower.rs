@@ -1008,6 +1008,70 @@ impl Compiler {
         Ok(addr)
     }
 
+    /// Address of the static storage of an aggregate constant: one writable global per type and
+    /// value, so every `*CONST`, `*CONST[i]` and `*CONST.field` names the same bytes in every call.
+    ///
+    /// ```jai
+    /// TABLE :: u8.[1, 2];
+    /// first :: () -> *u8 { return *TABLE[0]; }
+    /// assert(first() == first());
+    /// ```
+    pub fn constant_storage(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        agg: &super::value::Aggregate,
+        span: Span,
+    ) -> Result<Val> {
+        let key = (ty, agg.bytes.clone(), agg.relocs.clone());
+        let found = self.out.const_addr_globals.get(&key).copied();
+
+        crate::sema::body_probe::lookup(
+            crate::sema::body_probe::Lookup::ConstAddr,
+            found.is_some(),
+        );
+        let global = if let Some(g) = found {
+            g
+        } else {
+            let size = self.size_of(ty, span)?;
+            let align = self.align_of(ty, span)?;
+            let name = format!("const.{}", self.out.program.globals.len());
+            let g = self.out.program.add_global(ir::Global {
+                name,
+                size,
+                align,
+                init: agg.bytes.clone(),
+                relocs: agg.relocs.clone(),
+                read_only: false,
+                export: None,
+                section: None,
+            });
+
+            self.out.const_addr_globals.insert(key, g);
+            g
+        };
+
+        Ok(f.b.global_addr(global))
+    }
+
+    /// Address of the storage an indexed or member access reads: an aggregate constant's static
+    /// storage, else [`Self::address_of`].
+    pub fn storage_address(
+        &mut self,
+        f: &mut FnCtx,
+        op: Operand,
+        span: Span,
+    ) -> Result<(TypeId, Val)> {
+        match op {
+            Operand::Const {
+                value: Value::Bytes(agg),
+                ty,
+                ..
+            } => Ok((ty, self.constant_storage(f, ty, &agg, span)?)),
+            other => self.address_of(f, other, span),
+        }
+    }
+
     /// Address of an operand, spilling values into temporaries.
     pub fn address_of(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<(TypeId, Val)> {
         match op {

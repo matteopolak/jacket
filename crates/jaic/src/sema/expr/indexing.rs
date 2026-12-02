@@ -402,7 +402,7 @@ impl Compiler {
                 elem,
                 kind: ArrayKind::Fixed(n),
             } => {
-                let (_, addr) = self.address_of(f, base_op, span)?;
+                let (_, addr) = self.storage_address(f, base_op, span)?;
 
                 if check {
                     checked_fixed_count = Some(n);
@@ -417,7 +417,7 @@ impl Compiler {
                 elem,
                 kind,
             } => {
-                let (_, addr) = self.address_of(f, base_op, span)?;
+                let (_, addr) = self.storage_address(f, base_op, span)?;
 
                 if check {
                     let count = f.b.load(Ty::I64, addr);
@@ -429,7 +429,7 @@ impl Compiler {
                 (elem, f.b.load(Ty::Ptr, p))
             }
             TypeKind::String => {
-                let (_, addr) = self.address_of(f, base_op, span)?;
+                let (_, addr) = self.storage_address(f, base_op, span)?;
 
                 if check {
                     let count = f.b.load(Ty::I64, addr);

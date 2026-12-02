@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+Pointers into constant tables stay valid.
+
+### Fixes
+
+#### Compiler
+
+Addresses inside constants.
+
+- `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
+
 ## [0.44.0] - 2026-12-02
 
 Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes, noise and data packing. Diagnostics show highlighted code, and doc examples test three times faster.
