@@ -74,9 +74,7 @@ pub(super) struct ValueStack {
 enum Owner {
     /// Somebody else's memory.
     Borrowed,
-    /// A boxed slice made by `heap`.
-    Heap,
-    /// A block of the program's window, freed when the stack goes.
+    /// A zeroed block, of the program's window or of the host, freed when the stack goes.
     Block(
         #[allow(dead_code, reason = "owning it is the point: dropping it frees it")]
         super::ZeroedBlock,
@@ -94,14 +92,19 @@ impl Default for ValueStack {
 }
 
 impl ValueStack {
-    /// `len` zeroed words from the heap.
+    /// `len` zeroed words of host memory. Aborts like `Vec` when the host has none.
     pub(super) fn heap(len: usize) -> Self {
-        let words = Box::into_raw(vec![0u64; len].into_boxed_slice());
+        let Ok(layout) = std::alloc::Layout::array::<u64>(len) else {
+            panic!("an interpreter stack of {len} words is larger than memory");
+        };
+        let Some(block) = super::ZeroedBlock::new(layout.size(), 8) else {
+            std::alloc::handle_alloc_error(layout);
+        };
 
         ValueStack {
-            words: words.cast(),
+            words: block.addr() as *mut u64,
             len,
-            owner: Owner::Heap,
+            owner: Owner::Block(block),
         }
     }
 
@@ -162,17 +165,6 @@ impl ValueStack {
     #[inline(always)]
     fn is_placeholder(&self) -> bool {
         self.len == 0 && matches!(self.owner, Owner::Borrowed)
-    }
-}
-
-impl Drop for ValueStack {
-    fn drop(&mut self) {
-        if matches!(self.owner, Owner::Heap) {
-            // SAFETY: made by `heap` from a boxed slice of `len` words.
-            drop(unsafe {
-                Box::from_raw(std::ptr::slice_from_raw_parts_mut(self.words, self.len))
-            });
-        }
     }
 }
 

@@ -19,6 +19,11 @@ pub(crate) struct ZeroedBlock {
 }
 
 enum Place {
+    /// Pages mapped for this block alone.
+    Pages {
+        base: usize,
+        len: usize,
+    },
     Host {
         ptr: std::ptr::NonNull<u8>,
         layout: std::alloc::Layout,
@@ -32,9 +37,39 @@ enum Place {
 
 impl ZeroedBlock {
     /// Host memory, for a program whose addresses are host addresses.
+    ///
+    /// A block of `PAGES_FROM` bytes or more gets pages of its own from the system, which read
+    /// zero without being written, so a large block nobody touches costs neither memory nor time.
+    /// The allocator would hand back memory it used before and have to clear all of it.
     pub(crate) fn new(size: usize, align: usize) -> Option<ZeroedBlock> {
+        const PAGES_FROM: usize = 1 << 20;
+
+        let page = super::host_pages::granularity();
+
+        if size >= PAGES_FROM && align <= page {
+            let len = size.checked_next_multiple_of(page)?;
+
+            // Hosts without page mappings (wasm32) reserve nothing; their allocator's fresh
+            // memory is zero already.
+            if let Some(base) = super::host_pages::reserve(len) {
+                crate::memory_limit::charge_mapping(len);
+
+                if !super::host_pages::commit(base, len, super::host_pages::Access::ReadWrite) {
+                    super::host_pages::release(base, len);
+                    crate::memory_limit::refund_mapping(len);
+                    return None;
+                }
+
+                return Some(ZeroedBlock {
+                    place: Place::Pages {
+                        base,
+                        len,
+                    },
+                });
+            }
+        }
+
         let layout = std::alloc::Layout::from_size_align(size.max(1), align).ok()?;
-        // Zeroed pages are mapped lazily, so a large block nobody touches costs no memory.
         // SAFETY: `layout` has a non-zero size (`size.max(1)`).
         let ptr = std::ptr::NonNull::new(unsafe { std::alloc::alloc_zeroed(layout) })?;
 
@@ -69,6 +104,9 @@ impl ZeroedBlock {
     /// The block's program address: its host address, or its offset in the window.
     pub(crate) fn addr(&self) -> u64 {
         match &self.place {
+            Place::Pages {
+                base, ..
+            } => *base as u64,
             Place::Host {
                 ptr, ..
             } => ptr.as_ptr() as u64,
@@ -82,6 +120,13 @@ impl ZeroedBlock {
 impl Drop for ZeroedBlock {
     fn drop(&mut self) {
         match &self.place {
+            Place::Pages {
+                base,
+                len,
+            } => {
+                super::host_pages::release(*base, *len);
+                crate::memory_limit::refund_mapping(*len);
+            }
             Place::Host {
                 ptr,
                 layout,
@@ -470,5 +515,25 @@ impl Interp {
             self.poke(address + 8 + view.data, word, table);
         }
         Ok(address)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ZeroedBlock;
+
+    #[test]
+    fn a_large_block_reads_zero_after_the_allocator_reused_memory() {
+        let size = 32 << 20;
+
+        drop(vec![0xa5u8; size]);
+
+        let block = ZeroedBlock::new(size, 8).unwrap();
+        // SAFETY: the block owns `size` readable bytes from `addr`.
+        let bytes = unsafe { std::slice::from_raw_parts(block.addr() as *const u8, size) };
+
+        assert!(matches!(block.place, super::Place::Pages { .. }) || cfg!(not(any(unix, windows))));
+        assert!(bytes.iter().step_by(4093).all(|&b| b == 0));
+        assert_eq!(bytes[size - 1], 0);
     }
 }

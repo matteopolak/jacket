@@ -181,6 +181,18 @@ fn refund(size: usize) {
     }
 }
 
+/// Counts `size` bytes of pages mapped outside the allocator, like an allocation of that size:
+/// it stops the process if that crosses the limit.
+pub(crate) fn charge_mapping(size: usize) {
+    tally_request(size);
+    charge(size);
+}
+
+/// Gives back what `charge_mapping(size)` counted.
+pub(crate) fn refund_mapping(size: usize) {
+    refund(size);
+}
+
 /// Reports the overrun and exits. Nothing here allocates: the message is formatted into a
 /// stack buffer and written straight to descriptor 2, and the exit skips `atexit` handlers,
 /// which could wait on a lock another thread holds mid-allocation.
