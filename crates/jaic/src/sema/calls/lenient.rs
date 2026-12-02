@@ -6,7 +6,9 @@
 //! module, bundled or not).
 
 use super::operators::binop_text;
-use super::{Compiler, Diagnostic, Operand, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope};
+use super::{
+    Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope,
+};
 use crate::diagnostics::Code;
 use crate::sema::ModuleId;
 use crate::sema::ast;
@@ -498,6 +500,7 @@ impl Compiler {
             d,
             text,
             &[lhs.ty(), rhs.ty()],
+            &[],
             Some(rewrite),
         )))
     }
@@ -510,17 +513,25 @@ impl Compiler {
         mut d: Diagnostic,
         text: &str,
         tys: &[TypeId],
+        declared: &[ProcId],
         rewrite: Option<Rewrite>,
     ) -> Diagnostic {
         let name = Sym::intern(&format!("operator{text}"));
         let mut aliases = Vec::new();
+        // Modules whose overloads were already tried: importing or aliasing them again helps
+        // nothing, the overloads turned the operands down.
+        let tried: Vec<ModuleId> = declared
+            .iter()
+            .map(|&p| self.scope(self.proc(p).scope).module)
+            .collect();
 
         for (alias, module) in self.namespace_aliases(scope) {
             let module_scope = self.ns.modules[module.0 as usize].scope;
 
-            if self
-                .lookup(module_scope, name)
-                .is_ok_and(|ids| !ids.is_empty())
+            if !tried.contains(&module)
+                && self
+                    .lookup(module_scope, name)
+                    .is_ok_and(|ids| !ids.is_empty())
             {
                 aliases.push(alias.as_str().to_string());
             }
@@ -553,7 +564,16 @@ impl Compiler {
             return d;
         }
 
-        let imports = self.imports_declaring_operator(text, tys);
+        let tried_names: Vec<&str> = tried
+            .iter()
+            .filter_map(|m| self.ns.modules.get(m.0 as usize))
+            .map(|m| m.name.as_ref())
+            .collect();
+        let imports: Vec<_> = self
+            .imports_declaring_operator(text, tys)
+            .into_iter()
+            .filter(|i| !tried_names.contains(&i.module.as_str()))
+            .collect();
 
         for (i, import) in imports.iter().enumerate() {
             let title = format!(

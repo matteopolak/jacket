@@ -394,6 +394,19 @@ fn a_constant_out_of_range_for_a_cast_suggests_truncation() {
 }
 
 #[test]
+fn a_named_negative_constant_is_range_checked_like_a_literal() {
+    let d = error_of(&program("X :: -1; c := cast(u64) X;"));
+
+    assert!(
+        d.message.starts_with("constant -1 is out of range for u64"),
+        "{}",
+        d.message
+    );
+    // A named complement still stands for the bits it spells.
+    assert!(compile(&program("X :: ~0; c := cast(u64) X;")).0.is_ok());
+}
+
+#[test]
 fn a_cast_between_aggregates_of_one_size_suggests_force() {
     let source = program("p := P.{}; c := cast(Q) p;");
     let d = error_of(&source);

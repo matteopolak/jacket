@@ -626,6 +626,7 @@ impl Compiler {
                 d,
                 text,
                 &tys,
+                &procs,
                 Some(rewrite),
             )));
         }
@@ -719,6 +720,7 @@ impl Compiler {
                 d,
                 text,
                 &[operand.ty()],
+                &[],
                 Some(rewrite),
             )));
         }

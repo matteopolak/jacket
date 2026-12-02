@@ -416,7 +416,7 @@ impl Compiler {
 
         if !origin.decimal_fraction()
             || !rounded.is_finite()
-            || f64::from(rounded) == value
+            || f64::from(rounded).to_bits() == value.to_bits()
             || rounded.to_string().parse::<f64>() == Ok(value)
         {
             return;

@@ -40,6 +40,10 @@ const CALC: &str = "V :: #import \"Vec\";
 add :: (a: V.Vec2, b: V.Vec2) -> V.Vec2 { return a + b; }
 sum :: (a: $T, b: T) -> T { return a + b; }";
 
+/// A generic `operator +` whose `#modify` turns mixed element types down.
+const PICKY: &str = "Pair :: struct (T: Type) { v: T; }
+operator + :: (a: $A/Pair, b: $B/Pair) -> A #modify { return A == B, \"mixed element types\"; } { return a; }";
+
 /// A type whose operator its module keeps to itself.
 const HIDDEN: &str = "Secret :: struct { n: int; }
 #scope_module
@@ -54,6 +58,7 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     fs.insert("/modules/Calc/module.jai", CALC.as_bytes());
     fs.insert("/modules/Generic_Ops/module.jai", GENERIC_OPS.as_bytes());
     fs.insert("/modules/Hidden/module.jai", HIDDEN.as_bytes());
+    fs.insert("/modules/Picky/module.jai", PICKY.as_bytes());
     fs.insert("/main.jai", main.as_bytes());
     let mut options = Options::host();
 
@@ -313,4 +318,32 @@ fn the_pointer_index_operator_is_found_beside_the_type() {
             q[3] += 1;
         }",
     );
+}
+
+#[test]
+fn a_modify_that_rejects_every_overload_does_not_ask_for_the_import_it_has() {
+    let (result, _, compiler) = compile(
+        "P :: #import \"Picky\";
+        main :: () { a: P.Pair(int); b: P.Pair(float); c := a + b; }",
+    );
+    let error = result.expect_err("the element types differ");
+    let text = error.render(&compiler.src.sources);
+
+    assert!(text.contains("mixed element types"), "{text}");
+    assert!(import_suggestions(&error).is_empty(), "{text}");
+    assert!(!text.contains("is declared in the"), "{text}");
+    assert!(!text.contains("declares `operator +`"), "{text}");
+}
+
+#[test]
+fn a_modify_that_rejects_a_plain_import_does_not_ask_for_it_again() {
+    let (result, _, compiler) = compile(
+        "#import \"Picky\";
+        main :: () { a: Pair(int); b: Pair(float); c := a + b; }",
+    );
+    let error = result.expect_err("the element types differ");
+    let text = error.render(&compiler.src.sources);
+
+    assert!(import_suggestions(&error).is_empty(), "{text}");
+    assert!(!text.contains("is declared in the"), "{text}");
 }

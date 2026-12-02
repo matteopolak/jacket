@@ -161,12 +161,13 @@ impl Operand {
     }
 
     /// A constant integer read through a name keeps no spelling, but a named constant may be
-    /// written to say which bits it holds.
+    /// written to say which bits it holds. A negative one is a plain signed value, range-checked
+    /// like the literal (`X :: -1; cast(u64) X` fails as `cast(u64) -1` does).
     pub(super) fn named_constant(self) -> Operand {
         match self {
             Operand::Const {
                 ty,
-                value: value @ Value::Int(_),
+                value: value @ Value::Int(0..),
                 untyped,
                 origin: Origin::Computed,
             } => Operand::Const {
