@@ -146,6 +146,20 @@ normalize :: inline (q: $Q/Quat_Of) -> Q {
     return q * (1 / length(q));
 }
 
+// `q` scaled to length 1, or `fallback` when `q` is zero or not finite, such as the all-zero
+// quaternion that a zeroed struct holds.
+//
+// ```jai
+// zero := Quat.{ 0, 0, 0, 0 };
+// assert(normalize_or(zero, Quat.IDENTITY) == Quat.IDENTITY);
+// assert(normalize_or(Quat.{ 0, 0, 0, 2 }, rotation_x(Quat, 1)) == Quat.IDENTITY);
+// ```
+normalize_or :: inline (q: $Q/Quat_Of, fallback: Q) -> Q {
+    reciprocal := 1 / length(q);
+    if reciprocal > 0 && scalar_is_finite(reciprocal) return q * reciprocal;
+    return fallback;
+}
+
 // Whether `q` has length 1, within `2.0e-4` on the squared length.
 //
 // ```jai

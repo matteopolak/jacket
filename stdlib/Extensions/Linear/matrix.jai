@@ -49,6 +49,17 @@ operator * :: inline (m: $M/Mat, s: M.T) -> M #symmetric {
     return result;
 }
 
+// Every element divided by the scalar `s`.
+//
+// ```jai
+// assert(diagonal(Mat2, Vec2.{ 2, 2 }) / 2 == Mat2.IDENTITY);
+// ```
+operator / :: inline (m: $M/Mat, s: M.T) -> M {
+    result: M = ---;
+    for 0..M.N - 1 result.cols[it] = m.cols[it] / s;
+    return result;
+}
+
 // The elementwise sum.
 //
 // ```jai
@@ -371,6 +382,24 @@ scale :: inline ($M: Type, factors: $V/Vec) -> M #modify {
     return result;
 }
 
+// The same scale along every axis: `scale(Mat4, 2.0)` and `scale(Affine3, 2.0)` are
+// `scale(Mat4, Vec3.{ 2, 2, 2 })` and `scale(Affine3, Vec3.{ 2, 2, 2 })`. For a `Mat4` or an
+// `Affine`; a `Mat2` or `Mat3` takes a vector, since `Mat3` could mean a 3D scale or a 2D transform.
+//
+// ```jai
+// assert(transform_point(scale(Mat4, 2.0), Vec3.{ 1, 2, 3 }) == Vec3.{ 2, 4, 6 });
+// assert(transform_point(scale(Affine2, 3.0), Vec2.ONE) == Vec2.{ 3, 3 });
+// ```
+scale :: inline ($M: Type, factor: M.T) -> M #modify {
+    return is_uniform_scale_target(M);
+} {
+    #if is_affine(M) {
+        return scale(M, splat(Vec(affine_size(M), M.T), factor));
+    } else {
+        return scale(M, splat(Vec(3, M.T), factor));
+    }
+}
+
 // A rotation by `angle` radians about the X axis, counterclockwise looking from +X toward the
 // origin. For `Mat3`, `Mat4`, `Quat`, `DQuat` and `Affine3`.
 //
@@ -626,6 +655,18 @@ from_scale_rotation_translation :: inline ($M: Type, scale: Vec(3, M.T), rotatio
     }
 }
 
+// [from_scale_rotation_translation] with the same `scale` along every axis.
+//
+// ```jai
+// m := from_scale_rotation_translation(Mat4, 2.0, Quat.IDENTITY, Vec3.{ 0, 1, 0 });
+// assert(transform_point(m, Vec3.X) == Vec3.{ 2, 1, 0 });
+// ```
+from_scale_rotation_translation :: inline ($M: Type, scale: M.T, rotation: Quat_Of(M.T), translation: Vec(3, M.T)) -> M #modify {
+    return is_placement_target(M, "from_scale_rotation_translation");
+} {
+    return from_scale_rotation_translation(M, splat(Vec(3, M.T), scale), rotation, translation);
+}
+
 // The scale, rotation and translation that [from_scale_rotation_translation] combines, from a
 // `Mat4` (with a `0 0 0 1` bottom row) or `Affine3` without shear. A mirroring matrix gets a
 // negative X scale.
@@ -746,6 +787,13 @@ is_placement_target :: (M: Type, what: string) -> bool, string {
     ok, _ := is_matrix_type(M);
     if ok && matrix_size(M) == 4 return true, "";
     return false, tprint("Linear: % works with a Mat4 or Affine3 (or their float64 forms), not %", what, short_name(M));
+}
+
+is_uniform_scale_target :: (M: Type) -> bool, string {
+    if is_affine(M) return true, "";
+    ok, _ := is_matrix_type(M);
+    if ok && matrix_size(M) == 4 return true, "";
+    return false, tprint("Linear: scale with one number gives a Mat4 or an Affine (or their float64 forms), not %; pass a vector, such as scale(%, Vec2.{ 2, 2 })", short_name(M), short_name(M));
 }
 
 // A Mat3, Mat4 or Affine3 whose rotation part has the columns `x`, `y`, `z`.

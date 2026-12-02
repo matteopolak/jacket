@@ -107,6 +107,12 @@ signed_elements :: (V: Type, op: string) -> bool, string {
     return true, "";
 }
 
+integer_elements :: (V: Type, op: string) -> bool, string {
+    T := element_of(V);
+    if !type_is_integer(T) return false, tprint("Linear: `%` needs integer elements; % holds %", op, short_name(V), T);
+    return true, "";
+}
+
 float_elements :: (V: Type, what: string) -> bool, string {
     T := element_of(V);
     if !type_is_float(T) return false, tprint("Linear: % needs float elements; % holds %; convert it first", what, short_name(V), T);

@@ -8,6 +8,9 @@
 sky, ok := from_hex("#87ceeb");
 sunset := from_hex(0xff8800ff);
 halfway := mix_oklab(sky, sunset, 0.5);   // Srgba8, blended the way light blends
+
+SKY :: hex(0xb3e6ffff);                   // a constant, checked while compiling
+clear := to_encoded_floats(SKY);          // Vec4 of bytes / 255, for a clear color
 ```
 
 ## Types
@@ -38,6 +41,16 @@ The structs have no default alpha: write `Srgba8.{ 255, 0, 0, 255 }`. Constants 
 
 `from_hex(text)` reads `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` (the `#` is optional) and returns `(Srgba8, bool)`. `from_hex(0xRRGGBBAA)` and `from_hex_rgb(0xRRGGBB)` unpack integers; `to_hex_value` packs them again. `to_hex` returns owned text (`#rrggbb` for `Srgb8`, `#rrggbbaa` for `Srgba8`) from `context.allocator` or the allocator you pass.
 
+`hex(0xRRGGBBAA)` and `hex("#rrggbb")` make an `Srgba8` from a value known at compile time, so they declare constants: `SKY :: hex(0xb3e6ffff);`, `GROUND :: hex("#334455");`. The text forms are those of `from_hex`, and text that is not a color does not compile. The integer form always has four channels, so an opaque color ends in `ff`.
+
+## Floats
+
+The conversions to and from `Vec3` and `Vec4` use [Linear](linear.md). Color keeps its own color types, so a vector is only the form a GPU or a drawing library wants.
+
+- **`to_encoded_floats(c)`** gives each byte divided by 255 as a `Vec4` (`Vec3` for `Srgb8`). The values are still sRGB-encoded, not light intensity. Use them for a clear color on a surface that is not sRGB, for `Simp`, and for a color picker. Do not blend them.
+- **`to_linear_floats(c)`** gives the decoded light intensity, with alpha divided by 255. Use it for lighting math and for a `*_SRGB` target, which encodes the value again when it writes.
+- **`from_encoded_floats(v)`** is the inverse of `to_encoded_floats`: it rounds to the nearest byte and clips.
+
 ## Mixing and compositing
 
 - **`mix(a, b, t)`** blends in linear light for `Linear_Rgb`, `Linear_Rgba`, `Premultiplied_Rgba`, `Srgb8` and `Srgba8`, and componentwise for `Oklab` and `Oklch`. `Linear_Rgba` colors are blended premultiplied, so a transparent color's hidden color does not tint the result. `Oklch` takes the short way around the hue circle, and a color with no chroma takes the other color's hue.
@@ -53,6 +66,7 @@ The structs have no default alpha: write `Srgba8.{ 255, 0, 0, 255 }`. Constants 
 The tests are in `stdlib/Extensions/Color/tests`. Run them with `jacket test --path stdlib/Extensions/Color`.
 
 - `transfer.jai`: round trips of all 256 bytes, known decode and encode values, rounding at the midpoints.
+- `floats.jai`: the encoded and linear float forms, round trips of every byte, and `hex` constants. `compile_fail/` checks the message for text that is not a color.
 - `css-color.jai`: cases translated from web-platform-tests `css/css-color` (HSL, HWB, hex and `color-mix()` results), the CSS Color Level 4 sample code translated line by line and compared over the RGB cube, and the XYZ and Oklab table from Björn Ottosson's Oklab post. The file's first lines name the sources.
 - `generated.jai`: seeded colors with linear, Oklab, Oklch, HSL, HSV, luminance and contrast values from an independent implementation. Regenerate it with:
 

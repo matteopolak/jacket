@@ -48,25 +48,43 @@ Each vector type has `ZERO`, `ONE`, `MIN`, `MAX` and the axes `X Y Z W`. Signed 
 - `swizzle(v, "zyx")` picks elements by letter (`xyzw` or `rgba`), 2 to 4 of them. A letter past the end of `v` fails to compile.
 - `splat(Vec3, 2)` repeats one value.
 
+## Scalar math
+
+Linear has the scalar functions and constants game code needs, so `#import "Extensions/Linear"` stands alone.
+
+| Group | Names |
+| --- | --- |
+| Constants | `PI TAU HALF_PI EPSILON` as `float32`; `DPI DTAU DHALF_PI DEPSILON` as `float64` |
+| Trigonometry | `sin cos tan asin acos atan atan2` |
+| Roots and powers | `sqrt exp log pow` |
+| Rounding | `floor ceil round trunc fract` |
+| Any number | `abs sign min max clamp`, for floats and integers; `abs` needs a signed type |
+
+The functions take a `float32` or a `float64` and return the same type, and `is_nan` tests a float. `abs`, `floor` and the others also take vectors. `round` rounds halves away from zero.
+
+A program that imports `Math` as well calls these without qualifying them: a call finds the module imported first, and both give the same bits for the same arguments, which `tests/scalars.jai` checks against `Math` on random inputs. `sin cos sqrt floor ceil round trunc abs` are compiler intrinsics, and the others run the same code as `Math`.
+
+Two things differ from `Math`: `TAU` is exactly `2 * PI`, and a bare integer literal such as `abs(-3)` is a `float32`; type it (`abs(cast(s32) -3)`) to get an integer.
+
 ## Vector procedures
 
 | Group | Procedures |
 | --- | --- |
-| Operators | `+ - * /` elementwise and with a scalar on either side, unary `-`, `==`, `v[i]` |
+| Operators | `+ - * /` elementwise and with a scalar on either side, `%` for integer vectors, unary `-`, `==`, `v[i]` |
 | Geometry | `dot cross length length_squared distance distance_squared normalize normalize_or normalize_or_zero is_normalized clamp_length angle_between project reject reflect refract any_perpendicular` |
 | 2D | `perp perp_dot signed_angle from_angle rotate` |
-| Elementwise | `min max clamp abs sign floor ceil round trunc fract mix` |
+| Elementwise | `min max clamp abs sign floor ceil round trunc fract recip mix midpoint move_towards` |
 | Reductions | `min_element max_element element_sum element_product` |
 | Comparisons | `less less_eq greater greater_eq equal not_equal` return a `BVec`; `all any select` use one |
 | Checks | `is_finite is_nan approx_equal` |
 
-`mix(a, b, t)` interpolates; it is named as in GLSL so that it does not compete with `Math`'s generic `lerp`. `round` rounds halves away from zero, and `fract(v)` is `v - floor(v)`.
+`midpoint(a, b)` is halfway between two points, and `move_towards(current, target, max_distance)` steps toward `target` without passing it. `mix(a, b, t)` interpolates; it is named as in GLSL so that it does not compete with `Math`'s generic `lerp`. `round` rounds halves away from zero, and `fract(v)` is `v - floor(v)`.
 
 ## Matrices
 
-- Building: `from_cols`, `from_rows`, `diagonal`, `translation`, `scale`, `rotation_x/y/z`, `rotation` (2D), `from_axis_angle`, `from_quat`, `from_euler`, `from_scale_rotation_translation`.
+- Building: `from_cols`, `from_rows`, `diagonal`, `translation`, `scale` (a vector, or one number for a `Mat4` or `Affine`), `rotation_x/y/z`, `rotation` (2D), `from_axis_angle`, `from_quat`, `from_euler`, `from_scale_rotation_translation` (the scale is a vector or one number).
 - Reading: `row`, `transpose`, `determinant`, `inverse`, `to_euler`, `to_scale_rotation_translation`.
-- Using: `m * v`, `m * m`, `transform_point` (applies the translation), `transform_vector` (does not), `project_point` (divides by `w`).
+- Using: `m * v`, `m * m`, `m * s`, `m / s`, `transform_point` (applies the translation), `transform_vector` (does not), `project_point` (divides by `w`).
 
 `inverse(m)` returns the inverse and `ok`. A matrix with a zero determinant, or one whose inverse would not be finite, gives `ZERO` and `false`.
 
@@ -74,7 +92,7 @@ Each vector type has `ZERO`, `ONE`, `MIN`, `MAX` and the axes `X Y Z W`. Signed 
 
 ## Quaternions
 
-`Quat * Quat` composes, `Quat * Vec3` rotates. The rest: `rotation_x/y/z`, `from_axis_angle`, `from_euler`, `from_mat`, `from_rotation_arc`, `to_axis_angle`, `to_euler`, `conjugate`, `inverse`, `normalize`, `dot`, `length`, `angle_between`, `slerp` and `nlerp`. `slerp` and `nlerp` take the shorter way round.
+`Quat * Quat` composes, `Quat * Vec3` rotates. The rest: `rotation_x/y/z`, `from_axis_angle`, `from_euler`, `from_mat`, `from_rotation_arc`, `to_axis_angle`, `to_euler`, `conjugate`, `inverse`, `normalize`, `normalize_or`, `dot`, `length`, `angle_between`, `slerp` and `nlerp`. `slerp` and `nlerp` take the shorter way round.
 
 ## Cameras and projections
 
@@ -85,12 +103,13 @@ Each vector type has `ZERO`, `ONE`, `MIN`, `MAX` and the axes `X Y Z W`. Signed 
 | `perspective_infinite_reverse_rh_zo`, `_lh_zo` | 1 at the near plane, 0 at infinity | reverse-Z depth buffers |
 | `orthographic_rh_zo`, `_lh_zo`, `_rh_no`, `_lh_no` | as above | 2D and shadow maps |
 
-`look_at_rh`, `look_at_lh`, `look_to_rh` and `look_to_lh` build a view as a `Mat4` or an `Affine3`. None of the projections flip Y; for Vulkan's Y-down clip space, scale Y by -1.
+`look_at_rh`, `look_at_lh`, `look_to_rh` and `look_to_lh` build a view as a `Mat4` or an `Affine3`. As a `Mat3` or `Quat` they give only the rotation, and `look_to_rh(Quat, direction, up)` takes no eye. None of the projections flip Y; for Vulkan's Y-down clip space, scale Y by -1.
 
 ## Tests
 
 The tests are in `stdlib/Extensions/Linear/tests/`:
 
+- `scalars.jai` checks the scalar functions against `Math` and `Basic` on random inputs, `with-math.jai` and `with-math-last.jai` call the shared names with both modules imported, and `additions.jai` covers `%`, `recip`, `midpoint`, `move_towards`, `Mat / scalar`, one-number scales, `Quat` `normalize_or` and the rotation-only `look_at`.
 - `vectors.jai`, `matrices.jai`, `quaternions.jai`, `affine.jai`, `cameras.jai` and `euler.jai` are translated from glam's own tests.
 - `properties.jai` checks invariants on random inputs, such as `inverse(m) * m` being the identity and Euler angles reading back unchanged.
 - `expected-values.jai` compares against values computed in Python: exact fractions for integer matrices, and float64 for rotations, slerp, placements and projections.
@@ -107,6 +126,11 @@ PYTHONPATH=tools python3 tools/generators/generate_linear_expected.py --formatte
 ```
 
 `tools/generators/check_generated.py` fails CI when the committed file differs from what the generator writes.
+
+## Pitfalls
+
+- `normalize(v)` multiplies by a `float32` reciprocal of the length, as glam does. `Math` divides each element in `float64`, so the results can differ in the last bit; compare with `approx_equal`.
+- `scale(Mat3, 2.0)` does not compile, because a `Mat3` can be a 3D scale or a 2D transform. Use `scale(Mat3, Vec2.{ 2, 2 })` or `scale(Mat3, Vec3.{ 2, 2, 2 })`.
 
 ## Limits
 

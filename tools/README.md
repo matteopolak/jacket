@@ -247,10 +247,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gen_unicode_text.py` | Generate compact normalization and segmentation tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
+| `generate_geometry_expected.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | tools |
 | `generate_jai_lexer_contract.py` | Emit the runtime lexer's public data declarations from the reviewed API page. | tools |
 | `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
 | `generate_machine_x64.py` | Emit reviewed Machine_X64 enum values, independently grouped by responsibility. | tools |
 | `generate_mpeg_tables.py` | Emit reviewed immutable MPEG tables, grouped by independent codec responsibility. | tools |
+| `generate_noise_expected.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | tools |
+| `generate_pack_expected.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
 | `generate_simd_lanes.py` | Emit portable scalar-lane kernels grouped independently by operation family. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | tools |

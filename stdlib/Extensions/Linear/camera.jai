@@ -10,28 +10,44 @@
 // viewport there.
 
 // The view matrix of a right-handed camera at `eye` looking at `target`, with `up` roughly up:
-// it moves the world so the camera sits at the origin looking down -Z.
+// it moves the world so the camera sits at the origin looking down -Z. A `Mat3` or `Quat` gives only
+// the rotation of that view, which is how a camera or a turret aims.
 //
 // ```jai
 // view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
 // assert(approx_equal(transform_point(view, Vec3.ZERO), Vec3.{ 0, 0, -5 }, 1.0e-6));
+//
+// turn := look_at_rh(Quat, Vec3.{ 5, 0, 0 }, Vec3.ZERO, Vec3.Y);
+// assert(approx_equal(turn * Vec3.NEG_X, Vec3.NEG_Z, 1.0e-6));
 // ```
 look_at_rh :: inline ($M: Type, eye: Vec(3, M.T), target: Vec(3, M.T), up: Vec(3, M.T)) -> M #modify {
-    return is_placement_target(M, "look_at_rh");
+    return is_view_target(M, "look_at_rh");
 } {
-    return look_to_rh(M, eye, target - eye, up);
+    #if is_rotation_view(M) {
+        return look_to_rh(M, target - eye, up);
+    } else {
+        return look_to_rh(M, eye, target - eye, up);
+    }
 }
 
 // The view matrix of a left-handed camera at `eye` looking at `target`: the camera looks down +Z.
+// A `Mat3` or `Quat` gives only the rotation.
 //
 // ```jai
 // view := look_at_lh(Mat4, Vec3.{ 0, 0, -5 }, Vec3.ZERO, Vec3.Y);
 // assert(approx_equal(transform_point(view, Vec3.ZERO), Vec3.{ 0, 0, 5 }, 1.0e-6));
+//
+// turn := look_at_lh(Mat3, Vec3.{ 0, 0, -5 }, Vec3.ZERO, Vec3.Y);
+// assert(approx_equal(turn * Vec3.Z, Vec3.Z, 1.0e-6));
 // ```
 look_at_lh :: inline ($M: Type, eye: Vec(3, M.T), target: Vec(3, M.T), up: Vec(3, M.T)) -> M #modify {
-    return is_placement_target(M, "look_at_lh");
+    return is_view_target(M, "look_at_lh");
 } {
-    return look_to_lh(M, eye, target - eye, up);
+    #if is_rotation_view(M) {
+        return look_to_lh(M, target - eye, up);
+    } else {
+        return look_to_lh(M, eye, target - eye, up);
+    }
 }
 
 // The view matrix of a right-handed camera at `eye` facing `direction` (any length), with `up`
@@ -63,6 +79,38 @@ look_to_lh :: ($M: Type, eye: Vec(3, M.T), direction: Vec(3, M.T), up: Vec(3, M.
     s := normalize(cross(up, f));
     u := cross(f, s);
     return view_from_basis(M, s, u, f, eye);
+}
+
+// The rotation of a right-handed view that faces `direction` (any length), as a `Mat3` or `Quat`.
+// `direction` and `up` must not be parallel.
+//
+// ```jai
+// turn := look_to_rh(Quat, Vec3.X, Vec3.Y);
+// assert(approx_equal(turn * Vec3.X, Vec3.NEG_Z, 1.0e-6));
+// assert(approx_equal(look_to_rh(Mat3, Vec3.X, Vec3.Y) * Vec3.X, Vec3.NEG_Z, 1.0e-6));
+// ```
+look_to_rh :: ($M: Type, direction: Vec(3, M.T), up: Vec(3, M.T)) -> M #modify {
+    return is_rotation_view_target(M, "look_to_rh");
+} {
+    f := normalize(direction);
+    s := normalize(cross(f, up));
+    u := cross(s, f);
+    return rotation_from_basis(M, s, u, -f);
+}
+
+// The rotation of a left-handed view that faces `direction`, as a `Mat3` or `Quat`.
+//
+// ```jai
+// turn := look_to_lh(Quat, Vec3.X, Vec3.Y);
+// assert(approx_equal(turn * Vec3.X, Vec3.Z, 1.0e-6));
+// ```
+look_to_lh :: ($M: Type, direction: Vec(3, M.T), up: Vec(3, M.T)) -> M #modify {
+    return is_rotation_view_target(M, "look_to_lh");
+} {
+    f := normalize(direction);
+    s := normalize(cross(up, f));
+    u := cross(f, s);
+    return rotation_from_basis(M, s, u, f);
 }
 
 // A right-handed perspective projection with depth 0..1 (WebGPU, Vulkan, Metal, Direct3D): the
@@ -215,6 +263,34 @@ is_projection_target :: (M: Type, what: string) -> bool, string {
     ok, _ := is_matrix_type(M);
     if ok && matrix_size(M) == 4 return true, "";
     return false, tprint("Linear: % gives a Mat4 or DMat4, not %", what, short_name(M));
+}
+
+// A `Mat3` or `Quat` (or their float64 forms): a view with a rotation and no position.
+is_rotation_view :: (M: Type) -> bool {
+    if is_quaternion(M) return true;
+    ok, _ := is_matrix_type(M);
+    return ok && matrix_size(M) == 3;
+}
+
+is_rotation_view_target :: (M: Type, what: string) -> bool, string {
+    if is_rotation_view(M) return true, "";
+    return false, tprint("Linear: % without an eye gives a Mat3 or Quat (or their float64 forms), not %; a Mat4 or Affine3 view also needs the eye position", what, short_name(M));
+}
+
+is_view_target :: (M: Type, what: string) -> bool, string {
+    if is_rotation_view(M) return true, "";
+    return is_placement_target(M, what);
+}
+
+// The rotation part of a view as a `Mat3`, or as a quaternion for a `Quat`.
+rotation_from_basis :: inline ($M: Type, right: Vec(3, $T), up: Vec(3, T), back: Vec(3, T)) -> M {
+    rotation := from_rows(right, up, back);
+
+    #if is_quaternion(M) {
+        return from_mat(M, rotation);
+    } else {
+        return rotation;
+    }
 }
 
 // The camera basis (`right`, `up`, `back`, rows of the rotation) and the camera position as a

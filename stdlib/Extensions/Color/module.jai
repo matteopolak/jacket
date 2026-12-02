@@ -41,7 +41,16 @@
 // 3. Encode with [to_srgb8] when it goes out to an image or a hex code.
 //
 // If you hand floats to a GPU and your swapchain or texture format is `*_SRGB`, the hardware
-// does step 3 for you; hand it linear values.
+// does step 3 for you; hand it linear values ([to_linear_floats]). If the format is not sRGB, as
+// for a clear color on most desktop surfaces and for `Simp`, it expects the encoded values:
+// [to_encoded_floats] gives the bytes over 255 and does not decode them.
+//
+// ```jai
+// // A constant checked while compiling, then the floats a clear color wants.
+// SKY :: hex(0xb3e6ffff);
+// clear := to_encoded_floats(SKY); // 0.70, 0.90, 1, 1: not light intensity
+// assert(clear.w == 1 && to_linear_floats(SKY).x < 0.5);
+// ```
 //
 // ```jai
 // black := to_linear(BLACK);
@@ -99,7 +108,8 @@
 // ## Where next
 //
 // [mix], [mix_oklab] and [lighten] for blending, [over] for layers, [luminance] and
-// [contrast_ratio] for readable text, [from_hex] and [to_hex] for files and config. The same
+// [contrast_ratio] for readable text, [from_hex] and [to_hex] for files and config, [hex] for color
+// constants, and [to_encoded_floats] for a clear color or a drawing library. The same
 // arithmetic operators exist on the float types, so `Extensions/Ease` can animate them.
 
 M :: #import "Math";
@@ -787,6 +797,102 @@ to_hex :: (c: Srgba8, allocator := context.allocator) -> string {
     return text;
 }
 
+// A color constant written as hex and checked while compiling. The argument must be known at compile
+// time, so `SKY :: hex(0xb3e6ffff);` makes a constant and a typo in the text form is a compile error.
+// `0xRRGGBBAA` has all four channels, and the text forms are those of [from_hex].
+//
+// ```jai
+// SKY :: hex(0xb3e6ffff);
+// ORANGE :: hex("#ff8800");
+// assert(SKY == Srgba8.{ 179, 230, 255, 255 } && ORANGE == Srgba8.{ 255, 136, 0, 255 });
+// ```
+hex :: ($packed: u32) -> Srgba8 {
+    return from_hex(packed);
+}
+
+// [hex] from text: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. Text that is not a color does not compile.
+//
+// ```jai
+// assert(hex("#f80") == Srgba8.{ 255, 136, 0, 255 } && hex("#00000080").a == 128);
+// ```
+hex :: ($text: string) -> Srgba8 #modify {
+    _, ok := from_hex(text);
+    return ok, tprint("Color: `%` is not a hex color; write #rgb, #rgba, #rrggbb or #rrggbbaa", text);
+} {
+    c, _ := from_hex(text);
+    return c;
+}
+
+// Floats
+
+// The channels of `c` as floats in 0 to 1, still sRGB-encoded: each byte divided by 255. It is
+// the form a clear color or a swapchain that is not sRGB expects (`Simp`, WebGPU with a `bgra8unorm`
+// surface), and what a color picker shows. It is not light intensity, so do not blend or light these
+// floats; for that use [to_linear_floats] or [to_linear].
+//
+// ```jai
+// v := to_encoded_floats(Srgba8.{ 255, 0, 51, 255 });
+// assert(v.x == 1 && v.y == 0 && v.z == 0.2 && v.w == 1);
+// ```
+to_encoded_floats :: (c: Srgba8) -> Lin.Vec4 {
+    return .{ cast(float32) c.r / 255, cast(float32) c.g / 255, cast(float32) c.b / 255, cast(float32) c.a / 255 };
+}
+
+// The channels of an opaque `c` as sRGB-encoded floats in 0 to 1: each byte divided by 255.
+//
+// ```jai
+// v := to_encoded_floats(Srgb8.{ 0, 255, 0 });
+// assert(v.x == 0 && v.y == 1 && v.z == 0);
+// ```
+to_encoded_floats :: (c: Srgb8) -> Lin.Vec3 {
+    return .{ cast(float32) c.r / 255, cast(float32) c.g / 255, cast(float32) c.b / 255 };
+}
+
+// The light intensity of `c` as floats: the color channels decoded from sRGB, alpha divided by 255.
+// Hand these to a GPU whose target format is `*_SRGB`, which encodes them again on write.
+//
+// ```jai
+// v := to_linear_floats(Srgba8.{ 255, 255, 255, 128 });
+// assert(v.x == 1 && v.w > 0.5 && v.w < 0.51);
+// assert(to_linear_floats(Srgba8.{ 128, 128, 128, 255 }).x < 0.22);
+// ```
+to_linear_floats :: (c: Srgba8) -> Lin.Vec4 {
+    l := to_linear(c);
+    return .{ l.r, l.g, l.b, l.a };
+}
+
+// The light intensity of an opaque `c` as floats.
+//
+// ```jai
+// v := to_linear_floats(Srgb8.{ 255, 0, 0 });
+// assert(v.x == 1 && v.y == 0 && v.z == 0);
+// ```
+to_linear_floats :: (c: Srgb8) -> Lin.Vec3 {
+    l := to_linear(c);
+    return .{ l.r, l.g, l.b };
+}
+
+// The bytes for sRGB-encoded floats in 0 to 1, the inverse of [to_encoded_floats]. Each channel is
+// rounded to the nearest byte and clipped, and NaN gives 0.
+//
+// ```jai
+// #import "Extensions/Linear";
+// assert(from_encoded_floats(Vec4.{ 1, 0, 0.2, 2 }) == Srgba8.{ 255, 0, 51, 255 });
+// ```
+from_encoded_floats :: (v: Lin.Vec4) -> Srgba8 {
+    return .{ encode_byte(v.x), encode_byte(v.y), encode_byte(v.z), encode_byte(v.w) };
+}
+
+// The opaque bytes for sRGB-encoded floats in 0 to 1.
+//
+// ```jai
+// #import "Extensions/Linear";
+// assert(from_encoded_floats(Vec3.{ 0, 0.5, 1 }) == Srgb8.{ 0, 128, 255 });
+// ```
+from_encoded_floats :: (v: Lin.Vec3) -> Srgb8 {
+    return .{ encode_byte(v.x), encode_byte(v.y), encode_byte(v.z) };
+}
+
 // Alpha
 
 // Multiplies the color channels by alpha.
@@ -1176,6 +1282,7 @@ operator == :: (a: Srgba8, b: Srgba8) -> bool {
 
 #scope_module
 #import "Basic";
+Lin :: #import "Extensions/Linear";
 
 DECODE_TABLE :: #run make_decode_table();
 

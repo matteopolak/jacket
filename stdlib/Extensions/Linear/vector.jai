@@ -141,6 +141,39 @@ operator / :: inline (s: V.T, a: $V/Vec) -> V #modify {
     return result;
 }
 
+// Componentwise remainder, for integer elements: each takes the sign of its dividend, as `%` does
+// on integers.
+//
+// ```jai
+// assert(IVec2.{ 7, -7 } % IVec2.{ 4, 4 } == IVec2.{ 3, -3 });
+// ```
+operator % :: inline (a: $A/Vec, b: $B/Vec) -> A #modify {
+    if B == void B = A;
+    else if A == void A = B;
+
+    ok, message := same_operands(A, B, "%", numeric = false);
+    if !ok return false, message;
+
+    return integer_elements(A, "%");
+} {
+    result: A = ---;
+    #insert #run per_lane(A.N, "result.# = a.# % b.#;");
+    return result;
+}
+
+// Every element's remainder after dividing by the scalar `s`, for integer elements.
+//
+// ```jai
+// assert(UVec3.{ 5, 6, 7 } % 3 == UVec3.{ 2, 0, 1 });
+// ```
+operator % :: inline (a: $V/Vec, s: V.T) -> V #modify {
+    return integer_elements(V, "%");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = a.# % s;");
+    return result;
+}
+
 // Every element negated. Unsigned vectors have no negation.
 //
 // ```jai
@@ -553,6 +586,44 @@ mix :: inline (a: $V/Vec, b: V, t: V.T) -> V #modify {
     return float_elements(V, "mix");
 } {
     return a + (b - a) * t;
+}
+
+// The point halfway between `a` and `b`: `(a + b) * 0.5`.
+//
+// ```jai
+// assert(midpoint(Vec2.{ 0, 4 }, Vec2.{ 2, 8 }) == Vec2.{ 1, 6 });
+// ```
+midpoint :: inline (a: $V/Vec, b: V) -> V #modify {
+    return float_elements(V, "midpoint");
+} {
+    return (a + b) * 0.5;
+}
+
+// `current` moved toward `target` by at most `max_distance`, stopping at `target` rather than
+// passing it. A negative `max_distance` moves away. Within `1.0e-4` of `target` it returns `target`.
+//
+// ```jai
+// assert(move_towards(Vec2.ZERO, Vec2.{ 10, 0 }, 3) == Vec2.{ 3, 0 });
+// assert(move_towards(Vec2.{ 9, 0 }, Vec2.{ 10, 0 }, 3) == Vec2.{ 10, 0 });
+// ```
+move_towards :: inline (current: $V/Vec, target: V, max_distance: V.T) -> V #modify {
+    return float_elements(V, "move_towards");
+} {
+    offset := target - current;
+    distance := length(offset);
+    if distance <= max_distance || distance <= 1.0e-4 return target;
+    return current + offset / distance * max_distance;
+}
+
+// The reciprocal `1 / v` of each element. A zero element gives infinity.
+//
+// ```jai
+// assert(recip(Vec3.{ 2, 4, 0.5 }) == Vec3.{ 0.5, 0.25, 2 });
+// ```
+recip :: inline (v: $V/Vec) -> V #modify {
+    return float_elements(V, "recip");
+} {
+    return 1 / v;
 }
 
 // ---- Componentwise functions ----

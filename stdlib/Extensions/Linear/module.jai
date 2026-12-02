@@ -15,8 +15,9 @@
 //
 // Literals build values: `Vec3.{1, 2, 3}`. Each type has constants such as `Vec3.ZERO`, `Vec3.ONE`,
 // `Vec3.X`, `Vec3.NEG_Z`, `Mat4.IDENTITY` and `Quat.IDENTITY`. A new `Mat4`, `Quat` or `Affine3`
-// is the identity. An untyped literal beside a value takes its type: `v == .{0, 0, 1}`. Procedures that build a value take its type first, which is also how a
-// `float64` version is asked for: `rotation_z(Mat3, a)`, `rotation_z(DQuat, a)`.
+// is the identity. An untyped literal beside a value takes its type: `v == .{0, 0, 1}`. Procedures that
+// build a value take its type first, which is also how a `float64` version is asked for:
+// `rotation_z(Mat3, a)`, `rotation_z(DQuat, a)`.
 //
 // ## Conventions
 //
@@ -31,6 +32,27 @@
 //   when you look down the axis toward the origin.
 // - Element types never mix: `Vec3 + IVec3` does not compile, and the error names the fix,
 //   [convert]: `convert(Vec3, iv)`. The same goes for Vec3 and Vec3A, and Quat and DQuat.
+//
+// ## Scalar math
+//
+// `#import "Extensions/Linear"` is enough for game math, with no `Math` beside it:
+//
+// - Constants: [PI], [TAU], [HALF_PI] and [EPSILON] are `float32`; `DPI`, `DTAU`, `DHALF_PI` and
+//   `DEPSILON` are `float64`.
+// - Functions of a `float32` or `float64`: [sin] [cos] [tan] [asin] [acos] [atan] [atan2] [sqrt] [exp]
+//   [log] [pow] [floor] [ceil] [round] [trunc] [fract] [abs].
+// - Of any number, integers too: [abs] (signed), [sign], [min], [max] and [clamp].
+//
+// The same names also work on vectors (`abs(v)`, `floor(v)`, `min(a, b)`). A program that imports
+// `Math` too can call them unqualified: for the same arguments both modules compute the same bits, so
+// it does not matter which one a call finds.
+//
+// ```jai
+// // A point on a circle of radius 2, a quarter of the way round.
+// angle := TAU / 4;
+// point := Vec2.{ 2 * cos(angle), 2 * sin(angle) };
+// assert(approx_equal(point, Vec2.{ 0, 2 }, 1.0e-6) && clamp(point.y, 0, 1) == 1);
+// ```
 //
 // ## A worked example
 //
@@ -74,6 +96,9 @@
 // - Zero-length vectors: [normalize] of a zero vector gives NaN. Use [normalize_or_zero] or
 //   [normalize_or] when a vector can be zero, such as input direction or velocity.
 // - Order: `a * b` applies `b` first, for matrices, quaternions and affine transforms alike.
+// - Rounding: [normalize] multiplies by a `float32` reciprocal of the length, as glam does, where
+//   `Math` divides each element in `float64`. The two can differ in the last bit, so compare with
+//   [approx_equal] and not `==` when a result came from both.
 // - Inverses: [inverse] of a matrix returns `(result, ok)`; a singular matrix gives `ok = false`.
 //
 // ## More
@@ -263,6 +288,7 @@ Euler_Order :: enum u8 {
 }
 
 #load "support.jai";
+#load "scalar.jai";
 #load "vector.jai";
 #load "matrix.jai";
 #load "quaternion.jai";
