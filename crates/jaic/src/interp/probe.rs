@@ -198,6 +198,8 @@ impl Probe {
 #[cfg(all(unix, not(target_os = "macos")))]
 mod sys {
     use std::cell::Cell;
+    #[cfg(target_os = "linux")]
+    use std::ffi::c_long;
     use std::ffi::{c_int, c_void};
 
     unsafe extern "C" {
@@ -205,11 +207,59 @@ mod sys {
         fn close(fd: c_int) -> c_int;
         fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
 
+        #[cfg(not(target_os = "linux"))]
         #[link_name = "read"]
-        fn sys_read(fd: c_int, buf: *mut c_void, len: usize) -> isize;
+        fn libc_read(fd: c_int, buf: *mut c_void, len: usize) -> isize;
 
+        #[cfg(not(target_os = "linux"))]
         #[link_name = "write"]
-        fn sys_write(fd: c_int, buf: *const c_void, len: usize) -> isize;
+        fn libc_write(fd: c_int, buf: *const c_void, len: usize) -> isize;
+
+        #[cfg(target_os = "linux")]
+        fn syscall(number: c_long, ...) -> c_long;
+    }
+
+    /// The system call numbers of `read` and `write`.
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    const SYS_READ_WRITE: (c_long, c_long) = (0, 1);
+
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    const SYS_READ_WRITE: (c_long, c_long) = (63, 64);
+
+    /// `read(2)`. On Linux it is the system call itself: a sanitizer intercepts libc's `read` and
+    /// checks the buffer in its shadow memory first, and a wild program address has no shadow, so
+    /// the check would fault instead of the kernel answering `EFAULT`.
+    ///
+    /// # Safety
+    /// `buf` is an address the kernel may refuse, or valid for writes of `len` bytes.
+    unsafe fn sys_read(fd: c_int, buf: *mut c_void, len: usize) -> isize {
+        #[cfg(target_os = "linux")]
+        // SAFETY: the caller's contract; the call takes a descriptor, a buffer and a length.
+        unsafe {
+            syscall(SYS_READ_WRITE.0, c_long::from(fd), buf, len) as isize
+        }
+        #[cfg(not(target_os = "linux"))]
+        // SAFETY: the caller's contract.
+        unsafe {
+            libc_read(fd, buf, len)
+        }
+    }
+
+    /// `write(2)`, as `sys_read` is `read(2)`.
+    ///
+    /// # Safety
+    /// `buf` is an address the kernel may refuse, or valid for reads of `len` bytes.
+    unsafe fn sys_write(fd: c_int, buf: *const c_void, len: usize) -> isize {
+        #[cfg(target_os = "linux")]
+        // SAFETY: the caller's contract; the call takes a descriptor, a buffer and a length.
+        unsafe {
+            syscall(SYS_READ_WRITE.1, c_long::from(fd), buf, len) as isize
+        }
+        #[cfg(not(target_os = "linux"))]
+        // SAFETY: the caller's contract.
+        unsafe {
+            libc_write(fd, buf, len)
+        }
     }
 
     const F_SETFD: c_int = 2;
