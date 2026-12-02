@@ -3,7 +3,6 @@
 #import "File";
 #import "File_Utilities";
 #import "Sort";
-#import "Math";
 #import "Thread";
 Image :: #import "Extensions/Image";
 Load :: #import "stb_image";

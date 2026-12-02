@@ -13,8 +13,8 @@ START_LIVES :: 3;
 INVULNERABLE_SECONDS :: 2.0;
 
 Controls :: struct {
-    move: Vector2;
-    aim: Vector2; // zero: face where the ship moves
+    move: Vec2;
+    aim: Vec2; // zero: face where the ship moves
     fire: bool;
     confirm: bool;
     pause: bool;
@@ -23,38 +23,38 @@ Controls :: struct {
 
 Enemy :: struct {
     kind: Enemy_Kind;
-    pos: Vector2;
-    vel: Vector2;
+    pos: Vec2;
+    vel: Vec2;
     hp: s32;
     cooldown: float;
     age: float;
 }
 
 Bullet :: struct {
-    pos: Vector2;
-    vel: Vector2;
+    pos: Vec2;
+    vel: Vec2;
     from_player: bool;
     life: float;
 }
 
 Particle :: struct {
-    pos: Vector2;
-    vel: Vector2;
+    pos: Vec2;
+    vel: Vec2;
     life: float;
     max_life: float;
     size: float;
-    color: Vector4;
+    color: Srgba8;
     frame_cell: Cell;
 }
 
 Pickup :: struct {
-    pos: Vector2;
+    pos: Vec2;
     life: float;
 }
 
 Player :: struct {
-    pos: Vector2;
-    vel: Vector2;
+    pos: Vec2;
+    vel: Vec2;
     angle: float; // radians, 0 points up
     cooldown: s32;
     invulnerable: float;
@@ -172,7 +172,7 @@ spawn_enemy :: (world: *World, kind: Enemy_Kind) {
     bucket_array_add(*world.enemies, enemy);
 }
 
-add_burst :: (world: *World, pos: Vector2, count: s64, speed: float, color: Vector4) {
+add_burst :: (world: *World, pos: Vec2, count: s64, speed: float, color: Srgba8) {
     for 1..count {
         angle := random_range(world, 0, 2 * PI);
         magnitude := random_range(world, 0.3, 1) * speed;
@@ -190,21 +190,21 @@ add_burst :: (world: *World, pos: Vector2, count: s64, speed: float, color: Vect
     }
 }
 
-add_explosion :: (world: *World, pos: Vector2) {
+add_explosion :: (world: *World, pos: Vec2) {
     particle: Particle;
 
     particle.pos = pos;
     particle.life = 0.3;
     particle.max_life = 0.3;
     particle.size = 26;
-    particle.color = .{ 1, 1, 1, 1 };
+    particle.color = .{ 0xff, 0xff, 0xff, 0xff };
     particle.frame_cell = .EXPLOSION_0;
 
     bucket_array_add(*world.particles, particle);
-    add_burst(world, pos, 8, 90, .{ 1, 0.7, 0.3, 1 });
+    add_burst(world, pos, 8, 90, .{ 0xff, 0xb3, 0x4d, 0xff });
 }
 
-fire_bullet :: (world: *World, pos: Vector2, velocity: Vector2, from_player: bool) {
+fire_bullet :: (world: *World, pos: Vec2, velocity: Vec2, from_player: bool) {
     bullet := Bullet.{ pos, velocity, from_player, 2.5 };
 
     bucket_array_add(*world.bullets, bullet);
@@ -252,7 +252,7 @@ step_player :: (world: *World, controls: Controls) {
     if player.cooldown > 0 player.cooldown -= 1;
 
     if controls.fire && player.cooldown == 0 {
-        direction := Vector2.{ sin(player.angle), -cos(player.angle) };
+        direction := Vec2.{ sin(player.angle), -cos(player.angle) };
 
         fire_bullet(world, player.pos + direction * 8, direction * SHOT_SPEED, true);
         player.cooldown = SHOT_COOLDOWN_TICKS;
@@ -366,7 +366,7 @@ step_bullets :: (world: *World) {
                 enemy.hp -= 1;
                 hit = true;
                 array_add(*world.events, .HIT);
-                add_burst(world, bullet.pos, 3, 60, .{ 1, 1, 0.6, 1 });
+                add_burst(world, bullet.pos, 3, 60, .{ 0xff, 0xff, 0x99, 0xff });
 
                 if enemy.hp <= 0 {
                     kill_enemy(world, enemy, true);
@@ -424,7 +424,7 @@ world_hash :: (world: *World) -> u64 {
     XXH64_update(*state, scalars.data, cast(u32) (scalars.count * size_of(s64)));
 
     for world.enemies {
-        XXH64_update(*state, *it.pos, size_of(Vector2));
+        XXH64_update(*state, *it.pos, size_of(Vec2));
     }
 
     return XXH64_digest(*state);

@@ -31,7 +31,7 @@ None found. `jaic -check` passes for the game on macOS, Linux and Windows.
 
 - Compile time: about 0.4 s for the whole game at the default optimisation level, 1.3 s with `-O2`.
 - `Soa` members are plain arrays with a `.data` pointer, which is all the SIMD loads need.
-- `Extensions/SIMD` operators and `select` read well, and `Math` has the WebGPU depth range (`depth_range_01`) built in.
+- `Extensions/SIMD` operators and `select` read well, and `Extensions/Linear` has the WebGPU depth range (`perspective_rh_zo`) built in, and its `Mat4` is already in the column-major order the shader reads.
 - The WebGPU extension needed no changes to draw into a window or an offscreen texture; `webgpu_map_buffer` handled the readback.
 
 ## Coverage
@@ -40,7 +40,7 @@ None found. `jaic -check` passes for the game on macOS, Linux and Windows.
 |---|---|---|
 | Graphics | Extensions/WebGPU, Window_Creation, Input | Simp, GL, Vulkan and Metal directly |
 | Meshes | meshoptimizer (remap, cache, overdraw, fetch, simplify, codecs) | meshlets, strips, shadow indices |
-| Data | Soa, Math, SIMD, PCG | |
+| Data | Soa, Linear, SIMD, PCG | |
 | Threads | Thread (threads, semaphore), Atomics | Thread_Group |
 | Profiling | Iprof (manual zones), Performance_Report (build) | the Iprof graphics overlay |
 | Media | pl_mpeg video | pl_mpeg audio |

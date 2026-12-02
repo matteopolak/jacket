@@ -2,7 +2,7 @@
 //
 //   Extensions/WebGPU    drawing (Metal, Vulkan or D3D12 underneath)
 //   meshoptimizer        mesh clean-up, level of detail and compression
-//   Soa, Math, SIMD      the entity data and its transforms
+//   Soa, Linear, SIMD    the entity data and its transforms
 //   Thread, Atomics      a job system that updates entities in parallel
 //   Iprof                a profile of the frame phases
 //   pl_mpeg              the intro video
@@ -17,7 +17,8 @@
 // button turn, P pauses the simulation, R prints the profile, Space skips the intro, Escape quits.
 
 #import "Basic";
-#import "Math";
+#import "Math"; // sin, cos, sqrt, TAU: the scalar functions
+#import "Extensions/Linear";
 #import "String";
 #import "File";
 #import "PCG";

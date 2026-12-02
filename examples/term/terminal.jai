@@ -215,10 +215,6 @@ selected_text :: (app: *Terminal) -> string {
     return builder_to_string(*b);
 }
 
-color32 :: (value: u32) -> Color {
-    return rgb(cast(int) ((value >> 16) & 255), cast(int) ((value >> 8) & 255), cast(int) (value & 255));
-}
-
 paint_terminal :: (ui: *UI_State, node: *Node) {
     app := cast(*Terminal) node.paint_data;
 
@@ -230,7 +226,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
         for x: 0..app.grid.cols - 1 {
             at := y * app.grid.cols + x;
             c := visible_cell(app, at);
-            bg := color32(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
+            bg := hex(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
 
             if app.selection_start >= 0 && at >= min(app.selection_start, app.selection_end) && at <= max(app.selection_start, app.selection_end) bg = rgb(65, 85, 120);
 
@@ -243,7 +239,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
             at := y * app.grid.cols + x;
             c := visible_cell(app, at);
             rect := Rect.{ node.rect.x + x * app.cell_w, node.rect.y + y * app.cell_h, app.cell_w, app.cell_h };
-            fg := color32(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
+            fg := hex(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
 
             if c.width == 0 continue;
 

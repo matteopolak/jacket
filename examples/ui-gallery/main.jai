@@ -8,7 +8,6 @@
 // after 30 frames.
 
 #import "Basic";
-#import "Math";
 #import "Extensions/UI";
 
 Gallery :: struct {

@@ -10,13 +10,13 @@ WIDTH :: 60;
 HEIGHT :: 26;
 SHADES :: " .,:;-=+*#%@";
 
-CAMERA :: Vector3.{ 0.5, 1.6, -3.2 };
-LIGHT_DIRECTION :: #run normalize(Vector3.{ -0.7, 1, -0.6 });
+CAMERA :: Vec3.{ 0.5, 1.6, -3.2 };
+LIGHT_DIRECTION :: #run normalize(Vec3.{ -0.7, 1, -0.6 });
 
 demo_raymarch :: () {
     // Rays aim at a point slightly above the floor; characters are about twice as tall as wide.
-    forward := normalize(Vector3.{ 0.1, 0.7, 0 } - CAMERA);
-    right := normalize(cross(Vector3.{ 0, 1, 0 }, forward));
+    forward := normalize(Vec3.{ 0.1, 0.7, 0 } - CAMERA);
+    right := normalize(cross(Vec3.{ 0, 1, 0 }, forward));
     up := cross(forward, right);
 
     line: [WIDTH] u8;
@@ -43,7 +43,7 @@ demo_raymarch :: () {
 }
 
 // Returns an index into SHADES for the ray from `origin` in `direction`.
-shade :: (origin: Vector3, direction: Vector3) -> int {
+shade :: (origin: Vec3, direction: Vec3) -> int {
     distance := 0.0;
 
     for 1..80 {
@@ -84,9 +84,9 @@ Material :: enum {
 }
 
 // The scene: two spheres melted together with a smooth minimum, above a floor.
-scene :: (p: Vector3) -> float, Material {
-    big := length(p - Vector3.{ -0.4, 1, 0.3 }) - 0.9;
-    small := length(p - Vector3.{ 0.9, 0.55, -0.4 }) - 0.5;
+scene :: (p: Vec3) -> float, Material {
+    big := length(p - Vec3.{ -0.4, 1, 0.3 }) - 0.9;
+    small := length(p - Vec3.{ 0.9, 0.55, -0.4 }) - 0.5;
     blob := smooth_min(big, small, 0.4);
     floor_distance := p.y;
 
@@ -97,21 +97,21 @@ scene :: (p: Vector3) -> float, Material {
 
 smooth_min :: (a: float, b: float, k: float) -> float {
     h := clamp(0.5 + 0.5 * (b - a) / k, 0, 1);
-    return lerp(b, a, h) - k * h * (1 - h);
+    return interpolate(b, a, h) - k * h * (1 - h);
 }
 
 // The gradient of the distance field points away from the surface.
-surface_normal :: (p: Vector3) -> Vector3 {
+surface_normal :: (p: Vec3) -> Vec3 {
     e :: 0.001;
 
-    return normalize(Vector3.{
-        scene(p + Vector3.{ e, 0, 0 }) - scene(p - Vector3.{ e, 0, 0 }),
-        scene(p + Vector3.{ 0, e, 0 }) - scene(p - Vector3.{ 0, e, 0 }),
-        scene(p + Vector3.{ 0, 0, e }) - scene(p - Vector3.{ 0, 0, e }),
+    return normalize(Vec3.{
+        scene(p + Vec3.{ e, 0, 0 }) - scene(p - Vec3.{ e, 0, 0 }),
+        scene(p + Vec3.{ 0, e, 0 }) - scene(p - Vec3.{ 0, e, 0 }),
+        scene(p + Vec3.{ 0, 0, e }) - scene(p - Vec3.{ 0, 0, e }),
     });
 }
 
-in_shadow :: (p: Vector3) -> bool {
+in_shadow :: (p: Vec3) -> bool {
     travelled := 0.0;
 
     for 1..40 {

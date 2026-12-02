@@ -1,10 +1,11 @@
 // Drawing the sprite sheet and the font. Shapes are signed distance functions evaluated at every
-// pixel centre of a cell, with one pixel of soft edge, composited with "over".
+// pixel centre of a cell, with one pixel of soft edge, composited with "over". Channels are sRGB
+// encoded values from 0 to 1 and are blended as they are, which is what the committed sheets hold.
 
 Canvas :: struct {
     width: s64;
     height: s64;
-    pixels: [] Vector4;
+    pixels: [] Vec4;
 }
 
 canvas_make :: (width: s64, height: s64) -> Canvas {
@@ -12,13 +13,13 @@ canvas_make :: (width: s64, height: s64) -> Canvas {
 
     canvas.width = width;
     canvas.height = height;
-    canvas.pixels = NewArray(width * height, Vector4);
+    canvas.pixels = NewArray(width * height, Vec4);
 
     return canvas;
 }
 
 // Composites `color` (straight alpha) times `coverage` over the pixel.
-blend :: (canvas: *Canvas, x: s64, y: s64, color: Vector4, coverage: float) {
+blend :: (canvas: *Canvas, x: s64, y: s64, color: Vec4, coverage: float) {
     if x < 0 || y < 0 || x >= canvas.width || y >= canvas.height return;
 
     source_alpha := color.w * clamp(coverage, 0, 1);
@@ -38,7 +39,7 @@ Shape :: #type (x: float, y: float) -> float;
 
 // Fills the cell at (`cx`, `cy`) with `color` where `shape(x, y) < 0`; x and y are in pixels from
 // the cell's centre.
-fill :: (canvas: *Canvas, cx: s64, cy: s64, size: s64, color: Vector4, shape: Shape) {
+fill :: (canvas: *Canvas, cx: s64, cy: s64, size: s64, color: Vec4, shape: Shape) {
     half := cast(float) size / 2;
 
     for py: 0..size - 1 for px : 0..size - 1 {
@@ -57,18 +58,18 @@ sd_box :: (x: float, y: float, hw: float, hh: float) -> float {
     dx := abs(x) - hw;
     dy := abs(y) - hh;
 
-    return length(Vector2.{ max(dx, 0), max(dy, 0) }) + min(max(dx, dy), 0);
+    return length(Vec2.{ max(dx, 0), max(dy, 0) }) + min(max(dx, dy), 0);
 }
 
 // Distance to a convex polygon given counter-clockwise (in y-up terms) as a list of points.
-sd_convex :: (x: float, y: float, points: [] Vector2) -> float {
+sd_convex :: (x: float, y: float, points: [] Vec2) -> float {
     worst := -1000.0;
 
     for 0..points.count - 1 {
         a := points[it];
         b := points[(it + 1) % points.count];
         edge := b - a;
-        normal := normalize(Vector2.{ edge.y, -edge.x });
+        normal := normalize(Vec2.{ edge.y, -edge.x });
         distance := (x - a.x) * normal.x + (y - a.y) * normal.y;
 
         worst = max(worst, distance);
@@ -124,15 +125,15 @@ draw_cell :: (sheet: *Canvas, cell: Cell, cx: s64, cy: s64) {
         case .WHITE;
             fill(sheet, cx, cy, size, .{ 1, 1, 1, 1 }, (x, y) => -1);
         case .PLAYER;
-            fill(sheet, cx, cy, size, .{ 0.2, 0.55, 0.75, 1 }, (x, y) => sd_convex(x, y, Vector2.[.{ 0, -7 }, .{ 7, 6 }, .{ -7, 6 }]));
-            fill(sheet, cx, cy, size, .{ 0.55, 0.95, 1, 1 }, (x, y) => sd_convex(x, y, Vector2.[.{ 0, -6 }, .{ 3, 2 }, .{ -3, 2 }]));
+            fill(sheet, cx, cy, size, .{ 0.2, 0.55, 0.75, 1 }, (x, y) => sd_convex(x, y, Vec2.[.{ 0, -7 }, .{ 7, 6 }, .{ -7, 6 }]));
+            fill(sheet, cx, cy, size, .{ 0.55, 0.95, 1, 1 }, (x, y) => sd_convex(x, y, Vec2.[.{ 0, -6 }, .{ 3, 2 }, .{ -3, 2 }]));
             fill(sheet, cx, cy, size, .{ 1, 0.8, 0.3, 1 }, (x, y) => sd_circle(x, y - 5.5, 1.5));
         case .DRONE;
             fill(sheet, cx, cy, size, .{ 0.9, 0.25, 0.2, 1 }, (x, y) => sd_circle(x, y, 6));
             fill(sheet, cx, cy, size, .{ 1, 0.7, 0.4, 1 }, (x, y) => ring(sd_circle(x, y, 3.5), 1));
             fill(sheet, cx, cy, size, .{ 0.1, 0.05, 0.05, 1 }, (x, y) => sd_circle(x, y, 1.5));
         case .CHASER;
-            fill(sheet, cx, cy, size, .{ 0.85, 0.3, 0.9, 1 }, (x, y) => sd_convex(x, y, Vector2.[.{ 0, -7 }, .{ 7, 0 }, .{ 0, 7 }, .{ -7, 0 }]));
+            fill(sheet, cx, cy, size, .{ 0.85, 0.3, 0.9, 1 }, (x, y) => sd_convex(x, y, Vec2.[.{ 0, -7 }, .{ 7, 0 }, .{ 0, 7 }, .{ -7, 0 }]));
             fill(sheet, cx, cy, size, .{ 1, 0.85, 1, 1 }, (x, y) => sd_circle(x, y, 2.5));
         case .TANK;
             fill(sheet, cx, cy, size, .{ 0.35, 0.6, 0.25, 1 }, (x, y) => sd_box(x, y, 7, 7));
@@ -159,7 +160,7 @@ draw_cell :: (sheet: *Canvas, cell: Cell, cx: s64, cy: s64) {
             fill(sheet, cx, cy, size, .{ 1, 0.95, 0.8, 0.5 }, (x, y) => sd_box(x, y, 4, 0.5));
             fill(sheet, cx, cy, size, .{ 1, 0.95, 0.8, 0.5 }, (x, y) => sd_box(x, y, 0.5, 4));
         case .LIFE;
-            fill(sheet, cx, cy, size, .{ 0.2, 0.55, 0.75, 1 }, (x, y) => sd_convex(x, y, Vector2.[.{ 0, -5 }, .{ 5, 5 }, .{ -5, 5 }]));
+            fill(sheet, cx, cy, size, .{ 0.2, 0.55, 0.75, 1 }, (x, y) => sd_convex(x, y, Vec2.[.{ 0, -5 }, .{ 5, 5 }, .{ -5, 5 }]));
     }
 }
 

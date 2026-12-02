@@ -2,7 +2,7 @@
 // `Input` module's button table, the same way game2d reads it.
 
 Camera :: struct {
-    position: Vector3 = .{ 0, 9, 52 };
+    position: Vec3 = .{ 0, 9, 52 };
     yaw: float; // 0 looks along -z; positive turns right
     pitch: float = -0.12;
     fov: float = 1.0; // vertical, radians
@@ -12,31 +12,31 @@ Camera :: struct {
 
 // What the player asked for this frame.
 Controls :: struct {
-    move: Vector3; // x right, y up, z forward
-    turn: Vector2; // radians to add to yaw and pitch
+    move: Vec3; // x right, y up, z forward
+    turn: Vec2; // radians to add to yaw and pitch
     fast: bool;
     quit: bool;
     skip: bool; // skip the intro
     pause: bool;
 }
 
-camera_forward :: (camera: *Camera) -> Vector3 {
+camera_forward :: (camera: *Camera) -> Vec3 {
     return .{ sin(camera.yaw) * cos(camera.pitch), sin(camera.pitch), -cos(camera.yaw) * cos(camera.pitch) };
 }
 
-camera_right :: (camera: *Camera) -> Vector3 {
+camera_right :: (camera: *Camera) -> Vec3 {
     return .{ cos(camera.yaw), 0, sin(camera.yaw) };
 }
 
-camera_view :: (camera: *Camera) -> Matrix4 {
+camera_view :: (camera: *Camera) -> Mat4 {
     eye := camera.position;
 
-    return make_look_at_matrix(eye, eye + camera_forward(camera), .{ 0, 1, 0 }, x_is_forward = false);
+    return look_at_rh(Mat4, eye, eye + camera_forward(camera), Vec3.Y);
 }
 
 // View then projection, with clip depth in 0..1 as WebGPU wants.
-camera_view_projection :: (camera: *Camera, aspect: float) -> Matrix4 {
-    projection := make_projection_matrix(camera.fov, aspect, camera.near, camera.far, depth_range_01 = true);
+camera_view_projection :: (camera: *Camera, aspect: float) -> Mat4 {
+    projection := perspective_rh_zo(Mat4, camera.fov, aspect, camera.near, camera.far);
 
     return projection * camera_view(camera);
 }
@@ -48,7 +48,7 @@ camera_apply :: (camera: *Camera, controls: Controls, dt: float) {
     speed := ifx controls.fast then 36.0 else 14.0;
     forward := camera_forward(camera);
     right := camera_right(camera);
-    movement := forward * controls.move.z + right * controls.move.x + Vector3.{ 0, controls.move.y, 0 };
+    movement := forward * controls.move.z + right * controls.move.x + Vec3.{ 0, controls.move.y, 0 };
 
     camera.position += movement * (speed * dt);
     camera.position.y = max(camera.position.y, 0.5);
@@ -64,7 +64,7 @@ key_pressed :: (key: u32) -> bool {
 
 // Reads the keyboard and mouse. Call after `update_window_events`. Holding the right mouse
 // button turns the camera with the mouse; the arrow keys always turn it.
-read_controls :: (window: Window_Type, last_mouse: *Vector2, dt: float) -> Controls {
+read_controls :: (window: Window_Type, last_mouse: *Vec2, dt: float) -> Controls {
     controls: Controls;
 
     if key_down(#char "W") controls.move.z += 1;
@@ -84,7 +84,7 @@ read_controls :: (window: Window_Type, last_mouse: *Vector2, dt: float) -> Contr
     x, y, ok := get_mouse_pointer_position(window, false);
 
     if ok {
-        mouse := Vector2.{ cast(float) x, cast(float) y };
+        mouse := Vec2.{ cast(float) x, cast(float) y };
 
         if key_down(cast(u32) Key_Code.MOUSE_BUTTON_RIGHT) {
             controls.turn.x += (mouse.x - last_mouse.x) * 0.004;
@@ -111,7 +111,7 @@ scripted_camera :: (t: float) -> Camera {
 
     camera.position = .{ sin(angle) * radius, 12 + sin(t * 0.5) * 3, cos(angle) * radius };
 
-    to_center := Vector3.{ 0, 6, 0 } - camera.position;
+    to_center := Vec3.{ 0, 6, 0 } - camera.position;
 
     camera.yaw = atan2(to_center.x, -to_center.z);
     camera.pitch = atan2(to_center.y, sqrt(to_center.x * to_center.x + to_center.z * to_center.z));
