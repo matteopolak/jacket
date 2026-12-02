@@ -153,6 +153,18 @@ class Report:
                 return
 
 
+def window(x: str, y: str, width: int = 600) -> tuple[str, str]:
+    """The parts of `x` and `y` around their first difference, so a long output shows where it changed.
+
+    >>> window("a" * 1000 + "b", "a" * 1000 + "c", 10)
+    ('...aaaaab', '...aaaaac')
+    """
+    start = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), min(len(x), len(y)))
+    begin = max(0, start - width // 2)
+    prefix = "..." if begin else ""
+    return prefix + x[begin:begin + width], prefix + y[begin:begin + width]
+
+
 def describe(a, b) -> str:
     if isinstance(a, tuple) and isinstance(b, tuple):
         lines = []
@@ -160,9 +172,11 @@ def describe(a, b) -> str:
             if x != y:
                 sx = x.decode(errors="replace") if isinstance(x, bytes) else str(x)
                 sy = y.decode(errors="replace") if isinstance(y, bytes) else str(y)
-                lines.append(f"  field {i}:\n    - {sx[:600]!r}\n    + {sy[:600]!r}")
+                wx, wy = window(sx, sy)
+                lines.append(f"  field {i}:\n    - {wx!r}\n    + {wy!r}")
         return "\n".join(lines)
-    return f"  {str(a)[:600]!r}\n  {str(b)[:600]!r}"
+    wa, wb = window(str(a), str(b))
+    return f"  {wa!r}\n  {wb!r}"
 
 
 def runs(repeat: int, seeds: list[str]):
