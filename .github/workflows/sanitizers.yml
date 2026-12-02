@@ -54,6 +54,15 @@ jobs:
           font: 'false'
       - name: Add the standard library sources
         run: rustup component add rust-src --toolchain "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
+      # The language server's formatting tests run the built jaifmt (target/jaifmt), made here by
+      # an uninstrumented compiler.
+      - name: Build jaifmt
+        env:
+          RUSTFLAGS: ''
+          CFLAGS_x86_64_unknown_linux_gnu: ''
+        run: |
+          cargo build --locked -p jaic-cli
+          target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
       # native-libs stays off: the window, audio and display libraries are for programs that open
       # windows, and none of the tests below does.
       # Threads and the interpreter are what a sanitizer is for.
