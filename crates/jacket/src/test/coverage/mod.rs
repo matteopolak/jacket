@@ -17,8 +17,8 @@
 //! example is one test per process, so everything it ran belongs to that test.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 mod baseline;
 #[cfg(test)]
@@ -59,16 +59,26 @@ struct Section {
     rows: Rows,
 }
 
-/// What the processes that ran a native program ran: its blocks, and per test the rows of its
-/// table. Rows are numbered in the order the table lists the blocks, which is the same for
-/// every process of one program.
+/// What the processes that ran a native program ran: its blocks, merged. Its rows are numbered
+/// in the order the table lists the blocks, which is the same for every process of one program.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Program {
     blocks: Blocks,
     /// The address of each row.
     order: Vec<u64>,
-    sections: Vec<Section>,
 }
+
+/// A native program's line table, and the reported lines each of its blocks holds.
+struct Table {
+    rows: Vec<dwarf::Row>,
+    sites: dwarf::Sites,
+    /// Where each row of the program's block table is among its blocks by address, the order
+    /// `sites` numbers them in.
+    rank: Vec<Option<usize>>,
+}
+
+/// The table of a program many processes run, read by the first of them to be collected.
+type SharedTable = Arc<OnceLock<Result<Arc<Table>, String>>>;
 
 /// The names of the tests, by the index `covered_by` gives them.
 #[derive(Default)]
@@ -128,6 +138,9 @@ pub(super) struct Coverage {
     next: AtomicUsize,
     /// The blocks of programs many processes ran, until the run ends.
     programs: Mutex<BTreeMap<PathBuf, Program>>,
+    /// The line tables of those programs. Each process's tests are turned into lines as it is
+    /// collected, so what a test ran is not kept until the end.
+    tables: Mutex<BTreeMap<PathBuf, SharedTable>>,
     /// The tests that ran something, and which of them ran each line.
     names: Mutex<Names>,
     covered: Mutex<CoveredBy>,
@@ -189,6 +202,7 @@ impl Coverage {
             jaic_flags: config.jaic_flags,
             next: AtomicUsize::new(0),
             programs: Mutex::new(BTreeMap::new()),
+            tables: Mutex::default(),
             names: Mutex::default(),
             covered: Mutex::default(),
             files: Mutex::new(Files::new()),
@@ -223,7 +237,7 @@ impl Coverage {
             match run {
                 Run::Blocks(native) => {
                     let mut programs = self.programs.lock().expect("lock");
-                    let merged = programs.entry(native.program).or_default();
+                    let merged = programs.entry(native.program.clone()).or_default();
                     let same_table = merged.order.is_empty() || merged.order == native.order;
 
                     for (address, block) in native.blocks {
@@ -233,17 +247,32 @@ impl Coverage {
                         into.entry |= block.entry;
                     }
 
-                    if same_table {
-                        merged.order = native.order;
-                        merged
-                            .sections
-                            .extend(native.sections.into_iter().map(|s| Section {
+                    if merged.order.is_empty() {
+                        merged.order.clone_from(&native.order);
+                    }
+
+                    drop(programs);
+
+                    if native.sections.is_empty() {
+                        continue;
+                    }
+
+                    if !same_table {
+                        self.lost("a program was built twice during the run, so which tests ran what is not known".into());
+                        continue;
+                    }
+
+                    match self.shared_table(&native.program, &native.order) {
+                        Ok(table) => self.attribute(
+                            &table,
+                            native.sections.into_iter().map(|s| Section {
                                 name: label(s.name),
                                 rows: s.rows,
-                            }));
-                    } else if !native.sections.is_empty() {
-                        drop(programs);
-                        self.lost("a program was built twice during the run, so which tests ran what is not known".into());
+                            }),
+                        ),
+                        Err(error) => {
+                            self.failure.lock().expect("lock").get_or_insert(error);
+                        }
                     }
                 }
                 Run::Lines(run) => self.add_lines(
@@ -300,20 +329,21 @@ impl Coverage {
                 .enumerate()
                 .filter(|(_, a)| native.blocks.get(*a).is_some_and(|b| b.count > 0))
                 .map(|(row, _)| row as u32);
-            let program = Program {
-                sections: label
-                    .map(|name| Section {
-                        name: name.to_string(),
-                        rows: runs_of_rows(ran),
-                    })
-                    .into_iter()
-                    .collect(),
-                blocks: native.blocks,
-                order: native.order,
-            };
+            let sections = label.map(|name| Section {
+                name: name.to_string(),
+                rows: runs_of_rows(ran),
+            });
+            // Read now and not kept: the program is deleted after this.
+            let table = self.table(&native.program, &native.order);
 
-            if let Err(error) = self.read(&native.program, &program) {
-                self.failure.lock().expect("lock").get_or_insert(error);
+            match table {
+                Ok(table) => {
+                    self.read(&native.blocks, &table);
+                    self.attribute(&table, sections);
+                }
+                Err(error) => {
+                    self.failure.lock().expect("lock").get_or_insert(error);
+                }
             }
         }
 
@@ -495,9 +525,12 @@ impl Coverage {
         let programs = std::mem::take(&mut *self.programs.lock().expect("lock"));
 
         for (path, program) in &programs {
-            self.read(path, program)?;
+            let table = self.shared_table(path, &program.order)?;
+
+            self.read(&program.blocks, &table);
         }
 
+        self.tables.lock().expect("lock").clear();
         Ok(())
     }
 
@@ -557,50 +590,88 @@ impl Coverage {
         }
     }
 
-    /// Adds the reported lines `program` ran, from its debug info, and which test ran each.
-    fn read(&self, path: &Path, program: &Program) -> Result<(), String> {
+    /// The line table of `program`, a native program whose block table lists `order`.
+    fn table(&self, program: &Path, order: &[u64]) -> Result<Table, String> {
         let dwarfdump = self
             .dwarfdump
             .as_ref()
             .ok_or("reading debug info needs `llvm-dwarfdump`")?;
-        let rows = dwarf::line_table(dwarfdump, &dwarf::debug_file(path))?;
-        let wanted = |path: &str| self.reported_cached(path);
-        let counted = dwarf::block_lines(&rows, &program.blocks, &wanted);
+        let rows = dwarf::line_table(dwarfdump, &dwarf::debug_file(program))?;
 
-        merge(&mut self.files.lock().expect("lock"), counted.lines);
-        merge(&mut self.entries.lock().expect("lock"), counted.entries);
-        self.attribute(
-            &dwarf::block_sites(&rows, &program.blocks, &wanted),
-            program,
-        );
-        Ok(())
+        Ok(self.table_of(rows, order))
     }
 
-    /// Notes which tests of `program` ran each of the lines in `sites`.
-    fn attribute(&self, sites: &dwarf::Sites, program: &Program) {
-        let addresses: Vec<u64> = program.blocks.keys().copied().collect();
-        // Where each row of the table is among the blocks by address.
-        let rank: Vec<Option<usize>> = program
-            .order
+    /// [`Coverage::table`] for line table `rows`.
+    fn table_of(&self, rows: Vec<dwarf::Row>, order: &[u64]) -> Table {
+        // Every block of the table, so the lines of any block a later test runs are known.
+        let blocks: Blocks = order
+            .iter()
+            .map(|&address| {
+                let block = Block {
+                    count: 1,
+                    entry: false,
+                };
+
+                (address, block)
+            })
+            .collect();
+        let sites = dwarf::block_sites(&rows, &blocks, |path| self.reported_cached(path));
+        let addresses: Vec<u64> = blocks.into_keys().collect();
+        let rank = order
             .iter()
             .map(|a| addresses.binary_search(a).ok())
             .collect();
-        let mut by_key: Vec<Vec<u32>> = vec![Vec::new(); sites.keys.len()];
-        let mut last = vec![usize::MAX; sites.keys.len()];
 
-        for (n, section) in program.sections.iter().enumerate() {
+        Table {
+            rows,
+            sites,
+            rank,
+        }
+    }
+
+    /// [`Coverage::table`] of a program many processes run, read once for all of them.
+    fn shared_table(&self, program: &Path, order: &[u64]) -> Result<Arc<Table>, String> {
+        let shared = Arc::clone(
+            self.tables
+                .lock()
+                .expect("lock")
+                .entry(program.to_path_buf())
+                .or_default(),
+        );
+
+        // Other programs are collected while this one is read.
+        shared
+            .get_or_init(|| self.table(program, order).map(Arc::new))
+            .clone()
+    }
+
+    /// Adds the reported lines the `blocks` of the program `table` is of ran.
+    fn read(&self, blocks: &Blocks, table: &Table) {
+        let counted = dwarf::block_lines(&table.rows, blocks, |path| self.reported_cached(path));
+
+        merge(&mut self.files.lock().expect("lock"), counted.lines);
+        merge(&mut self.entries.lock().expect("lock"), counted.entries);
+    }
+
+    /// Notes which of `sections`, the tests of the program `table` is of, ran each reported line.
+    fn attribute(&self, table: &Table, sections: impl IntoIterator<Item = Section>) {
+        let sites = &table.sites;
+        let mut by_key: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+
+        for section in sections {
             let test = self.test_index(&section.name);
 
             for &(first, end) in &section.rows {
                 for row in first..=end {
-                    let Some(&Some(block)) = rank.get(row as usize) else {
+                    let Some(&Some(block)) = table.rank.get(row as usize) else {
                         continue;
                     };
 
                     for &id in sites.of(block) {
-                        if last[id as usize] != n {
-                            last[id as usize] = n;
-                            by_key[id as usize].push(test);
+                        let tests = by_key.entry(id).or_default();
+
+                        if tests.last() != Some(&test) {
+                            tests.push(test);
                         }
                     }
                 }
@@ -609,17 +680,15 @@ impl Coverage {
 
         let mut covered = self.covered.lock().expect("lock");
 
-        for (id, tests) in by_key.into_iter().enumerate() {
-            if !tests.is_empty() {
-                let (file, line) = sites.keys[id];
+        for (id, tests) in by_key {
+            let (file, line) = sites.keys[id as usize];
 
-                covered
-                    .entry(sites.paths[file].clone())
-                    .or_default()
-                    .entry(line)
-                    .or_default()
-                    .extend(tests);
-            }
+            covered
+                .entry(sites.paths[file].clone())
+                .or_default()
+                .entry(line)
+                .or_default()
+                .extend(tests);
         }
     }
 
@@ -1042,15 +1111,12 @@ mod tests {
             d = dir.canonicalize().unwrap().display()
         );
         let rows = dwarf::parse_line_table(&table);
-        let block = |count| Block {
-            count,
-            entry: false,
-        };
         // The table lists the blocks in the reverse of address order.
-        let program = Program {
-            blocks: [(0x1000, block(1)), (0x1010, block(1)), (0x1020, block(1))].into(),
-            order: vec![0x1020, 0x1010, 0x1000],
-            sections: vec![
+        let table = coverage.table_of(rows, &[0x1020, 0x1010, 0x1000]);
+
+        coverage.attribute(
+            &table,
+            [
                 Section {
                     name: "first".into(),
                     rows: vec![(2, 2)],
@@ -1064,12 +1130,6 @@ mod tests {
                     rows: vec![],
                 },
             ],
-        };
-        let wanted = |path: &str| coverage.reported_cached(path);
-
-        coverage.attribute(
-            &dwarf::block_sites(&rows, &program.blocks, &wanted),
-            &program,
         );
         let covered = coverage.covered.lock().unwrap().clone();
 
@@ -1156,6 +1216,7 @@ mod tests {
             jaic_flags: Vec::new(),
             next: AtomicUsize::new(0),
             programs: Mutex::default(),
+            tables: Mutex::default(),
             names: Mutex::default(),
             covered: Mutex::default(),
             files: Mutex::default(),
