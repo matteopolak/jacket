@@ -1,5 +1,7 @@
 // Coverage runtime for `jaic -coverage` (docs/tools/coverage.md): receives SanitizerCoverage's
-// trace-pc-guard callbacks and, at exit, writes every block's address and how often it ran.
+// trace-pc-guard callbacks and, at exit, writes every block's address and how often it ran. The
+// test runner calls `jaic_coverage_mark` where a test starts, and the report then also lists
+// the blocks that ran during each test.
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>
@@ -22,6 +24,17 @@ static uint32_t next_id = 1;
 static struct { uint32_t first, count; const uintptr_t *pcs; } modules[MAX_MODULES];
 static int module_count, registered;
 static char directory[1024];
+
+// What `hits` held at the last mark: a block ran during a test when its count changed since.
+// Nothing is counted on the way, so a block costs the same with or without marks. A block that
+// had already saturated before a test cannot show it ran in it.
+static uint32_t seen[MAX_BLOCKS];
+static int marked;
+// The tests so far: the blocks that ran in each as runs of rows of the table the report lists.
+struct range { uint32_t first, end; };
+static struct test { char *name; struct range *ranges; size_t count, capacity; } *tests;
+static size_t test_count, test_capacity;
+static struct test *open_test;
 
 #ifndef __APPLE__
 static int first_image(struct dl_phdr_info *info, size_t size, void *data) {
@@ -50,7 +63,64 @@ static void executable_path(char *out, size_t size) {
 #endif
 }
 
+static void add_range(struct test *t, uint32_t first, uint32_t end) {
+    if (t->count == t->capacity) {
+        t->capacity = t->capacity ? 2 * t->capacity : 64;
+        t->ranges = realloc(t->ranges, t->capacity * sizeof *t->ranges);
+        if (!t->ranges) abort();
+    }
+    t->ranges[t->count].first = first;
+    t->ranges[t->count].end = end;
+    t->count++;
+}
+
+// Ends the test that is open: its blocks are those whose count changed since the last mark.
+static void close_test(void) {
+    if (!open_test) return;
+    uint32_t row = 0, first = 0;
+    int running = 0;
+    for (int m = 0; m < module_count; m++) {
+        if (!modules[m].pcs) continue;
+        for (uint32_t i = 0; i < modules[m].count; i++, row++) {
+            uint32_t id = modules[m].first + i;
+            if (hits[id] != seen[id]) {
+                seen[id] = hits[id];
+                if (!running) first = row;
+                running = 1;
+            } else if (running) {
+                add_range(open_test, first, row);
+                running = 0;
+            }
+        }
+    }
+    if (running) add_range(open_test, first, row);
+    open_test = NULL;
+}
+
+// The test runner calls this where the test `name` (`count` bytes) starts.
+void jaic_coverage_mark(const char *name, long count) {
+    close_test();
+    if (!marked) {
+        marked = 1;
+        memcpy(seen, hits, sizeof(uint32_t) * next_id);
+    }
+    if (test_count == test_capacity) {
+        test_capacity = test_capacity ? 2 * test_capacity : 64;
+        tests = realloc(tests, test_capacity * sizeof *tests);
+        if (!tests) abort();
+    }
+    struct test *t = &tests[test_count++];
+    memset(t, 0, sizeof *t);
+    t->name = malloc((size_t)count + 1);
+    if (!t->name) abort();
+    memcpy(t->name, name, (size_t)count);
+    t->name[count] = 0;
+    for (long i = 0; i < count; i++) if (t->name[i] == '\n') t->name[i] = ' ';
+    open_test = t;
+}
+
 static void write_report(void) {
+    close_test();
     char exe[1024];
     executable_path(exe, sizeof exe);
     const char *name = strrchr(exe, '/');
@@ -62,7 +132,7 @@ static void write_report(void) {
     FILE *out = fopen(path, "w");
     if (!out) return;
     intptr_t slide = image_slide();
-    fprintf(out, "jaic-coverage 1\nexe %s\n", exe);
+    fprintf(out, "jaic-coverage 2\nexe %s\n", exe);
     for (int m = 0; m < module_count; m++) {
         if (!modules[m].pcs) continue;
         fprintf(out, "module %u\n", modules[m].count);
@@ -70,6 +140,15 @@ static void write_report(void) {
             uintptr_t pc = modules[m].pcs[2 * i], flags = modules[m].pcs[2 * i + 1];
             fprintf(out, "%lx %d %u\n", (unsigned long)(pc - slide), (int)(flags & 1),
                     hits[modules[m].first + i]);
+        }
+    }
+    for (size_t k = 0; k < test_count; k++) {
+        fprintf(out, "test %s\n", tests[k].name);
+        for (size_t r = 0; r < tests[k].count; r++) {
+            uint32_t first = tests[k].ranges[r].first, last = tests[k].ranges[r].end - 1;
+            if (first == last) fprintf(out, "%u", first);
+            else fprintf(out, "%u-%u", first, last);
+            fputc(r + 1 == tests[k].count || r % 64 == 63 ? '\n' : ' ', out);
         }
     }
     fclose(out);
