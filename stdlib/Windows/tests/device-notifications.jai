@@ -19,6 +19,11 @@ expected_connect: bool;
 expected_xbox: bool;
 
 changed :: (path: *u16, connect: bool, is_xbox: bool) {
+    // The window is registered for the system's own HID and Xbox notifications, so a machine that
+    // plugs or removes a device while this runs (a CI runner's virtual devices do) delivers real ones
+    // through the same callback. Their interface paths start with `\\?\`; this test's packets never do.
+    if path[0] == #char "\\" return;
+
     assert(path == expected_path && connect == expected_connect && is_xbox == expected_xbox);
     assert(path[0] == #char "C" && path[1] == 0x03bb && path[2] == 0);
     calls += 1;
@@ -57,6 +62,14 @@ main :: () {
     }
 
     assert(calls == 4);
+
+    // A system notification (an interface path starting `\\?\`) is delivered and not counted here.
+    real: [8] u16 = .[#char "\\", #char "\\", #char "?", #char "\\", #char "H", #char "I", #char "D", 0];
+    packet.class_guid = W.GUID_DEVINTERFACE_HID;
+    for real packet.name[it_index] = it;
+    send_message(window, W.WM_DEVICECHANGE, W.DBT_DEVICEARRIVAL, cast(W.LPARAM) *packet);
+    assert(calls == 4);
+
     // Header/type/class/path validation must precede callback invocation.
     packet.header.dbch_size = size_of(W.DEV_BROADCAST_HDR);
     send_message(window, W.WM_DEVICECHANGE, W.DBT_DEVICEARRIVAL, cast(W.LPARAM) *packet);
