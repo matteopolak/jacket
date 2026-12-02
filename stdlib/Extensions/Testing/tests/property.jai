@@ -110,3 +110,16 @@ returning_false_fails :: (n: s64) -> bool {
 asserts_fail_the_input_and_shrink :: (n: s64) {
     assert(n < 50, "too big");
 } @test @property @should_fail(asserts_fail_the_input_and_shrink(50))
+
+// A generator that allocates with the context allocator: the values live in temporary storage
+// for the trial, so a test that does not free them leaks nothing.
+owned_lists :: (rng: *Rng) -> [] s64 {
+    list := NewArray(cast(s64) rng_below(rng, 8), s64);
+    for *list it.* = cast(s64) rng_below(rng, 100);
+
+    return list;
+}
+
+generated_slices_are_not_leaked :: (items: [] s64) {
+    expect(items.count < 8);
+} @test @property @generate(owned_lists)
