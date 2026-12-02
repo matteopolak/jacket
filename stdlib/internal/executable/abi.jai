@@ -1230,7 +1230,6 @@ Coff_Data_Directory_Index :: enum {
     IAT :: 12;
     Delay_Import_Descriptor :: 13;
     CLR_Runtime_Header :: 14;
-    Reserved :: 15;
 }
 
 // One entry of the PE debug directory.
@@ -1257,7 +1256,6 @@ Coff_Debug_Type :: enum u32 {
     TYPE_OMAP_TO_SRC :: 7;
     TYPE_OMAP_FROM_SRC :: 8;
     TYPE_BORLAND :: 9;
-    TYPE_RESERVED10 :: 10;
     TYPE_CLSID :: 11;
     TYPE_REPRO :: 16;
     TYPE_EMBEDDED :: 17;

@@ -274,7 +274,6 @@ Codeview_Pointer_Type :: enum u8 {
     NEAR32 :: 0x0a;
     FAR32 :: 0x0b;
     _64 :: 0x0c;
-    UNUSEDPTR :: 0x0d;
 }
 
 // A 128-bit identifier in the Windows layout.

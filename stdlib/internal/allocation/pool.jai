@@ -1,7 +1,5 @@
 POOL_BUCKET_SIZE_DEFAULT :: 65536;
 POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
-STAMP :: 0xcc;
-HEADER_SIZE :: size_of(Memblock);
 
 // A bump allocator that hands out memory from large blocks and frees it all at once.
 //
@@ -330,20 +328,10 @@ pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64
     return null;
 }
 
-// A small demonstration of the lifecycle: set up, allocate, reset, release. It exists as a smoke test and is not part of the API.
-example_usage :: () {
-    pool: Pool;
-
-    set_allocators(*pool);
-    defer release(*pool);
-    data := get(*pool, 32);
-
-    assert(data != null);
-    memset(data, 0, 32);
-    reset(*pool);
-}
-
 #scope_file
+STAMP :: 0xcc;
+HEADER_SIZE :: size_of(Memblock);
+
 #import "Basic";
 Debug_Context :: #import "internal/basic-context";
 #if USE_UNMAPPING_ALLOCATOR U :: #import "Unmapping_Allocator";
