@@ -92,6 +92,35 @@ fn insertion_dependency_service_does_not_run_final_assertions_before_resumption(
     );
 }
 
+/// A `#placeholder` that a `#run` defines through `add_build_string`, in the file itself, in an
+/// imported module and in a module imported with `using`: the body inserted at the placeholder
+/// is checked before the final assertions and the call to it.
+#[test]
+fn a_placeholder_defined_by_a_run_is_inserted_before_its_callers_run() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/deferred-calls/placeholder-scheduling");
+
+    for name in [
+        "defined-by-run.jai",
+        "module-insert/main.jai",
+        "module-insert/using-main.jai",
+    ] {
+        let source = dir.join(name);
+        let modules = source.parent().unwrap().join("modules");
+
+        expect_success(
+            Command::new(env!("CARGO_BIN_EXE_jaic"))
+                .arg(&source)
+                .arg("-check")
+                .arg("-import_dir")
+                .arg(modules)
+                .output()
+                .unwrap(),
+            "",
+        );
+    }
+}
+
 #[test]
 fn parent_interception_can_define_an_unstarted_generator_dependency_at_phase() {
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
