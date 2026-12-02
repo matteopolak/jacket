@@ -79,7 +79,7 @@ reversing_twice_is_the_identity :: (items: [] s64) {
 
 ### Custom generators
 
-`@generate(NAME)` names a procedure `(rng: *Rng) -> T` that replaces the built-in values for type `T`. `Rng` has `rng_u64`, `rng_below`, `rng_range`, `rng_chance`, `rng_unit` and `rng.size`. Custom values are not shrunk.
+`@generate(NAME)` names a procedure `(rng: *Rng) -> T` that replaces the built-in values for type `T`. `Rng` has `rng_u64`, `rng_below`, `rng_range`, `rng_chance`, `rng_unit` and `rng.size`. Custom values are not shrunk. Whatever a generator allocates lives in temporary storage for the trial, so the property neither frees nor leaks it.
 
 Properties do not combine with `@cases` and cannot use subtests.
 

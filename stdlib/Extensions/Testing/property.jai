@@ -106,6 +106,8 @@ rng_unit :: (rng: *Rng) -> float64 {
 // A generator the property uses for every argument (or part of one) of the type it returns,
 // in place of the built-in one. Named in a `@generate(NAME)` note; values it makes are not
 // shrunk.
+// Whatever it allocates (an array, a string) lives in temporary storage for the trial: the
+// property neither frees it nor leaks it.
 //
 // ```jai
 // even :: (rng: *Rng) -> s64 {
@@ -136,7 +138,7 @@ Custom_Generator :: struct {
 // - $make: draws one value from the `Rng`; its return type is the type the generator serves.
 generator :: ($make: (rng: *Rng) -> $T) -> Custom_Generator {
     return .{ type_info(T), (rng: *Rng, destination: *void) {
-        (cast(*T) destination).* = make(rng);
+        (cast(*T) destination).* = make(rng,, temp);
     } };
 }
 
