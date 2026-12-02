@@ -28,6 +28,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - A call matching a procedure in each of two imported modules is ambiguous, not resolved by import order.
 - A parameter typed `V.T` ranks as concrete, so it beats a generic overload taking `float`.
 - With `operator *[]` declared, `m[3][0] = 5` and `m[3].x = 5` write through it instead of into a copy.
+- A type such as `Trait(Thing, thing_get)` names its procedure arguments instead of showing internal numbers.
 - `X :: -1; cast(u64) X` is a compile error, as `cast(u64) -1` is, and no longer folds to `U64_MAX`.
 
 #### jailsp and jailint

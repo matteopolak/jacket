@@ -173,7 +173,10 @@ impl Value {
             Value::Type(t) if short => types.name(*t),
             Value::Type(t) => types.full_name(*t),
             Value::Null => "null".into(),
-            Value::Proc(p) => format!("proc#{}", p.0),
+            Value::Proc(p) => types
+                .proc_names
+                .get(p)
+                .map_or_else(|| "proc".into(), ToString::to_string),
             Value::Bytes(_) => "{...}".into(),
             Value::Code(_) => "#code".into(),
             Value::Void => "void".into(),

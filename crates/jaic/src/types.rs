@@ -196,6 +196,9 @@ pub struct Types {
     scramble: Option<u64>,
     /// How many unreachable types the scramble made, so each is distinct.
     unreachable: u64,
+    /// The names of procedures passed as struct polymorph arguments, so a type's name spells
+    /// `Trait(Thing, thing_get)` rather than an id that changes between runs.
+    pub proc_names: HashMap<crate::sema::value::ProcId, Sym>,
 }
 
 macro_rules! builtin {
@@ -264,6 +267,7 @@ impl Types {
             layout,
             scramble: seed,
             unreachable: 0,
+            proc_names: HashMap::default(),
         };
 
         if let Some(seed) = seed {

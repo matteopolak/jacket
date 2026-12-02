@@ -94,6 +94,8 @@ mod hover_generic_fields;
 mod hover_modify;
 #[path = "hover_multiline_headers.rs"]
 mod hover_multiline_headers;
+#[path = "hover_procedure_arguments.rs"]
+mod hover_procedure_arguments;
 #[path = "hover_source_only.rs"]
 mod hover_source_only;
 #[path = "hover_wrapped_signature.rs"]

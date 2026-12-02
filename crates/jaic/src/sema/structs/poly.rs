@@ -27,6 +27,15 @@ impl Compiler {
             ScopeKind::Struct(owner) => Some(owner),
             _ => None,
         };
+
+        for value in poly.iter().flat_map(|(_, values)| values) {
+            if let Value::Proc(p) = value {
+                let proc_name = self.proc(*p).name;
+
+                self.ty.types.proc_names.insert(*p, proc_name);
+            }
+        }
+
         let ty = self.ty.types.new_struct(StructInfo {
             name,
             ast: Some(lit.id),
