@@ -10,7 +10,7 @@ Pointers into constant tables stay valid.
 
 Addresses inside constants.
 
-- `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy.
+- `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 
 ## [0.44.0] - 2026-12-02
 
