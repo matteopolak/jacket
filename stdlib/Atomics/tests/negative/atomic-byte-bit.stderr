@@ -4,3 +4,4 @@ $STDLIB/internal/concurrency/atomics.jai:122:5: error[static-assert]: #assert fa
 atomic-byte-bit.jai:6:5: note: `atomic_bit_test_and_set` is instantiated here with `T = u8`
         A.atomic_bit_test_and_set(*value, 0);
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
