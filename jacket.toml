@@ -270,7 +270,7 @@ modules = [
     "stdlib/Math", "stdlib/Sloppy_Math", "stdlib/Float16", "stdlib/Random", "stdlib/PCG",
     "stdlib/Bit_Operations", "stdlib/SIMD", "stdlib/Srgb", "stdlib/Color_Interpolation",
     "stdlib/Extensions/SIMD", "stdlib/Extensions/Linear", "stdlib/Extensions/Color", "stdlib/Extensions/Ease",
-    "stdlib/Extensions/Geometry", "stdlib/Extensions/Spatial",
+    "stdlib/Extensions/Geometry", "stdlib/Extensions/Spatial", "stdlib/Extensions/Noise", "stdlib/Extensions/Pack",
 ]
 
 [[doc.group]]

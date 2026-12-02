@@ -42,6 +42,8 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Gltf` node transforms are `Extensions/Linear` types (`Mat4`, `Vec3`, `Quat`) instead of `Math`'s; `gltf_node_trs`, `gltf_unpack_vectors` and `gltf_unpack_matrices` are new.
 - `Extensions/Geometry` is new: shapes, ray casts, overlaps, closest points and frustum tests in 2D and 3D.
 - `Extensions/Spatial` is new: a uniform grid and a bounding volume tree for area, ray and frustum queries.
+- `Extensions/Noise` is new: gradient, simplex, value and cellular noise, fractal layers, domain warping, tiling and integer hashing.
+- `Extensions/Pack` is new: half floats, normalized integers, packed color words, octahedral vectors, 32-bit quaternions and a bit packer.
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.

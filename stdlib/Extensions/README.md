@@ -27,6 +27,8 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Ease";` | Easing curves, CSS cubic-bezier and steps, tweens, damping and springs ([docs](../../docs/extensions/ease.md)) |
 | `#import "Extensions/Geometry";` | Shapes, ray casts, overlaps, closest points and view-frustum tests in 2D and 3D ([docs](../../docs/extensions/geometry.md)) |
 | `#import "Extensions/Spatial";` | Uniform grid and bounding volume tree for area, radius, ray and frustum queries ([docs](../../docs/extensions/spatial.md)) |
+| `#import "Extensions/Noise";` | Seeded gradient, simplex, value and cellular noise, fractal layers, domain warping, tileable forms and integer hashing ([docs](../../docs/extensions/noise.md)) |
+| `#import "Extensions/Pack";` | Half floats, normalized integers, packed color words, octahedral vectors, quaternions in 32 bits and a bit packer ([docs](../../docs/extensions/pack.md)) |
 | `#import "Extensions/Utf8";` | Strict UTF-8 decode, encode and validation without allocating |
 | `#import "Extensions/Byte_Search";` | Vectorized byte and substring search (`memchr`/`memmem`), linear time |
 | `#import "Extensions/Mimalloc";` | mimalloc as a `context.allocator`, with heaps freed in one call ([docs](../../docs/extensions/mimalloc.md)) |
