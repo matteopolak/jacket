@@ -196,7 +196,7 @@ pub struct PlayOptions {
     /// uses this to exercise the front end alone.
     pub compile_only: bool,
     /// How compiler and runtime errors are laid out and whether they carry ANSI colour. The
-    /// default is the plain one-line form; the site asks for `Ascii` blocks, which its own
+    /// default is the plain one-line form; the site asks for `Unicode` blocks, which its own
     /// colourer reads.
     pub diagnostics: jaic::render::Style,
 }

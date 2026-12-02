@@ -18,7 +18,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 Errors in popovers and under examples.
 
 - An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
-- Errors under docs examples and in the playground show numbered source lines and where each note points.
+- Errors under docs examples and in the playground show framed, numbered source lines and where each note points.
 
 #### jailsp
 

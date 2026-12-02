@@ -931,7 +931,7 @@ mod other_tests {
     }
 }
 
-/// A linter finding as the terminal shows it, in colour: the `error[rule]` header, the `-->`
+/// A finding as the terminal shows it, in colour: the `error[rule]` header, the `-->` or `╭─[`
 /// place, the gutter, the `^^^` markers with their labels, and the `help:`/`note:` lines.
 ///
 /// Classes: `de`/`dw` (error and warning, for the header and its markers), `dm` (the muted
@@ -971,6 +971,17 @@ pub(super) fn diagnostic(text: &str) -> String {
             span(&mut html, "dm", "-->");
             html.push(' ');
             html.push_str(&escape(place));
+        } else if let Some(place) = trimmed
+            .strip_prefix("╭─[")
+            .and_then(|p| p.strip_suffix(']'))
+        {
+            html.push_str(&escape(indent));
+            span(&mut html, "dm", "╭─[");
+            html.push_str(&escape(place));
+            span(&mut html, "dm", "]");
+        } else if trimmed == "╰─" {
+            html.push_str(&escape(indent));
+            span(&mut html, "dm", trimmed);
         } else if let Some((label, rest)) = ["= note:", "= help:", "help:", "note:"]
             .into_iter()
             .find_map(|l| header.strip_prefix(l).map(|r| (l, r)))
@@ -1012,7 +1023,8 @@ fn located(line: &str) -> (&str, &str) {
     }
 }
 
-/// A line of the snippet: `  5 | code`, `    |   ^^^ label`, or a fix line `  5 ~ code`.
+/// A line of the snippet, in either layout: `  5 | code`, `    |   ^^^ label`, a fix line
+/// `  5 ~ code`, or `  5 │ code`, `    · ━━━ label`, `    ┆`.
 fn gutter_line(html: &mut String, line: &str, level: &str) {
     let body = line.trim_start();
     let number = body.len() - body.trim_start_matches(|c: char| c.is_ascii_digit()).len();
@@ -1021,7 +1033,7 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
     let Some(sign) = bar
         .chars()
         .next()
-        .filter(|c| matches!(c, '|' | '~' | '+' | '-'))
+        .filter(|c| matches!(c, '|' | '│' | '·' | '┆' | '~' | '+' | '-'))
     else {
         if number == 0 && body.starts_with('^') {
             // The marker line of a message without a gutter.
@@ -1046,41 +1058,82 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
     let frame_end = line.len() - bar.len();
 
     html.push_str(&escape(&line[..frame_end]));
-    let rest = &bar[1..];
+    let rest = &bar[sign.len_utf8()..];
     let class = match sign {
-        '|' => "dm",
         '~' => "dc",
         '+' => "da",
         '-' => "dd",
-        _ => level,
+        _ => "dm",
     };
 
     span(html, class, &sign.to_string());
     let marks = rest.trim_start();
 
     // Only a line without a number can be markers: `5 |     -x` is code.
-    if number == 0 && sign == '|' && marks.starts_with(['^', '-']) {
+    if number == 0
+        && matches!(sign, '|' | '│' | '·')
+        && let Some((lead, run, label)) = marker(marks)
+    {
         html.push_str(&escape(&rest[..rest.len() - marks.len()]));
-        let run = marks.len() - marks.trim_start_matches(['^', '-']).len();
-        let class = if marks.starts_with('^') {
+
+        if let Some(c) = lead.chars().next() {
+            span(html, "dk", &c.to_string());
+            html.push_str(&lead[c.len_utf8()..]);
+        }
+
+        let class = if run.starts_with(['^', '━']) {
             level
         } else {
             "dk"
         };
 
-        span(html, class, &marks[..run]);
-        let label = marks[run..].trim_start();
+        span(html, class, run);
 
         if !label.is_empty() {
             html.push(' ');
             span(html, class, label);
         }
     } else if number > 0 {
-        // A numbered line is source code (or a fix to it).
-        html.push_str(&tokens(rest, &|_| None, Names::Called, None));
+        // A numbered line is source code (or a fix to it), maybe after a multi-line label's
+        // `╭`/`│`.
+        let mut chars = rest.chars();
+
+        match (chars.next(), chars.next(), chars.next()) {
+            (Some(' '), Some(c @ ('╭' | '│')), Some(' ')) => {
+                html.push(' ');
+                span(html, "dk", &c.to_string());
+                html.push(' ');
+                html.push_str(&tokens(chars.as_str(), &|_| None, Names::Called, None));
+            }
+            _ => html.push_str(&tokens(rest, &|_| None, Names::Called, None)),
+        }
     } else {
         html.push_str(&escape(rest));
     }
+}
+
+/// Splits an annotation line's text into a multi-line label's connector (`│ `), the marks
+/// (`^^^`, `---`, `━━━`, `───`, or a multi-line label's end `╰───` / `\___`) and the label.
+fn marker(marks: &str) -> Option<(&str, &str, &str)> {
+    let lead_len = match marks.chars().next() {
+        Some(c @ ('│' | '|')) if marks[c.len_utf8()..].starts_with(' ') => {
+            marks.len() - marks[c.len_utf8()..].trim_start_matches(' ').len()
+        }
+        _ => 0,
+    };
+    let (lead, body) = marks.split_at(lead_len);
+    let first = body.chars().next()?;
+    let run = match first {
+        '^' | '━' => body.len() - body.trim_start_matches(['^', '━']).len(),
+        '-' | '─' => body.len() - body.trim_start_matches(['-', '─']).len(),
+        '╰' | '\\' => {
+            let tail = &body[first.len_utf8()..];
+            first.len_utf8() + tail.len() - tail.trim_start_matches(['─', '_']).len()
+        }
+        _ => return None,
+    };
+
+    Some((lead, &body[..run], body[run..].trim_start()))
 }
 
 #[cfg(test)]
