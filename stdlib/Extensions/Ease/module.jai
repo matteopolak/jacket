@@ -74,9 +74,9 @@
 // assert(shown == 1);
 // ```
 //
-// A tween works for `float32`, `float64` and the color types of `Extensions/Color` (see "Types"
-// below). When the goal moves, call [retarget]: it restarts from wherever the value is now, so
-// the motion never jumps.
+// A tween works for floats, the color types of `Extensions/Color` and vector types of your own
+// (see "Types" below). When the goal moves, call [retarget]: it restarts from wherever the value
+// is now, so the motion never jumps.
 //
 // ## Damping and springs
 //
@@ -114,11 +114,9 @@
 // ## Types
 //
 // [interpolate], [tween], [damp], [Tween] and [Spring] take any type `T` that has `+`, `-` and `*`
-// by a `float32`, and these types qualify: `float32`, `float64`, [Linear_Rgb] and the other color
-// types of `Extensions/Color`. The arithmetic is looked up where this module is written, so
-// operators that a type declares in another module are only found when this module imports that
-// module. A vector or color type of your own is not found. To animate one, drive a `float32`
-// tween or spring from 0 to 1 and blend the type yourself with the eased value.
+// by a `float32`: `float32`, `float64`, the color types of `Extensions/Color`, and any type whose
+// operators are declared beside it. A vector type of your own works without this module importing
+// yours.
 //
 // ```jai
 // Point :: struct {
@@ -126,11 +124,18 @@
 //     y: float32;
 // }
 //
-// slide := make_tween(0.0, 1.0, 1.0, out_cubic);
-// eased := advance(*slide, 0.5);
-// from := Point.{ 0, 0 };
-// to := Point.{ 10, 20 };
-// at := Point.{ from.x + (to.x - from.x) * eased, from.y + (to.y - from.y) * eased };
+// operator + :: (a: Point, b: Point) -> Point {
+//     return .{ a.x + b.x, a.y + b.y };
+// }
+// operator - :: (a: Point, b: Point) -> Point {
+//     return .{ a.x - b.x, a.y - b.y };
+// }
+// operator * :: (a: Point, s: float32) -> Point {
+//     return .{ a.x * s, a.y * s };
+// }
+//
+// slide := make_tween(Point.{ 0, 0 }, Point.{ 10, 20 }, 1.0, out_cubic);
+// at := advance(*slide, 0.5);
 // assert(at.x == 8.75 && at.y == 17.5);
 // ```
 //
@@ -658,8 +663,8 @@ css_ease_in_out :: (t: float32) -> float32 {
 
 // Interpolation
 
-// `start + (end - start) * t`: linear blend, with no clamping of `t`. `T` is a float or a color type
-// (see the module overview for the types that work).
+// `start + (end - start) * t`: linear blend, with no clamping of `t`. `T` is a float, a color type
+// or any type with those operators (see the module overview).
 //
 // ```jai
 // assert(interpolate(10.0, 20.0, 0.25) == 12.5);
@@ -886,8 +891,6 @@ update :: (spring: *Spring($T), target: T, dt: float32) -> T {
 
 #scope_module
 #import "Basic";
-// Brings the color types' operators into scope for the generic procedures above.
-#import "Extensions/Color";
 
 BACK_C1 :: 1.70158;
 BACK_C2 :: BACK_C1 * 1.525;

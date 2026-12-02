@@ -37,7 +37,7 @@ Curves hold no state, so a `Tween` can hold only a plain procedure. Bake the num
 
 ## Types
 
-`interpolate`, `tween`, `damp`, `Tween` and `Spring` take any `T` with `+`, `-` and `* float32`. The operators are looked up in this module, so the working types are `float32`, `float64` and the color types of [Color](color.md), which `Ease` imports. A vector or color type of your own is not found: drive a `float32` tween from 0 to 1 and blend the type yourself.
+`interpolate`, `tween`, `damp`, `Tween` and `Spring` take any `T` with `+`, `-` and `* float32`: `float32`, `float64`, the color types of [Color](color.md), and a vector type of your own whose operators are declared beside it. `Ease` does not need to import the module that declares the type.
 
 ## Tests
 
@@ -53,4 +53,4 @@ PYTHONPATH=tools python3 tools/generators/gen_ease_cases.py --check
 
 The generator uses only the Python standard library and formats its output with the repository's `jaifmt`.
 - `properties.jai`: property tests (`@property`) for curve endpoints, monotone curves never going backwards, `in_out` curves being point symmetric, `out` curves mirroring `in` curves, bezier on the diagonal being linear, `steps` levels, and `damp`, springs, `remap` and `inverse_lerp` not depending on how time is split.
-- `tween.jai`: `Tween`, `Spring` and the interpolation procedures, including colors.
+- `tween.jai`: `Tween`, `Spring` and the interpolation procedures, including colors and a vector type declared in the test.

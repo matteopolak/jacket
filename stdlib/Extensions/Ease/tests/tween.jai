@@ -106,6 +106,42 @@ a_spring_settles_on_a_color :: () {
     expect(shown.b > 0.2499 && shown.b < 0.2501, tprint("b %", shown.b));
 } @test
 
+Point :: struct {
+    x: float32;
+    y: float32;
+}
+
+operator + :: (a: Point, b: Point) -> Point {
+    return .{ a.x + b.x, a.y + b.y };
+}
+
+operator - :: (a: Point, b: Point) -> Point {
+    return .{ a.x - b.x, a.y - b.y };
+}
+
+operator * :: (a: Point, s: float32) -> Point {
+    return .{ a.x * s, a.y * s };
+}
+
+a_vector_type_of_your_own_can_be_tweened_and_sprung :: () {
+    from := Point.{ 0, 0 };
+    to := Point.{ 10, 20 };
+
+    slide := make_tween(from, to, 1.0, out_cubic);
+    at := advance(*slide, 0.5);
+
+    expect_equal(at.x, 8.75);
+    expect_equal(at.y, 17.5);
+
+    follow := make_spring(from, 12);
+    shown: Point;
+
+    for 0..179 shown = update(*follow, to, 1.0 / 60);
+
+    expect(shown.x > 9.999 && shown.x < 10.001, tprint("x %", shown.x));
+    expect(shown.y > 19.999 && shown.y < 20.001, tprint("y %", shown.y));
+} @test
+
 a_spring_keeps_its_momentum_when_the_target_moves :: () {
     s := make_spring(0.0, 4);
     for 0..9 update(*s, 10, 1.0 / 60);
