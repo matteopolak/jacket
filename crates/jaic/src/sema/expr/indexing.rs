@@ -163,8 +163,20 @@ impl Compiler {
                 if self.spine_indexes_through_pointer(scope, base)? =>
             {
                 let base_op = self.check_target(f, scope, base)?;
+                let live = self.ed.is_live();
 
-                self.member_access(f, scope, base_op, member.name, member.span)
+                if live {
+                    self.ide_note_receiver(member.span, &base_op);
+                }
+
+                let ty = base_op.ty();
+                let result = self.member_access(f, scope, base_op, member.name, member.span);
+
+                if live && result.is_ok() {
+                    self.ide_note_member_use(member.span, ty, member.name);
+                }
+
+                result
             }
             _ => self.check_place_expr(f, scope, target),
         }

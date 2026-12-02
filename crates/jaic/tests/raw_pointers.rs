@@ -48,10 +48,18 @@ fn checked_integer_narrowing_still_rejects_out_of_range_pointer_bits() {
 
 #[test]
 fn invalid_pointer_access_still_traps_and_forged_views_cannot_capture_memory() {
+    // Reserved address space cannot be read under any memory layout; a made-up number can be a
+    // sanitizer's shadow memory.
+    let wild = test_support::no_access::NoAccess::new();
+    let wild_view = format!(
+        "make :: () -> string {{ value:string; value.count=4; value.data=cast(*u8){}; return value; }} BAD :: #run make(); main :: () {{}}",
+        wild.address()
+    );
+
     for source in [
         "read :: () -> u32 { pointer:=cast(*u32)1; return pointer.*; } #run read(); main :: () {}",
         "read :: () -> u32 { pointer:=cast(*u32)1; pointer.*=2; return 0; } #run read(); main :: () {}",
-        "make :: () -> string { value:string; value.count=4; value.data=cast(*u8)0x80000001; return value; } BAD :: #run make(); main :: () {}",
+        &wild_view,
     ] {
         let (c, result) = compile(source, TargetCpu::X64);
         let e =
