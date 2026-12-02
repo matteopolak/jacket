@@ -20,9 +20,10 @@ RUN = [
     "wide_float",
     "sema::interval",
 ]
-# Tests Miri cannot judge: it perturbs the result of `powi` by a few ULP on purpose, and this one compares
-# against `2f64.powi(-60)`.
-SKIP: list[str] = ["extra_precision_is_kept"]
+# Tests Miri cannot judge or run: it perturbs the result of `powi` by a few ULP on purpose, and
+# `extra_precision_is_kept` compares against `2f64.powi(-60)`; the sandbox's `mmap` reserves real host
+# address space with no access (`interp::host_pages`), which Miri does not model.
+SKIP: list[str] = ["extra_precision_is_kept", "interp::sandbox::tests::mappings"]
 
 
 def main() -> int:

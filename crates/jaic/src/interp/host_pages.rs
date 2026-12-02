@@ -42,8 +42,15 @@ mod sys {
 
         fn mprotect(addr: *mut c_void, len: usize, prot: i32) -> i32;
         fn munmap(addr: *mut c_void, len: usize) -> i32;
-        fn getpagesize() -> i32;
+        fn sysconf(name: i32) -> isize;
     }
+
+    // `_SC_PAGESIZE`.
+    #[cfg(target_os = "macos")]
+    const PAGE_SIZE: i32 = 29;
+
+    #[cfg(not(target_os = "macos"))]
+    const PAGE_SIZE: i32 = 30;
 
     // MAP_PRIVATE | MAP_ANON | MAP_NORESERVE (Linux; macOS does not reserve swap anyway).
     #[cfg(target_os = "macos")]
@@ -61,8 +68,8 @@ mod sys {
     }
 
     pub(in crate::interp) fn page_size() -> usize {
-        // SAFETY: a process-local configuration query with no arguments.
-        (unsafe { getpagesize() }) as usize
+        // SAFETY: `sysconf` takes any name, and every host answers this one.
+        (unsafe { sysconf(PAGE_SIZE) }) as usize
     }
 
     /// `len` bytes of fresh address space with no access, or `None` when the host has none.

@@ -36,6 +36,10 @@ jobs:
       # locks would be invisible to it.
       RUSTFLAGS: -Zsanitizer=${{ matrix.sanitizer }} -Cdebuginfo=1
       RUSTDOCFLAGS: -Zsanitizer=${{ matrix.sanitizer }}
+      # The C code the crates build (mimalloc under jailint and jaic) is instrumented too:
+      # ThreadSanitizer reports every reuse of a block an uninstrumented allocator hands to
+      # another thread as a race.
+      CFLAGS_x86_64_unknown_linux_gnu: -fsanitize=${{ matrix.sanitizer }}
       # handle_segv=0: the interpreter faults on purpose (a program's wild pointer is caught by jaic's
       # own handler), which ASan would report as a crash.
       ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=1:abort_on_error=0:handle_segv=0
@@ -50,6 +54,15 @@ jobs:
           font: 'false'
       - name: Add the standard library sources
         run: rustup component add rust-src --toolchain "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
+      # The language server's formatting tests run the built jaifmt (target/jaifmt), made here by
+      # an uninstrumented compiler.
+      - name: Build jaifmt
+        env:
+          RUSTFLAGS: ''
+          CFLAGS_x86_64_unknown_linux_gnu: ''
+        run: |
+          cargo build --locked -p jaic-cli
+          target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
       # native-libs stays off: the window, audio and display libraries are for programs that open
       # windows, and none of the tests below does.
       # Threads and the interpreter are what a sanitizer is for.

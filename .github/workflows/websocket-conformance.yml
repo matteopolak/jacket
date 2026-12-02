@@ -10,6 +10,7 @@ on:
     paths:
       - stdlib/Extensions/WebSocket/**
       - tools/websocket_conformance/**
+      - tools/native/http_native.py
       - .github/workflows/websocket-conformance.yml
   workflow_dispatch:
 permissions:
@@ -26,6 +27,8 @@ jobs:
     timeout-minutes: 40
     env:
       CARGO_INCREMENTAL: '0'
+      # wss runs over the Tls module, whose mbedTLS libraries the step below builds here.
+      JAIC_NATIVE_LIBS: ${{ github.workspace }}/target/http-native-libs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
@@ -34,6 +37,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.14'}
       - uses: ./.github/actions/setup-llvm
+      - name: Build pinned HTTP TLS SDK (static and shared)
+        run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
       - name: Build jaic
         run: cargo build --locked -p jaic-cli
       - name: Build the echo peer and the conformance driver
