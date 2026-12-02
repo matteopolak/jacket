@@ -26,6 +26,16 @@
 // - Boxes: [merge], [intersection], [inflate], [transform], and [bounds] and [bounding_aabb] to
 //   wrap a shape or a set of points.
 // - [barycentric] and [from_barycentric] for points on triangles.
+// - Frustums: [frustum_corners] and [bounds] for the volume, and [fit_frustum] with
+//   [fit_orthographic_zo] and [fit_orthographic_no] to fit a light to a box.
+//
+// | Shape | [raycast] | [overlaps] | [contains] | [closest_point] | [classify] |
+// | --- | --- | --- | --- | --- | --- |
+// | Sphere, Capsule, Aabb, Obb | 2D, 3D | 2D, 3D | 2D, 3D | 2D, 3D | 3D |
+// | Triangle | 2D, 3D | 2D, 3D | 2D | 2D, 3D | 3D |
+// | Segment | 2D | 2D, 3D | | 2D, 3D | 3D |
+// | Plane | 2D, 3D | 2D, 3D | | 2D, 3D | |
+// | Frustum | 3D | 3D | 3D | | |
 //
 // ## Conventions
 //
@@ -72,8 +82,9 @@
 //
 // ## Pitfalls
 //
-// - [overlaps] on two 3D segments is true only when they meet exactly, which rounding rarely
-//   allows. Use `distance_between(a, b) < tolerance`, or give them a radius as [Capsule]s.
+// - [overlaps] on two 3D segments, or a segment and a box, triangle or plane, is true only when
+//   they meet exactly, which rounding rarely allows. Use `overlaps(a, b, tolerance)`, or give the
+//   segments a radius as [Capsule]s.
 // - [classify] is conservative: `INTERSECTING` can be a shape near a frustum corner that is not
 //   visible. It never reports a visible shape as `OUTSIDE`.
 // - NDC y points up here. Vulkan's clip space points y down: flip the picked `ndc.y`, or flip the

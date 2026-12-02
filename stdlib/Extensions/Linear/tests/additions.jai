@@ -132,3 +132,28 @@ look_to_for_rotations :: () {
     expect(approx_equal(q * DVec3.X, DVec3.NEG_Z, 1.0e-12), "DQuat");
     expect(is_normalized(look_to_rh(Quat, Vec3.{ 1, 1, 1 }, Vec3.Y)), "a unit quaternion");
 } @test
+
+untyped_literals_take_the_vector_type_of_the_matrix_or_quaternion :: () {
+    m := translation(Mat4, Vec3.{ 1, 2, 3 });
+    r := m * .{ 1, 2, 3, 1 };
+
+    expect(type_of(r) == Vec4 && r == Vec4.{ 2, 4, 6, 1 }, "Mat4 times a literal is a Vec4");
+    expect(type_of(rotation_z(Mat3, 1) * .{ 1, 0, 0 }) == Vec3, "Mat3 times a literal is a Vec3");
+    expect(type_of(rotation(Mat2, 1) * .{ 1, 0 }) == Vec2, "Mat2 times a literal is a Vec2");
+    expect(type_of(rotation_z(DMat3, 1) * .{ 1, 0, 0 }) == DVec3, "DMat3 times a literal is a DVec3");
+    expect(m * .{ 1, 2, 3, 1 } == m * Vec4.{ 1, 2, 3, 1 }, "the same as the typed vector");
+
+    q := rotation_y(Quat, HALF_PI);
+
+    expect(type_of(q * .{ 0, 0, 1 }) == Vec3 && approx_equal(q * .{ 0, 0, 1 }, Vec3.X, 1.0e-6), "Quat times a literal");
+    expect(type_of(rotation_y(DQuat, 1) * .{ 0, 0, 1 }) == DVec3, "DQuat times a literal is a DVec3");
+    expect(type_of(rotation_z(Mat3A, 1) * .{ 1, 0, 0 }) == Vec3, "Mat3A times a literal is a Vec3");
+
+    a := translation(Affine3, Vec3.{ 1, 2, 3 });
+
+    expect(transform_point(a, .{ 1, 1, 1 }) == Vec3.{ 2, 3, 4 } && transform_vector(a, .{ 1, 1, 1 }) == Vec3.ONE, "affine points");
+    expect(transform_point(m, .{ 1, 1, 1 }) == Vec3.{ 2, 3, 4 } && transform_vector(m, .{ 1, 1, 1 }) == Vec3.ONE, "matrix points");
+    expect(transform_point(translation(Mat3, Vec2.{ 1, 2 }), .{ 1, 1 }) == Vec2.{ 2, 3 }, "2D matrix points");
+    expect(approx_equal(project_point(perspective_rh_zo(Mat4, HALF_PI, 1, 1, 10), .{ 0, 0, -10 }).z, 1, 1.0e-6), "project_point");
+    expect(transform_point(translation(DAffine3, DVec3.{ 1, 2, 3 }), .{ 1, 1, 1 }) == DVec3.{ 2, 3, 4 }, "float64 affine points");
+} @test

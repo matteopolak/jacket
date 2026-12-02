@@ -51,8 +51,38 @@ simplex_noise_stays_in_range :: (probe: Probe) {
     a := simplex_noise(*n, Vec2.{ p.x, p.y });
     b := simplex_noise(*n, Vec3.{ p.x, p.y, p.z });
     c := simplex_noise(*n, p);
+    d := simplex_noise(*n, p.x);
 
-    expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c), tprint("seed %: % % % at %", probe.seed, a, b, c, p));
+    expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c) && in_unit_range(d), tprint("seed %: % % % % at %", probe.seed, a, b, c, d, p));
+} @test @property(400) @generate(any_probe)
+
+ORIENTATIONS_2D :: Simplex_Orientation.[.CLASSIC, .IMPROVE_X];
+
+ORIENTATIONS_3D :: Simplex_Orientation.[.CLASSIC, .IMPROVE_XY, .IMPROVE_XZ];
+ORIENTATIONS_4D :: Simplex_Orientation.[.CLASSIC, .IMPROVE_XYZ, .IMPROVE_XYZ_XY, .IMPROVE_XYZ_XZ, .IMPROVE_XY_ZW];
+
+simplex_orientations_stay_in_range :: (probe: Probe) {
+    n := make_noise(probe.seed);
+    p := probe.p;
+    p2 := Vec2.{ p.x, p.y };
+    p3 := Vec3.{ p.x, p.y, p.z };
+
+    for orientation: ORIENTATIONS_2D expect(in_unit_range(simplex_noise(*n, p2, orientation)), tprint("2D % at %", orientation, p2));
+    for orientation: ORIENTATIONS_3D expect(in_unit_range(simplex_noise(*n, p3, orientation)), tprint("3D % at %", orientation, p3));
+    for orientation: ORIENTATIONS_4D expect(in_unit_range(simplex_noise(*n, p, orientation)), tprint("4D % at %", orientation, p));
+} @test @property(400) @generate(any_probe)
+
+tiled_simplex_noise_stays_in_range :: (probe: Probe) {
+    n := make_noise(probe.seed);
+    p := probe.p;
+    q := Vec4.{ cast(float32) probe.period.x, cast(float32) probe.period.y, cast(float32) probe.period.z, cast(float32) probe.period.w };
+
+    a := simplex_noise_tiled(*n, p.x, q.x);
+    b := simplex_noise_tiled(*n, Vec2.{ p.x, p.y }, Vec2.{ q.x, q.y });
+    c := simplex_noise_tiled(*n, Vec3.{ p.x, p.y, p.z }, Vec3.{ q.x, q.y, q.z });
+    d := simplex_noise_tiled(*n, p, q);
+
+    expect(in_unit_range(a) && in_unit_range(b) && in_unit_range(c) && in_unit_range(d), tprint("seed %: % % % % at % period %", probe.seed, a, b, c, d, p, q));
 } @test @property(400) @generate(any_probe)
 
 value_noise_stays_in_range :: (probe: Probe) {
@@ -196,7 +226,13 @@ tiled_noise_repeats_along_every_axis :: (probe: Probe) {
 
     period_f := Vec2.{ cast(float32) q.x, cast(float32) q.y };
 
+    period3 := Vec3.{ period_f.x, period_f.y, cast(float32) q.z };
+    period4 := Vec4.{ period_f.x, period_f.y, cast(float32) q.z, cast(float32) q.w };
+
+    expect(abs(simplex_noise_tiled(*n, p.x, period_f.x) - simplex_noise_tiled(*n, p.x + period_f.x * k, period_f.x)) < 2.0e-3, "simplex 1D");
     expect(abs(simplex_noise_tiled(*n, p2, period_f) - simplex_noise_tiled(*n, p2 + shift2, period_f)) < 2.0e-3, "simplex 2D");
+    expect(abs(simplex_noise_tiled(*n, p3, period3) - simplex_noise_tiled(*n, p3 + shift3, period3)) < 2.0e-3, "simplex 3D");
+    expect(abs(simplex_noise_tiled(*n, p, period4) - simplex_noise_tiled(*n, p + shift4, period4)) < 2.0e-3, "simplex 4D");
 } @test @property(200) @generate(any_probe)
 
 tiled_fractals_repeat :: (probe: Probe) {
@@ -232,7 +268,17 @@ noise_is_continuous :: (probe: Probe) {
     expect(continuous_to(gradient_noise(*n, Vec3.{ p.x, p.y, p.z }), gradient_noise(*n, Vec3.{ q.x, q.y, q.z }), 3 * step, 4), "gradient 3D");
     expect(continuous_to(gradient_noise(*n, p), gradient_noise(*n, q), 4 * step, 4), "gradient 4D");
 
+    expect(continuous_to(simplex_noise(*n, p.x), simplex_noise(*n, q.x), step, 8), "simplex 1D");
     expect(continuous_to(simplex_noise(*n, Vec2.{ p.x, p.y }), simplex_noise(*n, Vec2.{ q.x, q.y }), 2 * step, 8), "simplex 2D");
+
+    for orientation: ORIENTATIONS_2D expect(continuous_to(simplex_noise(*n, Vec2.{ p.x, p.y }, orientation), simplex_noise(*n, Vec2.{ q.x, q.y }, orientation), 2 * step, 8), tprint("simplex 2D %", orientation));
+    for orientation: ORIENTATIONS_3D expect(continuous_to(simplex_noise(*n, Vec3.{ p.x, p.y, p.z }, orientation), simplex_noise(*n, Vec3.{ q.x, q.y, q.z }, orientation), 3 * step, 8), tprint("simplex 3D %", orientation));
+    for orientation: ORIENTATIONS_4D expect(continuous_to(simplex_noise(*n, p, orientation), simplex_noise(*n, q, orientation), 4 * step, 8), tprint("simplex 4D %", orientation));
+
+    period := Vec4.{ 5, 6, 7, 8 };
+
+    expect(continuous_to(simplex_noise_tiled(*n, Vec3.{ p.x, p.y, p.z }, Vec3.{ 5, 6, 7 }), simplex_noise_tiled(*n, Vec3.{ q.x, q.y, q.z }, Vec3.{ 5, 6, 7 }), 3 * step, 30), "tiled simplex 3D");
+    expect(continuous_to(simplex_noise_tiled(*n, p, period), simplex_noise_tiled(*n, q, period), 4 * step, 30), "tiled simplex 4D");
     expect(continuous_to(simplex_noise(*n, Vec3.{ p.x, p.y, p.z }), simplex_noise(*n, Vec3.{ q.x, q.y, q.z }), 3 * step, 8), "simplex 3D");
     expect(continuous_to(simplex_noise(*n, p), simplex_noise(*n, q), 4 * step, 8), "simplex 4D");
 
@@ -272,14 +318,17 @@ cellular_distances_are_ordered_and_bounded :: (probe: Probe) {
     // The documented bounds with jitter 1: f1 and f2 for each kind, in the order of Cell_Distance.
     bounds2 := float32.[cast(float32) (SQRT2 + 0.0001), 1.8029, 2.0001, 3.2501, 2.0001, 2.5001, 1.0001, 1.5001];
     bounds3 := float32.[1.7321, 2.0616, 3.0001, 4.2501, 3.0001, 3.5001, 1.0001, 1.5001];
+    bounds4 := float32.[2.0001, 2.2914, 4.0001, 5.2502, 4.0001, 4.5001, 1.0001, 1.5001];
 
     for kind: 0..3 {
         distance := cast(Cell_Distance) kind;
         a := cellular(*n, p2, distance);
         b := cellular(*n, p3, distance);
+        c := cellular(*n, probe.p, distance);
 
         expect(a.f1 >= 0 && a.f1 <= a.f2 && a.f1 <= bounds2[kind * 2] && a.f2 <= bounds2[kind * 2 + 1], tprint("2D % % %", distance, a.f1, a.f2));
         expect(b.f1 >= 0 && b.f1 <= b.f2 && b.f1 <= bounds3[kind * 2] && b.f2 <= bounds3[kind * 2 + 1], tprint("3D % % %", distance, b.f1, b.f2));
+        expect(c.f1 >= 0 && c.f1 <= c.f2 && c.f1 <= bounds4[kind * 2] && c.f2 <= bounds4[kind * 2 + 1], tprint("4D % % %", distance, c.f1, c.f2));
     }
 } @test @property(300) @generate(any_probe)
 
@@ -295,3 +344,155 @@ cellular_noise_without_jitter_is_a_regular_grid :: (probe: Probe) {
     expect(abs(c.f1 - Math.sqrt(dx * dx + dy * dy)) < 1.0e-5, tprint("f1 % at %", c.f1, p));
     expect(c.id == hash(cell, probe.seed), tprint("id % for cell %", c.id, cell));
 } @test @property(200) @generate(any_probe)
+
+// ---- Cellular noise is exact ----
+
+// The Murmur3 finalizer the module's feature points are made with, written out again.
+mix :: (h: u32) -> u32 {
+    x := h;
+    x ^= x >> 16;
+    x *= 0x85ebca6b;
+    x ^= x >> 13;
+    x *= 0xc2b2ae35;
+    x ^= x >> 16;
+
+    return x;
+}
+
+// The two nearest feature points among every cell within `reach` of the sample's own, with no early
+// exit and no pruning: the definition `cellular` must agree with.
+brute_cellular :: (seed: u32, at: [4] float32, lanes: s64, kind: Cell_Distance, jitter: float32, reach: s32) -> float32, float32 {
+    SALTS :: u32.[0, 0x632be5ab, 0x2545f491, 0x7f4a7c15];
+
+    cell: [4] s32;
+    fraction: [4] float32;
+
+    for 0..lanes - 1 {
+        floored := Math.floor(at[it]);
+        cell[it] = cast(s32) floored;
+        fraction[it] = at[it] - floored;
+    }
+
+    width := 2 * reach + 1;
+    count := 1;
+
+    for 1..lanes count *= width;
+
+    best1 := 1.0e30;
+    best2 := 1.0e30;
+
+    for index: 0..count - 1 {
+        rest := index;
+        offset: [4] s32;
+
+        for axis: 0..lanes - 1 {
+            offset[axis] = cast(s32) (rest % width) - reach;
+            rest /= width;
+        }
+
+        id: u32;
+
+        if lanes == 4 {
+            id = hash(IVec4.{ cell[0] + offset[0], cell[1] + offset[1], cell[2] + offset[2], cell[3] + offset[3] }, seed);
+        } else {
+            id = hash(IVec3.{ cell[0] + offset[0], cell[1] + offset[1], cell[2] + offset[2] }, seed);
+        }
+
+        d: float32 = 0;
+
+        for axis: 0..lanes - 1 {
+            random := ifx axis == 0 then unit_float(id) else unit_float(mix(id + SALTS[axis]));
+            delta := Math.abs(cast(float32) offset[axis] + 0.5 + (random - 0.5) * jitter - fraction[axis]);
+
+            if kind == .MANHATTAN {
+                d += delta;
+            } else if kind == .CHEBYSHEV {
+                d = max(d, delta);
+            } else {
+                d += delta * delta;
+            }
+        }
+
+        if d < best1 {
+            best2 = best1;
+            best1 = d;
+        } else if d < best2 {
+            best2 = d;
+        }
+    }
+
+    if kind == .EUCLIDEAN return Math.sqrt(best1), Math.sqrt(best2);
+
+    return best1, best2;
+}
+
+// The cells that can hold one of the two nearest points: a cell `m` cells away along some axis has
+// nothing nearer than `m - 1`, and f2 is at most 1.81, 2.07 and 2.30 (Euclidean, 2D to 4D), 2.5, 3.5
+// and 4.5 (Manhattan) and 1.5 (Chebyshev). One ring more than that is searched here, except in 4D.
+brute_reach :: (kind: Cell_Distance, lanes: s64) -> s32 {
+    exact: s32 = 2;
+
+    if kind == .MANHATTAN {
+        exact = cast(s32) lanes + 1;
+    } else if kind != .CHEBYSHEV && lanes > 2 {
+        exact = 3;
+    }
+
+    return ifx lanes == 4 then exact else exact + 1;
+}
+
+// f1 and f2 agree with a search over a far wider block of cells, for every distance and jitter,
+// including the high jitters where a 3 by 3 search is wrong.
+cellular_agrees_with_a_brute_force_search :: (probe: Probe) {
+    n := make_noise(probe.seed);
+    at := float32.[probe.p.x, probe.p.y, probe.p.z, probe.p.w];
+
+    // Jitter 1 half of the time, which is where the search is widest; otherwise anything from 0 to 1.
+    fraction := abs(probe.p.w) - Math.floor(abs(probe.p.w));
+    jitter := ifx probe.seed & 1 == 0 then cast(float32) 1 else fraction;
+
+    for kind: 0..3 {
+        distance := cast(Cell_Distance) kind;
+
+        for lanes: 2..4 {
+            got: Cellular;
+
+            if lanes == 2 {
+                got = cellular(*n, Vec2.{ at[0], at[1] }, distance, jitter);
+            } else if lanes == 3 {
+                got = cellular(*n, Vec3.{ at[0], at[1], at[2] }, distance, jitter);
+            } else {
+                got = cellular(*n, Vec4.{ at[0], at[1], at[2], at[3] }, distance, jitter);
+            }
+
+            f1, f2 := brute_cellular(probe.seed, at, lanes, distance, jitter, brute_reach(distance, lanes));
+
+            expect(abs(got.f1 - f1) <= 2.0e-5 && abs(got.f2 - f2) <= 2.0e-5, tprint("seed %, %D %, jitter %, at %: f1 % vs %, f2 % vs %", probe.seed, lanes, distance, jitter, probe.p, got.f1, f1, got.f2, f2));
+        }
+    }
+} @test @property(80) @generate(any_probe)
+
+// A 3 by 3 block of cells is not enough: now and then the second nearest point lies further out
+// (about 1 sample in 1000 near the corners of a cell). This keeps the test above honest, since it
+// would pass on a 3 by 3 search if no sample needed more.
+cellular_second_nearest_point_can_lie_beyond_the_next_cells :: () {
+    n := make_noise(8);
+    rng := rng_seeded(3);
+    edges := float32.[0, 0.03, 0.97, 0.999];
+    beyond := 0;
+
+    for 1..20000 {
+        at := float32.[
+            Math.floor(uniform(*rng, -50, 50)) + edges[rng_range(*rng, 0, 3)],
+            Math.floor(uniform(*rng, -50, 50)) + edges[rng_range(*rng, 0, 3)],
+            0, 0,
+        ];
+        _, block_f2 := brute_cellular(8, at, 2, .EUCLIDEAN, 1, 1);
+        c := cellular(*n, Vec2.{ at[0], at[1] });
+
+        expect(block_f2 >= c.f2 - 1.0e-5, tprint("block f2 % below exact %", block_f2, c.f2));
+        if block_f2 > c.f2 + 1.0e-5 beyond += 1;
+    }
+
+    expect(beyond > 0, "no sample needed cells beyond the next ones");
+} @test

@@ -574,6 +574,113 @@ any_perpendicular :: inline (v: $V/Vec) -> V #modify {
     return normalize(other);
 }
 
+// The part of `a` along the unit vector `onto`: `onto * dot(a, onto)`. [project] without the
+// division, for a direction that is already normalized.
+//
+// ```jai
+// assert(project_normalized(Vec2.{ 3, 4 }, Vec2.X) == Vec2.{ 3, 0 });
+// ```
+project_normalized :: inline (a: $V/Vec, onto: V) -> V #modify {
+    return float_elements(V, "project_normalized");
+} {
+    return onto * dot(a, onto);
+}
+
+// The part of `a` perpendicular to the unit vector `from`: `a - from * dot(a, from)`.
+//
+// ```jai
+// assert(reject_normalized(Vec2.{ 3, 4 }, Vec2.X) == Vec2.{ 0, 4 });
+// ```
+reject_normalized :: inline (a: $V/Vec, from: V) -> V #modify {
+    return float_elements(V, "reject_normalized");
+} {
+    return a - from * dot(a, from);
+}
+
+// Two unit vectors that are perpendicular to each other and to the unit 3-element vector `v`: with
+// `v` they make a basis, such as for a tangent frame around a normal.
+//
+// ```jai
+// a, b := any_orthonormal_pair(Vec3.Y);
+// assert(is_normalized(a) && is_normalized(b) && approx_equal(dot(a, b), 0, 1.0e-6));
+// assert(approx_equal(dot(a, Vec3.Y), 0, 1.0e-6) && approx_equal(dot(b, Vec3.Y), 0, 1.0e-6));
+// ```
+any_orthonormal_pair :: inline (v: $V/Vec) -> V, V #modify {
+    return has_lanes(V, 3, "any_orthonormal_pair");
+} {
+    side: V.T = ifx v.z < 0 then -1 else 1;
+    k := -1 / (side + v.z);
+    b := v.x * v.y * k;
+
+    return .{ 1 + side * v.x * v.x * k, side * b, -side * v.x }, .{ b, side + v.y * v.y * k, -v.y };
+}
+
+// The angle of a 2D vector from +X in radians, from -pi to pi, positive counterclockwise: the
+// inverse of [from_angle], times the length.
+//
+// ```jai
+// assert(approx_equal(to_angle(Vec2.Y), 1.5707964, 1.0e-6) && to_angle(Vec2.X) == 0);
+// ```
+to_angle :: inline (v: $V/Vec) -> V.T #modify {
+    if lane_count(V) != 2 return false, tprint("Linear: to_angle needs a 2-element vector, not %", short_name(V));
+    return float_elements(V, "to_angle");
+} {
+    return Math.atan2(v.y, v.x);
+}
+
+// Spherical interpolation from the 3-element vector `a` to `b` at `t`: the direction turns at a
+// constant rate along the arc, and the length moves linearly from one length to the other. Neither
+// may be zero. Opposite vectors turn about any axis perpendicular to `a`.
+//
+// ```jai
+// v := slerp(Vec3.X, Vec3.Y, 0.5);
+// assert(approx_equal(v, Vec3.{ 0.70710677, 0.70710677, 0 }, 1.0e-6));
+// assert(approx_equal(slerp(Vec3.X, Vec3.{ 0, 3, 0 }, 1), Vec3.{ 0, 3, 0 }, 1.0e-6));
+// ```
+slerp :: (a: $V/Vec, b: V, t: V.T) -> V #modify {
+    return has_lanes(V, 3, "slerp");
+} {
+    length_a, length_b := length(a), length(b);
+    from, to := a / length_a, b / length_b;
+    d := scalar_clamp(dot(from, to), -1, 1);
+    direction: V = ---;
+
+    if d > 0.9995 {
+        direction = normalize(from + (to - from) * t);
+    } else if d < -0.9995 {
+        side := any_perpendicular(from);
+        turn := cast(V.T) Math.PI64 * t;
+        direction = from * Math.cos(turn) + side * Math.sin(turn);
+    } else {
+        theta := Math.acos(d);
+        direction = (from * Math.sin((1 - t) * theta) + to * Math.sin(t * theta)) / Math.sin(theta);
+    }
+
+    return direction * (length_a + (length_b - length_a) * t);
+}
+
+// `a` turned toward `b` by at most `max_angle` radians about their common perpendicular, keeping
+// its length; it stops at `b`'s direction. A negative `max_angle` turns away.
+//
+// ```jai
+// v := rotate_towards(Vec3.X, Vec3.Y, 0.25);
+// assert(approx_equal(v, Vec3.{ cos(0.25), sin(0.25), 0 }, 1.0e-6));
+// assert(approx_equal(rotate_towards(Vec3.X, Vec3.Y, 5), Vec3.Y, 1.0e-6));
+// ```
+rotate_towards :: (a: $V/Vec, b: V, max_angle: V.T) -> V #modify {
+    return has_lanes(V, 3, "rotate_towards");
+} {
+    T :: V.T;
+    between := angle_between(a, b);
+    angle := scalar_clamp(max_angle, between - cast(T) (2 * Math.PI64), between);
+    axis := convert(Vec(3, T), cross(a, b));
+
+    if length_squared(axis) < 1.0e-12 axis = convert(Vec(3, T), any_perpendicular(a));
+    else axis = normalize(axis);
+
+    return from_axis_angle(Quat_Of(T), axis, angle) * a;
+}
+
 // ---- Interpolation ----
 
 // The point `t` of the way from `a` to `b`: `a + (b - a) * t`. `t` outside [0, 1] extrapolates. Named
@@ -763,6 +870,174 @@ fract :: inline (v: $V/Vec) -> V #modify {
     return float_elements(V, "fract");
 } {
     return v - floor(v);
+}
+
+// The square root of each element. A negative element gives NaN.
+//
+// ```jai
+// assert(sqrt(Vec3.{ 4, 9, 16 }) == Vec3.{ 2, 3, 4 });
+// ```
+sqrt :: inline (v: $V/Vec) -> V #modify {
+    return float_elements(V, "sqrt");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.sqrt(v.#);");
+    return result;
+}
+
+// `e` raised to each element.
+//
+// ```jai
+// assert(exp(Vec2.ZERO) == Vec2.ONE);
+// ```
+exp :: inline (v: $V/Vec) -> V #modify {
+    return float_elements(V, "exp");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.exp(v.#);");
+    return result;
+}
+
+// The natural logarithm of each element.
+//
+// ```jai
+// assert(log(Vec2.ONE) == Vec2.ZERO);
+// ```
+log :: inline (v: $V/Vec) -> V #modify {
+    return float_elements(V, "log");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.log(v.#);");
+    return result;
+}
+
+// Each element of `v` raised to `power`: `pow(color, 2.2)` for a gamma curve.
+//
+// ```jai
+// assert(pow(Vec3.{ 2, 3, 4 }, 2) == Vec3.{ 4, 9, 16 });
+// ```
+pow :: inline (v: $V/Vec, power: V.T) -> V #modify {
+    return float_elements(V, "pow");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.pow(v.#, power);");
+    return result;
+}
+
+// Each element of `v` raised to the matching element of `power`.
+//
+// ```jai
+// assert(pow(Vec2.{ 2, 3 }, Vec2.{ 3, 2 }) == Vec2.{ 8, 9 });
+// ```
+pow :: inline (v: $V/Vec, power: V) -> V #modify {
+    return float_elements(V, "pow");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.pow(v.#, power.#);");
+    return result;
+}
+
+// The sine of each element, in radians.
+//
+// ```jai
+// assert(sin(Vec2.ZERO) == Vec2.ZERO);
+// ```
+sin :: inline (v: $V/Vec) -> V #modify {
+    return float_elements(V, "sin");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.sin(v.#);");
+    return result;
+}
+
+// The cosine of each element, in radians.
+//
+// ```jai
+// assert(cos(Vec2.ZERO) == Vec2.ONE);
+// ```
+cos :: inline (v: $V/Vec) -> V #modify {
+    return float_elements(V, "cos");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = Math.cos(v.#);");
+    return result;
+}
+
+// The remainder of `a` divided by `b`, from 0 up to but not including `abs(b)`, whatever the signs:
+// `rem_euclid(-1, 4)` is 3, where `-1 % 4` is -1. It wraps a grid coordinate around a map.
+//
+// ```jai
+// assert(rem_euclid(IVec2.{ -1, 5 }, IVec2.{ 4, 4 }) == IVec2.{ 3, 1 });
+// assert(rem_euclid(Vec2.{ -0.5, 2.5 }, Vec2.{ 2, 2 }) == Vec2.{ 1.5, 0.5 });
+// ```
+rem_euclid :: inline (a: $V/Vec, b: V) -> V #modify {
+    return numeric_elements(V, "rem_euclid");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = scalar_rem_euclid(a.#, b.#);");
+    return result;
+}
+
+// [rem_euclid] with the same divisor for every element.
+//
+// ```jai
+// assert(rem_euclid(IVec2.{ -1, 5 }, 4) == IVec2.{ 3, 1 });
+// ```
+rem_euclid :: inline (a: $V/Vec, b: V.T) -> V #modify {
+    return numeric_elements(V, "rem_euclid");
+} {
+    return rem_euclid(a, splat(V, b));
+}
+
+// The quotient of `a` divided by `b` rounded so that `a == b * div_euclid(a, b) + rem_euclid(a, b)`:
+// `div_euclid(-1, 4)` is -1, where `-1 / 4` is 0. It is the cell a coordinate falls in.
+//
+// ```jai
+// assert(div_euclid(IVec2.{ -1, 5 }, IVec2.{ 4, 4 }) == IVec2.{ -1, 1 });
+// ```
+div_euclid :: inline (a: $V/Vec, b: V) -> V #modify {
+    return numeric_elements(V, "div_euclid");
+} {
+    result: V = ---;
+    #insert #run per_lane(V.N, "result.# = scalar_div_euclid(a.#, b.#);");
+    return result;
+}
+
+// [div_euclid] with the same divisor for every element.
+//
+// ```jai
+// assert(div_euclid(IVec2.{ -1, 5 }, 4) == IVec2.{ -1, 1 });
+// ```
+div_euclid :: inline (a: $V/Vec, b: V.T) -> V #modify {
+    return numeric_elements(V, "div_euclid");
+} {
+    return div_euclid(a, splat(V, b));
+}
+
+// The index of the smallest element; the first one when several are equal.
+//
+// ```jai
+// assert(min_position(Vec3.{ 3, -1, 2 }) == 1);
+// ```
+min_position :: inline (v: $V/Vec) -> int #modify {
+    return numeric_elements(V, "min_position");
+} {
+    index := 0;
+    for 1..V.N - 1 if v.e[it] < v.e[index] index = it;
+    return index;
+}
+
+// The index of the largest element; the first one when several are equal.
+//
+// ```jai
+// assert(max_position(Vec3.{ 3, -1, 2 }) == 0);
+// ```
+max_position :: inline (v: $V/Vec) -> int #modify {
+    return numeric_elements(V, "max_position");
+} {
+    index := 0;
+    for 1..V.N - 1 if v.e[it] > v.e[index] index = it;
+    return index;
 }
 
 // The smallest element.

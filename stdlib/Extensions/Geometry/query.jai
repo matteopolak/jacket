@@ -4,8 +4,8 @@
 
 // Whether the point is inside the shape, its surface included. `shape` is a [Sphere], [Aabb], [Obb] or
 // [Capsule] (2D or 3D), a 2D [Triangle], or a [Frustum]. A 3D triangle is flat and holds no
-// volume: ask [distance_to] for the distance instead. An empty box contains nothing, and a
-// degenerate 2D triangle contains nothing.
+// volume: ask [distance_to] for the distance instead. An empty box contains nothing, nor does a shape
+// with a negative radius or half size, nor a degenerate 2D triangle.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -25,7 +25,7 @@ contains :: (shape: $S, p: $V/Vec) -> bool #modify {
     return false, tprint("Geometry: contains takes a sphere, box, oriented box, capsule, 2D triangle or frustum and a point, not % and %", S, V);
 } {
     #if shape_kind(S) == .SPHERE {
-        return distance_squared(shape.center, p) <= shape.radius * shape.radius;
+        return shape.radius >= 0 && distance_squared(shape.center, p) <= shape.radius * shape.radius;
     } else #if shape_kind(S) == .AABB {
         return all(less_eq(shape.min, p)) && all(less_eq(p, shape.max));
     } else #if shape_kind(S) == .OBB {
@@ -33,7 +33,7 @@ contains :: (shape: $S, p: $V/Vec) -> bool #modify {
         return all(less_eq(abs(local), shape.half_extents));
     } else #if shape_kind(S) == .CAPSULE {
         q := closest_on_segment(shape.a, shape.b, p);
-        return distance_squared(q, p) <= shape.radius * shape.radius;
+        return shape.radius >= 0 && distance_squared(q, p) <= shape.radius * shape.radius;
     } else #if shape_kind(S) == .TRIANGLE {
         w, ok := barycentric(shape, p);
         return ok && w.x >= 0 && w.y >= 0 && w.z >= 0;
@@ -213,7 +213,7 @@ closest_on_triangle :: (a: $V/Vec, b: V, c: V, p: V) -> V {
     if d3 >= 0 && d4 <= d3 return b;
 
     vc := d1 * d4 - d3 * d2;
-    if vc <= 0 && d1 >= 0 && d3 <= 0 return a + ab * (d1 / (d1 - d3));
+    if vc <= 0 && d1 >= 0 && d3 <= 0 && d1 != d3 return a + ab * (d1 / (d1 - d3));
 
     cp := p - c;
     d5 := dot(ab, cp);
@@ -222,10 +222,10 @@ closest_on_triangle :: (a: $V/Vec, b: V, c: V, p: V) -> V {
     if d6 >= 0 && d5 <= d6 return c;
 
     vb := d5 * d2 - d1 * d6;
-    if vb <= 0 && d2 >= 0 && d6 <= 0 return a + ac * (d2 / (d2 - d6));
+    if vb <= 0 && d2 >= 0 && d6 <= 0 && d2 != d6 return a + ac * (d2 / (d2 - d6));
 
     va := d3 * d6 - d5 * d4;
-    if va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0 return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+    if va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0 && (d4 - d3) + (d5 - d6) != 0 return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
 
     total := va + vb + vc;
 

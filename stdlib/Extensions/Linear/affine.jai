@@ -38,6 +38,7 @@ operator == :: inline (a: $A/Affine, b: $B/Affine) -> bool #modify {
 // assert(transform_point(a, Vec3.ONE) == Vec3.{ 2, 3, 4 });
 // ```
 transform_point :: inline (a: $A/Affine, p: $V/Vec) -> V #modify {
+    if V == void V = point_vector_type(A);
     return matrix_takes_point(A, V, "transform_point");
 } {
     return a.basis * p + convert(V, a.origin);
@@ -50,6 +51,7 @@ transform_point :: inline (a: $A/Affine, p: $V/Vec) -> V #modify {
 // assert(transform_vector(a, Vec3.ONE) == Vec3.ONE);
 // ```
 transform_vector :: inline (a: $A/Affine, v: $V/Vec) -> V #modify {
+    if V == void V = point_vector_type(A);
     return matrix_takes_point(A, V, "transform_vector");
 } {
     return a.basis * v;
@@ -68,8 +70,8 @@ inverse :: (a: $A/Affine) -> A, ok: bool {
     result: A = ---;
 
     if !ok {
-        result.basis = Mat(A.D, A.T).ZERO;
-        result.origin = Vec(A.D, A.T).ZERO;
+        result.basis = type_of(result.basis).ZERO;
+        result.origin = type_of(result.origin).ZERO;
         return result, false;
     }
 
@@ -119,6 +121,22 @@ convert :: ($To: Type, a: $From/Affine) -> To #modify {
     for r: 0..From.D - 1 result.cols[From.D].e[r] = cast(To.T) a.origin.e[r];
 
     return result;
+}
+
+// `a` as the affine transform `To`: the elements cast to its float type, and between `Affine3` and
+// `Affine3A`. Both must have the same dimension.
+//
+// ```jai
+// a := translation(Affine3, Vec3.{ 1, 2, 3 });
+// assert(convert(Affine3A, a) == translation(Affine3A, Vec3.{ 1, 2, 3 }));
+// assert(convert(DAffine3, a) == translation(DAffine3, DVec3.{ 1, 2, 3 }));
+// ```
+convert :: ($To: Type, a: $From/Affine) -> To #modify {
+    if !is_affine(To) return false, "";
+    if affine_size(To) != affine_size(From) return false, tprint("Linear: a % converts to a %-dimensional affine transform, not %", short_name(From), affine_size(From), short_name(To));
+    return true, "";
+} {
+    return .{ convert(type_of(To.basis), a.basis), convert(type_of(To.origin), a.origin) };
 }
 
 // The matrix `m` (`Mat4` or `Mat3`) as the affine transform `To`. The bottom row is dropped, so

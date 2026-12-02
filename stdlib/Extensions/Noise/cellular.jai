@@ -23,8 +23,9 @@ Cell_Distance :: enum u8 {
 //
 // Distances are in cell units for the chosen [Cell_Distance]. For `jitter` 1 and the default
 // distance, in 2D `f1` is at most 1.42 and `f2` at most 1.81; in 3D `f1` is at most 1.74 and `f2` at
-// most 2.07. `SQUARED` squares those bounds, `MANHATTAN` stays under 2 (2D) or 3 (3D) for `f1` and
-// 2.5 or 3.5 for `f2`, and `CHEBYSHEV` stays under 1 for `f1` and 1.5 for `f2`.
+// most 2.07; in 4D `f1` is at most 2 and `f2` at most 2.30. `SQUARED` squares those bounds,
+// `MANHATTAN` stays under 2, 3 or 4 (2D, 3D, 4D) for `f1` and 2.5, 3.5 or 4.5 for `f2`, and
+// `CHEBYSHEV` stays under 1 for `f1` and 1.5 for `f2`.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -42,13 +43,13 @@ Cellular :: struct {
 
 // ---- Sampling ----
 
-// The nearest and second nearest feature points around a 2D or 3D `p`. Each cell has one feature
-// point at a random place; `jitter` from 0 to 1 sets how far from the center of its cell it may
-// stray (0 gives a regular grid, 1 the full cell). The cells within one cell of the sample's own
-// are searched: 3 by 3 in 2D, 3 by 3 by 3 in 3D. That covers every point within 1 unit, so `f1` and
-// `f2` are exact whenever they are at most 1 (squared: at most 1). Beyond that a point in the next
-// ring can, rarely, be closer than the one found, so `f2` is then slightly too large and not quite
-// continuous. `f1` was exact in every sample of tens of thousands.
+// The nearest and second nearest feature points around a 2D, 3D or 4D `p`. Each cell has one
+// feature point at a random place; `jitter` from 0 to 1 sets how far from the center of its cell it
+// may stray (0 gives a regular grid, 1 the full cell). `f1` and `f2` are exact for every `jitter`
+// and distance: the search covers the cell and its neighbours, then ring after ring of cells further
+// out for as long as a cell in the next ring could still hold a point closer than the second best
+// found. Cells whose nearest possible point is already too far are skipped without hashing them.
+// With jitter 1 that is about the 3 by 3 (by 3 by 3) block around the sample plus a few cells.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -56,12 +57,15 @@ Cellular :: struct {
 // c := cellular(*n, Vec3.{ 1.5, 2.5, 3.5 }, .MANHATTAN, 0.5);
 // assert(c.f1 <= c.f2);
 // assert(approx_equal(cellular(*n, Vec2.{ 4, 4 }, .EUCLIDEAN, 0).f1, 0.70710677, 1.0e-6)); // a regular grid
+// assert(cellular(*n, Vec4.{ 1, 2, 3, 4 }).f1 <= 2);
 // ```
 cellular :: (n: *Noise, p: $V/Vec, distance := Cell_Distance.EUCLIDEAN, jitter: float32 = 1) -> Cellular #modify {
-    return vector_is_float32(V, 2, 3);
+    return vector_is_float32(V, 2, 4);
 } {
-    #if V.N == 2 return cellular_search(n, p.x, p.y, 0, 0, 0, 0, distance, jitter, false);
-    else return cellular_search(n, p.x, p.y, p.z, 0, 0, 0, distance, jitter, true);
+    at: [4] float32;
+    for 0..V.N - 1 at[it] = p.e[it];
+
+    return cellular_search(n, at, .[0, 0, 0, 0], V.N, distance, jitter);
 }
 
 // Cellular noise that repeats: the cells of `period` along each axis are the same as the ones at the
@@ -75,65 +79,122 @@ cellular :: (n: *Noise, p: $V/Vec, distance := Cell_Distance.EUCLIDEAN, jitter: 
 // assert(approx_equal(a.f1, b.f1, 1.0e-5) && a.id == b.id);
 // ```
 cellular_tiled :: (n: *Noise, p: $V/Vec, period: Vec(V.N, s32), distance := Cell_Distance.EUCLIDEAN, jitter: float32 = 1) -> Cellular #modify {
-    return vector_is_float32(V, 2, 3);
+    return vector_is_float32(V, 2, 4);
 } {
-    #if V.N == 2 return cellular_search(n, p.x, p.y, 0, period.x, period.y, 0, distance, jitter, false);
-    else return cellular_search(n, p.x, p.y, p.z, period.x, period.y, period.z, distance, jitter, true);
+    at: [4] float32;
+    wrap: [4] s32;
+
+    for 0..V.N - 1 {
+        at[it] = p.e[it];
+        wrap[it] = period.e[it];
+    }
+
+    return cellular_search(n, at, wrap, V.N, distance, jitter);
 }
 
 #scope_module
 
-// The feature point of a cell is its corner plus three numbers from the cell's hash.
-cellular_search :: (n: *Noise, x: float32, y: float32, z: float32, period_x: s32, period_y: s32, period_z: s32, distance: Cell_Distance, jitter: float32, three_d: bool) -> Cellular {
+// How far the closest point of a cell `offset` cells from the sample's own can be along one axis:
+// the point lies within half a `jitter` of its cell's center.
+axis_reach :: inline (offset: s32, fraction: float32, jitter: float32) -> float32 {
+    return max(0.0, Math.abs(cast(float32) offset + 0.5 - fraction) - jitter * 0.5);
+}
+
+// Combines per-axis distances the way `distance` does; squares them for the two squared kinds.
+combine_axes :: inline (total: float32, axis: float32, distance: Cell_Distance) -> float32 {
+    if distance == .MANHATTAN return total + axis;
+    if distance == .CHEBYSHEV return max(total, axis);
+
+    return total + axis * axis;
+}
+
+// The feature point of a cell is its corner plus numbers from the cell's hash. `lanes` is the
+// dimension, 2 to 4.
+cellular_search :: (n: *Noise, at: [4] float32, period: [4] s32, lanes: s64, distance: Cell_Distance, jitter: float32) -> Cellular {
+    SALTS :: u32.[0, 0x632be5ab, 0x2545f491, 0x7f4a7c15];
+
     j := clamp(jitter, 0.0, 1.0);
 
-    cx, fx := split_cell(x);
-    cy, fy := split_cell(y);
-    cz: s32 = 0;
-    fz: float32 = 0;
+    cell: [4] s32;
+    fraction: [4] float32;
 
-    if three_d cz, fz = split_cell(z);
+    for 0..lanes - 1 cell[it], fraction[it] = split_cell(at[it]);
 
     best1 := 1.0e30;
     best2 := 1.0e30;
     best_id: u32 = 0;
 
-    reach_z: s32 = 0;
+    ring: s32 = 0;
 
-    if three_d reach_z = 1;
+    while true {
+        if ring >= 2 {
+            // A cell in this ring is `ring` cells away along some axis, so it is at least this
+            // far; every later ring is farther still. Done once no ring cell can beat the second best.
+            nearest := 1.0e30;
 
-    for dz: -reach_z..reach_z {
-        for dy: -1..1 {
-            for dx: -1..1 {
-                cell := IVec3.{ wrap_cell(cx + cast(s32) dx, period_x), wrap_cell(cy + cast(s32) dy, period_y), wrap_cell(cz + cast(s32) dz, period_z) };
-                id := hash(cell, n.seed);
+            for 0..lanes - 1 {
+                nearest = min(nearest, min(axis_reach(ring, fraction[it], j), axis_reach(-ring, fraction[it], j)));
+            }
 
-                // Where the feature point sits, relative to the sample.
-                px := cast(float32) dx + 0.5 + (unit_float(id) - 0.5) * j - fx;
-                py := cast(float32) dy + 0.5 + (unit_float(finalize(id + 0x632be5ab)) - 0.5) * j - fy;
-                pz: float32 = 0;
+            if combine_axes(0, nearest, distance) >= best2 break;
+        }
 
-                if three_d pz = cast(float32) dz + 0.5 + (unit_float(finalize(id + 0x2545f491)) - 0.5) * j - fz;
+        width := 2 * ring + 1;
+        count := 1;
 
-                d: float32 = ---;
+        for 1..lanes count *= width;
 
-                if distance == .MANHATTAN {
-                    d = Math.abs(px) + Math.abs(py) + Math.abs(pz);
-                } else if distance == .CHEBYSHEV {
-                    d = max(Math.abs(px), max(Math.abs(py), Math.abs(pz)));
-                } else {
-                    d = px * px + py * py + pz * pz;
-                }
+        for index: 0..count - 1 {
+            offset: [4] s32;
+            rest := index;
+            edge := false;
+            lower_bound: float32 = 0;
 
-                if d < best1 {
-                    best2 = best1;
-                    best1 = d;
-                    best_id = id;
-                } else if d < best2 {
-                    best2 = d;
-                }
+            for axis: 0..lanes - 1 {
+                offset[axis] = cast(s32) (rest % width) - ring;
+                rest /= width;
+
+                if offset[axis] == ring || offset[axis] == -ring edge = true;
+
+                lower_bound = combine_axes(lower_bound, axis_reach(offset[axis], fraction[axis], j), distance);
+            }
+
+            // Cells inside the ring were visited by an earlier ring.
+            if !edge continue;
+
+            if lower_bound >= best2 continue;
+
+            wrapped: [4] s32;
+            for 0..lanes - 1 wrapped[it] = wrap_cell(cell[it] + offset[it], period[it]);
+
+            id: u32 = ---;
+
+            if lanes == 4 {
+                id = hash(IVec4.{ wrapped[0], wrapped[1], wrapped[2], wrapped[3] }, n.seed);
+            } else {
+                id = hash(IVec3.{ wrapped[0], wrapped[1], wrapped[2] }, n.seed);
+            }
+
+            // Where the feature point sits, relative to the sample.
+            d: float32 = 0;
+
+            for axis: 0..lanes - 1 {
+                random := ifx axis == 0 then unit_float(id) else unit_float(finalize(id + SALTS[axis]));
+                delta := cast(float32) offset[axis] + 0.5 + (random - 0.5) * j - fraction[axis];
+
+                d = combine_axes(d, Math.abs(delta), distance);
+            }
+
+            if d < best1 {
+                best2 = best1;
+                best1 = d;
+                best_id = id;
+            } else if d < best2 {
+                best2 = d;
             }
         }
+
+        ring += 1;
     }
 
     if distance == .EUCLIDEAN {

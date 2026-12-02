@@ -13,6 +13,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 
 #### Compiler
 
+- `// test: compile_fail("...")`, `warns` and `xfail` texts can hold `\"` and `\\`.
 - An error in a polymorphic instance's body has a note at the call that made it, with the bound types.
 - When no `operator` overload takes the operands, the error gives the reason each `#modify` turned them down.
 - An error in the body of the `operator` overload chosen for the operands is reported, not "no `operator`".
@@ -40,15 +41,23 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Ease` is new: easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs.
 - `Extensions/Linear` is new: vectors, matrices, quaternions, affine transforms and camera projections for games, after Rust's glam.
 - `Extensions/Linear` has scalar math (`sin`, `sqrt`, `abs`, `clamp`, `PI`, `TAU`), so game code needs no `Math` import.
+- `Extensions/Linear` scalar math is `Math`'s and `Basic`'s own declarations, so importing both is not ambiguous; `abs(-3)` is a `float32`.
+- `Extensions/UI` `round` is now `round_half_up`, so `Extensions/Linear`'s `round` is not ambiguous beside it.
 - `Extensions/Linear` adds `Quat` `normalize_or`, one-number `scale`, `recip`, `midpoint`, `move_towards`, integer `%` and `Mat / scalar`.
 - `Extensions/Linear` `look_at_rh` and `look_at_lh` give a `Mat3` or `Quat`, and `look_to_rh` and `look_to_lh` take no eye then.
+- `Extensions/Linear` adds `Mat3A` and `Affine3A`, the 16-aligned forms of `Mat3` and `Affine3`.
+- `Extensions/Linear` `abs`, `min`, `max`, `clamp` and `sign` give integers integer results; `abs` of an unsigned integer is an error.
+- `Extensions/Linear` adds scalar `mix` and `recip`, untyped literals in `Mat * .{...}` and `Quat * .{...}`, and frustum projections.
+- `Extensions/Linear` adds `from_scaled_axis`, `rotate_towards`, vector `slerp`, `rem_euclid`, `div_euclid` and 2D `from_scale_angle_translation`.
 - `Extensions/Color` adds `hex` constants, and `to_encoded_floats`, `to_linear_floats` and `from_encoded_floats` for clear colors and GPUs.
 - `Math.TAU` is the `float32` nearest 2π, which is twice `PI`, not one step below it.
 - `Extensions/Gltf` node transforms are `Extensions/Linear` types (`Mat4`, `Vec3`, `Quat`) instead of `Math`'s; `gltf_node_trs`, `gltf_unpack_vectors` and `gltf_unpack_matrices` are new.
-- `Extensions/Geometry` is new: shapes, ray casts, overlaps, closest points and frustum tests in 2D and 3D.
-- `Extensions/Spatial` is new: a uniform grid and a bounding volume tree for area, ray and frustum queries.
+- `Extensions/Geometry` is new: shapes, ray casts, overlaps with tolerance, closest points, frustum tests and light fitting, in 2D and 3D.
+- `Extensions/Spatial` is new: a uniform grid and a bounding volume tree that takes inserts, deletes and moves.
 - `Extensions/Noise` is new: gradient, simplex, value and cellular noise, fractal layers, domain warping, tiling and integer hashing.
+- `Extensions/Noise` simplex noise has 1D, orientations and tiling to 4D; cellular noise reaches 4D and is exact at any jitter.
 - `Extensions/Pack` is new: half floats, normalized integers, packed color words, octahedral vectors, 32-bit quaternions and a bit packer.
+- `Extensions/Pack` `pack_r11g11b10f` clamps finite overflow to the largest value, as `EXT_packed_float` defines; infinity stays infinity.
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.

@@ -1,6 +1,6 @@
 # Spatial
 
-`#import "Extensions/Spatial"` finds the items near a point, inside a box or view, or along a ray without testing all of them. A `Grid` handles items that move every frame, and a `Bvh` handles a mostly fixed set and answers ray casts. Items are a handle you choose plus an `Aabb` from [Geometry](geometry.md). Both structures work in 2D and 3D with `float32` or `float64`, take an allocator, and keep no global state.
+`#import "Extensions/Spatial"` finds the items near a point, inside a box or view, or along a ray without testing all of them. A `Grid` handles items of similar size that move every frame, and a `Bvh` handles uneven sizes and answers ray casts. Items are a handle you choose plus an `Aabb` from [Geometry](geometry.md). Both structures work in 2D and 3D with `float32` or `float64`, take an allocator, and keep no global state.
 
 ```jai
 #import "Extensions/Linear";
@@ -26,11 +26,11 @@ The module header in `stdlib/Extensions/Spatial/module.jai` is a longer tutorial
 
 | | `Grid(N, T, Handle)` | `Bvh(N, T, Handle)` |
 | --- | --- | --- |
-| Set of items | grows and shrinks | fixed at `build` |
-| Moving an item | `move`, immediately | `move`, then `refit` once |
+| Set of items | `insert` and `delete` | `build`, then `insert` and `delete` |
+| Moving an item | `move`, immediately | `move`, immediately |
 | Best for | similar-sized items that move: crowds, bullets, particles | level geometry, uneven sizes, ray casts, frustum queries |
 | Bounds | none: cells are hashed | none |
-| Tuning | `cell_size`: about a typical item | `Bvh_Options`: `leaf_size`, `bins` |
+| Tuning | `cell_size`: about a typical item | `Bvh_Options`: `bins` |
 
 ## Handles
 
@@ -44,8 +44,11 @@ A handle is any value `Extensions/Hash_Map` can key: an integer, an index, a poi
 
 ## Bvh
 
-- `build(*bvh, items, options, allocator)` builds over a slice of `Bvh_Item`. It builds with the binned surface area heuristic; `bins = 0` halves at the median instead, which builds faster and queries a little slower.
-- `move` sets an item's box and `refit` brings every node's box up to date in one pass. Between them, queries can miss the moved item. `rebuild` builds again over the current boxes and restores query speed after many moves.
+The tree's insertion, sibling choice and rotations follow the dynamic tree of Box2D (erincatto/box2d, MIT license, commit 178495ba); `LICENSE-box2d` holds its license.
+
+- `build(*bvh, items, options, allocator)` builds over a slice of `Bvh_Item`. It builds with the binned surface area heuristic; `bins = 0` halves at the median instead, which builds faster and queries a little slower. A `Bvh` that was never built starts empty.
+- `insert`, `delete` and `move` change the tree at once, each in about `log n` steps, and return false when the handle is already present (insert) or missing (the others). Insertion hangs the item beside the node it enlarges least and rotates subtrees to keep the tree balanced, as in Box2D's dynamic tree (MIT).
+- `cost(*bvh)` is the total surface area of the inner boxes. After many edits it grows above a fresh tree's cost over the same items; `rebuild` builds again over the current boxes and restores query speed. When most items move every frame, `rebuild` per frame or a `Grid` is cheaper than moving them one by one.
 - `contains` and `deinit` as for the grid. `bvh.items.count` is the number of items.
 
 ## Queries
@@ -62,4 +65,4 @@ Distances count in lengths of `ray.direction`. When several items are hit at one
 
 ## Tests
 
-Property tests compare every query with a scan over all items, on random scenes in 2D and 3D, after inserts, moves and deletes, with large and tiny cells, and with the tree after `refit` and `rebuild`. Ray casts are compared with the nearest hit found by testing every item, and frustum queries with `classify` on every box. Hand-written tests cover the edge cases above.
+Property tests compare every query with a scan over all items, on random scenes in 2D and 3D, after inserts, moves and deletes, with large and tiny cells, and with the tree after random sequences of inserts, deletes and moves. Each step of those sequences checks the tree's links, heights and boxes, and the tree must stay shallow and within a small factor of a fresh build's `cost`. Ray casts are compared with the nearest hit found by testing every item, and frustum queries with `classify` on every box. Hand-written tests cover the edge cases above.

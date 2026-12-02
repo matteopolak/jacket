@@ -1,0 +1,15 @@
+abs(-3): 3 float32
+abs(-2.5): 2.5 float32
+min(3, 7): 3 s64
+max(3, 7): 7 s64
+clamp(-5, 0, 9): 0 s64
+sign(-3): -1 s64
+sign(-0.5): -1 float32
+abs(s32): 4 s32
+abs(float64): 1.5 float64
+min(u32, 3): 3 u32
+max(u32, 3): 9 u32
+clamp(u32, 1, 4): 4 u32
+sign(u32): 1 u32
+mix(0, 10, 0.5): 5 float32
+recip(4): 0.25 float32

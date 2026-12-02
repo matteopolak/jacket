@@ -5,14 +5,27 @@
 
 Three sources, all in float64 with the Python standard library only:
 
-- Ken Perlin's improved noise, ported from his published Java reference (`ImprovedNoise.java`, 2D and
-  3D with its 256-entry table). The module's gradient noise with seed 0 must give the same values.
-- OpenSimplex2F by KdotJPG (CC0, https://github.com/KdotJPG/OpenSimplex2), ported from
-  `OpenSimplex2F.java`: `noise2`, `noise3_Classic` and `noise4_Classic`, with its seeded shuffle.
-  The gradient tables are the ones in `stdlib/Extensions/Noise/simplex_gradients.jai`.
+- Ken Perlin's improved noise, implemented here from the method described in his paper "Improving
+  Noise" (SIGGRAPH 2002, https://mrl.cs.nyu.edu/~perlin/paper445.pdf): the fade curve
+  6t^5 - 15t^4 + 10t^3, the 12 edge-midpoint gradients (padded to 16), corners hashed through a
+  permutation of 0 to 255, eight dot products blended by the fade weights. It is written from the
+  description in the paper, not ported from the Java listing on Ken Perlin's web page, which carries a
+  copyright notice and no license. The paper does not print a permutation; seed 0 uses the 256 numbers listed in
+  that reference implementation (data only); the order of the four repeated gradients is not stated in the paper and is the module's.
+  The 2D form is the 3D form at z = 0. The module's gradient noise with seed 0 must give the same values;
+  the check value for (3.14, 42, 7) is what this implementation computes.
+- OpenSimplex2 by KdotJPG (CC0, https://github.com/KdotJPG/OpenSimplex2): `noise2`, `noise3_Classic`
+  and `noise4_Classic` of the shuffled-table revision (OpenSimplex2F), with its seeded shuffle, and the
+  orientation transforms (`noise2_ImproveX`, `noise3_ImproveXY` and `_ImproveXZ`, the four
+  `noise4_Improve*` forms) as given in the current published source. The gradient tables are the ones
+  in `stdlib/Extensions/Noise/simplex_gradients.jai`. Each orientation is checked to be the skew of the
+  classic orientation composed with a rotation, and its values use this module's table lookups, so they
+  are not claimed to equal any one revision's output.
 - The module's own definitions where there is no published reference: seeded gradient noise, 1D and
-  4D gradient noise, value noise, cellular noise and the integer hash. Each is written out again here
-  from the definition in the module header, and for seed 0 the 2D and 3D gradient noise is checked
+  4D gradient noise, value noise, 1D simplex noise, 6D and 8D simplex noise (for tiled simplex noise),
+  cellular noise in 2D to 4D, and the integer hash. Each is written out again here from the definition
+  in the module header, and for seed 0 the 2D and 3D gradient noise is checked against the reference
+  port before anything is written.
 
 Sample points are random but fixed by a seed and rounded to float32, so the module and this script
 see the same inputs.
@@ -60,7 +73,17 @@ def floor_int(x):
     return math.floor(x)
 
 
-# ---- Ken Perlin's reference (ImprovedNoise.java) ----
+# ---- Improved noise, written from the description in Ken Perlin's "Improving Noise" ----
+#
+# SIGGRAPH 2002 (https://mrl.cs.nyu.edu/~perlin/paper445.pdf). This is an implementation of the method the
+# paper describes, written here from scratch and not a port of any listing: a lattice of unit cubes, a
+# direction at every corner picked by hashing the corner's integer coordinates through a permutation of 0
+# to 255, the dot product of that direction with the offset from the corner to the sample, and the
+# eight dot products blended with the weights of the fade curve 6t^5 - 15t^4 + 10t^3 along each axis.
+# The directions are the 12 vectors from the center of a cube to the midpoints of its edges, padded to 16
+# by repeating four of them so the hash needs no modulo. The paper prints no permutation; the table below is
+# the 256 numbers listed in Perlin's reference implementation, used as data. The paper does not say in which order the
+# four repeats fall, so GRADIENTS[12:16] takes the order the module uses.
 
 PERMUTE = [
     151, 160, 137, 91, 90, 15, 131, 13, 201, 95, 96, 53, 194, 233, 7, 225, 140, 36, 103, 30, 69, 142, 8, 99, 37, 240,
@@ -75,53 +98,52 @@ PERMUTE = [
     84, 204, 176, 115, 121, 50, 45, 127, 4, 150, 254, 138, 236, 205, 93, 222, 114, 67, 29, 24, 72, 243, 141, 128, 195,
     78, 66, 215, 61, 156, 180,
 ]
-P = PERMUTE + PERMUTE
 
 
 def p_fade(t):
-    return t * t * t * (t * (t * 6 - 15) + 10)
+    return 6 * t**5 - 15 * t**4 + 10 * t**3
 
 
 def p_lerp(t, a, b):
     return a + t * (b - a)
 
 
+# The 12 edge-midpoint directions, then four repeated.
+GRADIENTS = [
+    (1, 1, 0), (-1, 1, 0), (1, -1, 0), (-1, -1, 0),
+    (1, 0, 1), (-1, 0, 1), (1, 0, -1), (-1, 0, -1),
+    (0, 1, 1), (0, -1, 1), (0, 1, -1), (0, -1, -1),
+    (1, 1, 0), (0, -1, 1), (-1, 1, 0), (0, -1, -1),
+]
+
+
 def p_grad(hash_code, x, y, z):
-    h = hash_code & 15
-    u = x if h < 8 else y
-    v = y if h < 4 else (x if h == 12 or h == 14 else z)
-    return (u if (h & 1) == 0 else -u) + (v if (h & 2) == 0 else -v)
+    gx, gy, gz = GRADIENTS[hash_code & 15]
+    return gx * x + gy * y + gz * z
 
 
 def perlin_reference_3d(x, y, z):
-    X, Y, Z = floor_int(x) & 255, floor_int(y) & 255, floor_int(z) & 255
-    x -= floor_int(x)
-    y -= floor_int(y)
-    z -= floor_int(z)
-    u, v, w = p_fade(x), p_fade(y), p_fade(z)
-    A = P[X] + Y
-    AA = P[A] + Z
-    AB = P[A + 1] + Z
-    B = P[X + 1] + Y
-    BA = P[B] + Z
-    BB = P[B + 1] + Z
-    return p_lerp(w,
-                  p_lerp(v, p_lerp(u, p_grad(P[AA], x, y, z), p_grad(P[BA], x - 1, y, z)),
-                         p_lerp(u, p_grad(P[AB], x, y - 1, z), p_grad(P[BB], x - 1, y - 1, z))),
-                  p_lerp(v, p_lerp(u, p_grad(P[AA + 1], x, y, z - 1), p_grad(P[BA + 1], x - 1, y, z - 1)),
-                         p_lerp(u, p_grad(P[AB + 1], x, y - 1, z - 1), p_grad(P[BB + 1], x - 1, y - 1, z - 1))))
+    """Improved noise at (x, y, z) with the permutation PERMUTE."""
+    cell = [floor_int(x), floor_int(y), floor_int(z)]
+    frac = [x - cell[0], y - cell[1], z - cell[2]]
+    fades = [p_fade(f) for f in frac]
+    total = 0.0
+    for corner in range(8):
+        step = [(corner >> axis) & 1 for axis in range(3)]
+        # Hash the corner's coordinates through the permutation, one coordinate after another.
+        h = 0
+        for axis in range(3):
+            h = PERMUTE[(h + ((cell[axis] + step[axis]) & 255)) & 255]
+        weight = 1.0
+        for axis in range(3):
+            weight *= fades[axis] if step[axis] else 1.0 - fades[axis]
+        total += weight * p_grad(h, frac[0] - step[0], frac[1] - step[1], frac[2] - step[2])
+    return total
 
 
 def perlin_reference_2d(x, y):
-    X, Y = floor_int(x) & 255, floor_int(y) & 255
-    x -= floor_int(x)
-    y -= floor_int(y)
-    u = p_fade(x)
-    A = P[X] + Y
-    B = P[X + 1] + Y
-    return p_lerp(p_fade(y),
-                  p_lerp(u, p_grad(P[P[A]], x, y, 0), p_grad(P[P[B]], x - 1, y, 0)),
-                  p_lerp(u, p_grad(P[P[A + 1]], x, y - 1, 0), p_grad(P[P[B + 1]], x - 1, y - 1, 0)))
+    """The plane z = 0 of the 3D form."""
+    return perlin_reference_3d(x, y, 0.0)
 
 
 # ---- The module's seeded gradient noise, written again from its definition ----
@@ -259,7 +281,20 @@ class Simplex:
 
     def noise2(self, x, y):
         s = 0.366025403784439 * (x + y)
-        xs, ys = x + s, y + s
+        return self.noise2_skewed(x + s, y + s)
+
+    def noise1(self, x):
+        """1D simplex noise as the module header defines it."""
+        cell, f = split(x)
+        total = 0.0
+        for k in (0, 1):
+            d = f - k
+            a = 1 - d * d
+            slope = SLOPE1 if self.perm[(cell + k) & PMASK] & 1 == 0 else -SLOPE1
+            total += a ** 4 * slope * d
+        return total
+
+    def noise2_skewed(self, xs, ys):
         xsb, ysb = fast_floor(xs), fast_floor(ys)
         xsi, ysi = xs - xsb, ys - ysb
         index = int((ysi - xsi) / 2 + 1)
@@ -433,6 +468,221 @@ LOOKUP_3D = build_lookup_3d()
 VERTICES_4D = [LatticePoint4D(i & 1, (i >> 1) & 1, (i >> 2) & 1, (i >> 3) & 1) for i in range(16)]
 
 
+# ---- Orientations: the skew of the classic lattice composed with a rotation ----
+
+SKEW_2D = 0.366025403784439
+ROOT2OVER2 = 0.7071067811865476
+ROOT3OVER3 = 0.577350269189626
+UNSKEW_2D = -0.21132486540518713
+
+
+def orient_2d(x, y):
+    xx = x * ROOT2OVER2
+    yy = y * (ROOT2OVER2 * (1 + 2 * SKEW_2D))
+    return yy + xx, yy - xx
+
+
+def orient_3d_xy(x, y, z):
+    xy = x + y
+    s2 = xy * UNSKEW_2D
+    zz = z * ROOT3OVER3
+    return x + s2 + zz, y + s2 + zz, xy * -ROOT3OVER3 + zz
+
+
+def orient_3d_xz(x, y, z):
+    xz = x + z
+    s2 = xz * UNSKEW_2D
+    yy = y * ROOT3OVER3
+    xr, zr = x + s2 + yy, z + s2 + yy
+    return xr, xz * -ROOT3OVER3 + yy, zr
+
+
+def orient_4d_xyz_xy(x, y, z, w):
+    xy = x + y
+    s2 = xy * -0.21132486540518699998
+    zz = z * 0.28867513459481294226
+    ww = w * 0.2236067977499788
+    return x + (zz + ww + s2), y + (zz + ww + s2), xy * -0.57735026918962599998 + (zz + ww), z * -0.866025403784439 + ww
+
+
+def orient_4d_xyz_xz(x, y, z, w):
+    xz = x + z
+    s2 = xz * -0.21132486540518699998
+    yy = y * 0.28867513459481294226
+    ww = w * 0.2236067977499788
+    return x + (yy + ww + s2), xz * -0.57735026918962599998 + (yy + ww), z + (yy + ww + s2), y * -0.866025403784439 + ww
+
+
+def orient_4d_xyz(x, y, z, w):
+    xyz = x + y + z
+    ww = w * 0.2236067977499788
+    s2 = xyz * -0.16666666666666666 + ww
+    return x + s2, y + s2, z + s2, -0.5 * xyz + ww
+
+
+def orient_4d_xy_zw(x, y, z, w):
+    s2 = (x + y) * -0.178275657951399372 + (z + w) * 0.215623393288842828
+    t2 = (z + w) * -0.403949762580207112 + (x + y) * -0.375199083010075342
+    return x + s2, y + s2, z + t2, w + t2
+
+
+def classic_skew_4d(v):
+    s = -0.138196601125011 * sum(v)
+    return [c + s for c in v]
+
+
+def oriented(seed_sim, dims, orientation, p):
+    """The orientations by name, in the module's enum order: 0 CLASSIC, 1 IMPROVE_X, 2 IMPROVE_XY, ..."""
+    if dims == 2:
+        return seed_sim.noise2(*p) if orientation == 0 else seed_sim.noise2_skewed(*orient_2d(*p))
+    if dims == 3:
+        if orientation == 0:
+            return seed_sim.noise3_classic(*p)
+        return seed_sim.noise3_bcc(*(orient_3d_xy(*p) if orientation == 2 else orient_3d_xz(*p)))
+    if orientation == 0:
+        return seed_sim.noise4_classic(*p)
+    forms = {4: orient_4d_xyz, 5: orient_4d_xyz_xy, 6: orient_4d_xyz_xz, 7: orient_4d_xy_zw}
+    return seed_sim.noise4_base(*forms[orientation](*p))
+
+
+def check_orientations():
+    """Every orientation must be the classic transform followed by a rotation (orthonormal, determinant +-1)."""
+    def matrix(fn, dims):
+        columns = []
+        for k in range(dims):
+            e = [0.0] * dims
+            e[k] = 1.0
+            columns.append(list(fn(*e)))
+        return columns  # columns[k] is the image of axis k
+
+    def check_orthonormal(columns, label):
+        for a in range(len(columns)):
+            for b in range(a, len(columns)):
+                dot = sum(x * y for x, y in zip(columns[a], columns[b]))
+                assert abs(dot - (1.0 if a == b else 0.0)) < 1e-9, (label, a, b, dot)
+
+    # 2D and 3D: the classic transform of the module is the skew (2D) or a rotation (3D).
+    def classic_2d(x, y):
+        s = SKEW_2D * (x + y)
+        return x + s, y + s
+
+    s2d = matrix(classic_2d, 2)
+    inverse_det = s2d[0][0] * s2d[1][1] - s2d[1][0] * s2d[0][1]
+    inverse = [[s2d[1][1] / inverse_det, -s2d[1][0] / inverse_det], [-s2d[0][1] / inverse_det, s2d[0][0] / inverse_det]]
+    m = matrix(orient_2d, 2)
+    # rotation = classic^-1 * m, as columns
+    rotation = [[inverse[0][0] * c[0] + inverse[1][0] * c[1], inverse[0][1] * c[0] + inverse[1][1] * c[1]] for c in m]
+    check_orthonormal(rotation, "2D IMPROVE_X")
+
+    check_orthonormal(matrix(orient_3d_xy, 3), "3D IMPROVE_XY")
+    check_orthonormal(matrix(orient_3d_xz, 3), "3D IMPROVE_XZ")
+
+    def solve(columns, vector):
+        """`columns` as a matrix applied to x gives `vector`: Gauss-Jordan."""
+        n = len(vector)
+        rows = [[columns[c][r] for c in range(n)] + [vector[r]] for r in range(n)]
+        for i in range(n):
+            pivot = max(range(i, n), key=lambda r: abs(rows[r][i]))
+            rows[i], rows[pivot] = rows[pivot], rows[i]
+            rows[i] = [v / rows[i][i] for v in rows[i]]
+            for r in range(n):
+                if r != i:
+                    f = rows[r][i]
+                    rows[r] = [a - f * b for a, b in zip(rows[r], rows[i])]
+        return [rows[r][n] for r in range(n)]
+
+    skew4 = matrix(lambda *v: tuple(classic_skew_4d(v)), 4)
+    for label, fn in (("IMPROVE_XYZ", orient_4d_xyz), ("IMPROVE_XYZ_XY", orient_4d_xyz_xy),
+                      ("IMPROVE_XYZ_XZ", orient_4d_xyz_xz), ("IMPROVE_XY_ZW", orient_4d_xy_zw)):
+        image = matrix(fn, 4)
+        # rotation columns: skew4 * r = image  =>  r = skew4^-1 * image
+        rotation = [solve(skew4, column) for column in image]
+        check_orthonormal(rotation, "4D " + label)
+
+
+check_orientations()
+
+
+# ---- 6D and 8D simplex noise on a skewed lattice, for tiled noise ----
+
+SLOPE1 = 3.1604936
+ND_RADIUS_SQUARED = 0.5
+ND_SCALE_TOP = 108.0
+
+
+def nd_constants(lanes):
+    root = math.sqrt(lanes + 1)
+    return (root - 1) / lanes, (1 - 1 / root) / lanes
+
+
+def simplex_nd(seed, x, window=(0, 1)):
+    """Sum the kernel of every lattice point of the skewed lattice in `window` around the cell.
+
+    The module walks the one simplex around the point. This adds up all the lattice points of the cube
+    cell (or a wider window) whose kernel is positive, so it needs no knowledge of which are corners.
+    """
+    lanes = len(x)
+    skew, unskew = nd_constants(lanes)
+    shift = skew * sum(x)
+    cells = [math.floor(c + shift) for c in x]
+    total = 0.0
+    for flat in range(len(window) ** lanes):
+        step = []
+        rest = flat
+        for _ in range(lanes):
+            step.append(window[rest % len(window)])
+            rest //= len(window)
+        lattice = [c + s for c, s in zip(cells, step)]
+        pull = unskew * sum(lattice)
+        offset = [x[k] - (lattice[k] - pull) for k in range(lanes)]
+        attn = ND_RADIUS_SQUARED - sum(o * o for o in offset)
+        if attn <= 0:
+            continue
+        h = hash_cell(lattice, seed)
+        along = sum(offset[k] if (h >> k) & 1 == 0 else -offset[k] for k in range(lanes))
+        total += attn ** 4 * along
+    return total * ND_SCALE_TOP / math.sqrt(lanes)
+
+
+def circle(x, period):
+    turns = x / period
+    turns -= math.floor(turns)
+    radius = period / (2 * math.pi)
+    angle = turns * (2 * math.pi)
+    return radius * math.cos(angle), radius * math.sin(angle)
+
+
+def simplex_tiled(seed, point, period):
+    """Tiled simplex noise in 1D to 4D: the torus sampled by 2D, 4D, 6D or 8D noise."""
+    wound = []
+    for c, q in zip(point, period):
+        wound += circle(c, q)
+    if len(point) <= 2:
+        sim = Simplex(seed)
+        return sim.noise2(*wound) if len(point) == 1 else sim.noise4_classic(*wound)
+    return simplex_nd(seed, wound)
+
+
+def check_nd_constants():
+    """The kernel radius never reaches a lattice point outside the simplex, and one corner cannot exceed 1.
+
+    Over random samples the sum over the whole neighbourhood must equal the sum over the cube cell
+    (so no point beyond the cell contributes), and the scaled sum must stay inside [-1, 1].
+    """
+    rng = random.Random(99)
+    for lanes in (6, 8):
+        peak = 0.0
+        for _ in range(150):
+            x = [rng.uniform(-3, 3) for _ in range(lanes)]
+            narrow = simplex_nd(5, x)
+            if _ < 6:
+                wide = simplex_nd(5, x, (-1, 0, 1, 2))
+                assert abs(narrow - wide) < 1e-9, (lanes, narrow, wide)
+            peak = max(peak, abs(narrow))
+        assert peak <= 1.0, (lanes, peak)
+
+
+
 # ---- Hash, value noise and cellular noise, from the module's definitions ----
 
 def hash32(value, seed):
@@ -471,10 +721,26 @@ def value_noise(seed, point, period=None):
     return total
 
 
-def cellular(seed, point, distance, jitter, period=None, reach=1):
-    """The nearest two feature points over a (2 * reach + 1)-wide window of cells."""
+# The largest f2 a sample can have for jitter 1 (see the module header), per dimension; a cell `m` cells
+# away along some axis holds no point nearer than `m - 1`, so the cells within `ceil(bound)` of the
+# sample's own are all that can matter. Manhattan distances add the axes, so they grow with the dimension.
+F2_BOUND = {
+    "EUCLIDEAN": {2: 1.8029, 3: 2.0616, 4: 2.2913},
+    "SQUARED": {2: 1.8029, 3: 2.0616, 4: 2.2913},
+    "MANHATTAN": {2: 2.5, 3: 3.5, 4: 4.5},
+    "CHEBYSHEV": {2: 1.5, 3: 1.5, 4: 1.5},
+}
+
+
+def exact_reach(distance, dims):
+    return math.ceil(F2_BOUND[distance][dims])
+
+
+def cellular(seed, point, distance, jitter, period=None, reach=None):
+    """The nearest two feature points over every cell within `reach` (the exact reach by default)."""
     dims = len(point)
     period = period or [0] * dims
+    reach = exact_reach(distance, dims) if reach is None else reach
     cells, fracs = zip(*(split(c) for c in point))
     jitter = max(0.0, min(1.0, jitter))
     found = []
@@ -489,9 +755,9 @@ def cellular(seed, point, distance, jitter, period=None, reach=1):
 
     for chosen in walk(0, []):
         wrapped = [wrap(cells[d] + chosen[d], period[d]) for d in range(dims)]
-        # The module hashes a 3-element cell in both 2D and 3D, with z = 0 in 2D.
+        # The module hashes a 3-element cell in both 2D and 3D, with z = 0 in 2D, and 4 elements in 4D.
         h = hash_cell(wrapped + [0] * (3 - dims), seed)
-        rands = [unit_float(h), unit_float(fmix32((h + 0x632BE5AB) & M32)), unit_float(fmix32((h + 0x2545F491) & M32))]
+        rands = [unit_float(h)] + [unit_float(fmix32((h + salt) & M32)) for salt in (0x632BE5AB, 0x2545F491, 0x7F4A7C15)]
         delta = [chosen[d] + 0.5 + (rands[d] - 0.5) * jitter - fracs[d] for d in range(dims)]
         if distance == "MANHATTAN":
             d = sum(abs(v) for v in delta)
@@ -507,6 +773,20 @@ def cellular(seed, point, distance, jitter, period=None, reach=1):
     return f1, f2, found[0][1]
 
 
+def check_cellular_reach():
+    """One more ring of cells never changes f1 or f2, for any jitter and distance: the reach is enough."""
+    rng = random.Random(5)
+    for dims in (2, 3, 4):
+        for kind in F2_BOUND:
+            trials = 60 if dims < 4 else (6 if kind == "MANHATTAN" else 25)
+            for _ in range(trials):
+                jitter = rng.choice([1.0, 1.0, 0.95, 0.5, rng.random()])
+                p = sample_point(rng, dims, 40)
+                a = cellular(1, p, kind, jitter)
+                b = cellular(1, p, kind, jitter, reach=exact_reach(kind, dims) + 1)
+                assert abs(a[0] - b[0]) < 1e-12 and abs(a[1] - b[1]) < 1e-12, (dims, kind, jitter, p, a, b)
+
+
 # ---- The generated source ----
 
 def sample_point(rng, dims, extent):
@@ -519,16 +799,19 @@ def check_against_reference():
         x, y, z = (rng.uniform(-300, 300) for _ in range(3))
         assert abs(perlin_reference_3d(x, y, z) - gradient_nd(0, [x, y, z])) < 1e-12
         assert abs(perlin_reference_2d(x, y) - gradient_nd(0, [x, y])) < 1e-12
+    # The value the port gives for the input the module's tests also use.
     assert abs(perlin_reference_3d(3.14, 42, 7) - 0.13691995878400012) < 1e-15
 
 
 def generate():
     check_against_reference()
+    check_cellular_reach()
+    check_nd_constants()
     rng = random.Random(20240601)
     out = [
         "// Generated by tools/generators/generate_noise_expected.py; do not edit.",
         "// Expected values computed in Python independently of Extensions/Noise. The reference cases are",
-        "// Ken Perlin's improved noise (ImprovedNoise.java) and KdotJPG's OpenSimplex2F (CC0); the rest follow the",
+        "// Ken Perlin's improved noise (from the method of his SIGGRAPH 2002 paper) and KdotJPG's OpenSimplex2 (CC0); the rest follow the",
         "// definitions in the module header. Inputs are float32, outputs float64.",
         "",
     ]
@@ -587,11 +870,38 @@ def generate():
     out.append("SIMPLEX_CASES :: Seeded_Case.[")
     for seed in (0, 1, 2024, 0x7FFFFFFF, 0xFFFFFFFF):
         sim = Simplex(seed)
-        for dims in (2, 3, 4):
+        for dims in (1, 2, 3, 4):
             for _ in range(40):
-                p = sample_point(rng, dims, 100)
-                value = [sim.noise2, sim.noise3_classic, sim.noise4_classic][dims - 2](*p)
+                p = sample_point(rng, dims, 40)
+                value = [sim.noise1, sim.noise2, sim.noise3_classic, sim.noise4_classic][dims - 1](*p)
                 out.append(f"    .{{ {seed}, {dims}, {array(p + [0.0] * (4 - dims))}, .[0, 0, 0, 0], {number(value)} }},")
+    out.append("];")
+    out.append("")
+
+    # The orientations; `orientation` is the index in Simplex_Orientation.
+    out.append("Oriented_Case :: struct { seed: u32; dims: s64; orientation: s64; p: [4] float64; value: float64; }")
+    out.append("ORIENTED_CASES :: Oriented_Case.[")
+    for seed in (0, 7, 2024, 0xFFFFFFFF):
+        sim = Simplex(seed)
+        for dims, kinds in ((2, (1,)), (3, (2, 3)), (4, (4, 5, 6, 7))):
+            for orientation in kinds:
+                for _ in range(15):
+                    p = sample_point(rng, dims, 40)
+                    value = oriented(sim, dims, orientation, p)
+                    out.append(f"    .{{ {seed}, {dims}, {orientation}, {array(p + [0.0] * (4 - dims))}, {number(value)} }},")
+    out.append("];")
+    out.append("")
+
+    # Tiled simplex noise: `period` is in the units of `p`.
+    out.append("Tiled_Simplex_Case :: struct { seed: u32; dims: s64; p: [4] float64; period: [4] float64; value: float64; }")
+    out.append("TILED_SIMPLEX_CASES :: Tiled_Simplex_Case.[")
+    for seed in (0, 3, 0xBEEF):
+        for dims in (1, 2, 3, 4):
+            for _ in range(15):
+                period = [f32(rng.uniform(1.5, 9)) for _ in range(dims)]
+                p = sample_point(rng, dims, 30)
+                value = simplex_tiled(seed, p, period)
+                out.append(f"    .{{ {seed}, {dims}, {array(p + [0.0] * (4 - dims))}, {array(period + [0.0] * (4 - dims))}, {number(value)} }},")
     out.append("];")
     out.append("")
 
@@ -617,36 +927,43 @@ def generate():
     out.append("")
 
     # Cellular noise.
-    out.append("Cellular_Case :: struct { seed: u32; dims: s64; p: [3] float64; period: [3] s32; distance: s64; jitter: float64; f1: float64; f2: float64; id: u32; }")
+    out.append("Cellular_Case :: struct { seed: u32; dims: s64; p: [4] float64; period: [4] s32; distance: s64; jitter: float64; f1: float64; f2: float64; id: u32; }")
     out.append("CELLULAR_CASES :: Cellular_Case.[")
     kinds = ["EUCLIDEAN", "SQUARED", "MANHATTAN", "CHEBYSHEV"]
     for seed in (0, 9):
-        for dims in (2, 3):
+        for dims in (2, 3, 4):
             for index, kind in enumerate(kinds):
-                for jitter in (1.0, 0.6):
-                    for _ in range(5):
+                for jitter in (1.0, 0.6, 0.0):
+                    for _ in range(4 if dims == 4 else 5):
                         p = sample_point(rng, dims, 50)
                         f1, f2, ident = cellular(seed, p, kind, jitter)
-                        out.append(f"    .{{ {seed}, {dims}, {array(p + [0.0] * (3 - dims))}, .[0, 0, 0], {index}, {number(jitter)}, {number(f1)}, {number(f2)}, {ident} }},")
-    for dims in (2, 3):
+                        out.append(f"    .{{ {seed}, {dims}, {array(p + [0.0] * (4 - dims))}, .[0, 0, 0, 0], {index}, {number(jitter)}, {number(f1)}, {number(f2)}, {ident} }},")
+    for dims in (2, 3, 4):
         for _ in range(8):
             period = [rng.randint(1, 7) for _ in range(dims)]
             p = sample_point(rng, dims, 30)
             f1, f2, ident = cellular(4, p, "EUCLIDEAN", 1.0, period)
-            out.append(f"    .{{ 4, {dims}, {array(p + [0.0] * (3 - dims))}, .[{', '.join(str(v) for v in period + [0] * (3 - dims))}], 0, 1.0, {number(f1)}, {number(f2)}, {ident} }},")
+            out.append(f"    .{{ 4, {dims}, {array(p + [0.0] * (4 - dims))}, .[{', '.join(str(v) for v in period + [0] * (4 - dims))}], 0, 1.0, {number(f1)}, {number(f2)}, {ident} }},")
     out.append("];")
     out.append("")
 
-    # How often a 3 by 3 search misses the true two nearest points: the module documents the result.
-    miss_f1 = miss_f2 = 0
-    trials = 20000
-    for _ in range(trials):
-        p = sample_point(rng, 2, 50)
-        near = cellular(0, p, "EUCLIDEAN", 1.0, reach=1)
-        far = cellular(0, p, "EUCLIDEAN", 1.0, reach=2)
-        miss_f1 += abs(near[0] - far[0]) > 1e-12
-        miss_f2 += abs(near[1] - far[1]) > 1e-12
-    out.append(f"// A 3 by 3 search differed from a 5 by 5 search in {miss_f1} of {trials} 2D samples for f1 and {miss_f2} for f2.")
+    # Samples where a 3 by 3 (by 3) search is not enough: the second nearest point (or the nearest, at high
+    # jitter) lies in the ring beyond. They are rare, about 1 in 1000 near the cell corners and edges
+    # where they occur, so the samples are drawn from there.
+    out.append("WIDE_CELLULAR_CASES :: Cellular_Case.[")
+    for dims, wanted in ((2, 12), (3, 4)):
+        found = 0
+        while found < wanted:
+            p = [f32(math.floor(rng.uniform(-50, 50)) + rng.choice([0.0, 0.03, 0.97, 0.999])) for _ in range(dims)]
+            near = cellular(2, p, "EUCLIDEAN", 1.0, reach=1)
+            if near[1] <= 1.0:
+                continue
+            far = cellular(2, p, "EUCLIDEAN", 1.0)
+            if abs(near[0] - far[0]) > 1e-9 or abs(near[1] - far[1]) > 1e-9:
+                found += 1
+                out.append(f"    .{{ 2, {dims}, {array(p + [0.0] * (4 - dims))}, .[0, 0, 0, 0], 0, 1.0, {number(far[0])}, {number(far[1])}, {far[2]} }},")
+    out.append("];")
+    out.append("")
 
     return "\n".join(out) + "\n"
 

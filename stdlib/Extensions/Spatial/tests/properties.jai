@@ -280,7 +280,7 @@ a_tree_box_query_matches_a_scan :: (scene: Scene, leaf: int) {
     bvh: Bvh(3, float32, int);
     items := array_view(scene.items, 0, scene.count);
 
-    build(*bvh, items, .{ leaf_size = 1 + leaf % 6, bins = ifx leaf % 2 == 0 then 16 else 0 });
+    build(*bvh, items, .{ bins = ifx leaf % 2 == 0 then 16 else 0 });
     defer deinit(*bvh);
 
     found: [..] int;
@@ -308,11 +308,11 @@ any_leaf :: (rng: *Rng) -> int {
     return cast(int) rng_below(rng, 12);
 }
 
-a_tree_follows_moves_after_refit_and_rebuild :: (scene: Scene) {
+a_tree_follows_moves_and_rebuilds :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
     items := array_view(scene.items, 0, scene.count);
 
-    build(*bvh, items, .{ leaf_size = 2 });
+    build(*bvh, items);
     defer deinit(*bvh);
 
     live := scene;
@@ -328,12 +328,11 @@ a_tree_follows_moves_after_refit_and_rebuild :: (scene: Scene) {
 
     defer array_free(wanted);
 
-    refit(*bvh);
     found: [..] int;
 
     defer array_free(found);
     query(*bvh, scene.probe, *found);
-    expect(same_handles(found, wanted), "after refit");
+    expect(same_handles(found, wanted), "after moves");
 
     rebuild(*bvh);
     found.count = 0;
@@ -344,7 +343,7 @@ a_tree_follows_moves_after_refit_and_rebuild :: (scene: Scene) {
 a_two_dimensional_tree_matches_a_scan :: (scene: Scene2) {
     bvh: Bvh(2, float32, int);
 
-    build(*bvh, array_view(scene.items, 0, scene.count), .{ leaf_size = 3 });
+    build(*bvh, array_view(scene.items, 0, scene.count));
     defer deinit(*bvh);
 
     found: [..] int;
@@ -409,7 +408,7 @@ exact_sphere :: (handle: int, ray: Ray3, limit: float32, data: *void) -> float32
 a_tree_ray_cast_with_an_exact_test_finds_the_nearest_shape :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
 
-    build(*bvh, array_view(scene.items, 0, scene.count), .{ leaf_size = 2 });
+    build(*bvh, array_view(scene.items, 0, scene.count));
     defer deinit(*bvh);
 
     live := scene;
@@ -453,7 +452,7 @@ a_ray_cast_limit_hides_farther_boxes :: (scene: Scene) {
 a_tree_frustum_query_matches_a_scan :: (scene: Scene) {
     bvh: Bvh(3, float32, int);
 
-    build(*bvh, array_view(scene.items, 0, scene.count), .{ leaf_size = 2 });
+    build(*bvh, array_view(scene.items, 0, scene.count));
     defer deinit(*bvh);
 
     view := look_at_rh(Mat4, scene.ray.origin, scene.ray.origin + scene.ray.direction, Vec3.Y);

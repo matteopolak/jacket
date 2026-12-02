@@ -101,8 +101,7 @@ turbulence :: (n: *Noise, p: $V/Vec, fractal := Fractal.{}, kind := Noise_Kind.G
 
 // A repeating [fbm]: the result at `p` equals the result at `p + period` along each axis. Every
 // octave must repeat too, so `lacunarity` is rounded to a whole number (at least 1) and each
-// octave's period is the previous one's times it. `period` is in cells of the first octave. With
-// `.SIMPLEX` only 2D is available.
+// octave's period is the previous one's times it. `period` is in cells of the first octave.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -245,12 +244,7 @@ layered_tiled :: (n: *Noise, p: $V/Vec, period: Vec(V.N, s32), fractal: Fractal,
         value: float32 = ---;
 
         if kind == .SIMPLEX {
-            #if V.N == 2 {
-                value = simplex_noise_tiled(n, scaled, convert(Vec2, scaled_period));
-            } else {
-                value = 0;
-                assert(false, "Noise: tiled simplex noise is only available in 2D");
-            }
+            value = simplex_noise_tiled(n, scaled, convert(V, scaled_period));
         } else if kind == .VALUE {
             value = value_noise_tiled(n, scaled, scaled_period);
         } else {

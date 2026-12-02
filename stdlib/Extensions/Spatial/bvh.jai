@@ -1,11 +1,16 @@
-// The BVH: a binary tree of boxes over a fixed set of items, built with the surface area heuristic.
+// The BVH: a binary tree of boxes over a set of items. It is built top-down with the surface area
+// heuristic, and items can then be inserted, removed and moved one at a time. Insertion picks the
+// sibling that grows the tree's boxes least and rotates subtrees to keep it balanced, the design
+// of Box2D's dynamic tree (Erin Catto, MIT license; erincatto/box2d at commit 178495ba, whose
+// license is in LICENSE-box2d beside this file).
 
 // ---- Build ----
 
 // Builds the tree over `items`, copying them, with `allocator` as the allocator for everything it
 // holds from now on (`context.allocator` by default). Handles must be unique. A tree that already
 // holds items is freed first. `options` picks the split: see [Bvh_Options]. Call [deinit] to free the
-// tree. Building takes about `n log n` steps.
+// tree. Building takes about `n log n` steps. A tree can also start empty and grow with [insert], but
+// building over the whole set gives the better tree.
 //
 // ```jai
 // #import "Extensions/Geometry";
@@ -28,25 +33,28 @@ build :: (bvh: *$B/Bvh, items: [] Bvh_Item(B.N, B.T, B.Handle), options: Bvh_Opt
     push_allocator(allocator);
 
     array_reserve(*bvh.items, items.count);
+    array_reserve(*bvh.leaves, items.count);
 
     for items {
         slot, added := Hash_Map.entry(*bvh.slots, it.handle);
+
         assert(added, "Spatial: build needs unique handles");
         slot.* = bvh.items.count;
         array_add(*bvh.items, it);
+        array_add(*bvh.leaves, -1);
     }
 
     if items.count == 0 return;
 
-    leaf_size := smax(options.leaf_size, 1);
     bins := min(smax(options.bins, 0), MAX_BINS);
 
     stack: [..] Work;
 
     defer array_free(stack);
 
-    array_add(*bvh.nodes, .{});
-    array_add(*stack, Work.{ 0, 0, cast(s32) items.count, 0 });
+    array_reserve(*bvh.nodes, 2 * items.count - 1);
+    bvh.root = alloc_node(bvh);
+    array_add(*stack, Work.{ bvh.root, 0, cast(s32) items.count, 0 });
 
     while stack.count > 0 {
         work := stack[stack.count - 1];
@@ -64,23 +72,34 @@ build :: (bvh: *$B/Bvh, items: [] Bvh_Item(B.N, B.T, B.Handle), options: Bvh_Opt
 
         bvh.nodes[work.node].box = box;
 
-        if work.count <= leaf_size || work.depth >= MAX_DEPTH {
-            bvh.nodes[work.node].first = work.start;
-            bvh.nodes[work.node].count = work.count;
+        if work.count == 1 {
+            bvh.nodes[work.node].item = work.start;
+            bvh.leaves[work.start] = work.node;
             continue;
         }
 
-        left_count := split_range(range, box, centers, bins);
+        // Deep down, halve at the median so that the tree stays shallow whatever the boxes are.
+        left_count := split_range(range, box, centers, ifx work.depth >= SPLIT_DEPTH then 0 else bins);
 
-        left := cast(s32) bvh.nodes.count;
+        left := alloc_node(bvh);
+        right := alloc_node(bvh);
 
-        array_add(*bvh.nodes, .{});
-        array_add(*bvh.nodes, .{});
-        bvh.nodes[work.node].first = left;
-        bvh.nodes[work.node].count = 0;
+        bvh.nodes[work.node].left = left;
+        bvh.nodes[work.node].right = right;
+        bvh.nodes[left].parent = work.node;
+        bvh.nodes[right].parent = work.node;
 
-        array_add(*stack, Work.{ left + 1, work.start + cast(s32) left_count, work.count - cast(s32) left_count, work.depth + 1 });
+        array_add(*stack, Work.{ right, work.start + cast(s32) left_count, work.count - cast(s32) left_count, work.depth + 1 });
         array_add(*stack, Work.{ left, work.start, cast(s32) left_count, work.depth + 1 });
+    }
+
+    // Children are allocated after their parent, so one pass from the end sees them first.
+    i := bvh.nodes.count - 1;
+
+    while i >= 0 {
+        node := *bvh.nodes[i];
+        if node.left >= 0 node.height = 1 + smax(bvh.nodes[node.left].height, bvh.nodes[node.right].height);
+        i -= 1;
     }
 
     // Splitting reordered the items: point each handle at its final position.
@@ -102,12 +121,16 @@ deinit :: (bvh: *$B/Bvh) {
 
     array_reset(*bvh.nodes);
     array_reset(*bvh.items);
+    array_reset(*bvh.leaves);
     Hash_Map.deinit(*bvh.slots);
+    bvh.root = -1;
+    bvh.free = -1;
 }
 
-// Builds the tree again over the items it holds, with their current boxes. After many [move]s a
-// tree that was only [refit] has loose boxes and slow queries; a rebuild gives it a fresh shape.
-// The order of items, and so of results, may change.
+// Builds the tree again over the items it holds, with their current boxes. A tree that has seen many
+// [insert]s, [delete]s and [move]s stays balanced but its boxes overlap more than a fresh tree's;
+// rebuilding restores the best query speed. [cost] says how far a tree has drifted. The order of
+// items, and so of results, may change.
 //
 // ```jai
 // #import "Extensions/Geometry";
@@ -129,31 +152,48 @@ rebuild :: (bvh: *$B/Bvh, options: Bvh_Options = .{}) {
     build(bvh, copy, options, allocator);
 }
 
-// ---- Movement ----
+// ---- Editing ----
 
-// Gives the item a new box. The tree's boxes do not follow until [refit]: queries made in between
-// can miss the item. Move every item that moved, then refit once. Returns false when `handle` is not
-// in the tree.
+// Adds the item `handle` with the box `box` and returns true, or returns false and changes nothing
+// when `handle` is already in the tree (use [move] to change its box). A tree that was never built
+// starts empty and uses `context.allocator`. Insertion costs about `log n` steps. The box must be
+// finite; an empty box is kept but no query finds it.
 //
 // ```jai
 // #import "Extensions/Geometry";
 // #import "Extensions/Linear";
 // bvh: Bvh(2, float32, int);
-// build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
 // defer deinit(*bvh);
-// assert(move(*bvh, 1, Aabb2.{ min = Vec2.{ 9, 9 }, max = Vec2.{ 10, 10 } }));
-// refit(*bvh);
+// assert(insert(*bvh, 7, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE }));
+// assert(!insert(*bvh, 7, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE }));
+// assert(bvh.items.count == 1);
 // ```
-move :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
-    slot := Hash_Map.find(*bvh.slots, handle);
-    if !slot return false;
-    bvh.items[slot.*].box = box;
+insert :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
+    if !bvh.allocator.proc bvh.allocator = context.allocator;
+
+    push_allocator(bvh.allocator);
+
+    slot, added := Hash_Map.entry(*bvh.slots, handle);
+    if !added return false;
+
+    index := bvh.items.count;
+
+    slot.* = index;
+    array_add(*bvh.items, .{ handle, box });
+
+    leaf := alloc_node(bvh);
+
+    bvh.nodes[leaf].box = box;
+    bvh.nodes[leaf].item = cast(s32) index;
+    array_add(*bvh.leaves, leaf);
+    insert_leaf(bvh, leaf);
+    keep_shallow(bvh);
+
     return true;
 }
 
-// Recomputes every node's box from the items' current boxes, in one pass over the tree, which
-// keeps its shape: cheap after movement, but the tree gets worse as items drift from where it was
-// built. See [rebuild].
+// Takes the item out. Returns false when `handle` is not in the tree. Removal costs about `log n`
+// steps, and the order of the remaining items may change.
 //
 // ```jai
 // #import "Extensions/Geometry";
@@ -162,28 +202,97 @@ move :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
 // build(*bvh, Bvh_Item(2, float32, int).[
 //     .{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } },
 //     .{ 2, Aabb2.{ min = Vec2.{ 4, 4 }, max = Vec2.{ 5, 5 } } },
-// ], .{ leaf_size = 1 });
+// ]);
 // defer deinit(*bvh);
-// move(*bvh, 1, Aabb2.{ min = Vec2.{ 20, 20 }, max = Vec2.{ 21, 21 } });
-// refit(*bvh);
-// assert(bvh.nodes[0].box.max == Vec2.{ 21, 21 });
+// assert(delete(*bvh, 1) && !delete(*bvh, 1));
+// assert(bvh.items.count == 1 && !contains(*bvh, 1));
 // ```
-refit :: (bvh: *$B/Bvh) {
-    // Children always come after their parent, so one pass from the end sees them first.
-    i := bvh.nodes.count - 1;
+delete :: (bvh: *$B/Bvh, handle: B.Handle) -> bool {
+    push_allocator(bvh.allocator);
 
-    while i >= 0 {
-        node := *bvh.nodes[i];
-        node.box = .{};
+    index, found := Hash_Map.delete(*bvh.slots, handle);
+    if !found return false;
 
-        if node.count > 0 {
-            for j: node.first..node.first + node.count - 1 node.box = merge(node.box, bvh.items[j].box);
-        } else {
-            node.box = merge(bvh.nodes[node.first].box, bvh.nodes[node.first + 1].box);
-        }
+    leaf := bvh.leaves[index];
+    last := bvh.items.count - 1;
 
-        i -= 1;
+    remove_leaf(bvh, leaf);
+    free_node(bvh, leaf);
+
+    if index != last {
+        // The last item takes the freed place.
+        bvh.items[index] = bvh.items[last];
+        bvh.leaves[index] = bvh.leaves[last];
+        bvh.nodes[bvh.leaves[index]].item = cast(s32) index;
+        Hash_Map.find(*bvh.slots, bvh.items[index].handle).* = index;
     }
+
+    bvh.items.count -= 1;
+    bvh.leaves.count -= 1;
+
+    return true;
+}
+
+// Gives the item a new box, taking effect at once. Returns false when `handle` is not in the tree.
+// Moving costs about as much as [delete] and [insert] together. When most items move every frame,
+// [rebuild] each frame can be cheaper, and a [Grid] is better still for items of a similar size.
+//
+// ```jai
+// #import "Extensions/Geometry";
+// #import "Extensions/Linear";
+// bvh: Bvh(2, float32, int);
+// build(*bvh, Bvh_Item(2, float32, int).[.{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } }]);
+// defer deinit(*bvh);
+// assert(move(*bvh, 1, Aabb2.{ min = Vec2.{ 9, 9 }, max = Vec2.{ 10, 10 } }));
+// found: [..] int;
+// defer array_free(found);
+// query(*bvh, Aabb2.{ min = Vec2.{ 8, 8 }, max = Vec2.{ 11, 11 } }, *found);
+// assert(found.count == 1);
+// ```
+move :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
+    push_allocator(bvh.allocator);
+
+    slot := Hash_Map.find(*bvh.slots, handle);
+    if !slot return false;
+
+    index := slot.*;
+
+    if bvh.items[index].box == box return true;
+
+    leaf := bvh.leaves[index];
+
+    bvh.items[index].box = box;
+    remove_leaf(bvh, leaf);
+    bvh.nodes[leaf].box = box;
+    insert_leaf(bvh, leaf);
+    keep_shallow(bvh);
+
+    return true;
+}
+
+// How costly the tree is to search: the total surface area (perimeter in 2D) of its inner boxes. Boxes
+// that overlap less give a smaller cost and faster queries. Compare a tree with a fresh one over the
+// same items to decide whether to [rebuild].
+//
+// ```jai
+// #import "Extensions/Geometry";
+// #import "Extensions/Linear";
+// bvh: Bvh(2, float32, int);
+// build(*bvh, Bvh_Item(2, float32, int).[
+//     .{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } },
+//     .{ 2, Aabb2.{ min = Vec2.{ 1, 0 }, max = Vec2.{ 2, 1 } } },
+// ]);
+// defer deinit(*bvh);
+// assert(cost(*bvh) == 6);
+// ```
+cost :: (bvh: *$B/Bvh) -> B.T {
+    total: B.T = 0;
+
+    for bvh.nodes {
+        if it.height > 0 total += box_area(it.box);
+    }
+
+    return total;
 }
 
 // Whether the tree holds `handle`.
@@ -221,9 +330,11 @@ contains :: (bvh: *$B/Bvh, handle: B.Handle) -> bool {
 // assert(found.count == 1 && found[0] == "tree");
 // ```
 query :: (bvh: *$B/Bvh, shape: $S, results: *[..] B.Handle) {
-    if bvh.nodes.count == 0 return;
+    if bvh.root < 0 return;
 
     stack: [MAX_DEPTH + 2] s32;
+
+    stack[0] = bvh.root;
     top := 1;
 
     while top > 0 {
@@ -231,13 +342,11 @@ query :: (bvh: *$B/Bvh, shape: $S, results: *[..] B.Handle) {
         node := bvh.nodes[stack[top]];
         if !overlaps(shape, node.box) continue;
 
-        if node.count > 0 {
-            for j: node.first..node.first + node.count - 1 {
-                if overlaps(shape, bvh.items[j].box) array_add(results, bvh.items[j].handle);
-            }
+        if node.left < 0 {
+            array_add(results, bvh.items[node.item].handle);
         } else {
-            stack[top] = node.first + 1;
-            stack[top + 1] = node.first;
+            stack[top] = node.right;
+            stack[top + 1] = node.left;
             top += 2;
         }
     }
@@ -285,10 +394,12 @@ query_radius :: (bvh: *$B/Bvh, center: Vec(B.N, B.T), radius: B.T, results: *[..
 // assert(found.count == 1 && found[0] == 1);
 // ```
 query_frustum :: (bvh: *$B/Bvh, frustum: $F/Frustum_Of, results: *[..] B.Handle) {
-    if bvh.nodes.count == 0 return;
+    if bvh.root < 0 return;
 
     stack: [MAX_DEPTH + 2] s32;
     inside: [MAX_DEPTH + 2] bool;
+
+    stack[0] = bvh.root;
     top := 1;
 
     while top > 0 {
@@ -302,14 +413,12 @@ query_frustum :: (bvh: *$B/Bvh, frustum: $F/Frustum_Of, results: *[..] B.Handle)
             wholly = state == .INSIDE;
         }
 
-        if node.count > 0 {
-            for j: node.first..node.first + node.count - 1 {
-                if wholly || classify(frustum, bvh.items[j].box) != .OUTSIDE array_add(results, bvh.items[j].handle);
-            }
+        if node.left < 0 {
+            array_add(results, bvh.items[node.item].handle);
         } else {
-            stack[top] = node.first + 1;
+            stack[top] = node.right;
             inside[top] = wholly;
-            stack[top + 1] = node.first;
+            stack[top + 1] = node.left;
             inside[top + 1] = wholly;
             top += 2;
         }
@@ -377,14 +486,229 @@ raycast_boxes :: (bvh: *$B/Bvh, ray: Ray(B.N, B.T), max_distance: B.T = Math.FLO
 
 #scope_module
 
-MAX_DEPTH :: 48;
+// The tree is at most this deep, which sizes the stacks of the queries.
+MAX_DEPTH :: 64;
 MAX_BINS :: 64;
+// Below this depth a build halves at the median, so a built tree is at most this plus 31 deep.
+SPLIT_DEPTH :: 24;
 
 Work :: struct {
     node: s32;
     start: s32;
     count: s32;
     depth: s32;
+}
+
+// The surface area of a box, 0 for an empty one.
+box_area :: (box: Aabb($N, $T)) -> T {
+    if is_empty(box) return 0;
+    return surface_area(box);
+}
+
+// A node from the free list, or a new one, reset to a leaf with no parent.
+alloc_node :: (bvh: *$B/Bvh) -> s32 {
+    if bvh.free >= 0 {
+        index := bvh.free;
+
+        bvh.free = bvh.nodes[index].parent;
+        bvh.nodes[index] = .{};
+
+        return index;
+    }
+
+    array_add(*bvh.nodes, .{});
+
+    return cast(s32) bvh.nodes.count - 1;
+}
+
+// Puts the node on the free list, which links through `parent`.
+free_node :: (bvh: *$B/Bvh, index: s32) {
+    bvh.nodes[index] = .{};
+    bvh.nodes[index].height = -1;
+    bvh.nodes[index].parent = bvh.free;
+    bvh.free = index;
+}
+
+// A tree grown by many inserts is balanced by rotations, which keep it shallow in practice but do
+// not bound its depth; one too deep for the query stacks is built again.
+keep_shallow :: (bvh: *$B/Bvh) {
+    if bvh.nodes[bvh.root].height >= MAX_DEPTH - 8 rebuild(bvh);
+}
+
+// Hangs the leaf, whose box is set and which is not in the tree, beside the node whose union with
+// it is cheapest, then refits and rotates on the way up.
+insert_leaf :: (bvh: *$B/Bvh, leaf: s32) {
+    bvh.nodes[leaf].parent = -1;
+
+    if bvh.root < 0 {
+        bvh.root = leaf;
+        return;
+    }
+
+    leaf_box := bvh.nodes[leaf].box;
+    index := bvh.root;
+
+    // Walk down to the best sibling: stop when joining here costs less than joining either child.
+    while bvh.nodes[index].left >= 0 {
+        node := bvh.nodes[index];
+        left := bvh.nodes[node.left];
+        right := bvh.nodes[node.right];
+
+        area := box_area(node.box);
+        combined := box_area(merge(node.box, leaf_box));
+        joined := 2 * combined;
+        inherited := 2 * (combined - area);
+
+        left_cost := box_area(merge(left.box, leaf_box)) + inherited;
+        right_cost := box_area(merge(right.box, leaf_box)) + inherited;
+
+        // A child that is a leaf gets a new parent: the whole union counts. An inner child only grows.
+        if left.left >= 0 left_cost -= box_area(left.box);
+        if right.left >= 0 right_cost -= box_area(right.box);
+
+        if joined < left_cost && joined < right_cost break;
+
+        index = ifx left_cost < right_cost then node.left else node.right;
+    }
+
+    sibling := index;
+    old_parent := bvh.nodes[sibling].parent;
+    parent := alloc_node(bvh);
+
+    bvh.nodes[parent].parent = old_parent;
+    bvh.nodes[parent].box = merge(leaf_box, bvh.nodes[sibling].box);
+    bvh.nodes[parent].height = bvh.nodes[sibling].height + 1;
+    bvh.nodes[parent].left = sibling;
+    bvh.nodes[parent].right = leaf;
+    bvh.nodes[sibling].parent = parent;
+    bvh.nodes[leaf].parent = parent;
+
+    if old_parent >= 0 {
+        if bvh.nodes[old_parent].left == sibling {
+            bvh.nodes[old_parent].left = parent;
+        } else {
+            bvh.nodes[old_parent].right = parent;
+        }
+    } else {
+        bvh.root = parent;
+    }
+
+    refit_upward(bvh, bvh.nodes[leaf].parent);
+}
+
+// Takes the leaf out of the tree, along with its parent, which has no use with one child left. The
+// leaf stays allocated.
+remove_leaf :: (bvh: *$B/Bvh, leaf: s32) {
+    if leaf == bvh.root {
+        bvh.root = -1;
+        return;
+    }
+
+    parent := bvh.nodes[leaf].parent;
+    grand := bvh.nodes[parent].parent;
+    sibling := ifx bvh.nodes[parent].left == leaf then bvh.nodes[parent].right else bvh.nodes[parent].left;
+
+    bvh.nodes[leaf].parent = -1;
+    bvh.nodes[sibling].parent = grand;
+
+    if grand >= 0 {
+        if bvh.nodes[grand].left == parent {
+            bvh.nodes[grand].left = sibling;
+        } else {
+            bvh.nodes[grand].right = sibling;
+        }
+
+        free_node(bvh, parent);
+        refit_upward(bvh, grand);
+    } else {
+        bvh.root = sibling;
+        free_node(bvh, parent);
+    }
+}
+
+// From the node up to the root: rotate where one child is much taller than the other, then take
+// the height and box from the children.
+refit_upward :: (bvh: *$B/Bvh, start: s32) {
+    index := start;
+
+    while index >= 0 {
+        index = balance(bvh, index);
+
+        node := *bvh.nodes[index];
+        left := bvh.nodes[node.left];
+        right := bvh.nodes[node.right];
+
+        node.height = 1 + smax(left.height, right.height);
+        node.box = merge(left.box, right.box);
+        index = node.parent;
+    }
+}
+
+// Rotates a node up when its children differ in height by more than one, and returns the node that
+// now stands where `a` did.
+balance :: (bvh: *$B/Bvh, a: s32) -> s32 {
+    if bvh.nodes[a].left < 0 || bvh.nodes[a].height < 2 return a;
+
+    b := bvh.nodes[a].left;
+    c := bvh.nodes[a].right;
+    difference := bvh.nodes[c].height - bvh.nodes[b].height;
+
+    if difference > 1 {
+        raise(bvh, a, c, b, false);
+        return c;
+    }
+
+    if difference < -1 {
+        raise(bvh, a, b, c, true);
+        return b;
+    }
+
+    return a;
+}
+
+// Swaps the node `a` with its taller child `up`, which takes a's place under a's parent and keeps `a`
+// and the shorter child `low` as its two children, putting the taller of its own children outside.
+// `up_is_left` says which side of `a` the taller child was on.
+raise :: (bvh: *$B/Bvh, a: s32, up: s32, low: s32, up_is_left: bool) {
+    f := bvh.nodes[up].left;
+    g := bvh.nodes[up].right;
+
+    // `up` takes a's place under a's parent.
+    bvh.nodes[up].parent = bvh.nodes[a].parent;
+    bvh.nodes[a].parent = up;
+
+    old_parent := bvh.nodes[up].parent;
+
+    if old_parent >= 0 {
+        if bvh.nodes[old_parent].left == a {
+            bvh.nodes[old_parent].left = up;
+        } else {
+            bvh.nodes[old_parent].right = up;
+        }
+    } else {
+        bvh.root = up;
+    }
+
+    // The taller grandchild stays under `up`; the other goes to a, next to `low`.
+    stay, give := f, g;
+    if bvh.nodes[g].height > bvh.nodes[f].height stay, give = g, f;
+
+    bvh.nodes[up].left = a;
+    bvh.nodes[up].right = stay;
+    bvh.nodes[give].parent = a;
+
+    if up_is_left {
+        bvh.nodes[a].left = give;
+        bvh.nodes[a].right = low;
+    } else {
+        bvh.nodes[a].left = low;
+        bvh.nodes[a].right = give;
+    }
+
+    bvh.nodes[a].box = merge(bvh.nodes[low].box, bvh.nodes[give].box);
+    bvh.nodes[a].height = 1 + smax(bvh.nodes[low].height, bvh.nodes[give].height);
+    bvh.nodes[up].box = merge(bvh.nodes[a].box, bvh.nodes[stay].box);
+    bvh.nodes[up].height = 1 + smax(bvh.nodes[a].height, bvh.nodes[stay].height);
 }
 
 // Partitions `range` in place into a lower and an upper part and returns the size of the lower one,
@@ -534,17 +858,17 @@ search_ray :: (bvh: *$B/Bvh, ray: Ray(B.N, B.T), callback: (B.Handle, Ray(B.N, B
     best := max_distance;
     found := false;
 
-    if bvh.nodes.count == 0 || max_distance < 0 return best_handle, 0, false;
+    if bvh.root < 0 || max_distance < 0 return best_handle, 0, false;
 
     stack: [MAX_DEPTH + 2] s32;
     entries: [MAX_DEPTH + 2] B.T;
     top := 0;
 
-    enter, _, ok := ray_interval(ray, bvh.nodes[0].box);
+    enter, _, ok := ray_interval(ray, bvh.nodes[bvh.root].box);
 
     if !ok return best_handle, 0, false;
 
-    stack[0] = 0;
+    stack[0] = bvh.root;
     entries[0] = smax(enter, 0);
     top = 1;
 
@@ -554,32 +878,26 @@ search_ray :: (bvh: *$B/Bvh, ray: Ray(B.N, B.T), callback: (B.Handle, Ray(B.N, B
 
         node := bvh.nodes[stack[top]];
 
-        if node.count > 0 {
-            for j: node.first..node.first + node.count - 1 {
-                item := *bvh.items[j];
-                item_enter, _, item_ok := ray_interval(ray, item.box);
+        if node.left < 0 {
+            item := *bvh.items[node.item];
+            distance: B.T;
+            hit: bool;
 
-                if !item_ok || smax(item_enter, 0) > best continue;
+            if callback {
+                distance, hit = callback(item.handle, ray, best, data);
+            } else {
+                result, box_hit := raycast(ray, item.box, best);
+                distance, hit = result.distance, box_hit;
+            }
 
-                distance: B.T;
-                hit: bool;
-
-                if callback {
-                    distance, hit = callback(item.handle, ray, best, data);
-                } else {
-                    result, box_hit := raycast(ray, item.box, best);
-                    distance, hit = result.distance, box_hit;
-                }
-
-                if hit && distance <= best && (!found || distance < best) {
-                    found = true;
-                    best = distance;
-                    best_handle = item.handle;
-                }
+            if hit && distance <= best && (!found || distance < best) {
+                found = true;
+                best = distance;
+                best_handle = item.handle;
             }
         } else {
-            left := node.first;
-            right := node.first + 1;
+            left := node.left;
+            right := node.right;
             left_enter, _, left_ok := ray_interval(ray, bvh.nodes[left].box);
             right_enter, _, right_ok := ray_interval(ray, bvh.nodes[right].box);
 

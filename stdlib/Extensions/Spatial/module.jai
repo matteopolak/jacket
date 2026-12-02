@@ -12,7 +12,8 @@
 //   Pick a cell about the size of a typical item. It has no bounds, so the world can be any size.
 // - [Bvh]: a tree of boxes built over a fixed set. It adapts to uneven sizes and clusters, and it
 //   answers ray casts and frustum queries fast. Best for level geometry and anything mostly
-//   still. After items move, [refit] fixes the boxes in one pass, and [rebuild] restores quality.
+//   still. Items can be inserted, deleted and moved one at a time, and [rebuild] restores the best
+//   shape after many changes.
 //
 // ## Queries
 //
@@ -74,11 +75,10 @@
 //
 // - Boxes touching count as overlapping, so an item that merely shares a face with the query is
 //   returned. Test the real shapes yourself when it matters.
-// - A [Bvh] does not follow [move] until [refit]: queries in between can miss the moved items.
-//   Move every item that moved, then refit once.
-// - A [Bvh] holds a fixed set. To add or remove items, [build] again, or use a [Grid].
-// - Handles must be unique within one structure. An existing handle is refused by [Grid] [insert]
-//   and fails [build].
+// - A [Bvh] built once and edited a little stays fast. After editing most of its items, [rebuild]
+//   it: [cost] against a fresh tree's shows how far it has drifted.
+// - Handles must be unique within one structure. An existing handle is refused by [insert] and
+//   fails [build].
 // - A [Grid] with cells much smaller than its items stores each item many times, and with cells
 //   far larger than its items it degrades toward a scan. A query bigger than the number of items
 //   falls back to a scan.
@@ -148,24 +148,24 @@ Bvh_Item :: struct(N: int, T: Type, Handle: Type) {
     box: Aabb(N, T);
 }
 
-// A node of a [Bvh]: its box, and either the range of items it holds (a leaf, `count > 0`, items
-// `first` to `first + count - 1`) or its two children (`count == 0`, at `first` and `first + 1`).
-// Children are always stored after their parent. Read only.
+// A node of a [Bvh]: its box, its parent, and either one item (a leaf, `left` is -1) or two children.
+// `height` is 0 for a leaf and counts the levels below an inner node. Internal.
 Bvh_Node :: struct(N: int, T: Type) {
     box: Aabb(N, T);
-    first: s32;
-    count: s32;
+    parent: s32 = -1;
+    left: s32 = -1;
+    right: s32 = -1;
+    height: s32;
+    item: s32 = -1;
 }
 
 // How [build] splits the items.
 //
 // ```jai
-// options := Bvh_Options.{ leaf_size = 2, bins = 32 };
-// assert(options.leaf_size == 2 && Bvh_Options.{}.bins == 16);
+// options := Bvh_Options.{ bins = 32 };
+// assert(options.bins == 32 && Bvh_Options.{}.bins == 16);
 // ```
 Bvh_Options :: struct {
-    // The most items a leaf holds before it is split, at least 1.
-    leaf_size: int = 4;
     // The number of bins the surface area heuristic tries along each axis, 2 to 64. 0 skips the
     // heuristic and halves each node at the median along its longest axis, which builds faster
     // and queries a little slower.
@@ -173,10 +173,9 @@ Bvh_Options :: struct {
 }
 
 // A bounding volume hierarchy over a set of items with [Aabb]s, in `N` dimensions of `T`, naming
-// items by a `Handle`. It is built once with [build] over a set of items, answers queries, and
-// follows movement through [move] and [refit]. The set of items is fixed after the build: to add or
-// remove items, build again. Read `items.count` for the number of items; the other fields are
-// internal.
+// items by a `Handle`. It is built over a set of items with [build] (or starts empty), answers
+// queries, and follows [insert], [delete] and [move] at once, each in about `log n` steps. Read
+// `items.count` for the number of items; the other fields are internal.
 //
 // ```jai
 // #import "Extensions/Geometry";
@@ -192,10 +191,14 @@ Bvh :: struct(N: int, T: Type, Handle: Type) #modify {
     // The allocator the tree uses. Read only; set by [build].
     allocator: Allocator;
 
-    // The tree and its items, with the position of each handle: internal.
+    // The tree, its items, the leaf of each item and the position of each handle: internal.
     nodes: [..] Bvh_Node(N, T);
     items: [..] Bvh_Item(N, T, Handle);
+    leaves: [..] s32;
     slots: Hash_Map.Map(Handle, int);
+    root: s32 = -1;
+    // The first unused node, the rest chained through `parent`: internal.
+    free: s32 = -1;
 }
 
 #load "support.jai";

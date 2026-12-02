@@ -3,8 +3,13 @@
 //
 // - all 65,536 half bit patterns decoded, and float32 values encoded to half (including every kind
 //   of tie), checked against the IEEE binary16 codec of Python's `struct`;
-// - R11G11B10F decoding of every code and encoding of random values and ties;
-// - RGB9E5 encoding and decoding by the shared-exponent algorithm in exact rational arithmetic.
+// - R11G11B10F decoding of every code (Khronos Data Format Specification sections 10.2 and 10.3, which
+//   Vulkan's "Unsigned 11-Bit Floating-Point Numbers" and "Unsigned 10-Bit Floating-Point Numbers"
+//   refer to) and encoding of random values, ties, denormals and overflow by the conversion rules of
+//   EXT_packed_float sections 2.1.A and 2.1.B (negatives to zero, finite overflow clamped to the largest
+//   value, infinity kept, NaN to NaN), which Vulkan's "Floating-Point Format Conversions" permits;
+// - RGB9E5 encoding and decoding by the shared-exponent algorithm of EXT_texture_shared_exponent
+//   section 3.8.1 in exact rational arithmetic, including NaN, infinity and denormals.
 //
 // Regenerate tests/data/expected.jai with
 // `PYTHONPATH=tools python3 tools/generators/generate_pack_expected.py`.
@@ -153,7 +158,39 @@ r11g11b10_nan_stays_nan_and_the_codes_are_the_defined_ones :: () {
     inf := cast,force(float32) 0x7f800000;
     word := pack_r11g11b10f(.{ inf, -inf, 1.0e20 });
 
-    expect((word & 0x7ff) == 0x7c0 && ((word >> 11) & 0x7ff) == 0 && (word >> 22) == 0x3e0, tprint("infinities: 0x%", FormatInt.{ value = word, base = 16 }));
+    // Infinity stays infinity (exponent 31, mantissa 0), negative infinity is 0 and a finite
+    // overflow is the largest finite code: 30 * 32 + 31 in blue.
+    expect((word & 0x7ff) == 0x7c0 && ((word >> 11) & 0x7ff) == 0 && (word >> 22) == 0x3df, tprint("infinities: 0x%", FormatInt.{ value = word, base = 16 }));
+
+    // Both signs of NaN give a NaN, never infinity.
+    negative_nan := cast,force(float32) 0xffc00000;
+    w := unpack_r11g11b10f(pack_r11g11b10f(.{ negative_nan, nan, negative_nan }));
+
+    expect(w.x != w.x && w.y != w.y && w.z != w.z, "negative NaN stays NaN");
+} @test
+
+// Finite values above the largest are clamped to it, whatever they round to: 65024 is the largest
+// 11-bit value and 64512 the largest 10-bit one.
+r11g11b10_clamps_finite_overflow_and_keeps_infinity :: () {
+    for x: float32.[65024, 65040, 65519, 65520, 70000, 1.0e10, 3.0e38] {
+        v := unpack_r11g11b10f(pack_r11g11b10f(.{ x, x, x }));
+        expect(v.x == R11_MAX && v.y == R11_MAX, tprint("% in red/green became %", x, v));
+        expect(v.z == B10_MAX, tprint("% in blue became %", x, v.z));
+    }
+
+    // Above the halfway point to the next step (64768), which used to round up to infinity.
+    big := unpack_r11g11b10f(pack_r11g11b10f(.{ 64800, 64800, 64800 }));
+
+    expect(big.z == B10_MAX, tprint("64800 in blue became %", big.z));
+} @test
+
+// Negative values, negative zero and negative infinity have no code.
+r11g11b10_negative_values_are_zero :: () {
+    inf := cast,force(float32) 0x7f800000;
+
+    for x: float32.[-1, -0.0, -1.0e-30, -65504, -inf] {
+        expect(pack_r11g11b10f(.{ x, x, x }) == 0, tprint("% did not pack to zero", x));
+    }
 } @test
 
 shared_exponent_packs_like_the_algorithm :: () {
@@ -172,6 +209,23 @@ shared_exponent_packs_like_the_algorithm :: () {
     }
 
     expect(wrong == 0, tprint("% of % triples pack wrongly", wrong, SHARED_EXPONENT_CASES.count));
+} @test
+
+// EXT_texture_shared_exponent: NaN and negative values become 0 (so does negative infinity) and
+// anything above 65408, infinity included, clamps to it.
+shared_exponent_maps_nan_and_infinity_as_the_extension_does :: () {
+    nan := cast,force(float32) 0x7fc00000;
+    negative_nan := cast,force(float32) 0xffc00000;
+    inf := cast,force(float32) 0x7f800000;
+
+    v := unpack_rgb9e5(pack_rgb9e5(.{ nan, negative_nan, -inf }));
+
+    expect(v == Vec3.{ 0, 0, 0 }, tprint("NaN and -infinity gave %", v));
+
+    clamped := unpack_rgb9e5(pack_rgb9e5(.{ inf, 1.0e30, 65408 }));
+
+    expect(clamped == Vec3.{ RGB9E5_MAX, RGB9E5_MAX, RGB9E5_MAX }, tprint("infinity gave %", clamped));
+    expect(pack_rgb9e5(.{ inf, 1, 0.5 }) == pack_rgb9e5(.{ 65408, 1, 0.5 }), "infinity is 65408");
 } @test
 
 shared_exponent_unpacks_to_the_exact_values :: () {

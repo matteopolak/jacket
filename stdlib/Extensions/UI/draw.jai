@@ -156,8 +156,8 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
         glyph := get_glyph(*ui.text, code, style.font, style.size);
 
         if glyph.visible {
-            px := round(pen * scale + glyph.left);
-            py := round(baseline * scale - glyph.top);
+            px := round_half_up(pen * scale + glyph.left);
+            py := round_half_up(baseline * scale - glyph.top);
             rect := Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
             array_add(*ui.draw.cmds, .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
         }

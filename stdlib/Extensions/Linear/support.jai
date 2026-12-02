@@ -3,9 +3,13 @@
 #scope_module
 
 Math :: #import "Math";
+Basic :: #import "Basic";
 
 // The member named `x` of a vector, quaternion or matrix column: its element type.
 element_of :: (V: Type) -> Type {
+    // An untyped literal such as `.{ 1, 2, 3 }` arrives as `void`, which has no members.
+    if (cast(*Type_Info) V).type != .STRUCT return void;
+
     info := cast(*Type_Info_Struct) V;
 
     for info.members {
@@ -13,6 +17,21 @@ element_of :: (V: Type) -> Type {
     }
 
     return void;
+}
+
+// The vector type of `count` elements of the float type `T` (`Vec3`, `DVec4`): what an untyped
+// literal beside a matrix or quaternion stands for.
+float_vector_type :: (count: int, T: Type) -> Type {
+    if T == float64 {
+        if count == 2 return DVec2;
+        if count == 3 return DVec3;
+        return DVec4;
+    }
+
+    if count == 2 return Vec2;
+    if count == 3 return Vec3;
+
+    return Vec4;
 }
 
 type_is_float :: (T: Type) -> bool {
@@ -74,9 +93,9 @@ short_name :: (V: Type) -> string {
         .{ UVec2, "UVec2" }, .{ UVec3, "UVec3" }, .{ UVec4, "UVec4" },
         .{ BVec2, "BVec2" }, .{ BVec3, "BVec3" }, .{ BVec4, "BVec4" },
         .{ Mat2, "Mat2" }, .{ Mat3, "Mat3" }, .{ Mat4, "Mat4" },
-        .{ DMat2, "DMat2" }, .{ DMat3, "DMat3" }, .{ DMat4, "DMat4" },
+        .{ DMat2, "DMat2" }, .{ DMat3, "DMat3" }, .{ DMat4, "DMat4" }, .{ Mat3A, "Mat3A" },
         .{ Quat, "Quat" }, .{ DQuat, "DQuat" },
-        .{ Affine2, "Affine2" }, .{ Affine3, "Affine3" }, .{ DAffine2, "DAffine2" }, .{ DAffine3, "DAffine3" },
+        .{ Affine2, "Affine2" }, .{ Affine3, "Affine3" }, .{ DAffine2, "DAffine2" }, .{ DAffine3, "DAffine3" }, .{ Affine3A, "Affine3A" },
     ];
 
     for NAMES if it.type == V return it.name;
@@ -197,6 +216,39 @@ scalar_sign :: inline (x: $T) -> T {
     return x;
 }
 
+// The remainder of `a / b` that is never negative: from 0 up to but not including `abs(b)`.
+scalar_rem_euclid :: inline (a: $T, b: T) -> T {
+    #if #run type_is_float(T) {
+        size := scalar_abs(b);
+        return a - size * Math.floor(a / size);
+    } else {
+        rem := a % b;
+
+        #if #run type_is_signed(T) {
+            if rem < 0 rem += scalar_abs(b);
+        }
+
+        return rem;
+    }
+}
+
+// The quotient that goes with [scalar_rem_euclid]: `a == b * q + rem` with `rem` never negative.
+scalar_div_euclid :: inline (a: $T, b: T) -> T {
+    #if #run type_is_float(T) {
+        size := scalar_abs(b);
+        whole := Math.floor(a / size);
+        return ifx b < 0 then -whole else whole;
+    } else {
+        quotient := a / b;
+
+        #if #run type_is_signed(T) {
+            if a % b < 0 quotient = ifx b > 0 then quotient - 1 else quotient + 1;
+        }
+
+        return quotient;
+    }
+}
+
 scalar_trunc :: inline (x: $T) -> T {
     return ifx x < 0 then Math.ceil(x) else Math.floor(x);
 }
@@ -244,13 +296,13 @@ highest_value :: ($T: Type) -> T {
     else return cast,no_check(T) 0xffff_ffff_ffff_ffff;
 }
 
-identity_columns :: ($N: int, $T: Type) -> [N] Vec(N, T) {
-    columns: [N] Vec(N, T);
+identity_columns :: ($N: int, $T: Type, $PADDED: bool) -> [N] Vec(N, T, PADDED) {
+    columns: [N] Vec(N, T, PADDED);
     for 0..N - 1 columns[it].e[it] = 1;
     return columns;
 }
 
-zero_columns :: ($N: int, $T: Type) -> [N] Vec(N, T) {
-    columns: [N] Vec(N, T);
+zero_columns :: ($N: int, $T: Type, $PADDED: bool) -> [N] Vec(N, T, PADDED) {
+    columns: [N] Vec(N, T, PADDED);
     return columns;
 }

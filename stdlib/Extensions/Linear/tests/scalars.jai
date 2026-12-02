@@ -76,6 +76,41 @@ abs_sign_min_max_clamp_on_integers :: () {
     expect(clamp(cast(u8) 250, cast(u8) 10, cast(u8) 20) == 20, "clamp of u8");
 } @test
 
+integer_arguments_give_integer_results :: () {
+    // A typed value keeps its type and is not widened to `float64`. `literal-types.jai` checks the
+    // types of bare literals in programs of their own.
+    expect(abs(-3) == 3 && type_of(abs(cast(float64) -2.5)) == float64, "abs of a float64");
+    s: s32 = -7;
+
+    expect(type_of(abs(s)) == s32 && abs(s) == 7, "abs of s32");
+    expect(type_of(abs(cast(s8) -7)) == s8 && type_of(abs(cast(s16) -7)) == s16, "abs of small integers");
+    expect(abs(cast(s32) -2147483647) == 2147483647 && abs(cast(s32) 2147483647) == 2147483647, "abs at the largest s32");
+
+    u: u32 = 5;
+
+    expect(type_of(min(u, 3)) == u32 && type_of(max(u, 3)) == u32 && type_of(clamp(u, 1, 4)) == u32, "u32 stays u32");
+    expect(min(u, 3) == 3 && max(u, 3) == 5 && clamp(u, 1, 4) == 4 && clamp(u, 6, 9) == 6, "u32 values");
+    expect(max(cast(u32) 4000000000, cast(u32) 1) == 4000000000 && min(cast(u32) 4000000000, cast(u32) 1) == 1, "u32 above the s32 range");
+    expect(type_of(sign(u)) == u32 && type_of(sign(s)) == s32 && type_of(sign(-3)) == s64 && type_of(sign(-3.5)) == float32, "sign");
+    expect(type_of(min(3, 7)) == s64 && type_of(max(cast(s16) 3, cast(s16) 7)) == s16 && type_of(clamp(2.5, 0.0, 1.0)) == float32, "min, max and clamp");
+    expect(sign(s) == -1 && sign(u) == 1 && sign(cast(u32) 0) == 0, "sign values");
+} @test
+
+scalar_mix_and_recip_follow_the_float_type :: () {
+    a, b: float32 = 10, 20;
+
+    expect(type_of(mix(a, b, 0.25)) == float32 && mix(a, b, 0.25) == 12.5, "float32 mix");
+    expect(mix(a, b, 0) == a && mix(a, b, 1) == b && mix(a, b, 2) == 30 && mix(a, b, -1) == 0, "mix at the ends and beyond");
+    d: float64 = 1;
+
+    expect(type_of(mix(d, 3, 0.5)) == float64 && mix(d, 3, 0.5) == 2, "float64 mix");
+    expect(type_of(mix(0, 10, 0.5)) == float32 && mix(0, 10, 0.5) == 5, "mix of literals");
+    expect(mix(Vec2.{ 0, 10 }, Vec2.{ 10, 20 }, 0.5) == Vec2.{ 5, 15 }, "the vector mix is still found");
+    expect(mix(DVec2.{ 0, 10 }, DVec2.{ 10, 20 }, 0.5) == DVec2.{ 5, 15 }, "the float64 vector mix is still found");
+    expect(type_of(recip(4)) == float32 && recip(4) == 0.25 && recip(cast(float64) 8) == 0.125, "recip");
+    expect(type_of(recip(d)) == float64 && 1 / recip(0.0) == 0 && recip(Vec2.{ 2, 4 }) == Vec2.{ 0.5, 0.25 }, "recip of zero and of vectors");
+} @test
+
 scalars_do_not_hide_the_vector_forms :: () {
     expect(abs(IVec2.{ -3, 4 }) == IVec2.{ 3, 4 } && sign(Vec3.{ -2, 0, 5 }) == Vec3.{ -1, 0, 1 }, "abs and sign");
     expect(min(Vec2.{ 1, 5 }, Vec2.{ 3, 2 }) == Vec2.{ 1, 2 } && max(Vec2.{ 1, 5 }, Vec2.{ 3, 2 }) == Vec2.{ 3, 5 }, "min and max");

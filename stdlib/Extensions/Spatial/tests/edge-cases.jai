@@ -111,7 +111,6 @@ a_tree_over_no_items_answers_nothing :: () {
     _, _, hit := raycast_boxes(*bvh, Ray3.{ Vec3.ZERO, Vec3.Z });
 
     expect(!hit, "ray");
-    refit(*bvh);
     rebuild(*bvh);
 } @test
 
@@ -121,7 +120,7 @@ a_tree_over_one_item_and_identical_boxes_works :: () {
 
     for *items it.* = .{ it_index, unit_box(1, 1, 1) };
 
-    build(*bvh, items, .{ leaf_size = 1 });
+    build(*bvh, items);
     defer deinit(*bvh);
 
     found: [..] int;
@@ -140,7 +139,7 @@ a_tree_without_bins_splits_at_the_median :: () {
         it.* = .{ it_index, Aabb2.{ Vec2.{ x, 0 }, Vec2.{ x + 0.5, 1 } } };
     }
 
-    build(*bvh, items, .{ leaf_size = 2, bins = 0 });
+    build(*bvh, items, .{ bins = 0 });
     defer deinit(*bvh);
 
     found: [..] int;

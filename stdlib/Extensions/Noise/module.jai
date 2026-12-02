@@ -7,12 +7,13 @@
 //
 // - [gradient_noise] (Perlin improved noise), 1D to 4D: smooth, soft hills and valleys, 0 at every
 //   whole-number lattice point. Cheap. Slight grain along the axes. Seed 0 matches Ken Perlin's
-//   published reference.
-// - [simplex_noise] (OpenSimplex2-style), 2D to 4D: smooth like gradient noise with no axis grain,
-//   better for terrain seen from above and for clouds. 4D is cheaper than 4D gradient noise.
+//   improved noise as his 2002 paper describes it.
+// - [simplex_noise] (OpenSimplex2-style), 1D to 4D: smooth like gradient noise with no axis grain,
+//   better for terrain seen from above and for clouds. 4D is cheaper than 4D gradient noise. A
+//   [Simplex_Orientation] turns its lattice so the axes you sample across look the same in every direction.
 // - [value_noise], 1D to 4D: random values blended between lattice points. Blobby and visibly
 //   gridded, but the cheapest, and fine for fast randomness at low resolution.
-// - [cellular] (Worley noise), 2D and 3D: distances to scattered feature points. `f1` looks like
+// - [cellular] (Worley noise), 2D to 4D: distances to scattered feature points. `f1` looks like
 //   bubbles or pits, `f2 - f1` like cracks, scales or stone walls, and `id` gives each cell a
 //   stable random number.
 //
@@ -34,8 +35,8 @@
 //
 // ## Tiling
 //
-// The `_tiled` forms repeat every `period` whole lattice cells, so a texture made from them has no
-// seam when it wraps. Scale your coordinates so that the texture's width is a whole number of cells.
+// The `_tiled` forms repeat every `period` whole lattice cells (for simplex noise, every `period` units),
+// so a texture made from them has no seam when it wraps. Scale your coordinates so that the texture's width is a whole number of cells.
 //
 // ## A worked example
 //
@@ -85,8 +86,9 @@
 // - Precision: points are `float32`. Far from the origin (beyond a few thousand cells) the spacing
 //   between samples gets coarse, and coordinates past 1e9 are clamped. Sample around a nearby
 //   origin for large worlds.
-// - Tiled forms need whole-number periods, and tiled simplex noise exists only in 2D
-//   ([simplex_noise_tiled]). A [Noise] is about 4 KB: pass it by pointer, do not copy it per call.
+// - Tiled forms need whole-number periods, except [simplex_noise_tiled], whose periods are in the units
+//   of the point. Tiled simplex noise in 3D and 4D is low in contrast (typical values 0.1 and 0.05), see
+//   its notes. A [Noise] is about 4 KB: pass it by pointer, do not copy it per call.
 // - Hashes are for generation, not secrets.
 //
 // Credits: [simplex_noise] is after OpenSimplex2F by KdotJPG (CC0, https://github.com/KdotJPG/OpenSimplex2);

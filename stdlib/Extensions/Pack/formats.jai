@@ -11,6 +11,11 @@
 // It keeps more color precision than RGBA8 and is the usual format for HDR-ish render targets and
 // packed normals. Out-of-range values clamp and NaN gives 0.
 //
+// Each channel follows the float-to-unsigned-normalized rule of Vulkan ("Conversion from
+// Floating-Point to Normalized Fixed-Point"): clamp to [0, 1], multiply by 1023 (3 for alpha) and
+// take the nearest whole number, which is exact for 0 and 1. Halves round up. The rule names no
+// result for NaN; it gives 0 here.
+//
 // ```jai
 // #import "Extensions/Linear";
 // assert(pack_rgb10a2(Vec4.{ 1, 0, 0, 1 }) == 0xc00003ff); // opaque red
@@ -55,10 +60,22 @@ B10_MAX :: 64512.0;
 // for red and green and 64512 for blue, with 2 to 3 decimal digits, in half the space of 3 halves.
 // It is the usual format for HDR color buffers that do not need alpha.
 //
-// - Negative values and negative zero become 0: the format has no sign.
-// - Values too large to represent, and infinity, become infinity.
-// - NaN stays NaN.
-// - Rounding is to nearest, ties to even.
+// - Negative values, negative zero and negative infinity become 0: the format has no sign.
+// - Finite values above the largest, 65024 for red and green and 64512 for blue, become that
+//   largest value, not infinity. Positive infinity stays infinity.
+// - NaN, of either sign, becomes a NaN.
+// - Values below the smallest normal, 2^-14, become subnormals (a multiple of 2^-20 for red and green,
+//   2^-19 for blue) or 0 when below half the smallest one.
+// - Rounding is to nearest, ties to even, and the largest value above applies after rounding.
+//
+// The rules follow `EXT_packed_float` (the OpenGL extension that defines GL_R11F_G11F_B10F), sections
+// 2.1.A and 2.1.B for the 11-bit and 10-bit floats: "negative values are converted to zero",
+// positive infinity "is converted to positive infinity", both NaNs "are converted to positive NaN",
+// and "finite positive values above the maximum are clamped". The value of every code is in section
+// 10.2 and 10.3 of the Khronos Data Format Specification, which the Vulkan sections "Unsigned 11-Bit
+// Floating-Point Numbers" and "Unsigned 10-Bit Floating-Point Numbers" point to. Vulkan's "Floating-Point
+// Format Conversions" leaves the choice between the largest finite value and infinity for finite
+// overflow open, rounds negatives to zero in unsigned formats, and converts any NaN to a NaN.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -99,8 +116,15 @@ RGB9E5_MAX :: 65408.0;
 // small channels beside a large one lose precision. It suits HDR environment maps and light
 // colors, where one channel usually dominates or all are similar.
 //
-// - Negative values and NaN become 0, and values above 65408 clamp to it.
+// - Negative values and NaN become 0, and values above 65408, infinity included, clamp to it.
 // - The mantissas round to nearest (halves up).
+//
+// The algorithm is the one of `EXT_texture_shared_exponent` (which defines GL_RGB9_E5) in its
+// section 3.8.1, with N = 9 mantissa bits, bias B = 15 and Emax = 31: each channel is clamped to
+// [0, 65408], the exponent is `max(-B-1, floor(log2(largest))) + 1 + B`, raised by one if the
+// largest mantissa `floor(largest / 2^(exponent-B-N) + 0.5)` rounds up to 2^N, and each mantissa is
+// `floor(channel / 2^(exponent-B-N) + 0.5)`. The extension maps NaN to zero. Vulkan's
+// `E5B9G9R9_UFLOAT_PACK32` stores the same word.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -167,7 +191,13 @@ pack_unsigned_float :: (x: float32, mantissa_bits: u32) -> u32 {
     // Negative values, negative zero and negative infinity have no representation.
     if (bits & 0x80000000) != 0 return 0;
 
-    return encode_small_float(bits, mantissa_bits);
+    one: u32 = 1;
+    infinity := (one * 31) << mantissa_bits;
+
+    if bits == 0x7f800000 return infinity;
+
+    // A finite value that rounds up to infinity is clamped to the largest finite code instead.
+    return min(encode_small_float(bits, mantissa_bits), infinity - 1);
 }
 
 unpack_unsigned_float :: (code: u32, mantissa_bits: u32) -> float32 {
