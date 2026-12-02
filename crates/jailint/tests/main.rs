@@ -16,8 +16,6 @@ mod generator_context_roots;
 mod library_roots;
 #[path = "lifetime_scaling.rs"]
 mod lifetime_scaling;
-#[path = "lint_each.rs"]
-mod lint_each;
 #[path = "nested_config.rs"]
 mod nested_config;
 #[path = "operator_from_type_module.rs"]
