@@ -34,6 +34,9 @@
   --field: oklch(48% 0.06 95deg);
   --member: oklch(50% 0.1 340deg);
   --module: oklch(49% 0.09 150deg);
+
+  /* The box around a bracket beside the caret and the one it pairs with. */
+  --bracket: oklch(70% 0.012 286deg);
   --note: oklch(54% 0.09 25deg);
   --ok: oklch(52.8% 0.108 153.4deg);
   --okbg: oklch(97.8% 0.007 160.1deg);
@@ -77,6 +80,7 @@
   --field: oklch(80% 0.06 95deg);
   --member: oklch(78% 0.08 340deg);
   --module: oklch(78% 0.08 150deg);
+  --bracket: oklch(58% 0.01 286deg);
   --note: oklch(76% 0.08 25deg);
   --ok: oklch(76.3% 0.122 154.6deg);
   --okbg: oklch(25.5% 0.02 162.9deg);
@@ -117,6 +121,7 @@
     --field: oklch(80% 0.06 95deg);
     --member: oklch(78% 0.08 340deg);
     --module: oklch(78% 0.08 150deg);
+    --bracket: oklch(58% 0.01 286deg);
     --note: oklch(76% 0.08 25deg);
     --ok: oklch(76.3% 0.122 154.6deg);
     --okbg: oklch(25.5% 0.02 162.9deg);
@@ -2448,6 +2453,24 @@ pre {
   top: 0;
   left: 0;
   background: color-mix(in oklch, oklch(62% 0.15 255deg), transparent 68%);
+}
+
+/* The bracket beside the caret and its partner, boxed under the code. */
+.caret-pair {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.caret-pair > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--bracket);
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--bracket), transparent 85%);
 }
 
 .ex-tools {

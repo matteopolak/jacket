@@ -253,6 +253,7 @@ A ```` ```jai ```` fence in a doc comment is read the way `jacket test` reads it
 - The tools float in the block's top-right corner: Reset, Copy and the playground link as icons, and a Run button. They are dimmed until the block is hovered or focused, and always full on touch screens. Each has a label for screen readers and a tooltip. Copy turns into a check for a moment.
 - The code is padded so the tools never cover it. On a screen under 600px they sit above the first line.
 - The editor draws its own 2px caret and tints the caret's line as the playground does. A press that starts before the textarea exists, such as a tap, still puts the caret where it landed.
+- A bracket (`()`, `[]` or `{}`) just before the caret, else just after it, is boxed with the bracket it pairs with, in the editors and the playground. Brackets in strings, here-strings and comments don't count, and a bracket with no partner gets no box. `brackets.mjs` finds the pair, `jacketCaret` draws the boxes, and the `--bracket` colour sets them for each theme.
 - Without JavaScript the code is a plain highlighted block.
 - **Indented code** in a doc comment is a plain code block and is never run. `jacket doc` warns for each. Use ```` ```jai ````. Use `jai,ignore` for fragments, and `jai,no_run` for complete programs that need a file or network.
 

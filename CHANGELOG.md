@@ -9,6 +9,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 - VS Code and Neovim underline the places an error's notes point to in green, such as the instantiating call.
 - The docs' editors and the playground underline them too, and hovering any of them shows the whole error with links.
 - Jai code on the docs site colours names by what they resolve to: types, procedures, variables, fields, enum members, modules.
+- The docs' editors and the playground box the bracket beside the caret and the one it pairs with.
 
 ### Fixes
 
