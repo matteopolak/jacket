@@ -660,10 +660,6 @@ body > .wrap.wide.pg-placed {
   color: var(--err);
 }
 
-.pg-rendered {
-  color: var(--muted);
-}
-
 .pg-problems {
   padding: 6px;
   list-style: none;

@@ -148,12 +148,25 @@ pub extern "C" fn jai_play_set_budget(thousands: u32) -> u32 {
     })
 }
 
-/// Render the next runs' errors with ANSI colour and box drawing (`1`) or as plain text (`0`,
-/// the default). Survives `jai_play_reset`.
+/// Lay the next runs' errors out as `layout` (`0` the plain one-line form, the default; `1`
+/// ASCII blocks with line numbers; `2` the same with box drawing), with ANSI colour when `color`
+/// is not zero. Survives `jai_play_reset`; any other layout is an error.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn jai_play_set_styled(styled: u32) -> u32 {
+pub extern "C" fn jai_play_set_diagnostics(layout: u32, color: u32) -> u32 {
+    use jaic::render::{Layout, Style};
+
+    let layout = match layout {
+        0 => Layout::Plain,
+        1 => Layout::Ascii,
+        2 => Layout::Unicode,
+        _ => return 1,
+    };
+
     with(|s| {
-        s.limits.styled = styled != 0;
+        s.limits.diagnostics = Style {
+            layout,
+            color: color != 0,
+        };
         0
     })
 }
@@ -320,7 +333,8 @@ mod tests {
     fn protocol_reset_clears_every_request_buffer_but_preserves_limits() {
         jai_play_reset();
         jai_play_set_budget(17);
-        jai_play_set_styled(1);
+        assert_eq!(jai_play_set_diagnostics(2, 1), 0);
+        assert_eq!(jai_play_set_diagnostics(3, 0), 1);
         push(0, "é.jai");
         push(1, "é");
         assert_eq!(jai_play_finish_file(), 0);
@@ -362,10 +376,16 @@ mod tests {
             );
             assert!(!s.fixed_stdin);
             assert_eq!(s.limits.budget, Some(17_000));
-            assert!(s.limits.styled);
+            assert_eq!(
+                s.limits.diagnostics,
+                jaic::render::Style {
+                    layout: jaic::render::Layout::Unicode,
+                    color: true,
+                }
+            );
         });
         jai_play_set_budget(0);
-        jai_play_set_styled(0);
+        jai_play_set_diagnostics(0, 0);
     }
 
     #[test]

@@ -244,10 +244,18 @@ fn interpret(
         program: jaic.to_path_buf(),
         args,
         cwd: folder.clone(),
-        env: vec![(
-            jacket_config::env::STDLIB.name.to_string(),
-            stdlib.to_string_lossy().into_owned(),
-        )],
+        // Errors as blocks with line numbers and context, as a reader's terminal shows them; the
+        // page colours them (`highlight::diagnostic`).
+        env: vec![
+            (
+                jacket_config::env::STDLIB.name.to_string(),
+                stdlib.to_string_lossy().into_owned(),
+            ),
+            (
+                jacket_config::env::DIAGNOSTICS.name.to_string(),
+                "ascii".to_owned(),
+            ),
+        ],
         pipe_input: false,
     };
     let limit = program.timeout.map_or(DEFAULT_TIMEOUT, Duration::from_secs);

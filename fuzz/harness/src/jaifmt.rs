@@ -106,7 +106,7 @@ pub fn jaifmt(data: &[u8]) {
     let options = PlayOptions {
         budget: Some(FORMAT_BUDGET),
         compile_only: false,
-        styled: false,
+        diagnostics: jaic::render::Style::PLAIN,
     };
     let result = crate::on_compiler_stack(|| run_with(&files, "main.jai", options));
     let verbose = crate::verbose();

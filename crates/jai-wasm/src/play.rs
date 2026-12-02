@@ -187,7 +187,7 @@ fn convert(compiler: &Compiler, d: &Diagnostic) -> PlayDiagnostic {
 }
 
 /// Limits for one playground run.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct PlayOptions {
     /// Interpreter steps the main compile (its `#run`s and the program) may execute
     /// before it traps with "execution budget exhausted". `None` runs unbounded.
@@ -195,9 +195,20 @@ pub struct PlayOptions {
     /// Stop after compilation (every `#run` has executed); `main` is not run. The fuzz harness
     /// uses this to exercise the front end alone.
     pub compile_only: bool,
-    /// Render compiler and runtime errors with ANSI colour and box drawing (the browser's
-    /// output pane draws them); otherwise plain text.
-    pub styled: bool,
+    /// How compiler and runtime errors are laid out and whether they carry ANSI colour. The
+    /// default is the plain one-line form; the site asks for `Ascii` blocks, which its own
+    /// colourer reads.
+    pub diagnostics: jaic::render::Style,
+}
+
+impl Default for PlayOptions {
+    fn default() -> Self {
+        PlayOptions {
+            budget: None,
+            compile_only: false,
+            diagnostics: jaic::render::Style::PLAIN,
+        }
+    }
 }
 
 /// Compile `main` (a key of `files`) against the bundled stdlib and run it.
@@ -242,14 +253,7 @@ pub fn run_with_library(
     // A workspace file is shown by its name in the workspace (`main.jai:4:18`), as `jaic` shows
     // a file relative to the folder it was started in.
     jaic::set_display_base(PathBuf::from(WORKSPACE_ROOT));
-    let style = if limits.styled {
-        jaic::render::Style {
-            layout: jaic::render::Layout::Unicode,
-            color: true,
-        }
-    } else {
-        jaic::render::Style::PLAIN
-    };
+    let style = limits.diagnostics;
     // Scoped to this thread: concurrent runs (parallel tests) keep their own style.
     jaic::render::with_style(style, || run_styled(files, main, limits, io, library_root))
 }
@@ -600,21 +604,40 @@ mod tests {
         assert!(!r.rendered.contains("/workspace"), "{}", r.rendered);
     }
 
-    /// `styled` errors carry ANSI colour and box drawing for the browser's output pane; the
-    /// default stays plain text.
+    /// `Ascii` errors are blocks with line numbers and context; the default stays the plain
+    /// one-line form. Neither carries colour unless asked.
     #[test]
-    fn styled_errors_are_coloured() {
+    fn errors_take_the_requested_layout() {
         let mut files = BTreeMap::new();
 
         files.insert(
             "main.jai".to_string(),
             b"main :: () { x: int = \"no\"; }\n".to_vec(),
         );
-        let styled = PlayOptions {
-            styled: true,
+        let blocks = PlayOptions {
+            diagnostics: jaic::render::Style {
+                layout: jaic::render::Layout::Ascii,
+                color: false,
+            },
             ..PlayOptions::default()
         };
-        let r = run_with(&files, "main.jai", styled);
+        let r = run_with(&files, "main.jai", blocks);
+
+        assert!(
+            r.rendered.contains("--> main.jai:1:")
+                && r.rendered.contains("1 | main")
+                && !r.rendered.contains('\x1b'),
+            "{}",
+            r.rendered
+        );
+        let coloured = PlayOptions {
+            diagnostics: jaic::render::Style {
+                layout: jaic::render::Layout::Unicode,
+                color: true,
+            },
+            ..PlayOptions::default()
+        };
+        let r = run_with(&files, "main.jai", coloured);
 
         assert!(
             r.rendered.contains("\x1b[") && r.rendered.contains('│'),
@@ -624,7 +647,7 @@ mod tests {
         let r = run(&files, "main.jai");
 
         assert!(
-            !r.rendered.contains('\x1b') && !r.rendered.is_empty(),
+            !r.rendered.contains('\x1b') && !r.rendered.contains("-->") && !r.rendered.is_empty(),
             "{}",
             r.rendered
         );
