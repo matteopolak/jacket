@@ -359,6 +359,32 @@ mod tests {
         unsafe { std::ptr::write_volatile(address as *mut u64, 1) }
     }
 
+    /// Address space this process reserved with no access: an access to it faults at that very
+    /// address under every memory layout, including a sanitizer's, where a made-up address may
+    /// be the sanitizer's own memory.
+    struct NoAccess {
+        base: usize,
+        len: usize,
+    }
+
+    impl NoAccess {
+        fn new() -> Self {
+            let len = 4 * crate::interp::host_pages::granularity();
+            let base = crate::interp::host_pages::reserve(len).expect("reserve address space");
+
+            Self {
+                base,
+                len,
+            }
+        }
+    }
+
+    impl Drop for NoAccess {
+        fn drop(&mut self) {
+            crate::interp::host_pages::release(self.base, self.len);
+        }
+    }
+
     #[test]
     fn a_closure_that_does_not_fault_returns_its_value() {
         assert_eq!(guarded(|| 7), Ok(7));
@@ -366,32 +392,35 @@ mod tests {
 
     #[test]
     fn a_wild_read_and_write_come_back_as_faults() {
-        let fault = guarded(|| read(0xdead_0000)).unwrap_err();
+        let wild = NoAccess::new();
+        let fault = guarded(|| read(wild.base)).unwrap_err();
 
-        assert_eq!(fault.address, 0xdead_0000);
-        let fault = guarded(|| write(0xdead_0008)).unwrap_err();
+        assert_eq!(fault.address, wild.base as u64);
+        let fault = guarded(|| write(wild.base + 8)).unwrap_err();
 
-        assert_eq!(fault.address, 0xdead_0008);
+        assert_eq!(fault.address, (wild.base + 8) as u64);
         // The processor reports the direction on these targets.
         assert_eq!(fault.write, Some(true));
     }
 
     #[test]
     fn the_thread_keeps_running_and_guards_nest() {
+        let wild = NoAccess::new();
+        let outer_address = wild.base + wild.len / 2;
         let inner = guarded(|| {
             let before = String::from("kept");
-            let inner = guarded(|| read(0xdead_0000));
+            let inner = guarded(|| read(wild.base));
 
             assert!(inner.is_err());
             // The outer guard is still armed after the inner one recovered.
-            let outer = read(0xbeef_0000);
+            let outer = read(outer_address);
             (before, outer)
         });
 
-        assert_eq!(inner.unwrap_err().address, 0xbeef_0000);
+        assert_eq!(inner.unwrap_err().address, outer_address as u64);
 
         for _ in 0..100 {
-            assert!(guarded(|| read(0x1000_0000_0000)).is_err());
+            assert!(guarded(|| read(wild.base + wild.len - 8)).is_err());
         }
     }
 
