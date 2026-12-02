@@ -20,11 +20,23 @@ height := fbm(*n, warp(*n, p, 0.4), .{ octaves = 5 }, .SIMPLEX) * 0.5 + 0.5;   /
 | Procedure | Dimensions | Range | Looks like |
 | --- | --- | --- | --- |
 | `gradient_noise` | 1 to 4 | [-1, 1] | soft hills; 0 at every whole-number point; slight axis grain |
-| `simplex_noise` | 2 to 4 | [-1, 1] | like gradient noise without axis grain |
+| `simplex_noise` | 1 to 4 | [-1, 1] | like gradient noise without axis grain |
 | `value_noise` | 1 to 4 | [-1, 1] | blobs between random lattice values; visibly gridded |
-| `cellular` | 2 and 3 | distances | cells; returns a `Cellular` with `f1`, `f2` and `id` |
+| `cellular` | 2 to 4 | distances | cells; returns a `Cellular` with `f1`, `f2` and `id` |
 
-`cellular(*n, p, distance, jitter)` finds the nearest and second nearest of one random feature point per cell. `f1` is the distance to the nearest point (bubbles), `f2 - f1` is zero on cell borders (cracks, scales), and `id` is a hash of the nearest cell for a stable random value per cell. `Cell_Distance` is `EUCLIDEAN`, `SQUARED`, `MANHATTAN` or `CHEBYSHEV`. `jitter` from 0 to 1 sets how far a point may stray from its cell center. The search covers the cell and its neighbours, which makes `f1` and `f2` exact when they are at most 1 and, very rarely, slightly too large beyond that.
+`cellular(*n, p, distance, jitter)` finds the nearest and second nearest of one random feature point per cell. `f1` is the distance to the nearest point (bubbles), `f2 - f1` is zero on cell borders (cracks, scales), and `id` is a hash of the nearest cell for a stable random value per cell. `Cell_Distance` is `EUCLIDEAN`, `SQUARED`, `MANHATTAN` or `CHEBYSHEV`. `jitter` from 0 to 1 sets how far a point may stray from its cell center. `f1` and `f2` are exact for every jitter and distance: the search covers the cell and its neighbours, then wider rings of cells for as long as one could hold a closer point, skipping cells that cannot.
+
+## Simplex orientations
+
+`simplex_noise(*n, p, orientation)` takes a `Simplex_Orientation`. `CLASSIC` is the default. The `IMPROVE_` orientations rotate the lattice so the axes you sample across look the same in every direction, and the rest of the axes are the odd one out:
+
+| Dimension | Orientations | Use |
+| --- | --- | --- |
+| 2D | `IMPROVE_X` | stepping along x in the inner loop |
+| 3D | `IMPROVE_XY`, `IMPROVE_XZ` | terrain seen from above (z is height or time), or with y up |
+| 4D | `IMPROVE_XYZ`, `IMPROVE_XYZ_XY`, `IMPROVE_XYZ_XZ`, `IMPROVE_XY_ZW` | animated 3D volumes (w is time), or two planes that both look even |
+
+An orientation that does not exist for the dimension is an error. The transforms are those of the published OpenSimplex2 source.
 
 ## Fractals and warping
 
@@ -42,7 +54,7 @@ height := fbm(*n, warp(*n, p, 0.4), .{ octaves = 5 }, .SIMPLEX) * 0.5 + 0.5;   /
 
 ## Tiling
 
-`gradient_noise_tiled`, `value_noise_tiled`, `cellular_tiled`, `simplex_noise_tiled` (2D only) and `fbm_tiled`, `ridged_tiled`, `turbulence_tiled` repeat every `period` whole cells. Sample a texture over coordinates from 0 to `period` and it wraps without a seam. In a tiled `fbm`, every octave's period scales with its frequency, so `lacunarity` is rounded to a whole number.
+`gradient_noise_tiled`, `value_noise_tiled`, `cellular_tiled`, `simplex_noise_tiled` and `fbm_tiled`, `ridged_tiled`, `turbulence_tiled` repeat every `period` whole cells. Sample a texture over coordinates from 0 to `period` and it wraps without a seam. `simplex_noise_tiled` takes its periods in the units of the point, in 1D to 4D: it winds each axis onto a circle and samples 2D, 4D, 6D or 8D noise, so it costs more with the dimension, and its 3D and 4D values are low in contrast (typically 0.1 and 0.05). In a tiled `fbm`, every octave's period scales with its frequency, so `lacunarity` is rounded to a whole number.
 
 ## Hashing and random directions
 
@@ -54,14 +66,14 @@ height := fbm(*n, warp(*n, p, 0.4), .{ octaves = 5 }, .SIMPLEX) * 0.5 + 0.5;   /
 
 - Gradient noise is 0 at every integer coordinate, so pixel indices sampled directly give a flat image. Scale coordinates so a cell spans many samples.
 - Points are `float32`. Beyond a few thousand cells from the origin the sample spacing gets coarse, and coordinates beyond about 1e9 are clamped.
-- Simplex noise has no 1D form, and tiled simplex noise exists only in 2D.
+- Tiled 3D and 4D simplex noise has low contrast: scale and clamp it, or use it as one octave.
 
 ## Tests
 
 The tests are in `stdlib/Extensions/Noise/tests/`:
 
-- `reference.jai` compares against values computed in Python by `tools/generators/generate_noise_expected.py`: seed-0 gradient noise against a port of Ken Perlin's improved noise (the published `ImprovedNoise.java`, 2D and 3D), simplex noise against a port of KdotJPG's OpenSimplex2F (CC0) for several seeds, and seeded gradient, value, cellular and hash results from the definitions in the module header.
-- `properties.jai` and `fractal.jai` check ranges, determinism, tiling seams, continuity, warp bounds and octave layering on random inputs.
+- `reference.jai` compares against values computed in Python by `tools/generators/generate_noise_expected.py`: seed-0 gradient noise against improved noise implemented in Python from the method in Ken Perlin's paper "Improving Noise" (SIGGRAPH 2002), not ported from the Java listing on his page, which has no license, simplex noise and its orientations against a port of KdotJPG's OpenSimplex2 (CC0) for several seeds, and seeded gradient, value, 1D and tiled simplex, cellular (2D to 4D, found by a search wide enough to be exact) and hash results from the definitions in the module header.
+- `properties.jai` and `fractal.jai` check ranges, determinism, tiling seams, continuity, warp bounds and octave layering on random inputs, and that `cellular` agrees with a brute-force search over a wider block of cells for every distance, jitter and dimension.
 - `hash.jai` checks the hash and the random directions.
 
 ```sh
@@ -78,9 +90,9 @@ PYTHONPATH=tools python3 tools/generators/generate_noise_expected.py --formatter
 
 ## Limits
 
-- Only the classic orientation of OpenSimplex2 is provided.
-- Cellular noise has no 4D form.
+- Tiled 3D and 4D simplex noise is not OpenSimplex2: it is the plain simplex construction in 6D and 8D, so its look differs from the untiled form and its contrast is low.
+- 1D simplex noise is this module's own definition: OpenSimplex2 has no 1D form.
 
 ## Credits
 
-`simplex_noise` is after OpenSimplex2F by KdotJPG (CC0), whose license text is `stdlib/Extensions/Noise/LICENSE-opensimplex2`. `gradient_noise` follows Ken Perlin's improved noise (SIGGRAPH 2002) and uses his reference permutation for seed 0. `cellular` is Worley noise. See [Third-party material](../third-party.md) for every credit in the repository.
+`simplex_noise` is after OpenSimplex2F by KdotJPG (CC0), whose license text is `stdlib/Extensions/Noise/LICENSE-opensimplex2`. `gradient_noise` follows Ken Perlin's improved noise (SIGGRAPH 2002) and uses the permutation from that paper for seed 0. `cellular` is Worley noise. See [Third-party material](../third-party.md) for every credit in the repository.

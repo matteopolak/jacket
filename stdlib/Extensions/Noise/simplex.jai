@@ -6,10 +6,53 @@
 
 // ---- Sampling ----
 
+// How the lattices of [simplex_noise] are turned relative to the axes. The classic orientation lines
+// the lattice up with the coordinate axes, which leaves a faint diagonal pattern in axis-aligned
+// slices. The `IMPROVE_` orientations rotate the lattice so that the named axes (the ones you sample
+// across, such as the ground plane) look the same in every direction, and the remaining axis is
+// the odd one out: height, depth or time.
+//
+// - 2D: `CLASSIC` and `IMPROVE_X`, which is better when you step along x in the inner loop.
+// - 3D: `CLASSIC`, `IMPROVE_XY` (z is the odd axis; use it for terrain seen from above or an animation
+//   over z) and `IMPROVE_XZ` (y is the odd axis; use it when y is up).
+// - 4D: `CLASSIC`; `IMPROVE_XYZ` (w is the odd axis; every 3D slice at fixed w looks even, as for an
+//   animated 3D volume); `IMPROVE_XYZ_XY` and `IMPROVE_XYZ_XZ`, which also give the 3D slices the
+//   orientation of `IMPROVE_XY` and `IMPROVE_XZ`; and `IMPROVE_XY_ZW`, which makes both the xy plane and
+//   the zw plane look even.
+//
+// Every orientation gives the same kind of noise, in the same range, with different values, so
+// pick one and keep it. An orientation that does not exist for the dimension is an error.
+Simplex_Orientation :: enum u8 {
+    CLASSIC;
+    IMPROVE_X;
+    IMPROVE_XY;
+    IMPROVE_XZ;
+    IMPROVE_XYZ;
+    IMPROVE_XYZ_XY;
+    IMPROVE_XYZ_XZ;
+    IMPROVE_XY_ZW;
+}
+
+// Smooth noise in [-1, 1] at `x`. There is no OpenSimplex2 form in 1D, so this is the simplex
+// construction on a line: every whole number has a slope of plus or minus 3.16 picked from the
+// seed's table, and the two nearest ones each add `(1 - d^2)^4 * slope * d`, where `d` is the
+// signed distance to that whole number. Unlike [gradient_noise] it is not 0 at whole numbers.
+// Features are about one unit wide.
+//
+// ```jai
+// n := make_noise(1);
+// v := simplex_noise(*n, 10.25);
+// assert(v >= -1 && v <= 1 && v == simplex_noise(*n, 10.25));
+// ```
+simplex_noise :: (n: *Noise, x: float32) -> float32 {
+    return simplex1(n, x);
+}
+
 // Smooth noise in [-1, 1] at a 2D, 3D or 4D point. It has no grain along the axes, which makes it
 // the better choice for terrain seen from above, clouds and anything where a repeating square
 // pattern would show. It costs a little more than [gradient_noise] in 2D and 3D, and less in 4D.
 // Features are about one unit wide. Unlike gradient noise it is not 0 at whole numbers.
+// `orientation` turns the lattice; see [Simplex_Orientation].
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -17,19 +60,47 @@
 // v := simplex_noise(*n, Vec2.{ 10.25, 3.5 });
 // assert(v >= -1 && v <= 1 && v == simplex_noise(*n, Vec2.{ 10.25, 3.5 }));
 // assert(simplex_noise(*n, Vec3.{ 1, 2, 3 }) != simplex_noise(*n, Vec3.{ 1, 2, 3.5 }));
+// ground := simplex_noise(*n, Vec3.{ 4.5, 7.25, 0.5 }, .IMPROVE_XY); // z is height or time
+// assert(ground >= -1 && ground <= 1);
 // ```
-simplex_noise :: (n: *Noise, p: $V/Vec) -> float32 #modify {
+simplex_noise :: (n: *Noise, p: $V/Vec, orientation := Simplex_Orientation.CLASSIC) -> float32 #modify {
     return vector_is_float32(V, 2, 4);
 } {
-    #if V.N == 2 return simplex2(n, p.x, p.y);
-    else #if V.N == 3 return simplex3(n, p.x, p.y, p.z);
-    else return simplex4(n, p.x, p.y, p.z, p.w);
+    #if V.N == 2 return simplex2(n, p.x, p.y, orientation);
+    else #if V.N == 3 return simplex3(n, p.x, p.y, p.z, orientation);
+    else return simplex4(n, p.x, p.y, p.z, p.w, orientation);
 }
 
-// 2D simplex noise that repeats: the value at `p` equals the value at `p + .{ period.x, 0 }` and at
-// `p + .{ 0, period.y }`. The periods are in the same units as `p` (not whole cells) and must be
-// positive. It samples 4D noise on a torus, so it costs about as much as [simplex_noise] in 4D and
-// its features are the same size as in the untiled form.
+// Simplex noise that repeats: the value at `x` equals the value at `x + period`. The period is in
+// the same units as `x` (not whole cells) and must be positive. The line is wound onto a circle of
+// circumference `period` and sampled as 2D noise, so it costs about as much as 2D [simplex_noise].
+//
+// ```jai
+// #import "Extensions/Linear";
+// n := make_noise(2);
+// assert(approx_equal(simplex_noise_tiled(*n, 1.5, 8), simplex_noise_tiled(*n, 9.5, 8), 1.0e-4));
+// ```
+simplex_noise_tiled :: (n: *Noise, x: float32, period: float32) -> float32 {
+    c := circle_point(x, period);
+    return simplex2(n, c[0], c[1], .CLASSIC);
+}
+
+// Simplex noise that repeats along every axis: the value at `p` equals the value at `p + .{ period.x, 0 }`,
+// at `p + .{ 0, period.y }` and so on. The periods are in the same units as `p` (not whole cells)
+// and must be positive. Each axis is wound onto a circle of circumference `period`, which makes
+// the point a position on a torus in twice as many dimensions, and the noise is sampled there:
+// 4D noise for a 2D tile, so it costs about as much as 4D [simplex_noise]. The tile of 3D and 4D
+// samples is a 6D and an 8D noise on the lattice described below, so it costs several times
+// more. Features are the same size as in the untiled form.
+//
+// The 3D and 4D tiles are not OpenSimplex2: that has no form above 4D. They use the plain simplex
+// construction: the points of the skewed lattice around the sample are the corners of one simplex,
+// each has a random direction of plus or minus one in every element from the seed, and each adds
+// `(1/2 - d^2)^4 * (direction . d)` where `d` is the offset to it. The sum is scaled so that it cannot
+// leave [-1, 1]. In many dimensions a sample is far from most corners, so the values are small:
+// typically about 0.1 in 3D and 0.05 in 4D (untiled simplex noise is about 0.4 and 0.25), and the peaks
+// reach about 0.8 and 0.6. Multiply by 3 or 5 and clamp, or use the result as one octave among
+// several, when you need more contrast.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -37,17 +108,25 @@ simplex_noise :: (n: *Noise, p: $V/Vec) -> float32 #modify {
 // a := simplex_noise_tiled(*n, Vec2.{ 1.5, 2.25 }, Vec2.{ 8, 6 });
 // b := simplex_noise_tiled(*n, Vec2.{ 9.5, 8.25 }, Vec2.{ 8, 6 });
 // assert(approx_equal(a, b, 1.0e-4));
+// c := simplex_noise_tiled(*n, Vec3.{ 0.5, 1.5, 2.5 }, Vec3.{ 4, 5, 6 });
+// d := simplex_noise_tiled(*n, Vec3.{ 4.5, 1.5, 8.5 }, Vec3.{ 4, 5, 6 });
+// assert(approx_equal(c, d, 1.0e-4));
 // ```
-simplex_noise_tiled :: (n: *Noise, p: Vec2, period: Vec2) -> float32 {
-    // The two circles have circumference `period`, so a step of 1 along the torus is a step of 1
-    // in the plane.
-    turn := 2 * Math.PI;
-    radius_x := period.x / turn;
-    radius_y := period.y / turn;
-    angle_x := p.x / radius_x;
-    angle_y := p.y / radius_y;
+simplex_noise_tiled :: (n: *Noise, p: $V/Vec, period: V) -> float32 #modify {
+    return vector_is_float32(V, 2, 4);
+} {
+    // Each axis becomes a circle with circumference `period`, so a step of 1 along the torus is a
+    // step of 1 in space.
+    wound: [8] float32;
 
-    return simplex4(n, radius_x * Math.cos(angle_x), radius_x * Math.sin(angle_x), radius_y * Math.cos(angle_y), radius_y * Math.sin(angle_y));
+    for 0..V.N - 1 {
+        c := circle_point(p.e[it], period.e[it]);
+        wound[it * 2] = c[0];
+        wound[it * 2 + 1] = c[1];
+    }
+
+    #if V.N == 2 return simplex4(n, wound[0], wound[1], wound[2], wound[3], .CLASSIC);
+    else return simplex_nd(n, wound, V.N * 2);
 }
 
 #scope_module
@@ -109,16 +188,34 @@ floor_cell :: inline (x: float32) -> s32 {
 // ---- 2D ----
 
 SKEW2 :: 0.366025403784439;
+ROOT2OVER2 :: 0.7071067811865476;
+ROOT3OVER3 :: 0.577350269189626;
 UNSKEW2 :: -0.211324865405187;
 
 // The three lattice points around a cell, as (x, y) steps; the cell's upper or lower triangle
 // picks which three of the four are used.
 SIMPLEX2_POINTS :: s32.[1, 0, 0, 0, 1, 1, 0, 1];
 
-simplex2 :: (n: *Noise, x: float32, y: float32) -> float32 {
-    s := cast(float32) SKEW2 * (x + y);
-    xs := x + s;
-    ys := y + s;
+simplex2 :: (n: *Noise, x: float32, y: float32, orientation: Simplex_Orientation) -> float32 {
+    xs: float32 = ---;
+    ys: float32 = ---;
+
+    if orientation == .CLASSIC {
+        s := cast(float32) SKEW2 * (x + y);
+        xs = x + s;
+        ys = y + s;
+    } else if orientation == .IMPROVE_X {
+        // The skew and a quarter turn in one step, so the x axis runs along a lattice line.
+        along := x * cast(float32) ROOT2OVER2;
+        across := y * cast(float32) (ROOT2OVER2 * (1 + 2 * SKEW2));
+
+        xs = across + along;
+        ys = across - along;
+    } else {
+        xs = 0;
+        ys = 0;
+        assert(false, tprint("Noise: 2D simplex noise has no % orientation", orientation));
+    }
 
     xsb := floor_cell(xs);
     ysb := floor_cell(ys);
@@ -167,12 +264,41 @@ simplex2 :: (n: *Noise, x: float32, y: float32) -> float32 {
 NEXT_ON_MISS :: s32.[1, 2, 3, 4, 5, 6, 7, -1];
 NEXT_ON_HIT :: s32.[1, 2, 6, 5, 5, -1, -1, -1];
 
-simplex3 :: (n: *Noise, x: float32, y: float32, z: float32) -> float32 {
-    // The orthonormal rotation that makes the two cubic lattices of the reference.
-    r := (2.0 / 3.0) * (x + y + z);
-    xr := r - x;
-    yr := r - y;
-    zr := r - z;
+simplex3 :: (n: *Noise, x: float32, y: float32, z: float32, orientation: Simplex_Orientation) -> float32 {
+    xr: float32 = ---;
+    yr: float32 = ---;
+    zr: float32 = ---;
+
+    if orientation == .CLASSIC {
+        // The orthonormal rotation that makes the two cubic lattices of the reference.
+        r := (2.0 / 3.0) * (x + y + z);
+
+        xr = r - x;
+        yr = r - y;
+        zr = r - z;
+    } else if orientation == .IMPROVE_XY {
+        // A rotation that sends the lattice's main diagonal to z, so the xy plane cuts it evenly.
+        xy := x + y;
+        s2 := xy * cast(float32) UNSKEW2;
+        zz := z * cast(float32) ROOT3OVER3;
+
+        xr = x + s2 + zz;
+        yr = y + s2 + zz;
+        zr = xy * cast(float32) -ROOT3OVER3 + zz;
+    } else if orientation == .IMPROVE_XZ {
+        xz := x + z;
+        s2 := xz * cast(float32) UNSKEW2;
+        yy := y * cast(float32) ROOT3OVER3;
+
+        xr = x + s2 + yy;
+        zr = z + s2 + yy;
+        yr = xz * cast(float32) -ROOT3OVER3 + yy;
+    } else {
+        xr = 0;
+        yr = 0;
+        zr = 0;
+        assert(false, tprint("Noise: 3D simplex noise has no % orientation", orientation));
+    }
 
     xrb := floor_cell(xr);
     yrb := floor_cell(yr);
@@ -266,12 +392,63 @@ simplex3 :: (n: *Noise, x: float32, y: float32, z: float32) -> float32 {
 SKEW4 :: 0.309016994374947;
 UNSKEW4 :: -0.138196601125011;
 
-simplex4 :: (n: *Noise, x: float32, y: float32, z: float32, w: float32) -> float32 {
-    s := cast(float32) UNSKEW4 * (x + y + z + w);
-    xs := x + s;
-    ys := y + s;
-    zs := z + s;
-    ws := w + s;
+simplex4 :: (n: *Noise, x: float32, y: float32, z: float32, w: float32, orientation: Simplex_Orientation) -> float32 {
+    xs: float32 = ---;
+    ys: float32 = ---;
+    zs: float32 = ---;
+    ws: float32 = ---;
+
+    if orientation == .CLASSIC {
+        s := cast(float32) UNSKEW4 * (x + y + z + w);
+
+        xs = x + s;
+        ys = y + s;
+        zs = z + s;
+        ws = w + s;
+    } else if orientation == .IMPROVE_XYZ_XY {
+        xy := x + y;
+        s2 := xy * cast(float32) UNSKEW2;
+        zz := z * cast(float32) 0.28867513459481294226;
+        ww := w * cast(float32) 0.2236067977499788;
+
+        xs = x + (zz + ww + s2);
+        ys = y + (zz + ww + s2);
+        zs = xy * cast(float32) -0.57735026918962599998 + (zz + ww);
+        ws = z * cast(float32) -0.866025403784439 + ww;
+    } else if orientation == .IMPROVE_XYZ_XZ {
+        xz := x + z;
+        s2 := xz * cast(float32) UNSKEW2;
+        yy := y * cast(float32) 0.28867513459481294226;
+        ww := w * cast(float32) 0.2236067977499788;
+
+        xs = x + (yy + ww + s2);
+        zs = z + (yy + ww + s2);
+        ys = xz * cast(float32) -0.57735026918962599998 + (yy + ww);
+        ws = y * cast(float32) -0.866025403784439 + ww;
+    } else if orientation == .IMPROVE_XYZ {
+        xyz := x + y + z;
+        ww := w * cast(float32) 0.2236067977499788;
+        s2 := xyz * cast(float32) -0.16666666666666666 + ww;
+
+        xs = x + s2;
+        ys = y + s2;
+        zs = z + s2;
+        ws = cast(float32) -0.5 * xyz + ww;
+    } else if orientation == .IMPROVE_XY_ZW {
+        s2 := (x + y) * cast(float32) -0.178275657951399372 + (z + w) * cast(float32) 0.215623393288842828;
+        t2 := (z + w) * cast(float32) -0.403949762580207112 + (x + y) * cast(float32) -0.375199083010075342;
+
+        xs = x + s2;
+        ys = y + s2;
+        zs = z + t2;
+        ws = w + t2;
+    } else {
+        xs = 0;
+        ys = 0;
+        zs = 0;
+        ws = 0;
+        assert(false, tprint("Noise: 4D simplex noise has no % orientation", orientation));
+    }
 
     xsb := floor_cell(xs);
     ysb := floor_cell(ys);
@@ -436,4 +613,120 @@ simplex4 :: (n: *Noise, x: float32, y: float32, z: float32, w: float32) -> float
     }
 
     return value;
+}
+
+// ---- 1D ----
+
+// The slope at each whole number: 256/81 rounded down, which is the size that makes the sum of two
+// neighbours peak at exactly 1 (at the middle between two slopes of opposite sign), and rounding
+// down keeps float32 arithmetic from passing it.
+SLOPE1 :: 3.1604936;
+
+simplex1 :: (n: *Noise, x: float32) -> float32 {
+    cell, f := split_cell(x);
+    value: float32 = 0;
+
+    for 0..1 {
+        d := f - cast(float32) it;
+        attn := 1 - d * d;
+        slope := ifx (n.shuffle[cast,no_check(u32) (cell + cast(s32) it) & TABLE_MASK] & 1) == 0 then SLOPE1 else -SLOPE1;
+
+        attn *= attn;
+        value += attn * attn * slope * d;
+    }
+
+    return value;
+}
+
+// ---- Tiling ----
+
+// The point on a circle of circumference `period` that `x` winds to; `x` and `x + period` give the
+// same point. Reducing `x` first keeps the angle exact far from the origin.
+circle_point :: (x: float32, period: float32) -> [2] float32 {
+    turns := x / period;
+    turns -= Math.floor(turns);
+
+    radius := period / (2 * Math.PI);
+    angle := turns * (2 * Math.PI);
+
+    return .[radius * Math.cos(angle), radius * Math.sin(angle)];
+}
+
+// ---- 6D and 8D, for tiling ----
+
+// Simplex noise in 6 or 8 dimensions: skew so the lattice of whole numbers becomes a lattice of
+// simplices, find the simplex around the point (its corners add one whole step per axis in order of
+// the largest fractions first), and sum a radial kernel at each corner.
+ND_SKEW :: float64.[0, 0, 0, 0, 0, 0, 0.27429188517743178, 0, 0.25];
+ND_UNSKEW :: float64.[0, 0, 0, 0, 0, 0, 0.10367258783179550, 0, 0.083333333333333333];
+
+// 108 is just under the largest value one corner can reach (about 108.74 for unit directions),
+// divided by the length of a direction with plus or minus 1 in every element.
+ND_SCALE :: float64.[0, 0, 0, 0, 0, 0, 44.09081537009721, 0, 38.18376618407357];
+
+simplex_nd :: (n: *Noise, x: [8] float32, lanes: s64) -> float32 {
+    total := 0.0;
+
+    for 0..lanes - 1 total += x[it];
+
+    skewed := total * cast(float32) ND_SKEW[lanes];
+    cell: [8] s32;
+    fraction: [8] float32;
+    sum_fraction: float32 = 0;
+
+    for 0..lanes - 1 {
+        cell[it], fraction[it] = split_cell(x[it] + skewed);
+        sum_fraction += fraction[it];
+    }
+
+    // The offset of the sample from the cell's first corner, unskewed.
+    shift := sum_fraction * cast(float32) ND_UNSKEW[lanes];
+    inside: [8] float32;
+
+    for 0..lanes - 1 inside[it] = fraction[it] - shift;
+
+    // The axes, largest fraction first; equal fractions keep their order.
+    order: [8] s64;
+
+    for 0..lanes - 1 {
+        k := it;
+
+        while k > 0 && fraction[order[k - 1]] < fraction[it] {
+            order[k] = order[k - 1];
+            k -= 1;
+        }
+
+        order[k] = it;
+    }
+
+    step: [8] s32;
+    value: float32 = 0;
+
+    for corner: 0..lanes {
+        if corner > 0 step[order[corner - 1]] = 1;
+
+        pull := cast(float32) corner * cast(float32) ND_UNSKEW[lanes];
+        distance_squared: float32 = 0;
+        offset: [8] float32;
+
+        for 0..lanes - 1 {
+            offset[it] = inside[it] - (cast(float32) step[it] - pull);
+            distance_squared += offset[it] * offset[it];
+        }
+
+        attn := 0.5 - distance_squared;
+
+        if attn <= 0 continue;
+
+        h := n.seed;
+        for 0..lanes - 1 h = hash(cast,no_check(u32) (cell[it] + step[it]), h);
+
+        along: float32 = 0;
+        for 0..lanes - 1 along += ifx ((h >> cast(u32) it) & 1) == 0 then offset[it] else -offset[it];
+
+        attn *= attn;
+        value += attn * attn * along;
+    }
+
+    return value * cast(float32) ND_SCALE[lanes];
 }
