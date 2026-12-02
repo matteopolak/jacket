@@ -100,11 +100,11 @@ fn nominal_unary_lookup_preserves_privacy_and_unrelated_type_rejection() {
             .expect_err("unary overload privacy is not bypassed by representation lookup");
         let source = format!(
             r#"M :: #import "Definition";
-            main :: () {{ value:=M.{name}.{{0}}; rejected:=!value; }}"#
+            main :: () {{ value:=M.{name}.{{0}}; accepted:=!value; }}"#
         );
 
-        // Only the overloads in scope are used.
-        compile(&source, false).expect_err("the overload is not in scope");
+        // The public overload declared beside the type applies.
+        compile(&source, false).unwrap();
     }
 
     compile(
@@ -116,29 +116,37 @@ fn nominal_unary_lookup_preserves_privacy_and_unrelated_type_rejection() {
 }
 
 #[test]
-fn private_and_unimported_base_comparisons_stay_private() {
+fn private_base_comparisons_stay_private_and_public_ones_come_with_the_type() {
     let source = r#"M :: #import "Definition"; using,only(.["<"]) M;
         main :: () { a:=M.Derived.{1}; b:=M.Derived.{2}; rejected:=a<b; }"#;
 
     compile(source, true).expect_err("filters cannot expose private operators");
+    // The overload is declared beside `Base`, which `Derived` is.
     compile(
         r#"M :: #import "Definition";
-        main :: () { a:=M.Derived.{1}; b:=M.Derived.{2}; rejected:=a<b; }"#,
+        main :: () { a:=M.Derived.{1}; b:=M.Derived.{2}; accepted:=a<b; }"#,
         false,
     )
-    .expect_err("the overload is not in scope");
+    .unwrap();
 }
 
 #[test]
-fn only_and_except_do_not_leak_unselected_comparison_operators() {
+fn only_and_except_limit_the_names_but_not_the_operators_of_the_type() {
     for filter in [r#"only(.["=="])"#, r#"except(.["<"])"#] {
-        let source = format!(
+        let named = format!(
             r#"M :: #import "Definition"; using,{filter} M;
-            main :: () {{ a:=M.Derived.{{1}}; b:=M.Derived.{{2}}; rejected:=a<b; }}"#
+            main :: () {{ a:=M.Derived.{{1}}; b:=M.Derived.{{2}}; rejected:=operator <(a,b); }}"#
         );
 
         // A filter limits what the import brings into scope.
-        compile(&source, false).expect_err("the filter keeps the operator out of scope");
+        compile(&named, false).expect_err("the filter keeps the name out of scope");
+        let operator = format!(
+            r#"M :: #import "Definition"; using,{filter} M;
+            main :: () {{ a:=M.Derived.{{1}}; b:=M.Derived.{{2}}; accepted:=a<b; }}"#
+        );
+
+        // The operator is still found beside the operand type.
+        compile(&operator, false).unwrap();
     }
 }
 
@@ -151,9 +159,9 @@ fn unary_symbol_filter_excludes_hidden_and_internal_spellings() {
     ] {
         let source = format!(
             r#"M :: #import "Definition"; using,{filter} M;
-            main :: () {{ value:=M.Nested.{{0}}; rejected:=!value; }}"#
+            main :: () {{ value:=M.Nested.{{0}}; rejected:=operator !(value); }}"#
         );
 
-        compile(&source, false).expect_err("the filter keeps the operator out of scope");
+        compile(&source, false).expect_err("the filter keeps the name out of scope");
     }
 }

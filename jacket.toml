@@ -21,11 +21,6 @@ exclude = [
     "stdlib/Extensions/Jai_Format/tests/range-fixtures/**",
     "fuzz/**",
     "docs/book/calculator/fails/**",
-    # Tests that must fail to compile because they use a construct the checker rejects.
-    "stdlib/Basic/tests/apollo-comparisons/type-module-*.jai",
-    "stdlib/Basic/tests/public-filter-facades/internal-name-type-module.jai",
-    "stdlib/Bucket_Array/tests/bucket-pointer/private-facade-operator.jai",
-    "stdlib/Bucket_Array/tests/bucket-pointer/type-only-operator.jai",
 ]
 
 # Procedures over this mark carry a `// jailint: allow(cognitive_complexity)` on their first

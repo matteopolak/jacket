@@ -224,7 +224,7 @@ fn index_argument_keeps_ordinary_binding_diagnostics() {
 }
 
 #[test]
-fn filtered_module_reexports_keep_operators_out_of_scope() {
+fn filtered_module_reexports_do_not_hide_the_operators_of_the_type() {
     for expose in [true, false] {
         let mut options = Options::host();
 
@@ -260,22 +260,10 @@ fn filtered_module_reexports_keep_operators_out_of_scope() {
         let mut compiler = Compiler::new(options, Rc::new(fs));
         let result = compiler.compile_program(std::path::Path::new("/app/main.jai"));
 
-        if expose {
-            result
-                .map_err(|error| error.render(&compiler.src.sources))
-                .unwrap();
-        } else {
-            // The overload is not in scope through the facade.
-            let error = result.expect_err("the facade hides the overload");
-
-            assert!(
-                error
-                    .message
-                    .contains("`operator *[]` is not in scope here"),
-                "{}",
-                error.render(&compiler.src.sources)
-            );
-        }
+        // Exposed or not, the overload is declared beside `Storage`.
+        result
+            .map_err(|error| error.render(&compiler.src.sources))
+            .unwrap();
     }
 }
 

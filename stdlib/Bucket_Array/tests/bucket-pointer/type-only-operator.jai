@@ -1,4 +1,5 @@
-// test: compile_fail("`operator *[]` is not in scope here")
+// The facade does not bring `operator *[]` into scope, but it is declared beside
+// `Bucket_Array`, so indexing uses it.
 #import "Type_Only";
 
 verify :: () -> bool {

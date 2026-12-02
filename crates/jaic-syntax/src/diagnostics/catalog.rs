@@ -162,8 +162,6 @@ catalog! {
     }
 
     "leniencies" => {
-        OperatorOutOfScope = "operator-out-of-scope", Error,
-            "an operator overload found through the module of an operand's type";
         HidesImport = "declaration-hides-import", Error,
             "a declaration of the program that an import of the program also provides",
             explain = "The program declares a name that a module it imports also exports. The note points at the declaration that is hidden. Rename yours, or import the module under a name and write `M.name` for the imported one.",

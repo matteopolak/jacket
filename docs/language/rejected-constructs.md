@@ -11,7 +11,6 @@ help: copy it first: `copy := x;` and take `*copy`
 
 | Code | Not supported | Write instead |
 |---|---|---|
-| `operator-out-of-scope` | `u + v` on `Math.Vector2` behind `Math :: #import "Math"` | `Math.operator +(u, v)`, or `using Math;` |
 | `declaration-hides-import` | a program declaration named like something an import exports (`errno: s32;` beside `#import "Sys"`), or a procedure with the same parameter types as an imported one | rename it, or import the module under a name; overloads with different parameters are fine, and so is a `#scope_file` declaration |
 | `namespaced-for-expansion` | `for x` over a type whose `for_expansion` only its module's namespace holds; a visible `for_expansion` for other types does not hide it | `using HT;` or a plain `#import` |
 | `place-directive` | `#place a; b: T;` | `#overlay(a) b: T;` |

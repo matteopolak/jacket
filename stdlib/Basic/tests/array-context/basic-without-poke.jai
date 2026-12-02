@@ -1,4 +1,4 @@
-// test: compile_fail("`operator ==` is not in scope here")
+// `array_find` compares with the `==` declared beside `Parcel`, without `#poke_name`.
 B :: #import "Basic";
 
 Parcel :: struct {
@@ -11,5 +11,6 @@ operator == :: (a: Parcel, b: Parcel) -> bool {
 
 main :: () {
     items := Parcel.[.{ 12 }];
-    found, index := B.array_find(items, Parcel.{ 2 }); // jailint: allow(unused_variable) the call itself is what is tested
+    found, index := B.array_find(items, Parcel.{ 2 });
+    B.assert(found && index == 0);
 }

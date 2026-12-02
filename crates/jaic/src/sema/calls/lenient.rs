@@ -1,36 +1,17 @@
-//! Rejections of constructs the checker can read past, and operators found
-//! through the operand type's own module.
+//! Rejections of constructs the checker can read past, and the help for operators nothing
+//! reaches.
 //!
 //! Every leniency is reported through `leniency_warning`: one diagnostic code
 //! per leniency (`Code::LENIENCIES`), one shared note, and silence for code that is not the user's (an imported
-//! module, bundled or not). The rest of this file is the operator case: the help for
-//! operators nothing reaches.
-//!
-//! A namespaced import (`Math :: #import "Math"`) does not bring `operator +` into scope, so
-//! `u + v` on `Math.Vector2` does not compile where the supported spelling is
-//! `Math.operator +(u, v)`. Like `for_expansion`, operator lookup also searches the module that
-//! declares an operand's struct; using that overload is a warning that names the portable
-//! spelling.
+//! module, bundled or not).
 
 use super::operators::binop_text;
-use super::{
-    Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope,
-};
+use super::{Compiler, Diagnostic, Operand, Result, ScopeId, Span, Sym, TypeId, TypeKind, scope};
 use crate::diagnostics::Code;
 use crate::sema::ModuleId;
 use crate::sema::ast;
 use crate::sema::binary::Binary;
-use crate::source::{Applicability, Edit, ImportSuggestion, Suggestion};
-
-/// An operator overload accepted through the module of an operand's type.
-#[derive(Clone, Debug)]
-pub(in crate::sema) struct LenientUse {
-    /// The module that declares the operand's struct.
-    pub module: ModuleId,
-    pub ty: TypeId,
-    /// The overloads found there.
-    pub procs: Vec<ProcId>,
-}
+use crate::source::{Applicability, Suggestion};
 
 /// How a warning or error rewrites the expression: `{prefix}Alias.operator {text}({args})`
 /// in place of `span`.
@@ -41,69 +22,6 @@ pub(in crate::sema) struct Rewrite {
 }
 
 impl Compiler {
-    /// The overloads of `operator <text>` declared in the modules of the struct types `tys`
-    /// that `scoped` does not already hold, with the module and type that supplied them.
-    pub(in crate::sema) fn home_operator_candidates(
-        &mut self,
-        text: &str,
-        tys: &[TypeId],
-        scoped: &[ProcId],
-    ) -> Result<(Vec<ProcId>, Option<LenientUse>)> {
-        let mut extra: Vec<ProcId> = Vec::new();
-        let mut source = None;
-        let mut homes = Vec::new();
-
-        for &ty in tys {
-            let Some(home) = self.ty.struct_home_scope(ty) else {
-                continue;
-            };
-
-            if homes.contains(&home) {
-                continue;
-            }
-
-            homes.push(home);
-
-            for p in self.operator_candidates_in(home, text, true)? {
-                if !scoped.contains(&p) && !extra.contains(&p) {
-                    extra.push(p);
-                    source.get_or_insert((self.scope(home).module, ty));
-                }
-            }
-        }
-
-        let used = source.map(|(module, ty)| LenientUse {
-            module,
-            ty,
-            procs: extra.clone(),
-        });
-        Ok((extra, used))
-    }
-
-    /// The overloads of `operator <text>` for a receiver of type `ty`: those in scope, or when
-    /// none of them takes `ty`, those in its module as well.
-    pub(in crate::sema) fn operator_candidates_for(
-        &mut self,
-        scope: ScopeId,
-        text: &str,
-        ty: TypeId,
-    ) -> Result<(Vec<ProcId>, Option<LenientUse>)> {
-        let mut procs = self.operator_candidates(scope, text)?;
-
-        if procs.iter().any(|&p| self.first_param_accepts(p, ty)) {
-            return Ok((procs, None));
-        }
-
-        let (extra, used) = self.home_operator_candidates(text, &[ty], &procs)?;
-        let used = used.filter(|_| extra.iter().any(|&p| self.first_param_accepts(p, ty)));
-
-        if used.is_some() {
-            procs.extend(extra);
-        }
-
-        Ok((procs, used))
-    }
-
     /// The names of the namespaced imports (`Name :: #import "M"`) in reach of `scope`, with the
     /// modules they bind, innermost first.
     pub(in crate::sema) fn namespace_aliases(&mut self, scope: ScopeId) -> Vec<(Sym, ModuleId)> {
@@ -144,94 +62,6 @@ impl Compiler {
             && chars.all(|c| c.is_alphanumeric() || c == '_');
 
         ident.then(|| name.clone())
-    }
-
-    /// Warn that `operator <text>` was taken from the module of an operand type, naming the
-    /// supported spelling. With a `rewrite`, an editor can apply it.
-    pub(in crate::sema) fn reject_lenient_operator(
-        &mut self,
-        scope: ScopeId,
-        span: Span,
-        text: &str,
-        used: LenientUse,
-        rewrite: Option<Rewrite>,
-    ) {
-        let module = self.ns.modules[used.module.0 as usize].name.clone();
-        let ty = self.ty.types.name(used.ty);
-        // The alias that exports the overload (`Math` for the types of `Math`, though they are
-        // declared in a module `Math` loads itself), else the declaring module by its name.
-        let name = Sym::intern(&format!("operator{text}"));
-        let mut alias = None;
-
-        for (candidate, m) in self.namespace_aliases(scope) {
-            let module_scope = self.ns.modules[m.0 as usize].scope;
-            let exported = self.lookup(module_scope, name).unwrap_or_default();
-            let found = exported
-                .into_iter()
-                .filter_map(|id| self.resolve_entity(id).ok())
-                .any(|r| match r {
-                    scope::Resolved::Proc(p) => used.procs.contains(&p),
-                    scope::Resolved::ProcSet(set) => set.iter().any(|p| used.procs.contains(p)),
-                    _ => false,
-                });
-
-            if found {
-                alias = Some(candidate.as_str().to_string());
-                break;
-            }
-        }
-
-        let qualifier = alias.clone().or_else(|| self.module_name(used.module));
-        let d = Diagnostic::new(
-            Code::OperatorOutOfScope,
-            span,
-            format!("`operator {text}` is not in scope here: using the one declared with `{ty}`"),
-        );
-        let mut d = d.with_label("found through the operand type's module");
-
-        if let Some(q) = &qualifier {
-            if let Some(Rewrite {
-                span: at,
-                prefix,
-                args,
-            }) = rewrite
-            {
-                let call = format!("{prefix}{q}.operator {text}({args})");
-                let mut edits = vec![Edit::Replace {
-                    span: at,
-                    text: call.clone(),
-                }];
-
-                if alias.is_none() {
-                    edits.push(Edit::Import(ImportSuggestion {
-                        module: module.clone(),
-                        name: Some(q.clone()),
-                    }));
-                }
-
-                let applicability = if alias.is_some() && prefix.is_empty() {
-                    Applicability::MachineApplicable
-                } else {
-                    Applicability::MaybeIncorrect
-                };
-
-                d = d.with_suggestion(
-                    Suggestion::with_edits(
-                        format!("name the module in the call so it works wherever it is imported: `{call}`"),
-                        edits,
-                        applicability,
-                    )
-                    .with_action(format!("Call `{q}.operator {text}` explicitly")),
-                );
-            } else if text != "*[]" {
-                // `Alias.operator *[](..)` does not parse: only `using` reaches that one.
-                d = d.with_help(format!("call it as `{q}.operator {text}(..)`"));
-            }
-
-            d = d.with_help(format!("or add `using {q};` to this scope"));
-        }
-
-        self.reject(d);
     }
 
     /// Warn when the program's entry point (`main`) returns a value.
