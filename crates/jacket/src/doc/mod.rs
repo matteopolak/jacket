@@ -36,6 +36,40 @@ use site::Site;
 use crate::cli::DocArgs;
 use crate::{test::stdlib::stdlib_dir, tools};
 
+/// Jai source as HTML coloured by token (no links, no type information), one string per line of
+/// `code`. A token that spans lines (a block comment) is closed at each line's end and opened
+/// again on the next, so each line stands alone.
+///
+/// ```ignore
+/// let lines = highlight_lines("x := 1; // one\ny := 2;");
+/// assert_eq!(lines.len(), 2);
+/// ```
+pub(crate) fn highlight_lines(code: &str) -> Vec<String> {
+    let html = highlight::jai(code, &|_| None, None);
+    let spans = highlight::line_spans(&html, 0..usize::MAX);
+    let mut lines: Vec<String> = spans
+        .split("\n</span>")
+        .map(|line| {
+            let line = line.strip_prefix("<span class=\"ln\">").unwrap_or(line);
+
+            line.replace('\r', "")
+        })
+        .collect();
+
+    if let Some(last) = lines.last_mut()
+        && let Some(stripped) = last.strip_suffix("</span>")
+    {
+        *last = stripped.to_string();
+    }
+
+    // The empty line after a final line break is not a line of the file.
+    if code.ends_with('\n') && lines.last().is_some_and(String::is_empty) {
+        lines.pop();
+    }
+
+    lines
+}
+
 /// Present in a folder `jacket doc` wrote, so the next run may replace it.
 const MARKER: &str = ".jacket-doc";
 
