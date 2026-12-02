@@ -464,17 +464,32 @@ impl Compiler {
     ) -> Result<Option<Operand>> {
         let op = node.op;
         let attempts = self.operator_attempts(scope, op, &args)?;
+        // Why a candidate's `#modify` turned the operands down, for the error when none fits.
+        let mut rejections: Vec<String> = Vec::new();
+        // The first overload that took the operands but failed to compile (an error in its
+        // body): that error, not "no overload", is the one to report when nothing else fits.
+        let mut emit_failure = None;
 
         for attempt in attempts {
-            let (best, _) = self.rank_candidates(&attempt.procs, &attempt.args, span);
+            let (best, errors) = self.rank_candidates(&attempt.procs, &attempt.args, span);
 
             if best.is_empty() {
+                rejections.extend(
+                    errors
+                        .into_iter()
+                        .filter(|e| e.code == Code::ModifyRejectedArguments)
+                        .map(|e| e.message),
+                );
                 continue;
             }
 
             let (chosen, _) = self.choose_candidate(best, &attempt.args, span, scope)?;
-            let Ok(r) = self.emit_call(f, scope, chosen, attempt.args, span) else {
-                continue;
+            let r = match self.emit_call(f, scope, chosen, attempt.args, span) {
+                Ok(r) => r,
+                Err(e) => {
+                    emit_failure.get_or_insert(e);
+                    continue;
+                }
             };
 
             if let Some(used) = attempt.lenient {
@@ -495,6 +510,10 @@ impl Compiler {
                 ty: TypeId::BOOL,
                 val: f.b.bin(ir::BinOp::Xor, ir::Ty::I8, b, one),
             }));
+        }
+
+        if reports_failure && let Some(e) = emit_failure {
+            return Err(e);
         }
 
         let procs = self.operator_candidates(scope, binop_text(op))?;
@@ -519,6 +538,10 @@ impl Compiler {
                         .join(" and ")
                 ),
             );
+
+            for message in rejections {
+                d = d.with_note(Span::NONE, message);
+            }
 
             for &p in &procs {
                 let header = self.proc(p).lit.header.span;

@@ -10,6 +10,20 @@ impl Compiler {
     /// without a value, overload set aliases not at all. All appear in
     /// `Type_Info_Struct.members` with the `CONSTANT` flag, used or not. A constant that fails to resolve
     /// is left out: type info never reports errors for code nothing uses.
+    /// Whether struct `s` declares any constants, without evaluating them.
+    pub(in crate::sema) fn struct_has_constants(&self, s: crate::types::StructId) -> bool {
+        let Some(scope) = self.ty.struct_asts.get(&s).map(|src| src.scope) else {
+            return false;
+        };
+
+        self.scope(scope).names.values().flatten().any(|&id| {
+            matches!(
+                &self.entity(id).kind,
+                EntityKind::Decl { decl, .. } if decl.kind == ast::DeclKind::Const
+            )
+        })
+    }
+
     pub(super) fn struct_constants(&mut self, s: crate::types::StructId) -> Vec<StructConstant> {
         let Some(scope) = self.ty.struct_asts.get(&s).map(|src| src.scope) else {
             return Vec::new();

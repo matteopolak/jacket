@@ -294,7 +294,7 @@ impl Compiler {
                     self.poly_struct_info(agg, desc, s, &mut storage, span)?;
                 }
 
-                let constants = if tflags & 0x1 != 0 {
+                let constants = if tflags & 0x1 != 0 || self.ty.fields_only_info == Some(ty) {
                     Vec::new()
                 } else {
                     self.struct_constants(s)

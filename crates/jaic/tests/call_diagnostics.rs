@@ -134,3 +134,31 @@ fn a_multi_value_call_result_is_not_spread_over_several_parameters() {
         error.render(&c.src.sources)
     );
 }
+
+#[test]
+fn an_operator_error_gives_the_reason_a_modify_rejected_the_operands() {
+    let source = "Box :: struct(T: Type) { v: T; }\n\
+                  operator + :: (a: $A/Box, b: $B/Box) -> A #modify { return A == B, \"mixed element types\"; } { return a; }\n\
+                  main :: () { a: Box(int); b: Box(float); c := a + b; }";
+    let mut c = compiler();
+    let error = c
+        .compile_sources(&[ProgramSource::String(source.into())])
+        .expect_err("operands of two element types have no `operator +`");
+    let text = error.render(&c.src.sources);
+
+    assert!(text.contains("mixed element types"), "{text}");
+}
+
+#[test]
+fn an_error_in_the_body_of_the_chosen_operator_is_reported_as_itself() {
+    let source = "Box :: struct(T: Type) { v: T; }\n\
+                  operator + :: (a: $A/Box, b: A) -> A { return not_declared_anywhere(a); }\n\
+                  main :: () { a: Box(int); c := a + a; }";
+    let mut c = compiler();
+    let error = c
+        .compile_sources(&[ProgramSource::String(source.into())])
+        .expect_err("the overload's body does not compile");
+    let text = error.render(&c.src.sources);
+
+    assert!(text.contains("not_declared_anywhere"), "{text}");
+}

@@ -404,7 +404,8 @@ impl TypeState {
 
 impl Compiler {
     /// A decimal literal that becomes a `float32` with a different value (`16777217.0` is
-    /// 16777216 there): the digits written are not the number the program gets.
+    /// 16777216 there): the digits written are not the number the program gets. A literal that
+    /// float32 holds exactly (`200000.125`) is fine even when float32 prints it shorter.
     pub(in crate::sema) fn warn_float32_rounding(
         &mut self,
         value: f64,
@@ -415,6 +416,7 @@ impl Compiler {
 
         if !origin.decimal_fraction()
             || !rounded.is_finite()
+            || f64::from(rounded) == value
             || rounded.to_string().parse::<f64>() == Ok(value)
         {
             return;

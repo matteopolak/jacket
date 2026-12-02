@@ -63,6 +63,9 @@ pub struct TypeState {
     /// Descriptors being built right now: they are empty until the build ends.
     pub(in crate::sema) building_infos:
         Probed<Vec<(TypeId, ir::GlobalId)>, { W::TyBuildingInfos as usize }>,
+    /// The struct whose descriptor is being built without its constants, so that code its
+    /// constants run reads its fields (`type_info_global`).
+    pub(in crate::sema) fields_only_info: Option<TypeId>,
     /// Descriptors only a compile-time `get_type_table()` made (kept out of the runtime table
     /// until real code asks for them), the table's state when it was last built, and the
     /// public type-table primitives once the program references them.
@@ -145,6 +148,7 @@ impl TypeState {
             variadic_cases: Probed::default(),
             cases_building: Probed::default(),
             building_infos: Probed::default(),
+            fields_only_info: None,
             snapshot_infos: Probed::default(),
             in_snapshot: false,
             snapshot_key: (usize::MAX, 0, 0),
