@@ -1,17 +1,32 @@
 # Changelog
 
-## [Unreleased]
+## [0.44.0] - 2026-12-02
 
-Highlighted code in diagnostics, faster `jacket test` doc examples and fewer allocations per compile.
+Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes, noise and data packing. Diagnostics show highlighted code, and doc examples test three times faster.
 
 ### Highlights
 
+- `Extensions/Linear` has vectors, matrices, quaternions, affine transforms and camera projections for games and graphics.
+- `Extensions/Color` and `Extensions/Ease` add typed color spaces with perceptual mixing, and easing curves, tweens and springs.
+- `Extensions/Geometry` and `Extensions/Spatial` add shapes, ray casts, overlaps, a uniform grid and a bounding volume tree.
+- `Extensions/Noise` and `Extensions/Pack` add gradient, simplex and cellular noise, and half floats, packed colors and quaternions.
 - Code under errors, warnings, notes and help is syntax-highlighted in `jaic`, `jailint` and the docs when colour is on.
 - `jacket test` builds a root's doc examples and golden programs as shared programs; a stdlib run takes 46s, not 140s.
+
+### Breaking changes
+
+| Was | Now |
+| --- | --- |
+| `X :: -1; cast(u64) X` folds to `U64_MAX` | a compile error, as `cast(u64) -1` is; use `cast,no_check` |
+| `Extensions/UI` `round` | `round_half_up` |
+| `Extensions/Gltf` node transforms use `Math` types | they use `Extensions/Linear`'s `Mat4`, `Vec3` and `Quat` |
+| a generated Protobuf message's `_unknown` field | `Proto.unknown_fields(*message)` |
 
 ### Fixes
 
 #### Compiler
+
+Clearer operator and polymorphic errors, and fewer allocations per compile.
 
 - `// test: compile_fail("...")`, `warns` and `xfail` texts can hold `\"` and `\\`.
 - An error in a polymorphic instance's body has a note at the call that made it, with the bound types.
@@ -29,13 +44,17 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - A parameter typed `V.T` ranks as concrete, so it beats a generic overload taking `float`.
 - With `operator *[]` declared, `m[3][0] = 5` and `m[3].x = 5` write through it instead of into a copy.
 - A type such as `Trait(Thing, thing_get)` names its procedure arguments instead of showing internal numbers.
-- `X :: -1; cast(u64) X` is a compile error, as `cast(u64) -1` is, and no longer folds to `U64_MAX`.
+- Declarations named `s128`, `u128`, `float16` or `float128` compile again and hide the built-in type in their scope.
 
 #### jailsp and jailint
+
+One new lint rule.
 
 - `jailint` rule `operator_from_type_module` (off by default) flags operators found only through their operand's type.
 
 #### Standard library
+
+Seven new game and graphics modules, and faster Utf8 and Protobuf.
 
 - `@generate` generators that allocate no longer make the test report the generated array as leaked.
 - `Extensions/Color` is new: typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing.
@@ -43,7 +62,6 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Linear` is new: vectors, matrices, quaternions, affine transforms and camera projections for games, after Rust's glam.
 - `Extensions/Linear` has scalar math (`sin`, `sqrt`, `abs`, `clamp`, `PI`, `TAU`), so game code needs no `Math` import.
 - `Extensions/Linear` scalar math is `Math`'s and `Basic`'s own declarations, so importing both is not ambiguous; `abs(-3)` is a `float32`.
-- `Extensions/UI` `round` is now `round_half_up`, so `Extensions/Linear`'s `round` is not ambiguous beside it.
 - `Extensions/Linear` adds `Quat` `normalize_or`, one-number `scale`, `recip`, `midpoint`, `move_towards`, integer `%` and `Mat / scalar`.
 - `Extensions/Linear` `look_at_rh` and `look_at_lh` give a `Mat3` or `Quat`, and `look_to_rh` and `look_to_lh` take no eye then.
 - `Extensions/Linear` adds `Mat3A` and `Affine3A`, the 16-aligned forms of `Mat3` and `Affine3`.
@@ -52,7 +70,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Linear` adds `from_scaled_axis`, `rotate_towards`, vector `slerp`, `rem_euclid`, `div_euclid` and 2D `from_scale_angle_translation`.
 - `Extensions/Color` adds `hex` constants, and `to_encoded_floats`, `to_linear_floats` and `from_encoded_floats` for clear colors and GPUs.
 - `Math.TAU` is the `float32` nearest 2π, which is twice `PI`, not one step below it.
-- `Extensions/Gltf` node transforms are `Extensions/Linear` types (`Mat4`, `Vec3`, `Quat`) instead of `Math`'s; `gltf_node_trs`, `gltf_unpack_vectors` and `gltf_unpack_matrices` are new.
+- `Extensions/Gltf` has `gltf_node_trs`, `gltf_unpack_vectors` and `gltf_unpack_matrices`.
 - `Extensions/Geometry` is new: shapes, ray casts, overlaps with tolerance, closest points, frustum tests and light fitting, in 2D and 3D.
 - `Extensions/Spatial` is new: a uniform grid and a bounding volume tree that takes inserts, deletes and moves.
 - `Extensions/Noise` is new: gradient, simplex, value and cellular noise, fractal layers, domain warping, tiling and integer hashing.
@@ -61,11 +79,13 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Pack` `pack_r11g11b10f` clamps finite overflow to the largest value, as `EXT_packed_float` defines; infinity stays infinity.
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
-- Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.
+- Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes.
 - Time, Json, Regex, Meow_Portable, WebGPU and the MPEG decoder credit the projects they follow, and ship those licenses.
 - Linear, Color, Ease and Noise credit glam, Oklab, Penner's equations and OpenSimplex2, and ship those licenses.
 
 #### Docs site
+
+Wrapped code, steadier editors and a playground file tree.
 
 - Code blocks, editable examples and the playground wrap long lines instead of scrolling sideways, with line numbers and underlines following.
 - An edited doc example keeps its error underlines after showing more of the program around it.
@@ -76,9 +96,13 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 
 #### Editors
 
+A file icon fix.
+
 - The VS Code `.jai` file icon has space around the J, matching the size of other file icons.
 
 #### Repository tools
+
+License files in every archive, and comparison pages that update themselves.
 
 - `library_compare.py` and `http_compare.py` take `--update-docs`, which rewrites a page's results table between its markers.
 - Release archives include `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` and the license texts of the Rust crates in the tools.
@@ -101,6 +125,7 @@ Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one 
 ### Breaking changes
 
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
+- `s128`, `u128`, `float128` and `float16` are keywords, so identifiers with those names no longer compile.
 - Float16's `Float16` is the built-in `float16`, so `cast(u16) h` converts the value; `cast,force(u16) h` gives the bits.
 - `Extensions/Long_Double` is removed: use `float128`, or `#jaic_type long_double` for C's `long double`. `jacket migrate` rewrites the import and names.
 
