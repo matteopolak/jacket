@@ -1,0 +1,82 @@
+# Noise
+
+`#import "Extensions/Noise"` provides seeded, deterministic noise for terrain, clouds, textures and random placement: gradient (Perlin), simplex, value and cellular noise, fractal layering, domain warping, tileable forms and a cheap integer hash. Points are `Vec2`, `Vec3` or `Vec4` from `Extensions/Linear`. The module header comment is a tutorial with a worked terrain example; this page lists what is in it and how it is tested.
+
+```jai
+#import "Extensions/Linear";
+#import "Extensions/Noise";
+
+n := make_noise(2024);
+p := Vec2.{ 12.5, 40.25 } * 0.03;
+height := fbm(*n, warp(*n, p, 0.4), .{ octaves = 5 }, .SIMPLEX) * 0.5 + 0.5;   // 0 to 1
+```
+
+## The noise source
+
+`make_noise(seed)` returns a `Noise`, the lookup tables of one seed: about 4 KB with no owned memory. Pass a pointer to every call. The same seed gives the same values on every machine, in the interpreter and in compiled code. Seed 0 is Ken Perlin's reference table for gradient noise.
+
+## Kinds of noise
+
+| Procedure | Dimensions | Range | Looks like |
+| --- | --- | --- | --- |
+| `gradient_noise` | 1 to 4 | [-1, 1] | soft hills; 0 at every whole-number point; slight axis grain |
+| `simplex_noise` | 2 to 4 | [-1, 1] | like gradient noise without axis grain |
+| `value_noise` | 1 to 4 | [-1, 1] | blobs between random lattice values; visibly gridded |
+| `cellular` | 2 and 3 | distances | cells; returns a `Cellular` with `f1`, `f2` and `id` |
+
+`cellular(*n, p, distance, jitter)` finds the nearest and second nearest of one random feature point per cell. `f1` is the distance to the nearest point (bubbles), `f2 - f1` is zero on cell borders (cracks, scales), and `id` is a hash of the nearest cell for a stable random value per cell. `Cell_Distance` is `EUCLIDEAN`, `SQUARED`, `MANHATTAN` or `CHEBYSHEV`. `jitter` from 0 to 1 sets how far a point may stray from its cell center. The search covers the cell and its neighbours, which makes `f1` and `f2` exact when they are at most 1 and, very rarely, slightly too large beyond that.
+
+## Fractals and warping
+
+`fbm`, `ridged` and `turbulence` sum octaves of one noise `kind` (`.GRADIENT`, `.SIMPLEX` or `.VALUE`):
+
+| Procedure | Range | Use |
+| --- | --- | --- |
+| `fbm` | [-1, 1] | rolling terrain, clouds |
+| `ridged` | [0, 1] | sharp mountain ridges |
+| `turbulence` | [0, 1] | billowing clouds, fire |
+
+`Fractal` sets `octaves` (default 4), `lacunarity` (the frequency step between octaves, default 2) and `gain` (the weight step, default 0.5). The sum is divided by the total weight, so more octaves never raise the range. Frequency and octaves are separate controls: scaling coordinates changes the size of features, adding octaves adds finer detail.
+
+`warp(*n, p, strength)` moves `p` by noise: each axis by a different `fbm` sample, by at most `strength`. Sampling at the warped point folds and twists the result. `sample_noise(*n, p, kind)` samples one octave of a kind chosen at run time.
+
+## Tiling
+
+`gradient_noise_tiled`, `value_noise_tiled`, `cellular_tiled`, `simplex_noise_tiled` (2D only) and `fbm_tiled`, `ridged_tiled`, `turbulence_tiled` repeat every `period` whole cells. Sample a texture over coordinates from 0 to `period` and it wraps without a seam. In a tiled `fbm`, every octave's period scales with its frequency, so `lacunarity` is rounded to a whole number.
+
+## Hashing and random directions
+
+- `hash(value, seed)` and `hash(cell, seed)` (an `IVec` or `UVec`) are well-mixed 32-bit hashes. They are for generation, not security.
+- `unit_float(h)` is a number in [0, 1) and `signed_float(h)` one in [-1, 1) from a hash.
+- `random_unit_vector(Vec3, h)` is a direction on the unit circle or sphere, and `random_in_unit_ball(Vec3, h)` a point inside it.
+
+## Pitfalls
+
+- Gradient noise is 0 at every integer coordinate, so pixel indices sampled directly give a flat image. Scale coordinates so a cell spans many samples.
+- Points are `float32`. Beyond a few thousand cells from the origin the sample spacing gets coarse, and coordinates beyond about 1e9 are clamped.
+- Simplex noise has no 1D form, and tiled simplex noise exists only in 2D.
+
+## Tests
+
+The tests are in `stdlib/Extensions/Noise/tests/`:
+
+- `reference.jai` compares against values computed in Python by `tools/generators/generate_noise_expected.py`: seed-0 gradient noise against a port of Ken Perlin's improved noise (the published `ImprovedNoise.java`, 2D and 3D), simplex noise against a port of KdotJPG's OpenSimplex2F (CC0) for several seeds, and seeded gradient, value, cellular and hash results from the definitions in the module header.
+- `properties.jai` and `fractal.jai` check ranges, determinism, tiling seams, continuity, warp bounds and octave layering on random inputs.
+- `hash.jai` checks the hash and the random directions.
+
+```sh
+jacket test --path stdlib/Extensions/Noise
+```
+
+The generator needs only the Python standard library. After changing the cases, regenerate the data file:
+
+```sh
+PYTHONPATH=tools python3 tools/generators/generate_noise_expected.py --formatter path/to/jaifmt
+```
+
+`generate_noise_expected.py --check` fails when the committed file differs. `simplex_gradients.jai` holds the gradient tables of OpenSimplex2F, with its CC0 attribution.
+
+## Limits
+
+- Only the classic orientation of OpenSimplex2 is provided.
+- Cellular noise has no 4D form.
