@@ -24,6 +24,8 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/SIMD";` | Portable fixed-width vectors (`u8x16`, `f32x4`, ...) with masks, shuffles and table lookups, the same on every target |
 | `#import "Extensions/Color";` | Typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing ([docs](../../docs/extensions/color.md)) |
 | `#import "Extensions/Ease";` | Easing curves, CSS cubic-bezier and steps, tweens, damping and springs ([docs](../../docs/extensions/ease.md)) |
+| `#import "Extensions/Geometry";` | Shapes, ray casts, overlaps, closest points and view-frustum tests in 2D and 3D ([docs](../../docs/extensions/geometry.md)) |
+| `#import "Extensions/Spatial";` | Uniform grid and bounding volume tree for area, radius, ray and frustum queries ([docs](../../docs/extensions/spatial.md)) |
 | `#import "Extensions/Utf8";` | Strict UTF-8 decode, encode and validation without allocating |
 | `#import "Extensions/Byte_Search";` | Vectorized byte and substring search (`memchr`/`memmem`), linear time |
 | `#import "Extensions/Mimalloc";` | mimalloc as a `context.allocator`, with heaps freed in one call ([docs](../../docs/extensions/mimalloc.md)) |

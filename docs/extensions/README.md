@@ -39,7 +39,9 @@
 | `SIMD` | portable fixed-width vectors | [simd](simd.md) |
 | `Color` | typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing | [color](color.md) |
 | `Ease` | easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs | [ease](ease.md) |
+| `Geometry` | shapes, ray casts, overlaps, closest points and view-frustum tests in 2D and 3D, on top of Linear | [geometry](geometry.md) |
 | `Linear` | game math after glam: `Vec3`, `Mat4`, `Quat`, affine transforms, cameras and projections, generic over size and element type | [linear](linear.md) |
+| `Spatial` | uniform grid and bounding volume tree: area, radius, ray and frustum queries over boxes | [spatial](spatial.md) |
 | `Mimalloc` | mimalloc as a `context.allocator`, with private heaps released in one call; macOS and Linux | [mimalloc](mimalloc.md) |
 | `Tlsf` | constant-time two-level segregated fit allocator over memory you provide, with an optional lock | [tlsf](tlsf.md) |
 | `Frame_Arena` | fixed-capacity per-frame bump arena, and a double-frame pair that keeps the previous frame alive | [frame-arena](frame-arena.md) |
