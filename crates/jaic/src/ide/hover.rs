@@ -389,13 +389,15 @@ impl Compiler {
 
     /// Size and alignment of a type, and for a struct the bytes its fields leave unused.
     fn ide_type_layout(&mut self, t: TypeId) -> Option<IdeLayout> {
+        // A stand-in for a type the program does not know has no layout to show.
         if matches!(
             self.ty.types.kind(t),
             TypeKind::Void
                 | TypeKind::CompileTimeOnly
                 | TypeKind::PolyParam
                 | TypeKind::PolyStruct { .. }
-        ) || !self.ide_laid_out(t)
+        ) || self.ide_is_own_stand_in(t)
+            || !self.ide_laid_out(t)
         {
             return None;
         }
