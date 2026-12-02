@@ -415,6 +415,12 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash tools/ci/apt_install.sh gdb lldb; else sudo DevToolsSecurity -enable; fi
           cargo nextest run --profile ci -p jaic-cli --locked --test visualizers
+      # The compiler's unit tests with the development features on: their own tests
+      # (`sema/speculative_tests.rs`) compile only with them (docs/compiler/parallel-sema.md).
+      - name: Compiler unit tests with the body probe and speculative bodies
+        id: dev-features
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        run: cargo nextest run --profile ci -p jaic --locked --features body-probe,speculative-bodies --lib
       # The language server's scale tests with their time budget enforced. The project one needs
       # the pinned Focus sources, which the sharded run above does not fetch (there it skips with
       # a note), so it gets this step on one leg, with a budget that slow runners meet.
