@@ -368,24 +368,24 @@ fn build_file_paths_preserve_caller_location_and_explicit_absolute_controls() {
 #[test]
 fn exact_independent_portable_projection_and_relative_controls() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let pending = root.join("stdlib/Basic/tests/probes");
+    let fixtures = root.join("tests/fixtures/workspace-options");
 
     for mode in ["-check", "-O0", "-O2"] {
         checked(
             Command::new(env!("CARGO_BIN_EXE_jaic"))
-                .arg(pending.join("child-build-options-projection.jai"))
+                .arg(fixtures.join("child-build-options-projection.jai"))
                 .arg(mode),
         );
         let direct = checked(
             Command::new(env!("CARGO_BIN_EXE_jaic"))
-                .arg(pending.join("relative-add-file/main.jai"))
+                .arg(fixtures.join("relative-add-file/main.jai"))
                 .arg(mode)
                 .args(["-add", "#run,stallable run_relative_file(\"direct\");"]),
         );
 
         assert_eq!(direct.stdout, b"child compiled\n");
         let helper = Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(pending.join("relative-add-file/main.jai"))
+            .arg(fixtures.join("relative-add-file/main.jai"))
             .arg(mode)
             .args(["-add", "#run,stallable run_relative_file(\"helper\");"])
             .output()

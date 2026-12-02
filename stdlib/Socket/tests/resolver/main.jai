@@ -7,6 +7,7 @@ main :: () {
     // Public mutable SDK data must remain the original storage, never a value copy.
     assert(*S.h_errno == *sdk_h_errno);
     assert(*S.in6addr_any == *sdk_in6addr_any);
+    assert(*S.in6addr_loopback == *sdk_in6addr_loopback);
     original_error := S.h_errno;
 
     defer S.h_errno = original_error;
@@ -50,3 +51,4 @@ main :: () {
 libc :: #library,system "libc";
 sdk_h_errno: s32 #elsewhere libc "h_errno";
 sdk_in6addr_any: S.in6_addr #elsewhere libc "in6addr_any";
+sdk_in6addr_loopback: S.in6_addr #elsewhere libc "in6addr_loopback";
