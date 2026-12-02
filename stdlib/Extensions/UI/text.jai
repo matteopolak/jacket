@@ -551,7 +551,7 @@ font_index :: (text: *Text_System, slot: Font_Slot) -> int {
 }
 
 pixel_size :: (text: *Text_System, size: float) -> int {
-    return max(cast(int) round(size * text.scale), 1);
+    return max(cast(int) round_half_up(size * text.scale), 1);
 }
 
 rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph {
@@ -584,7 +584,7 @@ rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph
 
     slot := font.face.glyph;
 
-    glyph.advance = round(slot.advance.x / 64.0);
+    glyph.advance = round_half_up(slot.advance.x / 64.0);
 
     if FT_Render_Glyph(slot, FT_Render_Mode.NORMAL) != 0 return glyph;
 

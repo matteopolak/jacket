@@ -65,9 +65,9 @@ Linear has the scalar functions and constants game code needs, so `#import "Exte
 
 The functions take a `float32` or a `float64` and return the same type, and `is_nan` tests a float. `abs`, `floor` and the others also take vectors. `round` rounds halves away from zero.
 
-A program that imports `Math` as well calls these without qualifying them: a call finds the module imported first, and both give the same bits for the same arguments, which `tests/scalars.jai` checks against `Math` on random inputs. `sin cos sqrt floor ceil round trunc abs` are compiler intrinsics, and the others run the same code as `Math`.
+A program that imports `Math` or `Basic` as well calls these without qualifying them. `PI`, `TAU`, `sin cos tan asin acos atan atan2 sqrt exp log pow floor ceil abs` are the declarations `Math` exports, and `min max clamp` are `Basic`'s, so a call finds one candidate whichever module is imported first. `round` and `trunc` are compiler intrinsics.
 
-`TAU` is exactly `2 * PI`. Without `Math`, `abs(-3)` is an `s64` and `abs(x)` for a `u32` does not compile. With `Math` imported, its `float32` `abs` takes a bare integer literal, so type the literal (`abs(cast(s32) -3)`).
+`TAU` is exactly `2 * PI`. `abs(x)` for a `u32` does not compile. A bare integer literal given to `abs` is a `float32`, so type the literal (`abs(cast(s32) -3)`).
 
 ## Vector procedures
 

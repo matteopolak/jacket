@@ -47,13 +47,13 @@
 // - Functions of a `float32` or `float64`: [sin] [cos] [tan] [asin] [acos] [atan] [atan2] [sqrt] [exp]
 //   [log] [pow] [floor] [ceil] [round] [trunc] [fract] [abs].
 // - Of any number, integers too, giving the argument's own type: [abs] (signed types only; an
-//   unsigned argument is a compile error), [sign], [min], [max] and [clamp]. `abs(-3)` is an
-//   `s64`.
+//   unsigned argument is a compile error), [sign], [min], [max] and [clamp]. A bare integer
+//   literal given to `abs` is a `float32`; type it (`abs(cast(s32) -3)`).
 // - Of floats: [mix] (`mix(a, b, t)`) and [recip].
 //
 // The same names also work on vectors (`abs(v)`, `floor(v)`, `min(a, b)`). A program that imports
-// `Math` too can call them unqualified: for the same arguments both modules compute the same bits, so
-// it does not matter which one a call finds.
+// `Math` or `Basic` too can call them unqualified: the names they share are the same declarations,
+// so a call finds one candidate whichever module is imported first.
 //
 // ```jai
 // // A point on a circle of radius 2, a quarter of the way round.

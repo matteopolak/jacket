@@ -282,7 +282,7 @@ dump_node :: (builder: *String_Builder, node: *Node, depth: int) {
 
     r := node.rect;
 
-    print_to_builder(builder, "[% % % %]\n", cast(int) round(r.x), cast(int) round(r.y), cast(int) round(r.w), cast(int) round(r.h));
+    print_to_builder(builder, "[% % % %]\n", cast(int) round_half_up(r.x), cast(int) round_half_up(r.y), cast(int) round_half_up(r.w), cast(int) round_half_up(r.h));
 
     for node.children dump_node(builder, it, depth + 1);
 }

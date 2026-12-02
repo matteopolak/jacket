@@ -3,6 +3,7 @@
 #scope_module
 
 Math :: #import "Math";
+Basic :: #import "Basic";
 
 // The member named `x` of a vector, quaternion or matrix column: its element type.
 element_of :: (V: Type) -> Type {

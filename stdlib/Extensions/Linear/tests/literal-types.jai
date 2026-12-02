@@ -1,5 +1,5 @@
 // The types of bare literals given to the scalar procedures, with Linear and Basic only: an
-// integer literal gives an integer (`abs(-3)` is an `s64`, not a `float32`), a float literal a
+// integer literal gives an integer (`min(3, 7)` is an `s64`; `abs(-3)` is a `float32`, as in `Math`), a float literal a
 // `float32`, and typed values keep their types.
 #import "Basic";
 #import "Extensions/Linear";

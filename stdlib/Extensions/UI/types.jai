@@ -212,9 +212,9 @@ Style :: struct {
 // - value: the number to round.
 //
 // ```jai
-// assert(round(2.5) == 3);
-// assert(round(2.4) == 2);
+// assert(round_half_up(2.5) == 3);
+// assert(round_half_up(2.4) == 2);
 // ```
-round :: (value: float) -> float {
+round_half_up :: (value: float) -> float {
     return floor(value + 0.5);
 }
