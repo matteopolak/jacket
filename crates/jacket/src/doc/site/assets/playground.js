@@ -5,6 +5,7 @@
 // brings the playground in.
 
 import { createLayout } from './playground-layout.js';
+import { createExplorer } from './playground-files.mjs';
 import { DEFAULTS, STEPS, decode, encode, formatConfig, words } from './playground-state.mjs';
 import {
   ROOT,
@@ -179,6 +180,7 @@ export function mount() {
   const tip = find('.pg-tip');
   const fileTabs = find('.pg-edit .pg-tabs');
   const fileList = find('#pg-files');
+  const filesPanel = find('.pg-side');
   const exampleList = find('#pg-examples');
   const status = find('.pg-status');
   const output = find('.pg-output');
@@ -451,7 +453,6 @@ export function mount() {
   function tabs() {
     const names = Object.keys(work.files);
     fileTabs.textContent = '';
-    fileList.textContent = '';
     for (const name of names) {
       const fileTab = document.createElement('button');
       fileTab.type = 'button';
@@ -460,17 +461,8 @@ export function mount() {
       fileTab.dataset.file = name;
       fileTab.append(icon(name), name);
       fileTabs.append(fileTab);
-      const item = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.file = name;
-      const label = document.createElement('span');
-      label.textContent = name;
-      button.append(icon(name), label);
-      if (!viewing && name === work.active) button.setAttribute('aria-current', 'true');
-      item.append(button);
-      fileList.append(item);
     }
+    explorer.render();
     if (viewing) {
       const libraryTab = document.createElement('button');
       libraryTab.type = 'button';
@@ -931,6 +923,42 @@ export function mount() {
   });
   const uriOf = server.uriOf;
 
+  /** The file tree in the Files panel; it changes the workspace through `apply`. */
+  const explorer = createExplorer({
+    side: filesPanel,
+    list: fileList,
+    page,
+    host: {
+      work: () => work,
+      current: () => (viewing ? '' : work.active),
+      flush() {
+        if (!viewing) work.files[work.active] = area.value;
+      },
+      apply(next) {
+        const same =
+          Object.keys(next.files).join('\0') === Object.keys(work.files).join('\0') &&
+          next.active === work.active;
+        work = next;
+        if (same) {
+          tabs();
+          changed();
+          return;
+        }
+        places.clear();
+        found = [];
+        live = {};
+        clearProblems();
+        show();
+        changed();
+        syncServer();
+      },
+      edit: () => area.focus(),
+      icon,
+      confirm: confirmDelete,
+      notice: (text, anchor) => toast(text, anchor, 'bad'),
+    },
+  });
+
   /** Makes the server's copy of the files the editor's, and shows what it reports. */
   function syncServer() {
     clearTimeout(syncing);
@@ -1372,7 +1400,10 @@ export function mount() {
     const name = button.dataset.example ?? '';
     menu('', false);
     if (name === work.example) return view('code');
-    const dirty = Object.entries(work.files).some(([n, t]) => t !== (initial[n] ?? null));
+    const dirty =
+      Object.entries(work.files).some(([n, t]) => t !== (initial[n] ?? null)) ||
+      Object.keys(initial).some((n) => !(n in work.files)) ||
+      Boolean(work.folders?.length);
     if (dirty && !(await confirmReplace())) return;
     if (!name) {
       load({ 'main.jai': HELLO }, 'main.jai', '');
@@ -1401,6 +1432,18 @@ export function mount() {
   /** Asks before the editor's files are replaced. */
   function confirmReplace() {
     const dialog = /** @type {HTMLDialogElement} */ (find('.pg-modal'));
+    return new Promise((resolve) => {
+      dialog.returnValue = '';
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
+      dialog.showModal();
+    });
+  }
+
+  /** Asks before files with text are deleted. @param {string} text @param {string} ok */
+  function confirmDelete(text, ok) {
+    const dialog = /** @type {HTMLDialogElement} */ (find('.pg-modal-delete'));
+    find('.pg-modal-delete [data-text]').textContent = text;
+    find('.pg-modal-delete [value="ok"]').textContent = ok;
     return new Promise((resolve) => {
       dialog.returnValue = '';
       dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
@@ -1488,6 +1531,7 @@ export function mount() {
     document.removeEventListener('selectionchange', moved);
     window.removeEventListener('popstate', popped);
     docking.destroy();
+    explorer.destroy();
     toolbarWatch.disconnect();
     rewrapped.disconnect();
     caretDone.abort();

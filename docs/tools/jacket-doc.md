@@ -401,6 +401,8 @@ The page loads `runtime.json`, starts `assets/run-worker.js` and keeps the compi
 - Hover, go to definition, messages and quick fixes come from `engine.lsp` in the same worker. A bundle without it leaves these off.
 - Definitions in the standard library open in a read-only tab, fetched with `jai/source`.
 
+**Files.** The Files panel is a tree: paths with `/` are folders, listed before the files beside them. The header has New File, New Folder and Collapse All buttons. Right-clicking an item, a folder or the empty part of the panel opens a menu with New File, New Folder and, on an item, Rename and Delete. F2 renames the focused item, Delete deletes it, and Escape closes the menu. A new name is typed in a field in the tree. Enter keeps it and Escape drops it. A name cannot be empty, already used, start or end with `/`, or contain `.` or `..` parts. The reason shows under the field. Renaming a folder moves every file in it. Deleting a file or folder that holds text asks first. The last file cannot be deleted. A folder with no files is kept in `work.folders` of the saved workspace until a file lands in it, and is not part of the address. Collapsed folders are kept for the session in `sessionStorage` (`jacket-playground-closed`). The tree rules are in `assets/playground-state.mjs`, the panel in `assets/playground-files.mjs`, and `tools/dev/playground_files.ts <url>` drives it in headless Chrome.
+
 The target is fixed. The browser build interprets the program for WebAssembly, so there is no optimisation level or native target to offer.
 
 | Control | Choices | Effect |
@@ -553,6 +555,7 @@ The site targets WCAG 2.2 AA: landmarks, a skip link, one `h1` per page, real li
   - `early.js` closes the drawer and restores saved groups as their nodes are parsed, and drops the buttons of folds that fit.
   - `jacketRestore()` (after the footer) finishes a scroll restore that the unparsed footer cut short.
   - Runnable examples render their `.ed` wrapper before paint. `site.js` only adds the textarea.
+- **Playground files.** `tools/dev/playground_files.ts <url>` drives the playground's file tree (create, nested create, rename, delete, name checks, menu, reload) in headless Chrome. It needs no compiler bundle, so a site built with a stub `--runtime` folder is enough.
 - **Unit tests** that need no Chrome: `node --test tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts`.
 
 ## What it needs

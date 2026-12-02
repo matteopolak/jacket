@@ -33,6 +33,7 @@ PlaygroundApp :: (out: *Out, site: *Site_View, c: *Content_Playground) {
 <div class="pg" id="pg" data-view="code" data-runtime="{esc(c.runtime_url)}" data-base="{cast(Html) site.base}">
 <h1 class="sr">Playground</h1>
 <div class="pg-toast" role="status" hidden></div>
+<dialog class="pg-modal pg-modal-delete" aria-labelledby="pg-delete-title"><form method="dialog"><h2 id="pg-delete-title">Delete from the workspace?</h2><p data-text></p><div class="pg-modal-actions"><button type="submit" value="cancel" class="pg-tool">Cancel</button><button type="submit" value="ok" class="pg-run">Delete</button></div></form></dialog>
 <dialog class="pg-modal" aria-labelledby="pg-modal-title"><form method="dialog"><h2 id="pg-modal-title">Replace the code in the editor?</h2><p>Loading an example replaces the files you have open. Your changes to them are lost.</p><div class="pg-modal-actions"><button type="submit" value="cancel" class="pg-tool">Cancel</button><button type="submit" value="ok" class="pg-run">Replace</button></div></form></dialog>
 <div class="pg-bar" role="toolbar" aria-label="Playground">
 <div class="pg-menu">
@@ -66,7 +67,7 @@ PlaygroundApp :: (out: *Out, site: *Site_View, c: *Content_Playground) {
 </div>
 <div class="pg-reach pg-reach-l" data-reach="-1" title="Drag to change the workspace width" role="separator" aria-orientation="vertical"></div><div class="pg-reach pg-reach-r" data-reach="1" title="Drag to change the workspace width" role="separator" aria-orientation="vertical"></div>
 <div class="pg-body">
-<aside class="pg-side" aria-label="Files"><h2 class="pg-head" data-dock-bar>Files</h2><ul class="pg-list" id="pg-files"></ul></aside>
+<aside class="pg-side" aria-label="Files"><div class="pg-head" data-dock-bar><h2>Files</h2><div class="pg-head-tools" role="toolbar" aria-label="File actions"><button type="button" class="pg-icon sm" data-files="new-file" title="New File" aria-label="New File"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></button><button type="button" class="pg-icon sm" data-files="new-folder" title="New Folder" aria-label="New Folder"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></button><button type="button" class="pg-icon sm" data-files="collapse" title="Collapse All" aria-label="Collapse All"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 20 5-5 5 5M7 4l5 5 5-5"/></svg></button></div></div><ul class="pg-list" id="pg-files"></ul></aside>
 <div class="pg-main">
 <section class="pg-edit" aria-label="Code">
 <div class="pg-tabs" role="tablist" aria-label="Files" data-dock-bar></div>

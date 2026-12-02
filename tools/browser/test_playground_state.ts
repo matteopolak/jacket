@@ -3,13 +3,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULTS,
+  added,
+  addProblem,
   decode,
   encode,
   formatConfig,
   fromBase64,
+  holds,
+  moved,
+  removed,
+  removesAll,
+  rows,
   toBase64,
   words,
 } from '../../crates/jacket/src/doc/site/assets/playground-state.mjs';
+import type { Workspace } from '../../crates/jacket/src/doc/site/assets/playground-state.mjs';
 
 const one = { files: { 'main.jai': 'main :: () {}\n' }, active: 'main.jai', example: '' };
 
@@ -69,4 +77,96 @@ test('format settings are written as a [format] table, and only known values are
     formatConfig({ ...DEFAULTS, indent: '99', braces: 'x"' }),
     /= 4\nbrace-style = "same_line"/,
   );
+});
+
+const tree: Workspace = {
+  files: { 'main.jai': 'a', 'src/b.jai': 'b', 'src/deep/c.jai': '', 'Z.md': 'z' },
+  active: 'src/b.jai',
+  example: '',
+};
+const shown = (work: Workspace, closed: string[] = []) =>
+  rows(work, new Set(closed)).map((r) => `${r.kind}:${r.depth}:${r.path}`);
+
+test('the file list shows folders first, then files, sorted, indented by depth', () => {
+  assert.deepEqual(shown(tree), [
+    'dir:0:src',
+    'dir:1:src/deep',
+    'file:2:src/deep/c.jai',
+    'file:1:src/b.jai',
+    'file:0:main.jai',
+    'file:0:Z.md',
+  ]);
+  assert.deepEqual(shown(tree, ['src']), ['dir:0:src', 'file:0:main.jai', 'file:0:Z.md']);
+});
+
+test('an empty folder shows until a file lands in it', () => {
+  const work = added(tree, 'new', true);
+  assert.deepEqual(work.folders, ['new']);
+  assert.ok(shown(work).includes('dir:0:new'));
+  const filled = added(work, 'new/x.jai', false);
+  assert.deepEqual(filled.folders, []);
+  assert.equal(filled.active, 'new/x.jai');
+  assert.ok(shown(filled).includes('file:1:new/x.jai'));
+  assert.deepEqual(added(added(tree, 'a', true), 'a/b', true).folders, ['a/b']);
+});
+
+test('a new file with slashes makes its folders, and the open file stays for a folder', () => {
+  const work = added(tree, 'x/y/z.jai', false);
+  assert.ok(shown(work).includes('dir:1:x/y'));
+  assert.equal(added(tree, 'q', true).active, tree.active);
+});
+
+test('names are checked before they are added', () => {
+  const folders = { ...tree, folders: ['empty'] };
+  assert.match(addProblem(tree, ''), /must be provided/);
+  assert.match(addProblem(tree, '   '), /must be provided/);
+  assert.match(addProblem(tree, '/a.jai'), /slash/);
+  assert.match(addProblem(tree, 'a/'), /slash/);
+  assert.match(addProblem(tree, 'a/../b.jai'), /"\.\."/);
+  assert.match(addProblem(tree, '../b.jai'), /"\.\."/);
+  assert.match(addProblem(tree, 'a//b.jai'), /empty part/);
+  assert.match(addProblem(tree, 'main.jai'), /already exists/);
+  assert.match(addProblem(tree, 'src'), /already exists/);
+  assert.match(addProblem(folders, 'empty'), /already exists/);
+  assert.match(addProblem(tree, 'main.jai/x.jai'), /is a file/);
+  assert.equal(addProblem(tree, 'src/new.jai'), '');
+});
+
+test('a rename keeps its own name free, and a folder cannot move into itself', () => {
+  assert.equal(addProblem(tree, 'main.jai', 'main.jai'), '');
+  assert.equal(addProblem(tree, 'lib', 'src'), '');
+  assert.match(addProblem(tree, 'src/deep/src', 'src'), /into itself/);
+  assert.match(addProblem(tree, 'Z.md', 'main.jai'), /already exists/);
+});
+
+test('renaming a file or a folder moves every path under it and keeps the order', () => {
+  const file = moved(tree, 'main.jai', 'app.jai');
+  assert.deepEqual(Object.keys(file.files), ['app.jai', 'src/b.jai', 'src/deep/c.jai', 'Z.md']);
+  const folder = moved(tree, 'src', 'lib');
+  assert.deepEqual(Object.keys(folder.files), ['main.jai', 'lib/b.jai', 'lib/deep/c.jai', 'Z.md']);
+  assert.equal(folder.active, 'lib/b.jai');
+  assert.equal(folder.files['lib/b.jai'], 'b');
+  const empty = moved({ ...tree, folders: ['e/f'] }, 'e', 'g');
+  assert.deepEqual(empty.folders, ['g/f']);
+});
+
+test('deleting a folder takes its files, and the open file moves on', () => {
+  const work = removed(tree, 'src');
+  assert.deepEqual(Object.keys(work.files), ['main.jai', 'Z.md']);
+  assert.equal(work.active, 'main.jai');
+  assert.equal(removed(tree, 'Z.md').active, 'src/b.jai');
+  assert.deepEqual(removed({ ...tree, folders: ['e'] }, 'e').folders, []);
+  assert.ok(removesAll({ ...tree, files: { 'src/b.jai': '' } }, 'src'));
+  assert.ok(!removesAll(tree, 'src'));
+});
+
+test('a deletion asks only when a file has text', () => {
+  assert.deepEqual(holds(tree, 'src'), { count: 2, text: true });
+  assert.deepEqual(holds(tree, 'src/deep'), { count: 1, text: false });
+});
+
+test('empty folders survive the saved workspace and are dropped from an address', () => {
+  const work = added(tree, 'keep', true);
+  assert.deepEqual(JSON.parse(JSON.stringify(work)).folders, ['keep']);
+  assert.doesNotMatch(encode(work, DEFAULTS), /keep/);
 });
