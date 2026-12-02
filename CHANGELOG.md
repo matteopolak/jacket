@@ -2,18 +2,19 @@
 
 ## [Unreleased]
 
-Pointers into constant tables stay valid.
+Pointers into constant tables stay valid, and `-interp` stops on a pointer to a returned procedure's local.
 
 ### Fixes
 
 #### Compiler
 
-Addresses inside constants, and values returned from macros.
+Constant addresses, values returned from macros, and pointers to returned procedures' locals.
 
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 - `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.
 - Returning or storing a pointer into a stack copy of a constant is an internal compiler error, not a miscompile.
+- `-interp` stops with "use of stack memory after its procedure returned" on a pointer to a returned procedure's local.
 
 #### Docs
 

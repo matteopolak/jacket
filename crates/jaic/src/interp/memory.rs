@@ -242,8 +242,39 @@ impl Interp {
             return self.load_unusual(ty, addr);
         }
 
+        let host = self.host_addr(addr);
+
+        if self.dead_stack(host) {
+            return self.dead_stack_trap("read", addr);
+        }
+
         // SAFETY: the address is the program's own, as for native code.
-        Ok(self.in_register_order(ty, unsafe { code::load_raw(ty, self.host_addr(addr)) }))
+        Ok(self.in_register_order(ty, unsafe { code::load_raw(ty, host) }))
+    }
+
+    /// Whether host address `host` lies in the running thread's interpreter stack above its
+    /// innermost frame: memory of procedures that have returned, which the next call reuses.
+    /// A pointer there outlived its procedure. A subtraction and a comparison, cheap enough for
+    /// every load and store.
+    ///
+    /// ```text
+    /// stack start         start + sp                 start + len
+    /// | live frames       | returned frames (dead)   |
+    /// ```
+    #[inline(always)]
+    pub(super) fn dead_stack(&self, host: u64) -> bool {
+        let live_end = (self.stack.as_ptr() as u64).wrapping_add(self.sp);
+
+        host.wrapping_sub(live_end) < (self.stack.len() as u64 * 8).wrapping_sub(self.sp)
+    }
+
+    /// The trap for an `access` ("read", "write", ...) at `addr`, where [`Self::dead_stack`] is.
+    #[cold]
+    pub(super) fn dead_stack_trap<T>(&self, access: &str, addr: u64) -> Res<T> {
+        self.trap_of(
+            super::trap::TrapKind::DeadStack,
+            format!("use of stack memory after its procedure returned: {access} at {addr:#x}"),
+        )
     }
 
     /// `v`, loaded from or about to be stored to program memory as a `ty`, with its bytes in
@@ -286,16 +317,38 @@ impl Interp {
             return self.refused_store(addr);
         }
 
+        if self.dead_stack(host) {
+            return self.dead_stack_trap("write", addr);
+        }
+
         // SAFETY: the address is the program's own, as for native code.
         unsafe { code::store_raw(ty, host, self.in_register_order(ty, v)) };
         Ok(())
     }
 
-    /// A trap when interpreted code would write `len` bytes at `addr` in read-only data.
+    /// A trap when interpreted code would write `len` bytes at `addr` in read-only data or in
+    /// the stack of a procedure that has returned.
     #[inline(always)]
     pub(super) fn check_writable(&self, addr: u64, len: usize) -> Res<()> {
-        if self.read_only.overlaps(self.host_addr(addr), len) {
+        let host = self.host_addr(addr);
+
+        if self.read_only.overlaps(host, len) {
             return self.refused_store(addr);
+        }
+
+        if self.dead_stack(host) {
+            return self.dead_stack_trap("write", addr);
+        }
+
+        Ok(())
+    }
+
+    /// A trap when interpreted code would read from `addr` in the stack of a procedure that has
+    /// returned.
+    #[inline(always)]
+    pub(super) fn check_live(&self, addr: u64) -> Res<()> {
+        if self.dead_stack(self.host_addr(addr)) {
+            return self.dead_stack_trap("read", addr);
         }
 
         Ok(())

@@ -111,6 +111,9 @@ pub enum TrapKind {
     MemoryFault,
     /// Recursion deeper than the interpreter allows.
     StackOverflow,
+    /// A load, store or copy through a pointer into the stack frame of a procedure that has
+    /// returned (`Interp::dead_stack`).
+    DeadStack,
     /// A failed `assert` without a message of its own.
     BareAssertion,
     /// A foreign procedure neither the host nor a loaded library provides.

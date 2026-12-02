@@ -448,6 +448,9 @@ fn help_for(kind: TrapKind) -> Option<String> {
             "the pointer was made up or outlived its memory; check where it comes from (a `cast` from an integer, a freed allocation, an out-of-range index)"
         }
         TrapKind::StackOverflow => "check that the recursion has a base case it reaches",
+        TrapKind::DeadStack => {
+            "a local's address outlived its procedure; return the value itself, or keep it in memory that lasts (a global, or one from `New` or `alloc`)"
+        }
         TrapKind::BareAssertion
         | TrapKind::Unavailable
         | TrapKind::Unknown

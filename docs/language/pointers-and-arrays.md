@@ -52,6 +52,12 @@ bounds.jai:5: error: array bounds check failed: index 7 is outside an array of 4
 - The reader stops. `print`, given a typed `Any` of nonzero size with a null value pointer, writes `error: null pointer dereference: read through a null pointer` and stops, rather than show `null` {#ptr.21}. An `Any` with no type still prints `null`.
 - Taking the address back reads nothing and isn't checked. `*(p.*)` is `p`, and `*p.x` is `p` plus the member's offset, even for null `p` (the `offsetof` idiom) {#ptr.20}.
 
+## Pointers to locals
+
+A local lives until its procedure returns, so a pointer to it must not be used after that. Under `-interp`, reading or writing through such a pointer stops the program: `use of stack memory after its procedure returned: read at 0x...`. The interpreter catches it until a later call reuses the memory; a native build with `-sanitize address` and `ASAN_OPTIONS=detect_stack_use_after_return=1` catches it every time.
+
+The address of an element or member of a constant (`*TABLE[i]`, `*CONSTANT.field`, `it` in `for * TABLE`) points at the constant's storage, which lasts for the whole program.
+
 ## Changing it
 
 Index lowering is around `BoundsCheck` in `sema/expr.rs`. The opt-out is `FnCtx::no_abc`, which any new indexing construct must consult. Checks live in the IR so the interpreter and LLVM agree. Don't add one to a single backend. `box_any` (`sema/convert.rs`) must not check or read the place. `check_remove` is in `sema/stmt/loops.rs`.
