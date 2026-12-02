@@ -32,13 +32,13 @@ fn raw_pointers_execute_native_and_wasm_at_o0_and_o2() {
 
         assert_eq!(
             global.init,
-            jaic::layout::DataLayout::host().s64_bytes(0x8000_0001_u64)
+            jaic::layout::DataLayout::host().s64_bytes(0x9000_0001_u64)
         );
         assert!(
             global.relocs.is_empty(),
             "raw constants must be literal pointer bits, not relocations to invented storage"
         );
-        let driver = "#include <stdint.h>\nextern int32_t raw_pointer_check(void); extern uint64_t opaque_handle_value(void); int main(void){if(opaque_handle_value()!=UINT64_C(0x80000001))return 99;return raw_pointer_check();}\n";
+        let driver = "#include <stdint.h>\nextern int32_t raw_pointer_check(void); extern uint64_t opaque_handle_value(void); int main(void){if(opaque_handle_value()!=UINT64_C(0x90000001))return 99;return raw_pointer_check();}\n";
 
         backend::check(
             &variant,
