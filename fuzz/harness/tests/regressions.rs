@@ -119,7 +119,7 @@ fn unanswerable_provide_import_ends() {
     let options = jai_wasm::play::PlayOptions {
         budget: Some(jai_fuzz_harness::STEP_BUDGET),
         compile_only: true,
-        styled: false,
+        diagnostics: jaic::render::Style::PLAIN,
     };
     let result = std::thread::Builder::new()
         .stack_size(REPLAY_STACK)

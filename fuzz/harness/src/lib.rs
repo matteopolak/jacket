@@ -172,7 +172,7 @@ fn compile(source: &[u8], compile_only: bool) -> jai_wasm::play::PlayResult {
     let options = PlayOptions {
         budget: Some(STEP_BUDGET),
         compile_only,
-        styled: false,
+        diagnostics: jaic::render::Style::PLAIN,
     };
     on_compiler_stack(|| run_with(&files, "main.jai", options))
 }

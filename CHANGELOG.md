@@ -13,6 +13,12 @@ Addresses inside constants, and values returned from macros.
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 - `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
 
+#### Docs
+
+Errors in examples.
+
+- Errors under docs examples and in the playground show numbered source lines and where each note points.
+
 ## [0.44.0] - 2026-12-02
 
 Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes, noise and data packing. Diagnostics show highlighted code, and doc examples test three times faster.

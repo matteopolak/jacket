@@ -5,6 +5,7 @@
 // brings the playground in.
 
 import { createLayout } from './playground-layout.js';
+import { diagnosticHtml } from './output.mjs';
 import { createExplorer } from './playground-files.mjs';
 import { DEFAULTS, STEPS, decode, encode, formatConfig, words } from './playground-state.mjs';
 import {
@@ -772,7 +773,8 @@ export function mount() {
     if (r.rendered && r.rendered.trim()) {
       const span = document.createElement('span');
       span.className = 'pg-rendered';
-      span.textContent = (output.textContent ? '\n' : '') + r.rendered.trim() + '\n';
+      // Errors come as blocks with line numbers; colour their parts as the docs do.
+      span.innerHTML = (output.textContent ? '\n' : '') + diagnosticHtml(r.rendered.trim()) + '\n';
       output.append(span);
     }
   }

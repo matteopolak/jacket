@@ -127,6 +127,8 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
       if (typeof api.jai_play_set_budget === "function") playCheck(api.jai_play_set_budget(budget === undefined ? 0 : Math.min(0xffffffff, Math.ceil(budget / 1000))));
       else if (budget !== undefined) throw new Error("This compiler build does not support execution budgets.");
       playCheck(api.jai_play_reset());
+      // Errors as blocks with line numbers and context, uncoloured: the page colours them.
+      if (typeof api.jai_play_set_diagnostics === "function") playCheck(api.jai_play_set_diagnostics(1, 0));
       for (const [name, contents] of Object.entries(files)) {
         if (typeof contents !== "string" && !(contents instanceof Uint8Array)) throw new TypeError("Every supplied file must be text or a Uint8Array.");
         playPush(0, name); playPush(1, contents); playCheck(api.jai_play_finish_file());
