@@ -90,6 +90,8 @@ mod ide_layout;
 mod ide_lifetimes;
 #[path = "ide_local_scopes.rs"]
 mod ide_local_scopes;
+#[path = "ide_operator_member_references.rs"]
+mod ide_operator_member_references;
 #[path = "ide_span_index.rs"]
 mod ide_span_index;
 #[path = "ifx_callable_headers.rs"]
