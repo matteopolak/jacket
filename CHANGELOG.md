@@ -214,6 +214,7 @@ Seven new game and graphics modules, and faster Utf8 and Protobuf.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes.
 - Time, Json, Regex, Meow_Portable, WebGPU and the MPEG decoder credit the projects they follow, and ship those licenses.
 - Linear, Color, Ease and Noise credit glam, Oklab, Penner's equations and OpenSimplex2, and ship those licenses.
+- A `..T` procedure with a defaulted parameter after it no longer clashes with a `[] T` overload.
 
 #### Docs site
 
