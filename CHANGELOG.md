@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-Pointers into constant tables stay valid, and `-interp` stops on a pointer to a returned procedure's local.
+Editors mark every place an error points to, pointers into constant tables stay valid, and `-interp` catches pointers to returned locals.
+
+### Highlights
+
+- VS Code and Neovim underline the places an error's notes point to in green, such as the instantiating call.
 
 ### Fixes
 

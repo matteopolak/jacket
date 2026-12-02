@@ -26,6 +26,19 @@ vim.api.nvim_create_autocmd('BufReadCmd', {
 -- The server's custom semantic token type has no default highlight.
 vim.api.nvim_set_hl(0, '@lsp.type.formatSpecifier.jai', { link = 'SpecialChar', default = true })
 
+-- The places diagnostics' notes point to get an undercurl of their own (lua/jai/related.lua).
+local related = require('jai.related')
+related.highlight()
+local group = vim.api.nvim_create_augroup('jai.related', {})
+vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = related.highlight })
+vim.api.nvim_create_autocmd('DiagnosticChanged', {
+  group = group,
+  desc = 'Underline the places Jai diagnostics\' notes point to',
+  callback = function(args)
+    related.draw(args.buf)
+  end,
+})
+
 if require('jai.config').get().lsp.enable then
   vim.lsp.enable('jailsp')
 end

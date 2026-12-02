@@ -15,6 +15,7 @@ local M = {}
 ---@field trusted boolean  The workspace is trusted: `jailsp` may run its compile-time code (`#run`, build metaprograms, computed `#insert`) and `:Jai run`/`build`/`check` are on.
 ---@field format_on_save boolean  Format Jai buffers with `jaifmt` before writing.
 ---@field lsp { enable: boolean }  Enable `jailsp` when the plugin loads.
+---@field diagnostics { underline_related: boolean }  Undercurl each place a diagnostic's note points to (`JaiRelatedDiagnostic`).
 local defaults = {
   server = { path = '' },
   compiler = { path = '' },
@@ -28,6 +29,7 @@ local defaults = {
   trusted = true,
   format_on_save = false,
   lsp = { enable = true },
+  diagnostics = { underline_related = true },
 }
 
 ---@type table
