@@ -835,6 +835,16 @@
               "default": "warn",
               "markdownDescription": "a statement that computes a value and drops it (`x == 5;`) (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#no_effect)"
             },
+            "operator_from_type_module": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "an operator whose overload is visible only through its operand's type (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#operator_from_type_module)"
+            },
             "platform_leak": {
               "type": "string",
               "enum": [

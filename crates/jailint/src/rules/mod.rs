@@ -175,6 +175,7 @@ rules! {
     needless_continue,
     neg_multiply,
     no_effect,
+    operator_from_type_module,
     pub(crate) platform_leak,
     pointer_into_resizable,
     pointer_lifetime,

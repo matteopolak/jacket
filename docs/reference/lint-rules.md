@@ -1,6 +1,6 @@
 # Lint rules
 
-The 118 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 119 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
 
@@ -5811,6 +5811,50 @@ warning[jaic_numeric_type]: `u128` is a jaic type; other Jai compilers do not ha
 ```
 
 `s128`, `u128`, `float128` ([128-bit numbers](../language/numbers.md#128-bit-numbers)) and `float16` ([half-precision floats](../language/numbers.md#half-precision-floats)) are built into jaic. Other Jai compilers have none of them. The rule is off by default (`compatibility`). Turn it on for code that must build with other compilers.
+
+### operator_from_type_module
+
+Finds an operator whose overload is visible only through its operand's type.
+
+Category `compatibility`, `allow` by default.
+
+Off by default; the example is shown with the rule enabled.
+
+```jai example
+#import "Basic";
+Math :: #import "Math";
+
+main :: () {
+    u := Math.Vector2.{1, 2};
+    v := Math.Vector2.{3, 4};
+
+    print("%\n", u + v);
+}
+```
+
+```diagnostic
+warning[operator_from_type_module]: `operator +` is found only through `Math`, the module of its operand's type: other Jai compilers look only at what is visible here
+  --> example.jai:8:18
+   |
+ 8 |     print("%\n", u + v);
+   |                  ^^^^^
+   |
+   = help: import `Math` without a name, `using Math;` it, or call `Math.operator +(a, b)`
+```
+
+```jai fixed
+#import "Basic";
+#import "Math";
+
+main :: () {
+    u := Vector2.{1, 2};
+    v := Vector2.{3, 4};
+
+    print("%\n", u + v);
+}
+```
+
+An operator that calls an overload visible only through its operand's type. jaic also looks beside each operand's type, so `u + v` on `Math.Vector2` works behind `Math :: #import "Math";`, and a generic procedure can apply the operators of a type its module does not import. Other Jai compilers look only at what is visible where the expression is written. Import the module without a name or `using` it, or call `Math.operator +(u, v)`. Reported once at the operator in a generic body. Off by default (`compatibility`).
 
 ### pointer_overload_ambiguity
 

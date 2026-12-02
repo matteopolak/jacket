@@ -499,6 +499,9 @@ Signed integers and floats only, and only the literals `-1` and `-1.0`.
 ### no_effect
 An expression statement containing no call. The editor offers the likely intent: `==` becomes `=`, `x + 1;` becomes `x += 1;`, a procedure name gets `()`, and any other statement is removed.
 
+### operator_from_type_module
+An operator that calls an overload visible only through its operand's type. jaic also looks beside each operand's type, so `u + v` on `Math.Vector2` works behind `Math :: #import "Math";`, and a generic procedure can apply the operators of a type its module does not import. Other Jai compilers look only at what is visible where the expression is written. Import the module without a name or `using` it, or call `Math.operator +(u, v)`. Reported once at the operator in a generic body. Off by default (`compatibility`).
+
 ### platform_leak
 Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`). The problem shows up only when someone builds for that system.
 

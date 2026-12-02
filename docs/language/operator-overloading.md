@@ -29,6 +29,8 @@ With these, `a + b` {#opov.3}, `a == b` {#opov.4} and `v[0]` {#opov.5} call the 
 
 Because a type's operators come with it, generic code works for any type that declares them. `u + v` on `Math.Vector2` behind `Math :: #import "Math"` calls Math's `operator +`. `interpolate :: (a: $T, b: T, t: float32) -> T { return a + (b - a) * t; }` in one module works for a vector type from another module, or from the program, without importing it. Macros and `#insert,scope()` code behave the same way.
 
+Other Jai compilers find only the operators visible where the expression is written, so such code does not build there. The `operator_from_type_module` lint (off by default, `compatibility`) flags each use. Import the module without a name or `using` it, or call `Math.operator +(u, v)`.
+
 When no overload matches, the error points at a namespaced alias that has one, else at a stdlib module that declares it.
 
 ## Changing it
