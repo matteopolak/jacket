@@ -20,6 +20,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 Coverage.
 
 - Native coverage now reports files that sit beside the program, which debug info names relative to the compile folder.
+- A coverage file is named after the program even when flags come before its name.
 
 #### Docs site and playground
 

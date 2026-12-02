@@ -36,7 +36,7 @@ use crate::ir::{self, Inst};
 pub(crate) fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
-        let on = crate::knobs::get().coverage;
+        let on = crate::knobs::get().coverage.is_some();
 
         if on {
             // The program may change the working directory before it ends.
@@ -313,13 +313,9 @@ fn destination() -> std::path::PathBuf {
             || std::path::PathBuf::from("."),
             |d| std::path::absolute(&d).unwrap_or_else(|_| d.into()),
         );
-    let name = std::env::args_os()
-        .nth(1)
-        .and_then(|p| {
-            std::path::Path::new(&p)
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-        })
+    let name = crate::knobs::get()
+        .coverage
+        .clone()
         .unwrap_or_else(|| "interp".into());
 
     dir.join(format!("{name}.{}.cov", std::process::id()))

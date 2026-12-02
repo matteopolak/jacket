@@ -35,8 +35,9 @@ pub struct Knobs {
     /// `-profile_runs`: count the steps each top-level compile-time run executes and print the
     /// costliest (`interp/profile.rs`).
     pub run_costs: bool,
-    /// `-interp -coverage`: record the lines the program runs (`interp/line_cover.rs`).
-    pub coverage: bool,
+    /// `-coverage`: record the lines the interpreter runs (`interp/line_cover.rs`), naming the
+    /// file they are written to after this program (the main file's name without `.jai`).
+    pub coverage: Option<String>,
     /// `-dev_body_probe`: print which shared tables each body mutates (`sema/body_probe.rs`).
     pub body_probe: bool,
     /// `-dev_body_fifo`: lower queued bodies first-in-first-out.
