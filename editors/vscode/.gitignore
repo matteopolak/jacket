@@ -7,3 +7,4 @@ out/
 LICENSE
 # Written by tools/ci/toolchain_manifest.py when packaging.
 toolchain-manifest.json
+THIRD_PARTY_NPM.txt

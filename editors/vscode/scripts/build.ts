@@ -9,11 +9,14 @@
 //                                             validated in the TOML files without editing a schema by hand
 //   node scripts/build.ts license             copies the repository's LICENSE next to package.json (vsce wants
 //                                             one there; the extension is under the repository's license)
+//   node scripts/build.ts notices             writes THIRD_PARTY_NPM.txt, the license texts of the npm packages in
+//                                             the bundle (needs `pnpm install`; fails on a package with no license)
 //
 // `--check` fails when a committed output is stale. The grammar has its own script (build-grammar.ts).
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { noticesFor } from "./notices.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = join(root, "..", "..");
@@ -450,13 +453,20 @@ function license() {
   copyFileSync(join(repository, "LICENSE"), join(root, "LICENSE"));
 }
 
+// ---- notices ---------------------------------------------------------------------------------
+
+function notices() {
+  writeFileSync(join(root, "THIRD_PARTY_NPM.txt"), noticesFor(root));
+}
+
 const [command, ...flags] = process.argv.slice(2);
 const check = flags.includes("--check");
 if (command === "icon") await icon(check);
 else if (command === "doc-image") await docImage(check);
 else if (command === "schemas") schemas(check);
 else if (command === "license") license();
+else if (command === "notices") notices();
 else {
-  console.error("usage: node scripts/build.ts icon|doc-image|schemas [--check] | license");
+  console.error("usage: node scripts/build.ts icon|doc-image|schemas [--check] | license | notices");
   process.exit(2);
 }

@@ -52,6 +52,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Release archives include `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` and the license texts of the Rust crates in the tools.
 - The playground release includes the license, credits page and the wasm module's Rust crate licenses.
 - Archives include the licenses of wgpu-native's Rust crates.
+- The `.vsix` includes the licenses of its bundled npm packages.
 
 ## [0.43.0] - 2026-12-01
 
