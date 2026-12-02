@@ -280,7 +280,12 @@ impl Compiler {
                 });
 
                 if !wants_code {
-                    return self.call_procs(f, scope, &procs, call_args, expected, span);
+                    f.last_called = None;
+                    let result = self.call_procs(f, scope, &procs, call_args, expected, span);
+
+                    self.record_callee_type(f, callee.span);
+
+                    return result;
                 }
 
                 let call = ast::Expr {
@@ -294,9 +299,11 @@ impl Compiler {
                 };
 
                 self.pr.calls_in_flight.push((Arc::new(call), scope));
+                f.last_called = None;
                 let result = self.call_procs(f, scope, &procs, call_args, expected, span);
 
                 self.pr.calls_in_flight.pop();
+                self.record_callee_type(f, callee.span);
                 result
             }
             Operand::Type(t) => {
@@ -606,6 +613,16 @@ impl Compiler {
         result
     }
 
+    /// A callee naming procedures has the type of the one its call chose.
+    fn record_callee_type(&mut self, f: &mut FnCtx, callee: Span) {
+        if let Some(p) = f.last_called.take()
+            && !self.proc(p).is_poly
+            && let Ok(ty) = self.proc_type(p, callee)
+        {
+            self.record_expression_type(f, callee, ty, false);
+        }
+    }
+
     /// Resolve and emit a call to one of `procs`.
     pub fn call_procs(
         &mut self,
@@ -740,6 +757,10 @@ impl Compiler {
             }
         }
 
-        self.emit_call(f, scope, chosen, args, span)
+        let called = chosen.proc;
+        let result = self.emit_call(f, scope, chosen, args, span);
+
+        f.last_called = Some(called);
+        result
     }
 }

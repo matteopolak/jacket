@@ -337,6 +337,8 @@ pub struct FnCtx {
     pub insert_replacements: Vec<InsertReplacements>,
     /// Loop body handed to the next `for_expansion` macro expansion.
     pub pending_for_body: Option<ForBody>,
+    /// The procedure the last resolved call chose, for the type of its callee expression.
+    pub(crate) last_called: Option<ProcId>,
     /// Checking only for the type of an expression (`type_of`, `size_of`): no code is kept, so
     /// names that only exist as types, such as the fields of a struct being laid out, resolve.
     pub type_only: bool,
@@ -568,6 +570,7 @@ impl FnCtx {
             macro_overflow: false,
             insert_replacements: Vec::new(),
             pending_for_body: None,
+            last_called: None,
             type_only: false,
             backtick_scope: None,
             hoisted_consts: HashSet::default(),

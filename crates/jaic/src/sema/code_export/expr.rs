@@ -404,6 +404,12 @@ impl Exporter<'_> {
                     rec.int("operator_type", i64::from(b'='))
                         .ptr("left", target)
                         .ptr("right", value);
+
+                    // A field initializer has the type of the value it stores.
+                    if let Some(FieldRef::Ref(ty)) = self.r.field(value, "type") {
+                        rec.ptr("type", ty);
+                    }
+
                     values.push(self.add(rec));
                 }
 

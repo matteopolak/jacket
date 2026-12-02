@@ -28,7 +28,7 @@ impl Compiler {
 
         match b {
             BuiltinProc::SizeOf | BuiltinProc::AlignOf => {
-                self.builtin_size_or_align(b, scope, arg, span)
+                self.builtin_size_or_align(f, b, scope, arg, span)
             }
             BuiltinProc::CodeOf => self.builtin_code_of(scope, arg),
             BuiltinProc::TypeOf => self.builtin_type_of(scope, arg, span),
@@ -43,6 +43,7 @@ impl Compiler {
     /// `size_of(T)` and `align_of(T)`: a constant of the type, or an error for a `Type` variable.
     fn builtin_size_or_align(
         &mut self,
+        f: &FnCtx,
         b: BuiltinProc,
         scope: ScopeId,
         arg: &ast::Arg,
@@ -52,6 +53,10 @@ impl Compiler {
             Some(t) => Operand::Type(t),
             None => self.check_expr_no_emit(scope, &arg.value)?,
         };
+
+        // The argument was checked apart from the body, so its type is noted here.
+        self.record_expression_type(f, arg.value.span, op.ty(), false);
+
         let ty = match op {
             Operand::Type(t) => t,
             Operand::Const {
@@ -86,6 +91,7 @@ impl Compiler {
             }
             other => other.ty(),
         };
+
         let v = if b == BuiltinProc::SizeOf {
             self.size_of(ty, span)?
         } else {

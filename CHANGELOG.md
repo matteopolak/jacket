@@ -37,6 +37,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - `-interp` stops with "use of stack memory after its procedure returned" on a pointer to a returned procedure's local.
 - A `#foreign` procedure's header in TYPECHECKED has the ELSEWHERE flag, and Program_Print prints it as `#foreign`.
 - Check compares types only for C++ (mangled) foreign names; a renamed binding to a plain C name passes.
+- TYPECHECKED gives a type to assignments, struct literal fields, module-qualified callees and `size_of` arguments.
+- TYPECHECKED no longer lists the untaken branch of an `#if` among a body's subexpressions.
 
 ## [0.44.0] - 2026-12-02
 
