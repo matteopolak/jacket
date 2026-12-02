@@ -135,7 +135,7 @@ Matrix4 :: Impl.Matrix4;
 Matrix4_Identity :: Impl.Matrix4_Identity;
 // A marker struct that matches every matrix type of this module (`Matrix2`, `Matrix3`, `Matrix4x3`, `Matrix4`); use it as `$T/interface AnyMatrix` to write one procedure for all of them, which can then rely on `floats` and `coef`.
 AnyMatrix :: Impl.AnyMatrix;
-// The circle constant 2*PI as a `float`, rounded to 7 digits (6.283185).
+// The circle constant 2*PI as a `float`: the `float` nearest 2*PI, which is twice `PI` (6.2831855).
 //
 // ```jai
 // assert(abs(TAU - 2 * PI) < 0.0001);
