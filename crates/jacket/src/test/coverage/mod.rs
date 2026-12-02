@@ -389,6 +389,7 @@ impl Coverage {
             data: Data {
                 lines,
                 functions,
+                ..Data::default()
             },
         })
     }
