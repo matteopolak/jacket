@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["globals.d.ts", "../site/assets/site.js", "../site/assets/output.mjs","../site/assets/early.js", "../site/assets/playground.js", "../site/assets/playground-state.mjs", "../site/assets/playground-layout.js", "../site/assets/editor-lsp.mjs", "../site/assets/doc-lsp.mjs"]
+  "include": ["globals.d.ts", "../site/assets/site.js", "../site/assets/output.mjs","../site/assets/early.js", "../site/assets/playground.js", "../site/assets/playground-state.mjs", "../site/assets/playground-layout.js", "../site/assets/editor-lsp.mjs", "../site/assets/brackets.mjs", "../site/assets/doc-lsp.mjs"]
 }

@@ -31,4 +31,8 @@ What every body asks, such as `check_not_stopped`, must borrow the compiler stat
 
 ## Cargo features
 
-`crates/jaic/Cargo.toml` features `body-probe` and `speculative-bodies`.
+`crates/jaic/Cargo.toml` features `body-probe` and `speculative-bodies`. CI runs the compiler's unit tests with both on, the only build that compiles `speculative_tests.rs`:
+
+```sh
+cargo nextest run -p jaic --features body-probe,speculative-bodies --lib
+```

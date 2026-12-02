@@ -2,12 +2,14 @@
 
 ## [Unreleased]
 
-Editors mark every place an error points to, pointers into constant tables stay valid, and `-interp` catches pointers to returned locals.
+Editors mark every place an error points to, docs code is coloured by what each name is, and pointers into constants stay valid.
 
 ### Highlights
 
 - VS Code and Neovim underline the places an error's notes point to in green, such as the instantiating call.
 - The docs' editors and the playground underline them too, and hovering any of them shows the whole error with links.
+- Jai code on the docs site colours names by what they resolve to: types, procedures, variables, fields, enum members, modules.
+- The docs' editors and the playground box the bracket beside the caret and the one it pairs with.
 
 ### Fixes
 
@@ -16,7 +18,7 @@ Editors mark every place an error points to, pointers into constant tables stay 
 Errors in popovers and under examples.
 
 - An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
-- Errors under docs examples and in the playground show numbered source lines and where each note points.
+- Errors under docs examples and in the playground show framed, numbered source lines and where each note points.
 
 #### jailsp
 

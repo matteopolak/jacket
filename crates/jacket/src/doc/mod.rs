@@ -15,6 +15,7 @@ mod metadata;
 mod model;
 mod playground;
 mod search;
+mod semantic;
 mod since;
 mod site;
 mod theme;
@@ -118,6 +119,15 @@ fn import_dir(
 
     flags.extend(project.iter().cloned());
     flags
+}
+
+/// The folders of the `-import_dir` flags of [`import_dir`].
+fn import_folders(flags: &[std::ffi::OsString]) -> Vec<PathBuf> {
+    flags
+        .windows(2)
+        .filter(|pair| pair[0] == "-import_dir")
+        .map(|pair| PathBuf::from(&pair[1]))
+        .collect()
 }
 
 /// `jaic -doc_model` for each of `ids` (module folders below `root`), a few at a time.
@@ -850,6 +860,23 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         };
 
         accounted += timing(args, "editor blocks", started);
+
+        // `--check` writes no pages, so nothing is coloured.
+        if !args.check {
+            let started = std::time::Instant::now();
+            let mut programs = example::checked_programs(&site.modules);
+
+            programs.extend(extra.checked_programs(&ran));
+            let checker = semantic::Checker {
+                stdlib: stdlib.clone(),
+                import_dirs: import_folders(&imports),
+            };
+            let roles = checker.roles(&programs);
+
+            site.checked = programs.into_iter().zip(roles).collect();
+            accounted += timing(args, "names", started);
+        }
+
         link_sources(&mut site, &root, args.source_ref.is_none());
 
         let overrides = args

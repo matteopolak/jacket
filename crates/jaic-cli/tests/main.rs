@@ -28,6 +28,8 @@ mod compile_time_services;
 mod compiler_catalogue;
 #[path = "compiler_primitives.rs"]
 mod compiler_primitives;
+#[path = "default_metaprogram.rs"]
+mod default_metaprogram;
 #[path = "deferred_calls.rs"]
 mod deferred_calls;
 #[path = "deps.rs"]
@@ -64,6 +66,8 @@ mod intercepted_front_end;
 mod interp_counters;
 #[path = "interpreter_assertions.rs"]
 mod interpreter_assertions;
+#[path = "language_contracts.rs"]
+mod language_contracts;
 #[path = "llvm_inbounds.rs"]
 mod llvm_inbounds;
 #[path = "llvm_pointer_facts.rs"]

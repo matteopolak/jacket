@@ -65,6 +65,9 @@ pub(super) struct Site {
     runnable: RefCell<BTreeMap<String, super::example_check::Program>>,
     /// Intra-doc links that lead nowhere, as `Module.item (from page)`.
     broken: RefCell<Vec<String>>,
+    /// The names the type checker found in each program checked for a code block, by the
+    /// program's text (`semantic::Checker`).
+    pub checked: jaic::fxhash::HashMap<String, Vec<super::example_check::Role>>,
 }
 
 /// Page folders for items whose slugs differ only in case from another item's in the same
@@ -186,7 +189,42 @@ impl Site {
             examples: RefCell::new(BTreeMap::new()),
             runnable: RefCell::new(BTreeMap::new()),
             broken: RefCell::new(Vec::new()),
+            checked: jaic::fxhash::HashMap::default(),
         }
+    }
+
+    /// What the type checker found in `program`, the program checked for `code`, as the
+    /// highlighter takes it; `None` when it was not checked.
+    pub(super) fn known(
+        &self,
+        program: &super::semantic::Checked,
+        code: &str,
+    ) -> Option<highlight::Semantic> {
+        let roles = self.checked.get(&program.text)?;
+
+        Some(highlight::Semantic::new(
+            code,
+            0,
+            &program.shown(roles),
+            &[],
+        ))
+    }
+
+    /// The highlighter class of the item `name` of the module `m`: what a name that resolves to
+    /// it is.
+    fn item_class(&self, m: usize, name: &str) -> Option<&'static str> {
+        let module = &self.modules[m];
+        let item = module
+            .items
+            .iter()
+            .chain(&module.private)
+            .find(|i| i.name == name)?;
+
+        Some(match item.kind {
+            Kind::Procedure => "f",
+            Kind::Struct | Kind::Union | Kind::Enum | Kind::EnumFlags | Kind::Type => "t",
+            Kind::Constant => "v",
+        })
     }
 
     pub(super) fn module_index(&self, id: &str) -> Option<usize> {
@@ -515,8 +553,12 @@ impl Site {
     /// compiler resolved to a documented declaration linked to its page.
     pub(super) fn expr_html(&self, code: &str, refs: &[TypeRef], here: usize) -> String {
         highlight::expr(code, &|name| {
-            self.resolved(name, refs, here)
-                .map(|(m, item)| self.item_href(&self.modules[m].id, item))
+            self.resolved(name, refs, here).map(|(m, item)| {
+                (
+                    self.item_href(&self.modules[m].id, item),
+                    self.item_class(m, item),
+                )
+            })
         })
     }
 
@@ -544,7 +586,11 @@ impl Site {
                     return None;
                 }
 
-                return Some((end, self.item_href(&self.modules[m].id, name)));
+                return Some((
+                    end,
+                    self.item_href(&self.modules[m].id, name),
+                    self.item_class(m, name),
+                ));
             }
 
             None

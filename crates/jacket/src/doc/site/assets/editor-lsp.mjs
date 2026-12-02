@@ -318,8 +318,9 @@ export async function marksOf(server, text) {
 
 /**
  * The highlighter's class for each semantic token type a name can have: the classes of
- * `highlight.rs` and `site.js` (`v` a variable or parameter, `f` a procedure, `t` a type, `d` a
- * directive, `a` a note). Other names (fields, enum members, modules) stay plain.
+ * `highlight.rs` and `site.js` (`v` a variable or parameter, `f` a procedure, `t` a type, `p` a
+ * field, `e` an enum member, `m` a module, `d` a directive, `a` a note). `semantic.rs` gives the
+ * names of blocks the build does not run the same classes.
  * @type {Record<string, string>}
  */
 export const ROLES = {
@@ -328,6 +329,9 @@ export const ROLES = {
   function: 'f',
   type: 't',
   typeParameter: 't',
+  property: 'p',
+  enumMember: 'e',
+  namespace: 'm',
   macro: 'd',
   decorator: 'a',
 };

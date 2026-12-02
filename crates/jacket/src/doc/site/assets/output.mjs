@@ -42,7 +42,8 @@ function located(line) {
 }
 
 /**
- * A line of the snippet: `  5 | code`, `    |   ^^^ label`, or a fix line `  5 ~ code`.
+ * A line of the snippet, in either layout: `  5 | code`, `    |   ^^^ label`, a fix line
+ * `  5 ~ code`, or `  5 │ code`, `    · ━━━ label`, `    ┆`.
  * @param {string} line @param {string} level @param {(code: string) => string} highlight
  */
 function gutterLine(line, level, highlight) {
@@ -60,24 +61,34 @@ function gutterLine(line, level, highlight) {
       (label ? ' ' + span(level, label) : '')
     );
   }
-  if (!sign || !'|~+-'.includes(sign)) return escapeHtml(line);
+  if (!sign || !'|│·┆~+-'.includes(sign)) return escapeHtml(line);
   let html = escapeHtml(line.slice(0, line.length - bar.length));
   const rest = bar.slice(1);
   /** @type {Record<string, string>} */
-  const classes = { '|': 'dm', '~': 'dc', '+': 'da', '-': 'dd' };
-  html += span(classes[sign] ?? level, sign);
+  const classes = { '~': 'dc', '+': 'da', '-': 'dd' };
+  html += span(classes[sign] ?? 'dm', sign);
   const marks = rest.trimStart();
-  // Only a line without a number can be markers: `5 |     -x` is code.
-  if (number === 0 && sign === '|' && (marks.startsWith('^') || marks.startsWith('-'))) {
+  // Only a line without a number can be markers: `5 |     -x` is code. A multi-line label's
+  // connector (`│ `) may come first; its end is `╰───` (`\___`).
+  const mark = number === 0 && '|│·'.includes(sign)
+    ? /^([│|] +)?([\^━]+|[-─]+|[╰\\][─_]*)(.*)$/.exec(marks)
+    : null;
+  if (mark) {
     html += escapeHtml(rest.slice(0, rest.length - marks.length));
-    const run = /^[\^-]*/.exec(marks)?.[0].length ?? 0;
-    const mark = marks.startsWith('^') ? level : 'dk';
-    html += span(mark, marks.slice(0, run));
-    const label = marks.slice(run).trimStart();
-    if (label) html += ' ' + span(mark, label);
+    const lead = mark[1] ?? '';
+    if (lead) html += span('dk', lead.charAt(0)) + lead.slice(1);
+    const cls = /^[\^━]/.test(mark[2]) ? level : 'dk';
+    html += span(cls, mark[2]);
+    const label = mark[3].trimStart();
+    if (label) html += ' ' + span(cls, label);
+  } else if (number > 0) {
+    // A numbered line is source code (or a fix to it), maybe after a multi-line label's `╭`/`│`.
+    const connector = /^ [╭│] /.exec(rest);
+    html += connector
+      ? ' ' + span('dk', rest.charAt(1)) + ' ' + highlight(rest.slice(3))
+      : highlight(rest);
   } else {
-    // A numbered line is source code (or a fix to it).
-    html += number > 0 ? highlight(rest) : escapeHtml(rest);
+    html += escapeHtml(rest);
   }
   return html;
 }
@@ -113,6 +124,10 @@ export function diagnosticHtml(text, highlight = escapeHtml) {
       if (trimmed.startsWith('--> ')) {
         return escapeHtml(indent) + span('dm', '-->') + ' ' + escapeHtml(trimmed.slice(4));
       }
+      if (trimmed.startsWith('╭─[') && trimmed.endsWith(']')) {
+        return escapeHtml(indent) + span('dm', '╭─[') + escapeHtml(trimmed.slice(3, -1)) + span('dm', ']');
+      }
+      if (trimmed === '╰─') return escapeHtml(indent) + span('dm', trimmed);
       const label = ['= note:', '= help:', 'help:', 'note:'].find((l) => header.startsWith(l));
       if (label) {
         return (

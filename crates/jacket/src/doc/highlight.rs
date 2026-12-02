@@ -1,5 +1,7 @@
 //! Syntax colours for code on the site. Jai: keywords, types, strings, numbers, comments and
-//! `#directives`. It looks at one token at a time, which is enough for ten lines of example.
+//! `#directives`, and names by what they are. What the type checker found (`semantic.rs`) or a
+//! link's target decides a name's class; without either, the text around it does: what follows
+//! it, and whether a struct, union or enum body declares it.
 use jaic::highlight::{self, Kind};
 
 use crate::markup::escape;
@@ -20,36 +22,47 @@ fn span(out: &mut String, class: &str, text: &str) {
     out.push_str("</span>");
 }
 
+/// A written name that leads to a page: how much of its start is the link, where it goes, and the
+/// class of what it names when the caller knows it.
+type Link = (usize, String, Option<&'static str>);
+
+/// Where a name leads and the class of what it names, when the caller knows it.
+type Target = (String, Option<&'static str>);
+
 /// `code` as HTML. `link` gives the page of a procedure the example calls, so a call to
-/// `trim(...)` can lead to it.
-pub(super) fn jai(code: &str, link: &dyn Fn(&str) -> Option<String>) -> String {
+/// `trim(...)` can lead to it. With `known`, what the type checker knows of the code: each name
+/// it resolved takes the class of what it names (others keep the highlighter's own), and each
+/// inlay hint is an empty `<span class="ih" data-ih="...">` whose text the page draws, so the
+/// code's own text (what Copy and the editor take) is unchanged.
+pub(super) fn jai(
+    code: &str,
+    link: &dyn Fn(&str) -> Option<String>,
+    known: Option<&Semantic>,
+) -> String {
     tokens(
         code,
-        &|w| link(w).map(|h| (w.len(), h)),
+        &|w| link(w).map(|h| (w.len(), h, None)),
         Names::Called,
-        None,
+        known,
     )
 }
 
 /// A short expression as HTML, such as a default value: `link` is asked about every name, not
-/// only the called ones.
-pub(super) fn expr(code: &str, link: &dyn Fn(&str) -> Option<String>) -> String {
-    tokens(code, &|w| link(w).map(|h| (w.len(), h)), Names::Every, None)
+/// only the called ones, and answers its page and the class of what it names.
+pub(super) fn expr(code: &str, link: &dyn Fn(&str) -> Option<Target>) -> String {
+    tokens(
+        code,
+        &|w| link(w).map(|(h, class)| (w.len(), h, class)),
+        Names::Every,
+        None,
+    )
 }
 
 /// A declaration as written: `link` is asked about each written path (`Hash.Table`) that is not
 /// being declared, and answers how much of its start (`Hash.Table`, or only `Hash`) leads to a
-/// page, and where.
-pub(super) fn declaration(code: &str, link: &dyn Fn(&str) -> Option<(usize, String)>) -> String {
+/// page, where, and the class of what it names.
+pub(super) fn declaration(code: &str, link: &dyn Fn(&str) -> Option<Link>) -> String {
     tokens(code, link, Names::Paths, None)
-}
-
-/// The code of an editor block as HTML, with what the language server knows of it: each name it
-/// knows takes the class of its semantic token (others keep the highlighter's own), and each
-/// inlay hint is an empty `<span class="ih" data-ih="...">` whose text the page draws, so the
-/// code's own text (what Copy and the editor take) is unchanged.
-pub(super) fn editor(code: &str, known: &Semantic) -> String {
-    tokens(code, &|_| None, Names::Called, Some(known))
 }
 
 /// Highlighted HTML cut into one `<span class="ln">` per line, so a page can show some lines of a
@@ -114,7 +127,7 @@ pub(super) fn line_spans(html: &str, shown: std::ops::Range<usize>) -> String {
     out
 }
 
-/// What the language server knows of a piece of code: names and inlay hints, by byte offset.
+/// What the type checker knows of a piece of code: names and inlay hints, by byte offset.
 pub(super) struct Semantic {
     roles: jaic::fxhash::HashMap<usize, String>,
     /// In order of offset.
@@ -179,11 +192,17 @@ enum Names {
 
 fn tokens(
     code: &str,
-    link: &dyn Fn(&str) -> Option<(usize, String)>,
+    link: &dyn Fn(&str) -> Option<Link>,
     names: Names,
     known: Option<&Semantic>,
 ) -> String {
     let chars: Vec<(usize, char)> = code.char_indices().collect();
+    // For each open brace, the class of the names declared directly in it: `p` in the body of a
+    // struct or union, `e` in an enum's, none in code. `body` is the class the next brace opens
+    // with, from the keyword before it.
+    let mut bodies: Vec<Option<&'static str>> = Vec::new();
+    let mut body: Option<&'static str> = None;
+    let mut parens = 0usize;
     let mut out = String::with_capacity(code.len() * 2);
     let mut i = 0;
     let at = |n: usize| chars.get(n).map_or(code.len(), |&(b, _)| b);
@@ -217,6 +236,14 @@ fn tokens(
         };
 
         if let Some(class) = class {
+            if kind == Kind::Keyword {
+                match &code[start..end] {
+                    "struct" | "union" => body = Some("p"),
+                    "enum" | "enum_flags" => body = Some("e"),
+                    _ => {}
+                }
+            }
+
             span(&mut out, class, &code[start..end]);
             i = chars.partition_point(|&(b, _)| b < end);
         } else if kind == Kind::Word {
@@ -245,13 +272,31 @@ fn tokens(
             };
 
             let name = path.rsplit('.').next().unwrap_or(path);
+            let after = code[at(j)..].trim_start_matches([' ', '\t']);
+            let member = bodies
+                .last()
+                .copied()
+                .flatten()
+                .filter(|_| parens == 0)
+                .filter(|&class| {
+                    // An enum member without a value is a name alone in its statement.
+                    let alone = || {
+                        code[..start].trim_end().ends_with(['{', ';'])
+                            && after.starts_with([';', '}'])
+                    };
+
+                    declared || (class == "e" && alone())
+                });
+            let found = wanted.then(|| link(path)).flatten();
             let role = known
                 .and_then(|k| k.roles.get(&start))
                 .map(String::as_str)
+                .or(found.as_ref().and_then(|f| f.2))
+                .or(member)
                 .or_else(|| role(&code[at(j)..], name));
 
-            match wanted.then(|| link(path)).flatten() {
-                Some((len, href)) if len <= path.len() && path.is_char_boundary(len) => {
+            match found {
+                Some((len, href, _)) if len <= path.len() && path.is_char_boundary(len) => {
                     let class = role.map(|r| format!(" class=\"{r}\"")).unwrap_or_default();
 
                     out.push_str(&format!(
@@ -269,6 +314,23 @@ fn tokens(
 
             i = j;
         } else {
+            match chars[i].1 {
+                // A brace with no keyword before it (`#if`'s, in a struct) declares what the
+                // brace around it does.
+                '{' => {
+                    let inner = body.take().or_else(|| bodies.last().copied().flatten());
+
+                    bodies.push(inner);
+                }
+                '}' => {
+                    bodies.pop();
+                }
+                ';' => body = None,
+                '(' => parens += 1,
+                ')' => parens = parens.saturating_sub(1),
+                _ => {}
+            }
+
             out.push_str(&escape(&code[start..at(i + 1)]));
             i += 1;
         }
@@ -348,9 +410,9 @@ mod tests {
         let html = declaration(
             "Box :: struct(T: Type) {\n    next: *Box(T);\n    table: Hash.Table(int, T);\n    tag: Hash.Kind.ONE;\n}",
             &|path| match path {
-                "Box" => Some((3, "/Box/".into())),
-                "Hash.Table" => Some((10, "/Table/".into())),
-                "Hash.Kind.ONE" => Some((9, "/Kind/".into())),
+                "Box" => Some((3, "/Box/".into(), Some("t"))),
+                "Hash.Table" => Some((10, "/Table/".into(), Some("t"))),
+                "Hash.Kind.ONE" => Some((9, "/Kind/".into(), Some("t"))),
                 _ => None,
             },
         );
@@ -366,12 +428,58 @@ mod tests {
             "{html}"
         );
         assert!(
-            html.contains("<a href=\"/Kind/\">Hash.Kind</a>.ONE"),
+            html.contains("<a href=\"/Kind/\" class=\"t\">Hash.Kind</a>.ONE"),
             "{html}"
         );
-        // The field named like a type is not linked either.
-        assert!(html.contains("<span class=\"v\">table</span>: "), "{html}");
+        // The field named like a type is not linked either; it is a field.
+        assert!(html.contains("<span class=\"p\">table</span>: "), "{html}");
         assert!(html.contains("<span class=\"k\">struct</span>"), "{html}");
+        // A parameter of the struct is not a field.
+        assert!(html.contains("(<span class=\"v\">T</span>: "), "{html}");
+    }
+
+    #[test]
+    fn a_declaration_colours_names_by_what_they_link_to_and_its_members() {
+        let html = declaration(
+            "Shade :: enum u8 {\n    DARK;\n    LIGHT :: MAX_SHADE;\n}",
+            &|path| (path == "MAX_SHADE").then(|| (9, "/MAX/".into(), Some("v"))),
+        );
+
+        assert!(html.contains("<span class=\"e\">DARK</span>;"), "{html}");
+        assert!(
+            html.contains("<span class=\"e\">LIGHT</span> :: "),
+            "{html}"
+        );
+        assert!(
+            html.contains("<a href=\"/MAX/\" class=\"v\">MAX_SHADE</a>;"),
+            "{html}"
+        );
+        let html = declaration(
+            "Job :: struct {\n    run: (data: *void) -> Status;\n}",
+            &|path| (path == "Status").then(|| (6, "/Status/".into(), Some("t"))),
+        );
+
+        assert!(html.contains("<span class=\"p\">run</span>: "), "{html}");
+        assert!(html.contains("(<span class=\"v\">data</span>: "), "{html}");
+        assert!(
+            html.contains("<a href=\"/Status/\" class=\"t\">Status</a>;"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn checked_names_win_over_the_guess_from_the_text() {
+        // `Vec(2)` reads like a type instantiated, `x` like a plain use; the checker knows
+        // better.
+        let code = "v := Vec(2);\nprint(v.x);";
+        let known = Semantic::new(code, 0, &[(0, 5, "f"), (1, 8, "p"), (1, 6, "v")], &[]);
+        let html = jai(code, &|_| None, Some(&known));
+
+        assert!(html.contains("<span class=\"f\">Vec</span>("), "{html}");
+        assert!(
+            html.contains("<span class=\"v\">v</span>.<span class=\"p\">x</span>"),
+            "{html}"
+        );
     }
 
     #[test]
@@ -379,6 +487,7 @@ mod tests {
         let html = jai(
             "found := trim(\"a<b\"); // note\nx: int = 0x1F; #char \"=\";",
             &|name| (name == "trim").then(|| "/trim.html".into()),
+            None,
         );
 
         assert!(html.contains("<a href=\"/trim.html\" class=\"f\">trim</a>("));
@@ -394,13 +503,15 @@ mod tests {
         let html = jai(
             "Point :: struct { x: int; }\nmove :: (p: *Point) { p.x = clamp(p.x); }\nLIMIT :: 10;\nsetup :: () #foreign lib; @Allocates",
             &|_| None,
+            None,
         );
 
         assert!(
             html.contains("<span class=\"t\">Point</span> :: "),
             "{html}"
         );
-        assert!(html.contains("<span class=\"v\">x</span>: "), "{html}");
+        // A field is not a variable.
+        assert!(html.contains("<span class=\"p\">x</span>: "), "{html}");
         assert!(
             html.contains("<span class=\"f\">move</span> :: ("),
             "{html}"
@@ -431,7 +542,7 @@ mod tests {
             "a, b, c : int = f();",
             "a, b, c :: f();",
         ] {
-            let html = jai(code, &|_| None);
+            let html = jai(code, &|_| None, None);
 
             for name in ["a", "b", "c"] {
                 assert!(
@@ -454,7 +565,7 @@ mod tests {
             ("total += x;", &["total"]),
             ("bits <<= 1;", &["bits"]),
         ] {
-            let html = jai(code, &|_| None);
+            let html = jai(code, &|_| None, None);
 
             for name in names {
                 assert!(
@@ -466,7 +577,7 @@ mod tests {
 
         // A comparison writes nothing, and neither do the values read on the right.
         for code in ["a == b;", "if a, b == c {}", "x = y;"] {
-            let html = jai(code, &|_| None);
+            let html = jai(code, &|_| None, None);
 
             assert!(
                 !html.contains("<span class=\"v\">a</span>"),
@@ -488,7 +599,7 @@ mod tests {
             &[(1, 4, "v"), (1, 13, "f"), (1, 17, "v"), (2, 10, "v")],
             &[(1, 9, ": int"), (1, 17, "a: ")],
         );
-        let html = editor(code, &known);
+        let html = jai(code, &|_| None, Some(&known));
 
         // A name the server knows takes its class; one it does not keeps the highlighter's own.
         assert!(html.contains("<span class=\"v\">width</span>"), "{html}");
@@ -523,7 +634,7 @@ mod tests {
         let code = "    x := y;";
         // The program's line 7 is the first line shown.
         let known = Semantic::new(code, 7, &[(7, 9, "v"), (2, 0, "f")], &[(7, 5, ": int")]);
-        let html = editor(code, &known);
+        let html = jai(code, &|_| None, Some(&known));
 
         assert!(html.contains("<span class=\"v\">y</span>"), "{html}");
         assert!(
@@ -534,7 +645,7 @@ mod tests {
 
     #[test]
     fn a_program_split_into_lines_hides_those_outside_the_part_shown() {
-        let html = jai("a := 1; /* one\ntwo */\nb := 2;\nc := 3;", &|_| None);
+        let html = jai("a := 1; /* one\ntwo */\nb := 2;\nc := 3;", &|_| None, None);
         let lines = line_spans(&html, 1..3);
 
         // A comment over two lines is closed at the line end and opened again on the next.
@@ -552,7 +663,7 @@ mod tests {
 
     #[test]
     fn a_block_comment_is_one_comment_even_when_nested() {
-        let html = jai("a /* int /* inner */ struct */ b", &|_| None);
+        let html = jai("a /* int /* inner */ struct */ b", &|_| None, None);
 
         assert!(
             html.contains("<span class=\"c\">/* int /* inner */ struct */</span>"),
@@ -820,7 +931,7 @@ mod other_tests {
     }
 }
 
-/// A linter finding as the terminal shows it, in colour: the `error[rule]` header, the `-->`
+/// A finding as the terminal shows it, in colour: the `error[rule]` header, the `-->` or `╭─[`
 /// place, the gutter, the `^^^` markers with their labels, and the `help:`/`note:` lines.
 ///
 /// Classes: `de`/`dw` (error and warning, for the header and its markers), `dm` (the muted
@@ -860,6 +971,17 @@ pub(super) fn diagnostic(text: &str) -> String {
             span(&mut html, "dm", "-->");
             html.push(' ');
             html.push_str(&escape(place));
+        } else if let Some(place) = trimmed
+            .strip_prefix("╭─[")
+            .and_then(|p| p.strip_suffix(']'))
+        {
+            html.push_str(&escape(indent));
+            span(&mut html, "dm", "╭─[");
+            html.push_str(&escape(place));
+            span(&mut html, "dm", "]");
+        } else if trimmed == "╰─" {
+            html.push_str(&escape(indent));
+            span(&mut html, "dm", trimmed);
         } else if let Some((label, rest)) = ["= note:", "= help:", "help:", "note:"]
             .into_iter()
             .find_map(|l| header.strip_prefix(l).map(|r| (l, r)))
@@ -901,7 +1023,8 @@ fn located(line: &str) -> (&str, &str) {
     }
 }
 
-/// A line of the snippet: `  5 | code`, `    |   ^^^ label`, or a fix line `  5 ~ code`.
+/// A line of the snippet, in either layout: `  5 | code`, `    |   ^^^ label`, a fix line
+/// `  5 ~ code`, or `  5 │ code`, `    · ━━━ label`, `    ┆`.
 fn gutter_line(html: &mut String, line: &str, level: &str) {
     let body = line.trim_start();
     let number = body.len() - body.trim_start_matches(|c: char| c.is_ascii_digit()).len();
@@ -910,7 +1033,7 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
     let Some(sign) = bar
         .chars()
         .next()
-        .filter(|c| matches!(c, '|' | '~' | '+' | '-'))
+        .filter(|c| matches!(c, '|' | '│' | '·' | '┆' | '~' | '+' | '-'))
     else {
         if number == 0 && body.starts_with('^') {
             // The marker line of a message without a gutter.
@@ -935,41 +1058,82 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
     let frame_end = line.len() - bar.len();
 
     html.push_str(&escape(&line[..frame_end]));
-    let rest = &bar[1..];
+    let rest = &bar[sign.len_utf8()..];
     let class = match sign {
-        '|' => "dm",
         '~' => "dc",
         '+' => "da",
         '-' => "dd",
-        _ => level,
+        _ => "dm",
     };
 
     span(html, class, &sign.to_string());
     let marks = rest.trim_start();
 
     // Only a line without a number can be markers: `5 |     -x` is code.
-    if number == 0 && sign == '|' && marks.starts_with(['^', '-']) {
+    if number == 0
+        && matches!(sign, '|' | '│' | '·')
+        && let Some((lead, run, label)) = marker(marks)
+    {
         html.push_str(&escape(&rest[..rest.len() - marks.len()]));
-        let run = marks.len() - marks.trim_start_matches(['^', '-']).len();
-        let class = if marks.starts_with('^') {
+
+        if let Some(c) = lead.chars().next() {
+            span(html, "dk", &c.to_string());
+            html.push_str(&lead[c.len_utf8()..]);
+        }
+
+        let class = if run.starts_with(['^', '━']) {
             level
         } else {
             "dk"
         };
 
-        span(html, class, &marks[..run]);
-        let label = marks[run..].trim_start();
+        span(html, class, run);
 
         if !label.is_empty() {
             html.push(' ');
             span(html, class, label);
         }
     } else if number > 0 {
-        // A numbered line is source code (or a fix to it).
-        html.push_str(&tokens(rest, &|_| None, Names::Called, None));
+        // A numbered line is source code (or a fix to it), maybe after a multi-line label's
+        // `╭`/`│`.
+        let mut chars = rest.chars();
+
+        match (chars.next(), chars.next(), chars.next()) {
+            (Some(' '), Some(c @ ('╭' | '│')), Some(' ')) => {
+                html.push(' ');
+                span(html, "dk", &c.to_string());
+                html.push(' ');
+                html.push_str(&tokens(chars.as_str(), &|_| None, Names::Called, None));
+            }
+            _ => html.push_str(&tokens(rest, &|_| None, Names::Called, None)),
+        }
     } else {
         html.push_str(&escape(rest));
     }
+}
+
+/// Splits an annotation line's text into a multi-line label's connector (`│ `), the marks
+/// (`^^^`, `---`, `━━━`, `───`, or a multi-line label's end `╰───` / `\___`) and the label.
+fn marker(marks: &str) -> Option<(&str, &str, &str)> {
+    let lead_len = match marks.chars().next() {
+        Some(c @ ('│' | '|')) if marks[c.len_utf8()..].starts_with(' ') => {
+            marks.len() - marks[c.len_utf8()..].trim_start_matches(' ').len()
+        }
+        _ => 0,
+    };
+    let (lead, body) = marks.split_at(lead_len);
+    let first = body.chars().next()?;
+    let run = match first {
+        '^' | '━' => body.len() - body.trim_start_matches(['^', '━']).len(),
+        '-' | '─' => body.len() - body.trim_start_matches(['-', '─']).len(),
+        '╰' | '\\' => {
+            let tail = &body[first.len_utf8()..];
+            first.len_utf8() + tail.len() - tail.trim_start_matches(['─', '_']).len()
+        }
+        _ => return None,
+    };
+
+    Some((lead, &body[..run], body[run..].trim_start()))
 }
 
 #[cfg(test)]

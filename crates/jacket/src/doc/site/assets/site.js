@@ -973,7 +973,7 @@
         } else if (c instanceof HTMLElement && !c.hidden) {
           if (c.classList.contains('ih')) out.hints.set(line + ':' + column, c.dataset.ih || '');
           else {
-            if (/^[vft]$/.test(c.className)) out.roles.set(line + ':' + column, c.className);
+            if (/^[vftpem]$/.test(c.className)) out.roles.set(line + ':' + column, c.className);
             walk(c);
           }
         }
@@ -1193,8 +1193,30 @@
     };
     var re =
       /\/\/[^\n]*|"(?:[^"\\]|\\[\s\S])*"?|[#@][A-Za-z_][A-Za-z0-9_]*|\d(?:[A-Za-z0-9_]|\.(?!\.))*|[A-Za-z_][A-Za-z0-9_]*|[\s\S]/g;
+    // For each open brace, the class of the names declared directly in it (`p` in a struct or
+    // union body, `e` in an enum's), as `highlight.rs` tracks it; `body` is the next brace's.
+    /** @type {string[]} */
+    var bodies = [];
+    var body = '';
+    var parens = 0;
+    /** The class of a name the body around it declares. @param {number} at @param {string} m */
+    var member = function (at, m) {
+      var inside = bodies.length ? bodies[bodies.length - 1] : '';
+      if (!inside || parens) return '';
+      var after = code.slice(at + m.length).replace(/^[ \t]+/, '');
+      if (after.charAt(0) === ':') return inside;
+      var alone = /[{;]\s*$/.test(code.slice(Math.max(0, at - 200), at)) && /^[;}]/.test(after);
+      return inside === 'e' && alone ? 'e' : '';
+    };
     return code.replace(re, function (m, at) {
       var first = m.charAt(0);
+      if (m === 'struct' || m === 'union') body = 'p';
+      else if (m === 'enum' || m === 'enum_flags') body = 'e';
+      else if (m === '{') bodies.push(body || (bodies.length ? bodies[bodies.length - 1] : ''));
+      else if (m === '}') bodies.pop();
+      else if (m === '(') parens++;
+      else if (m === ')') parens = Math.max(0, parens - 1);
+      if (m === '{' || m === ';') body = '';
       var cls =
         first === '/' && m.charAt(1) === '/'
           ? 'c'
@@ -1209,7 +1231,9 @@
                   : KW[m] ||
                     TY[m] ||
                     (/^[A-Za-z_]/.test(m) &&
-                      (known(at) || role(m, code.slice(at + m.length, at + m.length + 200))));
+                      (known(at) ||
+                        member(at, m) ||
+                        role(m, code.slice(at + m.length, at + m.length + 200))));
       var hint = hints && hints.get(place(at));
       var before = hint ? '<span class="ih" data-ih="' + escapeHtml(hint) + '"></span>' : '';
       return (
@@ -1479,9 +1503,22 @@
     near: offsetNear,
     char: charAt,
   };
+  /** @type {typeof import('./brackets.mjs').matchBracket | null} */
+  var matchBracket = null;
+  /** @type {Promise<void> | null} */
+  var bracketModule = null;
+  // The editors' bracket matching (brackets.mjs), loaded when a caret is first drawn.
+  function brackets() {
+    if (!bracketModule)
+      bracketModule = import('./brackets.mjs').then(function (m) {
+        matchBracket = m.matchBracket;
+      });
+    return bracketModule;
+  }
   // A textarea's native caret is one pixel wide and no CSS widens it, so the editors draw their
   // own over the coloured code: a bar where the code draws the caret's offset (`spotAt`). The
-  // selection is drawn from the code too, and a click into code with inlay hints is placed from
+  // selection and the boxes around a bracket beside the caret and its partner are drawn from the
+  // code too, and a click into code with inlay hints is placed from
   // it: the hints are drawn in the code but are not in the textarea, which lays its text out
   // without them.
   /**
@@ -1504,8 +1541,35 @@
     var chosen = el('span', 'caret-sel');
     chosen.setAttribute('aria-hidden', 'true');
     pre.before(chosen);
+    var paired = el('span', 'caret-pair');
+    paired.setAttribute('aria-hidden', 'true');
+    pre.before(paired);
     area.classList.add('drawn-caret');
     var frame = 0;
+    /** Boxes the bracket beside the caret and the one it pairs with, when there is one. */
+    function pair() {
+      paired.textContent = '';
+      var at = area.selectionStart;
+      var parent = paired.offsetParent;
+      if (document.activeElement !== area || at !== area.selectionEnd || !parent) return;
+      if (!matchBracket) {
+        brackets().then(later);
+        return;
+      }
+      var both = matchBracket(area.value, at);
+      if (!both) return;
+      var origin = parent.getBoundingClientRect();
+      both.forEach(function (offset) {
+        var r = rowsOf(pre, offset, offset + 1)[0];
+        if (!r) return;
+        var ring = el('span');
+        ring.style.transform =
+          'translate(' + (r.left - origin.left) + 'px,' + (r.top - origin.top) + 'px)';
+        ring.style.width = r.right - r.left + 'px';
+        ring.style.height = r.height + 'px';
+        paired.appendChild(ring);
+      });
+    }
     /** Tints the selected text, row by row, and the line breaks it takes in. */
     function select() {
       var from = area.selectionStart;
@@ -1538,6 +1602,7 @@
     function place() {
       frame = 0;
       select();
+      pair();
       var start = area.selectionStart;
       if (document.activeElement !== area || start !== area.selectionEnd) {
         mark.hidden = true;
@@ -1645,6 +1710,7 @@
         changed.disconnect();
         mark.remove();
         chosen.remove();
+        paired.remove();
         if (lineMark) lineMark.remove();
         area.classList.remove('drawn-caret');
       });

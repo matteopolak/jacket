@@ -103,7 +103,7 @@ fn block(info: &str, code: &str, (file, line): (&str, usize), notes: &[String]) 
 pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -> Example {
     let lang = info.split([',', ' ']).next().unwrap_or("");
     let body = if lang.is_empty() || lang == "jai" {
-        highlight::jai(code.trim_end(), &|name| site.call_link(module, name))
+        highlight::jai(code.trim_end(), &|name| site.call_link(module, name), None)
     } else {
         highlight::other(lang, code.trim_end()).unwrap_or_else(|| escape(code.trim_end()))
     };
@@ -138,7 +138,12 @@ pub(super) fn view(
     let Some(block) = block(info, code, (file, line), &module.test_notes) else {
         return plain_code(site, module, info, code);
     };
-    let shown = highlight::jai(code.trim_end(), &|name| site.call_link(module, name));
+    let known = checked_program(info, code, module).and_then(|p| site.known(&p, code.trim_end()));
+    let shown = highlight::jai(
+        code.trim_end(),
+        &|name| site.call_link(module, name),
+        known.as_ref(),
+    );
     let skipped = why_not_run(&block);
     let text = skipped
         .is_none()
@@ -194,6 +199,71 @@ pub(super) fn view(
         above: 0,
         below: 0,
     }
+}
+
+/// The program the type checker reads for a doc-comment example of `module`: the one `jacket
+/// test` runs for it. `None` when the fence is not Jai.
+pub(super) fn checked_program(
+    info: &str,
+    code: &str,
+    module: &Module,
+) -> Option<super::semantic::Checked> {
+    // The program's first line names the example's place, which the names do not depend on.
+    let block = block(info, code, ("", 0), &[])?;
+    let (text, lines) = doctest::generate_module(&block, module.import_name());
+    let from: Vec<Option<usize>> = lines
+        .iter()
+        .map(|&l| (l > 0).then(|| l as usize - 1))
+        .collect();
+
+    Some(super::semantic::Checked::placed(text, &block.code, &from))
+}
+
+/// The programs the type checker reads for the doc-comment examples of `modules`: those of the
+/// docs of each module, item and overload, which is where the pages show examples.
+pub(super) fn checked_programs(modules: &[Module]) -> Vec<String> {
+    fn item_docs<'a>(item: &'a super::model::Item, out: &mut Vec<&'a str>) {
+        out.push(&item.docs);
+        out.extend(item.overloads.iter().map(|o| o.docs.as_str()));
+
+        for variant in &item.variants {
+            item_docs(variant, out);
+        }
+    }
+
+    let mut out = Vec::new();
+
+    for module in modules {
+        let mut docs = vec![module.docs.as_str()];
+
+        for item in module.items.iter().chain(&module.private) {
+            item_docs(item, &mut docs);
+        }
+
+        for text in docs.into_iter().filter(|d| d.contains("```")) {
+            let segments = super::markdown::segments(
+                text,
+                &super::markdown::Settings {
+                    heading_shift: 0,
+                    heading_ids: false,
+                    link: &|_| None,
+                },
+            );
+
+            for segment in segments {
+                if let super::markdown::Segment::Code {
+                    info,
+                    code,
+                } = segment
+                    && let Some(checked) = checked_program(&info, &code, module)
+                {
+                    out.push(checked.text);
+                }
+            }
+        }
+    }
+
+    out
 }
 
 /// The fence words that make a page's Jai block an editor: `editor` opts in, `fragment` opts
@@ -349,18 +419,19 @@ pub(super) fn page_view(
     let program = part.map_or(code, |p| p.program);
     let first = part.map_or(0, |p| p.first);
     let count = code.split('\n').count();
-    let known = ran.map(|ran| {
-        let roles: Vec<(u32, u32, &str)> =
-            ran.roles.iter().map(|r| (r.0, r.1, r.3.as_str())).collect();
-        let hints: Vec<(u32, u32, &str)> =
-            ran.hints.iter().map(|h| (h.0, h.1, h.2.as_str())).collect();
+    // What the language server said when the block ran, else what the type checker found.
+    let known = ran
+        .filter(|ran| !ran.roles.is_empty())
+        .map(|ran| {
+            let roles: Vec<(u32, u32, &str)> =
+                ran.roles.iter().map(|r| (r.0, r.1, r.3.as_str())).collect();
+            let hints: Vec<(u32, u32, &str)> =
+                ran.hints.iter().map(|h| (h.0, h.1, h.2.as_str())).collect();
 
-        highlight::Semantic::new(program, 0, &roles, &hints)
-    });
-    let coloured = match &known {
-        Some(known) => highlight::editor(program.trim_end(), known),
-        None => highlight::jai(program.trim_end(), &|_| None),
-    };
+            highlight::Semantic::new(program, 0, &roles, &hints)
+        })
+        .or_else(|| site.known(&super::semantic::Checked::whole(program), program));
+    let coloured = highlight::jai(program.trim_end(), &|_| None, known.as_ref());
     let shown = if part.is_some() {
         highlight::line_spans(&coloured, first..first + count)
     } else {

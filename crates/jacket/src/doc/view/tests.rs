@@ -467,11 +467,11 @@ fn a_declaration_links_private_and_prelude_types_and_not_itself() {
     let declaration = &row.declaration_html;
 
     assert!(
-        declaration.contains("<a href=\"/docs/api/Io/Waiter\">Waiter</a>"),
+        declaration.contains("<a href=\"/docs/api/Io/Waiter\" class=\"t\">Waiter</a>"),
         "{declaration}"
     );
     assert!(
-        declaration.contains("<a href=\"/docs/api/prelude/Allocator\">Allocator</a>"),
+        declaration.contains("<a href=\"/docs/api/prelude/Allocator\" class=\"t\">Allocator</a>"),
         "{declaration}"
     );
     assert!(!declaration.contains("api/Io/Channel"), "{declaration}");

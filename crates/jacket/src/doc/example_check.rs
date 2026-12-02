@@ -266,7 +266,7 @@ fn interpret(
             ),
             (
                 jacket_config::env::DIAGNOSTICS.name.to_string(),
-                "ascii".to_owned(),
+                "unicode".to_owned(),
             ),
         ],
         pipe_input: false,
