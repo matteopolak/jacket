@@ -150,6 +150,26 @@ impl Compiler {
         }
 
         self.ty.building_infos.push((ty, g));
+
+        // A struct's constants can run code that reads this descriptor (a `#run`, or a
+        // `#modify` of a procedure it calls): that code gets the fields, which come first.
+        if let Some(s) = self.ty.types.as_struct(ty)
+            && self.struct_has_constants(s)
+        {
+            let outer = self.ty.fields_only_info.replace(ty);
+            let fields = self.build_type_info(ty, desc, size, span);
+
+            self.ty.fields_only_info = outer;
+
+            if let Ok(agg) = fields {
+                let global = &mut self.out.program.globals[g.0 as usize];
+
+                global.init = agg.bytes;
+                global.relocs = agg.relocs;
+                let _ = self.ct.interp.refresh_global(&self.out.program, g);
+            }
+        }
+
         let built = self.build_type_info(ty, desc, size, span);
 
         self.ty.building_infos.pop();
@@ -174,10 +194,9 @@ impl Compiler {
         global.init = agg.bytes;
         global.relocs = agg.relocs;
 
-        // Code that ran since the global was handed out saw it empty.
-        if rebuilt.is_some() {
-            let _ = self.ct.interp.refresh_global(&self.out.program, g);
-        }
+        // Code that ran since the global was handed out (a self-reference, or a constant's
+        // `#run` during the build) saw it empty or without its constants.
+        let _ = self.ct.interp.refresh_global(&self.out.program, g);
 
         Ok(g)
     }
