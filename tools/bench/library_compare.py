@@ -88,8 +88,8 @@ def native_libraries(env: dict[str, str]) -> dict[str, str]:
     return env
 
 
-def run(name: str, args: argparse.Namespace) -> dict:
-    """Run `benchmarks/compare/NAME` and return the `jacket bench --format json` document."""
+def run(name: str, args: argparse.Namespace) -> tuple[dict, bool]:
+    """Run `benchmarks/compare/NAME`; return the `jacket bench --format json` document and whether a benchmark failed."""
     source = COMPARE / name
     if not (source / 'benches').is_dir():
         sys.exit(f'library_compare: {source}/benches does not exist')
@@ -113,7 +113,7 @@ def run(name: str, args: argparse.Namespace) -> dict:
             sys.exit(f'library_compare: jacket bench exited with {result.returncode}')
         document = json.loads(result.stdout)
         collect_side_files(project, document)
-        return document
+        return document, result.returncode == 1
 
 
 def collect_side_files(project: Path, document: dict) -> None:
@@ -250,7 +250,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     args.bench_arguments = shlex.split(args.bench_arguments)
     args.compiler_flags = shlex.split(args.compiler_flags)
-    document = run(args.name, args)
+    document, failed = run(args.name, args)
     if args.json:
         Path(args.json).write_text(json.dumps(document, indent=1), encoding='utf-8')
     libraries = args.libraries.split(',')
@@ -264,6 +264,8 @@ def main(argv: list[str]) -> int:
     if args.out:
         Path(args.out).write_text(output, encoding='utf-8')
     print(output)
+    if args.update_docs and failed:
+        sys.exit('library_compare: a benchmark failed, so the docs page was left as it was')
     if args.update_docs:
         page = update_docs(args.name, doc_table(document, libraries, args), doc_caption(args, libraries))
         print(f'updated {page.relative_to(ROOT)}')
