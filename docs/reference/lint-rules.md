@@ -5825,8 +5825,8 @@ Off by default; the example is shown with the rule enabled.
 Math :: #import "Math";
 
 main :: () {
-    u := Math.Vector2.{1, 2};
-    v := Math.Vector2.{3, 4};
+    u := Math.Vector2.{ 1, 2 };
+    v := Math.Vector2.{ 3, 4 };
 
     print("%\n", u + v);
 }
@@ -5847,8 +5847,8 @@ warning[operator_from_type_module]: `operator +` is found only through `Math`, t
 #import "Math";
 
 main :: () {
-    u := Vector2.{1, 2};
-    v := Vector2.{3, 4};
+    u := Vector2.{ 1, 2 };
+    v := Vector2.{ 3, 4 };
 
     print("%\n", u + v);
 }

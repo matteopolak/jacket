@@ -22,6 +22,12 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Programs compile with about 8–10% fewer allocations: standard library procedure bodies are parsed only when first used.
 - Checking a program makes about 22% fewer allocations: lowering procedure bodies allocates about a third less.
 - The first `#run` no longer clears the 32 MiB interpreter stack: large zeroed blocks get fresh pages from the system.
+- A failed check on `cast(u64) 1 << n` says the cast covers the whole shift and suggests parentheses.
+- When a `#modify` turns down every `operator` overload, the help no longer asks for an import the file already has.
+- A call matching a procedure in each of two imported modules is ambiguous, not resolved by import order.
+- A parameter typed `V.T` ranks as concrete, so it beats a generic overload taking `float`.
+- With `operator *[]` declared, `m[3][0] = 5` and `m[3].x = 5` write through it instead of into a copy.
+- `X :: -1; cast(u64) X` is a compile error, as `cast(u64) -1` is, and no longer folds to `U64_MAX`.
 
 #### jailsp and jailint
 
@@ -29,6 +35,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 
 #### Standard library
 
+- `@generate` generators that allocate no longer make the test report the generated array as leaked.
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.
