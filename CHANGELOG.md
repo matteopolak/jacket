@@ -18,6 +18,12 @@ Errors in popovers and under examples.
 - An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
 - Errors under docs examples and in the playground show numbered source lines and where each note points.
 
+#### jailsp
+
+Semantic colours.
+
+- An enum member's own name, where its enum declares it, is coloured as an enum member, not a variable.
+
 #### Compiler
 
 Constant addresses, values returned from macros, and pointers to returned procedures' locals.
