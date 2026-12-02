@@ -9,8 +9,8 @@ Renderer :: struct {
     target: Texture;
     offscreen: bool;
     scale: float = 4;
-    shake: Vector2;
-    clear: Vector4 = .{ 0.03, 0.03, 0.08, 1 };
+    shake: Vec2;
+    clear: Srgba8 = .{ 0x08, 0x08, 0x14, 0xff };
 }
 
 // Opens the window. Returns false when there is no display or no OpenGL.
@@ -56,7 +56,9 @@ renderer_begin :: (r: *Renderer) {
     if r.offscreen set_render_target(*r.target, .LEFT_HANDED);
     else set_render_target(r.window, .LEFT_HANDED);
 
-    clear_render_target(r.clear.x, r.clear.y, r.clear.z, r.clear.w);
+    clear := simp_color(r.clear);
+
+    clear_render_target(clear.x, clear.y, clear.z, clear.w);
 }
 
 renderer_end :: (r: *Renderer) {
@@ -92,8 +94,13 @@ cell_uv :: (texture: *Texture, column: s64, row: s64, cols: s64, rows: s64) -> V
     return .{ u0, v0 }, .{ u1, v1 };
 }
 
+// Simp takes a colour as a `Vector4` of encoded channels from 0 to 1, which it writes as they are.
+simp_color :: (c: Srgba8) -> Vector4 {
+    return .{ cast(float) c.r / 255, cast(float) c.g / 255, cast(float) c.b / 255, cast(float) c.a / 255 };
+}
+
 // A quad of `size` world units centred on (x, y), turned by `angle` radians.
-quad :: (r: *Renderer, x: float, y: float, w: float, h: float, angle: float, uv0: Vector2, uv1: Vector2, color: Vector4) {
+quad :: (r: *Renderer, x: float, y: float, w: float, h: float, angle: float, uv0: Vector2, uv1: Vector2, color: Srgba8) {
     s := r.scale;
     cx := (x + r.shake.x) * s;
     cy := (y + r.shake.y) * s;
@@ -107,7 +114,7 @@ quad :: (r: *Renderer, x: float, y: float, w: float, h: float, angle: float, uv0
     }
 
     immediate_quad(corner(-hw, -hh, cx, cy, c, si), corner(hw, -hh, cx, cy, c, si), corner(hw, hh, cx, cy, c, si), corner(-hw, hh, cx, cy, c, si),
-        color, uv0, .{ uv1.x, uv0.y }, uv1, .{ uv0.x, uv1.y });
+        simp_color(color), uv0, .{ uv1.x, uv0.y }, uv1, .{ uv0.x, uv1.y });
 }
 
 use_sprites :: (r: *Renderer) {
@@ -118,7 +125,7 @@ use_font :: (r: *Renderer) {
     set_shader_for_images(*r.font);
 }
 
-sprite :: (r: *Renderer, cell: Cell, x: float, y: float, size: float, angle := 0.0, color := Vector4.{ 1, 1, 1, 1 }) {
+sprite :: (r: *Renderer, cell: Cell, x: float, y: float, size: float, angle := 0.0, color := WHITE) {
     index := cast(s64) cell;
     uv0, uv1 := cell_uv(*r.sheet, index % SHEET_COLUMNS, index / SHEET_COLUMNS, SHEET_COLUMNS, SHEET_ROWS);
 
@@ -126,7 +133,7 @@ sprite :: (r: *Renderer, cell: Cell, x: float, y: float, size: float, angle := 0
 }
 
 // Text in capitals; `size` is the height of a glyph in world units. Returns the width drawn.
-text :: (r: *Renderer, s: string, x: float, y: float, size := 8.0, color := Vector4.{ 1, 1, 1, 1 }) -> float {
+text :: (r: *Renderer, s: string, x: float, y: float, size := 8.0, color := WHITE) -> float {
     advance := size * 6.0 / 8.0 * 1.0 + size / 8.0;
     cursor := x;
 
@@ -153,13 +160,13 @@ text_width :: (s: string, size := 8.0) -> float {
     return cast(float) s.count * (size * 6.0 / 8.0 + size / 8.0);
 }
 
-text_centered :: (r: *Renderer, s: string, y: float, size := 8.0, color := Vector4.{ 1, 1, 1, 1 }) {
+text_centered :: (r: *Renderer, s: string, y: float, size := 8.0, color := WHITE) {
     text(r, s, (VIEW_W - text_width(s, size)) / 2, y, size, color);
 }
 
 // The scene: stars, enemies, bullets, the ship, particles and the HUD.
 Starfield :: struct {
-    stars: [48] Vector3; // x, y, depth
+    stars: [48] Vec3; // x, y, depth
 }
 
 starfield_init :: (field: *Starfield, seed: u32) {
@@ -177,12 +184,12 @@ draw_stars :: (r: *Renderer, field: *Starfield, time: float) {
         y := star.y + time * 20 * star.z;
 
         y -= floor(y / VIEW_H) * VIEW_H;
-        sprite(r, ifx star.z > 0.7 then Cell.STAR_BIG else Cell.STAR_SMALL, star.x, y, 8, 0, .{ 1, 1, 1, star.z });
+        sprite(r, ifx star.z > 0.7 then Cell.STAR_BIG else Cell.STAR_SMALL, star.x, y, 8, 0, .{ 255, 255, 255, cast(u8) (star.z * 255) });
     }
 }
 
 draw_world :: (r: *Renderer, world: *World, field: *Starfield, time: float) {
-    r.shake = .{ 0, 0 };
+    r.shake = Vec2.ZERO;
 
     if world.shake > 0 r.shake = .{ sin(time * 90) * world.shake * 0.3, cos(time * 77) * world.shake * 0.3 };
 
@@ -209,7 +216,7 @@ draw_world :: (r: *Renderer, world: *World, field: *Starfield, time: float) {
 
         if !blink sprite(r, .PLAYER, world.player.pos.x, world.player.pos.y, 16, world.player.angle);
 
-        if world.player.invulnerable > 0 sprite(r, .SHIELD, world.player.pos.x, world.player.pos.y, 22, time * 3, .{ 1, 1, 1, 0.6 });
+        if world.player.invulnerable > 0 sprite(r, .SHIELD, world.player.pos.x, world.player.pos.y, 22, time * 3, .{ 0xff, 0xff, 0xff, 0x99 });
     }
 
     for particle: world.particles {
@@ -217,7 +224,7 @@ draw_world :: (r: *Renderer, world: *World, field: *Starfield, time: float) {
         color := particle.color;
         cell := particle.frame_cell;
 
-        color.w = 1 - t;
+        color.a = cast(u8) ((1 - t) * 255 + 0.5);
 
         if cell == .EXPLOSION_0 {
             cell = cast(Cell) (cast(s64) Cell.EXPLOSION_0 + min(3, cast(s64) (t * 4)));
@@ -226,7 +233,7 @@ draw_world :: (r: *Renderer, world: *World, field: *Starfield, time: float) {
         sprite(r, cell, particle.pos.x, particle.pos.y, particle.size, 0, color);
     }
 
-    r.shake = .{ 0, 0 };
+    r.shake = Vec2.ZERO;
 }
 
 draw_hud :: (r: *Renderer, world: *World, status: string) {
@@ -237,7 +244,7 @@ draw_hud :: (r: *Renderer, world: *World, status: string) {
     use_font(r);
 
     text(r, tprint("SCORE %", world.score), 6, 5, 8);
-    text(r, tprint("WAVE %", world.wave), VIEW_W - 6 - text_width("WAVE 00"), 5, 8, .{ 0.7, 0.9, 1, 1 });
+    text(r, tprint("WAVE %", world.wave), VIEW_W - 6 - text_width("WAVE 00"), 5, 8, .{ 0xb3, 0xe6, 0xff, 0xff });
 
-    if status text(r, status, VIEW_W - 6 - text_width(status, 6), VIEW_H - 12, 6, .{ 0.6, 0.6, 0.7, 1 });
+    if status text(r, status, VIEW_W - 6 - text_width(status, 6), VIEW_H - 12, 6, .{ 0x99, 0x99, 0xb3, 0xff });
 }

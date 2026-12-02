@@ -1,4 +1,5 @@
-#import "Math";
+#import "Math"; // the `Vector4` that Simp draws with
+#import "Extensions/Color";
 #import "Input";
 #import "Window_Creation";
 #import "Simp";
@@ -12,34 +13,25 @@ key_pressed :: (key: u32) -> bool {
     return (input_button_states[key] & .START) != 0;
 }
 
-rgb :: (hex: string) -> Vector4, bool {
-    if hex.count != 6 return .{}, false;
-
-    value: u32;
-
-    for hex {
-        digit := cast(u32) it;
-        if digit >= 48 && digit <= 57 digit -= 48;
-        else if digit >= 65 && digit <= 70 digit -= 55;
-        else if digit >= 97 && digit <= 102 digit -= 87;
-        else return .{}, false;
-
-        value = value * 16 + digit;
-    }
-
-    return .{ cast(float) ((value >> 16) & 255) / 255, cast(float) ((value >> 8) & 255) / 255, cast(float) (value & 255) / 255, 1 }, true;
+// Simp takes a colour as a `Vector4` of encoded channels from 0 to 1, which it writes as they are.
+simp_color :: (c: Srgba8) -> Vector4 {
+    return .{ cast(float) c.r / 255, cast(float) c.g / 255, cast(float) c.b / 255, cast(float) c.a / 255 };
 }
 
 run_window :: (m: *Machine, rom: string, cli: Cli) -> s32 {
-    foreground, fg_ok := rgb(cli.foreground);
-    background, bg_ok := rgb(cli.background);
+    fg_color, fg_ok := from_hex(cli.foreground);
+    bg_color, bg_ok := from_hex(cli.background);
 
     if !fg_ok || !bg_ok {
-        print("colours must have six hex digits\n", to_standard_error = true);
+        print("colours must be hex codes such as A8FF60\n", to_standard_error = true);
         return 2;
     }
 
+    foreground := simp_color(fg_color);
+    background := simp_color(bg_color);
+
     window := create_window(128 * cli.scale, 64 * cli.scale, "CHIP-8 | P pause N step R reset");
+
     if !window {
         print("no display/window\n", to_standard_error = true);
         return 1;

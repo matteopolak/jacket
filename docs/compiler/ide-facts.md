@@ -105,13 +105,13 @@ Test: `rebasing_matches_a_fresh_compile` in `crates/jaic/tests/ide_facts_golden.
 
 | Program | Checking the program: first publication / round / compiles per round | Body replaced, summaries built again | Summaries updated | Lints reused |
 | --- | --- | --- | --- | --- |
-| `examples/game2d` (`game/main.jai:95`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 | 2 ms / 49 ms / 0 | 2 ms / 44 ms / 0 |
+| `examples/game2d` (`game/main.jai:97`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 | 2 ms / 49 ms / 0 | 2 ms / 44 ms / 0 |
 | `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`) | 129 ms / 2320 ms / 1 | 54 ms / 782 ms / 0 | 44 ms / 524 ms / 0 | 41 ms / 314 ms / 0 |
 
 It also prints each request's time. The lint pass runs again on the settled compile, reusing the findings of the statements the edit did not touch ([lint reuse](../tools/jailint.md#lint-reuse-in-the-language-server)); the rebase itself takes 5 to 20 ms. Updating the lifetime summaries takes about 13 ms on `game2d` (a build takes about 140 ms) and about 30 ms on the generated program (a build about 65 ms). On the generated program diagnostics take about 80 ms (about 300 ms without reuse), then completion about 60 ms and semantic tokens about 50 ms; what is left is mostly lexing the 20,000-line file again for each of them, the UTF-16 position of every semantic token, and comparing the whole text in the doc-comment cache (`jaic_syntax::docs::trivia`).
 
 ```sh
-cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 95
+cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 97
 ```
 
 Test: `replay::body_edits_replace_the_body_in_the_kept_compile` compares every answer of a whole round (diagnostics, lints, hover, definition, references, completion, signature help, semantic tokens, inlay hints, code actions) with a fresh session after each edit, and asserts no program was compiled for the body edits ([language server edit replay](../tools/lsp-replay.md)).

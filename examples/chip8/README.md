@@ -35,7 +35,7 @@ P toggles pause, N executes one instruction while paused, R resets including the
 | `--seed` | `1` | 32-bit PCG seed; identical ROM/input/time reproduces execution |
 | `--cycles-per-frame` | `12` | Instruction budget per 60 Hz frame, 1..10000 |
 | `--scale` | `6` | Initial window size is 128x64 times this integer |
-| `--foreground`, `--background` | `A8FF60`, `101820` | Six hexadecimal RGB digits |
+| `--foreground`, `--background` | `A8FF60`, `101820` | Hex RGB color: six digits such as `A8FF60`, or `#rgb` |
 | `--no-audio` | off | Do not open an audio device |
 | `--smoke` | off | Headless; print low/high decimal Meow hash lanes and exit |
 | `--cycles` | `1200` | Headless cycle-slot budget, 1..100000000 |

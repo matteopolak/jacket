@@ -9,6 +9,9 @@
 //     jaic examples/textured-cube/main.jai -exe cube && ./cube
 
 #import "Basic";
+#import "Math"; // atan2
+#import "Extensions/Linear";
+#import "Extensions/Color";
 #import "Extensions/WebGPU";
 #import "Extensions/Assets";
 #import "Extensions/Image";
@@ -19,6 +22,8 @@
 }
 
 TEXTURE_PATH :: "assets/jacket.png";
+// The surface is not sRGB, so the clear value is the encoded color: bytes over 255.
+CLEAR :: Srgb8.{ 20, 20, 26 };
 CUBE_SECONDS :: 60.0;
 INDICES_PER_FACE :: 6;
 
@@ -153,7 +158,7 @@ main :: () {
             continue;
         }
 
-        u := Uniforms.{ time = cast(float32) (seconds_since_init() - start), aspect = cast(float32) width / cast(float32) height };
+        u := Uniforms.{ mvp = cube_matrix(cast(float32) (seconds_since_init() - start), cast(float32) width / cast(float32) height) };
 
         wgpuQueueWriteBuffer(queue, uniform_buffer, 0, *u, size_of(Uniforms));
 
@@ -162,7 +167,7 @@ main :: () {
         color.view = view;
         color.loadOp = .Clear;
         color.storeOp = .Store;
-        color.clearValue = .{ 0.08, 0.08, 0.1, 1 };
+        color.clearValue = .{ cast(float) CLEAR.r / 255, cast(float) CLEAR.g / 255, cast(float) CLEAR.b / 255, 1 };
         depth: WGPURenderPassDepthStencilAttachment;
         depth.view = depth_view;
         depth.depthLoadOp = .Clear;
@@ -202,9 +207,19 @@ Vertex :: struct {
 }
 
 Uniforms :: struct {
-    time: float32;
-    aspect: float32;
-    _: [2] float32; // uniforms come in 16-byte blocks
+    mvp: Mat4; // model, view and projection in one
+}
+
+// The cube turns about y, then about x, at different speeds, seen from 4.5 units away on +z. Depth
+// runs from 0 at the near plane to 1 at the far one, as WebGPU wants, so this uses `_zo`.
+cube_matrix :: (time: float32, aspect: float32) -> Mat4 {
+    focal :: 1.8; // 1 / tan(half the vertical field of view)
+
+    model := rotation_x(Mat4, time * 0.6) * rotation_y(Mat4, time * 0.9);
+    view := look_at_rh(Mat4, Vec3.{ 0, 0, 4.5 }, Vec3.ZERO, Vec3.Y);
+    projection := perspective_rh_zo(Mat4, 2 * atan2(1.0, focal), aspect, 0.1, 100);
+
+    return projection * view * model;
 }
 
 // Four corners per face (so each face has its own texture coordinates) and two triangles each.
@@ -371,7 +386,7 @@ configure :: (surface: WGPUSurface, device: WGPUDevice, format: WGPUTextureForma
 }
 
 SHADER :: #string WGSL
-struct Uniforms { time: f32, aspect: f32, _pad: vec2f }
+struct Uniforms { mvp: mat4x4f }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var picture: texture_2d<f32>;
 @group(0) @binding(2) var pixels: sampler;
@@ -380,21 +395,8 @@ struct In { @location(0) position: vec3f, @location(1) color: vec3f, @location(2
 struct Out { @builtin(position) position: vec4f, @location(0) color: vec3f, @location(1) uv: vec2f }
 
 @vertex fn vs(v: In) -> Out {
-    // Turn the cube about y, then about x, at different speeds.
-    let a = u.time * 0.9;
-    let b = u.time * 0.6;
-    let spin = mat3x3f(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a));
-    let tilt = mat3x3f(1.0, 0.0, 0.0, 0.0, cos(b), sin(b), 0.0, -sin(b), cos(b));
-    let p = tilt * spin * v.position;
-
-    // Perspective from a camera 4.5 units away on +z: w is the distance in front of it, and depth
-    // runs from 0 at the near plane to 1 at the far one.
-    let distance = 4.5 - p.z;
-    let focal = 1.8; // 1 / tan(half the vertical field of view)
-    let near = 0.1;
-    let far = 100.0;
     var out: Out;
-    out.position = vec4f(p.x * focal / u.aspect, p.y * focal, far * (distance - near) / (far - near), distance);
+    out.position = u.mvp * vec4f(v.position, 1.0);
     out.color = v.color;
     out.uv = v.uv;
     return out;

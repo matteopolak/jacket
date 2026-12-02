@@ -4,7 +4,7 @@
 // background, Escape quits.
 
 #import "Basic";
-#import "Math";
+#import "Extensions/Color";
 #import "Input";
 #import "Random";
 #import "Extensions/WebGPU";
@@ -41,6 +41,11 @@ Uniforms :: struct {
     angle: float32;
     aspect: float32;
     _: [2] float32; // uniform buffers are 16-byte aligned
+}
+
+// A dark channel value, up to 40% of full brightness.
+random_byte :: () -> u8 {
+    return cast(u8) (random_get_zero_to_one() * 0.4 * 255);
 }
 
 main :: () {
@@ -111,7 +116,8 @@ main :: () {
     bind_desc.entries = *entry;
     bind_group := wgpuDeviceCreateBindGroup(device, *bind_desc);
 
-    background := Vector3.{ 0.08, 0.08, 0.12 };
+    // The surface is not sRGB, so the clear value is the encoded color: bytes over 255.
+    background := Srgb8.{ 20, 20, 31 };
     angle: float32;
     paused := false;
     frames := 0;
@@ -134,8 +140,8 @@ main :: () {
             if it.key_code == .SPACEBAR paused = !paused;
 
             if it.key_code == .MOUSE_BUTTON_LEFT {
-                background = .{ random_get_zero_to_one() * 0.4, random_get_zero_to_one() * 0.4, random_get_zero_to_one() * 0.4 };
-                print("Background %\n", background);
+                background = .{ random_byte(), random_byte(), random_byte() };
+                print("Background %\n", to_hex(background,, temp));
             }
         }
 
@@ -171,7 +177,7 @@ main :: () {
         color.view = view;
         color.loadOp = .Clear;
         color.storeOp = .Store;
-        color.clearValue = .{ background.x, background.y, background.z, 1 };
+        color.clearValue = .{ cast(float) background.r / 255, cast(float) background.g / 255, cast(float) background.b / 255, 1 };
         pass_desc: WGPURenderPassDescriptor;
         pass_desc.colorAttachmentCount = 1;
         pass_desc.colorAttachments = *color;

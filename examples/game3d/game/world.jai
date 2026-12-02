@@ -48,8 +48,8 @@ NOT_VISIBLE :: 255;
 Cull_Job :: struct {
     world: *World;
     meshes: *Mesh_Set;
-    planes: [6] Vector4;
-    eye: Vector3;
+    planes: [6] Vec4;
+    eye: Vec3;
     instances: *Instance;
     lods: *u8;
 }
@@ -128,7 +128,7 @@ cull_job :: (data: *void, first: s64, count: s64) {
 
     for i: first..first + count - 1 {
         kind := e.kind[i];
-        center := Vector3.{ e.x[i], e.y[i], e.z[i] };
+        center := Vec3.{ e.x[i], e.y[i], e.z[i] };
         radius := job.meshes.radius[kind] * e.scale[i];
 
         if !sphere_in_view(job.planes, center, radius) {
@@ -139,21 +139,18 @@ cull_job :: (data: *void, first: s64, count: s64) {
 
         job.lods[i] = ifx distance(center, job.eye) > LOD_DISTANCE then cast(u8) 1 else cast(u8) 0;
 
-        rotation := rotation_y(e.yaw[i]) * rotation_x(e.pitch[i]);
-        model := scale(rotation, e.scale[i]);
+        turn := rotation_y(Quat, e.yaw[i]) * rotation_x(Quat, e.pitch[i]);
+        model := from_scale_rotation_translation(Mat4, splat(Vec3, e.scale[i]), turn, center);
 
-        model._14 = center.x;
-        model._24 = center.y;
-        model._34 = center.z;
         job.instances[i] = make_instance(model, .{ e.r[i], e.g[i], e.b[i] }, 0);
     }
 }
 
-// The model matrix as the GPU wants it (column-major), with a colour.
-make_instance :: (model: Matrix4, color: Vector3, checkered: float) -> Instance {
+// The model matrix, which `Mat4` already stores in the column-major order the GPU wants, with a colour.
+make_instance :: (model: Mat4, color: Vec3, checkered: float) -> Instance {
     instance: Instance;
 
-    instance.model = transpose(model).floats;
+    instance.model = model.e;
     instance.color = .[color.x, color.y, color.z, checkered];
 
     return instance;
@@ -177,43 +174,29 @@ world_checksum :: (world: *World) -> u64 {
     return hash;
 }
 
-rotation_y :: (angle: float) -> Matrix4 {
-    c, s := cos(angle), sin(angle);
-
-    return Matrix4.{ c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1 };
-}
-
-rotation_x :: (angle: float) -> Matrix4 {
-    c, s := cos(angle), sin(angle);
-
-    return Matrix4.{ 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1 };
-}
-
 // The six planes of the view frustum, from the combined view and projection matrix (Gribb and
 // Hartmann). Each plane's normal points into the view; clip depth runs from 0 to 1.
-frustum_planes :: (view_projection: Matrix4) -> [6] Vector4 {
+frustum_planes :: (view_projection: Mat4) -> [6] Vec4 {
     m := view_projection;
-    planes: [6] Vector4;
+    planes: [6] Vec4;
 
-    planes[0] = m.v[3] + m.v[0];
-    planes[1] = m.v[3] - m.v[0];
-    planes[2] = m.v[3] + m.v[1];
-    planes[3] = m.v[3] - m.v[1];
-    planes[4] = m.v[2];
-    planes[5] = m.v[3] - m.v[2];
+    planes[0] = row(m, 3) + row(m, 0);
+    planes[1] = row(m, 3) - row(m, 0);
+    planes[2] = row(m, 3) + row(m, 1);
+    planes[3] = row(m, 3) - row(m, 1);
+    planes[4] = row(m, 2);
+    planes[5] = row(m, 3) - row(m, 2);
 
     for *plane: planes {
-        inverse_length := 1.0 / length(plane.xyz);
-
-        plane.* = plane.* * inverse_length;
+        plane.* = plane.* * (1.0 / length(truncate(plane.*)));
     }
 
     return planes;
 }
 
-sphere_in_view :: (planes: [6] Vector4, center: Vector3, radius: float) -> bool {
+sphere_in_view :: (planes: [6] Vec4, center: Vec3, radius: float) -> bool {
     for plane: planes {
-        if dot(plane.xyz, center) + plane.w < -radius return false;
+        if dot(truncate(plane), center) + plane.w < -radius return false;
     }
 
     return true;

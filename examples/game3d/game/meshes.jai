@@ -196,7 +196,7 @@ canonical_triangle :: (indices: [] u32, at: s64) -> [3] u32 {
     return .[a, b, c];
 }
 
-make_vertex :: (position: Vector3, normal: Vector3) -> Vertex {
+make_vertex :: (position: Vec3, normal: Vec3) -> Vertex {
     return .{ position = .[position.x, position.y, position.z], normal = .[normal.x, normal.y, normal.z] };
 }
 
@@ -209,11 +209,11 @@ add_triangle :: (soup: *[..] Vertex, a: Vertex, b: Vertex, c: Vertex) {
 // A cube from -1 to 1 with flat normals; each face is four corners and two triangles.
 cube_soup :: () -> [] Vertex {
     soup: [..] Vertex;
-    normals :: Vector3.[.{ 1, 0, 0 }, .{ -1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, -1, 0 }, .{ 0, 0, 1 }, .{ 0, 0, -1 }];
+    normals :: Vec3.[.{ 1, 0, 0 }, .{ -1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, -1, 0 }, .{ 0, 0, 1 }, .{ 0, 0, -1 }];
 
     for normal: normals {
         // Two axes across the face.
-        across := ifx abs(normal.y) > 0.5 then Vector3.{ 1, 0, 0 } else Vector3.{ 0, 1, 0 };
+        across := ifx abs(normal.y) > 0.5 then Vec3.{ 1, 0, 0 } else Vec3.{ 0, 1, 0 };
         up := cross(normal, across);
 
         a := make_vertex(normal - across - up, normal);
@@ -231,7 +231,7 @@ cube_soup :: () -> [] Vertex {
 sphere_point :: (segments: s64, rings: s64, segment: s64, ring: s64) -> Vertex {
     theta := cast(float) segment / cast(float) segments * TAU;
     phi := cast(float) ring / cast(float) rings * PI;
-    p := Vector3.{ sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta) };
+    p := Vec3.{ sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta) };
 
     return make_vertex(p, p);
 }
@@ -259,8 +259,8 @@ sphere_soup :: (segments: s64, rings: s64) -> [] Vertex {
 torus_point :: (segments: s64, sides: s64, major: float, minor: float, segment: s64, side: s64) -> Vertex {
     u := cast(float) segment / cast(float) segments * TAU;
     v := cast(float) side / cast(float) sides * TAU;
-    ring := Vector3.{ cos(u), 0, sin(u) };
-    normal := ring * cos(v) + Vector3.{ 0, sin(v), 0 };
+    ring := Vec3.{ cos(u), 0, sin(u) };
+    normal := ring * cos(v) + Vec3.{ 0, sin(v), 0 };
 
     return make_vertex(ring * major + normal * minor, normal);
 }
@@ -288,7 +288,7 @@ torus_soup :: (segments: s64, sides: s64, major: float, minor: float) -> [] Vert
 // A flat square from -1 to 1 in the xz plane, facing up.
 floor_soup :: () -> [] Vertex {
     soup: [..] Vertex;
-    up := Vector3.{ 0, 1, 0 };
+    up := Vec3.{ 0, 1, 0 };
     a := make_vertex(.{ -1, 0, -1 }, up);
     b := make_vertex(.{ 1, 0, -1 }, up);
     c := make_vertex(.{ 1, 0, 1 }, up);

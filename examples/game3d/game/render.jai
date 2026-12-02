@@ -193,7 +193,7 @@ pack_instances :: (r: *Renderer, world: *World, instances: [] Instance, lods: []
 
     r.stats.visible = offset;
 
-    floor := scale(Matrix4_Identity, xyz(120, 1, 120));
+    floor := scale(Mat4, Vec3.{ 120, 1, 120 });
 
     r.packed[offset] = make_instance(floor, .{ 0.42, 0.46, 0.44 }, 1);
     r.buckets[Mesh_Kind.FLOOR][0] = .{ first = offset, count = 1 };
@@ -206,7 +206,7 @@ render_scene :: (r: *Renderer, target: WGPUTextureView, width: s32, height: s32,
     view_projection := camera_view_projection(camera, cast(float) width / cast(float) height);
     globals: Globals;
 
-    globals.view_projection = transpose(view_projection).floats;
+    globals.view_projection = view_projection.e;
     globals.light = .[0.45, 0.8, 0.35, 0];
     globals.camera = .[camera.position.x, camera.position.y, camera.position.z, 0];
     globals.fog = .[r.clear[0], r.clear[1], r.clear[2], 0.008];
