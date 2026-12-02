@@ -57,6 +57,7 @@ impl ZeroedBlock {
                 if !super::host_pages::commit(base, len, super::host_pages::Access::ReadWrite) {
                     super::host_pages::release(base, len);
                     crate::memory_limit::refund_mapping(len);
+
                     return None;
                 }
 
