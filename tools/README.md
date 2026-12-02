@@ -108,6 +108,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
 | `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, docs/tools/release-smoke.md). | CI |
 | `run_miri.py` | Run Miri on the parts of the compiler that handle raw memory and need nothing from the operating system. | CI |
+| `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
 
@@ -117,7 +118,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `bindings_corpus.py` | Checks Bindings_Generator's struct sizes, alignments and field offsets against clang for pinned C libraries. | - |
 | `gen_http_corpus.py` | Turns the vendored llhttp fixtures (MIT) into stdlib/Extensions/Http/tests/fixtures/llhttp_cases.jai, | CI, tools |
-| `gen_json_corpus.py` | Turns the vendored JSONTestSuite cases into stdlib/Extensions/Json/tests/fixtures/suite_cases.jai, | tools |
+| `gen_json_corpus.py` | Turns the vendored JSONTestSuite cases (nst/JSONTestSuite, MIT) into stdlib/Extensions/Json/tests/fixtures/suite_cases.jai, | tools |
 | `gen_regex_corpus.py` | Writes stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai: random patterns and texts, | tools |
 | `scan_upstream.py` | Static risk scan of pinned upstream Jai sources. Reads files, never runs or builds anything. | tools |
 | `select_upstream_cases.py` | Which upstream sweep cases run on a platform, and which repositories they need. | CI, tools |
