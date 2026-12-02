@@ -299,7 +299,11 @@ impl Exporter<'_> {
             .str("foreign_function_name", &foreign_name)
             .ptr("library_identifier", library)
             .refs("modify_directives", modify)
-            .int(SyntaxKey::Foreign, i64::from(h.foreign.is_some()))
+            // `ELSEWHERE` marks `#elsewhere` and `#foreign` alike; this tells them apart.
+            .int(
+                SyntaxKey::Foreign,
+                i64::from(h.foreign.is_some() && h.flags.elsewhere.is_none()),
+            )
             .int(
                 SyntaxKey::ForeignNamed,
                 i64::from(matches!(
@@ -379,7 +383,8 @@ pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
     let f = &h.flags;
     let mut flags = 0;
 
-    if f.elsewhere.is_some() {
+    // A `#foreign` procedure's body is elsewhere too.
+    if f.elsewhere.is_some() || h.foreign.is_some() {
         flags |= 0x1;
     }
 

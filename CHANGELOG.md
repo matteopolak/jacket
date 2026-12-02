@@ -35,6 +35,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.
 - Returning or storing a pointer into a stack copy of a constant is an internal compiler error, not a miscompile.
 - `-interp` stops with "use of stack memory after its procedure returned" on a pointer to a returned procedure's local.
+- A `#foreign` procedure's header in TYPECHECKED has the ELSEWHERE flag, and Program_Print prints it as `#foreign`.
+- Check compares types only for C++ (mangled) foreign names; a renamed binding to a plain C name passes.
 
 ## [0.44.0] - 2026-12-02
 

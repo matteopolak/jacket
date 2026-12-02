@@ -72,15 +72,17 @@ def main():
     jaic = cargo_binary("jaic")
     source = ROOT / "stdlib/Bindings_Generator/tests/driven/check-bindings.jai"
     run([jaic, source, "-interp", "-I", output_dir()], expected="ok\n")
+    workspace_source = ROOT / "stdlib/Bindings_Generator/tests/driven/check-binding-workspace.jai"
+    run([jaic, workspace_source, "-interp", "-I", output_dir()], expected="ok\n")
     for optimization in [0, 2]:
         executable = output_dir(f"developer-tools-check-bindings-o{optimization}")
         run([jaic, source, f"-O{optimization}", "-exe", executable, "-I", output_dir()], expected="")
         run([executable], expected="ok\n")
     rejected = run([jaic, ROOT / "tests/compiler/rejections/check-binding-types.jai",
                     "-check", "-I", output_dir()], code=1)
-    if (len(re.findall(r"error(?:\[[a-z0-9-]+\])?: Check:", rejected.stderr)) != 12 or "assertion failed" in rejected.stderr
+    if (len(re.findall(r"error(?:\[[a-z0-9-]+\])?: Check:", rejected.stderr)) != 10 or "assertion failed" in rejected.stderr
             or "encoded foreign return type" not in rejected.stderr):
-        raise RuntimeError("Expected twelve genuine continuable binding diagnostics and false results")
+        raise RuntimeError("Expected ten genuine continuable binding diagnostics and false results")
     stats_source = ROOT / "stdlib/Bindings_Generator/tests/driven/check-binding-stats.jai"
     stats_measurements = []
     for mode in ["interp", "0", "2"]:
@@ -107,7 +109,7 @@ def main():
         result = run(command)
         if result.stdout.count("Check:") != 1 or not result.stdout.endswith("ok\n") or result.stderr:
             raise RuntimeError("Unsupported target must log once, skip parsing and return true")
-    paths = [source, stats_source, skip_source, staged,
+    paths = [source, workspace_source, stats_source, skip_source, staged,
              output_dir("developer-tools-check-debug-staged.jai"), names]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths,
          ROOT / "stdlib/internal/developer-tools/check-bindings.jai"], expected="")
@@ -131,8 +133,8 @@ def main():
         evidence = {"host": platform.platform(), "configured_llvm_prefix": str(prefix),
                     "native_helper_sha256": sha256_file((ROOT / "stdlib/internal/developer-tools/check-native/signatures.cpp")),
                     "llvm_library": sdk_links[0], "configured_sdk_runtime_sha256": sdk_hash, "parsing_pool_effects": stats_measurements,
-                    "continuable_diagnostics": 12, "module_availability": "Windows only; NEW code staged on Mac",
-                    "windows_native_execution": False, "actual_compiler_header_integration": "pending producer ELSEWHERE metadata fix"}
+                    "continuable_diagnostics": 10, "module_availability": "Windows only; NEW code staged on Mac",
+                    "windows_native_execution": False, "actual_compiler_header_integration": True}
         (output_dir("developer-tools-check-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
     print("Check staged public mangled-signature effects passed interpreter/native Mac O0/O2; Windows native execution remains unverified")
 

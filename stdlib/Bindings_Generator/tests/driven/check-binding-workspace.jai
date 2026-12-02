@@ -1,4 +1,4 @@
-// Actual canonical Compiler headers, not only manually constructed metadata.
+// Check verifies the headers a TYPECHECKED message carries for renamed C++ bindings.
 #import "Basic";
 #import "Compiler";
 C :: #import "developer-tools-check-staged";
@@ -15,7 +15,7 @@ N :: #import "developer-tools-check-names";
         compiler_begin_intercept(workspace);
         long_type := ifx index == 0 then "s64" else "s32";
         // A symbol existence check is intentionally outside Check's contract.
-        source := tprint("native :: #foreign_library \"unused-by-signature-check\";\nrenamed_zero :: () -> s32 #foreign native \"%\";\nrenamed_scalars :: (s32, u16, %, float64, *u8) -> s64 #foreign native \"%\";\nmain :: () {}\n", names.zero, long_type, names.scalars);
+        source := tprint("native :: #library \"unused-by-signature-check\";\nrenamed_zero :: () -> s32 #foreign native \"%\";\nrenamed_scalars :: (a: s32, b: u16, c: %, d: float64, e: *u8) -> s64 #foreign native \"%\";\nmain :: () {}\n", names.zero, long_type, names.scalars);
 
         add_build_string(source, workspace);
         checked: s64;
@@ -29,7 +29,6 @@ N :: #import "developer-tools-check-names";
                     header := item.expression;
                     if header.name != "renamed_zero" && header.name != "renamed_scalars" continue;
 
-                    print("foreign header metadata: flags=% foreign_name_bytes=% procedure_type_flags=%\n", cast(u32) header.procedure_flags, header.foreign_function_name.count, cast(u32) (cast(*Type_Info_Procedure) header.type).procedure_flags);
                     assert((header.procedure_flags & .ELSEWHERE) != 0);
                     assert(C.verify_elsewhere_binding(header, options.os_target, options.cpu_target));
                     checked += 1;

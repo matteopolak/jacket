@@ -1289,9 +1289,10 @@ procedure :: (builder: *Basic.String_Builder, n: *C.Code_Procedure_Header, block
         }
     }
 
+    // `ELSEWHERE` marks a `#foreign` procedure too; the syntax flag says which was written.
     if syntax_int(node, .FOREIGN) || n.procedure_flags & .ELSEWHERE {
-        if n.procedure_flags & .ELSEWHERE Basic.append(builder, " #elsewhere");
-        else Basic.append(builder, " #foreign");
+        if syntax_int(node, .FOREIGN) Basic.append(builder, " #foreign");
+        else Basic.append(builder, " #elsewhere");
 
         if n.library_identifier {
             Basic.append(builder, " ");

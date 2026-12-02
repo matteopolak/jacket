@@ -23,8 +23,9 @@ N :: #import "developer-tools-check-names";
         header.foreign_function_name = names.array;
         header.type = type_info(#type (*[5] s32) #c_call);
         assert(!C.verify_elsewhere_binding(*header, os, .ARM64));
-        header.foreign_function_name = "invalid_foreign_name";
-        assert(!C.verify_elsewhere_binding(*header, os, .ARM64));
+        // A plain C name carries no types, so there is nothing to compare.
+        header.foreign_function_name = "plain_c_name";
+        assert(C.verify_elsewhere_binding(*header, os, .ARM64));
     }
 
     header.foreign_function_name = N.symbols[1].zero;

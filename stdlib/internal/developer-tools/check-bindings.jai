@@ -1,6 +1,8 @@
 verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_System_Tag, cpu: CPU_Tag) -> bool {
     if !header return binding_problem(null, "null procedure header");
     if !(header.procedure_flags & .ELSEWHERE) || header.name == header.foreign_function_name return true;
+    // A plain C name (`#foreign libc "abs"`) carries no types to compare.
+    if !binding_name_is_mangled(header.foreign_function_name) return true;
 
     windows := os == .WINDOWS;
     supported := windows || os == .LINUX || os == .MACOS || os == .IOS || os == .ANDROID || (os == .NN_SWITCH2 && cpu == .ARM64);
@@ -104,6 +106,15 @@ binding_parse :: (name: *u8, count: s64, windows: s32, long_bytes: s32, char_sig
 binding_pool_peak: s64;
 binding_pool_total: s64;
 binding_target_reported: bool;
+
+// Whether `name` is a C++ symbol in the Itanium (`_Z`, or `__Z` on macOS) or Microsoft (`?`) form.
+binding_name_is_mangled :: (name: string) -> bool {
+    starts :: (text: string, prefix: string) -> bool {
+        return text.count >= prefix.count && string.{ prefix.count, text.data } == prefix;
+    }
+
+    return starts(name, "_Z") || starts(name, "__Z") || starts(name, "?");
+}
 
 binding_base_type :: (type: *Type_Info) -> *Type_Info {
     for depth: 0..63 {
