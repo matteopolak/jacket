@@ -23,6 +23,11 @@ pub(crate) struct Data {
     /// How often each line ran.
     pub lines: Files,
     pub functions: Functions,
+    /// The names of the tests, for `covered_by`.
+    pub tests: Vec<String>,
+    /// Which tests ran each line, as indices into `tests`. Empty when the runs could not tell
+    /// the tests apart.
+    pub covered_by: BTreeMap<PathBuf, BTreeMap<u32, Vec<u32>>>,
 }
 
 /// The files in lcov's text format: `FN`, `FNDA`, `FNF` and `FNH` for the procedures, `DA`,
