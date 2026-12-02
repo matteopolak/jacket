@@ -404,16 +404,47 @@ fn dotted(names: &[&str]) -> String {
 }
 
 
-/// A note's argument as written (case kept), without the quotes around it.
+/// A note's argument as written (case kept), without the quotes around it. Inside quotes, `\"` is a
+/// quote and `\\` a backslash; an unquoted argument is taken as it is.
+///
+/// ```
+/// use jaic::test_notes::text;
+/// assert_eq!(
+///     text(Some(r#""swizzle \"xz\" is past""#)),
+///     r#"swizzle "xz" is past"#
+/// );
+/// assert_eq!(text(Some(r#"holds("Q")"#)), r#"holds("Q")"#);
+/// ```
 pub fn text(args: Option<&str>) -> String {
     let args = args.unwrap_or("").trim();
 
-    args.strip_prefix('"')
+    let Some(inner) = args
+        .strip_prefix('"')
         .and_then(|a| a.strip_suffix('"'))
-        .unwrap_or(args)
-        .to_string()
+        .filter(|inner| !ends_in_escaped_quote(inner))
+    else {
+        return args.to_string();
+    };
+
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars().peekable();
+
+    while let Some(c) = chars.next() {
+        if c == '\\' && matches!(chars.peek(), Some('"' | '\\')) {
+            out.extend(chars.next());
+        } else {
+            out.push(c);
+        }
+    }
+
+    out
 }
 
+/// Whether `inner` ends in an odd run of backslashes, so the quote after it was escaped and did
+/// not close the text.
+fn ends_in_escaped_quote(inner: &str) -> bool {
+    inner.chars().rev().take_while(|&c| c == '\\').count() % 2 == 1
+}
 
 /// The notes of the `// test:` comments at the top of `source`, before its first line of code.
 pub fn header_notes(source: &str) -> Vec<String> {
