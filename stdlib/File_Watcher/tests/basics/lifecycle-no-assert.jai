@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "File_Watcher has no wasm backend")
 // Reviewed lifecycle API; essential lock release must survive optional assertions.
 #import "Basic";
 F :: #import "File_Watcher";
