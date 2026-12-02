@@ -364,7 +364,7 @@ captures_all :: (re: *Regex, text: string) -> [..] Captures {
 // Regex.free_regex(*re);
 // ```
 group :: (caps: Captures, index: int) -> string, bool {
-    if index < 0 || 2 * index + 1 >= caps.slots.count return "", false;
+    if index < 0 || index >= caps.slots.count / 2 return "", false;
 
     s := caps.slots[2 * index];
     e := caps.slots[2 * index + 1];
@@ -407,7 +407,7 @@ group :: (caps: Captures, name: string) -> string, bool {
 // Regex.free_regex(*re);
 // ```
 span :: (caps: Captures, index: int) -> start: int, end: int {
-    if index < 0 || 2 * index + 1 >= caps.slots.count return -1, -1;
+    if index < 0 || index >= caps.slots.count / 2 return -1, -1;
     return caps.slots[2 * index], caps.slots[2 * index + 1];
 }
 

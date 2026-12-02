@@ -266,7 +266,29 @@ one_pass :: () {
     check(!Regex.is_one_pass(Regex.Static("(a+)(a+)")), "a Static pattern is not always one-pass");
 }
 
+// A group index past the end, however large, names no group.
+group_indexes_out_of_range :: () {
+    re := compiled("(a)");
+    caps, found := Regex.captures(*re, "a");
+
+    check(found, "captures");
+
+    huge := int.[-1, 2, 3, 0x4000000000000000, 0x7fffffffffffffff, -0x7fffffffffffffff];
+
+    for huge {
+        text, took_part := Regex.group(caps, it);
+        check(text == "" && !took_part, tprint("group % is absent", it));
+
+        start, end := Regex.span(caps, it);
+        check(start == -1 && end == -1, tprint("span % is absent", it));
+    }
+
+    array_free(caps.slots);
+    Regex.free_regex(*re);
+}
+
 main :: () {
+    group_indexes_out_of_range();
     errors();
     searching();
     capturing();

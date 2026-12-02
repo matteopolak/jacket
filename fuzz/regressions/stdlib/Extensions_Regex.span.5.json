@@ -1,0 +1,7 @@
+{
+  "module": "Extensions/Regex",
+  "proc": "Extensions/Regex.span",
+  "seed": 5,
+  "max_len": 256,
+  "signature": "harness-Extensions-Regex.jai:13:5: error[runtime-error]: runtime: array bounds check failed: index -N is outside an array of N elements"
+}
