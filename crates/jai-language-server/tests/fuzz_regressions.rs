@@ -1,6 +1,6 @@
 //! Minimized crashes found by the `lsp` and `lsp_edits` fuzz targets (fuzz/). Each request must
 //! answer or fail with an error, never panic.
-use jai_language_server::{DocumentUri, Limits, Position, Session};
+use jai_language_server::{DocumentUri, Limits, Position, Range, Session, TextChange};
 use test_support::lsp::{file_uri, session};
 
 fn open(text: &str) -> (Session, DocumentUri) {
@@ -114,4 +114,32 @@ fn a_long_chain_of_operators_over_unknown_names_checks_in_linear_time() {
     let _ = session.diagnostics(&uri);
 
     assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+}
+
+/// Deleting a statement of `main` replaces that body in the kept compile, and the constant
+/// struct literal declared in it kept the span of its type name from the text before the edit.
+#[test]
+fn deleting_a_statement_after_a_constant_struct_literal() {
+    let text = "Plain :: struct { p: *s64; }\n\nmain :: () {\n    constant :: Plain.{ p = null };\n\n    assert(constant.p == null);\n}\n";
+    let (mut session, uri) = open_checked(text);
+
+    let _ = session.diagnostics(&uri);
+    let line = "    assert(constant.p == null);";
+    let change = TextChange {
+        range: Some(Range {
+            start: Position {
+                line: 5,
+                character: 0,
+            },
+            end: Position {
+                line: 5,
+                character: line.len() as u32,
+            },
+        }),
+        range_length: None,
+        text: String::new(),
+    };
+
+    session.change(&uri, 2, &[change]).unwrap();
+    assert!(session.diagnostics(&uri).is_ok());
 }

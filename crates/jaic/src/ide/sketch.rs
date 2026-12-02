@@ -756,7 +756,7 @@ impl Compiler {
         t
     }
 
-    fn ide_is_own_stand_in(&self, ty: TypeId) -> bool {
+    pub(super) fn ide_is_own_stand_in(&self, ty: TypeId) -> bool {
         self.ed
             .facts()
             .is_some_and(|ide| ide.stand_ins.contains(&ty))

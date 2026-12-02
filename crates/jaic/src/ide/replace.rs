@@ -17,8 +17,8 @@ pub enum Refused {
     /// The procedure has no body, is polymorphic or a macro, or is an instance of one: its body
     /// is checked once per use, not once.
     NoSingleBody,
-    /// The old or the new body declares a procedure, type, import or compile-time run of its
-    /// own, which the compile keeps beyond the body.
+    /// The old or the new body declares a constant, procedure, type, import or compile-time run
+    /// of its own, which the compile keeps beyond the body.
     Declares,
     /// The new text is not one block that ends where the text ends, or the old or new body
     /// holds a construct read leniently (`File::lenient`), which the file's parse reports.
@@ -212,7 +212,9 @@ impl Compiler {
 }
 
 /// Whether `stmts` declare nothing the compile keeps after the body is checked again: no
-/// procedure, struct, enum, `#run`, `#insert`, `#code`, `#import`, `#load` or assembly.
+/// constant, procedure, struct, enum, `#run`, `#insert`, `#code`, `#import`, `#load` or assembly.
+/// A constant is an entity of its own: what resolving its value recorded stays at the spans of
+/// the old text when the body is replaced.
 fn is_plain(stmts: &[ast::Stmt]) -> bool {
     let mut plain = true;
 
@@ -228,10 +230,17 @@ fn is_plain(stmts: &[ast::Stmt]) -> bool {
                     | E::Insert(_)
                     | E::Asm(_)
             ),
-            Node::Stmt(s) => matches!(
-                s.kind,
-                S::Run(_) | S::Insert(_) | S::Import(_) | S::Load { .. } | S::AddContext(_)
-            ),
+            Node::Stmt(s) => match &s.kind {
+                S::Decl(decl) => decl.kind == ast::DeclKind::Const,
+                S::Run(_)
+                | S::Insert(_)
+                | S::Import(_)
+                | S::Load {
+                    ..
+                }
+                | S::AddContext(_) => true,
+                _ => false,
+            },
         };
 
         plain &= !declares;
@@ -255,6 +264,7 @@ mod tests {
         assert!(is_plain(&parse("{ x := 1; y := x + 2; }").stmts));
         assert!(!is_plain(&parse("{ f := () { }; }").stmts));
         assert!(!is_plain(&parse("{ #run foo(); }").stmts));
+        assert!(!is_plain(&parse("{ k :: P.{ a = 1 }; }").stmts));
         assert!(!is_plain(&parse("{ P :: struct { a: int; }; }").stmts));
     }
 }
