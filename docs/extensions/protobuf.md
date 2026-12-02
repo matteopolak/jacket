@@ -20,16 +20,16 @@
 <!-- bench-results:protobuf -->
 | Workload | jacket | borrow | unchecked | jai_protobuf |
 | --- | --- | --- | --- | --- |
-| encode_mixed | 93.9 ns | n/a | n/a | 240 ns 2.56x |
-| decode_mixed | 152 ns | 134 ns 0.88x | 133 ns 0.87x | 134 ns 0.89x |
-| encode_packed | 13 us | n/a | n/a | 13 us 1.00x |
-| decode_packed | 12.9 us | 12.9 us 1.00x | n/a | 12.9 us 1.00x |
-| encode_deep | 1.41 us | n/a | n/a | n/a |
-| decode_deep | 1.37 us | 1.41 us 1.03x | 1.41 us 1.03x | n/a |
-| encode_logs | 21.6 us | n/a | n/a | 63.6 us 2.95x |
-| decode_logs | 39.9 us | 25.3 us 0.63x | 21.6 us 0.54x | 40.6 us 1.02x |
-| encode_spans | 352 us | n/a | n/a | 1.08 ms 3.07x |
-| decode_spans | 721 us | 573 us 0.79x | 458 us 0.64x | 562 us 0.78x |
+| encode_mixed | 94.1 ns | n/a | n/a | 242 ns 2.57x |
+| decode_mixed | 160 ns | 136 ns 0.85x | 136 ns 0.85x | 137 ns 0.86x |
+| encode_packed | 13.1 us | n/a | n/a | 13.2 us 1.01x |
+| decode_packed | 13 us | 13.1 us 1.01x | n/a | 13 us 1.00x |
+| encode_deep | 1.45 us | n/a | n/a | n/a |
+| decode_deep | 1.45 us | 1.43 us 0.99x | 1.42 us 0.98x | n/a |
+| encode_logs | 22.4 us | n/a | n/a | 66.3 us 2.96x |
+| decode_logs | 38.9 us | 26.4 us 0.68x | 21.9 us 0.56x | 40 us 1.03x |
+| encode_spans | 359 us | n/a | n/a | 1.09 ms 3.04x |
+| decode_spans | 733 us | 582 us 0.79x | 467 us 0.64x | 570 us 0.78x |
 
 | Allocations per call | jacket | borrow | unchecked | jai_protobuf |
 | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@
 | encode_packed | 1 (1,048,580 B) | n/a | n/a | 1 (1,048,580 B) |
 | encode_spans | 10 (835,995 B) | n/a | n/a | 1 (574,363 B) |
 
-Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket fbff6ae61; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
 <!-- /bench-results:protobuf -->
 
 `benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. Jacket encodes 2.5 to 3 times faster; decoding like for like (`unchecked`), it is as fast on small messages and faster on logs and spans. The default decode copies and checks every string, which costs 15 to 20% on string-heavy messages. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See [library comparisons](../tools/library-comparisons.md).

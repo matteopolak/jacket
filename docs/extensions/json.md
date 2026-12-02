@@ -20,18 +20,18 @@
 <!-- bench-results:json -->
 | Workload | jacket | borrow | jaison | contiguous |
 | --- | --- | --- | --- | --- |
-| decode_api | 111 us | 105 us 0.94x | 374 us 3.35x | 115 us 1.03x |
-| decode_records | 5.56 ms | 5.35 ms 0.96x | 16.9 ms 3.04x | 5.76 ms 1.04x |
-| decode_config | 54.7 us | 52.4 us 0.96x | 134 us 2.45x | n/a |
-| decode_tree_api | 168 us | 126 us 0.75x | 333 us 1.98x | 232 us 1.38x |
-| decode_tree_records | 8.94 ms | 6.09 ms 0.68x | 14.2 ms 1.59x | 11 ms 1.23x |
-| encode_api | 36.5 us | n/a | 122 us 3.33x | 59.4 us 1.63x |
-| encode_records | 2.81 ms | n/a | 7.9 ms 2.81x | 6.05 ms 2.15x |
-| encode_config | 8.06 us | n/a | 24.2 us 3.00x | n/a |
-| roundtrip_api | 149 us | 145 us 0.97x | 495 us 3.31x | 177 us 1.19x |
-| decode_tree_config | 63.5 us | 54.8 us 0.86x | 130 us 2.04x | 4.88 ms 76.84x |
+| decode_api | 105 us | 102 us 0.97x | 369 us 3.50x | 114 us 1.09x |
+| decode_records | 5.27 ms | 5.23 ms 0.99x | 16.3 ms 3.08x | 5.75 ms 1.09x |
+| decode_config | 53.2 us | 51.4 us 0.97x | 134 us 2.51x | n/a |
+| decode_tree_api | 163 us | 123 us 0.76x | 330 us 2.03x | 225 us 1.38x |
+| decode_tree_records | 8.8 ms | 5.88 ms 0.67x | 14.3 ms 1.62x | 10.9 ms 1.24x |
+| encode_api | 35.3 us | n/a | 120 us 3.40x | 58.8 us 1.66x |
+| encode_records | 2.75 ms | n/a | 8.25 ms 3.00x | 6.01 ms 2.19x |
+| encode_config | 8 us | n/a | 24.2 us 3.02x | n/a |
+| roundtrip_api | 148 us | 144 us 0.97x | 492 us 3.32x | 178 us 1.20x |
+| decode_tree_config | 64.8 us | 56.4 us 0.87x | 129 us 1.98x | 4.8 ms 74.11x |
 
-Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 9125f40cd; `library_compare.py json --libraries jacket,borrow,jaison,contiguous`.
+Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py json --libraries jacket,borrow,jaison,contiguous`.
 <!-- /bench-results:json -->
 
 `benchmarks/compare/json` decodes and encodes the same text and types with each library: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep. `borrow` is Json with `borrow = true`. See [library comparisons](../tools/library-comparisons.md).

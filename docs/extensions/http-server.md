@@ -23,23 +23,23 @@ A routing HTTP/1.1 server on fibers. Handlers are plain functions that declare w
 <!-- bench-results:http -->
 | Server | Connections | Requests/s | p50 | p99 | p99.9 | Connect errors | Request errors | Timeouts |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| jacket | 1 | 51,547 | 18 us | 33 us | 56 us | 0 | 0 | 0 |
-| jacket | 64 | 130,119 | 482 us | 688 us | 878 us | 0 | 0 | 0 |
-| jacket | 1024 | 87,040 | 11.4 ms | 15.8 ms | 53 ms | 0 | 0 | 0 |
-| hyperserve | 1 | 31,799 | 29 us | 52 us | 78 us | 0 | 0 | 0 |
-| hyperserve | 64 | 75,855 | 842 us | 1.18 ms | 1.57 ms | 0 | 0 | 0 |
-| hyperserve | 1024 | 72,374 | 14.1 ms | 19.5 ms | 22.9 ms | 19 | 70 | 0 |
-| simplehttp | 1 | 16,072 | 57 us | 92 us | 149 us | 0 | 0 | 0 |
-| simplehttp | 64 | 14,007 | 1.86 ms | 2.34 ms | 3.17 ms | 7040 | 5018 | 0 |
-| simplehttp | 1024 | 27,364 | 35.1 ms | 99.5 ms | 154 ms | 2207 | 6708 | 0 |
+| jacket | 1 | 50,069 | 18 us | 40 us | 69 us | 0 | 0 | 0 |
+| jacket | 64 | 125,565 | 490 us | 803 us | 1.08 ms | 0 | 0 | 0 |
+| jacket | 1024 | 83,206 | 12.2 ms | 16 ms | 17.3 ms | 0 | 0 | 0 |
+| hyperserve | 1 | 32,190 | 28 us | 59 us | 90 us | 0 | 0 | 0 |
+| hyperserve | 64 | 77,161 | 825 us | 1.18 ms | 1.53 ms | 0 | 0 | 0 |
+| hyperserve | 1024 | 69,527 | 14.6 ms | 19.9 ms | 41.6 ms | 261 | 1471 | 0 |
+| simplehttp | 1 | 15,454 | 59 us | 98 us | 136 us | 0 | 0 | 0 |
+| simplehttp | 64 | 10,886 | 1.81 ms | 2.3 ms | 74.8 ms | 9316 | 4865 | 0 |
+| simplehttp | 1024 | 25,372 | 34 ms | 133 ms | 301 ms | 8 | 13574 | 0 |
 
 | Server | Resident at rest | With 1024 idle connections | Per connection |
 | --- | --- | --- | --- |
 | jacket | 6.4 MiB | 28.7 MiB | 22.3 KiB |
-| hyperserve | 6.2 MiB | 29.0 MiB | 22.8 KiB |
-| simplehttp | 2.0 MiB | 69.0 MiB | 67.1 KiB |
+| hyperserve | 6.2 MiB | 28.6 MiB | 22.4 KiB |
+| simplehttp | 2.0 MiB | 68.8 MiB | 66.9 KiB |
 
-simplehttp died under 64 connections in 2 run(s): signal 13.
+simplehttp died under 64 connections in 3 run(s): signal 13.
 
 simplehttp died under 1024 connections in 1 run(s): signal 13.
 
@@ -55,7 +55,7 @@ simplehttp at 1024 connections, first failed connect: CONNECTION_RESET
 
 simplehttp at 1024 connections, first failed request: write: BROKEN_PIPE
 
-Median of 3 runs of 5 s over loopback, 4 server threads, 2 load threads. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket a6fd88623; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024`.
+Median of 3 runs of 5 s over loopback, 4 server threads, 2 load threads. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024`.
 <!-- /bench-results:http -->
 
 `benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections, in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine, not absolute numbers. See [library comparisons](../tools/library-comparisons.md).
