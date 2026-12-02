@@ -17,6 +17,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - When no `operator` overload takes the operands, the error gives the reason each `#modify` turned them down.
 - An error in the body of the `operator` overload chosen for the operands is reported, not "no `operator`".
 - A struct constant's `#run` code sees the struct's fields in its `Type_Info`, which no longer stays empty afterwards.
+- A decimal literal that `float32` holds exactly, such as `200000.125`, no longer warns that `float32` rounds it.
 - Programs compile with about 8–10% fewer allocations: standard library procedure bodies are parsed only when first used.
 - Checking a program makes about 22% fewer allocations: lowering procedure bodies allocates about a third less.
 - The first `#run` no longer clears the 32 MiB interpreter stack: large zeroed blocks get fresh pages from the system.

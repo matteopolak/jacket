@@ -137,6 +137,7 @@ main :: () {
     d := 0.1;
     e: float = 1.0 / 3.0;
     f: float64 = 16777217.0;
+    g: float = 200000.125;
 }
 ";
     let output = jaic_on(&dir, "t.jai", source, "-check", &[]);
