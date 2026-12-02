@@ -499,6 +499,17 @@ def main():
         help="upstream: only the enabled cases restricted to PLATFORM (`only` in tools/upstream-cases.json)",
     )
     ap.add_argument(
+        "--mode",
+        choices=["run", "check", "build"],
+        help="upstream: only the cases of this mode (`--native --mode run` builds each run case once)",
+    )
+    ap.add_argument(
+        "--results",
+        type=Path,
+        metavar="FILE",
+        help="write each case's id, mode and outcome to FILE as JSON (tools/corpus/sweep_summary.py renders them)",
+    )
+    ap.add_argument(
         "--no-sandbox",
         action="store_true",
         help="run upstream cases without the sandbox (otherwise refused where none exists, except on CI)",
@@ -655,7 +666,7 @@ def main():
             c
             for s in a.sets
             for c in cases(s)
-            if a.filter in c[0] and wanted(c[0])
+            if a.filter in c[0] and wanted(c[0]) and (not a.mode or c[2] == a.mode)
         ],
         a.shard,
     )
@@ -820,21 +831,28 @@ def main():
         return cid, ok, out, err, code
 
     passed, failed, no_exe, unavailable, built_only, rejected = 0, [], [], [], [], []
+    outcomes = []
+    modes = {c[0]: c[2] for c in todo}
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
         for cid, ok, out, err, code in pool.map(run, todo):
             if ok is None:
                 if code == DISABLED:
                     rejected.append((cid, err))
+                    outcomes.append((cid, "disabled", err))
                     continue
                 if code == PLATFORM_UNAVAILABLE:
                     unavailable.append((cid, err))
+                    outcomes.append((cid, "unavailable", err))
                 elif code == HEADLESS_BUILD:
                     built_only.append(cid)
+                    outcomes.append((cid, "built-only", ""))
                 else:
                     no_exe.append(cid)
+                    outcomes.append((cid, "not-run-natively", ""))
                 continue
             if ok:
                 passed += 1
+                outcomes.append((cid, "pass", ""))
                 continue
             first = next(
                 (line for line in err.splitlines() if "error" in line),
@@ -843,8 +861,16 @@ def main():
                 else f"exit {code}, stdout {out[:80]!r}",
             )
             failed.append((cid, first))
+            outcomes.append((cid, "fail", first))
             if a.verbose:
                 print(f"--- {cid}\n{err[:1500]}{out[:500]}")
+    if a.results:
+        a.results.write_text(
+            json.dumps(
+                [{"id": i, "mode": modes[i], "outcome": o, "detail": d[:400]} for i, o, d in outcomes],
+                indent=1,
+            )
+        )
     for root in [*WORKDIRS.values(), *CASE_SCRATCH]:
         shutil.rmtree(root, ignore_errors=True)
     if scratch:

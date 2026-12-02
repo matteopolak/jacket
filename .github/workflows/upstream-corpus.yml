@@ -1,0 +1,96 @@
+name: upstream corpus
+# Every enabled case of tools/upstream-cases.json, nightly: run cases are interpreted and built
+# natively and must exit 0 and match their `expect`; check and build cases must compile. Linux runs
+# under bwrap with a virtual display for windowed programs, macOS under sandbox-exec (windowed
+# programs are only built). ci.yml runs the smoke checks and the platform-only cases per push.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: Only the cases whose id contains this text (empty for all)
+        default: ''
+permissions:
+  contents: read
+env:
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
+  PYTHONPATH: ${{ github.workspace }}/tools
+  CARGO_INCREMENTAL: '0'
+jobs:
+  sweep:
+    name: corpus (${{ matrix.runner }}, shard ${{ matrix.shard }}/4)
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+        shard: [1, 2, 3, 4]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          brew: freetype sdl2
+          alsa: 'true'
+      - name: Install bubblewrap
+        # The third-party programs run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts
+        # the unprivileged user namespaces bubblewrap needs.
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build jaic
+        run: cargo build --release --locked -p jaic-cli
+      - uses: ./.github/actions/native-libs-cache
+      - name: Build the native helper libraries
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/native/ci_native_deps.sh clipboard; fi
+          bash tools/native/ci_native_deps.sh developer
+          python3 tools/native/build_native_libs.py
+      - uses: ./.github/actions/upstream-cache
+        with: {job: corpus}
+      - name: Fetch the corpus
+        run: python3 tools/fetch_upstreams.py
+      - uses: ./.github/actions/upstream-cache
+        if: always()
+        with: {job: corpus, save: 'true'}
+      - name: Sweep every enabled case, interpreted and native
+        env:
+          FILTER: ${{ inputs.filter }}
+          SHARD: ${{ matrix.shard }}/4
+        run: |
+          ulimit -c 0
+          mkdir -p target/corpus-results
+          run=()
+          headless=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1280x1024x24")
+          else
+            headless=(--headless)
+          fi
+          status=0
+          sweep() {
+            label=$1; shift
+            "${run[@]}" python3 -u tools/differential/jaic_sweep.py --jaic target/release/jaic \
+              --timeout 600 --shard "$SHARD" --filter "$FILTER" "${headless[@]}" \
+              --results "target/corpus-results/$label.json" "$@" upstream || status=1
+          }
+          sweep interpreted
+          sweep native --native --mode run
+          exit $status
+      - name: Summarise
+        if: ${{ always() && !cancelled() }}
+        run: |
+          echo "### ${{ matrix.runner }}, shard ${{ matrix.shard }}/4" >> "$GITHUB_STEP_SUMMARY"
+          args=()
+          for f in target/corpus-results/*.json; do args+=("$(basename "$f" .json)=$f"); done
+          python3 tools/corpus/sweep_summary.py "${args[@]}" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: corpus-results-${{ matrix.runner }}-${{ matrix.shard }}
+          path: target/corpus-results
+          if-no-files-found: ignore

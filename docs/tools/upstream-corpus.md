@@ -1,6 +1,6 @@
 # Upstream corpus
 
-Pinned snapshots of open-source Jai projects that `jaic` is measured against: applications, their dependencies and libraries (some with their own tests). The authoritative lists are `REPOSITORIES`, `DEPENDENCIES`, `LIBRARIES` and `STAR_REPOSITORIES` in `tools/fetch_upstreams.py`.
+Pinned snapshots of open-source Jai projects that `jaic` is measured against: applications, their dependencies and libraries (some with their own tests). The authoritative lists are `REPOSITORIES`, `DEPENDENCIES`, `LIBRARIES`, `STAR_REPOSITORIES` and `RECENT_REPOSITORIES` in `tools/fetch_upstreams.py`.
 
 Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams.json` records each repository's commit, selection and file count; the fetcher recomputes the file list from the repository tree and checks each file against its object id. The corpus and cache live in the main checkout, so worktrees share them. The projects are unreviewed third-party code: run them only through the sandbox below.
 
@@ -33,6 +33,15 @@ Working entry points are cases in `tools/upstream-cases.json`, run by the sweep 
 - `JAIC_UPSTREAM_CASES=<file>` reads cases from another file, for triage.
 - A case that uses `#target_features` passes with a warning ([unsupported constructs](../language/rejected-constructs.md)).
 
+## Nightly sweep
+
+`.github/workflows/upstream-corpus.yml` runs every enabled case of `tools/upstream-cases.json` each night, on Linux (bwrap, windowed programs under `xvfb-run`) and macOS (`sandbox-exec`, windowed programs only built), in four shards each. Each shard sweeps interpreted, then natively for `run` cases (`--native --mode run`). Run cases must exit 0 and match their `expect`. `$GITHUB_STEP_SUMMARY` counts outcomes per mode and lists failures, and the `--results` files are uploaded as artifacts.
+
+```sh
+python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --shard 1/4 --results out.json upstream
+python3 tools/corpus/sweep_summary.py interpreted=out.json
+```
+
 ## Smoke tests
 
 `tools/corpus/upstream_smoke.py` builds each project with its own entry point and runs it unattended. Checks live in `tools/corpus/upstream-smoke.json` (validated by `test_upstream_smoke.py`); CI runs them in the `upstream-smoke` job.
@@ -55,9 +64,14 @@ Compiling a project runs its compile-time code, so `jaic_sweep.py upstream` and 
 
 Where no sandbox exists (Windows), runs are unconfined on CI runners only: `tools/corpus/upstream_sandbox.py` refuses outside `CI` unless `--no-sandbox` is passed. Add extra reads or writes as exact paths, never by opening the sandbox wholesale. Tests: `test_upstream_sandbox.py`.
 
-## Star-qualified repositories
+## Star-qualified and recent repositories
 
-`STAR_REPOSITORIES` holds every `language:Jai` repository with at least `STAR_THRESHOLD` (5) stars, plus repositories found by code search whose language GitHub reports differently. They are unreviewed:
+Two lists hold repositories nobody on this project has reviewed:
+
+- `STAR_REPOSITORIES`: every repository with at least `STAR_THRESHOLD` (5) stars that contains Jai, whenever it last changed. GitHub often labels Jai repositories C, C++ or nothing, so the search is by `.jai` files, not by `language:Jai` alone.
+- `RECENT_REPOSITORIES`: repositories with fewer stars whose Jai source changed since `--since`. Only those where Jai is the substance are listed (a fifth of the files, or 20 or more `.jai` files, and fewer than 1500 files in all).
+
+They are unreviewed:
 
 - **Scan first.** `tools/corpus/scan_upstream.py [owner--repo ...]` reads the pinned files (never runs anything) and prints a per-repository risk: process spawning, networking, deletes, credential paths, environment access, unusual `#foreign_library`, `#asm`, encoded blobs, binaries. A finding in a `#run` or build program is build-context and rated higher. Exit 1 means a `high` finding.
 - **High risk is read, not skipped.** A repository with a `high` finding is pinned only after a person has read those lines.
@@ -67,8 +81,8 @@ Where no sandbox exists (Windows), runs are unconfined on CI runners only: `tool
 ## Adding projects
 
 - **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add entry points to `upstream-cases.json`, and a smoke check if it can run. Prefer projects that check themselves.
-- **Add a star repository:** append to `STAR_REPOSITORIES`, fetch, run `scan_upstream.py`, read any `high` finding, then add `"review": "pending"` cases.
-- **Find candidates:** `gh search repos --language=Jai --stars=">=20" --updated=">=<date>" --limit 100`, or `gh search code` with `extension:jai size:<bucket>` queries for repositories GitHub labels differently.
+- **Add a star or recent repository:** append to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES`, fetch, run `scan_upstream.py`, read any `high` finding, then add `"review": "pending"` cases.
+- **Find candidates:** `gh search repos --language=Jai --stars="1..4" --limit 1000`, `gh search code` with `extension:jai size:<bucket>` queries for repositories GitHub labels differently, and the links in `Jai-Community/awesome-jai`. Count each candidate's `.jai` files from its tree and leave out incidental ones (add them to `EXCLUDED_REPOSITORIES`).
 - **Try it:** the entry point is usually `first.jai` or `build.jai`. Try `jaic -check`, then build, then run. Classify: passes; jaic or stdlib bug (reduce to a test under `tests/compiler/regressions/` and fix); needs native libraries or another platform; broken upstream.
 - Verify on every platform before trusting a smoke check: `-os` flags only type-check. Push a `tmp/...` branch, run CI, delete it.
 

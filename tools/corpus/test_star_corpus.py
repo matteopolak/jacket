@@ -15,15 +15,17 @@ def directory(repo: str) -> str:
 
 class Lists(unittest.TestCase):
     def test_lists_are_disjoint(self):
-        star, excluded = set(fetch.STAR_REPOSITORIES), set(fetch.EXCLUDED_REPOSITORIES)
+        star, recent = set(fetch.STAR_REPOSITORIES), set(fetch.RECENT_REPOSITORIES)
+        excluded = set(fetch.EXCLUDED_REPOSITORIES)
         other = set(fetch.REPOSITORIES + fetch.DEPENDENCIES + fetch.LIBRARIES)
         self.assertEqual(len(star), len(fetch.STAR_REPOSITORIES))
-        for a, b in ((star, excluded), (star, other)):
+        self.assertEqual(len(recent), len(fetch.RECENT_REPOSITORIES))
+        for a, b in ((star, excluded), (star, other), (recent, excluded), (recent, other), (star, recent)):
             self.assertFalse(a & b, a & b)
 
     def test_star_repositories_are_in_the_manifest(self):
         pinned = {p["repository"] for p in json.loads((ROOT / "corpus/upstreams.json").read_text())["projects"]}
-        self.assertTrue(set(fetch.STAR_REPOSITORIES) <= pinned)
+        self.assertTrue(set(fetch.UNREVIEWED_REPOSITORIES) <= pinned)
 
 
 class BinaryGuard(unittest.TestCase):
@@ -119,7 +121,7 @@ class ReviewGate(unittest.TestCase):
                 self.assertFalse(pending & set(sel.directories(case)), case["id"])
 
     def test_the_smoke_checks_use_no_star_repository(self):
-        star = {directory(r) for r in fetch.STAR_REPOSITORIES}
+        star = {directory(r) for r in fetch.UNREVIEWED_REPOSITORIES}
         checks = json.loads((ROOT / "tools/corpus/upstream-smoke.json").read_text())["checks"]
         self.assertFalse({c.get("project") for c in checks} & star)
 
