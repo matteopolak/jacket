@@ -39,6 +39,11 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Color` is new: typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing.
 - `Extensions/Ease` is new: easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs.
 - `Extensions/Linear` is new: vectors, matrices, quaternions, affine transforms and camera projections for games, after Rust's glam.
+- `Extensions/Linear` has scalar math (`sin`, `sqrt`, `abs`, `clamp`, `PI`, `TAU`), so game code needs no `Math` import.
+- `Extensions/Linear` adds `Quat` `normalize_or`, one-number `scale`, `recip`, `midpoint`, `move_towards`, integer `%` and `Mat / scalar`.
+- `Extensions/Linear` `look_at_rh` and `look_at_lh` give a `Mat3` or `Quat`, and `look_to_rh` and `look_to_lh` take no eye then.
+- `Extensions/Color` adds `hex` constants, and `to_encoded_floats`, `to_linear_floats` and `from_encoded_floats` for clear colors and GPUs.
+- `Math.TAU` is the `float32` nearest 2π, which is twice `PI`, not one step below it.
 - `Extensions/Gltf` node transforms are `Extensions/Linear` types (`Mat4`, `Vec3`, `Quat`) instead of `Math`'s; `gltf_node_trs`, `gltf_unpack_vectors` and `gltf_unpack_matrices` are new.
 - `Extensions/Geometry` is new: shapes, ray casts, overlaps, closest points and frustum tests in 2D and 3D.
 - `Extensions/Spatial` is new: a uniform grid and a bounding volume tree for area, ray and frustum queries.
