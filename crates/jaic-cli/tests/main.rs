@@ -28,6 +28,8 @@ mod compile_time_services;
 mod compiler_catalogue;
 #[path = "compiler_primitives.rs"]
 mod compiler_primitives;
+#[path = "default_metaprogram.rs"]
+mod default_metaprogram;
 #[path = "deferred_calls.rs"]
 mod deferred_calls;
 #[path = "deps.rs"]
