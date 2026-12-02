@@ -11,4 +11,5 @@
 !toolchain-manifest.json
 !README.md
 !LICENSE
+!THIRD_PARTY_NPM.txt
 !package.json
