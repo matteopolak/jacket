@@ -150,7 +150,7 @@ gltf_world_matrices :: (asset: *Gltf_Asset) -> [] Mat4, bool {
 // assert(translation == Vec3.{ 1, 2, 3 } && scale == Vec3.{ 2, 2, 2 } && rotation == Quat.IDENTITY);
 // ```
 gltf_decompose :: (m: Mat4) -> translation: Vec3, rotation: Quat, scale: Vec3, ok: bool {
-    if m.cols[0].w != 0 || m.cols[1].w != 0 || m.cols[2].w != 0 || Math.abs(m.cols[3].w - 1) > 0.000001 return .{}, Quat.IDENTITY, .{}, false;
+    if m.cols[0].w != 0 || m.cols[1].w != 0 || m.cols[2].w != 0 || abs(m.cols[3].w - 1) > 0.000001 return .{}, Quat.IDENTITY, .{}, false;
 
     x, y, z := truncate(m.cols[0]), truncate(m.cols[1]), truncate(m.cols[2]);
     size := Vec3.{ length(x), length(y), length(z) };
@@ -159,7 +159,7 @@ gltf_decompose :: (m: Mat4) -> translation: Vec3, rotation: Quat, scale: Vec3, o
 
     x, y, z = x / size.x, y / size.y, z / size.z;
 
-    if Math.abs(dot(x, y)) > 0.0001 || Math.abs(dot(x, z)) > 0.0001 || Math.abs(dot(y, z)) > 0.0001 return .{}, Quat.IDENTITY, .{}, false;
+    if abs(dot(x, y)) > 0.0001 || abs(dot(x, z)) > 0.0001 || abs(dot(y, z)) > 0.0001 return .{}, Quat.IDENTITY, .{}, false;
 
     // A left-handed frame is a mirror: move it to x so what remains is a rotation.
     if dot(cross(x, y), z) < 0 {

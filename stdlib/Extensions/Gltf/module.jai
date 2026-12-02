@@ -339,7 +339,6 @@ reference :: (value: Json_Maybe(u32)) -> s64 {
 
 #import "Basic";
 #import "Extensions/Linear";
-Math :: #import "Math";
 #import "String";
 #import "Hash_Table";
 #import "Extensions/Json";
