@@ -101,6 +101,7 @@ PYTHONPATH=tools python3 tools/browser/package_browser_release.py --output targe
 2. The script stages `build_scripting_wasm.py --release` output with a relocatable `build-metadata.json`. Only `.wasm`, `.mjs`, `.jai`, `.json`, `.md`, `.toml` (and `.png` assets) are accepted. At most 160 files, 64 MiB each and 128 MiB total.
 3. `node tools/browser/check_browser_release.ts <stage>` runs the staged engine through the exact inventory, every example, execution probes, formatting, the language server and `check_playground_stdlib.ts`. Any failure publishes nothing.
 4. The ZIP has fixed timestamps, so identical inputs give identical bytes. It ships with `jai-playground.manifest.json`.
+5. The ZIP also carries `LICENSE.txt`, `LICENSE-EXCEPTION.txt`, `THIRD_PARTY.md` and `THIRD_PARTY_RUST.txt`, the license texts of the Rust crates compiled into `jai_wasm.wasm`.
 
 `.github/workflows/browser-release.yml` runs this for one SHA on manual dispatch.
 

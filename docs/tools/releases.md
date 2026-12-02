@@ -42,7 +42,7 @@ Each platform job:
 
 1. Downloads the pinned official LLVM (static libraries). Intel macOS uses conda-forge's `llvmdev` ([LLVM setup](llvm-setup.md)).
 2. Builds `jaic-cli` (`lazy-llvm`), the backend library `jaic-backend` (static LLVM inside), `jailsp` and `jailint` through `tools/dev/build_pgo.py --llvm lazy` and strips symbols.
-3. Builds `jaifmt` with the packaged `jaic` and packages the tools, the backend library beside `jaic` (`libjaic_backend.dylib`, `.so` or `jaic_backend.dll`; [lazy backend](../compiler/lazy-backend.md)), `stdlib/`, `native-libs/<platform>/` ([native libraries](native-libs.md)), `README.md`, `CHANGELOG.md`, `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` (a copy of [third-party material](../third-party.md)) and `THIRD_PARTY_RUST.txt` (the license texts of the Rust crates linked into the tools, from `tools/ci/rust_notices.py`).
+3. Builds `jaifmt` with the packaged `jaic` and packages the tools, the backend library beside `jaic` (`libjaic_backend.dylib`, `.so` or `jaic_backend.dll`; [lazy backend](../compiler/lazy-backend.md)), `stdlib/`, `native-libs/<platform>/` ([native libraries](native-libs.md)), `README.md`, `CHANGELOG.md`, `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` ([third-party material](../third-party.md), with its links pointing at the repository on the web) and `THIRD_PARTY_RUST.txt` (the license texts of the Rust crates linked into the tools, from `tools/ci/rust_notices.py`).
 4. Windows only: builds the crash runtime into the packaged `stdlib/`.
 5. Smoke-tests the package from outside the checkout ([release smoke tests](release-smoke.md)), so an archive missing a tool or library fails before anything is published.
 

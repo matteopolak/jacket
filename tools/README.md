@@ -109,6 +109,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, docs/tools/release-smoke.md). | CI |
 | `run_miri.py` | Run Miri on the parts of the compiler that handle raw memory and need nothing from the operating system. | CI |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
+| `third_party_page.py` | Write `docs/third-party.md` for a release archive, with its links pointing at the repository on the web. | tools |
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
 
