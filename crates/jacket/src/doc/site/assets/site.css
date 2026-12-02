@@ -188,6 +188,11 @@ table,
   overflow-x: auto;
 }
 
+/* Header cells line up with the cells under them; a column aligned in Markdown keeps its own. */
+th {
+  text-align: start;
+}
+
 html,
 .side,
 .side > nav,
