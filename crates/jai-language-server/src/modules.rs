@@ -108,12 +108,21 @@ impl Sources<'_> {
             }
         }
 
-        // A test program of a library imports it by name, as `jacket test` lets it.
+        // A test program of a library imports it by name, as `jacket test` lets it. A library
+        // inside the standard library is found through it already, and adding its parent would
+        // let it hide a base module of the same name (`Extensions/Simple_Package`).
+        let stdlib = (self.env.options)(root)
+            .stdlib_root()
+            .map(|dir| self.key(dir));
+
         if let Some(library) = jaic::test_notes::test_program_root(root, |p| self.is_file(p))
             .filter(|dir| self.is_file(&dir.join("module.jai")))
         {
             deps.push(library.join("module.jai"));
-            dirs.extend(library.parent().map(Path::to_path_buf));
+
+            if !stdlib.is_some_and(|stdlib| self.key(&library).starts_with(stdlib)) {
+                dirs.extend(library.parent().map(Path::to_path_buf));
+            }
         }
 
         // 3. What the build metaprogram adds.

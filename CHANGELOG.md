@@ -70,6 +70,7 @@ Semantic colours, diagnostics order, edits near local constants, hovers over unk
 - Hovering a variable of an unresolved type shows no size and alignment.
 - Typing in a procedure no longer repeats the error of an unresolved constant that it calls.
 - Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
+- Tests of a standard library extension import the base module of the same name, as `jacket test` does.
 
 ## [0.44.0] - 2026-12-02
 

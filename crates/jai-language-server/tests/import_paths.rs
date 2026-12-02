@@ -184,6 +184,28 @@ fn missing_module_is_reported_with_a_quick_fix_to_the_closest_name() {
     assert_eq!(edits[0].range.end, at_offset(&text, "Singel", 6));
 }
 
+/// A test program of a library inside the standard library does not search the library's
+/// folder: `Extensions/Pkg/tests` importing `Pkg` gets the base module, not the extension.
+#[test]
+fn stdlib_library_tests_import_the_base_module_of_the_same_name() {
+    let main = "P :: #import \"Pkg\";\nmain :: () { x := P.base_value; }\n";
+    let mut s = test_support::lsp::virtual_session(
+        &[
+            ("/std/prelude/module.jai", ""),
+            ("/std/Pkg/module.jai", "base_value :: 1;\n"),
+            ("/std/Extensions/Pkg/module.jai", "extension_value :: 2;\n"),
+            ("/std/Extensions/Pkg/tests/use.jai", main),
+        ],
+        &["/std"],
+        Some("/std/prelude/module.jai"),
+    );
+    let uri = test_support::lsp::file_uri("/std/Extensions/Pkg/tests/use.jai");
+
+    s.open(uri.clone(), 1, main.to_string()).unwrap();
+    assert_eq!(errors(&s, &uri), Vec::<String>::new());
+    goes_to(&s, &uri, main, "\"Pkg\"", "/std/Pkg/module.jai");
+}
+
 fn at_range(text: &str, marker: &str) -> jai_language_server::Range {
     let p = at_offset(text, marker, 1);
 
