@@ -5,7 +5,7 @@ use super::{
     Arc, Compiler, FileId, HashMap, HashSet, ModuleId, ProcId, ProcTypeParams, Rc, Result, ScopeId,
     Span, Sym, TypeId, Value, ast, err, ir, procs,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::ir::{Builder, Ty, Val};
 use crate::sema::Output;
 use crate::sema::TypeState;
@@ -297,6 +297,10 @@ pub struct FnCtx {
     pub expression_scope: Option<ScopeId>,
     pub(in crate::sema) expression_code: Option<usize>,
     pub runtime_storage_constants: Vec<i64>,
+    /// The stack copies lowering made to give a constant an address (`Compiler::spill_temporary`),
+    /// with the expression each holds: their addresses must not leave the procedure
+    /// (`Compiler::check_temporaries`).
+    pub temporaries: Vec<(ir::SlotId, Span)>,
     /// Current `context` pointer (absent in #`c_call/#no_context` code).
     context: Option<Val>,
     /// The slot the running context lives in, made on first use (`context_slot`).
@@ -545,6 +549,7 @@ impl FnCtx {
             expression_scope: None,
             expression_code: None,
             runtime_storage_constants: Vec::new(),
+            temporaries: Vec::new(),
             context: None,
             context_slot: None,
             entry_context: None,
@@ -1082,18 +1087,87 @@ impl Compiler {
                 ty,
                 addr,
             } => Ok((ty, addr)),
+            // A copy, also of a memory value, so the callee/user may not alias a read-only
+            // constant. The copy of a computed value is the temporary the language gives it;
+            // a constant has lasting storage, so where its address may outlive the procedure
+            // lowering must use that storage (`storage_address`) instead of this copy.
+            other @ Operand::Const {
+                ..
+            } => {
+                let (ty, val) = self.rvalue(f, other, span)?;
+
+                Ok((ty, self.spill_temporary(f, ty, val, span)?))
+            }
             other => {
                 let (ty, val) = self.rvalue(f, other, span)?;
 
-                if self.is_memory_type(ty) {
-                    // Copy so the callee/user may not alias a read-only constant.
-                    let tmp = self.spill(f, ty, val, span)?;
-                    Ok((ty, tmp))
-                } else {
-                    Ok((ty, self.spill(f, ty, val, span)?))
-                }
+                Ok((ty, self.spill(f, ty, val, span)?))
             }
         }
+    }
+
+    /// [`Self::spill`] for a copy of a constant that only lowering knows about: its address must
+    /// not outlive the procedure, which [`Self::check_temporaries`] verifies once the body is
+    /// lowered.
+    pub fn spill_temporary(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        val: Val,
+        span: Span,
+    ) -> Result<Val> {
+        let size = self.size_of(ty, span)?;
+        let align = self.align_of(ty, span)?;
+        let slot = f.b.slot(size.max(1), align);
+        let addr = f.b.slot_addr(slot);
+
+        f.temporaries.push((slot, span));
+        self.store_value(f, ty, addr, val, span)?;
+        Ok(addr)
+    }
+
+    /// An internal compiler error when the address of a stack copy lowering made
+    /// ([`Self::spill_temporary`]) is returned, written to result memory or stored in a global:
+    /// the program would read a dead stack frame. `outs` are the procedure's incoming result
+    /// pointers.
+    ///
+    /// ```jai
+    /// TABLE :: s64.[1, 2];
+    /// // `TABLE[i]` reads the constant's static storage, never a stack copy of it.
+    /// entry :: (i: s64) -> *s64 { return *TABLE[i]; }
+    /// ```
+    pub fn check_temporaries(&self, f: &FnCtx, outs: &[Val]) -> Result<()> {
+        let temps: Vec<ir::SlotId> = f.temporaries.iter().map(|t| t.0).collect();
+        let Some(escaping) = ir::escaping_temporary(&f.b.func, &temps, outs) else {
+            return Ok(());
+        };
+        let span = f
+            .temporaries
+            .iter()
+            .find(|t| t.0 == escaping.slot)
+            .map(|t| t.1)
+            .expect("an escaping temporary is one of `temps`");
+        let way = match escaping.how {
+            ir::Escape::Returned => "returns",
+            ir::Escape::ResultMemory => "returns, in its result,",
+            ir::Escape::Global => "stores in a global",
+        };
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::InternalError,
+                span,
+                format!(
+                    "internal compiler error: `{}` {way} the address of a stack copy the compiler made of this constant",
+                    f.b.func.name
+                ),
+            )
+            .with_label("copied to the procedure's stack here, which is gone once it returns")
+            .with_help(format!(
+                "this is a bug in jaic, not in your program; please report it at {}/issues with the program that triggers it",
+                env!("CARGO_PKG_REPOSITORY")
+            )),
+        ))
     }
 }
 

@@ -13,6 +13,7 @@ mod analysis;
 mod builder;
 mod checks;
 mod checks_off;
+mod escapes;
 mod func;
 mod insts;
 mod null_checks;
@@ -26,6 +27,7 @@ pub use self::checks::{
     cast_check_target, check_message,
 };
 pub use self::checks_off::{CheckKind, Checks, turn_off as turn_off_checks};
+pub use self::escapes::{Escape, Escaping, escaping_temporary};
 pub use self::func::{
     Block, DEBUG_CHAR, DEBUG_CHAR_PTR, DebugField, DebugGlobal, DebugScope, DebugType,
     DebugTypeKind, DebugVar, Func, FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,

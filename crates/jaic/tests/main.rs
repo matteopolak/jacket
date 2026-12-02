@@ -218,6 +218,8 @@ mod struct_default_overrides;
 mod symmetric_procedures;
 #[path = "target_architecture.rs"]
 mod target_architecture;
+#[path = "temporary_escapes.rs"]
+mod temporary_escapes;
 #[path = "thread_entry_abi.rs"]
 mod thread_entry_abi;
 #[path = "toolchain_policy.rs"]
