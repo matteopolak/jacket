@@ -1150,13 +1150,16 @@ html:not(.mac) .key-mac {
   border-radius: 4px;
 }
 
-/* Hover text: each declaration is a block with its signature, facts and notes. */
-.dg-tip .dg-s {
+/* Hover text: each message and each declaration is a block; a declaration has its signature,
+   facts and notes. */
+.dg-tip .dg-s,
+.dg-tip .dg-pb {
   padding: 8px 0;
 }
 
 .dg-tip .dg-s + .dg-s,
-.dg-tip .dg-tip-note + .dg-s {
+.dg-tip .dg-pb + .dg-s,
+.dg-tip .dg-pb + .dg-pb {
   border-top: 1px solid var(--border);
 }
 
@@ -1198,22 +1201,75 @@ html:not(.mac) .key-mac {
   overflow-wrap: anywhere;
 }
 
-/* A message in the popover: its text in the severity's colour, with no card around it. */
-.dg-tip-note {
-  padding: 8px 0;
+/* A message in the popover (`renderProblem` in editor-lsp.mjs): the severity in its colour, the
+   text in the popover's, then a row for each of its places, the one pointed at marked. */
+.dg-tip .dg-sev {
+  font-weight: 600;
   color: var(--err);
 }
 
-.dg-tip-note + .dg-tip-note {
-  padding-top: 0;
-}
-
-.dg-tip-note.warning {
+.dg-tip .dg-sev.warning {
   color: var(--warn);
 }
 
-.dg-tip-note.information,
-.dg-tip-note.hint {
+.dg-tip .dg-sev.information,
+.dg-tip .dg-sev.hint {
+  color: var(--fg2);
+}
+
+.dg-tip .dg-parts {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-tip .dg-part {
+  padding: 2px 6px;
+  border-left: 2px solid transparent;
+  border-radius: 0 4px 4px 0;
+}
+
+.dg-tip .dg-part.here {
+  background: color-mix(in oklch, var(--fg), transparent 94%);
+  border-left-color: var(--ok);
+}
+
+.dg-tip .dg-at {
+  padding: 0;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+}
+
+.dg-tip button.dg-at {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--link), transparent 60%);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.dg-tip button.dg-at:hover {
+  text-decoration-color: currentcolor;
+}
+
+.dg-tip .dg-here {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.dg-tip .dg-pb-line {
+  margin-top: 4px;
+}
+
+.dg-tip .dg-label {
+  font-weight: 600;
   color: var(--fg2);
 }
 
@@ -2140,6 +2196,11 @@ pre {
   --mark: var(--muted);
 
   opacity: 0.6;
+}
+
+/* A place a message's note points to. */
+.dg-sq.note {
+  --mark: var(--ok);
 }
 
 /* An editor with line numbers: the numbers are a column of their own, and the editor's layers

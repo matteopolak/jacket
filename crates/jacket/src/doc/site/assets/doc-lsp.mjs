@@ -21,14 +21,14 @@
 import {
   createServer,
   flagged,
-  fromLsp,
   fromMark,
   HOVER,
   inlayHints,
   hoverTip,
-  messagesAt,
   lineStarts,
   pointAt,
+  problemsAt,
+  problemsOf,
   renderTip,
   rolesOf,
   squiggles,
@@ -127,23 +127,55 @@ const pristine = (e) => textOf(e) === builtOf(e).text;
 
 /**
  * The messages of the lines an example shows, by those lines: the server's are by the program's.
+ * A message stays while it or one of its notes is on a shown line; its places keep the program's
+ * line in their `at`.
  * @param {Example} e @param {string} text
  */
 function shownDiags(e, text) {
   const from = builtOf(e).from;
   if (!from) return e.diags;
   const count = text.split('\n').length;
+  /** @template {{ line: number, end?: { line: number, column: number } }} P @param {P} p @returns {P} */
+  const moved = (p) => ({
+    ...p,
+    line: p.line - from,
+    end: p.end && { line: p.end.line - from, column: p.end.column },
+  });
+  /** @param {{ file: string, line: number }} p */
+  const shown = (p) => p.file === FILE && p.line > from && p.line <= from + count;
   return e.diags.flatMap((d) =>
-    d.line > from && d.line <= from + count
-      ? [
-          {
-            ...d,
-            line: d.line - from,
-            end: d.end && { line: d.end.line - from, column: d.end.column },
-          },
-        ]
+    shown(d) || d.notes?.some(shown)
+      ? [{ ...moved(d), ...(d.notes ? { notes: d.notes.map(moved) } : {}) }]
       : [],
   );
+}
+
+/**
+ * Where a message's places lead in an example: a place on one of its shown lines selects it.
+ * @param {Example} e
+ * @returns {import('./editor-lsp.mjs').Go}
+ */
+function goIn(e) {
+  return {
+    can: (place) =>
+      !!e.area &&
+      place.file === FILE &&
+      place.line >= 1 &&
+      // A final newline ends the last line; it does not start another.
+      place.line <= textOf(e).replace(/\n$/, '').split('\n').length,
+    to(place) {
+      const area = e.area;
+      if (!area) return;
+      const starts = lineStarts(area.value);
+      const at = starts[place.line - 1] + place.column - 1;
+      hideTip();
+      area.focus({ preventScroll: true });
+      area.setSelectionRange(at, at);
+      const spot = window.jacketLayout.spot(e.pre, at);
+      if (spot.top < 0 || spot.top + spot.height > innerHeight)
+        scrollBy({ top: spot.top - innerHeight / 3, behavior: 'smooth' });
+    },
+  };
 }
 
 /** Draws the example's numbers, icons and underlines from its messages. @param {Example} e */
@@ -219,7 +251,7 @@ async function tell(e) {
     const running = session();
     const found = running.published(await running.sync({ [FILE]: program }))[FILE];
     if (found && textOf(e) === text) {
-      e.diags = found.map((d) => fromLsp(FILE, d));
+      e.diags = problemsOf(FILE, found, running.root);
       draw(e);
     }
     // The names of edited text take the server's colours, and its inlay hints come back.
@@ -323,23 +355,22 @@ export function attach(figure, area) {
     const key = pointed;
     dwell = setTimeout(async () => {
       const { el, tip } = popover();
-      /** @param {string[]} parts */
-      const show = (parts) => {
-        renderTip(el, parts.join('\n\n'), highlight);
+      /** @param {import('./editor-lsp.mjs').Pointed[]} problems @param {string} types */
+      const show = (problems, types) => {
+        renderTip(el, types, highlight, problems, goIn(e));
         tip.show(key);
         const above = y - el.offsetHeight - 12;
         el.style.left = Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8)) + 'px';
         el.style.top = (above > 4 ? above : y + 18) + 'px';
       };
-      const notes = () =>
-        messagesAt(shownDiags(e, text), FILE, text.split('\n'), at.row, at.column);
+      const problems = () =>
+        problemsAt(shownDiags(e, text), FILE, text.split('\n'), at.row, at.column);
       // What the page already knows shows at once; the server's types join it when they come.
-      if (notes().length) show(notes());
+      if (problems().length) show(problems(), '');
       const types = await hover(e, at.row, at.column);
       // An answer for a name the pointer has left, or for other text, is dropped.
       if (pointed !== key || area.value !== text) return;
-      const parts = [...notes(), ...(types ? [types] : [])];
-      if (parts.length) show(parts);
+      if (problems().length || types) show(problems(), types ?? '');
     }, HOVER.rest);
   });
   area.addEventListener('mouseleave', () => {

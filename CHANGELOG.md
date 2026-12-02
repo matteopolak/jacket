@@ -7,8 +7,16 @@ Editors mark every place an error points to, pointers into constant tables stay 
 ### Highlights
 
 - VS Code and Neovim underline the places an error's notes point to in green, such as the instantiating call.
+- The docs' editors and the playground underline them too, and hovering any of them shows the whole error with links.
 
 ### Fixes
+
+#### Docs site and playground
+
+Errors in popovers and under examples.
+
+- An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
+- Errors under docs examples and in the playground show numbered source lines and where each note points.
 
 #### Compiler
 
@@ -19,12 +27,6 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.
 - Returning or storing a pointer into a stack copy of a constant is an internal compiler error, not a miscompile.
 - `-interp` stops with "use of stack memory after its procedure returned" on a pointer to a returned procedure's local.
-
-#### Docs
-
-Errors in examples.
-
-- Errors under docs examples and in the playground show numbered source lines and where each note points.
 
 ## [0.44.0] - 2026-12-02
 

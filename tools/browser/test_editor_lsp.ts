@@ -13,16 +13,23 @@ import {
   fromMark,
   hoverTip,
   marksOf,
-  messagesAt,
   pointAt,
+  problemsAt,
+  problemsOf,
   renderTip,
   rolesOf,
 } from '../../crates/jacket/src/doc/site/assets/editor-lsp.mjs';
 
+type Range = {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+};
 type Diagnostic = {
-  range: { start: { line: number; character: number }; end: { line: number; character: number } };
+  range: Range;
   severity?: number;
   message: string;
+  relatedInformation?: { location: { uri: string; range: Range }; message: string }[];
+  data?: unknown;
 };
 
 type LspMessage = { id?: number; method?: string; result?: any; params?: any };
@@ -62,9 +69,31 @@ test('a mark reads back as the message the server gave', () => {
     { range: range(0, 0, 15), severity: 2, message: 'unused import "Basic"\nremove it' },
     { range: range(4, 3, 9, 6), severity: 4, message: 'a hint over two lines' },
     { range: range(1, 1, 1), message: 'no severity means error' },
+    {
+      range: range(2, 20, 24),
+      severity: 1,
+      message: 'no member `name`',
+      relatedInformation: [
+        { location: { uri: ROOT + 'main.jai', range: range(6, 17, 43) }, message: 'called here' },
+        {
+          location: { uri: 'file:///stdlib/modules/Basic/module.jai', range: range(9, 0, 4) },
+          message: 'declared here',
+        },
+      ],
+    },
   ];
   for (const d of cases) assert.deepEqual(fromMark('main.jai', compact(d)), fromLsp('main.jai', d));
   assert.deepEqual(compact(cases[0]), [2, 13, 2, 17, 1, 'type mismatch: expected `s64`']);
+  // Notes travel with their message; a note outside the editors' files keeps its file's name.
+  assert.deepEqual(compact(cases[4]).at(6), [
+    [6, 17, 6, 43, 'called here', 'main.jai'],
+    [9, 0, 9, 4, 'declared here', 'module.jai'],
+  ]);
+  const notes = fromLsp('main.jai', cases[4]).notes ?? [];
+  assert.deepEqual(
+    notes.map((n) => n.at),
+    ['main.jai:7:18', 'module.jai:10:1'],
+  );
   assert.equal(fromLsp('main.jai', cases[3]).severity, 'error');
   assert.equal(fromLsp('main.jai', cases[2]).severity, 'hint');
 });
@@ -159,13 +188,37 @@ test('a line shows its most serious message, and a hint shows none', () => {
 test('a message is found by pointing at its range, or at the name it starts', () => {
   const lines = ['x := foo + 1;', 'y := bar;'];
   const ranged = fromLsp('main.jai', { range: range(0, 5, 8), severity: 1, message: 'no foo' });
-  assert.deepEqual(messagesAt([ranged], 'main.jai', lines, 0, 6), ['error: no foo']);
-  assert.deepEqual(messagesAt([ranged], 'main.jai', lines, 0, 9), []);
-  assert.deepEqual(messagesAt([ranged], 'main.jai', lines, 1, 6), []);
+  assert.deepEqual(problemsAt([ranged], 'main.jai', lines, 0, 6), [{ d: ranged, part: -1 }]);
+  assert.deepEqual(problemsAt([ranged], 'main.jai', lines, 0, 9), []);
+  assert.deepEqual(problemsAt([ranged], 'main.jai', lines, 1, 6), []);
   // With no end, the name from where it starts.
   const open = { severity: 'warning', file: 'main.jai', line: 2, column: 6, message: 'no bar' };
-  assert.deepEqual(messagesAt([open], 'main.jai', lines, 1, 7), ['warning: no bar']);
-  assert.deepEqual(messagesAt([open], 'main.jai', lines, 1, 9), []);
+  assert.deepEqual(problemsAt([open], 'main.jai', lines, 1, 7), [{ d: open, part: -1 }]);
+  assert.deepEqual(problemsAt([open], 'main.jai', lines, 1, 9), []);
+});
+
+test("a message is found by pointing at a note's place, and the hint there is not a message", () => {
+  const lines = ['x := it.name;', '', 'find(a, "two");'];
+  const error: Diagnostic = {
+    range: range(0, 8, 12),
+    severity: 1,
+    message: 'no member `name`',
+    relatedInformation: [
+      { location: { uri: ROOT + 'main.jai', range: range(2, 0, 14) }, message: 'called here' },
+    ],
+  };
+  const hint: Diagnostic = {
+    range: range(2, 0, 14),
+    severity: 4,
+    message: 'called here\nerror: no member `name`',
+    data: { related: true },
+  };
+  const diags = problemsOf('main.jai', [error, hint]);
+  assert.equal(diags.length, 1);
+  assert.deepEqual(problemsAt(diags, 'main.jai', lines, 2, 3), [{ d: diags[0], part: 0 }]);
+  assert.deepEqual(problemsAt(diags, 'main.jai', lines, 0, 9), [{ d: diags[0], part: -1 }]);
+  // Another file's places are not this one's.
+  assert.deepEqual(problemsAt(diags, 'other.jai', lines, 2, 3), []);
 });
 
 /** Just enough of an element for the popover's layout: tag, class, children and text. */
@@ -174,8 +227,31 @@ class Node {
   className = '';
   children: (Node | string)[] = [];
   innerHTML = '';
+  title = '';
+  type = '';
+  attributes: Record<string, string> = {};
+  listeners: Record<string, () => void> = {};
+  classList = {
+    add: (name: string) => {
+      this.className = `${this.className} ${name}`.trim();
+    },
+  };
   constructor(tag: string) {
     this.tagName = tag;
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
+  }
+  addEventListener(event: string, listener: () => void) {
+    this.listeners[event] = listener;
+  }
+  /** The elements below this one whose class list has `name`, in order. */
+  all(name: string): Node[] {
+    return this.children.flatMap((c) =>
+      typeof c === 'string'
+        ? []
+        : [...(c.className.split(' ').includes(name) ? [c] : []), ...c.all(name)],
+    );
   }
   set textContent(text: string) {
     this.children = text ? [text] : [];
@@ -206,28 +282,79 @@ function withPage<T>(style: Record<string, string>, body: () => T): T {
   }
 }
 
-test('a message with a help line shows both lines in its note', () => {
+test('a message with a help line shows its severity in colour and its lines as text', () => {
   withPage({}, () => {
     const tip = new Node('div');
-    const text = 'warning: `3.14159` is an approximation of `PI`\nwrite `PI` from `Math`';
-    renderTip(tip as any, text, (code) => code);
+    const d = fromLsp('main.jai', {
+      range: range(0, 0, 7),
+      severity: 2,
+      message: '`3.14159` is an approximation of `PI`\nhelp: write `PI` from `Math`',
+    });
+    renderTip(tip as any, '', (code) => code, [{ d, part: -1 }]);
     assert.equal(tip.children.length, 1);
-    const note = tip.children[0] as Node;
-    assert.equal(note.className, 'dg-tip-note warning');
-    assert.match(note.textContent, /approximation of PI.*write PI from Math/s);
+    const box = tip.children[0] as Node;
+    assert.equal(box.className, 'dg-pb');
+    // Only the severity carries its colour's class; the text is the popover's own colour.
+    assert.deepEqual(
+      box.all('warning').map((n) => n.className),
+      ['dg-sev warning'],
+    );
+    assert.match(box.textContent, /^warning 3\.14159 is an approximation of PI/);
+    assert.equal(box.all('dg-label')[0].textContent, 'help:');
+    assert.match(box.all('dg-pb-line')[0].textContent, /write PI from Math/);
+    // No places to list for a message without notes.
+    assert.deepEqual(box.all('dg-parts'), []);
     assert.doesNotMatch(tip.textContent, /null/);
   });
 });
 
-test("a note then the server's types lay out as a note and a section", () => {
+test('a message with notes lists its places, marks the pointed one and links the ones the editor shows', () => {
   withPage({}, () => {
-    const tip = new Node('div');
-    renderTip(tip as any, 'error: no foo\nhelp: write bar\n\nfoo: int\nsome notes', (code) => code);
-    assert.deepEqual(
-      tip.children.map((c) => (c as Node).className),
-      ['dg-tip-note error', 'dg-s'],
-    );
-    assert.doesNotMatch(tip.textContent, /null/);
+    const d = fromLsp('main.jai', {
+      range: range(2, 20, 24),
+      severity: 1,
+      message: 'no member `name`\nnote: `s64` has no members',
+      relatedInformation: [
+        { location: { uri: ROOT + 'main.jai', range: range(6, 17, 43) }, message: 'called here' },
+        {
+          location: { uri: 'file:///stdlib/Basic.jai', range: range(9, 0, 4) },
+          message: 'declared here',
+        },
+      ],
+    });
+    const went: string[] = [];
+    const go = {
+      can: (p: { file: string }) => p.file === 'main.jai',
+      to: (p: { file: string; line: number; column: number }) =>
+        went.push(`${p.file}:${p.line}:${p.column}`),
+    };
+    // The same message whichever part is pointed at; only the mark moves.
+    for (const part of [-1, 0]) {
+      const tip = new Node('div');
+      renderTip(tip as any, 'x: int', (code) => code, [{ d, part }], go);
+      assert.deepEqual(
+        tip.children.map((c) => (c as Node).className),
+        ['dg-pb', 'dg-s'],
+      );
+      const rows = tip.all('dg-part');
+      assert.deepEqual(
+        rows.map((r) => r.all('dg-at')[0].textContent),
+        ['main.jai:3:21', 'main.jai:7:18', 'Basic.jai:10:1'],
+      );
+      assert.deepEqual(
+        rows.map((r) => r.className),
+        rows.map((_, n) => (n - 1 === part ? 'dg-part here' : 'dg-part')),
+      );
+      assert.equal(rows[part + 1].attributes['aria-current'], 'location');
+      assert.match(rows[1].textContent, /called here/);
+      // The library file is not in the editor: its place is text, not a button.
+      assert.deepEqual(
+        rows.map((r) => r.all('dg-at')[0].tagName),
+        ['button', 'button', 'span'],
+      );
+      rows[1].all('dg-at')[0].listeners.click();
+    }
+    assert.deepEqual(went, ['main.jai:7:18', 'main.jai:7:18']);
   });
 });
 

@@ -62,11 +62,21 @@ fn runtime() -> TempDir {
     const text = doc.text ?? message.params.contentChanges[0].text;
     last = text;
     const at = text.indexOf('bad');
+    const span = (from, length) => ({ start: { line: 0, character: from }, end: { line: 0, character: from + length } });
+    // `call` is a note of the error, also published as a hint at its place.
+    const call = text.indexOf('call');
+    const notes = call < 0 ? [] : [{ location: { uri: doc.uri, range: span(call, 4) }, message: 'called here' }];
     const diagnostics = at < 0 ? [] : [{
-      range: { start: { line: 0, character: at }, end: { line: 0, character: at + 3 } },
+      range: span(at, 3),
       severity: 1,
       message: 'it is bad',
-    }];
+      ...(notes.length ? { relatedInformation: notes } : {}),
+    }, ...(call < 0 ? [] : [{
+      range: span(call, 4),
+      severity: 4,
+      message: 'called here\\nerror: it is bad',
+      data: { related: true },
+    }])];
     return [{ method: 'textDocument/publishDiagnostics', params: { uri: doc.uri, version: doc.version, diagnostics } }];
   } };
 }",
@@ -293,14 +303,35 @@ fn a_run_keeps_what_the_language_server_says_about_each_program() {
         // The server answers only for text that changed; the same text gets the same marks.
         program("again", "x := bad;", None),
         program("then fine", "ok", None),
+        program("with a note", "x := bad; call", None),
     ];
     let ran = capture(&engine, &programs).unwrap();
-    let flaw = Mark(0, 5, 0, 8, 1, "it is bad".into());
+    let flaw = Mark(0, 5, 0, 8, 1, "it is bad".into(), vec![]);
 
     assert_eq!(ran[0].marks, vec![]);
     assert_eq!(ran[1].marks, vec![flaw.clone()]);
     assert_eq!(ran[2].marks, vec![flaw]);
     assert_eq!(ran[3].marks, vec![]);
+    // The note travels with its message; the hint at its place is left out.
+    assert_eq!(
+        ran[4].marks,
+        vec![Mark(
+            0,
+            5,
+            0,
+            8,
+            1,
+            "it is bad".into(),
+            vec![NoteMark(
+                0,
+                10,
+                0,
+                14,
+                "called here".into(),
+                "main.jai".into()
+            )]
+        )]
+    );
 }
 
 #[test]
