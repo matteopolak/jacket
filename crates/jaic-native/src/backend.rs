@@ -132,6 +132,8 @@ pub unsafe fn serve(
 pub struct Backend {
     emit: EmitFn,
     version: String,
+    /// Keeps `emit` loaded.
+    _library: libloading::Library,
 }
 
 static BACKEND: OnceLock<Result<Backend, String>> = OnceLock::new();
@@ -194,27 +196,31 @@ fn open() -> Result<Backend, String> {
 /// # Errors
 /// When the file cannot be opened, is no code generation library, or has a different stamp.
 pub fn load_from(path: &Path) -> Result<Backend, String> {
-    let library = sys::open(path).map_err(|e| {
+    let library = open_library(path).map_err(|e| {
         format!(
             "could not open the code generation library `{}`: {e}",
             path.display()
         )
     })?;
-    let not_ours = |e: String| {
+    let not_ours = |e: libloading::Error| {
         format!(
             "`{}` is not a jaic code generation library: {e}",
             path.display()
         )
     };
     // SAFETY: the symbols have the signatures declared above in every library built from these
-    // sources; the stamp is checked before the emit function is used.
+    // sources; the stamp is checked before the emit function is used, and `emit` stays valid while
+    // `library` is kept in the `Backend`.
     let (theirs, emit, version) = unsafe {
-        let stamp: StampFn =
-            std::mem::transmute(sys::symbol(library, STAMP_SYMBOL).map_err(not_ours)?);
-        let emit: EmitFn =
-            std::mem::transmute(sys::symbol(library, EMIT_SYMBOL).map_err(not_ours)?);
-        let version: StampFn =
-            std::mem::transmute(sys::symbol(library, VERSION_SYMBOL).map_err(not_ours)?);
+        let stamp = *library
+            .get::<StampFn>(STAMP_SYMBOL.as_bytes())
+            .map_err(not_ours)?;
+        let emit = *library
+            .get::<EmitFn>(EMIT_SYMBOL.as_bytes())
+            .map_err(not_ours)?;
+        let version = *library
+            .get::<StampFn>(VERSION_SYMBOL.as_bytes())
+            .map_err(not_ours)?;
         let read = |f: StampFn| {
             let mut len = 0;
             let bytes = f(&raw mut len);
@@ -236,6 +242,7 @@ pub fn load_from(path: &Path) -> Result<Backend, String> {
     Ok(Backend {
         emit,
         version,
+        _library: library,
     })
 }
 
@@ -307,107 +314,21 @@ impl Backend {
     }
 }
 
+/// Open the library at `path` with its symbols bound now, so a missing one fails here.
 #[cfg(unix)]
-mod sys {
-    use std::ffi::{CStr, CString, c_char, c_int, c_void};
-    use std::path::Path;
+fn open_library(path: &Path) -> Result<libloading::Library, libloading::Error> {
+    use libloading::os::unix::{Library, RTLD_NOW};
 
-    unsafe extern "C" {
-        fn dlopen(path: *const c_char, flags: c_int) -> *mut c_void;
-        fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
-        fn dlerror() -> *const c_char;
-    }
-
-    const RTLD_NOW: c_int = 2;
-
-    #[derive(Clone, Copy)]
-    pub(super) struct Library(*mut c_void);
-
-    fn last_error() -> String {
-        // SAFETY: `dlerror` returns null or a C string valid until the next dl call.
-        let text = unsafe { dlerror() };
-
-        if text.is_null() {
-            "unknown error".into()
-        } else {
-            // SAFETY: non-null, NUL-terminated.
-            unsafe { CStr::from_ptr(text) }
-                .to_string_lossy()
-                .into_owned()
-        }
-    }
-
-    pub(super) fn open(path: &Path) -> Result<Library, String> {
-        let name = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
-        // SAFETY: `name` is a NUL-terminated path.
-        let handle = unsafe { dlopen(name.as_ptr(), RTLD_NOW) };
-
-        if handle.is_null() {
-            Err(last_error())
-        } else {
-            Ok(Library(handle))
-        }
-    }
-
-    pub(super) fn symbol(library: Library, name: &str) -> Result<*mut c_void, String> {
-        let name = CString::new(name).map_err(|e| e.to_string())?;
-        // SAFETY: a live handle and a NUL-terminated name.
-        let address = unsafe { dlsym(library.0, name.as_ptr()) };
-
-        if address.is_null() {
-            Err(last_error())
-        } else {
-            Ok(address)
-        }
-    }
+    // SAFETY: the library's initializers are our own backend's (the stamp check below refuses any
+    // other library before it is used), and they only register LLVM's targets.
+    unsafe { Library::open(Some(path), RTLD_NOW) }.map(Into::into)
 }
 
+/// Open the library at `path`, looking for its own dependencies beside it.
 #[cfg(windows)]
-mod sys {
-    use std::ffi::c_void;
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::Path;
+fn open_library(path: &Path) -> Result<libloading::Library, libloading::Error> {
+    use libloading::os::windows::{LOAD_WITH_ALTERED_SEARCH_PATH, Library};
 
-    unsafe extern "system" {
-        fn LoadLibraryExW(name: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
-        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
-    }
-
-    /// Look for the library's own dependencies beside it.
-    const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 8;
-
-    #[derive(Clone, Copy)]
-    pub(super) struct Library(*mut c_void);
-
-    pub(super) fn open(path: &Path) -> Result<Library, String> {
-        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-        // SAFETY: `wide` is a NUL-terminated path.
-        let handle = unsafe {
-            LoadLibraryExW(
-                wide.as_ptr(),
-                std::ptr::null_mut(),
-                LOAD_WITH_ALTERED_SEARCH_PATH,
-            )
-        };
-
-        if handle.is_null() {
-            Err(std::io::Error::last_os_error().to_string())
-        } else {
-            Ok(Library(handle))
-        }
-    }
-
-    pub(super) fn symbol(library: Library, name: &str) -> Result<*mut c_void, String> {
-        let mut bytes = name.as_bytes().to_vec();
-
-        bytes.push(0);
-        // SAFETY: a live module and a NUL-terminated name.
-        let address = unsafe { GetProcAddress(library.0, bytes.as_ptr()) };
-
-        if address.is_null() {
-            Err(std::io::Error::last_os_error().to_string())
-        } else {
-            Ok(address)
-        }
-    }
+    // SAFETY: as on Unix: the library's initializers only register LLVM's targets.
+    unsafe { Library::load_with_flags(path, LOAD_WITH_ALTERED_SEARCH_PATH) }.map(Into::into)
 }

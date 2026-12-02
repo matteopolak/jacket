@@ -12,33 +12,13 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::ffi::c_void;
 
+use rustix::mm::{MapFlags, ProtFlags, mmap_anonymous, munmap};
+
 /// Blocks at least this big are mapped directly.
 const LARGE: usize = 128 * 1024;
 
 /// The mapping granule used to round lengths (the real page size divides it on every target).
 const GRANULE: usize = 16 * 1024;
-
-unsafe extern "C" {
-    fn mmap(
-        addr: *mut c_void,
-        len: usize,
-        prot: i32,
-        flags: i32,
-        fd: i32,
-        offset: i64,
-    ) -> *mut c_void;
-
-    fn munmap(addr: *mut c_void, len: usize) -> i32;
-}
-
-const PROT_READ_WRITE: i32 = 0x1 | 0x2;
-const MAP_PRIVATE: i32 = 0x2;
-
-#[cfg(any(target_os = "linux", target_os = "android"))]
-const MAP_ANON: i32 = 0x20;
-
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-const MAP_ANON: i32 = 0x1000;
 
 /// The global allocator described above: blocks of 128 KiB or more are mapped and unmapped
 /// directly, all others go to [`System`].
@@ -97,21 +77,15 @@ unsafe impl GlobalAlloc for LargeBlocksToOs {
         // SAFETY: an anonymous private mapping at a kernel-chosen address touches no existing
         // memory; the length is non-zero because `mapped` implies `size >= LARGE`.
         let at = unsafe {
-            mmap(
+            mmap_anonymous(
                 std::ptr::null_mut(),
                 length(layout.size()),
-                PROT_READ_WRITE,
-                MAP_PRIVATE | MAP_ANON,
-                -1,
-                0,
+                ProtFlags::READ | ProtFlags::WRITE,
+                MapFlags::PRIVATE,
             )
         };
 
-        if at as usize == usize::MAX {
-            std::ptr::null_mut()
-        } else {
-            at.cast()
-        }
+        at.map_or(std::ptr::null_mut(), <*mut c_void>::cast)
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
@@ -129,7 +103,7 @@ unsafe impl GlobalAlloc for LargeBlocksToOs {
         if mapped(layout.size(), layout.align()) {
             // SAFETY: `ptr` is the start of the mapping `alloc` made for this `layout`, which
             // has the same `length`.
-            unsafe { munmap(ptr.cast(), length(layout.size())) };
+            let _ = unsafe { munmap(ptr.cast(), length(layout.size())) };
         } else {
             // SAFETY: `ptr` came from `System` with this `layout`, as `mapped` is false for it.
             unsafe { System.dealloc(ptr, layout) };

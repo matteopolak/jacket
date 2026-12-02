@@ -25,6 +25,9 @@ default = ["dependency-hints"]
 # background thread. The browser build has neither.
 dependency-hints = ["dep:jacket_dep"]
 
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["mm"] }
+
 [target.'cfg(windows)'.dependencies]
 mimalloc = { version = "=0.1.52", default-features = false }
 libmimalloc-sys = { version = "=0.1.49", default-features = false, features = ["extended"] }

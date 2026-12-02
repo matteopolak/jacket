@@ -12,6 +12,7 @@ jaic = { path = "../jaic" }
 argdef = { path = "../argdef" }
 jacket-config = { path = "../jacket-config" }
 jaic-toolchain = { path = "../jaic-toolchain" }
+libloading.workspace = true
 
 [lints]
 workspace = true
