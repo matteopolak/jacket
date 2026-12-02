@@ -203,3 +203,16 @@ gh workflow run ci.yml --ref YOUR_BRANCH -f jobs=docs -F fuzz_summary=true
 `summary.md`, `replay.json` and the hash-named input are the output; the hosted job uploads them even when the validator fails. To check that the real `failure()` scheduling works, use a disposable manual-only ref: run the validator with `--phase fuzz` in the fuzz step (expected non-zero), then `--phase summary` in the unchanged failure-gated summary step. Only the deliberate panic step may fail; summary and artifact upload must succeed. Keep this injection out of the deliverable branch.
 
 Change the report format in `crash_summary.py`, real-process acceptance in `validate_crash_summary.py` and boundary tests in `test_crash_summary.py`.
+
+## Rust tests that run only by hand
+
+Three `#[ignore]` tests are tools, not checks, and CI never runs them:
+
+- `corpus::corpus_sweep` (`crates/jaic/tests/corpus.rs`) lexes or parses whole corpora and reports the files that fail. The upstream corpus is untrusted, so point it at one only inside the `tools/bench` sandbox.
+
+  ```sh
+  JAIC_CORPUS_ROOT=$PWD JAIC_CORPUS_STAGE=parse cargo test -p jaic --test integration corpus:: -- --ignored --nocapture
+  ```
+
+- `ide_facts_golden::sweep` writes the IDE-facts digest of every example and regression program to `JAIC_DIGEST_DIR`, to compare two builds with `diff -r` ([IDE facts](../compiler/ide-facts.md)).
+- `ide_facts_golden::replace_body_latency` times body replacement for the program `JAIC_REPLACE_BENCH` names.
