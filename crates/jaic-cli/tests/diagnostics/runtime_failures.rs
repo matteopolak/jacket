@@ -141,6 +141,28 @@ fn crash_on_a_c_thread_is_not_blamed_on_another_call() {
     assert!(!err.contains("native code crashed"), "{err}");
 }
 
+// rules: cast.17 cast.20
+#[test]
+fn a_cast_check_on_a_shift_points_at_the_cast_precedence() {
+    let dir = TempDir::new("cast-shift-check");
+    let run = jaic_on(
+        &dir,
+        "shift.jai",
+        "main :: () {\n    n := 63;\n    x := cast(u64) 1 << n;\n}\n",
+        "-interp",
+        &[],
+    );
+
+    assert_eq!(run.status.code(), Some(1));
+    assert_in_order(
+        &stderr(&run),
+        &[
+            "error[runtime-error]: runtime error: cast of -9223372036854775808 to `u64` overflows",
+            "help: a cast covers the whole shift: `cast(u64) a << n` shifts first and then converts; write `(cast(u64) a) << n` to widen the operand before shifting",
+        ],
+    );
+}
+
 // rules: cast.2 flow.27
 #[test]
 fn cast_and_switch_checks_say_which_value() {

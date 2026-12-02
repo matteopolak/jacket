@@ -45,6 +45,10 @@ pub fn cast_check_code(target_bytes: u64, target_signed: bool, value_signed: boo
     target_bytes | u64::from(target_signed) << 8 | u64::from(value_signed) << 9
 }
 
+/// Set in a `cast_check_code` when the cast's operand is an unparenthesized shift or bitwise
+/// expression, which the cast covers whole (`cast(u64) 1 << n` converts the shifted value).
+pub const CAST_OF_SHIFT: u64 = 0x400;
+
 /// The integer type a `cast_check_code` names (`u8`, `s32`, ...).
 pub fn cast_check_target(code: u64) -> String {
     let signed = code & 0x100 != 0;

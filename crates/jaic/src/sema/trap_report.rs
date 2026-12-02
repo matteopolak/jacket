@@ -212,6 +212,10 @@ impl Compiler {
             d = d.with_note(Span::NONE, self.call_stack(&visible, trap.omitted_frames));
         }
 
+        if let Some(hint) = trap.kind.and_then(cast_shift_hint) {
+            d = d.with_help(hint);
+        }
+
         if let Some(help) = trap.kind.and_then(help_for) {
             d = d.with_help(help);
         }
@@ -388,6 +392,29 @@ fn display_name(frame: &TrapFrame) -> String {
     } else {
         format!("`{name}`")
     }
+}
+
+/// The reason a cast check on a shift can fail: the cast covers the whole shift, so the operand
+/// was shifted in its own type before it was converted.
+fn cast_shift_hint(kind: TrapKind) -> Option<String> {
+    let TrapKind::Check {
+        reason: Some(ir::CheckReason::CastOverflow),
+        b,
+        ..
+    } = kind
+    else {
+        return None;
+    };
+
+    if b & ir::CAST_OF_SHIFT == 0 {
+        return None;
+    }
+
+    let target = ir::cast_check_target(b);
+
+    Some(format!(
+        "a cast covers the whole shift: `cast({target}) a << n` shifts first and then converts; write `(cast({target}) a) << n` to widen the operand before shifting"
+    ))
 }
 
 /// A `help:` line for failures whose fix is clear.

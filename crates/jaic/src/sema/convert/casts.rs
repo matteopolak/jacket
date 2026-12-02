@@ -19,6 +19,7 @@ impl Compiler {
         op: Operand,
         to: TypeId,
         span: Span,
+        of_shift: bool,
     ) -> Result<Operand> {
         let op = match self.wide_cast_check(f, op, to, span)? {
             Ok(checked) => return Ok(checked),
@@ -107,7 +108,12 @@ impl Compiler {
                 };
                 f.b.conv(widen, t, Ty::I64, x)
             };
-            let code = ir::cast_check_code(u64::from(tbits / 8), tsigned, ssigned);
+            let code = ir::cast_check_code(u64::from(tbits / 8), tsigned, ssigned)
+                | if of_shift {
+                    ir::CAST_OF_SHIFT
+                } else {
+                    0
+                };
             let code = f.b.iconst(Ty::I64, code);
             let fatal = mode == 2;
 

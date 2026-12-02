@@ -5,6 +5,7 @@ mod indexing;
 mod unary;
 
 use super::binary::Binary;
+use super::cast_shift::starts_with_shift;
 use super::lower::{FnCtx, Operand, Origin};
 use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, ir};
 use crate::ast::{BinOp, ExprKind as E};
@@ -665,7 +666,7 @@ impl Compiler {
                     op
                 } else {
                     self.check_constant_cast(&op, target, (value.span, span))?;
-                    self.emit_cast_check(f, op, target, span)?
+                    self.emit_cast_check(f, op, target, span, starts_with_shift(value))?
                 };
                 let result = self.explicit_cast(f, op, target, *flags, span)?;
                 let parameters = if matches!(self.ty.types.kind(target), TypeKind::Proc(_)) {
