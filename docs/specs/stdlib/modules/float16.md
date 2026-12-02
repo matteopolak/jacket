@@ -12,6 +12,7 @@ The module parameter is `ASSERT_ON_OVERFLOW := false`.
 - `vector2_float32 :: (v: Vector2_Float16) -> Vector2`
 - `vector2_float16 :: (v: Vector2) -> Vector2_Float16`
 - `vector3_float32 :: (v: Vector3_Float16) -> Vector3`
+- `vector4_float32 :: (v: Vector4_Float16) -> Vector4`
 - `vector4_float16 :: (v: Vector4) -> Vector4_Float16`
 - `vector3_float16 :: (v: Vector3) -> Vector3_Float16`
 - `matrix3_float32 :: (s: Matrix3_Float16) -> Matrix3`

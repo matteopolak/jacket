@@ -5,388 +5,375 @@
 #import "Thread";
 #import "Sound_Player";
 
-Expected_20 :: #type (x: float) -> float;
-probe_20: Expected_20 = perceptual_to_linear;
+Expected_18 :: #type (x: float) -> float;
+probe_18: Expected_18 = perceptual_to_linear;
 
-Expected_32 :: #type () -> s64;
-probe_32: Expected_32 = count_retired_decoders;
+Expected_30 :: #type () -> s64;
+probe_30: Expected_30 = count_retired_decoders;
 
-Expected_33 :: #type (using m: *Matrix2, result: *Matrix2);
-probe_33: Expected_33 = invert;
+Expected_31 :: #type (using m: *Matrix2, result: *Matrix2);
+probe_31: Expected_31 = invert;
 
-Expected_34 :: #type (stream: *Sound_Stream, index: s64);
-probe_34: Expected_34 = clear_scale_accumulation;
+Expected_32 :: #type (stream: *Sound_Stream, index: s64);
+probe_32: Expected_32 = clear_scale_accumulation;
 
-Expected_35 :: #type (stream: *Sound_Stream) -> float;
-probe_35: Expected_35 = get_target_2_closeness;
+Expected_33 :: #type (stream: *Sound_Stream) -> float;
+probe_33: Expected_33 = get_target_2_closeness;
 
-Expected_36 :: #type (dot_left: *float, dot_right: *float, closeness: float);
-probe_36: Expected_36 = adjust_stereo_dots_by_closeness;
+Expected_34 :: #type (dot_left: *float, dot_right: *float, closeness: float);
+probe_34: Expected_34 = adjust_stereo_dots_by_closeness;
 
-Expected_37 :: #type (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping);
-probe_37: Expected_37 = accum_scale_target_2_source_mono;
+Expected_35 :: #type (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping);
+probe_35: Expected_35 = accum_scale_target_2_source_mono;
 
-Expected_38 :: #type (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float);
-probe_38: Expected_38 = accum_scale_target_2_source_n;
+Expected_36 :: #type (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float);
+probe_36: Expected_36 = accum_scale_target_2_source_n;
 
-Expected_39 :: #type (target: *Scale_Mapping, plane_dir: Vector2, gain_scale: float);
-probe_39: Expected_39 = add_vbap_gain_for_direction;
+Expected_37 :: #type (target: *Scale_Mapping, plane_dir: Vector2, gain_scale: float);
+probe_37: Expected_37 = add_vbap_gain_for_direction;
 
-Expected_40 :: #type (index: Audio_Channel, stream: *Sound_Stream) -> bool;
-probe_40: Expected_40 = skip_this_output_channel;
+Expected_38 :: #type (index: Audio_Channel, stream: *Sound_Stream) -> bool;
+probe_38: Expected_38 = skip_this_output_channel;
 
-Expected_41 :: #type (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping);
-probe_41: Expected_41 = accum_scale_target_all_source_mono;
+Expected_39 :: #type (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping);
+probe_39: Expected_39 = accum_scale_target_all_source_mono;
 
-Expected_42 :: #type (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float);
-probe_42: Expected_42 = accum_scale_target_all_source_n;
+Expected_40 :: #type (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float);
+probe_40: Expected_40 = accum_scale_target_all_source_n;
 
-Expected_43 :: #type (stream: *Sound_Stream, position: Vector3) -> Vector2;
-probe_43: Expected_43 = get_plane_dir;
+Expected_41 :: #type (stream: *Sound_Stream, position: Vector3) -> Vector2;
+probe_41: Expected_41 = get_plane_dir;
 
-Expected_44 :: #type (source_dir_index: Source_Direction) -> Audio_Channel, success: bool = true;
-probe_44: Expected_44 = source_dir_to_target_dir;
+Expected_42 :: #type (source_dir_index: Source_Direction) -> Audio_Channel, success: bool = true;
+probe_42: Expected_42 = source_dir_to_target_dir;
 
-Expected_45 :: #type (stream: *Sound_Stream, gain_scale: float);
-probe_45: Expected_45 = update_panning_helper_for_many_channel_music;
+Expected_43 :: #type (stream: *Sound_Stream);
+probe_43: Expected_43 = update_panning;
 
-Expected_46 :: #type (stream: *Sound_Stream, gain_scale: float);
-probe_46: Expected_46 = update_panning_helper_for_locked_output;
+Expected_46 :: #type () -> [] Output_Device;
+probe_46: Expected_46 = get_devices;
 
-Expected_47 :: #type (stream: *Sound_Stream, gain_scale: float);
-probe_47: Expected_47 = update_panning_helper;
+Expected_47 :: #type (given_config: Sound_Player_Config) -> bool;
+probe_47: Expected_47 = sound_player_init;
 
-Expected_48 :: #type (stream: *Sound_Stream);
-probe_48: Expected_48 = update_panning;
+Expected_48 :: #type ();
+probe_48: Expected_48 = sound_player_shutdown;
 
-Expected_51 :: #type () -> [] Output_Device;
-probe_51: Expected_51 = get_devices;
+Expected_49 :: #type (stream: *Sound_Stream, num_samples: s64) -> s64;
+probe_49: Expected_49 = samples_to_bytes;
 
-Expected_52 :: #type (given_config: Sound_Player_Config) -> bool;
-probe_52: Expected_52 = sound_player_init;
+Expected_50 :: #type (value: float);
+probe_50: Expected_50 = set_master_volume;
 
-Expected_53 :: #type ();
-probe_53: Expected_53 = sound_player_shutdown;
+Expected_51 :: #type (entity_id: s64, manager_id: s64) -> *Sound_Stream;
+probe_51: Expected_51 = find;
 
-Expected_54 :: #type (stream: *Sound_Stream, num_samples: s64) -> s64;
-probe_54: Expected_54 = samples_to_bytes;
+Expected_52 :: #type (stream: *Sound_Stream);
+probe_52: Expected_52 = update_desired_rate;
 
-Expected_55 :: #type (value: float);
-probe_55: Expected_55 = set_master_volume;
+Expected_53 :: #type (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *Sound_Stream;
+probe_53: Expected_53 = make_stream;
 
-Expected_56 :: #type (entity_id: s64, manager_id: s64) -> *Sound_Stream;
-probe_56: Expected_56 = find;
+Expected_54 :: #type (stream: *Sound_Stream);
+probe_54: Expected_54 = start_playing;
 
-Expected_57 :: #type (stream: *Sound_Stream);
-probe_57: Expected_57 = update_desired_rate;
+Expected_55 :: #type (id: s64);
+probe_55: Expected_55 = stop_stream_abruptly;
 
-Expected_58 :: #type (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *Sound_Stream;
-probe_58: Expected_58 = make_stream;
+Expected_56 :: #type (data: *Sound_Data);
+probe_56: Expected_56 = stop_stream_abruptly;
 
-Expected_59 :: #type (stream: *Sound_Stream);
-probe_59: Expected_59 = start_playing;
+Expected_57 :: #type (manager_id: s64);
+probe_57: Expected_57 = stop_all_sounds_abruptly;
 
-Expected_60 :: #type (id: s64);
-probe_60: Expected_60 = stop_stream_abruptly;
+Expected_58 :: #type (stream: *Sound_Stream, position: Vector3) -> float;
+probe_58: Expected_58 = get_desired_volume_perceptual;
 
-Expected_61 :: #type (data: *Sound_Data);
-probe_61: Expected_61 = stop_stream_abruptly;
+Expected_59 :: #type (camera_position: Vector3, camera_orientation: Quaternion);
+probe_59: Expected_59 = update_listener;
 
-Expected_62 :: #type (manager_id: s64);
-probe_62: Expected_62 = stop_all_sounds_abruptly;
+Expected_60 :: #type () -> s64;
+probe_60: Expected_60 = get_audio_sampling_rate;
 
-Expected_63 :: #type (stream: *Sound_Stream, position: Vector3) -> float;
-probe_63: Expected_63 = get_desired_volume_perceptual;
+Expected_68 :: #type ();
+probe_68: Expected_68 = init_sound_player_decode_queue;
 
-Expected_64 :: #type (camera_position: Vector3, camera_orientation: Quaternion);
-probe_64: Expected_64 = update_listener;
+Expected_69 :: #type (page: *Cached_Decoder_Page);
+probe_69: Expected_69 = process_one_page;
 
-Expected_65 :: #type () -> s64;
-probe_65: Expected_65 = get_audio_sampling_rate;
+Expected_70 :: #type (page: *Cached_Decoder_Page);
+probe_70: Expected_70 = add_decode_queue_item;
 
-Expected_73 :: #type ();
-probe_73: Expected_73 = init_sound_player_decode_queue;
+Expected_71 :: #type () -> *Cached_Decoder_Page;
+probe_71: Expected_71 = get_next_completed_decode_queue_item;
 
-Expected_74 :: #type (page: *Cached_Decoder_Page);
-probe_74: Expected_74 = process_one_page;
+Expected_72 :: #type ();
+probe_72: Expected_72 = pre_entity_update;
 
-Expected_75 :: #type (page: *Cached_Decoder_Page);
-probe_75: Expected_75 = add_decode_queue_item;
+Expected_73 :: #type (dt: float);
+probe_73: Expected_73 = post_entity_update;
 
-Expected_76 :: #type () -> *Cached_Decoder_Page;
-probe_76: Expected_76 = get_next_completed_decode_queue_item;
+Expected_74 :: #type (dt := FLOAT32_INFINITY);
+probe_74: Expected_74 = update;
 
-Expected_77 :: #type ();
-probe_77: Expected_77 = pre_entity_update;
+Expected_75 :: #type (stream: *Sound_Stream, repeating: bool);
+probe_75: Expected_75 = set_repeating;
 
-Expected_78 :: #type (dt: float);
-probe_78: Expected_78 = post_entity_update;
+Expected_76 :: #type (filename: string, optional := false) -> Sound_Data;
+probe_76: Expected_76 = load_audio_file;
 
-Expected_79 :: #type (dt := FLOAT32_INFINITY);
-probe_79: Expected_79 = update;
+Expected_77 :: #type (name_for_error_reporting: string, data: string) -> Sound_Data;
+probe_77: Expected_77 = load_audio_data;
 
-Expected_80 :: #type (stream: *Sound_Stream, repeating: bool);
-probe_80: Expected_80 = set_repeating;
+Expected_78 :: #type (data: string, base: s64) -> u32;
+probe_78: Expected_78 = get_magic4;
 
-Expected_81 :: #type (filename: string, optional := false) -> Sound_Data;
-probe_81: Expected_81 = load_audio_file;
+Expected_90 :: #type (stream: *Sound_Stream, data: *Sound_Data, index: s64, result: *Buffer_Bounds) -> success: bool, no_overflow: bool;
+probe_90: Expected_90 = get_buffer_bounds;
 
-Expected_82 :: #type (name_for_error_reporting: string, data: string) -> Sound_Data;
-probe_82: Expected_82 = load_audio_data;
+Expected_91 :: #type (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base, nchannels: s64) -> Audio_Sample_Base;
+probe_91: Expected_91 = add;
 
-Expected_83 :: #type (data: *Sound_Data);
-probe_83: Expected_83 = release_sound_data;
+Expected_92 :: #type (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base, nchannels: s64);
+probe_92: Expected_92 = plus_equals;
 
-Expected_84 :: #type (data: *Sound_Data, replacement: Sound_Data) -> bool;
-probe_84: Expected_84 = replace_sound_data;
+Expected_93 :: #type (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base) -> Audio_Sample_Base;
+probe_93: Expected_93 = multiply;
 
-Expected_85 :: #type (data: string, base: s64) -> u32;
-probe_85: Expected_85 = get_magic4;
+Expected_94 :: #type (v0: *Audio_Sample_Base, k: float) -> Audio_Sample_Base;
+probe_94: Expected_94 = multiply;
 
-Expected_97 :: #type (stream: *Sound_Stream, data: *Sound_Data, index: s64, result: *Buffer_Bounds) -> success: bool, no_overflow: bool;
-probe_97: Expected_97 = get_buffer_bounds;
+Expected_95 :: #type (k: float, v0: *Audio_Sample_Base) -> Audio_Sample_Base;
+probe_95: Expected_95 = multiply;
 
-Expected_98 :: #type (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base, nchannels: s64) -> Audio_Sample_Base;
-probe_98: Expected_98 = add;
+Expected_96 :: #type (v0: *Audio_Sample_Base, k: float);
+probe_96: Expected_96 = times_equals;
 
-Expected_99 :: #type (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base, nchannels: s64);
-probe_99: Expected_99 = plus_equals;
+Expected_97 :: #type (source_cursor: float64) -> icursor: s64, remainder: float64;
+probe_97: Expected_97 = get_icursor_and_remainder;
 
-Expected_100 :: #type (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base) -> Audio_Sample_Base;
-probe_100: Expected_100 = multiply;
+Expected_98 :: #type (stream: *Sound_Stream, samples: *s16, page_start: s64, page_end: s64, source_cursor: float64, samples_return: [] float, no_overflow: bool) #no_abc;
+probe_98: Expected_98 = sample_n_channels;
 
-Expected_101 :: #type (v0: *Audio_Sample_Base, k: float) -> Audio_Sample_Base;
-probe_101: Expected_101 = multiply;
+Expected_99 :: #type (stream: *Sound_Stream, source: *Audio_Source_Sample, dest: *Audio_Dest_Sample) #no_abc;
+probe_99: Expected_99 = mix_sample_into_output_streams;
 
-Expected_102 :: #type (k: float, v0: *Audio_Sample_Base) -> Audio_Sample_Base;
-probe_102: Expected_102 = multiply;
+Expected_100 :: #type (stream: *Sound_Stream);
+probe_100: Expected_100 = maybe_wrap_play_cursor;
 
-Expected_103 :: #type (v0: *Audio_Sample_Base, k: float);
-probe_103: Expected_103 = times_equals;
+Expected_101 :: #type (stream: *Sound_Stream);
+probe_101: Expected_101 = catch_up_volumes;
 
-Expected_104 :: #type (source_cursor: float64) -> icursor: s64, remainder: float64;
-probe_104: Expected_104 = get_icursor_and_remainder;
+Expected_102 :: #type (accumulator: *Audio_Dest_Sample, num_samples: s64, source_cursor: float64, page: *void, page_start: s64, page_end: s64, stream: *Sound_Stream, no_overflow: bool) -> (cursor: float64, samples_written: s64);
+probe_102: Expected_102 = accumulate_buffer_f;
 
-Expected_105 :: #type (stream: *Sound_Stream, samples: *s16, page_start: s64, page_end: s64, source_cursor: float64, samples_return: [] float, no_overflow: bool) #no_abc;
-probe_105: Expected_105 = sample_n_channels;
+Expected_103 :: #type (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, num_samples: s64) -> bool;
+probe_103: Expected_103 = accumulate_stream;
 
-Expected_106 :: #type (stream: *Sound_Stream, source: *Audio_Source_Sample, dest: *Audio_Dest_Sample) #no_abc;
-probe_106: Expected_106 = mix_sample_into_output_streams;
+Expected_104 :: #type ();
+probe_104: Expected_104 = advance_history_cursor;
 
-Expected_107 :: #type (stream: *Sound_Stream);
-probe_107: Expected_107 = maybe_wrap_play_cursor;
+Expected_105 :: #type (buffer: string);
+probe_105: Expected_105 = fill_sample_buffer;
 
-Expected_108 :: #type (stream: *Sound_Stream);
-probe_108: Expected_108 = catch_up_volumes;
+Expected_106 :: #type (actually_async: bool);
+probe_106: Expected_106 = update_from_async_thread;
 
-Expected_109 :: #type (accumulator: *Audio_Dest_Sample, num_samples: s64, source_cursor: float64, page: *void, page_start: s64, page_end: s64, stream: *Sound_Stream, no_overflow: bool) -> (cursor: float64, samples_written: s64);
-probe_109: Expected_109 = accumulate_buffer_f;
+Expected_107 :: #type (thread: *Thread) -> s64;
+probe_107: Expected_107 = async_audio_update;
 
-Expected_110 :: #type (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, num_samples: s64) -> bool;
-probe_110: Expected_110 = accumulate_stream;
+Expected_113 :: #type (decoder: *Cached_Decoder, play_cursor: s64) -> s64;
+probe_113: Expected_113 = get_base_address;
 
-Expected_111 :: #type ();
-probe_111: Expected_111 = advance_history_cursor;
+Expected_114 :: #type (using decoder: *Cached_Decoder);
+probe_114: Expected_114 = unmark_all_pages;
 
-Expected_112 :: #type (buffer: string);
-probe_112: Expected_112 = fill_sample_buffer;
+Expected_115 :: #type (using decoder: *Cached_Decoder, start: s64, end: s64);
+probe_115: Expected_115 = mark_relevant_pages;
 
-Expected_113 :: #type (actually_async: bool);
-probe_113: Expected_113 = update_from_async_thread;
+Expected_116 :: #type (using decoder: *Cached_Decoder);
+probe_116: Expected_116 = free_unmarked_pages;
 
-Expected_114 :: #type (thread: *Thread) -> s64;
-probe_114: Expected_114 = async_audio_update;
+Expected_117 :: #type (using decoder: *Cached_Decoder, start_address: s64) -> *Cached_Decoder_Page;
+probe_117: Expected_117 = find_page_by_base_address;
 
-Expected_120 :: #type (decoder: *Cached_Decoder, play_cursor: s64) -> s64;
-probe_120: Expected_120 = get_base_address;
+Expected_118 :: #type (using decoder: *Cached_Decoder, play_cursor: s64) -> (found: bool, start_address: s64, end_address: s64, data: *void);
+probe_118: Expected_118 = find_page_containing_cursor;
 
-Expected_121 :: #type (using decoder: *Cached_Decoder);
-probe_121: Expected_121 = unmark_all_pages;
+Expected_119 :: #type (using decoder: *Cached_Decoder);
+probe_119: Expected_119 = deinit;
 
-Expected_122 :: #type (using decoder: *Cached_Decoder, start: s64, end: s64);
-probe_122: Expected_122 = mark_relevant_pages;
+Expected_120 :: #type (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached_Decoder;
+probe_120: Expected_120 = create_ogg_decoder;
 
-Expected_123 :: #type (using decoder: *Cached_Decoder);
-probe_123: Expected_123 = free_unmarked_pages;
+Expected_121 :: #type (decoder: *Cached_Decoder);
+probe_121: Expected_121 = deinit_proc_ogg;
 
-Expected_124 :: #type (using decoder: *Cached_Decoder, start_address: s64) -> *Cached_Decoder_Page;
-probe_124: Expected_124 = find_page_by_base_address;
+Expected_122 :: #type (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page;
+probe_122: Expected_122 = make_page_ogg;
 
-Expected_125 :: #type (using decoder: *Cached_Decoder, play_cursor: s64) -> (found: bool, start_address: s64, end_address: s64, data: *void);
-probe_125: Expected_125 = find_page_containing_cursor;
+Expected_123 :: #type (using decoder: *Cached_Decoder, _page: *Cached_Decoder_Page);
+probe_123: Expected_123 = recompute_page_ogg;
 
-Expected_126 :: #type (using decoder: *Cached_Decoder);
-probe_126: Expected_126 = deinit;
+Expected_124 :: #type (using decoder: *Cached_Ogg_Decoder) -> bool;
+probe_124: Expected_124 = start_vorbis_file;
 
-Expected_127 :: #type (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached_Decoder;
-probe_127: Expected_127 = create_ogg_decoder;
+Expected_125 :: #type (s: string) -> (num_samples: s64, num_channels: s64, sampling_rate: s64);
+probe_125: Expected_125 = get_compressed_rate_channels_and_size;
 
-Expected_128 :: #type (decoder: *Cached_Decoder);
-probe_128: Expected_128 = deinit_proc_ogg;
+Expected_128 :: #type (data: *Sound_Data) -> *Adpcm_Decoder;
+probe_128: Expected_128 = create_adpcm_decoder;
 
 Expected_129 :: #type (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page;
-probe_129: Expected_129 = make_page_ogg;
+probe_129: Expected_129 = make_page_adpcm;
 
-Expected_130 :: #type (using decoder: *Cached_Decoder, _page: *Cached_Decoder_Page);
-probe_130: Expected_130 = recompute_page_ogg;
-
-Expected_131 :: #type (using decoder: *Cached_Ogg_Decoder) -> bool;
-probe_131: Expected_131 = start_vorbis_file;
-
-Expected_132 :: #type (s: string) -> (num_samples: s64, num_channels: s64, sampling_rate: s64);
-probe_132: Expected_132 = get_compressed_rate_channels_and_size;
-
-Expected_135 :: #type (data: *Sound_Data) -> *Adpcm_Decoder;
-probe_135: Expected_135 = create_adpcm_decoder;
-
-Expected_136 :: #type (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page;
-probe_136: Expected_136 = make_page_adpcm;
-
-Expected_137 :: #type (using decoder: *Cached_Decoder, page: *Cached_Decoder_Page);
-probe_137: Expected_137 = recompute_page_adpcm;
+Expected_130 :: #type (using decoder: *Cached_Decoder, page: *Cached_Decoder_Page);
+probe_130: Expected_130 = recompute_page_adpcm;
 
 #if OS == .WINDOWS {
-    Expected_140 :: #type (speaker_config: s32) -> DSSPEAKER;
-    probe_140: Expected_140 = CONFIG;
+    Expected_133 :: #type (speaker_config: s32) -> DSSPEAKER;
+    probe_133: Expected_133 = CONFIG;
 }
 
 #if OS == .WINDOWS {
-    Expected_159 :: #type (speaker_config: s32) -> u8;
-    probe_159: Expected_159 = GEOMETRY;
+    Expected_152 :: #type (speaker_config: s32) -> u8;
+    probe_152: Expected_152 = GEOMETRY;
 }
 
 #if OS == .WINDOWS {
-    Expected_196 :: #type () -> (currently_buffered: s64, minimum_prebuffered: s64);
-    probe_196: Expected_196 = backend_count_buffered_bytes;
+    Expected_189 :: #type () -> (currently_buffered: s64, minimum_prebuffered: s64);
+    probe_189: Expected_189 = backend_count_buffered_bytes;
 }
 
 #if OS == .LINUX {
-    Expected_197 :: #type () -> (buffered_bytes: s64, minimum_prebuffered_bytes: s64);
-    probe_197: Expected_197 = backend_count_buffered_bytes;
+    Expected_190 :: #type () -> (buffered_bytes: s64, minimum_prebuffered_bytes: s64);
+    probe_190: Expected_190 = backend_count_buffered_bytes;
 }
 
 #if OS == .MACOS {
-    Expected_198 :: #type () -> (currently_buffered: s64, minimum_prebuffered_bytes: s64);
-    probe_198: Expected_198 = backend_count_buffered_bytes;
+    Expected_191 :: #type () -> (currently_buffered: s64, minimum_prebuffered_bytes: s64);
+    probe_191: Expected_191 = backend_count_buffered_bytes;
 }
 
 #if OS == .WINDOWS {
-    Expected_199 :: #type () -> [] Output_Device;
-    probe_199: Expected_199 = backend_get_devices;
+    Expected_192 :: #type () -> [] Output_Device;
+    probe_192: Expected_192 = backend_get_devices;
 }
 
 #if OS == .LINUX {
-    Expected_200 :: #type () -> [] Output_Device;
-    probe_200: Expected_200 = backend_get_devices;
+    Expected_193 :: #type () -> [] Output_Device;
+    probe_193: Expected_193 = backend_get_devices;
 }
 
 #if OS == .MACOS {
-    Expected_201 :: #type () -> [] Output_Device;
-    probe_201: Expected_201 = backend_get_devices;
+    Expected_194 :: #type () -> [] Output_Device;
+    probe_194: Expected_194 = backend_get_devices;
 }
 
 #if OS == .WINDOWS {
-    Expected_202 :: #type (config: Sound_Player_Config) -> Backend_Properties;
-    probe_202: Expected_202 = backend_init;
+    Expected_195 :: #type (config: Sound_Player_Config) -> Backend_Properties;
+    probe_195: Expected_195 = backend_init;
 }
 
 #if OS == .LINUX {
-    Expected_203 :: #type (config: Sound_Player_Config) -> Backend_Properties;
-    probe_203: Expected_203 = backend_init;
+    Expected_196 :: #type (config: Sound_Player_Config) -> Backend_Properties;
+    probe_196: Expected_196 = backend_init;
 }
 
 #if OS == .MACOS {
-    Expected_204 :: #type (config: Sound_Player_Config) -> Backend_Properties;
-    probe_204: Expected_204 = backend_init;
+    Expected_197 :: #type (config: Sound_Player_Config) -> Backend_Properties;
+    probe_197: Expected_197 = backend_init;
 }
 
 #if OS == .WINDOWS {
-    Expected_205 :: #type (bytes_to_lock: s64) -> Fill_Region_Result, bool;
-    probe_205: Expected_205 = backend_lock_fill_regions;
+    Expected_198 :: #type (bytes_to_lock: s64) -> Fill_Region_Result, bool;
+    probe_198: Expected_198 = backend_lock_fill_regions;
 }
 
 #if OS == .LINUX {
-    Expected_206 :: #type (bytes_to_lock: s64) -> Fill_Region_Result, bool;
-    probe_206: Expected_206 = backend_lock_fill_regions;
+    Expected_199 :: #type (bytes_to_lock: s64) -> Fill_Region_Result, bool;
+    probe_199: Expected_199 = backend_lock_fill_regions;
 }
 
 #if OS == .MACOS {
-    Expected_207 :: #type (bytes_to_lock: s64) -> Fill_Region_Result, bool;
-    probe_207: Expected_207 = backend_lock_fill_regions;
+    Expected_200 :: #type (bytes_to_lock: s64) -> Fill_Region_Result, bool;
+    probe_200: Expected_200 = backend_lock_fill_regions;
 }
 
 #if OS == .WINDOWS {
-    Expected_208 :: #type () -> bool;
-    probe_208: Expected_208 = backend_needs_async_update_from_main_thread;
+    Expected_201 :: #type () -> bool;
+    probe_201: Expected_201 = backend_needs_async_update_from_main_thread;
 }
 
 #if OS == .LINUX {
-    Expected_209 :: #type () -> bool;
-    probe_209: Expected_209 = backend_needs_async_update_from_main_thread;
+    Expected_202 :: #type () -> bool;
+    probe_202: Expected_202 = backend_needs_async_update_from_main_thread;
 }
 
 #if OS == .MACOS {
-    Expected_210 :: #type () -> bool;
-    probe_210: Expected_210 = backend_needs_async_update_from_main_thread;
+    Expected_203 :: #type () -> bool;
+    probe_203: Expected_203 = backend_needs_async_update_from_main_thread;
 }
 
 #if OS == .WINDOWS {
+    Expected_204 :: #type ();
+    probe_204: Expected_204 = backend_play;
+}
+
+#if OS == .LINUX {
+    Expected_205 :: #type ();
+    probe_205: Expected_205 = backend_play;
+}
+
+#if OS == .MACOS {
+    Expected_206 :: #type ();
+    probe_206: Expected_206 = backend_play;
+}
+
+#if OS == .WINDOWS {
+    Expected_207 :: #type (result: Fill_Region_Result);
+    probe_207: Expected_207 = backend_release_fill_regions;
+}
+
+#if OS == .LINUX {
+    Expected_208 :: #type (result: Fill_Region_Result);
+    probe_208: Expected_208 = backend_release_fill_regions;
+}
+
+#if OS == .MACOS {
+    Expected_209 :: #type (result: Fill_Region_Result);
+    probe_209: Expected_209 = backend_release_fill_regions;
+}
+
+#if OS == .WINDOWS {
+    Expected_210 :: #type ();
+    probe_210: Expected_210 = backend_shutdown;
+}
+
+#if OS == .LINUX {
     Expected_211 :: #type ();
-    probe_211: Expected_211 = backend_play;
+    probe_211: Expected_211 = backend_shutdown;
 }
 
-#if OS == .LINUX {
+#if OS == .MACOS {
     Expected_212 :: #type ();
-    probe_212: Expected_212 = backend_play;
-}
-
-#if OS == .MACOS {
-    Expected_213 :: #type ();
-    probe_213: Expected_213 = backend_play;
+    probe_212: Expected_212 = backend_shutdown;
 }
 
 #if OS == .WINDOWS {
-    Expected_214 :: #type (result: Fill_Region_Result);
-    probe_214: Expected_214 = backend_release_fill_regions;
-}
-
-#if OS == .LINUX {
-    Expected_215 :: #type (result: Fill_Region_Result);
-    probe_215: Expected_215 = backend_release_fill_regions;
-}
-
-#if OS == .MACOS {
-    Expected_216 :: #type (result: Fill_Region_Result);
-    probe_216: Expected_216 = backend_release_fill_regions;
+    Expected_215 :: #type (dest: *GUID);
+    probe_215: Expected_215 = init_KSDATAFORMAT_SUBTYPE_PCM;
 }
 
 #if OS == .WINDOWS {
-    Expected_217 :: #type ();
-    probe_217: Expected_217 = backend_shutdown;
-}
-
-#if OS == .LINUX {
-    Expected_218 :: #type ();
-    probe_218: Expected_218 = backend_shutdown;
-}
-
-#if OS == .MACOS {
-    Expected_219 :: #type ();
-    probe_219: Expected_219 = backend_shutdown;
-}
-
-#if OS == .WINDOWS {
-    Expected_222 :: #type (dest: *GUID);
-    probe_222: Expected_222 = init_KSDATAFORMAT_SUBTYPE_PCM;
-}
-
-#if OS == .WINDOWS {
-    Expected_223 :: #type (using w: *Waveformatex, nchannels: s16);
-    probe_223: Expected_223 = init_wave_format;
+    Expected_216 :: #type (using w: *Waveformatex, nchannels: s16);
+    probe_216: Expected_216 = init_wave_format;
 }
 
 main :: () {
-    assert(probe_20 != null);
+    assert(probe_18 != null);
+    assert(probe_30 != null);
+    assert(probe_31 != null);
     assert(probe_32 != null);
     assert(probe_33 != null);
     assert(probe_34 != null);
@@ -399,11 +386,11 @@ main :: () {
     assert(probe_41 != null);
     assert(probe_42 != null);
     assert(probe_43 != null);
-    assert(probe_44 != null);
-    assert(probe_45 != null);
     assert(probe_46 != null);
     assert(probe_47 != null);
     assert(probe_48 != null);
+    assert(probe_49 != null);
+    assert(probe_50 != null);
     assert(probe_51 != null);
     assert(probe_52 != null);
     assert(probe_53 != null);
@@ -414,24 +401,24 @@ main :: () {
     assert(probe_58 != null);
     assert(probe_59 != null);
     assert(probe_60 != null);
-    assert(probe_61 != null);
-    assert(probe_62 != null);
-    assert(probe_63 != null);
-    assert(probe_64 != null);
-    assert(probe_65 != null);
+    assert(probe_68 != null);
+    assert(probe_69 != null);
+    assert(probe_70 != null);
+    assert(probe_71 != null);
+    assert(probe_72 != null);
     assert(probe_73 != null);
     assert(probe_74 != null);
     assert(probe_75 != null);
     assert(probe_76 != null);
     assert(probe_77 != null);
     assert(probe_78 != null);
-    assert(probe_79 != null);
-    assert(probe_80 != null);
-    assert(probe_81 != null);
-    assert(probe_82 != null);
-    assert(probe_83 != null);
-    assert(probe_84 != null);
-    assert(probe_85 != null);
+    assert(probe_90 != null);
+    assert(probe_91 != null);
+    assert(probe_92 != null);
+    assert(probe_93 != null);
+    assert(probe_94 != null);
+    assert(probe_95 != null);
+    assert(probe_96 != null);
     assert(probe_97 != null);
     assert(probe_98 != null);
     assert(probe_99 != null);
@@ -443,57 +430,50 @@ main :: () {
     assert(probe_105 != null);
     assert(probe_106 != null);
     assert(probe_107 != null);
-    assert(probe_108 != null);
-    assert(probe_109 != null);
-    assert(probe_110 != null);
-    assert(probe_111 != null);
-    assert(probe_112 != null);
     assert(probe_113 != null);
     assert(probe_114 != null);
+    assert(probe_115 != null);
+    assert(probe_116 != null);
+    assert(probe_117 != null);
+    assert(probe_118 != null);
+    assert(probe_119 != null);
     assert(probe_120 != null);
     assert(probe_121 != null);
     assert(probe_122 != null);
     assert(probe_123 != null);
     assert(probe_124 != null);
     assert(probe_125 != null);
-    assert(probe_126 != null);
-    assert(probe_127 != null);
     assert(probe_128 != null);
     assert(probe_129 != null);
     assert(probe_130 != null);
-    assert(probe_131 != null);
-    assert(probe_132 != null);
-    assert(probe_135 != null);
-    assert(probe_136 != null);
-    assert(probe_137 != null);
-    #if OS == .WINDOWS assert(probe_140 != null);
-    #if OS == .WINDOWS assert(probe_159 != null);
-    #if OS == .WINDOWS assert(probe_196 != null);
-    #if OS == .LINUX assert(probe_197 != null);
-    #if OS == .MACOS assert(probe_198 != null);
-    #if OS == .WINDOWS assert(probe_199 != null);
-    #if OS == .LINUX assert(probe_200 != null);
-    #if OS == .MACOS assert(probe_201 != null);
-    #if OS == .WINDOWS assert(probe_202 != null);
-    #if OS == .LINUX assert(probe_203 != null);
-    #if OS == .MACOS assert(probe_204 != null);
-    #if OS == .WINDOWS assert(probe_205 != null);
-    #if OS == .LINUX assert(probe_206 != null);
-    #if OS == .MACOS assert(probe_207 != null);
-    #if OS == .WINDOWS assert(probe_208 != null);
-    #if OS == .LINUX assert(probe_209 != null);
-    #if OS == .MACOS assert(probe_210 != null);
-    #if OS == .WINDOWS assert(probe_211 != null);
-    #if OS == .LINUX assert(probe_212 != null);
-    #if OS == .MACOS assert(probe_213 != null);
-    #if OS == .WINDOWS assert(probe_214 != null);
-    #if OS == .LINUX assert(probe_215 != null);
-    #if OS == .MACOS assert(probe_216 != null);
-    #if OS == .WINDOWS assert(probe_217 != null);
-    #if OS == .LINUX assert(probe_218 != null);
-    #if OS == .MACOS assert(probe_219 != null);
-    #if OS == .WINDOWS assert(probe_222 != null);
-    #if OS == .WINDOWS assert(probe_223 != null);
+    #if OS == .WINDOWS assert(probe_133 != null);
+    #if OS == .WINDOWS assert(probe_152 != null);
+    #if OS == .WINDOWS assert(probe_189 != null);
+    #if OS == .LINUX assert(probe_190 != null);
+    #if OS == .MACOS assert(probe_191 != null);
+    #if OS == .WINDOWS assert(probe_192 != null);
+    #if OS == .LINUX assert(probe_193 != null);
+    #if OS == .MACOS assert(probe_194 != null);
+    #if OS == .WINDOWS assert(probe_195 != null);
+    #if OS == .LINUX assert(probe_196 != null);
+    #if OS == .MACOS assert(probe_197 != null);
+    #if OS == .WINDOWS assert(probe_198 != null);
+    #if OS == .LINUX assert(probe_199 != null);
+    #if OS == .MACOS assert(probe_200 != null);
+    #if OS == .WINDOWS assert(probe_201 != null);
+    #if OS == .LINUX assert(probe_202 != null);
+    #if OS == .MACOS assert(probe_203 != null);
+    #if OS == .WINDOWS assert(probe_204 != null);
+    #if OS == .LINUX assert(probe_205 != null);
+    #if OS == .MACOS assert(probe_206 != null);
+    #if OS == .WINDOWS assert(probe_207 != null);
+    #if OS == .LINUX assert(probe_208 != null);
+    #if OS == .MACOS assert(probe_209 != null);
+    #if OS == .WINDOWS assert(probe_210 != null);
+    #if OS == .LINUX assert(probe_211 != null);
+    #if OS == .MACOS assert(probe_212 != null);
+    #if OS == .WINDOWS assert(probe_215 != null);
+    #if OS == .WINDOWS assert(probe_216 != null);
     print("ok\n");
 }
 
