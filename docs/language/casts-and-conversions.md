@@ -45,6 +45,7 @@ help: `u8` holds 0 to 255; write `cast,trunc(u8)` (or `xx,trunc`) to keep the lo
 - `xx` is checked like `cast`. `trunc`, `no_check`, `force`, enums and pointers skip the check {#cast.34}.
 - Constants are checked at compile time. `cast(u8) 300` and `cast(u8) -1` are errors, and `cast,trunc(u8) 300` is `44` {#cast.35}.
 - A hex, binary, `~` or named constant may fill a signed type's bits. `cast(s8) 0xff` is `-1`, but `cast(s8) 255` is an error.
+- A named negative constant is checked like its literal: with `X :: -1`, `cast(u64) X` is an error, as `cast(u64) -1` is.
 
 ## `xx` and types from context
 
