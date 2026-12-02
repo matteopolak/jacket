@@ -260,6 +260,22 @@ fn a_value_returned_from_a_procedure_without_results_is_dropped() {
 }
 
 #[test]
+fn a_value_returned_from_a_macro_without_results_is_dropped() {
+    let source = format!(
+        "{PRELUDE}double :: (n: s64) #expand {{\n    return n * 2;\n}}\nmain :: () {{ double(21); }}\n"
+    );
+    let d = error_of(&source);
+
+    assert_eq!(d.message, "too many return values (procedure returns 0)");
+    assert_eq!(d.help, ["the procedure returns nothing"]);
+    assert_eq!(d.suggestions()[0].title, "return without a value");
+    let fixed = applied(&source, &d, 0);
+
+    assert!(fixed.contains("return;"), "{fixed}");
+    assert!(compile(&fixed).0.is_ok());
+}
+
+#[test]
 fn a_missing_return_value_names_the_result_types() {
     let source = format!(
         "{PRELUDE}pair :: () -> s64, string {{\n    return;\n}}\nmain :: () {{ pair(); }}\n"

@@ -29,8 +29,16 @@ impl Compiler {
                     Operand::Multi(vals) if values.len() == 1 => {
                         ops.extend(vals.into_iter().take(frame.result_slots.len()));
                     }
+                    // `return f();` of a macro without results.
+                    Operand::Void if values.len() == 1 => {}
                     other => ops.push(other),
                 }
+            }
+
+            if ops.len() > frame.result_slots.len() {
+                let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
+
+                return Err(Box::new(self.too_many_returns(&types, values, span)));
             }
 
             for (op, (ty, slot)) in ops.into_iter().zip(&frame.result_slots) {

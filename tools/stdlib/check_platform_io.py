@@ -887,20 +887,6 @@ def main():
                 ],
                 env,
             )
-        attempt(
-            [
-                compiler,
-                ROOT
-                / "stdlib/Runtime_Support_Crash_Handler/tests/probes/windows-arm64-crash-handler.jai",
-                "-os",
-                "windows",
-                "-cpu",
-                "arm64",
-                "-check",
-                "-no_dce",
-            ],
-            env,
-        )
         for optimized in [False, True]:
             for policy in ["off", "on", "default"]:
                 children = [

@@ -134,6 +134,32 @@ fn module_scope_factories_support_default_and_explicit_parameters() {
 }
 
 #[test]
+fn autorun_runs_the_built_program_with_the_options_after_it() {
+    let dir = TempDir::new("cli-plugins-autorun");
+    let source = dir.join("program.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\nmain :: () { args := get_command_line_arguments(); print(\"ran with %\\n\", args[1]); }\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .current_dir(&dir)
+        .arg(&source)
+        .args(["+Autorun", "first"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "ran with first\n",
+        "{stderr}"
+    );
+}
+
+#[test]
 fn test_discovery_names_the_example_of_a_bad_bench_note() {
     let dir = TempDir::new("cli-plugins-bench-note");
     let source = dir.join("bench.jai");

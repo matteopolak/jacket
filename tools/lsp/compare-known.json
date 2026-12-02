@@ -5,8 +5,6 @@
  "stdlib/Basic/tests/config-negative/modules/Non_Main_Basic_Parameters/module.jai|b-definition|print",
  "stdlib/Basic/tests/config-negative/modules/Non_Main_Basic_Parameters/module.jai|b-hover|ENABLE_ASSERT",
  "stdlib/Basic/tests/config-negative/modules/Non_Main_Basic_Parameters/module.jai|b-hover|print",
- "stdlib/Basic/tests/probes/default-generic-pointer-constraint.jai|c-blank|value",
- "stdlib/Basic/tests/probes/default-generic-pointer-constraint.jai|c-edit|value",
  "stdlib/Extensions/SDL3/tests/callbacks.jai|d-member|remove",
  "stdlib/Extensions/SDL3/tests/callbacks.jai|d-member|version",
  "stdlib/Icon/tests/phase.jai|c-edit|C",
