@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 40
     env:
       CARGO_INCREMENTAL: '0'
+      WEBSOCKET_PEER_PYTHON: '3.14.3'
       # wss runs over the Tls module, whose mbedTLS libraries the step below builds here.
       JAIC_NATIVE_LIBS: ${{ github.workspace }}/target/http-native-libs
     steps:
@@ -35,7 +36,7 @@ jobs:
       - name: Install the pinned toolchain
         run: python3 tools/ci/install_pinned.py rust
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.14.3'}
+        with: {python-version: '${{ env.WEBSOCKET_PEER_PYTHON }}'}
       - uses: ./.github/actions/setup-llvm
       - name: Build pinned HTTP TLS SDK (static and shared)
         run: python3 tools/native/http_native.py --out "$JAIC_NATIVE_LIBS"
