@@ -182,8 +182,9 @@ fn every_example_folder_has_a_corpus_case() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
 
-        // Hidden folders (editor and agent state) are not examples.
-        if path.is_dir() && !name.starts_with('.') {
+        // Hidden folders (editor and agent state) and jacket's output folder (marked with a
+        // `CACHEDIR.TAG`, left by `jacket test` in `examples/`) are not examples.
+        if path.is_dir() && !name.starts_with('.') && !path.join("CACHEDIR.TAG").exists() {
             folders.push(name);
         }
     }
