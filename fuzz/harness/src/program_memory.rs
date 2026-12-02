@@ -187,7 +187,12 @@ pub fn program_memory(data: &[u8]) {
         words.iter().flat_map(|w| w.to_ne_bytes()).collect()
     };
 
-    while let Ok(op) = Op::next(&mut u) {
+    // `arbitrary` answers zeros once the input is used up, so stop there rather than on an error.
+    while !u.is_empty() {
+        let Ok(op) = Op::next(&mut u) else {
+            break;
+        };
+
         let at = |offset: usize| base + offset as u64;
 
         match op {
