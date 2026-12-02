@@ -70,9 +70,10 @@ function gutterLine(line, level, highlight) {
   const marks = rest.trimStart();
   // Only a line without a number can be markers: `5 |     -x` is code. A multi-line label's
   // connector (`│ `) may come first; its end is `╰───` (`\___`).
-  const mark = number === 0 && '|│·'.includes(sign)
-    ? /^([│|] +)?([\^━]+|[-─]+|[╰\\][─_]*)(.*)$/.exec(marks)
-    : null;
+  const mark =
+    number === 0 && '|│·'.includes(sign)
+      ? /^([│|] +)?([\^━]+|[-─]+|[╰\\][─_]*)(.*)$/.exec(marks)
+      : null;
   if (mark) {
     html += escapeHtml(rest.slice(0, rest.length - marks.length));
     const lead = mark[1] ?? '';
@@ -125,7 +126,12 @@ export function diagnosticHtml(text, highlight = escapeHtml) {
         return escapeHtml(indent) + span('dm', '-->') + ' ' + escapeHtml(trimmed.slice(4));
       }
       if (trimmed.startsWith('╭─[') && trimmed.endsWith(']')) {
-        return escapeHtml(indent) + span('dm', '╭─[') + escapeHtml(trimmed.slice(3, -1)) + span('dm', ']');
+        return (
+          escapeHtml(indent) +
+          span('dm', '╭─[') +
+          escapeHtml(trimmed.slice(3, -1)) +
+          span('dm', ']')
+        );
       }
       if (trimmed === '╰─') return escapeHtml(indent) + span('dm', trimmed);
       const label = ['= note:', '= help:', 'help:', 'note:'].find((l) => header.startsWith(l));
