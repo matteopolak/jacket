@@ -64,7 +64,7 @@ Wall time is push to the last job finishing, queueing included. GitHub runs 40 j
 
 ## Environment variables and tests
 
-`ci_changes.py` reads the GitHub event variables (`GITHUB_EVENT_NAME`, `EVENT_BEFORE`, `SHA`, the pull request base). `JAIC_DEPS_JAIC` names a `jaic` for the stdlib closure. `GITHUB_REF` decides the branch rule above; `JACKET_TEST_CHANGED` is read by `stdlib_jacket_test.sh`. `JACKET_TEST_DEPS_DIR` is the cached dependency store of the stdlib `jacket test` step. `JACKET_TEST_PLATFORM_ONLY` (set from the leg's `platform_only`) limits `stdlib_jacket_test.sh` to the host's modules.
+`ci_changes.py` reads the GitHub event variables (`GITHUB_EVENT_NAME`, `EVENT_BEFORE`, `SHA`, the pull request base). A push is diffed from `TESTED_SHA`, the branch's last commit whose check passed, when that commit is an ancestor; a newer push cancels a running check, so the cancelled push's files are still tested by the next one. Without it the diff starts at `EVENT_BEFORE`. `JAIC_DEPS_JAIC` names a `jaic` for the stdlib closure. `GITHUB_REF` decides the branch rule above; `JACKET_TEST_CHANGED` is read by `stdlib_jacket_test.sh`. `JACKET_TEST_DEPS_DIR` is the cached dependency store of the stdlib `jacket test` step. `JACKET_TEST_PLATFORM_ONLY` (set from the leg's `platform_only`) limits `stdlib_jacket_test.sh` to the host's modules.
 
 The first Linux x64 TOML tooling leg runs `test_pins.py`, `test_job_inputs.py` and `test_ci_changes.py` once with its pinned Python, so pin, input-closure and matrix regressions have a job that needs no compiler matrix. Extend those modules when changing the matching CI behavior.
 
