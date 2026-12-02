@@ -372,6 +372,25 @@ mod tests {
     }
 
     #[test]
+    fn a_quoted_note_text_can_hold_escaped_quotes() {
+        let source =
+            "// test: compile_fail(\"letter 'z' in \\\"xz\\\" is past\")\n\nmain :: () {}\n";
+        let notes = header_notes(source);
+        let (options, warnings) = TestOptions::default().with_notes(&notes);
+
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(
+            options.diagnostic_contains.as_deref(),
+            Some("letter 'z' in \"xz\" is past")
+        );
+
+        let notes = [r#"warns("a \"b\" c")"#.to_string()];
+        let (options, _) = TestOptions::default().with_notes(&notes);
+
+        assert_eq!(options.warns.as_deref(), Some("a \"b\" c"));
+    }
+
+    #[test]
     fn a_target_can_name_the_os_and_cpu_together() {
         let notes = ["skip_on(.WINDOWS, cpu = .ARM64)".to_string()];
         let (options, warnings) = TestOptions::default().with_notes(&notes);
