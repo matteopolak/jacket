@@ -2,6 +2,7 @@
 //!
 //! - [`tmp`]: per-test scratch directories that clean up after themselves.
 //! - [`determinism`]: run `jaic` under several symbol-number scrambles and compare.
+//! - [`no_access`]: address space that faults on every access, for wild-pointer tests.
 //! - [`process`]: run a child process and fail with its output unless it succeeds.
 //! - [`toolchain`]: find clang, `wasm-ld`, `node` and MinGW, and skip a test when one is absent.
 //! - [`repo`]: paths inside the repository.
@@ -20,6 +21,7 @@
 pub mod determinism;
 pub mod ir;
 pub mod layout;
+pub mod no_access;
 pub mod plugin;
 pub mod process;
 pub mod repo;
