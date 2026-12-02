@@ -394,11 +394,17 @@ test("the server's token types colour names as the highlighter does", () => {
       [1, 4, 2, 'keyword'],
       [2, 0, 3, 'type'],
       [2, 6, 5, 'property'],
+      [3, 0, 4, 'enumMember'],
+      [3, 6, 4, 'namespace'],
+      [4, 0, 6, 'operator'],
     ]),
     [
       [0, 0, 4, 'f'],
       [0, 8, 1, 'v'],
       [2, 0, 3, 't'],
+      [2, 6, 5, 'p'],
+      [3, 0, 4, 'e'],
+      [3, 6, 4, 'm'],
     ],
   );
 });

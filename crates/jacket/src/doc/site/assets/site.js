@@ -973,7 +973,7 @@
         } else if (c instanceof HTMLElement && !c.hidden) {
           if (c.classList.contains('ih')) out.hints.set(line + ':' + column, c.dataset.ih || '');
           else {
-            if (/^[vft]$/.test(c.className)) out.roles.set(line + ':' + column, c.className);
+            if (/^[vftpem]$/.test(c.className)) out.roles.set(line + ':' + column, c.className);
             walk(c);
           }
         }
@@ -1193,8 +1193,30 @@
     };
     var re =
       /\/\/[^\n]*|"(?:[^"\\]|\\[\s\S])*"?|[#@][A-Za-z_][A-Za-z0-9_]*|\d(?:[A-Za-z0-9_]|\.(?!\.))*|[A-Za-z_][A-Za-z0-9_]*|[\s\S]/g;
+    // For each open brace, the class of the names declared directly in it (`p` in a struct or
+    // union body, `e` in an enum's), as `highlight.rs` tracks it; `body` is the next brace's.
+    /** @type {string[]} */
+    var bodies = [];
+    var body = '';
+    var parens = 0;
+    /** The class of a name the body around it declares. @param {number} at @param {string} m */
+    var member = function (at, m) {
+      var inside = bodies.length ? bodies[bodies.length - 1] : '';
+      if (!inside || parens) return '';
+      var after = code.slice(at + m.length).replace(/^[ \t]+/, '');
+      if (after.charAt(0) === ':') return inside;
+      var alone = /[{;]\s*$/.test(code.slice(Math.max(0, at - 200), at)) && /^[;}]/.test(after);
+      return inside === 'e' && alone ? 'e' : '';
+    };
     return code.replace(re, function (m, at) {
       var first = m.charAt(0);
+      if (m === 'struct' || m === 'union') body = 'p';
+      else if (m === 'enum' || m === 'enum_flags') body = 'e';
+      else if (m === '{') bodies.push(body || (bodies.length ? bodies[bodies.length - 1] : ''));
+      else if (m === '}') bodies.pop();
+      else if (m === '(') parens++;
+      else if (m === ')') parens = Math.max(0, parens - 1);
+      if (m === '{' || m === ';') body = '';
       var cls =
         first === '/' && m.charAt(1) === '/'
           ? 'c'
@@ -1209,7 +1231,9 @@
                   : KW[m] ||
                     TY[m] ||
                     (/^[A-Za-z_]/.test(m) &&
-                      (known(at) || role(m, code.slice(at + m.length, at + m.length + 200))));
+                      (known(at) ||
+                        member(at, m) ||
+                        role(m, code.slice(at + m.length, at + m.length + 200))));
       var hint = hints && hints.get(place(at));
       var before = hint ? '<span class="ih" data-ih="' + escapeHtml(hint) + '"></span>' : '';
       return (

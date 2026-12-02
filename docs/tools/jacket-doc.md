@@ -146,7 +146,18 @@ Each book page ends with plain text links (no box or background) to the page bef
 
 **Example, finding and fix.** A ```` ```jai example ```` fence, optionally followed directly by a ```` ```diagnostic ```` fence and a ```` ```jai fixed ```` fence, renders as one card with a caption over each block ("Example", "Diagnostic", "Fixed"). `docs/reference/lint-rules.md` is written that way. In a diagnostic, `-` marks a removed line of a fix preview.
 
-Code on these pages never scrolls sideways: a long line wraps, breaking at a space where it can. Jai fences are highlighted. Other fences are plain (usage lines, shell output).
+Code on these pages never scrolls sideways: a long line wraps, breaking at a space where it can. Jai fences are highlighted (see [Name colours](#name-colours)). Other fences are plain (usage lines, shell output).
+
+### Name colours
+
+Every Jai block on the site colours its names by what they are: types (`.t`), procedures and macros (`.f`), variables, parameters and constants (`.v`), fields (`.p`), enum members (`.e`) and modules (`.m`). Both themes define each colour in `site.css`. This covers doc-comment examples, book and guide blocks (editors, `fragment` blocks, `example`, `fixed`, `before` and `after` fences) and API declarations.
+
+- **Checked blocks.** `jacket doc` type-checks each block's program and takes the class of every name the checker resolved. No code is generated or run, and blocks marked `no_run`, `ignore`, `skip_on(wasm)` or `compile_fail` are checked too. A block that does not compile keeps the names the checker got to.
+- **Which program.** A doc-comment example is checked as `jacket test` builds it. An editor block is its program. Any other block is checked as `jacket test` checks an example without a `main`: its `#import` and `#load` lines first, the rest as the body of `main`, with `Basic` imported.
+- **Speed.** Programs are checked 24 at a time, each as a module of one program, so the standard library is checked once per batch. A program the batch could not read is checked on its own. `--timings` reports this phase as `names`. `--check` skips it.
+- **Language server.** An editor block that ran under `--runtime` takes the language server's colours and inlay hints instead.
+- **Declarations.** A struct, union or enum page colours a linked name by the kind of item it links to. Names declared directly in a struct or union body are fields, and in an enum body are members. Blocks the checker did not resolve get the same rules from the text around each name.
+- **Not covered.** Source lines quoted in diagnostics and console output, and the playground, are coloured from the text alone.
 
 **Alerts.** GitHub's alert syntax (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) in pages and doc comments renders as a block quote with the kind's title and colour.
 
@@ -194,7 +205,7 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 
 - `jacket doc --runtime` collects them while it runs each block, by asking `engine.lsp`. What ships equals what the live server says about the unedited text.
 - A block with diagnostics carries them in `data-marks` on its `figure.ex` as `[line, char, endLine, endChar, severity, message]` tuples. Blocks with none carry nothing.
-- Names are coloured in the HTML by their semantic token type.
+- Names are coloured in the HTML by their semantic token type. Without `--runtime`, the type checker colours them ([Name colours](#name-colours)).
 - Hints are empty `<span class="ih" data-ih="label">` elements, drawn by CSS. They stay while the editor has focus. The textarea has no hints, so the editor draws the selection from the code and places a click into code with hints itself.
 - Hover text goes into the block's `examples/<id>.json` as `hovers: {texts, at: [line, char, length, text index]}`.
 - Hovers on the unedited text read the shipped data and start no server.
@@ -520,7 +531,7 @@ Never deploy a development branch over production to check.
 - **Console blocks.** Rendering of `svg=` images is in `doc/console_svg.rs`. The `world=` setup is in `doc/world.rs`.
 - **Metadata.** `metadata.rs` works out the facts into each page's `head` in the view, and `HeadMeta` in `shell.jai` writes the tags.
 - **Playground page.** `doc/playground.rs` makes `playground.html`. Its markup is the theme's `site/playground.jai`. Its behaviour is in `assets/playground.js`, `assets/playground-layout.js` and `assets/playground.css`. The session, diagnostics, squiggles and hover popover live in `assets/editor-lsp.mjs`, shared with the doc editors.
-- **Editor blocks.** `run_examples.mjs` asks `engine.lsp` through `factsOf` in `assets/editor-lsp.mjs`. Names are coloured by their semantic token type (`ROLES` in `editor-lsp.mjs`, `highlight::editor` in Rust). `assets/doc-lsp.mjs` draws hovers and starts the server. `HOVER` and `hoverTip` in `editor-lsp.mjs` hold the popover timing for both the page and the playground. Styles are `.ed.num`, `.dg-flag`, `.dg-sq` and `.dg-tip` in `site.css`.
+- **Editor blocks.** `run_examples.mjs` asks `engine.lsp` through `factsOf` in `assets/editor-lsp.mjs`. Names are coloured by their semantic token type (`ROLES` in `editor-lsp.mjs`; `semantic.rs` gives other blocks the same classes, and `highlight::jai` writes them). `assets/doc-lsp.mjs` draws hovers and starts the server. `HOVER` and `hoverTip` in `editor-lsp.mjs` hold the popover timing for both the page and the playground. Styles are `.ed.num`, `.dg-flag`, `.dg-sq` and `.dg-tip` in `site.css`.
 - **Messages and their notes.** A message keeps its notes that have a place (`notes`, from the server's `relatedInformation`); the hints the server publishes at those places (`data.related`) are dropped, since the editors draw them from the message. A page's mark carries the notes as a seventh element. Each note's place gets a green underline (`.dg-sq.note`). Pointing at the message or at any note's place shows the same popover (`renderProblem`): the severity in its colour, the message, a row per place with the pointed one marked "here", then the `note:` and `help:` lines. A place the editor shows is a button that moves the caret there (another file of the playground opens).
 - **Layout.** Compiler messages are coloured by `highlight::diagnostic`. Code wraps in the editors and the playground too. `jacketLayout` in `site.js` measures where the code draws each offset of its text, from Range rects on the `pre`'s text nodes less hidden lines and inlay hints. The caret, the current-line bar, the selection, clicks, underlines, gutter icons and line numbers are placed from it, so they hold at any width. `jacketNumbers` writes an example's line numbers with a blank row under each number for every extra row its line wraps to. Without JavaScript, numbered code does not wrap. `jacketCaret` in `site.js` draws the caret. `jacketFollow` scrolls the code under a textarea with it. On touch screens the textarea is 16px, so phones do not zoom into it, and drawn scaled by `--k` to the code's size; the book and the playground both do this. `site.js` recolours typed text with a small copy of `highlight.rs`'s rules. The run's markup and message colouring come from `assets/output.mjs`, which prints the same HTML as `ExampleOutput` (in `site/examples.jai`) and `diagnostic`. `tools/browser/test_example_output.ts` and the `matches_the_browser_colouring` unit test check both against `site/tests/fixtures/output.json`.
 

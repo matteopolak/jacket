@@ -9,6 +9,7 @@ use jaic::fxhash::HashMap;
 
 use super::super::example_check::{Program, Ran};
 use super::super::markdown::{self, Segment, Settings};
+use super::super::semantic::Checked;
 use super::super::site::Site;
 use super::super::{console, example, highlight};
 use super::{
@@ -710,8 +711,9 @@ fn outline(md: &str) -> Vec<Outline> {
 }
 
 /// A fence's code, coloured when it is Jai. A `console` block takes its colours from what its
-/// commands printed (`consoles`), and is plain text without a capture.
-fn code_html(info: &str, code: &str, consoles: &Consoles) -> String {
+/// commands printed (`consoles`), and is plain text without a capture. A Jai block's names take
+/// the classes the type checker gave them when `site` checked it (`semantic::Checked::fragment`).
+fn code_html(info: &str, code: &str, consoles: &Consoles, site: Option<&Site>) -> String {
     let lang = info.split([' ', ',']).next().unwrap_or("");
 
     if lang == "console" {
@@ -724,7 +726,9 @@ fn code_html(info: &str, code: &str, consoles: &Consoles) -> String {
     let code = code.trim_end();
 
     if lang == "jai" {
-        highlight::jai(code, &|_| None)
+        let known = site.and_then(|s| s.known(&Checked::fragment(code), code));
+
+        highlight::jai(code, &|_| None, known.as_ref())
     } else if lang == "diagnostic" {
         highlight::diagnostic(code)
     } else {
@@ -735,7 +739,12 @@ fn code_html(info: &str, code: &str, consoles: &Consoles) -> String {
 /// A `jai example` fence and the fences after it that say what came of it, one group: a
 /// `diagnostic` fence is the finding, a `jai fixed` fence the corrected code. Returns the group
 /// and how many segments it took, starting at `at`.
-fn group(segs: &[Segment], at: usize, consoles: &Consoles) -> (DocSegment, usize) {
+fn group(
+    segs: &[Segment],
+    at: usize,
+    consoles: &Consoles,
+    site: Option<&Site>,
+) -> (DocSegment, usize) {
     let mut parts = Vec::new();
     let mut used = 0;
 
@@ -754,7 +763,7 @@ fn group(segs: &[Segment], at: usize, consoles: &Consoles) -> (DocSegment, usize
 
         parts.push(GroupPart {
             label: label.to_owned(),
-            code_html: code_html(info, code, consoles),
+            code_html: code_html(info, code, consoles, site),
         });
         used += 1;
     }
@@ -810,6 +819,7 @@ impl Editors<'_> {
 /// after `after` (`indent-width=2`) are the settings the after side was formatted with. Editor
 /// fences become examples with buttons and an output pane.
 fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) -> Vec<DocSegment> {
+    let site = editors.map(|e| e.site);
     let mut out = Vec::new();
     let mut i = 0;
 
@@ -833,7 +843,7 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
 
                 match (words.get(1), next) {
                     (Some(&"example"), _) => {
-                        let (group, used) = group(segs, i, consoles);
+                        let (group, used) = group(segs, i, consoles, site);
 
                         out.push(group);
                         i += used - 1;
@@ -844,8 +854,8 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
                         let settings: Vec<&str> = after_info.split_whitespace().skip(2).collect();
 
                         out.push(DocSegment::Compare {
-                            before_html: code_html(info, code, consoles),
-                            after_html: code_html(after_info, after, consoles),
+                            before_html: code_html(info, code, consoles, site),
+                            after_html: code_html(after_info, after, consoles, site),
                             settings: settings.join(" ").replace('=', " = "),
                         });
                         i += 1;
@@ -855,7 +865,7 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
                             example,
                         }),
                         None => out.push(DocSegment::Code {
-                            code_html: code_html(info, code, consoles),
+                            code_html: code_html(info, code, consoles, site),
                             console: info.split([' ', ',']).next() == Some("console"),
                         }),
                     },
@@ -901,6 +911,57 @@ impl Guides {
                     Some(Ok(p)) if !seen.insert(p.text.clone()) => {}
                     Some(p) => out.push(p),
                     None => {}
+                }
+            }
+        }
+
+        out
+    }
+
+    /// The programs the type checker reads for the Jai blocks of every page: each editor block's
+    /// whole program, unless the language server already named its names when it ran (`ran`),
+    /// and every other Jai block as a fragment (`semantic::Checked::fragment`).
+    pub(crate) fn checked_programs(&self, ran: &HashMap<String, Ran>) -> Vec<String> {
+        let mut out = Vec::new();
+
+        for page in &self.pages {
+            let segs = markdown::segments(
+                &page.md,
+                &Settings {
+                    heading_shift: 0,
+                    heading_ids: false,
+                    link: &|_| None,
+                },
+            );
+
+            for seg in segs {
+                let Segment::Code {
+                    info,
+                    code,
+                } = seg
+                else {
+                    continue;
+                };
+
+                if info.split([' ', ',']).next() != Some("jai") {
+                    continue;
+                }
+
+                if example::is_editor(&info, page.book) && !is_grouped(&info) {
+                    continue;
+                }
+
+                out.push(Checked::fragment(code.trim_end()).text);
+            }
+
+            for (line, info, code) in editor_fences(&page.md, page.book) {
+                let block = example::page_block(&info, &code, (&page.repo, line));
+                let part = part(page, (line, &info, &code)).ok().flatten();
+                let ran = ran.get(part.map_or(block.code.as_str(), |p| p.program));
+
+                if ran.is_none_or(|r| r.roles.is_empty()) {
+                    // The text `example::page_view` shows.
+                    out.push(part.map_or(block.code.trim_end(), |p| p.program).to_owned());
                 }
             }
         }

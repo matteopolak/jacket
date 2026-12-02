@@ -319,6 +319,13 @@ pub(crate) fn generate(block: &Block, module: &str) -> (String, Vec<u32>) {
     generated(block, module, true)
 }
 
+/// `generate` as a module of a program that has an entry point: the example runs in
+/// `__jacket_doc_example`, which nothing calls. `jacket doc` checks examples this way, many to a
+/// program.
+pub(crate) fn generate_module(block: &Block, module: &str) -> (String, Vec<u32>) {
+    generated(block, module, false)
+}
+
 /// `generate`, without the entry point when `entry` is false: the file is a module of a program
 /// that has one (see `Batch`).
 fn generated(block: &Block, module: &str, entry: bool) -> (String, Vec<u32>) {
