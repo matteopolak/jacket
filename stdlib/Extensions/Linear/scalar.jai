@@ -318,35 +318,73 @@ fract :: inline (x: float64) -> float64 {
     return x - floor(x);
 }
 
+// ---- Interpolation and reciprocals ----
+
+// The value `t` of the way from `a` to `b`: `a + (b - a) * t`. `t` outside `0..1` extrapolates. The
+// vector [mix] works the same way on each element; the name follows GLSL, so it never competes with
+// `Math`'s `lerp`.
+//
+// ```jai
+// assert(mix(10.0, 20.0, 0.25) == 12.5 && mix(0.0, 8.0, 1.5) == 12);
+// ```
+mix :: inline (a: float32, b: float32, t: float32) -> float32 {
+    return a + (b - a) * t;
+}
+
+// The value `t` of the way from `a` to `b`, as a `float64`.
+//
+// ```jai
+// assert(mix(cast(float64) 1, cast(float64) 3, 0.5) == 2);
+// ```
+mix :: inline (a: float64, b: float64, t: float64) -> float64 {
+    return a + (b - a) * t;
+}
+
+// `1 / x`. Zero gives infinity.
+//
+// ```jai
+// assert(recip(4.0) == 0.25 && 1 / recip(0.0) == 0 && !is_nan(recip(0.0)));
+// ```
+recip :: inline (x: float32) -> float32 {
+    return 1 / x;
+}
+
+// `1 / x`, as a `float64`.
+//
+// ```jai
+// assert(recip(cast(float64) 8) == 0.125);
+// ```
+recip :: inline (x: float64) -> float64 {
+    return 1 / x;
+}
+
 // ---- Comparisons ----
 
-// The distance of `x` from zero. A float's sign bit is cleared, so `abs(-0.0)` is `0` and NaN stays
-// NaN. An integer's most negative value has no positive twin and stays as it is.
+// The distance of `x` from zero, as the same type: a float, or a signed integer. A float's sign
+// bit is cleared, so `abs(-0.0)` is `0` and NaN stays NaN. An integer's most negative value has no
+// positive twin and stays as it is. A bare literal takes its default type: `abs(-3)` is an `s64`
+// and `abs(-2.5)` a `float32`.
+//
+// An unsigned integer is a compile error: its value is already its distance from zero, and
+// `abs(a - b)` on two unsigned values wraps around before `abs` sees it. Subtract the smaller
+// from the larger, or convert to a signed type first.
 //
 // ```jai
-// assert(abs(-2.5) == 2.5 && abs(3) == 3 && abs(-4) == 4);
-// assert(abs(cast(float64) -1) == 1 && abs(cast(s16) -7) == 7);
-// ```
-abs :: (x: float32) -> float32 #intrinsic;
-
-// The distance of `x` from zero, as a `float64`.
-//
-// ```jai
-// assert(abs(cast(float64) -0.5) == 0.5);
-// ```
-abs :: (x: float64) -> float64 #intrinsic;
-
-// The distance of a signed integer variable `x` from zero. A bare integer literal such as `abs(-9)`
-// is a `float32`; give it a type to get an integer.
-//
-// ```jai
+// assert(abs(-2.5) == 2.5 && abs(cast(float64) -1) == 1 && abs(cast(float64) -0.5) == 0.5);
 // n: s32 = -9;
-// assert(abs(n) == 9 && abs(cast(s8) -3) == 3);
+// assert(abs(n) == 9 && abs(-4) == 4 && abs(cast(s8) -3) == 3 && abs(cast(s16) 7) == 7);
 // ```
 abs :: inline (x: $T) -> T #modify {
-    return signed_integer_scalar(T, "abs");
+    return number_scalar(T, "abs");
 } {
-    return ifx x < 0 then -x else x;
+    #if #run type_is_float(T) {
+        return Math.abs(x);
+    } else #if #run type_is_signed(T) {
+        return ifx x < 0 then -x else x;
+    } else {
+        #assert false "Linear: abs of an unsigned integer is the integer itself; convert it to a signed type if the sign matters";
+        return x;
+    }
 }
 
 // -1, 0 or 1 by the sign of `x`. Zero and NaN stay as they are, and an unsigned integer gives 0 or 1.
@@ -413,7 +451,12 @@ number_scalar :: (T: Type, what: string) -> bool, string {
     return true, "";
 }
 
-signed_integer_scalar :: (T: Type, what: string) -> bool, string {
-    if !type_is_integer(T) || !type_is_signed(T) return false, tprint("Linear: % needs a float or a signed integer, not %", what, T);
+signed_number_scalar :: (T: Type, what: string) -> bool, string {
+    if !type_is_numeric(T) return false, tprint("Linear: % needs a number, not %", what, T);
+
+    if !type_is_signed(T) {
+        return false, tprint("Linear: % needs a float or a signed integer, and % is unsigned: its value is already its distance from zero; convert it to a signed type if the sign matters", what, T);
+    }
+
     return true, "";
 }

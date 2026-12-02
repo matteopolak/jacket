@@ -15,6 +15,8 @@ shared_names_resolve_and_agree_when_linear_is_first :: () {
     expect(approx_equal(atan2(x, 1.0), -1.1902899, 1.0e-6) && approx_equal(exp(x), 0.082085, 1.0e-6), "atan2 and exp");
     expect(pow(y, 2) == 0.5625 && log(1.0) == 0, "pow and log");
     expect(min(x, 1.0) == x && max(x, 1.0) == 1 && clamp(7, 0, 3) == 3, "min, max and clamp");
+    expect(mix(x, 1.0, 0.5) == -0.75 && mix(y, 2.0, 0.5) == 1.375 && recip(y) == 1 / y && recip(x) == -0.4, "scalar mix and recip");
+    expect(mix(Vec2.ZERO, Vec2.ONE, 0.5) == Vec2.{ 0.5, 0.5 } && recip(Vec2.{ 2, 4 }) == Vec2.{ 0.5, 0.25 }, "vector mix and recip");
     pi, tau := PI, TAU;
 
     expect(pi == 0h40490FDB && tau == 0h40C90FDB && PI64 == 0h400921FB54442D18, "constants");
