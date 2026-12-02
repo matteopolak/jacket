@@ -505,15 +505,21 @@ parse :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
                 return 0, event;
             }
 
-            if p.limits.max_body_size >= 0 && p.total + data.count > p.limits.max_body_size {
-                return 0, fail(p, .BODY_TOO_LARGE, "body is over the size limit");
+            // Up to the limit the bytes are delivered, however the input was split; the first byte past it fails.
+            n := data.count;
+
+            if p.limits.max_body_size >= 0 && p.total + n > p.limits.max_body_size {
+                n = cast(int) (p.limits.max_body_size - p.total);
+
+                if n <= 0 return 0, fail(p, .BODY_TOO_LARGE, "body is over the size limit");
             }
 
-            p.total += data.count;
+            p.total += n;
             event.kind = .BODY;
             event.data = data;
+            event.data.count = n;
 
-            return data.count, event;
+            return n, event;
         case; // Other members deliberately do nothing.
     }
 
@@ -668,14 +674,14 @@ collect_line :: (p: *Parser, data: [] u8, pos: *int, bytes: *[..] u8, line_start
     i := pos.*;
     newline, bad := find_line_end(data, i, bytes.count > line_start && bytes.data[bytes.count - 1] == #char "\r");
 
-    if bad {
-        fail(p, .BAD_LINE_ENDING, "a line must end in CRLF, and CR and LF may not appear alone");
-
-        return -1;
-    }
-
+    // The limits apply to the part of the line before a stray CR or LF, so which error comes first
+    // does not depend on how the input was split.
     end := data.count;
-    if newline >= 0 end = newline + 1;
+
+    if bad {
+        end = newline;
+        newline = -1;
+    } else if newline >= 0 end = newline + 1;
 
     n := end - i;
     content := bytes.count - line_start + n;
@@ -683,17 +689,9 @@ collect_line :: (p: *Parser, data: [] u8, pos: *int, bytes: *[..] u8, line_start
     if newline >= 0 content -= 2; // the CRLF
     else content -= 1; // a CR may be waiting for its LF
 
-    if content > p.limits.max_line_size {
-        fail(p, too_large, "line is over the length limit");
-
-        return -1;
-    }
-
-    if bytes.count + n > total_limit {
-        fail(p, .HEADERS_TOO_LARGE, "head is over the size limit");
-
-        return -1;
-    }
+    if content > p.limits.max_line_size return fail_line(p, bytes, line_start, too_large, "line is over the length limit");
+    if bytes.count + n > total_limit return fail_line(p, bytes, line_start, .HEADERS_TOO_LARGE, "head is over the size limit");
+    if bad return fail_line(p, bytes, line_start, .BAD_LINE_ENDING, "a line must end in CRLF, and CR and LF may not appear alone");
 
     append_bytes(bytes, data.data + i, n);
     pos.* = end;
@@ -701,6 +699,15 @@ collect_line :: (p: *Parser, data: [] u8, pos: *int, bytes: *[..] u8, line_start
     if newline < 0 return 0;
 
     return 1;
+}
+
+// Fails on a line being collected, at the start of that line: unlike the bytes of this call, the line's start
+// does not depend on how the input was split into calls. `offset` counts the line's earlier pieces already.
+fail_line :: (p: *Parser, bytes: *[..] u8, line_start: int, kind: Parse_Error_Kind, message: string) -> int {
+    fail(p, kind, message);
+    if bytes == *p.bytes p.error.offset = p.offset - (bytes.count - line_start);
+
+    return -1;
 }
 
 parse_head :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
@@ -728,6 +735,15 @@ parse_head :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
         too_large := Parse_Error_Kind.HEADERS_TOO_LARGE;
         if !p.in_headers && p.kind == .REQUEST too_large = .URI_TOO_LONG;
 
+        // A header line that starts with whitespace is refused at its first byte, before anything
+        // else about the line is known, so the error does not depend on how the input was split.
+        if p.in_headers && p.bytes.count == p.line_start && is_ows(data[pos]) {
+            fail(p, .OBS_FOLD, "line folding is not accepted");
+            event.kind = .ERROR;
+
+            return pos, event;
+        }
+
         before := p.bytes.count;
         status := collect_line(p, data, *pos, *p.bytes, p.line_start, too_large, p.limits.max_head_size);
 
@@ -739,17 +755,7 @@ parse_head :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
 
         p.offset += p.bytes.count - before;
 
-        if status == 0 {
-            // The line is not finished, but its first byte may already be wrong.
-            if p.in_headers && is_ows(p.bytes[p.line_start]) {
-                fail(p, .OBS_FOLD, "line folding is not accepted");
-                event.kind = .ERROR;
-
-                return pos, event;
-            }
-
-            continue;
-        }
+        if status == 0 continue;
 
         done := head_line(p);
 
@@ -836,7 +842,11 @@ head_line :: (p: *Parser) -> int {
 parse_field_line :: (p: *Parser, base: *u8, start: int, end: int, span: *Span, trailer: bool) -> bool {
     if is_ows(base[start]) {
         if trailer fail(p, .BAD_TRAILER, "a trailer line starts with whitespace");
-        else fail(p, .OBS_FOLD, "line folding is not accepted");
+        else {
+            // At the line's start, as the early check in parse_head reports it, so the offset does not depend on the split.
+            fail(p, .OBS_FOLD, "line folding is not accepted");
+            p.error.offset = p.offset - (p.bytes.count - start);
+        }
 
         return false;
     }
