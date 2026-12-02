@@ -7,6 +7,7 @@
 mod debuginfo;
 mod emit;
 mod green;
+mod llvm_c;
 mod lower;
 mod machine;
 mod partition;

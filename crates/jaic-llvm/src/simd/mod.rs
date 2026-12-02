@@ -63,12 +63,7 @@ impl<'ctx> Cx<'_, 'ctx> {
         }
 
         let at = self.ctx.i64_type().const_int(offset, false);
-        // SAFETY: inkwell marks GEP construction unsafe; an i8 GEP is plain pointer arithmetic.
-        #[allow(unsafe_code)]
-        let p = unsafe {
-            self.builder
-                .build_gep(self.ctx.i8_type(), base, &[at], "")?
-        };
+        let p = crate::llvm_c::byte_gep(self.builder, self.ctx, base, at)?;
 
         Ok(p)
     }

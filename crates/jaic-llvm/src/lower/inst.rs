@@ -336,11 +336,7 @@ impl<'ctx> Backend<'ctx, '_> {
                     off
                 };
                 let p = if *inbounds {
-                    #[allow(unsafe_code)]
-                    // SAFETY: the frontend retained a live allocation and an in-object offset.
-                    unsafe {
-                        b.build_in_bounds_gep(self.ctx.i8_type(), base, &[off], "")?
-                    }
+                    crate::llvm_c::in_bounds_byte_gep(b, self.ctx, base, off)?
                 } else {
                     self.gep(base, off)?
                 };

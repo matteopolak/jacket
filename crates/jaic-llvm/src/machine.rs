@@ -5,12 +5,13 @@ use inkwell::targets::{
 use jaic::target::Target as BuildTarget;
 use jaic_native::{OptLevel, Options};
 
+use crate::llvm_c;
+
 /// `sancov-module` takes its options from LLVM's command-line registry, not from pipeline
 /// parameters. A `-coverage` build numbers every basic block (level 2) with a guard and a row in
 /// the PC table; a `fuzzer` build uses edge coverage (level 3) in inline 8-bit counters, the PC
 /// table and traced compares. The registry is process-wide, so it is set once, by the first
 /// build that asks: one process builds with one of the two.
-#[allow(unsafe_code)]
 pub(super) fn set_coverage_options(fuzzer: bool) {
     static OPTIONS: std::sync::Once = std::sync::Once::new();
     OPTIONS.call_once(|| {
@@ -28,20 +29,12 @@ pub(super) fn set_coverage_options(fuzzer: bool) {
                 "-sanitizer-coverage-pc-table",
             ]
         };
-        let args: Vec<std::ffi::CString> = std::iter::once("jaic")
-            .chain(flags.iter().copied())
-            .map(|a| std::ffi::CString::new(a).expect("no NUL in a constant"))
-            .collect();
-        let pointers: Vec<*const std::ffi::c_char> = args.iter().map(|a| a.as_ptr()).collect();
 
-        // SAFETY: the strings outlive the call, which copies what it keeps.
-        unsafe {
-            inkwell::llvm_sys::support::LLVMParseCommandLineOptions(
-                pointers.len() as i32,
-                pointers.as_ptr(),
-                std::ptr::null(),
-            );
-        }
+        llvm_c::parse_command_line_options(
+            &std::iter::once("jaic")
+                .chain(flags.iter().copied())
+                .collect::<Vec<_>>(),
+        );
     });
 }
 
@@ -138,58 +131,6 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
     }
 }
 
-/// Declares and calls LLVM's C initializers of one backend the bindings do not register: each
-/// is only linked when the LLVM jaic links against was built with it (`build.rs` sets the
-/// `llvm_backend` cfg from `llvm-config --targets-built`).
-#[cfg(any(
-    llvm_backend = "systemz",
-    llvm_backend = "powerpc",
-    llvm_backend = "avr"
-))]
-macro_rules! register_backend {
-    ($($init:ident),+ $(,)?) => {{
-        #[allow(unsafe_code, reason = "LLVM's C entry points for a backend the bindings omit")]
-        {
-            unsafe extern "C" {
-                $(fn $init();)+
-            }
-            // SAFETY: each takes no arguments and only fills LLVM's target registry; the caller
-            // holds the `Once` that serializes registration.
-            unsafe {
-                $($init();)+
-            }
-        }
-    }};
-}
-
-/// Registers the backends that some LLVM builds leave out, those this one has.
-fn initialize_optional_backends() {
-    #[cfg(llvm_backend = "systemz")]
-    register_backend!(
-        LLVMInitializeSystemZTargetInfo,
-        LLVMInitializeSystemZTarget,
-        LLVMInitializeSystemZTargetMC,
-        LLVMInitializeSystemZAsmPrinter,
-        LLVMInitializeSystemZAsmParser,
-    );
-    #[cfg(llvm_backend = "powerpc")]
-    register_backend!(
-        LLVMInitializePowerPCTargetInfo,
-        LLVMInitializePowerPCTarget,
-        LLVMInitializePowerPCTargetMC,
-        LLVMInitializePowerPCAsmPrinter,
-        LLVMInitializePowerPCAsmParser,
-    );
-    #[cfg(llvm_backend = "avr")]
-    register_backend!(
-        LLVMInitializeAVRTargetInfo,
-        LLVMInitializeAVRTarget,
-        LLVMInitializeAVRTargetMC,
-        LLVMInitializeAVRAsmPrinter,
-        LLVMInitializeAVRAsmParser,
-    );
-}
-
 /// The target machine for `options`, and what it targets.
 pub(super) fn target_machine(
     options: &Options,
@@ -209,7 +150,7 @@ pub(super) fn target_machine(
         Target::initialize_aarch64(&config);
         Target::initialize_webassembly(&config);
         Target::initialize_arm(&config);
-        initialize_optional_backends();
+        llvm_c::initialize_optional_backends();
     });
     let (triple, build_target) = match options.target {
         Some(t) => (TargetTriple::create(&t.to_string()), t),
@@ -251,7 +192,7 @@ pub(super) fn target_machine(
         .ok_or("could not create a target machine")?;
 
     if level == OptLevel::O0 && !arch.is_wasm() {
-        use_fast_isel(&machine);
+        llvm_c::use_fast_isel(&machine);
     }
 
     Ok((machine, triple, build_target, arch))
@@ -282,22 +223,6 @@ fn unoptimized_machine_level(
         OptLevel::O1
     } else {
         level
-    }
-}
-
-/// Select instructions at -O0 with `FastISel` instead of `GlobalISel`.
-///
-/// LLVM turns `GlobalISel` on by default for unoptimized `AArch64` code, and it is the slowest
-/// part of an unoptimized build there (about a third of codegen time, about 20% of the whole
-/// build); `FastISel` is the default on x86-64 and produces code of the same quality at -O0.
-/// `FastISel` hands any instruction it cannot select to `SelectionDAG`, so nothing is rejected.
-#[allow(unsafe_code)]
-fn use_fast_isel(machine: &TargetMachine) {
-    use inkwell::llvm_sys::target_machine as tm;
-    // SAFETY: `machine` owns a live target machine for the whole call.
-    unsafe {
-        tm::LLVMSetTargetMachineGlobalISel(machine.as_mut_ptr(), 0);
-        tm::LLVMSetTargetMachineFastISel(machine.as_mut_ptr(), 1);
     }
 }
 
