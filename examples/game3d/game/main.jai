@@ -17,7 +17,6 @@
 // button turn, P pauses the simulation, R prints the profile, Space skips the intro, Escape quits.
 
 #import "Basic";
-#import "Math"; // sin, cos, sqrt, TAU: the scalar functions
 #import "Extensions/Linear";
 #import "String";
 #import "File";

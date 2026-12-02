@@ -13,7 +13,7 @@
 // stick, right stick to aim, A to fire.
 
 #import "Basic";
-#import "Math"; // sin, cos, TAU and the `Vector2` that Simp draws with
+#import "Math"; // the `Vector2` and `Vector4` that Simp draws with
 #import "Extensions/Linear";
 #import "Extensions/Color";
 #import "String";

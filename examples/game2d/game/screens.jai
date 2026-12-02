@@ -277,47 +277,47 @@ draw_screen :: (game: *Game) {
 
     if #complete game.screen == {
         case .TITLE;
-            text_centered(renderer, "GAME2D", 40, 24, .{ 0x80, 0xe6, 0xff, 0xff });
+            text_centered(renderer, "GAME2D", 40, 24, hex(0x80e6ffff));
             text_centered(renderer, "PRESS ENTER TO PLAY", 90, 8);
-            text_centered(renderer, "L LEADERBOARD   M MUTE   ESC QUIT", 108, 6, .{ 0xb3, 0xb3, 0xcc, 0xff });
-            text_centered(renderer, tprint("BEST %   GAMES %", game.save.high_score, game.save.games), 130, 8, .{ 0xff, 0xe6, 0x80, 0xff });
-            text_centered(renderer, snapshot.status, 160, 6, .{ 0x99, 0x99, 0xb3, 0xff });
+            text_centered(renderer, "L LEADERBOARD   M MUTE   ESC QUIT", 108, 6, DIM);
+            text_centered(renderer, tprint("BEST %   GAMES %", game.save.high_score, game.save.games), 130, 8, GOLD);
+            text_centered(renderer, snapshot.status, 160, 6, MUTED);
         case .PLAYING;
         case .PAUSED;
             text_centered(renderer, "PAUSED", 80, 16);
         case .OVER;
-            text_centered(renderer, "GAME OVER", 50, 16, .{ 0xff, 0x66, 0x4d, 0xff });
+            text_centered(renderer, "GAME OVER", 50, 16, hex(0xff664dff));
             text_centered(renderer, tprint("SCORE %", game.world.score), 80, 8);
             text_centered(renderer, tprint("KILLS %", game.world.kills), 92, 8);
 
-            if game.new_record text_centered(renderer, "NEW RECORD", 106, 8, .{ 0xff, 0xe6, 0x4d, 0xff });
+            if game.new_record text_centered(renderer, "NEW RECORD", 106, 8, hex(0xffe64dff));
 
-            if snapshot.last_rank > 0 text_centered(renderer, tprint("ONLINE RANK %", snapshot.last_rank), 118, 8, .{ 0x80, 0xff, 0x99, 0xff });
+            if snapshot.last_rank > 0 text_centered(renderer, tprint("ONLINE RANK %", snapshot.last_rank), 118, 8, hex(0x80ff99ff));
 
-            text_centered(renderer, "ENTER RETRY   L LEADERBOARD   ESC TITLE", 150, 6, .{ 0xb3, 0xb3, 0xcc, 0xff });
+            text_centered(renderer, "ENTER RETRY   L LEADERBOARD   ESC TITLE", 150, 6, DIM);
         case .BOARD;
             draw_board(renderer, snapshot);
     }
 
-    if game.toast && game.time < game.toast_until text(renderer, game.toast, 6, VIEW_H - 12, 6, .{ 0xff, 0xff, 0x99, 0xff });
+    if game.toast && game.time < game.toast_until text(renderer, game.toast, 6, VIEW_H - 12, 6, hex(0xffff99ff));
 
     renderer_end(renderer);
 }
 
 draw_board :: (renderer: *Renderer, snapshot: Online_Snapshot) {
-    text_centered(renderer, "LEADERBOARD", 12, 12, .{ 0xff, 0xe6, 0x80, 0xff });
+    text_centered(renderer, "LEADERBOARD", 12, 12, GOLD);
 
     if snapshot.board.count == 0 {
-        text_centered(renderer, snapshot.status, 80, 8, .{ 0xb3, 0xb3, 0xcc, 0xff });
+        text_centered(renderer, snapshot.status, 80, 8, DIM);
     }
 
     for entry: snapshot.board {
         y := 40 + cast(float) it_index * 14;
 
         text(renderer, tprint("%.", entry.rank), 70, y, 8);
-        text(renderer, entry.player, 96, y, 8, .{ 0xb3, 0xe6, 0xff, 0xff });
-        text(renderer, tprint("%", entry.best_score), 230, y, 8, .{ 0xff, 0xe6, 0x80, 0xff });
+        text(renderer, entry.player, 96, y, 8, ICE);
+        text(renderer, tprint("%", entry.best_score), 230, y, 8, GOLD);
     }
 
-    text_centered(renderer, "ENTER BACK", 164, 6, .{ 0xb3, 0xb3, 0xcc, 0xff });
+    text_centered(renderer, "ENTER BACK", 164, 6, DIM);
 }

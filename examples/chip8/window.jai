@@ -15,7 +15,9 @@ key_pressed :: (key: u32) -> bool {
 
 // Simp takes a colour as a `Vector4` of encoded channels from 0 to 1, which it writes as they are.
 simp_color :: (c: Srgba8) -> Vector4 {
-    return .{ cast(float) c.r / 255, cast(float) c.g / 255, cast(float) c.b / 255, cast(float) c.a / 255 };
+    v := to_encoded_floats(c);
+
+    return .{ v.x, v.y, v.z, v.w };
 }
 
 run_window :: (m: *Machine, rom: string, cli: Cli) -> s32 {

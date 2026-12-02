@@ -1,6 +1,6 @@
 #import "Basic";
 #import "File";
-#import "Math";
+#import "Extensions/Linear";
 #import "Extensions/Testing";
 #import,dir "../viewer";
 #load "../fixtures.jai";
