@@ -86,7 +86,7 @@ Buffer_Load_Callback :: #type (buffer: *Buffer, user: *void);
 
 BUFFER_DEFAULT_SIZE :: 128 * 1024;
 
-// Adapted from MIT-licensed PL_MPEG by Dominic Szablewski.
+// Adapted from MIT-licensed PL_MPEG by Dominic Szablewski (LICENSE-pl_mpeg in this directory).
 // Original C input/attribution: phoboslab/pl_mpeg, pinned in tools/native/native-libs.json. This is a separate Jai
 // implementation using layouts and checked bounds/I/O; no Jai port input.
 

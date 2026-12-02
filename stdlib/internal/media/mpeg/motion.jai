@@ -1,5 +1,6 @@
 // Motion reconstruction and integer half-pixel filtering adapted from public C
-// pl_mpeg (MIT); source: phoboslab/pl_mpeg, pinned in tools/native/native-libs.json.
+// pl_mpeg (MIT, LICENSE-pl_mpeg in this directory); source: phoboslab/pl_mpeg, pinned in
+// tools/native/native-libs.json (commit c871f2be022ece7ef4f64230b4fb8e1fb9eb6023).
 
 // Reads one motion vector component, given the previous value `motion` and the `r_size` bits of residual, and
 // returns the new value wrapped into the legal range.

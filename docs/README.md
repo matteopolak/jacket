@@ -58,7 +58,7 @@ One page per topic in [language/](language/), describing what jaic does: [module
 - Fuzzing: [stdlib fuzzing](tools/stdlib-fuzzing.md).
 - Performance: [benchmarks and profiling](tools/benchmarks.md), [stdlib benchmarks](tools/stdlib-benchmarks.md), [library comparisons](tools/library-comparisons.md), [performance gate](tools/perf-gate.md), [locked folders](tools/lockdown.md).
 - Conformance: [image codecs](tools/image-conformance.md), [gRPC interoperability](tools/grpc-interop.md).
-- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md).
+- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md), [third-party material](third-party.md).
 
 ## Specifications
 

@@ -39,6 +39,10 @@ A `Tlsf` has no lock by default. Created with `thread_safe = true`, `tlsf_proc` 
 - Every block is `[previous, size|free, payload...]`. `previous` and the size give both physical neighbours, so `release` merges with free neighbours at once.
 - A used block of size zero ends each pool, so no bounds checks are needed.
 
+## Credits
+
+The allocator is the two-level segregated fit design of Masmano, Ripoll, Crespo and Real ("TLSF: a New Dynamic Memory Allocator for Real-Time Systems", 2004). See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 - Size classes: `SECOND_LEVEL_LOG2`, `SMALL_LIMIT`, `FIRST_LEVEL_SHIFT` and `FIRST_LEVELS` in `module.jai`. `FIRST_LEVELS` must stay 32 (a `u32` bitmap). `MAX_BLOCK` follows from it (256 GiB).

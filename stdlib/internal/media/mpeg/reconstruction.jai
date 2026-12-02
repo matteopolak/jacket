@@ -1,5 +1,6 @@
 // Entropy decoding, dequantization and frame ordering adapted from licensed
-// public C pl_mpeg. Reviewed Jai records remain the actual live decoder state.
+// public C pl_mpeg (MIT, LICENSE-pl_mpeg in this directory). Reviewed Jai records remain the actual live
+// decoder state.
 
 // Decodes one 8x8 block of the current macroblock (`block` 0 to 3 luma, 4 and 5 chroma) into `block_data`
 // and adds it to the frame.

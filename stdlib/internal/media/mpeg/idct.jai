@@ -1,5 +1,5 @@
 // Two separable integer passes adapted from the licensed public C pl_mpeg
-// implementation. Coefficients use the decoder's premultiplied scale.
+// implementation (MIT, LICENSE-pl_mpeg in this directory). Coefficients use the decoder's premultiplied scale.
 video_idct :: (block: *s32) {
     B.assert(block != null);
 

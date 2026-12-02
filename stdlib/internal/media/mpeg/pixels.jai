@@ -1,5 +1,6 @@
 // Plane storage and the integer BT.601 transform adapted from the licensed
-// public C pl_mpeg implementation; see phoboslab/pl_mpeg, pinned in tools/native/native-libs.json.
+// public C pl_mpeg implementation (MIT, LICENSE-pl_mpeg in this directory); see phoboslab/pl_mpeg, pinned in
+// tools/native/native-libs.json.
 
 // One 8-bit image plane: `data` holds `height` rows of `width` bytes.
 Plane :: struct {

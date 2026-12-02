@@ -46,6 +46,11 @@
 // defer free(text);
 // assert(text == "10 Mar 2024");
 // ```
+//
+// Credits: the types, names and behaviour follow the jiff crate by Andrew Gallant and its
+// contributors (Unlicense OR MIT, https://github.com/BurntSushi/jiff). The license texts, taken from
+// jiff commit cc6b064d0e412a4553030d4ac324d392e1f3b283, are `LICENSE-jiff-MIT` and
+// `LICENSE-jiff-UNLICENSE` in this folder. A few tests adapt examples from jiff's documentation.
 
 #load "types.jai";
 #load "numeric.jai";

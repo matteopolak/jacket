@@ -141,7 +141,8 @@ civil_random_roundtrip :: () #no_aoc {
     }
 } @test
 
-// Calendar examples: https://docs.rs/jiff/latest/jiff/civil/struct.Date.html#method.checked_add
+// Calendar examples adapted from jiff's documentation (Unlicense OR MIT, see ../LICENSE-jiff-MIT):
+// https://docs.rs/jiff/latest/jiff/civil/struct.Date.html#method.checked_add
 // Jiff's Date + clock-unit examples are outside this API: Date explicitly rejects clock units.
 // Temporal examples: https://tc39.es/proposal-temporal/docs/plaindate.html#dateaddduration-temporalduration--object--string-options-object--temporalplaindate
 published_calendar_examples :: () {

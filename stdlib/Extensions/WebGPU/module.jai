@@ -1,5 +1,6 @@
 // WebGPU through the standard C API (`webgpu.h`). Natively the calls go to wgpu-native; in the browser
-// playground they go to the page's WebGPU.
+// playground they go to the page's WebGPU. The declarations in `generated.jai` come from the webgpu-headers
+// project (BSD 3-Clause, `LICENSE-webgpu-headers` in this folder).
 //
 // The `wgpu*` procedures and `WGPU*` types are the C API as is. The module adds what that API leaves to
 // the platform: `webgpu_request_adapter` and `webgpu_request_device` wait for the asynchronous

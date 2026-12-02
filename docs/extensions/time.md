@@ -189,6 +189,10 @@ PYTHONPATH=tools python3 tools/portable/build_portable.py data
 
 Benchmarks are in `benches/bench.jai`. They measure civil add and until, zone conversion, RFC 3339 text, cached lookup, and offset lookup with table and POSIX rules. Python's `datetime` uses microseconds, so its parse and format comparison does less precision work.
 
+## Credits
+
+The API follows [jiff](https://github.com/BurntSushi/jiff) by Andrew Gallant and its contributors (Unlicense OR MIT). The license texts are `LICENSE-jiff-MIT` and `LICENSE-jiff-UNLICENSE` in `stdlib/Extensions/Time/`. A few tests adapt examples from jiff's documentation. See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 `module.jai` only loads the module's files. Public contracts and examples sit beside their code. Each file starts with its public procedures and keeps private helpers after `#scope_module`.

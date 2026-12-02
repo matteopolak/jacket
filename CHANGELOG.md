@@ -32,6 +32,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.
+- Time, Json, Regex, Meow_Portable, WebGPU and the MPEG decoder credit the projects they follow, and ship those licenses.
 
 #### Docs site
 
@@ -39,6 +40,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - An edited doc example keeps its error underlines after showing more of the program around it.
 - Doc editors keep inlay hints while you type, dropping only those on the lines you edit until the server answers.
 - Extension pages are shorter, and comparison pages open with a features table and generated benchmark results.
+- A Third-party material page lists each copied, translated or modelled item with its upstream, license and notice.
 
 #### Editors
 
@@ -47,6 +49,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 #### Repository tools
 
 - `library_compare.py` and `http_compare.py` take `--update-docs`, which rewrites a page's results table between its markers.
+- Release archives include `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` and the license texts of the Rust crates in the tools.
 
 ## [0.43.0] - 2026-12-01
 

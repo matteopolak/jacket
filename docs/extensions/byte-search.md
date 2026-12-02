@@ -26,6 +26,10 @@ at = Byte_Search.find(*digits, text);
 
 Compile-time calls use the portable 16-byte implementation without probing the CPU, so macros that inspect another CPU target's caller `Code` do not reach that target's feature instructions. Running programs keep normal CPU dispatch.
 
+## Credits
+
+The searches do the job of the [memchr](https://github.com/BurntSushi/memchr) crate (Unlicense OR MIT). The substring fallback is the Two-Way algorithm of Crochemore and Perrin. See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 - New byte search: add an `#insert #run dispatch(...)` line in `#scope_module` using `forward_search` or `backward_search`, then a one-line public procedure.

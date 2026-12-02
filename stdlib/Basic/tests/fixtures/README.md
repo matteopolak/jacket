@@ -1,5 +1,8 @@
 # Original portable-worker fixtures
 
+The vectors come from running Meow hash's C source (cmuratori/meow_hash, zlib License, see
+`stdlib/internal/hash/meow/LICENSE-meow_hash`); they are output data, not a copy of that source.
+
 `meow-vectors.bin` is non-executable test data generated on 2026-10-14 by compiling
 the permitted official Molly Rocket C source with our own
 `native/meow-c-check.cpp`. No supplied reference program or Jai implementation was
