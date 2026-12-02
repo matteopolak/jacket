@@ -35,6 +35,7 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 - Bounds checks are the `BoundsCheck` intrinsic ([pointers and arrays](../language/pointers-and-arrays.md#bounds-checks)); pointer indexing is never checked.
 - `step_budget` counts steps: loop back-edges, calls and `switch` jumps and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0` ([limits](compile-time-limits.md)).
 - String literals and other `read_only` globals live in one page-protected region, so a write traps instead of changing every equal literal.
+- A load, store or copy through a pointer into the stack above the running frame traps with `use of stack memory after its procedure returned: read at 0x...`. That memory belongs to procedures that have returned. The check is one comparison per access, so a pointer to a dead frame that a later call has reused is not caught.
 
 ### Hosts
 
@@ -99,7 +100,7 @@ Thread groups notify the selected worker and stealing peers when work becomes av
 - Threads: anything touching `Interp` from a thread holds the baton; never hold the `Shared` lock across a native call. A new blocking primitive needs a `Block` variant and a case in `Sched::expire_waits`.
 - Extend known native waits only with host SDK identity checks and a system-library binding; keep unknown calls conservative. Preserve caller identity before handing the baton on, and cover no-peer, cancellation, native return values and nested callbacks.
 - New compiler operation: an `Operation` in `build/public_api/mod.rs`, a handler, the engine call in `build/engine.rs`, and a bodiless `#compiler` declaration in `stdlib/Compiler`.
-- Writing a global from the compiler: use `initialize_global`; a plain write into a `read_only` global faults. New ways to write memory call `check_writable`.
+- Writing a global from the compiler: use `initialize_global`; a plain write into a `read_only` global faults. New ways to write memory call `check_writable`, and new ways to read it call `check_live`.
 - x86-64 on an arm64 Mac: `cargo build -p jaic-cli --no-default-features --target x86_64-apple-darwin`, run with `arch -x86_64`.
 
 ## Limits and profiling

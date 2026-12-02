@@ -706,7 +706,7 @@ impl Compiler {
             let procs = self.for_expansion_procs(scope, for_, &op, span)?;
             let wants_pointer = self.for_expansion_wants_pointer(&procs, cty);
             let op = if wants_pointer && !self.ty.types.is_pointer(cty) {
-                let (_, addr) = self.address_of(f, op, span)?;
+                let (_, addr) = self.storage_address(f, op, span)?;
 
                 Operand::Value {
                     ty: self.ty.types.pointer(cty),
@@ -751,7 +751,7 @@ impl Compiler {
                 ..
             } => p,
             other => {
-                let (ty, addr) = self.address_of(f, other, c.span)?;
+                let (ty, addr) = self.storage_address(f, other, c.span)?;
 
                 Operand::Place {
                     ty,

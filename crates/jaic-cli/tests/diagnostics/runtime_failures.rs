@@ -450,3 +450,42 @@ fn failed_assert_reports_the_users_line_not_debug_break() {
         ],
     );
 }
+
+#[test]
+fn a_local_used_after_its_procedure_returned_is_a_runtime_error() {
+    let dir = TempDir::new("dead-stack");
+    let source = "make :: () -> *int {\n    x := 42;\n    return *x;\n}\nother :: () -> int {\n    a: [8] int;\n    for 0..7 a[it] = it;\n    return a[3];\n}\nmain :: () {\n    p := make();\n    other();\n    ACCESS\n}\n";
+
+    for (access, message) in [("y := p.*;", "read at"), ("p.* = 7;", "write at")] {
+        let output = jaic_on(
+            &dir,
+            "dead.jai",
+            &source.replace("ACCESS", access),
+            "-interp",
+            &[],
+        );
+
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        assert_in_order(
+            &stderr(&output),
+            &[
+                &format!(
+                    "dead.jai:13:5: error[runtime-error]: runtime error: use of stack memory after its procedure returned: {message}"
+                ),
+                "help: a local's address outlived its procedure",
+            ],
+        );
+    }
+
+    // A pointer into a frame that is still running is fine, however deep the calls go.
+    let live = jaic_on(
+        &dir,
+        "live.jai",
+        "#import \"Basic\";\nset :: (p: *int, n: int) { if n > 0 set(p, n - 1); else p.* += 1; }\nmain :: () {\n    x := 1;\n    set(*x, 50);\n    print(\"%\\n\", x);\n}\n",
+        "-interp",
+        &[],
+    );
+
+    assert_eq!(live.status.code(), Some(0), "{}", stderr(&live));
+    assert_eq!(String::from_utf8_lossy(&live.stdout), "2\n");
+}

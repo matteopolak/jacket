@@ -433,6 +433,9 @@ impl Compiler {
         }
 
         self.lifetime_finish_body(&mut f, id, &lit);
+        let outs: Vec<_> = f.return_outs.iter().flatten().copied().collect();
+
+        self.check_temporaries(&f, &outs)?;
         let storage_constants = f.runtime_storage_constants;
         let func = f.b.finish();
 
