@@ -17,7 +17,7 @@ import subprocess
 from toolkit import llvm
 from toolkit.download import fetch
 from toolkit.host import require_tool
-from repo_output import host_platform
+from repo_output import host_platform, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT, cargo_target_dir
 
@@ -342,8 +342,9 @@ def main():
         parser.error("cross builds require --cc with the target SDK; no host substitution")
     native_root = build_root() / "audio-native"
     out = (args.out or (native_root / target if args.platform else native_root)).resolve()
-    if not (out.is_relative_to(build_root()) or out.is_relative_to(ROOT)):
-        parser.error("--out must remain inside the configured build root (or this worktree when unset)")
+    allowed = (build_root(), ROOT, shared_output_dir().resolve())
+    if not any(out.is_relative_to(root) for root in allowed):
+        parser.error("--out must be inside the cargo target folder, this worktree or the shared output folder")
     cc = shlex.split(args.cc) if args.cc else ["clang"]
     ar = shlex.split(args.ar) if args.ar else [llvm.require("llvm-ar")]
     build(target, out, cc, ar, args.mingw, args.test_runtime, args.require_device, args.test_vorbis)
