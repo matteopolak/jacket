@@ -90,7 +90,11 @@ pub fn knobs(cli: &Cli) -> jaic::knobs::Knobs {
         run_costs: t.profile_runs,
         // Native builds run generators and #run code in the interpreter too. Record those
         // lines alongside the executable's coverage instead of reporting them as never run.
-        coverage: cli.coverage,
+        coverage: cli.coverage.then(|| {
+            std::path::Path::new(&cli.file)
+                .file_stem()
+                .map_or_else(|| "interp".into(), |s| s.to_string_lossy().into_owned())
+        }),
         body_probe: t.body_probe,
         body_fifo: t.body_fifo,
         speculative_bodies: t.speculative_bodies,

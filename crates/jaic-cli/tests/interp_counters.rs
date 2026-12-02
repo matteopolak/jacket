@@ -172,6 +172,40 @@ fn coverage_lists_how_often_each_line_ran() {
     }
 }
 
+/// Without `JAIC_COVERAGE_FILE`, the file in `JAIC_COVERAGE_DIR` is named after the program,
+/// wherever its name stands among the flags.
+#[test]
+fn the_coverage_file_is_named_after_the_program() {
+    let dir = TempDir::new("cli-coverage-name");
+    let source = counting_program(&dir, "named.jai", "");
+    let runs = dir.join("runs");
+
+    std::fs::create_dir_all(&runs).unwrap();
+    let output = Command::new(JAIC)
+        .arg("-interp")
+        .arg("-coverage")
+        .arg(&source)
+        .env("JAIC_COVERAGE_DIR", &runs)
+        .env_remove("JAIC_COVERAGE_FILE")
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let names: Vec<String> = std::fs::read_dir(&runs)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+
+    assert!(
+        names.len() == 1 && names[0].starts_with("named.") && names[0].ends_with(".cov"),
+        "{names:?}"
+    );
+}
+
 /// `-profile_runs` lists the top-level compile-time runs by the steps they ran, with their
 /// share and place, and prints nothing unless asked.
 #[test]

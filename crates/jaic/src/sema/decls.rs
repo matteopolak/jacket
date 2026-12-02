@@ -219,7 +219,7 @@ impl Compiler {
             // tells the coverage runtime where each test starts.
             "_JAIC_COVERAGE" => {
                 return Ok(Resolved::Const {
-                    value: Value::Bool(crate::knobs::get().coverage),
+                    value: Value::Bool(crate::knobs::get().coverage.is_some()),
                     ty: TypeId::BOOL,
                 });
             }
