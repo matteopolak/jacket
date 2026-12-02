@@ -8,6 +8,21 @@
 
 UNIT_BOX :: Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.{ 1, 1, 1 } };
 
+a_long_thin_triangle_keeps_accurate_barycentric_weights :: () {
+    t := Triangle3.{
+        a = Vec3.{ 1.471147, 9.325781, -8.438684 },
+        b = Vec3.{ 4.666151, -8.32564, 1.03889 },
+        c = Vec3.{ 3.844819, -3.740232, -1.288131 },
+    };
+    p := Vec3.{ 6.040508, 6.850097, 7.538824 };
+    w, ok := barycentric(t, p);
+    flat := closest_point(Plane3.{ normal = normal(t), offset = dot(normal(t), t.a) }, p);
+    rebuilt := from_barycentric(t, w);
+
+    print("weights % rebuilt % expected %\n", w, rebuilt, flat);
+    expect(ok && approx_equal(rebuilt, flat, 2.0e-3));
+}
+
 a_ray_starting_inside_a_solid_hits_at_zero :: () {
     ray := Ray3.{ origin = Vec3.ZERO, direction = Vec3.X };
 
