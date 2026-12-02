@@ -37,13 +37,14 @@ Aliases follow Linear: `Aabb2`, `Aabb3`, `DAabb3` for `float64`, `Sphere3`, `Ray
 
 ## Ray casts
 
-`raycast(ray, shape, max_distance)` returns a `Hit` and whether the ray met the shape. It takes a sphere, box, oriented box, capsule or plane in 2D or 3D, and a 3D triangle.
+`raycast(ray, shape, max_distance)` returns a `Hit` and whether the ray met the shape. It takes a sphere, box, oriented box, capsule, plane or triangle in 2D or 3D, a 2D segment and a frustum.
 
 - The normal is a unit vector that faces against the ray.
 - `distance` counts in lengths of `ray.direction`. It is a distance when the direction is a unit vector.
 - A ray that starts inside a solid hits at distance 0 with a zero normal. `ray_interval` gives where it leaves.
 - Grazing a box edge or a sphere's rim hits.
-- A ray parallel to a plane or triangle misses, even when it lies in it.
+- A 2D triangle is a solid region whichever way its corners run. A 3D triangle, a 2D segment and a plane are flat and two-sided.
+- A ray parallel to a plane, a 3D triangle or a 2D segment misses, even when it lies in it.
 - An empty box or a negative radius is never hit.
 
 Build rays with `ray_through(Ray3, from, to)`, or from a screen point with `ray_from_ndc_zo` and `ray_from_ndc_no`, which take the inverse of `projection * view`. NDC y points up. Vulkan's clip space points y down: flip `ndc.y` once.
@@ -53,10 +54,24 @@ Build rays with `ray_through(Ray3, from, to)`, or from a screen point with `ray_
 `overlaps(a, b)` takes most pairs of sphere, box, oriented box, capsule, segment, triangle and plane, in either order. The doc comment on `overlaps` lists the pairs; an unsupported pair fails to compile with a message that says so.
 
 - Shapes are closed: touching counts.
-- Two 3D segments overlap only when they meet exactly. Compare `distance_between` with a tolerance, or use capsules.
+- Two 3D segments, or a segment and a box, triangle or plane, overlap only when they meet exactly. `overlaps(a, b, tolerance)` is true when the shapes overlap or are at most `tolerance` apart.
 - A shape with a negative size overlaps nothing, and the empty box overlaps nothing.
 
-`contains(shape, point)` tests a point against any solid shape or a frustum, and `contains(outer_box, inner_box)` tests a box.
+`contains(shape, point)` tests a point against a sphere, box, oriented box, capsule, 2D triangle or frustum, and `contains(outer_box, inner_box)` tests a box.
+
+## What each query takes
+
+`2D` and `3D` mark the dimensions a query accepts. A shape with no mark is not taken.
+
+| Shape | `raycast` | `overlaps` | `contains` a point | `closest_point` | `bounds` | `classify` |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sphere, Capsule, Aabb, Obb | 2D, 3D | 2D, 3D | 2D, 3D | 2D, 3D | 2D, 3D | 3D |
+| Triangle | 2D, 3D | 2D, 3D | 2D | 2D, 3D | 2D, 3D | 3D |
+| Segment | 2D | 2D, 3D | | 2D, 3D | 2D, 3D | 3D |
+| Plane | 2D, 3D | 2D, 3D | | 2D, 3D | | |
+| Frustum | 3D | 3D | 3D | | 3D | |
+
+Why the gaps are there: a ray meets a 3D segment only by coincidence, so use a thin capsule. A 3D triangle and a plane are flat and hold no point. A frustum exists in 3D only, and a plane is the infinite case of everything, so it has no box.
 
 ## Distances
 
@@ -75,11 +90,17 @@ Build rays with `ray_through(Ray3, from, to)`, or from a screen point with `ray_
 
 `frustum_zo(Frustum, view_proj)` is for depth 0 to 1 (WebGPU, Vulkan, Metal, Direct3D) and `frustum_no` for depth -1 to 1 (OpenGL). Planes are normalized, so `signed_distance` to one is in world units. A reverse-Z or infinite-far projection works as it is.
 
-`classify(frustum, shape)` returns `.OUTSIDE`, `.INTERSECTING` or `.INSIDE` for a sphere, box or oriented box. It never reports a visible shape as outside, and keeps a few shapes near the frustum's corners that are not visible.
+`classify(frustum, shape)` returns `.OUTSIDE`, `.INTERSECTING` or `.INSIDE` for a sphere, box, oriented box, capsule, segment or triangle. It never reports a visible shape as outside, and keeps a few shapes near the frustum's corners that are not visible.
+
+- `frustum_corners(frustum)` gives the eight corners and whether they exist. A frustum with an infinite far plane has none, and `bounds(frustum)` then reaches infinity.
+- `fit_orthographic_zo(box, direction, up)` and `fit_orthographic_no` build the view-projection of a light looking along `direction` that just holds `box`, for depth 0 to 1 and -1 to 1. `fit_frustum(Frustum, box, direction, up)` gives its frustum.
+- `frustum_zo` and `frustum_no` take every projection Linear builds: perspective and orthographic, right- and left-handed, finite and infinite reverse-Z.
 
 ## Tests
 
 The module is checked against independent formulations on random shapes (ray casts against face planes, overlaps against distances, distances against searches), against hand-written edge cases, and against expected values from `tools/generators/generate_geometry_expected.py`, which computes ray, box, sphere and segment cases in exact fractions.
+
+`tests/threejs.jai` is a translation of three.js's Ray, Box3, Sphere, Plane, Triangle and Frustum unit tests (MIT license, kept in `tests/three.js-LICENSE`). The file header names the commit and how each three.js convention maps to this module's. Plane offsets have the opposite sign.
 
 ## Credits
 

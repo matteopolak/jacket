@@ -62,6 +62,8 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Noise | `stdlib/Extensions/Noise/` (`LICENSE-opensimplex2`) | KdotJPG/OpenSimplex2, commit 4cd120d3 | CC0 | Simplex noise and its gradient tables |
 | Perlin noise | `stdlib/Extensions/Noise/gradient.jai`, `tools/generators/generate_noise_expected.py` | Ken Perlin, `ImprovedNoise.java` (2002) | Published with a copyright line and no license | The reference permutation, and a port of the reference used to compute expected values |
 | Geometry | `stdlib/Extensions/Geometry/` | Ericson, *Real-Time Collision Detection*; Moller-Trumbore; Arvo | Published algorithms | Closest point on a triangle, segment-triangle test, transformed boxes |
+| Geometry tests | `stdlib/Extensions/Geometry/tests/threejs.jai` (`three.js-LICENSE`) | mrdoob/three.js `test/unit/src/math`, commit 8c808ac8 | MIT | Translated tests |
+| Spatial | `stdlib/Extensions/Spatial/bvh.jai` | Box2D dynamic tree (erincatto/box2d) | MIT | Insertion cost, sibling choice and rotations follow its design |
 | Gltf | `stdlib/Extensions/Gltf/` | Khronos Group, glTF 2.0 | A published format; sample models are fetched, not committed | Structures and names follow the specification |
 | Pack | `stdlib/Extensions/Pack/` | IEEE 754 binary16; Vulkan, OpenGL and Direct3D format definitions | Published formats | Bit layouts; expected values come from Python |
 

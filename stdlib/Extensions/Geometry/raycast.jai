@@ -2,7 +2,8 @@
 
 // The first point where the ray meets the shape, as `(hit, ok)`; `ok` is false when it does not
 // (and the hit is zero). `max_distance` limits the search: a hit farther than that is a miss. It
-// takes a [Sphere], [Aabb], [Obb], [Capsule] or [Plane] (2D or 3D) and a 3D [Triangle].
+// takes a [Sphere], [Aabb], [Obb], [Capsule], [Plane] or [Triangle] (2D or 3D), a 2D [Segment] and a
+// [Frustum].
 //
 // The [Hit] holds the `distance` (in lengths of `ray.direction`, so it is a distance when the
 // direction is a unit vector), the `point` and the surface `normal`, a unit vector that faces
@@ -10,15 +11,18 @@
 //
 // Edge cases:
 //
-// - A ray that starts inside a solid shape or on its surface (a sphere, box or capsule) hits at
-//   distance 0 with `point` the origin and a zero `normal`. For the point where it leaves, use
-//   [ray_interval].
+// - A ray that starts inside a solid shape or on its surface (a sphere, box, capsule, 2D triangle or
+//   frustum) hits at distance 0 with `point` the origin and a zero `normal`. For the point where it
+//   leaves, use [ray_interval].
 // - A ray that only grazes a shape (touches a box edge or a sphere's rim) hits: shapes are closed.
-// - A ray parallel to a [Plane] or [Triangle] misses, even when it lies in it, since it has no single
-//   entry point. A ray that starts on a plane or triangle hits at distance 0, with the normal
-//   facing the side the ray comes from (a ray lying in a plane faces the normal of the plane).
-// - A [Triangle] and a [Plane] are two-sided. The normal of a triangle hit is the triangle's
-//   [normal], flipped to face the ray.
+// - A ray parallel to a [Plane], a 2D [Segment] or a 3D [Triangle] misses, even when it lies in it,
+//   since it has no single entry point. A ray that starts on one of them hits at distance 0, with
+//   the normal facing the side the ray comes from (a ray lying in a plane faces the normal of the
+//   plane).
+// - A 3D [Triangle], a 2D [Segment] and a [Plane] are two-sided. The normal of a 3D triangle hit is
+//   the triangle's [normal], flipped to face the ray. A 2D triangle is a solid region, whichever way
+//   its corners run, and a degenerate one is never hit.
+// - A 3D [Segment] is not taken: a ray meets it only by coincidence. Use a thin [Capsule].
 // - A ray with a zero direction is a point: it hits at distance 0 when the point is inside a
 //   solid shape or on a plane, and otherwise misses.
 // - An empty box, and a negative `max_distance`, are never hit. A negative radius is never hit.
@@ -35,11 +39,11 @@
 // ```
 raycast :: (ray: $R/Ray, shape: $S, max_distance: R.T = Math.FLOAT32_INFINITY) -> Hit(R.N, R.T), bool #modify {
     kind := shape_kind(S);
-    if kind != .SPHERE && kind != .AABB && kind != .OBB && kind != .CAPSULE && kind != .PLANE && kind != .TRIANGLE {
-        return false, tprint("Geometry: raycast takes a sphere, box, oriented box, capsule, plane or 3D triangle, not %", S);
+    if kind != .SPHERE && kind != .AABB && kind != .OBB && kind != .CAPSULE && kind != .PLANE && kind != .TRIANGLE && kind != .SEGMENT && kind != .FRUSTUM {
+        return false, tprint("Geometry: raycast takes a sphere, box, oriented box, capsule, plane, triangle, 2D segment or frustum, not %", S);
     }
 
-    if kind == .TRIANGLE && shape_dimension(S) != 3 return false, "Geometry: raycast takes a 3D triangle; a 2D triangle is a region, test it with ray_interval of its edges or overlaps";
+    if kind == .SEGMENT && shape_dimension(S) != 2 return false, "Geometry: a ray meets a 3D segment only by coincidence; raycast a thin Capsule instead";
 
     return shapes_agree(R, S, "raycast");
 } {
@@ -48,8 +52,20 @@ raycast :: (ray: $R/Ray, shape: $S, max_distance: R.T = Math.FLOAT32_INFINITY) -
 
     #if shape_kind(S) == .PLANE {
         return raycast_plane(ray, shape, max_distance);
+    } else #if shape_kind(S) == .SEGMENT {
+        return raycast_segment_2d(ray, shape, max_distance);
     } else #if shape_kind(S) == .TRIANGLE {
-        return raycast_triangle(ray, shape, max_distance);
+        #if R.N == 2 {
+            planes, valid := triangle_planes(shape);
+            if !valid return miss, false;
+            t_in, t_out, outward, ok := planes_interval(ray.origin, ray.direction, planes);
+            return solid_hit(ray, max_distance, t_in, ok, outward);
+        } else {
+            return raycast_triangle(ray, shape, max_distance);
+        }
+    } else #if shape_kind(S) == .FRUSTUM {
+        t_in, t_out, outward, ok := planes_interval(ray.origin, ray.direction, shape.planes);
+        return solid_hit(ray, max_distance, t_in, ok, outward);
     } else #if shape_kind(S) == .AABB {
         if is_empty(shape) return miss, false;
         t_in, t_out, axis, sign, ok := slab_interval(ray.origin, ray.direction, shape.min, shape.max);
@@ -75,8 +91,8 @@ raycast :: (ray: $R/Ray, shape: $S, max_distance: R.T = Math.FLOAT32_INFINITY) -
 // The range of ray parameters `t` where the ray is inside the shape, as `(enter, exit, ok)`: the
 // ray is inside for `t` from `enter` to `exit` (in lengths of `ray.direction`). `enter` is negative
 // when the ray starts inside the shape. `ok` is false when the ray never meets the shape, or
-// the shape lies wholly behind the origin. It takes a [Sphere], [Aabb], [Obb] or [Capsule]. This
-// is how to find where a ray leaves a shape.
+// the shape lies wholly behind the origin. It takes a [Sphere], [Aabb], [Obb] or [Capsule], a 2D
+// [Triangle] and a [Frustum]. This is how to find where a ray leaves a shape.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -89,9 +105,11 @@ raycast :: (ray: $R/Ray, shape: $S, max_distance: R.T = Math.FLOAT32_INFINITY) -
 // ```
 ray_interval :: (ray: $R/Ray, shape: $S) -> R.T, R.T, bool #modify {
     kind := shape_kind(S);
-    if kind != .SPHERE && kind != .AABB && kind != .OBB && kind != .CAPSULE {
-        return false, tprint("Geometry: ray_interval takes a sphere, box, oriented box or capsule, not %", S);
+    if kind != .SPHERE && kind != .AABB && kind != .OBB && kind != .CAPSULE && kind != .TRIANGLE && kind != .FRUSTUM {
+        return false, tprint("Geometry: ray_interval takes a sphere, box, oriented box, capsule, 2D triangle or frustum, not %", S);
     }
+
+    if kind == .TRIANGLE && shape_dimension(S) != 2 return false, "Geometry: a 3D triangle is flat and has no interval; use raycast";
 
     return shapes_agree(R, S, "ray_interval");
 } {
@@ -103,6 +121,14 @@ ray_interval :: (ray: $R/Ray, shape: $S) -> R.T, R.T, bool #modify {
         return t_in, t_out, ok;
     } else #if shape_kind(S) == .OBB {
         t_in, t_out, axis, sign, ok := slab_interval(transpose(shape.axes) * (ray.origin - shape.center), transpose(shape.axes) * ray.direction, -shape.half_extents, shape.half_extents);
+        return t_in, t_out, ok;
+    } else #if shape_kind(S) == .TRIANGLE {
+        planes, valid := triangle_planes(shape);
+        if !valid return 0, 0, false;
+        t_in, t_out, outward, ok := planes_interval(ray.origin, ray.direction, planes);
+        return t_in, t_out, ok;
+    } else #if shape_kind(S) == .FRUSTUM {
+        t_in, t_out, outward, ok := planes_interval(ray.origin, ray.direction, shape.planes);
         return t_in, t_out, ok;
     } else {
         return capsule_interval(ray.origin, ray.direction, shape.a, shape.b, shape.radius);
@@ -129,6 +155,57 @@ solid_hit :: (ray: $R/Ray, max_distance: R.T, t_in: R.T, ok: bool, normal: Vec(R
     hit.normal = normal;
 
     return hit, true;
+}
+
+// The interval of the ray `o + d t` inside the region where `signed_distance` is at least 0 for every
+// plane, with the outward normal of the plane it enters through (zero when it never enters one). A
+// plane the ray runs along holds it or rules it out by where the origin is.
+planes_interval :: (o: Vec($N, $T), d: Vec(N, T), planes: [] Plane(N, T)) -> T, T, Vec(N, T), bool {
+    t_in := -infinity(T);
+    t_out := infinity(T);
+    outward: Vec(N, T);
+
+    for planes {
+        height := signed_distance(it, o);
+        slope := dot(it.normal, d);
+
+        if slope == 0 {
+            if height < 0 return 0, 0, outward, false;
+            continue;
+        }
+
+        t := -height / slope;
+
+        if slope > 0 {
+            if t > t_in {
+                t_in = t;
+                outward = -it.normal;
+            }
+        } else {
+            t_out = smin(t_out, t);
+        }
+    }
+
+    return t_in, t_out, outward, t_in <= t_out && t_out >= 0;
+}
+
+// The three inward-facing edge lines of a 2D triangle of either winding, and false when it has no area.
+triangle_planes :: (triangle: Triangle(2, $T)) -> [3] Plane(2, T), bool {
+    planes: [3] Plane(2, T);
+    turn := perp_dot(triangle.b - triangle.a, triangle.c - triangle.a);
+
+    if turn == 0 return planes, false;
+
+    corners := Vec(2, T).[triangle.a, triangle.b, triangle.c];
+    side: T = ifx turn > 0 then 1 else -1;
+
+    for i: 0..2 {
+        start := corners[i];
+        n := normalize_or_zero(perp(corners[(i + 1) % 3] - start)) * side;
+        planes[i] = .{ n, dot(n, start) };
+    }
+
+    return planes, true;
 }
 
 unit_vector :: ($N: int, $T: Type, axis: int, sign: T) -> Vec(N, T) {
@@ -302,6 +379,28 @@ raycast_plane :: (ray: $R/Ray, plane: Plane(R.N, R.T), max_distance: R.T) -> Hit
     hit.distance = t;
     hit.point = ray.origin + ray.direction * t;
     hit.normal = ifx height > 0 then plane.normal else -plane.normal;
+
+    return hit, true;
+}
+
+raycast_segment_2d :: (ray: $R/Ray, segment: Segment(2, R.T), max_distance: R.T) -> Hit(2, R.T), bool {
+    hit: Hit(2, R.T);
+    edge := segment.b - segment.a;
+    turn := perp_dot(ray.direction, edge);
+
+    if turn == 0 return hit, false;
+
+    gap := segment.a - ray.origin;
+    t := perp_dot(gap, edge) / turn;
+    s := perp_dot(gap, ray.direction) / turn;
+
+    if t < 0 || t > max_distance || s < 0 || s > 1 return hit, false;
+
+    n := normalize_or_zero(perp(edge));
+
+    hit.distance = t;
+    hit.point = ray.origin + ray.direction * t;
+    hit.normal = ifx dot(n, ray.direction) > 0 then -n else n;
 
     return hit, true;
 }

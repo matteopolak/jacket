@@ -14,7 +14,7 @@
 // | [Segment] | | | | | yes | yes | yes |
 // | [Triangle] | | | | | | yes | yes |
 //
-// and a [Frustum] with a sphere, an `Aabb` or an `Obb` (conservative, see [classify]). A [Plane]
+// and a [Frustum] with any of them but a plane (conservative, see [classify]). A [Plane]
 // is an infinite surface, so a shape overlaps it when it reaches both sides or touches it. Shapes
 // must have one dimension and one float type. Rays are not here: [raycast] answers whether a ray
 // hits.
@@ -23,8 +23,8 @@
 //
 // - An empty `Aabb` overlaps nothing.
 // - A [Triangle] is a flat region; two triangles in one plane overlap where they share area.
-// - Two [Segment]s in 3D overlap only when they meet exactly, which rounding rarely allows. Use
-//   [distance_between] with a tolerance, or a [Capsule].
+// - Two [Segment]s in 3D, or a segment and a box, triangle or plane, overlap only when they meet
+//   exactly, which rounding rarely allows. Use `overlaps(a, b, tolerance)`, which takes a distance.
 // - A shape with a negative radius or half size overlaps nothing.
 //
 // ```jai
@@ -37,6 +37,8 @@
 overlaps :: (a: $A, b: $B) -> bool #modify {
     return overlap_pair_valid(A, B);
 } {
+    if is_void(a) || is_void(b) return false;
+
     #if kind_rank(A) > kind_rank(B) {
         return overlaps(b, a);
     } else #if shape_kind(A) == .SPHERE {
@@ -52,9 +54,66 @@ overlaps :: (a: $A, b: $B) -> bool #modify {
     }
 }
 
+// Whether two shapes are within `tolerance` of each other: they overlap, or the gap between them is at
+// most `tolerance`. It takes the pairs [overlaps] takes, except those with a [Frustum]. Use it where
+// rounding decides an exact test: two 3D segments that should meet, a segment resting on a
+// triangle or box, a segment touching a plane. A `tolerance` of 0 is [overlaps], and a negative one
+// matches nothing.
+//
+// ```jai
+// #import "Extensions/Linear";
+// a := Segment3.{ a = Vec3.{ -1, 0, 0 }, b = Vec3.{ 1, 0, 0 } };
+// b := Segment3.{ a = Vec3.{ 0, 1.0e-6, -1 }, b = Vec3.{ 0, 1.0e-6, 1 } };
+// assert(!overlaps(a, b) && overlaps(a, b, 1.0e-5));
+// assert(!overlaps(a, b, 1.0e-7));
+// ```
+overlaps :: (a: $A, b: $B, tolerance: A.T) -> bool #modify {
+    if shape_kind(A) == .FRUSTUM || shape_kind(B) == .FRUSTUM {
+        return false, "Geometry: overlaps with a tolerance does not take a frustum; use classify";
+    }
+
+    return overlap_pair_valid(A, B);
+} {
+    if tolerance < 0 return false;
+
+    #if kind_rank(A) > kind_rank(B) {
+        return overlaps(b, a, tolerance);
+    } else #if shape_kind(A) == .SPHERE {
+        if a.radius < 0 return false;
+        return overlaps(Sphere(A.N, A.T).{ a.center, a.radius + tolerance }, b);
+    } else #if shape_kind(A) == .CAPSULE || shape_kind(A) == .SEGMENT {
+        radius := rounded_radius(a);
+        if radius < 0 return false;
+        return overlaps(Capsule(A.N, A.T).{ a.a, a.b, radius + tolerance }, b);
+    } else #if shape_kind(B) == .CAPSULE || shape_kind(B) == .SEGMENT {
+        radius := rounded_radius(b);
+        if radius < 0 return false;
+        return overlaps(a, Capsule(A.N, A.T).{ b.a, b.b, radius + tolerance });
+    } else #if shape_kind(B) == .PLANE {
+        #if shape_kind(A) == .AABB {
+            if is_empty(a) return false;
+        }
+
+        low, high := extent_on(a, b.normal);
+
+        return low - tolerance <= b.offset && b.offset <= high + tolerance;
+    } else {
+        #if shape_kind(A) == .AABB {
+            if is_empty(a) return false;
+        }
+
+        #if shape_kind(B) == .AABB {
+            if is_empty(b) return false;
+        }
+
+        return overlaps(a, b) || polytope_distance_squared(a, b) <= tolerance * tolerance;
+    }
+}
+
 // How a shape lies against a view volume: [Containment.OUTSIDE] when it is wholly outside some
 // plane, [Containment.INSIDE] when it is wholly inside every plane, and
-// [Containment.INTERSECTING] otherwise. `shape` is a [Sphere], an [Aabb] or an [Obb].
+// [Containment.INTERSECTING] otherwise. `shape` is a 3D [Sphere], [Aabb], [Obb], [Capsule],
+// [Segment] or [Triangle].
 //
 // The test is the usual per-plane one, so it is exact for `INSIDE` but conservative for
 // `INTERSECTING`: a shape outside the volume but not wholly behind any one plane (near an edge or a
@@ -71,15 +130,13 @@ overlaps :: (a: $A, b: $B) -> bool #modify {
 // ```
 classify :: (frustum: $F/Frustum_Of, shape: $S) -> Containment #modify {
     kind := shape_kind(S);
-    if (kind != .SPHERE && kind != .AABB && kind != .OBB) || shape_element(S) != shape_element(F) {
-        return false, tprint("Geometry: classify takes a frustum and a 3D sphere, box or oriented box of the same float type, not % and %", F, S);
+    if (kind != .SPHERE && kind != .AABB && kind != .OBB && kind != .CAPSULE && kind != .SEGMENT && kind != .TRIANGLE) || shape_element(S) != shape_element(F) {
+        return false, tprint("Geometry: classify takes a frustum and a 3D sphere, box, oriented box, capsule, segment or triangle of the same float type, not % and %", F, S);
     }
 
     return shape_dimension(S) == 3, tprint("Geometry: classify takes a 3D shape, not %", S);
 } {
-    #if shape_kind(S) == .AABB {
-        if is_empty(shape) return .OUTSIDE;
-    }
+    if is_void(shape) return .OUTSIDE;
 
     result := Containment.INSIDE;
 
@@ -97,7 +154,7 @@ classify :: (frustum: $F/Frustum_Of, shape: $S) -> Containment #modify {
 overlap_pair_valid :: (A: Type, B: Type) -> bool, string {
     a := shape_kind(A);
     b := shape_kind(B);
-    why := tprint("Geometry: overlaps does not take % and %; it takes two of sphere, box, oriented box, capsule, segment, triangle and plane, or a frustum with a sphere or box (rays go through raycast)", A, B);
+    why := tprint("Geometry: overlaps does not take % and %; it takes two of sphere, box, oriented box, capsule, segment, triangle and plane, or a frustum with any of them but a plane (rays go through raycast)", A, B);
 
     if a == .NONE || b == .NONE || a == .RAY || b == .RAY return false, why;
     if a == .FRUSTUM && b == .FRUSTUM return false, why;
@@ -105,7 +162,7 @@ overlap_pair_valid :: (A: Type, B: Type) -> bool, string {
 
     if a == .FRUSTUM || b == .FRUSTUM {
         other := ifx a == .FRUSTUM then b else a;
-        if other != .SPHERE && other != .AABB && other != .OBB return false, why;
+        if other == .PLANE return false, why;
         other_type := ifx a == .FRUSTUM then B else A;
         if shape_dimension(other_type) != 3 return false, why;
     }
@@ -168,6 +225,8 @@ rounded_overlaps :: (a: $A, b: $B) -> bool {
     #if shape_kind(B) == .CAPSULE || shape_kind(B) == .SEGMENT {
         r := ra + rounded_radius(b);
         return segment_distance_squared(a.a, a.b, Segment(A.N, A.T).{ b.a, b.b }) <= r * r;
+    } else #if shape_kind(B) == .FRUSTUM {
+        return classify(b, a) != .OUTSIDE;
     } else #if shape_kind(B) == .PLANE {
         low, high := extent_on(a, b.normal);
         return low <= b.offset && b.offset <= high;
@@ -178,11 +237,28 @@ rounded_overlaps :: (a: $A, b: $B) -> bool {
 
 // Overlap for a triangle `a` and a triangle or plane `b`.
 triangle_overlaps :: (a: $A, b: $B) -> bool {
-    #if shape_kind(B) == .PLANE {
+    #if shape_kind(B) == .FRUSTUM {
+        return classify(b, a) != .OUTSIDE;
+    } else #if shape_kind(B) == .PLANE {
         low, high := extent_on(a, b.normal);
         return low <= b.offset && b.offset <= high;
     } else {
         return separating_axis_overlap(convex_of(a), convex_of(b));
+    }
+}
+
+// Whether the shape holds no point: an empty box, or a negative radius or half size. Nothing
+// overlaps it.
+is_void :: (shape: $S) -> bool {
+    #if shape_kind(S) == .SPHERE || shape_kind(S) == .CAPSULE {
+        return shape.radius < 0;
+    } else #if shape_kind(S) == .AABB {
+        return is_empty(shape);
+    } else #if shape_kind(S) == .OBB {
+        for i: 0..S.N - 1 if shape.half_extents.e[i] < 0 return true;
+        return false;
+    } else {
+        return false;
     }
 }
 
@@ -306,6 +382,56 @@ convex_of :: (box: $A) -> Convex(A.N, A.T) {
 
         return result;
     }
+}
+
+// The square of the gap between two convex polytopes (boxes and triangles) that do not overlap: the
+// nearest pair of features is a corner against the other shape, or in 3D an edge against an edge.
+polytope_distance_squared :: (a: $A, b: $B) -> A.T {
+    ca := convex_of(a);
+    cb := convex_of(b);
+    best := infinity(A.T);
+
+    for i: 0..ca.vert_count - 1 best = smin(best, distance_squared_to(b, ca.verts[i]));
+    for i: 0..cb.vert_count - 1 best = smin(best, distance_squared_to(a, cb.verts[i]));
+
+    #if A.N == 3 {
+        edges_a, count_a := polytope_edges(ca);
+        edges_b, count_b := polytope_edges(cb);
+
+        for i: 0..count_a - 1 {
+            for j: 0..count_b - 1 {
+                p, q := closest_between_segments(edges_a[i].a, edges_a[i].b, edges_b[j].a, edges_b[j].b);
+                best = smin(best, distance_squared(p, q));
+            }
+        }
+    }
+
+    return best;
+}
+
+// The edges of a 3D box (12, corners that differ in one bit of their index) or triangle (3).
+polytope_edges :: (shape: Convex(3, $T)) -> [12] Segment(3, T), int {
+    edges: [12] Segment(3, T);
+    count := 0;
+
+    if shape.vert_count == 3 {
+        for i: 0..2 {
+            edges[i] = .{ shape.verts[i], shape.verts[(i + 1) % 3] };
+        }
+
+        return edges, 3;
+    }
+
+    for k: 0..7 {
+        for j: 0..2 {
+            if ((k >> j) & 1) == 0 {
+                edges[count] = .{ shape.verts[k], shape.verts[k | (1 << j)] };
+                count += 1;
+            }
+        }
+    }
+
+    return edges, count;
 }
 
 // Whether `axis` (not necessarily a unit vector) leaves a gap between the two polytopes.
