@@ -54,5 +54,11 @@ test('an unmatched bracket or one of the wrong kind boxes nothing', () => {
   assert.deepEqual(boxed('(a])|'), [3, 0]);
   // The unmatched `]` before the caret gives way to the `)` after it.
   assert.deepEqual(boxed('(a]|)'), [3, 0]);
-  assert.deepEqual(bracketPairs('(]'), new Map([[0, -1], [1, -1]]));
+  assert.deepEqual(
+    bracketPairs('(]'),
+    new Map([
+      [0, -1],
+      [1, -1],
+    ]),
+  );
 });
