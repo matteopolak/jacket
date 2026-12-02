@@ -26,10 +26,26 @@ leaks_in :: (report: D.Leak_Report) -> s64 {
     return total;
 }
 
+// Asserts the report has `want` leaks; when it does not, prints each leak first. The sizes tell the
+// allocations apart: children array 32000 bytes, holder 32008, a child 24, the pool range 64.
+expect_leaks :: (report: D.Leak_Report, want: s64, loc := #caller_location) {
+    found := leaks_in(report);
+    if found != want {
+        print("% leaks, want %:\n", found, want);
+
+        for summary: report.sorted_summaries {
+            print("  % allocations of % bytes, holding % more of % bytes\n", summary.count, summary.bytes, summary.child_count, summary.child_bytes);
+        }
+    }
+
+    assert(found == want, "% leaks, want %", found, want, loc = loc);
+}
+
 // A report over thousands of allocations: one holder points into each of them.
 many :: () {
     children := cast(**u8) D.alloc(COUNT * size_of(*u8));
-    holder := cast(**u8) D.alloc(COUNT * size_of(*u8));
+    // One spare slot gives the holder a size of its own in the failure output.
+    holder := cast(**u8) D.alloc((COUNT + 1) * size_of(*u8));
 
     for i: 0..COUNT - 1 {
         child := cast(*u8) D.alloc(CHILD_SIZE);
@@ -48,14 +64,14 @@ many :: () {
     count, bytes := children_of_owners(report);
 
     assert(count == COUNT && bytes == COUNT * CHILD_SIZE, "% children of % bytes, want % of %", count, bytes, COUNT, COUNT * CHILD_SIZE);
-    assert(leaks_in(report) == COUNT + 2, "% leaks, want %", leaks_in(report), COUNT + 2);
+    expect_leaks(report, COUNT + 2);
     D.deinit(*report);
 
     root = holder;
     report = D.make_leak_report();
 
     // Everything the global holder points into is reachable, and only the children array is left.
-    assert(leaks_in(report) == 1, "% leaks, want 1", leaks_in(report));
+    expect_leaks(report, 1);
     D.deinit(*report);
     root = null;
 
@@ -94,7 +110,7 @@ inside_block :: () {
 
     root = holder;
     report = D.make_leak_report();
-    assert(leaks_in(report) == 0, "% leaks, want 0", leaks_in(report));
+    expect_leaks(report, 0);
     D.deinit(*report);
     root = null;
     D.free(holder);
