@@ -139,12 +139,13 @@ find_bad_target_byte :: (data: *u8, start: int, end: int) -> int {
 
 // Finds the end of the line that starts at data[start], which continues a line whose last byte
 // so far was a CR when `after_cr`. Returns the index of the LF that ends it (-1 if the data ends
-// first) and whether a CR or LF stands alone, which no line may hold.
+// first) and whether a CR or LF stands alone, which no line may hold. When one does, the index is
+// where the valid part of the line ends: the offending LF, or the byte after a CR that no LF follows.
 find_line_end :: (data: [] u8, start: int, after_cr: bool) -> int, bool {
     i := start;
 
     if after_cr && i < data.count {
-        if data[i] != #char "\n" return -1, true;
+        if data[i] != #char "\n" return i, true;
 
         return i, false;
     }
@@ -184,11 +185,11 @@ find_line_end :: (data: [] u8, start: int, after_cr: bool) -> int, bool {
 
         if hit < 0 return -1, false;
 
-        if base[hit] == #char "\n" return -1, true; // an LF without its CR
+        if base[hit] == #char "\n" return hit, true; // an LF without its CR
 
         if hit + 1 >= data.count return -1, false; // the CR is the last byte so far
 
-        if base[hit + 1] != #char "\n" return -1, true;
+        if base[hit + 1] != #char "\n" return hit + 1, true;
 
         return hit + 1, false;
     }

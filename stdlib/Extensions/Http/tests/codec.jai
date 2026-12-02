@@ -578,7 +578,109 @@ test_dates :: () {
     }
 }
 
+// An error in a head line names the start of that line, however the input was split.
+test_error_offsets :: () {
+    texts := string.["GET / HTTP/1.\rHost: a\r\n\r\n", "GET / HTTP/1.1\r\nHost: a\rb\r\n\r\n", "GET / HTTP/1.1\r\nHost: a\r\n b\r\n\r\n"];
+    expected := int.[0, 16, 25];
+    kinds := Parse_Error_Kind.[.BAD_LINE_ENDING, .BAD_LINE_ENDING, .OBS_FOLD];
+
+    for text, which: texts {
+        for piece: int.[0, 1, 3, 7] {
+            parser: Parser;
+
+            parser_init(*parser, .REQUEST);
+            defer parser_free(*parser);
+
+            at := 0;
+
+            while at < text.count {
+                count := text.count - at;
+                if piece > 0 count = min(count, piece);
+
+                used, event := parse(*parser, .{ count, text.data + at });
+
+                at += used;
+
+                if event.kind == .ERROR break;
+            }
+
+            check(parser.error.kind == kinds[which], tprint("text % fails with %, not %", which, kinds[which], parser.error.kind));
+            check(parser.error.offset == expected[which], tprint("text % pieces %: offset % is %", which, piece, parser.error.offset, expected[which]));
+        }
+    }
+}
+
+// A request line over the limit followed by a stray LF fails as too long, however the input was split.
+test_limit_before_stray_line_end :: () {
+    text := "GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1\nHost: a\r\n\r\n";
+
+    for piece: int.[0, 1, 4, 30] {
+        parser: Parser;
+
+        parser_init(*parser, .REQUEST, .{ max_line_size = 20 });
+        defer parser_free(*parser);
+
+        at := 0;
+
+        while at < text.count {
+            count := text.count - at;
+            if piece > 0 count = min(count, piece);
+
+            used, event := parse(*parser, .{ count, text.data + at });
+
+            at += used;
+
+            if event.kind == .ERROR break;
+        }
+
+        check(parser.error.kind == .URI_TOO_LONG, tprint("pieces %: error is % not URI_TOO_LONG", piece, parser.error.kind));
+    }
+}
+
+// A body that runs until close delivers the same bytes before the size limit fails it, however the input was split.
+test_close_body_limit :: () {
+    text := "HTTP/1.0 200 OK\r\n\r\nuntil the end";
+
+    for piece: int.[0, 1, 5, 9] {
+        parser: Parser;
+
+        parser_init(*parser, .RESPONSE, .{ max_body_size = 8 });
+        defer parser_free(*parser);
+
+        body: [..] u8;
+
+        defer array_free(body);
+
+        at := 0;
+        failed := false;
+
+        while at < text.count {
+            count := text.count - at;
+            if piece > 0 count = min(count, piece);
+
+            used, event := parse(*parser, .{ count, text.data + at });
+
+            at += used;
+
+            if event.kind == .BODY array_add(*body, ..event.data);
+
+            if event.kind == .ERROR {
+                failed = true;
+                break;
+            }
+        }
+
+        check(failed && parser.error.kind == .BODY_TOO_LARGE, tprint("pieces %: the limit fails the body", piece));
+        check(text_of(body) == "until th", tprint("pieces %: the delivered bytes are the first 8, not %", piece, text_of(body)));
+    }
+}
+
 test_names :: () {
+    // A value the enum does not declare has no name.
+    for u8.[71, 200, 255] {
+        check(header_name_string(cast(Header_Name) it) == "", tprint("name of the undeclared value %", it));
+    }
+
     // Every well-known name finds itself, in any case, and nothing else.
     info := type_info(Header_Name);
 
@@ -654,6 +756,9 @@ main :: () {
     test_writers();
     test_dates();
     test_names();
+    test_error_offsets();
+    test_close_body_limit();
+    test_limit_before_stray_line_end();
     test_methods_and_status();
     test_simd_parity();
 
