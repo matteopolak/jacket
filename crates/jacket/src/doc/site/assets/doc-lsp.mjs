@@ -161,7 +161,8 @@ function goIn(e) {
       !!e.area &&
       place.file === FILE &&
       place.line >= 1 &&
-      place.line <= textOf(e).split('\n').length,
+      // A final newline ends the last line; it does not start another.
+      place.line <= textOf(e).replace(/\n$/, '').split('\n').length,
     to(place) {
       const area = e.area;
       if (!area) return;
