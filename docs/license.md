@@ -15,7 +15,7 @@ The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) i
   - `tools/rust-spacing`.
 
   The rest of the VS Code extension stays AGPL. These parts must not depend on an AGPL crate or file, so that a copy of one stands alone. Every other crate declares the AGPL with `license.workspace = true`.
-- **Third-party projects keep their licenses.** The projects in `corpus/upstream/` are fetched for testing only and are not committed.
+- **Third-party projects keep their licenses.** The projects in `corpus/upstream/` are fetched for testing only and are not committed. [Third-party material](third-party.md) lists every copied, translated or closely modelled item with its upstream, license and notice.
 - **LLVM is compatible.** Its license is `Apache-2.0 WITH LLVM-exception`.
 
 ## Changing the license

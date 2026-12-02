@@ -145,6 +145,10 @@ Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. Texts of
 
 `jacket bench --path stdlib/Extensions/Json` has a case per document, operation and scan mode. Fetch the real-world inputs first with `PYTHONPATH=tools python3 tools/dev/json_bench_data.py` (`tools/portable/build_portable.py data` runs it too).
 
+## Credits
+
+The attribute names and encoding rules are modelled on [serde](https://serde.rs) and [serde_json](https://github.com/serde-rs/json) (MIT OR Apache-2.0). Number parsing is the Eisel-Lemire algorithm and shortest printing is Schubfach, with tables built by the recipes the papers and the fast_float project describe. `tests/suite.jai` runs the cases of [JSONTestSuite](https://github.com/nst/JSONTestSuite) (MIT), vendored with its license in `tests/fixtures/JSONTestSuite/`. See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 - **Runtime option.** Add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.

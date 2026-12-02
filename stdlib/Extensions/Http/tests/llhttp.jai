@@ -1,4 +1,4 @@
-// llhttp's request and response fixtures (nodejs/llhttp, MIT, data/llhttp/LICENSE) run through
+// llhttp's request and response fixtures (nodejs/llhttp, MIT; fixtures/llhttp/LICENSE and SOURCE.txt) run through
 // the codec: the same messages must give the same heads, bodies and errors, except where the
 // codec is stricter on purpose. Each such case carries its reason (`deviation`, from
 // tools/corpus/http_deviations.json); a case that differs without one fails, and so does a listed

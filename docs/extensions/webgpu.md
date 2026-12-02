@@ -100,6 +100,10 @@ They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of 
   - Linux and Windows CI require an adapter. macOS may explicitly skip when neither adapter selection succeeds.
   - Software adapter pixel assertions validate the rendering pipeline; hardware Metal and window presentation are separate checks.
 
+## Credits
+
+`generated.jai` is generated from the `webgpu.yml` of [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) (BSD 3-Clause), whose license is `LICENSE-webgpu-headers` in `stdlib/Extensions/WebGPU/`. Natively the calls reach [wgpu-native](https://github.com/gfx-rs/wgpu-native) (MIT OR Apache-2.0), whose licenses ship in `licenses/wgpu-native/` of every release archive. See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 The bindings are generated:

@@ -85,6 +85,10 @@ Run-time `Regex` values share a mutable DFA cache, so give each thread its own `
 - In an unanchored start state, a `Byte_Search` call jumps to the next place a match could begin, using rare bytes, byte sets at fixed distances, or a required byte.
 - A pattern is one-pass when each byte leaves at most one way forward; it captures in a single table walk. Unicode classes are often not one-pass (`(\w+)\s(\w+)`), while ASCII-only or `(?-u)` versions are. `Regex.is_one_pass` reports it.
 
+## Credits
+
+The syntax and matching rules follow Rust's [regex](https://github.com/rust-lang/regex) crate (MIT OR Apache-2.0). `tests/fixtures/differential_cases.jai` records what regex 1.13.1 matched. The Unicode tables come from the Unicode Character Database; its license is `LICENSE-unicode.txt` in `stdlib/Extensions/Regex/`. See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 Sources are in `stdlib/Extensions/Regex/` (`syntax.jai`, `program.jai`, `search.jai`, `onepass.jai`, `nfa.jai`, `dfa.jai`, `generate.jai`), tests in `tests/`.

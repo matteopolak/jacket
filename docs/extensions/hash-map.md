@@ -84,6 +84,10 @@ for ages if it < 18 remove it;                          // removal inside the lo
 Plain :: #import "Extensions/Hash_Map"(SCALAR_GROUPS = true);
 ```
 
+## Credits
+
+Probing sixteen slots at a time is the SwissTable technique of Google's Abseil (Apache-2.0), as used by Rust's [hashbrown](https://github.com/rust-lang/hashbrown) (MIT OR Apache-2.0). See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 - Probe, insert and remove logic is in `module.jai` below `#scope_file` (`find_slot`, `locate`, `claim`, `remove_slot`, `rebuild`). A map with capacity must always keep one `EMPTY` slot or probing never ends; `max_load` guarantees it.

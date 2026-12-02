@@ -57,7 +57,7 @@ One page per topic in [language/](language/), describing what jaic does: [module
 - Language server: [project indexing](tools/lsp-project-indexing.md), [inclusion-graph audit](tools/lsp-graph-audit.md), [architecture plan](tools/lsp-architecture.md), [typing sessions](tools/lsp-fuzzing.md), [edit replay](tools/lsp-replay.md), [language server comparison](tools/lsp-compare.md).
 - Fuzzing: [stdlib fuzzing](tools/stdlib-fuzzing.md).
 - Conformance: [image codecs](tools/image-conformance.md), [gRPC interoperability](tools/grpc-interop.md).
-- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md).
+- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [license](license.md), [third-party material](third-party.md).
 
 ## Specifications
 

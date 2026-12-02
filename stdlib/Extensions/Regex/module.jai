@@ -22,6 +22,11 @@
 //
 // Matching takes time linear in the text for every pattern: there are no backreferences and no
 // look-around, and the engines are automata, never an exponential backtracker.
+//
+// Credits: the syntax and matching rules follow Rust's regex crate by Andrew Gallant and the
+// Rust Project developers (MIT OR Apache-2.0, https://github.com/rust-lang/regex).
+// The Unicode tables in `unicode_data.jai` are generated from the Unicode Character Database; its
+// license is `LICENSE-unicode.txt` in this folder.
 
 // Pattern flags, also settable inside the pattern: (?i) (?m) (?s) (?U) (?x) (?R) (?-u).
 //

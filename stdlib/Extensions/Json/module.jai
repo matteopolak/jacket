@@ -18,6 +18,9 @@
 // value, value_error := from_json(Json_Value, text); // when the shape is unknown
 // free_json(*user); // also for a Json_Value and a Json_Error
 // ```
+//
+// Credits: the attribute names and the encoding rules are modelled on serde and serde_json
+// (MIT OR Apache-2.0, https://github.com/serde-rs/json).
 
 // Why decoding failed.
 //
