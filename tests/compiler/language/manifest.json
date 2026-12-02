@@ -152,5 +152,64 @@
     "mode": "interp",
     "expected_stdout": "ok\n",
     "covers": "#expand caller-scope name access through a caller-scope name and #insert of source text"
+  },
+  {
+    "name": "pointer-subscript",
+    "main": "pointer-subscript/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "an operator *[] on a generic by-value receiver reads, addresses and assigns through the returned pointer"
+  },
+  {
+    "name": "pointer-subscript-extra-generics",
+    "main": "pointer-subscript/extra-generics/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "operator *[] on a struct with extra polymorphic parameters"
+  },
+  {
+    "name": "pointer-subscript-module-boundary",
+    "main": "pointer-subscript/module-boundary/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "operator *[] declared in an imported module"
+  },
+  {
+    "name": "pointer-subscript-pointer-read",
+    "main": "pointer-subscript/pointer-read/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "operator *[] through a pointer held in a local loads the pointer once"
+  },
+  {
+    "name": "pointer-subscript-pointer-receiver",
+    "main": "pointer-subscript/pointer-receiver/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "operator *[] with a pointer receiver"
+  },
+  {
+    "name": "pointer-subscript-rvalue-receiver",
+    "main": "pointer-subscript/rvalue-receiver/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "operator *[] on a receiver returned by a call"
+  },
+  {
+    "name": "android-target",
+    "main": "android-target-minimal.jai",
+    "mode": "check",
+    "flags": [
+      "-target",
+      "aarch64-linux-android"
+    ],
+    "covers": "an Android target triple selects a target the compiler checks a program for"
+  },
+  {
+    "name": "windows-link-options",
+    "main": "windows-link-options/main.jai",
+    "mode": "native",
+    "expected_stdout": "",
+    "covers": "LINK-style linker arguments set in build options reach the Windows linker; elsewhere the program builds and runs"
   }
 ]

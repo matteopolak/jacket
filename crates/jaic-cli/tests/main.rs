@@ -66,6 +66,8 @@ mod intercepted_front_end;
 mod interp_counters;
 #[path = "interpreter_assertions.rs"]
 mod interpreter_assertions;
+#[path = "language_contracts.rs"]
+mod language_contracts;
 #[path = "llvm_inbounds.rs"]
 mod llvm_inbounds;
 #[path = "llvm_pointer_facts.rs"]
