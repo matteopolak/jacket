@@ -1032,6 +1032,10 @@ jobs:
           JACKET_TEST_TIMES_DIR: ${{ runner.temp }}/jacket-test-times
           JACKET_TEST_DEPS_DIR: ${{ runner.temp }}/jacket-test-deps
         run: bash tools/ci/stdlib_jacket_test.sh
+      - name: Example project tests
+        # The tests of examples/ and the README's project, built and interpreted, once per platform.
+        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        run: bash tools/ci/example_tests.sh
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which builds tools/ci/test-times.json for `time:K/N` partitions.
         if: ${{ always() && !cancelled() && matrix.jacket_test }}
@@ -2040,6 +2044,10 @@ jobs:
           "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json --interp || status=1
           "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json -- -O2 || status=1
           exit $status
+      - name: Example project tests
+        # The tests of examples/ and the README's project, built and interpreted.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}
+        run: JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
       - name: Complete pinned TOML decoder and encoder conformance
         if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}
         run: |

@@ -35,6 +35,7 @@ Options: `--filter`, `--verbose`, `--timeout`, `--jobs`, `--memory-limit GIB` (d
 - CI runs `corpus negative regressions examples` in the `test` job's `diff` part, the sets `tools/dev/build_pgo.py` trains the release compiler on, so a rejected program fails there before a release build does.
 - `upstream` needs `PYTHONPATH=tools python3 tools/fetch_upstreams.py` first.
 - `cargo test -p jaic-cli --test integration examples::` checks every program in `examples/` for each OS its row in `PROGRAMS` lists. A new example fails until it has a row and a case in `tests/corpus/examples.json`.
+- The examples' own tests (`[test] paths` in `examples/jacket.toml`) and the README's project run with `bash tools/ci/example_tests.sh`, built and interpreted, on every CI platform.
 
 Adding cases:
 
