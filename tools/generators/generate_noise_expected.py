@@ -102,7 +102,7 @@ PERMUTE = [
 
 
 def p_fade(t):
-    return 6 * t**5 - 15 * t**4 + 10 * t**3
+    return 6 * exact_math.power(t, 5) - 15 * exact_math.power(t, 4) + 10 * exact_math.power(t, 3)
 
 
 def p_lerp(t, a, b):
@@ -292,7 +292,7 @@ class Simplex:
             d = f - k
             a = 1 - d * d
             slope = SLOPE1 if self.perm[(cell + k) & PMASK] & 1 == 0 else -SLOPE1
-            total += a ** 4 * slope * d
+            total += exact_math.power(a, 4) * slope * d
         return total
 
     def noise2_skewed(self, xs, ys):
@@ -641,7 +641,7 @@ def simplex_nd(seed, x, window=(0, 1)):
             continue
         h = hash_cell(lattice, seed)
         along = sum(offset[k] if (h >> k) & 1 == 0 else -offset[k] for k in range(lanes))
-        total += attn ** 4 * along
+        total += exact_math.power(attn, 4) * along
     return total * ND_SCALE_TOP / math.sqrt(lanes)
 
 
