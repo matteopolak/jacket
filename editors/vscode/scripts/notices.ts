@@ -29,7 +29,7 @@ export function productionPackages(folder: string): { name: string; version: str
     }
   };
   for (const project of JSON.parse(out) as Listed[]) walk(project.dependencies);
-  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  return [...found.values()].toSorted((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 }
 
 /** The notice of the package installed in `path`. */
@@ -42,7 +42,7 @@ export function readNotice(name: string, version: string, path: string): Notice 
     declared: typeof declared === "string" ? declared : declared ? JSON.stringify(declared) : undefined,
     texts: readdirSync(path)
       .filter((file) => LICENSE_FILE.test(file))
-      .sort()
+      .toSorted()
       .map((file) => readFileSync(join(path, file), "utf8")),
   };
 }
@@ -68,7 +68,7 @@ export function renderNotices(notices: Notice[]): string {
   }
   const rule = "=".repeat(78);
   const out = ["npm packages bundled into the jacket VS Code extension, and their licenses.", ""];
-  for (const { text, users } of [...groups.values()].sort((a, b) => a.users[0].localeCompare(b.users[0]))) {
+  for (const { text, users } of [...groups.values()].toSorted((a, b) => a.users[0].localeCompare(b.users[0]))) {
     out.push(rule, "Used by: " + users.join(", "), rule, text, "");
   }
   if (bare.length > 0) {
