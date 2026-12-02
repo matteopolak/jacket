@@ -44,6 +44,8 @@ A handle is any value `Extensions/Hash_Map` can key: an integer, an index, a poi
 
 ## Bvh
 
+The tree's insertion, sibling choice and rotations follow the dynamic tree of Box2D (erincatto/box2d, MIT license, commit 178495ba); `LICENSE-box2d` holds its license.
+
 - `build(*bvh, items, options, allocator)` builds over a slice of `Bvh_Item`. It builds with the binned surface area heuristic; `bins = 0` halves at the median instead, which builds faster and queries a little slower. A `Bvh` that was never built starts empty.
 - `insert`, `delete` and `move` change the tree at once, each in about `log n` steps, and return false when the handle is already present (insert) or missing (the others). Insertion hangs the item beside the node it enlarges least and rotates subtrees to keep the tree balanced, as in Box2D's dynamic tree (MIT).
 - `cost(*bvh)` is the total surface area of the inner boxes. After many edits it grows above a fresh tree's cost over the same items; `rebuild` builds again over the current boxes and restores query speed. When most items move every frame, `rebuild` per frame or a `Grid` is cheaper than moving them one by one.

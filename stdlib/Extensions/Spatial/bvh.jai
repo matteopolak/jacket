@@ -1,7 +1,8 @@
 // The BVH: a binary tree of boxes over a set of items. It is built top-down with the surface area
 // heuristic, and items can then be inserted, removed and moved one at a time. Insertion picks the
 // sibling that grows the tree's boxes least and rotates subtrees to keep it balanced, the design
-// of Box2D's dynamic tree (Erin Catto, MIT license).
+// of Box2D's dynamic tree (Erin Catto, MIT license; erincatto/box2d at commit 178495ba, whose
+// license is in LICENSE-box2d beside this file).
 
 // ---- Build ----
 
