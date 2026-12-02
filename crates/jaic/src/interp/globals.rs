@@ -52,8 +52,11 @@ impl ZeroedBlock {
             // Hosts without page mappings (wasm32) reserve nothing; their allocator's fresh
             // memory is zero already.
             if let Some(base) = super::host_pages::reserve(len) {
+                crate::memory_limit::charge_mapping(len);
+
                 if !super::host_pages::commit(base, len, super::host_pages::Access::ReadWrite) {
                     super::host_pages::release(base, len);
+                    crate::memory_limit::refund_mapping(len);
                     return None;
                 }
 
@@ -120,7 +123,10 @@ impl Drop for ZeroedBlock {
             Place::Pages {
                 base,
                 len,
-            } => super::host_pages::release(*base, *len),
+            } => {
+                super::host_pages::release(*base, *len);
+                crate::memory_limit::refund_mapping(*len);
+            }
             Place::Host {
                 ptr,
                 layout,
