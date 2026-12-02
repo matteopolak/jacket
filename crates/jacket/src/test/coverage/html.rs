@@ -12,7 +12,7 @@ use std::path::Path;
 use super::report::{Data, Function, Group, Tally, rows, total};
 use crate::markup::escape;
 
-const STYLE: &str = r#"
+const STYLE: &str = r"
 :root { color-scheme: light; --bg: #fff; --side: #f6f8fa; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --hover: #eaeef2; --accent: #0969da;
   --hit: #dafbe1; --hit-edge: #1a7f37; --miss: #ffebe9; --miss-edge: #cf222e; --good: #1a7f37; --fair: #9a6700; --poor: #cf222e; --track: #eaeef2;
   --kw: #cf222e; --type: #953800; --str: #0a3069; --num: #0550ae; --fn: #8250df; --var: #1f2328; --field: #0550ae; --member: #0550ae; --module: #953800; --note: #0550ae; --comment: #59636e; }
@@ -79,7 +79,7 @@ table.src tr:target td, table.src tr.flash td { box-shadow: inset 0 1px var(--ac
 #pop[hidden] { display: none; } #pop h4 { margin: 0 0 .3rem; font-size: .85rem; } #pop ul { margin: 0; padding-left: 1.1rem; } #pop li { word-break: break-all; }
 #pop .muted { color: var(--muted); }
 @media (max-width: 52rem) { body { grid-template-columns: 1fr; height: auto; } aside { max-height: 45vh; border-right: 0; border-bottom: 1px solid var(--line); } }
-"#;
+";
 
 const SCRIPT: &str = r#"
 (() => {

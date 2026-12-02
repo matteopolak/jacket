@@ -102,6 +102,17 @@ fn default_metaprogram_options() {
     assert!(String::from_utf8_lossy(&version.stdout).contains("Jacket"));
 }
 
+/// One `default_metaprogram_builds_targets` case: name, driver, its `-run` code, arguments after
+/// `-`, build stdout, and the target's stdout.
+type Case = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    Option<&'static str>,
+);
+
 /// The default build driven from a metaprogram, over the target programs and plugin in
 /// `stdlib/Default_Metaprogram/tests/basics`: it builds a target (twice in one metaprogram),
 /// passes `-import_dir` to it, fails when the target does not compile, and runs a plugin's
@@ -111,8 +122,7 @@ fn default_metaprogram_builds_targets() {
     let basics = test_support::repo::path("stdlib/Default_Metaprogram/tests/basics");
     let dir = TempDir::new("cli-default-metaprogram-targets");
     let probe = "init A 1\nprepare A\nsource A\ncomplete A\nfinish A\nshutdown A\n";
-    // (name, driver, its `-run` code, arguments after `-`, build stdout, the target's stdout)
-    let cases: [(&str, &str, &str, &[&str], &str, Option<&str>); 6] = [
+    let cases: [Case; 6] = [
         (
             "build",
             "build.jai",
