@@ -202,7 +202,7 @@ Pass options to loading, validation or writing. An image's width times height ma
 - `schema.jai` handles constraints that cannot survive typed defaults.
 - Keep regression fixtures in `tests/`. Do not weaken the invalid-fixture expectation to hide missing checks.
 - Add a new extension by declaring a struct with `@json` notes in `extensions.jai`. The defaults and names come from the Khronos extension text.
-- Dependencies are `Extensions/Json`, `Base64`, `Hash_Table`, `Basic`, `String`, `Extensions/Linear`, `Math` (for scalar functions), `Extensions/Image` and, off wasm, `File`. The Unix file resolver uses the repository's POSIX bindings.
+- Dependencies are `Extensions/Json`, `Base64`, `Hash_Table`, `Basic`, `String`, `Extensions/Linear` (also its scalar functions), `Extensions/Image` and, off wasm, `File`. The Unix file resolver uses the repository's POSIX bindings.
 
 ### Verification
 
