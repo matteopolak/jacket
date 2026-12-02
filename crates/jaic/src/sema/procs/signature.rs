@@ -687,11 +687,14 @@ impl Compiler {
 
             let scope = self.binding_scope(self.entity(id).scope);
             let params: Arc<[TypeId]> = ty.params.iter().copied().collect();
+            // The type marks only a trailing `..` parameter; one followed by defaulted
+            // parameters still separates the procedure from an array overload.
+            let variadic = sig.params.iter().any(|p| p.variadic);
 
             if let Some((first, ..)) = seen.iter().find(|(other, _, p, v)| {
                 self.binding_scope(self.entity(*other).scope) == scope
                     && **p == *params
-                    && *v == ty.variadic
+                    && *v == variadic
             }) {
                 let first = self.entity(*first).span;
 
@@ -707,7 +710,7 @@ impl Compiler {
                 ));
             }
 
-            seen.push((id, proc, params, ty.variadic));
+            seen.push((id, proc, params, variadic));
         }
 
         // Only a clean, fully compared set is remembered: a caller that swallows the error (a
