@@ -131,7 +131,11 @@ path_from_uri :: (value: string) -> string {
     builder.allocator = temp;
     at := 7;
 
-    #if OS == .WINDOWS at = 8;
+    // A drive path is `file:///C:/x`: the slash before the drive letter is not part of it.
+    #if OS == .WINDOWS {
+        letter := value.count > 9 && ((value[8] >= 65 && value[8] <= 90) || (value[8] >= 97 && value[8] <= 122));
+        if letter && value[9] == 58 at = 8;
+    }
 
     while at < value.count {
         c := value[at];
