@@ -213,7 +213,7 @@ class Runner:
         out, err, code = self.capped([self.jaic, case.path, "-interp", *(["--", *case.args] if case.args else [])],
                                      case.path.parent)
         err = COMPILE_WARNING.sub("", err)
-        if code == 1 and "runtime error" not in err and re.search(r"(^|\n)\S*:\d+:\d+: error:|^error:", err):
+        if code == 1 and "runtime error" not in err and re.search(r"(^|\n)\S*:\d+:\d+: error(?:\[[a-z0-9-]+\])?:|^error:", err):
             return Result("compile error", note=err.strip()[:300])
         return self.classify(out, err, code)
 

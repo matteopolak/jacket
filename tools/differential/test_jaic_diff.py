@@ -79,6 +79,20 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(diff.Runner.classify("", "", 3).status, "exit 3")
 
 
+class InterpCompileErrorTests(unittest.TestCase):
+    def run_interp(self, err):
+        runner = diff.Runner("/bin/true", ["interp"], "/tmp")
+        with mock.patch.object(runner, "capped", return_value=("", err, 1)):
+            return runner.run_interp(case()).status
+
+    def test_a_diagnostic_with_or_without_a_code_is_a_compile_error(self):
+        self.assertEqual(self.run_interp("main.jai:3:5: error: nope\n"), "compile error")
+        self.assertEqual(self.run_interp("main.jai:802:133: error[call-mismatch]: in call\n"), "compile error")
+
+    def test_a_program_that_exits_with_one_is_not(self):
+        self.assertEqual(self.run_interp("failed\n"), "exit 1")
+
+
 class TimeBudgetTests(unittest.TestCase):
     def test_no_deadline_runs_every_case(self):
         run = diff.within_budget(lambda c: c * 2, None)
