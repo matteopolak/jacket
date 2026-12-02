@@ -137,22 +137,52 @@ impl Compiler {
         scope: ScopeId,
         target: &ast::Expr,
     ) -> Result<Operand> {
-        if let ast::ExprKind::Index(base, index) = &target.kind
-            && self.pointer_index_reachable_from(scope, base)?
-        {
-            let base_op = self.check_expr(f, scope, base, None)?;
-            let index_op = self.check_expr(f, scope, index, Some(TypeId::S64))?;
-
-            if let Some(place) =
-                self.try_pointer_index_operator(f, scope, &base_op, &index_op, target.span)?
+        match &target.kind {
+            ast::ExprKind::Index(base, index)
+                if self.spine_indexes_through_pointer(scope, target)? =>
             {
-                return Ok(place);
+                // A base that is itself an indexed target (`m[3][0] = 5`) is a place too:
+                // reading it through `operator []` would write a copy.
+                let base_op = if self.spine_indexes_through_pointer(scope, base)? {
+                    self.check_target(f, scope, base)?
+                } else {
+                    self.check_expr(f, scope, base, None)?
+                };
+                let index_op = self.check_expr(f, scope, index, Some(TypeId::S64))?;
+
+                if self.pointer_index_reachable_from(scope, base)?
+                    && let Some(place) =
+                        self.try_pointer_index_operator(f, scope, &base_op, &index_op, target.span)?
+                {
+                    return Ok(place);
+                }
+
+                self.index_operand(f, scope, base_op, index_op, index.span, target.span)
             }
+            ast::ExprKind::Member(base, member)
+                if self.spine_indexes_through_pointer(scope, base)? =>
+            {
+                let base_op = self.check_target(f, scope, base)?;
 
-            return self.index_operand(f, scope, base_op, index_op, index.span, target.span);
+                self.member_access(f, scope, base_op, member.name, member.span)
+            }
+            _ => self.check_place_expr(f, scope, target),
         }
+    }
 
-        self.check_place_expr(f, scope, target)
+    /// Does the chain of members and indexes that `target` ends in index through
+    /// `operator *[]` anywhere? Such a target is written in place from the innermost index out.
+    fn spine_indexes_through_pointer(
+        &mut self,
+        scope: ScopeId,
+        target: &ast::Expr,
+    ) -> Result<bool> {
+        match &target.kind {
+            ast::ExprKind::Index(base, _) => Ok(self.pointer_index_reachable_from(scope, base)?
+                || self.spine_indexes_through_pointer(scope, base)?),
+            ast::ExprKind::Member(base, _) => self.spine_indexes_through_pointer(scope, base),
+            _ => Ok(false),
+        }
     }
 
     pub(in crate::sema) fn check_place_expr(
