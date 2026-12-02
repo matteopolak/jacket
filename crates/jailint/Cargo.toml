@@ -37,3 +37,8 @@ workspace = true
 [[test]]
 name = "integration"
 path = "tests/main.rs"
+
+# Arms the process-wide interrupt, so no other test may share its process.
+[[test]]
+name = "lint_each"
+path = "tests/lint_each.rs"
