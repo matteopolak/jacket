@@ -117,7 +117,7 @@ main :: () {
     bind_group := wgpuDeviceCreateBindGroup(device, *bind_desc);
 
     // The surface is not sRGB, so the clear value is the encoded color: bytes over 255.
-    background := Srgb8.{ 20, 20, 31 };
+    background := from_hex_rgb(0x14141f);
     angle: float32;
     paused := false;
     frames := 0;
@@ -177,7 +177,9 @@ main :: () {
         color.view = view;
         color.loadOp = .Clear;
         color.storeOp = .Store;
-        color.clearValue = .{ cast(float) background.r / 255, cast(float) background.g / 255, cast(float) background.b / 255, 1 };
+        clear := to_encoded_floats(background);
+
+        color.clearValue = .{ clear.x, clear.y, clear.z, 1 };
         pass_desc: WGPURenderPassDescriptor;
         pass_desc.colorAttachmentCount = 1;
         pass_desc.colorAttachments = *color;

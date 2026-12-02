@@ -9,7 +9,6 @@
 //     jaic examples/textured-cube/main.jai -exe cube && ./cube
 
 #import "Basic";
-#import "Math"; // atan2
 #import "Extensions/Linear";
 #import "Extensions/Color";
 #import "Extensions/WebGPU";
@@ -23,7 +22,7 @@
 
 TEXTURE_PATH :: "assets/jacket.png";
 // The surface is not sRGB, so the clear value is the encoded color: bytes over 255.
-CLEAR :: Srgb8.{ 20, 20, 26 };
+CLEAR :: hex(0x14141aff);
 CUBE_SECONDS :: 60.0;
 INDICES_PER_FACE :: 6;
 
@@ -167,7 +166,9 @@ main :: () {
         color.view = view;
         color.loadOp = .Clear;
         color.storeOp = .Store;
-        color.clearValue = .{ cast(float) CLEAR.r / 255, cast(float) CLEAR.g / 255, cast(float) CLEAR.b / 255, 1 };
+        clear := to_encoded_floats(CLEAR);
+
+        color.clearValue = .{ clear.x, clear.y, clear.z, clear.w };
         depth: WGPURenderPassDepthStencilAttachment;
         depth.view = depth_view;
         depth.depthLoadOp = .Clear;

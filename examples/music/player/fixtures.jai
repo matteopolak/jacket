@@ -21,7 +21,7 @@ write_sweep :: (path: string, rate: s32 = 8000, frames: s64 = 8000) -> bool {
         frequency := 110.0 + 990.0 * cast(float64) i / frames;
         value := cast(s16) (sin(phase) * 12000);
 
-        phase += TAU64 * frequency / rate;
+        phase += DTAU * frequency / rate;
         bits := cast,no_check(u16) value;
 
         bytes[44 + i * 2] = cast,trunc(u8) bits;

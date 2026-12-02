@@ -106,6 +106,12 @@
 // Swizzles are [swizzle] (`swizzle(v, "zyx")`, checked at compile time). Componentwise
 // comparisons such as [less] give a `BVec`, reduced by [all] and [any] or used by [select]. The
 // guide in `docs/extensions/linear.md` lists every procedure by topic.
+//
+// Credits: the types, names and conventions follow the glam crate (MIT OR Apache-2.0,
+// https://github.com/bitshifter/glam-rs). Its license texts, from commit
+// 26f184cbb7e6e71c35c624aad1eeb5e33d6ac88d, are `LICENSE-glam-MIT` and `LICENSE-glam-APACHE` in
+// this folder. The tests `vectors.jai`, `matrices.jai`, `quaternions.jai`, `affine.jai`, `cameras.jai`
+// and `euler.jai` are translated from glam's tests.
 
 // test: timeout(120)
 

@@ -111,6 +111,11 @@
 // [contrast_ratio] for readable text, [from_hex] and [to_hex] for files and config, [hex] for color
 // constants, and [to_encoded_floats] for a clear color or a drawing library. The same
 // arithmetic operators exist on the float types, so `Extensions/Ease` can animate them.
+//
+// Credits: Oklab and Oklch are by Bjorn Ottosson (https://bottosson.github.io/posts/oklab/); his
+// published code is under the MIT License, in `LICENSE-oklab` in this folder. The color spaces and
+// conversions follow CSS Color Module Level 4 (W3C). Tests translated from it and from
+// web-platform-tests carry their licenses in `tests/`.
 
 M :: #import "Math";
 

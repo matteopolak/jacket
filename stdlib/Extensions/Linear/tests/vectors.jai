@@ -1,4 +1,5 @@
-// Translated from glam's tests (github.com/bitshifter/glam-rs, MIT/Apache-2.0), adapted to this API.
+// Translated from glam's tests (github.com/bitshifter/glam-rs, MIT OR Apache-2.0; license texts in
+// ../LICENSE-glam-MIT and ../LICENSE-glam-APACHE), adapted to this API.
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/Linear";

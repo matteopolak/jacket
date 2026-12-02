@@ -80,3 +80,7 @@ PYTHONPATH=tools python3 tools/generators/generate_noise_expected.py --formatter
 
 - Only the classic orientation of OpenSimplex2 is provided.
 - Cellular noise has no 4D form.
+
+## Credits
+
+`simplex_noise` is after OpenSimplex2F by KdotJPG (CC0), whose license text is `stdlib/Extensions/Noise/LICENSE-opensimplex2`. `gradient_noise` follows Ken Perlin's improved noise (SIGGRAPH 2002) and uses his reference permutation for seed 0. `cellular` is Worley noise. See [Third-party material](../third-party.md) for every credit in the repository.

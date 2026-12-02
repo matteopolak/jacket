@@ -11,7 +11,6 @@
 // decodes Vorbis (stb_vorbis) but does not encode it. music.wav is written next to it.
 
 #import "Basic";
-#import "Math"; // sin, cos, sqrt
 #import "Extensions/Linear";
 #import "File";
 #import "File_Utilities";

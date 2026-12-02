@@ -3,7 +3,7 @@
 //
 // - gradient noise with seed 0 against a port of Ken Perlin's improved-noise reference
 //   (ImprovedNoise.java), in 3D and 2D;
-// - simplex noise against a port of KdotJPG's OpenSimplex2F (CC0), for several seeds;
+// - simplex noise against a port of KdotJPG's OpenSimplex2F (CC0, ../LICENSE-opensimplex2), for several seeds;
 // - seeded and tiled gradient noise, value noise, cellular noise and the hash against the
 //   definitions in the module header.
 //

@@ -2,6 +2,12 @@
 // frame is two batches. The world is VIEW_W x VIEW_H units; `scale` turns units into pixels, and the
 // same code draws into a window or into an offscreen texture that the smoke test reads back.
 
+// The game's text and effect colors, as hex constants.
+ICE :: hex(0xb3e6ffff);
+DIM :: hex(0xb3b3ccff);
+GOLD :: hex(0xffe680ff);
+MUTED :: hex(0x9999b3ff);
+
 Renderer :: struct {
     window: Window_Type;
     sheet: Texture;
@@ -10,7 +16,7 @@ Renderer :: struct {
     offscreen: bool;
     scale: float = 4;
     shake: Vec2;
-    clear: Srgba8 = .{ 0x08, 0x08, 0x14, 0xff };
+    clear: Srgba8 = hex(0x080814ff);
 }
 
 // Opens the window. Returns false when there is no display or no OpenGL.
@@ -96,7 +102,9 @@ cell_uv :: (texture: *Texture, column: s64, row: s64, cols: s64, rows: s64) -> V
 
 // Simp takes a colour as a `Vector4` of encoded channels from 0 to 1, which it writes as they are.
 simp_color :: (c: Srgba8) -> Vector4 {
-    return .{ cast(float) c.r / 255, cast(float) c.g / 255, cast(float) c.b / 255, cast(float) c.a / 255 };
+    v := to_encoded_floats(c);
+
+    return .{ v.x, v.y, v.z, v.w };
 }
 
 // A quad of `size` world units centred on (x, y), turned by `angle` radians.
@@ -216,7 +224,7 @@ draw_world :: (r: *Renderer, world: *World, field: *Starfield, time: float) {
 
         if !blink sprite(r, .PLAYER, world.player.pos.x, world.player.pos.y, 16, world.player.angle);
 
-        if world.player.invulnerable > 0 sprite(r, .SHIELD, world.player.pos.x, world.player.pos.y, 22, time * 3, .{ 0xff, 0xff, 0xff, 0x99 });
+        if world.player.invulnerable > 0 sprite(r, .SHIELD, world.player.pos.x, world.player.pos.y, 22, time * 3, hex(0xffffff99));
     }
 
     for particle: world.particles {
@@ -244,7 +252,7 @@ draw_hud :: (r: *Renderer, world: *World, status: string) {
     use_font(r);
 
     text(r, tprint("SCORE %", world.score), 6, 5, 8);
-    text(r, tprint("WAVE %", world.wave), VIEW_W - 6 - text_width("WAVE 00"), 5, 8, .{ 0xb3, 0xe6, 0xff, 0xff });
+    text(r, tprint("WAVE %", world.wave), VIEW_W - 6 - text_width("WAVE 00"), 5, 8, ICE);
 
-    if status text(r, status, VIEW_W - 6 - text_width(status, 6), VIEW_H - 12, 6, .{ 0x99, 0x99, 0xb3, 0xff });
+    if status text(r, status, VIEW_W - 6 - text_width(status, 6), VIEW_H - 12, 6, MUTED);
 }

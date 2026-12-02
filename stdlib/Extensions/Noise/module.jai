@@ -88,6 +88,11 @@
 // - Tiled forms need whole-number periods, and tiled simplex noise exists only in 2D
 //   ([simplex_noise_tiled]). A [Noise] is about 4 KB: pass it by pointer, do not copy it per call.
 // - Hashes are for generation, not secrets.
+//
+// Credits: [simplex_noise] is after OpenSimplex2F by KdotJPG (CC0, https://github.com/KdotJPG/OpenSimplex2);
+// `LICENSE-opensimplex2` is its text, from commit 4cd120d35bfc27096698de90d1bcbf4f9d359a3b.
+// [gradient_noise] follows Ken Perlin's improved noise (SIGGRAPH 2002), and seed 0 uses his reference
+// permutation. [cellular] is Worley noise (Steven Worley, 1996).
 
 // test: timeout(120)
 

@@ -1,5 +1,5 @@
 // Conformance cases for Extensions/Ease, translated from web-platform-tests css/css-easing
-// (BSD 3-Clause, W3C contributors): step-timing-functions-output.html and
+// (BSD 3-Clause, W3C contributors; LICENSE-web-platform-tests here): step-timing-functions-output.html and
 // cubic-bezier-timing-functions-output.html. Each page animates `left` from 0px to 100px with a
 // keyframe easing inside an effect easing and reads the position at fixed times; the effect easing
 // here is a cubic-bezier that leaves 0..1, so steps() and cubic-bezier() are also checked outside 0..1.

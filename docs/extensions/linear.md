@@ -136,3 +136,7 @@ PYTHONPATH=tools python3 tools/generators/generate_linear_expected.py --formatte
 
 - The code is scalar. The `SIMD` module showed no gain for 3- and 4-element operations.
 - There is no `Mat3A` and no `Affine3A`.
+
+## Credits
+
+The types, names and conventions follow [glam](https://github.com/bitshifter/glam-rs) (MIT OR Apache-2.0). The license texts are `LICENSE-glam-MIT` and `LICENSE-glam-APACHE` in `stdlib/Extensions/Linear/`. The tests in `vectors.jai`, `matrices.jai`, `quaternions.jai`, `affine.jai`, `cameras.jai` and `euler.jai` are translated from glam's tests. See [Third-party material](../third-party.md) for every credit in the repository.

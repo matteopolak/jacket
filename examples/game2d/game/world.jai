@@ -197,11 +197,11 @@ add_explosion :: (world: *World, pos: Vec2) {
     particle.life = 0.3;
     particle.max_life = 0.3;
     particle.size = 26;
-    particle.color = .{ 0xff, 0xff, 0xff, 0xff };
+    particle.color = WHITE;
     particle.frame_cell = .EXPLOSION_0;
 
     bucket_array_add(*world.particles, particle);
-    add_burst(world, pos, 8, 90, .{ 0xff, 0xb3, 0x4d, 0xff });
+    add_burst(world, pos, 8, 90, hex(0xffb34dff));
 }
 
 fire_bullet :: (world: *World, pos: Vec2, velocity: Vec2, from_player: bool) {
@@ -366,7 +366,7 @@ step_bullets :: (world: *World) {
                 enemy.hp -= 1;
                 hit = true;
                 array_add(*world.events, .HIT);
-                add_burst(world, bullet.pos, 3, 60, .{ 0xff, 0xff, 0x99, 0xff });
+                add_burst(world, bullet.pos, 3, 60, hex(0xffff99ff));
 
                 if enemy.hp <= 0 {
                     kill_enemy(world, enemy, true);

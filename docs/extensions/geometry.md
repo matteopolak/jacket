@@ -80,3 +80,7 @@ Build rays with `ray_through(Ray3, from, to)`, or from a screen point with `ray_
 ## Tests
 
 The module is checked against independent formulations on random shapes (ray casts against face planes, overlaps against distances, distances against searches), against hand-written edge cases, and against expected values from `tools/generators/generate_geometry_expected.py`, which computes ray, box, sphere and segment cases in exact fractions.
+
+## Credits
+
+The closest-point-on-triangle tests follow Christer Ericson's *Real-Time Collision Detection*, the segment-triangle test is Moller-Trumbore, and transformed boxes use Arvo's method. See [Third-party material](../third-party.md) for every credit in the repository.
