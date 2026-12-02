@@ -118,6 +118,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - run: python3 tools/dev/check_rule_coverage.py --list-uncovered
+      # Every skip and deny in the stdlib fuzz targets has a reason and names something that exists.
+      - name: Stdlib fuzz targets
+        run: PYTHONPATH=tools python3 tools/fuzz/check_targets.py
       # ruff's default rules over the Python tooling (ruff.toml; the version is pinned in .github/pins.json).
       - name: Python lint
         run: |
@@ -1036,6 +1039,11 @@ jobs:
         # The tests of examples/ and the README's project, built and interpreted, once per platform.
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
         run: bash tools/ci/example_tests.sh
+      - name: Replay the stored stdlib fuzz cases
+        # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
+        # (docs/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
+        if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
+        run: PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay --jaic target/release/jaic --no-sandbox
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which builds tools/ci/test-times.json for `time:K/N` partitions.
         if: ${{ always() && !cancelled() && matrix.jacket_test }}
