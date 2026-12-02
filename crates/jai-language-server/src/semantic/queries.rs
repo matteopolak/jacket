@@ -434,6 +434,9 @@ impl Analysis {
             }
         }
 
+        // In source order: the order the compile found them in depends on how it got here (a
+        // replaced body's errors come after the others), and the answer must not.
+        out.sort_by_key(|f| (f.start, f.end));
         out
     }
 

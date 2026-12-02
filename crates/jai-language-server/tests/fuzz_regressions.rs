@@ -143,3 +143,37 @@ fn deleting_a_statement_after_a_constant_struct_literal() {
     session.change(&uri, 2, &[change]).unwrap();
     assert!(session.diagnostics(&uri).is_ok());
 }
+
+/// The diagnostics of a document came in the order the compile found them, which differs between
+/// a fresh check and one that replaced an edited body: they are in source order.
+#[test]
+fn diagnostics_are_in_source_order_after_a_body_edit() {
+    let text = "main :: () {\n    first();\n    x := 1;\n}\nB :: #import \"Missing_Two\";\n";
+    let (mut session, uri) = open_checked(text);
+
+    let _ = session.diagnostics(&uri);
+    let change = TextChange {
+        range: Some(Range {
+            start: Position {
+                line: 2,
+                character: 4,
+            },
+            end: Position {
+                line: 2,
+                character: 5,
+            },
+        }),
+        range_length: None,
+        text: "y".into(),
+    };
+
+    session.change(&uri, 2, &[change]).unwrap();
+    let lines: Vec<u32> = session
+        .diagnostics(&uri)
+        .unwrap()
+        .iter()
+        .map(|d| d.range.start.line)
+        .collect();
+
+    assert!(lines.len() > 1 && lines.is_sorted(), "{lines:?}");
+}

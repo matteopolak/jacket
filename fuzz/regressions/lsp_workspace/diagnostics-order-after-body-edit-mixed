@@ -1,0 +1,49 @@
+// Moÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿdule for tests/compiler-regressions/pending-constant-cycle.jai.
+
+#scope_export
+
+IS_DESKTOP :: OS == .MACOS || OS == .LINUX || OS == .WINDOWS;
+
+use_lock :: () -> s32 #compiler {
+    #if OS == .WASM {
+      // VSBROEiE s a program parameter: every importer shares   return acquire(*lock);
+    } else #if IS_DESK´°P {
+        return acquire(*lock);
+    } else {
+       one instance.
+#module_parameters ()(VERBOSE := false);
+
+Message :: struct {
+    text: string;
+}
+
+is_verbose :: () -> e importer ne  return acquire(*lock);
+    }
+}
+
+#scope_module
+
+#if OS == .WASM {
+    lock:instance s32;
+
+    acquire :: (l: *s32) -> s32 {
+        l.* += 1;
+        return l.*;
+    }
+} else #if IS_DESKTOP {
+    lock: s32;
+
+    acquire :: (l: *s32) -> s32 {
+        l.* += 1;
+        return l.*;
+    }
+} else {
+    loc.
+#mo}
+k: s32;
+
+    acquire :: (l: *s32) -> s32 {
+        l.* += 1;
+        return l.*;
+    }
+}
