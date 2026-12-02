@@ -67,7 +67,13 @@ Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs 
 - Reduce a split with `jaic_reduce.py prog.jai --jaic ... --wasm ...`.
 - A found case: reduce it, fix the wrong backend, keep the reduced program as a `tests/corpus/positive` case.
 - It cannot find bugs all backends share, since they share a front end.
-- To change it: a new backend goes in `ALL_BACKENDS` and `Runner.run`; a new set in `cases()`; `OUTPUT_VARIES` lists cases that compare status only. CI runs `corpus gen:1:40` per host.
+- To change it: a new backend goes in `ALL_BACKENDS` and `Runner.run`; a new set in `cases()`; `OUTPUT_VARIES` lists cases that compare status only. CI runs `corpus gen:1:40` per host; the [scheduled run](#scheduled-differential-run) covers more seeds.
+
+### Scheduled differential run
+
+`.github/workflows/differential.yml` runs `gen:` programs through `interp`, `native` and `native-O2` every night on Linux, and on Sundays on macOS too. Each day uses its own block of seeds, so a night checks programs no earlier night did. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`; an empty seed derives the block from the date.
+
+`--time-budget SECONDS` stops `jaic_diff.py` from starting new programs after that long and reports how many it left. `--summary FILE` writes a Markdown account of the run: cases run, the seed range, and for each divergence its reproduce command (`tools/differential/jaigen.py SEED`). The job puts it in the run summary and, on a divergence, uploads the programs and `results.json`. Reduce a divergence with `jaic_reduce.py`.
 
 ### Comparing two compilers
 

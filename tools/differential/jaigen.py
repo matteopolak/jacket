@@ -109,6 +109,7 @@ class Gen:
         self.depth_budget = 0
         self.in_pure = False
         self.loop_depth = 0
+        self.loop_names = []  # enclosing range loops, named by their iterators
         self.using_member = {}  # struct name -> its `using` member (a struct-typed field)
         self.operators = {}  # struct name -> overloaded operators ("+", "==", "[]")
         self.unions = []  # (name, bits): plain unions punning an integer, a float and bytes
@@ -624,6 +625,10 @@ class Gen:
             self.depth_budget -= 1
             self.emit(f"if {self.bool_expr(1)} {{", indent)
             self.block(indent + 1, self.r.randint(1, 3))
+            # `else if` chains draw from their own stream, so seeds without them keep their programs.
+            while self.x.random() < 0.2:
+                self.emit(f"}} else if {self.bool_expr(1)} {{", indent)
+                self.block(indent + 1, self.r.randint(1, 2))
             if self.chance(0.5):
                 self.emit("} else {", indent)
                 self.block(indent + 1, self.r.randint(1, 3))
@@ -880,6 +885,12 @@ class Gen:
         if not self.in_pure and self.chance(0.25):
             self.emit(f"defer mix({self.r.randint(1, 1 << 20)});", indent)
 
+    def outer_jump(self, indent):
+        """Sometimes leave or continue an enclosing range loop by its name (control-flow.md, flow.2)."""
+        if self.loop_names and self.x.random() < 0.3:
+            jump = self.x.choice(["break", "continue"])
+            self.emit(f"if {self.bool_expr(1)} {jump} {self.x.choice(self.loop_names)};", indent)
+
     def for_range(self, indent):
         self.depth_budget -= 1
         self.loop_depth += 1
@@ -890,6 +901,8 @@ class Gen:
         self.emit(f"for {rev}{name}: {lo}..{hi} {{", indent)
         self.scopes.append([Var(name, "s64", mutable=False)])
         self.loop_prologue(indent + 1)
+        self.outer_jump(indent + 1)
+        self.loop_names.append(name)
         if self.chance(0.3):
             self.emit(
                 f"if {name} == {self.r.randint(lo, hi + 1)} {self.pick(['break', 'continue'])};",
@@ -897,6 +910,7 @@ class Gen:
             )
         for _ in range(self.r.randint(1, 3)):
             self.stmt(indent + 1)
+        self.loop_names.pop()
         self.scopes.pop()
         self.emit("}", indent)
         self.loop_depth -= 1
@@ -910,6 +924,7 @@ class Gen:
         self.emit(f"{c} += 1;", indent + 1)
         self.scopes.append([Var(c, "s64", mutable=False)])
         self.loop_prologue(indent + 1)
+        self.outer_jump(indent + 1)
         if self.chance(0.3):
             self.emit(
                 f"if {self.bool_expr(1)} {self.pick(['break', 'continue'])};",
@@ -984,9 +999,12 @@ class Gen:
             labels = [f"({v})" if v < 0 else str(v) for v in vals]
         if self.chance(0.6):
             labels.append("")
-        for lab in labels:
+        for i, lab in enumerate(labels):
             self.emit(f"case {lab};" if lab else "case;", indent)
             self.block(indent + 1, self.r.randint(1, 2))
+            # A case runs on into the next body when it ends with `#through` (control-flow.md).
+            if i + 1 < len(labels) and self.x.random() < 0.2:
+                self.emit("#through;", indent + 1)
         self.emit("}", indent)
         self.depth_budget += 1
 
@@ -1394,7 +1412,10 @@ class Gen:
         self.emit(f"for 0..{self.x.randint(1, 40)} {{", indent + 2)
         self.emit(f"if it == {self.x.randint(0, 5)} continue;", indent + 3)
         self.emit(f"if it > {self.x.randint(20, 60)} break;", indent + 3)
+        # The loop's own `it` and `it_index` (s64) hide any enclosing loop's while the element is built.
+        self.scopes.append([Var("it", "s64", mutable=False), Var("it_index", "s64", mutable=False)])
         self.emit(f"array_add(*{arr}, {self.expr(t, 2)});", indent + 3)
+        self.scopes.pop()
         self.emit("}", indent + 2)
         self.emit(f"for {arr} mix(cast,no_check(u64) it);", indent + 2)
         self.emit("mix(cast(u64) depth_probe());", indent + 2)

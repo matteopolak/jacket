@@ -213,7 +213,7 @@ class Runner:
         out, err, code = self.capped([self.jaic, case.path, "-interp", *(["--", *case.args] if case.args else [])],
                                      case.path.parent)
         err = COMPILE_WARNING.sub("", err)
-        if code == 1 and "runtime error" not in err and re.search(r"(^|\n)\S*:\d+:\d+: error:|^error:", err):
+        if code == 1 and "runtime error" not in err and re.search(r"(^|\n)\S*:\d+:\d+: error(?:\[[a-z0-9-]+\])?:|^error:", err):
             return Result("compile error", note=err.strip()[:300])
         return self.classify(out, err, code)
 
@@ -301,6 +301,40 @@ def verdict(case, results):
     return "agree" if len({k for k in keys if not isinstance(k, str)}) <= 1 else "DISAGREE"
 
 
+def within_budget(run, deadline):
+    """`run` limited to cases started before `deadline` (a `time.monotonic()` value, or None for no
+    limit): a case reached after it returns None instead of running. Cases already running finish."""
+    def limited(case):
+        return None if deadline is not None and time.monotonic() >= deadline else run(case)
+    return limited
+
+
+def summary_markdown(sets, backends, report, not_started):
+    """A short Markdown account of a run (for a CI step summary): what ran, and each case that
+    disagreed or failed to compile everywhere, with the command that regenerates it."""
+    verdicts = {v: sum(1 for r in report if r["verdict"] == v) for v in ("agree", "DISAGREE", "invalid", "skip")}
+    lines = ["### Backend differential run", "",
+             f"- sets: {' '.join(f'`{x}`' for x in sets)}; backends: {', '.join(backends)}",
+             f"- cases run: {len(report)} ({verdicts['agree']} agree, {verdicts['DISAGREE']} disagree, "
+             f"{verdicts['invalid']} fail to compile everywhere, {verdicts['skip']} skipped)"]
+    seeds = [int(m.group(1)) for r in report if (m := re.fullmatch(r"gen-(\d+)", r["id"]))]
+    if seeds:
+        lines.append(f"- generated seeds run: {min(seeds)} to {max(seeds)}")
+    if not_started:
+        lines.append(f"- not started before the time budget ended: {not_started}")
+    bad = [r for r in report if r["verdict"] in ("DISAGREE", "invalid")]
+    if bad:
+        lines += ["", "| case | verdict | results | reproduce |", "| --- | --- | --- | --- |"]
+        for r in bad:
+            results = ", ".join(f"{b}: {x['status']}" for b, x in r["results"].items())
+            seed = re.fullmatch(r"gen-(\d+)", r["id"])
+            how = f"`tools/differential/jaigen.py {seed.group(1)}`" if seed else f"`{r['path']}`"
+            lines.append(f"| {r['id']} | {r['verdict']} | {results} | {how} |")
+    else:
+        lines += ["", "No divergences."]
+    return "\n".join(lines) + "\n"
+
+
 def add_backend_arguments(ap):
     add_jaic_argument(ap, type=str)
     ap.add_argument("--wasm", help="browser bundle directory (tools/browser/build_scripting_wasm.py --output)")
@@ -342,6 +376,9 @@ def main():
     ap.add_argument("--keep", help="directory for generated programs and build outputs (default: a temp dir)")
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument("--json", help="write per-case results here")
+    ap.add_argument("--summary", help="write a Markdown summary of the run here (a CI step summary)")
+    ap.add_argument("--time-budget", type=float, metavar="SECONDS",
+                    help="stop starting new cases after this long; cases already running finish, and the run reports how many it did not start")
     ap.add_argument("--gen-size", type=float, default=1.0, help="tools/differential/jaigen.py --size for gen: sets")
     a = ap.parse_args()
 
@@ -355,11 +392,17 @@ def main():
     runner = Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit)
     started = time.monotonic()
     todo = [c for s in a.sets for c in cases(s, work / "programs", a.gen_size) if a.filter in c.id]
+    deadline = started + a.time_budget if a.time_budget is not None else None
     counts = {"agree": 0, "DISAGREE": 0, "skip": 0, "invalid": 0}
+    not_started = 0
     partial = {b: 0 for b in backends}
     report = []
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
-        for case, results in pool.map(runner.run, todo):
+        for outcome in pool.map(within_budget(runner.run, deadline), todo):
+            if outcome is None:
+                not_started += 1
+                continue
+            case, results = outcome
             v = verdict(case, results)
             counts[v] += 1
             for b, r in results.items():
@@ -372,11 +415,14 @@ def main():
             sys.stdout.flush()
     if a.json:
         Path(a.json).write_text(json.dumps(report, indent=1))
+    if a.summary:
+        Path(a.summary).write_text(summary_markdown(a.sets, backends, report, not_started))
     if not a.keep:
         shutil.rmtree(work, ignore_errors=True)
     skipped = ", ".join(f"{b} {n}" for b, n in partial.items() if n)
     print(f"\n{counts['agree']} agree, {counts['DISAGREE']} disagree, {counts['invalid']} fail to compile everywhere, "
           f"{counts['skip']} skipped (fewer than two backends)" + (f"; unsupported per backend: {skipped}" if skipped else "")
+          + (f"; {not_started} not started (time budget)" if not_started else "")
           + f" [{', '.join(backends)}; {time.monotonic() - started:.0f} s]")
     sys.exit(1 if counts["DISAGREE"] or counts["invalid"] else 0)
 
