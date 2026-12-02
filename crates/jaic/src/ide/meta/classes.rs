@@ -220,7 +220,7 @@ impl Compiler {
 
     /// Whether constant `e` holding type `t` is the declaration of a struct or enum
     /// (`Item :: struct`), rather than another name for a type (`T` bound to it, an alias).
-    fn ide_declares_type(&self, e: EntityId, t: crate::types::TypeId) -> bool {
+    pub(crate) fn ide_declares_type(&self, e: EntityId, t: crate::types::TypeId) -> bool {
         // A built-in name (`int`) is declared nowhere: its uses are the type's.
         if self.ide_entity_name_span(e).is_none() {
             return true;

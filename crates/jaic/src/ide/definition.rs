@@ -342,6 +342,15 @@ impl Compiler {
             {
                 vec![(self.entity(e).span, name)]
             }
+            // A constant that names a type declared elsewhere (`Tree :: Box(Leaf, Branch)`, a
+            // polymorphic struct's instance) is where that name is declared.
+            IdeWhat::Type(t)
+                if let Some(e) = self.ed.facts().and_then(|i| i.type_name(r.span))
+                    && matches!(self.entity(e).kind, EntityKind::Decl { .. })
+                    && !self.ide_declares_type(e, *t) =>
+            {
+                vec![(self.entity(e).span, name)]
+            }
             IdeWhat::Type(t) => match self.ty.types.kind(*t) {
                 TypeKind::Struct(s) => vec![(self.ty.types.struct_info(*s).span, name)],
                 TypeKind::Enum(e) => vec![(self.ty.types.enum_info(*e).span, name)],

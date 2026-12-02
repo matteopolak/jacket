@@ -128,3 +128,36 @@ fn call_hierarchy_of_an_alias_is_the_procedure() {
     assert_eq!(items.len(), 1, "{items:?}");
     assert_eq!(items[0].name, "half_fast");
 }
+
+/// A constant naming a polymorphic struct's instance (`Tree :: Box(Leaf, Branch)`) declares no
+/// struct of its own: its uses go to the constant, in a body, a struct and a procedure header.
+#[test]
+fn definition_of_a_named_instance_is_the_constant() {
+    let text = "Leaf :: struct { x: int; }
+Box :: struct(types: ..Type) {
+    first: types[0];
+}
+Tree :: Box(Leaf, Branch);
+Branch :: struct {
+    children: [..] *Tree;
+}
+Pair :: Box(int);
+first_of :: (pair: Pair, $F: Type) -> int { return pair.first; }
+main :: () {
+    t: Tree;
+    n := first_of(Pair.{ 1 }, int);
+}
+";
+    let s = open(text);
+
+    for (marker, declared) in [
+        ("Tree;\n}", "Tree ::"),
+        ("Tree;\n    n", "Tree ::"),
+        ("Pair, $F", "Pair ::"),
+    ] {
+        let found = s.definition(&uri(), at(text, marker)).unwrap();
+
+        assert_eq!(found.len(), 1, "{marker}: {found:?}");
+        assert_eq!(found[0].range.start, at(text, declared), "{marker}");
+    }
+}
