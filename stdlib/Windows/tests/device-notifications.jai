@@ -14,7 +14,6 @@ Packet :: struct {
 }
 
 calls: int;
-expected_path: *u16;
 expected_connect: bool;
 expected_xbox: bool;
 
@@ -24,6 +23,8 @@ changed :: (path: *u16, connect: bool, is_xbox: bool) {
     // through the same callback. Their interface paths start with `\\?\`; this test's packets never do.
     if path[0] == #char "\\" return;
 
+    // Windows may hand the window procedure a copy of the packet, so the path is checked by its
+    // contents, not its address.
     units: [..] u16;
 
     for 0..63 {
@@ -31,8 +32,8 @@ changed :: (path: *u16, connect: bool, is_xbox: bool) {
         array_add(*units, path[it]);
     }
 
-    assert(path == expected_path && connect == expected_connect && is_xbox == expected_xbox, "callback for path % (ours: %), connect % (want %), xbox % (want %)", units, path == expected_path, connect, expected_connect, is_xbox, expected_xbox);
-    assert(path[0] == #char "C" && path[1] == 0x03bb && path[2] == 0, "path % is not the test packet's", units);
+    assert(units.count == 2 && units[0] == #char "C" && units[1] == 0x03bb, "path % is not the test packet's", units);
+    assert(connect == expected_connect && is_xbox == expected_xbox, "connect % (want %), xbox % (want %)", connect, expected_connect, is_xbox, expected_xbox);
     calls += 1;
 }
 
@@ -48,7 +49,6 @@ main :: () {
     packet.header.dbch_devicetype = W.DBT_DEVTYP_DEVICEINTERFACE;
     packet.name[0] = #char "C";
     packet.name[1] = 0x03bb;
-    expected_path = packet.name.data;
 
     for xbox: bool.[false, true] {
         packet.class_guid = W.GUID_DEVINTERFACE_HID;
