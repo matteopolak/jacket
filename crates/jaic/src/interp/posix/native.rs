@@ -5,6 +5,8 @@
 //! which), so descriptors and `FILE*` streams are the host's own. What differs is answered
 //! here: `errno` (the program's own cell, in its numbers), the open flags, `struct stat`,
 //! directory streams and `struct dirent`, `strerror`, and the stat-family system calls.
+// Foreign code: the host libc calls that answer compile-time code.
+#![allow(unsafe_code)]
 use std::ffi::{CStr, CString, OsStr};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};

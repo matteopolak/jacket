@@ -33,7 +33,7 @@ impl Interp {
                 align,
             } => {
                 let size = vals[size.0 as usize];
-                let base = self.stack.as_mut_ptr() as u64;
+                let base = self.stack.addr();
                 let start = base
                     .checked_add(self.sp)
                     .and_then(|v| v.checked_add(align - 1))
@@ -182,15 +182,9 @@ impl Interp {
                     self.note_read(s, *size);
                 }
 
-                // SAFETY: operands are host addresses of live program memory, which `ptr::copy` may
-                // overlap; the null case was trapped above.
-                unsafe {
-                    std::ptr::copy(
-                        self.host_addr(s) as *const u8,
-                        self.host_addr(d) as *mut u8,
-                        *size as usize,
-                    );
-                }
+                // The null case was trapped above.
+                self.memory()
+                    .copy(self.host_addr(d), self.host_addr(s), *size as usize);
             }
             Inst::Zero {
                 dst,
@@ -203,9 +197,9 @@ impl Interp {
                 }
 
                 self.check_writable(d, *size as usize)?;
-                // SAFETY: `d` is non-null (trapped above) and addresses `size` writable bytes of
-                // program memory.
-                unsafe { std::ptr::write_bytes(self.host_addr(d) as *mut u8, 0, *size as usize) };
+                // `d` is non-null (trapped above) and addresses `size` writable bytes of program
+                // memory.
+                self.memory().fill(self.host_addr(d), 0, *size as usize);
             }
             Inst::Call(call) => {
                 let ir::CallInst {

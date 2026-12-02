@@ -124,7 +124,7 @@ fn counted(ptr: u64, count: i64, size: usize) -> Vec<u8> {
 
 /// Write `units` to `out` (room for `room` of them) the Windows way: a room of 0 asks for
 /// the count only, and too little room writes nothing and returns 0.
-fn put_counted<T: Copy>(units: &[T], out: u64, room: i64) -> u64 {
+fn put_counted<T: crate::program_memory::Unit>(units: &[T], out: u64, room: i64) -> u64 {
     if room == 0 {
         return units.len() as u64;
     }

@@ -7,6 +7,8 @@
 //! called through one prototype taking 8 of each. Structs passed or returned by
 //! value are split into register pieces by `abi` (the same classification the
 //! LLVM backend uses); larger ones go by address or through a hidden result pointer.
+// Foreign code: loading libraries and calling C through trampolines.
+#![allow(unsafe_code)]
 // The calling machinery is only reachable on the CPUs `call` supports (not on wasm).
 #![cfg_attr(
     not(any(target_arch = "x86_64", target_arch = "aarch64")),

@@ -176,7 +176,10 @@ impl Window {
             }
 
             // SAFETY: `start..start + size` is committed window memory that nothing owns.
-            unsafe { std::ptr::write_bytes((self.base + start) as *mut u8, 0, size) };
+            #[allow(unsafe_code, reason = "the window's own pages")]
+            unsafe {
+                std::ptr::write_bytes((self.base + start) as *mut u8, 0, size);
+            }
 
             return Some(start as u64);
         }
@@ -248,6 +251,7 @@ impl Drop for Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ir::Ty;
 
     #[test]
     fn blocks_are_zeroed_aligned_and_reused() {
@@ -256,18 +260,15 @@ mod tests {
 
         assert_eq!(a % 64, 0);
         assert!(a as usize >= FIRST + READ_ONLY);
-        let host = window.addresses().host(a) as *mut u8;
+        let memory = crate::program_memory::ProgramMemory::for_tests();
 
-        // SAFETY: the block is committed and ours.
-        unsafe { host.write(7) };
+        // The block is committed and ours.
+        memory.store(Ty::I8, window.addresses().host(a), 7);
         window.free(a, 100);
         let b = window.alloc(100, 64).unwrap();
 
         assert_eq!(a, b, "a freed block is reused");
-        let reused = window.addresses().host(b) as *const u8;
-
-        // SAFETY: as above.
-        assert_eq!(unsafe { reused.read() }, 0);
+        assert_eq!(memory.load(Ty::I8, window.addresses().host(b)), 0);
         assert!(window.alloc(SPAN, 16).is_none());
     }
 
@@ -290,10 +291,10 @@ mod tests {
 
         assert!(last as usize + 1024 <= SPAN16);
         assert!(window.alloc(SPAN16, 16).is_none());
-        let host = window.addresses().host(last) as *mut u8;
+        let memory = crate::program_memory::ProgramMemory::for_tests();
 
-        // SAFETY: the block is committed and ours.
-        unsafe { host.add(1023).write(1) };
+        // The block is committed and ours.
+        memory.store(Ty::I8, window.addresses().host(last) + 1023, 1);
     }
 
     #[test]
@@ -313,13 +314,12 @@ mod tests {
 
         for size in [1usize, 100, 5000, 32 << 20, 3 << 20, 7] {
             let at = window.alloc(size, 4096).unwrap();
-            let host = window.addresses().host(at) as *mut u8;
+            let host = window.addresses().host(at);
+            let memory = crate::program_memory::ProgramMemory::for_tests();
 
-            // SAFETY: the block is committed and ours.
-            unsafe {
-                host.write(1);
-                host.add(size - 1).write(2);
-            }
+            // The block is committed and ours.
+            memory.store(Ty::I8, host, 1);
+            memory.store(Ty::I8, host + size as u64 - 1, 2);
         }
     }
 }

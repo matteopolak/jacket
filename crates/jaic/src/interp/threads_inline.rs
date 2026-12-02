@@ -26,7 +26,6 @@
 //!   The bookkeeping is `Slots`, shared with the native scheduler.
 //!
 //! The native interpreter uses real OS threads instead (`threads.rs`).
-#![allow(unsafe_code)]
 
 use std::collections::BTreeSet;
 
@@ -981,14 +980,15 @@ impl Interp {
                 .as_ref()
                 .expect("a suspended frame's procedure has a body");
             // SAFETY: frames are never freed while the interpreter lives (`Interp::frame`).
+            #[allow(unsafe_code, reason = "as in `Interp::frame`")]
             let frame = unsafe { &*f.frame };
-            let regs = frame.regs(f.stack_base);
+            let regs = self.memory().registers(frame.regs(f.stack_base));
             let mut op = f.at;
 
             if let Some(rets) = rets.take() {
                 for (r, &v) in frame.code.call_results(func, op).iter().zip(rets.iter()) {
-                    // SAFETY: a register of the frame, which `enter` made room for.
-                    unsafe { *regs.add(*r as usize) = v };
+                    // A register of the frame, which `enter` made room for.
+                    regs.set(*r, v);
                 }
 
                 op += 1;
@@ -1010,10 +1010,8 @@ impl Interp {
 
             match self.leave_frame(func, f.exit, result) {
                 Ok(n) => {
-                    // SAFETY: the frame's callee left `n` results at the start of its registers.
-                    let results = unsafe { std::slice::from_raw_parts(regs, n as usize) };
-
-                    rets = Some(Rets::collect(results.iter().copied()));
+                    // The frame's callee left `n` results at the start of its registers.
+                    rets = Some(Rets::collect((0..n).map(|i| regs.get(i))));
                 }
                 Err(mut trap) => {
                     for f in frames {

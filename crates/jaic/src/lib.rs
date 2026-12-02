@@ -33,6 +33,7 @@ pub mod parse_ahead;
 pub mod platform;
 pub mod pool;
 pub mod procedures;
+pub mod program_memory;
 pub mod progress;
 pub mod project;
 pub mod record_build;

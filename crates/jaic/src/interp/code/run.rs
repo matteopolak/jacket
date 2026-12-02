@@ -1,7 +1,8 @@
-//! The dispatch loop that executes a procedure's ops, and the raw memory helpers it uses.
+//! The dispatch loop that executes a procedure's ops.
 use super::super::{Frame, Interp, Res, Trap, TrapKind, bin_total, cmp_shifted, mask};
 use super::op::{Code, NO_LOC, Op};
 use crate::ir::{self, Term, Ty, UnOp};
+use crate::program_memory::Registers;
 
 /// How `run_ops` stopped.
 enum Flow {
@@ -134,7 +135,7 @@ impl Interp {
         func: &ir::Func,
         frame: &Frame,
         stack_base: u64,
-        regs: *mut u64,
+        regs: Registers,
         start: Option<usize>,
     ) -> Res<u32> {
         // A call is a step of the budget (recursion has no back-edge); a resumed run is not new.
@@ -164,8 +165,9 @@ impl Interp {
 
     /// The dispatch loop. `WATCH`: look at each block as it is entered (`enter_block`).
     ///
-    /// SAFETY (all register accesses): `build` checked every register an op names against
-    /// `frame.code.regs`, which `Interp::enter` made room for at `regs`.
+    /// `build` checked every register an op names against `frame.code.regs`, which
+    /// `Interp::enter` made room for at `regs`, and every frame offset against the frame's slots
+    /// at `stack_base`, which the interpreter stack keeps mapped while the frame runs.
     #[expect(
         clippy::too_many_lines,
         reason = "one match over every op keeps `pc` and the register accessors in locals; \
@@ -177,17 +179,13 @@ impl Interp {
         func: &ir::Func,
         frame: &Frame,
         stack_base: u64,
-        regs: *mut u64,
+        regs: Registers,
         start: Option<usize>,
     ) -> Res<Flow> {
         let code = &frame.code;
-        // SAFETY: `build` checked that every register an op names lies in the frame's registers,
-        // which `regs` points at.
-        let get = |i: u32| unsafe { *regs.add(i as usize) };
-        // SAFETY: as for `get`.
-        let set = |i: u32, v: u64| unsafe { *regs.add(i as usize) = v };
-        // SAFETY: `build` checked that every frame offset an op names lies in the frame's slots
-        // at `stack_base`, which the interpreter stack keeps mapped while the frame runs.
+        let get = |i: u32| regs.get(i);
+        let set = |i: u32, v: u64| regs.set(i, v);
+        let memory = self.memory();
         let swap = self.swap_bytes;
         let in_order = move |ty: Ty, v: u64| {
             if swap {
@@ -198,16 +196,11 @@ impl Interp {
         };
         // `specialize` gave every frame access an integer type: a pointer is as wide as the
         // target's.
-        let load_frame = |ty: Ty, off: u32| {
-            // SAFETY: frame slots lie inside the live frame at `stack_base`, which `load_raw`
-            // reads.
-            in_order(ty, unsafe { load_raw(ty, stack_base + u64::from(off)) })
-        };
+        let load_frame =
+            |ty: Ty, off: u32| in_order(ty, memory.load(ty, stack_base + u64::from(off)));
         let store_frame = |ty: Ty, off: u32, v: u64| {
-            // SAFETY: as for `load_frame`.
-            unsafe { store_raw(ty, stack_base + u64::from(off), in_order(ty, v)) };
+            memory.store(ty, stack_base + u64::from(off), in_order(ty, v));
         };
-        let ops = code.ops.as_ptr();
         // A resumed run has done its block's entry already.
         let (mut pc, mut entered) = match start {
             Some(pc) => (pc, true),
@@ -243,9 +236,9 @@ impl Interp {
                 entered = false;
             }
 
-            // SAFETY: every block ends with an op that leaves it (a jump, a return...), so
-            // `pc` stays inside `code.ops`.
-            let op = unsafe { &*ops.add(pc) };
+            // Every block ends with an op that leaves it (a jump, a return...), so `pc` stays
+            // inside `code.ops`.
+            let op = &code.ops[pc];
             let here = pc;
 
             pc += 1;
@@ -557,9 +550,9 @@ impl Interp {
                     }
 
                     watch!(s, u64::from(size));
-                    // SAFETY: both addresses are non-null (checked above) host addresses of program
-                    // memory that the IR sized `size` bytes.
-                    unsafe { copy_bytes(self.host_addr(d), self.host_addr(s), size) };
+                    // Both addresses are non-null (checked above) addresses of program memory
+                    // that the IR sized `size` bytes.
+                    memory.copy(self.host_addr(d), self.host_addr(s), size as usize);
                 }
                 Op::MemCopy {
                     dst,
@@ -589,14 +582,7 @@ impl Interp {
                         watch!(s, n as u64);
                         // Like a load or store, a copy goes through the program's pointers
                         // directly, so a bad one faults as it would natively.
-                        // SAFETY: the program's own memmove.
-                        unsafe {
-                            std::ptr::copy(
-                                self.host_addr(s) as *const u8,
-                                self.host_addr(d) as *mut u8,
-                                n,
-                            );
-                        }
+                        memory.copy(self.host_addr(d), self.host_addr(s), n);
                     }
                 }
                 Op::MemSet {
@@ -622,8 +608,7 @@ impl Interp {
                             return Err(trap.at(self.loc));
                         }
 
-                        // SAFETY: the program's own memset, as for `MemCopy`.
-                        unsafe { std::ptr::write_bytes(self.host_addr(d) as *mut u8, v as u8, n) };
+                        memory.fill(self.host_addr(d), v as u8, n);
                     }
                 }
                 Op::Zero {
@@ -642,9 +627,9 @@ impl Interp {
                         return Err(trap.at(self.loc));
                     }
 
-                    // SAFETY: `d` is non-null (checked above) and addresses `size` writable bytes of
+                    // `d` is non-null (checked above) and addresses `size` writable bytes of
                     // program memory.
-                    unsafe { zero_bytes(self.host_addr(d), size) };
+                    memory.fill(self.host_addr(d), 0, size as usize);
                 }
                 Op::Loc {
                     ..
@@ -703,12 +688,10 @@ impl Interp {
                     }
 
                     let inst = &func.blocks[block as usize].insts[inst as usize];
-                    // SAFETY: the same registers, borrowed for this one step only.
-                    let vals = unsafe { std::slice::from_raw_parts_mut(regs, code.regs) };
 
-                    if let Err(trap) =
+                    if let Err(trap) = regs.with(code.regs, |vals| {
                         self.exec_ir(program, inst, vals, frame, stack_base, &func.vals)
-                    {
+                    }) {
                         if trap.suspends_frames() {
                             self.suspend_at = Some(here);
                         }
@@ -822,86 +805,6 @@ impl Interp {
                     _ => unreachable!("only switches and unreachable keep their IR ending"),
                 },
             }
-        }
-    }
-}
-
-/// Reads `ty` at `addr`, which is the caller's to have checked.
-#[inline(always)]
-pub(in crate::interp) unsafe fn load_raw(ty: Ty, addr: u64) -> u64 {
-    let p = addr as *const u8;
-
-    // SAFETY: the caller checked that `addr` is readable for `ty`'s size.
-    unsafe {
-        match ty {
-            Ty::I8 => *p as u64,
-            Ty::I16 => std::ptr::read_unaligned(p.cast::<u16>()) as u64,
-            Ty::I32 | Ty::F32 => std::ptr::read_unaligned(p.cast::<u32>()) as u64,
-            Ty::I64 | Ty::F64 | Ty::Ptr => std::ptr::read_unaligned(p.cast::<u64>()),
-            Ty::F80 | Ty::F128 => unreachable!("wide floats are never loaded into registers"),
-        }
-    }
-}
-
-/// Writes `ty` at `addr`, which is the caller's to have checked.
-#[inline(always)]
-pub(in crate::interp) unsafe fn store_raw(ty: Ty, addr: u64, v: u64) {
-    let p = addr as *mut u8;
-
-    // SAFETY: the caller checked that `addr` is writable for `ty`'s size.
-    unsafe {
-        match ty {
-            Ty::I8 => *p = v as u8,
-            Ty::I16 => std::ptr::write_unaligned(p.cast::<u16>(), v as u16),
-            Ty::I32 | Ty::F32 => std::ptr::write_unaligned(p.cast::<u32>(), v as u32),
-            Ty::I64 | Ty::F64 | Ty::Ptr => std::ptr::write_unaligned(p.cast::<u64>(), v),
-            Ty::F80 | Ty::F128 => unreachable!("wide floats are never stored from registers"),
-        }
-    }
-}
-
-/// `memmove` without the library call for the small sizes most copies have.
-unsafe fn copy_bytes(dst: u64, src: u64, size: u32) {
-    let (d, s) = (dst as *mut u8, src as *const u8);
-
-    // SAFETY: the caller checked that both addresses cover `size` bytes; `ptr::copy` handles
-    // overlap and the unaligned accesses need no alignment.
-    unsafe {
-        match size {
-            8 => {
-                std::ptr::write_unaligned(
-                    d.cast::<u64>(),
-                    std::ptr::read_unaligned(s.cast::<u64>()),
-                );
-            }
-            16 => {
-                let v = std::ptr::read_unaligned(s.cast::<[u64; 2]>());
-
-                std::ptr::write_unaligned(d.cast::<[u64; 2]>(), v);
-            }
-            4 => {
-                std::ptr::write_unaligned(
-                    d.cast::<u32>(),
-                    std::ptr::read_unaligned(s.cast::<u32>()),
-                );
-            }
-            _ => std::ptr::copy(s, d, size as usize),
-        }
-    }
-}
-
-unsafe fn zero_bytes(dst: u64, size: u32) {
-    let d = dst as *mut u8;
-
-    // SAFETY: the caller checked that `dst` is writable for `size` bytes.
-    unsafe {
-        match size {
-            1 => *d = 0,
-            2 => std::ptr::write_unaligned(d.cast::<u16>(), 0),
-            4 => std::ptr::write_unaligned(d.cast::<u32>(), 0),
-            8 => std::ptr::write_unaligned(d.cast::<u64>(), 0),
-            16 => std::ptr::write_unaligned(d.cast::<[u64; 2]>(), [0; 2]),
-            _ => std::ptr::write_bytes(d, 0, size as usize),
         }
     }
 }

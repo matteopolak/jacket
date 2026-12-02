@@ -125,6 +125,11 @@ fn coverage() {
     replay("coverage", jai_fuzz_harness::coverage);
 }
 
+#[test]
+fn program_memory() {
+    replay("program_memory", jai_fuzz_harness::program_memory);
+}
+
 // END generated
 
 /// A metaprogram that answers every `FAILED_IMPORT` with a file the sandbox does not have must

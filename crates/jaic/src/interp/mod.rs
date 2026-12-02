@@ -7,7 +7,6 @@
 //! values are tagged non-canonical addresses that only the interpreter can
 //! call, except `#c_call` procedures under native linking, whose values are
 //! C-callable thunks (`native/callbacks.rs`).
-#![allow(unsafe_code)]
 
 mod atomics;
 mod code;
@@ -42,6 +41,7 @@ pub mod note_watch;
 mod posix;
 mod probe;
 mod proc_addr;
+mod process;
 pub mod profile;
 mod read_only;
 mod rets;
@@ -154,6 +154,8 @@ pub struct Interp {
     /// Whether program memory holds multi-byte values in the other byte order than the host:
     /// loads and stores of integers and floats swap their bytes.
     swap_bytes: bool,
+    /// Loads and stores of program memory at host addresses.
+    memory: crate::program_memory::ProgramMemory,
     /// Blocks of program memory the interpreter made for the program to read (names, tables)
     /// and keeps until it is dropped.
     kept: Vec<ZeroedBlock>,
@@ -441,10 +443,16 @@ impl Interp {
 
         let read_only = read_only_in(window.as_ref());
         let addresses = window.as_ref().map_or(AddressMap::HOST, |w| w.addresses());
+        // SAFETY: the interpreter passes `memory` only addresses the program formed (after
+        // `AddressMap::host`) and its own allocations of program memory, and every thread that
+        // runs interpreted code has the crash handler (`crash`, `guard`) to turn a fault into a trap.
+        #[allow(unsafe_code)]
+        let memory = unsafe { crate::program_memory::ProgramMemory::new() };
 
         Self {
             layout,
             window,
+            memory,
             swap_bytes: matches!(layout.endian, crate::layout::Endian::Big)
                 != cfg!(target_endian = "big"),
             addresses,
@@ -623,17 +631,7 @@ impl Interp {
 
 /// Leave a process forked by compile-time code without running the parent's cleanup.
 fn exit_forked_child(code: i32) -> ! {
-    #[cfg(unix)]
-    {
-        unsafe extern "C" {
-            fn _exit(code: i32) -> !;
-        }
-
-        // SAFETY: `_exit` ends the process at once, without unwinding, and accepts any status.
-        unsafe { _exit(code) }
-    }
-    #[cfg(not(unix))]
-    std::process::exit(code)
+    process::exit_now(code)
 }
 
 impl Interp {

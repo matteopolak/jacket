@@ -360,7 +360,7 @@ impl Interp {
             Some(a) => a,
             None if foreign.is_data => {
                 let (addresses, layout) = (self.addresses, self.layout);
-                let data = sandbox::guest::with_memory(addresses, layout, || {
+                let data = sandbox::guest::with_memory(self.memory, addresses, layout, || {
                     self.host.foreign_data(&foreign.symbol)
                 });
 
@@ -507,9 +507,11 @@ impl Interp {
         if self.host.answers_foreign() {
             let (addresses, layout) = (self.addresses, self.layout);
 
-            if let Some(result) = sandbox::guest::with_memory(addresses, layout, || {
-                self.host.foreign(symbol, args, sig)
-            }) {
+            if let Some(result) =
+                sandbox::guest::with_memory(self.memory, addresses, layout, || {
+                    self.host.foreign(symbol, args, sig)
+                })
+            {
                 let exits = ends_process(symbol);
 
                 return result.map(Rets::from).map_err(|m| {
@@ -526,9 +528,10 @@ impl Interp {
             && program.target_os == Some(crate::target::TargetOs::Windows)
             && !cfg!(windows)
             && self.host.native_linking()
-            && let Some(result) = sandbox::guest::with_memory(self.addresses, self.layout, || {
-                self.windows.foreign(symbol, args, sig)
-            })
+            && let Some(result) =
+                sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
+                    self.windows.foreign(symbol, args, sig)
+                })
         {
             return Ok(Rets::from(vec![result]));
         }
@@ -701,7 +704,7 @@ impl Interp {
         let answer = posix::native::PosixFn::from_name(symbol).and_then(|fun| {
             let window = self.window.clone();
 
-            sandbox::guest::with_memory(self.addresses, self.layout, || {
+            sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
                 self.posix.foreign(libraries, window.as_ref(), fun, args)
             })
         });
@@ -718,7 +721,7 @@ impl Interp {
     #[cfg(unix)]
     fn hand_errno_to_host(&mut self, libraries: posix::Libraries) {
         let window = self.window.clone();
-        let code = sandbox::guest::with_memory(self.addresses, self.layout, || {
+        let code = sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
             self.posix.host_errno(libraries, window.as_ref())
         });
 
@@ -729,7 +732,7 @@ impl Interp {
     #[cfg(unix)]
     fn take_errno_from_host(&mut self, libraries: posix::Libraries) {
         if let Some(code) = super::last_error::program::take_translated() {
-            sandbox::guest::with_memory(self.addresses, self.layout, || {
+            sandbox::guest::with_memory(self.memory, self.addresses, self.layout, || {
                 self.posix.set_from_host_errno(libraries, code);
             });
         }
@@ -1040,14 +1043,12 @@ mod native_handoff_tests {
         }
     }
 
-    extern "C" fn replace_word(word: *mut u64) -> u64 {
-        // SAFETY: this test passes one live, naturally aligned stack word.
-        unsafe {
-            let previous = *word;
+    /// Native code that increments the word its argument points at (a live, aligned stack word).
+    extern "C" fn replace_word(word: &mut u64) -> u64 {
+        let previous = *word;
 
-            *word = previous + 1;
-            previous
-        }
+        *word = previous + 1;
+        previous
     }
 
     #[test]
@@ -1055,11 +1056,11 @@ mod native_handoff_tests {
         let mut interp = Interp::native(crate::layout::DataLayout::host());
 
         interp.stack = ValueStack::heap(4);
-        interp.stack[2] = 41;
+        let word = interp.stack.addr() + 16;
+
+        interp.memory().store(ir::Ty::I64, word, 41);
         interp.sp = 3;
         interp.shared();
-        // SAFETY: the stack owns four words, and native code accesses only word two.
-        let word = unsafe { interp.stack.as_mut_ptr().add(2) } as u64;
         let result = interp
             .call_native(
                 &Program::default(),
@@ -1072,7 +1073,7 @@ mod native_handoff_tests {
             .unwrap();
 
         assert_eq!(result.first(), Some(&41));
-        assert_eq!(interp.stack[2], 42);
+        assert_eq!(interp.memory().load(ir::Ty::I64, word), 42);
         assert_eq!(interp.sp, 3);
         assert!(interp.holds_baton());
     }
@@ -1082,7 +1083,7 @@ mod native_handoff_tests {
         let mut interp = Interp::native(crate::layout::DataLayout::host());
 
         interp.stack = ValueStack::heap(1);
-        interp.stack[0] = 77;
+        interp.memory().store(ir::Ty::I64, interp.stack.addr(), 77);
         interp.shared();
         // The fixed-shape bridge must reject this oversized frame before calling C.
         let result = interp.call_native(
@@ -1095,33 +1096,22 @@ mod native_handoff_tests {
         );
 
         assert!(result.unwrap_err().message.contains("too many"));
-        assert_eq!(interp.stack[0], 77);
+        assert_eq!(interp.memory().load(ir::Ty::I64, interp.stack.addr()), 77);
         assert!(interp.holds_baton());
     }
 
-    #[cfg(target_os = "macos")]
-    unsafe extern "C" {
-        #[link_name = "__error"]
-        fn errno_location() -> *mut i32;
-    }
-
-    #[cfg(target_os = "linux")]
-    unsafe extern "C" {
-        #[link_name = "__errno_location"]
-        fn errno_location() -> *mut i32;
-    }
+    // The thread's `errno` or last error, which `last_error` reads and writes.
+    use crate::interp::last_error::{get as read_error, set as write_error};
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     extern "C" fn failed_wait(error: i32) -> i32 {
-        // SAFETY: the host SDK returns this calling OS thread's live errno slot.
-        unsafe { *errno_location() = error };
+        write_error(error as u32);
         -1
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     extern "C" fn read_errno() -> i32 {
-        // SAFETY: as in `failed_wait`.
-        unsafe { *errno_location() }
+        read_error() as i32
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -1143,8 +1133,7 @@ mod native_handoff_tests {
                 )
                 .unwrap();
             // The program's `set_errno(0)` before a `readdir`: a store through errno's address.
-            // SAFETY: as in `failed_wait`.
-            unsafe { *errno_location() = 0 };
+            write_error(0);
             let seen = interp
                 .call_native(
                     &Program::default(),
@@ -1161,23 +1150,14 @@ mod native_handoff_tests {
     }
 
     #[cfg(windows)]
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn SetLastError(code: u32);
-        fn GetLastError() -> u32;
-    }
-
-    #[cfg(windows)]
     extern "C" fn fail_with(code: u32) -> i32 {
-        // SAFETY: SetLastError only writes the calling thread's error slot.
-        unsafe { SetLastError(code) };
+        write_error(code);
         -1
     }
 
     #[cfg(windows)]
     extern "C" fn read_last_error() -> u32 {
-        // SAFETY: GetLastError only reads the calling thread's error slot.
-        unsafe { GetLastError() }
+        read_error()
     }
 
     #[cfg(windows)]
@@ -1200,8 +1180,7 @@ mod native_handoff_tests {
                 .unwrap();
             // The interpreter's own work between the two calls, such as looking up
             // `GetLastError` on its first use.
-            // SAFETY: as in `fail_with`.
-            unsafe { SetLastError(0) };
+            write_error(0);
             let seen = interp
                 .call_native(
                     &Program::default(),

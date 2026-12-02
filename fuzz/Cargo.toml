@@ -151,3 +151,10 @@ path = "fuzz_targets/coverage.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "program_memory"
+path = "fuzz_targets/program_memory.rs"
+test = false
+doc = false
+bench = false

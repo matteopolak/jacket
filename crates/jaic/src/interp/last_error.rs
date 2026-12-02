@@ -5,6 +5,8 @@
 //! system call of its own in between, it overwrites that code. Making a procedure's frame on its
 //! first call is such a moment (even reading an environment variable sets `ERROR_ENVVAR_NOT_FOUND` on
 //! Windows), so `keep` guards it.
+// Foreign code: the thread's errno and last-error slots.
+#![allow(unsafe_code)]
 
 /// Restores the calling thread's last-error value to what it is now when dropped.
 pub(super) fn keep() -> impl Drop {
@@ -26,7 +28,7 @@ impl Drop for Saved {
     }
 }
 
-use os::{get, set};
+pub(super) use os::{get, set};
 
 // Windows only: there the value is reachable only through `SetLastError`/`GetLastError`, which
 // are native calls, so what the last call left is the program's value. A POSIX program writes

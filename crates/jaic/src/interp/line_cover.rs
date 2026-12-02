@@ -47,17 +47,11 @@ pub(crate) fn enabled() -> bool {
         // interpreter, so the lines it ran are also written from the C runtime's exit hook.
         #[cfg(not(target_arch = "wasm32"))]
         if on {
-            unsafe extern "C" {
-                fn atexit(hook: extern "C" fn()) -> i32;
-            }
-
             extern "C" fn at_exit() {
                 write();
             }
 
-            // SAFETY: `at_exit` is an `extern "C"` function with no captured state, valid for the
-            // life of the process.
-            unsafe { atexit(at_exit) };
+            super::process::at_exit(at_exit);
         }
 
         on

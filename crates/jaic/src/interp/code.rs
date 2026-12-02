@@ -32,6 +32,5 @@ mod sink;
 
 pub(super) use self::build::{build, fingerprint};
 pub(super) use self::op::{Code, CodeBlock, Op};
-pub(super) use self::run::{load_raw, store_raw};
 use super::mask;
 use crate::ir::inst_vals;

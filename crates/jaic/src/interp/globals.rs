@@ -24,10 +24,7 @@ enum Place {
         base: usize,
         len: usize,
     },
-    Host {
-        ptr: std::ptr::NonNull<u8>,
-        layout: std::alloc::Layout,
-    },
+    Host(crate::program_memory::HeapBlock),
     Window {
         window: std::sync::Arc<super::Window>,
         offset: u64,
@@ -70,15 +67,8 @@ impl ZeroedBlock {
             }
         }
 
-        let layout = std::alloc::Layout::from_size_align(size.max(1), align).ok()?;
-        // SAFETY: `layout` has a non-zero size (`size.max(1)`).
-        let ptr = std::ptr::NonNull::new(unsafe { std::alloc::alloc_zeroed(layout) })?;
-
         Some(ZeroedBlock {
-            place: Place::Host {
-                ptr,
-                layout,
-            },
+            place: Place::Host(crate::program_memory::HeapBlock::new(size, align)?),
         })
     }
 
@@ -108,9 +98,7 @@ impl ZeroedBlock {
             Place::Pages {
                 base, ..
             } => *base as u64,
-            Place::Host {
-                ptr, ..
-            } => ptr.as_ptr() as u64,
+            Place::Host(block) => block.addr(),
             Place::Window {
                 offset, ..
             } => *offset,
@@ -128,14 +116,8 @@ impl Drop for ZeroedBlock {
                 super::host_pages::release(*base, *len);
                 crate::memory_limit::refund_mapping(*len);
             }
-            Place::Host {
-                ptr,
-                layout,
-            } => {
-                // SAFETY: `ptr` came from `alloc_zeroed` with this `layout` in `new` and is
-                // freed once, here.
-                unsafe { std::alloc::dealloc(ptr.as_ptr(), *layout) }
-            }
+            // The block frees itself.
+            Place::Host(_) => {}
             Place::Window {
                 window,
                 offset,
@@ -168,14 +150,8 @@ impl Interp {
         let block = ZeroedBlock::in_window(self.window.as_ref(), bytes.len().max(1), align)?;
         let addr = block.addr();
 
-        // SAFETY: the block is `bytes.len().max(1)` bytes of fresh memory that nothing else uses.
-        unsafe {
-            std::ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                self.host_addr(addr) as *mut u8,
-                bytes.len(),
-            );
-        }
+        // The block is `bytes.len().max(1)` bytes of fresh memory that nothing else uses.
+        self.memory.write(self.host_addr(addr), bytes);
         self.kept.push(block);
         Some(addr)
     }
@@ -278,34 +254,24 @@ impl Interp {
         let size = global.size as usize;
         let host = self.host_addr(addr);
         let layout = self.layout;
+        let memory = self.memory;
 
+        // `addr` is the live block of this global, `global.size` bytes long (see `global_addr`),
+        // writable for now; the copy is no longer than that, and each relocation addresses a
+        // pointer-sized slot inside it (the IR only records relocations that fit).
         self.read_only.fill(host, size, || {
-            // SAFETY: `addr` is the live block of this global, `global.size` bytes long (see
-            // `global_addr`), writable for now; the copy is no longer than that, and each
-            // relocation addresses a pointer-sized slot inside it (the IR only records
-            // relocations that fit). Unaligned writes need no alignment.
-            unsafe {
-                // Newly made blocks are zeroed already.
-                if !fresh {
-                    std::ptr::write_bytes(host as *mut u8, 0, size);
-                }
+            // Newly made blocks are zeroed already.
+            if !fresh {
+                memory.fill(host, 0, size);
+            }
 
-                std::ptr::copy_nonoverlapping(
-                    global.init.as_ptr(),
-                    host as *mut u8,
-                    global.init.len().min(size),
-                );
+            memory.write(host, &global.init[..global.init.len().min(size)]);
 
-                for (offset, value) in pointers {
-                    let mut word = [0; 8];
+            for (offset, value) in pointers {
+                let mut word = [0; 8];
 
-                    layout.write_ptr(&mut word, value);
-                    std::ptr::copy_nonoverlapping(
-                        word.as_ptr(),
-                        (host + offset) as *mut u8,
-                        layout.pointer_size as usize,
-                    );
-                }
+                layout.write_ptr(&mut word, value);
+                memory.write(host + offset, &word[..layout.pointer_size as usize]);
             }
         });
         Ok(())
@@ -335,30 +301,21 @@ impl Interp {
         let end = (global.size as usize).min(global.init.len());
         let host = self.host_addr(addr);
         let layout = self.layout;
+        let memory = self.memory;
 
+        // `addr` is the live block of this global, `global.size` bytes long (see `global_addr`);
+        // `from..end` lies inside it and inside `init`, and each relocation addresses a
+        // pointer-sized slot inside it.
         self.read_only.fill(host, global.size as usize, || {
-            // SAFETY: `addr` is the live block of this global, `global.size` bytes long (see
-            // `global_addr`); `from..end` lies inside it and inside `init`, and each relocation
-            // addresses a pointer-sized slot inside it. Unaligned writes need no alignment.
-            unsafe {
-                if from < end {
-                    std::ptr::copy_nonoverlapping(
-                        global.init.as_ptr().add(from),
-                        (host as *mut u8).add(from),
-                        end - from,
-                    );
-                }
+            if from < end {
+                memory.write(host + from as u64, &global.init[from..end]);
+            }
 
-                for (offset, value) in pointers {
-                    let mut word = [0; 8];
+            for (offset, value) in pointers {
+                let mut word = [0; 8];
 
-                    layout.write_ptr(&mut word, value);
-                    std::ptr::copy_nonoverlapping(
-                        word.as_ptr(),
-                        (host + offset) as *mut u8,
-                        layout.pointer_size as usize,
-                    );
-                }
+                layout.write_ptr(&mut word, value);
+                memory.write(host + offset, &word[..layout.pointer_size as usize]);
             }
         });
         Ok(())
@@ -502,19 +459,15 @@ impl Interp {
         for (i, entry) in entries.chunks(3).enumerate() {
             let at = table + i as u64 * 24;
 
-            // SAFETY: `table` is a block of `count * 24` zeroed bytes.
-            unsafe {
-                self.poke(at, 8, entry[0]);
-                self.poke(at + 8 + view.count, 8, entry[1]);
-                self.poke(at + 8 + view.data, word, entry[2]);
-            }
+            // `table` is a block of `count * 24` zeroed bytes.
+            self.poke(at, 8, entry[0]);
+            self.poke(at + 8 + view.count, 8, entry[1]);
+            self.poke(at + 8 + view.data, word, entry[2]);
         }
 
-        // SAFETY: `address` is a block of 24 zeroed bytes.
-        unsafe {
-            self.poke(address + 8 + view.count, 8, count as u64);
-            self.poke(address + 8 + view.data, word, table);
-        }
+        // `address` is a block of 24 zeroed bytes.
+        self.poke(address + 8 + view.count, 8, count as u64);
+        self.poke(address + 8 + view.data, word, table);
         Ok(address)
     }
 }
@@ -530,8 +483,8 @@ mod tests {
         drop(vec![0xa5u8; size]);
 
         let block = ZeroedBlock::new(size, 8).unwrap();
-        // SAFETY: the block owns `size` readable bytes from `addr`.
-        let bytes = unsafe { std::slice::from_raw_parts(block.addr() as *const u8, size) };
+        // The block owns `size` readable bytes from `addr`.
+        let bytes = crate::program_memory::ProgramMemory::for_tests().read_vec(block.addr(), size);
 
         assert!(matches!(block.place, super::Place::Pages { .. }) || cfg!(not(any(unix, windows))));
         assert!(bytes.iter().step_by(4093).all(|&b| b == 0));

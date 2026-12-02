@@ -2,7 +2,7 @@
 use super::arith::plain_address;
 use super::proc_addr::proc_of;
 use super::trap::{Trap, null_access};
-use super::{Interp, Res, code};
+use super::{Interp, Res};
 use crate::ir::Ty;
 
 impl Interp {
@@ -18,90 +18,26 @@ impl Interp {
         self.addresses
     }
 
-    /// The unsigned integer of `size` bytes at `addr`, in the program's byte order.
-    ///
-    /// SAFETY: `addr..addr + size` is readable program memory.
+    /// The unsigned integer of `size` bytes at `addr`, in the program's byte order. Like a
+    /// load, it goes through the program's address unchecked.
     #[inline]
-    pub(super) unsafe fn peek(&self, addr: u64, size: usize) -> u64 {
-        let host = self.host_addr(addr) as *const u8;
-        let big = self.layout.endian == crate::layout::Endian::Big;
-
-        // SAFETY: the caller checked that the bytes are readable; the reads are unaligned.
-        unsafe {
-            match size {
-                1 => u64::from(host.read()),
-                2 => {
-                    let v = host.cast::<u16>().read_unaligned();
-
-                    u64::from(if big {
-                        u16::from_be(v)
-                    } else {
-                        u16::from_le(v)
-                    })
-                }
-                4 => {
-                    let v = host.cast::<u32>().read_unaligned();
-
-                    u64::from(if big {
-                        u32::from_be(v)
-                    } else {
-                        u32::from_le(v)
-                    })
-                }
-                8 => {
-                    let v = host.cast::<u64>().read_unaligned();
-
-                    if big {
-                        u64::from_be(v)
-                    } else {
-                        u64::from_le(v)
-                    }
-                }
-                _ => {
-                    let mut bytes = [0; 8];
-
-                    std::ptr::copy_nonoverlapping(host, bytes.as_mut_ptr(), size);
-                    self.layout.read_uint(&bytes[..size])
-                }
-            }
-        }
+    pub(super) fn peek(&self, addr: u64, size: usize) -> u64 {
+        self.memory
+            .read_uint(self.host_addr(addr), size, self.layout.endian)
     }
 
     /// Store the `size`-byte unsigned integer `value` at `addr`, in the program's byte order.
-    ///
-    /// SAFETY: `addr..addr + size` is writable program memory.
+    /// Like a store, it goes through the program's address unchecked.
     #[inline]
-    pub(super) unsafe fn poke(&self, addr: u64, size: usize, value: u64) {
-        let host = self.host_addr(addr) as *mut u8;
-        let big = self.layout.endian == crate::layout::Endian::Big;
+    pub(super) fn poke(&self, addr: u64, size: usize, value: u64) {
+        self.memory
+            .write_uint(self.host_addr(addr), size, self.layout.endian, value);
+    }
 
-        // SAFETY: the caller checked that the bytes are writable; the writes are unaligned.
-        unsafe {
-            match size {
-                1 => host.write(value as u8),
-                2 => host.cast::<u16>().write_unaligned(if big {
-                    (value as u16).to_be()
-                } else {
-                    (value as u16).to_le()
-                }),
-                4 => host.cast::<u32>().write_unaligned(if big {
-                    (value as u32).to_be()
-                } else {
-                    (value as u32).to_le()
-                }),
-                8 => host.cast::<u64>().write_unaligned(if big {
-                    value.to_be()
-                } else {
-                    value.to_le()
-                }),
-                _ => {
-                    let mut bytes = [0; 8];
-
-                    self.layout.write_uint(&mut bytes[..size], value);
-                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), host, size);
-                }
-            }
-        }
+    /// Loads and stores of program memory at host addresses.
+    #[inline(always)]
+    pub(super) fn memory(&self) -> crate::program_memory::ProgramMemory {
+        self.memory
     }
 
     /// The program address of host address `host`, the inverse of `host_addr`.
@@ -248,8 +184,7 @@ impl Interp {
             return self.dead_stack_trap("read", addr);
         }
 
-        // SAFETY: the address is the program's own, as for native code.
-        Ok(self.in_register_order(ty, unsafe { code::load_raw(ty, host) }))
+        Ok(self.in_register_order(ty, self.memory.load(ty, host)))
     }
 
     /// Whether host address `host` lies in the running thread's interpreter stack above its
@@ -263,7 +198,7 @@ impl Interp {
     /// ```
     #[inline(always)]
     pub(super) fn dead_stack(&self, host: u64) -> bool {
-        let live_end = (self.stack.as_ptr() as u64).wrapping_add(self.sp);
+        let live_end = self.stack.addr().wrapping_add(self.sp);
 
         host.wrapping_sub(live_end) < (self.stack.len() as u64 * 8).wrapping_sub(self.sp)
     }
@@ -302,8 +237,7 @@ impl Interp {
             return self.trap(format!("read through an address no memory has ({addr:#x})"));
         }
 
-        // SAFETY: the address is the program's own, as for native code.
-        Ok(self.in_register_order(ty, unsafe { code::load_raw(ty, self.host_addr(addr)) }))
+        Ok(self.in_register_order(ty, self.memory.load(ty, self.host_addr(addr))))
     }
 
     #[inline(always)]
@@ -321,8 +255,7 @@ impl Interp {
             return self.dead_stack_trap("write", addr);
         }
 
-        // SAFETY: the address is the program's own, as for native code.
-        unsafe { code::store_raw(ty, host, self.in_register_order(ty, v)) };
+        self.memory.store(ty, host, self.in_register_order(ty, v));
         Ok(())
     }
 

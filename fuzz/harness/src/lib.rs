@@ -25,6 +25,7 @@ mod lsp_edits;
 mod lsp_typing;
 mod lsp_workspace;
 mod metaprogram;
+mod program_memory;
 mod windows_imports;
 
 pub use coverage::coverage;
@@ -47,6 +48,7 @@ pub use jailint_fix::jailint_fix;
 pub use lsp_edits::lsp_edits;
 pub use lsp_typing::lsp_typing;
 pub use lsp_workspace::lsp_workspace;
+pub use program_memory::program_memory;
 
 /// Interpreter steps one input may execute (compile time and `main` together). Importing
 /// `Basic` and printing costs well under a tenth of this.

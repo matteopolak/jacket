@@ -74,6 +74,7 @@ impl Interp {
         // compare-exchange and the bitwise operations act on the swapped bytes directly;
         // addition and subtraction carry across bytes, so they retry a compare-exchange.
         let swap = self.swap_bytes;
+        let memory = self.memory();
 
         macro_rules! access {
             ($atomic:ty, $scalar:ty) => {{
@@ -84,13 +85,11 @@ impl Interp {
                         v
                     }
                 };
-                // SAFETY: the width and natural alignment were checked above. Like the
-                // interpreter's plain loads and stores, the access goes through the raw
-                // pointer, so a bad address faults as it would natively (asking about the
-                // mapping first read /proc/self/maps on Linux after every foreign call).
-                // Callers must retain the allocation and use compatible atomic accesses
-                // while it is shared.
-                let cell = unsafe { <$atomic>::from_ptr(self.host_addr(address) as *mut $scalar) };
+                // The width and natural alignment were checked above. Like the interpreter's
+                // plain loads and stores, the access goes through the program's address, so a
+                // bad one faults as it would natively (asking about the mapping first would read
+                // /proc/self/maps on Linux after every foreign call).
+                let cell = memory.atomic::<$atomic>(self.host_addr(address));
                 match op {
                     I::AtomicLoad(_) => Rets::one(order(cell.load(success)) as u64),
                     I::AtomicStore(_) => {
