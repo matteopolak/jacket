@@ -33,7 +33,6 @@ Deep_Copy	-	Deep_Copy_Config Pointer_Map
 Deep_Copy	0.31.0	Deep_Copy
 Default_Allocator	-	Global_Statistics Heap Heap_Size_Class Heap_Statistics SYSTEM_INFO Size_Class Span allocator allocator_proc finalize global_statistics heap_free_all heap_statistics initialize_if_needed is_initialized is_this_yours unsafe_reset usable_size
 Default_Metaprogram	-	HELP_STRING build is_absolute_path message_loop
-Example_Plugin	-	HELP_STRING My_Plugin add_source before_intercept finish get_plugin init log_help message shutdown
 Extensions/Args	-	Color_Mode Error Error_Kind Help Is_Set Shell Stream color_enabled completions help_text parse report set_color_mode try_parse
 Extensions/Assets	0.31.0	asset_path_is_relative load_asset
 Extensions/Byte_Search	-	Byte_Set Finder contains count find find_any find_last find_last_any find_pair find_triple make_byte_set make_finder

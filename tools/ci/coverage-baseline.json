@@ -10,7 +10,6 @@
     "stdlib/Code_Visit": {"hit":0,"total":2},
     "stdlib/Compiler": {"hit":4,"total":28},
     "stdlib/Default_Metaprogram": {"hit":0,"total":23},
-    "stdlib/Example_Plugin": {"hit":0,"total":47},
     "stdlib/Extensions/Archive": {"hit":639,"total":873},
     "stdlib/Extensions/Args": {"hit":1080,"total":1170},
     "stdlib/Extensions/Assets": {"hit":20,"total":20},
