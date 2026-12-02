@@ -38,6 +38,7 @@
 | `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
 | `SIMD` | portable fixed-width vectors | [simd](simd.md) |
 | `Color` | typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing | [color](color.md) |
+| `Ease` | easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs | [ease](ease.md) |
 | `Mimalloc` | mimalloc as a `context.allocator`, with private heaps released in one call; macOS and Linux | [mimalloc](mimalloc.md) |
 | `Tlsf` | constant-time two-level segregated fit allocator over memory you provide, with an optional lock | [tlsf](tlsf.md) |
 | `Frame_Arena` | fixed-capacity per-frame bump arena, and a double-frame pair that keeps the previous frame alive | [frame-arena](frame-arena.md) |
