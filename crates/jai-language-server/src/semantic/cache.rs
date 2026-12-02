@@ -815,7 +815,21 @@ impl Cache {
         entry.errors.retain(|e| {
             !(e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end)
         });
-        entry.errors.extend(errors);
+
+        // A body that fails because of a declaration elsewhere (a constant it uses that does not
+        // resolve) returns that declaration's error too, which the entry already holds: a check
+        // of the program reports it once.
+        for error in errors {
+            let known = entry
+                .errors
+                .iter()
+                .any(|e| e.span == error.span && e.message == error.message);
+
+            if !known {
+                entry.errors.push(error);
+            }
+        }
+
         entry.enriched = None;
         entry.lints.clear();
         entry.complete = entry.errors.is_empty();
