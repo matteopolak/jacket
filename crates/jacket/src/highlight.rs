@@ -34,11 +34,7 @@ type Target = (String, Option<&'static str>);
 /// it resolved takes the class of what it names (others keep the highlighter's own), and each
 /// inlay hint is an empty `<span class="ih" data-ih="...">` whose text the page draws, so the
 /// code's own text (what Copy and the editor take) is unchanged.
-pub(super) fn jai(
-    code: &str,
-    link: &dyn Fn(&str) -> Option<String>,
-    known: Option<&Semantic>,
-) -> String {
+pub fn jai(code: &str, link: &dyn Fn(&str) -> Option<String>, known: Option<&Semantic>) -> String {
     tokens(
         code,
         &|w| link(w).map(|h| (w.len(), h, None)),
@@ -49,7 +45,7 @@ pub(super) fn jai(
 
 /// A short expression as HTML, such as a default value: `link` is asked about every name, not
 /// only the called ones, and answers its page and the class of what it names.
-pub(super) fn expr(code: &str, link: &dyn Fn(&str) -> Option<Target>) -> String {
+pub fn expr(code: &str, link: &dyn Fn(&str) -> Option<Target>) -> String {
     tokens(
         code,
         &|w| link(w).map(|(h, class)| (w.len(), h, class)),
@@ -61,7 +57,7 @@ pub(super) fn expr(code: &str, link: &dyn Fn(&str) -> Option<Target>) -> String 
 /// A declaration as written: `link` is asked about each written path (`Hash.Table`) that is not
 /// being declared, and answers how much of its start (`Hash.Table`, or only `Hash`) leads to a
 /// page, where, and the class of what it names.
-pub(super) fn declaration(code: &str, link: &dyn Fn(&str) -> Option<Link>) -> String {
+pub fn declaration(code: &str, link: &dyn Fn(&str) -> Option<Link>) -> String {
     tokens(code, link, Names::Paths, None)
 }
 
@@ -69,7 +65,7 @@ pub(super) fn declaration(code: &str, link: &dyn Fn(&str) -> Option<Link>) -> St
 /// program and hide the rest: lines outside `shown` (from zero) are `hidden`. Elements open at a
 /// line's end (a comment over several lines) are closed there and opened again on the next line.
 /// Each line but the last ends with its line break.
-pub(super) fn line_spans(html: &str, shown: std::ops::Range<usize>) -> String {
+pub fn line_spans(html: &str, shown: std::ops::Range<usize>) -> String {
     let mut out = String::with_capacity(html.len() + html.len() / 4);
     let mut open: Vec<&str> = Vec::new();
     let mut line = 0;
@@ -128,7 +124,7 @@ pub(super) fn line_spans(html: &str, shown: std::ops::Range<usize>) -> String {
 }
 
 /// What the type checker knows of a piece of code: names and inlay hints, by byte offset.
-pub(super) struct Semantic {
+pub struct Semantic {
     roles: jaic::fxhash::HashMap<usize, String>,
     /// In order of offset.
     hints: Vec<(usize, String)>,
@@ -139,7 +135,7 @@ impl Semantic {
     /// program whose line `first` (from zero) is the first line of `code`. Positions outside
     /// `code` are left out; characters are counted as the server counts them in this code, one
     /// per character.
-    pub(super) fn new(
+    pub fn new(
         code: &str,
         first: u32,
         roles: &[(u32, u32, &str)],
@@ -674,7 +670,7 @@ mod tests {
 }
 
 /// `code` as HTML when `lang` is a shell or TOML; `None` for other languages, which stay plain.
-pub(super) fn other(lang: &str, code: &str) -> Option<String> {
+pub fn other(lang: &str, code: &str) -> Option<String> {
     match lang {
         "sh" | "bash" | "shell" | "zsh" | "console" | "powershell" | "ps1" | "pwsh" => {
             Some(code.lines().map(shell_line).collect::<Vec<_>>().join("\n"))
@@ -937,7 +933,7 @@ mod other_tests {
 /// Classes: `de`/`dw` (error and warning, for the header and its markers), `dm` (the muted
 /// frame), `dk` (secondary `---` markers), `dh` (`help:` and `note:` labels), `dc` (a fix line's
 /// `~`), `da` (`+`), `dd` (`-`).
-pub(super) fn diagnostic(text: &str) -> String {
+pub fn diagnostic(text: &str) -> String {
     let mut level = "de";
     let mut out = Vec::new();
 
@@ -1185,7 +1181,7 @@ mod diagnostic_tests {
     #[test]
     fn matches_the_browser_colouring() {
         let cases: Vec<serde_json::Value> =
-            serde_json::from_str(include_str!("site/tests/fixtures/output.json")).unwrap();
+            serde_json::from_str(include_str!("doc/site/tests/fixtures/output.json")).unwrap();
 
         assert!(!cases.is_empty());
 

@@ -1,8 +1,12 @@
 //! The parts of `jacket` that other programs reuse: dependency resolution (`dep`) and the git,
-//! HTTP and prerequisite checks it stands on. The `jacket` command is the binary of this package.
+//! HTTP and prerequisite checks it stands on, and the readers and colourers the fuzz targets
+//! check (`coverage`, `highlight`). The `jacket` command is the binary of this package.
 #![forbid(unsafe_code)]
 
+pub mod coverage;
 pub mod dep;
 pub mod git;
+pub mod highlight;
+pub mod markup;
 pub mod net;
 pub mod prerequisite;

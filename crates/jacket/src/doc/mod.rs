@@ -9,7 +9,6 @@ mod console;
 mod console_svg;
 mod example;
 mod example_check;
-mod highlight;
 mod markdown;
 mod metadata;
 mod model;
@@ -29,6 +28,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use jacket_config::schema::Doc;
+use jacket_dep::highlight;
 use jaic::fxhash::HashMap;
 use model::{Kind, Module};
 use site::Site;
