@@ -190,35 +190,8 @@ impl Compiler {
                 value: Value::Bytes(agg),
                 ty,
                 ..
-            } if self.is_memory_type(ty) => {
-                let key = (ty, agg.bytes.clone(), agg.relocs.clone());
-                let found = self.out.const_addr_globals.get(&key).copied();
-
-                crate::sema::body_probe::lookup(
-                    crate::sema::body_probe::Lookup::ConstAddr,
-                    found.is_some(),
-                );
-                let global = if let Some(g) = found {
-                    g
-                } else {
-                    let size = self.size_of(ty, span)?;
-                    let align = self.align_of(ty, span)?;
-                    let name = format!("const.{}", self.out.program.globals.len());
-                    let g = self.out.program.add_global(ir::Global {
-                        name,
-                        size,
-                        align,
-                        init: agg.bytes.clone(),
-                        relocs: agg.relocs.clone(),
-                        read_only: false,
-                        export: None,
-                        section: None,
-                    });
-
-                    self.out.const_addr_globals.insert(key, g);
-                    g
-                };
-                let addr = f.b.global_addr(global);
+            } => {
+                let addr = self.constant_storage(f, ty, &agg, span)?;
 
                 Ok(Operand::Value {
                     ty: self.ty.types.pointer(ty),

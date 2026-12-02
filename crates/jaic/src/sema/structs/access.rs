@@ -181,7 +181,7 @@ impl Compiler {
                         });
                     }
 
-                    let (_, addr) = self.address_of(f, base, span)?;
+                    let (_, addr) = self.storage_address(f, base, span)?;
 
                     return Ok(Operand::Value {
                         ty: p,
@@ -215,7 +215,7 @@ impl Compiler {
                     return self.constant_operand(f, scope, &ids, span);
                 }
 
-                let (_, addr) = self.address_of(f, base, span)?;
+                let (_, addr) = self.storage_address(f, base, span)?;
                 (ty, addr)
             }
         };
