@@ -79,6 +79,40 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(diff.Runner.classify("", "", 3).status, "exit 3")
 
 
+class TimeBudgetTests(unittest.TestCase):
+    def test_no_deadline_runs_every_case(self):
+        run = diff.within_budget(lambda c: c * 2, None)
+        self.assertEqual([run(c) for c in range(3)], [0, 2, 4])
+
+    def test_a_case_reached_after_the_deadline_is_not_started(self):
+        started = []
+        run = diff.within_budget(started.append, 100.0)
+        with mock.patch.object(diff.time, "monotonic", return_value=99.0):
+            run("before")
+        with mock.patch.object(diff.time, "monotonic", return_value=100.0):
+            self.assertIsNone(run("after"))
+        self.assertEqual(started, ["before"])
+
+
+class SummaryTests(unittest.TestCase):
+    def entry(self, cid, verdict):
+        return {"id": cid, "path": f"/w/{cid}/main.jai", "verdict": verdict,
+                "results": {"interp": {"status": "exit 0"}, "native": {"status": "exit 0"}}}
+
+    def test_lists_each_divergence_with_its_reproduce_command(self):
+        report = [self.entry("gen-5", "agree"), self.entry("gen-9", "DISAGREE"), self.entry("gen-7", "agree")]
+        text = diff.summary_markdown(["gen:5:5"], ["interp", "native"], report, 2)
+        self.assertIn("cases run: 3 (2 agree, 1 disagree", text)
+        self.assertIn("seeds run: 5 to 9", text)
+        self.assertIn("not started before the time budget ended: 2", text)
+        self.assertIn("| gen-9 | DISAGREE | interp: exit 0, native: exit 0 | `tools/differential/jaigen.py 9` |", text)
+
+    def test_a_clean_run_says_so(self):
+        text = diff.summary_markdown(["gen:1:1"], ["interp"], [self.entry("gen-1", "agree")], 0)
+        self.assertIn("No divergences.", text)
+        self.assertNotIn("not started", text)
+
+
 class ReducerTests(unittest.TestCase):
     def test_signature_groups_backends_by_result(self):
         results = {"interp": diff.Result("exit 0", "1"), "wasm": diff.Result("exit 0", "1"),
