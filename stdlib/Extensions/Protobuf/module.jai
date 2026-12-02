@@ -168,8 +168,10 @@ free :: (error: *Error) {
 // They are written back on encode. The bytes stay valid until the message is changed,
 // freed or decoded into.
 //
-//     value, _ := Proto.decode(Message, bytes);
-//     kept := Proto.unknown_fields(*value);
+// ```
+// value, _ := Proto.decode(Message, bytes);
+// kept := Proto.unknown_fields(*value);
+// ```
 unknown_fields :: inline (message: *$T) -> [] u8 {
     if !message.proto_extra return .{};
     return message.proto_extra.unknown;
