@@ -8,9 +8,10 @@ Pointers into constant tables stay valid.
 
 #### Compiler
 
-Addresses inside constants.
+Addresses inside constants, and values returned from macros.
 
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
+- `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
 
 ## [0.44.0] - 2026-12-02
 

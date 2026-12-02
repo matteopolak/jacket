@@ -15,6 +15,7 @@ with_code(print("inserted\n"));
 
 ## Macros
 
+- A plain `return` leaves the macro. Its values fill the macro's declared results, so a macro without results returns none, as a procedure does.
 - A backtick `defer` runs at the end of the caller's block {#macro.5}.
 - A backtick declaration, such as `` `thing := New(int); ``, is visible to the caller afterward {#macro.6}.
 - Backticks apply per name. `` status, `it := next(); `` declares `it` in the caller and `status` in the macro {#macro.13}.
