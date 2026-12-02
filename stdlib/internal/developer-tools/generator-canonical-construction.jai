@@ -741,7 +741,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     if !found {
         declaration.kind = kind;
         declaration.name = gm_cursor_name(cur);
-        declaration.output_name = GM_Sessions.copy_text(session, declaration.name);
+        // Parameters of a function type are never prepared like top-level declarations, so their output
+        // name must already avoid Jai's reserved names (`context`).
+        declaration.output_name = GM_Sessions.copy_text(session, avoid_reserved_names(declaration.name));
         fill_location(*declaration.location, cur);
         gm_fill_native_comment(*declaration.comment, cur, declaration.location);
         declaration.storage_class = clang_Cursor_getStorageClass(cur);

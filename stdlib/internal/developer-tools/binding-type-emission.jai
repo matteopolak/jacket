@@ -46,7 +46,11 @@ print_typedef :: (builder: *String_Builder, def: *Typedef) {
 writes_procedure_type :: (type: *CType) -> bool {
     if !type || type.hardcoded_jai_string return false;
     if type.type_of_function return true;
-    return type.pointer_to != null && type.pointer_to.type_of_function != null;
+    if !type.pointer_to return false;
+
+    pointee := strip_type(type.pointer_to, typedefs = true);
+
+    return pointee != null && pointee.type_of_function != null;
 }
 
 // Appends the Jai source for the enum `_enum` to `builder`, and counts it.
@@ -511,7 +515,11 @@ jai_model_type :: (builder: *String_Builder, type: *CType, scope: *Declaration, 
     }
 
     if type.pointer_to {
-        if !type.pointer_to.type_of_function append(builder, "*");
+        // A Jai procedure type is already a pointer, so a pointer to a C function type, also one named by a
+        // typedef (`stbi_write_func *`), is written as the procedure type itself.
+        pointee := strip_type(type.pointer_to, typedefs = true);
+        if !pointee || !pointee.type_of_function append(builder, "*");
+
         return jai_model_type(builder, type.pointer_to, scope, flags, depth + 1, existing);
     }
 
