@@ -195,6 +195,10 @@ Assets you build by hand may borrow strings and arrays for validation and writin
 
 Pass options to loading, validation or writing. An image's width times height may not exceed a quarter of the remaining byte budget, capped by `Extensions/Image.DEFAULT_MAX_PIXELS`. Embedded image bytes already belong to the buffer budget. The module has no environment switches.
 
+## Credits
+
+The structures and names follow the glTF 2.0 specification of the Khronos Group. The conformance tests read the Khronos sample models and validator fixtures from a pinned download into `target/`; none are committed. See [Third-party material](../third-party.md) for every credit in the repository.
+
 ## Changing it
 
 - Add core fields in `types.jai`, reference and layout rules in `validate.jai`, and binary interpretation in `accessor.jai`.

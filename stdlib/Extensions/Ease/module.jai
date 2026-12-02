@@ -144,6 +144,11 @@
 // [remap] and [inverse_lerp] convert between ranges (health to bar width, distance to volume).
 // [tween] is the one-call version without state. `Extensions/Color` has the types to animate,
 // and its mix procedures are the right way to blend colors rather than tweening bytes.
+//
+// Credits: the standard curves (quad to bounce) are Robert Penner's easing equations (MIT License and
+// 3-Clause BSD License, Copyright (c) 2001 Robert Penner), in `LICENSE-penner` in this folder.
+// [cubic_bezier] and the steps follow CSS Easing Functions (W3C). Tests translated from
+// web-platform-tests carry their license in `tests/`.
 
 M :: #import "Math";
 

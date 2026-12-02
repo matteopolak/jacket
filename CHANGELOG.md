@@ -53,6 +53,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.
 - Time, Json, Regex, Meow_Portable, WebGPU and the MPEG decoder credit the projects they follow, and ship those licenses.
+- Linear, Color, Ease and Noise credit glam, Oklab, Penner's equations and OpenSimplex2, and ship those licenses.
 
 #### Docs site
 

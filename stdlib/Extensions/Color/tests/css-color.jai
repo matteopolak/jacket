@@ -1,10 +1,12 @@
 // Conformance cases for Extensions/Color, translated from public sources:
 //
-// - web-platform-tests css/css-color (BSD 3-Clause, W3C contributors): color-computed-hsl.html,
-//   color-computed-hwb.html, color-computed-hex-color.html and color-computed-color-mix-function.html.
+// - web-platform-tests css/css-color (BSD 3-Clause, W3C contributors; LICENSE-web-platform-tests here):
+//   color-computed-hsl.html, color-computed-hwb.html, color-computed-hex-color.html and
+//   color-computed-color-mix-function.html.
 // - CSS Color Module Level 4, sample code (conversions.js): sRGB to XYZ to OKLab and back, translated
-//   with its exact rational matrices.
-// - Bjorn Ottosson, "A perceptual color space for image processing": the table of XYZ and Oklab pairs.
+//   with its exact rational matrices (W3C Software and Document License; LICENSE-w3c-css-color here).
+// - Bjorn Ottosson, "A perceptual color space for image processing": the table of XYZ and Oklab pairs
+//   (MIT License; ../LICENSE-oklab).
 #import "Basic";
 #import "Math";
 #import "Extensions/Testing";

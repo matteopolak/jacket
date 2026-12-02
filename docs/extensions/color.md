@@ -76,3 +76,7 @@ PYTHONPATH=tools python3 tools/generators/gen_color_cases.py --check
 ```
 
 The generator uses only the Python standard library: exact fractions for the sRGB-to-XYZ matrix and 64-bit floats for the rest. It formats its output with the repository's `jaifmt`. Change `SEED` or `COUNT` in the script for other colors.
+
+## Credits
+
+Oklab and Oklch are by Bjorn Ottosson ([A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/)); his code is under the MIT License, in `stdlib/Extensions/Color/LICENSE-oklab`. The color spaces and conversions follow CSS Color Module Level 4. `tests/css-color.jai` translates cases from web-platform-tests (BSD 3-Clause, `tests/LICENSE-web-platform-tests`) and the CSS Color 4 sample code (W3C Software and Document License, `tests/LICENSE-w3c-css-color`). See [Third-party material](../third-party.md) for every credit in the repository.
