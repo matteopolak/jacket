@@ -20,9 +20,13 @@ import argparse
 import io
 import json
 import sys
+import tarfile
+import tomllib
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ci.rust_notices import LICENSE_FILE, render_texts
 from native.build_native_libs import output_dir
 from repo_output import host_platform
 from toolkit.download import fetch as download
@@ -39,10 +43,56 @@ LIBRARIES = {
 }
 
 
+def crate_notice(package: dict) -> tuple[str, str, list[str], str | None]:
+    """A locked crate's (name, version, license file texts, declared license), read from its
+    checksum-verified source package; nothing in it is built or run."""
+    name, version = package["name"], package["version"]
+    data = download(f"https://static.crates.io/crates/{name}/{name}-{version}.crate")
+    if sha256_bytes(data) != package["checksum"]:
+        sys.exit(f"{name} {version}: sha256 {sha256_bytes(data)}, expected {package['checksum']}")
+    texts, declared = [], None
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as crate:
+        for member in crate.getmembers():
+            parts = member.name.split("/")
+            if len(parts) != 2 or not member.isfile():
+                continue
+            if LICENSE_FILE.match(parts[1]):
+                texts.append(crate.extractfile(member).read().decode("utf-8", "replace"))
+            elif parts[1] == "Cargo.toml":
+                manifest = tomllib.loads(crate.extractfile(member).read().decode())
+                declared = manifest.get("package", {}).get("license")
+    return name, version, texts, declared
+
+
+def fetch_crate_notices(native: dict, target: Path) -> None:
+    """The license texts of the Rust crates in wgpu-native's lockfile at the pinned tag, into
+    `THIRD_PARTY_RUST.txt` beside its own licenses. The lockfile and each crate are
+    checksum-verified; the list covers the dependencies of every platform."""
+    path = target / "THIRD_PARTY_RUST.txt"
+    stamp = target / "THIRD_PARTY_RUST.lock.sha256"
+    if path.exists() and stamp.exists() and stamp.read_text().strip() == native["cargo_lock"]:
+        return
+    lock = download(
+        f"https://raw.githubusercontent.com/{native['repository']}/{native['tag']}/Cargo.lock"
+    )
+    if sha256_bytes(lock) != native["cargo_lock"]:
+        sys.exit(f"Cargo.lock: sha256 {sha256_bytes(lock)}, expected {native['cargo_lock']}")
+    crates = [p for p in tomllib.loads(lock.decode())["package"] if "checksum" in p]
+    with ThreadPoolExecutor(4) as pool:
+        entries = sorted(pool.map(crate_notice, crates))
+    target.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        render_texts(entries, f"wgpu-native {native['tag']} (all platforms)"), encoding="utf-8"
+    )
+    stamp.write_text(native["cargo_lock"] + "\n")
+
+
 def fetch_licenses(native: dict, out: Path) -> None:
     """The release zip carries no licence files, so the two wgpu-native is under (MIT and Apache-2.0)
-    come from the repository at the pinned tag, checksum-verified, into `licenses/wgpu-native/`."""
+    come from the repository at the pinned tag, checksum-verified, into `licenses/wgpu-native/`,
+    with the notices of its Rust dependencies."""
     target = out / "licenses" / "wgpu-native"
+    fetch_crate_notices(native, target)
     for name, digest in native["license"].items():
         path = target / name
         if path.exists() and sha256_file(path) == digest:

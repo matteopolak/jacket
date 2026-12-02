@@ -12,6 +12,7 @@
     "repository": "gfx-rs/wgpu-native",
     "tag": "v29.0.1.1",
     "library": "wgpu_native",
+    "cargo_lock": "9f780c3e7e792c19ae22e708cf899eb177b5696c9ab61215c6ae235adcecbdb0",
     "license": {
       "LICENSE.APACHE": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
       "LICENSE.MIT": "c7fea58d1cfe49634cd92e54fc10a9d871f4b275321a4cd8c09e449122caaeb4"

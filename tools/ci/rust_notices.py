@@ -79,22 +79,38 @@ def license_files(package):
 
 def render(packages, subject="the jacket tools"):
     """The notices text for `packages` (dicts as in `cargo metadata`), each distinct text once."""
+    entries = []
+    for package in packages:
+        texts = [
+            f.read_text(encoding="utf-8", errors="replace") for f in license_files(package)
+        ]
+        declared = package.get("license") or package.get("license_file")
+        entries.append((package["name"], package["version"], texts, declared))
+    return render_texts(entries, subject)
+
+
+def render_texts(entries, subject):
+    """The notices text for `entries`, tuples of (name, version, license file texts, declared
+    license), each distinct text once, then the crates that carry no text.
+
+    >>> text = render_texts([("a", "1", ["MIT text"], "MIT"), ("b", "2", ["MIT text "], None),
+    ...                      ("c", "3", [], "Zlib")], "x")
+    >>> text.count("MIT text"), "Used by: a 1, b 2" in text, "c 3: Zlib" in text
+    (1, True, True)
+    """
     groups = {}
     bare = []
-    for package in packages:
-        files = license_files(package)
-        if not files:
-            bare.append(package)
-        for file in files:
-            text = file.read_text(encoding="utf-8", errors="replace").strip()
+    for name, version, texts, declared in entries:
+        if not texts:
+            bare.append((name, version, declared))
+        for text in texts:
+            text = text.strip()
             key = hashlib.sha256(text.encode()).hexdigest()
-            groups.setdefault(key, (text, []))[1].append(package)
+            groups.setdefault(key, (text, []))[1].append(f"{name} {version}")
     out = [f"Rust crates linked into {subject}, and their licenses.", ""]
-    for text, users in sorted(groups.values(), key=lambda g: (g[1][0]["name"], g[0])):
+    for text, users in sorted(groups.values(), key=lambda g: (g[1][0], g[0])):
         out.append("=" * 78)
-        out.append(
-            "Used by: " + ", ".join(f"{p['name']} {p['version']}" for p in users)
-        )
+        out.append("Used by: " + ", ".join(users))
         out.append("=" * 78)
         out.append(text)
         out.append("")
@@ -104,10 +120,8 @@ def render(packages, subject="the jacket tools"):
             "Crates that carry no license file; the license is the one they declare:"
         )
         out.append("=" * 78)
-        for p in bare:
-            out.append(
-                f"{p['name']} {p['version']}: {p.get('license') or p.get('license_file') or 'none declared'}"
-            )
+        for name, version, declared in bare:
+            out.append(f"{name} {version}: {declared or 'none declared'}")
         out.append("")
     return "\n".join(out)
 
