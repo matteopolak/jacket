@@ -20,6 +20,8 @@ def fixture(root):
     (root / "rust-toolchain.toml").write_text(
         '[toolchain]\nchannel="nightly-2026-08-29"\n'
     )
+    (root / "LICENSE").write_text("own license fixture\n")
+    (root / "LICENSE-EXCEPTION").write_text("own exception fixture\n")
 
 
 def staged(stage):

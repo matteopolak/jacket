@@ -8,6 +8,11 @@ it covers. A crate that carries no license file is listed with its declared lice
 
     python3 tools/ci/rust_notices.py --output jacket-linux-x64/THIRD_PARTY_RUST.txt
 
+The browser release ships the compiler as WebAssembly, so it asks for that crate graph instead:
+
+    python3 tools/ci/rust_notices.py --roots jai-wasm --filter-platform wasm32-unknown-unknown \\
+        --subject "the jacket browser compiler" --output stage/THIRD_PARTY_RUST.txt
+
 Run it after the build, so the crate sources are in the Cargo registry. `--check` only verifies that
 every crate has a declared license.
 """
@@ -72,7 +77,7 @@ def license_files(package):
     )
 
 
-def render(packages):
+def render(packages, subject="the jacket tools"):
     """The notices text for `packages` (dicts as in `cargo metadata`), each distinct text once."""
     groups = {}
     bare = []
@@ -84,7 +89,7 @@ def render(packages):
             text = file.read_text(encoding="utf-8", errors="replace").strip()
             key = hashlib.sha256(text.encode()).hexdigest()
             groups.setdefault(key, (text, []))[1].append(package)
-    out = ["Rust crates linked into the jacket tools, and their licenses.", ""]
+    out = [f"Rust crates linked into {subject}, and their licenses.", ""]
     for text, users in sorted(groups.values(), key=lambda g: (g[1][0]["name"], g[0])):
         out.append("=" * 78)
         out.append(
@@ -121,21 +126,33 @@ def main():
         help="only fail when a crate declares no license",
     )
     parser.add_argument("--manifest-path", type=Path, default=ROOT / "Cargo.toml")
-    args = parser.parse_args()
-    metadata = json.loads(
-        subprocess.check_output(
-            [
-                "cargo",
-                "metadata",
-                "--format-version",
-                "1",
-                "--locked",
-                "--manifest-path",
-                str(args.manifest_path),
-            ]
-        )
+    parser.add_argument(
+        "--roots", nargs="+", default=list(TOOLS), help="workspace crates to start from"
     )
-    packages = shipped_crates(metadata)
+    parser.add_argument(
+        "--filter-platform", help="only dependencies built for this target triple"
+    )
+    parser.add_argument(
+        "--subject",
+        default="the jacket tools",
+        help="what the crates are linked into, for the heading",
+    )
+    args = parser.parse_args()
+    command = [
+        "cargo",
+        "metadata",
+        "--format-version",
+        "1",
+        "--locked",
+        "--manifest-path",
+        str(args.manifest_path),
+    ]
+    if args.filter_platform:
+        command += ["--filter-platform", args.filter_platform]
+    metadata = json.loads(subprocess.check_output(command))
+    packages = shipped_crates(metadata, tuple(args.roots))
+    if not packages:
+        sys.exit(f"no crates found below {', '.join(args.roots)}")
     missing = undeclared(packages)
     if missing:
         print(
@@ -147,7 +164,7 @@ def main():
     if not args.check:
         if not args.output:
             parser.error("--output is required without --check")
-        args.output.write_text(render(packages), encoding="utf-8")
+        args.output.write_text(render(packages, args.subject), encoding="utf-8")
         print(f"{len(packages)} crates, {args.output}")
 
 

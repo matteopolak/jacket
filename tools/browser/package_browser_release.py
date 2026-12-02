@@ -26,6 +26,8 @@ MAX_FILES = 160
 MAX_FILE_BYTES = 64 * 1024**2
 MAX_TOTAL_BYTES = 128 * 1024**2
 SUFFIXES = {".mjs", ".wasm", ".json", ".md", ".jai", ".toml"}
+# License texts, the only .txt files, at the top of the bundle.
+NOTICE_TEXTS = {"LICENSE.txt", "LICENSE-EXCEPTION.txt", "THIRD_PARTY_RUST.txt"}
 # Example assets (build_scripting_wasm.ASSET_SUFFIXES), only inside an example's assets/ folder.
 ASSET_SUFFIXES = {".png"}
 FORBIDDEN = {
@@ -46,11 +48,36 @@ REQUIRED = {
     "jaifmt.wasm",
     "build-metadata.json",
     "README.md",
+    "LICENSE.txt",
+    "LICENSE-EXCEPTION.txt",
+    "THIRD_PARTY.md",
+    "THIRD_PARTY_RUST.txt",
     "examples.json",
     "basics/main.jai",
     "basics/jacket.toml",
 }
 METADATA = "build-metadata.json"
+
+
+def add_notices(root, stage):
+    """Stage the license, the credits page and the notices for the Rust crates in the wasm module."""
+    for name in ("LICENSE", "LICENSE-EXCEPTION"):
+        shutil.copyfile(root / name, stage / (name + ".txt"))
+    ci = root / "tools/ci"
+    environment = {**os.environ, "PYTHONPATH": str(root / "tools")}
+    subprocess.run(
+        [sys.executable, str(ci / "third_party_page.py"), "--output", str(stage / "THIRD_PARTY.md")],
+        cwd=root, env=environment, check=True,
+    )
+    subprocess.run(
+        [
+            sys.executable, str(ci / "rust_notices.py"),
+            "--roots", "jai-wasm", "--filter-platform", "wasm32-unknown-unknown",
+            "--subject", "the jacket browser compiler",
+            "--output", str(stage / "THIRD_PARTY_RUST.txt"),
+        ],
+        cwd=root, env=environment, check=True,
+    )
 
 
 def pinned_channel(root, today=None):
@@ -109,7 +136,7 @@ def asset_path(name):
     ):
         raise ValueError("unsafe browser asset path: " + name)
     in_assets = len(path.parts) > 2 and path.parts[1] == "assets"
-    if path.suffix not in SUFFIXES and not (in_assets and path.suffix in ASSET_SUFFIXES):
+    if name not in NOTICE_TEXTS and path.suffix not in SUFFIXES and not (in_assets and path.suffix in ASSET_SUFFIXES):
         raise ValueError("unsupported browser release asset: " + name)
     return name
 
@@ -291,6 +318,7 @@ def package(root, output, target_dir=None, jaic=None):
             "jaifmt_wasm_sha256": receipt["jaifmt_wasm_sha256"],
         }
         receipt_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
+        add_notices(root, stage)
         records = assets(stage)
         # Probe the staged wrapper and real module; failures leave no release assets.
         proof_path = working / "probe.json"
