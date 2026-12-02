@@ -67,6 +67,9 @@ jobs:
     name: select what runs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       jobs: ${{ steps.select.outputs.jobs }}
       full: ${{ steps.select.outputs.full }}
@@ -83,8 +86,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A newer push cancels this workflow's running check, so a push is diffed against the last
+      # commit whose check passed, not only the commit before it.
+      - id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          sha="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BRANCH" --event push --status success --limit 1 --json headSha -q '.[0].headSha' || true)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - id: select
         env:
+          TESTED_SHA: ${{ steps.tested.outputs.sha }}
           EVENT_BEFORE: ${{ github.event.before }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SHA: ${{ github.sha }}

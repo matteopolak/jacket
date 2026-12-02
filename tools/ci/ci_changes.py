@@ -21,7 +21,7 @@ jobs require their explicit name even when every area runs. Every job of ci.yml
 tests `contains(fromJSON(needs.changes.outputs.jobs), '<id>')`; a new job gets a row in JOBS, and
 a gated one is added to job_inputs.GATED.
 
-    python3 tools/ci/ci_changes.py          # reads GITHUB_EVENT_NAME, JOBS, EVENT_BEFORE, BASE_SHA, SHA
+    python3 tools/ci/ci_changes.py          # reads GITHUB_EVENT_NAME, JOBS, EVENT_BEFORE, TESTED_SHA, BASE_SHA, SHA
 """
 
 import json
@@ -436,11 +436,31 @@ def code_changed(files):
     return any(checkout.match(f) or not prose.match(f) or read.match(f) for f in files)
 
 
+def push_base(tested, before, head):
+    """The commit a push is diffed against: the branch's last commit whose CI passed (`tested`)
+    when it is an ancestor of `head`, else the commit before the push. A newer push cancels a
+    running check, so diffing from `before` alone would never test the cancelled push's files.
+
+    >>> push_base("", "0000000", "HEAD") is None
+    True
+    """
+    for base in (tested, before):
+        if not base or set(base) == {"0"}:
+            continue
+        ancestor = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", base, head], capture_output=True
+        )
+        if ancestor.returncode == 0:
+            return base
+    return None
+
+
 def changed_files(env):
     event = env.get("GITHUB_EVENT_NAME", "")
     if event == "push":
-        base, head = env.get("EVENT_BEFORE", ""), env.get("SHA", "HEAD")
-        if not base or set(base) == {"0"}:
+        head = env.get("SHA", "HEAD")
+        base = push_base(env.get("TESTED_SHA", ""), env.get("EVENT_BEFORE", ""), head)
+        if not base:
             return None
         spec = f"{base}..{head}"
     elif event == "pull_request":

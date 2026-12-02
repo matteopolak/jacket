@@ -1,6 +1,8 @@
 import ast
+import subprocess
 from collections import Counter
 import json
+import os
 import re
 import tempfile
 import textwrap
@@ -898,6 +900,42 @@ class StdlibNarrowing(unittest.TestCase):
         files = [f"stdlib/M{k}/module.jai" for k in range(101)]
         self.assertEqual(self.narrowed(files), "")
 
+
+class PushBaseTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.git("init", "-q")
+        self.commits = []
+        for name in ("a", "b", "c"):
+            Path(self.dir.name, name).write_text(name)
+            self.git("add", name)
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", name)
+            self.commits.append(self.git("rev-parse", "HEAD").strip())
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir.name, check=True, capture_output=True, text=True).stdout
+
+    def files(self, tested, before):
+        env = {"GITHUB_EVENT_NAME": "push", "TESTED_SHA": tested, "EVENT_BEFORE": before, "SHA": self.commits[2]}
+        cwd = Path.cwd()
+        try:
+            os.chdir(self.dir.name)
+            return sorted(ci_changes.changed_files(env))
+        finally:
+            os.chdir(cwd)
+
+    def test_a_cancelled_push_is_diffed_from_the_last_tested_commit(self):
+        a, b, _ = self.commits
+        self.assertEqual(self.files(a, b), ["b", "c"])
+
+    def test_a_tested_commit_off_the_branch_falls_back_to_the_previous_push(self):
+        _, b, _ = self.commits
+        self.assertEqual(self.files("1" * 40, b), ["c"])
+
+    def test_no_tested_commit_diffs_from_the_previous_push(self):
+        _, b, _ = self.commits
+        self.assertEqual(self.files("", b), ["c"])
 
 if __name__ == "__main__":
     unittest.main()
