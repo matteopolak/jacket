@@ -1,3 +1,5 @@
+// test: compile_fail("module `Deliberately_Unavailable_Plugin_Module` not found")
+// A plugin request naming a module that does not exist fails the build.
 using #import "Basic";
 C :: #import "Compiler";
 M :: #import "Metaprogram_Plugins";
