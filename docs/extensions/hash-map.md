@@ -18,29 +18,29 @@
 <!-- bench-results:hash-map -->
 | Workload | hash_map | hash_table |
 | --- | --- | --- |
-| insert_1k | 14.9 ns | 11.8 ns 0.79x |
-| insert_100k | 14.3 ns | 25.8 ns 1.80x |
-| insert_1m | 18 ns | 34.1 ns 1.90x |
-| hit_1k | 5.4 ns | 6.85 ns 1.27x |
-| hit_100k | 7.15 ns | 7.85 ns 1.10x |
-| hit_1m | 18.2 ns | 20.8 ns 1.14x |
-| miss_1k | 5.45 ns | 5.75 ns 1.06x |
-| miss_100k | 9.96 ns | 12 ns 1.21x |
-| miss_1m | 6.89 ns | 27 ns 3.92x |
+| insert_1k | 14.9 ns | 11.6 ns 0.78x |
+| insert_100k | 14.2 ns | 26.7 ns 1.89x |
+| insert_1m | 20.4 ns | 36.2 ns 1.78x |
+| hit_1k | 5.48 ns | 6.85 ns 1.25x |
+| hit_100k | 7.19 ns | 8.04 ns 1.12x |
+| hit_1m | 21.6 ns | 22.5 ns 1.04x |
+| miss_1k | 5.51 ns | 5.98 ns 1.09x |
+| miss_100k | 10.1 ns | 12.3 ns 1.21x |
+| miss_1m | 8.01 ns | 34.3 ns 4.29x |
 | churn_1k | 20.7 ns | 17.8 ns 0.86x |
-| churn_100k | 21.9 ns | 30.4 ns 1.39x |
-| churn_1m | 39.7 ns | 61.8 ns 1.56x |
-| iterate_1k | 0.622 ns | 1.2 ns 1.93x |
-| iterate_100k | 0.806 ns | 5.62 ns 6.97x |
-| iterate_1m | 1.98 ns | 5.07 ns 2.57x |
-| string_insert_1k | 18.5 ns | 20.9 ns 1.13x |
-| string_insert_100k | 18.8 ns | 39.2 ns 2.08x |
-| string_insert_1m | 31.9 ns | 56.5 ns 1.77x |
-| string_hit_1k | 11.9 ns | 15.6 ns 1.30x |
-| string_hit_100k | 18.1 ns | 20.9 ns 1.16x |
-| string_hit_1m | 38.7 ns | 44.7 ns 1.16x |
+| churn_100k | 22.8 ns | 36.7 ns 1.61x |
+| churn_1m | 48.7 ns | 66.9 ns 1.37x |
+| iterate_1k | 0.63 ns | 1.22 ns 1.94x |
+| iterate_100k | 0.8 ns | 5.49 ns 6.85x |
+| iterate_1m | 2.08 ns | 5.04 ns 2.42x |
+| string_insert_1k | 18.7 ns | 22.2 ns 1.18x |
+| string_insert_100k | 19.6 ns | 40.7 ns 2.07x |
+| string_insert_1m | 37.6 ns | 58.4 ns 1.55x |
+| string_hit_1k | 12.2 ns | 15.4 ns 1.26x |
+| string_hit_100k | 18.4 ns | 22.5 ns 1.22x |
+| string_hit_1m | 44 ns | 48.5 ns 1.10x |
 
-Time per item; the ratio is to hash_map, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 9125f40cd; `library_compare.py hash-map --libraries hash_map,hash_table --per-item`.
+Time per item; the ratio is to hash_map, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py hash-map --libraries hash_map,hash_table --per-item`.
 <!-- /bench-results:hash-map -->
 
 `benchmarks/compare/hash-map` measures insert, hit, miss, churn (remove the oldest key, insert a new one) and iterate over random `s64` keys, and insert and hit over string keys, at 1,000, 100,000 and 1,000,000 entries. The community map is not measured because it returns wrong answers. Hash_Map wins most once the map outgrows the cache: a miss ends after one group, removed slots are reused, and iteration skips empty groups. Hash_Table is faster at inserting into and churning small maps, because a small Hash_Map rebuilds several times on the way up and rehashes every key, where Hash_Table keeps the hash in its entries. See [library comparisons](../tools/library-comparisons.md).

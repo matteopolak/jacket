@@ -19,15 +19,15 @@
 <!-- bench-results:regex -->
 | Workload | jacket_static | jacket | uniform | rematch |
 | --- | --- | --- | --- | --- |
-| log_parse | 11.2 ms | 10.3 ms 0.91x | 140 ms 12.46x | 49.2 ms 4.38x |
-| log_filter | 1.29 ms | 1.25 ms 0.97x | 11.2 ms 8.67x | 59 ms 45.68x |
-| extract_emails | 396 us | 390 us 0.99x | 129 ms 326.07x | 99.5 ms 251.39x |
-| extract_urls | 417 us | 410 us 0.98x | 11 ms 26.39x | 18.7 ms 44.86x |
-| search_names | 750 us | 752 us 1.00x | 76.2 ms 101.52x | 273 ms 363.78x |
-| search_ing | 1.1 ms | 1.09 ms 0.99x | 58 ms 52.54x | 87.6 ms 79.28x |
-| compile_email | n/a | 5.8 us | 6.85 us | 342 ns |
+| log_parse | 10.7 ms | 10.3 ms 0.96x | 139 ms 13.00x | 46.8 ms 4.37x |
+| log_filter | 1.28 ms | 1.25 ms 0.98x | 11.1 ms 8.67x | 58.3 ms 45.65x |
+| extract_emails | 393 us | 390 us 0.99x | 127 ms 323.59x | 97.7 ms 248.76x |
+| extract_urls | 416 us | 402 us 0.97x | 10.9 ms 26.24x | 18.7 ms 45.02x |
+| search_names | 740 us | 744 us 1.01x | 75.2 ms 101.59x | 268 ms 362.24x |
+| search_ing | 1.11 ms | 1.17 ms 1.05x | 57.4 ms 51.70x | 86.4 ms 77.74x |
+| compile_email | n/a | 5.81 us | 6.87 us | 345 ns |
 
-Time per iteration; the ratio is to jacket_static, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-01; jacket 9125f40cd; `library_compare.py regex --libraries jacket_static,jacket,uniform,rematch`.
+Time per iteration; the ratio is to jacket_static, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py regex --libraries jacket_static,jacket,uniform,rematch`.
 <!-- /bench-results:regex -->
 
 `benchmarks/compare/regex` runs the same patterns over generated ASCII text: a log parse with captures, a log filter without, email and URL extraction, and searches for names and `[a-zA-Z]+ing`. `jacket_static` is `Regex.Static`, `jacket` is `Regex.compile`. Jacket's DFA skips to where a match can start; Uniform runs its NFA over every byte and Rematch backtracks from every start. Compiling a pattern is where the others tie or win. See [library comparisons](../tools/library-comparisons.md).

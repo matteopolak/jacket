@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from bench import library_compare
 from bench.library_compare import LOOPBACK, libpq_directory, report, scaled
 
 
@@ -63,3 +64,14 @@ class LibraryCompareTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UpdateDocsTests(unittest.TestCase):
+    def test_a_failed_benchmark_leaves_the_docs_page_alone(self):
+        document = {'results': [result('decode__jacket', 100)]}
+        with mock.patch.object(library_compare, 'run', return_value=(document, True)), \
+                mock.patch.object(library_compare, 'update_docs') as update, \
+                mock.patch('builtins.print'):
+            with self.assertRaisesRegex(SystemExit, 'docs page was left'):
+                library_compare.main(['json', '--update-docs'])
+        update.assert_not_called()

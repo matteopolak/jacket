@@ -12,7 +12,7 @@ The results table on each page sits between two markers, named after the compari
 <!-- /bench-results:json -->
 ```
 
-`--update-docs` rewrites what is between them after a run, and leaves the rest of the page byte-identical. A run without it touches no docs. The runner finds the page by its opening marker and stops with an error when the marker is missing, appears twice, or the closing marker is missing or comes first. The caption under the table gives the units, the machine and OS, the date, the jacket commit (`+changes` when files outside `docs/` had uncommitted edits) and the command. The docs table leaves out the 95% intervals that `--out` keeps.
+`--update-docs` rewrites what is between them after a run in which every benchmark succeeded, and leaves the rest of the page byte-identical. A run without it touches no docs. The runner finds the page by its opening marker and stops with an error when the marker is missing, appears twice, or the closing marker is missing or comes first. The caption under the table gives the units, the machine and OS, the date, the jacket commit (`+changes` when files outside `docs/` had uncommitted edits) and the command. The docs table leaves out the 95% intervals that `--out` keeps.
 
 The commands that fill every page:
 
@@ -34,10 +34,14 @@ Commit the pages with the change that moved the numbers. Run on a machine withou
 - **Sandbox.** The community sources are third-party and unreviewed, so every build and run goes inside `bench.sandbox.Sandbox`: no network, limited reads, writes to a scratch folder. Postgres and HTTP use the `loopback` setting. Libraries are imported from `corpus/upstream` through `-import_dir`, never copied.
 - **Naming.** Benchmarks are called `WORKLOAD__LIBRARY` (`decode_api__jaison`). The driver makes one row per workload and one column per library, with ratios to the first `--libraries` entry. `--per-item` divides by `set_items`.
 - **The loop.** Input is prepared before the timer, then a `for b` loop with input and result through `black_box`. Allocation is the same for every library, and a benchmark exits when a library rejects the input or returns a different count, so a failure path is never timed.
-- **Database.** Postgres needs a server on `127.0.0.1:54329` (`PG_BENCH_URL` changes it) with a `bench` database loaded from `benchmarks/compare/postgres/setup.sql`, and `LIBPQ_DIR` naming the folder that holds `libpq` (nothing else is searched).
+- **Database.** Postgres needs a server on `127.0.0.1:54329` (`PG_BENCH_URL` changes it) with a `bench` database loaded from `benchmarks/compare/postgres/setup.sql`, and `LIBPQ_DIR` naming the folder that holds `libpq` (nothing else is searched). The `point_select_tls` case needs TLS on, so the setup below makes a self-signed certificate. On macOS, `pg_ctl` stops with "postmaster became multithreaded" unless `LC_ALL` names a valid locale.
 
 ```sh
-initdb -D "$DATA" -U postgres && pg_ctl -D "$DATA" -o "-h 127.0.0.1 -p 54329" start
+export LC_ALL=en_US.UTF-8
+initdb -D "$DATA" -U postgres
+openssl req -new -x509 -days 30 -nodes -subj /CN=localhost -keyout "$DATA/server.key" -out "$DATA/server.crt"
+chmod 600 "$DATA/server.key" && echo "ssl = on" >> "$DATA/postgresql.conf"
+pg_ctl -D "$DATA" -o "-h 127.0.0.1 -p 54329" -w start
 createdb -h 127.0.0.1 -p 54329 -U postgres bench
 psql -h 127.0.0.1 -p 54329 -U postgres bench -f benchmarks/compare/postgres/setup.sql
 ```
