@@ -1,4 +1,4 @@
-"""Correctly rounded `sin`, `cos`, `tan` and `atan2` for generators.
+"""Correctly rounded `sin`, `cos`, `tan`, `atan2` and `power` for generators.
 
 `math.sin` and friends come from the platform's C library, and libraries disagree in the last bit,
 so expected values made with them change between macOS and Linux. These compute in `Decimal` at
@@ -8,9 +8,12 @@ so expected values made with them change between macOS and Linux. These compute 
     True
     >>> atan2(1.0, -1.0) == 2.356194490192345
     True
+    >>> power(0.1, 3) == 0.0010000000000000002
+    True
 """
 
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from functools import cache
 
 _DIGITS = 60
@@ -111,3 +114,9 @@ def atan2(y: float, x: float) -> float:
         if x < 0:
             angle += _pi() if y > 0 else -_pi()
         return float(angle)
+
+
+def power(x: float, n: int) -> float:
+    """`x` to the whole power `n`, correctly rounded. `x ** n` on a float calls the C library's
+    `pow`, which differs between platforms in the last bit."""
+    return float(Fraction(x) ** n)
