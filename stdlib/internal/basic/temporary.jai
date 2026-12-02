@@ -22,7 +22,7 @@ Temporary_Storage_State :: struct {
 }
 
 // The header of an overflow page of temporary storage. The page's bytes follow it, after the header
-// rounded up to [ALIGNED_OVERFLOW_PAGE_ALLOCATION] bytes.
+// rounded up to a multiple of 32 bytes.
 Overflow_Page :: struct {
     next: *Overflow_Page;
     allocator: Allocator;

@@ -65,8 +65,10 @@ main :: () {
 
     // A system notification (an interface path starting `\\?\`) is delivered and not counted here.
     real: [8] u16 = .[#char "\\", #char "\\", #char "?", #char "\\", #char "H", #char "I", #char "D", 0];
+
     packet.class_guid = W.GUID_DEVINTERFACE_HID;
     for real packet.name[it_index] = it;
+
     send_message(window, W.WM_DEVICECHANGE, W.DBT_DEVICEARRIVAL, cast(W.LPARAM) *packet);
     assert(calls == 4);
 
