@@ -7,7 +7,7 @@ use super::JsonSession;
 use super::helpers::{decode, domain, fail, file_document, folder_path, is_file_uri, uri};
 use super::methods::{ErrorCode, Failure, Notification};
 use super::params::{ChangeParams, OpenParams};
-use super::wire::diagnostic_wire;
+use super::wire::diagnostics_wire;
 use crate::{Diagnostic, DocumentUri, Error};
 
 impl JsonSession {
@@ -243,7 +243,7 @@ impl JsonSession {
             .unwrap_or_default();
 
         json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{
-            "uri":target.as_str(),"diagnostics":diagnostics.iter().map(diagnostic_wire).collect::<Vec<_>>()}})
+            "uri":target.as_str(),"diagnostics":diagnostics_wire(target.as_str(), &diagnostics)}})
     }
 
     fn did_change_configuration(&mut self, params: &Value) -> Vec<Value> {
@@ -378,8 +378,10 @@ impl JsonSession {
             .filter_map(|uri| {
                 let diagnostics = self.session.generated_diagnostics(uri)?;
 
-                Some(json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
-                    "params":{"uri":uri,"diagnostics":diagnostics.iter().map(diagnostic_wire).collect::<Vec<_>>()}}))
+                Some(
+                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
+                    "params":{"uri":uri,"diagnostics":diagnostics_wire(uri, &diagnostics)}}),
+                )
             })
             .collect()
     }
@@ -390,7 +392,7 @@ impl JsonSession {
         publications
             .into_iter()
             .map(|(uri, version, diagnostics)| {
-                let diagnostics: Vec<Value> = diagnostics.iter().map(diagnostic_wire).collect();
+                let diagnostics = diagnostics_wire(&uri, &diagnostics);
 
                 json!({
                     "jsonrpc": "2.0",
@@ -411,12 +413,19 @@ impl JsonSession {
             return Vec::new();
         };
         let current = reports.iter().map(|(uri, ..)| uri.clone()).collect();
-        let mut messages: Vec<_> = reports.into_iter().map(|(uri, version, diagnostics)| {
-            let mut params = json!({"uri":uri,"diagnostics":diagnostics.iter().map(diagnostic_wire).collect::<Vec<_>>()});
+        let mut messages: Vec<_> = reports
+            .into_iter()
+            .map(|(uri, version, diagnostics)| {
+                let mut params =
+                    json!({"uri":uri,"diagnostics":diagnostics_wire(&uri, &diagnostics)});
 
-            if let Some(version) = version { params["version"] = json!(version); }
-            json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params})
-        }).collect();
+                if let Some(version) = version {
+                    params["version"] = json!(version);
+                }
+
+                json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params})
+            })
+            .collect();
 
         for removed in self.workspace_published.difference(&current) {
             if uri(removed).is_ok_and(|u| self.session.version(&u).is_err()) {

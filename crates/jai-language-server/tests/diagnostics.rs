@@ -1,6 +1,6 @@
 //! Several type-checker errors per document, and pull diagnostics.
 use jai_language_server::{DiagnosticCode, JsonSession, Limits, Session};
-use test_support::lsp::{environment, session, uri};
+use test_support::lsp::{at_nth, environment, session, uri};
 
 const TWO_BODIES: &str = r#"#import "Basic";
 first :: () { x: int = "hello"; }
@@ -292,4 +292,105 @@ fn the_compiler_does_not_repeat_the_parsers_errors_in_a_broken_document() {
             "{d:?}"
         );
     }
+}
+
+const POLYMORPH_ERROR: &str = r#"#import "Basic";
+find :: (table: [] $T, name: string) -> T, bool {
+    for table if it.name == name return it, true;
+    return .{}, false;
+}
+main :: () {
+    print("%\n", find(int.[1, 2, 3], "two"));
+}
+"#;
+
+/// The diagnostics in a message: a push, or the items of a pull's report.
+fn wire_diagnostics(message: &serde_json::Value) -> Vec<serde_json::Value> {
+    let items = if message["method"] == "textDocument/publishDiagnostics" {
+        &message["params"]["diagnostics"]
+    } else {
+        &message["result"]["items"]
+    };
+
+    items.as_array().unwrap().clone()
+}
+
+/// The located note of an error is also a hint at its own place, which reads on its own and
+/// points back at the error; the error keeps the note as related information.
+fn assert_note_hint(diagnostics: &[serde_json::Value]) {
+    let call = at_nth(POLYMORPH_ERROR, "find(int", 0, 0);
+    let error = diagnostics
+        .iter()
+        .find(|d| d["severity"] == 1)
+        .unwrap_or_else(|| panic!("{diagnostics:#?}"));
+    let notes: Vec<_> = diagnostics
+        .iter()
+        .filter(|d| d["data"]["related"] == true)
+        .collect();
+
+    assert_eq!(error["range"]["start"]["line"], 2, "{error}");
+    assert!(error.get("data").is_none(), "{error}");
+    assert_eq!(
+        error["relatedInformation"][0]["location"]["range"]["start"],
+        serde_json::to_value(call).unwrap(),
+        "{error}"
+    );
+    assert_eq!(notes.len(), 1, "{diagnostics:#?}");
+    let note = notes[0];
+
+    assert_eq!(note["severity"], 4);
+    assert_eq!(note["code"], error["code"]);
+    assert_eq!(note["source"], error["source"]);
+    assert_eq!(
+        note["range"],
+        error["relatedInformation"][0]["location"]["range"]
+    );
+    let message = note["message"].as_str().unwrap();
+
+    assert!(message.contains("instantiated here"), "{message}");
+    assert!(
+        message.starts_with("`find` is instantiated here"),
+        "{message}"
+    );
+    // The whole error, its unlocated notes too.
+    assert!(
+        message.contains("\nerror: type `s64` has no member `name`\nnote: "),
+        "{message}"
+    );
+    assert_eq!(
+        note["relatedInformation"][0]["location"]["uri"],
+        uri().as_str()
+    );
+    assert_eq!(
+        note["relatedInformation"][0]["location"]["range"],
+        error["range"]
+    );
+}
+
+#[test]
+fn a_located_note_is_also_a_hint_at_its_place_when_pushed() {
+    let (mut json, _) = initialized(serde_json::json!({}));
+    let published = open(&mut json, POLYMORPH_ERROR);
+    let message = published
+        .iter()
+        .rfind(|m| m["params"]["uri"] == uri().as_str())
+        .unwrap();
+
+    assert_note_hint(&wire_diagnostics(message));
+}
+
+#[test]
+fn a_located_note_is_also_a_hint_at_its_place_when_pulled() {
+    let (mut json, _) = initialized(serde_json::json!({
+        "textDocument": {"diagnostic": {"dynamicRegistration": false}}
+    }));
+
+    open(&mut json, POLYMORPH_ERROR);
+    let report = messages(
+        &mut json,
+        serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/diagnostic",
+            "params": {"textDocument": {"uri": uri().as_str()}}}),
+    );
+
+    assert_note_hint(&wire_diagnostics(&report[0]));
 }

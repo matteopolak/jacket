@@ -6,20 +6,23 @@ use super::methods::ServerCommand;
 use crate::{
     CallHierarchyCall, CallHierarchyItem, CodeAction, CodeLens, Command, Diagnostic,
     DiagnosticCode, DiagnosticSeverity, DocumentSymbol, Expansion, FoldingRange, Hover, InlayHint,
-    InlayHintKind, Location, MarkupKind, Position, SelectionRange, SemanticToken,
-    SemanticTokenKind, SignatureHelp, SymbolInformation, SymbolKind, TOKEN_MODIFIERS,
+    InlayHintKind, Location, MarkupKind, Position, RelatedInformation, SelectionRange,
+    SemanticToken, SemanticTokenKind, SignatureHelp, SymbolInformation, SymbolKind,
+    TOKEN_MODIFIERS,
 };
 
 // Domain enums have no protocol discriminants. Only this JSON boundary maps LSP values.
-/// A document's diagnostics for a pull: the report is `unchanged` when the client's last
-/// result id still describes them. `uri` is set for the items of a workspace report.
+/// The diagnostics of document `uri` for a pull: the report is `unchanged` when the client's
+/// last result id still describes them. A workspace report's items (`listed`) name their
+/// document and version.
 pub(super) fn document_report(
-    uri: Option<&str>,
+    uri: &str,
+    listed: bool,
     version: Option<i32>,
     diagnostics: &[Diagnostic],
     previous: Option<&str>,
 ) -> Value {
-    let items: Vec<Value> = diagnostics.iter().map(diagnostic_wire).collect();
+    let items = diagnostics_wire(uri, diagnostics);
     let result_id = {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -33,12 +36,75 @@ pub(super) fn document_report(
         json!({ "kind": "full", "resultId": result_id, "items": items })
     };
 
-    if let Some(uri) = uri {
+    if listed {
         report["uri"] = json!(uri);
         report["version"] = json!(version);
     }
 
     report
+}
+
+/// The diagnostics of document `uri` as published: each one, followed by a hint at every
+/// place in `uri` one of its notes points to. Clients mark a note's place only through such a
+/// diagnostic. A hint carries `data: {"related": true}` and reads on its own: its note, then
+/// the whole diagnostic, whose place comes first in its related information and its other
+/// notes after.
+///
+/// An error at `it.name` whose note is at the call that instantiated its procedure puts this
+/// hint on the call:
+///
+/// ```text
+/// `find` is instantiated here with `T = s64`
+/// error: type `s64` has no member `name`
+/// ```
+pub(super) fn diagnostics_wire(uri: &str, diagnostics: &[Diagnostic]) -> Vec<Value> {
+    let mut wire = Vec::with_capacity(diagnostics.len());
+
+    for diagnostic in diagnostics {
+        wire.push(diagnostic_wire(diagnostic));
+        let primary = RelatedInformation {
+            uri: uri.to_string(),
+            range: diagnostic.range,
+            message: diagnostic.message.lines().next().unwrap_or_default().into(),
+        };
+
+        for (n, note) in diagnostic.related.iter().enumerate() {
+            if note.uri != uri || note.range == diagnostic.range {
+                continue;
+            }
+
+            let others = (diagnostic.related.iter().enumerate())
+                .filter(|&(m, _)| m != n)
+                .map(|(_, other)| other.clone());
+            let hint = Diagnostic {
+                range: note.range,
+                severity: DiagnosticSeverity::Hint,
+                code: diagnostic.code,
+                message: format!(
+                    "{}\n{}: {}",
+                    note.message,
+                    severity_name(diagnostic.severity),
+                    diagnostic.message
+                ),
+                related: std::iter::once(primary.clone()).chain(others).collect(),
+            };
+            let mut value = diagnostic_wire(&hint);
+
+            value["data"] = json!({ "related": true });
+            wire.push(value);
+        }
+    }
+
+    wire
+}
+
+fn severity_name(severity: DiagnosticSeverity) -> &'static str {
+    match severity {
+        DiagnosticSeverity::Error => "error",
+        DiagnosticSeverity::Warning => "warning",
+        DiagnosticSeverity::Information => "info",
+        DiagnosticSeverity::Hint => "hint",
+    }
 }
 
 pub(super) fn diagnostic_wire(diagnostic: &Diagnostic) -> Value {

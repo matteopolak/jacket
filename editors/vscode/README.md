@@ -11,6 +11,8 @@ Language support for Jai from [Jacket](https://github.com/matteopolak/jacket), t
 
 - **Errors as you type** from the real compiler, with hover (types, values, memory layout), completion, go to definition, references, rename, inlay hints, signature help, code lenses, `#insert`/`#run`/macro expansions and *Add `#import`* fixes.
 
+  The places an error's notes point to, such as the call that instantiated a procedure with the error, get a green wavy underline, and hovering one shows the whole error (`jai.diagnostics.underlineRelated`; the colour is `jai.relatedDiagnostic`).
+
   ![A type mismatch reported inline](https://raw.githubusercontent.com/matteopolak/jacket/main/editors/vscode/images/error.png)
 
 - **Completion** of members, procedures, modules and directives, with auto-import: `prin` offers `print` and adds `#import "Basic";` when accepted (likewise for your own modules, and `#load` for your project's other files; `jai.completion.autoImport`). A `jacket.toml` at the project root can name its entry files and module folders (`[project]`).

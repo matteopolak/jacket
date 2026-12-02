@@ -21,6 +21,7 @@ require('jai').setup({
 - **Generated code.** When a build metaprogram generates code (`add_build_string`), definitions and related notes can point into it. The plugin opens that code in a read-only buffer.
 - **Updates.** A newer release shows a notice. For a toolchain from `PATH` or `server.path` it tells you to run `jacket upgrade`. For the downloaded toolchain it says to update the plugin ([update notice](update-notice.md#in-editors)).
 - **Compile-time limits.** The `compile_time.*` settings go to `jailsp`, like the VS Code `jai.compileTime.*` settings. `jai/compileTimeLimit` notices are shown ([limits](../compiler/compile-time-limits.md)).
+- **Notes' places.** `jailsp` publishes each place a diagnostic's note points to as a hint with `data.related` (see [the language server](../compiler/language-server.md#diagnostics-notes)). `lua/jai/related.lua` undercurls them in `JaiRelatedDiagnostic` on `DiagnosticChanged`; `diagnostics.underline_related = false` turns it off.
 - **Trust.** `trusted` (default `true`) is sent to `jailsp` and gates `:Jai run`, `build` and `check` ([workspace trust](workspace-trust.md)).
 
 ## Requirements

@@ -244,6 +244,18 @@
         ]
       }
     ],
+    "colors": [
+      {
+        "id": "jai.relatedDiagnostic",
+        "description": "Wavy underline under a place a Jai diagnostic's note points to.",
+        "defaults": {
+          "dark": "#89D185",
+          "light": "#388A34",
+          "highContrast": "#89D185",
+          "highContrastLight": "#388A34"
+        }
+      }
+    ],
     "commands": [
       {
         "command": "jai.restartServer",
@@ -379,6 +391,11 @@
           ],
           "default": "addParentheses",
           "markdownDescription": "What accepting a procedure in completion inserts. Parentheses are left out where the procedure is used as a value: before an existing `(`, after `*`, in `type_of(...)`, or in a `::` or global `:=` initialiser. Parameter hints open when the cursor lands inside the parentheses."
+        },
+        "jai.diagnostics.underlineRelated": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Underline each place a diagnostic's note points to (such as the call that instantiated a procedure with an error) with a wavy line in the `jai.relatedDiagnostic` colour. Off, those places show as hint dots."
         },
         "jai.inlayHints.closingBraceMinLines": {
           "type": "integer",
