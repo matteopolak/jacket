@@ -534,18 +534,53 @@ mod tests {
 
     #[test]
     fn a_page_carries_the_servers_messages_in_compact_form_and_none_when_there_are_none() {
-        use super::super::example_check::Mark;
+        use super::super::example_check::{Mark, NoteMark};
 
         assert_eq!(marks_json(&[]), "");
         let marks = [
-            Mark(2, 13, 2, 17, 1, "type mismatch: expected `s64`".into()),
-            Mark(0, 0, 0, 15, 2, "unused import \"Basic\"\nremove it".into()),
+            Mark(
+                2,
+                13,
+                2,
+                17,
+                1,
+                "type mismatch: expected `s64`".into(),
+                vec![],
+            ),
+            Mark(
+                0,
+                0,
+                0,
+                15,
+                2,
+                "unused import \"Basic\"\nremove it".into(),
+                vec![],
+            ),
+            Mark(
+                1,
+                4,
+                1,
+                8,
+                1,
+                "no member `name`".into(),
+                vec![NoteMark(
+                    5,
+                    0,
+                    5,
+                    9,
+                    "called here".into(),
+                    "main.jai".into(),
+                )],
+            ),
         ];
+        let json = marks_json(&marks);
 
         assert_eq!(
-            marks_json(&marks),
-            r#"[[2,13,2,17,1,"type mismatch: expected `s64`"],[0,0,0,15,2,"unused import \"Basic\"\nremove it"]]"#
+            json,
+            r#"[[2,13,2,17,1,"type mismatch: expected `s64`"],[0,0,0,15,2,"unused import \"Basic\"\nremove it"],[1,4,1,8,1,"no member `name`",[[5,0,5,9,"called here","main.jai"]]]]"#
         );
+        // The page's marks read back as they were written, with or without notes.
+        assert_eq!(serde_json::from_str::<Vec<Mark>>(&json).unwrap(), marks);
     }
 
     #[test]

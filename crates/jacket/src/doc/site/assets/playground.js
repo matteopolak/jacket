@@ -13,7 +13,8 @@ import {
   createServer,
   flagged,
   fromLsp,
-  messagesAt as messagesIn,
+  marksNote,
+  problemsAt as problemsIn,
   pointAt as nameAt,
   renderTip as renderHover,
   squiggles as drawSquiggles,
@@ -423,10 +424,20 @@ export function mount() {
     else drawSquiggles(marksIn, { diags: marks(), file: work.active, text: area.value, of: pre });
   }
 
-  /** The diagnostics at a position, as text. @param {number} row @param {number} column */
-  function messagesAt(row, column) {
-    return viewing ? [] : messagesIn(marks(), work.active, area.value.split('\n'), row, column);
+  /** The diagnostics at a position, by their place or a note's. @param {number} row @param {number} column */
+  function problemsAt(row, column) {
+    return viewing ? [] : problemsIn(marks(), work.active, area.value.split('\n'), row, column);
   }
+
+  /** @type {import('./editor-lsp.mjs').Go} */
+  const goTo = {
+    can: (place) => !viewing && place.file in work.files && place.line > 0,
+    to(place) {
+      hideTip();
+      if (place.file !== work.active) open(place.file);
+      reveal(place.line, place.column);
+    },
+  };
 
   /** Puts the current-line bar under the caret. */
   function cursor() {
@@ -984,7 +995,9 @@ export function mount() {
   function showLive(messages) {
     let any = false;
     for (const [name, list] of Object.entries(server.published(messages))) {
-      live[name] = list.map((d) => ({ ...fromLsp(name, d), raw: d }));
+      live[name] = list
+        .filter((d) => !marksNote(d))
+        .map((d) => ({ ...fromLsp(name, d, server.root), raw: d }));
       any = true;
     }
     if (!any || found.length || running) return;
@@ -1222,8 +1235,9 @@ export function mount() {
     return server.hover(docUri(), row, column);
   }
 
-  /** @param {string} text */
-  const renderTip = (text) => renderHover(tip, text, window.jacketHighlight);
+  /** @param {string} text @param {import('./editor-lsp.mjs').Pointed[]} messages */
+  const renderTip = (text, messages) =>
+    renderHover(tip, text, window.jacketHighlight, messages, goTo);
 
   /** @type {number | undefined} */
   let dwell;
@@ -1283,12 +1297,11 @@ export function mount() {
       } catch {
         text = null;
       }
-      const notes = messagesAt(row, column);
-      if (notes.length) text = notes.join('\n\n') + (text ? '\n\n' + text : '');
+      const messages = problemsAt(row, column);
       // An answer for a name the pointer has left is dropped.
       if (pointed !== key) return;
-      if (!text) return;
-      renderTip(text);
+      if (!text && !messages.length) return;
+      renderTip(text ?? '', messages);
       popover.show(key);
       const host = /** @type {HTMLElement} */ (tip.offsetParent).getBoundingClientRect();
       const left = Math.min(Math.max(8, x - host.left), host.width - tip.offsetWidth - 8);

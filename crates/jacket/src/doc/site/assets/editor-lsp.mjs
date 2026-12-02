@@ -11,45 +11,131 @@
 export const ROOT = 'file:///workspace/';
 
 /**
- * @typedef {{ severity: string, file: string, line: number, column: number, message: string, end?: { line: number, column: number }, raw?: any }} Diagnostic
+ * @typedef {{ file: string, line: number, column: number, end: { line: number, column: number }, message: string, at: string }} Note
+ * A place a message's note points to, from 1, and where it is as the reader reads it (`at`,
+ * `file:line:column`, which stays the program's own when an editor shows part of the program).
+ * @typedef {{ severity: string, file: string, line: number, column: number, message: string, end?: { line: number, column: number }, at?: string, notes?: Note[], raw?: any }} Diagnostic
  * @typedef {{ id?: number, method?: string, result?: any, error?: unknown, params?: any }} LspMessage
  * @typedef {{ start: { line: number, character: number }, end: { line: number, character: number } }} Range
- * @typedef {{ range: Range, severity?: number, message: string }} LspDiagnostic
+ * @typedef {{ location: { uri: string, range: Range }, message: string }} Related
+ * @typedef {{ range: Range, severity?: number, message: string, relatedInformation?: Related[], data?: any }} LspDiagnostic
  * One message of the server about a program, as a page carries it: where it starts (line,
- * character) and ends, its severity (1 error to 4 hint) and its text. Positions are the server's
- * own, from zero.
- * @typedef {[number, number, number, number, number, string]} Mark
+ * character) and ends, its severity (1 error to 4 hint), its text, and its notes with a place
+ * (left out when it has none). Positions are the server's own, from zero.
+ * @typedef {[number, number, number, number, number, string] | [number, number, number, number, number, string, NoteMark[]]} Mark
+ * A note of a mark: where it starts and ends, its text, and the file it is in.
+ * @typedef {[number, number, number, number, string, string]} NoteMark
  */
 
 const SEVERITIES = ['error', 'error', 'warning', 'information', 'hint'];
 /** Worst first. */
 const RANK = ['hint', 'information', 'warning', 'error'];
 
-/** A message of the server as the editors hold it: from 1, with the severity as a word. @param {string} file @param {LspDiagnostic} d @returns {Diagnostic} */
-export function fromLsp(file, d) {
+/**
+ * The name of a file the server names by `uri`: its path below `root` for a file of the
+ * editors, else the file's own name.
+ * @param {string} uri @param {string} [root]
+ */
+export function nameOf(uri, root = ROOT) {
+  const path = uri.startsWith(root) ? uri.slice(root.length) : uri.slice(uri.lastIndexOf('/') + 1);
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * Whether the server's message only marks the place of another message's note (`data.related`):
+ * the editors draw a note from the message it belongs to.
+ * @param {LspDiagnostic} d
+ */
+export const marksNote = (d) => d.data?.related === true;
+
+/** @param {string} file @param {Range} range @param {string} message @returns {Note} */
+function noteOf(file, range, message) {
+  const line = range.start.line + 1;
+  const column = range.start.character + 1;
   return {
-    severity: SEVERITIES[d.severity ?? 1] ?? 'error',
     file,
-    line: d.range.start.line + 1,
-    column: d.range.start.character + 1,
-    message: d.message,
-    end: { line: d.range.end.line + 1, column: d.range.end.character + 1 },
+    line,
+    column,
+    end: { line: range.end.line + 1, column: range.end.character + 1 },
+    message,
+    at: `${file}:${line}:${column}`,
   };
 }
 
-/** What a page carries of a message of the server. @param {LspDiagnostic} d @returns {Mark} */
-export function compact(d) {
-  const { start, end } = d.range;
-  return [start.line, start.character, end.line, end.character, d.severity ?? 1, d.message];
+/**
+ * A message of the server as the editors hold it: from 1, with the severity as a word and the
+ * notes that have a place.
+ * @param {string} file @param {LspDiagnostic} d @param {string} [root] @returns {Diagnostic}
+ */
+export function fromLsp(file, d, root = ROOT) {
+  const line = d.range.start.line + 1;
+  const column = d.range.start.character + 1;
+  /** @type {Diagnostic} */
+  const found = {
+    severity: SEVERITIES[d.severity ?? 1] ?? 'error',
+    file,
+    line,
+    column,
+    message: d.message,
+    end: { line: d.range.end.line + 1, column: d.range.end.character + 1 },
+    at: `${file}:${line}:${column}`,
+  };
+  const notes = (d.relatedInformation ?? []).map((r) =>
+    noteOf(nameOf(r.location.uri, root), r.location.range, r.message),
+  );
+  if (notes.length) found.notes = notes;
+  return found;
 }
 
+/**
+ * The server's messages about `file` as the editors hold them, without the hints that only mark
+ * a note's place.
+ * @example problemsOf('main.jai', published['main.jai'])
+ * @param {string} file @param {LspDiagnostic[]} list @param {string} [root]
+ */
+export function problemsOf(file, list, root = ROOT) {
+  return list.filter((d) => !marksNote(d)).map((d) => fromLsp(file, d, root));
+}
+
+/** What a page carries of a message of the server. @param {LspDiagnostic} d @param {string} [root] @returns {Mark} */
+export function compact(d, root = ROOT) {
+  const { start, end } = d.range;
+  /** @type {[number, number, number, number, number, string]} */
+  const mark = [start.line, start.character, end.line, end.character, d.severity ?? 1, d.message];
+  const notes = (d.relatedInformation ?? []).map(
+    ({ location: { uri, range }, message }) =>
+      /** @type {NoteMark} */ ([
+        range.start.line,
+        range.start.character,
+        range.end.line,
+        range.end.character,
+        message,
+        nameOf(uri, root),
+      ]),
+  );
+  return notes.length ? [...mark, notes] : mark;
+}
+
+/** @param {number} line @param {number} character @param {number} endLine @param {number} endCharacter @returns {Range} */
+const rangeOf = (line, character, endLine, endCharacter) => ({
+  start: { line, character },
+  end: { line: endLine, character: endCharacter },
+});
+
 /** The message a page's mark stands for, as `fromLsp` makes it from the server's own. @param {string} file @param {Mark} mark */
-export function fromMark(file, [line, character, endLine, endCharacter, severity, message]) {
-  return fromLsp(file, {
-    range: { start: { line, character }, end: { line: endLine, character: endCharacter } },
-    severity,
-    message,
-  });
+export function fromMark(file, [line, character, endLine, endCharacter, severity, message, notes]) {
+  /** @type {LspDiagnostic} */
+  const d = { range: rangeOf(line, character, endLine, endCharacter), severity, message };
+  if (notes?.length)
+    d.relatedInformation = notes.map(([l, c, el, ec, text, name]) => ({
+      location: { uri: ROOT + name, range: rangeOf(l, c, el, ec) },
+      message: text,
+    }));
+  return fromLsp(file, d);
 }
 
 // The server ---------------------------------------------------------------------------------
@@ -99,6 +185,8 @@ export function createServer(send, root = ROOT) {
 
   return {
     uriOf,
+    /** The folder the files live in, as the server sees them. */
+    root,
     opened,
     /** Whether the server has started. */
     get ready() {
@@ -225,7 +313,7 @@ export function createServer(send, root = ROOT) {
 export async function marksOf(server, text) {
   const file = 'main.jai';
   const found = server.published(await server.sync({ [file]: text }));
-  return (found[file] ?? []).map(compact);
+  return (found[file] ?? []).filter((d) => !marksNote(d)).map((d) => compact(d, server.root));
 }
 
 /**
@@ -355,8 +443,9 @@ export function flagged(diags, file) {
 }
 
 /**
- * The columns a message covers on its first line: its range, or the name at its start.
- * @param {Diagnostic} d @param {string} text that line's text
+ * The columns a message (or a note) covers on its first line: its range, or the name at its start.
+ * @param {{ line: number, column: number, end?: { line: number, column: number } }} d
+ * @param {string} text that line's text
  */
 export function covered(d, text) {
   const from = Math.max(d.column - 1, 0);
@@ -367,15 +456,35 @@ export function covered(d, text) {
   return { from, to };
 }
 
-/** The messages at a position (from zero), as `severity: text`. @param {Diagnostic[]} diags @param {string} file @param {string[]} lines @param {number} row @param {number} column */
-export function messagesAt(diags, file, lines, row, column) {
-  return diags
-    .filter((d) => {
-      if (d.file !== file || d.line !== row + 1) return false;
-      const { from, to } = covered(d, lines[row] ?? '');
-      return column >= from && column < Math.max(to, from + 1);
-    })
-    .map((d) => `${d.severity}: ${d.message}`);
+/**
+ * A message the pointer is on, and which of its parts: `part` is -1 for the message's own place
+ * and otherwise the index of the note.
+ * @typedef {{ d: Diagnostic, part: number }} Pointed
+ */
+
+/**
+ * The messages at a position (from zero) of `file`: each one whose place or one of whose notes'
+ * places covers it, once.
+ * @param {Diagnostic[]} diags @param {string} file @param {string[]} lines @param {number} row @param {number} column
+ * @returns {Pointed[]}
+ */
+export function problemsAt(diags, file, lines, row, column) {
+  /** @param {{ file: string, line: number, column: number, end?: { line: number, column: number } }} p */
+  const on = (p) => {
+    if (p.file !== file || p.line !== row + 1) return false;
+    const { from, to } = covered(p, lines[row] ?? '');
+    return column >= from && column < Math.max(to, from + 1);
+  };
+  /** @type {Pointed[]} */
+  const found = [];
+  for (const d of diags) {
+    if (on(d)) found.push({ d, part: -1 });
+    else {
+      const part = (d.notes ?? []).findIndex(on);
+      if (part >= 0) found.push({ d, part });
+    }
+  }
+  return found;
 }
 
 /** @type {CanvasRenderingContext2D | null | undefined} */
@@ -401,9 +510,10 @@ export function lineStarts(text) {
 }
 
 /**
- * Underlines each message's text with a wavy line, coloured by how serious it is: one line per
- * row the text is drawn on, so text that wraps is underlined on each of its rows. `into` is the
- * layer over the text, moved by the scroll of `of`, the element the text is laid out in.
+ * Underlines each message's text with a wavy line, coloured by how serious it is, and the text
+ * each of its notes points to in the notes' colour: one line per row the text is drawn on, so
+ * text that wraps is underlined on each of its rows. `into` is the layer over the text, moved by
+ * the scroll of `of`, the element the text is laid out in.
  * @param {HTMLElement} into
  * @param {{ diags: Diagnostic[], file: string, text: string, of: HTMLElement }} shown
  */
@@ -415,11 +525,12 @@ export function squiggles(into, { diags, file, text, of }) {
   const frame = (into.parentElement ?? of).getBoundingClientRect();
   const left = frame.left - of.scrollLeft;
   const top = frame.top - of.scrollTop;
-  for (const d of diags) {
-    if (d.file !== file || d.line < 1 || d.line > starts.length) continue;
-    const at = starts[d.line - 1];
-    const line = text.slice(at, (starts[d.line] ?? text.length + 1) - 1);
-    const covers = covered(d, line);
+  /** @param {{ file: string, line: number, column: number, end?: { line: number, column: number } }} p @param {string} kind */
+  const underline = (p, kind) => {
+    if (p.file !== file || p.line < 1 || p.line > starts.length) return;
+    const at = starts[p.line - 1];
+    const line = text.slice(at, (starts[p.line] ?? text.length + 1) - 1);
+    const covers = covered(p, line);
     const from = at + Math.min(covers.from, line.length);
     const to = at + Math.min(covers.to, line.length);
     let rows = layout.rows(of, from, to);
@@ -430,13 +541,19 @@ export function squiggles(into, { diags, file, text, of }) {
     }
     for (const row of rows) {
       const el = document.createElement('div');
-      el.className = 'dg-sq ' + d.severity;
+      el.className = 'dg-sq ' + kind;
       el.style.left = row.left - left + 'px';
       el.style.top = row.top - top + 'px';
       el.style.width = row.right - row.left + 'px';
       el.style.height = row.height + 'px';
       into.append(el);
     }
+  };
+  for (const d of diags) {
+    underline(d, d.severity);
+    // A note on the message's own place adds nothing to its underline.
+    for (const note of d.notes ?? [])
+      if (note.line !== d.line || note.column !== d.column) underline(note, 'note');
   }
   into.style.transform = `translate(${-of.scrollLeft}px, ${-of.scrollTop}px)`;
 }
@@ -551,13 +668,92 @@ export function inlineCode(into, text, highlight) {
 }
 
 /**
- * Hover text from the server: a declaration, a line of facts, then Markdown notes; several
- * declarations (overloads) follow one another. Each is laid out as a block. A line that starts
- * `error: ` (or another severity) is a message of the server, in that severity's colour.
- * @param {HTMLElement} tip @param {string} text @param {(code: string) => string} highlight
+ * Where the places of a message lead: whether the editor can show a place, and what shows it.
+ * @typedef {{ can: (place: { file: string, line: number }) => boolean, to: (place: { file: string, line: number, column: number }) => void }} Go
  */
-export function renderTip(tip, text, highlight) {
+
+/** @param {string} tag @param {string} className */
+function element(tag, className) {
+  const el = document.createElement(tag);
+  el.className = className;
+  return el;
+}
+
+/**
+ * A message as the popover shows it, the same whichever of its parts the pointer is on: its
+ * severity and first line, then, when it has notes with a place, one row for its own place and
+ * one for each note, with the part `pointed.part` marked as the one pointed at, then its other
+ * lines (`note: ...`, `help: ...`). A place the editor can show (`go`) is a button that goes
+ * there. Only the severity is in the severity's colour.
+ * @param {Pointed} pointed @param {(code: string) => string} highlight @param {Go | null} [go]
+ */
+export function renderProblem({ d, part }, highlight, go = null) {
+  const box = element('section', 'dg-pb');
+  const [headline, ...rest] = d.message.split('\n');
+  const head = element('div', 'dg-pb-head');
+  const severity = element('span', 'dg-sev ' + d.severity);
+  severity.textContent = d.severity;
+  head.append(severity, ' ');
+  inlineCode(head, headline, highlight);
+  box.append(head);
+  const notes = d.notes ?? [];
+  if (notes.length) {
+    const list = element('ol', 'dg-parts');
+    const places = [
+      { place: d, text: `the ${d.severity}` },
+      ...notes.map((n) => ({ place: n, text: n.message })),
+    ];
+    for (const [n, { place, text }] of places.entries()) {
+      const item = element('li', 'dg-part');
+      const where = place.at ?? `${place.file}:${place.line}:${place.column}`;
+      /** @type {HTMLElement} */
+      let at;
+      if (go?.can(place)) {
+        at = element('button', 'dg-at');
+        /** @type {HTMLButtonElement} */ (at).type = 'button';
+        at.title = 'Go to ' + where;
+        at.addEventListener('click', () => go.to(place));
+      } else at = element('span', 'dg-at');
+      at.textContent = where;
+      const what = element('span', 'dg-part-text');
+      inlineCode(what, text, highlight);
+      item.append(at, ' ', what);
+      if (n - 1 === part) {
+        item.classList.add('here');
+        item.setAttribute('aria-current', 'location');
+        const here = element('span', 'dg-here');
+        here.textContent = 'here';
+        item.append(' ', here);
+      }
+      list.append(item);
+    }
+    box.append(list);
+  }
+  for (const row of rest) {
+    if (!row.trim()) continue;
+    const line = element('div', 'dg-pb-line');
+    const labelled = /^(note|help): (.*)$/.exec(row.trim());
+    if (labelled) {
+      const label = element('span', 'dg-label');
+      label.textContent = labelled[1] + ':';
+      line.append(label, ' ');
+      inlineCode(line, labelled[2], highlight);
+    } else inlineCode(line, row.trim(), highlight);
+    box.append(line);
+  }
+  return box;
+}
+
+/**
+ * The popover's contents: the messages the pointer is on (`renderProblem`), then hover text
+ * from the server: a declaration, a line of facts, then Markdown notes; several declarations
+ * (overloads) follow one another. Each is laid out as a block.
+ * @param {HTMLElement} tip @param {string} text @param {(code: string) => string} highlight
+ * @param {Pointed[]} [problems] @param {Go | null} [go]
+ */
+export function renderTip(tip, text, highlight, problems = [], go = null) {
   tip.textContent = '';
+  for (const pointed of problems) tip.append(renderProblem(pointed, highlight, go));
   /** @type {HTMLElement | null} */
   let entry = null;
   /** @type {HTMLElement | null} */
@@ -568,8 +764,6 @@ export function renderTip(tip, text, highlight) {
   /** @type {string[]} */
   let fence = [];
   let afterSignature = false;
-  /** A message's note, which the lines after it continue until a blank line. @type {HTMLElement | null} */
-  let note = null;
   /** Starts a section: its paragraph and list are new. */
   const start = () => {
     entry = document.createElement('section');
@@ -597,22 +791,6 @@ export function renderTip(tip, text, highlight) {
       fence.push(raw);
       continue;
     }
-    const message = /^(error|warning|information|hint): (.*)$/.exec(row);
-    if (message) {
-      note = document.createElement('div');
-      note.className = 'dg-tip-note ' + message[1];
-      inlineCode(note, message[2], highlight);
-      tip.append(note);
-      entry = paragraph = list = null;
-      continue;
-    }
-    if (note && row.trim()) {
-      // A message's later lines (`help: ...`) belong to its note.
-      note.append(document.createElement('br'));
-      inlineCode(note, row.trim(), highlight);
-      continue;
-    }
-    note = null;
     if (/^[A-Za-z_$][\w.$]*\s*::?[^=]/.test(row) || /^[A-Za-z_][\w.]*\s*:=/.test(row)) {
       start();
       const sig = document.createElement('pre');

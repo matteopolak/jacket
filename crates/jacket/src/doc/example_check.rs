@@ -37,10 +37,23 @@ pub(super) struct Program {
 }
 
 /// One message of the language server about a program: where it starts (line, character) and
-/// ends, its severity (1 error to 4 hint) and its text. The positions are the server's own, from
-/// zero. This is `compact` of `editor-lsp.mjs`, which the page reads back.
+/// ends, its severity (1 error to 4 hint), its text and its notes that have a place (left out
+/// of the JSON when there are none). The positions are the server's own, from zero. This is
+/// `compact` of `editor-lsp.mjs`, which the page reads back.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-pub(super) struct Mark(pub u32, pub u32, pub u32, pub u32, pub u8, pub String);
+pub(super) struct Mark(
+    pub u32,
+    pub u32,
+    pub u32,
+    pub u32,
+    pub u8,
+    pub String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")] pub Vec<NoteMark>,
+);
+
+/// A note of a [`Mark`]: where it starts and ends, its text, and the file it is in.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub(super) struct NoteMark(pub u32, pub u32, pub u32, pub u32, pub String, pub String);
 
 /// An inlay hint of the language server: the line and character it stands before, and its text
 /// with any padding as spaces.

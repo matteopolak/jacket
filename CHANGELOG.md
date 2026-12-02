@@ -7,8 +7,15 @@ Editors mark every place an error points to, pointers into constant tables stay 
 ### Highlights
 
 - VS Code and Neovim underline the places an error's notes point to in green, such as the instantiating call.
+- The docs' editors and the playground underline them too, and hovering any of them shows the whole error with links.
 
 ### Fixes
+
+#### Docs site and playground
+
+Error popovers.
+
+- An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
 
 #### Compiler
 
