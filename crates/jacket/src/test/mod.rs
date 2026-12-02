@@ -666,7 +666,7 @@ fn run_once(
     );
 
     if let (Some(coverage), Some(dir)) = (&coverage, &compile_coverage) {
-        coverage.collect_once(dir);
+        coverage.collect_once(dir, None);
     }
 
     toolchain.coverage_dir = None;

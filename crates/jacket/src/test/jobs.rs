@@ -305,7 +305,11 @@ fn run_unit(plan: &Plan, cases: &[usize], live: &mut dyn FnMut(Live)) -> Vec<Out
         };
 
         if let (Some(coverage), Some(dir)) = (&plan.coverage, &run_dir) {
-            let found = coverage.collect(dir);
+            let labels = remaining
+                .iter()
+                .map(|&i| (plan.cases[i].run_as.clone(), plan.cases[i].name.clone()))
+                .collect();
+            let found = coverage.collect(dir, &labels);
 
             // A process that ends by itself runs its exit handlers, so it wrote what it ran.
             if found.recorded == 0
@@ -605,7 +609,18 @@ fn run_file_case(plan: &Plan, index: usize) -> Outcome {
     };
 
     if let (Some(coverage), Some(dir)) = (&plan.coverage, &run_dir) {
-        coverage.collect_once(dir);
+        // A golden program is named by its file, which is what a person looks for.
+        let label = match case.kind {
+            Kind::Golden => case
+                .file
+                .strip_prefix(&plan.project)
+                .unwrap_or(&case.file)
+                .to_string_lossy()
+                .replace('\\', "/"),
+            _ => case.name.clone(),
+        };
+
+        coverage.collect_once(dir, Some(&label));
     }
 
     let status = if checked.timed_out {

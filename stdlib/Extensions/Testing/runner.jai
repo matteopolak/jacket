@@ -275,10 +275,13 @@ run_subtest :: (t: *Test, name: string, body: (t: *Test), body_with_data: (t: *T
 
     current = child;
     begin(child.name);
+    mark_coverage(child.name);
     if body body(child);
     else body_with_data(child, data);
 
     run_cleanups(child);
+    // What runs after the subtest is its test's again.
+    mark_coverage(t.name);
     current = outer;
     finish(child);
 
