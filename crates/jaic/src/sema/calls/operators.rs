@@ -464,11 +464,19 @@ impl Compiler {
     ) -> Result<Option<Operand>> {
         let op = node.op;
         let attempts = self.operator_attempts(scope, op, &args)?;
+        // Why a candidate's `#modify` turned the operands down, for the error when none fits.
+        let mut rejections: Vec<String> = Vec::new();
 
         for attempt in attempts {
-            let (best, _) = self.rank_candidates(&attempt.procs, &attempt.args, span);
+            let (best, errors) = self.rank_candidates(&attempt.procs, &attempt.args, span);
 
             if best.is_empty() {
+                rejections.extend(
+                    errors
+                        .into_iter()
+                        .filter(|e| e.code == Code::ModifyRejectedArguments)
+                        .map(|e| e.message),
+                );
                 continue;
             }
 
@@ -519,6 +527,10 @@ impl Compiler {
                         .join(" and ")
                 ),
             );
+
+            for message in rejections {
+                d = d.with_note(Span::NONE, message);
+            }
 
             for &p in &procs {
                 let header = self.proc(p).lit.header.span;

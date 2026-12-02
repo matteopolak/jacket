@@ -14,6 +14,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 #### Compiler
 
 - An error in a polymorphic instance's body has a note at the call that made it, with the bound types.
+- When no `operator` overload takes the operands, the error gives the reason each `#modify` turned them down.
 - Programs compile with about 8–10% fewer allocations: standard library procedure bodies are parsed only when first used.
 - Checking a program makes about 22% fewer allocations: lowering procedure bodies allocates about a third less.
 - The first `#run` no longer clears the 32 MiB interpreter stack: large zeroed blocks get fresh pages from the system.
