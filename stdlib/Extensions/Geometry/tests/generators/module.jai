@@ -129,6 +129,26 @@ segment_touches_obb :: (a: Vec3, b: Vec3, box: Obb3) -> bool {
     return ok;
 }
 
+// Whether two 2D segments share a point, from the signs of cross products taken in float64, where
+// the products of float32 coordinates are exact. A distance threshold is no test: crossing float32
+// segments ten units long have closest points about 1.0e-6 apart from rounding.
+segments_touch :: (p: Vec2, q: Vec2, r: Vec2, s: Vec2) -> bool {
+    side :: (a: Vec2, b: Vec2, c: Vec2) -> float64 {
+        return (cast(float64) b.x - a.x) * (cast(float64) c.y - a.y) - (cast(float64) b.y - a.y) * (cast(float64) c.x - a.x);
+    }
+
+    within :: (a: Vec2, b: Vec2, c: Vec2) -> bool {
+        return min(a.x, b.x) <= c.x && c.x <= max(a.x, b.x) && min(a.y, b.y) <= c.y && c.y <= max(a.y, b.y);
+    }
+
+    d1, d2 := side(r, s, p), side(r, s, q);
+    d3, d4 := side(p, q, r), side(p, q, s);
+
+    if ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)) return true;
+
+    return (d1 == 0 && within(r, s, p)) || (d2 == 0 && within(r, s, q)) || (d3 == 0 && within(p, q, r)) || (d4 == 0 && within(p, q, s));
+}
+
 // The ray against the six face planes of a box: the nearest point on a face the ray reaches, or the
 // origin itself if it starts inside.
 face_ray_aabb :: (ray: $R/Ray, box: Aabb(R.N, R.T)) -> bool, R.T {

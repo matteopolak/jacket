@@ -230,7 +230,7 @@ a_2d_triangle_overlaps_a_box_when_a_corner_is_inside_or_edges_cross :: (t: Trian
 
     for i: 0..2 {
         for j: 0..3 {
-            if distance_between(Segment2.{ verts[i], verts[(i + 1) % 3] }, Segment2.{ corners[j], corners[(j + 1) % 4] }) < 1.0e-6 expected = true;
+            if segments_touch(verts[i], verts[(i + 1) % 3], corners[j], corners[(j + 1) % 4]) expected = true;
         }
     }
 
