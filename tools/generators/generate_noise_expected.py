@@ -10,8 +10,8 @@ Three sources, all in float64 with the Python standard library only:
   6t^5 - 15t^4 + 10t^3, the 12 edge-midpoint gradients (padded to 16), corners hashed through a
   permutation of 0 to 255, eight dot products blended by the fade weights. It is written from the
   description in the paper, not ported from the Java listing on Ken Perlin's web page, which carries a
-  copyright notice and no license. The permutation seed 0 uses is the one the paper gives (data, copied
-  as numbers); the order of the four repeated gradients is not stated in the paper and is the module's.
+  copyright notice and no license. The paper does not print a permutation; seed 0 uses the 256 numbers listed in
+  that reference implementation (data only); the order of the four repeated gradients is not stated in the paper and is the module's.
   The 2D form is the 3D form at z = 0. The module's gradient noise with seed 0 must give the same values;
   the check value for (3.14, 42, 7) is what this implementation computes.
 - OpenSimplex2 by KdotJPG (CC0, https://github.com/KdotJPG/OpenSimplex2): `noise2`, `noise3_Classic`
@@ -81,8 +81,8 @@ def floor_int(x):
 # to 255, the dot product of that direction with the offset from the corner to the sample, and the
 # eight dot products blended with the weights of the fade curve 6t^5 - 15t^4 + 10t^3 along each axis.
 # The directions are the 12 vectors from the center of a cube to the midpoints of its edges, padded to 16
-# by repeating four of them so the hash needs no modulo. The paper gives the permutation of 0 to 255 that
-# seed 0 uses; it is data, not code, and is the table below. The paper does not say in which order the
+# by repeating four of them so the hash needs no modulo. The paper prints no permutation; the table below is
+# the 256 numbers listed in Perlin's reference implementation, used as data. The paper does not say in which order the
 # four repeats fall, so GRADIENTS[12:16] takes the order the module uses.
 
 PERMUTE = [

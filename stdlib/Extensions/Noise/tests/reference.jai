@@ -3,7 +3,7 @@
 //
 // - gradient noise with seed 0 against Ken Perlin's improved noise as his paper "Improving Noise"
 //   (SIGGRAPH 2002) describes it, implemented in Python from that description (fade curve, 12 edge
-//   gradients padded to 16, corners hashed through the permutation of 0 to 255 the paper gives), not
+//   gradients padded to 16, corners hashed through the permutation listed in his reference implementation), not
 //   ported from the Java listing on his web page, which has a copyright notice and no license. The
 //   order of the four repeated gradients is not in the paper and is the module's;
 // - simplex noise against a port of KdotJPG's OpenSimplex2 (CC0, ../LICENSE-opensimplex2), for several seeds, in every

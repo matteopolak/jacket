@@ -1,8 +1,8 @@
 // Gradient noise: Ken Perlin's improved noise. Every lattice point gets a pseudo-random direction
 // from a 256-entry permutation table, each corner of the cell around the sample contributes its
 // direction dotted with the offset to the sample, and a quintic curve blends the corners. The 3D
-// form follows the method of his paper "Improving Noise" (SIGGRAPH 2002), with the permutation it
-// gives; with seed 0 it gives the values of that method. The 1D, 2D and 4D forms use the same table, curve and hashing.
+// form follows the method of his paper "Improving Noise" (SIGGRAPH 2002). Seed 0 uses the permutation
+// listed in his reference implementation, so it gives the classic values. The 1D, 2D and 4D forms use the same table, curve and hashing.
 
 // ---- Sampling ----
 
