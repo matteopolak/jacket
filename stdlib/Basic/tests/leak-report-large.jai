@@ -47,15 +47,15 @@ many :: () {
     report := D.make_leak_report(.{ scan_global_memory_to_remove_leaks = false });
     count, bytes := children_of_owners(report);
 
-    assert(count == COUNT && bytes == COUNT * CHILD_SIZE);
-    assert(leaks_in(report) == COUNT + 2);
+    assert(count == COUNT && bytes == COUNT * CHILD_SIZE, "% children of % bytes, want % of %", count, bytes, COUNT, COUNT * CHILD_SIZE);
+    assert(leaks_in(report) == COUNT + 2, "% leaks, want %", leaks_in(report), COUNT + 2);
     D.deinit(*report);
 
     root = holder;
     report = D.make_leak_report();
 
     // Everything the global holder points into is reachable, and only the children array is left.
-    assert(leaks_in(report) == 1);
+    assert(leaks_in(report) == 1, "% leaks, want 1", leaks_in(report));
     D.deinit(*report);
     root = null;
 
@@ -89,12 +89,12 @@ inside_block :: () {
     count, bytes := children_of_owners(report);
 
     // The range goes to the holder as a range, and the block as a block that is larger than the range.
-    assert(count == 2 && bytes > 64 + 64);
+    assert(count == 2 && bytes > 64 + 64, "% children of % bytes, want 2 of more than 128", count, bytes);
     D.deinit(*report);
 
     root = holder;
     report = D.make_leak_report();
-    assert(leaks_in(report) == 0);
+    assert(leaks_in(report) == 0, "% leaks, want 0", leaks_in(report));
     D.deinit(*report);
     root = null;
     D.free(holder);
