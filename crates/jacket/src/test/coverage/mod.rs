@@ -229,7 +229,7 @@ impl Coverage {
     pub(super) fn collect(&self, dir: &Path, labels: &BTreeMap<String, String>) -> Collected {
         let found = runs(dir);
         let collected = found.counted();
-        let label = |name: String| labels.get(&name).cloned().unwrap_or(name);
+        let label = |name: String| label_of(labels, name);
 
         self.lose_files(&found.unreadable);
 
@@ -721,6 +721,26 @@ impl Coverage {
     }
 }
 
+/// The name to report for the test a process named `name`: its label, or for a subtest
+/// (`test/sub`) the label of the nearest test above it with the rest of the path after it.
+fn label_of(labels: &BTreeMap<String, String>, name: String) -> String {
+    if let Some(label) = labels.get(&name) {
+        return label.clone();
+    }
+
+    let mut cut = name.len();
+
+    while let Some(slash) = name[..cut].rfind('/') {
+        if let Some(label) = labels.get(&name[..slash]) {
+            return format!("{label}{}", &name[slash..]);
+        }
+
+        cut = slash;
+    }
+
+    name
+}
+
 fn write_file(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
@@ -1192,6 +1212,19 @@ mod tests {
         );
         assert!(coverage.reported("/nowhere/at/all.jai").is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_subtest_is_named_after_its_test() {
+        let labels: BTreeMap<String, String> = [("two", "Unit::two"), ("one/a", "Unit::one/a")]
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .into();
+        let label = |name: &str| label_of(&labels, name.to_string());
+
+        assert_eq!(label("two"), "Unit::two");
+        assert_eq!(label("two/inner/deep"), "Unit::two/inner/deep");
+        assert_eq!(label("one/a/b"), "Unit::one/a/b");
+        assert_eq!(label("other/x"), "other/x");
     }
 
     fn bare() -> Coverage {

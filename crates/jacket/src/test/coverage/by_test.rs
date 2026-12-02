@@ -21,13 +21,18 @@ beta :: (x: s64) -> s64 {
 gamma :: (x: s64) -> s64 {
     return x - 1;
 }
+
+delta :: (x: s64) -> s64 {
+    return x * 3;
+}
 ";
 
 const UNIT: &str = "#import \"Extensions/Testing\";
 #load \"module.jai\";
 
 one :: (t: *Test) { expect_equal(alpha(1), 2); }
-two :: (t: *Test) { expect_equal(beta(2), 4); }
+two :: (t: *Test) { expect_equal(beta(2), 4); run(t, \"inner\", inner); }
+inner :: (t: *Test) { expect_equal(delta(1), 3); }
 
 main :: () {
     run_tests(.[
@@ -213,14 +218,15 @@ fn measure(interp: bool) {
 
     let by_line = ran(&coverage, &project);
     let who = |line: u32| by_line.get(&line).cloned().unwrap_or_default();
-    let names = ["Unit::two", "one", "tests/golden.jai"];
+    let names = ["Unit::two", "Unit::two/inner", "one", "tests/golden.jai"];
 
     // `alpha` ran in `one` and in the golden program; `beta` only in `two`; `gamma` only in the
-    // golden program.
-    assert_eq!(who(2), [names[1], names[2]], "{by_line:?}");
+    // golden program; `delta` only in the subtest `two/inner`.
+    assert_eq!(who(2), [names[2], names[3]], "{by_line:?}");
     assert_eq!(who(6), [names[0]], "{by_line:?}");
     assert_eq!(who(7), [names[0]], "{by_line:?}");
-    assert_eq!(who(11), [names[2]], "{by_line:?}");
+    assert_eq!(who(11), [names[3]], "{by_line:?}");
+    assert_eq!(who(15), [names[1]], "{by_line:?}");
     assert!(
         by_line
             .values()

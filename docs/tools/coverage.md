@@ -32,7 +32,7 @@ Only procedures that were entered are listed. `jacket test --coverage` adds the 
 
 ## Which test ran a line
 
-`jacket test --coverage` also records which tests ran each line. The test runner (`Extensions/Testing`) calls `jaic_coverage_mark(name, count)` where a test starts, but only in a program built with `-coverage` (`_JAIC_COVERAGE` is true there). After the totals, the run file lists what ran in each test:
+`jacket test --coverage` also records which tests ran each line. The test runner (`Extensions/Testing`) calls `jaic_coverage_mark(name, count)` where a test or subtest (`test/sub`) starts, and again with the test's name when a subtest ends, but only in a program built with `-coverage` (`_JAIC_COVERAGE` is true there). After the totals, the run file lists what ran in each test:
 
 ```
 test parses_numbers
