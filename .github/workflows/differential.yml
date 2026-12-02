@@ -1,0 +1,74 @@
+name: differential
+# Nightly on Linux, weekly (Sundays) on macOS too, and by hand: generated programs (tools/differential/jaigen.py)
+# must print the same through the interpreter and the -O0 and -O2 native builds, over seed ranges
+# that change every day (docs/tools/testing.md#scheduled-differential-run). A divergence fails the job,
+# lists its reproduce command in the run summary and uploads its program.
+on:
+  schedule:
+    - cron: '47 4 * * *'
+    - cron: '47 6 * * 0'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to keep starting new programs
+        default: '60'
+      seed:
+        description: First generated seed (empty derives it from the date)
+        default: ''
+permissions:
+  contents: read
+env:
+  # The compilers these jobs build have no stdlib beside them; they use the checkout's.
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
+  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
+  PYTHONPATH: ${{ github.workspace }}/tools
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  differential:
+    name: differential (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event.schedule == '47 4 * * *' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          native-libs: 'false'
+          font: 'false'
+      - name: Build the compiler
+        run: cargo build --locked -p jaic-cli
+      - name: Compare the backends
+        env:
+          MINUTES: ${{ inputs.minutes || '60' }}
+          FIRST_SEED: ${{ inputs.seed }}
+          RUNNER_NAME: ${{ matrix.runner }}
+        run: |
+          # Each day owns a block of 5000 seeds, and each runner half of it, so a night covers
+          # seeds no earlier night did (the programs a CI run checks are seeds 1 to 40).
+          if [ -z "$FIRST_SEED" ]; then
+            FIRST_SEED=$(( 1000000 + $(date -u +%s) / 86400 * 5000 ))
+            case "$RUNNER_NAME" in macos*) FIRST_SEED=$(( FIRST_SEED + 2500 )) ;; esac
+          fi
+          mkdir -p target/differential
+          python3 tools/differential/jaic_diff.py --jaic target/debug/jaic --backends interp,native,native-O2 \
+            --jobs "$(getconf _NPROCESSORS_ONLN)" --time-budget "$(( MINUTES * 60 ))" \
+            --keep target/differential/work --json target/differential/results.json \
+            --summary "$GITHUB_STEP_SUMMARY" "gen:$FIRST_SEED:2500"
+      - name: Upload the divergent programs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: differential-${{ matrix.runner }}
+          path: |
+            target/differential/results.json
+            target/differential/work/programs
+          if-no-files-found: ignore
