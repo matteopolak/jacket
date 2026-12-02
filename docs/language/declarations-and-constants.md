@@ -26,7 +26,7 @@ Each form compiles and has the value it suggests {#decl.3}.
 - Local types, constants and procedures can refer to ones declared above them. This works inside `main`: `Later :: 2; Count :: Later + 1; Local :: struct { values: [Count] int; }`. The other order is an error {#decl.4}.
 - A scope declares each name once: ``error: `X` is already declared in this scope`` {#decl.24}. Two parameters of one procedure clash too. Only procedures and aliases of them (`print :: print_to_builder;`) form overload sets.
 - Assigning to a constant fails: ``cannot assign to constant `N` `` {#decl.10}.
-- A declaration can't take a builtin type's name: `int`, `float`, `bool`, `string`, `void`, `Any`, `Code`, `s8`..`u64`, `float32`, `float64`. The error is `shadows-builtin-type` {#decl.25}. Enum members, `for` variables and `$T` names are fine. `Type`, `Context` and `Allocator` may be redeclared.
+- A declaration can't take a builtin type's name: `int`, `float`, `bool`, `string`, `void`, `Any`, `Code`, `s8`..`u64`, `float32`, `float64`. The error is `shadows-builtin-type` {#decl.25}. Enum members, `for` variables and `$T` names are fine. `Type`, `Context`, `Allocator`, `s128`, `u128`, `float16` and `float128` may be redeclared, and the declaration hides the builtin in its scope.
 - `x: int = ---;` leaves `x` uninitialised {#decl.7}.
 - `a, b := 1, 2.5;` declares several variables {#decl.8}.
 - In a mixed list, `:` marks a new name before `=`, and `=` marks an existing place (member, element, dereference) before `:=`. For example, `ok:, t.str = f();` {#decl.22}.
