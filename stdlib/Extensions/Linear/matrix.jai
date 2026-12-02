@@ -20,13 +20,15 @@ operator * :: inline (a: $A/Mat, b: $B/Mat) -> A #modify {
 }
 
 // The matrix applied to a column vector of its size. A `Vec3A` works with a `Mat3` and gives a
-// `Vec3A`.
+// `Vec3A`. An untyped literal is a vector of the matrix's own size and element type.
 //
 // ```jai
 // m := rotation_z(Mat3, 1.5707964);
 // assert(approx_equal(m * Vec3.X, Vec3.Y, 1.0e-6));
+// assert(approx_equal(m * .{ 1, 0, 0 }, Vec3.Y, 1.0e-6));
 // ```
 operator * :: inline (m: $M/Mat, v: $V/Vec) -> V #modify {
+    if V == void V = float_vector_type(matrix_size(M), matrix_element(M));
     return matrix_fits_vector(M, V);
 } {
     result: V = ---;
@@ -122,7 +124,7 @@ operator == :: inline (a: $A/Mat, b: $B/Mat) -> bool #modify {
 // m[3][0] = 5;
 // assert(m.cols[3] == Vec4.{ 5, 0, 0, 1 } && m[3] == Vec4.{ 5, 0, 0, 1 });
 // ```
-operator *[] :: inline (m: *$M/Mat, i: int) -> *Vec(M.N, M.T) {
+operator *[] :: inline (m: *$M/Mat, i: int) -> *Vec(M.N, M.T, M.PADDED) {
     return *m.cols[i];
 }
 
@@ -147,6 +149,17 @@ from_cols :: inline (x: Vec(2, $T), y: Vec(2, T)) -> Mat(2, T) {
 // ```
 from_cols :: inline (x: Vec(3, $T), y: Vec(3, T), z: Vec(3, T)) -> Mat(3, T) {
     result: Mat(3, T) = ---;
+    result.cols = .[x, y, z];
+    return result;
+}
+
+// A [Mat3A] from its columns.
+//
+// ```jai
+// assert(from_cols(Vec3A.X, Vec3A.Y, Vec3A.Z) == Mat3A.IDENTITY);
+// ```
+from_cols :: inline (x: Vec(3, $T, true), y: Vec(3, T, true), z: Vec(3, T, true)) -> Mat(3, T, true) {
+    result: Mat(3, T, true) = ---;
     result.cols = .[x, y, z];
     return result;
 }
@@ -180,6 +193,16 @@ from_rows :: inline (x: Vec(2, $T), y: Vec(2, T)) -> Mat(2, T) {
 // assert(m.cols[0] == Vec3.{ 1, 4, 7 });
 // ```
 from_rows :: inline (x: Vec(3, $T), y: Vec(3, T), z: Vec(3, T)) -> Mat(3, T) {
+    return transpose(from_cols(x, y, z));
+}
+
+// A [Mat3A] from its rows.
+//
+// ```jai
+// m := from_rows(Vec3A.{ 1, 2, 3 }, Vec3A.{ 4, 5, 6 }, Vec3A.{ 7, 8, 9 });
+// assert(m.cols[0] == Vec3A.{ 1, 4, 7 });
+// ```
+from_rows :: inline (x: Vec(3, $T, true), y: Vec(3, T, true), z: Vec(3, T, true)) -> Mat(3, T, true) {
     return transpose(from_cols(x, y, z));
 }
 
@@ -560,7 +583,7 @@ to_euler :: (m: $M, order: Euler_Order) -> M.T, M.T, M.T #modify {
     rot: Mat(3, T) = ---;
 
     #if is_quaternion(M) rot = from_quat(Mat(3, T), m);
-    else #if is_affine(M) rot = m.basis;
+    else #if is_affine(M) rot = convert(Mat(3, T), m.basis);
     else rot = convert(Mat(3, T), m);
 
     i, j, k := euler_axes(order);
@@ -595,6 +618,7 @@ to_euler :: (m: $M, order: Euler_Order) -> M.T, M.T, M.T #modify {
 // assert(transform_point(m, Vec3.{ 1, 0, 0 }) == Vec3.{ 1, 0, 5 });
 // ```
 transform_point :: inline (m: $M/Mat, p: $V/Vec) -> V #modify {
+    if V == void V = point_vector_type(M);
     return matrix_takes_point(M, V, "transform_point");
 } {
     result: V = ---;
@@ -610,6 +634,7 @@ transform_point :: inline (m: $M/Mat, p: $V/Vec) -> V #modify {
 // assert(transform_vector(m, Vec3.{ 1, 0, 0 }) == Vec3.{ 1, 0, 0 });
 // ```
 transform_vector :: inline (m: $M/Mat, v: $V/Vec) -> V #modify {
+    if V == void V = point_vector_type(M);
     return matrix_takes_point(M, V, "transform_vector");
 } {
     result: V = ---;
@@ -627,6 +652,7 @@ transform_vector :: inline (m: $M/Mat, v: $V/Vec) -> V #modify {
 // assert(approx_equal(ndc.z, 0, 1.0e-6));
 // ```
 project_point :: inline (m: $M/Mat, p: $V/Vec) -> V #modify {
+    if V == void V = point_vector_type(M);
     return matrix_takes_point(M, V, "project_point");
 } {
     full := m * extend(convert(Vec(M.N - 1, M.T), p), 1);
@@ -647,8 +673,8 @@ from_scale_rotation_translation :: inline ($M: Type, scale: Vec(3, M.T), rotatio
 
     #if is_affine(M) {
         result: M = ---;
-        result.basis = from_cols(r.cols[0] * scale.x, r.cols[1] * scale.y, r.cols[2] * scale.z);
-        result.origin = translation;
+        result.basis = convert(type_of(result.basis), from_cols(r.cols[0] * scale.x, r.cols[1] * scale.y, r.cols[2] * scale.z));
+        result.origin = convert(type_of(result.origin), translation);
         return result;
     } else {
         return from_cols(extend(r.cols[0] * scale.x, 0), extend(r.cols[1] * scale.y, 0), extend(r.cols[2] * scale.z, 0), extend(translation, 1));
@@ -684,7 +710,7 @@ to_scale_rotation_translation :: (m: $M) -> scale: Vec(3, M.T), rotation: Quat_O
     translation: Vec(3, M.T) = ---;
 
     #if is_affine(M) {
-        basis, translation = m.basis, m.origin;
+        basis, translation = convert(Mat(3, M.T), m.basis), convert(Vec(3, M.T), m.origin);
     } else {
         basis, translation = convert(Mat(3, M.T), m), truncate(m.cols[3]);
     }
@@ -694,6 +720,93 @@ to_scale_rotation_translation :: (m: $M) -> scale: Vec(3, M.T), rotation: Quat_O
     rotation := from_mat(Quat_Of(M.T), from_cols(basis.cols[0] / scale.x, basis.cols[1] / scale.y, basis.cols[2] / scale.z));
 
     return scale, rotation, translation;
+}
+
+// The matrix that rotates by `rotation`, then translates by `translation`: a placement without
+// scale. For `Mat4` and `Affine3`.
+//
+// ```jai
+// m := from_rotation_translation(Mat4, rotation_z(Quat, 1.5707964), Vec3.{ 1, 2, 3 });
+// assert(approx_equal(transform_point(m, Vec3.X), Vec3.{ 1, 3, 3 }, 1.0e-6));
+// ```
+from_rotation_translation :: inline ($M: Type, rotation: Quat_Of(M.T), translation: Vec(3, M.T)) -> M #modify {
+    return is_placement_target(M, "from_rotation_translation");
+} {
+    return from_scale_rotation_translation(M, cast(M.T) 1, rotation, translation);
+}
+
+// The 2D transform that scales by `scale`, then rotates by `angle` radians counterclockwise, then
+// translates by `translation`: the placement of a sprite. For a `Mat3` (with `Vec2` points) and an
+// `Affine2`; [to_scale_angle_translation] reads the three back.
+//
+// ```jai
+// m := from_scale_angle_translation(Mat3, Vec2.{ 2, 2 }, 1.5707964, Vec2.{ 1, 0 });
+// assert(approx_equal(transform_point(m, Vec2.X), Vec2.{ 1, 2 }, 1.0e-6));
+// ```
+from_scale_angle_translation :: inline ($M: Type, scale: Vec(2, M.T), angle: M.T, translation: Vec(2, M.T)) -> M #modify {
+    return is_2d_transform_target(M, "from_scale_angle_translation");
+} {
+    s, c := Math.sin(angle), Math.cos(angle);
+    result: M;
+
+    #if is_affine(M) {
+        result.basis.cols[0].x, result.basis.cols[0].y = c * scale.x, s * scale.x;
+        result.basis.cols[1].x, result.basis.cols[1].y = -s * scale.y, c * scale.y;
+        result.origin.x, result.origin.y = translation.x, translation.y;
+    } else {
+        result.cols[0].x, result.cols[0].y = c * scale.x, s * scale.x;
+        result.cols[1].x, result.cols[1].y = -s * scale.y, c * scale.y;
+        result.cols[2].x, result.cols[2].y = translation.x, translation.y;
+    }
+
+    return result;
+}
+
+// The scale, angle and translation that [from_scale_angle_translation] combines, from a `Mat3` or
+// `Affine2` without shear. A mirroring transform gets a negative X scale.
+//
+// ```jai
+// m := from_scale_angle_translation(Mat3, Vec2.{ 2, 3 }, 0.5, Vec2.{ 4, 5 });
+// s, a, t := to_scale_angle_translation(m);
+// assert(approx_equal(s, Vec2.{ 2, 3 }, 1.0e-6) && approx_equal(a, 0.5, 1.0e-6) && t == Vec2.{ 4, 5 });
+// ```
+to_scale_angle_translation :: (m: $M) -> scale: Vec(2, M.T), angle: M.T, translation: Vec(2, M.T) #modify {
+    return is_2d_transform_target(M, "to_scale_angle_translation");
+} {
+    T :: M.T;
+    V :: Vec(2, T);
+
+    #if is_affine(M) {
+        x_axis := V.{ m.basis.cols[0].x, m.basis.cols[0].y };
+        y_axis := V.{ m.basis.cols[1].x, m.basis.cols[1].y };
+        translation := V.{ m.origin.x, m.origin.y };
+    } else {
+        x_axis := V.{ m.cols[0].x, m.cols[0].y };
+        y_axis := V.{ m.cols[1].x, m.cols[1].y };
+        translation := V.{ m.cols[2].x, m.cols[2].y };
+    }
+
+    det := perp_dot(x_axis, y_axis);
+    scale := V.{ length(x_axis) * ifx det < 0 then -1 else 1, length(y_axis) };
+    angle := Math.atan2(x_axis.y / scale.x, x_axis.x / scale.x);
+
+    return scale, angle, translation;
+}
+
+// A 2x2 matrix that scales by `scale`, then rotates by `angle` radians counterclockwise.
+//
+// ```jai
+// m := from_scale_angle(Mat2, Vec2.{ 2, 3 }, 1.5707964);
+// assert(approx_equal(m * Vec2.X, Vec2.{ 0, 2 }, 1.0e-6) && approx_equal(m * Vec2.Y, Vec2.{ -3, 0 }, 1.0e-6));
+// ```
+from_scale_angle :: inline ($M: Type, scale: Vec(2, M.T), angle: M.T) -> M #modify {
+    ok, message := is_matrix_type(M);
+    if !ok return false, tprint("Linear: from_scale_angle gives a Mat2 or DMat2, not %", short_name(M));
+    if matrix_size(M) != 2 return false, tprint("Linear: from_scale_angle gives a Mat2 or DMat2, not %; use from_scale_angle_translation for a 2D transform", short_name(M));
+    return true, "";
+} {
+    s, c := Math.sin(angle), Math.cos(angle);
+    return from_cols(Vec(2, M.T).{ c * scale.x, s * scale.x }, Vec(2, M.T).{ -s * scale.y, c * scale.y });
 }
 
 #scope_module
@@ -756,6 +869,12 @@ matrix_takes_point :: (M: Type, V: Type, what: string) -> bool, string {
     return true, "";
 }
 
+// The vector an untyped literal stands for beside a matrix or affine transform in a point call.
+point_vector_type :: (M: Type) -> Type {
+    size := ifx is_affine(M) then affine_size(M) else matrix_size(M) - 1;
+    return float_vector_type(size, matrix_element(M));
+}
+
 matrix_takes_scale :: (M: Type, V: Type) -> bool, string {
     n := matrix_size(M);
     if element_of(V) != matrix_element(M) || (lane_count(V) != n && lane_count(V) != n - 1) {
@@ -789,6 +908,13 @@ is_placement_target :: (M: Type, what: string) -> bool, string {
     return false, tprint("Linear: % works with a Mat4 or Affine3 (or their float64 forms), not %", what, short_name(M));
 }
 
+is_2d_transform_target :: (M: Type, what: string) -> bool, string {
+    if is_affine(M) && affine_size(M) == 2 return true, "";
+    ok, _ := is_matrix_type(M);
+    if ok && matrix_size(M) == 3 return true, "";
+    return false, tprint("Linear: % works with a Mat3 or Affine2 (or their float64 forms), not %", what, short_name(M));
+}
+
 is_uniform_scale_target :: (M: Type) -> bool, string {
     if is_affine(M) return true, "";
     ok, _ := is_matrix_type(M);
@@ -801,7 +927,9 @@ with_rotation :: inline ($M: Type, x: Vec(3, M.T), y: Vec(3, M.T), z: Vec(3, M.T
     result: M;
 
     #if is_affine(M) {
-        result.basis = from_cols(x, y, z);
+        result.basis.cols[0].x, result.basis.cols[0].y, result.basis.cols[0].z = x.x, x.y, x.z;
+        result.basis.cols[1].x, result.basis.cols[1].y, result.basis.cols[1].z = y.x, y.y, y.z;
+        result.basis.cols[2].x, result.basis.cols[2].y, result.basis.cols[2].z = z.x, z.y, z.z;
     } else {
         result.cols[0].x, result.cols[0].y, result.cols[0].z = x.x, x.y, x.z;
         result.cols[1].x, result.cols[1].y, result.cols[1].z = y.x, y.y, y.z;

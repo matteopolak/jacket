@@ -13,6 +13,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 
 #### Compiler
 
+- `// test: compile_fail("...")`, `warns` and `xfail` texts can hold `\"` and `\\`.
 - An error in a polymorphic instance's body has a note at the call that made it, with the bound types.
 - When no `operator` overload takes the operands, the error gives the reason each `#modify` turned them down.
 - An error in the body of the `operator` overload chosen for the operands is reported, not "no `operator`".
@@ -42,6 +43,10 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `Extensions/Linear` has scalar math (`sin`, `sqrt`, `abs`, `clamp`, `PI`, `TAU`), so game code needs no `Math` import.
 - `Extensions/Linear` adds `Quat` `normalize_or`, one-number `scale`, `recip`, `midpoint`, `move_towards`, integer `%` and `Mat / scalar`.
 - `Extensions/Linear` `look_at_rh` and `look_at_lh` give a `Mat3` or `Quat`, and `look_to_rh` and `look_to_lh` take no eye then.
+- `Extensions/Linear` adds `Mat3A` and `Affine3A`, the 16-aligned forms of `Mat3` and `Affine3`.
+- `Extensions/Linear` `abs`, `min`, `max`, `clamp` and `sign` give integers integer results; `abs` of an unsigned integer is an error.
+- `Extensions/Linear` adds scalar `mix` and `recip`, untyped literals in `Mat * .{...}` and `Quat * .{...}`, and frustum projections.
+- `Extensions/Linear` adds `from_scaled_axis`, `rotate_towards`, vector `slerp`, `rem_euclid`, `div_euclid` and 2D `from_scale_angle_translation`.
 - `Extensions/Color` adds `hex` constants, and `to_encoded_floats`, `to_linear_floats` and `from_encoded_floats` for clear colors and GPUs.
 - `Math.TAU` is the `float32` nearest 2π, which is twice `PI`, not one step below it.
 - `Extensions/Gltf` node transforms are `Extensions/Linear` types (`Mat4`, `Vec3`, `Quat`) instead of `Math`'s; `gltf_node_trs`, `gltf_unpack_vectors` and `gltf_unpack_matrices` are new.

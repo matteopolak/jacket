@@ -21,13 +21,17 @@ operator * :: inline (a: $A/Quat_Of, b: $B/Quat_Of) -> A #modify {
     };
 }
 
-// The vector `v` rotated by the unit quaternion `q`. Takes a `Vec3` or `Vec3A` and gives the same.
+// The vector `v` rotated by the unit quaternion `q`. Takes a `Vec3` or `Vec3A` and gives the same;
+// an untyped literal is a `Vec3` of the quaternion's element type.
 //
 // ```jai
 // q := rotation_y(Quat, 1.5707964);
 // assert(approx_equal(q * Vec3.Z, Vec3.X, 1.0e-6));
+// assert(approx_equal(q * .{ 0, 0, 1 }, Vec3.X, 1.0e-6));
 // ```
 operator * :: inline (q: $Q/Quat_Of, v: $V/Vec) -> V #modify {
+    if V == void V = float_vector_type(3, element_of(Q));
+
     if lane_count(V) != 3 || element_of(V) != element_of(Q) {
         return false, tprint("Linear: a % rotates a 3-element vector of %, not %", short_name(Q), element_of(Q), short_name(V));
     }
@@ -345,6 +349,76 @@ slerp :: (a: $Q/Quat_Of, b: Q, t: Q.T) -> Q {
 nlerp :: inline (a: $Q/Quat_Of, b: Q, t: Q.T) -> Q {
     to := ifx dot(a, b) < 0 then -b else b;
     return normalize(a + (to - a) * t);
+}
+
+// The rotation of a rotation vector: its direction is the axis and its length the angle in radians,
+// so a physics step can add `angular_velocity * dt`. The zero vector gives the identity.
+//
+// ```jai
+// q := from_scaled_axis(Quat, Vec3.{ 0, 0.5, 0 });
+// assert(approx_equal(q, rotation_y(Quat, 0.5), 1.0e-6) && from_scaled_axis(Quat, Vec3.ZERO) == Quat.IDENTITY);
+// ```
+from_scaled_axis :: ($Q: Type, v: Vec(3, Q.T)) -> Q #modify {
+    if !is_quaternion(Q) return false, tprint("Linear: from_scaled_axis gives a Quat or DQuat, not %", short_name(Q));
+    return true, "";
+} {
+    angle := length(v);
+    if angle == 0 return Q.IDENTITY;
+    return from_axis_angle(Q, v / angle, angle);
+}
+
+// The rotation vector of `q`: its direction is the axis and its length the angle in radians, from
+// -pi to pi, so it is the shortest vector [from_scaled_axis] turns back into `q`.
+//
+// ```jai
+// v := to_scaled_axis(rotation_x(Quat, 0.5));
+// assert(approx_equal(v, Vec3.{ 0.5, 0, 0 }, 1.0e-6));
+// assert(approx_equal(to_scaled_axis(rotation_x(Quat, 5.0)), Vec3.{ 5 - TAU, 0, 0 }, 1.0e-5));
+// ```
+to_scaled_axis :: (q: $Q/Quat_Of) -> Vec(3, Q.T) {
+    axis, angle := to_axis_angle(q);
+    if angle > cast(Q.T) Math.PI64 angle -= cast(Q.T) (2 * Math.PI64);
+    return axis * angle;
+}
+
+// Whether `q` is within about a sixth of a degree (0.0028 radians) of no rotation, which `q` and
+// `-q` both count as.
+//
+// ```jai
+// assert(is_near_identity(rotation_z(Quat, 0.001)) && !is_near_identity(rotation_z(Quat, 0.01)));
+// assert(is_near_identity(-Quat.IDENTITY));
+// ```
+is_near_identity :: inline (q: $Q/Quat_Of) -> bool {
+    return 2 * Math.acos(scalar_min(scalar_abs(q.w), 1)) < cast(Q.T) 0.0028471446;
+}
+
+// `a` turned toward `b` by at most `max_angle` radians, the shorter way round: a turret or a head
+// that follows a target at a limited speed. Within `1.0e-4` radians of `b` it returns `b`. A
+// negative `max_angle` turns away.
+//
+// ```jai
+// a := rotation_z(Quat, 0);
+// b := rotation_z(Quat, 1);
+// assert(approx_equal(rotate_towards(a, b, 0.25), rotation_z(Quat, 0.25), 1.0e-6));
+// assert(rotate_towards(a, b, 5) == b);
+// ```
+rotate_towards :: (a: $Q/Quat_Of, b: Q, max_angle: Q.T) -> Q {
+    angle := angle_between(a, b);
+    if angle <= 1.0e-4 return b;
+    return slerp(a, b, scalar_clamp(max_angle / angle, -1, 1));
+}
+
+// The rotation about Z that turns the 2D unit vector `from` onto the 2D unit vector `to`.
+//
+// ```jai
+// q := from_rotation_arc_2d(Quat, Vec2.X, Vec2.Y);
+// assert(approx_equal(q * Vec3.X, Vec3.Y, 1.0e-6));
+// ```
+from_rotation_arc_2d :: ($Q: Type, from: Vec(2, Q.T), to: Vec(2, Q.T)) -> Q #modify {
+    if !is_quaternion(Q) return false, tprint("Linear: from_rotation_arc_2d gives a Quat or DQuat, not %", short_name(Q));
+    return true, "";
+} {
+    return rotation_z(Q, signed_angle(from, to));
 }
 
 // `q` as the quaternion type `To`, or as a 4-element vector `(x, y, z, w)` and back, such as for

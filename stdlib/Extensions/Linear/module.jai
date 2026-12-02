@@ -12,10 +12,15 @@
 // - [Quat] and [DQuat]: unit quaternions for rotations.
 // - [Affine2] and [Affine3]: a linear part plus a translation, a compact stand-in for a transform
 //   matrix.
+// - [Mat3A] and [Affine3A]: the 16-aligned forms of `Mat3` and `Affine3`, built on [Vec3A].
+//
+// The API follows Rust's glam (MIT OR Apache-2.0); tests translated from glam's are marked in
+// `tests/` with its license.
 //
 // Literals build values: `Vec3.{1, 2, 3}`. Each type has constants such as `Vec3.ZERO`, `Vec3.ONE`,
 // `Vec3.X`, `Vec3.NEG_Z`, `Mat4.IDENTITY` and `Quat.IDENTITY`. A new `Mat4`, `Quat` or `Affine3`
-// is the identity. An untyped literal beside a value takes its type: `v == .{0, 0, 1}`. Procedures that
+// is the identity. An untyped literal beside a value takes its type: `v == .{0, 0, 1}`, and beside a
+// matrix or quaternion it is a vector of the right size: `m * .{1, 2, 3}`. Procedures that
 // build a value take its type first, which is also how a `float64` version is asked for:
 // `rotation_z(Mat3, a)`, `rotation_z(DQuat, a)`.
 //
@@ -41,7 +46,10 @@
 //   `DEPSILON` are `float64`.
 // - Functions of a `float32` or `float64`: [sin] [cos] [tan] [asin] [acos] [atan] [atan2] [sqrt] [exp]
 //   [log] [pow] [floor] [ceil] [round] [trunc] [fract] [abs].
-// - Of any number, integers too: [abs] (signed), [sign], [min], [max] and [clamp].
+// - Of any number, integers too, giving the argument's own type: [abs] (signed types only; an
+//   unsigned argument is a compile error), [sign], [min], [max] and [clamp]. `abs(-3)` is an
+//   `s64`.
+// - Of floats: [mix] (`mix(a, b, t)`) and [recip].
 //
 // The same names also work on vectors (`abs(v)`, `floor(v)`, `min(a, b)`). A program that imports
 // `Math` too can call them unqualified: for the same arguments both modules compute the same bits, so
@@ -208,21 +216,25 @@ BVec4 :: Vec(4, bool);
 // identity. `m.cols[3]` is a 4x4 transform's translation column; `m.e` is the 16 floats in the
 // order a GPU expects. `m[c]` is column `c`, so `m[c][r]` is row `r` of column `c`.
 //
+// `PADDED` makes a 3x3 `float32` matrix of [Vec3A] columns, 48 bytes and 16-aligned: see [Mat3A].
+// It has no flat `e` array, because every column has a spare lane.
+//
 // ```jai
 // m: Mat4;
 // assert(m == Mat4.IDENTITY);
 // m = translation(Mat4, Vec3.{ 1, 2, 3 });
 // assert(m.cols[3] == Vec4.{ 1, 2, 3, 1 } && m.e[12] == 1 && m[3][1] == 2);
 // ```
-Mat :: struct(N: int, T: Type) #modify {
+Mat :: struct(N: int, T: Type, PADDED := false) #modify {
     if N < 2 || N > 4 return false, tprint("Linear: a Mat is 2x2, 3x3 or 4x4, not %x%", N, N);
+    if PADDED && (N != 3 || (cast(*Type_Info) T).runtime_size != 4) return false, tprint("Linear: only a 3x3 matrix of 4-byte elements can be PADDED, not Mat(%, %)", N, T);
     return float_parameter_valid("Mat", T);
 } {
-    cols: [N] Vec(N, T) = #run identity_columns(N, T);
-    #overlay(cols) e: [N * N] T;
+    cols: [N] Vec(N, T, PADDED) = #run identity_columns(N, T, PADDED);
+    #if !PADDED #overlay(cols) e: [N * N] T;
 
-    IDENTITY :: Mat(N, T).{};
-    ZERO :: Mat(N, T).{ cols = #run zero_columns(N, T) };
+    IDENTITY :: Mat(N, T, PADDED).{};
+    ZERO :: Mat(N, T, PADDED).{ cols = #run zero_columns(N, T, PADDED) };
 }
 
 Mat2 :: Mat(2, float32);
@@ -231,6 +243,19 @@ Mat4 :: Mat(4, float32);
 DMat2 :: Mat(2, float64);
 DMat3 :: Mat(3, float64);
 DMat4 :: Mat(4, float64);
+
+// A `Mat3` whose columns are [Vec3A]: 48 bytes and 16-aligned, matching a GPU `mat3x3` in a uniform
+// or storage buffer and holding a column per SIMD register. It is a type of its own;
+// `convert(Mat3, m)` and `convert(Mat3A, m)` move between the two. It has the same operations as
+// `Mat3`, multiplies a `Vec3` or a `Vec3A`, and is built from `Vec3` values (`from_cols` takes
+// `Vec3A` columns).
+//
+// ```jai
+// m := rotation_z(Mat3A, 1.5707964);
+// assert(approx_equal(m * Vec3.X, Vec3.Y, 1.0e-6) && size_of(Mat3A) == 48 && align_of(Mat3A) == 16);
+// assert(convert(Mat3, m) == rotation_z(Mat3, 1.5707964));
+// ```
+Mat3A :: Mat(3, float32, true);
 
 // A rotation as a unit quaternion `x*i + y*j + z*k + w`, in the `x, y, z, w` order glTF uses. A new
 // quaternion is the identity (no rotation). `q * v` rotates the vector `v`, and `a * b` rotates by
@@ -265,20 +290,32 @@ DQuat :: Quat_Of(float64);
 // assert(transform_point(a, Vec3.{ 1, 0, 0 }) == Vec3.{ 2, 1, 0 });
 // assert(transform_vector(a, Vec3.{ 1, 0, 0 }) == Vec3.{ 2, 0, 0 });
 // ```
-Affine :: struct(D: int, T: Type) #modify {
+Affine :: struct(D: int, T: Type, PADDED := false) #modify {
     if D != 2 && D != 3 return false, tprint("Linear: an Affine is 2- or 3-dimensional, not %", D);
+    if PADDED && (D != 3 || (cast(*Type_Info) T).runtime_size != 4) return false, tprint("Linear: only a 3D affine transform of 4-byte elements can be PADDED, not Affine(%, %)", D, T);
     return float_parameter_valid("Affine", T);
 } {
-    basis: Mat(D, T);
-    origin: Vec(D, T);
+    basis: Mat(D, T, PADDED);
+    origin: Vec(D, T, PADDED);
 
-    IDENTITY :: Affine(D, T).{};
+    IDENTITY :: Affine(D, T, PADDED).{};
 }
 
 Affine2 :: Affine(2, float32);
 Affine3 :: Affine(3, float32);
 DAffine2 :: Affine(2, float64);
 DAffine3 :: Affine(3, float64);
+
+// An `Affine3` with a [Mat3A] basis and a [Vec3A] origin: 64 bytes and 16-aligned, so a transform
+// is four SIMD registers. It has the same operations as `Affine3` and takes and gives `Vec3` or
+// `Vec3A` points; `convert(Affine3, a)` and `convert(Affine3A, a)` move between the two.
+//
+// ```jai
+// a := translation(Affine3A, Vec3.{ 1, 2, 3 }) * scale(Affine3A, Vec3.{ 2, 2, 2 });
+// assert(transform_point(a, Vec3.X) == Vec3.{ 3, 2, 3 } && size_of(Affine3A) == 64);
+// assert(transform_point(a, Vec3A.X) == Vec3A.{ 3, 2, 3 });
+// ```
+Affine3A :: Affine(3, float32, true);
 
 // The order of the three rotations in [from_euler] and [to_euler], read left to right: `.YXZ` turns
 // about Y by the first angle, then about the turned X by the second, then about the twice-turned Z

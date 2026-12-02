@@ -257,6 +257,89 @@ orthographic_lh_no :: ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, n
     return orthographic(M, left, right, bottom, top, 2 * k, -(far + near) * k);
 }
 
+// A right-handed perspective projection with depth 0..1 from the edges of the near plane, which may
+// be off-center: `left`, `right`, `bottom` and `top` are measured at distance `near` in front of
+// the camera. A point at -near lands at depth 0 and one at -far at 1.
+//
+// ```jai
+// proj := frustum_rh_zo(Mat4, -1, 1, -1, 1, 1, 10);
+// assert(approx_equal(project_point(proj, Vec3.{ 1, 1, -1 }), Vec3.{ 1, 1, 0 }, 1.0e-6));
+// assert(approx_equal(project_point(proj, Vec3.{ -10, -10, -10 }), Vec3.{ -1, -1, 1 }, 1.0e-6));
+// ```
+frustum_rh_zo :: ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, near: M.T, far: M.T) -> M #modify {
+    return is_projection_target(M, "frustum_rh_zo");
+} {
+    r := far / (near - far);
+    return frustum(M, left, right, bottom, top, near, r, r * near, -1);
+}
+
+// A left-handed perspective projection with depth 0..1 from the edges of the near plane.
+//
+// ```jai
+// proj := frustum_lh_zo(Mat4, -1, 1, -1, 1, 1, 10);
+// assert(approx_equal(project_point(proj, Vec3.{ 1, 1, 1 }), Vec3.{ 1, 1, 0 }, 1.0e-6));
+// ```
+frustum_lh_zo :: ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, near: M.T, far: M.T) -> M #modify {
+    return is_projection_target(M, "frustum_lh_zo");
+} {
+    r := far / (far - near);
+    return frustum(M, left, right, bottom, top, near, r, -r * near, 1);
+}
+
+// A right-handed perspective projection with depth -1..1 (OpenGL) from the edges of the near plane.
+//
+// ```jai
+// proj := frustum_rh_no(Mat4, -1, 1, -1, 1, 1, 10);
+// assert(approx_equal(project_point(proj, Vec3.{ 1, 1, -1 }), Vec3.{ 1, 1, -1 }, 1.0e-6));
+// ```
+frustum_rh_no :: ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, near: M.T, far: M.T) -> M #modify {
+    return is_projection_target(M, "frustum_rh_no");
+} {
+    k := 1 / (near - far);
+    return frustum(M, left, right, bottom, top, near, (near + far) * k, 2 * near * far * k, -1);
+}
+
+// A left-handed perspective projection with depth -1..1 from the edges of the near plane.
+//
+// ```jai
+// proj := frustum_lh_no(Mat4, -1, 1, -1, 1, 1, 10);
+// assert(approx_equal(project_point(proj, Vec3.{ 1, 1, 1 }), Vec3.{ 1, 1, -1 }, 1.0e-6));
+// ```
+frustum_lh_no :: ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, near: M.T, far: M.T) -> M #modify {
+    return is_projection_target(M, "frustum_lh_no");
+} {
+    k := 1 / (far - near);
+    return frustum(M, left, right, bottom, top, near, (far + near) * k, -2 * near * far * k, 1);
+}
+
+// A right-handed perspective projection with depth 0..1 and no far plane: a point at -near lands at
+// depth 0 and depth rises toward 1 with distance.
+//
+// ```jai
+// proj := perspective_infinite_rh_zo(Mat4, 1.5707964, 1, 0.1);
+// assert(approx_equal(project_point(proj, Vec3.{ 0, 0, -0.1 }).z, 0, 1.0e-6));
+// assert(project_point(proj, Vec3.{ 0, 0, -1000 }).z > 0.9999);
+// ```
+perspective_infinite_rh_zo :: ($M: Type, fov_y: M.T, aspect: M.T, near: M.T) -> M #modify {
+    return is_projection_target(M, "perspective_infinite_rh_zo");
+} {
+    h := 1 / Math.tan(fov_y * 0.5);
+    return projection(M, h / aspect, h, -1, -1, -near);
+}
+
+// The left-handed form of [perspective_infinite_rh_zo]: a point at +near lands at depth 0.
+//
+// ```jai
+// proj := perspective_infinite_lh_zo(Mat4, 1.5707964, 1, 0.1);
+// assert(approx_equal(project_point(proj, Vec3.{ 0, 0, 0.1 }).z, 0, 1.0e-6));
+// ```
+perspective_infinite_lh_zo :: ($M: Type, fov_y: M.T, aspect: M.T, near: M.T) -> M #modify {
+    return is_projection_target(M, "perspective_infinite_lh_zo");
+} {
+    h := 1 / Math.tan(fov_y * 0.5);
+    return projection(M, h / aspect, h, 1, 1, -near);
+}
+
 #scope_module
 
 is_projection_target :: (M: Type, what: string) -> bool, string {
@@ -289,7 +372,7 @@ rotation_from_basis :: inline ($M: Type, right: Vec(3, $T), up: Vec(3, T), back:
     #if is_quaternion(M) {
         return from_mat(M, rotation);
     } else {
-        return rotation;
+        return convert(M, rotation);
     }
 }
 
@@ -301,7 +384,7 @@ view_from_basis :: inline ($M: Type, right: Vec(3, $T), up: Vec(3, T), back: Vec
 
     #if is_affine(M) {
         result: M = ---;
-        result.basis, result.origin = rotation, offset;
+        result.basis, result.origin = convert(type_of(result.basis), rotation), convert(type_of(result.origin), offset);
         return result;
     } else {
         return from_cols(extend(rotation.cols[0], 0), extend(rotation.cols[1], 0), extend(rotation.cols[2], 0), extend(offset, 1));
@@ -329,6 +412,22 @@ orthographic :: inline ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, 
     result.cols[1].y = 2 * height;
     result.cols[2].z = depth_scale;
     result.cols[3] = .{ -(left + right) * width, -(top + bottom) * height, depth_offset, 1 };
+
+    return result;
+}
+
+// A frustum from the edges of the near plane: x and y scales, the off-center terms, depth scale and
+// offset, and the sign of `w`.
+frustum :: inline ($M: Type, left: M.T, right: M.T, bottom: M.T, top: M.T, near: M.T, depth_scale: M.T, depth_offset: M.T, w_sign: M.T) -> M {
+    width := 1 / (right - left);
+    height := 1 / (top - bottom);
+    a := (right + left) * width;
+    b := (top + bottom) * height;
+    result := M.ZERO;
+    result.cols[0].x = 2 * near * width;
+    result.cols[1].y = 2 * near * height;
+    result.cols[2] = .{ a * -w_sign, b * -w_sign, depth_scale, w_sign };
+    result.cols[3].z = depth_offset;
 
     return result;
 }
