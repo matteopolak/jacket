@@ -14,6 +14,7 @@ from fractions import Fraction
 import math
 import random
 
+from generators import exact_math
 from generators.jai_codegen import emit_generated, generator_parser
 from toolkit.repo import ROOT
 
@@ -98,7 +99,7 @@ def float_rows(m):
 
 def rotation_rows(axis, angle):
     """The 3x3 rotation about the coordinate axis `axis` (0 is X), counterclockwise."""
-    c, s = math.cos(angle), math.sin(angle)
+    c, s = exact_math.cos(angle), exact_math.sin(angle)
     if axis == 0:
         return [[1, 0, 0], [0, c, -s], [0, s, c]]
     if axis == 1:
@@ -124,8 +125,8 @@ def hamilton(a, b):
 
 
 def axis_quaternion(axis, angle):
-    q = [0.0, 0.0, 0.0, math.cos(angle / 2)]
-    q[axis] = math.sin(angle / 2)
+    q = [0.0, 0.0, 0.0, exact_math.cos(angle / 2)]
+    q[axis] = exact_math.sin(angle / 2)
     return tuple(q)
 
 
@@ -138,8 +139,8 @@ def unit_vector(rng):
 
 
 def quaternion_from_axis_angle(axis, angle):
-    s = math.sin(angle / 2)
-    return (axis[0] * s, axis[1] * s, axis[2] * s, math.cos(angle / 2))
+    s = exact_math.sin(angle / 2)
+    return (axis[0] * s, axis[1] * s, axis[2] * s, exact_math.cos(angle / 2))
 
 
 def quaternion_power(q, t):
@@ -147,7 +148,7 @@ def quaternion_power(q, t):
     size = math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2)
     if size == 0:
         return (0.0, 0.0, 0.0, 1.0)
-    angle = 2 * math.atan2(size, q[3])
+    angle = 2 * exact_math.atan2(size, q[3])
     axis = [v / size for v in q[:3]]
     return quaternion_from_axis_angle(axis, angle * t)
 
@@ -176,7 +177,7 @@ def solve_depth(point_near, point_far, depth_near, depth_far, w_sign):
 def perspective(fov, aspect, near, far, right_handed, depth_range):
     """The perspective matrix as column-major float64s."""
     w_sign = -1 if right_handed else 1
-    focal = 1 / math.tan(fov / 2)
+    focal = 1 / exact_math.tan(fov / 2)
     z_near, z_far = Fraction(w_sign * near), Fraction(w_sign * far)
     low, high = depth_range
     scale, offset = solve_depth(z_near, z_far, Fraction(low), Fraction(high), Fraction(w_sign))
@@ -187,7 +188,7 @@ def perspective(fov, aspect, near, far, right_handed, depth_range):
 def infinite_reverse(fov, aspect, near, right_handed):
     """Depth 1 at the near plane and 0 at infinity: z clip is constant and w = +-z."""
     w_sign = -1 if right_handed else 1
-    focal = 1 / math.tan(fov / 2)
+    focal = 1 / exact_math.tan(fov / 2)
     # offset / (w_sign * (w_sign * near)) = 1.
     rows = [[focal / aspect, 0, 0, 0], [0, focal, 0, 0], [0, 0, 0, near], [0, 0, w_sign, 0]]
     return columns(rows)
@@ -272,7 +273,7 @@ def generate():
         q = quaternion_from_axis_angle(axis, angle)
         t = [rng.uniform(-10, 10) for _ in range(3)]
         # Rodrigues: R = I cos + (1 - cos) a a^T + sin [a]x.
-        c, sn = math.cos(angle), math.sin(angle)
+        c, sn = exact_math.cos(angle), exact_math.sin(angle)
         x, y, z = axis
         cross = [[0, -z, y], [z, 0, -x], [-y, x, 0]]
         r = [[c * (i == j) + (1 - c) * axis[i] * axis[j] + sn * cross[i][j] for j in range(3)] for i in range(3)]

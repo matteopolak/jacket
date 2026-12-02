@@ -36,6 +36,7 @@ import random
 import re
 import struct
 
+from generators import exact_math
 from generators.jai_codegen import emit_generated, generator_parser
 from toolkit.repo import ROOT
 
@@ -649,7 +650,7 @@ def circle(x, period):
     turns -= math.floor(turns)
     radius = period / (2 * math.pi)
     angle = turns * (2 * math.pi)
-    return radius * math.cos(angle), radius * math.sin(angle)
+    return radius * exact_math.cos(angle), radius * exact_math.sin(angle)
 
 
 def simplex_tiled(seed, point, period):
