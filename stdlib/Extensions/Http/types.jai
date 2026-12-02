@@ -338,8 +338,8 @@ HEADER_NAME_COUNT :: HEADER_NAMES.count;
 
 #assert HEADER_NAME_COUNT == 71;
 
-// The canonical spelling of a well-known header, as the writers send it. `.UNKNOWN` has no spelling and gives `""`. The string
-// is a constant.
+// The canonical spelling of a well-known header, as the writers send it. `.UNKNOWN`, and a value the enum does not declare,
+// have no spelling and give `""`. The string is a constant.
 //
 // ```jai
 // assert(header_name_string(.CONTENT_TYPE) == "Content-Type");
@@ -347,6 +347,8 @@ HEADER_NAME_COUNT :: HEADER_NAMES.count;
 // assert(HEADER_NAME_COUNT == 71);
 // ```
 header_name_string :: (id: Header_Name) -> string {
+    if cast(int) id >= HEADER_NAMES.count return "";
+
     return HEADER_NAMES[cast(int) id];
 }
 
