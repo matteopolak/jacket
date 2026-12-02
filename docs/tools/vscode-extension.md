@@ -16,6 +16,7 @@ The Visual Studio Code extension (ID `matteopolak.jacket`) gives VS Code Jai sup
   - Changing a tool-path or prelude setting restarts the server. Other settings update it in place.
 - **Formatting.** Format Document, Format Selection and format on save all go to `jailsp`'s formatting providers, which run `jaifmt` (see [the language server](../compiler/language-server.md)). The extension only finds `jaifmt` and sends the path as the server's `formatter.path` setting. A format that fails is logged in the *Jai Language Server* output, not shown as a popup.
 - **Test explorer.** It lists tests with `jacket test --list --format json` (files, tests, `@cases` cases) and relists on save. It runs tests with `jacket test --format json --exact NAME...` and maps events as they stream. A failed check becomes a message at its file and line. It needs a trusted workspace. `jailsp` also puts *Run test* and *Debug test* lenses over each `@test`. *Debug* only shows a message, since there is no Jai debug configuration.
+- **Notes' places.** `jailsp` publishes each place a diagnostic's note points to as a hint with `data.related` ([the language server](../compiler/language-server.md#diagnostics-notes)). VS Code draws hints as faint dots, so `relatedNotesUi.ts` underlines those hints with a wavy line in the `jai.relatedDiagnostic` theme colour (green by default; `workbench.colorCustomizations` changes it). `jai.diagnostics.underlineRelated` turns it off.
 - **Commands.** *Run/Build/Check File* run `jaic <file> [-interp|-check] <jai.run.arguments>` as a task. `source.fixAll.jailint` works with `editor.codeActionsOnSave`.
 
 ### Finding the tools
@@ -49,6 +50,7 @@ This is separate from the stale-`PATH` warning above, which is about the toolcha
 | `jai.toolchain.preferDownloaded` | `false` | use the download before `PATH` |
 | `jai.completion.autoImport` | `true` | complete unimported names and add the import |
 | `jai.completion.callSnippets` | `addParentheses` | `addParentheses`, `fillArguments`, `none` |
+| `jai.diagnostics.underlineRelated` | `true` | wavy underline under each place a diagnostic's note points to |
 | `jai.inlayHints.closingBraceMinLines` | `25` | name closing braces of blocks this long (`0` off) |
 | `jai.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` no limit); machine-scoped |
 | `jai.compileTime.checkTimeLimit` | `10` | seconds a check may run compile-time code (`0` no limit); machine-scoped |

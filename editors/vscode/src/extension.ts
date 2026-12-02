@@ -9,6 +9,7 @@ import { EXPANSION_SCHEME, ExpansionDocuments } from "./expansion";
 import { GENERATED_SCHEME, GeneratedDocuments } from "./generated";
 import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
+import { underlineRelatedNotes } from "./relatedNotesUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
@@ -92,6 +93,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   context.subscriptions.push(
     log,
     serverOutput,
+    underlineRelatedNotes(),
     vscode.workspace.registerTextDocumentContentProvider(EXPANSION_SCHEME, expansions),
     vscode.workspace.registerTextDocumentContentProvider(GENERATED_SCHEME, new GeneratedDocuments(() => client)),
     vscode.workspace.onDidOpenTextDocument((document) => void GeneratedDocuments.onOpen(document)),
