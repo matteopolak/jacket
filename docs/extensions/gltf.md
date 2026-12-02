@@ -19,7 +19,7 @@
 | Animation, skins | yes, validated; KHR_animation_pointer accepted | yes | yes |
 | Morph targets | yes, validated | not parsed | yes |
 | Cameras, lights | cameras typed and validated; lights typed (KHR_lights_punctual) | both typed | both typed |
-| Node transforms | `gltf_node_local`, `gltf_node_world`, `gltf_world_matrices` and `gltf_decompose` | local and world matrices | local and world matrices |
+| Node transforms | `gltf_node_local`, `gltf_node_trs`, `gltf_node_world`, `gltf_world_matrices` and `gltf_decompose`, as `Extensions/Linear` values | local and world matrices | local and world matrices |
 | Writing | `gltf_write`, JSON or GLB | no | bound (`cgltf_write`, `cgltf_write_file`); its README says no write API |
 | Limits on untrusted input | bytes, buffer bytes, object count, depth | none | none (only a JSON token count option) |
 | Allocation | one owned `Gltf_Asset`, `context.allocator`; failed loads free themselves | arrays on the `GLTF_Data` allocator; accessor reads allocate temporary arrays | C `malloc` by default, replaceable through `cgltf_memory_options`; `cgltf_free` |
@@ -130,9 +130,14 @@ asset, error := gltf_load(text, resolver);
 
 `gltf_unpack_floats(*asset, index)` reads a whole accessor into a flat `[] float32` of `count * components`. It steps the same cursor, so component types, normalization, padding and sparse replacement behave exactly as above. The caller frees `floats.data`.
 
+`gltf_unpack_vectors(*asset, index, Vec3)` reads a whole VEC2, VEC3 or VEC4 accessor as `Vec2`, `Vec3` or `Vec4` from [Linear](linear.md), and `gltf_unpack_matrices(*asset, index, Mat4)` reads MAT2, MAT3 or MAT4 as `Mat2`, `Mat3` or `Mat4`. They read the same way as `gltf_unpack_floats` and fail with `.INVALID` for an accessor of another type. The caller frees `vectors.data` or `matrices.data`.
+
 ## Node transforms
 
-- `gltf_node_local(node)` gives a `Matrix4` (`Math`, row-major, column vectors) from `matrix` (converted from glTF's column-major order) or from translation, rotation and scale.
+Transforms are [Linear](linear.md) values: `Mat4`, `Vec3` and `Quat`. A glTF `matrix` is column-major, the order `Mat4` stores.
+
+- `gltf_node_local(node)` gives a `Mat4` from `matrix` or from translation, rotation and scale.
+- `gltf_node_trs(node)` gives the node's translation (`Vec3`), rotation (`Quat`) and scale (`Vec3`), with identity for absent parts. A node with a `matrix` has it split by `gltf_decompose`, and the last result is false when it cannot be.
 - `gltf_node_world(*asset, index)` multiplies the local matrices from the root down. It returns false for a bad index.
 - `gltf_world_matrices(*asset)` gives every node's world matrix at one multiply per node. Free the array with `array_free`.
 - `gltf_decompose(matrix)` splits an affine matrix into translation, rotation quaternion and scale. A mirror is a negative `x` scale. It returns false for a projection, a zero scale or shear.
@@ -197,7 +202,7 @@ Pass options to loading, validation or writing. An image's width times height ma
 - `schema.jai` handles constraints that cannot survive typed defaults.
 - Keep regression fixtures in `tests/`. Do not weaken the invalid-fixture expectation to hide missing checks.
 - Add a new extension by declaring a struct with `@json` notes in `extensions.jai`. The defaults and names come from the Khronos extension text.
-- Dependencies are `Extensions/Json`, `Base64`, `Hash_Table`, `Basic`, `String`, `Math`, `Extensions/Image` and, off wasm, `File`. The Unix file resolver uses the repository's POSIX bindings.
+- Dependencies are `Extensions/Json`, `Base64`, `Hash_Table`, `Basic`, `String`, `Extensions/Linear`, `Math` (for scalar functions), `Extensions/Image` and, off wasm, `File`. The Unix file resolver uses the repository's POSIX bindings.
 
 ### Verification
 

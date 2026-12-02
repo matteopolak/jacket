@@ -240,12 +240,15 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `audio_generate_signatures.py` | Generate compile/link probes from reviewed procedure declarations. | tools |
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
+| `gen_color_cases.py` | Generate stdlib/Extensions/Color/tests/generated.jai: seeded sRGB colors with their converted values. | tools |
+| `gen_ease_cases.py` | Generate stdlib/Extensions/Ease/tests/generated.jai: reference values for curves, bezier, steps, damp and springs. | tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
 | `gen_unicode_text.py` | Generate compact normalization and segmentation tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the runtime lexer's public data declarations from the reviewed API page. | tools |
+| `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
 | `generate_machine_x64.py` | Emit reviewed Machine_X64 enum values, independently grouped by responsibility. | tools |
 | `generate_mpeg_tables.py` | Emit reviewed immutable MPEG tables, grouped by independent codec responsibility. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |

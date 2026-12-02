@@ -494,7 +494,7 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
 
         if camera.type == .PERSPECTIVE && camera.perspective && !camera.orthographic {
             c := camera.perspective;
-            valid = c.yfov > 0 && c.yfov < PI && c.znear > 0 && (c.zfar.state == .MISSING || c.zfar.value > c.znear) && (c.aspect_ratio.state == .MISSING || c.aspect_ratio.value > 0);
+            valid = c.yfov > 0 && c.yfov < Math.PI && c.znear > 0 && (c.zfar.state == .MISSING || c.zfar.value > c.znear) && (c.aspect_ratio.state == .MISSING || c.aspect_ratio.value > 0);
         } else if camera.type == .ORTHOGRAPHIC && camera.orthographic && !camera.perspective {
             c := camera.orthographic;
             valid = c.xmag != 0 && c.ymag != 0 && c.znear >= 0 && c.zfar > c.znear;
@@ -751,7 +751,7 @@ skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, 
             }
         }
 
-        normalized := ifx integer_only then quantized_sum == 65535 else abs(sum - 1.0) <= 2.0e-7 * nonzero;
+        normalized := ifx integer_only then quantized_sum == 65535 else Math.abs(sum - 1.0) <= 2.0e-7 * nonzero;
         if !normalized return failure(.INVALID, "skin weights must sum to one", p);
     }
 

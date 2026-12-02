@@ -103,6 +103,84 @@ gltf_unpack_floats :: (asset: *Gltf_Asset, index: s64) -> [] float32, Gltf_Error
     return result, .{};
 }
 
+// Read a whole VEC2, VEC3 or VEC4 accessor into an array of `Vec2`, `Vec3` or `Vec4` from
+// `Extensions/Linear`, such as positions, normals or texture coordinates. Component types,
+// normalization and sparse replacement work as for [gltf_unpack_floats]. An accessor of another
+// type is an error. Free the result with `free(vectors.data)`.
+//
+// ```jai
+// #import "Extensions/Linear";
+//
+// asset, error := gltf_load("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}],\"buffers\":[{\"byteLength\":42,\"uri\":\"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIA\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36,\"target\":34962},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6,\"target\":34963}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,0]},{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}]}");
+// assert(error.kind == .NONE);
+// defer gltf_free(*asset);
+// positions, unpack_error := gltf_unpack_vectors(*asset, 0, Vec3);
+// assert(unpack_error.kind == .NONE);
+// defer free(positions.data);
+// assert(positions.count == 3 && positions[1] == Vec3.X);
+// ```
+gltf_unpack_vectors :: (asset: *Gltf_Asset, index: s64, $V: Type) -> [] V, Gltf_Error #modify {
+    return V == Vec2 || V == Vec3 || V == Vec4, "Gltf: gltf_unpack_vectors gives Vec2, Vec3 or Vec4";
+} {
+    LANES :: size_of(V) / size_of(float32);
+
+    if index < 0 || index >= asset.document.accessors.count return .[], failure(.INVALID, "accessor index out of range", "/accessors");
+
+    kind := asset.document.accessors[index].type;
+    wanted := ifx LANES == 2 then Gltf_Accessor_Type.VEC2 else ifx LANES == 3 then Gltf_Accessor_Type.VEC3 else Gltf_Accessor_Type.VEC4;
+
+    if kind != wanted return .[], failure(.INVALID, tprint("accessor is not a VEC%", LANES), tprint("/accessors/%", index));
+
+    floats, error := gltf_unpack_floats(asset, index);
+    if error.kind != .NONE return .[], error;
+
+    vectors: [] V;
+
+    vectors.data = cast(*V) floats.data;
+    vectors.count = floats.count / LANES;
+
+    return vectors, .{};
+}
+
+// Read a whole MAT2, MAT3 or MAT4 accessor into an array of `Mat2`, `Mat3` or `Mat4` from
+// `Extensions/Linear`, such as a skin's inverse bind matrices. glTF stores matrices by column, the
+// order the Linear types use, and column padding is removed. An accessor of another type is an
+// error. Free the result with `free(matrices.data)`.
+//
+// ```jai
+// #import "Extensions/Linear";
+//
+// asset, error := gltf_load("{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":64,\"uri\":\"data:application/octet-stream;base64,AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAQAAAQEAAAIBAAACAPw==\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":64}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":1,\"type\":\"MAT4\"}]}");
+// assert(error.kind == .NONE);
+// defer gltf_free(*asset);
+// matrices, unpack_error := gltf_unpack_matrices(*asset, 0, Mat4);
+// assert(unpack_error.kind == .NONE);
+// defer free(matrices.data);
+// assert(matrices.count == 1 && matrices[0].cols[3] == Vec4.{ 2, 3, 4, 1 });
+// ```
+gltf_unpack_matrices :: (asset: *Gltf_Asset, index: s64, $M: Type) -> [] M, Gltf_Error #modify {
+    return M == Mat2 || M == Mat3 || M == Mat4, "Gltf: gltf_unpack_matrices gives Mat2, Mat3 or Mat4";
+} {
+    LANES :: size_of(M) / size_of(float32);
+
+    if index < 0 || index >= asset.document.accessors.count return .[], failure(.INVALID, "accessor index out of range", "/accessors");
+
+    kind := asset.document.accessors[index].type;
+    wanted := ifx LANES == 4 then Gltf_Accessor_Type.MAT2 else ifx LANES == 9 then Gltf_Accessor_Type.MAT3 else Gltf_Accessor_Type.MAT4;
+
+    if kind != wanted return .[], failure(.INVALID, tprint("accessor is not a %", wanted), tprint("/accessors/%", index));
+
+    floats, error := gltf_unpack_floats(asset, index);
+    if error.kind != .NONE return .[], error;
+
+    matrices: [] M;
+
+    matrices.data = cast(*M) floats.data;
+    matrices.count = floats.count / LANES;
+
+    return matrices, .{};
+}
+
 // Read an unsigned SCALAR without float rounding.
 //
 // ```jai
