@@ -74,8 +74,8 @@ impl Compiler {
         }))
     }
 
-    /// Is there an `operator *[]` for a base of type `ty`: in scope, or declared with its
-    /// struct (the lenient lookup of `try_index_operator_overload`)?
+    /// Is there an `operator *[]` for a base of type `ty`: in scope, or one taking it declared
+    /// with its struct (the candidates of `try_index_operator_overload`)?
     fn pointer_index_reachable(&mut self, scope: ScopeId, ty: TypeId) -> Result<bool> {
         if !self.operator_candidates(scope, "*[]")?.is_empty() {
             return Ok(true);
@@ -87,10 +87,9 @@ impl Compiler {
             return Ok(false);
         }
 
-        Ok(self
-            .operator_candidates_for(scope, "*[]", target)?
-            .1
-            .is_some())
+        let procs = self.operand_operator_candidates(scope, "*[]", &[target])?;
+
+        Ok(procs.iter().any(|&p| self.first_param_accepts(p, target)))
     }
 
     /// [`Self::pointer_index_reachable`] for the base expression of an indexed assignment target
@@ -220,13 +219,9 @@ impl Compiler {
             return Ok(None);
         }
 
-        let (mut procs, lenient) = self.operator_candidates_for(scope, "[]", ty)?;
+        let mut procs = self.operand_operator_candidates(scope, "[]", &[ty])?;
 
         procs.retain(|&p| self.first_param_accepts(p, ty));
-
-        if let Some(used) = lenient.filter(|_| !procs.is_empty()) {
-            self.reject_lenient_operator(scope, span, "[]", used, None);
-        }
 
         if procs.is_empty() {
             return Ok(None);

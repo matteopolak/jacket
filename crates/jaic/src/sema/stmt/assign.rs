@@ -45,7 +45,7 @@ impl Compiler {
             return Ok(false);
         }
 
-        let (mut setters, lenient) = self.operator_candidates_for(scope, "[]=", st)?;
+        let mut setters = self.operand_operator_candidates(scope, "[]=", &[st])?;
 
         // Only an operator taking this struct applies. Otherwise `p[i] = v` through a raw
         // pointer writes memory, and a struct with only `operator *[]` assigns through it.
@@ -53,10 +53,6 @@ impl Compiler {
 
         if setters.is_empty() {
             return Ok(false);
-        }
-
-        if let Some(used) = lenient {
-            self.reject_lenient_operator(scope, span, "[]=", used, None);
         }
 
         let base_op = self.check_expr(f, scope, base, None)?;
@@ -97,11 +93,7 @@ impl Compiler {
             ast::AssignOp::Assign if deferred => Operand::Void,
             ast::AssignOp::Assign => self.check_expr(f, scope, rhs, None)?,
             ast::AssignOp::Op(bin) => {
-                let (getters, lenient) = self.operator_candidates_for(scope, "[]", st)?;
-
-                if let Some(used) = lenient {
-                    self.reject_lenient_operator(scope, span, "[]", used, None);
-                }
+                let getters = self.operand_operator_candidates(scope, "[]", &[st])?;
 
                 let by_ptr = vec![arg(ptr_op.clone()), arg(index_op.clone())];
                 let old = if let Ok(v) = self.try_call(f, scope, &getters, by_ptr, span) {
@@ -264,16 +256,12 @@ impl Compiler {
         }
 
         let text = format!("{}=", calls::binop_text(bin));
-        let (candidates, lenient) = self.operator_candidates_for(scope, &text, probe.ty())?;
+        let candidates = self.operand_operator_candidates(scope, &text, &[probe.ty()])?;
 
         if candidates.is_empty()
             || !self.operator_assign_applies(f, scope, &candidates, target, rhs, span)
         {
             return Ok(false);
-        }
-
-        if let Some(used) = lenient {
-            self.reject_lenient_operator(scope, span, &text, used, None);
         }
 
         let place = self.check_expr(f, scope, target, None)?;

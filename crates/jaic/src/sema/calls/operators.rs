@@ -1,6 +1,6 @@
 //! Operator overloading: finding and calling `operator` procedures.
 
-use super::lenient::{LenientUse, Rewrite};
+use super::lenient::Rewrite;
 use super::{
     CallArg, Compiler, Diagnostic, FnCtx, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId,
     TypeKind, Value, ast, err, ir, scope,
@@ -20,8 +20,6 @@ struct OperatorAttempt {
     negate: bool,
     /// The operands of a `#symmetric` overload are exchanged.
     swapped: bool,
-    /// The overloads are not in scope: they come from the module of an operand's type.
-    lenient: Option<LenientUse>,
 }
 
 /// An already checked operand as a call argument.
@@ -37,8 +35,9 @@ fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
 }
 
 impl Compiler {
-    /// Operators obey ordinary visibility and filtered reexports. A canonical
-    /// operand type alias does not import the defining scope's overloads.
+    /// The overloads of `operator <text>` visible from `scope`. Operators obey ordinary
+    /// visibility and filtered reexports; an operand type alias does not import the defining
+    /// scope's overloads.
     pub(in crate::sema) fn operator_candidates(
         &mut self,
         scope: ScopeId,
@@ -47,21 +46,32 @@ impl Compiler {
         self.operator_candidates_in(scope, text, false)
     }
 
-    /// The overloads of `operator <text>` visible from `scope`; with `public_only`, those a
-    /// module declares for its importers (not under `#scope_file`).
+    /// The overloads of `operator <text>` visible from `scope`. With `beside`, only those
+    /// declared beside a type whose declaration `scope` is: a module-level overload counts if
+    /// `scope`'s own module declares and exports it (not one it imports, nor one under
+    /// `#scope_file` or `#scope_module`); a procedure's local overloads stay, as only code that
+    /// sees them can name a type declared beside them.
     pub(in crate::sema) fn operator_candidates_in(
         &mut self,
         scope: ScopeId,
         text: &str,
-        public_only: bool,
+        beside: bool,
     ) -> Result<Vec<ProcId>> {
         let name = Sym::intern(&format!("operator{text}"));
         let mut ids = self.lookup(scope, name)?;
 
-        if public_only {
+        if beside {
+            let module = self.scope(scope).module;
+
             ids.retain(|&id| {
                 let e = self.entity(id);
-                e.exported && !e.file_private
+                let declared = self.scope(e.scope);
+                let module_level = matches!(
+                    declared.kind,
+                    scope::ScopeKind::Module | scope::ScopeKind::File | scope::ScopeKind::Root
+                );
+
+                !module_level || (declared.module == module && e.exported && !e.file_private)
             });
         }
 
@@ -92,6 +102,41 @@ impl Compiler {
         Ok(procs)
     }
 
+    /// The overloads of `operator <text>` for operands of types `tys`: those visible from
+    /// `scope`, and those declared for importers beside each operand's struct type (for an
+    /// instance of a polymorphic struct, beside the polymorphic struct). A generic procedure or
+    /// macro so applies the operators of any type that ships them, whether or not its own module
+    /// imports the type's module. One overload set: ranking and ambiguity cover all of them.
+    pub(in crate::sema) fn operand_operator_candidates(
+        &mut self,
+        scope: ScopeId,
+        text: &str,
+        tys: &[TypeId],
+    ) -> Result<Vec<ProcId>> {
+        let mut procs = self.operator_candidates(scope, text)?;
+        let mut homes: Vec<ScopeId> = Vec::new();
+
+        for &ty in tys {
+            let Some(home) = self.ty.struct_home_scope(ty) else {
+                continue;
+            };
+
+            if homes.contains(&home) {
+                continue;
+            }
+
+            homes.push(home);
+
+            for p in self.operator_candidates_in(home, text, true)? {
+                if !procs.contains(&p) {
+                    procs.push(p);
+                }
+            }
+        }
+
+        Ok(procs)
+    }
+
     /// A struct operand no `operator` overload takes stands for its `#as` member that is not a
     /// struct (`#as socket: s32`), so `a.handle == b.handle` compares the integers. The operands
     /// when one is converted, `None` otherwise.
@@ -113,7 +158,8 @@ impl Compiler {
             return Ok(None);
         }
 
-        let procs = self.operator_candidates(scope, binop_text(op))?;
+        let procs =
+            self.operand_operator_candidates(scope, binop_text(op), &[lhs.ty(), rhs.ty()])?;
         let args = [operand_arg(scope, span, lhs), operand_arg(scope, span, rhs)];
 
         if self.any_accepts(&procs, &args, span) {
@@ -230,11 +276,16 @@ impl Compiler {
             return Ok(None);
         }
 
-        let in_scope = !self.operator_candidates(scope, binop_text(op))?.is_empty()
-            || (op == ast::BinOp::Ne && !self.operator_candidates(scope, "==")?.is_empty());
+        let tys = [probe.ty()];
+        let any = !self
+            .operand_operator_candidates(scope, binop_text(op), &tys)?
+            .is_empty()
+            || (op == ast::BinOp::Ne
+                && !self
+                    .operand_operator_candidates(scope, "==", &tys)?
+                    .is_empty());
 
-        // Without an overload in scope, those of the checked operand's own module apply.
-        if !in_scope && self.struct_home_operators(op, probe.ty())?.is_empty() {
+        if !any {
             return Ok(None);
         }
 
@@ -314,17 +365,6 @@ impl Compiler {
         }))
     }
 
-    /// The overloads of `op` (or of `==` for `!=`) declared in the module of struct type `ty`.
-    fn struct_home_operators(&mut self, op: ast::BinOp, ty: TypeId) -> Result<Vec<ProcId>> {
-        let mut found = self.home_operator_candidates(binop_text(op), &[ty], &[])?.0;
-
-        if op == ast::BinOp::Ne {
-            found.extend(self.home_operator_candidates("==", &[ty], &[])?.0);
-        }
-
-        Ok(found)
-    }
-
     /// The ways to call the `operator` overloads of `op` on `args`, best first: a plain match,
     /// then `!=` as the negated `==`, then a `#symmetric` overload with the operands swapped.
     fn operator_attempts(
@@ -346,51 +386,38 @@ impl Compiler {
             &[(text, false)]
         };
 
-        // The overloads in scope first, then those of the operand types' modules.
-        for lenient in [false, true] {
-            let mut symmetric = Vec::new();
-            let mut module = None;
+        let mut symmetric = Vec::new();
 
-            for &(text, negate) in shapes {
-                let scoped = self.operator_candidates(scope, text)?;
-                let (found, used) = if lenient {
-                    self.home_operator_candidates(text, &tys, &scoped)?
-                } else {
-                    (scoped, None)
-                };
+        for &(text, negate) in shapes {
+            let found = self.operand_operator_candidates(scope, text, &tys)?;
 
-                if found.is_empty() {
-                    continue;
-                }
-
-                module = module.or_else(|| used.clone());
-
-                if !negate {
-                    symmetric = found
-                        .iter()
-                        .copied()
-                        .filter(|&p| self.proc(p).lit.header.flags.symmetric())
-                        .collect();
-                }
-
-                attempts.push(OperatorAttempt {
-                    procs: found,
-                    args: args.to_vec(),
-                    negate,
-                    swapped: false,
-                    lenient: used,
-                });
+            if found.is_empty() {
+                continue;
             }
 
-            if !symmetric.is_empty() {
-                attempts.push(OperatorAttempt {
-                    procs: symmetric,
-                    args: vec![args[1].clone(), args[0].clone()],
-                    negate: false,
-                    swapped: true,
-                    lenient: module,
-                });
+            if !negate {
+                symmetric = found
+                    .iter()
+                    .copied()
+                    .filter(|&p| self.proc(p).lit.header.flags.symmetric())
+                    .collect();
             }
+
+            attempts.push(OperatorAttempt {
+                procs: found,
+                args: args.to_vec(),
+                negate,
+                swapped: false,
+            });
+        }
+
+        if !symmetric.is_empty() {
+            attempts.push(OperatorAttempt {
+                procs: symmetric,
+                args: vec![args[1].clone(), args[0].clone()],
+                negate: false,
+                swapped: true,
+            });
         }
 
         Ok(attempts)
@@ -431,24 +458,6 @@ impl Compiler {
             prefix,
             args: format!("{first}, {second}"),
         }
-    }
-
-    fn reject_lenient_binary(
-        &mut self,
-        scope: ScopeId,
-        node: Binary<'_>,
-        span: Span,
-        (negate, swapped): (bool, bool),
-        used: LenientUse,
-    ) {
-        let text = if negate {
-            "=="
-        } else {
-            binop_text(node.op)
-        };
-        let rewrite = self.operator_rewrite(node, span, negate, swapped);
-
-        self.reject_lenient_operator(scope, span, text, used, Some(rewrite));
     }
 
     /// Call the `operator` overloads of `op` with checked `args` by the first attempt that
@@ -492,12 +501,6 @@ impl Compiler {
                 }
             };
 
-            if let Some(used) = attempt.lenient {
-                let shape = (attempt.negate, attempt.swapped);
-
-                self.reject_lenient_binary(scope, node, span, shape, used);
-            }
-
             if !attempt.negate {
                 return Ok(Some(r));
             }
@@ -516,11 +519,15 @@ impl Compiler {
             return Err(e);
         }
 
-        let procs = self.operator_candidates(scope, binop_text(op))?;
+        let tys: Vec<TypeId> = args
+            .iter()
+            .filter_map(|a| a.op.as_ref().map(Operand::ty))
+            .collect();
+        let procs = self.operand_operator_candidates(scope, binop_text(op), &tys)?;
 
         if reports_failure && !procs.is_empty() {
             // No overload takes the struct operands: say so without naming a candidate, and
-            // list the ones in scope as notes.
+            // list the candidates as notes.
             let names: Vec<String> = args
                 .iter()
                 .filter_map(|a| a.op.as_ref().map(|o| self.ty.types.name(o.ty())))
@@ -550,10 +557,6 @@ impl Compiler {
             }
 
             let rewrite = self.operator_rewrite(node, span, false, false);
-            let tys: Vec<TypeId> = args
-                .iter()
-                .filter_map(|a| a.op.as_ref().map(Operand::ty))
-                .collect();
 
             return Err(Box::new(self.with_missing_operator_help(
                 scope,
@@ -622,7 +625,7 @@ impl Compiler {
             ast::UnOp::BitNot => "~",
             _ => return Ok(None),
         };
-        let (procs, lenient) = self.operator_candidates_for(scope, text, operand.ty())?;
+        let procs = self.operand_operator_candidates(scope, text, &[operand.ty()])?;
 
         if procs.is_empty() {
             if op == ast::UnOp::Not {
@@ -655,16 +658,6 @@ impl Compiler {
             )));
         }
 
-        if let Some(used) = lenient {
-            let rewrite = Rewrite {
-                span,
-                prefix: String::new(),
-                args: self.src.sources.snippet(operand_span).to_string(),
-            };
-
-            self.reject_lenient_operator(scope, span, text, used, Some(rewrite));
-        }
-
         let args = vec![CallArg {
             name: None,
             spread: false,
@@ -695,7 +688,7 @@ impl Compiler {
             return Ok(None);
         }
 
-        let (mut procs, lenient) = self.operator_candidates_for(scope, text, target)?;
+        let mut procs = self.operand_operator_candidates(scope, text, &[target])?;
 
         // Unrelated lexical operators do not hide builtin pointer indexing.
         // Keep index/type/result validation in normal call binding once a
@@ -704,10 +697,6 @@ impl Compiler {
 
         if procs.is_empty() {
             return Ok(None);
-        }
-
-        if let Some(used) = lenient {
-            self.reject_lenient_operator(scope, span, text, used, None);
         }
 
         let args = vec![

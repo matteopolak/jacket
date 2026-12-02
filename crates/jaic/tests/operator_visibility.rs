@@ -1,4 +1,5 @@
-//! A canonical type alias does not import its defining scope's operators.
+//! A canonical type alias does not import its defining scope's operators by name; operator
+//! syntax still finds the public ones declared beside the type.
 
 use test_support::compiler::compile_virtual_rendered;
 
@@ -22,12 +23,15 @@ fn compile(facade: &str, body: &str) -> Result<(), String> {
 }
 
 #[test]
-fn canonical_type_only_facade_does_not_leak_symbolic_or_named_operators() {
+fn canonical_type_only_facade_does_not_leak_named_operators() {
     let facade = "Value :: Impl.Value; #scope_file Impl :: #import \"Definition\";";
 
-    // The overload is not in scope, named or as an operator.
-    for body in ["v := operator -(a,b);", "v := a-b;", "v := !a;"] {
-        compile(facade, body).expect_err("a type alias cannot reexport hidden overloads");
+    compile(facade, "v := operator -(a,b);")
+        .expect_err("a type alias cannot reexport hidden overloads");
+
+    // The operators declared beside the type apply wherever the type is used.
+    for body in ["v := a-b;", "v := !a;"] {
+        compile(facade, body).unwrap();
     }
 }
 
