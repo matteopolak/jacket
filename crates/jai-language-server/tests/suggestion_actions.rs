@@ -49,7 +49,8 @@ fn a_second_error_gets_its_own_quick_fixes() {
         [
             "Add `#import \"Basic\";`",
             "Add `#import \"Math\";`",
-            "Add `#import \"Extensions/Testing\";`"
+            "Add `#import \"Extensions/Testing\";`",
+            "Add `#import \"Extensions/Linear\";`"
         ],
         "{second:?}"
     );

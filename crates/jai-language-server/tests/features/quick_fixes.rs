@@ -253,7 +253,8 @@ fn a_name_several_modules_declare_offers_each_without_preferring_one() {
         [
             "Add `#import \"Basic\";`",
             "Add `#import \"Math\";`",
-            "Add `#import \"Extensions/Testing\";`"
+            "Add `#import \"Extensions/Testing\";`",
+            "Add `#import \"Extensions/Linear\";`"
         ],
         "{actions:?}"
     );
