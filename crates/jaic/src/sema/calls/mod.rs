@@ -598,12 +598,38 @@ impl Compiler {
         f: &mut FnCtx,
         scope: ScopeId,
         procs: &[ProcId],
-        mut args: Vec<CallArg>,
+        args: Vec<CallArg>,
         expected: Option<TypeId>,
         span: Span,
     ) -> Result<Operand> {
         let _ = expected;
 
+        self.call_procs_as(f, scope, procs, args, span, false)
+    }
+
+    /// [`Self::call_procs`] for operator syntax: the call that `a + b`, `-a`, `a[i]` or
+    /// `a += b` stands for, whose chosen overload is noted for the lints when only the
+    /// operand's type reaches it.
+    pub(in crate::sema) fn call_operator_procs(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        procs: &[ProcId],
+        args: Vec<CallArg>,
+        span: Span,
+    ) -> Result<Operand> {
+        self.call_procs_as(f, scope, procs, args, span, true)
+    }
+
+    fn call_procs_as(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        procs: &[ProcId],
+        mut args: Vec<CallArg>,
+        span: Span,
+        operator: bool,
+    ) -> Result<Operand> {
         // A multi-value call result passes its first value.
         if args.len() == 1
             && let Some(Operand::Multi(values)) = &args[0].op
@@ -684,6 +710,10 @@ impl Compiler {
         let (chosen, ambiguous) = self.choose_candidate(best, &args, span, scope)?;
 
         self.check_format_call(span, chosen.proc, &chosen.slots, &args)?;
+
+        if operator {
+            self.ide_note_operator_home(scope, span, chosen.proc);
+        }
 
         if self.ed.is_live() {
             self.ide_note_call(span, procs, chosen.proc, &chosen.slots, &args, ambiguous);

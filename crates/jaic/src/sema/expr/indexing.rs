@@ -240,7 +240,7 @@ impl Compiler {
             arg(None, Some(index.clone())),
         ];
 
-        self.call_procs(f, scope, &procs, args, None, span)
+        self.call_operator_procs(f, scope, &procs, args, span)
             .map(Some)
     }
 

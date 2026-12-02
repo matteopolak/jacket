@@ -20,6 +20,8 @@ mod lifetime_scaling;
 mod lint_each;
 #[path = "nested_config.rs"]
 mod nested_config;
+#[path = "operator_from_type_module.rs"]
+mod operator_from_type_module;
 #[path = "overloads.rs"]
 mod overloads;
 #[path = "platform_leak.rs"]

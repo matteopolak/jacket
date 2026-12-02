@@ -7,6 +7,7 @@ use super::{
 };
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::ide::Recorder;
 use crate::sema::TypeState;
 use crate::sema::binary::Binary;
 use crate::sema::convert::Site;
@@ -100,6 +101,65 @@ impl Compiler {
         }
 
         Ok(procs)
+    }
+
+    /// Lint mode: the operator syntax at `span` in `scope` chose the overload `chosen`. When no
+    /// `operator` of that name visible from `scope` is that overload, it was found only beside an
+    /// operand's type, which other Jai compilers do not do.
+    pub(in crate::sema) fn ide_note_operator_home(
+        &mut self,
+        scope: ScopeId,
+        span: Span,
+        chosen: ProcId,
+    ) {
+        if !self.ed.facts().is_some_and(|i| i.lint)
+            || self.ed.sketching()
+            || !self.ide_wants_pub(span.file)
+        {
+            return;
+        }
+
+        let name = self.proc(chosen).name;
+        let Some(text) = name.as_str().strip_prefix("operator") else {
+            return;
+        };
+        let Ok(visible) = self.operator_candidates(scope, text) else {
+            return;
+        };
+        let lit = self.proc(chosen).lit.clone();
+
+        if visible
+            .iter()
+            .any(|&p| p == chosen || std::sync::Arc::ptr_eq(&self.proc(p).lit, &lit))
+        {
+            return;
+        }
+
+        let operator = crate::intern::Sym::intern(text);
+        let declared = self.scope(self.proc(chosen).scope).module;
+        let module = self
+            .namespace_aliases(scope)
+            .into_iter()
+            .find(|&(_, module)| {
+                let module_scope = self.ns.modules[module.0 as usize].scope;
+
+                self.lookup(module_scope, name)
+                    .is_ok_and(|ids| !ids.is_empty())
+            })
+            .map(|(alias, _)| alias.as_str().to_string())
+            .or_else(|| self.module_name(declared))
+            .unwrap_or_else(|| self.ns.modules[declared.0 as usize].name.clone());
+        let found = crate::ide::IdeOperatorHome {
+            operator,
+            arity: lit.header.params.len(),
+            module,
+        };
+
+        if let Some(ide) = self.ed.facts_mut() {
+            let owner = ide.owner;
+
+            ide.operator_homes.record(owner, span, found, |_, _| {});
+        }
     }
 
     /// The overloads of `operator <text>` for operands of types `tys`: those visible from
@@ -493,6 +553,7 @@ impl Compiler {
             }
 
             let (chosen, _) = self.choose_candidate(best, &attempt.args, span, scope)?;
+            let proc = chosen.proc;
             let r = match self.emit_call(f, scope, chosen, attempt.args, span) {
                 Ok(r) => r,
                 Err(e) => {
@@ -500,6 +561,8 @@ impl Compiler {
                     continue;
                 }
             };
+
+            self.ide_note_operator_home(scope, span, proc);
 
             if !attempt.negate {
                 return Ok(Some(r));
@@ -598,6 +661,8 @@ impl Compiler {
         }
 
         let (chosen, _) = self.choose_candidate(best, &args, span, scope)?;
+
+        self.ide_note_operator_home(scope, span, chosen.proc);
         self.emit_call(f, scope, chosen, args, span)
     }
 
@@ -667,7 +732,7 @@ impl Compiler {
             scope,
         }];
 
-        self.call_procs(f, scope, &procs, args, None, span)
+        self.call_operator_procs(f, scope, &procs, args, span)
             .map(Some)
     }
 
@@ -717,7 +782,7 @@ impl Compiler {
                 scope,
             },
         ];
-        let r = self.call_procs(f, scope, &procs, args, None, span)?;
+        let r = self.call_operator_procs(f, scope, &procs, args, span)?;
 
         // `operator []` returning a pointer is an lvalue.
         Ok(Some(match r {

@@ -170,6 +170,7 @@ no_spans!(
     super::owned::Owner,
     super::facts::IdeExprFact,
     super::facts::IdeCast,
+    super::facts::IdeOperatorHome,
     super::facts::IdeFieldSite,
     super::facts::IdeReceiver,
     super::meta::IdeExpansionKind,

@@ -23,6 +23,10 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Checking a program makes about 22% fewer allocations: lowering procedure bodies allocates about a third less.
 - The first `#run` no longer clears the 32 MiB interpreter stack: large zeroed blocks get fresh pages from the system.
 
+#### jailsp and jailint
+
+- `jailint` rule `operator_from_type_module` (off by default) flags operators found only through their operand's type.
+
 #### Standard library
 
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.

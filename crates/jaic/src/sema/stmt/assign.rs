@@ -105,7 +105,7 @@ impl Compiler {
                     };
                     let by_value = vec![arg(place), arg(index_op.clone())];
 
-                    self.call_procs(f, scope, &getters, by_value, None, span)?
+                    self.call_operator_procs(f, scope, &getters, by_value, span)?
                 };
                 let (old_ty, old_val) = self.rvalue(f, old, span)?;
                 let inner = self.new_hidden_scope(scope);
@@ -154,7 +154,7 @@ impl Compiler {
         };
         let args = vec![arg(ptr_op), arg(index_op), value_arg];
 
-        self.call_procs(f, scope, &setters, args, None, span)?;
+        self.call_operator_procs(f, scope, &setters, args, span)?;
         Ok(true)
     }
 
@@ -294,7 +294,7 @@ impl Compiler {
             };
             let by_value = vec![arg(place), arg(value)];
 
-            self.call_procs(f, scope, &candidates, by_value, None, span)?;
+            self.call_operator_procs(f, scope, &candidates, by_value, span)?;
         }
 
         Ok(true)

@@ -235,6 +235,10 @@ pub struct IdeFacts {
     pub(crate) exprs: Contributions<Span, IdeExprFact>,
     /// Each `cast(T) x` / `xx x` of the recorded files whose target was known, by span.
     pub(crate) casts: Contributions<Span, IdeCast>,
+    /// Each operator expression of the recorded files whose chosen overload is not visible where
+    /// the expression is written, only declared beside an operand's type, by the expression's
+    /// span. Polymorphic bodies record once per span, whatever their instances.
+    pub(crate) operator_homes: Contributions<Span, IdeOperatorHome>,
     /// Every entity a name resolved to, in any file (a macro body elsewhere can use a caller's
     /// local through a backtick name), and the variables a `using` member reached.
     pub used: OwnedSet<EntityId>,
@@ -324,6 +328,19 @@ pub struct IdeCast {
     /// The operand was a compile-time constant.
     pub from_constant: bool,
     pub conflicting: bool,
+}
+
+/// An operator expression whose overload only operator syntax finds: it is declared beside an
+/// operand's type, not visible where the expression is written.
+#[derive(Clone, Debug)]
+pub struct IdeOperatorHome {
+    /// The operator as written after `operator`, such as `+` or `[]`.
+    pub operator: Sym,
+    /// How many parameters the overload takes.
+    pub arity: usize,
+    /// What reaches the overload by name: a namespaced import of the expression's scope that
+    /// declares it, else the module that declares it.
+    pub module: String,
 }
 
 impl IdeFacts {
@@ -754,6 +771,16 @@ impl IdeFacts {
         Some(cast)
     }
 
+    /// The operator expression at `span`, when its overload was found only beside an operand's type.
+    pub fn operator_home(&self, span: Span) -> Option<&IdeOperatorHome> {
+        self.operator_homes.contributions(&span).next()
+    }
+
+    /// The spans of the operator expressions recorded by `operator_home`.
+    pub fn operator_home_spans(&self) -> impl Iterator<Item = Span> + '_ {
+        self.operator_homes.keys().copied()
+    }
+
     /// The spans of the casts checked.
     pub fn cast_spans(&self) -> impl Iterator<Item = Span> + '_ {
         self.casts.keys().copied()
@@ -814,6 +841,7 @@ impl IdeFacts {
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
         self.casts.retract(owner);
+        self.operator_homes.retract(owner);
         self.receivers.retract(owner);
         self.fields.retract(owner);
         self.callees.retract(owner);
@@ -963,6 +991,7 @@ impl IdeFacts {
         log(&mut self.refused, r);
         by_span(&mut self.exprs, r);
         by_span(&mut self.casts, r);
+        by_span(&mut self.operator_homes, r);
         by_span(&mut self.receivers, r);
         by_span(&mut self.receiver_sets, r);
         by_span(&mut self.instances, r);

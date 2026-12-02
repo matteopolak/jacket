@@ -1,0 +1,47 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[operator_from_type_module]: `operator +` is found only through `Math`, the module of its operand's type: other Jai compilers look only at what is visible here
+  --> tests/lint/operator_from_type_module/bad.jai:5:12
+   |
+ 5 |     return a + b;
+   |            ^^^^^
+   |
+   = help: import `Math` without a name, `using Math;` it, or call `Math.operator +(a, b)`
+   = note: see https://jacket.matteopolak.com/lint-rules/operator_from_type_module
+
+warning[operator_from_type_module]: `operator +` is found only through `Math`, the module of its operand's type: other Jai compilers look only at what is visible here
+  --> tests/lint/operator_from_type_module/bad.jai:12:10
+   |
+12 |     w := u + v;
+   |          ^^^^^
+   |
+   = help: import `Math` without a name, `using Math;` it, or call `Math.operator +(a, b)`
+   = note: see https://jacket.matteopolak.com/lint-rules/operator_from_type_module
+
+warning[operator_from_type_module]: `operator -` is found only through `Math`, the module of its operand's type: other Jai compilers look only at what is visible here
+  --> tests/lint/operator_from_type_module/bad.jai:13:10
+   |
+13 |     n := -u;
+   |          ^^
+   |
+   = help: import `Math` without a name, `using Math;` it, or call `Math.operator -(a)`
+   = note: see https://jacket.matteopolak.com/lint-rules/operator_from_type_module
+
+warning[operator_from_type_module]: `operator +` is found only through `Math`, the module of its operand's type: other Jai compilers look only at what is visible here
+  --> tests/lint/operator_from_type_module/bad.jai:15:5
+   |
+15 |     u += v;
+   |     ^^^^^^
+   |
+   = help: import `Math` without a name, `using Math;` it, or call `Math.operator +(a, b)`
+   = note: see https://jacket.matteopolak.com/lint-rules/operator_from_type_module
+
+warning[operator_from_type_module]: `operator ==` is found only through `Math`, the module of its operand's type: other Jai compilers look only at what is visible here
+  --> tests/lint/operator_from_type_module/bad.jai:16:13
+   |
+16 |     same := u == v;
+   |             ^^^^^^
+   |
+   = help: import `Math` without a name, `using Math;` it, or call `Math.operator ==(a, b)`
+   = note: see https://jacket.matteopolak.com/lint-rules/operator_from_type_module
