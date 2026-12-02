@@ -38,6 +38,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - `@generate` generators that allocate no longer make the test report the generated array as leaked.
 - `Extensions/Color` is new: typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing.
 - `Extensions/Ease` is new: easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs.
+- `Extensions/Linear` is new: vectors, matrices, quaternions, affine transforms and camera projections for games, after Rust's glam.
 - `Utf8.is_valid` checks short ASCII strings about 4x faster, and `Utf8.is_ascii` is new; Protobuf decodes strings faster.
 - Protobuf sizes decoded repeated fields to their occurrences; decoding 2,000 tracing spans holds 2.0 MB, not 4.7 MB.
 - Generated Protobuf messages carry one 8-byte pointer for unknown fields and storage, not 48 bytes; `_unknown` is now `Proto.unknown_fields`.
