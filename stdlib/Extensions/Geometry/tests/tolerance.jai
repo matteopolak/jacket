@@ -7,6 +7,7 @@
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
 #import "Math";
+#import,dir "generators";
 
 // ---- Hand-made cases ----
 
