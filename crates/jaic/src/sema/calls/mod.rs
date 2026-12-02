@@ -522,6 +522,20 @@ impl Compiler {
                 return Ok((best.swap_remove(0), true));
             }
 
+            // The same call matching one declaration in each of two modules: which module is
+            // meant does not depend on the order the imports are written in.
+            let rivals_abroad = best[..tied_run].iter().any(|a| {
+                best[..tied_run].iter().any(|b| {
+                    self.proc(a.proc).span != self.proc(b.proc).span
+                        && self.scope(self.proc(a.proc).scope).module
+                            != self.scope(self.proc(b.proc).scope).module
+                })
+            });
+
+            if rivals_abroad && !nearer {
+                return Err(Box::new(self.ambiguous_overloads(&best[..tied_run], span)));
+            }
+
             let home = self.proc(best[0].proc).scope;
             let tied = best
                 .iter()

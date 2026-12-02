@@ -162,3 +162,30 @@ fn an_error_in_the_body_of_the_chosen_operator_is_reported_as_itself() {
 
     assert!(text.contains("not_declared_anywhere"), "{text}");
 }
+
+#[test]
+fn a_call_that_two_imported_modules_both_declare_is_ambiguous_in_either_order() {
+    let a = "twice :: (x: s64) -> s64 { return x * 2; }";
+    let b = "twice :: (x: s64) -> s64 { return x * 3; }";
+
+    for imports in [
+        "#import \"A\"; #import \"B\";",
+        "#import \"B\"; #import \"A\";",
+    ] {
+        let main = format!("{imports} main :: () {{ y := twice(1); }}");
+        let error = test_support::compiler::compile_with_modules(&main, &[("A", a), ("B", b)])
+            .expect_err("both modules declare `twice(s64)`");
+
+        assert!(error.message.contains("`twice` is ambiguous"), "{error:?}");
+    }
+}
+
+#[test]
+fn a_procedure_both_a_module_and_its_reexport_provide_is_not_ambiguous() {
+    let a = "twice :: (x: s64) -> s64 { return x * 2; }";
+    let b = "#import \"A\";";
+    let main = "#import \"A\"; #import \"B\"; main :: () { y := twice(1); }";
+
+    test_support::compiler::compile_with_modules(main, &[("A", a), ("B", b)])
+        .expect("one procedure reached twice is one candidate");
+}

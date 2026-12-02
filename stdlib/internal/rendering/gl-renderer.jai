@@ -176,9 +176,7 @@ get_pixel_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
 // window := create_window(800, 600, "simp");
 // scale := get_pixel_scale(window); // 2 on a Retina display
 // ```
-get_pixel_scale :: (window: Window_Type) -> float {
-    return Windows_API.get_pixel_scale(window);
-}
+get_pixel_scale :: Windows_API.get_pixel_scale;
 
 // Stops Simp from drawing to `window`. Calls that would draw to it do nothing until `enable_window`.
 disable_window :: (window: Window_Type) {
