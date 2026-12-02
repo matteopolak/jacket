@@ -45,12 +45,14 @@ Constant addresses, values returned from macros, and pointers to returned proced
 
 #### Language server
 
-Semantic colours, diagnostics order, edits near local constants, and hovers over unknown types.
+Semantic colours, diagnostics order, edits near local constants, hovers over unknown types, repeated errors, and renames through operators.
 
 - An enum member's own name, where its enum declares it, is coloured as an enum member, not a variable.
 - Diagnostics stay in source order after an edit instead of moving the edited procedure's to the end.
 - Editing a procedure that declares a local constant no longer crashes a debug build of the server.
 - Hovering a variable of an unresolved type shows no size and alignment.
+- Typing in a procedure no longer repeats the error of an unresolved constant that it calls.
+- Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
 
 ## [0.44.0] - 2026-12-02
 

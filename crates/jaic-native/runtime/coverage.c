@@ -35,6 +35,11 @@ struct range { uint32_t first, end; };
 static struct test { char *name; struct range *ranges; size_t count, capacity; } *tests;
 static size_t test_count, test_capacity;
 static struct test *open_test;
+// Tests may call the runner from several threads: the marks and the final report take this lock
+// (a spinlock, so the runtime needs no thread library).
+static volatile char marks_lock;
+static void lock_marks(void) { while (__atomic_test_and_set(&marks_lock, __ATOMIC_ACQUIRE)) {} }
+static void unlock_marks(void) { __atomic_clear(&marks_lock, __ATOMIC_RELEASE); }
 
 #ifndef __APPLE__
 static int first_image(struct dl_phdr_info *info, size_t size, void *data) {
@@ -99,6 +104,7 @@ static void close_test(void) {
 
 // The test runner calls this where the test `name` (`count` bytes) starts.
 void jaic_coverage_mark(const char *name, long count) {
+    lock_marks();
     close_test();
     if (!marked) {
         marked = 1;
@@ -115,11 +121,14 @@ void jaic_coverage_mark(const char *name, long count) {
     if (!t->name) abort();
     memcpy(t->name, name, (size_t)count);
     t->name[count] = 0;
-    for (long i = 0; i < count; i++) if (t->name[i] == '\n') t->name[i] = ' ';
+    // The report is one name per line: a control character cannot stay in it.
+    for (long i = 0; i < count; i++) if ((unsigned char)t->name[i] < 0x20) t->name[i] = ' ';
     open_test = t;
+    unlock_marks();
 }
 
 static void write_report(void) {
+    lock_marks();
     close_test();
     char exe[1024];
     executable_path(exe, sizeof exe);
@@ -130,7 +139,10 @@ static void write_report(void) {
     if (file && *file) snprintf(path, sizeof path, "%s", file);
     else snprintf(path, sizeof path, "%s/%s.%d.cov", directory, name, (int)getpid());
     FILE *out = fopen(path, "w");
-    if (!out) return;
+    if (!out) {
+        unlock_marks();
+        return;
+    }
     intptr_t slide = image_slide();
     fprintf(out, "jaic-coverage 2\nexe %s\n", exe);
     for (int m = 0; m < module_count; m++) {
@@ -152,6 +164,7 @@ static void write_report(void) {
         }
     }
     fclose(out);
+    unlock_marks();
 }
 
 void __sanitizer_cov_trace_pc_guard_init(uint32_t *start, uint32_t *stop) {
