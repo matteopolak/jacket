@@ -71,6 +71,7 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Doc editors keep inlay hints while you type, dropping only those on the lines you edit until the server answers.
 - Extension pages are shorter, and comparison pages open with a features table and generated benchmark results.
 - A Third-party material page lists each copied, translated or modelled item with its upstream, license and notice.
+- The playground file list is a folder tree with New File, New Folder, rename, delete and a right-click menu.
 
 #### Editors
 
