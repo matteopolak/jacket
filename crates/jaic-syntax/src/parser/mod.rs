@@ -732,7 +732,9 @@ fn describe(tok: &Tok) -> String {
     }
 }
 
-/// Whether `word` names a builtin type, which no declaration may take as its name.
+/// Whether `word` names a builtin type, which no declaration may take as its name. The wider
+/// scalars (`s128`, `u128`, `float16`, `float128`) are left out: they were added after programs had
+/// declared types of those names, so a declaration of one shadows the builtin, like `Type` does.
 pub(super) fn is_builtin_type_name(word: &str) -> bool {
     matches!(
         word,
@@ -751,11 +753,7 @@ pub(super) fn is_builtin_type_name(word: &str) -> bool {
             | "u16"
             | "u32"
             | "u64"
-            | "s128"
-            | "u128"
-            | "float16"
             | "float32"
             | "float64"
-            | "float128"
     )
 }

@@ -505,6 +505,8 @@ class PreCommitHookTests(unittest.TestCase):
             "Cargo.toml", '[package]\nname = "x"\nversion = "0.2.0"\nedition = "2024"\n'
         )
         sh(["git", "add", "Cargo.toml", "Cargo.lock", "src"], self.repo)
+        # The hook refuses a target folder other checkouts share, which a machine's cargo config may name.
+        self.env["CARGO_TARGET_DIR"] = str(Path(self.tmp.name) / "lock-check")
         result = self.commit()
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("./Cargo.lock is out of date", result.stderr)

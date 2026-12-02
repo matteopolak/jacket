@@ -101,7 +101,6 @@ Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one 
 ### Breaking changes
 
 - Compile-time code checks `s64`/`u64` casts like run time: `cast(u64) -1` fails; `cast,no_check` keeps the bits.
-- `s128`, `u128`, `float128` and `float16` are keywords, so identifiers with those names no longer compile.
 - Float16's `Float16` is the built-in `float16`, so `cast(u16) h` converts the value; `cast,force(u16) h` gives the bits.
 - `Extensions/Long_Double` is removed: use `float128`, or `#jaic_type long_double` for C's `long double`. `jacket migrate` rewrites the import and names.
 
