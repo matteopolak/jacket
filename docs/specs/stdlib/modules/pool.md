@@ -3,12 +3,8 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `POOL_BUCKET_SIZE_DEFAULT :: 65536`
 - `POOL_OVERSIZED_SIZE_DEFAULT :: 6554`
-- `STAMP :: 0xcc`
-- `HEADER_SIZE :: size_of(Memblock)`
 - `Pool :: struct`
 - `set_allocators :: (pool: *Pool, block_allocator : Allocator = .{})`
 - `get :: (using pool: *Pool, nbytes: s64) -> *void`
@@ -18,11 +14,8 @@ Only names visible through the module’s exported scope are listed. Declaration
 - `calculate_used_memory :: (using pool: Pool) -> inband_size: s64, outband_count: s64`
 
 
-- `example_usage :: ()`
 
 ## Public aggregate shapes and enum values
-
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
 
 ### `Pool`
 
@@ -33,16 +26,7 @@ Pool :: struct {
     oversized_size:  s64 = POOL_OVERSIZED_SIZE_DEFAULT;
     alignment := 8;
 
-    current_memblock : *Memblock;
-    current_pos      : *u8;
-    bytes_left       : s64;
-
     block_allocator  : Allocator;
-
-    unused_memblocks:        *Memblock;
-    used_memblocks:          *Memblock;
-    first_used_memblock:     *Memblock;
-    out_of_band_allocations: *Memblock;
 
     overwrite_memory        := false;
 
@@ -56,7 +40,7 @@ Pool :: struct {
 }
 ```
 
-The pointer fields `current_memblock`, `unused_memblocks`, `used_memblocks`, `first_used_memblock`, and `out_of_band_allocations` expose the same private linked-header shape when callers inspect them: each node has `next: *same node` and a `data: void` flexible tail marker. This is a reachable layout through public fields, but the helper type itself is not an exported module name; clients should treat these links as allocator bookkeeping rather than a supported mutation interface.
+Callers must not read or modify the omitted bookkeeping fields.
 ## Behavioral contract
 
 `Pool` is a bulk-lifetime allocator. `get(nbytes)` returns uninitialized storage aligned to `alignment` (default 8), advancing within a block; negative sizes are invalid. If `nbytes >= oversized_size`, it obtains a separately tracked out-of-band allocation from `block_allocator`. If the backing allocator fails, `get` returns null. `pool_allocator_proc` answers `IS_THIS_YOURS` for addresses inside any block it handed out, ordinary or oversized. Ordinary block exhaustion requests another block; failure to obtain one also returns null. Configure the backing allocator before allocations that depend on it. `pool_allocator_proc` selects the default allocator on its first allocation when `block_allocator.proc` is null.
@@ -65,10 +49,10 @@ The pointer fields `current_memblock`, `unused_memblocks`, `used_memblocks`, `fi
 
 The default block and oversized thresholds are 65,536 and 6,554 bytes; alignment defaults to 8 and must be a power of two (it is not validated). Optional overwrite-on-reset stamps used blocks to help expose stale pointers. The module parameter `USE_UNMAPPING_ALLOCATOR` defaults false. When true, and no explicit allocator is passed to `set_allocators`, the pool selects the Unmapping_Allocator and sets `free_memblocks_on_reset` true. An explicitly supplied allocator still takes precedence and does not have that flag changed by this option. Consequently reset frees both ordinary and oversized backing allocations through the selected allocator; release additionally frees any retained ordinary blocks. The pool does not itself own or destroy the selected allocator. Any retention or page-protection behavior after a backing `FREE` is that allocator's contract (the Unmapping_Allocator retains freed mappings as inaccessible memory). With the option false and no explicit allocator, the active context allocator is captured.
 
-`set_allocators` checks only whether `pool.block_allocator.proc` is non-null. If it is non-null, the call logs an error and leaves the existing allocator selection unchanged. This guard is based on the current allocator field, not a separate historical-use marker or whether blocks remain allocated. Thus a default-initialized pool can be configured; after the backing allocator has been selected, another configuration call is rejected even before the first allocation. A normal block allocation through `get` or the allocator procedure selects the backing allocator if needed, so later configuration is rejected. `reset` clears current-block and allocation-list state but preserves `block_allocator`; it also preserves `free_memblocks_on_reset`. This holds whether reset retains ordinary blocks or frees them. `release` first resets and then frees retained blocks, but also preserves the allocator descriptor and option fields. Therefore `set_allocators` remains rejected after either kind of reset or after `release`. The module defines no separate `fini` operation. This is the source's observable configuration guard, not a claim that copying a `Pool` value is forbidden. For safe use, select one backing allocator before allocations and keep its lifetime valid for every retained pool block.
+`set_allocators` takes effect only while the pool has no backing allocator selected. It checks whether `pool.block_allocator.proc` is non-null; if it is, the call logs an error and leaves the existing selection unchanged. A default-initialized pool can be configured. The selection is made by an earlier `set_allocators` call, or by the first block allocation through `get` or the allocator procedure when no allocator was chosen. `reset` and `release` keep `block_allocator` and `free_memblocks_on_reset`, so `set_allocators` remains rejected after either. The module defines no separate `fini` operation. Copying a `Pool` value is not prevented by this check. For safe use, select one backing allocator before allocations and keep its lifetime valid for every retained pool block.
 
-Depends on the supplied/context allocator and, when enabled, the unmapping allocator; oversized-allocation logging can use Basic logging and stack traces.
+When oversized-allocation logging is enabled, the messages are written through Basic logging and can include stack traces.
 
 ## Portability notes
 
-The `USE_UNMAPPING_ALLOCATOR` module parameter is an extension of this repository: the official `Pool` module takes different parameters, so `#import "Pool"(USE_UNMAPPING_ALLOCATOR = true)` is `Too many module parameters` there. Code that must build with both compilers imports `Pool` plainly.
+A `Pool` that declares no module parameters rejects `#import "Pool"(USE_UNMAPPING_ALLOCATOR = true)` with `Too many module parameters`.

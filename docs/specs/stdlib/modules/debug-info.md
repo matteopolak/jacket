@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `parse_codeview_types :: (data: [] u8, expect_codeview_version := true, verbose := false) -> bool, [] *Codeview_Type`
 - `dump_codeview_types :: (types: [] *Codeview_Type, ids: [] *Codeview_Type) -> bool`
 - `Codeview_Debug_Info :: struct`
@@ -175,11 +173,11 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 - `symbol_type: Codeview_Symbol_Type`
 
-Concrete symbol records that declare a leading `using #as base: Codeview_Symbol` store that base member first and expose its `symbol_type` through the `using` member. Where the concrete declaration assigns a fixed tag, the tag values are listed below; procedure records retain the parsed procedure variant. The base begins at aggregate offset zero; later offsets and padding follow the target Jai aggregate ABI. This public record layout is distinct from the serialized CodeView payload layout.
+Concrete symbol records that declare a leading `using #as base: Codeview_Symbol` expose its `symbol_type` through the `using` member. Where the concrete declaration assigns a fixed tag, `symbol_type` is fixed to that tag; procedure records retain the parsed procedure variant.
 
 #### `Codeview_Symbol_Compile` (struct)
 
-- `base: Codeview_Symbol` (the common leading storage; its `symbol_type` is fixed to `.COMPILE`)
+- `base: Codeview_Symbol` (its `symbol_type` is fixed to `.COMPILE`)
 - `target_cpu: u8`
 - `language: u8`
 - `flags: u16`
@@ -187,11 +185,10 @@ Concrete symbol records that declare a leading `using #as base: Codeview_Symbol`
 
 #### `Codeview_Symbol_Compile3` (struct)
 
-- `base: Codeview_Symbol` (the common leading storage; its `symbol_type` is fixed to `.COMPILE3`)
+- `base: Codeview_Symbol` (its `symbol_type` is fixed to `.COMPILE3`)
 - `language:         u8`
 - `flags1:           u8`
 - `flags2:           u8`
-- `reserved:         u8`
 - `target_cpu:       u16`
 - `fe_version:       Version`
 - `be_version:       Version`
@@ -200,7 +197,7 @@ Concrete symbol records that declare a leading `using #as base: Codeview_Symbol`
 
 #### `Codeview_Symbol_Procedure` (struct)
 
-- `base: Codeview_Symbol` (common leading storage; `symbol_type` is one of `.LPROC32`, `.GPROC32`, `.LPROC32_ID`, or `.GPROC32_ID` for records recognized by `is_procedure`)
+- `base: Codeview_Symbol` (`symbol_type` is one of `.LPROC32`, `.GPROC32`, `.LPROC32_ID`, or `.GPROC32_ID` for records recognized by `is_procedure`)
 - `parent:             u32`
 - `end:                u32`
 - `next:               u32`
@@ -236,8 +233,6 @@ Concrete symbol records that declare a leading `using #as base: Codeview_Symbol`
 #### `Codeview_Symbol_Frame_Proc` (struct)
 
 - `frame_bytes:     u32 #align 2`
-- `pad_bytes:       u32 #align 2`
-- `pad_offset:      u32 #align 2`
 - `save_regs_bytes: u32 #align 2`
 - `eh_offset:       u32 #align 2`
 - `eh_section_id:   u16 #align 2`
@@ -311,7 +306,7 @@ Concrete symbol records that declare a leading `using #as base: Codeview_Symbol`
 
 #### `Codeview_Symbol_Inline_Site` (struct)
 
-- `base: Codeview_Symbol` (common leading storage; `symbol_type` is `.INLINESITE`)
+- `base: Codeview_Symbol` (`symbol_type` is `.INLINESITE`)
 - `parent:     u32`
 - `end:        u32`
 - `inlinee:    Item_Id`
@@ -367,16 +362,16 @@ Concrete symbol records that declare a leading `using #as base: Codeview_Symbol`
 
 - `kind: Codeview_Leaf_Type`
 
-The concrete typed records that declare `using #as base` embed this common record first under the field name `base`, and expose its `kind` through the `using` member. The `base` member begins at aggregate offset zero; subsequent padding and field offsets follow the target's ordinary Jai aggregate layout because these records declare no explicit packing override. The listed `kind` values are fixed by concrete record type. This is the public aggregate representation used by returned `*Codeview_Type` values; serialized CodeView record bytes are a separate format.
+The concrete typed records that declare `using #as base` expose its `kind` through the `using` member, and the listed `kind` values are fixed by concrete record type. Returned `*Codeview_Type` values use this public aggregate representation.
 
 #### `Codeview_Builtin` (struct)
 
-- `base: Codeview_Type` (common leading storage; `kind` is `.BUILTIN`)
+- `base: Codeview_Type` (`kind` is `.BUILTIN`)
 - `id: Type_Id`
 
 #### `Codeview_Struct` (struct)
 
-- `base: Codeview_Type` (common leading storage; `kind` is `.STRUCTURE`)
+- `base: Codeview_Type` (`kind` is `.STRUCTURE`)
 - `num_fields: u16`
 - `properties: Struct_Properties`
 - `field_list: Type_Id`
@@ -648,10 +643,6 @@ The concrete typed records that declare `using #as base` embed this common recor
 - `ANNOTATION                           :: 0x1019`
 - `GMANPROC_ST                          :: 0x101a`
 - `LMANPROC_ST                          :: 0x101b`
-- `RESERVED1                            :: 0x101c`
-- `RESERVED2                            :: 0x101d`
-- `RESERVED3                            :: 0x101e`
-- `RESERVED4                            :: 0x101f`
 - `LMANDATA_ST                          :: 0x1020`
 - `GMANDATA_ST                          :: 0x1021`
 - `MANFRAMEREL_ST::                     0x1022`
@@ -766,9 +757,8 @@ The concrete typed records that declare `using #as base` embed this common recor
 - `GDATA_HLSL32_EX                      :: 0x1164`
 - `LDATA_HLSL32_EX                      :: 0x1165`
 - `INLINEES                             :: 0x1168`
-- `RECTYPE_MAX                          :: 0x1169` (one past the highest listed symbol record)
+- `RECTYPE_MAX                          :: 0x1169` (one past the highest symbol record)
 - `RECTYPE_LAST                         :: 0x1168` (`RECTYPE_MAX - 1`)
-- `RECTYPE_PAD                          :: 0x1269` (`RECTYPE_MAX + 0x100`)
 
 #### `Codeview_Leaf_Type` (enum)
 
@@ -898,7 +888,7 @@ The concrete typed records that declare `using #as base` embed this common recor
 - `MATRIX           :: 0x151c`
 - `VFTABLE          :: 0x151d`
 - `ENDOFLEAFRECORD  :: VFTABLE`
-- `TYPE_LAST        :: 0x151e` (one past the highest listed type record)
+- `TYPE_LAST        :: 0x151e` (one past the highest type record)
 - `TYPE_MAX         :: 0x151d` (`TYPE_LAST - 1`)
 - `FUNC_ID          :: 0x1601`
 - `MFUNC_ID         :: 0x1602`
@@ -907,7 +897,7 @@ The concrete typed records that declare `using #as base` embed this common recor
 - `STRING_ID        :: 0x1605`
 - `UDT_SRC_LINE     :: 0x1606`
 - `UDT_MOD_SRC_LINE :: 0x1607`
-- `ID_LAST          :: 0x1608` (one past the highest listed ID record)
+- `ID_LAST          :: 0x1608` (one past the highest ID record)
 - `ID_MAX           :: 0x1607` (`ID_LAST - 1`)
 - `NUMERIC          :: 0x8000`
 - `CHAR             :: 0x8000`
@@ -933,22 +923,6 @@ The concrete typed records that declare `using #as base` embed this common recor
 - `DATE             :: 0x801a`
 - `UTF8STRING       :: 0x801b`
 - `REAL16           :: 0x801c`
-- `PAD0             :: 0xf0`
-- `PAD1             :: 0xf1`
-- `PAD2             :: 0xf2`
-- `PAD3             :: 0xf3`
-- `PAD4             :: 0xf4`
-- `PAD5             :: 0xf5`
-- `PAD6             :: 0xf6`
-- `PAD7             :: 0xf7`
-- `PAD8             :: 0xf8`
-- `PAD9             :: 0xf9`
-- `PAD10            :: 0xfa`
-- `PAD11            :: 0xfb`
-- `PAD12            :: 0xfc`
-- `PAD13            :: 0xfd`
-- `PAD14            :: 0xfe`
-- `PAD15            :: 0xff`
 
 #### `Codeview_Access` (enum)
 
@@ -1054,7 +1028,6 @@ The concrete typed records that declare `using #as base` embed this common recor
 - `NEAR32       :: 0x0a`
 - `FAR32        :: 0x0b`
 - `_64          :: 0x0c`
-- `UNUSEDPTR    :: 0x0d`
 
 #### `Debug_Info` (struct)
 
@@ -1705,41 +1678,21 @@ The concrete typed records that declare `using #as base` embed this common recor
 
 #### Contextual layout dependencies
 
-The following shapes are required to interpret public `Parse_Context`, `Msf`, and `Pdb` signatures or fields. Types identified as module-contextual below are dependencies of those public aggregate shapes; this does not add independent exports to the declaration inventory.
+- `Parse_Context` is the parser context argument of `parse_compilation_unit_v4`. It carries the debug-info and debug-string data, the current compilation unit, and the subprogram and block nesting. `parse_compilation_unit_v4` sets the active unit during the call and clears it on return. The debug-string and line-program bytes are borrowed inputs.- `Msf` holds the stream table of a multi-stream file. `UPN` (page number) and `UNSN` (stream number) are `u32` aliases. `parse_msf` retains a view of the caller's input bytes, so the input must stay alive while the returned `Msf` is used. Stream and parser arrays use the active allocator, and there is no public deinitializer. `get_stream_data` returns a newly allocated byte array for the caller to release.
+- `Pdb` holds a `GUID` signature. Callers can treat `Pdb.name_table` as opaque unless using APIs that accept it. `GUID` has fields `Data1` (`u32`), `Data2` (`u16`), `Data3` (`u16`), and `Data4` (`[8] u8`). `parse_pdb` returns allocated parser arrays and a name-table buffer; its embedded `Msf.content` still refers to the supplied file bytes.
 
-`Parse_Context` is the contextual argument type named by `parse_compilation_unit_v4`:
-
-- `debug_info: Debug_Info`
-- `debug_string_data: [] u8`
-- `depth: int`
-- `verbose: bool`
-- `current_compilation_unit: *Compilation_Unit`
-- `subprogram_stack: [..] *Subprogram`
-- `block_stack: [..] *Lexical_Block`
-
-Its active compilation-unit and traversal stacks are parser context; `parse_compilation_unit_v4` sets and clears the active-unit pointer during the call. The supplied debug-string bytes and line-program bytes are borrowed inputs. Do not assume `Parse_Context` is a separately exported utility type beyond its appearance in that signature.
-
-`Msf` contains these contextual MSF types:
-
-- `UPN` and `UNSN` are aliases of `u32` (universal page number and unified stream number).
-- `Msf_Header_Big` is a union of `pg: Pg` and the named `data` header view. `Pg` contains `rgb: [4096] u8`. The `data` view contains `magic: [30] u8`, `page_size: s32`, `valid_fpm_page_no: UPN`, `page_count: UPN`, `st: Stream_Info_Persist`, and `mpspnpnSt: [2] u32`. `Stream_Info_Persist` contains `byte_count: s32` and `stream_page_numbers: s32`. The header magic is the 30-byte MSF signature already described by the format.
-- `Msf_Parms` has fields `cbPg: s32`, `page_size_in_bytes: u32`, `mask_cb_pg_mod: u32`, `cbitsFpm: s32`, `cpgFileGrowth: s32`, `pnMax: UPN`, `cpnFpm: UPN`, `pnFpm0: UPN`, `pnFpm1: UPN`, and `pnDataMin: UPN`.
-- `Stream_Table` contains `page_size_in_bytes: u32` and `stream_infos: [..] Stream_Info`.
-- `Stream_Info` contains `byte_count: s32 = -1` and `stream_page_numbers: [..] UPN`; `-1` means no stream data.
-
-`Pdb` uses contextual `Name_Table` and `GUID` fields. `Name_Table` is declared in file scope and is not an importer-visible type. Its embedded referent has `buffer: [] u8` and `string_to_name_map: Pdb_Map(String_Offset, Name_Index)`; this is contextual shape only, not an exported type contract. The private map record has `keys: [] Key`, `values: [] Value`, `present: Int_Set`, and `deleted: Int_Set`; the instantiated key/value types are `String_Offset` (`s32`) and `Name_Index` (`u32`). These map and alias declarations are also file-scope; do not expose them as standalone imports. Callers can treat the `Pdb.name_table` value as opaque unless using APIs that accept it. `GUID` has `Data1: u32`, `Data2: u16`, `Data3: u16`, and `Data4: [8] u8`. `parse_msf` retains a view of the caller's input bytes and its header pointer refers into that view, so the input must stay alive while the returned `Msf` uses it. Stream and parser arrays use the active allocator; there is no public aggregate deinitializer. `get_stream_data` returns a newly allocated byte array for the caller to release. `parse_pdb` returns allocated parser arrays and a name-table buffer; its embedded `Msf.content` still refers to the supplied file bytes. The PDB/MSF aggregates have no public deinitializer, so ownership/release beyond allocator-managed storage is not separately specified.
+The PDB and MSF aggregates have no public deinitializer, so ownership and release beyond allocator-managed storage is not separately specified.
 
 ## DWARF frame parser behavior
 
-`parse_common_information_entry` supports the version-1 CIE form with a 32-bit identifier equal to zero. A 64-bit length marker is read, but the 32-bit identifier model means this is not full DWARF64 support. This is the `.eh_frame` CIE convention; `.debug_frame` CIE identifiers are not accepted. CIE augmentation strings and augmentation-data slices borrow the input section. Decoded instruction arrays are allocated using the active allocator.
+`parse_common_information_entry` supports the version-1 CIE form with a 32-bit identifier equal to zero. A 64-bit length marker is read, but the 32-bit identifier model means this is not full DWARF64 support. This is the `.eh_frame` CIE convention; `.debug_frame` CIE identifiers are not accepted. CIE augmentation strings and augmentation-data slices borrow the input section.
+`parse_frame_description_entry` reads the encoded 32-bit backward distance from the FDE's CIE-pointer field, resolves it relative to that field, and stores the resulting section offset in `Frame_Description_Entry.cie_offset`. The parser checks that this resolved offset equals the supplied CIE's `offset`; `cie_offset` is therefore not the raw encoded distance. Its CIE-pointer handling follows `.eh_frame`; `.debug_frame` FDE/CIE pointer conventions are unsupported. The returned augmentation-data slice borrows the input section.
 
-`parse_frame_description_entry` reads the encoded 32-bit backward distance from the FDE's CIE-pointer field, resolves it relative to that field, and stores the resulting section offset in `Frame_Description_Entry.cie_offset`. The parser checks that this resolved offset equals the supplied CIE's `offset`; `cie_offset` is therefore not the raw encoded distance. Its CIE-pointer handling follows `.eh_frame`; `.debug_frame` FDE/CIE pointer conventions are unsupported. The returned augmentation-data slice borrows the input section, while the decoded instruction array uses the active allocator.
+For FDE initial-location decoding, the `R` CIE augmentation supplies the pointer encoding. The supported forms are absolute 8-byte address (`0x00`) and signed 4-byte PC-relative address (`0x1b`); other format/application combinations fail. The PC-relative base is the section address of the encoded initial-location field. The range uses the corresponding unsigned width (8 bytes for `0x00`, 4 bytes for `0x1b`) and is not relative. Without an `R` augmentation the zero encoding selects absolute 8-byte addresses and ranges. The CIE parser accepts only version 1.
 
-For FDE initial-location decoding, the `R` CIE augmentation supplies the pointer encoding. The supported forms are absolute 8-byte address (`0x00`) and signed 4-byte PC-relative address (`0x1b`); other format/application combinations fail. The PC-relative base is the section address of the encoded initial-location field. The range uses the corresponding unsigned width (8 bytes for `0x00`, 4 bytes for `0x1b`) and is not relative. Without an `R` augmentation the zero encoding selects absolute 8-byte addresses and ranges. The CIE parser accepts only version 1 and does not retain a separate `address_size` field.
+`decode_cfa_instructions` accepts only instructions whose operands fit its two scalar `Argument` union slots. It does not decode DWARF expression blocks; expression-bearing instructions and `SET_LOC` are unsupported and produce failure. Operand byte order is the parser's little-endian section order.
 
-`decode_cfa_instructions` accepts only instructions whose operands fit its two scalar `Argument` union slots. It does not decode DWARF expression blocks; expression-bearing instructions and `SET_LOC` are unsupported and produce failure. Operand byte order is the parser's little-endian section order. The decoder has no separate address-size or CIE parameter, so its accepted instruction subset does not infer or apply CIE-specific address-size state.
-
-`is_procedure` recognizes the four procedure-record tags listed in `Codeview_Symbol_Procedure.base.symbol_type`; other symbol tags return false. A procedure stores its address range, type, flags, name, and its associated inline-site pointers in the public fields listed above. An inline site embeds `Codeview_Symbol` first, fixes the tag to `.INLINESITE`, and stores its parent/end references, inlinee item identifier, binary annotations, and child inline sites. These declarations establish Jai member order and the leading base member; exact padding and later offsets follow the target's Jai aggregate ABI, not CodeView's serialized byte layout.
+`is_procedure` recognizes the four procedure-record tags listed in `Codeview_Symbol_Procedure.base.symbol_type`; other symbol tags return false. A procedure stores its address range, type, flags, name, and its associated inline-site pointers in its public fields. An inline site fixes its tag to `.INLINESITE` and stores its parent and end references, inlinee item identifier, binary annotations, and child inline sites.
 
 `decode_inline_site_line_info` requires a matching entry in `Codeview_Debug_Info.inlinee_line_info`; if none matches the site's inlinee identifier it returns failure. Decoded code offsets and lengths are associated with the containing procedure's segment. Annotation state can change file, line, statement status, and columns; the returned public line shape carries start columns, while column-end deltas are not represented. An unfinished final line sequence is a failure. Zero-line/zero-length annotation streams do not have a guaranteed successful result.
 
@@ -1806,6 +1759,4 @@ For FDE initial-location decoding, the `R` CIE augmentation supplies the pointer
 
 The module parses DWARF and CodeView debug information into Jai-side records for inspecting source locations, types, and symbols. The parser is incomplete. Unsupported sections/encodings may not be represented; malformed-input failure behavior is not a stable contract. Parsed data lifetime follows the parser's returned structures and allocator fields.
 
-The public surface is a direct native binding: declared records, constants, and function signatures preserve the represented external ABI; this wrapper does not itself define a different ownership or error model. Native status/error values and handle lifetimes follow the external API. ABI compatibility across external-library versions is not specified unless a version note appears above.
-
-External libraries/frameworks named in source: no explicit `#library` name identified.
+The public surface is a direct native binding: declared records, constants, and function signatures preserve the represented external ABI; this wrapper does not itself define a different ownership or error model. Native status/error values and handle lifetimes follow the external API.

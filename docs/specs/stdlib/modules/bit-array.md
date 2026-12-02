@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `Bit_Array :: struct`
 - `init_bit_array :: (array: *Bit_Array, count: int)`
 - `make_bit_array :: (count: int) -> Bit_Array`
@@ -23,12 +21,11 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 #### `Bit_Array` (struct)
 
-- `slots: [] s64`
-- `count: int`
-- `allocator: Allocator`
+- `count: int` (number of logical bits)
+- `allocator: Allocator` (storage allocator; the context allocator is used when unset)
 
 ## Behavioral contract and constraints
 
-`init_bit_array` allocates `ceil(count/64)` `s64` words through `array.allocator` or, when unset, `context.allocator`. Newly allocated words are zero-initialized by `Basic.NewArray`; calling init twice without deinit leaks/replaces the previous allocation and is unsupported. `make_bit_array` returns the initialized value. `deinit` frees storage with the recorded allocator and nulls `slots.data`; it does not promise to clear `count`.
+`init_bit_array` allocates storage for `count` bits through `array.allocator` or, when unset, `context.allocator`. Newly allocated storage is zeroed; calling init twice without deinit leaks/replaces the previous allocation and is unsupported. `make_bit_array` returns the initialized value. `deinit` frees storage with the recorded allocator and leaves the array without storage; it does not promise to clear `count`.
 
-Indexed access and mutation require `0 <= i < count`; the implementation asserts the upper bound but does not explicitly assert nonnegativity, so negative indexes are invalid input. `set_bit`, `clear_bit`, `toggle_bit`, `set_bit_to`, and `operator []=` modify only the addressed bit. `clear_all_bits` zeroes all allocated words; `set_all_bits` and `toggle_all_bits` affect padding bits in the last word too. Reads and iteration are limited to logical indexes `[0,count)`. Ordinary `for` iteration visits every logical bit in increasing order: `it` is that bit's boolean value and `it_index` is its index. Flags must be zero. `only_set`/`only_unset` visit indexes whose value matches the requested state, yielding the selected boolean as `it` and the original logical index as `it_index`. No resize operation or concurrent-access guarantee is provided.
+Indexed access and mutation require `0 <= i < count`; the upper bound is asserted, but nonnegativity is not asserted, so negative indexes are invalid input. `set_bit`, `clear_bit`, `toggle_bit`, `set_bit_to`, and `operator []=` modify only the addressed bit. `clear_all_bits`, `set_all_bits` and `toggle_all_bits` apply to all storage; only logical indexes `[0,count)` are observable. Reads and iteration are limited to logical indexes `[0,count)`. Ordinary `for` iteration visits every logical bit in increasing order: `it` is that bit's boolean value and `it_index` is its index. Flags must be zero. `only_set`/`only_unset` visit indexes whose value matches the requested state, yielding the selected boolean as `it` and the original logical index as `it_index`. No resize operation or concurrent-access guarantee is provided.

@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `quick_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T`
 - `quick_sort :: (array: [] $T, f: (T) -> $R) -> [] T`
 - `compare_floats :: (a: float, b: float) -> s64`

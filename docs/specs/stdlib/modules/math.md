@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `ceil :: (x: float64) -> float64`
 - `floor :: (x: float64) -> float64`
 - `ceil :: (f: float) -> float`
@@ -281,7 +279,7 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 ## Conventions
 
-Components are 32-bit `float`. Coordinate systems are right-handed and angles are radians. Matrices are stored row-major (`_rc` is row `r`, column `c`) and act on column vectors, with the translation in the last column; `make_projection_matrix` and `make_frustum_matrix` build a camera that looks along -z with clip depth -1..1 (0..1 with `depth_range_01`), and `make_look_at_matrix` pairs with them when `x_is_forward` is false. `Quaternion` stores the vector part first and the scalar `w` last, and `Quaternion.{}` is the identity. `Complex` is `#type,isa Vector2`. `plane_dot` is `#symmetric`, so the point can come before the plane. The doc comments in `stdlib/Math/module.jai` carry the per-procedure behavior and examples.
+Components are 32-bit `float`. Coordinate systems are right-handed and angles are radians. Matrices are stored row-major (`_rc` is row `r`, column `c`) and act on column vectors, with the translation in the last column; `make_projection_matrix` and `make_frustum_matrix` build a camera that looks along -z with clip depth -1..1 (0..1 with `depth_range_01`), and `make_look_at_matrix` pairs with them when `x_is_forward` is false. `Quaternion` stores the vector part first and the scalar `w` last, and `Quaternion.{}` is the identity. `Complex` is `#type,isa Vector2`. `plane_dot` is `#symmetric`, so the point can come before the plane.
 
 ## Public type members
 
@@ -356,7 +354,7 @@ Components are 32-bit `float`. Coordinate systems are right-handed and angles ar
 
 The module groups scalar numeric constants and helpers for common math operations, geometry, and interpolation. Functions generally return numeric values directly; domain/range behavior is operation-specific and not uniformly checked. Callers should provide finite values and valid ranges where required; no global NaN/error policy is specified.
 
-The typed initialized constants use Jai's `name : Type : initializer` declaration form and are immutable; this includes `LOSSTH`, `FLOAT16_MAX`, and the typed integer limit values. Declarations using `::` are also constants. `LOSSTH` is read by the Cephes trigonometric range-reduction path; callers cannot change it to alter later calls. The limit values describe numeric bounds and do not redefine the representable range of their machine types.
+The typed initialized constants use Jai's `name : Type : initializer` declaration form and are immutable; this includes `LOSSTH`, `FLOAT16_MAX`, and the typed integer limit values. Declarations using `::` are also constants. Callers cannot change `LOSSTH` to alter later trigonometric calls. The limit values describe numeric bounds and do not redefine the representable range of their machine types.
 
 ### Operation-level behavior
 
@@ -380,7 +378,7 @@ Several transcendental routines delegate to host/compiler math operations, and t
 
 The three vector sizes also provide `multiply(vector, scalar)`, `distance_squared`, and `unit_vector`. For example, `Vector4.{1, 2, 3, 4} * Vector4.{5, 6, 7, 8}` returns `Vector4.{5, 12, 21, 32}`; use `dot_product` for a scalar dot product.
 
-Vector arithmetic lives in `stdlib/internal/numerics/math_vectors.jai` and depends on the vector types and scalar helpers loaded by `Math`, with no configuration flags. Keep the three vector overload families in step and extend `stdlib/Math/tests/vector-arithmetic.jai` when changing them. `Vector3` additionally multiplies by a `float64` scale factor on either side (and in `*=`), narrowing it to `float`; no other vector type or operator takes a `float64`. Quaternion multiplication has its own rotation-composition meaning and is implemented separately in `math_quaternion.jai`.
+`Vector3` additionally multiplies by a `float64` scale factor on either side (and in `*=`), narrowing it to `float`; no other vector type or operator takes a `float64`. Quaternion multiplication has its own rotation-composition meaning and is not a vector operator.
 
 ### Matrix operators
 
@@ -404,7 +402,3 @@ operators are the named `multiply` operations, while the vector/vector `*`
 operators are component-wise (Hadamard); the shared operator symbol therefore
 has overload-specific meaning determined by operand types. No matrix/matrix
 overload is marked `#symmetric`.
-
-## Portability notes
-
-A bare `sqrt` call resolves to a compiler intrinsic here. The official compiler reports it as an undeclared identifier unless the program names the module, so call it as `Math.sqrt` (or `using Math`) in code that must build with both.

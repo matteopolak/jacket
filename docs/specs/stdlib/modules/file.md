@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 ### Android-specific declarations
 
 - `File :: struct`
@@ -14,7 +12,7 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `file_current_position :: (file: File) -> s64, bool`
 - `file_set_position :: (file: File, pos: s64) -> bool`
 - `file_tell :: (file: File) -> (success: bool, position: s64)`
-- `file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool)`
+- `file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool)`; `Seek_Type` is a module-private enum with the values `START`, `CURRENT` and `END`. Importers pass those values as enum literals and cannot name the type.
 - `file_read :: (file: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64)`
 - `read_entire_file :: (file: File, zero_terminated := false) -> string, bool`
 - `file_write :: (file: *File, data: *void, length: s64) -> bool`
@@ -95,24 +93,12 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 ## Public type members
 
-### `Seek_Type` (contextual enum used by `file_seek`)
-
-`Seek_Type` is declared in module scope rather than exported as a standalone module name. The `type` argument accepts these enum values, including as inferred enum literals:
-
-```jai
-Seek_Type :: enum {
-    START   :: 0;
-    CURRENT :: 1;
-    END     :: 2;
-}
-```
-
 ### Android-specific type declarations
 
 #### `File` (struct; Android)
 
 - `kind: enum { FILE_SYSTEM; ASSET; }`
-- Anonymous union: `handle: *FILE` or `asset: *AAsset`; `kind` selects the active member.
+- Holds either a C `FILE` handle or an Android asset handle; `kind` selects which one is active.
 
 #### `Map_File_Info` (struct)
 
@@ -149,15 +135,13 @@ The file module wraps file open/read/write/seek/close operations and, on Android
 | `file_open` | Read mode opens binary read-only. Write mode with `keep_existing_content = false` creates or truncates. Write mode with `keep_existing_content = true` creates if needed and opens for read/write while preserving existing bytes. The success result determines whether the returned handle may be used; call `file_close` once when done. |
 | `file_read` | Reads at most the requested byte count. A nonpositive count and a null destination fail with zero bytes. Reaching EOF before the requested count is still success and reports the shorter count; an I/O error reports failure plus bytes already read. |
 | `read_entire_file` | Allocates returned storage; `zero_terminated` adds a NUL after the view's counted bytes. For a `File` argument it starts at the current file position and does not rewind, so callers needing the whole file should seek to the start first. At EOF, a shorter read can still succeed and the returned view count is the bytes actually read. |
-| `file_write` | The operation reports whether the full requested byte count was written; a false result does not report a partial count. The `String_Builder` overload walks its buffers and, by default, resets the builder even if writing fails; pass `do_reset = false` to retain it. |
-| Position/flush | `file_set_position` sets an absolute byte position; `file_seek` adds a signed byte offset relative to start, current position, or end. Unknown enum values and OS seek failures return `false`; the resulting position after failure is unspecified. `file_tell` returns success separately from the position, `(success, position)`, the reverse of `file_current_position`'s `(position, ok)`; both orders are kept because programs written against either rely on them. `file_flush` reports the platform flush result. Check each boolean before relying on the resulting position or persisted data. |
+| `file_write` | The operation reports whether the full requested byte count was written; a false result does not report a partial count. The `String_Builder` overload writes the builder's contents and, by default, resets the builder even if writing fails; pass `do_reset = false` to retain it. |
+| Position/flush | `file_set_position` sets an absolute byte position; `file_seek` adds a signed byte offset relative to start, current position, or end. Unknown enum values and OS seek failures return `false`; the resulting position after failure is unspecified. `file_tell` returns success separately from the position, `(success, position)`, the reverse of `file_current_position`'s `(position, ok)`. `file_flush` reports the platform flush result. Check each boolean before relying on the resulting position or persisted data. |
 | Convenience whole-file calls | `write_entire_file` uses truncating write mode. `read_entire_file(name, ...)` opens and closes its own handle and optionally logs failures. Returned data is allocated; the caller owns it. |
 
 The wrapper does not make concurrent access to one handle safe. Short reads at EOF are distinct from read errors; write failures expose no partial byte count. Exact native error codes remain platform-specific.
 
 The public surface is a direct native binding: declared records, constants, and function signatures preserve the represented external ABI; this wrapper does not itself define a different ownership or error model. Native status/error values and handle lifetimes follow the external API. ABI compatibility across external-library versions is not specified unless a version note appears above.
-
-External libraries/frameworks named in source: `ole32`, `shell32`.
 
 
 Platform coverage note: exports for Nintendo and PS5 targets are unspecified.

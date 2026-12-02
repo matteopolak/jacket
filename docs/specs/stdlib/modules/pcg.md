@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `random_get :: inline () -> u32`
 - `random_get_within_bound :: inline (bound: u32) -> u32`
 - `random_get_zero_to_one :: () -> float`
@@ -25,7 +23,7 @@ The module provides state-pointer APIs and convenience overloads backed by a mod
 ```jai
 state = state * multiplier + increment;
 ```
-The generator uses multiplier `6364136223846793005` and increment `1442695040888963407`; these values define the public sequence and are not importer-visible constants. Seeding sets the state to `cast(u64)new_seed * multiplier + increment`, also modulo 2^64; the first subsequent draw uses that seeded state as its pre-advance input. The global convenience API starts from a private state initialized to the increment value.
+The generator uses multiplier `6364136223846793005` and increment `1442695040888963407`; these values define the sequence. Seeding sets the state to `cast(u64)new_seed * multiplier + increment`, also modulo 2^64; the first subsequent draw uses that seeded state as its pre-advance input. The global convenience state begins at the increment value.
 
 `random_get_within_bound` and `random_get_within_bound2` require a nonzero bound (asserted) and return values in `[0, range)`. `random_get_zero_to_one` divides the draw by `2^32` in single precision; the very top draws would round up to `1.0`, so they give the largest float below 1 and the result is always in `[0, 1)`. `random_get_within_range` clamps into the range spanned by the bounds, given in either order.
 
@@ -43,4 +41,4 @@ For the state-pointer API, seeding with `42` produces state `0x91778aed87ee5eb1`
 | 4 | `0xd8cfe2c3` | `0xae1e2aac8d0e4175` |
 | 5 | `0x012b061e` | `0x06b6f019aa7b0de0` |
 
-This vector follows the public seed, pre-advance output, and wrapping state-update contract. It provides a compatibility check for those formulas; it does not guarantee that the generator is statistically suitable.
+The vector does not guarantee that the generator is statistically suitable.

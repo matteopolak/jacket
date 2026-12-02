@@ -3,10 +3,7 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
-- `WT :: #import "Window_Type"`
-- `Window_Type :: WT.Window_Type`
+- `Window_Type` (the window-handle type from the Window_Type module)
 
 - [OS == .WINDOWS] `WINDOWED_STYLE : u32 : WS_OVERLAPPEDWINDOW`
 - [OS == .WINDOWS] `FULLSCREEN_STYLE : u32 : WS_VISIBLE | WS_POPUP`
@@ -57,7 +54,6 @@ Saved_Window_Info :: struct {
 
 ```jai
 Saved_Window_Info :: struct {
-    mask: NSWindowStyleMask;
     window_frame: NSRect;
 }
 ```
@@ -70,7 +66,7 @@ Saved_Window_Info :: struct {}
 
 This module creates and queries native windows on Windows, Linux, macOS, and Android. The selected target determines the native handle type and `Saved_Window_Info` layout. Dimension and mouse queries return success indicators; `right_handed` selects the vertical coordinate orientation where supported. Windows ignores `wanted_msaa`; macOS ignores `parent`, `background_color_rgb`, and `wanted_msaa`. Platform-specific fullscreen behavior and dependencies follow the selected native window system.
 
-Desktop scale: macOS reports the backing scale (window sizes are points). Windows and X11 window sizes are device pixels, and the scale is the desktop DPI / 96: `GetDpiForWindow` on Windows, `Xft.dpi` from the X resource database on X11 (falling back to the screen's physical size, rounded to a whole scale). Explicit DPI keeps fractions (120 → 1.25), values outside 48–768 are ignored, and the scale never drops below 1. Windows asks for per-monitor-v2 awareness before its first window unless the process already chose one, and `Input` applies the rectangle `WM_DPICHANGED` suggests when a window moves between monitors. The shared rules are in `internal/window/dpi.jai`.
+Desktop scale: macOS reports the backing scale (window sizes are points). Windows and X11 window sizes are device pixels, and the scale is the desktop DPI / 96: `GetDpiForWindow` on Windows, `Xft.dpi` from the X resource database on X11 (falling back to the screen's physical size, rounded to a whole scale). Explicit DPI keeps fractions (120 → 1.25), values outside 48–768 are ignored, and the scale never drops below 1. Windows asks for per-monitor-v2 awareness before its first window unless the process already chose one, and `Input` applies the rectangle `WM_DPICHANGED` suggests when a window moves between monitors.
 
 ## Module parameters
 
@@ -81,6 +77,6 @@ Platform coverage note: Nintendo, PS5 branches exist, but their declarations are
 
 ## Window creation defaults
 
-`create_window`'s `background_color_rgb` parameter defaults to the contextual module constant `float.[0.15, 0.15, 0.2]`, inferred as a three-element `float` array. This is a dark blue-gray RGB color; the constant is in module scope and is not a separate exported name. `wanted_msaa` defaults to `DEFAULT_MSAA`, whose module-parameter default is `4` (`s32`). The `wanted_msaa` argument is ignored on Windows, macOS, and Android; Linux uses it as the requested multisample-buffer count.
+`create_window`'s `background_color_rgb` parameter defaults to `DEFAULT_WINDOW_CREATION_COLOR`, a dark blue-gray `[3] float` RGB color with the value `0.15, 0.15, 0.2`. `wanted_msaa` defaults to `DEFAULT_MSAA`, whose module-parameter default is `4` (`s32`). The `wanted_msaa` argument is ignored on Windows, macOS, and Android; Linux uses it as the requested multisample-buffer count.
 
-The default position is target-specific: Windows uses `(-1, -1)` to request the work-area origin; macOS centers only when both coordinates are `-1`; Linux and Android default to `(0, 0)`. A null parent is the default on all listed targets (Linux spells its null value `None`). The effective `background_color_rgb` parameter type is `[3] float`. Windows uses it when initializing the shared window class, and Linux uses it for the X11 window background; macOS ignores it. Android's implementation asserts that `android_app` is initialized, ignores every creation argument, and returns the current `android_app.window`, so dimensions, title, position, parent, color, and MSAA do not create or configure a distinct native window there.
+The default position is target-specific: Windows uses `(-1, -1)` to request the work-area origin; macOS centers only when both coordinates are `-1`; Linux and Android default to `(0, 0)`. A null parent is the default on all listed targets (Linux spells its null value `None`). The effective `background_color_rgb` parameter type is `[3] float`. Windows uses it when initializing the shared window class, and Linux uses it for the X11 window background; macOS ignores it. On Android, `create_window` requires an initialized `android_app`, ignores every creation argument, and returns the current `android_app.window`. Dimensions, title, position, parent, color and MSAA therefore do not create or configure a separate native window there.

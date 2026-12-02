@@ -2,10 +2,7 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `Apple_Universal_Binary :: struct`
-- `Arch_File :: struct`
 - `is_apple_universal :: (file_content: string) -> bool`
 - `parse_apple_universal_file :: (path: string) -> success: bool, Apple_Universal_Binary`
 - `parse_apple_universal :: (content: string, filename: string, verbose := false) -> success: bool, Apple_Universal_Binary`
@@ -515,13 +512,7 @@ Visible public declarations and module-conditional variants are listed below. Pr
 #### `Apple_Universal_Binary` (struct)
 
 - `content: string`
-- `files: [] Arch_File`
-
-#### `Arch_File` (struct)
-
-- `cpu_type: Cpu_Type`
-- `cpu_subtype: Cpu_Subtype`
-- `data: [] u8`
+- `files: [] per-architecture file record` (its visible members are `cpu_type: Cpu_Type`, `cpu_subtype: Cpu_Subtype` and `data: [] u8`)
 
 #### `Archive` (struct)
 
@@ -842,7 +833,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `ncmds:      u32`
 - `sizeofcmds: u32`
 - `flags:      u32`
-- `reserved:   u32`
 
 #### `load_command` (struct)
 
@@ -892,8 +882,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `reloff:    u32`
 - `nreloc:    u32`
 - `flags:     u32`
-- `reserved1: u32`
-- `reserved2: u32`
 
 #### `section_64` (struct)
 
@@ -906,9 +894,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `reloff:    u32`
 - `nreloc:    u32`
 - `flags:     u32`
-- `reserved1: u32`
-- `reserved2: u32`
-- `reserved3: u32`
 
 #### `fvmlib` (struct)
 
@@ -994,12 +979,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `cmdsize:      u32`
 - `init_address: u32`
 - `init_module:  u32`
-- `reserved1:    u32`
-- `reserved2:    u32`
-- `reserved3:    u32`
-- `reserved4:    u32`
-- `reserved5:    u32`
-- `reserved6:    u32`
 
 #### `routines_command_64` (struct)
 
@@ -1007,12 +986,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `cmdsize:      u32`
 - `init_address: u64`
 - `init_module:  u64`
-- `reserved1:    u64`
-- `reserved2:    u64`
-- `reserved3:    u64`
-- `reserved4:    u64`
-- `reserved5:    u64`
-- `reserved6:    u64`
 
 #### `symtab_command` (struct)
 
@@ -1085,10 +1058,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 #### `dylib_reference` (struct)
 
-- `__bitfield: u32`
-
-`get_isym` and `set_isym` address the low 24 bits of `__bitfield`; `get_flags` and `set_flags` address its high 8 bits. These are views of the stored word, not separate aggregate fields.
-
 #### `twolevel_hints_command` (struct)
 
 - `cmd:     u32`
@@ -1097,10 +1066,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `nhints:  u32`
 
 #### `twolevel_hint` (struct)
-
-- `__bitfield: u32`
-
-`get_isub_image` and `set_isub_image` address the low 8 bits of `__bitfield`; `get_itoc` and `set_itoc` address its high 24 bits. These are views of the stored word.
 
 #### `prebind_cksum_command` (struct)
 
@@ -1148,7 +1113,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `cryptoff:  u32`
 - `cryptsize: u32`
 - `cryptid:   u32`
-- `pad:       u32`
 
 #### `version_min_command` (struct)
 
@@ -1251,21 +1215,13 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `vmaddr:   u64`
 - `fileoff:  u64`
 - `entry_id: lc_str`
-- `reserved: u32`
 
 #### `relocation_info` (struct)
 
 - `r_address:  s32`
-- `__bitfield: u32`
-
-The public getters/setters expose `r_symbolnum` in bits 0–23, `r_pcrel` in bit 24, `r_length` in bits 25–26, `r_extern` in bit 27, and `r_type` in bits 28–31 of `__bitfield`. These are views of the word, not additional aggregate fields.
-
 #### `scattered_relocation_info` (struct)
 
-- `__bitfield: u32`
 - `r_value:    s32`
-
-The public getters/setters expose `r_address` in bits 0–23, `r_type` in bits 24–27, `r_length` in bits 28–29, `r_pcrel` in bit 30, and `r_scattered` in bit 31 of `__bitfield`. These are views of the word, not additional aggregate fields.
 
 #### `reloc_type_generic` (enum)
 
@@ -1412,7 +1368,6 @@ The public getters/setters expose `r_address` in bits 0–23, `r_type` in bits 2
 - `IAT                     :: 12`
 - `Delay_Import_Descriptor :: 13`
 - `CLR_Runtime_Header      :: 14`
-- `Reserved                :: 15`
 
 #### `Coff_Debug_Directory_Entry` (struct)
 
@@ -1437,7 +1392,6 @@ The public getters/setters expose `r_address` in bits 0–23, `r_type` in bits 2
 - `TYPE_OMAP_TO_SRC           :: 7`
 - `TYPE_OMAP_FROM_SRC         :: 8`
 - `TYPE_BORLAND               :: 9`
-- `TYPE_RESERVED10            :: 10`
 - `TYPE_CLSID                 :: 11`
 - `TYPE_REPRO                 :: 16`
 - `TYPE_EMBEDDED              :: 17`
@@ -1747,7 +1701,7 @@ The public getters/setters expose `r_address` in bits 0–23, `r_type` in bits 2
 
 #### `Elf_Header` (struct)
 
-- `ident: struct { magic: u32; class: Elf_Class; data: Elf_Endianness; version: u8; os_abi: Elf_Abi; abi_version: u8; pad: [7] u8; }`
+- `ident: struct { magic: u32; class: Elf_Class; data: Elf_Endianness; version: u8; os_abi: Elf_Abi; abi_version: u8; }`
 - `type:                        Elf_Type`
 - `machine:                     Elf_Machine`
 - `version:                     u32`
@@ -1845,7 +1799,7 @@ The public getters/setters expose `r_address` in bits 0–23, `r_type` in bits 2
 - `TLS              :: 0x0400`
 - `MASKOS           :: 0x0ff00000`
 - `MASKPROC         :: 0xf0000000`
-- `ORDERED 	     :: 0x4000000`
+- `ORDERED :: 0x4000000`
 - `EXCLUDE	         :: 0x8000000`
 
 #### `Elf_Segment_Type` (enum)
@@ -2053,7 +2007,6 @@ The conditional placement is part of the public aggregate: the 64-bit form place
 - `ncmds:      u32`
 - `sizeofcmds: u32`
 - `flags:      Mach_Header_Flags`
-- `reserved:   u32`
 
 #### `Mach_Symbol` (struct)
 
@@ -2130,9 +2083,6 @@ The conditional placement is part of the public aggregate: the 64-bit form place
 - `reloff:    u32`
 - `nreloc:    u32`
 - `flags:     Section_Flags`
-- `reserved1: u32`
-- `reserved2: u32`
-- `reserved3: u32`
 
 #### `Symtab_Command` (struct)
 
@@ -2311,6 +2261,6 @@ The conditional placement is part of the public aggregate: the 64-bit form place
 
 ## Behavioral contract and constraints
 
-The public parsing surface includes memory-input and path-input entry points for Apple universal binaries, COFF, ELF, Mach-O, PE, archives, and text-based dylibs. Parsers return a success Boolean and the corresponding public record (or, for text-based dylibs, an array); `parse_coff` additionally accepts `verbose = false` and `start_offset = 0`, while several path/content overloads accept the displayed `"(unspecified file)"` default or `verbose = false`. The public format-detection functions return Boolean format/signature results. `Arch_File` exposes the CPU type, CPU subtype, and byte slice for one architecture entry in an Apple universal container; the Apple universal aggregate also exposes its content string and an array of these records.
+The public parsing surface includes memory-input and path-input entry points for Apple universal binaries, COFF, ELF, Mach-O, PE, archives, and text-based dylibs. Parsers return a success Boolean and the corresponding public record (or, for text-based dylibs, an array); `parse_coff` additionally accepts `verbose = false` and `start_offset = 0`, while several path/content overloads accept the displayed `"(unspecified file)"` default or `verbose = false`. The public format-detection functions return Boolean format/signature results. Each per-architecture entry in an Apple universal container exposes the CPU type, CPU subtype, and byte slice; the Apple universal aggregate also exposes its content string and an array of these records.
 
-The inventory does not expose a parser-wide destructor or allocator parameter. It does not specify whether path overloads transfer their file buffer to the caller, whether nested slices and pointers borrow that buffer or own copies, how long any returned view remains valid, or which allocator must release returned arrays. This applies to `Apple_Universal_Binary.content` and each `Arch_File.data` as well as the other parsed records; the types alone do not say whether those byte strings alias one another or the input. Preserve the public field types and return shapes, but do not infer ownership or a release operation. The public declarations also do not specify which universal-binary variants each parser accepts. The declarations do not define a common diagnostic format or a uniform malformed-input policy, and not every format check fully validates a file. Failures should be understood through each function's returned status and output shape; no cross-format error-text compatibility is promised. Platform and architecture support is parser-specific rather than guaranteed by the shared facade.
+The module exposes no parser-wide destructor or allocator parameter. It does not specify whether path overloads transfer their file buffer to the caller, whether nested slices and pointers borrow that buffer or own copies, how long any returned view remains valid, or which allocator must release returned arrays. This applies to `Apple_Universal_Binary.content` and each per-architecture file's `data` as well as the other parsed records; the types alone do not say whether those byte strings alias one another or the input. Ownership and release are not promised. The public declarations also do not specify which universal-binary variants each parser accepts. The declarations do not define a common diagnostic format or a uniform malformed-input policy, and not every format check fully validates a file. Failures should be understood through each function's returned status and output shape; no cross-format error-text compatibility is promised. Platform and architecture support is parser-specific rather than guaranteed by the shared facade.

@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `break_command_into_strings :: (input: string) -> [..] string`
 - `run_command :: (args: .. string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED) -> (process_result: Process_Result, output_string := "", error_string := "", timeout_reached := false)`
 - `Process :: struct`
@@ -38,8 +36,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Pipe_Platform`
 
 Windows:
@@ -51,7 +47,7 @@ Pipe_Platform :: struct {
 }
 ```
 
-The Windows variant stores a native pipe handle initialized to the invalid-handle sentinel and a pointer to native overlapped-I/O state. `HANDLE`, `OVERLAPPED`, and `INVALID_HANDLE_VALUE` are supplied by the Windows binding, not declared by Process. The pointer field is part of the public record shape; its pointed-to storage is managed by the pipe operations.
+The Windows variant holds a native pipe handle, initialized to the invalid-handle sentinel, and a pointer to native overlapped-I/O state. The pointer field is part of the public record shape; its pointed-to storage is managed by the pipe operations.
 
 Unix:
 
@@ -96,7 +92,7 @@ Process_Platform :: struct {
 }
 ```
 
-`PROCESS_INFORMATION` is the Windows binding's native record. `job_handle` is initialized to `INVALID_HANDLE_VALUE`. These fields are publicly visible because they are embedded with `using` in `Process`.
+`job_handle` is initialized to `INVALID_HANDLE_VALUE`. Callers see these fields through `using` in `Process`.
 
 Unix:
 
@@ -131,7 +127,7 @@ Process_Result_Type :: enum s32 {
 ```
 ## Behavioral contract
 
-Commands are launched from an argument array, avoiding shell concatenation. `run_command` can capture stdout/stderr, optionally echo captured bytes, set a working directory, and enforce a timeout; it returns process status, captured streams, and whether timeout occurred. `break_command_into_strings` is intentionally limited: quotes are recognized only at argument start, backslash-escaped quotes are not handled, and unmatched quotes are not reported cleanly. Relative executable resolution differs by OS: Windows resolves relative paths against the parent's working directory; Unix resolves against the child working directory, while bare executable names are searched only through `PATH`. Resolve executable paths explicitly when portability matters. OS implementations are selected for Windows and supported Unix-like systems; other targets have separate/conditional implementations. Depends on OS process, pipe, file, and timing APIs.
+Commands are launched from an argument array, avoiding shell concatenation. `run_command` can capture stdout/stderr, optionally echo captured bytes, set a working directory, and enforce a timeout; it returns process status, captured streams, and whether timeout occurred. `break_command_into_strings` is intentionally limited: quotes are recognized only at argument start, backslash-escaped quotes are not handled, and unmatched quotes are not reported cleanly. Relative executable resolution differs by OS: Windows resolves relative paths against the parent's working directory; Unix resolves against the child working directory, while bare executable names are searched only through `PATH`. Resolve executable paths explicitly when portability matters. Windows and supported Unix-like systems are implemented; other targets have separate or conditional implementations.
 
 ### Operation-level behavior
 

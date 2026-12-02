@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Soa :: struct (T: Type, N: s64) #modify`
 - `operator [] :: (soa: $S/Soa, i: int) -> S.T`
 - `operator []= :: (array: *$S/Soa, index: int, value: S.T)`
@@ -13,8 +11,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 
 ## Public aggregate shapes and enum values
-
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
 
 ### `Soa`
 

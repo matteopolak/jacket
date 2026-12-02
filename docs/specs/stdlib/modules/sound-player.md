@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Audio_Channel :: enum u16`
 - `ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1`
 - `OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX`
@@ -43,9 +41,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 - `accum_scale_target_all_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float)`
 - `get_plane_dir :: (stream: *Sound_Stream, position: Vector3) -> Vector2`
 - `source_dir_to_target_dir :: (source_dir_index: Source_Direction) -> Audio_Channel, success := true`
-- `update_panning_helper_for_many_channel_music :: (stream: *Sound_Stream, gain_scale: float)`
-- `update_panning_helper_for_locked_output :: (stream: *Sound_Stream, gain_scale: float)`
-- `update_panning_helper :: (stream: *Sound_Stream, gain_scale: float)`
 - `update_panning :: (stream: *Sound_Stream)`
 - `Sound_Player_Config :: struct`
 - `Output_Device :: struct`
@@ -81,8 +76,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 - `set_repeating :: (stream: *Sound_Stream, repeating: bool)`
 - `load_audio_file :: (filename: string, optional := false) -> Sound_Data`
 - `load_audio_data :: (name_for_error_reporting: string, data: string) -> Sound_Data`
-- `release_sound_data :: (data: *Sound_Data)`
-- `replace_sound_data :: (data: *Sound_Data, replacement: Sound_Data) -> bool`
 - `get_magic4 :: (data: string, base: s64) -> u32`
 - `TEST_K :: 1.0`
 - `DELTA_RATE_MAX :: 18.0 * (1.0 / 40000.0) * TEST_K`
@@ -338,8 +331,6 @@ IDirectSound8Vtable :: struct {
     Initialize: *void;
 }
 ```
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Adpcm_Decoder`
 
 ```jai
@@ -677,31 +668,31 @@ This is a cross-platform audio playback system. Initialize it before loading/pla
 
 ### Initialization, devices, and shutdown
 
-`sound_player_init(config)` stores the supplied configuration, initializes its private state and decoder queues, asks the selected platform backend to create an output device, initializes panning for the selected output channel count, and starts the mixer thread when `update_from_a_thread` is true. It returns false when the backend reports that it did not initialize; callers should treat playback as unavailable in that state. The selected output sample rate and channel count are backend properties; `get_audio_sampling_rate()` returns the actual backend output rate. `get_devices()` returns the selected backend's device list. Each `Output_Device` has a name, string hints, and backend-specific `device_index`.
+`sound_player_init(config)` stores the supplied configuration, asks the selected platform backend to create an output device, initializes panning for the selected output channel count, and starts the mixer thread when `update_from_a_thread` is true. It returns false when the backend reports that it did not initialize; callers should treat playback as unavailable in that state. The selected output sample rate and channel count are backend properties; `get_audio_sampling_rate()` returns the actual backend output rate. `get_devices()` returns the selected backend's device list. Each `Output_Device` has a name, string hints, and backend-specific `device_index`.
 
-Call `sound_player_shutdown()` after use. It asks the mixer thread to exit, shuts down the backend, releases all live streams and their assets, then releases retired decoders. The configured `release_asset(stream, data)` callback is called once for each stream as that stream is freed, including streams sharing one `Sound_Data`; it is suitable for per-stream reference counting and does not mean no other stream uses the data. Do not assume that shutdown can cancel an in-flight decoder operation; source code retains decoders until their issued work is drained.
+Call `sound_player_shutdown()` after use. It asks the mixer thread to exit, shuts down the backend, releases all live streams and their assets, then releases retired decoders. The configured `release_asset(stream, data)` callback is called once for each stream as that stream is freed, including streams sharing one `Sound_Data`; it is suitable for per-stream reference counting and does not mean no other stream uses the data. Shutdown does not cancel an in-flight decoder operation; retired decoders are kept until their issued work is drained.
 
 `Sound_Player_Config` defaults are `update_from_a_thread = true`, `audible_when_window_is_not_in_focus = false`, `keep_sounds_alive_by_default = true`, and `seconds_to_fill_ahead = 2.4/60` seconds. The optional `set_async_thread_priority` callback runs when the mixer thread begins. Focus-independent playback is backend-dependent; Android logs a warning when requested, and it does not provide background-service behavior. The module uses signed 16-bit output samples and requests 44.1 kHz on Windows, macOS, and Android; Linux requests 48 kHz. Backend channel counts and device negotiation remain platform-specific.
 
-The exported decode-queue declarations are public names because of their declaration scope, but are low-level implementation-facing state. The live stream array, backend state, master volume storage, listener storage, and mix-level storage are not exported. The `retired_decoders` array and the exported decode queue types/functions are visible, but callers should not mutate internal queue state while playback is active. No caller-accessible synchronization primitive for direct live-stream field edits is exported.
+The decode-queue declarations and decoder types are exported but are implementation-facing: callers should not mutate queue state while playback is active. Live stream storage, backend state, master volume, listener and mix-level state are not exported. No caller-accessible synchronization primitive for direct live-stream field edits is exported.
 
 ### Stream ownership, start, stop, and entity updates
 
-`make_stream(data, category)` allocates a stream associated with the supplied `Sound_Data`; `category` defaults to `GENERAL_SFX`. It does not start playback. Configure public stream fields before calling `start_playing(stream)`. Starting appends the pointer to the live-stream collection; the module does not reject duplicate starts, enforce a stream limit, or take a copy of the stream or `Sound_Data`. Callers must not free or reuse a stream after starting it; the module frees it when stopped or when entity updates remove it.
+`make_stream(data, category)` allocates a stream associated with the supplied `Sound_Data`; `category` defaults to `GENERAL_SFX`. It does not start playback. Configure public stream fields before calling `start_playing(stream)`. Starting hands the stream to the player; the module does not reject duplicate starts, enforce a stream limit, or take a copy of the stream or `Sound_Data`. Callers must not free or reuse a stream after starting it; the module frees it when stopped or when entity updates remove it.
 
-`stop_stream_abruptly(id)` removes every live stream whose `entity_id` equals `id`; it does not filter by `manager_id`. `stop_stream_abruptly(data)` removes every live stream pointing to that exact `Sound_Data`. `stop_all_sounds_abruptly(manager_id)` removes every live stream with that manager ID. Removal happens before the release callback, so the callback may safely perform another stop operation. Release callbacks and stream resource disposal are performed outside the mixer lock to avoid blocking audio mixing. There is no public natural-completion callback.
+`stop_stream_abruptly(id)` removes every live stream whose `entity_id` equals `id`; it does not filter by `manager_id`. `stop_stream_abruptly(data)` removes every live stream pointing to that exact `Sound_Data`. `stop_all_sounds_abruptly(manager_id)` removes every live stream with that manager ID. Removal happens before the release callback, so the callback may safely perform another stop operation. Release callbacks and stream resource disposal run outside the mixer lock. There is no public natural-completion callback.
 
 `pre_entity_update()` sets each stream's `marked` field to the configured default and flags a stream for fade-out once its play cursor reaches its repeat end. Callers using `keep_sounds_alive_by_default = false` must mark streams they want to retain during their entity update. `post_entity_update(dt)` updates rate and panning, gathers completed decoder pages, and frees unmarked streams unless `DO_NOT_KILL` is set. A fading stream is unmarked after the mixer reports it silent for a frame, so normal entity marking does not keep it alive indefinitely. `update(dt)` is the convenience sequence of these two calls; omitted `dt` is represented by positive float32 infinity and causes elapsed wall time to be measured internally.
 
 These functions each synchronize their own internal work, but they do not hold synchronization across the caller's entity-update interval: `pre_entity_update()` returns before the caller edits/marks streams, and `post_entity_update()` begins a separate synchronized phase. They are lifecycle-ordering helpers, not a bracketed critical section. When mixing can occur concurrently, direct writes to active `Sound_Stream` fields between these calls can race with the mixer. Set fields before starting a stream, or use exported operations such as `set_repeating` and the stop procedures where applicable; this module exports no general setter or caller synchronization handle for every mutable field. The safe behavior of unsynchronized active-field writes is unspecified.
 
-`set_repeating(stream, true)` sets `REPEATING` and resets `repeat_end_position` to the full data length in mono-frame units; false clears the flag but leaves the end position unchanged. The repeat interval is `[repeat_start_position, repeat_end_position)`. Cursor wrapping occurs when the integer cursor reaches or passes the end, retaining overshoot through a cycling modulo and adding the repeat start. `silence_before_repeat` is a public data field but the playback path does not apply it. Invalid or empty intervals produce no samples; callers should provide a positive interval. A stream beginning before sample zero or continuing beyond the nonrepeating bounds advances through silence until it enters valid source data or is retired.
+`set_repeating(stream, true)` sets `REPEATING` and resets `repeat_end_position` to the full data length in mono-frame units; false clears the flag but leaves the end position unchanged. The repeat interval is `[repeat_start_position, repeat_end_position)`. Cursor wrapping occurs when the integer cursor reaches or passes the end, carrying the overshoot into the next position, offset by the repeat start. `silence_before_repeat` is a public data field but the playback path does not apply it. Invalid or empty intervals produce no samples; callers should provide a positive interval. A stream beginning before sample zero or continuing beyond the nonrepeating bounds advances through silence until it enters valid source data or is retired.
 
 ### Gain, panning, and rate
 
 `perceptual_to_linear(x)` computes `x^(1/(2*log10(2)))` (approximately `x^1.66096`), so `0.5` maps to about `0.3162`, and doubling the perceptual value corresponds to twice the nominal loudness. No input clamp is applied. Negative values are outside the meaningful gain range and may yield a non-finite result; values above one are accepted and amplify.
 
-The listener basis is +X forward, +Y left, +Z up. `update_listener(position, orientation)` stores the camera position and rotates those basis vectors by the supplied quaternion; panning is updated during stream/entity updates. The source computes spatial distance from listener to stream position, then linearly scales perceptual gain from zero at `outer_radius` to full at `inner_radius`, clamping the interpolation factor to [0,1]. The defaults declared in the public inventory are the compile-time constants; `Sound_Stream`'s own per-instance radius fields have their own aggregate defaults and those instance values drive attenuation. `SPATIALIZED` gates distance attenuation. Non-spatial streams use their configured perceptual gains, category mix level, and master volume.
+The listener basis is +X forward, +Y left, +Z up. `update_listener(position, orientation)` stores the camera position and rotates those basis vectors by the supplied quaternion; panning is updated during stream/entity updates. The source computes spatial distance from listener to stream position, then linearly scales perceptual gain from zero at `outer_radius` to full at `inner_radius`, clamping the interpolation factor to [0,1]. Attenuation is driven by each stream's `inner_radius` and `outer_radius` fields (defaults 0.5 and 10.0), not by the `SOUND_*_RADIUS_DEFAULT` constants. `SPATIALIZED` gates distance attenuation. Non-spatial streams use their configured perceptual gains, category mix level, and master volume.
 
 The module supports mono and multichannel source mappings and stereo, 5.1, or 7.1 output layouts. Two-channel output uses left/right panning; six- and eight-channel output uses the public VBAP direction/arc data. Other initialized output channel counts are not accepted by the mixing path. Gain changes are interpolated over samples, with a maximum output-scale change of 1/30 per second; rate changes are also slewed. Menu pause flags stop the source cursor immediately and resume without a rate warm-up. `set_master_volume` stores its argument without clamping.
 
@@ -709,9 +700,9 @@ The module supports mono and multichannel source mappings and stereo, 5.1, or 7.
 
 `load_audio_file(filename, optional)` reads the entire file and passes its storage to `load_audio_data`; an unreadable file logs an error unless `optional` is true and returns an uninitialized value. `load_audio_data(name, bytes)` recognizes RIFF/WAVE and Ogg container signatures. It accepts PCM WAV only at 16 bits per sample and DVI ADPCM WAV; Ogg is accepted for compressed decoding. Unsupported formats or malformed headers log errors and may return a partially populated but `loaded == false` record. The Ogg signature check does not guarantee that the stream is decodable; decoder initialization supplies that result.
 
-`Sound_Data.buffer` records the supplied byte string, and `samples` points into that buffer for linear PCM. `load_audio_data` does not copy its input, so caller-provided bytes must remain stable and alive for the full data/stream lifetime. `load_audio_file` uses the allocation returned by the file-reading operation. `nsamples_times_nchannels` counts interleaved scalar samples; duration/frame count is that value divided by channel count. `nchannels` defaults to 1 and `sampling_rate` to 44100. For Ogg, `make_stream` opens the decoder and replaces the channel/sample metadata with values read from the compressed stream.
+`Sound_Data.buffer` records the supplied byte string, and `samples` points into that buffer for linear PCM. `load_audio_data` does not copy its input, so caller-provided bytes must remain stable and alive for the full data/stream lifetime. `nsamples_times_nchannels` counts interleaved scalar samples; duration/frame count is that value divided by channel count. `nchannels` defaults to 1 and `sampling_rate` to 44100. For Ogg, `make_stream` opens the decoder and replaces the channel/sample metadata with values read from the compressed stream.
 
-`release_sound_data(data)` stops every stream that plays `data` (as `stop_stream_abruptly(data)`, so the release callback runs for each), frees `data.buffer` with `context.allocator` and resets `data` to an empty record. `replace_sound_data(data, replacement)` does the same stop and free and then stores `replacement` in `data`, so pointers to the `Sound_Data` stay valid; a `replacement` that is not `loaded` is refused with `false` and nothing is stopped. Both are how a hot-reloaded sound is freed or swapped. A stream that was made but not started is not known to the player and must be started or dropped first.
+A stream that was made but not started is not known to the player and must be started or dropped first.
 
 ### Compressed pages and observable limits
 
@@ -721,13 +712,13 @@ Ogg decoder pages are 8,000 sample frames in `make_stream`; source metadata and 
 
 ### Platform coverage and limits
 
-Backend declarations are available for Windows, Linux, macOS, and Android in the supplied module. Windows and macOS request 44.1 kHz; Linux uses 48 kHz; Android requests 44.1 kHz signed 16-bit audio and receives its actual channel count from AAudio. The mixer writes interleaved signed 16-bit PCM frames. The fill-region API returns up to two backend-owned writable byte regions; the mixer fills both and the backend release operation commits/unlocks them. A successful/failed lock result is returned by the backend, but the common mixer path does not branch on that result before using the regions, so backend errors are not a documented recoverable playback signal.
+Windows and macOS request 44.1 kHz; Linux uses 48 kHz; Android requests 44.1 kHz signed 16-bit audio and receives its actual channel count from AAudio. The mixer writes interleaved signed 16-bit PCM frames. The fill-region API returns up to two backend-owned writable byte regions; the mixer fills both and the backend release operation commits/unlocks them. A successful/failed lock result is returned by the backend, but the common mixer path does not branch on that result before using the regions, so backend errors are not a documented recoverable playback signal.
 
 PS5 and Nintendo Switch 2 backends are referenced by conditional hooks, but their signatures, output formats, and lifecycle behavior are not specified. The Android backend is loaded for Android targets; lifecycle recovery when backgrounding is incomplete. Do not infer unsupported platform behavior from the listed conditional backend hooks.
 
 ### Output-history cursor
 
-`advance_history_cursor()` advances audio-history diagnostics to the next recording interval, resetting that interval's extrema and partial-sample progress. It returns no value and accepts no arguments. Direct calls are not guarded by the history recording enable/pause state. The history data and counters are private, with no exported accessor; their internal organization and capacity are not compatibility requirements. Callers must serialize this operation with the audio mixer.
+`advance_history_cursor()` advances audio-history diagnostics to the next recording interval, resetting that interval's extrema and partial-sample progress. It returns no value and accepts no arguments. Direct calls are not guarded by the history recording enable/pause state. No accessor exposes the history data. Callers must serialize this operation with the audio mixer.
 
 `arcs_6ch` and `arcs_8ch` are public inferred-initialized variables (`:=`), not constants. Their arrays contain the default speaker-pair topology used by the panning data; callers can edit the arrays, which changes later processing that consults them.
 
@@ -737,7 +728,7 @@ For spatialized sources, `get_plane_dir(stream, position)` projects the source-t
 
 `add_vbap_gain_for_direction` evaluates the configured adjacent speaker pairs and selects the pair whose two unconstrained gains have the greatest minimum component. It adds positive components only; if there are no arcs it makes no change. This selection also applies when the direction lies outside the speaker coverage, so a negative component is suppressed rather than producing negative output gain. The public 6-channel and 8-channel arc arrays are therefore behaviorally significant and must have valid speaker indices and invertible speaker-pair bases when edited.
 
-Stereo output is a separate equal-power-style approximation. Mono panning uses clamped nonnegative left/right directional dots, adds a shared stereo base, and normalizes the pair before applying gain. Multichannel source mapping to stereo treats each source channel's configured direction independently; the public closeness helpers compute planar distance and move each stereo dot toward unity inside `min(VERY_CLOSE, inner_radius * 0.75)`, with the interpolation clamped to [0,1]. In multichannel output, mono spatial sources use the selected VBAP pair; near the listener, non-subwoofer speakers are blended toward equal contribution and normalized. `skip_this_output_channel` returns true only for rear-left and rear-right when `IS_FOOTSTEP` is set; the near-source fill respects that rule. Subwoofer is excluded from this fill.
+Stereo output pans mono spatial sources between left and right, and multichannel sources map to stereo per source channel direction. Near the listener, the stereo gains move toward unity within `min(VERY_CLOSE, inner_radius * 0.75)`. In multichannel output, mono spatial sources use the selected VBAP pair, and near the listener non-subwoofer speakers are blended toward equal contribution. `skip_this_output_channel` returns true only for rear-left and rear-right when `IS_FOOTSTEP` is set; the near-source fill respects that rule. Subwoofer is excluded from this fill.
 
 Stereo-source positional separation is not part of the active contract: the current stereo source path uses one stream position, and the left/right positional override is not implemented. `AMBIENT`, UI, music, non-spatial streams, and streams without a listener use locked mappings. For mono music on 5.1/7.1 output, the channel gains are front 0.8, center/subwoofer 1.0, and rear 0.5 times the supplied gain. Stereo music uses front 1.0, center/subwoofer 0.7, and rear 0.5; left input maps to left-side speakers, right input to right-side speakers, and both contribute to center/subwoofer. On stereo output, mono locked sources are split equally and stereo locked sources remain left/right. Other multichannel locked sources on stereo output are assigned left or right according to the sign of each configured source direction's left coordinate.
 
@@ -745,7 +736,7 @@ The direct source-direction mapping for six/eight-channel output maps mono and c
 
 ### Buffer and cursor edge behavior
 
-`get_buffer_bounds` returns `(false, false)` when a compressed page containing the requested frame is unavailable. On success it fills a half-open frame range and returns `(true, true)` for both in-memory and compressed data; a nonnegative repeat end truncates the range. `no_overflow` therefore does not signal a second failure mode in the implementation. When interpolation reaches the final frame of a successful page with `no_overflow == true`, the next interpolation sample is the same final frame, so the value is held through the fractional boundary instead of reading beyond that page.
+`get_buffer_bounds` returns `(false, false)` when a compressed page containing the requested frame is unavailable. On success it fills a half-open frame range and returns `(true, true)` for both in-memory and compressed data; a nonnegative repeat end truncates the range. When interpolation reaches the final frame of a successful page with `no_overflow == true`, the next interpolation sample is the same final frame, so the value is held through the fractional boundary instead of reading beyond that page.
 
 `accumulate_stream` returns `false` on every path; its boolean is not a completion or success indication. A null data pointer and a stream waiting for initial compressed pages leave the accumulator untouched. An empty or nonpositive repeat interval also produces no source samples. Otherwise the function mixes up to the requested output frame count, inserting silence while the source cursor lies before frame zero or beyond the available nonrepeating/repeat end. The source cursor advances through this silence. A missing compressed page changes the stream to silent processing for the affected update rather than returning a true status. Source samples are linearly interpolated between adjacent frames using the fractional cursor. Cursor rate can be positive or negative and is slewed toward the desired rate; a zero rate holds the cursor. The public return value does not report how many frames were written.
 
@@ -753,7 +744,7 @@ For repeating streams, the cursor wraps after reaching the configured repeat end
 
 ### Platform-specific public behavior
 
-Android does not add a caller-facing variant of the exported `Sound_Player` API; the AAudio routines are module-internal backend hooks selected for Android builds. That backend requests 44.1 kHz signed 16-bit output from an unspecified device with low-latency preference and uses the channel count returned by AAudio. Channel names are populated only when the platform channel mask is available and recognized. Requesting playback while the window is unfocused logs a warning: background playback is not supported by this module's Android backend. These hooks are internal implementation details, not caller contracts.
+Android does not add a caller-facing variant of the exported `Sound_Player` API. The Android backend requests 44.1 kHz signed 16-bit output from an unspecified device with low-latency preference and uses the channel count returned by AAudio. Channel names are populated only when the platform channel mask is available and recognized. Requesting playback while the window is unfocused logs a warning: background playback is not supported by this module's Android backend.
 
 ## Module parameters
 

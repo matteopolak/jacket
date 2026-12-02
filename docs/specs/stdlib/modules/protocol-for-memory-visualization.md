@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Vis_Protocol_Tag :: enum u32`
 - `Memory_Debugger_Version_Info :: struct`
 - `Single_Stack_Trace_Info :: struct`
@@ -25,14 +23,12 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Alloc_And_Free_Traces`
 
 ```jai
 Alloc_And_Free_Traces :: struct {
     alloc_site_trace: *void;
-    free\_site_trace: *void;
+    free_site_trace: *void;
 }
 ```
 ### `Allocs_This_Frame`
@@ -48,7 +44,7 @@ Allocs_This_Frame :: struct {
 Frees_This_Frame :: struct {
     using #as common: Summary_Common;
 
-    free\_site_trace: *void;
+    free_site_trace: *void;
 }
 ```
 ### `Memory_Debugger_Version_Info`
@@ -134,7 +130,7 @@ Summary_Info :: struct {
 
     num_live:              s32;
     num_allocs_this_frame: s32;
-    num_frees\_this_frame: s32;
+    num_frees_this_frame: s32;
 }
 ```
 ### `Vis_Protocol_Tag`
@@ -151,4 +147,4 @@ Vis_Protocol_Tag :: enum u32 {
 ```
 ## Contracts and constraints
 
-This page defines the version-2 packet tags and record layouts exchanged with the memory visualizer. Messages carry stack-trace/procedure/string identifiers and allocator usage summaries; tag-specific fields determine the following payload, and the receiver must process the reset/version handshake before interpreting later messages. The declarations are a wire protocol, so field widths/order and pointer-sized fields must match both endpoints; `remote_address` and trace pointers are identifiers, not dereferenceable cross-process pointers. The channel name and version are compatibility keys.
+The version-2 packet tags and record layouts are exchanged with the memory visualizer. Messages carry stack-trace/procedure/string identifiers and allocator usage summaries; tag-specific fields determine the following payload, and the receiver must process the reset/version handshake before interpreting later messages. The declarations are a wire protocol, so field widths/order and pointer-sized fields must match both endpoints; `remote_address` and trace pointers are identifiers, not dereferenceable cross-process pointers. The channel name and version are compatibility keys.

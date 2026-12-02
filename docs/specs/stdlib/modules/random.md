@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `random_get :: (state: *Random_State) -> u64 #no_aoc`
 - `random_get :: inline () -> u64`
 - `random_seed :: inline (state: *Random_State, new_seed: u64)`
@@ -28,8 +26,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 
 ## Public aggregate shapes and enum values
-
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
 
 ### `Random_State`
 
@@ -55,4 +51,4 @@ An unseeded `Random_State` of all zeros stays at zero forever, so seed local sta
 
 The 32-bit-float helper `random_get_zero_to_one` uses 24 random bits divided by `2^24 - 1`, so its result is in `[0, 1]`; `random_get_zero_to_one_open` divides by `2^24`, yielding `[0, 1)`. The `_new` double-precision helpers use 64-bit outputs and return values in `[0, 1)`; the open variant constructs a 53-bit fraction. `random_get_within_range` accepts the bounds in either order and clamps rounding drift to the closed interval they span.
 
-Calls mutate the supplied or context state. Use separate states for independent streams and synchronize shared concurrent access. The implementation has an x64 assembly path and a portable multiply path; both must preserve wrapping arithmetic for matching sequences.
+Calls mutate the supplied or context state. Use separate states for independent streams and synchronize shared concurrent access. Every platform path produces the same sequence for the same state.

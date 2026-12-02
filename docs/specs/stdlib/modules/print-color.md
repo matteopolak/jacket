@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `print_color :: (format_string: string, args: .. Any, color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false)`
 - `Console_Color :: enum_flags u16`
 - `Console_Style :: enum`
@@ -14,8 +12,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 
 ## Public aggregate shapes and enum values
-
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
 
 ### `Console_Color`
 
@@ -69,7 +65,7 @@ Console_Style :: enum {
 ```
 ## Behavioral contract
 
-`print_color` writes formatted output using ANSI-style foreground/background color and style flags, selecting stdout or stderr. `with_console_color` is an expansion that brackets caller code with set/reset operations; explicit `set_console_color` and `reset_console_color` are also available. On Windows the default is native console attributes with a per-stream stack (see `docs/native/windows-console-colors.md`); `USE_ANSI_CODES_ON_WINDOWS` selects escape sequences. On Unix-like systems it emits escape sequences and does not detect terminal capability. Depends on `Basic` output and, on Windows, console APIs.
+`print_color` writes formatted output using ANSI-style foreground/background color and style flags, selecting stdout or stderr. `with_console_color` is an expansion that brackets caller code with set/reset operations; explicit `set_console_color` and `reset_console_color` are also available. On Windows the default is native console attributes, and set/reset calls are kept on a per-stream stack; `USE_ANSI_CODES_ON_WINDOWS` selects escape sequences instead. On Unix-like systems it emits escape sequences and does not detect terminal capability.
 
 ## Module parameters
 

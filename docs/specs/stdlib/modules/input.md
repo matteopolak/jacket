@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 ### Android-specific declarations
 
 - [OS == .ANDROID] `window_minimized :: false`
@@ -191,7 +189,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `key_code := Key_Code.UNKNOWN`
 - `utf32: u32`
 - `repeat := false`
-- `text_input_count: u16`
 - `typical_wheel_delta: s32`
 - `wheel_delta: s32`
 - `files: [..] string`
@@ -223,15 +220,15 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 The platform-independent input layer normalizes keyboard, pointer, and touch input. On Android, the module maps touch contacts to mouse-click events, and pointer-position queries use the window layer. Event ordering and available controls depend on the platform event pump; consumers should process the generated events during the application's update cycle.
 
-On Windows, `the_gamepad_handler` is a mutable optional callback. It receives a null-terminated UTF-16 device path, a `connect` flag that is true for arrival and false for removal, and an `is_xbox` flag. It has no explicit initializer; the window procedure checks whether it is set before invoking it, so assign a handler to receive notifications.
+On Windows, `the_gamepad_handler` is a mutable optional callback. It receives a null-terminated UTF-16 device path, a `connect` flag that is true for arrival and false for removal, and an `is_xbox` flag. It is unset by default, so assign a handler to receive notifications.
 
 The exposed event/state aggregates do not define an external-event publication contract: the public declarations do not promise that inserting or publishing an `Event` updates `input_button_states`, mouse deltas, or other synthesized state. The `Event.files` array shape likewise does not specify who owns its strings, whether a producer's buffers are copied, or when they may be released. Those guarantees are unspecified and must not be inferred from the aggregate layouts.
 
-`osx_externally_generated_events` is available only under `OS == .MACOS`. Its presence does not imply equivalent native-hook storage on Windows, Linux, or WASM. Common no-window tests may be portable only when they use APIs available under each target's declarations; tests of this macOS hook must be macOS-scoped, and native input-hook execution on other targets is not specified by this module contract.
+`osx_externally_generated_events` is available only under `OS == .MACOS`. Its presence does not imply equivalent native-hook storage on Windows, Linux, or WASM, and native input-hook execution on other targets is not specified by this module contract.
 
 ### Text input and native keyboard composition
 
-`TEXT_INPUT` events carry a platform-delivered character value in `Event.utf32`; they are distinct from `KEYBOARD` press/release events. On macOS, `text_input_count` is populated on the keyboard event with the UTF-32 value count from the native `characters` string; subsequent text events may be fewer because control values, DEL, and U+F700 function-key values are filtered. Windows derives text events from `WM_CHAR` values above 31 and stores the message value directly; because `WM_CHAR` delivers UTF-16 code units, supplementary characters may arrive as surrogate values rather than a single Unicode scalar. macOS emits one text event per remaining UTF-32 code point; a dead key with no characters emits no text event. Android derives a value from the native key event through Java `KeyEvent.getUnicodeChar`; values above 31 produce a text event on key-down. The Windows and Android handlers do not set `text_input_count`. Android's `android_show_software_keyboard` and `android_hide_software_keyboard` request showing or hiding the software keyboard through the platform window-insets controller.
+`TEXT_INPUT` events carry a platform-delivered character value in `Event.utf32`; they are distinct from `KEYBOARD` press/release events. On macOS, the text events for one keyboard event can be fewer than the UTF-32 values in the native `characters` string, because control values, DEL, and U+F700 function-key values are filtered. Windows derives text events from `WM_CHAR` values above 31 and stores the message value directly; because `WM_CHAR` delivers UTF-16 code units, supplementary characters may arrive as surrogate values rather than a single Unicode scalar. macOS emits one text event per remaining UTF-32 code point; a dead key with no characters emits no text event. Android derives a value from the native key event through Java `KeyEvent.getUnicodeChar`; values above 31 produce a text event on key-down. Android's `android_show_software_keyboard` and `android_hide_software_keyboard` request showing or hiding the software keyboard through the platform window-insets controller.
 
 This API exposes committed character events only. It has no composition-start/update/end event, marked-text range, candidate selection, or replacement-range contract. In particular, macOS dead-key composition is not completed by this module, and Android software-keyboard visibility is an explicit request rather than a text-composition protocol. Applications needing full IME composition must integrate the platform text-input client API separately.
 

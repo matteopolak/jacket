@@ -1,9 +1,6 @@
 # Preload
 
-
 ## Public declaration inventory
-
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
 
 - `Operating_System_Tag :: enum u32`
 - `CPU_Tag :: enum u32`
@@ -27,7 +24,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 - `Type_Info_Variant_Flags :: enum_flags u32`
 - `Type_Info_Variant :: struct`
 - `Any_Struct :: struct`
-- `__reg :: #type,distinct u16`
 - `Workspace :: s64`
 - `Allocator_Proc :: #type (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void`
 - `Allocator :: struct`
@@ -40,8 +36,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 - `Log_Section :: struct`
 - `Stack_Trace_Procedure_Info :: struct`
 - `Stack_Trace_Node :: struct`
-- `__command_line_arguments: [] *u8`
-- `__runtime_support_disable_stack_trace := false`
 - `Source_Code_Location :: struct`
 - `Source_Code_Range :: struct`
 - `get_current_workspace :: () -> Workspace #compiler`
@@ -60,10 +54,7 @@ Only names visible through the module’s exported scope are listed. Declaration
 - `Name_Mapper :: #type ([] string)`
 - `FIRST_ADD_CONTEXT :: #code #add_context #as using base: Context_Base`
 
-
 ## Public aggregate shapes and enum values
-
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
 
 ### `Allocator`
 
@@ -541,4 +532,4 @@ Type_Info_Variant_Flags :: enum_flags u32 {
 ```
 ## Contracts and constraints
 
-This file defines compiler-preloaded core type metadata and target/CPU tags needed before ordinary modules can be compiled. It intentionally stays declarative and dependency-light: metadata layouts can be incomplete during compilation (for example, `runtime_size` may be `-1` for incomplete or polymorphic types), and several tags have no separate specialized metadata struct. Changes here affect compiler bootstrap and every later type-info consumer, so field order, flags, and representations are ABI-like compiler contracts.
+This file defines compiler-preloaded core type metadata and target/CPU tags needed before ordinary modules can be compiled. Metadata layouts can be incomplete during compilation (for example, `runtime_size` may be `-1` for incomplete or polymorphic types), and several tags have no separate specialized metadata struct. Field order, flags, and representations are ABI-like compiler contracts.

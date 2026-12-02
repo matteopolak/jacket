@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `get_array_count_and_data :: (pointer: *void, info: *Type_Info_Array) -> (count: s64, data: *void)`
 - `set_value_from_string :: (any: Any, text: string) -> bool`
 - `set_value_from_string :: (any: Any, text: *string) -> bool`
@@ -20,4 +18,4 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Behavioral contract
 
-Helpers inspect `Any` and `Type_Info` to read/write scalar values, resolve enum names, find struct fields, and obtain array count/data from fixed arrays, views, or resizable arrays. `set_value_from_string` advances the supplied mutable string cursor only as parsing consumes input; it supports integer, float, bool, quoted string, and enum values, rejecting unsupported types and out-of-range integer conversions. Strings currently have no escape-sequence support, and boolean token boundaries are not checked. Unknown enum names return false; unknown numeric enum values have no name. Depends on runtime reflection metadata and string parsers.
+Helpers inspect `Any` and `Type_Info` to read/write scalar values, resolve enum names, find struct fields, and obtain array count/data from fixed arrays, views, or resizable arrays. `set_value_from_string` advances the supplied mutable string cursor only as parsing consumes input; it supports integer, float, bool, quoted string, and enum values, rejecting unsupported types and out-of-range integer conversions. Strings currently have no escape-sequence support, and boolean token boundaries are not checked. Unknown enum names return false; unknown numeric enum values have no name.

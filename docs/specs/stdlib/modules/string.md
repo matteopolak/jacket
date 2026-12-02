@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `compare :: (a: string, b: string) -> int`
 - `compare_nocase :: (a: string, b: string) -> int`
 - `equal :: (a: string, b: string) -> bool`
@@ -81,8 +79,7 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Behavioral contract
 
-The module complements basic string operations with byte-oriented search, comparison, slicing, replacement, splitting, trimming, case conversion, path manipulation, and token parsing. Case-insensitive routines are ASCII-only. In-place transforms mutate the supplied buffer and must not be used on immutable literal storage. Search results such as `remainder` and path component results are often views into the original input; treat them as tied to that allocation unless a routine explicitly returns a new string. Searches proceed left-to-right; replacement does not match overlapping occurrences. `string_tests` is an exported assertion-based exercise of the string routines.
-
+The module complements basic string operations with byte-oriented search, comparison, slicing, replacement, splitting, trimming, case conversion, path manipulation, and token parsing. Case-insensitive routines are ASCII-only. In-place transforms mutate the supplied buffer and must not be used on immutable literal storage. Search results such as `remainder` and path component results are often views into the original input; treat them as tied to that allocation unless a routine explicitly returns a new string. Searches proceed left-to-right; replacement does not match overlapping occurrences.
 ### Operation-level behavior
 
 | Operation group | Observable behavior |
@@ -105,7 +102,6 @@ Not every parser conversion failure or out-of-range search start has a uniform e
 
 `DEFAULT_DELIMITERS` is the string `";=()"`. `DEFAULT_SPACES` is `" \t\r\n"`, including ordinary space, tab, carriage return, and line feed. Token parsers use these defaults except `parse_int`, whose default whitespace set is only space and tab; callers can supply an explicit set.
 
-`PATH_SEPARATOR` is `\` on Windows and `/` elsewhere. Path operations recognize both slash forms when locating separators, while `path_overwrite_separators` rewrites either form in place to the requested byte (OS separator by default). `path_join` removes one trailing chosen separator from each component before joining components with that separator; callers needing another convention should pass it explicitly. `is_absolute_path` is unavailable on Nintendo Switch 2. The module depends on Basic string allocation and byte operations.
-
+`PATH_SEPARATOR` is `\` on Windows and `/` elsewhere. Path operations recognize both slash forms when locating separators, while `path_overwrite_separators` rewrites either form in place to the requested byte (OS separator by default). `path_join` removes one trailing chosen separator from each component before joining components with that separator; callers needing another convention should pass it explicitly. `is_absolute_path` is unavailable on Nintendo Switch 2.
 
 Platform coverage note: Nintendo branches exist, but their declarations are not specified here; exports for those targets are unspecified.

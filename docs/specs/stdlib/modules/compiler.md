@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `X64_Options :: struct`
 - `Llvm_Bitcode_Optimization_Setting :: enum u8`
 - `Llvm_Machine_Code_Optimization_Setting :: enum u8`
@@ -425,10 +423,10 @@ Run_Directive_Report :: struct {
 #### `Message_Performance_Report` (struct)
 
 - `#as using m : Message;`
-- `time\        _report: Time_Report;`
+- `time_report: Time_Report;`
 - `run_directive_report: Run_Directive_Report`
-- `polymorph\   _report: Polymorph_Report;`
-- `bytecode\    _report: Bytecode_Report;`
+- `polymorph_report: Polymorph_Report;`
+- `bytecode_report: Bytecode_Report;`
 
 #### `Code_Node` (struct)
 
@@ -562,8 +560,6 @@ The nested `Location` aggregate used by `#as using location` contains `enclosing
 
 - `#as using base : Code_Node;`
 
-- `internal_type_inst: *Code_Type_Instantiation`
-- `internal_type:      *Type_Info`
 - `external_type:      *Type_Info_Enum`
 - `block:              *Code_Block`
 - `notes:              [] *Code_Note`
@@ -656,7 +652,6 @@ The nested `Location` aggregate used by `#as using location` contains `enclosing
 - `continue_replacement: *Code_Node`
 - `remove_replacement:   *Code_Node`
 - `expansion:            *Code_Node`
-- `is_internal := false`
 
 #### `Code_Struct` (struct)
 
@@ -754,8 +749,8 @@ Code_Literal :: struct {
         _float64: float64;
         _s64:     s64;
         _u64:     u64;
-        struct\_literal_info:   *Code_Struct\_Literal_Info;
-        array\ _literal_info:   *Code_Array\ _Literal_Info;
+        struct_literal_info:   *Code_Struct_Literal_Info;
+        array_literal_info:   *Code_Array_Literal_Info;
         pointer_literal_info:   *Code_Pointer_Literal_Info;
         type_info_literal_defn: *Code_Type_Definition;
     };
@@ -1122,7 +1117,7 @@ Data_Segment :: struct {}
 ```
 ## Behavioral contract and constraints
 
-This module is the compile-time compiler API: its declarations expose compiler settings, workspace/program information, messages, diagnostics, and metaprogram interaction. Several enums are ABI-like mirrors of compiler settings and must match the compiler side; the source explicitly marks them volatile. APIs are tied to the matching compiler build, and cross-version compatibility is not guaranteed. Operations that return success/status must be checked; no general ownership policy applies to all returned compiler records.
+This module is the compile-time compiler API: its declarations expose compiler settings, workspace/program information, messages, diagnostics, and metaprogram interaction. Several enums are ABI-like mirrors of compiler settings and must match the compiler side. APIs are tied to the matching compiler build, and cross-version compatibility is not guaranteed. Operations that return success/status must be checked; no general ownership policy applies to all returned compiler records.
 
 `set_working_directory` is not declared or re-exported by `Compiler`. It is a
 platform-specific `Basic` procedure, `set_working_directory(s: string) -> bool`;
@@ -1132,23 +1127,20 @@ callers using a qualified module name must import `Basic` for that API.
 filename against the source directory represented by `loc`; omitting `loc`
 therefore makes the directory containing the call site the base. A helper that
 calls `add_build_file("child.jai", w)` uses the helper file's directory unless
-it supplies another location. The public signature has no separate
-`source_relative_path` parameter or flag. Public code-generation examples
-construct paths with `#filepath` when they need the path anchored to a
-particular source file rather than to the helper call site. This behavior is
-supported by the location default and usage examples; exceptional virtual or
+it supplies another location. Callers that need a path anchored to a
+particular source file should construct it with `#filepath`. Virtual or
 non-filesystem paths are not specified.
 
 `set_optimization` mutates the pointed-to `Build_Options` in place. `.DEBUG` and `.VERY_DEBUG` enable array-bounds, fatal cast-bounds, and null-pointer checks; select LLVM O0 and machine-code NONE; disable optimization-style inlining, tail calls, loop unrolling, SLP and loop vectorization; and enable split modules and X64 Unix runtime frame information. Other optimization levels turn those checks off, select LLVM/machine settings as follows: `.OPTIMIZED` = O2/DEFAULT, `.VERY_OPTIMIZED` = O3/AGGRESSIVE, `.OPTIMIZED_SMALL` = OS/DEFAULT, `.OPTIMIZED_VERY_SMALL` = OZ/AGGRESSIVE. In optimized modes tail calls and loop unrolling are enabled; vectorization is enabled only for `.VERY_OPTIMIZED`, split modules are disabled, and X64 Unix runtime frame information is disabled. Frame pointers are enabled on macOS, in debug modes, or whenever `preserve_debug_info` is true. The `preserve_debug_info` argument also sets the LLVM preserve flag; when false it forces `emit_debug_info` to `.NONE`. Other LLVM options remain as set unless listed above.
 
-`Build_Options.backtrace_on_crash` defaults to `.ON`. It controls crash-backtrace enablement only when runtime support defines its system entry point: explicitly selecting `.OFF` disables that path. The public option is an enum value and carries no provenance indicating whether `.ON` came from the default or was explicitly selected. There is no Windows architecture-specific rule to turn the default off for ARM64; therefore the spec cannot promise that ordinary ARM64 builds omit the handler while explicit `.ON` builds diagnose it. Runtime handler support is limited by the target-specific Runtime_Support contract.
+`Build_Options.backtrace_on_crash` defaults to `.ON`. It controls crash-backtrace enablement only when runtime support defines its system entry point: explicitly selecting `.OFF` disables that path. The option does not record whether `.ON` came from the default or was explicitly selected. Runtime handler support is limited by the target-specific Runtime_Support contract.
 
 `copy_commonly_propagated_fields(a, b)` copies the complete `a.Commonly_Propagated` aggregate into `b.Commonly_Propagated`. It does not copy output paths/names, import paths, linker arguments, user data, or other fields outside that nested aggregate. `Build_Options` are read and written for the selected workspace by `get_build_options` and `set_build_options`; the default workspace argument is `-1`. The public contract does not guarantee automatic inheritance between separately created workspaces, so callers that need matching settings should explicitly copy or set them.
 
-`compiler_set_memory_breakpoint(pointer)` registers a compiler memory breakpoint at the supplied address. The public declaration does not specify when it triggers, whether it is one-shot, or which debugger/runtime conditions are required.
+`compiler_set_memory_breakpoint(pointer)` registers a compiler memory breakpoint at the supplied address. Its trigger timing, one-shot behaviour, and required debugger/runtime conditions are not specified.
 
-`add_data_segment` copies `section_name` and returns an opaque `Data_Segment` handle plus a boolean indicating whether the backend can create a discrete section with the requested name/characteristics/alignment. A false boolean means there may be no separate section with those exact properties; data remains usable and may be grouped with compatible data. Backend section-name remapping is not returned. For `.USER_SEGMENT`, `add_global_data` requires the exact handle returned by `add_data_segment`; for other indices that argument is ignored. `add_global_data` copies the input bytes into compiler-managed global data and returns a slice to the registered data. The public contract does not guarantee reset semantics for `.WRITABLE_NO_RESET`, behavior for nonzero bytes with `.BSS` or `.ZEROED`, or how `Global_Data_Info.version_stamp` changes. It also does not promise stable segment identity/order across builds or target backends.
+`add_data_segment` copies `section_name` and returns an opaque `Data_Segment` handle plus a boolean indicating whether the backend can create a discrete section with the requested name/characteristics/alignment. A false boolean means there may be no separate section with those exact properties; data remains usable and may be grouped with compatible data. For `.USER_SEGMENT`, `add_global_data` requires the exact handle returned by `add_data_segment`; for other indices that argument is ignored. `add_global_data` copies the input bytes into compiler-managed global data and returns a slice to the registered data. The public contract does not guarantee reset semantics for `.WRITABLE_NO_RESET`, behavior for nonzero bytes with `.BSS` or `.ZEROED`, or how `Global_Data_Info.version_stamp` changes. It also does not promise stable segment identity/order across builds or target backends.
 
-For the `code` overload of `add_build_string`, a non-null `Code` is a scope selector; it must belong to the target workspace. The module states this generally applies when adding text to the caller's own workspace. Null selects the main program's top-level scope. For the `message` overload, a `Message_File` selects that file scope, a `Message_Import` selects the imported module scope, and null selects the main program module scope; other message kinds are errors. Cross-workspace handling beyond the stated precondition is unspecified.
+For the `code` overload of `add_build_string`, a non-null `Code` is a scope selector; it must belong to the target workspace. Null selects the main program's top-level scope. For the `message` overload, a `Message_File` selects that file scope, a `Message_Import` selects the imported module scope, and null selects the main program module scope; other message kinds are errors. Cross-workspace handling beyond that precondition is unspecified.
 
-`compiler_report_errors_for_unresolved_identifiers(filename, w)` requests unresolved-identifier diagnostics for the named source file in the selected workspace (default `-1`). The declaration is compiler-provided and its detailed selection rules, timing, and diagnostic text are not specified by the public source contract.
+`compiler_report_errors_for_unresolved_identifiers(filename, w)` requests unresolved-identifier diagnostics for the named source file in the selected workspace (default `-1`). Its detailed selection rules, timing, and diagnostic text are not specified.

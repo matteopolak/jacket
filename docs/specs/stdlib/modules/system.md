@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Processor_Query_Type :: enum u8`
 - [OS == .WINDOWS] `get_username :: () -> string, success:bool`
 - [OS == .WINDOWS] `get_home_directory :: (username := "") -> string, success: bool`
@@ -37,8 +35,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Processor_Query_Type`
 
 ```jai
@@ -51,7 +47,7 @@ Processor_Query_Type :: enum u8 {
 ```
 ## Behavioral contract
 
-Provides platform-selected username, home directory, machine name, executable path, processor count, and OS error details, plus CPU-counter reads where supported. Returned strings are allocated or temporary-storage-backed as indicated by each implementation; executable path is documented as temporary storage. Processor-count query type selects logical/physical/performance-oriented counts where the platform exposes them; support varies by OS and may fall back. Windows, POSIX, and Apple implementations differ, including native Objective-C calls on Apple systems. Depends on platform modules and OS APIs; do not retain temporary results past temporary-storage reset.
+Provides platform-selected username, home directory, machine name, executable path, processor count, and OS error details, plus CPU-counter reads where supported. Returned strings are allocated or temporary-storage-backed as indicated by each implementation; executable path is documented as temporary storage. Processor-count query type selects logical/physical/performance-oriented counts where the platform exposes them; support varies by OS and may fall back. Behaviour differs between Windows, POSIX and Apple systems. Do not retain temporary results past temporary-storage reset.
 
 `get_error_value` is a zero-argument alias of `Windows.GetLastError` on Windows and therefore returns `Windows.OS_Error_Code`, a distinct `u32`-based type. On Unix targets other than PS5 it aliases the current thread's `errno` accessor and returns the POSIX `OS_Error_Code` (`s32`). The Windows and POSIX numeric domains are OS-specific and must be interpreted using the originating API. `get_error_value_and_string` pairs that value with the platform description; the string may use temporary storage and must be consumed before its storage is reset. The POSIX `errno` value is only meaningful for the most recent failing operation on the calling thread; successful calls do not necessarily clear it.
 

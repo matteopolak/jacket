@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Text_File_Handler :: struct`
 - `deinit :: (using x: *Text_File_Handler)`
 - `start_file :: (handler: *Text_File_Handler, short_name: string, full_path: string, optional := false, loc := #caller_location)`
@@ -20,8 +18,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Text_File_Handler`
 
 ```jai
@@ -34,9 +30,6 @@ Text_File_Handler :: struct {
     do_version_number                 := true;
     strip_comments_from_ends_of_lines := true;
     auto_skip_blank_lines             := true;
-
-    file_data_to_free: string;
-    file_data:         string;
 
     failed  := false;
     version := -1;

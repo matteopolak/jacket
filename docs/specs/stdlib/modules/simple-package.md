@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Create_Package :: struct`
 - `Entry_Info :: struct`
 - `init :: (using package: *Create_Package)`
@@ -24,8 +22,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Create_Package`
 
 ```jai
@@ -33,7 +29,6 @@ Create_Package :: struct {
     data: String_Builder;
 
     entries: [..] Entry_Info;
-    pool: Pool;
 }
 ```
 ### `Entry_Info`
@@ -88,7 +83,7 @@ Table_Of_Contents :: struct {
 ```
 ## Behavioral contract
 
-`Create_Package.add` copies each entry name into the package pool immediately and retains the supplied payload slice without copying it; payload bytes must remain valid until `write` completes. `write` sorts entries by name by default (or preserves add order when `sort_contents=false`), packs payloads after the 64-byte header, then writes the table of contents. It does not reject or deduplicate duplicate names. A loaded package stores every TOC entry in `entries`, but `lookup` returns the first matching duplicate name, matching `Hash_Table.table_add` semantics.
+`Create_Package.add` copies each entry name immediately and retains the supplied payload slice without copying it; payload bytes must remain valid until `write` completes. `write` sorts entries by name by default (or preserves add order when `sort_contents=false`), packs payloads after the 64-byte header, then writes the table of contents. It does not reject or deduplicate duplicate names. A loaded package stores every TOC entry in `entries`, but `lookup` returns the first matching duplicate name.
 
 `Load_Package.init_from_memory` borrows its input, so the package's `data`, entry-name slices, payload views, and lookup keys depend on that buffer staying alive. `init_from_file` stores the allocated full-file buffer in `package.data`; because there is no `Load_Package` deinitializer, the caller must keep it alive for the views and release its allocation when finished. Table-of-contents-only loading allocates and stores the file tail beginning at the TOC; entry names borrow that tail, but payload slices remain unset because no full-file base pointer is supplied. The caller likewise releases that buffer.
 
@@ -100,4 +95,4 @@ The magic values are encoded little-endian: the header signature bytes are `simp
 
 The 64-byte header starts at file offset 0. Its `table_of_contents_offset` is a signed 64-bit absolute file offset. Entry payload bytes are packed from offset 64 in the selected entry order, and the TOC starts immediately after them. The 64-byte TOC preamble stores a u32 TOC signature and a signed 64-bit entry count; its reserved members are not interpreted. Each TOC entry is a u32 name byte length, that many name bytes, a zero byte, then an 8-byte payload size and an 8-byte absolute file offset. The writer emits the latter two values as u64; the reader interprets the same 64-bit words as signed s64. Names are byte strings and the stored length excludes the terminator. The TOC extends to end-of-file; there is no separate TOC byte-length field.
 
-The reader checks header and TOC signatures, rejects newer versions, and checks the TOC's starting offset against a known file length when one is supplied. Its current offset check also rejects a TOC whose 64-byte preamble ends exactly at EOF, including a zero-entry package produced by the writer. It does not guarantee a comprehensive malformed-input validation guarantee for every entry length, signed value, or payload range; callers should treat malformed data as unsupported, and safe consumers should validate all bounds before forming views. `load_table_of_contents_only(..., okay_if_it_does_not_exist=true)` suppresses the missing-file diagnostic but still returns failure when the file is absent. Depends on Pool/String_Builder, File, and reflection helpers.
+The reader checks header and TOC signatures, rejects newer versions, and checks the TOC's starting offset against a known file length when one is supplied. Its current offset check also rejects a TOC whose 64-byte preamble ends exactly at EOF, including a zero-entry package produced by the writer. It does not guarantee a comprehensive malformed-input validation guarantee for every entry length, signed value, or payload range; callers should treat malformed data as unsupported, and safe consumers should validate all bounds before forming views. `load_table_of_contents_only(..., okay_if_it_does_not_exist=true)` suppresses the missing-file diagnostic but still returns failure when the file is absent.

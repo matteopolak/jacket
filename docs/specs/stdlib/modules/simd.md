@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `SIMD_Array :: struct (count: s64, type: Type)`
 - `Simd_128 :: union`
 - `set :: ($N: s64, factor: $T) -> SIMD_Array(N, T) #no_abc #no_aoc`
@@ -46,8 +44,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `SIMD_Array`
 
 ```jai
@@ -74,7 +70,7 @@ Simd_128 :: union  {
 ```
 ## Behavioral contract
 
-`SIMD_Array(N, T)` is a value with `N` lanes of `T`; operations allocate no storage. `set` fills every lane with its scalar argument. `load(base, N, F)` copies `N` consecutive `F` values beginning at `base` into and returns a vector in increasing-address lane order. It returns that vector; ignoring the result discards the loaded value. `store(base, a)` copies all of `a`'s lanes contiguously in lane order. These contiguous operations use byte copying and establish no stronger alignment precondition.
+`SIMD_Array(N, T)` is a value with `N` lanes of `T`; operations allocate no storage. `set` fills every lane with its scalar argument. `load(base, N, F)` copies `N` consecutive `F` values beginning at `base` into and returns a vector in increasing-address lane order. It returns that vector; ignoring the result discards the loaded value. `store(base, a)` copies all of `a`'s lanes contiguously in lane order. These contiguous operations establish no alignment requirement beyond the lane type.
 
 `load_from_offsets(base, offsets, F)` requires integer offset lanes and reads an `F` at each byte address `base + offsets[i]`; it returns those values in corresponding lane order. `store_with_offsets(a, base, offsets)` writes each input lane to `base + offsets[i]`; offsets are signed byte displacements, not element indexes. Repeated gather offsets repeat a value in result lanes. Repeated scatter destinations are processed in lane order, so later lanes overwrite earlier ones. The module does not validate bounds, pointer validity or alignment beyond asserting that `base` is non-null when there are lanes.
 
@@ -84,4 +80,4 @@ Arithmetic operations apply the corresponding scalar operation lane by lane. Com
 
 `horizontal_add(a, b)` requires an even lane count and returns the interleaved pair sums `[a0+a1, b0+b1, a2+a3, b2+b3, ...]` for every pair.
 
-The scalar overloads of `+` and `*` are marked `#symmetric`, so the scalar may be written on either side. `-` and `/` are not commutative, so each has a separate scalar-on-the-left overload: `scalar - vector` and `scalar / vector` compute the scalar operation against every lane. Every operation is a scalar loop over the lanes on all platforms (no hardware vector instructions); integer arithmetic wraps, and division edge cases follow the underlying scalar operation. The doc comments of these procedures live in `tools/generators/generate_simd_lanes.py`, which generates `stdlib/internal/simd/lanes.jai`.
+The scalar overloads of `+` and `*` are marked `#symmetric`, so the scalar may be written on either side. `-` and `/` are not commutative, so each has a separate scalar-on-the-left overload: `scalar - vector` and `scalar / vector` compute the scalar operation against every lane. Integer arithmetic wraps, and division edge cases follow the underlying scalar operation.

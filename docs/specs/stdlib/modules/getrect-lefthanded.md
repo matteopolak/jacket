@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `set_global_rounding_radius_in_pixels :: (value: float)`
 - `set_global_frame_thickness_in_pixels :: (value: float)`
 - `set_global_divider_thickness_in_pixels :: (value: float)`
@@ -31,7 +29,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `require_texture :: (data: string, loc := #caller_location) -> *Texture`
 - `ui_init :: (default_font := "", procs: *Draw_Procs = null)`
 - `ui_get_button_state :: (key: Key_Code) -> Key_Current_State`
-- `windows_per_frame_update :: ()`
 - `switch_window :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32) -> (background_occluded: bool, is_active: bool)`
 - `ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32, _current_time: float64) -> (background_occluded: bool, is_active: bool)`
 - `is_visible_in_scissor :: (x: float, y: float) -> bool`
@@ -53,22 +50,10 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `has_focus :: (rect: Rect) -> bool`
 - `getrect_handle_event :: (event: Event)`
 - `is_grabbing :: () -> bool`
-- `get_rect_get_global_data :: () -> string, string, string, string, string, string, string, string, string`
-- `active_widgets_per_frame_update :: ()`
-- `active_widget_add :: (widget: *Active_Widget, is_grabbing := false)`
-- `active_widget_remove :: (widget: *Active_Widget)`
-- `active_widget_deactivate_all :: (except: *Active_Widget = null)`
-- `occlusion_per_frame_update :: ()`
-- `occlusion_per_window_update :: (window: Window_Type)`
-- `occluder_start :: (widget: *Active_Widget, rect: Rect)`
-- `occluder_finish :: (widget: *Active_Widget, rect := Rect.{})`
-- `events_occluded :: (widget_if_querying_outside_of_render_time: *Active_Widget = null) -> bool`
 - `Pointer_Image :: enum u16`
 - `Windows :: #import "Windows"`
 - `getrect_set_pointer_image :: (image: Pointer_Image, widget: *Active_Widget)`
-- `init_pointers :: ()`
 - `draw_popups :: ()`
-- `find_or_create_state :: ($T: Type, hash: u64, start_using := true) -> (*T, created: bool)`
 - `Size_Computation :: enum u8`
 - `Rectangle_Shape :: struct`
 - `Label_Theme :: struct`
@@ -86,13 +71,7 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `Tooltip :: struct`
 - `tooltip :: (text := "", pointer_data: *void = null, int_data := 0)`
 - `get_active_tooltip :: () -> Tooltip`
-- `update_action_durations :: (state: *Button_State, theme: *Button_Theme, begin: bool, dt: float) -> (pressed_flash_factor: float)`
-- `update_production_value_button :: (r: Rect, changed: bool, state: *Button_State, status: Status_Flags, theme: *Button_Theme)`
-- `update_over_state :: (state: *Button_State, theme: *Button_Theme, status: Status_Flags, dt: float)`
-- `core_draw_button_label :: (r: Rect, text: string, state: *Button_State, theme: *Button_Theme)`
-- `core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status_Flags, theme: *Button_Theme, texture: *Texture)`
 - `button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location, texture: *Texture = null, disable_over := false, disable_press := false) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool)`
-- `get_colors_and_thickness_for_button :: (theme: *Button_Theme, state: *Button_State) -> (surface_color: Vector4, frame_color: Vector4, frame_thickness: float)`
 - `get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float, global_value: float, limit := 0.5) -> float`
 - `rounded_rectangle :: (r: Rect, shape: Rectangle_Shape, color: Vector4, frame_color: Vector4, frame_thickness_override := FLOAT32_INFINITY ) -> (frame_pixels: float, actual_roundedness: float)`
 - `Button_Theme :: struct`
@@ -106,44 +85,26 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `Checkbox_State :: struct #type_info_none`
 - `get_desired_aspect_ratio :: (theme: *Color_Animation_Editor_Theme) -> float`
 - `color_animation_editor :: (r: Rect, theme: *Color_Animation_Editor_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Color_Animation_Editor_State)`
-- `open_color_picker :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, keyframe_index: int, bar_rect: Rect)`
-- `open_time_view :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, bar_rect: Rect)`
-- `update_keyframe_color_due_to_open_color_picker :: (state: *Color_Animation_Editor_State)`
-- `draw_color_picker :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State)`
-- `draw_callback_color_picker :: (state: *Subwindow_State, r: Rect, data: *void)`
-- `draw_time_view :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State)`
-- `find_index_of_t :: (sorted: [] *Augmented_Keyframe, t: float) -> (index: int)`
-- `draw_callback_time_view :: (state: *Subwindow_State, r: Rect, data: *void)`
-- `draw_color_gradient_bar :: (area: Rect, theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, top_margin: float)`
-- `get_sorted_keyframes :: (state: *Color_Animation_Editor_State, index_to_ignore := -1) -> [] *Augmented_Keyframe`
-- `my_color_slider :: (rect: Rect, alpha: float, theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State) -> (changed: bool)`
-- `update_keyframes :: (rect: Rect, theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State)`
-- `draw_color_keyframe :: (index: int, rect: Rect, theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State)`
-- `copy_output_to_clipboard :: (state: *Color_Animation_Editor_State, output_type: Output_Type)`
-- `init_color_by_interpolation :: (state: *Color_Animation_Editor_State, keyframe_index: int)`
-- `get_interpolation :: (state: *Color_Animation_Editor_State) -> Interpolation`
-- `set_interpolation :: (using state: *Color_Animation_Editor_State, interp: Interpolation)`
-- `set_keyframes :: (state: *Color_Animation_Editor_State, frames: [] Color_Keyframe)`
 - `get_keyframes :: (state: *Color_Animation_Editor_State) -> [] Color_Keyframe`
+- `set_keyframes :: (state: *Color_Animation_Editor_State, frames: [] Color_Keyframe)`
+- `set_interpolation :: (using state: *Color_Animation_Editor_State, interp: Interpolation)`
+- `get_interpolation :: (state: *Color_Animation_Editor_State) -> Interpolation`
+- `copy_output_to_clipboard :: (state: *Color_Animation_Editor_State, output_type: Output_Type)`
 - `Color_Animation_Editor_Theme :: struct`
 - `Color_Animation_Editor_State :: struct #type_info_none`
 - `MAX_STASHED_COLORS :: 10`
 - `Color_Pick_Mode :: enum`
 - `get_desired_aspect_ratio :: (theme: *Color_Picker_Theme) -> float`
 - `color_picker :: (r: Rect, input_and_output_color_rgb: *Vector3, theme: *Color_Picker_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (applied: bool, still_dragging: bool, state: *Color_Picker_State)`
-- `set_current_color_hsv :: (state: *Color_Picker_State, hsv: Vector3, update_zoom_hue := true)`
-- `set_original_and_current_color_rgb :: (state: *Color_Picker_State, rgb: Vector3)`
 - `set_current_color_rgb :: (state: *Color_Picker_State, theme: *Color_Picker_Theme, rgb: Vector3, update_hsv := true, maintain_h := FLOAT32_INFINITY, update_disc_point := true)`
-- `backsolve_disc_point_from_rgb :: (state: *Color_Picker_State, rgb: Vector3) -> Vector2`
+- `set_original_and_current_color_rgb :: (state: *Color_Picker_State, rgb: Vector3)`
+- `set_current_color_hsv :: (state: *Color_Picker_State, hsv: Vector3, update_zoom_hue := true)`
 - `EPSILON :: 0.0001`
 - `backsolve_disc_point_from_hsv_warp :: (h: float, s: float, v: float) -> Vector2`
-- `backsolve_disc_point_from_hsv :: (state: *Color_Picker_State, h: float, s: float, v: float) -> Vector2`
 - `hsv_to_argb :: (hsv: Vector3) -> Vector4`
 - `Color_Picker_Theme :: struct`
 - `Color_Picker_State :: struct #type_info_none`
 - `dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *Dropdown_Theme = null, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State`
-- `draw_dropdown_popup :: (_state: *void)`
-- `dropdown_deactivate :: (widget: *Active_Widget)`
 - `Dropdown_Theme :: struct`
 - `Dropdown_State :: struct #type_info_none`
 - `default_text_baseline :: (font: *Font, height: float) -> float`
@@ -164,23 +125,22 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `switch_to_second_rect :: (state: *Slidable_Region_State)`
 - `switch_to_top_rect :: switch_to_first_rect`
 - `switch_to_left_rect :: switch_to_first_rect`
-- `switch_to_first_rect :: (state: *Slidable_Region_State)`
 - `finish :: (state: *Slidable_Region_State)`
+- `switch_to_first_rect :: (state: *Slidable_Region_State)`
 - `Slidable_Region_Theme :: struct`
 - `Slidable_Region_State :: struct #type_info_none`
 - `slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, theme: *Slider_Theme, prefix := "", suffix := "", identifier: s64 = 0, loc := #caller_location) -> changed: bool, entered: bool`
-- `set_initial_value :: (state: *Slider_State, value: $T)`
 - `get_initial_value :: (state: *Slider_State, $T: Type) -> T`
+- `set_initial_value :: (state: *Slider_State, value: $T)`
 - `set_and_maybe_clamp :: (new_value: $ValueType, pointer: *$T, min_value: T, max_value: T, clamp_low: bool, clamp_high: bool)`
 - `to_vec3 :: (v2: Vector2) -> Vector3`
-- `draw_arrow :: (state: *Button_State, p4: Vector3, p5: Vector3, p6: Vector3, theme: *Button_Theme)`
-- `slider_draw_background_default :: (r: Rect, theme: *Slider_Theme, state: *Slider_State)`
 - `slider_draw_foreground_default :: (r_background: Rect, r_foreground: Rect, theme: *Slider_Theme, state: *Slider_State)`
+- `slider_draw_background_default :: (r: Rect, theme: *Slider_Theme, state: *Slider_State)`
 - `Slider_Format_Text_Mode :: enum u8`
-- `slider_format_text_float_default :: (prefix: string, suffix: string, value: float64, theme: *Slider_Theme, state: *Slider_State, mode: Slider_Format_Text_Mode) -> string`
-- `slider_format_text_int_default :: (prefix: string, suffix: string, value: s64, theme: *Slider_Theme, state: *Slider_State, mode: Slider_Format_Text_Mode) -> string`
-- `slider_parse_text_float_default :: (text: string, theme: *Slider_Theme, state: *Slider_State) -> (success: bool, value: float64)`
 - `slider_parse_text_int_default :: (text: string, theme: *Slider_Theme, state: *Slider_State) -> (success: bool, value: s64)`
+- `slider_parse_text_float_default :: (text: string, theme: *Slider_Theme, state: *Slider_State) -> (success: bool, value: float64)`
+- `slider_format_text_int_default :: (prefix: string, suffix: string, value: s64, theme: *Slider_Theme, state: *Slider_State, mode: Slider_Format_Text_Mode) -> string`
+- `slider_format_text_float_default :: (prefix: string, suffix: string, value: float64, theme: *Slider_Theme, state: *Slider_State, mode: Slider_Format_Text_Mode) -> string`
 - `Slider_Theme :: struct`
 - `Slider_State :: struct #type_info_none`
 - `add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identifier: s64 = 0, loc := #caller_location, z: s32 = 0) -> (state: *Subwindow_State)`
@@ -189,68 +149,24 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `get_title_bar_height :: (theme: *Subwindow_Theme, override_render_target_height : s32 = 0) -> float`
 - `maybe_diagonalize :: (flag: Resize_Controls, x: float, w: float, margin: float, low: Resize_Controls, high: Resize_Controls, mouse: float) -> Resize_Controls`
 - `raise :: (state: *Subwindow_State)`
-- `update_dragging :: (state: *Subwindow_State, full: *Rect)`
-- `start_resizing :: (state: *Subwindow_State, f: Rect)`
-- `adjust_resize_control :: (theme: *Subwindow_Theme, state: *Subwindow_State, f: Resize_Controls) -> Resize_Controls`
 - `get_pointer_from_resize_control :: (flags: Resize_Controls) -> Pointer_Image`
 - `get_aspect :: (r: Rect) -> float`
 - `rescale :: (r: Rect, old_w: s32, old_h: s32) -> Rect`
 - `rescale :: (v: Vector2, old_w: s32, old_h: s32) -> Vector2`
-- `draw_resize_corner :: (theme: *Subwindow_Theme, state: *Subwindow_State, r: Rect)`
 - `Subwindow_Flags :: enum_flags u16`
 - `Resize_Controls :: enum_flags u16`
 - `Subwindow_Theme :: struct`
 - `Subwindow_Info :: struct`
 - `Subwindow_State :: struct #type_info_none`
-- `my_draw_text :: (font: *Font, x: s64, y: s64, text: string, color: Vector4, effects: Font_Effects = 0)`
-- `clamp_insert_point :: (state: *Text_Input_State)`
 - `Text_Input_Action :: enum_flags u8`
 - `Text_Result_Action :: enum_flags u32`
-- `set_last_inert_text :: (state: *Text_Input_State, text: string)`
 - `text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifier: s64 = 0, loc := #caller_location, input_action : Text_Input_Action = 0, auto_complete: Auto_Complete = .{}) -> (result_action: Text_Result_Action, new_string: string, state: *Text_Input_State)`
-- `text_input_serial_events :: (widget: *Active_Widget, events: [] Event)`
-- `handle_event :: (state: *Text_Input_State, event: Event)`
-- `text_input_check_for_activation :: (widget: *Active_Widget, event: Event) -> bool`
-- `refresh_input_from_history :: (using state: *Text_Input_State)`
-- `set_input :: (using state: *Text_Input_State, _s: string)`
-- `activate :: (using state: *Text_Input_State)`
-- `start_selecting :: (using state: *Text_Input_State)`
-- `get_result :: (using state: *Text_Input_State) -> string`
-- `reset :: (using state: *Text_Input_State)`
-- `draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_Input_State, active := false, changed := false)`
-- `draw :: (using state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, identifier: s64 = 0, loc := #caller_location)`
-- `sanitize :: (s: string) -> string`
-- `seek_left_one_utf8_character :: (s: string, _point: int) -> int`
-- `seek_left_one_word :: (s: string, point: int) -> int`
-- `seek_right_one_word :: (s: string, point: int) -> int`
-- `get_y_range :: (font: *Font, text_y: float) -> (y0: float, y1: float)`
 - `Selection :: struct`
 - `deselect :: (using selection: *Selection)`
 - `selection_was_modified :: (using selection: *Selection)`
 - `Auto_Complete :: struct`
 - `break_into_lines :: (s: string, between_lines_string := "") -> [] string`
 - `get_selection_endpoints :: (font: *Font, text: string, effect: Font_Effects, text_x: float, start_character: int, end_character: int) -> (x0: float, x1: float)`
-- `get_insert_point_for_cursor :: (state: *Text_Input_State, font: *Font, text: string, current_frame_text_x: float, cursor_x: int, effect: Font_Effects, glyphs_prepped := false) -> int`
-- `clear_text :: (using state: *Text_Input_State)`
-- `set_text :: (state: *Text_Input_State, s: string, replace_pre_modification_text := true)`
-- `append_text :: (using state: *Text_Input_State, s: string)`
-- `insert_text :: (using state: *Text_Input_State, s: string) -> bool`
-- `select_all :: (using state: *Text_Input_State)`
-- `copy_selection_to_clipboard :: (using state: *Text_Input_State, cut := false)`
-- `insert_clipboard_at_cursor :: (using state: *Text_Input_State)`
-- `move_cursor_left :: (using state: *Text_Input_State, want_selection := false)`
-- `move_cursor_right :: (state: *Text_Input_State, want_selection := false)`
-- `move_cursor_left_by_word :: (using state: *Text_Input_State, want_selection := false)`
-- `move_cursor_right_by_word :: (using state: *Text_Input_State, want_selection := false)`
-- `move_cursor_to_beginning :: (state: *Text_Input_State, want_selection := false)`
-- `move_cursor_to_end :: (state: *Text_Input_State, want_selection := false)`
-- `navigate_history_backward :: (using state: *Text_Input_State)`
-- `navigate_history_forward :: (using state: *Text_Input_State)`
-- `backspace_from_cursor :: (using state: *Text_Input_State, by_word := false)`
-- `delete_from_cursor :: (using state: *Text_Input_State, by_word := false)`
-- `press_enter :: (using state: *Text_Input_State, shift_pressed := false)`
-- `press_tab :: (using state: *Text_Input_State, shift_pressed := false)`
-- `press_escape :: (using state: *Text_Input_State)`
 - `text_input_deactivate :: (widget: *Active_Widget)`
 - `Text_Input_Theme :: struct`
 - `Text_Input_State :: struct #type_info_none`
@@ -258,11 +174,8 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `default_overall_theme: Overall_Theme`
 - `draw_procs: Draw_Procs`
 - `occluder_being_drawn: *Active_Widget`
-- `occlusions_current_frame: [..] Occlusion_Record`
-- `occlusions_next_frame: [..] Occlusion_Record`
 - `pointers: [NUM_POINTERS] Windows.HCURSOR`
 - `pointers: [NUM_POINTERS] *NSCursor`
-- `state_table: Table(u64, *Active_Widget)`
 
 ## Public type members
 
@@ -441,9 +354,7 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `rect:   Rect`
 - `frame_pixels: float`
 - `over_duration := 0.0`
-- `over_effect_t := 0.0`
 - `down_duration := 0.0`
-- `down_effect_t := 0.0`
 - `action_duration   := -1.0`
 - `action_duration_2 := -1.0`
 - `over_factor    := 0.0`
@@ -568,20 +479,8 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `dragging_in_g: bool`
 - `dragging_in_b: bool`
 - `dragging_in_hsv_rectangle: bool`
-- `dragging_in_ring_t: float`
-- `dragging_in_disc_t: float`
-- `dragging_in_h_t: float`
-- `dragging_in_h_zoom_t: float`
-- `dragging_in_s_t: float`
-- `dragging_in_l_t: float`
-- `dragging_in_r_t: float`
-- `dragging_in_g_t: float`
-- `dragging_in_b_t: float`
-- `dragging_in_hsv_rectangle_t: float`
 - `toggled_s: bool`
 - `toggled_v: bool`
-- `toggled_s_t: float`
-- `toggled_v_t: float`
 - `hsv_picker_in_rectangle_mode := true`
 - `circle_picker_in_warped_mode := false`
 - `zoom_hue_center := 0.0`
@@ -673,12 +572,10 @@ Visible public declarations and module-conditional variants are listed below. Pr
 #### `Slidable_Region_State` (struct)
 
 - `#as using widget: Active_Widget`
-- `divider_state:  Button_State`
 - `left_or_top_rect:     Rect`
 - `right_or_bottom_rect: Rect`
 - `divider_rect:         Rect`
 - `theme:                *Slidable_Region_Theme`
-- `divider_t:              float`
 - `divider_over_factor:    float`
 - `divider_pressed_factor: float`
 - `dragging    := false`
@@ -868,7 +765,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `rect: Rect`
 - `camera_initted  := false`
 - `camera_x        := 0.0`
-- `active_t        := 0.0`
 - `active         := false`
 - `disabled       := false`
 - `shrunken_deadzone_margin := -1.0`
@@ -883,11 +779,9 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `insert_point := 0`
 - `cursor_tracking_mouse := false`
 - `did_initial_mouse_click_so_check_for_deadzone_change := false`
-- `pending_result_actions: Text_Result_Action`
 - `last_saved_input: string`
 - `pre_modification_text: string`
 - `command_history: [..] string`
-- `command_history_index := 0`
 - `selection: Selection`
 - `buffered_events: [..] Event`
 - `text: string`
@@ -904,37 +798,14 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 ## Reachable field-type shapes
 
-These declarations are not independent module exports: the first is module-scoped and the latter two are file-scoped in the originating declaration context. Their nominal relationships and fields are nevertheless required to describe public procedure signatures and public aggregate fields that refer to them.
-
+These types are not GetRect_LeftHanded exports.
 #### `Active_Widget` (contextual struct)
 
-```jai
-Active_Widget :: struct {
-    widget_type: Type;
-    deactivate\         _proc: (w: *Active_Widget);
-    serial_events\      _proc: (w: *Active_Widget, events: [] Event);
-    check_for_activation_proc: (w: *Active_Widget, event: Event) -> bool;
-    last_getrect_frame: u64;
-    is_on_state_stack := false;
-    last_update_time: float64;
-    cosmetic_dt: float32;
-    window: Window_Type;
-    exists_on_occluder: *Active_Widget;
-}
-```
+The common header embedded (`#as using`) in every widget state. It records the widget's type and window, and holds the callbacks the module calls to deactivate the widget, deliver serial input events, and test an event for activation.
 
 #### `Augmented_Keyframe` (contextual struct)
 
-```jai
-Augmented_Keyframe :: struct {
-    using base: Color_Keyframe;
-    active: bool;
-    active_t: float;
-    dragging_t: float;
-    color_picking_t: float;
-    pos_x: float;
-}
-```
+A `Color_Keyframe` (embedded with `using`) extended with color-animation editor state: whether the keyframe is active, its drag and color-picking animation progress, and its horizontal position.
 
 #### `Output_Type` (contextual enum)
 
@@ -945,8 +816,6 @@ Output_Type :: enum {
 }
 ```
 
-`NUM_POINTERS` is module-scoped and evaluates to `8`, the number of `Pointer_Image` values. The platform cursor array therefore has eight entries.
-
 ## Behavioral contract and constraints
 
 This is a variant of GetRect's UI API with left-handed coordinate/layout conventions. UI state persists per widget identity between frames; active widgets receive serial input events and a deactivation callback. Frame update and input/event collection must run before drawing/querying widgets for that frame. Window/event integration and draw-procedure registration are caller supplied; the module does not own the native window.
@@ -955,6 +824,6 @@ This is a variant of GetRect's UI API with left-handed coordinate/layout convent
 
 The `cut_left`, `cut_right`, `cut_top`, and `cut_bottom` helpers do not clamp sizes. A requested amount larger than the available axis can produce a negative remainder dimension; negative amounts and margins are likewise applied arithmetically. Each result consumes `amount` plus half the margin from the remainder and gives the returned side rectangle `amount` minus half the margin, leaving a full `margin` gap. Callers that need nonnegative rectangles must validate or clamp inputs themselves.
 
-`combine_hashes(a, b)` returns `a * 0x9e3779b97f4a7c15 + b` with `u64` wraparound. `get_hash` is deterministic for the same source location and identifier, but the complete location-hash construction is not a portable serialization contract. `is_inside(x, y, rect)` includes all four edges; negative width or height yields no point on that axis. Rounded-rectangle coordinates use `floor(value + 0.5)`, so half ties round toward positive infinity. The color picker and interpolation helpers represent HSV hue in degrees, not normalized turns.
+`get_hash` is deterministic for the same source location and identifier, but the complete location-hash construction is not a portable serialization contract. `is_inside(x, y, rect)` includes all four edges; negative width or height yields no point on that axis. Rounded-rectangle coordinates use `floor(value + 0.5)`, so half ties round toward positive infinity. The color picker and interpolation helpers represent HSV hue in degrees, not normalized turns.
 
 The color-animation editor’s keyframe data is the source representation; its sampled output is a separate representation. Sampling is available without drawing the editor. UI assets and theme-dependent artwork are caller-provided through the draw and theme interfaces; the contract does not promise embedded default image payloads. Text rendering and several platform integrations are marked incomplete, so unsupported facilities must not be assumed available.

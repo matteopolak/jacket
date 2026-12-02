@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `Deep_Copy_Config :: struct`
 - `Deep_Copy :: (value: *$T, config: Deep_Copy_Config, preallocated_root: *void = null, pointer_map: *Pointer_Map = null, loc := #caller_location) -> *T`
 - `Pointer_Map :: struct`
@@ -22,11 +20,10 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 #### `Pointer_Map` (struct)
 
-- `table: Table(*void, *void)`
-
+`Pointer_Map` records the source-to-copy pointer correspondences made during one copy.
 ## Behavioral contract and constraints
 
-`Deep_Copy` copies a pointed-to object graph, with an optional preallocated root, pointer map, string-mapping callback, and pointer-following policy. It returns null for a null input. The module explicitly warns that fixed arrays can be mishandled, `Any` is not copied, and pointers into the middle of a shared allocation may not be recognized correctly. Treat those shapes as unsupported. Allocations use the active allocator; callbacks and pointer maps are caller-owned inputs.
+`Deep_Copy` copies a pointed-to object graph, with an optional preallocated root, pointer map, string-mapping callback, and pointer-following policy. It returns null for a null input. Fixed arrays, `Any` values, and pointers into the middle of a shared allocation are unsupported: fixed arrays can be mishandled, `Any` is not copied, and interior pointers may not be recognized correctly. Allocations use the active allocator; callbacks and pointer maps are caller-owned inputs.
 
 
 ## Module parameters

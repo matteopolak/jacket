@@ -2,13 +2,9 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `md5 :: (input: string) -> string`
 
 ## Public type members
-
-No public aggregate fields or enum members were identified.
 
 ## Behavioral contract and constraints
 

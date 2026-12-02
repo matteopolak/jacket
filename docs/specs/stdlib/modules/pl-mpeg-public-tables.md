@@ -1,6 +1,6 @@
 # pl_mpeg public constant tables
 
-These importer-visible names are declared with `::`; the complete initializers below define their public array values. The audio synthesis window contains 512 `float` entries; the DCT coefficient VLC table contains 224 `Vlc_Uint` entries. The declarations infer these fixed lengths from their initializers.
+The complete initializers below define their public array values. The audio synthesis window contains 512 `float` entries; the DCT coefficient VLC table contains 224 `Vlc_Uint` entries.
 
 ## `SYNTHESIS_WINDOW`
 

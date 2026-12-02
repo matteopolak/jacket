@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `Single_Rewrite :: struct`
 - `File_To_Rewrite :: struct`
 - `My_Plugin :: struct`
@@ -17,8 +15,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 
 ## Public aggregate shapes and enum values
-
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
 
 ### `File_To_Rewrite`
 
@@ -39,7 +35,6 @@ File_To_Rewrite :: struct {
 My_Plugin :: struct {
     #as using base: Metaprogram_Plugin;
 
-    files_to_rewrite: Table(*Message_File, File_To_Rewrite);
 
     write_mode := false;
 }

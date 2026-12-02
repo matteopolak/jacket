@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - [OS == .WINDOWS] `KEY_QUERY_VALUE :: 0x1`
 - [OS == .WINDOWS] `KEY_SET_VALUE :: 0x2`
 - [OS == .WINDOWS] `KEY_CREATE_SUB_KEY :: 0x4`
@@ -44,4 +42,4 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 This module provides ANSI and wide-character Windows Registry API bindings and constants. Calls return `LSTATUS`; callers must inspect it, manage opened `HKEY` handles with `RegCloseKey`, and supply correctly sized buffers (query calls use in/out byte or character counts). The declarations target Advapi32 and Windows ABI types; this is a low-level binding layer with no automatic string conversion or buffer resizing.
 
-The ten `HKEY_*` predefined values above are each explicitly formed by casting a positive `0x800000xx` integer literal directly to `HKEY`; there is no intermediate signed 32-bit cast. On 64-bit Jai targets this denotes the zero-extended pointer-sized value (for example, `HKEY_CLASSES_ROOT` is `0x0000000080000000`). The Microsoft SDK's public `winreg.h` macros instead cast through signed `LONG` before `ULONG_PTR`, yielding `0xffffffff80000000` on 64-bit targets. That is a source/API discrepancy: retain the values spelled by the Jai declarations rather than silently replacing them with the SDK macro values. On 32-bit targets their low 32-bit values coincide. SDK definition: [Microsoft winreg.h](https://raw.githubusercontent.com/microsoft/win32metadata/main/generation/WinSDK/RecompiledIdlHeaders/um/winreg.h).
+The ten `HKEY_*` predefined values above are zero-extended pointer-sized values. On 64-bit targets `HKEY_CLASSES_ROOT` is `0x0000000080000000`. The Microsoft SDK's public `winreg.h` macros yield `0xffffffff80000000` on 64-bit targets, so these constants differ from the SDK macro values on that width. On 32-bit targets their low 32-bit values coincide.

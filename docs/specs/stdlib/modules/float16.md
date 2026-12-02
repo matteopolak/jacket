@@ -2,7 +2,7 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately. The module parameter is `ASSERT_ON_OVERFLOW := false`.
+The module parameter is `ASSERT_ON_OVERFLOW := false`.
 
 - `Float16 :: #type,isa u16`
 - `Vector2_Float16 :: struct`
@@ -12,7 +12,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `vector2_float32 :: (v: Vector2_Float16) -> Vector2`
 - `vector2_float16 :: (v: Vector2) -> Vector2_Float16`
 - `vector3_float32 :: (v: Vector3_Float16) -> Vector3`
-- `vector4_float32 :: (v: Vector4_Float16) -> Vector4`
 - `vector4_float16 :: (v: Vector4) -> Vector4_Float16`
 - `vector3_float16 :: (v: Vector3) -> Vector3_Float16`
 - `matrix3_float32 :: (s: Matrix3_Float16) -> Matrix3`
@@ -57,4 +56,4 @@ Visible public declarations and module-conditional variants are listed below. Pr
 
 ## Behavioral contract and constraints
 
-The module defines a `u16`-backed half-float type and vector/matrix conversions between 16-bit storage and 32-bit Jai math types. Conversion preserves sign, handles infinities and NaNs, and clamps finite overflow to signed infinity; when `ASSERT_ON_OVERFLOW` is enabled, finite overflow also asserts. Conversion is documented as matching round-to-nearest-even SSE arithmetic for every `float32` input; behavior under other floating-point rounding modes is not guaranteed. Matrix conversion covers the nine overlaid elements. This is a starting-point utility, not a complete float16 library. A NaN keeps its sign and top payload bits and is made quiet.
+The module defines a `u16`-backed half-float type and vector/matrix conversions between 16-bit storage and 32-bit Jai math types. Conversion preserves sign, handles infinities and NaNs, and clamps finite overflow to signed infinity; when `ASSERT_ON_OVERFLOW` is enabled, finite overflow also asserts. Conversion uses round-to-nearest-even for every `float32` input; behavior under other floating-point rounding modes is not guaranteed. Matrix conversion covers the nine overlaid elements. A NaN keeps its sign and top payload bits and is made quiet.

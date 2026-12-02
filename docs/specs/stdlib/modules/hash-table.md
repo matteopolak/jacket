@@ -4,8 +4,6 @@
 
 Module parameter: `COUNT_COLLISIONS := false`.
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `Table :: struct (Key_Type: Type, Value_Type: Type, given_hash_function: (Key_Type) -> u32 = null, given_compare_function: (Key_Type, Key_Type) -> bool = null, LOAD_FACTOR_PERCENT: u32 = 70, REFILL_REMOVED := true)`
 - `for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand`
 - `init :: (using table: *Table, slots_to_allocate: s64 = 0) #deprecated "Not needed: a zero-initialized Table is ready to use."`
@@ -37,11 +35,7 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `hash_function :: given_hash_function` when `given_hash_function != null`; otherwise `hash_function :: (key: Key_Type) -> u32`
 - `compare_function :: given_compare_function` when `given_compare_function != null`; otherwise `compare_function :: (a: Key_Type, b: Key_Type) -> bool`
 - `count:        int`
-- `allocated:    int`
-- `slots_filled: int`
 - `allocator:      Allocator`
-- `Entry :: struct { hash: u32; key: Key_Type; value: Value_Type; }`
-- `entries: [] Entry`
 - When module parameter `COUNT_COLLISIONS := true`: `add_collisions: s64`, `find_collisions: s64`
 - `SIZE_MIN :: 32`
 
@@ -63,11 +57,11 @@ The expansion requires a nonempty initialized table with power-of-two capacity w
 | `table_set` | Replaces the value of the first matching key and returns its pointer. If absent, inserts a new pair. It does not collapse any other duplicates. |
 | `table_find_pointer` / `table_contains` | Search the first match; return null / false on an empty table or miss. Returned pointer refers into table storage and can be invalidated by a later growth, reset, or removal of that entry. |
 | `table_find` | Returns `(true, value-copy)` on hit. On miss returns `false` plus an uninitialized value; use only the boolean to decide whether the value is valid. |
-| `table_find_multiple` | Returns copies of all matching values in a slice allocated from `Basic.temporary_allocator`; the slice lasts only as long as that temporary-storage scope/region remains valid. Empty table or no matches returns an empty slice. It probes from the key's hash slot to the first never-used slot, so its cost follows the probe run rather than the table's capacity; matches come back in probe order. |
+| `table_find_multiple` | Returns copies of all matching values in a slice allocated from `Basic.temporary_allocator`; the slice lasts only as long as that temporary-storage scope/region remains valid. Empty table or no matches returns an empty slice. Its cost depends on the key's run of stored entries rather than on the table's capacity; matches come back in probe order. |
 | `table_remove` | Removes only the first match and returns `(true, value-copy)`. A miss (including an unallocated table) returns `false` and an uninitialized value. |
 | `table_remove_multiple` | Removes every matching entry and returns the number removed; empty table returns zero. |
 | `find_or_add` | Existing key returns its value pointer and `false`; absent key inserts a default/uninitialized value slot and returns its pointer with `true`. The caller must initialize the value before reading it. |
 | `table_reset_keeping_memory` / `table_reset` | Both clear entries; the former retains allocated backing storage, while the latter releases it. Existing pointers and iterators must be discarded after either operation. |
 | `table_resize` / `table_ensure_space` | Rebuild storage to support the requested live-entry count / additional items. Rebuild invalidates entry pointers. `table_resize` does not reduce capacity below the current count. |
 
-The table uses tombstones after deletion so remaining probe chains continue to work; callers must use the table API rather than assuming a dense or stable entry order. `table_find_multiple` is the appropriate lookup when duplicates are intentionally stored. Allocation failure behavior beyond allocator behavior/assertions is not separately specified.
+Callers must use the table API rather than assuming a dense or stable entry order. `table_find_multiple` is the appropriate lookup when duplicates are intentionally stored. Allocation failure behavior beyond allocator behavior/assertions is not separately specified.

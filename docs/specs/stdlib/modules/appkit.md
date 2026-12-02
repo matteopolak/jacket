@@ -99,14 +99,11 @@ using NSWindowCollectionBehavior :: enum_flags NSUInteger {
 ```
 
 The `using` declaration exposes these thirteen prefixed enum members directly
-in the AppKit import scope. The module declares no short aliases such as
-`FullScreenPrimary`; the importable names retain the full
+in the AppKit import scope. The importable names retain the full
 `NSWindowCollectionBehavior` prefix. The flags have `NSUInteger` underlying
 type. The native SDK documents mutually exclusive choices within the
 managed/transient/stationary, participates/ignores-cycle, primary/auxiliary/
-none, and allows/disallows-tiling groups. The SDK's newer
-`Primary`, `Auxiliary`, and `CanJoinAllApplications` members are not declared
-by this Jai enum and are not part of this public surface.
+none, and allows/disallows-tiling groups.
 
 `NSApplication` embeds `NSObject` as `using #as super: NSObject` and declares these Objective-C message members:
 
@@ -143,18 +140,15 @@ NSWindow :: struct {
 }
 ```
 
-`NSWindow` has no additional stored instance fields in this binding. The
-`using #as` chain makes `*NSWindow` convertible through `*NSResponder` to the
+The `using #as` chain makes `*NSWindow` convertible through `*NSResponder` to the
 `*NSObject` receiver type, including for methods whose public signature takes
 `id`; no new cast or overload is required.
 
 The `NSWindow` aggregate also publicly aliases `NSView.backingScaleFactor`.
 Its binding signature is `(self: id) -> CGFloat`, so it is an instance
-receiver, not a class method. The installed Apple SDK `NSWindow.h` declares a
-readonly `CGFloat backingScaleFactor` property getter (available since macOS
-10.7), matching that receiver and return shape.
+receiver, not a class method.
 
-`NSView` embeds `NSObject` as `using #as super: NSObject`, stores `pad: [152 - size_of(NSObject)] u8`, and exposes the relevant selector as:
+`NSView` inherits from `NSObject` and exposes these methods:
 
 ```jai
 addSubView :: (self: *NSView, view: *NSView)
@@ -210,10 +204,9 @@ NSMenuItem :: struct {
 }
 ```
 
-The `NSDictionary` declaration is generic as `NSDictionary :: struct (key:
-Type, value: Type)`, but the fullscreen view methods are declared with the bare
-`*NSDictionary` type. Their public signatures do not select a key/value
-specialization; do not silently substitute `*NSDictionary(key, value)`.
+The fullscreen view methods take the bare `*NSDictionary` type. Their signatures
+do not select a key/value specialization, so callers pass the dictionary without
+key and value type arguments.
 
 The loaded Core Graphics declarations are also exported through this namespace.
 `CGWindowLevel :: s32`; `CGWindowLevelKey :: enum s32` contains, in order,
@@ -241,8 +234,7 @@ The mutable `CGWindowLevel` globals are `kCGBaseWindowLevel`,
 `kCGUtilityWindowLevel`, `kCGAssistiveTechHighWindowLevel`, and
 `kCGMaximumWindowLevel`. Their values are populated by
 `init_core_graphics_runtime_constants()` through `CGWindowLevelForKey`; they
-are not compile-time constants. This helper returns early when
-`kCGBaseWindowLevel` is nonzero. 
+are not compile-time constants. 
 
 `NSOpenGLPixelFormat` embeds `NSObject` as `using #as super: NSObject` and declares:
 
@@ -355,11 +347,9 @@ while `frame(self: *NSScreen) -> NSRect` and
 `NSView` method declarations.
 
 `NSApplicationDelegate` is `struct { using #as nsobject: NSObject; } @ObjCProtocol`.
-`NSEvent` is `struct { using #as super: NSObject; ... }`; it adds no stored
-fields beyond that using member in this declaration.
+`NSEvent` is `struct { using #as super: NSObject; ... }`.
 
-`init_app_kit()` initializes the selector table when its `characters` field is
-unset and then initializes the Core Graphics window-level runtime constants.
+`init_app_kit()` initializes the Core Graphics window-level runtime constants.
 It does not itself create or run `NSApplication`; `sharedApplication()` does
 that lookup and stores the result in `NSApp`. `NSApplication.run()` enters the
 application event loop. `nextEventMatchingMask` receives the caller's event
@@ -373,24 +363,17 @@ returned as `*NSOpenGLContext` is the same AppKit class type accepted by
 it is not a separate opaque GL-owned context type. This is a public cross-module
 type identity contract.
 
-`init_app_kit()` initializes the selector table only while its `characters`
-field is unset, then calls the Core Graphics runtime-constant initializer.
-That initializer populates the exported Core Graphics window-level values and
-uses `kCGBaseWindowLevel` as its already-initialized check. The call is not an
-application-launch operation.
+The call is not an application-launch operation.
 
-Preserve these existing Jai signatures while dispatching to the SDK-declared
-receiver kind. `NSView.convertPoint(self: id, point: NSPoint, fromView:
+`NSView.convertPoint(self: id, point: NSPoint, fromView:
 *NSView) -> NSPoint` sends `convertPoint:fromView:` to the supplied `self`
-instance; the SDK declares that selector as an `NSView` instance method.
+instance.
 `NSEvent.keyRepeatDelay(self: *NSEvent) -> NSTimeInterval`,
 `keyRepeatInterval(self: *NSEvent) -> NSTimeInterval`, and
 `pressedMouseButtons(self: *NSEvent) -> NSUInteger` retain their legacy
 Jai-visible `self` parameter, but that parameter is ignored for Objective-C
-dispatch: each selector is sent to the `NSEvent` class object because the SDK
-declares these as class properties. Do not dispatch these three selectors to
-the passed event instance. This preserves the binding's API while matching the
-receiver declarations of the platform SDK.
+dispatch: each selector is sent to the `NSEvent` class object. Do not dispatch these three selectors to
+the passed event instance.
 
 ### Windows, panels, cursors and pasteboard types
 

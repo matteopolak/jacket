@@ -3,8 +3,6 @@
 
 ## Public declaration inventory
 
-Only names visible through the module’s exported scope are listed. Declarations from conditional branches retain their condition label; implementation-local declarations are omitted. Aggregate fields and enum members are recorded in the dedicated type-shape section.
-
 - `BUFFER_DEFAULT_SIZE :: 128 * 1024`
 - `INVALID_TS : float64 : -1.0`
 - `Packet :: struct`
@@ -164,8 +162,6 @@ Only names visible through the module’s exported scope are listed. Declaration
 
 ## Public aggregate shapes and enum values
 
-Each block gives the exported type declaration with its member fields or enum values. Conditional declarations with distinct shapes are shown as separate variants; platform labels describe availability, not source organization.
-
 ### `Audio`
 
 ```jai
@@ -289,7 +285,7 @@ Plane :: struct {
 
 ```jai
 Plm :: struct {
-    demux: *Demux;
+    demux: *<demultiplexer state>;
 	time: float64;
 
     has_ended:         bool;
@@ -452,7 +448,7 @@ This module exposes an MPEG-1 video/audio decoder API and RGB-family conversion 
 
 ### Public macro contracts
 
-`buffer_no_start_code(buffer)` does not advance the bit cursor. It first ensures 40 bits are available using the buffer's normal availability operation; this can invoke the registered load callback and can update end-of-input state. It returns `false` if availability still fails. Otherwise it checks the byte beginning at the cursor rounded up to the next byte boundary and returns `false` exactly when that byte and the next two bytes are `00 00 01`; it returns `true` for other byte sequences. The 40-bit guard makes those three bytes readable even for an unaligned cursor.
+`buffer_no_start_code(buffer)` does not advance the bit cursor. It first ensures that enough bytes are available for the check; this can invoke the registered load callback and can update end-of-input state. It returns `false` if availability still fails. Otherwise it checks the byte beginning at the cursor rounded up to the next byte boundary and returns `false` exactly when that byte and the next two bytes are `00 00 01`; it returns `true` for other byte sequences.
 
 `BLOCK_SET(dest, dest_width, source_width, block_size, code)` writes a square `block_size`-by-`block_size` region to `dest`. The starting destination element offset must be available in the caller's `di` binding, and the code expression may use the caller's `si` binding and any other caller-visible values (the macro does not declare source storage). For each cell, the inserted expression is evaluated and converted by truncation to `u8`; then both offsets advance one element. At each row end, destination offset advances by `dest_width - block_size` and source offset by `source_width - block_size`, so both caller offsets finish positioned after the last processed row's span. Widths must be at least `block_size`, and the caller must provide valid source/destination ranges for every evaluated cell. No clipping, bounds checks, or rollback on an invalid range is promised.
 

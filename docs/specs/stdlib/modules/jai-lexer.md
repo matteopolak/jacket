@@ -2,8 +2,6 @@
 
 ## Public declaration inventory
 
-Visible public declarations and module-conditional variants are listed below. Procedure bodies and aggregate initializers are omitted; complete public type members are listed separately.
-
 - `USE_SIMD :: false`
 - `MAX_IDENTIFIER_LENGTH :: 512`
 - `MAX_CONCURRENT_TOKENS :: 8`
@@ -101,7 +99,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `BEGIN_STRUCT_LITERAL :: 316`
 - `BEGIN_ARRAY_LITERAL :: 317`
 - `KEYWORD_FOR :: 318`
-- `__FIRST_KEYWORD :: KEYWORD_FOR`
 - `KEYWORD_IF :: 319`
 - `KEYWORD_IFX :: 320`
 - `KEYWORD_THEN :: 321`
@@ -135,7 +132,6 @@ Visible public declarations and module-conditional variants are listed below. Pr
 - `KEYWORD_ENUM_FLAGS :: 349`
 - `KEYWORD_UNION :: 350`
 - `KEYWORD_INTERFACE :: 351`
-- `__LAST_KEYWORD :: KEYWORD_INTERFACE`
 - `QUICK_LAMBDA :: 352`
 - `NOTE :: 353`
 - `END_OF_INPUT :: 354`
@@ -168,10 +164,10 @@ Token :: struct {
     l0, c0: s32;
     l1, c1: s32 = -1;
     union {
-        ident\ _value: struct { name: Table_String; hash: u32; };
+        ident_value: struct { name: Table_String; hash: u32; };
         integer_value: u64;
         float64_value: float64;
-        string\_value: string;
+        string_value: string;
     };
     value_flags: Value_Flags;
     ident_is_backticked := false;
@@ -180,21 +176,10 @@ Token :: struct {
 #### `Lexer` (struct)
 
 - `current_line_number: s32`
-- `current_external_file_error_report_line_number: s32`
-- `current_character_index: s32`
-- `atom_pool:  Pool`
-- `tokens: [MAX_CONCURRENT_TOKENS] Token`
-- `token_array_cursor:  s32`
-- `num_incoming_tokens: s32`
 - `input: string`
-- `input_cursor: s64`
-- `should_free_input := false`
 - `total_lines_processed:    s64`
 - `nonblank_lines_processed: s64`
-- `previous_token_line_number: s64`
-- `eof_token: Token`
 - `user_data: *void`
-- `scratch_buffer: [MAX_IDENTIFIER_LENGTH] u8`
 - `reported_error := false`
 
 #### `Hex_Digit_Type` (enum)
@@ -205,13 +190,13 @@ Token :: struct {
 
 ## Behavioral contract and constraints
 
-The lexer tokenizes source into tokens with start/end line and character coordinates. `Token_Type` values 312–355 are sequential in declaration order; `__FIRST_KEYWORD` and `__LAST_KEYWORD` alias the first and last keyword values, respectively. `POINTER_DEREFERENCE_OR_SHIFT_LEFT` is 355; it is a disambiguation token used while parsing `<`, not an alias of `SHIFT_LEFT` (273). The lexer emits `ROTATE_LEFT` for `<<<`, `ROTATE_RIGHT` for `>>>`, `ROTATE_LEFT_EQUALS` for `<<<=`, and `ROTATE_RIGHT_EQUALS` for `>>>=`. `OPERATOR_ARRAY_SUBSCRIPT` and `OPERATOR_ASSIGNMENT_TO_ARRAY_SUBSCRIPT` are operator identifiers rather than input tokens.
+The lexer tokenizes source into tokens with start/end line and character coordinates. `Token_Type` values 312–355 are sequential in declaration order. `POINTER_DEREFERENCE_OR_SHIFT_LEFT` is 355; it is a disambiguation token used while parsing `<`, not an alias of `SHIFT_LEFT` (273). The lexer emits `ROTATE_LEFT` for `<<<`, `ROTATE_RIGHT` for `>>>`, `ROTATE_LEFT_EQUALS` for `<<<=`, and `ROTATE_RIGHT_EQUALS` for `>>>=`. `OPERATOR_ARRAY_SUBSCRIPT` and `OPERATOR_ASSIGNMENT_TO_ARRAY_SUBSCRIPT` are operator identifiers rather than input tokens.
 
-Identifiers and note names are copied into strings by the active atom helper. The module guarantees no canonical interned pointer identity or a stable/populated `Token.ident_value.hash`; callers should compare identifier text and treat the hash value as unspecified. `Table_String :: #type,isa string` declares a distinct type variant based on `string`, rather than an ordinary alias; it retains its own type identity and has the language's implicit conversion relationship with its base type. String token contents are owned/copied separately from the input; source coordinates refer to the lexer's current input. The input string must remain valid while lexing.
+Identifier and note names are copied into strings. The module guarantees no canonical interned pointer identity or a stable/populated `Token.ident_value.hash`; callers should compare identifier text and treat the hash value as unspecified. `Table_String :: #type,isa string` declares a distinct type variant based on `string`, rather than an ordinary alias; it retains its own type identity and has the language's implicit conversion relationship with its base type. String token contents are owned/copied separately from the input; source coordinates refer to the lexer's current input. The input string must remain valid while lexing.
 
 Floating literals set `REQUIRES_FLOAT64` when their parsed magnitude has a normal binary exponent outside float32's range (greater than 127 or less than -126), or when the lexer counts more than eight significant digits after the decimal point. More than eight counted digits also sets `REQUIRES_FLOAT64_DUE_TO_SIGNIFICANT_DIGITS`; exactly eight or more counted digits that do not otherwise require float64 set `DEFAULTS_TO_FLOAT64`. This significant-digit count is a heuristic: digits before the decimal point are not included by the current rule, and trailing zeros after the decimal are ignored. `has_a_big_exponent` returns false for zero, subnormal, infinity, and NaN bit patterns. Hex-float spellings `0h` require 4, 8, or 16 hex digits; 4/8 digits are interpreted as float32 bit patterns and 16 as float64 bits.
 
-`#string IDENT` takes lines through a line whose leading whitespace is ignored and whose first identifier is exactly `IDENT`; a following identifier-continuation character prevents a match, and source text may follow `IDENT` on that line (it is lexed as the next tokens). Blanks, line ends, `//` comments and nested `/* */` comments may separate `#string`, its modifiers and `IDENT`, so the name may be on a later line. The rest of the name's line must be blank; a comment there is an error. Content indentation is retained, terminator indentation and line are excluded, and the content includes the preceding line ending. Modifiers are written as `,cr` and `,\%` before the terminator identifier, in any order, with the separators above allowed around each comma and word (`#string , cr END`). `,cr` inserts CR before each LF that lacks one; without it, CR in CRLF pairs is removed if the content contains carriage returns. `,\%` turns each `\%` in the content into the byte 0x1f, the format-string escape. Other modifiers, non-blank text after the name in the header, or EOF before a terminator report an error; the sublexer may return null on invalid header/unterminated input. Token line and column coordinates count the skipped line ends. Here-string parsing requires no buffered lookahead tokens.
+`#string IDENT` takes lines through a line whose leading whitespace is ignored and whose first identifier is exactly `IDENT`; a following identifier-continuation character prevents a match, and source text may follow `IDENT` on that line (it is lexed as the next tokens). Blanks, line ends, `//` comments and nested `/* */` comments may separate `#string`, its modifiers and `IDENT`, so the name may be on a later line. The rest of the name's line must be blank; a comment there is an error. Content indentation is retained, terminator indentation and line are excluded, and the content includes the preceding line ending. Modifiers are written as `,cr` and `,\%` before the terminator identifier, in any order, with the separators above allowed around each comma and word (`#string , cr END`). `,cr` inserts CR before each LF that lacks one; without it, CR in CRLF pairs is removed if the content contains carriage returns. `,\%` turns each `\%` in the content into the byte 0x1f, the format-string escape. Other modifiers, non-blank text after the name in the header, or EOF before a terminator report an error; `parse_here_string` may return null on invalid header/unterminated input. Token line and column coordinates count the skipped line ends.
 
 `get_hex_digit` consumes one ASCII hex digit and returns its 0–15 value with `success=true`; on failure it reports an error, leaves the non-hex character unconsumed, and returns `(0,false)`. Its `Hex_Digit_Type` argument selects the diagnostic for `\\x` (two digits), `\\u` (four), or `\\U` (eight); it does not itself consume or validate a complete escape. `get_decimal_digit` similarly consumes one decimal digit, or reports the three-digit `\\d` diagnostic and returns -1 without consuming the invalid character.
 
