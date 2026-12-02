@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::constants::node;
 use super::{Exporter, assign_op};
 use crate::builtin_keys::SyntaxKey;
-use crate::records::RecordTag;
+use crate::records::{FieldRef, RecordTag};
 use crate::sema::{Span, Sym, ast};
 
 impl Exporter<'_> {
@@ -125,13 +125,22 @@ impl Exporter<'_> {
                 lhs,
                 rhs,
             } => {
-                let l = self.comma_values(lhs, span);
+                let places = lhs.iter().map(|e| self.expr(e)).collect::<Vec<_>>();
+                let l = self.node_list(&places, span);
                 let r = self.comma_values(rhs, span);
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
                 rec.int("operator_type", assign_op(*op))
                     .ptr("left", l)
                     .ptr("right", r);
+
+                // An assignment has the type of the (first) place it writes.
+                if let Some(FieldRef::Ref(ty)) =
+                    places.first().and_then(|&p| self.r.field(p, "type"))
+                {
+                    rec.ptr("type", ty);
+                }
+
                 self.add(rec)
             }
             S::Block(b) => self.syntax_block(b),
@@ -188,8 +197,22 @@ impl Exporter<'_> {
                     .as_deref_mut()
                     .and_then(|c| c.eval_static_condition(scope, cond).ok());
                 let cond = self.expr(cond);
+                // The branch not taken was never checked: it stays in the tree but not among
+                // the body's subexpressions, whose nodes all have types.
+                let start = self.sub.len();
                 let then_block = self.block(then_branch, 1, span);
+
+                if taken == Some(false) {
+                    self.sub.truncate(start);
+                }
+
+                let start = self.sub.len();
                 let else_block = self.block(else_branch, 1, span);
+
+                if taken == Some(true) {
+                    self.sub.truncate(start);
+                }
+
                 let mut rec = self.node(RecordTag::CodeIf, node::IF, span);
 
                 rec.ptr("condition", cond)

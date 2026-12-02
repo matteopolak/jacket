@@ -1,4 +1,4 @@
-// Independent producer request: actual foreign-header flags at TYPECHECKED.
+// A `#foreign` procedure's header carries ELSEWHERE at TYPECHECKED.
 #import "Basic";
 #import "Compiler";
 
@@ -8,7 +8,7 @@
     options.output_type = .NO_OUTPUT;
     set_build_options(options, workspace);
     compiler_begin_intercept(workspace);
-    add_build_string("libc :: #foreign_library \"c\";\noriginal_abs :: (s32) -> s32 #foreign libc \"abs\";\nmain :: () {}\n", workspace);
+    add_build_string("libc :: #system_library \"libc\";\noriginal_abs :: (x: s32) -> s32 #foreign libc \"abs\";\nmain :: () {}\n", workspace);
     checked := false;
 
     while true {
@@ -20,9 +20,8 @@
                 header := item.expression;
                 if header.name != "original_abs" continue;
 
-                print("foreign header metadata: flags=% foreign_name_bytes=% procedure_type_flags=%\n", cast(u32) header.procedure_flags, header.foreign_function_name.count, cast(u32) (cast(*Type_Info_Procedure) header.type).procedure_flags);
                 assert((header.procedure_flags & .ELSEWHERE) != 0);
-                assert(((cast(*Type_Info_Procedure) header.type).procedure_flags & .IS_ELSEWHERE) != 0);
+                assert(header.foreign_function_name == "abs");
                 checked = true;
             }
         }

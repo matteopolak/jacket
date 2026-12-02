@@ -755,5 +755,12 @@
   {
     "name": "unrun-plugin-initialization",
     "uses_dead_code_elimination": true
+  },
+  {
+    "name": "wasm-c-numeric",
+    "required_os": [
+      "wasm"
+    ],
+    "stdout": "ok\n"
   }
 ]

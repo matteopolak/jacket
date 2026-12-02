@@ -479,9 +479,11 @@ impl Convert<'_, '_> {
             );
         }
 
-        let elsewhere = self.has(at, ty, "procedure_flags", "ELSEWHERE")?;
+        // `ELSEWHERE` is set for `#foreign` too; the syntax flag says which was written.
+        let foreign = self.flag(at, SyntaxKey::Foreign)?;
+        let elsewhere = !foreign && self.has(at, ty, "procedure_flags", "ELSEWHERE")?;
 
-        if elsewhere || self.flag(at, SyntaxKey::Foreign)? {
+        if elsewhere || foreign {
             let library = self.opt_name(at, ty, "library_identifier")?;
             let symbol = self.text(at, ty, "foreign_function_name")?;
             let name = if !symbol.is_empty() || self.flag(at, SyntaxKey::ForeignNamed)? {
