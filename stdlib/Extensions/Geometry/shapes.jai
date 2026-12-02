@@ -227,17 +227,27 @@ barycentric :: (triangle: $S/Triangle, p: Vec(S.N, S.T)) -> Vec(3, S.T), bool {
     v0 := triangle.b - triangle.a;
     v1 := triangle.c - triangle.a;
     v2 := p - triangle.a;
-    d00 := dot(v0, v0);
-    d01 := dot(v0, v1);
-    d11 := dot(v1, v1);
-    d20 := dot(v2, v0);
-    d21 := dot(v2, v1);
-    denominator := d00 * d11 - d01 * d01;
 
-    if denominator == 0 return .{}, false;
+    // Ratios of areas measured with cross products. Building them from dot products instead
+    // subtracts nearly equal numbers for a long thin triangle and loses most of the digits.
+    v, w: S.T;
 
-    v := (d11 * d20 - d01 * d21) / denominator;
-    w := (d00 * d21 - d01 * d20) / denominator;
+    #if S.N == 3 {
+        n := cross(v0, v1);
+        denominator := dot(n, n);
+
+        if denominator == 0 return .{}, false;
+
+        v = dot(cross(v2, v1), n) / denominator;
+        w = dot(cross(v0, v2), n) / denominator;
+    } else {
+        denominator := perp_dot(v0, v1);
+
+        if denominator == 0 return .{}, false;
+
+        v = perp_dot(v2, v1) / denominator;
+        w = perp_dot(v0, v2) / denominator;
+    }
 
     return .{ 1 - v - w, v, w }, true;
 }
