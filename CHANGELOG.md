@@ -29,12 +29,6 @@ Errors in popovers and under examples.
 - An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
 - Errors under docs examples and in the playground show framed, numbered source lines and where each note points.
 
-#### jailsp
-
-Semantic colours.
-
-- An enum member's own name, where its enum declares it, is coloured as an enum member, not a variable.
-
 #### Compiler
 
 Constant addresses, values returned from macros, and pointers to returned procedures' locals.
@@ -48,21 +42,15 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - Check compares types only for C++ (mangled) foreign names; a renamed binding to a plain C name passes.
 - TYPECHECKED gives a type to assignments, struct literal fields, module-qualified callees and `size_of` arguments.
 - TYPECHECKED no longer lists the untaken branch of an `#if` among a body's subexpressions.
+
 #### Language server
 
+Semantic colours, diagnostics order, edits near local constants, and hovers over unknown types.
 
-Diagnostics order, edits near local constants, and hovers over unknown types.
-
+- An enum member's own name, where its enum declares it, is coloured as an enum member, not a variable.
 - Diagnostics stay in source order after an edit instead of moving the edited procedure's to the end.
 - Editing a procedure that declares a local constant no longer crashes a debug build of the server.
 - Hovering a variable of an unresolved type shows no size and alignment.
-
-#### Docs
-
-
-Errors in examples.
-
-- Errors under docs examples and in the playground show numbered source lines and where each note points.
 
 ## [0.44.0] - 2026-12-02
 
