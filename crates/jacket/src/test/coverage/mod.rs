@@ -10,12 +10,19 @@
 //! processes, so its blocks are merged and read after the run; any other program is run once and
 //! read at once, on the thread that ran it. The result is a table per file or module and an lcov
 //! or html file, which can also be recorded as a baseline or compared with one.
+//!
+//! The test runner tells the runtime where each test starts, so a process that ran a batch of
+//! unit tests also says which blocks (or, interpreted, which lines) ran in each. Those become
+//! `Data::covered_by`: for every reported line, the tests that ran it. A golden program or doc
+//! example is one test per process, so everything it ran belongs to that test.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod baseline;
+#[cfg(test)]
+mod by_test;
 mod dwarf;
 mod html;
 mod procedures;
@@ -38,6 +45,37 @@ type Blocks = BTreeMap<u64, Block>;
 
 /// The lines of each source file, and how often they ran.
 pub(super) type Files = BTreeMap<PathBuf, BTreeMap<u32, u64>>;
+
+/// For each file and line, the tests that ran it, as indexes into `Data::tests`.
+pub(super) type CoveredBy = BTreeMap<PathBuf, BTreeMap<u32, Vec<u32>>>;
+
+/// Runs of rows of a program's block table, first and last included.
+type Rows = Vec<(u32, u32)>;
+
+/// A test a native process reported, and the blocks that ran in it.
+#[derive(Debug, PartialEq, Eq)]
+struct Section {
+    name: String,
+    rows: Rows,
+}
+
+/// What the processes that ran a native program ran: its blocks, and per test the rows of its
+/// table. Rows are numbered in the order the table lists the blocks, which is the same for
+/// every process of one program.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Program {
+    blocks: Blocks,
+    /// The address of each row.
+    order: Vec<u64>,
+    sections: Vec<Section>,
+}
+
+/// The names of the tests, by the index `covered_by` gives them.
+#[derive(Default)]
+struct Names {
+    list: Vec<String>,
+    index: BTreeMap<String, u32>,
+}
 
 /// What `--coverage` writes and checks.
 pub(super) struct Output {
@@ -89,7 +127,10 @@ pub(super) struct Coverage {
     jaic_flags: Vec<String>,
     next: AtomicUsize,
     /// The blocks of programs many processes ran, until the run ends.
-    programs: Mutex<BTreeMap<PathBuf, Blocks>>,
+    programs: Mutex<BTreeMap<PathBuf, Program>>,
+    /// The tests that ran something, and which of them ran each line.
+    names: Mutex<Names>,
+    covered: Mutex<CoveredBy>,
     /// The lines of the programs already read.
     files: Mutex<Files>,
     /// How often functions were entered, by the line they start on.
@@ -148,6 +189,8 @@ impl Coverage {
             jaic_flags: config.jaic_flags,
             next: AtomicUsize::new(0),
             programs: Mutex::new(BTreeMap::new()),
+            names: Mutex::default(),
+            covered: Mutex::default(),
             files: Mutex::new(Files::new()),
             entries: Mutex::new(Files::new()),
             known: Mutex::new(BTreeMap::new()),
@@ -167,27 +210,49 @@ impl Coverage {
 
     /// Merges what the processes that were given `dir` wrote into the blocks of their program,
     /// to be read after the run, and deletes the folder. For a program many processes run. What
-    /// an interpreted run wrote is lines already, and is added at once.
-    pub(super) fn collect(&self, dir: &Path) -> Collected {
+    /// an interpreted run wrote is lines already, and is added at once. `labels` gives the name
+    /// to report for each test name the processes were asked to run.
+    pub(super) fn collect(&self, dir: &Path, labels: &BTreeMap<String, String>) -> Collected {
         let found = runs(dir);
         let collected = found.counted();
+        let label = |name: String| labels.get(&name).cloned().unwrap_or(name);
 
         self.lose_files(&found.unreadable);
 
         for run in found.runs {
             match run {
-                Run::Blocks(program, blocks) => {
+                Run::Blocks(native) => {
                     let mut programs = self.programs.lock().expect("lock");
-                    let merged = programs.entry(program).or_default();
+                    let merged = programs.entry(native.program).or_default();
+                    let same_table = merged.order.is_empty() || merged.order == native.order;
 
-                    for (address, block) in blocks {
-                        let into: &mut Block = merged.entry(address).or_default();
+                    for (address, block) in native.blocks {
+                        let into: &mut Block = merged.blocks.entry(address).or_default();
 
                         into.count += block.count;
                         into.entry |= block.entry;
                     }
+
+                    if same_table {
+                        merged.order = native.order;
+                        merged
+                            .sections
+                            .extend(native.sections.into_iter().map(|s| Section {
+                                name: label(s.name),
+                                rows: s.rows,
+                            }));
+                    } else if !native.sections.is_empty() {
+                        drop(programs);
+                        self.lost("a program was built twice during the run, so which tests ran what is not known".into());
+                    }
                 }
-                Run::Lines(lines) => self.add_lines(lines),
+                Run::Lines(run) => self.add_lines(
+                    run.files,
+                    run.tests
+                        .into_iter()
+                        .map(|(name, files)| (label(name), files))
+                        .collect(),
+                ),
             }
         }
 
@@ -196,27 +261,58 @@ impl Coverage {
     }
 
     /// Reads the lines of the programs the processes that were given `dir` ran now, and deletes
-    /// the folder. For a program built to run once, which is read while it still exists.
-    pub(super) fn collect_once(&self, dir: &Path) {
+    /// the folder. For a program built to run once, which is read while it still exists: all of
+    /// it is the one test `label`, or no test (what the compiler ran at compile time).
+    pub(super) fn collect_once(&self, dir: &Path, label: Option<&str>) {
         let found = runs(dir);
 
         self.lose_files(&found.unreadable);
 
         for run in found.runs {
-            let (program, blocks) = match run {
-                Run::Blocks(program, blocks) => (program, blocks),
-                Run::Lines(lines) => {
-                    self.add_lines(lines);
+            let native = match run {
+                Run::Blocks(native) => native,
+                Run::Lines(run) => {
+                    let ran = run
+                        .files
+                        .iter()
+                        .map(|(path, lines)| {
+                            let ran = lines.iter().filter(|(_, n)| **n > 0).map(|(l, _)| *l);
+
+                            (path.clone(), ran.collect())
+                        })
+                        .collect();
+                    let tests = label.map(|l| (l.to_string(), ran)).into_iter().collect();
+
+                    self.add_lines(run.files, tests);
+
                     continue;
                 }
             };
 
             // A program a test built and deleted again cannot be read.
-            if !program.exists() {
+            if !native.program.exists() {
                 continue;
             }
 
-            if let Err(error) = self.read(&program, &blocks) {
+            let ran = native
+                .order
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| native.blocks.get(*a).is_some_and(|b| b.count > 0))
+                .map(|(row, _)| row as u32);
+            let program = Program {
+                sections: label
+                    .map(|name| Section {
+                        name: name.to_string(),
+                        rows: runs_of_rows(ran),
+                    })
+                    .into_iter()
+                    .collect(),
+                blocks: native.blocks,
+                order: native.order,
+            };
+
+            if let Err(error) = self.read(&native.program, &program) {
                 self.failure.lock().expect("lock").get_or_insert(error);
             }
         }
@@ -363,15 +459,7 @@ impl Coverage {
     /// The lines of every program, read from its debug info, with the procedures no program has
     /// code of as lines that never ran. Run before the programs are deleted.
     pub(super) fn finish(&self) -> Result<Measured, String> {
-        if let Some(error) = self.failure.lock().expect("lock").take() {
-            return Err(error);
-        }
-
-        let programs = std::mem::take(&mut *self.programs.lock().expect("lock"));
-
-        for (program, blocks) in &programs {
-            self.read(program, blocks)?;
-        }
+        self.read_programs()?;
 
         let mut lines = self.files.lock().expect("lock").clone();
         let entries = self.entries.lock().expect("lock").clone();
@@ -384,45 +472,165 @@ impl Coverage {
         let functions = procedures::functions(&listed, &lines, &entries);
 
         procedures::add_never_run(&mut lines, &unbuilt);
+
+        let (tests, covered_by) = self.attributed();
+
         Ok(Measured {
             unbuilt: unbuilt.len(),
             data: Data {
                 lines,
                 functions,
-                ..Data::default()
+                tests,
+                covered_by,
             },
         })
     }
 
-    /// Adds the lines an interpreted run reported, those of the files to report on.
-    fn add_lines(&self, lines: Files) {
+    /// Reads the programs many processes ran, which `collect` kept.
+    fn read_programs(&self) -> Result<(), String> {
+        if let Some(error) = self.failure.lock().expect("lock").take() {
+            return Err(error);
+        }
+
+        let programs = std::mem::take(&mut *self.programs.lock().expect("lock"));
+
+        for (path, program) in &programs {
+            self.read(path, program)?;
+        }
+
+        Ok(())
+    }
+
+    /// The names of the tests, and for each line the sorted indexes of those that ran it.
+    fn attributed(&self) -> (Vec<String>, CoveredBy) {
+        let mut covered_by = std::mem::take(&mut *self.covered.lock().expect("lock"));
+
+        for tests in covered_by.values_mut().flat_map(BTreeMap::values_mut) {
+            tests.sort_unstable();
+            tests.dedup();
+        }
+
+        (self.names.lock().expect("lock").list.clone(), covered_by)
+    }
+
+    /// The index of the test `name` in the list of tests.
+    fn test_index(&self, name: &str) -> u32 {
+        let mut names = self.names.lock().expect("lock");
+
+        if let Some(&index) = names.index.get(name) {
+            return index;
+        }
+
+        let index = names.list.len() as u32;
+
+        names.list.push(name.to_string());
+        names.index.insert(name.to_string(), index);
+        index
+    }
+
+    /// Adds the lines an interpreted run reported, those of the files to report on, and the
+    /// lines each test of it ran.
+    fn add_lines(&self, lines: Files, tests: Vec<(String, BTreeMap<PathBuf, Vec<u32>>)>) {
         let wanted: Files = lines
             .into_iter()
-            .filter_map(|(path, lines)| Some((self.reported(&path.to_string_lossy())?, lines)))
+            .filter_map(|(path, lines)| {
+                Some((self.reported_cached(&path.to_string_lossy())?, lines))
+            })
             .collect();
 
         merge(&mut self.files.lock().expect("lock"), wanted);
+
+        for (name, files) in tests {
+            let test = self.test_index(&name);
+
+            for (path, lines) in files {
+                let Some(file) = self.reported_cached(&path.to_string_lossy()) else {
+                    continue;
+                };
+                let mut covered = self.covered.lock().expect("lock");
+                let by_line = covered.entry(file).or_default();
+
+                for line in lines {
+                    by_line.entry(line).or_default().push(test);
+                }
+            }
+        }
     }
 
-    /// Adds the reported lines `program` ran, from its debug info.
-    fn read(&self, program: &Path, blocks: &Blocks) -> Result<(), String> {
+    /// Adds the reported lines `program` ran, from its debug info, and which test ran each.
+    fn read(&self, path: &Path, program: &Program) -> Result<(), String> {
         let dwarfdump = self
             .dwarfdump
             .as_ref()
             .ok_or("reading debug info needs `llvm-dwarfdump`")?;
-        let rows = dwarf::line_table(dwarfdump, &dwarf::debug_file(program))?;
-        let counted = dwarf::block_lines(&rows, blocks, |path| {
-            self.known
-                .lock()
-                .expect("lock")
-                .entry(path.to_string())
-                .or_insert_with(|| self.reported(path))
-                .clone()
-        });
+        let rows = dwarf::line_table(dwarfdump, &dwarf::debug_file(path))?;
+        let wanted = |path: &str| self.reported_cached(path);
+        let counted = dwarf::block_lines(&rows, &program.blocks, &wanted);
 
         merge(&mut self.files.lock().expect("lock"), counted.lines);
         merge(&mut self.entries.lock().expect("lock"), counted.entries);
+        self.attribute(
+            &dwarf::block_sites(&rows, &program.blocks, &wanted),
+            program,
+        );
         Ok(())
+    }
+
+    /// Notes which tests of `program` ran each of the lines in `sites`.
+    fn attribute(&self, sites: &dwarf::Sites, program: &Program) {
+        let addresses: Vec<u64> = program.blocks.keys().copied().collect();
+        // Where each row of the table is among the blocks by address.
+        let rank: Vec<Option<usize>> = program
+            .order
+            .iter()
+            .map(|a| addresses.binary_search(a).ok())
+            .collect();
+        let mut by_key: Vec<Vec<u32>> = vec![Vec::new(); sites.keys.len()];
+        let mut last = vec![usize::MAX; sites.keys.len()];
+
+        for (n, section) in program.sections.iter().enumerate() {
+            let test = self.test_index(&section.name);
+
+            for &(first, end) in &section.rows {
+                for row in first..=end {
+                    let Some(&Some(block)) = rank.get(row as usize) else {
+                        continue;
+                    };
+
+                    for &id in sites.of(block) {
+                        if last[id as usize] != n {
+                            last[id as usize] = n;
+                            by_key[id as usize].push(test);
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut covered = self.covered.lock().expect("lock");
+
+        for (id, tests) in by_key.into_iter().enumerate() {
+            if !tests.is_empty() {
+                let (file, line) = sites.keys[id];
+
+                covered
+                    .entry(sites.paths[file].clone())
+                    .or_default()
+                    .entry(line)
+                    .or_default()
+                    .extend(tests);
+            }
+        }
+    }
+
+    /// `reported`, remembered by `path`.
+    fn reported_cached(&self, path: &str) -> Option<PathBuf> {
+        self.known
+            .lock()
+            .expect("lock")
+            .entry(path.to_string())
+            .or_insert_with(|| self.reported(path))
+            .clone()
     }
 
     /// The file `path` names when it is code to report on.
@@ -475,11 +683,42 @@ fn merge(files: &mut Files, more: Files) {
     }
 }
 
+/// Runs of the rows in `rows`, which are in order.
+fn runs_of_rows(rows: impl Iterator<Item = u32>) -> Rows {
+    let mut runs: Rows = Vec::new();
+
+    for row in rows {
+        match runs.last_mut() {
+            Some((_, end)) if *end + 1 == row => *end = row,
+            _ => runs.push((row, row)),
+        }
+    }
+
+    runs
+}
+
+/// What a native process ran of its program.
+#[derive(Debug, PartialEq, Eq)]
+struct Native {
+    program: PathBuf,
+    blocks: Blocks,
+    order: Vec<u64>,
+    sections: Vec<Section>,
+}
+
+/// What an interpreted process ran.
+#[derive(Debug, PartialEq, Eq)]
+struct Interpreted {
+    files: Files,
+    /// The lines each test ran, by name and file.
+    tests: Vec<(String, BTreeMap<PathBuf, Vec<u32>>)>,
+}
+
 /// What a process ran: the blocks of a native program, or the lines of an interpreted one.
 #[derive(Debug, PartialEq, Eq)]
 enum Run {
-    Blocks(PathBuf, Blocks),
-    Lines(Files),
+    Blocks(Native),
+    Lines(Interpreted),
 }
 
 /// What every run file in a folder holds.
@@ -520,21 +759,51 @@ fn runs(dir: &Path) -> Found {
 }
 
 /// The file a process wrote on exit. A program built with `jaic -coverage` writes
-/// `jaic-coverage 1`, `exe PATH`, then per module `module N` and an `address entry count` line per
-/// block. An interpreted program (`jaic -interp -coverage`) writes `jaic-coverage 1`, `interp`,
-/// then a `file PATH` line and a `line count` line for each line of it.
+/// `jaic-coverage 2`, `exe PATH`, then per module `module N` and an `address entry count` line per
+/// block, then for each test the runner marked `test NAME` and the rows of that table (counting
+/// from 0) that ran in it, as runs `3-9` and single rows. An interpreted program
+/// (`jaic -interp -coverage`) writes `jaic-coverage 2`, `interp`, then a `file PATH` line and a
+/// `line count` line for each line of it, and per test `test NAME` with a `file PATH` line and
+/// the lines of that file that ran in it as runs. Files of version 1 have no tests.
 fn parse_run(text: &str) -> Option<Run> {
     let mut lines = text.lines();
 
     lines.next()?.starts_with("jaic-coverage").then_some(())?;
     let mut program = None;
     let mut blocks = Blocks::new();
+    let mut order = Vec::new();
     let mut files = Files::new();
     let mut interp = false;
     let mut file: Option<PathBuf> = None;
+    let mut sections: Vec<Section> = Vec::new();
+    let mut tests: Vec<(String, BTreeMap<PathBuf, Vec<u32>>)> = Vec::new();
+    // Whether the lines are those of a test.
+    let mut in_test = false;
 
     for line in lines {
-        if let Some(path) = line.strip_prefix("exe ") {
+        if let Some(name) = line.strip_prefix("test ") {
+            in_test = true;
+            file = None;
+
+            if interp {
+                tests.push((name.to_string(), BTreeMap::new()));
+            } else {
+                sections.push(Section {
+                    name: name.to_string(),
+                    rows: Vec::new(),
+                });
+            }
+        } else if in_test && interp {
+            if let Some(path) = line.strip_prefix("file ") {
+                file = Some(PathBuf::from(path));
+            } else {
+                let by_file = &mut tests.last_mut()?.1;
+
+                parse_lines(line, by_file.entry(file.clone()?).or_default())?;
+            }
+        } else if in_test {
+            parse_rows(line, order.len(), &mut sections.last_mut()?.rows)?;
+        } else if let Some(path) = line.strip_prefix("exe ") {
             program = Some(PathBuf::from(path.trim()));
         } else if line == "interp" {
             interp = true;
@@ -554,14 +823,54 @@ fn parse_run(text: &str) -> Option<Run> {
 
             block.count += count;
             block.entry |= entry;
+            order.push(address);
         }
     }
 
     if interp {
-        Some(Run::Lines(files))
+        Some(Run::Lines(Interpreted {
+            files,
+            tests,
+        }))
     } else {
-        Some(Run::Blocks(program?, blocks))
+        Some(Run::Blocks(Native {
+            program: program?,
+            blocks,
+            order,
+            sections,
+        }))
     }
+}
+
+/// Adds the runs of rows in `text` (`3-9 12`) to `into`; they must be below `limit`.
+fn parse_rows(text: &str, limit: usize, into: &mut Rows) -> Option<()> {
+    for token in text.split_whitespace() {
+        let (first, last) = if let Some((first, last)) = token.split_once('-') {
+            (first.parse::<u32>().ok()?, last.parse::<u32>().ok()?)
+        } else {
+            let row = token.parse::<u32>().ok()?;
+
+            (row, row)
+        };
+
+        if first > last || last as usize >= limit {
+            return None;
+        }
+
+        into.push((first, last));
+    }
+
+    Some(())
+}
+
+/// Adds the lines in `text` (`3-9 12`) to `into`.
+fn parse_lines(text: &str, into: &mut Vec<u32>) -> Option<()> {
+    let mut rows = Rows::new();
+
+    // A line number is at most this: more cannot be a source file.
+    parse_rows(text, 1 << 24, &mut rows)?;
+    into.extend(rows.into_iter().flat_map(|(first, last)| first..=last));
+    Some(())
 }
 
 /// The folders below which sources are reported on, as a set (a folder inside another is
@@ -583,13 +892,15 @@ mod tests {
 
     #[test]
     fn a_run_file_lists_blocks_and_how_often_they_ran() {
-        let Some(Run::Blocks(program, blocks)) = parse_run(RUN) else {
+        let Some(Run::Blocks(native)) = parse_run(RUN) else {
             panic!("not a native run");
         };
 
-        assert_eq!(program, PathBuf::from("/w/tests"));
+        assert_eq!(native.program, PathBuf::from("/w/tests"));
+        assert_eq!(native.order, [0x1000, 0x1010, 0x1020]);
+        assert!(native.sections.is_empty());
         assert_eq!(
-            blocks.into_iter().collect::<Vec<_>>(),
+            native.blocks.into_iter().collect::<Vec<_>>(),
             [
                 (
                     0x1000,
@@ -624,10 +935,12 @@ mod tests {
     #[test]
     fn an_interpreted_run_lists_the_lines_of_its_files() {
         let text = "jaic-coverage 1\ninterp\nfile /p/a.jai\n3 2\n4 0\nfile /p/b.jai\n1 7\n";
-        let Some(Run::Lines(files)) = parse_run(text) else {
+        let Some(Run::Lines(run)) = parse_run(text) else {
             panic!("not an interpreted run");
         };
+        let files = run.files;
 
+        assert!(run.tests.is_empty());
         assert_eq!(
             files[Path::new("/p/a.jai")],
             BTreeMap::from([(3, 2), (4, 0)])
@@ -637,6 +950,137 @@ mod tests {
             parse_run("jaic-coverage 1\ninterp\n3 2\n").is_none(),
             "a line before any file"
         );
+    }
+
+    #[test]
+    fn a_native_run_lists_the_rows_each_test_ran() {
+        let text = format!("{RUN}test a\n0-1\ntest b one\n2 0\ntest c\n");
+        let Some(Run::Blocks(native)) = parse_run(&text) else {
+            panic!("not a native run");
+        };
+
+        assert_eq!(
+            native.sections,
+            [
+                Section {
+                    name: "a".into(),
+                    rows: vec![(0, 1)]
+                },
+                Section {
+                    name: "b one".into(),
+                    rows: vec![(2, 2), (0, 0)]
+                },
+                Section {
+                    name: "c".into(),
+                    rows: vec![]
+                },
+            ]
+        );
+        assert!(
+            parse_run(&format!("{RUN}test a\n0-3\n")).is_none(),
+            "a row past the table"
+        );
+        assert!(
+            parse_run(&format!("{RUN}test a\n2-1\n")).is_none(),
+            "a run that ends before it starts"
+        );
+        assert!(parse_run(&format!("{RUN}test a\nx\n")).is_none());
+    }
+
+    #[test]
+    fn an_interpreted_run_lists_the_lines_each_test_ran() {
+        let text = "jaic-coverage 2\ninterp\nfile /p/a.jai\n3 2\ntest one\nfile /p/a.jai\n3-5 9\nfile /p/b.jai\n1\ntest two\n";
+        let Some(Run::Lines(run)) = parse_run(text) else {
+            panic!("not an interpreted run");
+        };
+
+        assert_eq!(run.files[Path::new("/p/a.jai")], BTreeMap::from([(3, 2)]));
+        assert_eq!(run.tests.len(), 2);
+        assert_eq!(run.tests[0].0, "one");
+        assert_eq!(run.tests[0].1[Path::new("/p/a.jai")], [3, 4, 5, 9]);
+        assert_eq!(run.tests[0].1[Path::new("/p/b.jai")], [1]);
+        assert_eq!(run.tests[1], ("two".to_string(), BTreeMap::new()));
+        assert!(
+            parse_run("jaic-coverage 2\ninterp\ntest t\n3\n").is_none(),
+            "lines before a file"
+        );
+    }
+
+    #[test]
+    fn rows_that_follow_each_other_are_one_run() {
+        assert_eq!(
+            runs_of_rows([1, 2, 3, 7, 9, 10].into_iter()),
+            [(1, 3), (7, 7), (9, 10)]
+        );
+        assert!(runs_of_rows(std::iter::empty()).is_empty());
+    }
+
+    #[test]
+    fn the_tests_that_ran_each_line_are_found_from_the_rows_each_ran() {
+        let coverage = bare();
+        let dir = std::env::temp_dir().join(format!("jacket-cov-attribute-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.jai"), dir.join("b.jai"));
+
+        std::fs::write(&a, "").unwrap();
+        std::fs::write(&b, "").unwrap();
+        let (a, b) = (a.canonicalize().unwrap(), b.canonicalize().unwrap());
+        let coverage = Coverage {
+            include: vec![dir.canonicalize().unwrap()],
+            ..coverage
+        };
+        // Three blocks that ran, holding a.jai:3, b.jai:7 and a.jai:3 again.
+        let table = format!(
+            "debug_line[0x0]\ninclude_directories[  0] = \"{d}\"\nfile_names[  0]:\n name: \"a.jai\"\n dir_index: 0\nfile_names[  1]:\n name: \"b.jai\"\n dir_index: 0\n\
+0x0000000000001000      3      1      0   0             0       0  is_stmt\n\
+0x0000000000001010      7      1      1   0             0       0  is_stmt\n\
+0x0000000000001020      3      1      0   0             0       0  is_stmt\n\
+0x0000000000001024      4      1      0   0             0       0  is_stmt\n\
+0x0000000000001030      3      1      0   0             0       0  end_sequence\n",
+            d = dir.canonicalize().unwrap().display()
+        );
+        let rows = dwarf::parse_line_table(&table);
+        let block = |count| Block {
+            count,
+            entry: false,
+        };
+        // The table lists the blocks in the reverse of address order.
+        let program = Program {
+            blocks: [(0x1000, block(1)), (0x1010, block(1)), (0x1020, block(1))].into(),
+            order: vec![0x1020, 0x1010, 0x1000],
+            sections: vec![
+                Section {
+                    name: "first".into(),
+                    rows: vec![(2, 2)],
+                },
+                Section {
+                    name: "second".into(),
+                    rows: vec![(0, 1)],
+                },
+                Section {
+                    name: "outside".into(),
+                    rows: vec![],
+                },
+            ],
+        };
+        let wanted = |path: &str| coverage.reported_cached(path);
+
+        coverage.attribute(
+            &dwarf::block_sites(&rows, &program.blocks, &wanted),
+            &program,
+        );
+        let covered = coverage.covered.lock().unwrap().clone();
+
+        // first ran the block at 0x1000 (a.jai:3); second ran the blocks at 0x1020 and 0x1010.
+        assert_eq!(covered[&a][&3], [0, 1]);
+        assert_eq!(covered[&b][&7], [1]);
+        assert_eq!(
+            coverage.names.lock().unwrap().list,
+            ["first", "second", "outside"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -712,6 +1156,8 @@ mod tests {
             jaic_flags: Vec::new(),
             next: AtomicUsize::new(0),
             programs: Mutex::default(),
+            names: Mutex::default(),
+            covered: Mutex::default(),
             files: Mutex::default(),
             known: Mutex::default(),
             failure: Mutex::default(),
@@ -726,12 +1172,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(coverage.collect(&dir).recorded, 0, "deleted already");
+        assert_eq!(
+            coverage.collect(&dir, &BTreeMap::new()).recorded,
+            0,
+            "deleted already"
+        );
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("tests.1.cov"), RUN).unwrap();
-        std::fs::write(dir.join("tests.2.cov"), "jaic-coverage 1\ninterp\n").unwrap();
+        std::fs::write(dir.join("tests.2.cov"), "jaic-coverage 2\ninterp\n").unwrap();
         std::fs::write(dir.join("tests.3.cov"), "jaic-coverage 1\nexe /w/t\n10 1\n").unwrap();
-        let found = coverage.collect(&dir);
+        let found = coverage.collect(&dir, &BTreeMap::new());
 
         assert_eq!((found.recorded, found.unreadable), (2, 1));
         assert!(!dir.exists(), "the folder is deleted");

@@ -11,6 +11,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 - Jai code on the docs site colours names by what they resolve to: types, procedures, variables, fields, enum members, modules.
 - The docs' editors and the playground box the bracket beside the caret and the one it pairs with.
 - The HTML coverage report has a file tree, coloured source, a compact gutter and jumps between missed blocks.
+- `jacket test --coverage` records which tests ran each line, natively and with `--interp`.
 
 ### Fixes
 

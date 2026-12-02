@@ -267,7 +267,7 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 - `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library).
 - Files under `tests` or `benches` are not reported.
 
-Every program the run executes is built with `jaic -coverage` ([coverage](coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run.
+Every program the run executes is built with `jaic -coverage` ([coverage](coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run. The run also records which tests ran each line ([coverage](coverage.md#which-test-ran-a-line)).
 
 A test process writes its coverage as it exits on its own. One that ends without it (`_exit`, a handler that never returns), or whose file is cut short, makes the run fail with exit code 2 after the report is written. The failure names the processes, and no baseline is compared or recorded. Look at how that program exits before suspecting the report.
 

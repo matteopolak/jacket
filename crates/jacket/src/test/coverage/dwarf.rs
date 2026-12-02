@@ -259,6 +259,110 @@ pub(super) fn block_lines(
     }
 }
 
+/// The lines of each block that ran, one slice per block, by the position of the block among
+/// the program's blocks by address.
+pub(super) struct Sites {
+    /// The file of each site.
+    pub paths: Vec<PathBuf>,
+    /// The distinct `(file, line)` pairs that some block that ran holds, in `paths` indexes.
+    pub keys: Vec<(usize, u32)>,
+    /// `starts[b]..starts[b + 1]` are the entries of `ids` of block `b`.
+    pub starts: Vec<u32>,
+    /// Indexes into `keys`. A block that never ran has none.
+    pub ids: Vec<u32>,
+}
+
+impl Sites {
+    /// The lines (as indexes into `keys`) block number `block` holds.
+    pub(super) fn of(&self, block: usize) -> &[u32] {
+        &self.ids[self.starts[block] as usize..self.starts[block + 1] as usize]
+    }
+}
+
+/// Which lines of the files to report each block that ran holds, by the same rule as
+/// `block_lines`: a block holds the line of the row in force at its start and of every row that
+/// starts inside it.
+pub(super) fn block_sites(
+    rows: &[Row],
+    blocks: &Blocks,
+    mut wanted: impl FnMut(&str) -> Option<PathBuf>,
+) -> Sites {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut names: BTreeMap<&str, Option<usize>> = BTreeMap::new();
+    let by_path: Vec<Option<usize>> = rows
+        .iter()
+        .map(|row| {
+            *names.entry(row.path.as_str()).or_insert_with(|| {
+                wanted(&row.path).map(|file| {
+                    paths.push(file);
+                    paths.len() - 1
+                })
+            })
+        })
+        .collect();
+    let starts: Vec<u64> = blocks.keys().copied().collect();
+    let mut key_of: BTreeMap<(usize, u32), u32> = BTreeMap::new();
+    let mut keys = Vec::new();
+    let mut offsets = Vec::with_capacity(starts.len() + 1);
+    let mut ids = Vec::new();
+
+    for (i, (&address, block)) in blocks.iter().enumerate() {
+        offsets.push(ids.len() as u32);
+
+        if block.count == 0 {
+            continue;
+        }
+
+        let end = starts.get(i + 1).copied().unwrap_or(address + 1);
+        let first = rows
+            .partition_point(|r| r.address <= address)
+            .saturating_sub(1);
+        let from = ids.len();
+
+        for (n, row) in rows.iter().enumerate().skip(first) {
+            if n != first && row.address >= end {
+                break;
+            }
+
+            if row.line == 0 || row.ends_sequence {
+                continue;
+            }
+
+            if let Some(file) = by_path[n] {
+                let next = key_of.len() as u32;
+                let id = *key_of.entry((file, row.line)).or_insert_with(|| {
+                    keys.push((file, row.line));
+                    next
+                });
+
+                ids.push(id);
+            }
+        }
+
+        ids[from..].sort_unstable();
+
+        // A block that holds a line twice names it once.
+        let mut kept = from;
+
+        for n in from..ids.len() {
+            if n == from || ids[n] != ids[n - 1] {
+                ids[kept] = ids[n];
+                kept += 1;
+            }
+        }
+
+        ids.truncate(kept);
+    }
+
+    offsets.push(ids.len() as u32);
+    Sites {
+        paths,
+        keys,
+        starts: offsets,
+        ids,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::Block;
@@ -376,6 +480,46 @@ Address            Line   Column File   ISA Discriminator OpIndex Flags
 
         assert_eq!(counted.lines[Path::new("/other/b.jai")][&7], 2);
         assert_eq!(counted.lines[Path::new("/abs/c.jai")][&9], 2);
+    }
+
+    #[test]
+    fn a_block_that_ran_lists_the_lines_it_holds_and_one_that_did_not_lists_none() {
+        let rows = parse_line_table(TABLE);
+        let blocks: Blocks = [
+            (0x1000, block(4, true)),
+            (0x1010, block(0, false)),
+            (0x1020, block(1, false)),
+            (0x1030, block(1, false)),
+        ]
+        .into();
+        let sites = block_sites(&rows, &blocks, everything);
+        let lines = |block: usize| -> Vec<(PathBuf, u32)> {
+            sites
+                .of(block)
+                .iter()
+                .map(|&id| {
+                    let (file, line) = sites.keys[id as usize];
+
+                    (sites.paths[file].clone(), line)
+                })
+                .collect()
+        };
+
+        assert_eq!(lines(0), [(PathBuf::from("/src/a.jai"), 3)]);
+        assert!(lines(1).is_empty(), "it never ran");
+        assert_eq!(lines(2), [(PathBuf::from("/abs/c.jai"), 9)]);
+        // The block at 0x1030 starts where a sequence ends.
+        assert!(lines(3).is_empty());
+    }
+
+    #[test]
+    fn a_block_holding_rows_inside_it_lists_each_line_once() {
+        let rows = parse_line_table(TABLE);
+        let blocks: Blocks = [(0x1000, block(2, true)), (0x1040, block(0, false))].into();
+        let sites = block_sites(&rows, &blocks, everything);
+
+        assert_eq!(sites.of(0).len(), 3, "a.jai:3, b.jai:7 and c.jai:9");
+        assert_eq!(sites.keys.len(), 3);
     }
 
     #[test]
