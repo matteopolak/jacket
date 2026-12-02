@@ -356,6 +356,11 @@ fn semantic_tokens_distinguish_jai_constructs() {
         kind_at(at_nth(PROGRAM, "Kind.TWO", 0, 5)).kind,
         SemanticTokenKind::EnumMember
     );
+    // Where the enum declares it, too.
+    assert_eq!(
+        kind_at(at_nth(PROGRAM, "TWO; }", 0, 0)).kind,
+        SemanticTokenKind::EnumMember
+    );
     let size = kind_at(at_nth(PROGRAM, "SIZE > 10", 0, 0));
 
     assert_eq!(size.kind, SemanticTokenKind::Variable);

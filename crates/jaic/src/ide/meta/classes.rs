@@ -68,10 +68,10 @@ impl Compiler {
             } => IdeClass::Type,
             EntityKind::Const {
                 ..
-            }
-            | EntityKind::EnumMember {
-                ..
             } => IdeClass::Constant,
+            EntityKind::EnumMember {
+                ..
+            } => IdeClass::EnumMember,
             EntityKind::Import(_) => IdeClass::Module,
             EntityKind::Builtin(b) => match b {
                 scope::Builtin::Type(_) => IdeClass::Type,
