@@ -833,9 +833,10 @@ fn runs(dir: &Path) -> Found {
     };
 
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        match std::fs::read_to_string(entry.path())
+        // A test's name is whatever bytes its program gave it: only the report's shape matters.
+        match std::fs::read(entry.path())
             .ok()
-            .and_then(|text| parse_run(&text))
+            .and_then(|bytes| parse_run(&String::from_utf8_lossy(&bytes)))
         {
             Some(run) => found.runs.push(run),
             None => found
@@ -1283,6 +1284,28 @@ mod tests {
         let text = coverage.incomplete().expect("incomplete");
 
         assert!(text.contains("tests.3.cov"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_test_named_with_bytes_that_are_not_text_still_leaves_its_coverage() {
+        let coverage = bare();
+        let dir = std::env::temp_dir().join(format!("jacket-cov-bytes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut text =
+            b"jaic-coverage 2\nexe /w/tests\nmodule 3\n1000 1 7\n1010 0 0\n1020 0 1\ntest caf"
+                .to_vec();
+
+        // A lone continuation byte and a byte that never occurs in UTF-8.
+        text.extend([0xc3, 0x28, 0xff]);
+        text.extend(b"/\xe2\x82\xac\n0-1\n");
+        std::fs::write(dir.join("tests.4.cov"), text).unwrap();
+        let found = coverage.collect(&dir, &BTreeMap::new());
+
+        assert_eq!((found.recorded, found.unreadable), (1, 0));
+        assert!(coverage.incomplete().is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
