@@ -24,8 +24,15 @@ changed :: (path: *u16, connect: bool, is_xbox: bool) {
     // through the same callback. Their interface paths start with `\\?\`; this test's packets never do.
     if path[0] == #char "\\" return;
 
-    assert(path == expected_path && connect == expected_connect && is_xbox == expected_xbox);
-    assert(path[0] == #char "C" && path[1] == 0x03bb && path[2] == 0);
+    units: [..] u16;
+
+    for 0..63 {
+        if path[it] == 0 break;
+        array_add(*units, path[it]);
+    }
+
+    assert(path == expected_path && connect == expected_connect && is_xbox == expected_xbox, "callback for path % (ours: %), connect % (want %), xbox % (want %)", units, path == expected_path, connect, expected_connect, is_xbox, expected_xbox);
+    assert(path[0] == #char "C" && path[1] == 0x03bb && path[2] == 0, "path % is not the test packet's", units);
     calls += 1;
 }
 
