@@ -139,8 +139,12 @@ fn is_special(symbol: &str) -> bool {
     super::executable_path::handles(symbol)
         || super::threads_inline::ThreadFn::from_name(symbol).is_some()
         || win32_handles(symbol)
-        || matches!(symbol, "exit" | "_exit" | "abort")
+        || matches!(symbol, "exit" | "_exit" | "abort" | COVERAGE_MARK)
 }
+
+/// What the test runner of a `-coverage` build calls where a test starts (`Extensions/Testing`);
+/// native programs get it from `runtime/coverage.c`.
+const COVERAGE_MARK: &str = "jaic_coverage_mark";
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::threads::win32_handles;
@@ -160,6 +164,7 @@ fn is_quiet(symbol: &str) -> bool {
         "sleep",
         "clock_nanosleep",
         "sched_yield",
+        COVERAGE_MARK,
     ];
 
     symbol != "write"
@@ -462,6 +467,19 @@ impl Interp {
                 if let Some(result) = self.thread_foreign(program, symbol, args) {
                     return result.map(Rets::from);
                 }
+            }
+
+            if symbol == COVERAGE_MARK {
+                let name = args.first().copied().unwrap_or(0);
+                let bytes = (0..args.get(1).copied().unwrap_or(0))
+                    .map(|i| self.load(ir::Ty::I8, name + i).map(|b| b as u8))
+                    .collect::<Res<Vec<u8>>>()?;
+
+                if let Some(lines) = self.lines.as_mut() {
+                    lines.mark(&String::from_utf8_lossy(&bytes));
+                }
+
+                return Ok(Rets::default());
             }
 
             // The process ends in this call: what ran must be written before it does.

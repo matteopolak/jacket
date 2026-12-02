@@ -81,6 +81,7 @@ impl Compiler {
             "IS_CROSS_COMPILING",
             "MACHINE_OPTIONS_SIZE",
             "_STACK_TRACE",
+            "_JAIC_COVERAGE",
             "TEMPORARY_STORAGE_SIZE",
             "LANGUAGE_VERSION_MAJOR",
             "LANGUAGE_VERSION_MINOR",

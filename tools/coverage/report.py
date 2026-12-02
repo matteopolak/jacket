@@ -47,6 +47,8 @@ def read_runs(paths):
             if not f.readline().startswith("jaic-coverage"):
                 sys.exit(f"coverage: {path} is not a jaic coverage file")
             for line in f:
+                if line.startswith("test "):
+                    break  # what each test ran follows the blocks; only the totals are used
                 if line.startswith("exe "):
                     exe = line[4:].strip()
                 elif not line.startswith("module "):

@@ -145,7 +145,7 @@ fn coverage_lists_how_often_each_line_ran() {
         let text = std::fs::read_to_string(&coverage).unwrap();
 
         assert!(
-            text.starts_with("jaic-coverage 1\ninterp\n"),
+            text.starts_with("jaic-coverage 2\ninterp\n"),
             "{name}: {text}"
         );
         let (_, own) = text

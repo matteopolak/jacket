@@ -215,6 +215,14 @@ impl Compiler {
                     ty: TypeId::BOOL,
                 });
             }
+            // Whether this build records which lines run (`-coverage`): the test runner then
+            // tells the coverage runtime where each test starts.
+            "_JAIC_COVERAGE" => {
+                return Ok(Resolved::Const {
+                    value: Value::Bool(crate::knobs::get().coverage),
+                    ty: TypeId::BOOL,
+                });
+            }
             "MACHINE_OPTIONS_SIZE" => {
                 return Ok(Resolved::Const {
                     value: Value::Int(super::MACHINE_OPTIONS_SIZE as i128),

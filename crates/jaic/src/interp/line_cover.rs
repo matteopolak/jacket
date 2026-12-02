@@ -8,17 +8,24 @@
 //! table when it is flushed. The table is written at exit as
 //!
 //! ```text
-//! jaic-coverage 1
+//! jaic-coverage 2
 //! interp
 //! file /abs/path/a.jai
 //! 12 3
 //! 13 0
+//! test first
+//! file /abs/path/a.jai
+//! 12-13 20
 //! ```
 //!
 //! (a `file` line, then a `line runs` line per line of that file), to `$JAIC_COVERAGE_FILE`, or
 //! to `$JAIC_COVERAGE_DIR/<program>.<pid>.cov` (default folder: the working directory), like a
 //! native program.
-use std::collections::BTreeMap;
+//!
+//! The test runner calls `jaic_coverage_mark` where each test starts (`mark`). A `test NAME`
+//! section then lists, per file, the lines that ran during that test, as runs of lines
+//! (`12-13`) and single lines. The counts above stay the totals of the whole process.
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 
@@ -63,6 +70,17 @@ static DESTINATION: OnceLock<std::path::PathBuf> = OnceLock::new();
 static TOTALS: LazyLock<Mutex<BTreeMap<String, BTreeMap<u32, u64>>>> =
     LazyLock::new(Mutex::default);
 
+/// The lines each test ran, by test name and file.
+type TestLines = BTreeMap<String, BTreeMap<String, BTreeSet<u32>>>;
+
+static TESTS: LazyLock<Mutex<TestLines>> = LazyLock::new(Mutex::default);
+
+fn tests() -> MutexGuard<'static, TestLines> {
+    TESTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn totals() -> MutexGuard<'static, BTreeMap<String, BTreeMap<u32, u64>>> {
     TOTALS
         .lock()
@@ -81,6 +99,9 @@ pub(crate) struct Lines {
     runs: Vec<u64>,
     /// The path of each file id, as the program names it.
     paths: HashMap<u32, String>,
+    /// The test the runner says is running, and what `runs` held when it started or last ended
+    /// a stretch: a line ran in the test when its count went up since.
+    test: Option<(String, Vec<u64>)>,
 }
 
 impl Lines {
@@ -156,8 +177,47 @@ impl Lines {
         }
     }
 
+    /// The test `name` starts: what ran since the last mark belongs to the test before it.
+    pub(crate) fn mark(&mut self, name: &str) {
+        self.end_stretch();
+        self.test = Some((name.to_string(), self.runs.clone()));
+    }
+
+    /// Adds the lines that ran since the stretch began to the test that is running.
+    fn end_stretch(&mut self) {
+        let Some((name, before)) = self.test.as_mut() else {
+            return;
+        };
+        let mut ran: BTreeMap<&str, BTreeSet<u32>> = BTreeMap::new();
+
+        for (id, (&(file, line), &now)) in self.sites.iter().zip(&self.runs).enumerate() {
+            let path = self.paths.get(&file).map_or("", String::as_str);
+
+            if now > before.get(id).copied().unwrap_or(0) && !path.is_empty() && line != 0 {
+                ran.entry(path).or_default().insert(line);
+            }
+        }
+
+        before.clear();
+        before.extend_from_slice(&self.runs);
+
+        let mut tests = tests();
+        let files = tests.entry(name.clone()).or_default();
+
+        for (path, lines) in ran {
+            files.entry(path.to_string()).or_default().extend(lines);
+        }
+    }
+
     /// Adds the counts to the process-wide table and starts over.
     pub(crate) fn flush(&mut self) {
+        self.end_stretch();
+
+        // The counts start from zero again.
+        if let Some((_, before)) = self.test.as_mut() {
+            before.clear();
+        }
+
         let mut totals = totals();
 
         for (&(file, line), runs) in self.sites.iter().zip(self.runs.iter_mut()) {
@@ -185,15 +245,51 @@ fn declaration(func: &ir::Func) -> Option<(u32, u32)> {
     }
 }
 
-/// The report text for a table.
-fn render(table: &BTreeMap<String, BTreeMap<u32, u64>>) -> String {
-    let mut text = String::from("jaic-coverage 1\ninterp\n");
+/// Runs of consecutive numbers as `3-5 9`.
+fn runs_of(lines: &BTreeSet<u32>) -> String {
+    let mut text = String::new();
+    let mut iter = lines.iter().copied().peekable();
+
+    while let Some(first) = iter.next() {
+        let mut last = first;
+
+        while iter.next_if(|&n| n == last + 1).is_some() {
+            last += 1;
+        }
+
+        if !text.is_empty() {
+            text.push(' ');
+        }
+
+        let _ = if first == last {
+            write!(text, "{first}")
+        } else {
+            write!(text, "{first}-{last}")
+        };
+    }
+
+    text
+}
+
+/// The report text for a table, then the lines of each test.
+fn render(table: &BTreeMap<String, BTreeMap<u32, u64>>, by_test: &TestLines) -> String {
+    let mut text = String::from("jaic-coverage 2\ninterp\n");
 
     for (path, lines) in table {
         let _ = writeln!(text, "file {path}");
 
         for (line, runs) in lines {
             let _ = writeln!(text, "{line} {runs}");
+        }
+    }
+
+    for (name, files) in by_test {
+        let _ = writeln!(text, "test {}", name.replace('\n', " "));
+
+        for (path, lines) in files {
+            if !lines.is_empty() {
+                let _ = writeln!(text, "file {path}\n{}", runs_of(lines));
+            }
         }
     }
 
@@ -236,7 +332,7 @@ pub fn write() {
         return;
     }
 
-    let text = render(&totals());
+    let text = render(&totals(), &tests());
     let Some(path) = DESTINATION.get() else {
         return;
     };
@@ -260,8 +356,57 @@ mod tests {
         table.insert("/p/a.jai".to_string(), BTreeMap::from([(3, 2), (4, 0)]));
         table.insert("/p/b.jai".to_string(), BTreeMap::from([(1, 7)]));
         assert_eq!(
-            render(&table),
-            "jaic-coverage 1\ninterp\nfile /p/a.jai\n3 2\n4 0\nfile /p/b.jai\n1 7\n"
+            render(&table, &TestLines::new()),
+            "jaic-coverage 2\ninterp\nfile /p/a.jai\n3 2\n4 0\nfile /p/b.jai\n1 7\n"
         );
+    }
+
+    #[test]
+    fn the_report_lists_the_lines_each_test_ran_as_runs() {
+        let mut by_test = TestLines::new();
+
+        by_test
+            .entry("one".into())
+            .or_default()
+            .insert("/p/a.jai".into(), BTreeSet::from([3, 4, 5, 9, 11, 12]));
+        by_test.entry("two".into()).or_default();
+        assert_eq!(
+            render(&BTreeMap::new(), &by_test),
+            "jaic-coverage 2\ninterp\ntest one\nfile /p/a.jai\n3-5 9 11-12\ntest two\n"
+        );
+    }
+
+    #[test]
+    fn a_test_has_the_lines_whose_count_went_up_while_it_ran() {
+        let mut lines = Lines::default();
+        let run = |lines: &mut Lines, ids: &[usize]| {
+            for &id in ids {
+                lines.runs[id] += 1;
+            }
+        };
+
+        lines.paths.insert(0, "/mark-test/a.jai".into());
+
+        for line in 1..=3 {
+            lines.sites.push((0, line));
+            lines.runs.push(0);
+        }
+
+        // Line 1 ran before any test: it belongs to none.
+        run(&mut lines, &[0]);
+        lines.mark("first");
+        run(&mut lines, &[1, 1]);
+        lines.mark("second");
+        run(&mut lines, &[0, 2]);
+        lines.flush();
+
+        let all = tests();
+
+        assert_eq!(
+            all["first"]["/mark-test/a.jai"],
+            BTreeSet::from([2]),
+            "{all:?}"
+        );
+        assert_eq!(all["second"]["/mark-test/a.jai"], BTreeSet::from([1, 3]));
     }
 }

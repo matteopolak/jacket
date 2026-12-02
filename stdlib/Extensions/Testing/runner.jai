@@ -169,6 +169,7 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
         requested = rest;
         temp := ifx temp_root then tprint("%/%", temp_root, index) else "";
 
+        mark_coverage(name);
         run_case(found, temp);
     }
 }
@@ -285,6 +286,16 @@ run_subtest :: (t: *Test, name: string, body: (t: *Test), body_with_data: (t: *T
 }
 
 #scope_file
+
+// A program built with `-coverage` is told where each test starts, so the lines it ran can be
+// listed per test. Other builds do not mention the runtime.
+#if _JAIC_COVERAGE {
+    jaic_coverage_mark :: (name: *u8, count: s64) #foreign;
+}
+
+mark_coverage :: (name: string) {
+    #if _JAIC_COVERAGE jaic_coverage_mark(name.data, name.count);
+}
 
 #if OS == .WINDOWS {
     kernel32 :: #system_library "kernel32"; @native(external)
@@ -483,6 +494,7 @@ run_everything :: (cases: [] Test_Case) {
     passed, failed, skipped := 0, 0, 0;
 
     for *cases {
+        mark_coverage(it.name);
         test := run_case(it, "");
         if test.failed failed += 1;
         else if test.skipped skipped += 1;
