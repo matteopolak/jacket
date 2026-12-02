@@ -48,7 +48,7 @@ pub(super) struct Row {
 
 pub(super) fn line_table(dwarfdump: &Path, debug_file: &Path) -> Result<Vec<Row>, String> {
     let output = std::process::Command::new(dwarfdump)
-        .arg("--debug-line")
+        .args(["--debug-info", "--recurse-depth=0", "--debug-line"])
         .arg(debug_file)
         .output()
         .map_err(|e| {
@@ -85,10 +85,18 @@ fn index_after(text: &str, prefix: &str) -> Option<u32> {
     rest.split(']').next()?.trim().parse().ok()
 }
 
-/// The rows of every line table in `llvm-dwarfdump --debug-line` output, by address (a row that
-/// ends a sequence before others at its address).
+/// The rows of every line table in `llvm-dwarfdump --debug-info --recurse-depth=0 --debug-line`
+/// output, by address (a row that ends a sequence before others at its address).
+///
+/// Directory 0 of a DWARF 4 table is not listed: it is the compile unit's `DW_AT_comp_dir`, found
+/// through the unit's `DW_AT_stmt_list` (the offset of its table). A relative directory is below
+/// that folder too.
 pub(super) fn parse_line_table(text: &str) -> Vec<Row> {
     let mut rows = Vec::new();
+    // The compile folder of each line table, by the table's offset.
+    let mut compile_dirs: BTreeMap<u64, String> = BTreeMap::new();
+    let mut stmt_list = None;
+    let mut compile_dir = String::new();
     let mut directories: BTreeMap<u32, String> = BTreeMap::new();
     let mut files: BTreeMap<u32, (String, u32)> = BTreeMap::new();
     let mut pending = None;
@@ -96,10 +104,34 @@ pub(super) fn parse_line_table(text: &str) -> Vec<Row> {
     for line in text.lines() {
         let line = line.trim_start();
 
-        if line.starts_with("debug_line[") {
+        if line.starts_with("DW_TAG_compile_unit") || line.contains(": DW_TAG_compile_unit") {
+            stmt_list = None;
+        } else if let Some(offset) = line.strip_prefix("DW_AT_stmt_list") {
+            stmt_list = offset
+                .trim()
+                .trim_matches(['(', ')'])
+                .strip_prefix("0x")
+                .and_then(|hex| u64::from_str_radix(hex, 16).ok());
+        } else if let Some(dir) = line.strip_prefix("DW_AT_comp_dir").and_then(quoted) {
+            if let Some(offset) = stmt_list {
+                compile_dirs.insert(offset, dir.to_string());
+            }
+        } else if let Some(offset) = line.strip_prefix("debug_line[") {
             directories.clear();
             files.clear();
             pending = None;
+            compile_dir = offset
+                .trim_end_matches(']')
+                .strip_prefix("0x")
+                .and_then(|hex| u64::from_str_radix(hex, 16).ok())
+                .and_then(|offset| compile_dirs.get(&offset))
+                .cloned()
+                .unwrap_or_default();
+
+            // A DWARF 5 table lists directory 0 itself, which replaces this.
+            if !compile_dir.is_empty() {
+                directories.insert(0, compile_dir.clone());
+            }
         } else if let Some(index) = index_after(line, "include_directories[") {
             if let Some(path) = quoted(line) {
                 directories.insert(index, path.to_string());
@@ -142,6 +174,11 @@ pub(super) fn parse_line_table(text: &str) -> Vec<Row> {
                     format!("{base}/{name}")
                 }
                 _ => name,
+            };
+            let path = if path.starts_with('/') || compile_dir.is_empty() {
+                path
+            } else {
+                format!("{compile_dir}/{path}")
             };
 
             rows.push(Row {
@@ -531,5 +568,50 @@ Address            Line   Column File   ISA Discriminator OpIndex Flags
         });
 
         assert_eq!(counted.lines.len(), 1);
+    }
+
+    #[test]
+    fn a_dwarf_4_table_finds_directory_0_and_relative_folders_in_the_compile_folder() {
+        let text = r#"
+.debug_info contents:
+0x0000000b: DW_TAG_compile_unit
+              DW_AT_name	("/work/main.jai")
+              DW_AT_stmt_list	(0x00000000)
+              DW_AT_comp_dir	("/work")
+
+.debug_line contents:
+debug_line[0x00000000]
+Line table prologue:
+    version: 4
+include_directories[  1] = "lib"
+include_directories[  2] = "/abs"
+file_names[  1]:
+           name: "main.jai"
+      dir_index: 0
+file_names[  2]:
+           name: "util.jai"
+      dir_index: 1
+file_names[  3]:
+           name: "x.jai"
+      dir_index: 2
+
+Address            Line   Column File   ISA Discriminator OpIndex Flags
+------------------ ------ ------ ------ --- ------------- ------- -------------
+0x0000000000001000      1      0      1   0             0       0  is_stmt
+0x0000000000001010      2      0      2   0             0       0  is_stmt
+0x0000000000001020      3      0      3   0             0       0  is_stmt
+0x0000000000001030      3      0      3   0             0       0  is_stmt end_sequence
+"#;
+        let paths: Vec<String> = parse_line_table(text).into_iter().map(|r| r.path).collect();
+
+        assert_eq!(
+            paths,
+            [
+                "/work/main.jai",
+                "/work/lib/util.jai",
+                "/abs/x.jai",
+                "/abs/x.jai"
+            ]
+        );
     }
 }

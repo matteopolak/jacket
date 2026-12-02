@@ -15,6 +15,12 @@ Editors mark every place an error points to, docs code is coloured by what each 
 
 ### Fixes
 
+#### jacket test
+
+Coverage.
+
+- Native coverage now reports files that sit beside the program, which debug info names relative to the compile folder.
+
 #### Docs site and playground
 
 Errors in popovers and under examples.

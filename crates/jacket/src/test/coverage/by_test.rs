@@ -1,6 +1,7 @@
 //! Which tests ran each line, measured on real programs: a unit-test program that runs a batch
-//! of tests in one process, and a golden program, natively and interpreted. Needs a built `jaic`
-//! next to the test binary (`cargo build -p jaic-cli`).
+//! of tests in one process, and a golden program, natively and interpreted. The module sits
+//! beside the programs, so the debug info names it relative to the compile folder. Needs a built
+//! `jaic` in the same target directory (`cargo build -p jaic-cli`).
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -23,7 +24,7 @@ gamma :: (x: s64) -> s64 {
 ";
 
 const UNIT: &str = "#import \"Extensions/Testing\";
-#load \"lib/module.jai\";
+#load \"module.jai\";
 
 one :: (t: *Test) { expect_equal(alpha(1), 2); }
 two :: (t: *Test) { expect_equal(beta(2), 4); }
@@ -37,7 +38,7 @@ main :: () {
 ";
 
 const GOLDEN: &str = "#import \"Basic\";
-#load \"lib/module.jai\";
+#load \"module.jai\";
 
 main :: () {
     assert(alpha(1) == 2);
@@ -45,20 +46,22 @@ main :: () {
 }
 ";
 
-fn jaic() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
+/// The `jaic` of this target directory. These tests cannot do without it, so a missing one fails
+/// them with the command that builds it.
+fn jaic() -> PathBuf {
+    let exe = std::env::current_exe().expect("the test binary");
     let name = format!("jaic{}", std::env::consts::EXE_SUFFIX);
+
     // The profile folder of the target directory, wherever cargo puts test binaries below it.
-    let found = exe
-        .ancestors()
+    exe.ancestors()
         .map(|folder| folder.join(&name))
-        .find(|jaic| jaic.is_file());
-
-    if found.is_none() {
-        eprintln!("skipped: build `jaic` first (`cargo build -p jaic-cli`)");
-    }
-
-    found
+        .find(|jaic| jaic.is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "no `jaic` above {}: build it into the same target directory with `cargo build -p jaic-cli`",
+                exe.display()
+            )
+        })
 }
 
 fn coverage(jaic: &Path, project: &Path, native: bool) -> Coverage {
@@ -73,8 +76,7 @@ fn coverage(jaic: &Path, project: &Path, native: bool) -> Coverage {
             summary: None,
         },
         dir: project.join("runs"),
-        // Not the folder of the program: the debug info gives files there by bare name.
-        include: vec![project.canonicalize().unwrap().join("src/lib")],
+        include: vec![project.canonicalize().unwrap().join("src")],
         exclude: Vec::new(),
         base: project.to_path_buf(),
         jaic: jaic.to_path_buf(),
@@ -147,7 +149,7 @@ fn run(jaic: &Path, project: &Path, file: &str, interp: bool, args: &[&str], run
 fn ran(coverage: &Coverage, project: &Path) -> BTreeMap<u32, Vec<String>> {
     coverage.read_programs().expect("read the programs");
     let (names, covered_by) = coverage.attributed();
-    let module = project.canonicalize().unwrap().join("src/lib/module.jai");
+    let module = project.canonicalize().unwrap().join("src/module.jai");
     let lines = covered_by
         .get(&module)
         .unwrap_or_else(|| panic!("module.jai is reported: {:?} {names:?}", covered_by.keys()));
@@ -164,9 +166,7 @@ fn ran(coverage: &Coverage, project: &Path) -> BTreeMap<u32, Vec<String>> {
 }
 
 fn measure(interp: bool) {
-    let Some(jaic) = jaic() else {
-        return;
-    };
+    let jaic = jaic();
 
     if !interp && test_support::toolchain::require("llvm-dwarfdump").is_none() {
         return;
@@ -178,10 +178,10 @@ fn measure(interp: bool) {
         "cov-by-test-native"
     });
 
-    std::fs::create_dir_all(project.join("src/lib")).unwrap();
+    std::fs::create_dir_all(project.join("src")).unwrap();
 
     for (name, text) in [
-        ("lib/module.jai", MODULE),
+        ("module.jai", MODULE),
         ("unit.jai", UNIT),
         ("golden.jai", GOLDEN),
     ] {
