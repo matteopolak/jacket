@@ -35,6 +35,10 @@ Highlighted code in diagnostics, faster `jacket test` doc examples and fewer all
 - Doc editors keep inlay hints while you type, dropping only those on the lines you edit until the server answers.
 - Extension pages are shorter, and comparison pages open with a features table and generated benchmark results.
 
+#### Editors
+
+- The VS Code `.jai` file icon has space around the J, matching the size of other file icons.
+
 #### Repository tools
 
 - `library_compare.py` and `http_compare.py` take `--update-docs`, which rewrites a page's results table between its markers.
