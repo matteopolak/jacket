@@ -25,7 +25,7 @@ PYTHONPATH=tools python3 tools/native/build_native_libs.py SDL3 --platform <plat
 
 Clang computes constants and emits size, alignment and offset `#assert`s per target. The wrapper manifest is `tools/native/sdl3/macros.json`.
 
-`coverage.json` holds one declaration per line. `tools/toolkit/coverage_json.py` writes it, shared with `tools/native_bindings/coverage.json`. Use `python3 -m json.tool` for an expanded view.
+`coverage.json` holds one declaration per line. `tools/toolkit/coverage_json.py` writes it. Use `python3 -m json.tool` for an expanded view.
 
 Layout tests in `tests/` use `driven/layout-<os>.jai` and a POSIX or Windows C body (`c-layout-posix.h`, `c-layout-windows.h`), with a per-profile wrapper for each target.
 

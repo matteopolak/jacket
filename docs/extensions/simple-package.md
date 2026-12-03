@@ -21,5 +21,5 @@ Entry names and payload views point into `package.data` and dangle after the cal
 
 ## Changing it
 
-- `free_package` is implemented in `stdlib/internal/simple-package/read.jai`. `Extensions/Simple_Package` only exports it, because `Simple_Package` lists exactly the names its spec records (`tools/portable/portable_data/api_inventory.py` checks that).
+- `free_package` is implemented in `stdlib/internal/simple-package/read.jai`. `Extensions/Simple_Package` only exports it, because `Simple_Package` lists only the names it exports.
 - The readers in the same folder set `Load_Package.owns_data`. A new reader that allocates `data` must set it.

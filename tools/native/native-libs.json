@@ -99,14 +99,6 @@
       },
       "license": ["LICENSE.md"]
     },
-    "pl_mpeg": {
-      "repository": "phoboslab/pl_mpeg",
-      "revision": "c871f2be022ece7ef4f64230b4fb8e1fb9eb6023",
-      "files": {
-        "pl_mpeg.h": "3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9"
-      },
-      "license": [{"file": "pl_mpeg.h", "head": 5, "as": "LICENSE-from-header.txt"}]
-    },
     "meow_hash": {
       "repository": "cmuratori/meow_hash",
       "revision": "aeb07a2e6341d5e81fbaa5369a066eb63a9692f6",
@@ -261,7 +253,6 @@
         "profiles/mojoshader_profile_metal.c", "profiles/mojoshader_profile_spirv.c"
       ]
     },
-    "pl_mpeg": {"source": "pl_mpeg", "code": "#include <stdio.h>\n#include <stdlib.h>\n#define PL_MPEG_IMPLEMENTATION\n#include \"pl_mpeg.h\"\n"},
     "mimalloc": {
       "source": "mimalloc",
       "platforms": ["macos", "linux"],

@@ -1,0 +1,36 @@
+# C library bindings
+
+The stdlib modules that bind a C library (lz4, xxHash, the stb libraries, meshoptimizer, MojoShader) have a `declarations.jai` that `stdlib/Bindings_Generator` writes from the library's public headers. The headers come from pinned, hash-checked sources:
+
+- A library the release builds is pinned in `tools/native/native-libs.json`, so its bindings describe the same version that ships ([native libraries](native-libs.md)).
+- An SDK the system provides is pinned in `tools/native_bindings/dependencies.json`.
+
+Each generated file starts with the pins it came from. Edit the generator, never the file.
+
+## Regenerating
+
+```sh
+just build --release
+PYTHONPATH=tools python3 tools/bindings/native/generate.py                    # every module
+PYTHONPATH=tools python3 tools/bindings/native/generate.py --module lz4        # one
+PYTHONPATH=tools python3 tools/bindings/native/generate.py --check             # exit 1 when a file is stale
+```
+
+The first run downloads the pinned sources into `.work/bindings/`. The generator runs under the release `jaic` (`--jaic` picks another) and needs libclang and the generator's helper library, built once with:
+
+```sh
+cd tools && PYTHONPATH=. python3 developer_checks/build_generator_platform.py
+```
+
+The output is formatted with the checkout's `jaifmt` (`--formatter` picks another).
+
+`declarations.jai` is generated from the host's C headers and serves every system but Windows. A module whose types change on Windows, where `long` is 32 bits, also gets `declarations/windows.jai`, generated against the MinGW-w64 C headers; its `module.jai` loads the one for the target. Those modules are listed in `WINDOWS` in `generate.py`, and generating them needs `x86_64-w64-mingw32-gcc` on `PATH`.
+
+## Adding a module
+
+1. Pin the source in one of the two manifests.
+2. Add the module and its pins to `MODULES` in `tools/bindings/native/generate.py`.
+3. Add the module's headers, defines, library and any omitted names to `MODULES` in `tools/bindings/native/generate.jai`. A header path starts with its pin's name, as in `lz4/lib/lz4.h`.
+4. Run the generator and add a test that calls the library.
+
+Macros defined on the command line (`defines`) select what the headers declare; they are not bound. A static function or variable in a header is left out, since nothing exports it.

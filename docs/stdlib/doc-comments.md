@@ -54,14 +54,7 @@ find_from :: (haystack: string, needle: string, start := 0) -> int { ... }
 
 Edit the generator's inputs, not its output. The next run drops comments written in the output.
 
-- Native bindings (`tools/native_bindings/generate.py`): the module comment is `module_docs/<Module>.jai`, and item comments are `module_docs/<Module>.toml`, one multi-line string per declaration name. Every overload and platform branch of a name gets the same comment. Run `python3 generate.py --module <Module> --formatter <jaifmt>` from `tools/native_bindings` with `PYTHONPATH` set to `tools` and `tools/native_bindings`.
-
-  ```toml
-  XXH32_reset = """
-  Starts a 32-bit hash with `seed`.
-  """
-  ```
-
+- C library bindings (`tools/bindings/native/generate.py`): the comments come from the C headers. Document a module in its `module.jai`.
 - WebGPU and Io_Uring: their generators (`tools/bindings/webgpu_gen.py`, `tools/generators/gen_io_uring.py`) hold the comments.
 
 ## What to leave out

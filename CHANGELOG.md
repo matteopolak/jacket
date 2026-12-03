@@ -13,6 +13,16 @@ Editors mark every place an error points to, docs code is coloured by what each 
 - The HTML coverage report has a file tree, coloured source, a compact gutter and jumps between missed blocks.
 - `jacket test --coverage` records which tests ran each line, natively and with `--interp`.
 
+### Breaking changes
+
+| Was | Now |
+| --- | --- |
+| `xxHash` `native_XXH32`, `native_XXH64` | `XXH32`, `XXH64`, as the header names them |
+| `stb_image_resize` `flags` arguments take an enum | they take `s32`, as in the header |
+| `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
+
+- Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
+
 ### Fixes
 
 #### jacket test
@@ -59,6 +69,11 @@ Fuzzing and parser fixes.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
 - `Http.header_name_string` gives `""` for a value the enum does not declare.
 - The HTTP parser reports the same error offset, error kind and body bytes however the input is split.
+- `lz4`, `xxHash`, the stb modules, `meshoptimizer` and `MojoShader` are generated from the headers of the versions the release ships.
+- `lz4`, `xxHash`, the stb modules, `meshoptimizer`, `MojoShader` and `freetype` are generated from the headers the release builds.
+- `Bindings_Generator` no longer binds command-line macros, or include guards whose names do not end in `_H`.
+- `Bindings_Generator` renames a function type's parameter named like a keyword, such as `context`.
+- `Bindings_Generator` binds a pointer to a function type named by a typedef as that procedure type.
 
 #### Language server
 
@@ -752,6 +767,7 @@ A false double free in `jacket lint` is gone, and calls may put a trailing comma
 
 ### Changed
 
+- The standard library is also licensed under MIT OR Apache-2.0, so modules can be copied into other projects.
 
 ### Fixed
 
@@ -2030,7 +2046,7 @@ Builds with optimizations on compile up to 2.7 times faster, and unoptimized bui
 - `jailsp` completes inside range expressions such as `for i: 0..table.co`.
 - `jailint`'s `index_only_loop` also catches loops that fill elements from their index, and offers a fix.
 - `self_assignment` and `absurd_comparison` get editor quick fixes.
-- Compiler messages `PERFORMANCE_REPORT` and `DEBUG_DUMP` are sent, so the `Performance_Report` plugin works. See [build options](https://github.com/matteopolak/jacket/blob/main/docs/metaprogramming/build-options.md).
+- Compiler messages `PERFORMANCE_REPORT` and `DEBUG_DUMP` are sent. See [build options](https://github.com/matteopolak/jacket/blob/main/docs/metaprogramming/build-options.md).
 - The playground tour runs every stop in order, without waiting for input.
 
 ### Breaking changes

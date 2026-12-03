@@ -661,7 +661,7 @@ fn offered_refactorings_always_parse() {
 
     for name in [
         "internal/build/autorun.jai",
-        "internal/developer-tools/performance-report.jai",
+        "internal/build/default-options.jai",
         "internal/tooling/bundle.jai",
     ] {
         let text = std::fs::read_to_string(dir.join(name)).unwrap();

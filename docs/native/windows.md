@@ -37,7 +37,7 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 ### Crash diagnostics and build helpers
 
-`Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native/windows_cross.py build --stdlib` builds the DLL and import library into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. [BuildCpp](../specs/stdlib/modules/buildcpp.md) and [Autorun](../specs/stdlib/modules/autorun.md) need a Windows host.
+`Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native/windows_cross.py build --stdlib` builds the DLL and import library into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. `BuildCpp` and `Autorun` need a Windows host.
 
 ## Changing the Windows support
 

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Visualizers for Jai types in Visual Studio, WinDbg and cdb (docs/tools/debugger-visualizers.md).
+
+  The type names are the CodeView ones jaic writes (crates/jaic-native/src/codeview_names.rs): `[] T` is
+  `jai::Array_View<T>`, `[..] T` is `jai::Resizable_Array<T>`, and a polymorph such as
+  `Table(K, V, ...)` is `Table<K,V,...>`. Enums and fixed arrays use the debugger's own display.
+
+  Layouts are those of stdlib/prelude/storage.jai, stdlib/prelude/reflection.jai,
+  stdlib/internal/collections/hash-table.jai and stdlib/internal/basic-builder-types/module.jai.
+-->
+<AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
+
+  <!-- string: a byte count and a pointer to the bytes. -->
+  <Type Name="string">
+    <DisplayString>{data,[count]s8}</DisplayString>
+    <StringView>data,[count]s8</StringView>
+    <Expand>
+      <Item Name="[count]">count</Item>
+      <ArrayItems>
+        <Size>count</Size>
+        <ValuePointer>data</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!-- [] T -->
+  <Type Name="jai::Array_View&lt;*&gt;">
+    <DisplayString>count {count}</DisplayString>
+    <Expand>
+      <ArrayItems>
+        <Size>count</Size>
+        <ValuePointer>data</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!-- [..] T -->
+  <Type Name="jai::Resizable_Array&lt;*&gt;">
+    <DisplayString>count {count}, allocated {allocated}</DisplayString>
+    <Expand>
+      <ArrayItems>
+        <Size>count</Size>
+        <ValuePointer>data</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!-- Table(K, V, ...): entries with a hash below 2 are empty (0) or removed (1). -->
+  <Type Name="Table&lt;*&gt;">
+    <DisplayString>count {count}</DisplayString>
+    <Expand>
+      <CustomListItems MaxItemsPerView="5000" ExcludeView="Test">
+        <Variable Name="i" InitialValue="0"/>
+        <Size>count</Size>
+        <Loop>
+          <Break Condition="i &gt;= entries.count"/>
+          <If Condition="entries.data[i].hash &gt;= 2">
+            <Item Name="[{entries.data[i].key}]">entries.data[i].value</Item>
+          </If>
+          <Exec>i++</Exec>
+        </Loop>
+      </CustomListItems>
+    </Expand>
+  </Type>
+
+  <!-- String_Builder: the text of the first buffer; the buffers are listed when expanded. A buffer's
+       bytes follow its header (count, allocated, optional ensured_count, next). -->
+  <Type Name="String_Builder">
+    <DisplayString Condition="!initialized">""</DisplayString>
+    <DisplayString>{(char *) (((String_Builder::Buffer *) initial_bytes) + 1),[((String_Builder::Buffer *) initial_bytes)-&gt;count]s8}</DisplayString>
+    <Expand>
+      <Item Name="failed">failed</Item>
+      <Item Name="allocator">allocator</Item>
+      <LinkedListItems>
+        <HeadPointer>(String_Builder::Buffer *) initial_bytes</HeadPointer>
+        <NextPointer>next</NextPointer>
+        <ValueNode>(char *) (this + 1),[count]s8</ValueNode>
+      </LinkedListItems>
+    </Expand>
+  </Type>
+
+  <!-- Any: the type and a pointer to the value. Scalars and strings are shown, anything else as an address. -->
+  <Type Name="Any">
+    <DisplayString Condition="type == 0">null</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 1 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(signed char *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 1">({*type}) {*(unsigned char *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 2 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(short *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 2">({*type}) {*(unsigned short *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 4 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(int *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(unsigned int *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 8 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(__int64 *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0">({*type}) {*(unsigned __int64 *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 1 &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(float *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 1">({*type}) {*(double *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 2">({*type}) {*(bool *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 3">({*type}) {*(string *) value_pointer}</DisplayString>
+    <DisplayString>({*type}) {value_pointer}</DisplayString>
+    <Expand>
+      <Item Name="type">type</Item>
+      <Item Name="value_pointer">value_pointer</Item>
+    </Expand>
+  </Type>
+
+  <!-- Type_Info and the descriptors that embed it: the name of the type described. The base type
+       shows a name by tag; the struct and enum descriptors carry their own. -->
+  <Type Name="Type_Info">
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 1 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s8</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 1">u8</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 2 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s16</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 2">u16</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 4 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s32</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 4">u32</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 8 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s64</DisplayString>
+    <DisplayString Condition="type == 0">u64</DisplayString>
+    <DisplayString Condition="type == 1 &amp;&amp; runtime_size == 4">float32</DisplayString>
+    <DisplayString Condition="type == 1">float64</DisplayString>
+    <DisplayString Condition="type == 2">bool</DisplayString>
+    <DisplayString Condition="type == 3">string</DisplayString>
+    <DisplayString Condition="type == 4">*{*((Type_Info_Pointer *) this)-&gt;pointer_to}</DisplayString>
+    <DisplayString Condition="type == 5">procedure</DisplayString>
+    <DisplayString Condition="type == 6">void</DisplayString>
+    <DisplayString Condition="type == 7">{((Type_Info_Struct *) this)-&gt;name}</DisplayString>
+    <DisplayString Condition="type == 8 &amp;&amp; ((Type_Info_Array *) this)-&gt;array_type == 0">[{((Type_Info_Array *) this)-&gt;array_count}] {*((Type_Info_Array *) this)-&gt;element_type}</DisplayString>
+    <DisplayString Condition="type == 8 &amp;&amp; ((Type_Info_Array *) this)-&gt;array_type == 1">[] {*((Type_Info_Array *) this)-&gt;element_type}</DisplayString>
+    <DisplayString Condition="type == 8">[..] {*((Type_Info_Array *) this)-&gt;element_type}</DisplayString>
+    <DisplayString Condition="type == 10">Any</DisplayString>
+    <DisplayString Condition="type == 11">{((Type_Info_Enum *) this)-&gt;name}</DisplayString>
+    <DisplayString Condition="type == 13">Type</DisplayString>
+    <DisplayString>type {type}</DisplayString>
+  </Type>
+
+  <Type Name="Type_Info_Integer"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
+  <Type Name="Type_Info_Float"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
+  <Type Name="Type_Info_String"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
+  <Type Name="Type_Info_Pointer"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
+  <Type Name="Type_Info_Procedure"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
+  <Type Name="Type_Info_Array"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
+  <Type Name="Type_Info_Struct"><DisplayString>{name}</DisplayString></Type>
+  <Type Name="Type_Info_Enum"><DisplayString>{name}</DisplayString></Type>
+
+</AutoVisualizer>

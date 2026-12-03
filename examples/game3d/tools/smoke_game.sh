@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local smoke test of game3d: builds the game (with the compiler's performance report) and runs the
+# Local smoke test of game3d: builds the game and runs the
 # scripted session `game3d --smoke`, which needs a GPU adapter but no window. Not part of CI.
 #
 #     examples/game3d/tools/smoke_game.sh
@@ -7,7 +7,7 @@
 #     REQUIRE_GPU=1 examples/game3d/tools/smoke_game.sh       # fail instead of skipping without a GPU
 #
 # Environment: JAIC (compiler, default jaic), FRAME (PNG to write), REQUIRE_GPU, THREADS (worker
-# threads, default 3). Needs the native libraries (wgpu-native, meshoptimizer, pl_mpeg); in a
+# threads, default 3). Needs the native libraries (wgpu-native, meshoptimizer); in a
 # checkout without target/native-libs set JAIC_NATIVE_LIBS to a directory that has them.
 
 set -eu
@@ -20,8 +20,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/game3d-smoke.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
 echo "== build"
-"$jaic" "$app/game/main.jai" -exe "$work/game3d" -quiet +Performance_Report > "$work/build.txt"
-sed -n '1,7p' "$work/build.txt"
+"$jaic" "$app/game/main.jai" -exe "$work/game3d" -quiet
 
 echo "== smoke"
 set -- --smoke --threads "${THREADS:-3}"

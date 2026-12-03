@@ -49,18 +49,10 @@ const SETUPS: [Setup; 8] = [
         what: "the fixture data",
         script: "tools/portable/build_portable.py",
         args: &["data"],
-        mentions: &[
-            "portable-tests/zip/",
-            "portable-tests/archive-fixtures/",
-            "portable-tests/mpeg/",
-        ],
+        mentions: &["portable-tests/zip/", "portable-tests/archive-fixtures/"],
         below: None,
         under: Under::Output,
-        outputs: &[
-            "portable-tests/zip",
-            "portable-tests/archive-fixtures",
-            "portable-tests/mpeg",
-        ],
+        outputs: &["portable-tests/zip", "portable-tests/archive-fixtures"],
     },
     Setup {
         what: "the machine fixture data",
@@ -734,7 +726,6 @@ mod tests {
         // apart from the other fixtures, and one does not stand in for the other.
         std::fs::create_dir_all(root.join("target/portable-tests/zip")).unwrap();
         std::fs::create_dir_all(root.join("target/portable-tests/archive-fixtures")).unwrap();
-        std::fs::create_dir_all(root.join("target/portable-tests/mpeg")).unwrap();
         assert!(names(&[stdlib.join("Zip/tests/reads.jai")]).is_empty());
         assert_eq!(names(std::slice::from_ref(&zones)), ["the time zone data"]);
         std::fs::create_dir_all(root.join("target/time-conformance/zoneinfo")).unwrap();

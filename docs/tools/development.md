@@ -109,6 +109,7 @@ A new per-system file under `stdlib/internal` (imports `windows-api`, `posix-api
 python3 tools/dev/pre_push_clippy.py check
 ```
 
+`check` lints the packages HEAD changes against `origin/main`, runs `jacket test --path` on the stdlib modules it changes (debug `jaic` and `jacket`; the stdlib runtime tests are not part of `cargo nextest`), and, when all pass, records HEAD's tree in `.git/jacket-clippy-ok` (the latest 20 trees, each with what it covered: the packages and `stdlib-tests`). Only the changed modules' own tests run, in seconds; the tests in other modules that a change reaches run in CI (`--changed` would compile every root with the debug compiler first, about four minutes). The hook fails, with that command in its message, when a pushed commit changes Rust or the stdlib and its tree has no record covering it. Any change to the tree, including an amend or rebase, needs a new `check` (a warm build is quick). Uncommitted Rust or stdlib changes are checked but not recorded. `check` fails, rather than skipping, when `cargo` is missing or `cargo metadata` fails.
 
 With `JACKET_HOOKS_NO_CARGO=1` the clippy check is skipped in both modes; without it, missing `cargo` fails as above.
 

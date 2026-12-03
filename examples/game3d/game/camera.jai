@@ -16,7 +16,6 @@ Controls :: struct {
     turn: Vec2; // radians to add to yaw and pitch
     fast: bool;
     quit: bool;
-    skip: bool; // skip the intro
     pause: bool;
 }
 
@@ -96,7 +95,6 @@ read_controls :: (window: Window_Type, last_mouse: *Vec2, dt: float) -> Controls
 
     controls.fast = key_down(cast(u32) Key_Code.SHIFT);
     controls.quit = key_pressed(cast(u32) Key_Code.ESCAPE);
-    controls.skip = key_pressed(cast(u32) Key_Code.SPACEBAR) || key_pressed(cast(u32) Key_Code.ENTER) || key_pressed(cast(u32) Key_Code.MOUSE_BUTTON_LEFT);
     controls.pause = key_pressed(#char "P");
 
     return controls;

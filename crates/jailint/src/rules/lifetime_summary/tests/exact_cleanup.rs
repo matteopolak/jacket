@@ -11,12 +11,9 @@ const CARRIERS: &[(&str, &str)] = &[
     ("Extensions/Tls/config.jai", "release_native"),
     ("Extensions/Tls/stream.jai", "release_stream"),
     ("Extensions/Io/resolver.jai", "free_address_info"),
-    ("internal/media/mpeg/audio.jai", "free_private"),
+    ("Extensions/Image/jpeg.jai", "jpeg_release"),
     ("Extensions/Io/sync.jai", "free_channel"),
-    (
-        "internal/developer-tools/performance-report.jai",
-        "release_report",
-    ),
+    ("Extensions/Postgres/pool.jai", "free_pool"),
     ("internal/bindings/arrays/module.jai", "release_values"),
 ];
 
@@ -49,8 +46,8 @@ fn whole_pointer_cleanup_contracts_match_checked_bodies_on_host_and_windows() {
             H :: #import "Extensions/Http";
             Io :: #import "Extensions/Io";
             L :: #import "Extensions/Tls";
-            M :: #import "pl_mpeg";
-            P :: #import "Performance_Report";
+            M :: #import "Extensions/Image";
+            P :: #import "Extensions/Postgres";
             A :: #import "Vulkan";
             main :: () {
                 Io.io_run(() {

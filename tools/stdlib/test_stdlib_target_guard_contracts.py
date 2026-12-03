@@ -1,4 +1,4 @@
-"""Reviewed three-module guard boundaries, not a failure-derived golden refresh."""
+"""Reviewed two-module guard boundaries, not a failure-derived golden refresh."""
 
 import unittest
 from toolkit.repo import ROOT
@@ -15,7 +15,6 @@ TARGETS = (
 SUPPORTED_OS = {
     "macOS": {"macos"},
     "nvidia_aftermath": {"windows"},
-    "nvtt": {"linux", "macos", "windows"},
 }
 
 
@@ -45,7 +44,7 @@ class ReviewedTargetGuards(unittest.TestCase):
             if target.split("-")[0] not in supported
         }
         self.assertEqual(actual, expected)
-        self.assertEqual(len(expected), 11)
+        self.assertEqual(len(expected), 10)
         for module, supported in SUPPORTED_OS.items():
             for target in TARGETS:
                 if target.split("-")[0] in supported:

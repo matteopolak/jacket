@@ -1,11 +1,10 @@
 // The scripted session behind `--smoke`: no window, no input. It checks the mesh pipeline, runs the
-// job system against a single-threaded run of the same world, decodes the intro clip, then renders
+// job system against a single-threaded run of the same world, then renders
 // frames offscreen and looks at what came back. Without a usable GPU the GPU part is skipped
 // (or fails with --require-gpu).
 
 SMOKE_WIDTH :: 640;
 SMOKE_HEIGHT :: 360;
-INTRO_FRAMES :: 50;
 
 Smoke :: struct {
     checks: s64;
@@ -34,7 +33,6 @@ run_smoke :: (arguments: Cli) -> bool {
 
     smoke_meshes(*smoke);
     smoke_jobs(*smoke, cli);
-    smoke_intro_decode(*smoke);
 
     gpu_ok := smoke_gpu(*smoke, cli);
 
@@ -141,36 +139,6 @@ smoke_jobs :: (smoke: *Smoke, cli: Cli) {
     print("jobs: % ticks of % entities on % threads match one thread (checksum %)\n", cli.smoke_ticks, count, jobs.workers.count, parallel);
 }
 
-// The clip decodes to the frames it should and the picture changes over time.
-smoke_intro_decode :: (smoke: *Smoke) {
-    intro: Intro;
-
-    if !intro_open(*intro, INTRO_PATH) {
-        check(smoke, false, "%s did not open", INTRO_PATH);
-
-        return;
-    }
-
-    defer intro_close(*intro);
-
-    check(smoke, intro.width == 160 && intro.height == 96, "clip size % x %", intro.width, intro.height);
-
-    first_hash, last_hash: u64;
-    frames := 0;
-
-    while intro_next_frame(*intro) {
-        frames += 1;
-
-        if frames == 1 first_hash = bytes_hash(intro.rgba);
-
-        last_hash = bytes_hash(intro.rgba);
-    }
-
-    check(smoke, frames == INTRO_FRAMES, "the clip has % frames, expected %", frames, INTRO_FRAMES);
-    check(smoke, first_hash != last_hash, "the first and last frames look the same");
-    print("intro: % frames of % x %\n", frames, intro.width, intro.height);
-}
-
 // Renders offscreen. Returns false when there is no GPU.
 smoke_gpu :: (smoke: *Smoke, cli: Cli) -> bool {
     game: Game;
@@ -252,7 +220,6 @@ smoke_gpu :: (smoke: *Smoke, cli: Cli) -> bool {
     }
 
     smoke_profile(smoke);
-    smoke_intro_render(smoke, r);
 
     return true;
 }
@@ -284,72 +251,4 @@ capture_log :: (text: string, data: *void, info: Log_Info) {
 
     free(captured.*);
     captured.* = copy_string(text);
-}
-
-// The clip drawn letterboxed: the middle of the frame has colour, the bars at the top and bottom
-// are black.
-smoke_intro_render :: (smoke: *Smoke, r: *Renderer) {
-    intro: Intro;
-
-    if !intro_open(*intro, INTRO_PATH) return;
-
-    defer intro_close(*intro);
-
-    intro_prepare(*intro, r);
-    intro_advance(*intro, r, 0.5);
-
-    intro_draw(*intro, r, r.offscreen_view, SMOKE_WIDTH, SMOKE_HEIGHT);
-
-    pixels := webgpu_read_texture(r.instance, r.device, r.queue, r.offscreen, SMOKE_WIDTH, SMOKE_HEIGHT);
-
-    defer array_free(pixels);
-
-    middle := pixel_at(pixels, SMOKE_WIDTH / 2, SMOKE_HEIGHT / 2);
-    corner := pixel_at(pixels, 2, 2);
-
-    check(smoke, middle[0] + middle[1] + middle[2] > 30, "the intro frame is black in the middle");
-    check(smoke, corner[0] + corner[1] + corner[2] == 0, "the intro's letterbox is not black");
-    print("intro: drawn, centre pixel (%, %, %)\n", middle[0], middle[1], middle[2]);
-}
-
-#scope_file
-
-pixel_at :: (pixels: [] u8, x: s64, y: s64) -> [3] s32 {
-    base := (y * SMOKE_WIDTH + x) * 4;
-
-    return .[pixels[base], pixels[base + 1], pixels[base + 2]];
-}
-
-bytes_hash :: (bytes: [] u8) -> u64 {
-    hash: u64 = 14695981039346656037;
-
-    for bytes hash = (hash ^ it) * 1099511628211;
-
-    return hash;
-}
-
-// How many pixels are not (nearly) the background colour, and how many distinct colours there are
-// when each channel is cut to 4 bits.
-frame_coverage :: (pixels: [] u8, clear: [4] float) -> s64, s64 {
-    background: [3] s32;
-
-    for 0..2 background[it] = cast(s32) (clear[it] * 255 + 0.5);
-
-    seen: [4096] bool;
-    covered, colors := 0, 0;
-
-    for pixel: 0..pixels.count / 4 - 1 {
-        r, g, b := cast(s32) pixels[pixel * 4], cast(s32) pixels[pixel * 4 + 1], cast(s32) pixels[pixel * 4 + 2];
-
-        if abs(r - background[0]) > 6 || abs(g - background[1]) > 6 || abs(b - background[2]) > 6 covered += 1;
-
-        key := ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-
-        if !seen[key] {
-            seen[key] = true;
-            colors += 1;
-        }
-    }
-
-    return covered, colors;
 }

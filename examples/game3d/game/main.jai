@@ -5,16 +5,14 @@
 //   Soa, Linear, SIMD    the entity data and its transforms
 //   Thread, Atomics      a job system that updates entities in parallel
 //   Iprof                a profile of the frame phases
-//   pl_mpeg              the intro video
 //   Extensions/Assets, Extensions/Image, Extensions/Args, Input, Window_Creation, PCG, Basic
 //
 //     jaic examples/game3d/game/main.jai -exe game3d
-//     ./game3d                  # intro, then fly around the scene
-//     ./game3d --no-intro       # straight to the scene
+//     ./game3d                  # fly around the scene
 //     ./game3d --smoke          # scripted headless session, see smoke.jai
 //
 // Keys: W A S D move, Q and E go down and up, Shift is faster, the arrow keys or the right mouse
-// button turn, P pauses the simulation, R prints the profile, Space skips the intro, Escape quits.
+// button turn, P pauses the simulation, R prints the profile, Escape quits.
 
 #import "Basic";
 #import "Extensions/Linear";
@@ -32,7 +30,6 @@
 #import "meshoptimizer";
 Args :: #import "Extensions/Args";
 T :: #import "Thread";
-P :: #import "pl_mpeg";
 SIMD :: #import "Extensions/SIMD";
 I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false);
 
@@ -42,11 +39,8 @@ I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = f
 #load "camera.jai";
 #load "profile.jai";
 #load "render.jai";
-#load "intro.jai";
 #load "game.jai";
 #load "smoke.jai";
-
-INTRO_PATH :: "assets/intro.mpg";
 
 GPU_Backend :: enum {
     AUTO;
@@ -59,7 +53,6 @@ Cli :: struct {
     entities: int = 768; @value=N @range(4,1024)
     threads: int = 3; @value=N @range(0,32)
     seed: int = 7; @value=N
-    no_intro: bool;
     frames: int; @value=N
     smoke: bool;
     smoke_ticks: int = 240; @value=N
@@ -71,12 +64,11 @@ Cli :: struct {
 }
 
 HELP :: Args.Help(Cli).{
-    about = "game3d: a 3D scene with a job system, meshoptimizer meshes and an intro video.",
+    about = "game3d: a 3D scene with a job system and meshoptimizer meshes.",
     version = "0.1.0",
     entities = "How many entities to simulate (a multiple of 4)",
     threads = "Worker threads for the job system (0 runs everything on the main thread)",
     seed = "Seed of the scene",
-    no_intro = "Skip the intro video",
     frames = "Quit after this many frames of the scene (0 plays until the window is closed)",
     smoke = "Run the scripted headless smoke session and exit",
     smoke_ticks = "With --smoke: simulation ticks to run",

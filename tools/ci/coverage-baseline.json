@@ -147,7 +147,6 @@
     "stdlib/internal/jai-lexer": {"hit":441,"total":676},
     "stdlib/internal/libc": {"hit":6,"total":6},
     "stdlib/internal/machine": {"hit":60,"total":93},
-    "stdlib/internal/media/mpeg": {"hit":1006,"total":1394},
     "stdlib/internal/memory": {"hit":120,"total":152},
     "stdlib/internal/native-path": {"hit":3,"total":3},
     "stdlib/internal/net": {"hit":271,"total":688},
@@ -171,7 +170,6 @@
     "stdlib/internal/runtime/android-output": {"hit":38,"total":44},
     "stdlib/internal/runtime/output-lock": {"hit":5,"total":6},
     "stdlib/internal/runtime/windows-crash-cleanup": {"hit":0,"total":4},
-    "stdlib/internal/simd": {"hit":145,"total":150},
     "stdlib/internal/simple-package": {"hit":127,"total":187},
     "stdlib/internal/sort": {"hit":107,"total":108},
     "stdlib/internal/string": {"hit":455,"total":514},
@@ -188,7 +186,6 @@
     "stdlib/internal/window": {"hit":124,"total":487},
     "stdlib/internal/windows-resources": {"hit":0,"total":199},
     "stdlib/macOS": {"hit":0,"total":156},
-    "stdlib/nvtt": {"hit":0,"total":228},
     "stdlib/rpmalloc": {"hit":284,"total":666},
     "stdlib/telemetry3": {"hit":0,"total":15},
     "stdlib/xxHash": {"hit":0,"total":20}

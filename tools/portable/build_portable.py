@@ -9,7 +9,7 @@ the small native helper libraries built from our own C sources. One subcommand p
     build_portable.py runtime [--platform P] [--output-dir D]  # private POSIX crash libraries
     build_portable.py watcher [--output-dir D]               # macOS FSEvents backend
 
-None of them fetches sources or runs a supplied compiler binary; `data` also writes Unicode's and Go's
+None of them fetches sources or runs a supplied reference binary; `data` also writes Unicode's and Go's
 conformance files from pinned downloads (tools/unicode_text_conformance, tools/archive_conformance). `runtime` and `watcher` are not steps of
 the normal build: `crates/jaic-cli/build.rs` embeds the same backends in jaic (docs/native/crash-runtime-build.md);
 these are the same recipes for tools that need the libraries (and a hash receipt) as files.

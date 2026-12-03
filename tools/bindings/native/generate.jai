@@ -1,0 +1,211 @@
+// Writes the declarations of one stdlib binding module from pinned C headers, with Bindings_Generator.
+//
+// jaic generate.jai -interp -add "BINDINGS_OS :: OS;" -- MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]
+//
+// BINDINGS_OS is the system the declarations are for. OUTPUT is the declarations file and HEADER a file
+// holding the comment that leads it. Each PIN=FOLDER names the folder a pinned source was fetched into.
+// Arguments after `--` go to clang: the target and C library headers of another system. Each module's
+// headers, defines and libraries are in `MODULES` below. Run it through `generate.py`, which fetches the
+// pins and formats the result.
+#import "Basic";
+#import "String";
+#import "File";
+B :: #import "Bindings_Generator"(TARGET_OS = BINDINGS_OS);
+
+// How one module is generated. A path starts with the name of the pin it is in: `lz4/lib/lz4.h`.
+Module :: struct {
+    name: string;
+    headers: [] string;
+    includes: [] string;
+    // Passed to clang as `-D` arguments.
+    defines: [] string;
+    // The `#library` constant every function binds to.
+    library: string;
+    // File-scope text written before the declarations: the `#library` constant and the imports.
+    preamble: string;
+    // Names to leave out, for declarations the headers keep for the library's own build.
+    omit: [] string;
+}
+
+MODULES :: Module.[
+    .{
+        name = "lz4",
+        headers = .["lz4/lib/lz4.h", "lz4/lib/lz4hc.h"],
+        library = "liblz4",
+        preamble = "liblz4 :: #library,system \"lz4\";",
+    },
+    .{
+        name = "xxHash",
+        headers = .["xxhash070/xxhash.h"],
+        // The state records are only declared with it, and callers keep them on the stack.
+        defines = .["XXH_STATIC_LINKING_ONLY"],
+        library = "libxxhash",
+        preamble = "libxxhash :: #library,system \"xxhash070\";",
+    },
+    .{
+        name = "stb_image",
+        headers = .["stb/stb_image.h"],
+        library = "libstb_image",
+        preamble = "libstb_image :: #library,system \"stb_image\";\n// C's stream type; only pointers to it cross the API.\nFILE :: struct {}",
+    },
+    .{
+        name = "stb_image_resize",
+        headers = .["stb/deprecated/stb_image_resize.h"],
+        library = "libstb_image_resize",
+        preamble = "libstb_image_resize :: #library,system \"stb_image_resize\";",
+    },
+    .{
+        name = "stb_image_write",
+        headers = .["stb/stb_image_write.h"],
+        // The implementation section declares the extern `stbi_write_png_to_mem` and `stbi_zlib_compress`.
+        defines = .["STB_IMAGE_WRITE_IMPLEMENTATION"],
+        omit = .["STB_IMAGE_WRITE_IMPLEMENTATION", "stbiw__ZHASH", "stbi__write_context", "stb_image_write_test"],
+        library = "libstb_image_write",
+        preamble = "libstb_image_write :: #library,system \"stb_image_write\";",
+    },
+    .{
+        name = "stb_vorbis",
+        headers = .["stb/stb_vorbis.c"],
+        defines = .["STB_VORBIS_HEADER_ONLY"],
+        library = "libstb_vorbis",
+        preamble = "libstb_vorbis :: #library,system \"stb_vorbis\";\n// C's stream type; only pointers to it cross the API.\nFILE :: struct {}",
+    },
+    .{
+        name = "meshoptimizer",
+        headers = .["meshoptimizer/src/meshoptimizer.h"],
+        library = "libmeshoptimizer",
+        preamble = "libmeshoptimizer :: #library,system \"meshoptimizer\";",
+    },
+    .{
+        name = "MojoShader",
+        headers = .["mojoshader/mojoshader.h"],
+        // As the library is built: the version comes from the pin, not a generated header.
+        defines = .["MOJOSHADER_NO_VERSION_INCLUDE"],
+        library = "libmojoshader",
+        preamble = "libmojoshader :: #library,system \"mojoshader\";",
+    },
+    .{
+        name = "freetype",
+        headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
+        includes = .["freetype/include"],
+        library = "libfreetype",
+        preamble = "libfreetype :: #library,system \"freetype\";",
+    },
+];
+
+main :: () {
+    args := get_command_line_arguments();
+    if args.count < 4 {
+        print("usage: generate MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
+        exit(2);
+    }
+
+    module: *Module;
+    for *MODULES if it.name == args[1] module = it;
+
+    if !module {
+        print("unknown module %\n", args[1]);
+        exit(2);
+    }
+
+    clang_arguments: [] string;
+
+    for index: 4..args.count - 1 {
+        if args[index] == "--" {
+            clang_arguments = array_view(args, index + 1);
+            break;
+        }
+
+        found, pin, folder := split_from_left(args[index], #char "=");
+        if !found {
+            print("expected PIN=FOLDER, got %\n", args[index]);
+            exit(2);
+        }
+
+        array_add(*pins, .[pin, folder]);
+    }
+
+    header, read_ok := read_entire_file(args[3]);
+    if !read_ok exit(1);
+
+    options: B.Generate_Bindings_Options;
+    options.add_generator_command = false;
+    options.log_stripped_declarations = false;
+    // The libraries are not loaded: every function binds to the module's own library constant.
+    options.strip_flags = .FUNCTIONS_WITH_VALIST;
+    options.generate_library_declarations = false;
+
+    for module.headers array_add(*options.source_files, pinned_path(it));
+    for module.includes array_add(*options.include_paths, pinned_path(it));
+    for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
+
+    array_add(*options.extra_clang_arguments, ..clang_arguments);
+
+    library: B.Library_Info;
+    library.identifier = module.library;
+    library.is_system_library = true;
+    state := Visit_State.{ module = module, library = *library };
+
+    options.visitor_with_data = visit;
+    options.visitor_data = *state;
+
+    header_builder: String_Builder;
+
+    append(*header_builder, header);
+    append(*header_builder, "\n#scope_file\n\n");
+    append(*header_builder, module.preamble);
+    append(*header_builder, "\n\n#scope_export\n\n");
+    options.header = builder_to_string(*header_builder);
+
+    builder, ok := B.generate_bindings(options);
+    if !ok || builder.failed exit(1);
+
+    if !write_entire_file(args[2], *builder) exit(1);
+}
+
+#scope_file
+
+pins: [..][2] string;
+
+// `path` with its pin's name replaced by the folder the pin was fetched into.
+pinned_path :: (path: string) -> string {
+    _, pin, rest := split_from_left(path, #char "/");
+    for pins if it[0] == pin return tprint("%/%", it[1], rest);
+
+    print("% names no pin given on the command line\n", path);
+    exit(2);
+
+    return "";
+}
+
+Visit_State :: struct {
+    module: *Module;
+    library: *B.Library_Info;
+}
+
+visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
+    state := cast(*Visit_State) data;
+    if !parent && array_find(state.module.omit, decl.name) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    if parent return .RECURSE;
+
+    // A static function or variable has no symbol to bind to; it shows up when a header's implementation
+    // section is read for the extern ones it holds.
+    if (decl.kind == .FUNCTION || decl.kind == .DECLARATION) && decl.storage_class == .Static {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    if decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+
+    // A global variable lives in the library: bind it there instead of declaring new storage.
+    if decl.kind == .DECLARATION && !decl.library {
+        decl.library = state.library;
+        decl.foreign_name = decl.name;
+    }
+
+    return .RECURSE;
+}

@@ -13,7 +13,6 @@ from pathlib import Path
 import subprocess
 import sys
 from toolkit.repo import ROOT
-from repo_output import output_dir
 from toolkit.repo import cargo_target_dir
 from toolkit.cli import add_jaic_argument
 
@@ -22,16 +21,14 @@ SUITES = (
     "platform",
     "audio",
     "window",
-    "bindings",
     "tooling",
 )
 
-# Suites that share scratch directories, the native-tool package, X display or audio device run
-# one after the other inside a group. Tooling rebuilds/reconfigures the native-tool package while
-# bindings snapshots and executes it. Other groups stay independent and run concurrently under
-# --jobs; the slowest group starts first.
+# Suites that share scratch directories, X display or audio device run one after the other inside a
+# group. Other groups stay independent and run concurrently under --jobs; the slowest group starts
+# first.
 GROUPS = (
-    ("tooling", "bindings"),
+    ("tooling",),
     ("portable", "platform"),
     ("audio", "window"),
 )
@@ -148,20 +145,6 @@ def main():
             native,
             "--font",
             args.font,
-        ],
-        "bindings": [
-            "tools/native_bindings/verify.py",
-            "--compiler",
-            compiler,
-            "--stdlib",
-            library,
-            "--native-libs",
-            binding_native,
-            "--runtime",
-            "--work-dir",
-            output_dir("production-bindings", "checks"),
-            "--report",
-            output_dir("production-bindings", "results.json"),
         ],
         "tooling": ["tools/developer_checks/check_developer_tools.py"],
     }

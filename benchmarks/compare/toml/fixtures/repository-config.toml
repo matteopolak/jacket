@@ -257,7 +257,7 @@ modules = [
 name = "Math and numbers"
 modules = [
     "stdlib/Math", "stdlib/Sloppy_Math", "stdlib/Float16", "stdlib/Random", "stdlib/PCG",
-    "stdlib/Bit_Operations", "stdlib/SIMD", "stdlib/Srgb", "stdlib/Color_Interpolation",
+    "stdlib/Bit_Operations", "stdlib/Srgb", "stdlib/Color_Interpolation",
     "stdlib/Extensions/SIMD",
 ]
 
@@ -320,7 +320,7 @@ modules = [
 [[doc.group]]
 name = "Audio and video"
 modules = [
-    "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis", "stdlib/pl_mpeg",
+    "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis",
     "stdlib/Extensions/Audio_Stream",
 ]
 
@@ -335,7 +335,7 @@ modules = [
 name = "Debugging, profiling and testing"
 modules = [
     "stdlib/Debug", "stdlib/Debug_Info", "stdlib/Print_Vars", "stdlib/Iprof",
-    "stdlib/Performance_Report", "stdlib/telemetry3", "stdlib/Treemap",
+    "stdlib/telemetry3", "stdlib/Treemap",
     "stdlib/Protocol_For_Memory_Visualization", "stdlib/Extensions/Testing",
     "stdlib/Extensions/Testing/Discovery", "stdlib/Extensions/Fuzz", "stdlib/Extensions/Iprof_Trace",
     "stdlib/Extensions/Iprof_Trace/observer",
@@ -344,10 +344,10 @@ modules = [
 [[doc.group]]
 name = "Compiler and metaprogramming"
 modules = [
-    "stdlib/Compiler", "stdlib/Check", "stdlib/Code_Visit", "stdlib/Rewrite", "stdlib/Autorun",
-    "stdlib/Default_Metaprogram", "stdlib/Minimal_Metaprogram", "stdlib/Metaprogram_Plugins",
+    "stdlib/Compiler", "stdlib/Check", "stdlib/Code_Visit", "stdlib/Autorun",
+    "stdlib/Default_Metaprogram", "stdlib/Metaprogram_Plugins",
     "stdlib/Example_Plugin", "stdlib/BuildCpp", "stdlib/Bindings_Generator",
-    "stdlib/Generate_C_Header", "stdlib/Jai_Lexer", "stdlib/Project_Generator",
+    "stdlib/Jai_Lexer", "stdlib/Project_Generator",
     "stdlib/MacOS_Bundler", "stdlib/Codex", "stdlib/Program_Print", "stdlib/Machine_X64",
     "stdlib/executable_formats", "stdlib/linux_build", "stdlib/Extensions/Service",
 ]
@@ -360,7 +360,7 @@ modules = [
     "stdlib/Objective_C/AppKit", "stdlib/POSIX", "stdlib/X11", "stdlib/Metal", "stdlib/Vulkan",
     "stdlib/d3d11", "stdlib/d3d12", "stdlib/d3d_compiler", "stdlib/dxc_compiler", "stdlib/dxgi",
     "stdlib/nvidia_aftermath", "stdlib/MojoShader", "stdlib/freetype", "stdlib/meshoptimizer",
-    "stdlib/nvtt", "stdlib/stb_image", "stdlib/stb_image_resize", "stdlib/stb_image_write",
+    "stdlib/stb_image", "stdlib/stb_image_resize", "stdlib/stb_image_write",
     "stdlib/Windows_Registry", "stdlib/Windows_Resources", "stdlib/Windows_Utf8",
     "stdlib/Wasi_Numeric_Runtime", "stdlib/Extensions/Wasi_Runtime",
 ]

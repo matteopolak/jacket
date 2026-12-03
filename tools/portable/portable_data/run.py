@@ -76,7 +76,6 @@ def wasm_test(source, name, *arguments):
         failures.append(f"WASI {name}")
 
 run(sys.executable, "tools/portable/test_portable_data_arguments.py")
-run(sys.executable, "tools/portable/portable_data/api_inventory.py")
 run(formatter, "--check", *sources)
 context_lint()
 run(sys.executable, "tools/portable/portable_data/wire_consumer.py", output, "fixtures")

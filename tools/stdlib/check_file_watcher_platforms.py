@@ -13,10 +13,10 @@ from toolkit.repo import ROOT, cargo_target_dir
 
 OWN = [
     "stdlib/File_Watcher/module.jai",
-    "stdlib/File_Watcher/model.jai",
-    "stdlib/File_Watcher/portable.jai",
-    "stdlib/File_Watcher/inotify.jai",
-    "stdlib/File_Watcher/windows.jai",
+    "stdlib/internal/watching/model.jai",
+    "stdlib/internal/watching/portable.jai",
+    "stdlib/internal/watching/inotify.jai",
+    "stdlib/internal/watching/windows.jai",
     "stdlib/internal/watching/event-records/module.jai",
     "stdlib/File_Watcher/tests/event-records.jai",
     *[
@@ -158,7 +158,7 @@ def main():
                     continue  # Existing Mac implementation remains unchanged.
                 selected = [ROOT / OWN[i] for i in [0, 1, 2, 5]] + [
                     ROOT
-                    / f"stdlib/File_Watcher/{'inotify' if system == 'linux' else 'windows'}.jai"
+                    / f"stdlib/internal/watching/{'inotify' if system == 'linux' else 'windows'}.jai"
                 ]
                 for fixture in fixtures:
                     context = (

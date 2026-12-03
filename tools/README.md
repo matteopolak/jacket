@@ -189,7 +189,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_integer_range.py` | Public signed-range checks against an original native Clang integer cross-check. | tools |
 | `check_developer_msf.py` | Produce original MSF fixtures and independent official-tool stream cross-checks. | tools |
 | `check_developer_multi_input.py` | Public multiple-header bindings and C++ bridges with actual native calls. | tools |
-| `check_developer_native_abi.py` | Compare reviewed native model layouts/enum values with official public C headers. | tools |
+| `check_developer_native_abi.py` | Compare the generated libclang layouts and enum values with the official public C headers. | tools |
 | `check_developer_native_package.py` | Actual relocated Mac native package loading, independent of SDK load paths. | tools |
 | `check_developer_output_format.py` | The text printed for bitfield records and C++ vtables, against the layout of the official generator's output. | tools |
 | `check_developer_pointer_defaults.py` | Real pointer-default calls through the reviewed normalizer/signature printer. | tools |
@@ -205,7 +205,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_variadic.py` | Real C variadic generation, public type printing and independent ABI effects. | tools |
 | `check_developer_vtables.py` | Generate vtable fields and call them against a host C++ implementation. | tools |
 | `check_generator_platform.py` | Original host effects and official SDK object-format evidence for owned APIs. | tools |
-| `generate_developer_binding_model.py` | Generate canonical public data shapes from reviewed declarations only. | tools |
+| `generate_developer_binding_model.py` | Generate the libclang bindings of Bindings_Generator from the clang-c headers of the LLVM SDK. | tools |
 
 ## `differential/`
 
@@ -248,10 +248,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
 | `generate_geometry_expected.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | tools |
-| `generate_jai_lexer_contract.py` | Emit the runtime lexer's public data declarations from the reviewed API page. | tools |
+| `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's declarations and its keyword and punctuation tables from the API page. | tools |
 | `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
 | `generate_machine_x64.py` | Emit reviewed Machine_X64 enum values, independently grouped by responsibility. | tools |
-| `generate_mpeg_tables.py` | Emit reviewed immutable MPEG tables, grouped by independent codec responsibility. | tools |
+| `generate_mpeg_tables.py` | Emit the constant tables of the MPEG-1 video and Layer II audio decoders from the standards' own data. | tools |
 | `generate_noise_expected.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | tools |
 | `generate_pack_expected.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
@@ -413,7 +413,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch.py` | Fetch the pinned pure-Python WebSocket interop peer into the download cache. | tools |
-| `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | tools |
+| `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
 
 ## `window_render/`
 
