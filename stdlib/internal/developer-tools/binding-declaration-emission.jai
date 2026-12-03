@@ -732,6 +732,8 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
                 if !binding_anonymous_member(builder, cast(*Struct) field, existing, anonymous_members) return false;
 
                 anonymous_members += 1;
+                // The record's alignment belongs to its first member in layout order, which this was.
+                pending_alignment = 0;
                 continue;
             }
         }

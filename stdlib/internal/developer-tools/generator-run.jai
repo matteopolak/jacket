@@ -3,6 +3,7 @@
 #import "Basic";
 GR_String :: #import "String";
 GR_File :: #import "File";
+GR_Table :: #import "Hash_Table";
 
 gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     if !generator {
@@ -48,7 +49,7 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
 
     gr_merge_namespaces(*generator.global_scope.members, owner);
 
-    if active.bind_referenced_system_types gr_bind_referenced_system_types(generator);
+    gr_bind_referenced_types(generator, active.bind_referenced_system_types);
 
     if active.visitor_with_data {
         for declaration: generator.global_scope.members visit_declarations(active.visitor_with_data, active.visitor_data, declaration);
@@ -78,41 +79,85 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     return true;
 }
 
-// Writes the system declarations that a written declaration names, and what those name in turn.
-gr_bind_referenced_system_types :: (generator: *Generator) {
+// What the references of the written declarations need: with `bind_referenced_system_types`, the system
+// declarations they name; always, an opaque record for each tag that no header declares by itself, such as
+// `struct T *p` where `T` appears nowhere else.
+Reach_State :: struct {
+    generator: *Generator;
+    bind_system: bool;
+    declared: GR_Table.Table(*Declaration, bool);
+    undeclared: [..] *Declaration;
+}
+
+gr_bind_referenced_types :: (generator: *Generator, bind_system: bool) {
+    state: Reach_State;
+
+    state.generator = generator;
+    state.bind_system = bind_system;
+
+    defer GR_Table.deinit(*state.declared);
+    defer array_free(state.undeclared);
+
+    for declaration: generator.global_scope.members {
+        if declaration gr_note_declared(*state, declaration);
+    }
+
     for declaration: generator.global_scope.members {
         if !declaration || (declaration.decl_flags & .OMIT_FROM_OUTPUT) != 0 continue;
-        gr_reach_declaration(declaration);
+        gr_reach_declaration(*state, declaration);
     }
+
+    owner := gm_current_session();
+    for record: state.undeclared GM_Sessions.append_owned(owner, *generator.global_scope.members, record);
 }
 
-gr_reach_declaration :: (declaration: *Declaration) {
-    if declaration.type gr_reach_type(declaration.type);
+gr_note_declared :: (state: *Reach_State, declaration: *Declaration) {
+    GR_Table.table_set(*state.declared, declaration, true);
 
     if declaration.kind == .STRUCT {
-        for member: (cast(*Struct) declaration).declarations if member gr_reach_declaration(member);
+        for member: (cast(*Struct) declaration).declarations if member gr_note_declared(state, member);
     }
 }
 
-gr_reach_type :: (type: *CType) {
-    if type.pointer_to gr_reach_type(type.pointer_to);
-    if type.array_element_type gr_reach_type(type.array_element_type);
+gr_reach_declaration :: (state: *Reach_State, declaration: *Declaration) {
+    if declaration.type gr_reach_type(state, declaration.type);
+
+    if declaration.kind == .STRUCT {
+        for member: (cast(*Struct) declaration).declarations if member gr_reach_declaration(state, member);
+    }
+}
+
+gr_reach_type :: (state: *Reach_State, type: *CType) {
+    if type.pointer_to gr_reach_type(state, type.pointer_to);
+    if type.array_element_type gr_reach_type(state, type.array_element_type);
 
     if type.type_of_function {
-        if type.type_of_function.return_type gr_reach_type(type.type_of_function.return_type);
-        for argument: type.type_of_function.arguments if argument && argument.type gr_reach_type(argument.type);
+        if type.type_of_function.return_type gr_reach_type(state, type.type_of_function.return_type);
+        for argument: type.type_of_function.arguments if argument && argument.type gr_reach_type(state, argument.type);
     }
 
-    if type.type_of_typedef gr_bind_system_declaration(type.type_of_typedef);
-    if type.type_of_struct gr_bind_system_declaration(type.type_of_struct);
-    if type.type_of_enum gr_bind_system_declaration(type.type_of_enum);
+    if type.type_of_typedef gr_bind_system_declaration(state, type.type_of_typedef);
+    if type.type_of_enum gr_bind_system_declaration(state, type.type_of_enum);
+
+    record := type.type_of_struct;
+    if !record return;
+
+    // The generator's own stand-ins, such as the block record, are written by the module that uses them.
+    synthesized := record.location.line == 0;
+
+    if !synthesized && !GR_Table.table_contains(*state.declared, record) {
+        GR_Table.table_set(*state.declared, record, true);
+        array_add(*state.undeclared, record);
+    }
+
+    gr_bind_system_declaration(state, record);
 }
 
-gr_bind_system_declaration :: (declaration: *Declaration) {
-    if (declaration.decl_flags & .FROM_SYSTEM_HEADER) == 0 || (declaration.decl_flags & .OMIT_FROM_OUTPUT) == 0 return;
+gr_bind_system_declaration :: (state: *Reach_State, declaration: *Declaration) {
+    if !state.bind_system || (declaration.decl_flags & .FROM_SYSTEM_HEADER) == 0 || (declaration.decl_flags & .OMIT_FROM_OUTPUT) == 0 return;
 
     declaration.decl_flags &= ~ .OMIT_FROM_OUTPUT;
-    gr_reach_declaration(declaration);
+    gr_reach_declaration(state, declaration);
 }
 
 gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _data: *void) -> Declaration_Visit_Result {
