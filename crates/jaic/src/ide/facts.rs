@@ -225,9 +225,10 @@ pub struct IdeFacts {
     /// Where compile-time code was refused for that reason, or ended with an unknown result
     /// (`DiagnosticKind::Unknown`).
     pub refused: OwnedLog<Span>,
-    /// The owners that asked for compile-time code to run after it no longer runs
-    /// (`Compiler::release_lowered_code`).
-    pub(crate) closed_calls: OwnedSet<()>,
+    /// How many times compile-time code was asked to run after it no longer runs
+    /// (`Compiler::release_lowered_code`), by whatever was being checked: a body, or a
+    /// declaration or struct instance it reached for the first time.
+    pub(crate) closed_calls: u64,
     /// The unit of checking that is running, which owns the facts recorded now.
     pub(crate) owner: Owner,
     /// Type of each checked expression of the recorded files, by span, as each owner checked
@@ -863,7 +864,6 @@ impl IdeFacts {
         self.skipped.retract(owner);
         self.scopes.retract(owner);
         self.refused.retract(owner);
-        self.closed_calls.retract(owner);
         self.insert_sources.retract(owner);
         self.stand_ins.retract(owner);
         self.stand_in_members.retract(owner);

@@ -83,7 +83,7 @@ impl Compiler {
         if self.ct.interp.is_closed()
             && let Some(facts) = self.ed.facts_mut()
         {
-            facts.closed_calls.insert(facts.owner, ());
+            facts.closed_calls += 1;
         }
 
         let mut call = self
