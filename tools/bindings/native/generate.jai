@@ -17,6 +17,12 @@ Module :: struct {
     name: string;
     headers: [] string;
     includes: [] string;
+    // Searched as system folders: the listed headers include from them, and their own declarations are not bound.
+    system_includes: [] string;
+    // The folder, within its pin, that `headers` are in.
+    folder: string;
+    // System types to bind anyway, because a listed header names them.
+    system_types: [] string;
     // Passed to clang as `-D` arguments.
     defines: [] string;
     // The `#library` constant every function binds to.
@@ -25,6 +31,12 @@ Module :: struct {
     preamble: string;
     // Names to leave out, for declarations the headers keep for the library's own build.
     omit: [] string;
+    // Names to leave out by prefix.
+    omit_prefixes: [] string;
+    // Typedefs written as the type they stand for.
+    unwrap: [] string;
+    // Parses the headers as C++, for COM interfaces.
+    cplusplus: bool;
 }
 
 MODULES :: Module.[
@@ -91,6 +103,53 @@ MODULES :: Module.[
         library = "libfreetype",
         preamble = "libfreetype :: #library,system \"freetype\";",
     },
+    .{
+        name = "dxgi",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["dxgicommon.h", "dxgiformat.h", "dxgitype.h", "dxgi.h", "dxgi1_2.h", "dxgi1_3.h", "dxgi1_4.h", "dxgi1_5.h", "dxgi1_6.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        // The colour record `DXGI_RGBA` names, from a Direct3D 9 header.
+        system_types = .["D3DCOLORVALUE"],
+        cplusplus = true,
+        // `BOOL` in the headers, which no module declares.
+        unwrap = .["WINBOOL"],
+        // The identifiers are constants named for the interface; the objects are in a static library.
+        omit_prefixes = .["IID_"],
+        library = "dxgi",
+        preamble = "#import \"Windows\";\ndxgi :: #library,system \"dxgi\"; @native(external)",
+    },
+    .{
+        name = "d3d11",
+        // Leaves out the header's C++ helper classes, which add constructors to the records.
+        defines = .["D3D11_NO_HELPERS"],
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3dcommon.h", "d3d11.h", "d3d11_1.h", "d3d11_2.h", "d3d11_3.h", "d3d11_4.h", "d3d11sdklayers.h", "d3d11shader.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        // `BOOL` in the headers, which no module declares.
+        unwrap = .["WINBOOL"],
+        // The identifiers are constants named for the interface; the objects are in a static library.
+        // Declared by `d3d_compiler`, which the headers' other users share.
+        omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
+        omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
+        library = "d3d11",
+        preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d11 :: #library,system \"d3d11\"; @native(external)",
+    },
+    .{
+        name = "d3d12",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3dcommon.h", "d3d12.h", "d3d12sdklayers.h", "d3d12shader.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        // `BOOL` in the headers, which no module declares.
+        unwrap = .["WINBOOL"],
+        // The identifiers are constants named for the interface; the objects are in a static library.
+        // Declared by `d3d_compiler`, which the headers' other users share.
+        omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
+        omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
+        library = "d3d12",
+        preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
+    },
 ];
 
 main :: () {
@@ -135,9 +194,16 @@ main :: () {
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
     options.generate_library_declarations = false;
 
-    for module.headers array_add(*options.source_files, pinned_path(it));
+    for module.headers array_add(*options.source_files, pinned_path(ifx module.folder then tprint("%/%", module.folder, it) else it));
+    for module.system_types array_add(*options.system_types_to_include, it);
+    for module.unwrap array_add(*options.typedef_prefixes_to_unwrap, it);
     for module.includes array_add(*options.include_paths, pinned_path(it));
+    for module.system_includes array_add(*options.extra_clang_arguments, tprint("-isystem%", pinned_path(it)));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
+
+    if module.cplusplus {
+        array_add(*options.extra_clang_arguments, "-x", "c++");
+    }
 
     array_add(*options.extra_clang_arguments, ..clang_arguments);
 
@@ -183,9 +249,28 @@ Visit_State :: struct {
     library: *B.Library_Info;
 }
 
+omitted_by_prefix :: (module: *Module, name: string) -> bool {
+    for module.omit_prefixes if begins_with(name, it) return true;
+
+    return false;
+}
+
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
-    if !parent && array_find(state.module.omit, decl.name) {
+    if !parent && (array_find(state.module.omit, decl.name) || omitted_by_prefix(state.module, decl.name)) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    // The flag operators of a C++ header's enums are inline definitions: the library has no symbol for them.
+    if !parent && decl.kind == .FUNCTION && begins_with(decl.name, "operator") {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    // A COM interface's non-virtual member functions are inline helpers, such as the by-value form of a
+    // function that returns its result through a pointer: they have no table slot and no symbol.
+    if parent && state.module.cplusplus && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;
     }

@@ -107,6 +107,8 @@ gm_metadata_byte_storage :: (bytes: s64) -> *CType {
 gm_empty_record_storage :: (record: *Struct, info: *Struct_Extra_Info) {
     if record.type.size <= 0 || info.vtable_struct return;
     for field: info.modified_declarations if field && (field.kind == .DECLARATION || field.kind == .BITFIELD) && field.storage_class != .Static && field.type && field.type.size > 0 return;
+    // An anonymous union or struct member lays out its own members in this record.
+    for member: info.modified_declarations if member && member.kind == .STRUCT && ((cast(*Struct) member).flags & .IS_ANON) != 0 && member.type && member.type.size > 0 return;
 
     session := gm_current_session();
     name: string;
@@ -410,7 +412,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
 
         if !replaced {
             GM_Sessions.append_movable_owned(session, *info.vtable, function);
-            if destructor && TARGET_OS != .WINDOWS GM_Sessions.append_movable_owned(session, *info.vtable, function);
+            if destructor && gm_itanium_abi() GM_Sessions.append_movable_owned(session, *info.vtable, function);
         }
     }
 

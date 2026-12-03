@@ -28,7 +28,7 @@ main :: () {
     immediate: *D3D11.ID3D11DeviceContext;
     level: D3D11.D3D_FEATURE_LEVEL;
 
-    succeeded(D3D11.D3D11CreateDevice(null, .WARP, null, .BGRA_SUPPORT, null, 0, D3D11.D3D11_SDK_VERSION, *device, *level, *immediate), "D3D11CreateDevice");
+    succeeded(D3D11.D3D11CreateDevice(null, .WARP, null, cast(u32) D3D11.D3D11_CREATE_DEVICE_FLAG.BGRA_SUPPORT, null, 0, D3D11.D3D11_SDK_VERSION, *device, *level, *immediate), "D3D11CreateDevice");
     check(device != null && immediate != null, "device and immediate context are not null");
     check(cast(s32) level >= cast(s32) D3D11.D3D_FEATURE_LEVEL._11_0, "WARP supports feature level 11_0");
     print("device created\n");
@@ -42,7 +42,7 @@ main :: () {
     buffer_desc: D3D11.D3D11_BUFFER_DESC;
     buffer_desc.ByteWidth = SIZE;
     buffer_desc.Usage = .DEFAULT;
-    buffer_desc.BindFlags = .VERTEX_BUFFER;
+    buffer_desc.BindFlags = cast(u32) D3D11.D3D11_BIND_FLAG.VERTEX_BUFFER;
     initial: D3D11.D3D11_SUBRESOURCE_DATA;
     initial.pSysMem = source.data;
 
@@ -53,7 +53,7 @@ main :: () {
     staging_desc := buffer_desc;
     staging_desc.Usage = .STAGING;
     staging_desc.BindFlags = 0;
-    staging_desc.CPUAccessFlags = .READ;
+    staging_desc.CPUAccessFlags = cast(u32) D3D11.D3D11_CPU_ACCESS_FLAG.READ;
     staging: *D3D11.ID3D11Buffer;
 
     succeeded(D3D11.ID3D11Device_CreateBuffer(device, *staging_desc, null, *staging), "CreateBuffer (staging)");
@@ -79,7 +79,7 @@ main :: () {
     texture_desc.Format = .R8G8B8A8_UNORM;
     texture_desc.SampleDesc.Count = 1;
     texture_desc.Usage = .DEFAULT;
-    texture_desc.BindFlags = .RENDER_TARGET;
+    texture_desc.BindFlags = cast(u32) D3D11.D3D11_BIND_FLAG.RENDER_TARGET;
     target: *D3D11.ID3D11Texture2D;
 
     succeeded(D3D11.ID3D11Device_CreateTexture2D(device, *texture_desc, null, *target), "CreateTexture2D (target)");
@@ -89,12 +89,12 @@ main :: () {
     succeeded(D3D11.ID3D11Device_CreateRenderTargetView(device, cast(*D3D11.ID3D11Resource) target, null, *view), "CreateRenderTargetView");
     red := float.[1.0, 0.0, 0.0, 1.0];
 
-    D3D11.ID3D11DeviceContext_ClearRenderTargetView(immediate, view, *red);
+    D3D11.ID3D11DeviceContext_ClearRenderTargetView(immediate, view, red.data);
 
     readback_desc := texture_desc;
     readback_desc.Usage = .STAGING;
     readback_desc.BindFlags = 0;
-    readback_desc.CPUAccessFlags = .READ;
+    readback_desc.CPUAccessFlags = cast(u32) D3D11.D3D11_CPU_ACCESS_FLAG.READ;
     readback: *D3D11.ID3D11Texture2D;
 
     succeeded(D3D11.ID3D11Device_CreateTexture2D(device, *readback_desc, null, *readback), "CreateTexture2D (staging)");

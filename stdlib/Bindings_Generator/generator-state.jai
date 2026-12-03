@@ -21,6 +21,7 @@ Generator :: struct {
     extra_infos: H.Table(*Struct, Struct_Extra_Info);
     macros_converted_to_enum_values: H.Table(string, *Enum);
     filenames: H.Table(CXFile, string); // Lowercased, for locations.
+    include_guards: H.Table(CXFile, string); // The macro that guards each file; empty for an unguarded one.
 
     // Macros and other declarations that need a second pass.
     enum_macros: [..] *Enum;

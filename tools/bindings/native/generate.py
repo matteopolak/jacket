@@ -11,6 +11,7 @@ Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]..
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,11 +39,17 @@ MODULES = {
     'meshoptimizer': [(NATIVE_LIBS, 'meshoptimizer')],
     'MojoShader': [(NATIVE_LIBS, 'mojoshader')],
     'freetype': [(NATIVE_LIBS, 'freetype')],
+    'dxgi': [(SDK_HEADERS, 'mingw_w64')],
+    'd3d11': [(SDK_HEADERS, 'mingw_w64')],
+    'd3d12': [(SDK_HEADERS, 'mingw_w64')],
 }
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
 WINDOWS = {'freetype'}
+
+# Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
+WINDOWS_ONLY = {'dxgi', 'd3d11', 'd3d12'}
 
 
 def pins_of(manifest):
@@ -63,7 +70,7 @@ def require(path, hint):
     return path
 
 
-def windows_arguments():
+def windows_arguments(target='x86_64-w64-mingw32'):
     """The clang arguments that parse headers for x64 Windows: its target and the MinGW-w64 C headers."""
     gcc = require_tool(MINGW_PREFIXES['windows-x64-mingw'] + '-gcc',
                        'install MinGW-w64 (brew install mingw-w64, or apt install gcc-mingw-w64-x86-64)')
@@ -72,7 +79,35 @@ def windows_arguments():
     folders = listing.split('#include <...> search starts here:\n', 1)[1].split('End of search list.', 1)[0].split()
     # GCC's own folders hold its compiler headers; clang brings its own.
     folders = [folder for folder in folders if '/lib/gcc/' not in folder or folder.endswith('-mingw32/include')]
-    return ['--target=x86_64-w64-mingw32', '-nostdlibinc', *(f'-isystem{folder}' for folder in folders)]
+    return [f'--target={target}', '-nostdlibinc', *(f'-isystem{folder}' for folder in folders)]
+
+
+def com_identifiers(text, include):
+    """The identifier of each COM interface in `text`, as a constant named `<interface>_UUID`.
+
+    The headers give an interface its identifier in `__CRT_UUID_DECL`, which the generator cannot read; the
+    `IID_` objects they declare are in a static library, not in the DLL.
+    """
+    declared = re.compile(r'^__CRT_UUID_DECL\((\w+),\s*(0x\w+),\s*(0x\w+),\s*(0x\w+),([^)]*)\)', re.M)
+    found = {}
+    for header in sorted(include.glob('*.h')):
+        for name, a, b, c, rest in declared.findall(header.read_text(errors='replace')):
+            tail = [int(part, 16) for part in rest.replace('\n', ' ').split(',')]
+            found[name] = (f'{int(a, 16):08x}-{int(b, 16):04x}-{int(c, 16):04x}-{tail[0]:02x}{tail[1]:02x}-'
+                           + ''.join(f'{byte:02x}' for byte in tail[2:]))
+    lines = [f'{name}_UUID :: "{found[name]}";' for name in re.findall(r'^(I\w+) :: struct', text, re.M) if name in found]
+    return '\n' + '\n'.join(lines) + '\n' if lines else ''
+
+
+def driver(jaic, scratch, system):
+    """The generator built for `system`, which the interpreter would run far too slowly on a large header."""
+    exe = scratch / ('generate-' + system.replace('.', '-'))
+    if not exe.exists():
+        done = subprocess.run([str(jaic), str(DRIVER), '-o', '-exe', str(exe), '-add', f'BINDINGS_OS :: {system};'],
+                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+        if done.returncode != 0:
+            sys.exit(f'generator build failed\n{done.stdout}{done.stderr}')
+    return exe
 
 
 def generate(module, jaic, jaifmt, scratch, system, clang_arguments):
@@ -85,13 +120,15 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments):
     header.write_text(header_comment(sources))
     raw = scratch / (module + '.jai')
     extra = ['--', *clang_arguments] if clang_arguments else []
-    system = f'BINDINGS_OS :: {system};'
-    done = subprocess.run([str(jaic), str(DRIVER), '-interp', '-add', system, '--', module, str(raw), str(header), *folders, *extra],
+    done = subprocess.run([str(driver(jaic, scratch, system)), module, str(raw), str(header), *folders, *extra],
                           cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
     if done.returncode != 0:
         sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
+    text = raw.read_text()
+    if module in WINDOWS_ONLY:
+        text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
     formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                               input=raw.read_text(), capture_output=True, text=True, check=True)
+                               input=text, capture_output=True, text=True, check=True)
     return formatted.stdout
 
 
@@ -106,12 +143,14 @@ def main():
     jaifmt = require(args.formatter or jaifmt_path(), 'build it with `just fmt`')
     stale = []
     modules = args.module or list(MODULES)
-    windows = windows_arguments() if WINDOWS.intersection(modules) else []
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
             outputs = [('declarations.jai', 'OS', [])]
+            if module in WINDOWS_ONLY:
+                outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS', windows))
             for name, system, clang_arguments in outputs:

@@ -200,5 +200,17 @@
       "include/dxc/Support/HLSLOptions.td": "6f99e52ff20b95f48860c70e82da37b3dfe50295b07cc3267bcb30289d818f2f"
     },
     "usage": "Official native SDK header and native implementation only, for COM reflection ABI and accepted buffer/ownership contracts; not a Jai compatibility check"
+  },
+  "mingw_w64": {
+    "repository": "mingw-w64/mingw-w64",
+    "revision": "v14.0.0",
+    "archive": {
+      "url": "https://github.com/mingw-w64/mingw-w64/archive/refs/tags/v14.0.0.tar.gz",
+      "sha256": "d71cc644cd5a37c337f2719f3e0c79d89e8d8d5fb9e2952a62d3fa23623dc137",
+      "root": "mingw-w64-14.0.0"
+    },
+    "license": [
+      "COPYING"
+    ]
   }
 }

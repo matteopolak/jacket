@@ -44,6 +44,8 @@ print_declaration_to_builder :: (builder: *String_Builder, _decl: *Declaration, 
     valid := _decl != null;
     if valid valid = binding_declaration(*fragment, _decl, current_scope, flags, align_declarations, existing_declarations, explicit_alignment);
 
+    if !valid && _decl log_error("Bindings_Generator: cannot write the declaration `%`\n", _decl.name);
+
     commit_type_fragment(builder, *fragment, valid);
 }
 
@@ -59,6 +61,8 @@ print_function :: (builder: *String_Builder, func: *Function, current_scope: *De
     defer free_buffers(*fragment);
     valid := func != null && func.type != null && func.type.type_of_function != null;
     if valid valid = binding_function(*fragment, func, current_scope, foreign_name);
+
+    if !valid && func log_error("Bindings_Generator: cannot write the function `%`\n", func.name);
 
     commit_type_fragment(builder, *fragment, valid);
     if valid && builder && !builder.failed gp_current_generator().counts.functions += 1;

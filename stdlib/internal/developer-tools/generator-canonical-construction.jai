@@ -1153,7 +1153,7 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
         return cast(*Expression) result;
     }
 
-    gm_construction_error("unsupported or malformed native expression shape");
+    gm_construction_error(tprint("unsupported or malformed native expression shape: % `%`", gm_native_text(clang_getCursorKindSpelling(cur.kind)), gm_native_text(clang_getCursorSpelling(cur))));
 
     return null;
 }

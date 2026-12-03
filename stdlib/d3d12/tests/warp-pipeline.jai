@@ -53,7 +53,9 @@ main :: () {
 
     succeeded(D3D12.ID3D12Device_CreateDescriptorHeap(device, *heap_desc, *heap_iid, cast(**void) *heap), "CreateDescriptorHeap");
 
-    start := D3D12.ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart(heap);
+    start: D3D12.D3D12_CPU_DESCRIPTOR_HANDLE;
+
+    D3D12.ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart(heap, *start);
 
     check(start.ptr != 0, "heap start handle is not null");
     check(start.ptr != cast(u64) heap, "heap start handle is not the heap object");
@@ -94,7 +96,9 @@ main :: () {
     D3D12.ID3D12Device_CreateRenderTargetView(device, texture, null, second);
     print("rtv created: ok\n");
 
-    back := D3D12.ID3D12Resource_GetDesc(texture);
+    back: D3D12.D3D12_RESOURCE_DESC;
+
+    D3D12.ID3D12Resource_GetDesc(texture, *back);
 
     check(back.Width == 64 && back.Height == 64 && back.Format == .R8G8B8A8_UNORM, "texture desc round trips");
 

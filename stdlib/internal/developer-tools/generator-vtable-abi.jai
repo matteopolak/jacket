@@ -16,7 +16,21 @@ gm_metadata_native_abi :: () -> bool {
 
     if !supported_cpu return false;
 
-    return contains(triple, "-apple-") || contains(triple, "-linux-") || contains(triple, "-windows-msvc");
+    return contains(triple, "-apple-") || contains(triple, "-linux-") || contains(triple, "-windows-msvc") || contains(triple, "-windows-gnu");
+}
+
+// Whether the translation unit's C++ ABI is Itanium's, which gives a virtual destructor two table slots;
+// MSVC's gives it one. MinGW-w64 on Windows follows Itanium.
+gm_itanium_abi :: () -> bool {
+    generator := gm_active_generator();
+    if !generator.translation_unit return TARGET_OS != .WINDOWS;
+
+    target := clang_getTranslationUnitTargetInfo(generator.translation_unit);
+    if !target return TARGET_OS != .WINDOWS;
+
+    defer clang_TargetInfo_dispose(target);
+
+    return !contains(gm_native_text(clang_TargetInfo_getTriple(target)), "-windows-msvc");
 }
 
 gm_vtable_value_type :: (type: *CType, depth := 0) -> bool {
@@ -96,7 +110,7 @@ gm_vtable_slot_type :: (function: *Function) -> *CType {
     }
 
     if !gm_vtable_signature(native) {
-        gm_construction_error("virtual slot signature requires unverified aggregate/extended/variadic calling ABI");
+        gm_construction_error(tprint("virtual slot signature of `%` requires unverified aggregate/extended/variadic calling ABI", function.name));
         return null;
     }
 

@@ -104,7 +104,21 @@ gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _da
 }
 
 gr_prepare_enum_names :: (declaration: *Declaration, _parent: *Declaration, _data: *void) -> Declaration_Visit_Result {
-    if declaration.kind == .ENUM compute_enum_names(cast(*Enum) declaration);
+    if declaration.kind == .ENUM {
+        enumeration := cast(*Enum) declaration;
+
+        // A value drops the enum's own name, then the prefix the values share.
+        for value: enumeration.enumerates {
+            if !value || (value.decl_flags & .OMIT_FROM_OUTPUT) != 0 continue;
+
+            shortened := get_enum_value_name(enumeration, value.name);
+            if !shortened.count value.decl_flags |= .OMIT_FROM_OUTPUT;
+            else value.output_name = shortened;
+        }
+
+        compute_enum_names(enumeration);
+    }
+
     return .RECURSE;
 }
 

@@ -74,6 +74,8 @@ print_enum :: (builder: *String_Builder, _enum: *Enum) {
         append(*fragment, "\n");
     }
 
+    if !valid && _enum log_error("Bindings_Generator: cannot write the enum `%`\n", _enum.output_name);
+
     commit_type_fragment(builder, *fragment, valid);
     if valid && builder && !builder.failed gp_current_generator().counts.enums += 1;
 }
@@ -307,14 +309,14 @@ binding_enum_body :: (builder: *String_Builder, enumeration: *Enum) -> bool {
     return !builder.failed;
 }
 
-fail_type_emission :: (builder: *String_Builder) {
-    log_error("Bindings_Generator: unsupported or malformed type emission model\n");
+fail_type_emission :: (builder: *String_Builder, location := #caller_location) {
+    log_error("Bindings_Generator: unsupported or malformed type emission model (%:%)\n", location.fully_pathed_filename, location.line_number);
     if builder builder.failed = true;
 }
 
-commit_type_fragment :: (destination: *String_Builder, fragment: *String_Builder, valid: bool) {
+commit_type_fragment :: (destination: *String_Builder, fragment: *String_Builder, valid: bool, location := #caller_location) {
     if !destination || !valid || fragment.failed {
-        fail_type_emission(destination);
+        fail_type_emission(destination, location);
         return;
     }
 

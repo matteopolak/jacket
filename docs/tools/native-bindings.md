@@ -16,7 +16,7 @@ PYTHONPATH=tools python3 tools/bindings/native/generate.py --module lz4        #
 PYTHONPATH=tools python3 tools/bindings/native/generate.py --check             # exit 1 when a file is stale
 ```
 
-The first run downloads the pinned sources into `.work/bindings/`. The generator runs under the release `jaic` (`--jaic` picks another) and needs libclang and the generator's helper library, built once with:
+The first run downloads the pinned sources into `.work/bindings/`. The generator is built with the release `jaic` (`--jaic` picks another) for each system it generates for and needs libclang and the generator's helper library, built once with:
 
 ```sh
 cd tools && PYTHONPATH=. python3 developer_checks/build_generator_platform.py
@@ -25,6 +25,8 @@ cd tools && PYTHONPATH=. python3 developer_checks/build_generator_platform.py
 The output is formatted with the checkout's `jaifmt` (`--formatter` picks another).
 
 `declarations.jai` is generated from the host's C headers and serves every system but Windows. A module whose types change on Windows, where `long` is 32 bits, also gets `declarations/windows.jai`, generated against the MinGW-w64 C headers; its `module.jai` loads the one for the target. Those modules are listed in `WINDOWS` in `generate.py`, and generating them needs `x86_64-w64-mingw32-gcc` on `PATH`.
+
+A module that exists only on Windows, such as the Direct3D ones, gets one `declarations.jai` generated the same way, from the MinGW-w64 headers pinned as `mingw_w64` in `tools/native_bindings/dependencies.json`. Its headers are parsed as C++ so the COM interfaces become structs with a virtual table. Those modules are listed in `WINDOWS_ONLY` in `generate.py`. An interface's identifier is written as a constant named `<interface>_UUID`, read from the header's `__CRT_UUID_DECL`.
 
 ## Adding a module
 
