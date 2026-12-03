@@ -20,7 +20,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `xxHash` `native_XXH32`, `native_XXH64` | `XXH32`, `XXH64`, as the header names them |
 | `stb_image_resize` `flags` arguments take an enum | they take `s32`, as in the header |
 | `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
-| `GL` `GLsizei` is `u32`, `GLsync` is `u64` | `s32` and a pointer, as in the header |
+| `GL` `GLsync` is `u64` | a pointer, as in the header |
 | `Windows` `BOOL` is an enum, `DWORD` arguments are `s32` | `BOOL` is `s32` and `DWORD` arguments are `u32`, as in the headers |
 
 - Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
@@ -86,7 +86,7 @@ Fuzzing and parser fixes.
 - `X11` keeps its connection state in one `x_connection` record; the `x_global_*`, `Xdnd*` and `drop_info` names are gone.
 - `macOS` is generated from the CoreFoundation and FSEvents headers of the host SDK; `FSEventStreamContext` has the SDK's member order.
 - `Windows` is generated from the MinGW-w64 headers; the handwritten additions are in `stdlib/Windows/helpers.jai`.
-- `GL` is generated from the OpenGL headers; `GLsizei` is signed and `GLsync` a pointer, as in C.
+- `GL` is generated from the OpenGL headers; `GLsync` is a pointer, as in C, and `GLsizei` stays `u32`.
 - `Bindings_Generator` matches `path_fragments_to_treat_as_non_system_paths` without regard to the case of the path.
 - `Bindings_Generator` names a record that only a pointer typedef names after the typedef.
 - `Bindings_Generator` names C tags first mentioned inside a record at file scope and binds macros of re-included headers.

@@ -1,5 +1,5 @@
-// The GL types keep the C header's definitions: GLsizei is a signed 32-bit count, GLsizeiptr a signed
-// 64-bit size, GLsync a pointer to an opaque sync object and GLboolean a one-byte boolean.
+// GLsizeiptr is a signed 64-bit size, GLsync a pointer to an opaque sync object and GLboolean a
+// one-byte boolean. GLsizei is a 32-bit count that stays unsigned, so programs can pass `u32` counts.
 
 #import "Basic";
 
@@ -9,13 +9,15 @@
 
 main :: () {
     #if OS == .WINDOWS || OS == .LINUX || OS == .MACOS {
-        count: GLsizei = -1;
+        count: GLsizei = 0xffffffff;
         size: GLsizeiptr = -1;
         sync: GLsync = null;
         flag: GLboolean = true;
 
-        print("% % % % %\n", count, size, sync, flag, type_info(GLsync).type);
-        assert(count < 0);
+        print("% % % % % %\n", count, size, sync, flag, type_info(GLsync).type, (cast(*Type_Info_Integer) type_info(GLsizei)).signed);
+        assert(count > 0);
+        assert(type_info(GLsizei).type == .INTEGER);
+        assert(!(cast(*Type_Info_Integer) type_info(GLsizei)).signed);
         assert(size < 0);
         assert(sync == null);
         assert(flag);
