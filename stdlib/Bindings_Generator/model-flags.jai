@@ -26,6 +26,7 @@ C_Kind :: enum u8 {
 Declaration_Flags :: enum_flags u32 {
     OMIT_FROM_OUTPUT; // Not written, though still part of the model.
     OMIT_FROM_CHECKS; // No size or offset check is written for it.
+    FROM_SYSTEM_HEADER; // Declared in a system header, so omitted unless a bound declaration names it.
     PRIVATE; // C++ access.
     PROTECTED;
     TEMPLATE; // Declared inside a template, or is one.

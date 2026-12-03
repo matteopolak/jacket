@@ -53,6 +53,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     c_enum_emulation := false;
     // With `c_enum_emulation`, an enum is its integer type and each member an untyped integer constant, as C treats them.
     c_enum_integers := false;
+    // Writes the system types that a written declaration names: their records and typedefs, down to builtin types.
+    bind_referenced_system_types := false;
     prepare_all_structs_for_inheritance := false;
     generate_compile_time_struct_checks := true;
     generate_printf_wrappers := true;

@@ -48,6 +48,8 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
 
     gr_merge_namespaces(*generator.global_scope.members, owner);
 
+    if active.bind_referenced_system_types gr_bind_referenced_system_types(generator);
+
     if active.visitor_with_data {
         for declaration: generator.global_scope.members visit_declarations(active.visitor_with_data, active.visitor_data, declaration);
     }
@@ -74,6 +76,43 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     // Unsupported later model diagnostics do not redefine the native
     // preparation result, and teardown belongs to the separate lifecycle API.
     return true;
+}
+
+// Writes the system declarations that a written declaration names, and what those name in turn.
+gr_bind_referenced_system_types :: (generator: *Generator) {
+    for declaration: generator.global_scope.members {
+        if !declaration || (declaration.decl_flags & .OMIT_FROM_OUTPUT) != 0 continue;
+        gr_reach_declaration(declaration);
+    }
+}
+
+gr_reach_declaration :: (declaration: *Declaration) {
+    if declaration.type gr_reach_type(declaration.type);
+
+    if declaration.kind == .STRUCT {
+        for member: (cast(*Struct) declaration).declarations if member gr_reach_declaration(member);
+    }
+}
+
+gr_reach_type :: (type: *CType) {
+    if type.pointer_to gr_reach_type(type.pointer_to);
+    if type.array_element_type gr_reach_type(type.array_element_type);
+
+    if type.type_of_function {
+        if type.type_of_function.return_type gr_reach_type(type.type_of_function.return_type);
+        for argument: type.type_of_function.arguments if argument && argument.type gr_reach_type(argument.type);
+    }
+
+    if type.type_of_typedef gr_bind_system_declaration(type.type_of_typedef);
+    if type.type_of_struct gr_bind_system_declaration(type.type_of_struct);
+    if type.type_of_enum gr_bind_system_declaration(type.type_of_enum);
+}
+
+gr_bind_system_declaration :: (declaration: *Declaration) {
+    if (declaration.decl_flags & .FROM_SYSTEM_HEADER) == 0 || (declaration.decl_flags & .OMIT_FROM_OUTPUT) == 0 return;
+
+    declaration.decl_flags &= ~ .OMIT_FROM_OUTPUT;
+    gr_reach_declaration(declaration);
 }
 
 gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _data: *void) -> Declaration_Visit_Result {
@@ -695,7 +734,7 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
 
 gr_mark_system :: (cur: CXCursor, declaration: *Declaration, options: *Generate_Bindings_Options) {
     if !gr_system_ignored(cur, options) return;
-    declaration.decl_flags |= .OMIT_FROM_OUTPUT;
+    declaration.decl_flags |= .OMIT_FROM_OUTPUT | .FROM_SYSTEM_HEADER;
     gm_active_generator().counts.ignored_system_declarations += 1;
     if options.log_ignored_system_declarations log(cur, "ignored system declaration %\n", declaration.name);
 }
