@@ -48,13 +48,37 @@ struct Tables {
 fn tables(text: &str) -> Result<Tables, String> {
     let (config, unknown) = crate::parse_lenient(text)?;
 
-    match unknown.iter().find(|key| key.starts_with("package.")) {
-        Some(key) => Err(crate::unknown_note(key)),
-        None => Ok(Tables {
-            package: config.package,
-            dependencies: config.dependencies,
-        }),
+    if let Some(key) = unknown.iter().find(|key| key.starts_with("package.")) {
+        return Err(crate::unknown_note(key));
     }
+
+    let package = &config.package;
+
+    for (key, folder) in package
+        .module
+        .iter()
+        .map(|m| ("module", m))
+        .chain(package.import_path.0.iter().map(|p| ("import-path", p)))
+    {
+        if !inside(folder) {
+            return Err(format!(
+                "`[package] {key}` entry `{folder}` is outside the package's folder"
+            ));
+        }
+    }
+
+    Ok(Tables {
+        package: config.package,
+        dependencies: config.dependencies,
+    })
+}
+
+/// Whether `folder`, a dependency's own setting, names a folder inside the dependency: it is
+/// relative (no leading `/` or `\`, no drive letter) and has no `..` part, on any system.
+fn inside(folder: &str) -> bool {
+    !folder.starts_with(['/', '\\'])
+        && folder.as_bytes().get(1) != Some(&b':')
+        && !folder.split(['/', '\\']).any(|part| part == "..")
 }
 
 /// The name a `[dependencies]` key imports: `foo` for `foo` and for the `foo@1` entry of another
@@ -322,6 +346,40 @@ mod tests {
                 vec![PathBuf::from("/p/vendor/z/v")]
             )]
         );
+    }
+
+    /// A dependency's own file can add search folders only inside the dependency: one that
+    /// climbs out or is absolute would let it shadow modules of the program or of the system.
+    #[test]
+    fn a_package_folder_outside_the_dependency_is_an_error() {
+        for text in [
+            "[package]\nimport-path = [\"../../elsewhere\"]\n",
+            "[package]\nimport-path = [\"/usr/lib\"]\n",
+            "[package]\nimport-path = [\"lib/../..\"]\n",
+            "[package]\nimport-path = [\"C:\\\\x\"]\n",
+            "[package]\nmodule = \"..\\\\Basic\"\n",
+        ] {
+            let files = One("modules/dep/jacket.toml", text);
+            let error = dependency_roots(&files, Path::new("/p"), &config()).unwrap_err();
+
+            assert_eq!(
+                error.path,
+                PathBuf::from("/p/modules/dep/jacket.toml"),
+                "{text}"
+            );
+            assert!(
+                error.message.contains("outside the package's folder"),
+                "{text}: {}",
+                error.message
+            );
+        }
+
+        let files = One(
+            "modules/dep/jacket.toml",
+            "[package]\nimport-path = [\"./lib\", \"a..b\"]\nmodule = \"src/Dep/\"\n",
+        );
+
+        assert!(dependency_roots(&files, Path::new("/p"), &config()).is_ok());
     }
 
     #[test]

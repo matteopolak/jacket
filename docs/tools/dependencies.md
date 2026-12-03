@@ -200,7 +200,7 @@ A tag can be pushed again to a different commit. `dep check` and `dep update` co
 2. P's own import paths.
 3. The program's roots: `<main_dir>/modules`, its import paths and the stdlib.
 
-So a dependency can't replace `Basic` or any other module for the rest of the program. `jacket build`, `check`, `run`, `test` and `lint` pass each dependency's folders as `-package_import_dir <dependency folder>=<folder>`. The language server applies the same ones.
+So a dependency can't replace `Basic` or any other module for the rest of the program. Its `[package] import-path` and `module` must be folders inside it: an absolute path or one with a `..` part is an error naming its `jacket.toml`. `jacket build`, `check`, `run`, `test` and `lint` pass each dependency's folders as `-package_import_dir <dependency folder>=<folder>`. The language server applies the same ones.
 
 ## Shared dependencies (`dedupe`)
 
