@@ -54,7 +54,7 @@ CFF_CONFIG_OPTION_DARKENING_PARAMETER_X3 :: 1667;
 CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y3 :: 275;
 CFF_CONFIG_OPTION_DARKENING_PARAMETER_X4 :: 2333;
 CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y4 :: 0x0;
-FT_CHAR_BIT :: cast(s32) (8);
+FT_CHAR_BIT :: 8;
 FT_USHORT_MAX :: U16_MAX;
 FT_INT_MAX :: S32_MAX;
 FT_INT_MIN :: S32_MIN;
@@ -70,11 +70,11 @@ FT_SIZEOF_LONG :: 32 / FT_CHAR_BIT;
 FT_SIZEOF_LONG_LONG :: 64 / FT_CHAR_BIT;
 FT_INT64_ZERO :: 0x0;
 // these constants are deprecated; use the corresponding `FT_Pixel_Mode` values instead.
-ft_pixel_mode_none :: cast(s32) (0);
-ft_pixel_mode_mono :: cast(s32) (1);
-ft_pixel_mode_grays :: cast(s32) (2);
-ft_pixel_mode_pal2 :: cast(s32) (3);
-ft_pixel_mode_pal4 :: cast(s32) (4);
+ft_pixel_mode_none :: 0;
+ft_pixel_mode_mono :: 1;
+ft_pixel_mode_grays :: 2;
+ft_pixel_mode_pal2 :: 3;
+ft_pixel_mode_pal4 :: 4;
 // Following limits must be consistent with FT_Outline.{n_contours,n_points}
 FT_OUTLINE_CONTOURS_MAX :: U16_MAX;
 FT_OUTLINE_POINTS_MAX :: U16_MAX;
@@ -175,7 +175,7 @@ FT_CURVE_TAG_CUBIC :: 0x02;
 FT_CURVE_TAG_HAS_SCANMODE :: 0x04;
 FT_CURVE_TAG_TOUCH_X :: 0x08;
 FT_CURVE_TAG_TOUCH_Y :: 0x10;
-FT_CURVE_TAG_TOUCH_BOTH :: cast(s32) (24);
+FT_CURVE_TAG_TOUCH_BOTH :: 24;
 // these constants are deprecated; use the corresponding `FT_CURVE_TAG_XXX` values instead
 FT_Curve_Tag_On :: FT_CURVE_TAG_ON;
 FT_Curve_Tag_Conic :: FT_CURVE_TAG_CONIC;
@@ -183,11 +183,11 @@ FT_Curve_Tag_Cubic :: FT_CURVE_TAG_CUBIC;
 FT_Curve_Tag_Touch_X :: FT_CURVE_TAG_TOUCH_X;
 FT_Curve_Tag_Touch_Y :: FT_CURVE_TAG_TOUCH_Y;
 // these constants are deprecated; use the corresponding `FT_Glyph_Format` values instead.
-ft_glyph_format_none :: cast(s32) (0);
-ft_glyph_format_composite :: cast(s32) (1668246896);
-ft_glyph_format_bitmap :: cast(s32) (1651078259);
-ft_glyph_format_outline :: cast(s32) (1869968492);
-ft_glyph_format_plotter :: cast(s32) (1886154612);
+ft_glyph_format_none :: 0;
+ft_glyph_format_composite :: 1668246896;
+ft_glyph_format_bitmap :: 1651078259;
+ft_glyph_format_outline :: 1869968492;
+ft_glyph_format_plotter :: 1886154612;
 // ************************************************************************
 //
 // enum: FT_RASTER_FLAG_XXX
@@ -234,20 +234,20 @@ ft_raster_flag_aa :: FT_RASTER_FLAG_AA;
 ft_raster_flag_direct :: FT_RASTER_FLAG_DIRECT;
 ft_raster_flag_clip :: FT_RASTER_FLAG_CLIP;
 // these constants are deprecated; use the corresponding `FT_Encoding` values instead
-ft_encoding_none :: cast(s32) (0);
-ft_encoding_unicode :: cast(s32) (1970170211);
-ft_encoding_symbol :: cast(s32) (1937337698);
-ft_encoding_latin_1 :: cast(s32) (1818326065);
-ft_encoding_latin_2 :: cast(s32) (1818326066);
-ft_encoding_sjis :: cast(s32) (1936353651);
-ft_encoding_gb2312 :: cast(s32) (1734484000);
-ft_encoding_big5 :: cast(s32) (1651074869);
-ft_encoding_wansung :: cast(s32) (2002873971);
-ft_encoding_johab :: cast(s32) (1785686113);
-ft_encoding_adobe_standard :: cast(s32) (1094995778);
-ft_encoding_adobe_expert :: cast(s32) (1094992453);
-ft_encoding_adobe_custom :: cast(s32) (1094992451);
-ft_encoding_apple_roman :: cast(s32) (1634889070);
+ft_encoding_none :: 0;
+ft_encoding_unicode :: 1970170211;
+ft_encoding_symbol :: 1937337698;
+ft_encoding_latin_1 :: 1818326065;
+ft_encoding_latin_2 :: 1818326066;
+ft_encoding_sjis :: 1936353651;
+ft_encoding_gb2312 :: 1734484000;
+ft_encoding_big5 :: 1651074869;
+ft_encoding_wansung :: 2002873971;
+ft_encoding_johab :: 1785686113;
+ft_encoding_adobe_standard :: 1094995778;
+ft_encoding_adobe_expert :: 1094992453;
+ft_encoding_adobe_custom :: 1094992451;
+ft_encoding_apple_roman :: 1634889070;
 // ************************************************************************
 //
 // enum: FT_FACE_FLAG_XXX
@@ -677,18 +677,18 @@ FT_LOAD_NO_SVG :: 1 << 24;
 // used internally only by certain font drivers
 FT_LOAD_ADVANCE_ONLY :: 1 << 8;
 FT_LOAD_SVG_ONLY :: 1 << 23;
-FT_LOAD_TARGET_NORMAL :: cast(s32) (0);
-FT_LOAD_TARGET_LIGHT :: cast(s32) (65536);
-FT_LOAD_TARGET_MONO :: cast(s32) (131072);
-FT_LOAD_TARGET_LCD :: cast(s32) (196608);
-FT_LOAD_TARGET_LCD_V :: cast(s32) (262144);
+FT_LOAD_TARGET_NORMAL :: 0;
+FT_LOAD_TARGET_LIGHT :: 65536;
+FT_LOAD_TARGET_MONO :: 131072;
+FT_LOAD_TARGET_LCD :: 196608;
+FT_LOAD_TARGET_LCD_V :: 262144;
 // these constants are deprecated; use the corresponding `FT_Render_Mode` values instead
-ft_render_mode_normal :: cast(s32) (0);
-ft_render_mode_mono :: cast(s32) (2);
+ft_render_mode_normal :: 0;
+ft_render_mode_mono :: 2;
 // these constants are deprecated; use the corresponding `FT_Kerning_Mode` values instead
-ft_kerning_default :: cast(s32) (0);
-ft_kerning_unfitted :: cast(s32) (1);
-ft_kerning_unscaled :: cast(s32) (2);
+ft_kerning_default :: 0;
+ft_kerning_unfitted :: 1;
+ft_kerning_unscaled :: 2;
 // ************************************************************************
 //
 // enum: FT_SUBGLYPH_FLAG_XXX
@@ -780,13 +780,13 @@ FREETYPE_MAJOR :: 2;
 FREETYPE_MINOR :: 14;
 FREETYPE_PATCH :: 3;
 // these constants are deprecated; use the corresponding `FT_Sfnt_Tag` values instead
-ft_sfnt_head :: cast(s32) (0);
-ft_sfnt_maxp :: cast(s32) (1);
-ft_sfnt_os2 :: cast(s32) (2);
-ft_sfnt_hhea :: cast(s32) (3);
-ft_sfnt_vhea :: cast(s32) (4);
-ft_sfnt_post :: cast(s32) (5);
-ft_sfnt_pclt :: cast(s32) (6);
+ft_sfnt_head :: 0;
+ft_sfnt_maxp :: 1;
+ft_sfnt_os2 :: 2;
+ft_sfnt_hhea :: 3;
+ft_sfnt_vhea :: 4;
+ft_sfnt_post :: 5;
+ft_sfnt_pclt :: 6;
 // ************************************************************************
 //
 // type: FT_Int16

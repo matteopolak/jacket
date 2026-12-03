@@ -38,7 +38,11 @@ binding_declaration :: (builder: *String_Builder, declaration: *Declaration, sco
             if declaration.macro_value_result != .KEEP || !declaration.type return false;
 
             print_to_builder(builder, "% :: ", declaration.output_name);
-            print_literal_to_builder(builder, literal, declaration.type, scope);
+            // An integer that fits in 63 bits is untyped, so it converts to any integer type as in C.
+            if literal.literal_kind == .INTEGER print_to_builder(builder, "%", literal.int_value);
+            else if literal.literal_kind == .UNSIGNED_INTEGER && literal.uint_value <= 0x7fffffffffffffff print_to_builder(builder, "%", literal.uint_value);
+            else print_literal_to_builder(builder, literal, declaration.type, scope);
+
             append(builder, ";\n");
         } else {
             if declaration.macro_value_result == .NEEDS_CHECKING check_macro_value(declaration);

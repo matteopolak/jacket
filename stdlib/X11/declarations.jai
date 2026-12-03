@@ -2845,7 +2845,7 @@ XkbSA_LastAction :: XkbSA_DeviceValuator;
 XkbSA_NumActions :: XkbSA_LastAction + 1;
 XkbSA_XFree86Private :: 0x86;
 // Specifies the key actions that clear latched groups or modifiers.
-XkbSA_BreakLatch :: cast(s32) (1045249);
+XkbSA_BreakLatch :: 1045249;
 // Key Behavior Qualifier: KB_Permanent indicates that the behavior describes an unalterable
 // characteristic of the keyboard, not an XKB software-simulation of the listed behavior. Key
 // Behavior Types: Specifies the behavior of the underlying key.
@@ -2954,7 +2954,7 @@ XkbIM_UseLocked :: 1 << 2;
 XkbIM_UseEffective :: 1 << 3;
 XkbIM_UseCompat :: 1 << 4;
 XkbIM_UseNone :: 0x0;
-XkbIM_UseAnyGroup :: cast(s64) (15);
+XkbIM_UseAnyGroup :: 15;
 XkbIM_UseAnyMods :: XkbIM_UseAnyGroup | XkbIM_UseCompat;
 // Compatibility Map Components:
 // - Specifies the components to be allocated in XkbAllocCompatMap.

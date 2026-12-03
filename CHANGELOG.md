@@ -76,6 +76,7 @@ Fuzzing and parser fixes.
 - `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
 - `nvidia_aftermath` is generated from the Aftermath SDK headers, and now loads on Linux, with the Vulkan entry points.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
+- `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
 - `macOS` is generated from the CoreFoundation and FSEvents headers of the host SDK; `FSEventStreamContext` has the SDK's member order.
 - `Bindings_Generator` matches `path_fragments_to_treat_as_non_system_paths` without regard to the case of the path.
 - `Bindings_Generator` names a record that only a pointer typedef names after the typedef.

@@ -81,12 +81,12 @@ CURL_FORMAT_CURL_OFF_T :: "ld";
 CURL_FORMAT_CURL_OFF_TU :: "lu";
 CURL_SOCKET_BAD :: -1;
 // aliases for library clones and renames
-CURLSSLBACKEND_AWSLC :: cast(s32) (1);
-CURLSSLBACKEND_BORINGSSL :: cast(s32) (1);
-CURLSSLBACKEND_LIBRESSL :: cast(s32) (1);
+CURLSSLBACKEND_AWSLC :: 1;
+CURLSSLBACKEND_BORINGSSL :: 1;
+CURLSSLBACKEND_LIBRESSL :: 1;
 // deprecated names:
-CURLSSLBACKEND_CYASSL :: cast(s32) (7);
-CURLSSLBACKEND_DARWINSSL :: cast(s32) (9);
+CURLSSLBACKEND_CYASSL :: 7;
+CURLSSLBACKEND_DARWINSSL :: 9;
 CURLFOLLOW_ALL :: 1;
 // Do not use the custom method in the follow-up request if the HTTP code instructs so (301, 302,
 // 303).
@@ -176,61 +176,61 @@ CURL_PREREQFUNC_OK :: 0x0;
 // Return code for when the pre-request callback wants to abort the request
 CURL_PREREQFUNC_ABORT :: 1;
 // removed in 7.53.0
-CURLE_FUNCTION_NOT_FOUND :: cast(s32) (41);
+CURLE_FUNCTION_NOT_FOUND :: 41;
 // removed in 7.56.0
-CURLE_HTTP_POST_ERROR :: cast(s32) (34);
+CURLE_HTTP_POST_ERROR :: 34;
 // Previously obsolete error code reused in 7.38.0
-CURLE_OBSOLETE16 :: cast(s32) (16);
+CURLE_OBSOLETE16 :: 16;
 // Previously obsolete error codes reused in 7.24.0
-CURLE_OBSOLETE10 :: cast(s32) (10);
-CURLE_OBSOLETE12 :: cast(s32) (12);
+CURLE_OBSOLETE10 :: 10;
+CURLE_OBSOLETE12 :: 12;
 // compatibility with older names
-CURLOPT_ENCODING :: cast(s32) (10102);
-CURLE_FTP_WEIRD_SERVER_REPLY :: cast(s32) (8);
+CURLOPT_ENCODING :: 10102;
+CURLE_FTP_WEIRD_SERVER_REPLY :: 8;
 // The following were added in 7.62.0
-CURLE_SSL_CACERT :: cast(s32) (60);
+CURLE_SSL_CACERT :: 60;
 // The following were added in 7.21.5, April 2011
-CURLE_UNKNOWN_TELNET_OPTION :: cast(s32) (48);
+CURLE_UNKNOWN_TELNET_OPTION :: 48;
 // Added for 7.78.0
-CURLE_TELNET_OPTION_SYNTAX :: cast(s32) (49);
+CURLE_TELNET_OPTION_SYNTAX :: 49;
 // The following were added in 7.17.1 These are scheduled to disappear by 2009
-CURLE_SSL_PEER_CERTIFICATE :: cast(s32) (60);
-CURLE_OBSOLETE :: cast(s32) (50);
-CURLE_BAD_PASSWORD_ENTERED :: cast(s32) (46);
-CURLE_BAD_CALLING_ORDER :: cast(s32) (44);
+CURLE_SSL_PEER_CERTIFICATE :: 60;
+CURLE_OBSOLETE :: 50;
+CURLE_BAD_PASSWORD_ENTERED :: 46;
+CURLE_BAD_CALLING_ORDER :: 44;
 CURLE_FTP_USER_PASSWORD_INCORRECT :: CURLE_OBSOLETE10;
 CURLE_FTP_CANT_RECONNECT :: CURLE_OBSOLETE16;
-CURLE_FTP_COULDNT_GET_SIZE :: cast(s32) (32);
-CURLE_FTP_COULDNT_SET_ASCII :: cast(s32) (29);
+CURLE_FTP_COULDNT_GET_SIZE :: 32;
+CURLE_FTP_COULDNT_SET_ASCII :: 29;
 CURLE_FTP_WEIRD_USER_REPLY :: CURLE_OBSOLETE12;
-CURLE_FTP_WRITE_ERROR :: cast(s32) (20);
-CURLE_LIBRARY_NOT_FOUND :: cast(s32) (40);
-CURLE_MALFORMAT_USER :: cast(s32) (24);
-CURLE_SHARE_IN_USE :: cast(s32) (57);
-CURLE_URL_MALFORMAT_USER :: cast(s32) (4);
-CURLE_FTP_ACCESS_DENIED :: cast(s32) (9);
-CURLE_FTP_COULDNT_SET_BINARY :: cast(s32) (17);
-CURLE_FTP_QUOTE_ERROR :: cast(s32) (21);
-CURLE_TFTP_DISKFULL :: cast(s32) (70);
-CURLE_TFTP_EXISTS :: cast(s32) (73);
-CURLE_HTTP_RANGE_ERROR :: cast(s32) (33);
-CURLE_FTP_SSL_FAILED :: cast(s32) (64);
+CURLE_FTP_WRITE_ERROR :: 20;
+CURLE_LIBRARY_NOT_FOUND :: 40;
+CURLE_MALFORMAT_USER :: 24;
+CURLE_SHARE_IN_USE :: 57;
+CURLE_URL_MALFORMAT_USER :: 4;
+CURLE_FTP_ACCESS_DENIED :: 9;
+CURLE_FTP_COULDNT_SET_BINARY :: 17;
+CURLE_FTP_QUOTE_ERROR :: 21;
+CURLE_TFTP_DISKFULL :: 70;
+CURLE_TFTP_EXISTS :: 73;
+CURLE_HTTP_RANGE_ERROR :: 33;
+CURLE_FTP_SSL_FAILED :: 64;
 // The following were added earlier
-CURLE_OPERATION_TIMEOUTED :: cast(s32) (28);
-CURLE_HTTP_NOT_FOUND :: cast(s32) (22);
-CURLE_HTTP_PORT_FAILED :: cast(s32) (45);
-CURLE_FTP_COULDNT_STOR_FILE :: cast(s32) (25);
-CURLE_FTP_PARTIAL_FILE :: cast(s32) (18);
-CURLE_FTP_BAD_DOWNLOAD_RESUME :: cast(s32) (36);
-CURLE_LDAP_INVALID_URL :: cast(s32) (62);
-CURLE_CONV_REQD :: cast(s32) (76);
-CURLE_CONV_FAILED :: cast(s32) (75);
+CURLE_OPERATION_TIMEOUTED :: 28;
+CURLE_HTTP_NOT_FOUND :: 22;
+CURLE_HTTP_PORT_FAILED :: 45;
+CURLE_FTP_COULDNT_STOR_FILE :: 25;
+CURLE_FTP_PARTIAL_FILE :: 18;
+CURLE_FTP_BAD_DOWNLOAD_RESUME :: 36;
+CURLE_LDAP_INVALID_URL :: 62;
+CURLE_CONV_REQD :: 76;
+CURLE_CONV_FAILED :: 75;
 // This was the error code 50 in 7.7.3 and a few earlier versions, this is no longer used by libcurl
 // but is instead #defined here only to not make programs break
 CURLE_ALREADY_COMPLETE :: 99999;
-CURLOPT_FILE :: cast(s32) (10001);
-CURLOPT_INFILE :: cast(s32) (10009);
-CURLOPT_WRITEHEADER :: cast(s32) (10029);
+CURLOPT_FILE :: 10001;
+CURLOPT_INFILE :: 10009;
+CURLOPT_WRITEHEADER :: 10029;
 // Since long deprecated options with no code in the lib that does anything with them.
 CURLOPT_WRITEINFO :: CURLOPT_OBSOLETE40;
 CURLOPT_CLOSEPOLICY :: CURLOPT_OBSOLETE72;
@@ -270,30 +270,30 @@ CURLPROXY_HTTPS3 :: 8;
 // Bearer token authentication CURLAUTH_ONLY - Use together with a single other type to force no
 //                         authentication or that single type
 // CURLAUTH_ANY - All fine types set CURLAUTH_ANYSAFE - All fine types except Basic
-CURLAUTH_NONE :: cast(u64) (0);
-CURLAUTH_BASIC :: cast(u64) (1);
-CURLAUTH_DIGEST :: cast(u64) (2);
-CURLAUTH_NEGOTIATE :: cast(u64) (4);
+CURLAUTH_NONE :: 0;
+CURLAUTH_BASIC :: 1;
+CURLAUTH_DIGEST :: 2;
+CURLAUTH_NEGOTIATE :: 4;
 // Deprecated since the advent of CURLAUTH_NEGOTIATE
 CURLAUTH_GSSNEGOTIATE :: CURLAUTH_NEGOTIATE;
 // Used for CURLOPT_SOCKS5_AUTH to stay terminologically correct
 CURLAUTH_GSSAPI :: CURLAUTH_NEGOTIATE;
-CURLAUTH_NTLM :: cast(u64) (8);
-CURLAUTH_DIGEST_IE :: cast(u64) (16);
+CURLAUTH_NTLM :: 8;
+CURLAUTH_DIGEST_IE :: 16;
 // functionality removed since 8.8.0
-CURLAUTH_NTLM_WB :: cast(u64) (32);
-CURLAUTH_BEARER :: cast(u64) (64);
-CURLAUTH_AWS_SIGV4 :: cast(u64) (128);
-CURLAUTH_HTTPSIG :: cast(u64) (256);
-CURLAUTH_ONLY :: cast(u64) (2147483648);
-CURLAUTH_ANY :: cast(u64) (4294967023);
-CURLAUTH_ANYSAFE :: cast(u64) (4294967022);
+CURLAUTH_NTLM_WB :: 32;
+CURLAUTH_BEARER :: 64;
+CURLAUTH_AWS_SIGV4 :: 128;
+CURLAUTH_HTTPSIG :: 256;
+CURLAUTH_ONLY :: 2147483648;
+CURLAUTH_ANY :: 4294967023;
+CURLAUTH_ANYSAFE :: 4294967022;
 // constants for CURLOPT_HTTPSIG_ALGORITHM
 CURLHTTPSIG_NONE :: 0x0;
 CURLHTTPSIG_ED25519 :: 1;
 CURLHTTPSIG_HMAC_SHA256 :: 2;
 // all types supported by server
-CURLSSH_AUTH_ANY :: cast(u64) (4294967295);
+CURLSSH_AUTH_ANY :: 4294967295;
 CURLSSH_AUTH_NONE :: 0x0;
 CURLSSH_AUTH_PUBLICKEY :: 1 << 0x0;
 CURLSSH_AUTH_PASSWORD :: 1 << 1;
@@ -343,7 +343,7 @@ CURLFTPSSL_NONE :: CURLUSESSL_NONE;
 CURLFTPSSL_TRY :: CURLUSESSL_TRY;
 CURLFTPSSL_CONTROL :: CURLUSESSL_CONTROL;
 CURLFTPSSL_ALL :: CURLUSESSL_ALL;
-CURLFTPSSL_LAST :: cast(s32) (4);
+CURLFTPSSL_LAST :: 4;
 CURLFTPSSL_CCC_NONE :: 0x0;
 CURLFTPSSL_CCC_PASSIVE :: 1;
 CURLFTPSSL_CCC_ACTIVE :: 2;
@@ -414,7 +414,7 @@ CURLPROTO_MQTT :: 1 << 28;
 CURLPROTO_GOPHERS :: 1 << 29;
 // old-style enable
 //                                                         "everything"
-CURLPROTO_ALL :: cast(u64) (4294967295);
+CURLPROTO_ALL :: 4294967295;
 // long may be 32 or 64 bits, but we should never depend on anything else but 32
 CURLOPTTYPE_LONG :: 0x0;
 CURLOPTTYPE_OBJECTPOINT :: 10000;
@@ -431,27 +431,27 @@ CURLOPTTYPE_CBPOINT :: CURLOPTTYPE_OBJECTPOINT;
 CURLOPTTYPE_VALUES :: CURLOPTTYPE_LONG;
 // Data passed to the CURLOPT_PROGRESSFUNCTION and CURLOPT_XFERINFOFUNCTION
 //     callbacks
-CURLOPT_PROGRESSDATA :: cast(s32) (10057);
+CURLOPT_PROGRESSDATA :: 10057;
 // This was added in version 7.19.1
-CURLOPT_POST301 :: cast(s32) (161);
+CURLOPT_POST301 :: 161;
 // The following were added in 7.17.0
-CURLOPT_SSLKEYPASSWD :: cast(s32) (10026);
-CURLOPT_FTPAPPEND :: cast(s32) (50);
-CURLOPT_FTPLISTONLY :: cast(s32) (48);
-CURLOPT_FTP_SSL :: cast(s32) (119);
+CURLOPT_SSLKEYPASSWD :: 10026;
+CURLOPT_FTPAPPEND :: 50;
+CURLOPT_FTPLISTONLY :: 48;
+CURLOPT_FTP_SSL :: 119;
 // The following were added earlier
-CURLOPT_SSLCERTPASSWD :: cast(s32) (10026);
-CURLOPT_KRB4LEVEL :: cast(s32) (10063);
-CURLOPT_FTP_RESPONSE_TIMEOUT :: cast(s32) (112);
+CURLOPT_SSLCERTPASSWD :: 10026;
+CURLOPT_KRB4LEVEL :: 10063;
+CURLOPT_FTP_RESPONSE_TIMEOUT :: 112;
 // Added in 8.2.0
-CURLOPT_MAIL_RCPT_ALLLOWFAILS :: cast(s32) (290);
+CURLOPT_MAIL_RCPT_ALLLOWFAILS :: 290;
 // default, uses addresses to all IP
 //                                     versions that your system allows
 CURL_IPRESOLVE_WHATEVER :: 0x0;
 CURL_IPRESOLVE_V4 :: 1;
 CURL_IPRESOLVE_V6 :: 2;
 // Convenient "aliases"
-CURLOPT_RTSPHEADER :: cast(s32) (10023);
+CURLOPT_RTSPHEADER :: 10023;
 // setting this means we do not care, and
 //                                      that we would like the library to choose
 //                                      the best possible for us!
@@ -547,7 +547,7 @@ CURLINFO_OFF_T :: 0x600000;
 CURLINFO_MASK :: 0x0fffff;
 CURLINFO_TYPEMASK :: 0xf00000;
 // CURLINFO_RESPONSE_CODE is the new name for the option previously known as CURLINFO_HTTP_CODE
-CURLINFO_HTTP_CODE :: cast(s32) (2097154);
+CURLINFO_HTTP_CODE :: 2097154;
 CURL_GLOBAL_SSL :: 1 << 0x0;
 CURL_GLOBAL_WINSOCK :: 1 << 1;
 CURL_GLOBAL_WIN32 :: CURL_GLOBAL_WINSOCK;
@@ -558,7 +558,7 @@ CURL_GLOBAL_ACK_EINTR :: 1 << 2;
 // The 'CURLVERSION_NOW' is the symbolic name meant to be used by programs that want to get version
 // information. It is meant to be a built-in version number for what kind of struct the caller
 // expects. If the struct ever changes, we redefine the NOW to another enum from above.
-CURLVERSION_NOW :: cast(s32) (11);
+CURLVERSION_NOW :: 11;
 CURL_VERSION_IPV6 :: 1 << 0x0;
 // Kerberos V4 auth is supported
 //                                             (deprecated)

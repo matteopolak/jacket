@@ -49,7 +49,6 @@ MODULES = {
     'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
-    'Metal': [],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
     'nvidia_aftermath': [(SDK_HEADERS, 'nsight_aftermath'), (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'vulkan_headers')],
     'Curl': [(SDK_HEADERS, 'curl')],
@@ -60,7 +59,7 @@ MODULES = {
 WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'Metal'}
+HOST_SDK = {'macOS'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12'}

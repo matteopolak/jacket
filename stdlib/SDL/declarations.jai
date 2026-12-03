@@ -183,7 +183,7 @@ SDL_ICONV_E2BIG :: cast(u64) (0xfffffffffffffffe);
 SDL_ICONV_EILSEQ :: cast(u64) (0xfffffffffffffffd);
 SDL_ICONV_EINVAL :: cast(u64) (0xfffffffffffffffc);
 SDL_ASSERT_LEVEL :: 2;
-SDL_LINE :: cast(s32) (179);
+SDL_LINE :: 179;
 SDL_NULL_WHILE_LOOP_CONDITION :: 0x0;
 // name The two types of endianness
 //
@@ -266,21 +266,21 @@ SDL_DONTFREE :: 0x00000004;
 SDL_SIMD_ALIGNED :: 0x00000008;
 // Used to indicate that you don't care what the window position is.
 SDL_WINDOWPOS_UNDEFINED_MASK :: 0x1FFF0000;
-SDL_WINDOWPOS_UNDEFINED :: cast(u32) (536805376);
+SDL_WINDOWPOS_UNDEFINED :: 536805376;
 // Used to indicate that the window position should be centered.
 SDL_WINDOWPOS_CENTERED_MASK :: 0x2FFF0000;
-SDL_WINDOWPOS_CENTERED :: cast(u32) (805240832);
+SDL_WINDOWPOS_CENTERED :: 805240832;
 SDLK_SCANCODE_MASK :: 1 << 30;
 SDL_BUTTON_LEFT :: 1;
 SDL_BUTTON_MIDDLE :: 2;
 SDL_BUTTON_RIGHT :: 3;
 SDL_BUTTON_X1 :: 4;
 SDL_BUTTON_X2 :: 5;
-SDL_BUTTON_LMASK :: cast(s32) (1);
-SDL_BUTTON_MMASK :: cast(s32) (2);
-SDL_BUTTON_RMASK :: cast(s32) (4);
-SDL_BUTTON_X1MASK :: cast(s32) (8);
-SDL_BUTTON_X2MASK :: cast(s32) (16);
+SDL_BUTTON_LMASK :: 1;
+SDL_BUTTON_MMASK :: 2;
+SDL_BUTTON_RMASK :: 4;
+SDL_BUTTON_X1MASK :: 8;
+SDL_BUTTON_X2MASK :: 16;
 // Set max recognized G-force from accelerometer See src/joystick/uikit/SDL_sysjoystick.m for notes
 // on why this is needed
 SDL_IPHONE_MAX_GFORCE :: 5.0;
@@ -2686,7 +2686,7 @@ SDL_PATCHLEVEL :: 70;
 // 2.23.0 is encoded as 4300. This macro will not be available in SDL 3.x.
 //
 // Deprecated, use SDL_VERSION_ATLEAST or SDL_VERSION instead.
-SDL_COMPILEDVERSION :: cast(s32) (5270);
+SDL_COMPILEDVERSION :: 5270;
 // name SDL_INIT_*
 //
 // These are the flags which may be passed to SDL_Init(). You should specify the subsystems which
@@ -2702,7 +2702,7 @@ SDL_INIT_GAMECONTROLLER :: 0x00002000;
 SDL_INIT_EVENTS :: 0x00004000;
 SDL_INIT_SENSOR :: 0x00008000;
 SDL_INIT_NOPARACHUTE :: 0x00100000;
-SDL_INIT_EVERYTHING :: cast(u32) (62001);
+SDL_INIT_EVERYTHING :: 62001;
 SDL_METALVIEW_TAG :: 255;
 // Get the name of the platform.
 //

@@ -421,9 +421,7 @@ gme_check_macro :: (declaration: *Declaration) {
     if !form {
         // A spelling that has no Jai form, such as one split over lines, still has an exact native value.
         if evaluated.literal_kind == .INTEGER || evaluated.literal_kind == .UNSIGNED_INTEGER {
-            declaration.expression = cast(*Expression) evaluated;
-            declaration.type = native_type;
-            declaration.macro_value_result = .KEEP;
+            gme_keep_value(declaration, evaluated, native_type);
 
             return;
         }
@@ -456,10 +454,8 @@ gme_check_macro :: (declaration: *Declaration) {
     if !converted {
         if evaluated.literal_kind == .INTEGER || evaluated.literal_kind == .UNSIGNED_INTEGER || evaluated.literal_kind == .FLOAT {
             // The spelling has no Jai equivalent (for example sizeof), but the
-            // native value is exact: keep the macro as that typed constant.
-            declaration.expression = cast(*Expression) evaluated;
-            declaration.type = native_type;
-            declaration.macro_value_result = .KEEP;
+            // native value is exact: keep the macro as that constant.
+            gme_keep_value(declaration, evaluated, native_type);
 
             return;
         }
@@ -481,5 +477,12 @@ gme_check_macro :: (declaration: *Declaration) {
 
     // Otherwise keep the public token expression and any caller-supplied type intact.
     // Validation's established public mutation is the conversion decision.
+    declaration.macro_value_result = .KEEP;
+}
+
+// Keeps a macro as its evaluated value, with the native type the value was read as.
+gme_keep_value :: (declaration: *Declaration, evaluated: *Literal, native_type: *CType) {
+    declaration.expression = cast(*Expression) evaluated;
+    declaration.type = native_type;
     declaration.macro_value_result = .KEEP;
 }
