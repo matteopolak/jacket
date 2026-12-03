@@ -287,7 +287,8 @@ impl Compiler {
                     .find(|(s, _)| s.file == file && s.start <= offset && offset <= s.end)
                     .and_then(|(_, site)| site)
             }) else {
-                return Vec::new();
+                // A module alias or member with no recorded use: what the hover describes.
+                return self.ide_definition_in_sources(file, offset);
             };
             let f = &self.ty.types.struct_info(site.declaring).fields[site.field];
             let named = f.name.map(|n| (f.span, n.to_string()));

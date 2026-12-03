@@ -74,6 +74,7 @@ Semantic colours, diagnostics order, edits near local constants, hovers over unk
 - Go to definition on a name like `Vec3 :: Vec(3, float32)` leads to that constant, not the struct.
 - Struct literal fields are offered after an edit that first uses a type whose creation runs code.
 - An empty struct literal passed to a procedure with `#modify` offers the struct's fields.
+- Hovering a module alias in code the compile skipped shows the module's summary.
 
 ## [0.44.0] - 2026-12-02
 

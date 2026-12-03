@@ -869,3 +869,33 @@ fn completion_on_an_alias_carries_the_docs_of_its_target() {
 
     assert!(docs.contains("Documented in the target."), "{docs}");
 }
+
+/// The summary of a module named by an alias, in a branch the compile leaves out, after an edit.
+#[test]
+fn a_module_alias_in_a_skipped_branch_keeps_its_summary_after_an_edit() {
+    let text = "A :: #import \"Android/Toolchain\";\nmain :: () {\n    #if #exists(no_such_name) {\n        A.__no_gradle_build_be_verbose = true;\n    }\n}\n";
+    let mut s = open_with(text);
+    let summary = "Builds Android apps";
+    let before = plain_hover(&s, after(text, "A.__", 0, 4));
+
+    assert!(before.contains(summary), "{before}");
+    let blank = Position {
+        line: 3,
+        character: 0,
+    };
+    let change = TextChange {
+        range: Some(jai_language_server::Range {
+            start: blank,
+            end: blank,
+        }),
+        range_length: None,
+        text: "\n".into(),
+    };
+
+    s.change(&uri(), 2, &[change]).unwrap();
+    s.diagnostics(&uri()).unwrap();
+    let edited = text.replace("{\n        A", "{\n\n        A");
+    let hover = plain_hover(&s, after(&edited, "A.__", 0, 4));
+
+    assert!(hover.contains(summary), "{hover}");
+}
