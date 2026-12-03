@@ -56,6 +56,7 @@ GENERATED = (
     "stdlib/internal/developer-tools/libgenerator_platform",
     "fuzz/corpus/",
     "fuzz/artifacts/",
+    "fuzz/coverage",
     "artifacts/",
     "benchmarks/regex/target",
     "node_modules/",

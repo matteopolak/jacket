@@ -135,6 +135,7 @@ cargo run --release --manifest-path fuzz/harness/Cargo.toml --example replay -- 
 - Corpora are built by `fuzz/seed_corpus.py` and not committed; CI caches them.
 - Every fixed crash gets its minimized input in `fuzz/regressions/<target>/` and a test next to the fix.
 - CI: `fuzz-regressions` in `ci.yml` replays the saved inputs; `fuzz.yml` fuzzes nightly, one job per target.
+- `fuzz-weekly.yml` fuzzes `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer, and writes a coverage table of each target's corpus to the run summary (`tools/fuzz/coverage_summary.py`; the full per-file report is an artifact). Locally: `FUZZ_SANITIZER=address fuzz/run.sh interp 300`.
 - The fuzz workspace has its own lockfile. After a dependency change of a shared crate, update both.
 - Span-reading code must use `SourceMap::snippet`/`try_get`; declaration spans can be `Span::NONE`.
 
