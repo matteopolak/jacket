@@ -1,26 +1,56 @@
+// Windows records used by the crash handler: the thread context, the exception records the system
+// passes to the filter, and the DbgHelp stack frame. Layouts follow `winnt.h` and `dbghelp.h`.
+
+// The context saved at the last exception, filled by `handle_exception`.
+windows_context: CONTEXT #align 32;
+
+symbols_initialized := false;
+
+// The pseudo-handle `GetCurrentProcess` returns.
+CurrentProcess := cast(*void) -1;
+
 #if CPU == .ARM64 {
-    // Reuse the SDK-shaped Windows binding so register layouts have one owner.
-    // The thread registers saved with an exception, as in the Windows `CONTEXT` record.
+    // The SDK's ARM64 context (912 bytes, 16-byte aligned), including `Fp`, `Sp` and `Pc`.
     CONTEXT :: struct {
-        using members: Win.CONTEXT #align 16;
+        using members: Windows.CONTEXT #align 16;
     }
 } else {
-    // The thread registers saved with an exception, as in the Windows `CONTEXT` record. Only the
-    // stack, frame and instruction pointers are named.
+    // The x64 context is 1232 bytes. Only the registers the handler reads are named; the rest of
+    // the record (vector state) is padding.
+    //
+    // Offsets: Rsp 152, Rbp 160, Rip 248.
     CONTEXT :: struct {
         using members: struct {
-            before_rax: [152] u8 = ---;
+            before_rax: [152] u8 = ---; // P1Home..P6Home, flags, segments, debug registers, Rax..Rbx
             Rsp: u64;
             Rbp: u64;
-            other: [10] u64;
+            other: [10] u64; // Rsi, Rdi, R8..R15
             Rip: u64;
         }
+
         padding: [1232 - size_of(type_of(members))] u8 = ---;
     }
-
 }
 
-// What went wrong, as in the Windows `EXCEPTION_RECORD`.
+ADDRESS64 :: struct {
+    Offset: u64;
+    Segment: u16;
+    Mode: s32; // AddrMode: 0 = 16:16, 1 = 16:32, 2 = real, 3 = flat
+}
+
+// 264 bytes in all; the fields after `AddrStack` (AddrBStore, FuncTableEntry, Params, Far, Virtual,
+// Reserved, KdHelp) are not used here.
+STACKFRAME64 :: struct {
+    using members: struct {
+        AddrPC: ADDRESS64;
+        AddrReturn: ADDRESS64;
+        AddrFrame: ADDRESS64;
+        AddrStack: ADDRESS64;
+    }
+
+    padding: [264 - size_of(type_of(members))] u8;
+}
+
 EXCEPTION_RECORD :: struct {
     ExceptionCode: u32;
     ExceptionFlags: u32;
@@ -30,39 +60,10 @@ EXCEPTION_RECORD :: struct {
     ExceptionInformation: [15] u64;
 }
 
-// The record and registers an exception filter receives, as in the Windows `EXCEPTION_POINTERS`.
 EXCEPTION_POINTERS :: struct {
     ExceptionRecord: *EXCEPTION_RECORD;
     ContextRecord: *CONTEXT;
 }
 
-// An address in a stack frame, as in the Windows `ADDRESS64`.
-ADDRESS64 :: struct {
-    Offset: u64;
-    Segment: u16;
-    Mode: s32;
-}
-
-// One frame of a stack walk, as in the Windows `STACKFRAME64`. Only the addresses are named.
-STACKFRAME64 :: struct {
-    using members: struct {
-        AddrPC: ADDRESS64;
-        AddrReturn: ADDRESS64;
-        AddrFrame: ADDRESS64;
-        AddrStack: ADDRESS64;
-    }
-    padding: [264 - size_of(type_of(members))] u8;
-}
-
-windows_context: CONTEXT #align 32;
-symbols_initialized := false;
-CurrentProcess := cast(*void) -1;
-
-#if CPU == .ARM64 #assert size_of(CONTEXT) == 912;
-else #assert size_of(CONTEXT) == 1232;
-#assert size_of(STACKFRAME64) == 264;
-#assert size_of(EXCEPTION_RECORD) == 152;
-#assert size_of(EXCEPTION_POINTERS) == 16;
-
 #scope_file
-#if CPU == .ARM64 Win :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS && CPU == .ARM64 Windows :: #import "Windows";

@@ -1,275 +1,27 @@
-// Explicit public ABI transcribed from the executable-formats spec.
+// Binary layouts and constants of the three executable formats the readers in this module handle:
+// Mach-O (with the universal wrapper), PE/COFF and ELF, plus the token and record types of the
+// `.tbd` text reader.
+//
+// Names and field order follow the published definitions: Apple's `<mach-o/loader.h>`, `nlist.h`,
+// `fat.h`, `reloc.h` and `<mach/machine.h>`; Microsoft's PE Format document and `winnt.h`; and the
+// System V gABI with the x86-64 and AArch64 psABI supplements. Records read straight from file bytes
+// match the on-disk layout; the `Mach_O`, `Elf` and `Coff` results and the `Mach_*` records are
+// views built by the parsers.
+
+//
+// Mach-O: scalar types, machine identifiers
+//
+
+// Protection bits, CPU type, CPU subtype and thread type, as in `<mach/vm_prot.h>` and `<mach/machine.h>`.
 vm_prot_t :: s32;
+cpu_type_t :: s32;
+cpu_subtype_t :: s32;
+cpu_threadtype_t :: s32;
+
 CPU_THREADTYPE_NONE :: cast(cpu_threadtype_t) 0;
 CPU_THREADTYPE_INTEL_HTT :: cast(cpu_threadtype_t) 1;
-MH_MAGIC :: 0xfeedface;
-MH_CIGAM :: 0xcefaedfe;
-MH_MAGIC_64 :: 0xfeedfacf;
-MH_CIGAM_64 :: 0xcffaedfe;
-MH_OBJECT :: 0x1;
-MH_EXECUTE :: 0x2;
-MH_FVMLIB :: 0x3;
-MH_CORE :: 0x4;
-MH_PRELOAD :: 0x5;
-MH_DYLIB :: 0x6;
-MH_DYLINKER :: 0x7;
-MH_BUNDLE :: 0x8;
-MH_DYLIB_STUB :: 0x9;
-MH_DSYM :: 0xa;
-MH_KEXT_BUNDLE :: 0xb;
-MH_FILESET :: 0xc;
-MH_GPU_EXECUTE :: 0xd;
-MH_GPU_DYLIB :: 0xe;
-MH_NOUNDEFS :: 0x1;
-MH_INCRLINK :: 0x2;
-MH_DYLDLINK :: 0x4;
-MH_BINDATLOAD :: 0x8;
-MH_PREBOUND :: 0x10;
-MH_SPLIT_SEGS :: 0x20;
-MH_LAZY_INIT :: 0x40;
-MH_TWOLEVEL :: 0x80;
-MH_FORCE_FLAT :: 0x100;
-MH_NOMULTIDEFS :: 0x200;
-MH_NOFIXPREBINDING :: 0x400;
-MH_PREBINDABLE :: 0x800;
-MH_ALLMODSBOUND :: 0x1000;
-MH_SUBSECTIONS_VIA_SYMBOLS :: 0x2000;
-MH_CANONICAL :: 0x4000;
-MH_WEAK_DEFINES :: 0x8000;
-MH_BINDS_TO_WEAK :: 0x10000;
-MH_ALLOW_STACK_EXECUTION :: 0x20000;
-MH_ROOT_SAFE :: 0x40000;
-MH_SETUID_SAFE :: 0x80000;
-MH_NO_REEXPORTED_DYLIBS :: 0x100000;
-MH_PIE :: 0x200000;
-MH_DEAD_STRIPPABLE_DYLIB :: 0x400000;
-MH_HAS_TLV_DESCRIPTORS :: 0x800000;
-MH_NO_HEAP_EXECUTION :: 0x1000000;
-MH_APP_EXTENSION_SAFE :: 0x02000000;
-MH_NLIST_OUTOFSYNC_WITH_DYLDINFO :: 0x04000000;
-MH_SIM_SUPPORT :: 0x08000000;
-MH_IMPLICIT_PAGEZERO :: 0x10000000;
-MH_DYLIB_IN_CACHE :: 0x80000000;
-SECTION_TYPE :: 0x000000ff;
-SECTION_ATTRIBUTES :: 0xffffff00;
-SECTION_ATTRIBUTES_USR :: 0xff000000;
-SECTION_ATTRIBUTES_SYS :: 0x00ffff00;
-SEG_PAGEZERO :: "__PAGEZERO";
-SEG_TEXT :: "__TEXT";
-SECT_TEXT :: "__text";
-SECT_FVMLIB_INIT0 :: "__fvmlib_init0";
-SECT_FVMLIB_INIT1 :: "__fvmlib_init1";
-SEG_DATA :: "__DATA";
-SECT_DATA :: "__data";
-SECT_BSS :: "__bss";
-SECT_COMMON :: "__common";
-SEG_OBJC :: "__OBJC";
-SECT_OBJC_SYMBOLS :: "__symbol_table";
-SECT_OBJC_MODULES :: "__module_info";
-SECT_OBJC_STRINGS :: "__selector_strs";
-SECT_OBJC_REFS :: "__selector_refs";
-SEG_ICON :: "__ICON";
-SECT_ICON_HEADER :: "__header";
-SECT_ICON_TIFF :: "__tiff";
-SEG_LINKEDIT :: "__LINKEDIT";
-SEG_UNIXSTACK :: "__UNIXSTACK";
-SEG_IMPORT :: "__IMPORT";
-DYLIB_USE_WEAK_LINK :: 0x01;
-DYLIB_USE_REEXPORT :: 0x02;
-DYLIB_USE_UPWARD :: 0x04;
-DYLIB_USE_DELAYED_INIT :: 0x08;
-DYLIB_USE_MARKER :: 0x1a741800;
-INDIRECT_SYMBOL_LOCAL :: 0x80000000;
-INDIRECT_SYMBOL_ABS :: 0x40000000;
-PLATFORM_UNKNOWN :: 0;
-PLATFORM_ANY :: 0xFFFFFFFF;
-PLATFORM_MACOS :: 1;
-PLATFORM_IOS :: 2;
-PLATFORM_TVOS :: 3;
-PLATFORM_WATCHOS :: 4;
-PLATFORM_BRIDGEOS :: 5;
-PLATFORM_MACCATALYST :: 6;
-PLATFORM_IOSSIMULATOR :: 7;
-PLATFORM_TVOSSIMULATOR :: 8;
-PLATFORM_WATCHOSSIMULATOR :: 9;
-PLATFORM_DRIVERKIT :: 10;
-PLATFORM_VISIONOS :: 11;
-PLATFORM_VISIONOSSIMULATOR :: 12;
-PLATFORM_FIRMWARE :: 13;
-PLATFORM_SEPOS :: 14;
-PLATFORM_MACOS_EXCLAVECORE :: 15;
-PLATFORM_MACOS_EXCLAVEKIT :: 16;
-PLATFORM_IOS_EXCLAVECORE :: 17;
-PLATFORM_IOS_EXCLAVEKIT :: 18;
-PLATFORM_TVOS_EXCLAVECORE :: 19;
-PLATFORM_TVOS_EXCLAVEKIT :: 20;
-PLATFORM_WATCHOS_EXCLAVECORE :: 21;
-PLATFORM_WATCHOS_EXCLAVEKIT :: 22;
-PLATFORM_VISIONOS_EXCLAVECORE :: 23;
-PLATFORM_VISIONOS_EXCLAVEKIT :: 24;
-TOOL_CLANG :: 1;
-TOOL_SWIFT :: 2;
-TOOL_LD :: 3;
-TOOL_LLD :: 4;
-TOOL_METAL :: 1024;
-TOOL_AIRLLD :: 1025;
-TOOL_AIRNT :: 1026;
-TOOL_AIRNT_PLUGIN :: 1027;
-TOOL_AIRPACK :: 1028;
-TOOL_GPUARCHIVER :: 1031;
-TOOL_METAL_FRAMEWORK :: 1032;
-REBASE_TYPE_POINTER :: 1;
-REBASE_TYPE_TEXT_ABSOLUTE32 :: 2;
-REBASE_TYPE_TEXT_PCREL32 :: 3;
-REBASE_OPCODE_MASK :: 0xF0;
-REBASE_IMMEDIATE_MASK :: 0x0F;
-REBASE_OPCODE_DONE :: 0x00;
-REBASE_OPCODE_SET_TYPE_IMM :: 0x10;
-REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB :: 0x20;
-REBASE_OPCODE_ADD_ADDR_ULEB :: 0x30;
-REBASE_OPCODE_ADD_ADDR_IMM_SCALED :: 0x40;
-REBASE_OPCODE_DO_REBASE_IMM_TIMES :: 0x50;
-REBASE_OPCODE_DO_REBASE_ULEB_TIMES :: 0x60;
-REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB :: 0x70;
-REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB :: 0x80;
-BIND_TYPE_POINTER :: 1;
-BIND_TYPE_TEXT_ABSOLUTE32 :: 2;
-BIND_TYPE_TEXT_PCREL32 :: 3;
-BIND_SPECIAL_DYLIB_SELF :: 0;
-BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE :: -1;
-BIND_SPECIAL_DYLIB_FLAT_LOOKUP :: -2;
-BIND_SPECIAL_DYLIB_WEAK_LOOKUP :: -3;
-BIND_SYMBOL_FLAGS_WEAK_IMPORT :: 0x1;
-BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION :: 0x8;
-BIND_OPCODE_MASK :: 0xF0;
-BIND_IMMEDIATE_MASK :: 0x0F;
-BIND_OPCODE_DONE :: 0x00;
-BIND_OPCODE_SET_DYLIB_ORDINAL_IMM :: 0x10;
-BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB :: 0x20;
-BIND_OPCODE_SET_DYLIB_SPECIAL_IMM :: 0x30;
-BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM :: 0x40;
-BIND_OPCODE_SET_TYPE_IMM :: 0x50;
-BIND_OPCODE_SET_ADDEND_SLEB :: 0x60;
-BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB :: 0x70;
-BIND_OPCODE_ADD_ADDR_ULEB :: 0x80;
-BIND_OPCODE_DO_BIND :: 0x90;
-BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB :: 0xA0;
-BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED :: 0xB0;
-BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB :: 0xC0;
-BIND_OPCODE_THREADED :: 0xD0;
-BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB :: 0x00;
-BIND_SUBOPCODE_THREADED_APPLY :: 0x01;
-EXPORT_SYMBOL_FLAGS_KIND_MASK :: 0x03;
-EXPORT_SYMBOL_FLAGS_KIND_REGULAR :: 0x00;
-EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL :: 0x01;
-EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE :: 0x02;
-EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION :: 0x04;
-EXPORT_SYMBOL_FLAGS_REEXPORT :: 0x08;
-EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER :: 0x10;
-EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER :: 0x20;
-DICE_KIND_DATA :: 0x0001;
-DICE_KIND_JUMP_TABLE8 :: 0x0002;
-DICE_KIND_JUMP_TABLE16 :: 0x0003;
-DICE_KIND_JUMP_TABLE32 :: 0x0004;
-DICE_KIND_ABS_JUMP_TABLE32 :: 0x0005;
-R_ABS :: 0;
-R_SCATTERED :: 0x80000000;
-N_GSYM :: 0x20;
-N_FNAME :: 0x22;
-N_FUN :: 0x24;
-N_STSYM :: 0x26;
-N_LCSYM :: 0x28;
-N_BNSYM :: 0x2e;
-N_AST :: 0x32;
-N_OPT :: 0x3c;
-N_RSYM :: 0x40;
-N_SLINE :: 0x44;
-N_ENSYM :: 0x4e;
-N_SSYM :: 0x60;
-N_SO :: 0x64;
-N_OSO :: 0x66;
-N_LIB :: 0x68;
-N_LSYM :: 0x80;
-N_BINCL :: 0x82;
-N_SOL :: 0x84;
-N_PARAMS :: 0x86;
-N_VERSION :: 0x88;
-N_OLEVEL :: 0x8A;
-N_PSYM :: 0xa0;
-N_EINCL :: 0xa2;
-N_ENTRY :: 0xa4;
-N_LBRAC :: 0xc0;
-N_EXCL :: 0xc2;
-N_RBRAC :: 0xe0;
-N_BCOMM :: 0xe2;
-N_ECOMM :: 0xe4;
-N_ECOML :: 0xe8;
-N_LENG :: 0xfe;
-N_PC :: 0x30;
-N_STAB :: 0xe0;
-N_PEXT :: 0x10;
-N_TYPE :: 0x0e;
-N_EXT :: 0x01;
-N_UNDF :: 0x0;
-N_ABS :: 0x2;
-N_SECT :: 0xe;
-N_PBUD :: 0xc;
-N_INDR :: 0xa;
-NO_SECT :: 0;
-MAX_SECT :: 255;
-REFERENCE_TYPE :: 0x7;
-REFERENCE_FLAG_UNDEFINED_NON_LAZY :: 0;
-REFERENCE_FLAG_UNDEFINED_LAZY :: 1;
-REFERENCE_FLAG_DEFINED :: 2;
-REFERENCE_FLAG_PRIVATE_DEFINED :: 3;
-REFERENCE_FLAG_PRIVATE_UNDEFINED_NON_LAZY :: 4;
-REFERENCE_FLAG_PRIVATE_UNDEFINED_LAZY :: 5;
-REFERENCED_DYNAMICALLY :: 0x0010;
-SELF_LIBRARY_ORDINAL :: 0x0;
-MAX_LIBRARY_ORDINAL :: 0xfd;
-DYNAMIC_LOOKUP_ORDINAL :: 0xfe;
-EXECUTABLE_ORDINAL :: 0xff;
-N_NO_DEAD_STRIP :: 0x0020;
-N_DESC_DISCARDED :: 0x0020;
-N_WEAK_REF :: 0x0040;
-N_WEAK_DEF :: 0x0080;
-N_REF_TO_WEAK :: 0x0080;
-N_ARM_THUMB_DEF :: 0x0008;
-N_SYMBOL_RESOLVER :: 0x0100;
-N_ALT_ENTRY :: 0x0200;
-N_COLD_FUNC :: 0x0400;
-// Mach-O CPU type as stored in a header: a signed 32-bit value; see [Cpu_Type].
-cpu_type_t :: s32;
-// Mach-O CPU subtype as stored in a header: a signed 32-bit value; see [Cpu_Subtype].
-cpu_subtype_t :: s32;
-// Mach-O CPU thread type: a signed 32-bit value, `CPU_THREADTYPE_NONE` or `CPU_THREADTYPE_INTEL_HTT`.
-cpu_threadtype_t :: s32;
-Coff_Optional_Header_Windows_Specific_Pe32 :: Coff_Optional_Header_Windows_Specific(u32);
-Coff_Optional_Header_Windows_Specific_Pe32_Plus :: Coff_Optional_Header_Windows_Specific(u64);
-Elf_Header_64 :: Elf_Header(u64);
-Elf_Header_32 :: Elf_Header(u32);
-Elf_Program_Header_64 :: Elf_Program_Header(u64);
-Elf_Program_Header_32 :: Elf_Program_Header(u32);
-Elf_Symbol_Id :: #type,isa u32;
-MS_DOS_MAGIC_PREFIX :: 0x5a4d;
-PE_MAGIC_PREFIX :: 0x00004550;
-MAX_IDENTIFIER_LENGTH :: 512;
-MAX_CONCURRENT_TOKENS :: 8;
 
-// A parsed Apple universal (fat) binary: the file bytes and one slice per architecture.
-Apple_Universal_Binary :: struct {
-    content: string;
-    files: [] Arch_File;
-}
-
-// One architecture slice of an [Apple_Universal_Binary]; `data` is the slice bytes, a Mach-O image.
-Arch_File :: struct {
-    cpu_type: Cpu_Type;
-    cpu_subtype: Cpu_Subtype;
-    data: [] u8;
-}
-
-// Indices of the per-CPU time counters the kernel reports (`MAX` is the count).
+// Indexes of the per-state tick counts of a CPU.
 CPU_STATE :: enum {
     MAX :: 4;
     USER :: 0;
@@ -278,44 +30,38 @@ CPU_STATE :: enum {
     NICE :: 3;
 }
 
-// Flag bits that a Mach-O CPU type combines with its base architecture: `MASK` selects them, `ABI64` and
-// `ABI64_32` mark the 64-bit and 64-bit-with-32-bit-pointer ABIs.
+// Bits of a CPU type that select the ABI.
 CPU_ARCH :: enum {
     MASK :: 0xff000000;
     ABI64 :: 0x01000000;
     ABI64_32 :: 0x02000000;
 }
 
-// Mach-O CPU type values, the `cputype` field of a Mach-O header and of a universal-binary slice.
-//
-// // 64-bit variants are the base value or-ed with a [CPU_ARCH] flag.
+// The `cputype` field of a Mach-O or universal-binary header.
 Cpu_Type :: enum s32 {
     ANY :: -1;
     VAX :: 1;
     MC680x0 :: 6;
     X86 :: 7;
     I386 :: X86;
-    X86_64 :: X86 | cast(s32) CPU_ARCH.ABI64;
+    X86_64 :: X86 | xx CPU_ARCH.ABI64;
     MC98000 :: 10;
     HPPA :: 11;
     ARM :: 12;
-    ARM64 :: ARM | cast(s32) CPU_ARCH.ABI64;
-    ARM64_32 :: ARM | cast(s32) CPU_ARCH.ABI64_32;
+    ARM64 :: ARM | xx CPU_ARCH.ABI64;
+    ARM64_32 :: ARM | xx CPU_ARCH.ABI64_32;
     MC88000 :: 13;
     SPARC :: 14;
     I860 :: 15;
     POWERPC :: 18;
-    POWERPC64 :: POWERPC | cast(s32) CPU_ARCH.ABI64;
+    POWERPC64 :: POWERPC | xx CPU_ARCH.ABI64;
 }
 
-// Mach-O CPU subtype values, the `cpusubtype` field of a header.
-//
-// // Values are only meaningful together with the CPU type: the same number names different models per
-// architecture. `MASK` selects the capability bits in the top byte.
+// The `cpusubtype` field. Values depend on the CPU type; the top byte holds capability bits.
 Cpu_Subtype :: enum s32 {
-    MASK :: -16777216;
-    LIB64 :: -2147483648;
-    PTRAUTH_ABI :: -2147483648;
+    MASK :: 0xff000000;
+    LIB64 :: 0x80000000;
+    PTRAUTH_ABI :: 0x80000000;
     ANY :: -1;
     MULTIPLE :: -1;
     LITTLE_ENDIAN :: 0;
@@ -400,7 +146,7 @@ Cpu_Subtype :: enum s32 {
     ARM64_32_V8 :: 1;
 }
 
-// CPU family identifiers that Apple platforms report for a processor model.
+// Identifiers of CPU families, as reported by the `hw.cpufamily` sysctl.
 CPUFAMILY :: enum {
     UNKNOWN :: 0;
     POWERPC_G3 :: 0xcee41549;
@@ -451,7 +197,7 @@ CPUFAMILY :: enum {
     INTEL_6_26 :: INTEL_NEHALEM;
 }
 
-// Sub-family identifiers that refine an Apple-silicon [CPUFAMILY].
+// Identifiers of CPU sub-families.
 CPUSUBFAMILY :: enum {
     UNKNOWN :: 0;
     ARM_HP :: 1;
@@ -462,9 +208,92 @@ CPUSUBFAMILY :: enum {
     ARM_HA :: 6;
 }
 
-// Mach-O load command identifiers, the `cmd` field of every load command.
 //
-// // Commands that dyld must understand to load the image also carry `REQ_DYLD` (bit 31).
+// Mach-O: file header
+//
+
+// Magic numbers, as read in the host byte order; the `CIGAM` forms are the byte-swapped files.
+MH_MAGIC :: 0xfeedface;
+MH_CIGAM :: 0xcefaedfe;
+MH_MAGIC_64 :: 0xfeedfacf;
+MH_CIGAM_64 :: 0xcffaedfe;
+
+// File types, for the `filetype` field.
+MH_OBJECT :: 0x1;
+MH_EXECUTE :: 0x2;
+MH_FVMLIB :: 0x3;
+MH_CORE :: 0x4;
+MH_PRELOAD :: 0x5;
+MH_DYLIB :: 0x6;
+MH_DYLINKER :: 0x7;
+MH_BUNDLE :: 0x8;
+MH_DYLIB_STUB :: 0x9;
+MH_DSYM :: 0xa;
+MH_KEXT_BUNDLE :: 0xb;
+MH_FILESET :: 0xc;
+MH_GPU_EXECUTE :: 0xd;
+MH_GPU_DYLIB :: 0xe;
+
+// Header flag bits (the same values as [Mach_Header_Flags]).
+MH_NOUNDEFS :: 0x1;
+MH_INCRLINK :: 0x2;
+MH_DYLDLINK :: 0x4;
+MH_BINDATLOAD :: 0x8;
+MH_PREBOUND :: 0x10;
+MH_SPLIT_SEGS :: 0x20;
+MH_LAZY_INIT :: 0x40;
+MH_TWOLEVEL :: 0x80;
+MH_FORCE_FLAT :: 0x100;
+MH_NOMULTIDEFS :: 0x200;
+MH_NOFIXPREBINDING :: 0x400;
+MH_PREBINDABLE :: 0x800;
+MH_ALLMODSBOUND :: 0x1000;
+MH_SUBSECTIONS_VIA_SYMBOLS :: 0x2000;
+MH_CANONICAL :: 0x4000;
+MH_WEAK_DEFINES :: 0x8000;
+MH_BINDS_TO_WEAK :: 0x10000;
+MH_ALLOW_STACK_EXECUTION :: 0x20000;
+MH_ROOT_SAFE :: 0x40000;
+MH_SETUID_SAFE :: 0x80000;
+MH_NO_REEXPORTED_DYLIBS :: 0x100000;
+MH_PIE :: 0x200000;
+MH_DEAD_STRIPPABLE_DYLIB :: 0x400000;
+MH_HAS_TLV_DESCRIPTORS :: 0x800000;
+MH_NO_HEAP_EXECUTION :: 0x1000000;
+MH_APP_EXTENSION_SAFE :: 0x02000000;
+MH_NLIST_OUTOFSYNC_WITH_DYLDINFO :: 0x04000000;
+MH_SIM_SUPPORT :: 0x08000000;
+MH_IMPLICIT_PAGEZERO :: 0x10000000;
+MH_DYLIB_IN_CACHE :: 0x80000000;
+
+// The header of a 32-bit Mach-O file.
+mach_header :: struct {
+    magic: u32;
+    cputype: s32;
+    cpusubtype: s32;
+    filetype: u32;
+    ncmds: u32;
+    sizeofcmds: u32;
+    flags: u32;
+}
+
+// The header of a 64-bit Mach-O file; `reserved` is padding that keeps the load commands 8-byte aligned.
+mach_header_64 :: struct {
+    magic: u32;
+    cputype: s32;
+    cpusubtype: s32;
+    filetype: u32;
+    ncmds: u32;
+    sizeofcmds: u32;
+    flags: u32;
+    reserved: u32;
+}
+
+//
+// Mach-O: load commands
+//
+
+// The `cmd` value of a load command. `REQ_DYLD` marks commands a loader that does not understand must reject.
 Load_Command_Type :: enum u32 {
     REQ_DYLD :: 0x80000000;
     SEGMENT :: 0x1;
@@ -527,7 +356,20 @@ Load_Command_Type :: enum u32 {
     TARGET_TRIPLE :: 0x39;
 }
 
-// Flags in the `flags` field of a Mach-O segment command.
+// The two words every load command starts with; `cmdsize` includes them and is a multiple of the pointer size.
+load_command :: struct {
+    cmd: u32;
+    cmdsize: u32;
+}
+
+// A string stored inside a load command: `offset` counts bytes from the start of the command.
+lc_str :: struct {
+    offset: u32;
+}
+
+// Segments and sections.
+
+// Flags of a segment command.
 Segment_Flags :: enum_flags u32 {
     HIGHVM :: 0x1;
     FVMLIB :: 0x2;
@@ -536,10 +378,35 @@ Segment_Flags :: enum_flags u32 {
     READ_ONLY :: 0x10;
 }
 
-// Flags in the `flags` field of a Mach-O section.
-//
-// // The low byte is the section type (`REGULAR` to `INIT_FUNC_OFFSETS`), a number rather than a bit set.
-// The `ATTR_` members are attribute bits in the upper bits and bits 8 to 10.
+segment_command :: struct {
+    cmd: u32;
+    cmdsize: u32;
+    segname: [16] u8;
+    vmaddr: u32;
+    vmsize: u32;
+    fileoff: u32;
+    filesize: u32;
+    maxprot: s32;
+    initprot: s32;
+    nsects: u32;
+    flags: u32;
+}
+
+segment_command_64 :: struct {
+    cmd: u32;
+    cmdsize: u32;
+    segname: [16] u8;
+    vmaddr: u64;
+    vmsize: u64;
+    fileoff: u64;
+    filesize: u64;
+    maxprot: s32;
+    initprot: s32;
+    nsects: u32;
+    flags: u32;
+}
+
+// The `flags` of a section: the low byte is the section type (`SECTION_TYPE`), the rest are attribute bits.
 Section_Flags :: enum_flags u32 {
     REGULAR :: 0x0;
     ZEROFILL :: 0x1;
@@ -576,73 +443,11 @@ Section_Flags :: enum_flags u32 {
     ATTR_LOC_RELOC :: 0x00000100;
 }
 
-// The 32-bit Mach-O file header, laid out as in the file.
-mach_header :: struct {
-    magic: u32;
-    cputype: s32;
-    cpusubtype: s32;
-    filetype: u32;
-    ncmds: u32;
-    sizeofcmds: u32;
-    flags: u32;
-}
+SECTION_TYPE :: 0x000000ff;
+SECTION_ATTRIBUTES :: 0xffffff00;
+SECTION_ATTRIBUTES_USR :: 0xff000000;
+SECTION_ATTRIBUTES_SYS :: 0x00ffff00;
 
-// The 64-bit Mach-O file header, laid out as in the file. Differs from [mach_header] by the trailing
-// `reserved` word.
-mach_header_64 :: struct {
-    magic: u32;
-    cputype: s32;
-    cpusubtype: s32;
-    filetype: u32;
-    ncmds: u32;
-    sizeofcmds: u32;
-    flags: u32;
-    reserved: u32;
-}
-
-// The prefix shared by every Mach-O load command: its type and its total size in bytes.
-load_command :: struct {
-    cmd: u32;
-    cmdsize: u32;
-}
-
-// A string inside a load command: `offset` is the byte offset of the text from the start of the command.
-lc_str :: struct {
-    offset: u32;
-}
-
-// The 32-bit Mach-O `LC_SEGMENT` command.
-segment_command :: struct {
-    cmd: u32;
-    cmdsize: u32;
-    segname: [16] u8;
-    vmaddr: u32;
-    vmsize: u32;
-    fileoff: u32;
-    filesize: u32;
-    maxprot: s32;
-    initprot: s32;
-    nsects: u32;
-    flags: u32;
-}
-
-// The 64-bit Mach-O `LC_SEGMENT_64` command: names a segment, its memory and file ranges, its protections
-// and `nsects` sections that follow.
-segment_command_64 :: struct {
-    cmd: u32;
-    cmdsize: u32;
-    segname: [16] u8;
-    vmaddr: u64;
-    vmsize: u64;
-    fileoff: u64;
-    filesize: u64;
-    maxprot: s32;
-    initprot: s32;
-    nsects: u32;
-    flags: u32;
-}
-
-// A 32-bit Mach-O section header, which follows a [segment_command].
 section :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -653,11 +458,8 @@ section :: struct {
     reloff: u32;
     nreloc: u32;
     flags: u32;
-    reserved1: u32;
-    reserved2: u32;
 }
 
-// A 64-bit Mach-O section header, which follows a [segment_command_64].
 section_64 :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -668,26 +470,45 @@ section_64 :: struct {
     reloff: u32;
     nreloc: u32;
     flags: u32;
-    reserved1: u32;
-    reserved2: u32;
-    reserved3: u32;
 }
 
-// The fixed VM shared library identification inside [fvmlib_command].
+// Conventional segment and section names.
+SEG_PAGEZERO :: "__PAGEZERO";
+SEG_TEXT :: "__TEXT";
+SECT_TEXT :: "__text";
+SECT_FVMLIB_INIT0 :: "__fvmlib_init0";
+SECT_FVMLIB_INIT1 :: "__fvmlib_init1";
+SEG_DATA :: "__DATA";
+SECT_DATA :: "__data";
+SECT_BSS :: "__bss";
+SECT_COMMON :: "__common";
+SEG_OBJC :: "__OBJC";
+SECT_OBJC_SYMBOLS :: "__symbol_table";
+SECT_OBJC_MODULES :: "__module_info";
+SECT_OBJC_STRINGS :: "__selector_strs";
+SECT_OBJC_REFS :: "__selector_refs";
+SEG_ICON :: "__ICON";
+SECT_ICON_HEADER :: "__header";
+SECT_ICON_TIFF :: "__tiff";
+SEG_LINKEDIT :: "__LINKEDIT";
+SEG_UNIXSTACK :: "__UNIXSTACK";
+SEG_IMPORT :: "__IMPORT";
+
+// A fixed VM shared library: its name, minor version and header address.
 fvmlib :: struct {
     name: lc_str;
     minor_version: u32;
     header_addr: u32;
 }
 
-// The Mach-O `LC_LOADFVMLIB` and `LC_IDFVMLIB` commands, which name a fixed VM shared library.
 fvmlib_command :: struct {
     cmd: u32;
     cmdsize: u32;
     fvmlib_: fvmlib;
 }
 
-// The dynamic library identification inside [dylib_command]: name, build time and versions.
+// Dynamic libraries.
+
 dylib :: struct {
     name: lc_str;
     timestamp: u32;
@@ -695,15 +516,13 @@ dylib :: struct {
     compatibility_version: u32;
 }
 
-// The Mach-O commands that name a dynamic library: `LC_LOAD_DYLIB`, `LC_ID_DYLIB`, `LC_LOAD_WEAK_DYLIB` and
-// `LC_REEXPORT_DYLIB`.
 dylib_command :: struct {
     cmd: u32;
     cmdsize: u32;
     dylib_: dylib;
 }
 
-// A dynamic library command that carries its name offset and use flags inline.
+// The newer form of a dylib load command, with the flags in `DYLIB_USE_*`.
 dylib_use_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -714,36 +533,36 @@ dylib_use_command :: struct {
     flags: u32;
 }
 
-// The Mach-O `LC_SUB_FRAMEWORK` command: names the umbrella framework this image belongs to.
+DYLIB_USE_WEAK_LINK :: 0x01;
+DYLIB_USE_REEXPORT :: 0x02;
+DYLIB_USE_UPWARD :: 0x04;
+DYLIB_USE_DELAYED_INIT :: 0x08;
+DYLIB_USE_MARKER :: 0x1a741800;
+
 sub_framework_command :: struct {
     cmd: u32;
     cmdsize: u32;
     umbrella: lc_str;
 }
 
-// The Mach-O `LC_SUB_CLIENT` command: names a client allowed to link this sub-framework directly.
 sub_client_command :: struct {
     cmd: u32;
     cmdsize: u32;
     client: lc_str;
 }
 
-// The Mach-O `LC_SUB_UMBRELLA` command: names a sub-umbrella framework.
 sub_umbrella_command :: struct {
     cmd: u32;
     cmdsize: u32;
     sub_umbrella: lc_str;
 }
 
-// The Mach-O `LC_SUB_LIBRARY` command: names a sub-library.
 sub_library_command :: struct {
     cmd: u32;
     cmdsize: u32;
     sub_library: lc_str;
 }
 
-// The Mach-O `LC_PREBOUND_DYLIB` command: a library the image was prebound against and the modules it
-// links.
 prebound_dylib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -752,48 +571,34 @@ prebound_dylib_command :: struct {
     linked_modules: lc_str;
 }
 
-// The Mach-O `LC_LOAD_DYLINKER` and `LC_ID_DYLINKER` commands: the path of the dynamic linker.
 dylinker_command :: struct {
     cmd: u32;
     cmdsize: u32;
     name: lc_str;
 }
 
-// The Mach-O `LC_THREAD` and `LC_UNIXTHREAD` header; the initial register state follows it.
+// Followed by the thread state: a flavor word and a count, then the registers.
 thread_command :: struct {
     cmd: u32;
     cmdsize: u32;
 }
 
-// The 32-bit Mach-O `LC_ROUTINES` command: the address of the library initialization routine.
 routines_command :: struct {
     cmd: u32;
     cmdsize: u32;
     init_address: u32;
     init_module: u32;
-    reserved1: u32;
-    reserved2: u32;
-    reserved3: u32;
-    reserved4: u32;
-    reserved5: u32;
-    reserved6: u32;
 }
 
-// The 64-bit Mach-O `LC_ROUTINES_64` command: the address of the library initialization routine.
 routines_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
     init_address: u64;
     init_module: u64;
-    reserved1: u64;
-    reserved2: u64;
-    reserved3: u64;
-    reserved4: u64;
-    reserved5: u64;
-    reserved6: u64;
 }
 
-// The Mach-O `LC_SYMTAB` command: file offsets and counts of the symbol table and its string table.
+// Symbol table.
+
 symtab_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -803,8 +608,6 @@ symtab_command :: struct {
     strsize: u32;
 }
 
-// The Mach-O `LC_DYSYMTAB` command: splits the symbol table into local, external and undefined ranges and
-// locates the dynamic-linking tables.
 dysymtab_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -828,13 +631,14 @@ dysymtab_command :: struct {
     nlocrel: u32;
 }
 
-// One entry of a dylib table of contents: maps an externally defined symbol to the module that defines it.
+INDIRECT_SYMBOL_LOCAL :: 0x80000000;
+INDIRECT_SYMBOL_ABS :: 0x40000000;
+
 dylib_table_of_contents :: struct {
     symbol_index: u32;
     module_index: u32;
 }
 
-// A 32-bit dylib module table entry.
 dylib_module :: struct {
     module_name: u32;
     iextdefsym: u32;
@@ -851,8 +655,6 @@ dylib_module :: struct {
     objc_module_info_size: u32;
 }
 
-// A 64-bit dylib module table entry; differs from [dylib_module] in the width and position of the
-// Objective-C module info fields.
 dylib_module_64 :: struct {
     module_name: u32;
     iextdefsym: u32;
@@ -869,12 +671,11 @@ dylib_module_64 :: struct {
     objc_module_info_addr: u64;
 }
 
-// A dylib reference table entry; `__bitfield` packs a 24-bit symbol index and an 8-bit flags value.
+// The 24-bit symbol index and 8 flag bits are packed in `__bitfield`; see `get_isym` and `get_flags`.
 dylib_reference :: struct {
     __bitfield: u32;
 }
 
-// The Mach-O `LC_TWOLEVEL_HINTS` command: location and count of the two-level namespace hints table.
 twolevel_hints_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -882,42 +683,38 @@ twolevel_hints_command :: struct {
     nhints: u32;
 }
 
-// One two-level namespace hint; `__bitfield` packs an 8-bit sub-image index and a 24-bit table-of-contents
-// index.
+// The 8-bit sub-image index and 24-bit table-of-contents index are packed in `__bitfield`.
 twolevel_hint :: struct {
     __bitfield: u32;
 }
 
-// The Mach-O `LC_PREBIND_CKSUM` command: the checksum of a prebound library.
 prebind_cksum_command :: struct {
     cmd: u32;
     cmdsize: u32;
     cksum: u32;
 }
 
-// The Mach-O `LC_UUID` command: the 128-bit identifier of the image.
+// Identity, linking and signing.
+
+// LC_UUID: the 128-bit UUID that identifies this image.
 uuid_command :: struct {
     cmd: u32;
     cmdsize: u32;
     uuid: [16] u8;
 }
 
-// The Mach-O `LC_RPATH` command: a run-path search entry for `@rpath` library names.
 rpath_command :: struct {
     cmd: u32;
     cmdsize: u32;
     path: lc_str;
 }
 
-// The Mach-O `LC_TARGET_TRIPLE` command: the target triple the image was built for.
 target_triple_command :: struct {
     cmd: u32;
     cmdsize: u32;
     triple: lc_str;
 }
 
-// The shape shared by the Mach-O commands that point at a blob in `__LINKEDIT`, such as
-// `LC_CODE_SIGNATURE`, `LC_FUNCTION_STARTS` and `LC_DATA_IN_CODE`.
 linkedit_data_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -925,8 +722,6 @@ linkedit_data_command :: struct {
     datasize: u32;
 }
 
-// The 32-bit Mach-O `LC_ENCRYPTION_INFO` command: the encrypted file range and whether it is encrypted
-// (`cryptid`).
 encryption_info_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -935,18 +730,14 @@ encryption_info_command :: struct {
     cryptid: u32;
 }
 
-// The 64-bit Mach-O `LC_ENCRYPTION_INFO_64` command: [encryption_info_command] plus alignment padding.
 encryption_info_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
     cryptoff: u32;
     cryptsize: u32;
     cryptid: u32;
-    pad: u32;
 }
 
-// The Mach-O `LC_VERSION_MIN_*` commands: the minimum OS version and SDK version, each packed as
-// `xxxx.yy.zz`.
 version_min_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -954,8 +745,46 @@ version_min_command :: struct {
     sdk: u32;
 }
 
-// The Mach-O `LC_BUILD_VERSION` command: platform, minimum OS version and SDK version, followed by `ntools`
-// [build_tool_version] entries.
+// Platforms and the tools that built the file, for `build_version_command`.
+PLATFORM_UNKNOWN :: 0;
+PLATFORM_ANY :: 0xFFFFFFFF;
+PLATFORM_MACOS :: 1;
+PLATFORM_IOS :: 2;
+PLATFORM_TVOS :: 3;
+PLATFORM_WATCHOS :: 4;
+PLATFORM_BRIDGEOS :: 5;
+PLATFORM_MACCATALYST :: 6;
+PLATFORM_IOSSIMULATOR :: 7;
+PLATFORM_TVOSSIMULATOR :: 8;
+PLATFORM_WATCHOSSIMULATOR :: 9;
+PLATFORM_DRIVERKIT :: 10;
+PLATFORM_VISIONOS :: 11;
+PLATFORM_VISIONOSSIMULATOR :: 12;
+PLATFORM_FIRMWARE :: 13;
+PLATFORM_SEPOS :: 14;
+PLATFORM_MACOS_EXCLAVECORE :: 15;
+PLATFORM_MACOS_EXCLAVEKIT :: 16;
+PLATFORM_IOS_EXCLAVECORE :: 17;
+PLATFORM_IOS_EXCLAVEKIT :: 18;
+PLATFORM_TVOS_EXCLAVECORE :: 19;
+PLATFORM_TVOS_EXCLAVEKIT :: 20;
+PLATFORM_WATCHOS_EXCLAVECORE :: 21;
+PLATFORM_WATCHOS_EXCLAVEKIT :: 22;
+PLATFORM_VISIONOS_EXCLAVECORE :: 23;
+PLATFORM_VISIONOS_EXCLAVEKIT :: 24;
+
+TOOL_CLANG :: 1;
+TOOL_SWIFT :: 2;
+TOOL_LD :: 3;
+TOOL_LLD :: 4;
+TOOL_METAL :: 1024;
+TOOL_AIRLLD :: 1025;
+TOOL_AIRNT :: 1026;
+TOOL_AIRNT_PLUGIN :: 1027;
+TOOL_AIRPACK :: 1028;
+TOOL_GPUARCHIVER :: 1031;
+TOOL_METAL_FRAMEWORK :: 1032;
+
 build_version_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -965,14 +794,12 @@ build_version_command :: struct {
     ntools: u32;
 }
 
-// One tool entry that follows a [build_version_command].
 build_tool_version :: struct {
     tool: u32;
     version: u32;
 }
 
-// The Mach-O `LC_DYLD_INFO` and `LC_DYLD_INFO_ONLY` commands: file offset and size of each dyld opcode
-// stream (rebase, bind, weak bind, lazy bind) and the export trie.
+// Locations of the dyld rebase, bind, weak-bind, lazy-bind and export streams, which use the opcodes below.
 dyld_info_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -988,14 +815,67 @@ dyld_info_command :: struct {
     export_size: u32;
 }
 
-// The Mach-O `LC_LINKER_OPTION` command: `count` NUL-terminated option strings follow it.
+// Rebase opcodes.
+REBASE_TYPE_POINTER :: 1;
+REBASE_TYPE_TEXT_ABSOLUTE32 :: 2;
+REBASE_TYPE_TEXT_PCREL32 :: 3;
+REBASE_OPCODE_MASK :: 0xF0;
+REBASE_IMMEDIATE_MASK :: 0x0F;
+REBASE_OPCODE_DONE :: 0x00;
+REBASE_OPCODE_SET_TYPE_IMM :: 0x10;
+REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB :: 0x20;
+REBASE_OPCODE_ADD_ADDR_ULEB :: 0x30;
+REBASE_OPCODE_ADD_ADDR_IMM_SCALED :: 0x40;
+REBASE_OPCODE_DO_REBASE_IMM_TIMES :: 0x50;
+REBASE_OPCODE_DO_REBASE_ULEB_TIMES :: 0x60;
+REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB :: 0x70;
+REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB :: 0x80;
+
+// Bind opcodes.
+BIND_TYPE_POINTER :: 1;
+BIND_TYPE_TEXT_ABSOLUTE32 :: 2;
+BIND_TYPE_TEXT_PCREL32 :: 3;
+BIND_SPECIAL_DYLIB_SELF :: 0;
+BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE :: -1;
+BIND_SPECIAL_DYLIB_FLAT_LOOKUP :: -2;
+BIND_SPECIAL_DYLIB_WEAK_LOOKUP :: -3;
+BIND_SYMBOL_FLAGS_WEAK_IMPORT :: 0x1;
+BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION :: 0x8;
+BIND_OPCODE_MASK :: 0xF0;
+BIND_IMMEDIATE_MASK :: 0x0F;
+BIND_OPCODE_DONE :: 0x00;
+BIND_OPCODE_SET_DYLIB_ORDINAL_IMM :: 0x10;
+BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB :: 0x20;
+BIND_OPCODE_SET_DYLIB_SPECIAL_IMM :: 0x30;
+BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM :: 0x40;
+BIND_OPCODE_SET_TYPE_IMM :: 0x50;
+BIND_OPCODE_SET_ADDEND_SLEB :: 0x60;
+BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB :: 0x70;
+BIND_OPCODE_ADD_ADDR_ULEB :: 0x80;
+BIND_OPCODE_DO_BIND :: 0x90;
+BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB :: 0xA0;
+BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED :: 0xB0;
+BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB :: 0xC0;
+BIND_OPCODE_THREADED :: 0xD0;
+BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB :: 0x00;
+BIND_SUBOPCODE_THREADED_APPLY :: 0x01;
+
+// Export trie flags.
+EXPORT_SYMBOL_FLAGS_KIND_MASK :: 0x03;
+EXPORT_SYMBOL_FLAGS_KIND_REGULAR :: 0x00;
+EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL :: 0x01;
+EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE :: 0x02;
+EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION :: 0x04;
+EXPORT_SYMBOL_FLAGS_REEXPORT :: 0x08;
+EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER :: 0x10;
+EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER :: 0x20;
+
 linker_option_command :: struct {
     cmd: u32;
     cmdsize: u32;
     count: u32;
 }
 
-// The obsolete Mach-O `LC_SYMSEG` command: location of a symbol segment.
 symseg_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -1003,13 +883,11 @@ symseg_command :: struct {
     size: u32;
 }
 
-// The obsolete Mach-O `LC_IDENT` command header.
 ident_command :: struct {
     cmd: u32;
     cmdsize: u32;
 }
 
-// The Mach-O `LC_FVMFILE` command: a fixed VM file and its load address.
 fvmfile_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -1017,8 +895,6 @@ fvmfile_command :: struct {
     header_addr: u32;
 }
 
-// The Mach-O `LC_MAIN` command: the entry point as a file offset within `__TEXT` and the initial stack
-// size, 0 for the default.
 entry_point_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -1026,31 +902,30 @@ entry_point_command :: struct {
     stacksize: u64;
 }
 
-// The Mach-O `LC_SOURCE_VERSION` command: the version of the sources the image was built from, packed in
-// `version`.
 source_version_command :: struct {
     cmd: u32;
     cmdsize: u32;
     version: u64;
 }
 
-// One `LC_DATA_IN_CODE` entry: a data range inside code, at file offset `offset`, `length` bytes, and its
-// `kind`.
 data_in_code_entry :: struct {
     offset: u32;
     length: u16;
     kind: u16;
 }
 
-// A Mach-O thread-local variable descriptor: the accessor thunk, the key and the offset within the thread-
-// local block.
+DICE_KIND_DATA :: 0x0001;
+DICE_KIND_JUMP_TABLE8 :: 0x0002;
+DICE_KIND_JUMP_TABLE16 :: 0x0003;
+DICE_KIND_JUMP_TABLE32 :: 0x0004;
+DICE_KIND_ABS_JUMP_TABLE32 :: 0x0005;
+
 tlv_descriptor :: struct {
-    thunk: #type (unknown0: *tlv_descriptor) -> *void #c_call;
+    thunk: (descriptor: *tlv_descriptor) -> *void #c_call;
     key: u64;
     offset: u64;
 }
 
-// The Mach-O `LC_NOTE` command: a data range in the file owned by `data_owner`.
 note_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -1059,32 +934,36 @@ note_command :: struct {
     size: u64;
 }
 
-// The Mach-O `LC_FILESET_ENTRY` command: one member image of a file set, with its address, file offset and
-// entry name.
 fileset_entry_command :: struct {
     cmd: u32;
     cmdsize: u32;
     vmaddr: u64;
     fileoff: u64;
     entry_id: lc_str;
-    reserved: u32;
 }
 
-// A Mach-O relocation entry; `r_address` is the offset in the section and `__bitfield` packs the symbol
-// number, pc-relative flag, length, extern flag and type.
+//
+// Mach-O: relocations and symbols
+//
+
+// Relocation entries (`<mach-o/reloc.h>`). The fields after the address are bit-packed into `__bitfield`;
+// the accessors are `get_r_symbolnum`, `get_r_pcrel`, `get_r_length`, `get_r_extern` and `get_r_type`.
 relocation_info :: struct {
     r_address: s32;
     __bitfield: u32;
 }
 
-// A scattered Mach-O relocation entry; `__bitfield` packs the scattered flag, pc-relative flag, length,
-// type and offset, and `r_value` is the target address.
+// The form of an entry whose `R_SCATTERED` bit is set, with the accessors `get_r_address`, `get_r_type`,
+// `get_r_length`, `get_r_pcrel` and `get_r_scattered`.
 scattered_relocation_info :: struct {
     __bitfield: u32;
     r_value: s32;
 }
 
-// Mach-O relocation types shared by architectures without their own list.
+R_ABS :: 0;
+R_SCATTERED :: 0x80000000;
+
+// Relocation types of the i386 and generic ABI.
 reloc_type_generic :: enum u32 {
     VANILLA :: 0;
     PAIR :: 1;
@@ -1094,29 +973,7 @@ reloc_type_generic :: enum u32 {
     TLV :: 5;
 }
 
-// A 32-bit Mach-O symbol table entry.
-nlist :: struct {
-    n_un: struct {
-        n_strx: u32;
-    };
-    n_type: u8;
-    n_sect: u8;
-    n_desc: s16;
-    n_value: u32;
-}
-
-// A 64-bit Mach-O symbol table entry: string-table index, type byte, section number, description and value.
-nlist_64 :: struct {
-    n_un: struct {
-        n_strx: u32;
-    };
-    n_type: u8;
-    n_sect: u8;
-    n_desc: u16;
-    n_value: u64;
-}
-
-// Mach-O relocation types for x86-64.
+// Relocation types of x86-64.
 reloc_type_x86_64 :: enum u32 {
     UNSIGNED :: 0;
     SIGNED :: 1;
@@ -1130,7 +987,7 @@ reloc_type_x86_64 :: enum u32 {
     TLV :: 9;
 }
 
-// Mach-O relocation types for arm64.
+// Relocation types of arm64.
 reloc_type_arm64 :: enum u32 {
     UNSIGNED :: 0;
     SUBTRACTOR :: 1;
@@ -1146,7 +1003,339 @@ reloc_type_arm64 :: enum u32 {
     AUTHENTICATED_POINTER :: 11;
 }
 
-// The COFF file header that follows the PE signature, or starts a COFF object.
+// A 32-bit symbol table entry.
+nlist :: struct {
+    n_un: struct {
+        n_strx: u32;
+    };
+    n_type: u8;
+    n_sect: u8;
+    n_desc: s16;
+    n_value: u32;
+}
+
+// A 64-bit symbol table entry.
+nlist_64 :: struct {
+    n_un: struct {
+        n_strx: u32;
+    };
+    n_type: u8;
+    n_sect: u8;
+    n_desc: u16;
+    n_value: u64;
+}
+
+// `n_type` bits and values (`<mach-o/nlist.h>`, `<mach-o/stab.h>`): the debugging (stab) entries, then the masks and kinds of ordinary symbols.
+N_GSYM :: 0x20;
+N_FNAME :: 0x22;
+N_FUN :: 0x24;
+N_STSYM :: 0x26;
+N_LCSYM :: 0x28;
+N_BNSYM :: 0x2e;
+N_AST :: 0x32;
+N_OPT :: 0x3c;
+N_RSYM :: 0x40;
+N_SLINE :: 0x44;
+N_ENSYM :: 0x4e;
+N_SSYM :: 0x60;
+N_SO :: 0x64;
+N_OSO :: 0x66;
+N_LIB :: 0x68;
+N_LSYM :: 0x80;
+N_BINCL :: 0x82;
+N_SOL :: 0x84;
+N_PARAMS :: 0x86;
+N_VERSION :: 0x88;
+N_OLEVEL :: 0x8A;
+N_PSYM :: 0xa0;
+N_EINCL :: 0xa2;
+N_ENTRY :: 0xa4;
+N_LBRAC :: 0xc0;
+N_EXCL :: 0xc2;
+N_RBRAC :: 0xe0;
+N_BCOMM :: 0xe2;
+N_ECOMM :: 0xe4;
+N_ECOML :: 0xe8;
+N_LENG :: 0xfe;
+
+N_PC :: 0x30;
+N_STAB :: 0xe0;
+N_PEXT :: 0x10;
+N_TYPE :: 0x0e;
+N_EXT :: 0x01;
+N_UNDF :: 0x0;
+N_ABS :: 0x2;
+N_SECT :: 0xe;
+N_PBUD :: 0xc;
+N_INDR :: 0xa;
+
+// Section numbers, library ordinals and `n_desc` bits.
+NO_SECT :: 0;
+MAX_SECT :: 255;
+
+REFERENCE_TYPE :: 0x7;
+REFERENCE_FLAG_UNDEFINED_NON_LAZY :: 0;
+REFERENCE_FLAG_UNDEFINED_LAZY :: 1;
+REFERENCE_FLAG_DEFINED :: 2;
+REFERENCE_FLAG_PRIVATE_DEFINED :: 3;
+REFERENCE_FLAG_PRIVATE_UNDEFINED_NON_LAZY :: 4;
+REFERENCE_FLAG_PRIVATE_UNDEFINED_LAZY :: 5;
+REFERENCED_DYNAMICALLY :: 0x0010;
+
+SELF_LIBRARY_ORDINAL :: 0x0;
+MAX_LIBRARY_ORDINAL :: 0xfd;
+DYNAMIC_LOOKUP_ORDINAL :: 0xfe;
+EXECUTABLE_ORDINAL :: 0xff;
+
+N_NO_DEAD_STRIP :: 0x0020;
+N_DESC_DISCARDED :: 0x0020;
+N_WEAK_REF :: 0x0040;
+N_WEAK_DEF :: 0x0080;
+N_REF_TO_WEAK :: 0x0080;
+N_ARM_THUMB_DEF :: 0x0008;
+N_SYMBOL_RESOLVER :: 0x0100;
+N_ALT_ENTRY :: 0x0200;
+N_COLD_FUNC :: 0x0400;
+
+//
+// Mach-O: parsed file
+//
+
+// One architecture slice of a universal binary.
+Arch_File :: struct {
+    cpu_type: Cpu_Type;
+    cpu_subtype: Cpu_Subtype;
+    data: [] u8;
+}
+
+// A universal (fat) binary. Each slice in `files` points into `content`.
+Apple_Universal_Binary :: struct {
+    content: string;
+    files: [] Arch_File;
+}
+
+// A parsed Mach-O file. `content` is the whole file; the pointers point into it.
+Mach_O :: struct {
+    header: *Mach_Header;
+    load_commands: [] *Load_Command;
+    sections: [..] *Section_64;
+    symbols: [..] Mach_Symbol;
+    debug_info_section: *Section_64;
+    debug_abbrev_section: *Section_64;
+    debug_str_section: *Section_64;
+    debug_line_section: *Section_64;
+    content: string;
+}
+
+// The common start of the 32-bit and 64-bit headers, with typed fields.
+Mach_Header :: struct {
+    magic: u32;
+    cputype: Cpu_Type;
+    cpusubtype: Cpu_Subtype;
+    filetype: u32;
+    ncmds: u32;
+    sizeofcmds: u32;
+    flags: Mach_Header_Flags;
+}
+
+// The `flags` of [Mach_Header].
+Mach_Header_Flags :: enum_flags u32 {
+    NOUNDEFS :: 0x1;
+    INCRLINK :: 0x2;
+    DYLDLINK :: 0x4;
+    BINDATLOAD :: 0x8;
+    PREBOUND :: 0x10;
+    SPLIT_SEGS :: 0x20;
+    LAZY_INIT :: 0x40;
+    TWOLEVEL :: 0x80;
+    FORCE_FLAT :: 0x100;
+    NOMULTIDEFS :: 0x200;
+    NOFIXPREBINDING :: 0x400;
+    PREBINDABLE :: 0x800;
+    ALLMODSBOUND :: 0x1000;
+    SUBSECTIONS_VIA_SYMBOLS :: 0x2000;
+    CANONICAL :: 0x4000;
+    WEAK_DEFINES :: 0x8000;
+    BINDS_TO_WEAK :: 0x10000;
+    ALLOW_STACK_EXECUTION :: 0x20000;
+    ROOT_SAFE :: 0x40000;
+    SETUID_SAFE :: 0x80000;
+    NO_REEXPORTED_DYLIBS :: 0x100000;
+    PIE :: 0x200000;
+    DEAD_STRIPPABLE_DYLIB :: 0x400000;
+    HAS_TLV_DESCRIPTORS :: 0x800000;
+    NO_HEAP_EXECUTION :: 0x1000000;
+    NLIST_OUTOFSYNC_WITH_DYLDINFO :: 0x04000000;
+    SIM_SUPPORT :: 0x08000000;
+    DYLIB_IN_CACHE :: 0x80000000;
+}
+
+// The `platform` of a build-version command.
+Mach_Platform :: enum u32 {
+    UNKNOWN :: 0;
+    ANY :: 0xFFFFFFFF;
+    MACOS :: 1;
+    IOS :: 2;
+    TVOS :: 3;
+    WATCHOS :: 4;
+    BRIDGEOS :: 5;
+    MACCATALYST :: 6;
+    IOSSIMULATOR :: 7;
+    TVOSSIMULATOR :: 8;
+    WATCHOSSIMULATOR :: 9;
+    DRIVERKIT :: 10;
+    VISIONOS :: 11;
+    VISIONOSSIMULATOR :: 12;
+    FIRMWARE :: 13;
+    SEPOS :: 14;
+    MACOS_EXCLAVECORE :: 15;
+    MACOS_EXCLAVEKIT :: 16;
+    IOS_EXCLAVECORE :: 17;
+    IOS_EXCLAVEKIT :: 18;
+    TVOS_EXCLAVECORE :: 19;
+    TVOS_EXCLAVEKIT :: 20;
+    WATCHOS_EXCLAVECORE :: 21;
+    WATCHOS_EXCLAVEKIT :: 22;
+    VISIONOS_EXCLAVECORE :: 23;
+    VISIONOS_EXCLAVEKIT :: 24;
+}
+
+// Start of every load command.
+Load_Command :: struct {
+    cmd: Load_Command_Type;
+    cmdsize: u32;
+}
+
+Segment_Command_64 :: struct {
+    using base: Load_Command;
+    segname: [16] u8;
+    vmaddr: u64;
+    vmsize: u64;
+    fileoff: u64;
+    filesize: u64;
+    maxprot: vm_prot_t;
+    initprot: vm_prot_t;
+    nsects: u32;
+    flags: Segment_Flags;
+}
+
+Section_64 :: struct {
+    sectname: [16] u8;
+    segname: [16] u8;
+    addr: u64;
+    size: u64;
+    offset: u32;
+    align: u32;
+    reloff: u32;
+    nreloc: u32;
+    flags: Section_Flags;
+}
+
+Symtab_Command :: struct {
+    using base: Load_Command;
+    symoff: u32;
+    nsyms: u32;
+    stroff: u32;
+    strsize: u32;
+}
+
+Uuid_Command :: struct {
+    using base: Load_Command;
+    uuid: [16] u8;
+}
+
+Build_Version_Command :: struct {
+    using base: Load_Command;
+    platform: Mach_Platform;
+    minos: u32;
+    sdk: u32;
+    ntools: u32;
+}
+
+// A symbol table entry with its name resolved. `type` is read as `symbolic_type` for debugging (stab) entries and as `type` otherwise.
+Mach_Symbol :: struct {
+    name: string;
+    type: union {
+        symbolic_type: Mach_Symbolic_Symbol_Type;
+        type: Mach_Symbol_Type;
+    };
+    flags: Mach_Symbol_Flags;
+    description: u16;
+    value: u64;
+    section: u8;
+}
+
+// The kind of an ordinary symbol: `n_type & N_TYPE`.
+Mach_Symbol_Type :: enum u8 {
+    UNDEFINED :: N_UNDF;
+    ABSOLUTE :: N_ABS;
+    SECTION :: N_SECT;
+    PREBOUND :: N_PBUD;
+    INDIRECT :: N_INDR;
+}
+
+// The kind of a debugging (stab) symbol: the whole `n_type`.
+Mach_Symbolic_Symbol_Type :: enum u8 {
+    GLOBAL :: N_GSYM;
+    F77_NAME :: N_FNAME;
+    PROC_NAME :: N_FUN;
+    DATA_VAR :: N_STSYM;
+    BSS_VAR :: N_LCSYM;
+    BEGIN_NSECT :: N_BNSYM;
+    AST :: N_AST;
+    GCC_OPT :: N_OPT;
+    REGISTER :: N_RSYM;
+    SRC_LINE :: N_SLINE;
+    END_NSECT :: N_ENSYM;
+    STRUCT :: N_SSYM;
+    SOURCE_FILE :: N_SO;
+    OBJECT_FILE :: N_OSO;
+    LOCAL :: N_LSYM;
+    BEGIN_COMMON :: N_BCOMM;
+    END_COMMON :: N_ECOMM;
+    END_COMMON_LOCAL :: N_ECOML;
+    LENGTH :: N_LENG;
+}
+
+// Properties of a symbol: external (`N_EXT`), private external (`N_PEXT`) or a debugging entry.
+Mach_Symbol_Flags :: enum_flags u8 {
+    EXTERNAL;
+    PRIVATE_EXTERNAL;
+    SYMBOLIC;
+}
+
+//
+// PE/COFF
+//
+
+// The DOS stub header that starts a PE image, and the two signatures.
+MS_DOS_MAGIC_PREFIX :: 0x5a4d;
+PE_MAGIC_PREFIX :: 0x00004550;
+
+// The classic MZ header; `lfanew` is the file offset of the `PE\0\0` signature.
+Ms_Dos_Header :: struct {
+    magic: u16;
+    cblp: u16;
+    cp: u16;
+    crlc: u16;
+    cparhdr: u16;
+    minalloc: u16;
+    maxalloc: u16;
+    ss: u16;
+    sp: u16;
+    csum: u16;
+    ip: u16;
+    cs: u16;
+    lfarlc: u16;
+    ovno: u16;
+    res: [4] u16;
+    oemid: u16;
+    oeminfo: u16;
+    res2: [10] u16;
+    lfanew: u32;
+}
+
+// The COFF file header, 20 bytes.
 Coff_Header :: struct {
     machine: Machine_Type;
     num_sections: u16;
@@ -1157,127 +1346,7 @@ Coff_Header :: struct {
     characteristics: Header_Characteristics;
 }
 
-// The standard fields of the PE optional header for PE32+ (64-bit) images; `magic` tells the two layouts
-// apart.
-Coff_Optional_Header_Pe32_Plus :: struct {
-    magic: Magic;
-    major_linker_version: u8;
-    minor_linker_version: u8;
-    size_of_code: u32;
-    size_of_initialized_data: u32;
-    size_of_uninitialized_data: u32;
-    address_of_entry_point: u32;
-    base_of_code: u32;
-    Magic :: enum u16 {
-        PE32 :: 0x010b;
-        PE32_PLUS :: 0x020b;
-    };
-}
-
-// The standard fields of the PE optional header for PE32 (32-bit) images: the PE32+ fields plus
-// `base_of_data`.
-Coff_Optional_Header_Pe32 :: struct {
-    using base: Coff_Optional_Header_Pe32_Plus;
-    base_of_data: u32;
-}
-
-// The Windows-specific part of the PE optional header. `Size_Offset_Type` is `u32` for PE32 and `u64` for
-// PE32+, see the `_Pe32` and `_Pe32_Plus` aliases.
-Coff_Optional_Header_Windows_Specific :: struct(Size_Offset_Type: Type) {
-    image_base: Size_Offset_Type;
-    section_alignment: u32;
-    file_alignment: u32;
-    major_operating_system_version: u16;
-    minor_operating_system_version: u16;
-    major_image_version: u16;
-    minor_image_version: u16;
-    major_subsystem_version: u16;
-    minor_subsystem_version: u16;
-    win32_version_value: u32;
-    size_of_image: u32;
-    size_of_headers: u32;
-    check_sum: u32;
-    subsystem: Windows_Subsystem_Type;
-    dll_characteristics: Windows_Dll_Characteristics;
-    size_of_stack_reserve: Size_Offset_Type;
-    size_of_stack_commit: Size_Offset_Type;
-    size_of_heap_reserve: Size_Offset_Type;
-    size_of_heap_commit: Size_Offset_Type;
-    loader_flags: u32;
-    number_of_rva_and_sizes: u32;
-}
-
-// One PE data directory entry: an RVA and a size in bytes.
-Coff_Data_Directory :: struct {
-    virtual_address: u32;
-    size: u32;
-}
-
-// Positions of the well-known entries in the PE data directory array.
-Coff_Data_Directory_Index :: enum {
-    Export_Table :: 0;
-    Import_Table :: 1;
-    Resource_Table :: 2;
-    Exception_Table :: 3;
-    Certificate_Table :: 4;
-    Base_Relocation_Table :: 5;
-    Debug :: 6;
-    Architecture :: 7;
-    Global_Ptr :: 8;
-    TLS_Table :: 9;
-    Load_Config_Table :: 10;
-    Bound_Import :: 11;
-    IAT :: 12;
-    Delay_Import_Descriptor :: 13;
-    CLR_Runtime_Header :: 14;
-}
-
-// One entry of the PE debug directory.
-Coff_Debug_Directory_Entry :: struct {
-    characteristics: u32;
-    time_date_stamp: u32;
-    major_version: u16;
-    minor_version: u16;
-    type: Coff_Debug_Type;
-    size_of_data: u32;
-    address_of_raw_data: u32;
-    pointer_to_raw_data: u32;
-}
-
-// The kinds of debug information a [Coff_Debug_Directory_Entry] can point at.
-Coff_Debug_Type :: enum u32 {
-    TYPE_UNKNOWN :: 0;
-    TYPE_COFF :: 1;
-    TYPE_CODEVIEW :: 2;
-    TYPE_FPO :: 3;
-    TYPE_MISC :: 4;
-    TYPE_EXCEPTION :: 5;
-    TYPE_FIXUP :: 6;
-    TYPE_OMAP_TO_SRC :: 7;
-    TYPE_OMAP_FROM_SRC :: 8;
-    TYPE_BORLAND :: 9;
-    TYPE_CLSID :: 11;
-    TYPE_REPRO :: 16;
-    TYPE_EMBEDDED :: 17;
-    TYPE_CRYPTO_HASH :: 19;
-    TYPE_EX_DLLCHARACTERISTICS :: 20;
-}
-
-// A COFF section header; `name` is NUL-padded to 8 bytes.
-Coff_Section_Header :: struct {
-    name: [8] u8;
-    virtual_size: u32;
-    virtual_address: u32;
-    size_of_raw_data: u32;
-    pointer_to_raw_data: u32;
-    pointer_to_relocations: u32;
-    pointer_to_line_numbers: u32;
-    number_of_relocations: u16;
-    number_of_line_numbers: u16;
-    characteristics: Section_Characteristics;
-}
-
-// COFF machine identifiers, the `machine` field of [Coff_Header].
+// The `machine` field of the COFF header.
 Machine_Type :: enum u16 {
     UNKNOWN :: 0x0;
     AM33 :: 0x1d3;
@@ -1308,7 +1377,7 @@ Machine_Type :: enum u16 {
     WCEMIPSV2 :: 0x169;
 }
 
-// Flags in the `characteristics` field of [Coff_Header].
+// The `characteristics` field of the COFF header.
 Header_Characteristics :: enum_flags u16 {
     RELOCS_STRIPPED :: 0x0001;
     EXECUTABLE_IMAGE :: 0x0002;
@@ -1327,7 +1396,59 @@ Header_Characteristics :: enum_flags u16 {
     BYTES_REVERSED_HI :: 0x8000;
 }
 
-// The subsystem a PE image requires, the `subsystem` field of the Windows-specific header.
+// Optional header, standard fields. `magic` selects PE32 or PE32+.
+Coff_Optional_Header_Pe32_Plus :: struct {
+    Magic :: enum u16 {
+        PE32 :: 0x010b;
+        PE32_PLUS :: 0x020b;
+    }
+
+    magic: Magic;
+    major_linker_version: u8;
+    minor_linker_version: u8;
+    size_of_code: u32;
+    size_of_initialized_data: u32;
+    size_of_uninitialized_data: u32;
+    address_of_entry_point: u32;
+    base_of_code: u32;
+}
+
+// The PE32 standard fields: the PE32+ ones plus `base_of_data`.
+Coff_Optional_Header_Pe32 :: struct {
+    using base: Coff_Optional_Header_Pe32_Plus;
+    base_of_data: u32;
+}
+
+// The Windows-specific fields that follow the standard ones. The four size/offset members are 32 bits in
+// PE32 and 64 bits in PE32+.
+Coff_Optional_Header_Windows_Specific :: struct(Size_Offset_Type: Type) {
+    image_base: Size_Offset_Type;
+    section_alignment: u32;
+    file_alignment: u32;
+    major_operating_system_version: u16;
+    minor_operating_system_version: u16;
+    major_image_version: u16;
+    minor_image_version: u16;
+    major_subsystem_version: u16;
+    minor_subsystem_version: u16;
+    win32_version_value: u32;
+    size_of_image: u32;
+    size_of_headers: u32;
+    check_sum: u32;
+    subsystem: Windows_Subsystem_Type;
+    dll_characteristics: Windows_Dll_Characteristics;
+    size_of_stack_reserve: Size_Offset_Type;
+    size_of_stack_commit: Size_Offset_Type;
+    size_of_heap_reserve: Size_Offset_Type;
+    size_of_heap_commit: Size_Offset_Type;
+    loader_flags: u32;
+    number_of_rva_and_sizes: u32;
+}
+
+Coff_Optional_Header_Windows_Specific_Pe32 :: Coff_Optional_Header_Windows_Specific(u32);
+Coff_Optional_Header_Windows_Specific_Pe32_Plus :: Coff_Optional_Header_Windows_Specific(u64);
+
+// The `subsystem` field of the Windows-specific header.
 Windows_Subsystem_Type :: enum u16 {
     UNKNOWN :: 0;
     NATIVE :: 1;
@@ -1345,7 +1466,7 @@ Windows_Subsystem_Type :: enum u16 {
     WINDOWS_BOOT_APPLICATION :: 16;
 }
 
-// Flags in the `dll_characteristics` field of the PE Windows-specific header.
+// The `dll_characteristics` field of the Windows-specific header.
 Windows_Dll_Characteristics :: enum_flags u16 {
     HIGH_ENTROPY_VA :: 0x0020;
     DYNAMIC_BASE :: 0x0040;
@@ -1360,9 +1481,76 @@ Windows_Dll_Characteristics :: enum_flags u16 {
     TERMINAL_SERVER_AWARE :: 0x8000;
 }
 
-// Flags in the `characteristics` field of a [Coff_Section_Header].
-//
-// // The `ALIGN_*` members are a 4-bit value in bits 20 to 23, not independent bits.
+// An entry of the data-directory table: a relative virtual address and a size.
+Coff_Data_Directory :: struct {
+    virtual_address: u32;
+    size: u32;
+}
+
+// Positions in the data-directory table.
+Coff_Data_Directory_Index :: enum {
+    Export_Table :: 0;
+    Import_Table :: 1;
+    Resource_Table :: 2;
+    Exception_Table :: 3;
+    Certificate_Table :: 4;
+    Base_Relocation_Table :: 5;
+    Debug :: 6;
+    Architecture :: 7;
+    Global_Ptr :: 8;
+    TLS_Table :: 9;
+    Load_Config_Table :: 10;
+    Bound_Import :: 11;
+    IAT :: 12;
+    Delay_Import_Descriptor :: 13;
+    CLR_Runtime_Header :: 14;
+}
+
+Coff_Debug_Directory_Entry :: struct {
+    characteristics: u32;
+    time_date_stamp: u32;
+    major_version: u16;
+    minor_version: u16;
+    type: Coff_Debug_Type;
+    size_of_data: u32;
+    address_of_raw_data: u32;
+    pointer_to_raw_data: u32;
+}
+
+// The `type` of a debug directory entry.
+Coff_Debug_Type :: enum u32 {
+    TYPE_UNKNOWN :: 0;
+    TYPE_COFF :: 1;
+    TYPE_CODEVIEW :: 2;
+    TYPE_FPO :: 3;
+    TYPE_MISC :: 4;
+    TYPE_EXCEPTION :: 5;
+    TYPE_FIXUP :: 6;
+    TYPE_OMAP_TO_SRC :: 7;
+    TYPE_OMAP_FROM_SRC :: 8;
+    TYPE_BORLAND :: 9;
+    TYPE_CLSID :: 11;
+    TYPE_REPRO :: 16;
+    TYPE_EMBEDDED :: 17;
+    TYPE_CRYPTO_HASH :: 19;
+    TYPE_EX_DLLCHARACTERISTICS :: 20;
+}
+
+// A section table entry, 40 bytes.
+Coff_Section_Header :: struct {
+    name: [8] u8;
+    virtual_size: u32;
+    virtual_address: u32;
+    size_of_raw_data: u32;
+    pointer_to_raw_data: u32;
+    pointer_to_relocations: u32;
+    pointer_to_line_numbers: u32;
+    number_of_relocations: u16;
+    number_of_line_numbers: u16;
+    characteristics: Section_Characteristics;
+}
+
+// The `characteristics` of a section header.
 Section_Characteristics :: enum_flags u32 {
     TYPE_NO_PAD :: 0x00000008;
     CNT_CODE :: 0x00000020;
@@ -1401,21 +1589,21 @@ Section_Characteristics :: enum_flags u32 {
     MEM_WRITE :: 0x80000000;
 }
 
-// One `.pdata` entry: the RVA range of a function and the RVA of its unwind info.
+// A function table entry of the `.pdata` section (x64).
 Pdata_Entry :: struct {
     begin_address: u32;
     end_address: u32;
     unwind_info_address: u32;
 }
 
-// A COFF relocation record, unaligned as stored in the file.
-Coff_Relocation :: struct {
-    virtual_address: u32 #align 1;
-    symbol_index: u32 #align 1;
-    type: Coff_Relocation_Type_x64 #align 1;
+// A relocation record, 10 bytes. The type names are those of x64.
+Coff_Relocation :: struct #no_padding {
+    virtual_address: u32;
+    symbol_index: u32;
+    type: Coff_Relocation_Type_x64;
 }
 
-// COFF relocation types for x64.
+// The `type` of a relocation for AMD64 images.
 Coff_Relocation_Type_x64 :: enum u16 {
     ABSOLUTE :: 0x0000;
     ADDR64 :: 0x0001;
@@ -1436,24 +1624,24 @@ Coff_Relocation_Type_x64 :: enum u16 {
     SSPAN32 :: 0x0010;
 }
 
-// A COFF symbol table record, unaligned as stored in the file. `name` is either the inline short name or,
-// when the first 4 bytes are zero, an offset into the string table.
-Coff_Symbol :: struct {
+// A symbol table entry, 18 bytes. A name of 8 bytes or less is stored inline in `short_name`; a longer one
+// has `zeroes == 0` and `offset` into the string table.
+Coff_Symbol :: struct #no_padding {
     name: union {
         short_name: [8] u8;
         long_name: struct {
-            zeroes: u32 #align 1;
-            offset: u32 #align 1;
+            zeroes: u32;
+            offset: u32;
         };
-    } #align 1;
-    value: u32 #align 1;
-    section_number: u16 #align 1;
-    type: u16 #align 1;
-    storage_class: Coff_Symbol_Storage_Class #align 1;
-    number_of_aux_symbols: u8 #align 1;
+    };
+    value: u32;
+    section_number: u16;
+    type: u16;
+    storage_class: Coff_Symbol_Storage_Class;
+    number_of_aux_symbols: u8;
 }
 
-// COFF symbol storage classes, the `storage_class` field of [Coff_Symbol].
+// The `storage_class` of a symbol.
 Coff_Symbol_Storage_Class :: enum u8 {
     END_OF_FUNCTION :: 0xFF;
     NULL :: 0;
@@ -1484,7 +1672,9 @@ Coff_Symbol_Storage_Class :: enum u8 {
     CLR_TOKEN :: 107;
 }
 
-// The fixed 4-byte header of x64 unwind info, with the version and flags still packed in `version_flags`.
+// x64 unwind data (the `.xdata` section).
+
+// The four fixed bytes of an UNWIND_INFO record; `version_flags` holds a 3-bit version and 5 flag bits.
 Unwind_Info_Header :: struct {
     version_flags: u8;
     prolog_size: u8;
@@ -1492,8 +1682,8 @@ Unwind_Info_Header :: struct {
     frame_register: u8;
 }
 
-// Decoded x64 unwind info. `unwind_codes` holds the 16-bit unwind code slots; `extra` is the exception
-// handler when `flags` has `EHANDLER` or `UHANDLER`, or the chained entry when it has `CHAININFO`.
+// The decoded form of an unwind record. `extra` is the exception handler or the chained function entry,
+// depending on `flags`.
 Unwind_Info :: struct {
     version: u8;
     flags: Unwind_Info_Flags;
@@ -1507,7 +1697,6 @@ Unwind_Info :: struct {
     };
 }
 
-// Flags in the unwind info header.
 Unwind_Info_Flags :: enum_flags u8 {
     NHANDLER :: 0x0;
     EHANDLER :: 0x1;
@@ -1515,19 +1704,16 @@ Unwind_Info_Flags :: enum_flags u8 {
     CHAININFO :: 0x4;
 }
 
-// The exception handler record in unwind info: the RVA of the handler.
 Unwind_Info_Exception_Handler :: struct {
     address: u32;
 }
 
-// One x64 unwind code slot: the prolog offset, and the operation code and operation info packed in
-// `code_info`.
+// One unwind code slot; `code_info` holds the operation in its low 4 bits and its operand info in the high 4.
 Unwind_Code :: struct {
     prolog_offset: u8;
     code_info: u8;
 }
 
-// The x64 unwind operations, the low 4 bits of [Unwind_Code.code_info].
 Unwind_Operation_Code :: enum u8 {
     PUSH_NONVOL :: 0;
     ALLOC_LARGE :: 1;
@@ -1540,7 +1726,7 @@ Unwind_Operation_Code :: enum u8 {
     PUSH_MACHFRAME :: 10;
 }
 
-// The x64 general registers by their unwind-info encoding.
+// Register numbers used by the unwind operations, in hardware encoding order.
 Unwind_Operation_Info_Register :: enum {
     RAX :: 0;
     RCX :: 1;
@@ -1560,41 +1746,22 @@ Unwind_Operation_Info_Register :: enum {
     R15 :: 15;
 }
 
-// A parsed ELF64 image: the headers, the sections the reader needs, the symbol tables and the file bytes.
-Elf :: struct {
-    header: *Elf_Header_64;
-    program_header_table: [] Elf_Program_Header_64;
-    sections: [] Elf_Section_Header;
-    section_names: string;
-    text_section: *Elf_Section_Header;
-    debug_info_section_index: int;
-    debug_line_section_index: int;
-    debug_info_section: *Elf_Section_Header;
-    debug_abbrev_section: *Elf_Section_Header;
-    debug_str_section: *Elf_Section_Header;
-    debug_line_section: *Elf_Section_Header;
-    debug_loc_section: *Elf_Section_Header;
-    debug_ranges_section: *Elf_Section_Header;
-    text: [] u8;
-    symbols: [] Elf_Symbol;
-    symbol_names: string;
-    dynamic_symbols: [] Elf_Symbol;
-    dynamic_symbol_names: string;
-    content: string;
-}
+//
+// ELF
+//
 
-// The ELF file header. `Offset_Type` is `u32` for 32-bit files and `u64` for 64-bit files, see
-// [Elf_Header_32] and [Elf_Header_64].
+// The ELF file header, 64 bytes in the 64-bit form and 52 in the 32-bit form. `Offset_Type` is the width of the
+// address fields.
 Elf_Header :: struct(Offset_Type: Type) {
     ident: struct {
-        magic: u32;
+        magic: u32; // 0x7f 'E' 'L' 'F'
         class: Elf_Class;
         data: Elf_Endianness;
         version: u8;
         os_abi: Elf_Abi;
         abi_version: u8;
-        pad: [7] u8;
-    };
+        padding: [7] u8;
+    }
     type: Elf_Type;
     machine: Elf_Machine;
     version: u32;
@@ -1610,26 +1777,29 @@ Elf_Header :: struct(Offset_Type: Type) {
     section_names_section_index: u16;
 }
 
-// The file class in the ELF identification: 32-bit or 64-bit.
+Elf_Header_64 :: Elf_Header(u64);
+Elf_Header_32 :: Elf_Header(u32);
+
+// The word size of the file: `ident.class`.
 Elf_Class :: enum u8 {
     _32_BIT :: 1;
     _64_BIT :: 2;
 }
 
-// The byte order in the ELF identification.
+// The byte order of the file: `ident.data`.
 Elf_Endianness :: enum u8 {
     LSB :: 1;
     MSB :: 2;
 }
 
-// The OS ABI in the ELF identification.
+// The OS ABI: `ident.os_abi`.
 Elf_Abi :: enum u8 {
     SYSTEM_V :: 0x00;
     LINUX :: 0x03;
     FREEBSD :: 0x09;
 }
 
-// The object file type, the `type` field of [Elf_Header].
+// The file type: `type`.
 Elf_Type :: enum u16 {
     NONE :: 0x00;
     REL :: 0x01;
@@ -1642,13 +1812,13 @@ Elf_Type :: enum u16 {
     HIPROC :: 0xFFFF;
 }
 
-// The machine identifiers this module knows, the `machine` field of [Elf_Header].
+// The `machine` field.
 Elf_Machine :: enum u16 {
     AMD_x64 :: 0x3E;
     ARM_v8 :: 0xB7;
 }
 
-// An ELF64 section header.
+// A section header of a 64-bit file, 64 bytes.
 Elf_Section_Header :: struct {
     name_offset: u32;
     type: Elf_Section_Type;
@@ -1662,7 +1832,7 @@ Elf_Section_Header :: struct {
     entsize: u64;
 }
 
-// The `type` field of an [Elf_Section_Header].
+// The `type` of a section.
 Elf_Section_Type :: enum u32 {
     NULL :: 0x00;
     PROGBITS :: 0x01;
@@ -1686,7 +1856,7 @@ Elf_Section_Type :: enum u32 {
     LLVM_ADDRSIG :: 0x6FFF4C03;
 }
 
-// Flags in the `flags` field of an [Elf_Section_Header].
+// The `flags` of a section.
 Elf_Section_Flags :: enum_flags u64 {
     WRITE :: 0x01;
     ALLOC :: 0x02;
@@ -1704,7 +1874,7 @@ Elf_Section_Flags :: enum_flags u64 {
     EXCLUDE :: 0x8000000;
 }
 
-// The `type` field of an ELF program header.
+// The `type` of a program header.
 Elf_Segment_Type :: enum u32 {
     NULL :: 0;
     LOAD :: 1;
@@ -1729,7 +1899,7 @@ Elf_Segment_Type :: enum u32 {
     HIPROC :: 0x7fffffff;
 }
 
-// Permission flags of an ELF program header.
+// The `flags` of a program header.
 Elf_Segment_Flags :: enum_flags u32 {
     EXEC :: (1 << 0);
     WRITE :: (1 << 1);
@@ -1738,8 +1908,24 @@ Elf_Segment_Flags :: enum_flags u32 {
     MASKPROC :: 0xf0000000;
 }
 
-// An ELF64 symbol table entry. `info` packs the binding in the high 4 bits and the type in the low 4;
-// `other` holds the visibility in the low 2 bits.
+// A program header. `Size_Type` is the word width; `flags` sits after `type` in the 64-bit layout and
+// after `memsz` in the 32-bit one.
+Elf_Program_Header :: struct(Size_Type: Type) {
+    type: Elf_Segment_Type;
+    #if Size_Type == u64 flags: Elf_Segment_Flags;
+    offset: Size_Type;
+    vaddr: Size_Type;
+    paddr: Size_Type;
+    filesz: Size_Type;
+    memsz: Size_Type;
+    #if Size_Type == u32 flags: Elf_Segment_Flags;
+    align: Size_Type;
+}
+
+Elf_Program_Header_64 :: Elf_Program_Header(u64);
+Elf_Program_Header_32 :: Elf_Program_Header(u32);
+
+// A symbol table entry of a 64-bit file, 24 bytes. `info` holds the binding in its high 4 bits and the type in its low 4; `other` holds the visibility in its low 2.
 Elf_Symbol :: struct {
     name_offset: u32;
     info: u8;
@@ -1749,7 +1935,6 @@ Elf_Symbol :: struct {
     size: u64;
 }
 
-// Symbol binding, the high 4 bits of [Elf_Symbol.info].
 Elf_Symbol_Binding :: enum {
     LOCAL :: 0;
     GLOBAL :: 1;
@@ -1758,7 +1943,6 @@ Elf_Symbol_Binding :: enum {
     GNU_UNIQUE :: 10;
 }
 
-// Symbol type, the low 4 bits of [Elf_Symbol.info].
 Elf_Symbol_Type :: enum {
     NOTYPE :: 0;
     OBJECT :: 1;
@@ -1771,7 +1955,6 @@ Elf_Symbol_Type :: enum {
     GNU_IFUNC :: 10;
 }
 
-// Symbol visibility, the low 2 bits of [Elf_Symbol.other].
 Elf_Symbol_Visibility :: enum u8 {
     DEFAULT :: 0;
     INTERNAL :: 1;
@@ -1779,7 +1962,7 @@ Elf_Symbol_Visibility :: enum u8 {
     PROTECTED :: 3;
 }
 
-// Reserved values of [Elf_Symbol.section_index].
+// Reserved values of a symbol's `section_index`.
 Elf_Special_Section_Indices :: enum u16 {
     UNDEF :: 0;
     BEFORE :: 0xff00;
@@ -1789,7 +1972,7 @@ Elf_Special_Section_Indices :: enum u16 {
     XINDEX :: 0xffff;
 }
 
-// A decoded ELF relocation: place, type, symbol and addend.
+// A relocation with an explicit addend (`Elf64_Rela`); `type` and `symbol_id` are the low and high halves of `r_info`.
 Elf_Relocation :: struct {
     address: u64;
     type: Elf_Relocation_Type;
@@ -1797,7 +1980,9 @@ Elf_Relocation :: struct {
     addend: s64;
 }
 
-// Relocation types for AMD64 and AArch64 ELF objects, plus one PlayStation 4 type.
+Elf_Symbol_Id :: #type,isa u32;
+
+// Relocation types of x86-64 and AArch64, under distinct prefixes.
 Elf_Relocation_Type :: enum u32 {
     AMD64_64 :: 1;
     AMD64_PC32 :: 2;
@@ -1820,13 +2005,12 @@ Elf_Relocation_Type :: enum u32 {
     AARCH64_RELATIVE :: 1027;
 }
 
-// An entry of the ELF64 dynamic section: a tag and its value or address.
+// An entry of the dynamic section.
 Elf_Dynamic_64 :: struct {
     tag: Elf_Dynamic_Tag;
     value: u64;
 }
 
-// Tags of the ELF dynamic section.
 Elf_Dynamic_Tag :: enum s64 {
     NULL :: 0;
     NEEDED :: 1;
@@ -1878,7 +2062,7 @@ Elf_Dynamic_Tag :: enum s64 {
     VERNEEDNUM :: 0x6fffffff;
 }
 
-// Values of the `DT_FLAGS` dynamic entry.
+// Values of the `FLAGS` dynamic entry.
 Elf_Dynamic_Flags :: enum_flags u64 {
     ORIGIN :: 0x00000001;
     SYMBOLIC :: 0x00000002;
@@ -1887,231 +2071,37 @@ Elf_Dynamic_Flags :: enum_flags u64 {
     STATIC_TLS :: 0x00000010;
 }
 
-// A parsed 64-bit Mach-O image: the header, its load commands, sections and symbols, the DWARF sections the
-// reader needs and the file bytes.
-Mach_O :: struct {
-    header: *Mach_Header;
-    load_commands: [] *Load_Command;
-    sections: [..] *Section_64;
-    symbols: [..] Mach_Symbol;
-    debug_info_section: *Section_64;
-    debug_abbrev_section: *Section_64;
-    debug_str_section: *Section_64;
-    debug_line_section: *Section_64;
+// A parsed 64-bit ELF file. `content` is the whole file; the pointers and slices point into it.
+Elf :: struct {
+    header: *Elf_Header_64;
+    program_header_table: [] Elf_Program_Header_64;
+    sections: [] Elf_Section_Header;
+    section_names: string;
+    text_section: *Elf_Section_Header;
+    debug_info_section_index: int;
+    debug_line_section_index: int;
+    debug_info_section: *Elf_Section_Header;
+    debug_abbrev_section: *Elf_Section_Header;
+    debug_str_section: *Elf_Section_Header;
+    debug_line_section: *Elf_Section_Header;
+    debug_loc_section: *Elf_Section_Header;
+    debug_ranges_section: *Elf_Section_Header;
+    text: [] u8;
+    symbols: [] Elf_Symbol;
+    symbol_names: string;
+    dynamic_symbols: [] Elf_Symbol;
+    dynamic_symbol_names: string;
     content: string;
 }
 
-// The 64-bit Mach-O header with typed fields, the same layout as [mach_header_64].
-Mach_Header :: struct {
-    magic: u32;
-    cputype: Cpu_Type;
-    cpusubtype: Cpu_Subtype;
-    filetype: u32;
-    ncmds: u32;
-    sizeofcmds: u32;
-    flags: Mach_Header_Flags;
-    reserved: u32;
-}
+//
+// Text lexer and `.tbd` records
+//
 
-// A decoded Mach-O symbol; `type` is read as [Mach_Symbolic_Symbol_Type] for debugging symbols and as
-// [Mach_Symbol_Type] otherwise.
-Mach_Symbol :: struct {
-    name: string;
-    type: union {
-        symbolic_type: Mach_Symbolic_Symbol_Type;
-        type: Mach_Symbol_Type;
-    };
-    flags: Mach_Symbol_Flags;
-    description: u16;
-    value: u64;
-    section: u8;
-}
+MAX_IDENTIFIER_LENGTH :: 512;
+MAX_CONCURRENT_TOKENS :: 8;
 
-// The type bits of a non-debugging Mach-O symbol.
-Mach_Symbol_Type :: enum u8 {
-    UNDEFINED :: N_UNDF;
-    ABSOLUTE :: N_ABS;
-    SECTION :: N_SECT;
-    PREBOUND :: N_PBUD;
-    INDIRECT :: N_INDR;
-}
-
-// The stab types of Mach-O debugging symbols.
-Mach_Symbolic_Symbol_Type :: enum u8 {
-    GLOBAL :: N_GSYM;
-    F77_NAME :: N_FNAME;
-    PROC_NAME :: N_FUN;
-    DATA_VAR :: N_STSYM;
-    BSS_VAR :: N_LCSYM;
-    BEGIN_NSECT :: N_BNSYM;
-    AST :: N_AST;
-    GCC_OPT :: N_OPT;
-    REGISTER :: N_RSYM;
-    SRC_LINE :: N_SLINE;
-    END_NSECT :: N_ENSYM;
-    STRUCT :: N_SSYM;
-    SOURCE_FILE :: N_SO;
-    OBJECT_FILE :: N_OSO;
-    LOCAL :: N_LSYM;
-    BEGIN_COMMON :: N_BCOMM;
-    END_COMMON :: N_ECOMM;
-    END_COMMON_LOCAL :: N_ECOML;
-    LENGTH :: N_LENG;
-}
-
-// Flags of a decoded [Mach_Symbol]: external, private external and symbolic.
-Mach_Symbol_Flags :: enum_flags u8 {
-    EXTERNAL;
-    PRIVATE_EXTERNAL;
-    SYMBOLIC;
-}
-
-// The typed prefix of every load command in a parsed [Mach_O].
-Load_Command :: struct {
-    cmd: Load_Command_Type;
-    cmdsize: u32;
-}
-
-// The typed form of [segment_command_64].
-Segment_Command_64 :: struct {
-    using base: Load_Command;
-    segname: [16] u8;
-    vmaddr: u64;
-    vmsize: u64;
-    fileoff: u64;
-    filesize: u64;
-    maxprot: vm_prot_t;
-    initprot: vm_prot_t;
-    nsects: u32;
-    flags: Segment_Flags;
-}
-
-// The typed form of [section_64].
-Section_64 :: struct {
-    sectname: [16] u8;
-    segname: [16] u8;
-    addr: u64;
-    size: u64;
-    offset: u32;
-    align: u32;
-    reloff: u32;
-    nreloc: u32;
-    flags: Section_Flags;
-    reserved1: u32;
-    reserved2: u32;
-    reserved3: u32;
-}
-
-// The typed form of [symtab_command].
-Symtab_Command :: struct {
-    using base: Load_Command;
-    symoff: u32;
-    nsyms: u32;
-    stroff: u32;
-    strsize: u32;
-}
-
-// The typed form of [uuid_command].
-Uuid_Command :: struct {
-    using base: Load_Command;
-    uuid: [16] u8;
-}
-
-// The typed form of [build_version_command].
-Build_Version_Command :: struct {
-    using base: Load_Command;
-    platform: Mach_Platform;
-    minos: u32;
-    sdk: u32;
-    ntools: u32;
-}
-
-// Flags in the `flags` field of [Mach_Header].
-Mach_Header_Flags :: enum_flags u32 {
-    NOUNDEFS :: 0x1;
-    INCRLINK :: 0x2;
-    DYLDLINK :: 0x4;
-    BINDATLOAD :: 0x8;
-    PREBOUND :: 0x10;
-    SPLIT_SEGS :: 0x20;
-    LAZY_INIT :: 0x40;
-    TWOLEVEL :: 0x80;
-    FORCE_FLAT :: 0x100;
-    NOMULTIDEFS :: 0x200;
-    NOFIXPREBINDING :: 0x400;
-    PREBINDABLE :: 0x800;
-    ALLMODSBOUND :: 0x1000;
-    SUBSECTIONS_VIA_SYMBOLS :: 0x2000;
-    CANONICAL :: 0x4000;
-    WEAK_DEFINES :: 0x8000;
-    BINDS_TO_WEAK :: 0x10000;
-    ALLOW_STACK_EXECUTION :: 0x20000;
-    ROOT_SAFE :: 0x40000;
-    SETUID_SAFE :: 0x80000;
-    NO_REEXPORTED_DYLIBS :: 0x100000;
-    PIE :: 0x200000;
-    DEAD_STRIPPABLE_DYLIB :: 0x400000;
-    HAS_TLV_DESCRIPTORS :: 0x800000;
-    NO_HEAP_EXECUTION :: 0x1000000;
-    NLIST_OUTOFSYNC_WITH_DYLDINFO :: 0x04000000;
-    SIM_SUPPORT :: 0x08000000;
-    DYLIB_IN_CACHE :: 0x80000000;
-}
-
-// The platform identifiers of a [Build_Version_Command].
-Mach_Platform :: enum u32 {
-    UNKNOWN :: 0;
-    ANY :: 0xFFFFFFFF;
-    MACOS :: 1;
-    IOS :: 2;
-    TVOS :: 3;
-    WATCHOS :: 4;
-    BRIDGEOS :: 5;
-    MACCATALYST :: 6;
-    IOSSIMULATOR :: 7;
-    TVOSSIMULATOR :: 8;
-    WATCHOSSIMULATOR :: 9;
-    DRIVERKIT :: 10;
-    VISIONOS :: 11;
-    VISIONOSSIMULATOR :: 12;
-    FIRMWARE :: 13;
-    SEPOS :: 14;
-    MACOS_EXCLAVECORE :: 15;
-    MACOS_EXCLAVEKIT :: 16;
-    IOS_EXCLAVECORE :: 17;
-    IOS_EXCLAVEKIT :: 18;
-    TVOS_EXCLAVECORE :: 19;
-    TVOS_EXCLAVEKIT :: 20;
-    WATCHOS_EXCLAVECORE :: 21;
-    WATCHOS_EXCLAVEKIT :: 22;
-    VISIONOS_EXCLAVECORE :: 23;
-    VISIONOS_EXCLAVEKIT :: 24;
-}
-
-// The legacy MS-DOS header at the start of a PE file; `lfanew` is the file offset of the PE signature.
-Ms_Dos_Header :: struct {
-    magic: u16;
-    cblp: u16;
-    cp: u16;
-    crlc: u16;
-    cparhdr: u16;
-    minalloc: u16;
-    maxalloc: u16;
-    ss: u16;
-    sp: u16;
-    csum: u16;
-    ip: u16;
-    cs: u16;
-    lfarlc: u16;
-    ovno: u16;
-    res: [4] u16;
-    oemid: u16;
-    oeminfo: u16;
-    res2: [10] u16;
-    lfanew: u32;
-}
-
-// Token kinds of the text-based dylib lexer.
+// The kind of a token. Single characters are their own token type (their code).
 Token_Type :: enum s16 {
     IDENT :: 256;
     STRING :: 258;
@@ -2121,7 +2111,7 @@ Token_Type :: enum s16 {
     ERROR;
 }
 
-// Properties of a lexed number or string value.
+// Properties of a number or string token.
 Value_Flags :: enum_flags u32 {
     HERE_STRING :: 0x1;
     NUMBER :: 0x2;
@@ -2134,7 +2124,7 @@ Value_Flags :: enum_flags u32 {
     OVERFLOWED :: 0x1000_0000;
 }
 
-// A token of the text-based dylib lexer: its type, start and end line and column, text and value flags.
+// A token, with its start (`l0`, `c0`) and end (`l1`, `c1`) line and column.
 Token :: struct {
     type: Token_Type = .ERROR;
     l0, c0: s32;
@@ -2144,7 +2134,7 @@ Token :: struct {
     preceeding_whitespace: s32;
 }
 
-// The state of the text-based dylib lexer: input position, lookahead tokens and error state.
+// The state of the lexer: a ring of lookahead tokens over `input`.
 Lexer :: struct {
     current_line_number: s32;
     current_external_file_error_report_line_number: s32;
@@ -2165,14 +2155,14 @@ Lexer :: struct {
     reported_error := false;
 }
 
-// The encodings a hex digit escape can select: 8-bit ASCII, 16-bit Unicode or 32-bit Unicode.
+// The width of the digits of a `\x`, `\u` or `\U` escape.
 Hex_Digit_Type :: enum u8 {
     ASCII_8_BIT :: 0;
     UNICODE_16 :: 1;
     UNICODE_32 :: 2;
 }
 
-// A parsed text-based dylib stub: the stub format version, its targets, install name and exports.
+// One document of a `.tbd` file.
 Text_Based_Dylib :: struct {
     tbd_version: int;
     targets: [] string;
@@ -2180,27 +2170,9 @@ Text_Based_Dylib :: struct {
     exports: [] Target_Exports;
 }
 
-// The symbols and re-exported libraries a text-based dylib stub lists for a set of targets.
+// The symbols exported to, or re-exported for, a set of targets.
 Target_Exports :: struct {
     targets: [] string;
     symbols: [] string;
     re_exports: [] string;
-}
-
-// An ELF program header. `Size_Type` is `u32` or `u64`; the position of `flags` differs between the two
-// layouts, see [Elf_Program_Header_32] and [Elf_Program_Header_64].
-Elf_Program_Header :: struct(Size_Type: Type) {
-    type: Elf_Segment_Type;
-    #if Size_Type == u64 {
-        flags: Elf_Segment_Flags;
-    }
-    offset: Size_Type;
-    vaddr: Size_Type;
-    paddr: Size_Type;
-    filesz: Size_Type;
-    memsz: Size_Type;
-    #if Size_Type == u32 {
-        flags: Elf_Segment_Flags;
-    }
-    align: Size_Type;
 }
