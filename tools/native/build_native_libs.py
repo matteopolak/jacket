@@ -483,7 +483,7 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
 
 
 def source_dir(name: str) -> Path:
-    """The fetched copy of a pinned source that only tests use (`pl_mpeg`, `meow_hash`), for an
+    """The fetched copy of a pinned source that only tests use (`meow_hash`), for an
     include path. Stops with the fetch command when it is absent or does not match its hashes;
     nothing else stands in for it."""
     spec = json.loads(MANIFEST.read_text())['sources'][name]
@@ -521,7 +521,7 @@ def main() -> None:
                              'target/native-libs/<platform>); release.yml builds into the package')
     parser.add_argument('--fetch', action='store_true',
                         help='only download and verify the named sources (not libraries), e.g. the '
-                             'pl_mpeg and meow_hash headers the native test checks include')
+                             'meow_hash headers the native test checks include')
     parser.add_argument('--missing', action='store_true',
                         help='build only the libraries missing from the default output directory '
                              '(CI restores it from a cache keyed on this manifest)')

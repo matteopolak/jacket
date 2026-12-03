@@ -40,7 +40,6 @@ def snapshot():
         )
     paths.update(ROOT / p for p in OWN)
     paths.add(Path(__file__).resolve())
-    paths.add(ROOT / "docs/specs/stdlib/modules/file-watcher.md")
     return {str(p.relative_to(ROOT)): sha256_file(p) for p in sorted(paths)}
 
 

@@ -47,12 +47,8 @@ class Fixtures(unittest.TestCase):
         built = self.build("archive", "archive-fixtures", ["classic.a", "gnu.a", "coff.a", "bsd-big.a", "bad-size.a"])
         self.assertTrue(built["classic.a"].startswith(b"!<arch>\n"))
 
-    def test_mpeg_fixtures(self):
-        built = self.build("mpeg", "mpeg", ["reordered.m1v", "ac.m1v", "stereo.mp2", "joint-crc.mp2"])
-        self.assertEqual(len(built["stereo.mp2"]), 2 * 417)
-
     def test_every_subcommand_is_documented_in_the_module_help(self):
-        for command in ("zip", "archive", "mpeg", "machine", "data", "meow", "clipboard", "runtime", "watcher"):
+        for command in ("zip", "archive", "machine", "data", "meow", "clipboard", "runtime", "watcher"):
             self.assertIn(command, bp.__doc__)
 
 

@@ -32,7 +32,6 @@ def inputs():
             for p in (ROOT / folder).rglob("*")
             if p.is_file() and p.suffix in extensions and not p.name.startswith("._")
         )
-    paths.add(ROOT / "docs/specs/stdlib/modules/windows.md")
     return {str(p.relative_to(ROOT)): sha256_file(p) for p in sorted(paths)}
 
 

@@ -56,7 +56,6 @@ Mail
 Math
 Memory
 Metaprogram_Plugins
-Minimal_Metaprogram
 Objective_C
 Overwriting_Allocator
 PCG
@@ -95,5 +94,4 @@ Zip_File_Directory
 executable_formats
 linux_build
 md5
-pl_mpeg
 prelude

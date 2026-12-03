@@ -21,6 +21,8 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `stb_image_resize` `flags` arguments take an enum | they take `s32`, as in the header |
 | `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
 
+- Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
+
 ### Fixes
 
 #### jacket test
@@ -765,7 +767,7 @@ A false double free in `jacket lint` is gone, and calls may put a trailing comma
 
 ### Changed
 
-- The standard library is also licensed under MIT OR Apache-2.0, so modules can be copied into other projects, and the specifications in `docs/specs/` are dedicated to the public domain (CC0 1.0).
+- The standard library is also licensed under MIT OR Apache-2.0, so modules can be copied into other projects.
 
 ### Fixed
 
@@ -2044,7 +2046,7 @@ Builds with optimizations on compile up to 2.7 times faster, and unoptimized bui
 - `jailsp` completes inside range expressions such as `for i: 0..table.co`.
 - `jailint`'s `index_only_loop` also catches loops that fill elements from their index, and offers a fix.
 - `self_assignment` and `absurd_comparison` get editor quick fixes.
-- Compiler messages `PERFORMANCE_REPORT` and `DEBUG_DUMP` are sent, so the `Performance_Report` plugin works. See [build options](https://github.com/matteopolak/jacket/blob/main/docs/metaprogramming/build-options.md).
+- Compiler messages `PERFORMANCE_REPORT` and `DEBUG_DUMP` are sent. See [build options](https://github.com/matteopolak/jacket/blob/main/docs/metaprogramming/build-options.md).
 - The playground tour runs every stop in order, without waiting for input.
 
 ### Breaking changes

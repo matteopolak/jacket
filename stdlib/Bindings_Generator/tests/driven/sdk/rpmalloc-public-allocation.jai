@@ -1,4 +1,4 @@
-// Cross-check: docs/specs/stdlib/modules/rpmalloc.md allocation ownership contract.
+// Cross-check: the allocation ownership contract of the rpmalloc module.
 // Independently authored public lifecycle, allocation and statistics tests.
 #import "Basic";
 RPM :: #import "rpmalloc";

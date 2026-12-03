@@ -1,4 +1,4 @@
-// Public data contract from the specification; private algorithms are independent.
+// Public data contract of the Bindings_Generator model.
 
 // The kind of node an [Expression] is; each value but `NONE` names the struct a pointer to it can be cast to.
 C_Kind :: enum {

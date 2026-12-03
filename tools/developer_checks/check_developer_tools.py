@@ -242,22 +242,6 @@ def inline_setup():
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", prefix / "include",
          "stdlib/Bindings_Generator/tests/driven/bindings-sdk-layout.c", "-o", output_dir("developer-tools-sdk-layout")])
     run([output_dir("developer-tools-sdk-layout")], output="CXString=16 CXCursor=32 CXType=24 CXUnsavedFile=24\nCXIndexOptions=24 PreambleStoragePath=8 InvocationEmissionPath=16\nCXToken=24 ptr_data=16 CXTokenKind=4\n")
-    run([JAIC, "stdlib/Generate_C_Header/tests/driven/c-header.jai", "-interp"], output="ok\n")
-    run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", *build_developer_bindings.shared_flags(), "-I", "target",
-         "stdlib/Bindings_Generator/tests/driven/point.c", "-o", build_developer_bindings.shared_library("developer_tools_point")])
-    run([JAIC, "stdlib/Generate_C_Header/tests/driven/c-header-modes.jai", "-interp"], output="ok\n")
-    for standard, source, exe in [("c11", "header-enum-normal.c", "enum-normal"),
-                                   ("c23", "header-enum-fixed.c", "enum-fixed")]:
-        run([prefix / "bin/clang", f"-std={standard}", "-Wall", "-Wextra", "-Werror", "-I", "target",
-             driven(f"{source}"), "-o", output_dir(f"developer-tools-{exe}")])
-        run([output_dir(f"developer-tools-{exe}")])
-    run([prefix / "bin/clang++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", "target",
-         "stdlib/Bindings_Generator/tests/driven/header-enum-fixed.cpp", "-o", output_dir("developer-tools-enum-cpp")])
-    run([output_dir("developer-tools-enum-cpp")])
-    run([prefix / "bin/clang", "-std=c23", "-Wall", "-Wextra", "-Werror", *build_developer_bindings.shared_flags(), "-I", "target",
-         "stdlib/Bindings_Generator/tests/driven/header-support.c", "-o", build_developer_bindings.shared_library("developer_tools_support")])
-    run([prefix / "bin/clang++", "-x", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", "target",
-         "-fsyntax-only", "stdlib/Bindings_Generator/tests/driven/header-support.c"])
     # The generator loads every configured library, so each must exist before its
     # first generation. The C++ bridge libraries are rebuilt with generated bridges later.
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", *build_developer_bindings.shared_flags(),
@@ -300,7 +284,7 @@ def inline_case(case):
     """One driven case: interpreted, then native at O0 and O2."""
     prefix = build_developer_bindings.llvm_prefix()
     source = output_dir("developer-tools-native-abi.jai") if case == "bindings-native-abi" else driven(f"{case}.jai")
-    error = "C header: C cannot project multiple return values\n" if case == "c-header-reject" else ""
+    error = ""
     if case == "debug-native":
         error = "native debug output\n"
     expected = "x = 7 (s32)\nok\n" if case == "print-vars" else "ok\n"
@@ -344,21 +328,6 @@ def inline_case(case):
                 run([cpp_exe])
 
 
-def inline_performance():
-    for optimization in [0, 2]:
-        exe = output_dir(f"developer-tools-performance-o{optimization}")
-        report = run([JAIC, "stdlib/Performance_Report/tests/driven/performance-target.jai", f"-O{optimization}",
-                      "-exe", exe, "+Performance_Report"])
-        for required in ["Compiler performance report", "#run time:", "Bytecode instructions:",
-                         "Calls:", "Polymorph solves:", "work:"]:
-            if required not in report:
-                raise RuntimeError(f"Missing measured report section {required}")
-        rows = [float(x) for x in re.findall(r"^  .*: ([0-9.e+-]+) seconds,", report, re.MULTILINE)]
-        if not rows or rows != sorted(rows, reverse=True) or not any(x > 0 for x in rows):
-            raise RuntimeError("Run records must contain actual positive timings in descending order")
-        run([exe], output="ok\n")
-
-
 def inline_debug():
     run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "stdlib/Debug/tests/driven/debug-protection.c",
          build_developer_bindings.shared_library("developer_tools_debug", ROOT / "stdlib/internal/developer-tools/debug-native"),
@@ -377,32 +346,8 @@ def inline_debug():
             raise RuntimeError("Debug.abort did not terminate with Exit_Code.Abort")
 
 
-def inline_missing_report():
-    missing = subprocess.run([str(JAIC), "stdlib/Performance_Report/tests/driven/performance-missing.jai", "-check"],
-                             cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
-    if missing.returncode or "warning: Performance_Report: compiler did not provide a performance report" not in missing.stderr:
-        raise RuntimeError("Missing performance message did not produce its diagnostic")
-
-
-def inline_rewrite():
-    rewritten = output_dir("developer-tools-rewrite-program.jai")
-    shutil.copyfile(ROOT / "stdlib/Rewrite/tests/driven/rewrite-input.jai", rewritten)
-    rewrite_report = run([JAIC, "stdlib/Rewrite/tests/driven/rewrite-driver.jai", "-check"])
-    if " -> (pointer).*" not in rewrite_report or "<<pointer" in rewritten.read_text():
-        raise RuntimeError("Actual compiler-message rewrite did not replace the deprecated expression")
-    run([JAIC, rewritten, "-interp"], output="ok\n")
-    for optimization in [0, 2]:
-        exe = output_dir(f"developer-tools-rewritten-o{optimization}")
-        run([JAIC, rewritten, f"-O{optimization}", "-exe", exe])
-        run([exe], output="ok\n")
-    shutil.copyfile(ROOT / "stdlib/Rewrite/tests/driven/rewrite-input.jai", rewritten)
-
-
 def inline_lint():
-    paths = [ROOT / "stdlib/Generate_C_Header/module.jai",
-             ROOT / "stdlib/Performance_Report/module.jai",
-             ROOT / "stdlib/Print_Vars/module.jai",
-             ROOT / "stdlib/Rewrite/module.jai",
+    paths = [ROOT / "stdlib/Print_Vars/module.jai",
              *sorted((ROOT / "stdlib/Debug_Info").glob("*.jai")),
              ROOT / "stdlib/Debug/module.jai",
              ROOT / "stdlib/Iprof/module.jai",
@@ -509,7 +454,6 @@ def inline_iprof_rejections():
 
 def inline_target_checks():
     for os_name, cpu in [("linux", "x64"), ("windows", "x64"), ("wasm", "x64")]:
-        run([JAIC, "stdlib/Generate_C_Header/tests/driven/c-header.jai", "-check", "-os", os_name, "-cpu", cpu])
         run([JAIC, "stdlib/Debug/tests/driven/debug-target.jai", "-check", "-os", os_name, "-cpu", cpu])
         if os_name != "wasm":
             run([JAIC, "stdlib/Bindings_Generator/tests/driven/bindings-literals.jai", "-check", "-os", os_name, "-cpu", cpu])
@@ -517,12 +461,6 @@ def inline_target_checks():
 
 
 CASES = [
-    "c-header",
-    "c-header-roundtrip",
-    "c-header-reject",
-    "c-header-modes",
-    "c-header-lifetime",
-    "c-header-support-roundtrip",
     "bindings-public",
     "bindings-public-roundtrip",
     "bindings-literals",
@@ -531,7 +469,6 @@ CASES = [
     "bindings-sdk-roundtrip",
     "bindings-clang-api",
     "print-vars",
-    "rewrite",
     "dwarf-cfa",
     "debug-native",
     "iprof-report",
@@ -667,17 +604,8 @@ for _group in case_groups():
 
 
 class Inline(unittest.TestCase):
-    def test_performance(self):
-        inline_performance()
-
     def test_debug(self):
         inline_debug()
-
-    def test_missing_report(self):
-        inline_missing_report()
-
-    def test_rewrite(self):
-        inline_rewrite()
 
     def test_lint(self):
         setup()

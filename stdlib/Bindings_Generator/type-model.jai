@@ -1,4 +1,4 @@
-// Public data contract from the specification; private algorithms are independent.
+// Public data contract of the Bindings_Generator model.
 
 // A C type as the generator models it: a primitive, or a pointer, array, function, struct, enum or typedef
 // over other types.

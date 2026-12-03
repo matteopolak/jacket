@@ -1,4 +1,4 @@
-//! Regressions derived from docs/specs/jai and distribution policy.
+//! Regressions for module resolution and distribution policy.
 use std::path::Path;
 use std::rc::Rc;
 

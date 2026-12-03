@@ -41,7 +41,7 @@ Adding cases:
 
 - Must be rejected: `tests/corpus/negative/` plus a `kind: negative` manifest entry with `sha256` and a `negative.check` string found in the diagnostic.
 - Regression: a self-checking `tests/compiler/regressions/<name>.jai` (assert or return non-zero).
-- Divergence: behaviour the [spec](../specs/) records differently, where jaic does what is correct instead: a self-checking `tests/compiler/divergences/<name>.jai` ([below](#divergences)).
+- Divergence: behaviour that looks wrong, where jaic does what is correct instead: a self-checking `tests/compiler/divergences/<name>.jai` ([below](#divergences)).
 - Must stop with a runtime error: `tests/corpus/positive/` with `"runtime": {"error": "<message>", "stdout": "<output before the error>"}`.
 - Upstream entry point: `tools/upstream-cases.json`. A case may list `setup`, `copy`, `link`, `run_after`, `files` and an `expect` record (values from the project, never from jaic's output).
 
@@ -171,7 +171,7 @@ Arguments the tool does not know go to `jacket test`. A full run uses every core
 
 ## Divergences
 
-`tests/compiler/divergences/` holds one program for each place where the [spec](../specs/) records behaviour that is wrong (a wrong rounding, a crash, a check that never fails) and jaic does what is correct instead. Each program states the correct behaviour in its top comment, prints every value it checks with the value it wants, then asserts. Where the correct behaviour is an error, its `manifest.json` row has `"mode": "check-fail"` and the `diagnostic_contains` text, as in `compile-time-cast-checked.jai`. Its case ID is `compiler/divergences/<name>`.
+`tests/compiler/divergences/` holds one program for each place where expected behaviour looks wrong (a wrong rounding, a crash, a check that never fails) and jaic does what is correct instead. Each program states the correct behaviour in its top comment, prints every value it checks with the value it wants, then asserts. Where the correct behaviour is an error, its `manifest.json` row has `"mode": "check-fail"` and the `diagnostic_contains` text, as in `compile-time-cast-checked.jai`. Its case ID is `compiler/divergences/<name>`.
 
 The folder is part of the `regressions` catalogue: `stdlib_runtime.py` and `jaic_sweep.py ... regressions` run it with the regressions, so CI checks that every program behaves as its row says on jaic. A `manifest.json` row takes the same keys as in `tests/compiler/regressions/` (for example `unsupported_modes` for a program that needs threads).
 

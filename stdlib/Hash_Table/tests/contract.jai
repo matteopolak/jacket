@@ -1,4 +1,4 @@
-// Reviewed public contract: specs/stdlib/modules/hash-table.md.
+// The public contract of Hash_Table.
 #import "Basic";
 #import "Extensions/Testing";
 

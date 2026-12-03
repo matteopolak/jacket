@@ -496,12 +496,6 @@ jobs:
         run: |
           cargo build --locked -p jacket -p jaic-cli
           python3 tools/run_tests.py
-      # The checked-in native bindings must be exactly what the reviewed specs generate.
-      - name: Generated bindings check
-        id: bindings-check
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') && matrix.runner == 'ubuntu-24.04' }}
-        working-directory: tools/native_bindings
-        run: python3 generate.py --check --formatter ../../target/jaifmt
       # Every other generator must reproduce its checked-in files (docs/tools/tools-layout.md).
       - name: Generated sources check
         id: generated-check

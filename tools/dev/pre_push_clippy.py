@@ -4,8 +4,7 @@
 `check` runs CI's lint (`cargo clippy --all-targets --locked -- -D warnings`) on the workspace
 packages whose files differ between HEAD and the default branch, and `jacket test` on the stdlib
 modules whose sources or golden outputs changed (the stdlib runtime tests are not part of
-`cargo nextest`, so CI would be the first to run them), and the native bindings generator's
-`--check` when its inputs or a generated file changed, then records that HEAD's tree passed.
+`cargo nextest`, so CI would be the first to run them), then records that HEAD's tree passed.
 Only those modules' own tests run: finding every test a change can reach (`--changed`) compiles
 every root with the debug compiler, minutes where the modules take seconds, and CI runs the rest. Run it before pushing: a cold build takes minutes, and git holds the SSH connection to the
 remote while its pre-push hook runs, so a slow lint there gets the connection closed.
@@ -27,7 +26,6 @@ from pathlib import Path
 # Run as a script (`python3 tools/dev/pre_push_clippy.py check`) or by the hook, with or without PYTHONPATH=tools.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_slot  # noqa: E402
-import dev  # noqa: E402
 from toolkit.repo import cargo_binary  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,12 +35,6 @@ ZERO = "0" * 40
 X86_TARGET = "x86_64-apple-darwin"
 # The stamp's name for "the stdlib tests the change can affect passed", beside the package names.
 STDLIB_TESTS = "stdlib-tests"
-# The stamp's name for "the generated native bindings match their generator".
-BINDINGS = "native-bindings"
-# What the binding generator (tools/native_bindings/generate.py) reads: its own sources and the reviewed specs.
-BINDINGS_INPUTS = ("tools/native_bindings/", "tools/native/", "tools/toolkit/", "docs/specs/stdlib/modules/")
-# The first line of every file it writes.
-GENERATED_HEADER = "// Generated from docs/specs/"
 # The stdlib files whose module's tests `check` runs: sources and golden outputs.
 STDLIB_SUFFIXES = (".jai", ".stdout", ".stderr", ".exit")
 KEPT_STAMPS = 20
@@ -120,27 +112,9 @@ def stdlib_roots(files: list[str]) -> list[str]:
     return sorted(roots)
 
 
-def bindings_files(files: set[str]) -> list[str]:
-    """The changed files that can make the generated native bindings stale: the generator's inputs,
-    and generated files themselves (a hand edit of one is stale too)."""
-    return sorted(f for f in files if f.startswith(BINDINGS_INPUTS) or is_generated(ROOT / f))
-
-
-def is_generated(path: Path) -> bool:
-    """Does `path` start with the header the binding generator writes?"""
-    if path.suffix != ".jai" or not path.is_file():
-        return False
-    with path.open(encoding="utf-8", errors="replace") as file:
-        return file.readline().startswith(GENERATED_HEADER)
-
-
 def required(files: set[str]) -> list[str]:
-    """What a passing `check` must have covered for `files`: the packages to lint, STDLIB_TESTS and BINDINGS."""
-    return (
-        packages(files)
-        + ([STDLIB_TESTS] if stdlib_files(files) else [])
-        + ([BINDINGS] if bindings_files(files) else [])
-    )
+    """What a passing `check` must have covered for `files`: the packages to lint and STDLIB_TESTS."""
+    return packages(files) + ([STDLIB_TESTS] if stdlib_files(files) else [])
 
 
 def unlinted(lines: list[str], stamps: dict[str, set[str]]) -> list[tuple[str, list[str]]]:
@@ -270,9 +244,8 @@ def check() -> int:
     files = changed_files([f"HEAD {head} HEAD {ZERO}"])
     selected = packages(files)
     stdlib = stdlib_files(files)
-    bindings = bindings_files(files)
-    if not selected and not stdlib and not bindings:
-        print("pre-push: no Rust, stdlib or binding changes to check", file=sys.stderr)
+    if not selected and not stdlib:
+        print("pre-push: no Rust or stdlib changes to check", file=sys.stderr)
         return 0
     dirty = dirty_rust() or bool(git("status", "--porcelain", "--", "stdlib").strip())
     if dirty:
@@ -283,25 +256,9 @@ def check() -> int:
             code = clippy(selected)
         if code == 0 and stdlib:
             code = stdlib_tests(stdlib)
-        if code == 0 and bindings:
-            code = bindings_check()
     if code == 0 and not dirty:
-        write_stamp(stamp_file(), tree_of("HEAD"), selected + ([STDLIB_TESTS] if stdlib else []) + ([BINDINGS] if bindings else []))
+        write_stamp(stamp_file(), tree_of("HEAD"), selected + ([STDLIB_TESTS] if stdlib else []))
     return code
-
-
-def bindings_check() -> int:
-    """`generate.py --check` with this checkout's jaifmt, as CI's "Generated bindings check" runs it.
-    Builds `jaic` and `jaifmt` when they are missing or older than their sources."""
-    jaifmt = dev.ensure_jaifmt("3")
-    print("pre-push: native bindings generator --check", file=sys.stderr)
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "tools"))
-    command = [sys.executable, "generate.py", "--check", "--formatter", str(jaifmt)]
-    result = subprocess.run(command, cwd=ROOT / "tools" / "native_bindings", env=env)
-    if result.returncode:
-        print("pre-push: the generated bindings are stale; run `cd tools/native_bindings && PYTHONPATH=../ python3 generate.py "
-              f"--formatter {jaifmt}` and commit the result, or push with --no-verify", file=sys.stderr)
-    return result.returncode
 
 
 def stdlib_tests(files: list[str]) -> int:

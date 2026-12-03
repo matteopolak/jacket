@@ -1,4 +1,4 @@
-// Public data contract from the specification; private algorithms are independent.
+// Public data contract of the Bindings_Generator model.
 
 // A position in a parsed source file: the file, and the line and column within it.
 Location :: struct {

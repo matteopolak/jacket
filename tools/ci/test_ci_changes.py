@@ -477,10 +477,7 @@ class Matching(unittest.TestCase):
         self.assertTrue(
             ci_changes.code_changed(["docs/tools/cli.md", "tools/ci/ci_changes.py"])
         )
-        # Docs that a generator or test reads, and Markdown fixtures, count as code.
-        self.assertTrue(
-            ci_changes.code_changed(["docs/specs/stdlib/modules/socket.md"])
-        )
+        # Docs that a test reads, and Markdown fixtures, count as code.
         self.assertTrue(ci_changes.code_changed(["docs/tools/jailint.md"]))
         self.assertTrue(
             ci_changes.code_changed(["stdlib/Basic/tests/fixtures/notes.md"])
@@ -731,7 +728,7 @@ class Tiers(unittest.TestCase):
         catalogue = next(row for row in legs if row["shard"] == "1/1")
         runtime = next(row for row in legs if row["shard"] == "suites")
         self.assertEqual(
-            set(catalogue.get("suites", "").split()), {"tooling", "bindings"}
+            set(catalogue.get("suites", "").split()), {"tooling"}
         )
         self.assertEqual(
             set(runtime["suites"].split()), {"portable", "platform", "audio", "window"}
@@ -746,7 +743,6 @@ class Tiers(unittest.TestCase):
                         "platform",
                         "audio",
                         "window",
-                        "bindings",
                         "tooling",
                     )
                 }

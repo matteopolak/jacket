@@ -124,15 +124,6 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    subprocess.run(
-        [
-            sys.executable,
-            "-B",
-            str(ROOT / "tools/portable/check_portable_mpeg_matrix.py"),
-        ],
-        cwd=ROOT,
-        check=True,
-    )
     if args.stdlib:
         root = args.stdlib.resolve(strict=True)
     else:
@@ -159,11 +150,6 @@ def main():
             root / "internal/bindings",
             dirs_exist_ok=True,
         )
-    subprocess.run(
-        [sys.executable, "-B", str(ROOT / "tools/portable/build_portable.py"), "mpeg"],
-        cwd=ROOT,
-        check=True,
-    )
     subprocess.run(
         [sys.executable, "-B", str(ROOT / "tools/portable/build_portable.py"), "meow"],
         cwd=ROOT,

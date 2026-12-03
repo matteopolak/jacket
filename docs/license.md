@@ -15,7 +15,6 @@ The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) i
   - `tools/rust-spacing`.
 
   The rest of the VS Code extension stays AGPL. These parts must not depend on an AGPL crate or file, so that a copy of one stands alone. Every other crate declares the AGPL with `license.workspace = true`.
-- **The specs are public domain.** `docs/specs/` is dedicated to the public domain under CC0 1.0 (`docs/specs/LICENSE.md`, text in `docs/specs/LICENSE-CC0`). Anyone can reuse it without credit.
 - **Third-party projects keep their licenses.** The projects in `corpus/upstream/` are fetched for testing only and are not committed. [Third-party material](third-party.md) lists every copied, translated or closely modelled item with its upstream, license and notice.
 - **LLVM is compatible.** Its license is `Apache-2.0 WITH LLVM-exception`.
 
@@ -23,4 +22,4 @@ The repository (compiler, language server, wasm build, `stdlib/` and `tools/`) i
 
 Changing the license or the exception needs every copyright holder's agreement. If a new directory ships code into compiled programs, add it to `LICENSE-EXCEPTION`, `README.md` and this page.
 
-The license lives in `LICENSE`, `LICENSE-EXCEPTION`, `stdlib/LICENSE.md` (with `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`), `docs/specs/LICENSE.md` (with `docs/specs/LICENSE-CC0`), `editors/LICENSE.md`, `editors/nvim/LICENSE.md`, the `license` field of `crates/argdef`, `crates/argdef-derive` and `tools/rust-spacing`, and `[workspace.package]` of the root `Cargo.toml`. Third-party code added to `stdlib/` must bring its own license file, which the MIT and Apache-2.0 grant does not cover, and a row in [third-party.md](third-party.md).
+The license lives in `LICENSE`, `LICENSE-EXCEPTION`, `stdlib/LICENSE.md` (with `stdlib/LICENSE-MIT` and `stdlib/LICENSE-APACHE`), `editors/LICENSE.md`, `editors/nvim/LICENSE.md`, the `license` field of `crates/argdef`, `crates/argdef-derive` and `tools/rust-spacing`, and `[workspace.package]` of the root `Cargo.toml`. Third-party code added to `stdlib/` must bring its own license file, which the MIT and Apache-2.0 grant does not cover, and a row in [third-party.md](third-party.md).

@@ -1,5 +1,5 @@
 // The game itself: owns the world, the job system and the renderer, runs one simulation tick and
-// the window loop (intro first, then the scene).
+// the window loop .
 
 TICK :: 1.0 / 60.0;
 
@@ -95,77 +95,7 @@ run_game :: (cli: Cli) -> bool {
     free(name);
     profile_init();
 
-    if !cli.no_intro play_intro(*game);
-
     return play_scene(*game, cli);
-}
-
-// Plays the clip until it ends or the player skips it. Returns false if the window was closed.
-play_intro :: (game: *Game) -> bool {
-    intro: Intro;
-
-    if !intro_open(*intro, INTRO_PATH) {
-        print("The intro clip is missing; skipping it.\n");
-
-        return true;
-    }
-
-    defer intro_close(*intro);
-
-    intro_prepare(*intro, *game.renderer);
-    last := seconds_since_init();
-
-    while !intro.done {
-        update_window_events();
-
-        for events_this_frame if it.type == .QUIT return false;
-
-        if key_pressed(cast(u32) Key_Code.ESCAPE) || key_pressed(cast(u32) Key_Code.SPACEBAR) || key_pressed(cast(u32) Key_Code.ENTER) break;
-
-        now := seconds_since_init();
-
-        intro_advance(*intro, *game.renderer, now - last);
-        last = now;
-        draw_intro_frame(game, *intro);
-    }
-
-    return true;
-}
-
-draw_intro_frame :: (game: *Game, intro: *Intro) {
-    r := *game.renderer;
-    width, height := webgpu_window_size(r.window);
-
-    if width != r.width || height != r.height {
-        r.width, r.height = width, height;
-        configure_surface(r);
-    }
-
-    if width <= 0 || height <= 0 {
-        sleep_milliseconds(10);
-
-        return;
-    }
-
-    frame: WGPUSurfaceTexture;
-
-    wgpuSurfaceGetCurrentTexture(r.surface, *frame);
-
-    if frame.status != .SuccessOptimal && frame.status != .SuccessSuboptimal {
-        if frame.texture wgpuTextureRelease(frame.texture);
-
-        r.width = 0;
-        sleep_milliseconds(10);
-
-        return;
-    }
-
-    view := wgpuTextureCreateView(frame.texture, null);
-
-    intro_draw(intro, r, view, width, height);
-    present_frame(r);
-    wgpuTextureViewRelease(view);
-    wgpuTextureRelease(frame.texture);
 }
 
 play_scene :: (game: *Game, cli: Cli) -> bool {

@@ -135,8 +135,8 @@ def test_matrix(full):
     return legs
 
 
-# The producer suites (tools/stdlib/check_stdlib_suites.py) but `tooling` and `bindings`, which
-# take longest and have legs of their own.
+# The producer suites (tools/stdlib/check_stdlib_suites.py) but `tooling`, which takes longest and
+# has legs of its own.
 SUITES = "portable platform audio window"
 # The tooling suite runs in this many parts, each about five minutes on CI.
 TOOLING_PARTS = 4
@@ -194,17 +194,17 @@ def stdlib_matrix(full):
         # suites and the tests of the modules written for macOS (`platform_only`).
         mac = suite_legs("macos-arm64", ())
         mac[0].update(modes="interp,native", o2=False, platform_only=True)
-        return legs + suite_legs("linux-x64", ("bindings", "tooling")) + mac
+        return legs + suite_legs("linux-x64", ("tooling",)) + mac
     legs = []
     for platform in ("linux-x64", "linux-arm64"):
         modes = everything if platform == "linux-x64" else "interp,native"
         legs += [
             dict(platform=platform, shard=s, modes=modes, o2=True) for s in shards(2)
         ]
-        legs += suite_legs(platform, ("bindings", "tooling"))
+        legs += suite_legs(platform, ("tooling",))
     for platform in ("macos-arm64", "macos-x64"):
-        # Keep two jobs per Mac and all Jacket modes together. Intel's tooling and
-        # bindings use the catalogue job so the full Jacket run leaves them a budget.
+        # Keep two jobs per Mac and all Jacket modes together. Intel's tooling uses the
+        # catalogue job so the full Jacket run leaves it a budget.
         catalogue = dict(
             platform=platform,
             shard="1/1",
@@ -212,9 +212,9 @@ def stdlib_matrix(full):
             o2=True,
             timeout=MACOS_TIMEOUT,
         )
-        producers = f"{SUITES} bindings tooling"
+        producers = f"{SUITES} tooling"
         if platform == "macos-x64":
-            catalogue["suites"] = "tooling bindings"
+            catalogue["suites"] = "tooling"
             producers = SUITES
         legs.append(catalogue)
         legs.append(
@@ -336,11 +336,10 @@ NARROW = {
     ],
 }
 
-# Prose no build or test reads. The specs feed generators and checks, jailint's rules test reads
-# its doc, and the rule IDs in docs/language and docs/metaprogramming are checked by the `docs`
-# job, which always runs.
+# Prose no build or test reads. Jailint's rules test reads its doc, and the rule IDs in
+# docs/language and docs/metaprogramming are checked by the `docs` job, which always runs.
 PROSE = ["docs/**", "*.md", ".github/*.md"]
-READ_BY_TESTS = ["docs/specs/**", "docs/tools/jailint.md"]
+READ_BY_TESTS = ["docs/tools/jailint.md"]
 
 
 # What a change must be for the stdlib's `jacket test` runs to narrow to the tests it can affect

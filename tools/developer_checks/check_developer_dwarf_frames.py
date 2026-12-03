@@ -10,8 +10,8 @@ from developer_checks.dev_common import JAIFMT, ROOT, sha256_file, output_dir, X
 def main():
     prefix = build_developer_bindings.llvm_prefix()
     source = ["Native_Frame :: struct { filename: string; fde_offset: s64; fde_end: s64; fde_length: u64; pc_begin: u64; pc_range: u64; instruction_types: string; }", "native_frames :: Native_Frame.["]
-    spec = (ROOT / "docs/specs/stdlib/modules/debug-info.md").read_text().split("#### `Call_Frame_Address_Instruction_Type`", 1)[1].split("#### ", 1)[0]
-    opcodes = {name: int(value, 0) for name, value in re.findall(r"^- `([A-Z_0-9]+)\s*::\s*(0x[0-9a-f]+|[0-9]+)`", spec, re.MULTILINE)}
+    spec = (ROOT / "stdlib/Debug_Info/module.jai").read_text().split("Call_Frame_Address_Instruction_Type :: enum u8 {", 1)[1].split("\n}", 1)[0]
+    opcodes = {name: int(value, 0) for name, value in re.findall(r"^\s+([A-Z_0-9]+) :: (0x[0-9a-f]+|[0-9]+);", spec, re.MULTILINE)}
     evidence = {"scope": "original x86/x64/arm64 Linux-target DWARF32 version4 debug_frame bytes, host decoder; no target executable run", "fixtures": []}
     for arch, target in [*LINUX_ARCHES, X86_LINUX]:
         for optimization in [0, 2]:

@@ -26,13 +26,13 @@ The stb libraries in `target/production-bindings/native` (built by `tools/native
 
 Some libraries are the OS's or the user's to install, so they are not shipped: SDL2 on most platforms, libcurl, Vulkan, GL/EGL, Metal and Apple frameworks, X11, ALSA and Windows system libraries. wgpu-native is downloaded, not built (`tools/bindings/fetch_wgpu_native.py`, see [WebGPU](../extensions/webgpu.md)).
 
-Two sources are used by tests only and are never built or shipped: the `pl_mpeg` and `meow_hash` headers that `stdlib/pl_mpeg/tests/native/matrix-check.c` and `stdlib/meow_hash/tests/native/c-check.cpp` include. Fetch them before the portable checks (`check_portable_mpeg_matrix.py`, `build_portable.py meow --verify-native`):
+One source is used by tests only and is never built or shipped: the `meow_hash` header that `stdlib/meow_hash/tests/native/c-check.cpp` includes. Fetch it before the portable check (`build_portable.py meow --verify-native`):
 
 ```sh
-PYTHONPATH=tools python3 tools/native/build_native_libs.py --fetch pl_mpeg meow_hash
+PYTHONPATH=tools python3 tools/native/build_native_libs.py --fetch meow_hash
 ```
 
-They land in `target/native-libs/sources/<name>/<revision>/`. The checks call `source_dir(name)`, which stops with this command when a header is missing or its hash differs.
+They land in `target/native-libs/sources/<name>/<revision>/`. The checks call `source_dir(name)`, which stops with this command when the header is missing or its hash differs.
 
 ## How the libraries are built
 

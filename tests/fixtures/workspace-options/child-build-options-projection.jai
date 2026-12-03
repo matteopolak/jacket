@@ -1,4 +1,4 @@
-// Independent of Minimal_Metaprogram: selected child settings must remain visible there.
+// Selected child settings must remain visible to the workspace.
 #import "Basic";
 C :: #import "Compiler";
 

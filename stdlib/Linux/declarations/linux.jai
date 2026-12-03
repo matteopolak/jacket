@@ -1,5 +1,5 @@
-// Generated from docs/specs/stdlib/modules/linux.md.
-// Regenerate with tools/native_bindings/generate.py; do not hand-edit.
+// Not generated from the library's published headers yet: tools/bindings/native/generate.py does not
+// cover this module (docs/tools/native-bindings.md).
 
 // The declarations for `OS == .LINUX`, loaded by declarations.jai.
 

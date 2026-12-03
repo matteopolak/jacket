@@ -6,7 +6,6 @@
 
 # Metaprograms, not modules: importing one builds the program given on the command line.
 skip Default_Metaprogram
-skip Minimal_Metaprogram
 
 # Bindings to native libraries that have no wasm build.
 
@@ -140,7 +139,6 @@ nvidia_aftermath linux-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_
 nvidia_aftermath macos-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath macos-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath wasm: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
-nvtt wasm: nvtt/module.jai: #assert failed: nvtt requires its documented native platform
 Extensions/Desktop wasm: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows, and WebAssembly has none
 Extensions/Io wasm: Extensions/Io/module.jai: #assert failed: Extensions/Io needs fibers, and WebAssembly code cannot switch stacks
 Extensions/Io_Uring macos-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface

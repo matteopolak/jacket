@@ -17,7 +17,6 @@ Rough edges hit while writing game3d. Fixed ones name the commit subject; open o
 
 - Software adapter selection already existed in WebGPU (`forceFallbackAdapter`, `backendType`); the game now exposes it. Linux/Vulkan and Windows/D3D12 runtime validation awaits the manual Dogfood GPU workflow; Mac type checks cannot establish driver behavior.
 
-- `Performance_Report` is a compiler plugin (`jaic ... +Performance_Report`), not a runtime profiler; the name suggests the second.
 - `WGPUAdapterInfo.vendor` is empty on Metal; only `device` carries the GPU's name.
 
 ## Open: compiler
@@ -43,6 +42,5 @@ None found. `jaic -check` passes for the game on macOS, Linux and Windows.
 | Meshes | meshoptimizer (remap, cache, overdraw, fetch, simplify, codecs) | meshlets, strips, shadow indices |
 | Data | Soa, Linear, SIMD, PCG | |
 | Threads | Thread (threads, semaphore), Atomics | Thread_Group |
-| Profiling | Iprof (manual zones), Performance_Report (build) | the Iprof graphics overlay |
-| Media | pl_mpeg video | pl_mpeg audio |
+| Profiling | Iprof (manual zones) | the Iprof graphics overlay |
 | Files and CLI | Extensions/Assets, Extensions/Image (PNG out), Extensions/Args | |

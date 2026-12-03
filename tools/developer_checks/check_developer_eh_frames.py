@@ -18,8 +18,8 @@ def main():
                            "install LLVM or set DEVELOPER_TOOLS_LD_LLD to its path")
     declaration = "Native_Eh_Frame :: struct { filename: string; section_address: u64; fde_offset: s64; fde_end: s64; fde_length: u64; cie_offset: u64; pc_begin: u64; pc_range: u64; instruction_types: string; augmentation: string; encoding: u8; }"
     source = [declaration, "native_eh_frames :: Native_Eh_Frame.["]
-    spec = (ROOT / "docs/specs/stdlib/modules/debug-info.md").read_text().split("#### `Call_Frame_Address_Instruction_Type`", 1)[1].split("#### ", 1)[0]
-    opcodes = {name: int(value, 0) for name, value in re.findall(r"^- `([A-Z_0-9]+)\s*::\s*(0x[0-9a-fA-F]+|[0-9]+)`", spec, re.MULTILINE)}
+    spec = (ROOT / "stdlib/Debug_Info/module.jai").read_text().split("Call_Frame_Address_Instruction_Type :: enum u8 {", 1)[1].split("\n}", 1)[0]
+    opcodes = {name: int(value, 0) for name, value in re.findall(r"^\s+([A-Z_0-9]+) :: (0x[0-9a-fA-F]+|[0-9]+);", spec, re.MULTILINE)}
     evidence = {"scope": "original C Linux ELF objects linked by official LLD; relocated eh_frame decoded on host; no ELF program executed", "fixtures": []}
     for arch, triple in [X86_LINUX, *LINUX_ARCHES]:
         for optimization in [0, 2]:

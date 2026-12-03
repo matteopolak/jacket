@@ -24,7 +24,7 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | `generators/` | Generators of checked-in files |
 | `lsp/` | Language-server comparison with the compiler ([LSP comparison](lsp-compare.md)) |
 | `native/` | Native dependency stages: `build_native_libs.py`, `ci_native_deps.sh` |
-| `native_bindings/` | The native binding generator and its verifiers |
+| `native_bindings/` | Native dependency builds for the binding tests (`build_dependencies.py`), rpmalloc profiles and the SDK header pins (`dependencies.json`) |
 | `numerics/` | The expected-value generator for `stdlib/Math` tests |
 | `portable/` | Portable stdlib fixtures and checks |
 | `stdlib/` | The stdlib test engine, suite runners, conformance runners |
@@ -53,7 +53,7 @@ Add a helper to `toolkit/` when a third script needs it, with a test in `toolkit
 
 ## Generated files
 
-Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The native bindings generator (`tools/native_bindings/generate.py --check --formatter target/jaifmt`, run from its folder) is not one of them; CI's "Generated bindings check" step and `pre_push_clippy.py check` ([pre-push hook](development.md#pre-push-hook)) run it. It discovers generators by module-level literals:
+Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The C library bindings generator (`tools/bindings/native/generate.py`) is not one of them: it needs a release `jaic`, libclang and MinGW-w64, so it is run by hand ([C library bindings](native-bindings.md)). It discovers generators by module-level literals:
 
 ```python
 OUTPUTS = ["stdlib/internal/basic/powers-of-five.jai"]   # required: repo-relative files it writes

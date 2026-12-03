@@ -1,4 +1,4 @@
-// Public data contract from the specification; private algorithms are independent.
+// Public data contract of the Bindings_Generator model.
 
 // A libclang string handle; free it with `clang_disposeString`.
 CXString :: struct {

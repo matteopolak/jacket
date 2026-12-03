@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare reviewed native model layouts/enum values with official public C headers.
+"""Compare the native model layouts and enum values in Bindings_Generator with official public C headers.
 
 Only installed clang-c public headers supply the native cross-check. Generated probes
 are durable products of this source under our own target directory.
@@ -10,8 +10,51 @@ from developer_checks import build_developer_bindings
 from pathlib import Path
 import re
 import sys
-from developer_checks import generate_developer_binding_model as model
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, output_dir
+
+
+MODEL_FILES = ("native-model.jai", "native-parser-model.jai")
+
+
+def block_end(text, open_index):
+    """The index just past the brace that closes the one at `open_index`."""
+    depth = 0
+    for index in range(open_index, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    raise ValueError("unbalanced braces in the native model")
+
+
+def unix_text(text):
+    """`text` with each `#if OS == .WINDOWS { A } else { B }` replaced by B."""
+    marker = "#if OS == .WINDOWS {"
+    while marker in text:
+        start = text.index(marker)
+        windows_end = block_end(text, start + len(marker) - 1)
+        rest = text[windows_end:]
+        if not rest.lstrip().startswith("else {"):
+            text = text[:start] + rest
+            continue
+        else_open = windows_end + rest.index("{")
+        else_end = block_end(text, else_open)
+        text = text[:start] + text[else_open + 1 : else_end - 1] + text[else_end:]
+    return text
+
+
+def unix_declarations():
+    """{name: (kind, body)} for each struct and enum the native model declares on Unix, where `kind` is
+    `struct` or `enum` and `body` is the text between its braces."""
+    result = {}
+    for file in MODEL_FILES:
+        text = unix_text((ROOT / "stdlib/Bindings_Generator" / file).read_text())
+        for match in re.finditer(r"^\s*(\w+) :: (struct|enum)\b[^{\n]*\{", text, re.MULTILINE):
+            end = block_end(text, match.end() - 1)
+            result[match[1]] = (match[2], text[match.end() : end - 1])
+    return result
 
 
 run = labeled_runner('Native ABI probe', expected=None, env=None, timeout=60, stdout=True)
@@ -19,9 +62,7 @@ run = labeled_runner('Native ABI probe', expected=None, env=None, timeout=60, st
 
 def main():
     prefix = build_developer_bindings.llvm_prefix()
-    spec = model.SPEC.read_text()
-    inventory = spec.split("### Unix-specific declarations", 1)[1].split("### Windows-specific declarations", 1)[0]
-    declarations = dict(re.findall(r"^- `([A-Za-z_][A-Za-z_0-9]*) :: ([^`]+)`", inventory, re.MULTILINE))
+    declarations = unix_declarations()
     header_paths = sorted((prefix / "include/clang-c").glob("*.h"))
     headers = "\n".join(path.read_text() for path in header_paths)
     public_c = re.sub(r"/\*.*?\*/|//[^\n]*", "", headers, flags=re.DOTALL)
@@ -29,19 +70,16 @@ def main():
     anonymous_enums = {name: body for body, name in re.findall(r"typedef\s+enum\s*\{(.*?)\}\s*(\w+)\s*;", public_c, re.DOTALL)}
     native_enums.update(anonymous_enums)
     expressions = []
-    for name, kind in sorted(declarations.items()):
-        if not kind.startswith(("struct", "enum")):
-            continue
-        shape = model.aggregate(spec, name, "Unix")
-        if re.search(r"struct\s*\{\s*\}", shape):
+    for name, (kind, shape) in sorted(declarations.items()):
+        if kind == "struct" and not shape.strip():
             continue  # Publicly opaque pointees have no native by-value layout.
-        native_name = f"enum {name}" if kind.startswith("enum") and name not in anonymous_enums else name
+        native_name = f"enum {name}" if kind == "enum" and name not in anonymous_enums else name
         if name == "CXUnsavedFile":
             native_name = "struct CXUnsavedFile"  # Public C tag has no typedef.
         expressions.append((f"sizeof({native_name})", f"size_of(B.{name})"))
         expressions.append((f"_Alignof({native_name})", f"align_of(B.{name})"))
-        if kind.startswith("struct"):
-            for field in re.findall(r"^\s+(\w+)\s*:", shape, re.MULTILINE):
+        if kind == "struct":
+            for field in re.findall(r"^\s+(\w+)\s*:(?!:)", shape, re.MULTILINE):
                 if name == "CXIndexOptions" and field == "__bitfield":
                     continue  # Named Jai storage for C bit views; dedicated effect probe covers it.
                 native_field = "context" if name == "CXCursorAndRangeVisitor" and field == "_context" else field
@@ -54,7 +92,7 @@ def main():
             for member in re.findall(r"^\s+(\w+)\s*::", shape, re.MULTILINE):
                 candidates = [value for value in constants if value == member or value.endswith("_" + member)]
                 if len(candidates) != 1:
-                    raise RuntimeError(f"Cannot uniquely match reviewed/native enum member: {name}.{member}: {candidates}")
+                    raise RuntimeError(f"Cannot uniquely match model/native enum member: {name}.{member}: {candidates}")
                 expressions.append((candidates[0], f"cast(s64) B.{name}.{member}"))
     source = ['#include <clang-c/Index.h>', '#include <clang-c/BuildSystem.h>', '#include <stddef.h>', '#include <stdio.h>', 'int main(void) {']
     for expression, _ in expressions:
@@ -87,7 +125,7 @@ def main():
         except AttributeError:
             missing.append(name)
     if missing:
-        raise RuntimeError(f"Reviewed native bindings absent from installed official SDK: {missing}")
+        raise RuntimeError(f"Native bindings absent from installed official SDK: {missing}")
     evidence = {"scope": "host official SDK layouts and enum values; opaque pointees and direct procedure invocation excluded",
                 "assertions": len(expressions), "sdk_prefix": str(prefix),
                 "sdk_headers_sha256": {str(path): sha256_file(path) for path in header_paths},

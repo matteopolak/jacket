@@ -58,7 +58,6 @@ def inputs():
             "tools/portable/check_portable_clipboard_clock.py",
             "tools/portable/clipboard_linux_diagnostics.py",
             "tools/portable/test_clipboard_linux_diagnostics.py",
-            "docs/specs/stdlib/modules/clipboard.md",
         ]
     )
     return {str(p.relative_to(ROOT)): sha256_file(p) for p in sorted(paths)}

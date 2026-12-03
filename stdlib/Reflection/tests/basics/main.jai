@@ -1,4 +1,4 @@
-// API and behavior provenance: reviewed specs/stdlib/modules/reflection.md.
+// The public API and behaviour of Reflection.
 #import "Basic";
 R :: #import "Reflection";
 

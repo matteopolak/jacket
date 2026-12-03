@@ -1,4 +1,4 @@
-// Public data contract from the specification; private algorithms are independent.
+// Public data contract of the Bindings_Generator model.
 
 // Describes the headers to bind and how the bindings are written. Pass it to [generate_bindings],
 // [generate_bridge] or [run_generator].

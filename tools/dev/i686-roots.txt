@@ -54,7 +54,6 @@ Machine_X64
 Mail
 Math
 Metaprogram_Plugins
-Minimal_Metaprogram
 Objective_C
 Overwriting_Allocator
 PCG
@@ -92,5 +91,4 @@ executable_formats
 linux_build
 md5
 meow_hash
-pl_mpeg
 prelude

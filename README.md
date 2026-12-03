@@ -137,4 +137,4 @@ Bug reports and feature requests are welcome as [issues](https://github.com/matt
 
 ### License
 
-[AGPL-3.0-or-later](LICENSE), with a [runtime library exception](LICENSE-EXCEPTION): programs you compile with Jacket can use any license. The standard library ([`stdlib/`](stdlib/LICENSE.md)) is also available under MIT OR Apache-2.0, and the specifications ([`docs/specs/`](docs/specs/LICENSE.md)) are public domain (CC0). The editor grammars and Neovim plugin ([`editors/`](editors/LICENSE.md)), the `argdef` crates and `rust-spacing` are MIT OR Apache-2.0.
+[AGPL-3.0-or-later](LICENSE), with a [runtime library exception](LICENSE-EXCEPTION): programs you compile with Jacket can use any license. The standard library ([`stdlib/`](stdlib/LICENSE.md)) is also available under MIT OR Apache-2.0. The editor grammars and Neovim plugin ([`editors/`](editors/LICENSE.md)), the `argdef` crates and `rust-spacing` are MIT OR Apache-2.0.

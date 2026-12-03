@@ -1,6 +1,4 @@
-// Generated from complete rpmalloc contextual record contracts.
-
-// Regenerate with tools/native_bindings/generate.py; do not hand-edit.
+// Written by a generator that was removed; edit it by hand to match the rpmalloc profiles.
 
 // Private canonical types; never cast native SDK heap/span storage.
 

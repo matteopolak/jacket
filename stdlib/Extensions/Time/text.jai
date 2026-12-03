@@ -91,7 +91,7 @@ parse :: ($T: Type, text: string, options: Time_Options = .{}) -> T, Time_Error 
     }
 }
 
-// Uses [String_Builder](https://github.com/matteopolak/jacket/blob/main/docs/specs/stdlib/modules/basic.md).
+// Uses `String_Builder` from `Basic`.
 // Appends canonical ISO text, trims fractional zeros and uses UTC Z for timestamps.
 //
 // ```jai
