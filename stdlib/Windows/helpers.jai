@@ -61,6 +61,14 @@ IUnknown_Release :: inline (this: *IUnknown) -> u32 {
     return this.vtable.Release(this);
 }
 
+// The flags the MSVC scalar deleting destructor takes: whether it frees the object, and whether the
+// object is an array.
+Msvc_Destructor_Flags :: enum_flags u32 {
+    NONE :: 0;
+    FREE_MEMORY :: 1;
+    ARRAY_DESTRUCTOR :: 2;
+}
+
 // process.h
 _beginthreadex :: (_Security: *void, _StackSize: u32, _StartAddress: *void, _ArgList: *void, _InitFlag: u32, _ThrdAddr: *s32) -> *u32 #foreign Crt;
 
