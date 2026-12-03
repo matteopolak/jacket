@@ -1,45 +1,124 @@
-// Public data contract of the Bindings_Generator model.
+// The generator's model of declarations and the expressions they contain.
 
-// A position in a parsed source file: the file, and the line and column within it.
+// Where a declaration or comment came from.
 Location :: struct {
     file: CXFile;
     line: u32;
     column: u32;
 }
 
-// A documentation comment attached to a declaration.
-//
-// `text` is the raw comment text. `location` is where the comment starts and is zeroed when the comment does
-// not begin on an earlier line than the declaration, such as a trailing comment.
 Comment :: struct {
     location: Location;
     text: string;
 }
 
-// A named entity in the generated model, and the first member of every more specific kind.
-//
-// Variables, fields and macros are plain `Declaration`s; [Function], [Struct], [Enum], [Typedef], [Namespace]
-// and [Bitfield] embed it with `#as using`. `kind` (from [Expression]) says which one a pointer really
-// points to, so check it before casting a `*Declaration` to a specific kind.
+// Base of everything that has a `C_Kind`. Cast to the type the kind names to reach the rest of the node.
+Expression :: struct {
+    kind: C_Kind;
+}
+
+Literal :: struct {
+    #as using _expression: Expression;
+    kind = .LITERAL;
+
+    literal_kind: enum int {
+        NULL :: 0;
+        INTEGER :: 1;
+        UNSIGNED_INTEGER :: 2;
+        FLOAT :: 3;
+        STRING :: 4;
+        RAW_CPP_TOKENS :: 5;
+        ENUM :: 6;
+        MACRO :: 7;
+        IDENTIFIER :: 8;
+    };
+
+    // Which member is valid depends on `literal_kind`.
+    union {
+        int_value: s64;
+        uint_value: u64;
+        float_value: float64;
+        string_value: string;
+        macro_value: Macro_Value;
+        struct {
+            enum_type: *Enum;
+            enum_value: *Declaration;
+        }
+        identifier: *Declaration;
+    }
+
+    raw_value: string;
+    template_instantiation_params: [..] *Expression;
+    location: Location;
+}
+
+// The tokens of a macro's replacement list.
+Macro_Value :: struct {
+    tokens: [] CXToken;
+}
+
+Unary_Operator :: struct {
+    #as using _expression: Expression;
+    kind = .UNARY_OPERATOR;
+
+    op: string;
+    child: *Expression;
+}
+
+Binary_Operator :: struct {
+    #as using _expression: Expression;
+    kind = .BINARY_OPERATOR;
+
+    op: string;
+    lhs: *Expression;
+    rhs: *Expression;
+}
+
+Struct_Literal :: struct {
+    #as using _expression: Expression;
+    kind = .STRUCT_LITERAL;
+
+    type_name: string;
+    values: [] *Expression;
+}
+
+Paren_Expression :: struct {
+    #as using _expression: Expression;
+    kind = .PAREN_EXPRESSION;
+
+    child: *Expression;
+}
+
+// A named entity of the input: a variable, argument, field, macro or the base of a more specific kind.
 Declaration :: struct {
     #as using _expression: Expression;
+    kind = .DECLARATION;
+
     location: Location;
+    // The name in the source.
     name: string;
+    // The name to print, after renaming.
     output_name: string;
+    // The name last printed.
     outputted_jai_name: string;
     type: *CType;
+    // The initial value, for constants and default arguments.
     expression: *Expression;
     parent: *Declaration;
     should_unwrap: bool;
+
     bitfield_width := -1;
     bit_offset_in_parent := -1;
     field_alignment := 0;
     explicit_field_alignment := 0;
+
+    // For macros: whether the macro is known to become a constant.
     macro_value_result: enum {
         NEEDS_CHECKING;
         KEEP;
         DISCARD;
-    }
+    };
+
     storage_class: CX_StorageClass = .None;
     decl_flags: Declaration_Flags;
     using_except: string;
@@ -49,29 +128,80 @@ Declaration :: struct {
     size_condition_type: *CType;
 }
 
-// A scope's declarations in order. `parent` is the enclosing block, or null at the outermost one.
-Block :: struct {
-    parent: *Block;
-    members: [..] *Declaration;
-}
-
-// A C++ namespace and the declarations it contains.
-Namespace :: struct {
+Function :: struct {
     #as using declaration: Declaration;
-    flags: Flags;
-    Flags :: enum_flags u8 {
-        FLATTEN :: 0x01;
-        IS_EMPTY :: 0x02
+    kind = .FUNCTION;
+
+    deleting_foreign_name: string;
+    base_foreign_name: string;
+    flags: Function_Flags;
+
+    Function_Flags :: enum_flags {
+        VIRTUAL;
+        PURE_VIRTUAL;
     }
-    declarations: [..] *Declaration;
 }
 
-// A struct, union or class, or an Objective-C interface, protocol or category; see [Struct.flags].
-//
-// `declarations` holds the members and nested declarations, `parents` the base declarations and
-// `virtual_functions` the virtual methods.
+Typedef :: struct {
+    #as using declaration: Declaration;
+    kind = .TYPEDEF;
+
+    unwrap: bool;
+    flags: Typedef_Flags;
+
+    Typedef_Flags :: enum_flags {
+        ISA;
+        DISTINCT;
+    }
+}
+
+Enum :: struct {
+    #as using declaration: Declaration;
+    kind = .ENUM;
+
+    enumerates: [..] *Declaration;
+    flags: Enum_Flags;
+
+    Enum_Flags :: enum_flags {
+        IS_ENUM_FLAGS;
+        VALUES_IN_HEX;
+        MIMIC_SPACING;
+        ALIAS_ORIGINAL_NAMES;
+    }
+}
+
+// A run of adjacent C bitfield members, printed as one integer field.
+Bitfield :: struct {
+    #as using declaration: Declaration;
+    kind = .BITFIELD;
+
+    members: [..] *Declaration;
+    alignment_type: *CType;
+    flags: Flags;
+
+    Flags :: enum_flags u8 {
+        GENERATE_HELPERS;
+        LAYOUT_UNIT;
+    }
+}
+
+// Progress of collecting the bitfield members of a struct.
+Bitfield_Status :: struct {
+    parent: *Struct;
+    bitfield: *Bitfield;
+    first_decl: *Declaration;
+}
+
+// Puts `declaration` in the place of `place` when the members of a struct are printed.
+Declaration_Overlay :: struct {
+    place: *Declaration;
+    declaration: *Declaration;
+}
+
 Struct :: struct {
     #as using declaration: Declaration;
+    kind = .STRUCT;
+
     metadata: [..] *Declaration;
     parents: [..] *Declaration;
     virtual_functions: [..] *Function;
@@ -80,6 +210,7 @@ Struct :: struct {
     overlays: [..] Declaration_Overlay;
     primary_field: *Declaration;
     flags: Flags;
+
     Flags :: enum_flags {
         NONE;
         IS_ANON;
@@ -97,24 +228,11 @@ Struct :: struct {
         IS_RAW;
         IS_ABSTRACT;
         IS_VTABLE;
-        MAY_HAVE_SUBCLASS
+        MAY_HAVE_SUBCLASS;
     }
 }
 
-// Pairs `declaration` with the member `place` that fixes where it appears in a [Struct].
-//
-// [Struct.overlays] holds these; the generator adds one for each vtable pointer declaration.
-Declaration_Overlay :: struct {
-    place: *Declaration;
-    declaration: *Declaration;
-}
-
-// Layout and vtable data the generator computes for a [Struct] beyond what the struct records.
-//
-// [find_or_create_extra_info] returns it. The `vtable_*` fields describe the virtual-method table and its
-// inherited parent, `largest_natural_alignment` and `struct_alignment` are in bytes, and
-// `padding_declaration`
-// is the generated padding member, when one was added.
+// Layout and vtable facts about a struct that are computed while printing it.
 Struct_Extra_Info :: struct {
     vtable: [..] *Function;
     vtable_struct: *Struct;
@@ -135,71 +253,26 @@ Struct_Extra_Info :: struct {
     raw_struct: *Struct;
 }
 
-// A run of adjacent C bitfield members emitted as one unit.
-//
-// `members` holds the bit-field declarations. `alignment_type` is set to a type whose alignment exceeds the
-// unit's own, and is null otherwise.
-Bitfield :: struct {
+Namespace :: struct {
     #as using declaration: Declaration;
-    members: [..] *Declaration;
-    alignment_type: *CType;
+    kind = .NAMESPACE;
+
     flags: Flags;
+
     Flags :: enum_flags u8 {
-        GENERATE_HELPERS;
-        LAYOUT_UNIT
+        FLATTEN :: 0x01;
+        IS_EMPTY :: 0x02;
     }
+
+    declarations: [..] *Declaration;
 }
 
-// Tracks the bitfield run being built while the members of `parent` are visited.
-//
-// `bitfield` is the run in progress, or null between runs; `first_decl` is its first member.
-Bitfield_Status :: struct {
-    parent: *Struct;
-    bitfield: *Bitfield;
-    first_decl: *Declaration;
+// A scope holding declarations: the global scope or a nested one.
+Block :: struct {
+    parent: *Block;
+    members: [..] *Declaration;
 }
 
-// A C or C++ enumeration. `enumerates` holds the enumerators in declaration order; see [Enum.flags].
-Enum :: struct {
-    #as using declaration: Declaration;
-    enumerates: [..] *Declaration;
-    flags: Enum_Flags;
-    Enum_Flags :: enum_flags {
-        IS_ENUM_FLAGS;
-        VALUES_IN_HEX;
-        MIMIC_SPACING;
-        ALIAS_ORIGINAL_NAMES
-    }
-}
-
-// A typedef declaration. The aliased type is the declaration's `type`; see [Typedef.flags].
-Typedef :: struct {
-    #as using declaration: Declaration;
-    unwrap: bool;
-    flags: Typedef_Flags;
-    Typedef_Flags :: enum_flags {
-        ISA;
-        DISTINCT
-    }
-}
-
-// A function or method declaration.
-//
-// Its signature is the [Function_Type] that `type` refers to, and `foreign_name` (from [Declaration]) is the
-// linker symbol; see [Function.flags] for virtual methods.
-Function :: struct {
-    #as using declaration: Declaration;
-    deleting_foreign_name: string;
-    base_foreign_name: string;
-    flags: Function_Flags;
-    Function_Flags :: enum_flags {
-        VIRTUAL;
-        PURE_VIRTUAL
-    }
-}
-
-// A COM interface UUID, as text, and the place it was declared.
-ComUuid :: struct {
-    location: Location;
-    uuid: string;
-}
+// Stands in for the layout of a struct that cannot be computed, such as a template or a forward declaration.
+// Compare against `*struct_extra_info_unknown`; never modify it.
+struct_extra_info_unknown: Struct_Extra_Info;

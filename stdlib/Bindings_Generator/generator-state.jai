@@ -1,12 +1,17 @@
-// The state of one generation run.
-//
-// Holds the libclang index and translation unit, the declarations built from the headers (`global_scope`),
-// the libraries that were loaded, the primitive types shared by all declarations, and counts of what was
-// written or left out. [run_generator] fills it from the headers named in the options.
+// The state of one generator run.
+
+#scope_file
+#import "Basic";
+#import "Hash_Table";
+#scope_export
+
+// Everything a run reads and builds. Prepare it with [init_generator] and release it with [deinit_generator].
 Generator :: struct #type_info_none {
     global_scope: Block;
     pointer_size: s64;
     anon_declarations: [..] *Declaration;
+
+    // Shared instances of the built-in types.
     type_def_void: *CType;
     type_def_bool: *CType;
     type_def_char: *CType;
@@ -31,12 +36,15 @@ Generator :: struct #type_info_none {
     type_def_jai_string: *CType;
     type_def_type: *CType;
     type_def_msvc_destructor_flags: *CType;
+
     declarations_by_cursor: Table(CXCursor, *Declaration, get_hash_cxcursor, compare_cxcursors);
+
     macro_token_replacements: [..] Replacement;
     Replacement :: struct {
         location: Location;
         replacement: string;
     }
+
     enum_macros: [..] *Enum;
     macros_converted_to_enum_values: Table(string, *Enum);
     unwrapped_typedefs: Table(string, *Typedef);
@@ -51,15 +59,18 @@ Generator :: struct #type_info_none {
     declarations_for_global_scope: [..] *Declaration;
     int128_was_referenced: bool;
     generated_printf_wrapper: bool;
-    tab_depth := 0;
+
+    // Line width for wrapping comments; 0 until the formatter settings have been read.
     comment_max_width: int;
+
+    tab_depth := 0;
     template_depth := 0;
+
     clang_index: CXIndex;
     translation_unit: CXTranslationUnit;
     tokens_to_free: [..] Token_Info;
     filenames: Table(CXFile, string);
-    // The macro each file's include guard defines, or "" for an unguarded file.
-    include_guards: Table(CXFile, string);
+
     counts: struct {
         ignored_system_declarations: u32;
         stripped: u32;
@@ -69,33 +80,33 @@ Generator :: struct #type_info_none {
     }
 }
 
-// A token array from `clang_tokenize` and its length.
-//
-// The generator keeps these in `tokens_to_free` and releases them with `clang_disposeTokens` when it is torn
-// down.
+// A COM interface identifier found in the headers.
+ComUuid :: struct {
+    location: Location;
+    uuid: string;
+}
+
+// A token array returned by libclang, kept until the run ends.
 Token_Info :: struct {
     token_pointer: *CXToken;
     num_tokens: u32;
 }
 
-// The symbol names read from the library file `full_path` for one OS and CPU, kept in the cache that
-// [os_get_symbol_names_from_file_fixed_and_cached] uses.
-Library_Symbols :: struct {
-    os: Operating_System_Tag;
-    cpu: CPU_Tag;
-    full_path: string;
-    symbol_names: [] string;
-}
+#scope_module
 
-struct_extra_info_unknown := Struct_Extra_Info.{ largest_natural_alignment = -1, struct_alignment = -1 };
+get_hash_cxcursor :: (cursor: CXCursor) -> u32 {
+    hash: u64 = 14695981039346656037;
+    mix :: (hash: u64, value: u64) -> u64 {
+        return (hash ^ value) * 1099511628211;
+    }
 
-#scope_file
-#import "Hash_Table";
+    hash = mix(hash, cast,no_check(u64) cursor.kind);
+    hash = mix(hash, cast,no_check(u64) cursor.xdata);
+    for cursor.data hash = mix(hash, cast,no_check(u64) it);
 
-get_hash_cxcursor :: (cur: CXCursor) -> u32 {
-    return clang_hashCursor(cur);
+    return cast,no_check(u32) (hash ^ (hash >> 32));
 }
 
 compare_cxcursors :: (a: CXCursor, b: CXCursor) -> bool {
-    return clang_equalCursors(a, b) != 0;
+    return a.kind == b.kind && a.xdata == b.xdata && a.data[0] == b.data[0] && a.data[1] == b.data[1] && a.data[2] == b.data[2];
 }

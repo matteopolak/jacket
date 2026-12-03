@@ -1,6 +1,34 @@
-// Public data contract of the Bindings_Generator model.
+// Enums and flag sets of the generator's data model.
 
-// The kind of node an [Expression] is; each value but `NONE` names the struct a pointer to it can be cast to.
+// What a declaration visitor asks for after seeing a declaration.
+Declaration_Visit_Result :: enum {
+    // Do not visit the children of the declaration.
+    STOP;
+    // Visit the children of the declaration.
+    RECURSE;
+}
+
+// Kinds of declaration to leave out of the output.
+Strip_Flags :: enum_flags {
+    CONSTRUCTORS;
+    DESTRUCTORS;
+    FUNCTIONS_WITH_VALIST;
+    SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
+    INLINED_FUNCTIONS;
+}
+
+// Describes a C number type: its width in bits and whether it is signed, a float or a character type.
+Number_Flags :: enum_flags u8 {
+    _8BIT;
+    _16BIT;
+    _32BIT;
+    _64BIT;
+    SIGNED;
+    FLOAT;
+    CHAR;
+}
+
+// The concrete kind of a node of the model; every `Expression` carries one.
 C_Kind :: enum {
     NONE;
     DECLARATION;
@@ -19,20 +47,7 @@ C_Kind :: enum {
     PAREN_EXPRESSION;
 }
 
-// The width and category of a primitive [CType]; see [CType.number_flags].
-//
-// `SIGNED`, `FLOAT` and `CHAR` combine with one of the width flags.
-Number_Flags :: enum_flags u8 {
-    _8BIT;
-    _16BIT;
-    _32BIT;
-    _64BIT;
-    SIGNED;
-    FLOAT;
-    CHAR;
-}
-
-// Properties of a [Declaration] that affect how it is checked and printed; see [Declaration.decl_flags].
+// Per-declaration switches that change how, or whether, the declaration is printed.
 Declaration_Flags :: enum_flags {
     NEEDS_ARGUMENT_WRAPPER;
     NEEDS_PRINTF_WRAPPER;
@@ -53,28 +68,7 @@ Declaration_Flags :: enum_flags {
     PRIVATE;
 }
 
-// Selects which kinds of declarations the generator drops from its output; see
-// [Generate_Bindings_Options.strip_flags].
-Strip_Flags :: enum_flags {
-    CONSTRUCTORS;
-    DESTRUCTORS;
-    FUNCTIONS_WITH_VALIST;
-    SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
-    INLINED_FUNCTIONS;
-}
-
-// Selects the scopes in which the generator mimics the source's spacing between declarations; `ALL` selects
-// every scope.
-Mimic_Spacing_Flags :: enum_flags {
-    GLOBAL;
-    STRUCT;
-    ENUM;
-    NAMESPACE;
-    VTABLE;
-    ALL :: GLOBAL | STRUCT | ENUM | NAMESPACE | VTABLE;
-}
-
-// Options for printing a single declaration.
+// Switches for printing a declaration or a type.
 Print_Decl_Flags :: enum_flags {
     NO_SEMICOLON;
     NO_INDENT;
@@ -87,17 +81,20 @@ Print_Decl_Flags :: enum_flags {
     NO_PATH;
 }
 
-// Which form of a function argument is being printed: the outer wrapper, the foreign declaration, or the call
-// inside the wrapper.
+// Which argument list of a function is being printed.
 Arg_Print_Mode :: enum {
     OUTER_WRAPPER;
     FOREIGN_FUNC_DECLARATION;
     INNER_WRAPPER_CALL;
 }
 
-// What a [Declaration_Visitor] returns: `RECURSE` goes on into the declaration's children and `STOP` skips
-// them. Either way the walk continues with the next sibling.
-Declaration_Visit_Result :: enum {
-    STOP;
-    RECURSE;
+// Scopes in which blank lines and ordering of the output follow the source header.
+Mimic_Spacing_Flags :: enum_flags {
+    GLOBAL;
+    STRUCT;
+    ENUM;
+    NAMESPACE;
+    VTABLE;
+
+    ALL :: GLOBAL | STRUCT | ENUM | NAMESPACE | VTABLE;
 }

@@ -65,7 +65,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
-| `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | - |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
@@ -190,7 +189,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_integer_range.py` | Public signed-range checks against an original native Clang integer cross-check. | tools |
 | `check_developer_msf.py` | Produce original MSF fixtures and independent official-tool stream cross-checks. | tools |
 | `check_developer_multi_input.py` | Public multiple-header bindings and C++ bridges with actual native calls. | tools |
-| `check_developer_native_abi.py` | Compare the native model layouts and enum values in Bindings_Generator with official public C headers. | tools |
+| `check_developer_native_abi.py` | Compare the generated libclang layouts and enum values with the official public C headers. | tools |
 | `check_developer_native_package.py` | Actual relocated Mac native package loading, independent of SDK load paths. | tools |
 | `check_developer_output_format.py` | The text printed for bitfield records and C++ vtables, against the layout of the official generator's output. | tools |
 | `check_developer_pointer_defaults.py` | Real pointer-default calls through the reviewed normalizer/signature printer. | tools |
@@ -206,6 +205,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_variadic.py` | Real C variadic generation, public type printing and independent ABI effects. | tools |
 | `check_developer_vtables.py` | Generate vtable fields and call them against a host C++ implementation. | tools |
 | `check_generator_platform.py` | Original host effects and official SDK object-format evidence for owned APIs. | tools |
+| `generate_developer_binding_model.py` | Generate the libclang bindings of Bindings_Generator from the clang-c headers of the LLVM SDK. | tools |
 
 ## `differential/`
 
@@ -238,6 +238,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `audio_generate_signatures.py` | Generate compile/link probes from reviewed procedure declarations. | tools |
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
 | `gen_color_cases.py` | Generate stdlib/Extensions/Color/tests/generated.jai: seeded sRGB colors with their converted values. | tools |
 | `gen_ease_cases.py` | Generate stdlib/Extensions/Ease/tests/generated.jai: reference values for curves, bezier, steps, damp and springs. | tools |
@@ -247,12 +248,18 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
 | `generate_geometry_expected.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | tools |
+| `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's declarations and its keyword and punctuation tables from the API page. | tools |
 | `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
+| `generate_machine_x64.py` | Emit reviewed Machine_X64 enum values, independently grouped by responsibility. | tools |
+| `generate_mpeg_tables.py` | Emit the constant tables of the MPEG-1 video and Layer II audio decoders from the standards' own data. | tools |
 | `generate_noise_expected.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | tools |
 | `generate_pack_expected.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
+| `generate_simd_lanes.py` | Emit portable scalar-lane kernels grouped independently by operation family. | tools |
+| `generate_socket_abi.py` | Materialize the native Socket declarations of docs/specs/stdlib/modules/socket.md. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | tools |
 | `generate_version_files.py` | Write the checked-in copies of the compiler version from the root Cargo.toml. | tools |
+| `window_render_evdev.py` | Emit the reviewed Gamepad native declaration inventory in independent ABI groups. | tools |
 | `window_render_feature_font.py` | Generate an original, deterministic TrueType/GSUB native test asset. | tools |
 | `window_render_gl_formats.py` | Emit private GL texel descriptions from our reviewed-format/native-SDK mapping ledger. | tools |
 
@@ -308,8 +315,16 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `build_dependencies.py` | Fetch hash-pinned official native C sources and build real host libraries. | tools |
 | `build_rpmalloc.py` | Compile all real allocator domains from prepared pinned SDK/owned adapters. | tools |
-| `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | - |
+| `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | tools |
+| `generate.py` | Generate native ABI facades exclusively from the reviewed public specs. | tools |
+| `generate_appkit.py` | Generate AppKit message forwarding from the reviewed public contract. | tools |
 | `prepare_rpmalloc.py` | Build-only, hash-checked fixes to official pinned C sources. Never edit vendor. | tools |
+| `vendor_context.py` | Private contextual ABI types from hash-pinned official native C headers. | - |
+| `vendor_cpp.py` | Translate the NVTT member API expressly delegated to pinned vendor headers. | - |
+| `vendor_linux_arm64.py` | Private Linux ARM64 kernel ABI from complete pinned official UAPI C headers. | - |
+| `vendor_linux_posix.py` | Per-CPU Linux POSIX shapes, symbols and constants from that CPU's own libc headers. | tools |
+| `vendor_rpmalloc.py` | Generate a private, complete rpmalloc C SDK ABI from the pinned vendor header. | - |
+| `verify.py` | Run desktop checks and real host native tests with an explicit own compiler. | tools |
 
 ## `pg_conformance/`
 
