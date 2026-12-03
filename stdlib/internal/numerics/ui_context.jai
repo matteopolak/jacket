@@ -46,11 +46,3 @@ NUM_POINTERS :: 8;
 // Only a borrowed Objective-C pointer identity is required; no object layout,
 // fields or allocation are inferred for this otherwise unspecified type.
 NSCursor :: Native_Cursors.NSCursor;
-
-#if LEFT_HANDED {
-    Occlusion_Record :: struct {
-        serial: s32;
-        rect: Rect;
-        widget: *Active_Widget;
-    }
-}
