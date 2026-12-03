@@ -95,7 +95,7 @@ gm_lifecycle_primitives :: (generator: *Generator, options: Generate_Bindings_Op
 
     defer if unit clang_disposeTranslationUnit(unit);
 
-    if status != .Success || !unit || clang_getNumDiagnostics(unit) != 0 {
+    if status != .Success || !unit || gm_unit_has_error(unit) {
         // Without a unit clang has only its driver to explain itself (an unknown triple): ask it.
         if !unit array_free(binding_probe_include_paths(triple));
 
@@ -325,4 +325,16 @@ gm_lifecycle_clear_retained :: (generator: *Generator) {
     generator.tokens_to_free = type_of(generator.tokens_to_free).{};
     generator.libraries = type_of(generator.libraries).{};
     generator.pointer_size = 0;
+}
+
+// Whether clang reported an error for `unit`: a warning, such as one from a header read through `-include`, leaves the layouts usable.
+gm_unit_has_error :: (unit: CXTranslationUnit) -> bool {
+    for index: 0..cast(s32) clang_getNumDiagnostics(unit) - 1 {
+        diagnostic := clang_getDiagnostic(unit, cast(u32) index);
+
+        defer clang_disposeDiagnostic(diagnostic);
+        if clang_getDiagnosticSeverity(diagnostic) >= .Error return true;
+    }
+
+    return false;
 }
