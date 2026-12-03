@@ -3,7 +3,7 @@
 os_clipboard_get_text :: () -> string {
     open_clipboard();
     defer close_clipboard();
-    if format_available(CF_UNICODETEXT) == .FALSE return alloc_string(0);
+    if format_available(CF_UNICODETEXT) == 0 return alloc_string(0);
 
     handle := GetClipboardData(CF_UNICODETEXT);
 
@@ -63,7 +63,7 @@ os_clipboard_set_text :: (text: string) {
     unlock_memory(handle);
     open_clipboard();
     defer close_clipboard();
-    assert(EmptyClipboard() != .FALSE, "native clipboard clear failed");
+    assert(EmptyClipboard() != 0, "native clipboard clear failed");
     assert(SetClipboardData(CF_UNICODETEXT, handle) != null, "native clipboard text write failed");
     transferred = true;
 }
@@ -72,7 +72,7 @@ os_clipboard_set_text :: (text: string) {
 os_clipboard_empty :: () {
     open_clipboard();
     defer close_clipboard();
-    assert(EmptyClipboard() != .FALSE, "native clipboard clear failed");
+    assert(EmptyClipboard() != 0, "native clipboard clear failed");
 }
 
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
@@ -126,7 +126,7 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
     unlock_memory(handle);
     open_clipboard();
     defer close_clipboard();
-    assert(EmptyClipboard() != .FALSE, "native clipboard clear failed");
+    assert(EmptyClipboard() != 0, "native clipboard clear failed");
     assert(SetClipboardData(CF_DIBV5, handle) != null, "native clipboard bitmap write failed");
     transferred = true;
 }
@@ -168,26 +168,26 @@ open_clipboard :: () {
 
     // Another process (a clipboard history, a remote-session sync) can hold the clipboard for a
     // moment; Windows documents retrying as the way to wait for it.
-    opened := OpenClipboard(owner) != .FALSE;
+    opened := OpenClipboard(owner) != 0;
 
     for 1..100 {
         if opened break;
 
         Sleep(10);
-        opened = OpenClipboard(owner) != .FALSE;
+        opened = OpenClipboard(owner) != 0;
     }
 
     assert(opened, "native clipboard is unavailable or busy");
 }
 
 close_clipboard :: () {
-    assert(CloseClipboard() != .FALSE, "native clipboard close failed");
+    assert(CloseClipboard() != 0, "native clipboard close failed");
 }
 
 unlock_memory :: (handle: HGLOBAL) {
     set_last_error(0);
     result := GlobalUnlock(handle);
-    assert(result != .FALSE || cast(u32) GetLastError() == 0, "native clipboard memory unlock failed");
+    assert(result != 0 || cast(u32) GetLastError() == 0, "native clipboard memory unlock failed");
 }
 
 release_memory :: (handle: HGLOBAL) {

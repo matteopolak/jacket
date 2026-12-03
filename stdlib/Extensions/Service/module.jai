@@ -115,7 +115,7 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
         while done < count {
             got: u32;
             want := cast(u32) min(count - done, 1 << 30);
-            if !Windows.ReadFile(input, data + done, want, *got) || got == 0 return false;
+            if !Windows.ReadFile(input, data + done, want, *got, null) || got == 0 return false;
             done += got;
         }
 
@@ -123,7 +123,7 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
     }
 
     kernel32 :: #library,system "kernel32"; @native(external)
-    SetStdHandle :: (handle: s32, value: Windows.HANDLE) -> s32 #foreign kernel32;
+    SetStdHandle :: (handle: u32, value: Windows.HANDLE) -> s32 #foreign kernel32;
 
     answers: Windows.HANDLE;
 

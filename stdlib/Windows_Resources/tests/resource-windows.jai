@@ -73,7 +73,7 @@ main :: () {
     assert(view_resource(module, 3, 600) == directory.images[0].bytes);
     assert(view_resource(module, 24, 1) == manifest);
     assert(view_resource(module, 14, 101).count == 76);
-    assert(Win.FreeLibrary(module) != .FALSE);
+    assert(Win.FreeLibrary(module) != 0);
     assert(Resources.write_icon_resources(destination, icon, 700, 800, 1033, true));
     module = Win.LoadLibraryExW(path, null, 2);
     assert(module != null);
@@ -82,7 +82,7 @@ main :: () {
     assert(FindResourceExW(module, cast(*u16) 24, cast(*u16) 1, 1033) == null);
     assert(view_resource(module, 14, 700).count == 76);
     assert(view_resource(module, 3, 800) == directory.images[0].bytes);
-    assert(Win.FreeLibrary(module) != .FALSE);
+    assert(Win.FreeLibrary(module) != 0);
     assert(Public.set_icon_by_filename(destination, icon_path));
     assert(Public.set_icon_by_data(destination, icon, resource_id = 900));
     default_options: Public.Manifest_Options;
@@ -96,6 +96,6 @@ main :: () {
     assert(view_resource(module, 14, 2).count == 76);
     assert(view_resource(module, 14, 900).count == 76);
     assert(view_resource(module, 24, 1) == expected_manifest);
-    assert(Win.FreeLibrary(module) != .FALSE);
+    assert(Win.FreeLibrary(module) != 0);
     print("native Windows resource transaction and SDK readback ok\n");
 }

@@ -348,7 +348,7 @@ main :: () {
     GetCursor :: () -> HCURSOR #foreign user32;
 
     show_hand :: (window: HWND) {
-        SetCursor(LoadCursorW(null, cast(*s16) IDC_HAND));
+        SetCursor(LoadCursorW(null, cast(*u16) IDC_HAND));
     }
 
     move_pointer :: (window: HWND) {
@@ -358,7 +358,7 @@ main :: () {
     }
 
     hand_shown :: (window: HWND) -> bool {
-        return GetCursor() == LoadCursorW(null, cast(*s16) IDC_HAND);
+        return GetCursor() == LoadCursorW(null, cast(*u16) IDC_HAND);
     }
 } else #if OS == .LINUX {
     #import "X11";

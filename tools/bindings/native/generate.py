@@ -51,6 +51,7 @@ MODULES = {
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
+    'Windows': [(SDK_HEADERS, 'mingw_w64')],
     'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'GL_WGL': [(SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'GL_GLX': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry'),
@@ -67,7 +68,7 @@ WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath'}
 HOST_SDK = {'macOS'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12'}
+WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows'}
 
 # The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
 GL_PARTS = {'GL_WGL', 'GL_GLX'}

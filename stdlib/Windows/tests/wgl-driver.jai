@@ -24,7 +24,7 @@ native_text :: (bytes: *u8) -> string {
 
 extensions :: (dc: W.HDC) -> string {
     Get :: #type (dc: W.HDC) -> *u8 #c_call;
-    pointer := W.wglGetProcAddress("wglGetExtensionsStringARB");
+    pointer := cast(*void) W.wglGetProcAddress("wglGetExtensionsStringARB");
     address := cast(u64) pointer;
 
     if address <= 3 || address == 0xffffffffffffffff return "";
@@ -51,7 +51,7 @@ main :: () {
     required(dc != null, "GetDC");
     // This public window has CS_OWNDC: Windows owns the DC until destruction.
     descriptor: W.PIXELFORMATDESCRIPTOR;
-    descriptor.nSize = cast(s16) size_of(W.PIXELFORMATDESCRIPTOR);
+    descriptor.nSize = cast(u16) size_of(W.PIXELFORMATDESCRIPTOR);
     descriptor.nVersion = 1;
     descriptor.dwFlags = W.PFD_DRAW_TO_WINDOW | W.PFD_SUPPORT_OPENGL | W.PFD_DOUBLEBUFFER;
     descriptor.iPixelType = W.PFD_TYPE_RGBA;
@@ -79,13 +79,13 @@ main :: () {
     module_name := u16.[111, 112, 101, 110, 103, 108, 51, 50, 46, 100, 108, 108, 0];
     library := W.GetModuleHandleW(module_name.data);
     path: [32768] u16;
-    count := W.GetModuleFileNameW(library, path.data, cast(s32) path.count);
+    count := W.GetModuleFileNameW(library, path.data, cast(u32) path.count);
 
     required(library != null && count > 0 && count < path.count, "loaded opengl32 module identity");
     utf8 := NewArray(131072, u8);
 
     defer free(utf8.data);
-    bytes := W.WideCharToMultiByte(65001, 0, path.data, count, utf8.data, cast(s32) utf8.count, null, null);
+    bytes := W.WideCharToMultiByte(65001, 0, path.data, cast(s32) count, utf8.data, cast(s32) utf8.count, null, null);
 
     required(bytes > 0, "module path UTF-8 conversion");
     print("opengl32=%\n", string.{ bytes, utf8.data });

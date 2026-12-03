@@ -7,7 +7,7 @@
 c_write :: (fd: s32, data: *u8, count: u64) -> s64 #no_context {
     if count > 0x7fffffffffffffff return -1;
 
-    identifier: s32 = Win.STD_OUTPUT_HANDLE;
+    identifier: u32 = Win.STD_OUTPUT_HANDLE;
     if fd == 2 identifier = Win.STD_ERROR_HANDLE;
     else if fd != 1 return -1;
 
@@ -15,13 +15,13 @@ c_write :: (fd: s32, data: *u8, count: u64) -> s64 #no_context {
     if !handle || handle == Win.INVALID_HANDLE_VALUE return -1;
 
     mode: u32;
-    if Win.GetConsoleMode(handle, *mode) != .FALSE return console_write(handle, *console_decoders[fd - 1], data, cast(s64) count);
+    if Win.GetConsoleMode(handle, *mode) != 0 return console_write(handle, *console_decoders[fd - 1], data, cast(s64) count);
 
     chunk := count;
     if chunk > 0x7fffffff chunk = 0x7fffffff;
 
     written: u32;
-    if Win.WriteFile(handle, data, cast(u32) chunk, *written, null) == .FALSE return -1;
+    if Win.WriteFile(handle, data, cast(u32) chunk, *written, null) == 0 return -1;
 
     return cast(s64) written;
 }
@@ -54,7 +54,7 @@ console_write :: (handle: Win.HANDLE, decoder: *Utf16.Utf8_To_Utf16, data: *u8, 
     while done < units {
         written: u32;
 
-        if WriteConsoleW(handle, wide.data + done, cast(u32) (units - done), *written, null) == .FALSE || written == 0 return -1;
+        if WriteConsoleW(handle, wide.data + done, cast(u32) (units - done), *written, null) == 0 || written == 0 return -1;
 
         done += written;
     }

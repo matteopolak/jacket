@@ -11,12 +11,12 @@
     Save :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = true);
 
     host :: #library,system "kernel32";
-    SetStdHandle :: (which: s32, handle: W.HANDLE) -> W.BOOL #foreign host;
+    SetStdHandle :: (which: u32, handle: W.HANDLE) -> W.BOOL #foreign host;
 
     open_wide :: (name: string, access: u32, share: u32, creation: u32) -> W.HANDLE {
         wide: [64] u16;
         for 0..name.count - 1 wide[it] = name[it];
-        return W.CreateFileW(wide.data, access, share, null, creation);
+        return W.CreateFileW(wide.data, access, share, null, creation, 0, null);
     }
 
     attributes_of :: (handle: W.HANDLE) -> u16 {

@@ -101,7 +101,7 @@ Wrapper_Allocation :: struct {
     OS_Error_Code :: W.OS_Error_Code;
 
     last_error :: () -> OS_Error_Code {
-        return W.GetLastError();
+        return cast(OS_Error_Code) W.GetLastError();
     }
 
     allocation_overflow :: () -> OS_Error_Code {

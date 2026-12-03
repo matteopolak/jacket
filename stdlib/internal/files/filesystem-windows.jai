@@ -259,7 +259,7 @@ directory_identity :: (path: string) -> ABI.File_Identity, bool {
     if !name return .{}, false;
 
     defer free(name);
-    handle := W.CreateFileW(name, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE, flags_and_attributes = W.FILE_FLAG_BACKUP_SEMANTICS);
+    handle := W.CreateFileW(name, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE, null, W.OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS, null);
     if handle == W.INVALID_HANDLE_VALUE return .{}, false;
 
     identity: ABI.File_Identity;
@@ -287,7 +287,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     entry: W.WIN32_FIND_DATAW;
     handle := W.FindFirstFileW(name, *entry);
 
-    if handle == W.INVALID_HANDLE_VALUE return W.GetLastError() == cast(W.OS_Error_Code) W.ERROR_FILE_NOT_FOUND;
+    if handle == W.INVALID_HANDLE_VALUE return W.GetLastError() == W.ERROR_FILE_NOT_FOUND;
 
     success := true;
 
@@ -327,7 +327,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
         }
 
         if W.FindNextFileW(handle, *entry) == 0 {
-            if W.GetLastError() != cast(W.OS_Error_Code) 18 success = false;
+            if W.GetLastError() != 18 success = false;
             break;
         }
     }
@@ -436,7 +436,6 @@ copy_tree :: (source: string, dest: string, ancestors: *[..] ABI.File_Identity) 
 }
 
 filetime_to_apollo :: (time: W.FILETIME) -> Apollo_Time #no_aoc {
-    // jailint: allow(union_read): both members are views of the same 64-bit tick count.
     ticks := ((cast(u64) time.dwHighDateTime) << 32) | cast(u64) time.dwLowDateTime;
     seconds := seconds_to_apollo(cast(s64) (ticks / FILETIME_TICKS_PER_SECOND) - FILETIME_EPOCH_TO_UNIX_SECONDS);
     fraction := nanoseconds_to_apollo(cast(s64) (ticks % FILETIME_TICKS_PER_SECOND) * NANOSECONDS_PER_FILETIME_TICK);

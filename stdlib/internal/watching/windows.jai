@@ -40,9 +40,9 @@ arm_directory :: (watcher: *$T/File_Watcher, info: *Directory_Info) -> bool {
     B.assert(!info.pending);
     info.operation = .{};
     info.operation.hEvent = info.event;
-    mask: s32 = W.FILE_NOTIFY_CHANGE_FILE_NAME | W.FILE_NOTIFY_CHANGE_DIR_NAME | W.FILE_NOTIFY_CHANGE_ATTRIBUTES | W.FILE_NOTIFY_CHANGE_SIZE | W.FILE_NOTIFY_CHANGE_LAST_WRITE | W.FILE_NOTIFY_CHANGE_SECURITY;
-    returned: s32;
-    result := W.ReadDirectoryChangesW(info.handle, info.buffer, info.capacity, ifx watcher.watch_recursively then cast(s32) 1 else 0, mask, *returned, *info.operation, null);
+    mask: u32 = W.FILE_NOTIFY_CHANGE_FILE_NAME | W.FILE_NOTIFY_CHANGE_DIR_NAME | W.FILE_NOTIFY_CHANGE_ATTRIBUTES | W.FILE_NOTIFY_CHANGE_SIZE | W.FILE_NOTIFY_CHANGE_LAST_WRITE | W.FILE_NOTIFY_CHANGE_SECURITY;
+    returned: u32;
+    result := W.ReadDirectoryChangesW(info.handle, info.buffer, cast(u32) info.capacity, ifx watcher.watch_recursively then cast(s32) 1 else 0, mask, *returned, *info.operation, null);
 
     if !result && cast(u32) W.GetLastError() != W.ERROR_IO_PENDING {
         report_windows("ReadDirectoryChangesW", cast(u32) W.GetLastError());
@@ -64,7 +64,7 @@ retire_directory :: (info: *Directory_Info) -> bool {
             }
         }
 
-        transferred: s32;
+        transferred: u32;
         if !W.GetOverlappedResult(info.handle, *info.operation, *transferred, 1) {
             error := cast(u32) W.GetLastError();
             if error == ERROR_IO_INCOMPLETE {
@@ -185,7 +185,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
             return false;
         }
 
-        transferred: s32;
+        transferred: u32;
         result := W.GetOverlappedResult(info.handle, *info.operation, *transferred, 0);
         error := ifx result then cast(u32) 0 else cast(u32) W.GetLastError();
 
@@ -201,7 +201,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
         if !result || transferred == 0 {
             if !queue_event(state, info.path, .SCAN_CHILDREN | .MODIFIED) return false;
         } else {
-            if transferred < 0 || transferred > info.capacity {
+            if transferred > cast(u32) info.capacity {
                 report_error("File_Watcher invalid Windows notification extent");
                 return false;
             }

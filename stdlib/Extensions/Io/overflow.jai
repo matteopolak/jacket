@@ -99,7 +99,7 @@
     write_text :: (text: string) #c_call {
         written: u32;
 
-        Win32.WriteFile(Win32.GetStdHandle(-12), text.data, cast(u32) text.count, *written, null);
+        Win32.WriteFile(Win32.GetStdHandle(Win32.STD_ERROR_HANDLE), text.data, cast(u32) text.count, *written, null);
     }
 
     // Writes `number` in decimal to standard error.
@@ -117,7 +117,7 @@
 
         written: u32;
 
-        Win32.WriteFile(Win32.GetStdHandle(-12), digits.data + position, cast(u32) (digits.count - position), *written, null);
+        Win32.WriteFile(Win32.GetStdHandle(Win32.STD_ERROR_HANDLE), digits.data + position, cast(u32) (digits.count - position), *written, null);
     }
 } else {
     POSIX :: #import "POSIX";

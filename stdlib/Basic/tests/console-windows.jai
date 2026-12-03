@@ -8,7 +8,7 @@
     W :: #import "Windows";
 
     host :: #library,system "kernel32";
-    SetStdHandle :: (which: s32, handle: W.HANDLE) -> W.BOOL #foreign host;
+    SetStdHandle :: (which: u32, handle: W.HANDLE) -> W.BOOL #foreign host;
     GetConsoleOutputCP :: () -> u32 #foreign host;
     CreateConsoleScreenBuffer :: (access: u32, share: u32, attributes: *void, flags: u32, reserved: *void) -> W.HANDLE #foreign host;
     // `origin` is a COORD, x in the low half and y in the high half.
@@ -64,7 +64,7 @@
             buffer: [256] u8;
             count: u32;
 
-            if W.ReadFile(reader, buffer.data, buffer.count, *count) == 0 || count == 0 break;
+            if W.ReadFile(reader, buffer.data, buffer.count, *count, null) == 0 || count == 0 break;
             append(*builder, buffer.data, count);
         }
 

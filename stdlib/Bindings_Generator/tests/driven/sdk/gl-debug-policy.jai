@@ -12,7 +12,6 @@ callback: G.GLDEBUGPROC;
 callback_data: *void;
 core_calls: s32;
 arb_calls: s32;
-khr_calls: s32;
 first_logs: s32;
 second_logs: s32;
 token: s32 = 713;
@@ -23,18 +22,14 @@ core_install :: (procedure: G.GLDEBUGPROC, data: *void) #c_call {
     callback_data = data;
 }
 
+control :: (source: G.GLenum, type: G.GLenum, severity: G.GLenum,
+            count: G.GLsizei, ids: *G.GLuint, enabled: G.GLboolean) #c_call {}
+
 arb_install :: (procedure: G.GLDEBUGPROCARB, data: *void) #c_call {
     arb_calls += 1;
     callback = cast(G.GLDEBUGPROC) procedure;
     callback_data = data;
 }
-
-khr_install :: (procedure: G.GLDEBUGPROCKHR, data: *void) #c_call {
-    khr_calls += 1;
-}
-
-control :: (source: G.GLenum, type: G.GLenum, severity: G.GLenum,
-            count: G.GLsizei, ids: *G.GLuint, enabled: G.GLboolean) #c_call {}
 
 observe_first :: (message: string, data: *void, info: Log_Info) {
     check(data == cast(*void) *token && message == "driver payload");
@@ -68,12 +63,10 @@ main :: () {
     // No supported capability, no procedure pointer needed, no registration.
     G.gl_enable_debug_output();
     G.gl_enable_debug_output(true);
-    check(core_calls == 0 && arb_calls == 0 && khr_calls == 0);
+    check(core_calls == 0 && arb_calls == 0);
     G.gl.GL_KHR_debug = true;
-    G.gl.glDebugMessageCallbackKHR = khr_install;
-    G.gl.glDebugMessageControlKHR = control;
     G.gl_enable_debug_output();
-    check(khr_calls == 0);
+    check(core_calls == 0 && arb_calls == 0);
     G.gl.GL_VERSION_4_3 = true;
     G.gl.GL_ARB_debug_output = true;
     G.gl.glDebugMessageCallback = core_install;
@@ -101,7 +94,7 @@ main :: () {
     // glEnable is a constant SDK procedure. The true/synchronous path needs a
     // genuinely supported native context and is source-checked separately here.
     G.gl_enable_debug_output(false);
-    check(core_calls == 1 && arb_calls == 1 && khr_calls == 0);
+    check(core_calls == 1 && arb_calls == 1);
     check(old_data == callback_data && old_callback == callback);
     // A retained earlier callback observes the later logger/data, not TLS logger.
     context.logger = observe_first;

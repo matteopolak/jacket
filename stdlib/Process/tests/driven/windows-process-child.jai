@@ -12,7 +12,7 @@ main :: () {
         write_string(args[2]);
         write_string("stderr\n", true);
     } else if args[1] == "echo" {
-        input := F.File.{ W.GetStdHandle(-10) };
+        input := F.File.{ W.GetStdHandle(W.STD_INPUT_HANDLE) };
         buffer: [256] u8;
 
         while true {
@@ -25,7 +25,7 @@ main :: () {
         }
     } else if args[1] == "zero" {
         written: u32;
-        assert(W.WriteFile(W.GetStdHandle(-11), null, 0, *written, null) != 0);
+        assert(W.WriteFile(W.GetStdHandle(W.STD_OUTPUT_HANDLE), null, 0, *written, null) != 0);
         W.Sleep(10);
         write_string("after-zero");
     } else if args[1] == "sleep" W.Sleep(10000);

@@ -184,7 +184,7 @@ native_query :: (data: *void, dc: *void, format: s32, count: u32, names: *s32, v
 }
 
 resolve :: (name: *u8) -> *void {
-    address := W.wglGetProcAddress(name);
+    address := cast(*void) W.wglGetProcAddress(name);
     value := cast(u64) address;
     if value <= 3 || value == 0xffff_ffff_ffff_ffff return null;
     return address;
@@ -192,7 +192,7 @@ resolve :: (name: *u8) -> *void {
 
 pixel_descriptor :: () -> W.PIXELFORMATDESCRIPTOR {
     result: W.PIXELFORMATDESCRIPTOR;
-    result.nSize = cast(s16) size_of(W.PIXELFORMATDESCRIPTOR);
+    result.nSize = cast(u16) size_of(W.PIXELFORMATDESCRIPTOR);
     result.nVersion = 1;
     result.dwFlags = W.PFD_DRAW_TO_WINDOW | W.PFD_SUPPORT_OPENGL | W.PFD_DOUBLEBUFFER;
     result.iPixelType = W.PFD_TYPE_RGBA;

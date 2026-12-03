@@ -286,7 +286,7 @@ file_current_position :: (f: File) -> s64, bool {
 
     distance: W.LARGE_INTEGER;
     position: W.LARGE_INTEGER;
-    ok := W.SetFilePointerEx(f.handle, distance, *position, .FILE_CURRENT) != 0;
+    ok := W.SetFilePointerEx(f.handle, distance, *position, W.FILE_CURRENT) != 0;
 
     return position.QuadPart, ok;
 }
@@ -320,10 +320,10 @@ file_current_position :: (f: File) -> s64, bool {
 file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
     if !is_valid(file) return false;
 
-    origin: W.SetFilePointer_MoveMethod;
-    if type == .START origin = .FILE_BEGIN;
-    else if type == .CURRENT origin = .FILE_CURRENT;
-    else if type == .END origin = .FILE_END;
+    origin: u32;
+    if type == .START origin = W.FILE_BEGIN;
+    else if type == .CURRENT origin = W.FILE_CURRENT;
+    else if type == .END origin = W.FILE_END;
     else return false;
 
     distance: W.LARGE_INTEGER;

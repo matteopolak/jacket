@@ -31,27 +31,27 @@ write_icon_resources :: (filename: string, icon: string, group_id: u16, first_im
     if !path return diagnostic(filename, "invalid UTF-8 executable path or allocation failed");
 
     defer B.free(path);
-    delete_flag := W.BOOL.FALSE;
-    if delete_existing delete_flag = .TRUE;
+    delete_flag := cast(W.BOOL) 0;
+    if delete_existing delete_flag = 1;
 
     transaction := BeginUpdateResourceW(path, delete_flag);
     if !transaction return native_error(filename, "BeginUpdateResourceW");
 
     for payload, index: payloads {
-        if UpdateResourceW(transaction, resource_id(3), resource_id(cast(u16) (first_image_id + index)), language, payload.data, cast(u32) payload.count) == .FALSE {
+        if UpdateResourceW(transaction, resource_id(3), resource_id(cast(u16) (first_image_id + index)), language, payload.data, cast(u32) payload.count) == 0 {
             native_error(filename, "UpdateResourceW RT_ICON");
             discard(transaction, filename);
             return false;
         }
     }
 
-    if UpdateResourceW(transaction, resource_id(14), resource_id(group_id), language, group.data, cast(u32) group.count) == .FALSE {
+    if UpdateResourceW(transaction, resource_id(14), resource_id(group_id), language, group.data, cast(u32) group.count) == 0 {
         native_error(filename, "UpdateResourceW RT_GROUP_ICON");
         discard(transaction, filename);
         return false;
     }
 
-    if EndUpdateResourceW(transaction, .FALSE) == .FALSE return native_error(filename, "EndUpdateResourceW commit");
+    if EndUpdateResourceW(transaction, 0) == 0 return native_error(filename, "EndUpdateResourceW commit");
 
     return true;
 }
@@ -63,16 +63,16 @@ write_manifest_resource :: (filename: string, manifest: string, id: u16, languag
     if !path return diagnostic(filename, "invalid UTF-8 executable path or allocation failed");
 
     defer B.free(path);
-    transaction := BeginUpdateResourceW(path, .FALSE);
+    transaction := BeginUpdateResourceW(path, 0);
     if !transaction return native_error(filename, "BeginUpdateResourceW");
 
-    if UpdateResourceW(transaction, resource_id(24), resource_id(id), language, manifest.data, cast(u32) manifest.count) == .FALSE {
+    if UpdateResourceW(transaction, resource_id(24), resource_id(id), language, manifest.data, cast(u32) manifest.count) == 0 {
         native_error(filename, "UpdateResourceW RT_MANIFEST");
         discard(transaction, filename);
         return false;
     }
 
-    if EndUpdateResourceW(transaction, .FALSE) == .FALSE return native_error(filename, "EndUpdateResourceW commit");
+    if EndUpdateResourceW(transaction, 0) == 0 return native_error(filename, "EndUpdateResourceW commit");
 
     return true;
 }
@@ -99,5 +99,5 @@ native_error :: (filename: string, operation: string) -> bool {
 }
 
 discard :: (transaction: W.HANDLE, filename: string) {
-    if EndUpdateResourceW(transaction, .TRUE) == .FALSE native_error(filename, "EndUpdateResourceW discard");
+    if EndUpdateResourceW(transaction, 1) == 0 native_error(filename, "EndUpdateResourceW discard");
 }

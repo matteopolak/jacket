@@ -6,8 +6,6 @@
 
 #if OS == .WINDOWS {
     #import "Windows";
-
-    LPVOID :: *void;
 }
 
 #if OS == .LINUX {

@@ -47,7 +47,7 @@ launch :: (child: *Child, arguments: [] string, working_directory := "", capture
 
     defer for handle: clients if valid_handle(handle) checked_close(handle);
     startup: Startup_Extended;
-    startup.info.cb = cast(s32) size_of(W.STARTUPINFOW);
+    startup.info.cb = cast(u32) size_of(W.STARTUPINFOW);
     attribute_memory: *void;
     attributes_initialized := false;
 
@@ -74,7 +74,7 @@ launch :: (child: *Child, arguments: [] string, working_directory := "", capture
         startup.info.hStdOutput = clients[1];
         startup.info.hStdError = clients[2];
         startup.info.dwFlags = 0x100;
-        startup.info.cb = cast(s32) size_of(Startup_Extended);
+        startup.info.cb = cast(u32) size_of(Startup_Extended);
         bytes: u64;
         sized := InitializeProcThreadAttributeList(null, 1, 0, *bytes);
 
@@ -102,12 +102,12 @@ launch :: (child: *Child, arguments: [] string, working_directory := "", capture
         if !result.job_handle return false;
 
         limits: W.JOBOBJECT_EXTENDED_LIMIT_INFORMATION;
-        limits.BasicLimitInformation.LimitFlags = cast(W.Job_Object_Limit) 0x2000;
-        if W.SetInformationJobObject(result.job_handle, .ExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
+        limits.BasicLimitInformation.LimitFlags = 0x2000;
+        if W.SetInformationJobObject(result.job_handle, W.JobObjectExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
     }
 
     process: W.PROCESS_INFORMATION;
-    if W.CreateProcessW(null, command, null, null, inherit, cast(W.Creation_Flags) flags, null, directory, *startup.info, *process) == 0 return false;
+    if W.CreateProcessW(null, command, null, null, inherit, flags, null, directory, *startup.info, *process) == 0 return false;
 
     result.info = process;
 

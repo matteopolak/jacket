@@ -206,7 +206,7 @@ Iocp_State :: struct {
         call := cast(LPFN_ACCEPTEX) state.accept_ex;
         received: u32;
 
-        succeeded := call(as_socket(op.handle.fd), as_socket(socket), *op.address, 0, ACCEPT_ADDRESS_BYTES, ACCEPT_ADDRESS_BYTES, *received, *op.overlapped) != .FALSE;
+        succeeded := call(as_socket(op.handle.fd), as_socket(socket), *op.address, 0, ACCEPT_ADDRESS_BYTES, ACCEPT_ADDRESS_BYTES, *received, *op.overlapped) != 0;
         error := wsa_error();
 
         if iocp_started(op, succeeded, error) {
@@ -235,7 +235,7 @@ Iocp_State :: struct {
 
         call := cast(LPFN_CONNECTEX) state.connect_ex;
 
-        succeeded := call(as_socket(op.handle.fd), cast(*Winsock.sockaddr) *op.address, cast(s32) op.address_length, null, 0, null, *op.overlapped) != .FALSE;
+        succeeded := call(as_socket(op.handle.fd), cast(*Winsock.sockaddr) *op.address, cast(s32) op.address_length, null, 0, null, *op.overlapped) != 0;
         error := wsa_error();
 
         return iocp_started(op, succeeded, error);
@@ -257,8 +257,8 @@ Iocp_State :: struct {
         count := cast(u32) min(op.length, MAX_TRANSFER);
         succeeded: bool;
 
-        if op.kind == .READ succeeded = Win32.ReadFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != .FALSE;
-        else succeeded = Win32.WriteFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != .FALSE;
+        if op.kind == .READ succeeded = Win32.ReadFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != 0;
+        else succeeded = Win32.WriteFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != 0;
 
         error := win_error();
 
@@ -299,7 +299,7 @@ Iocp_State :: struct {
         entries: [ENTRIES] OVERLAPPED_ENTRY;
         removed: u32;
 
-        if GetQueuedCompletionStatusEx(as_handle(state.port), entries.data, ENTRIES, *removed, milliseconds, .FALSE) == .FALSE {
+        if GetQueuedCompletionStatusEx(as_handle(state.port), entries.data, ENTRIES, *removed, milliseconds, 0) == 0 {
             error := win_error();
 
             // The extended call reports a timeout as either code, depending on the Windows version.

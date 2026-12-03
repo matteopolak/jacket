@@ -46,7 +46,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := -1, 
         wc.style = Windows.CS_OWNDC | Windows.CS_HREDRAW | Windows.CS_VREDRAW;
         wc.lpfnWndProc = Input.MyWindowProc;
         wc.hInstance = instance;
-        wc.hCursor = Windows.LoadCursorW(null, cast(*s16) Windows.IDC_ARROW);
+        wc.hCursor = Windows.LoadCursorW(null, cast(*u16) Windows.IDC_ARROW);
         wc.hbrBackground = brush;
         wc.lpszClassName = window_class_name.data;
         if Windows.RegisterClassExW(*wc) == 0 {

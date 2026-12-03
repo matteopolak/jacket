@@ -63,7 +63,7 @@ exit :: (status: s32) {
 // Pauses the calling thread for at least `milliseconds`.
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
-    W.Sleep(milliseconds);
+    W.Sleep(cast(u32) milliseconds);
 }
 
 #scope_file

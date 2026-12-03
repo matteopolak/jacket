@@ -51,10 +51,16 @@ Module :: struct {
     unwrap: [] string;
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
+    // Leaves out the accessors for bitfield members; the members stay as their storage.
+    omit_bitfield_helpers: bool;
     // More headers and defines when the declarations are for Windows.
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
     // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
     typedef_overrides: [][2] string;
+    // A file of names, one per line, of the system declarations to write, besides what they name.
+    names_file: string;
+    // A file of `function library` lines: the library each listed function is in.
+    libraries_file: string;
     windows_headers: [] string;
     windows_defines: [] string;
 }
@@ -237,7 +243,7 @@ MODULES :: Module.[
         // GLsizei is `int` in C and stays `u32` because existing programs pass `u32` counts.
         typedef_overrides = .[.["GLboolean", "bool"], .["GLsizei", "u32"]],
         library = "gl_lib",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n    LPVOID :: *void;\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
     },
     // The WGL extension procedures of wglext.h, which `GL` moves into its procedure struct.
     .{
@@ -256,6 +262,19 @@ MODULES :: Module.[
         defines = .["GLX_GLXEXT_PROTOTYPES"],
         system_includes = .["opengl_registry/api", "libglvnd/include", "x11/include", "xorgproto/include", "egl_registry/api"],
         library = "gl_lib",
+    },
+    .{
+        name = "Windows",
+        c_enums = true,
+        omit = .["IUnknown", "IUnknownVtbl"],
+        omit_bitfield_helpers = true,
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        names_file = "tools/bindings/native/windows-names.txt",
+        libraries_file = "tools/bindings/native/windows-libraries.txt",
+        library = "kernel32",
+        preamble = "// MinGW's variadic argument list.\nva_list :: *u8;\nAdvapi32 :: #library,system \"Advapi32\"; @native(external)\nCrt :: #library,system \"ucrt\"; @native(external)\nDbgHelp :: #library,system \"DbgHelp\"; @native(external)\nDwmapi :: #library,system \"Dwmapi\"; @native(external)\nShlwapi :: #library,system \"Shlwapi\"; @native(external)\ncomdlg32 :: #library,system \"comdlg32\"; @native(external)\ngdi :: #library,system \"gdi32\"; @native(external)\ngl :: #library,system \"opengl32\"; @native(external)\nkernel32 :: #library,system \"kernel32\"; @native(external)\nntdll :: #library,system \"ntdll\"; @native(external)\nsetupapi :: #library,system \"setupapi\"; @native(external)\nshell32 :: #library,system \"shell32\"; @native(external)\nuser32 :: #library,system \"user32\"; @native(external)\nwinmm :: #library,system \"winmm\"; @native(external)",
     },
     .{
         name = "Vulkan",
@@ -317,10 +336,23 @@ main :: () {
     options.log_stripped_declarations = false;
     // The libraries are not loaded: every function binds to the module's own library constant.
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
+    options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
     options.generate_library_declarations = false;
 
     for module.headers array_add(*options.source_files, pinned_path(header_in_pin(module, it)));
     for module.system_types array_add(*options.system_types_to_include, it);
+
+    if module.names_file {
+        text, found := read_entire_file(module.names_file);
+        if !found {
+            print("cannot read %\n", module.names_file);
+            exit(1);
+        }
+
+        for split(text, "\n") if it.count array_add(*options.system_types_to_include, it);
+
+        options.bind_referenced_system_types = true;
+    }
 
     if module.c_enums {
         options.c_enum_emulation = true;
@@ -359,6 +391,30 @@ main :: () {
     library.identifier = module.library;
     library.is_system_library = true;
     state := Visit_State.{ module = module, library = *library };
+
+    if module.libraries_file {
+        text, found := read_entire_file(module.libraries_file);
+        if !found {
+            print("cannot read %\n", module.libraries_file);
+            exit(1);
+        }
+
+        for line: split(text, "\n") {
+            parts := split(line, " ");
+            if parts.count != 2 continue;
+
+            array_add(*state.function_libraries, .[parts[0], parts[1]]);
+
+            known := false;
+            for other: state.others if other.identifier == parts[1] known = true;
+            if known continue;
+
+            other: B.Library_Info;
+            other.identifier = parts[1];
+            other.is_system_library = true;
+            array_add(*state.others, other);
+        }
+    }
 
     for module.prefix_libraries {
         other: B.Library_Info;
@@ -411,6 +467,7 @@ Visit_State :: struct {
     module: *Module;
     library: *B.Library_Info;
     others: [..] B.Library_Info;
+    function_libraries: [..][2] string;
 }
 
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
@@ -469,6 +526,10 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
         for prefix: state.module.prefix_libraries {
             if !begins_with(decl.name, prefix[0]) continue;
             for *other: state.others if other.identifier == prefix[1] decl.library = other;
+        }
+
+        for pair: state.function_libraries if pair[0] == decl.name {
+            for *other: state.others if other.identifier == pair[1] decl.library = other;
         }
     }
 

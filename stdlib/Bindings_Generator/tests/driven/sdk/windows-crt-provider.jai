@@ -15,14 +15,14 @@ main :: () {
     assert(root != null);
     assert(root.* != 0);
     wide_name: [11] s16 = .[83, 121, 115, 116, 101, 109, 82, 111, 111, 116, 0];
-    wide_root := W._wgetenv(*wide_name[0]);
+    wide_root := W._wgetenv(cast(*u16) (*wide_name[0]));
 
     assert(wide_root != null);
     assert(wide_root.* != 0);
 
     value: s32;
     id: s32;
-    handle := cast(W.HANDLE) W._beginthreadex(null, 0, cast(*void) worker, *value, cast(W.Creation_Flags) 0, *id);
+    handle := cast(W.HANDLE) W._beginthreadex(null, 0, cast(*void) worker, *value, 0, *id);
 
     assert(handle != null);
     assert(id != 0);
