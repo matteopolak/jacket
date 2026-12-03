@@ -1,5 +1,5 @@
 // The output pane under an example (crates/jacket/src/doc/site/assets/output.mjs). Its
-// diagnostic colouring must match `highlight::diagnostic` in crates/jacket/src/doc/highlight.rs;
+// diagnostic colouring must match `highlight::diagnostic` in crates/jacket/src/highlight.rs;
 // both are checked against crates/jacket/src/doc/site/tests/fixtures/output.json.
 import test from 'node:test';
 import assert from 'node:assert/strict';

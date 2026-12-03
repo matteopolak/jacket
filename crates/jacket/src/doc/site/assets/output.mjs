@@ -42,6 +42,19 @@ function located(line) {
 }
 
 /**
+ * Marks (`^^^`) and what follows them: the space before the label, kept as written, then the
+ * label, both in the class of the marks.
+ * @param {string} cls
+ * @param {string} run
+ * @param {string} after
+ */
+function labelled(cls, run, after) {
+  const label = after.trimStart();
+  return span(cls, run) + escapeHtml(after.slice(0, after.length - label.length)) +
+    (label ? span(cls, label) : '');
+}
+
+/**
  * A line of the snippet, in either layout: `  5 | code`, `    |   ^^^ label`, a fix line
  * `  5 ~ code`, or `  5 │ code`, `    · ━━━ label`, `    ┆`.
  * @param {string} line @param {string} level @param {(code: string) => string} highlight
@@ -54,11 +67,9 @@ function gutterLine(line, level, highlight) {
   if (number === 0 && body.startsWith('^')) {
     // The marker line of a message without a gutter.
     const run = /^\^*/.exec(body)?.[0].length ?? 0;
-    const label = body.slice(run).trimStart();
     return (
       escapeHtml(line.slice(0, line.length - body.length)) +
-      span(level, body.slice(0, run)) +
-      (label ? ' ' + span(level, label) : '')
+      labelled(level, body.slice(0, run), body.slice(run))
     );
   }
   if (!sign || !'|│·┆~+-'.includes(sign)) return escapeHtml(line);
@@ -79,9 +90,7 @@ function gutterLine(line, level, highlight) {
     const lead = mark[1] ?? '';
     if (lead) html += span('dk', lead.charAt(0)) + lead.slice(1);
     const cls = /^[\^━]/.test(mark[2]) ? level : 'dk';
-    html += span(cls, mark[2]);
-    const label = mark[3].trimStart();
-    if (label) html += ' ' + span(cls, label);
+    html += labelled(cls, mark[2], mark[3]);
   } else if (number > 0) {
     // A numbered line is source code (or a fix to it), maybe after a multi-line label's `╭`/`│`.
     const connector = /^ [╭│] /.exec(rest);
@@ -117,6 +126,7 @@ export function diagnosticHtml(text, highlight = escapeHtml) {
         level = kind === 'error' ? 'de' : 'dw';
         const colon = header.includes(':') ? header.indexOf(':') : header.length;
         return (
+          escapeHtml(indent) +
           (place ? span('dm', place) : '') +
           span(level, header.slice(0, colon)) +
           escapeHtml(header.slice(colon))

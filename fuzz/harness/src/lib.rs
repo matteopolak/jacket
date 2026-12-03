@@ -9,16 +9,29 @@
 //! bundled stdlib in a virtual file system, the `SandboxHost` libc (no dynamic linker, no real
 //! files, network or clock) and an interpreter step budget, so an input cannot do I/O or loop
 //! forever.
+// The import-library reader of `-interp`, which has no dependency outside std: compiled here as
+// `crates/jaic/tests/windows_imports.rs` compiles it, so it is fuzzed on every host.
+#[allow(dead_code, reason = "only `archive` and what it returns are fuzzed")]
+#[path = "../../../crates/jaic/src/interp/native/windows_imports.rs"]
+mod coff_imports;
+mod coverage;
+mod doc_diagnostic;
 pub mod generate;
 mod jacket_config;
+mod jacket_dep;
 mod jaifmt;
 mod jailint_fix;
 mod lsp_edits;
 mod lsp_typing;
 mod lsp_workspace;
 mod metaprogram;
+mod windows_imports;
 
+pub use coverage::coverage;
+pub use doc_diagnostic::doc_diagnostic;
 pub use jacket_config::jacket_config;
+pub use jacket_dep::jacket_dep;
+pub use windows_imports::windows_imports;
 
 /// Whether `JAI_FUZZ_VERBOSE` asks the harness to print what it checks.
 pub fn verbose() -> bool {

@@ -98,6 +98,110 @@ def workspace_seeds(out):
     return len(inputs)
 
 
+def dep_seeds(out):
+    """The `jacket_dep` target's input: gitlinks, `.gitmodules`, `git ls-remote` output and a
+    dependency's `jacket.toml`, separated by 0xff bytes. Each `jacket.toml` in the repository is
+    the manifest of one seed; the git texts are one realistic project, some with paths that
+    must be refused."""
+    commit = "3f9c2a1" + "0" * 33
+    staged = [
+        f"160000 {commit} 0\tmodules/Lib\0100644 {'1' * 40} 0\tmain.jai\0",
+        f"160000 {commit} 0\t../outside\0160000 {commit} 0\t/abs\0160000 {commit} 2\tmodules/Conflict\0",
+        f"160000 {commit} 0\tmodules/a/./b\0160000 {commit} 0\tC:\\x\0",
+    ]
+    config = "submodule.Lib.path\nmodules/Lib\0submodule.Lib.url\nhttps://example.com/x/lib.git\0"
+    remote = f"{commit}\trefs/tags/v1.2.0\n{'2' * 40}\trefs/tags/v1.2.0^{{}}\n{commit}\tHEAD\n{commit}\trefs/heads/main\n"
+    manifests = [p.read_text() for p in sorted(ROOT.rglob("jacket.toml"))
+                 if "target" not in p.parts and "node_modules" not in p.parts]
+    manifests += ["[package]\nmodule = \"modules/Lib\"\nimport-path = [\"vendor\"]\n[dependencies]\nother = { git = \"x/o\", version = \"^1\" }\n"]
+    count = 0
+    for i, manifest in enumerate(manifests):
+        data = "\xff".join([staged[i % len(staged)], config, remote, manifest])
+        data = data.encode("utf-8").replace("\xff".encode("utf-8"), b"\xff")
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+        count += 1
+    return count
+
+
+def import_archive(members):
+    """A `!<arch>` archive of `members` (name, bytes), padded as COFF archives are."""
+    data = b"!<arch>\n"
+    for name, body in members:
+        data += f"{name:<16}{0:<12}{0:<6}{0:<6}{0:<8}{len(body):<10}`\n".encode()
+        data += body + (b"\n" if len(body) % 2 else b"")
+    return data
+
+
+def short_import(machine, symbol, dll, flags):
+    """A COFF short import object: `symbol` from `dll`, named as `flags` (bits 2-4) say."""
+    names = symbol.encode() + b"\0" + dll.encode() + b"\0"
+    header = (b"\0\0\xff\xff\0\0" + machine.to_bytes(2, "little") + b"\0" * 4
+              + len(names).to_bytes(4, "little") + (7).to_bytes(2, "little") + flags.to_bytes(2, "little"))
+    return header + names
+
+
+def import_seeds(out):
+    """The `windows_imports` target's input: a byte that picks the CPU, then an import library.
+    Short import objects by ordinal and by each name rule, for each CPU, and an archive that
+    mixes CPUs."""
+    machines = [0x14C, 0x8664, 0xAA64, 0xA641]
+    count = 0
+    for pick, machine in enumerate(machines):
+        members = [("/", b"\0" * 4), ("//", b"")]
+        for rule in range(5):
+            members.append(("k.dll/", short_import(machine, f"_Sym{rule}@8", "KERNEL32.dll", rule << 2)))
+        members.append(("other.dll/", short_import(machines[(pick + 1) % 4], "Other", "other.dll", 1 << 2)))
+        data = bytes([pick]) + import_archive(members)
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+        count += 1
+    return count
+
+
+def diagnostic_seeds(out):
+    """The `doc_diagnostic` target's input: findings as jailint and jaic print them (the
+    tests/lint snapshots) and the cases the site's own colouring is checked against."""
+    count = 0
+    texts = [case["text"] for case in json.loads(
+        (ROOT / "crates/jacket/src/doc/site/tests/fixtures/output.json").read_text())]
+    for snap in sorted((ROOT / "tests" / "lint").rglob("*.snap"))[:400]:
+        texts.append(snap.read_text().split("---\n", 2)[-1])
+    for text in texts:
+        data = text.encode()
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+        count += 1
+    return count
+
+
+def coverage_seeds(out):
+    """The `coverage` target's input: a run file, a 0xff byte, and a line table, as
+    `jaic -coverage` programs and `llvm-dwarfdump` write them."""
+    table = (
+        "0x00000010: DW_TAG_compile_unit\n  DW_AT_stmt_list (0x00000000)\n  DW_AT_comp_dir (\"/w\")\n"
+        "debug_line[0x00000000]\nLine table prologue:\n    version: 4\n"
+        "include_directories[  1] = \"src\"\n"
+        "file_names[  1]:\n           name: \"a.jai\"\n      dir_index: 1\n"
+        "file_names[  2]:\n           name: \"/abs/b.jai\"\n      dir_index: 0\n"
+        "Address            Line   Column File   ISA Discriminator OpIndex Flags\n"
+        "0x0000000000001000      3      1      1   0             0       0  is_stmt prologue_end\n"
+        "0x0000000000001010      7      1      2   0             0       0  is_stmt\n"
+        "0x0000000000001020      9      1      1   0             0       0  is_stmt\n"
+        "0x0000000000001030      9      1      1   0             0       0  is_stmt end_sequence\n"
+    )
+    runs = [
+        "jaic-coverage 2\nexe /w/tests\nmodule 3\n1000 1 7\n1010 0 0\n1020 0 1\ntest a\n0-1\ntest b\n2 0\n",
+        "jaic-coverage 1\nexe /w/tests\nmodule 1\n1000 1 1\n",
+        "jaic-coverage 2\ninterp\nfile /p/a.jai\n3 2\n4 0\ntest one\nfile /p/a.jai\n3-5 9\n",
+    ]
+    for run in runs:
+        data = run.encode() + b"\xff" + table.encode()
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+    return len(runs)
+
+
+# Seed builders for targets whose input is not a Jai file, by their `seeds` name in fuzz/targets.json.
+BUILDERS = {"dep": dep_seeds, "imports": import_seeds, "diagnostics": diagnostic_seeds, "coverage": coverage_seeds}
+
+
 def trim_corpus(directory, limit):
     """Delete random files from `directory` until `limit` are left (no limit: keep all).
 
@@ -145,8 +249,9 @@ def main():
             continue
         out = FUZZ / "corpus" / target
         out.mkdir(parents=True, exist_ok=True)
-        if manifest[target]["seeds"] in ("configs", "workspaces"):
-            count = (config_seeds if manifest[target]["seeds"] == "configs" else workspace_seeds)(out)
+        builder = {"configs": config_seeds, "workspaces": workspace_seeds, **BUILDERS}.get(manifest[target]["seeds"])
+        if builder:
+            count = builder(out)
             print(f"{target}: {count} seeds in {out.relative_to(ROOT)}")
             continue
         trees, limit = TREES[manifest[target]["seeds"]], manifest[target]["seed_limit"]

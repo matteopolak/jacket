@@ -123,3 +123,31 @@ path = "fuzz_targets/jaifmt.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "jacket_dep"
+path = "fuzz_targets/jacket_dep.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "windows_imports"
+path = "fuzz_targets/windows_imports.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "doc_diagnostic"
+path = "fuzz_targets/doc_diagnostic.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "coverage"
+path = "fuzz_targets/coverage.rs"
+test = false
+doc = false
+bench = false

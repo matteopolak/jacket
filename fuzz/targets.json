@@ -12,5 +12,9 @@
   "lsp_typing": {"max_len": 2048, "timeout": 120, "seeds": "programs", "seed_limit": 2048, "corpus_max": 40},
   "jailint_fix": {"max_len": 4096, "timeout": 30, "seeds": "programs", "seed_limit": 4096, "corpus_max": 1000},
   "jacket_config": {"max_len": 4096, "timeout": 10, "seeds": "configs", "seed_limit": 4096},
-  "jaifmt": {"max_len": 8192, "timeout": 20, "seeds": "sources+upstream", "seed_limit": 8192, "corpus_max": 600}
+  "jaifmt": {"max_len": 8192, "timeout": 20, "seeds": "sources+upstream", "seed_limit": 8192, "corpus_max": 600},
+  "jacket_dep": {"max_len": 4096, "timeout": 10, "seeds": "dep"},
+  "windows_imports": {"max_len": 4096, "timeout": 10, "seeds": "imports"},
+  "doc_diagnostic": {"max_len": 4096, "timeout": 10, "seeds": "diagnostics"},
+  "coverage": {"max_len": 4096, "timeout": 10, "seeds": "coverage"}
 }

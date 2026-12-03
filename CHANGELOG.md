@@ -22,12 +22,19 @@ Coverage.
 - Native coverage now reports files that sit beside the program, which debug info names relative to the compile folder.
 - A coverage file is named after the program even when flags come before its name.
 
+#### jacket dep
+
+What a dependency's own `jacket.toml` may name.
+
+- A dependency's `[package] import-path` or `module` outside its folder is an error, not a search folder.
+
 #### Docs site and playground
 
 Errors in popovers and under examples.
 
 - An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
 - Errors under docs examples and in the playground show framed, numbered source lines and where each note points.
+- Coloured errors keep the spacing jaic printed: around marks (`^^^`) and their labels, and before indented headers.
 
 #### Compiler
 

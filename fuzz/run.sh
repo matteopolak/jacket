@@ -2,6 +2,7 @@
 # Fuzz one target for a fixed time with the settings CI uses (see docs/tools/testing.md).
 #
 #   fuzz/run.sh <target> [seconds=600] [workers=1] [extra libFuzzer flags...]
+#   FUZZ_SANITIZER=address fuzz/run.sh <target> ...   # the same under AddressSanitizer
 #
 # Crashes, timeouts and OOMs are collected in fuzz/artifacts/<target>/ without stopping the run
 # (fork mode); the exit status is 1 when any were found.
@@ -44,10 +45,18 @@ fi
 rss_limit=$((total_mb * 3 / 4 / (workers + 1)))
 [ "$rss_limit" -gt 4096 ] && rss_limit=4096
 
-# No sanitizer: the compiler is safe Rust except the interpreter's program memory, and ASan
-# would also flag the interpreted program's own (intended) raw memory use. Debug assertions
-# turn arithmetic overflow into panics.
-cargo fuzz run --sanitizer none --debug-assertions --target "$host" "$target" "corpus/$target" -- \
+# No sanitizer by default: the compiler is safe Rust except the interpreter's program memory and
+# the native-call glue, which the weekly AddressSanitizer run (FUZZ_SANITIZER=address) covers.
+# A program's wild pointer faults on purpose and jaic's own handler reports it, so neither ASan nor
+# libFuzzer may take SIGSEGV. Debug assertions turn arithmetic overflow into panics.
+sanitizer=${FUZZ_SANITIZER:-none}
+handle_segv=()
+if [ "$sanitizer" = address ]; then
+  export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0:handle_segv=0:abort_on_error=1}
+  handle_segv=(-handle_segv=0)
+fi
+cargo fuzz run --sanitizer "$sanitizer" --debug-assertions --target "$host" "$target" "corpus/$target" -- \
+  "${handle_segv[@]}" \
   -dict=jai.dict \
   -artifact_prefix="artifacts/$target/" \
   -max_total_time="$seconds" \
