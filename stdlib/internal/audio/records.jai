@@ -1,10 +1,6 @@
-MAX_CHANNELS_PER_SOUND :: 8;
-ACHANNEL_MAX :: 8;
-// The most channels the player mixes to the output.
-OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
-NUM_SOURCE_DIRECTIONS :: 11;
+// Types shared by the player, the mixer and the decoders.
 
-// A speaker of the output, as laid out by the player.
+// Output speakers, in the order of the mixer's output frame.
 Audio_Channel :: enum u16 {
     FRONT_LEFT :: 0;
     FRONT_RIGHT :: 1;
@@ -16,8 +12,22 @@ Audio_Channel :: enum u16 {
     EXTEND_RIGHT :: 7;
 }
 
-// Where a channel of a sound belongs in the room. `load_audio_file` sets these from the channel count; change
-// `Sound_Data.source_directions` before starting a stream to override them.
+ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1;
+OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
+
+// The most channels one sound can have.
+MAX_CHANNELS_PER_SOUND :: 8;
+
+// Groups of streams that share a mix level.
+Sound_Category :: enum u32 {
+    GENERAL_SFX :: 0;
+    AMBIENCES :: 1;
+    FOOTSTEPS :: 2;
+    UI :: 3;
+    MUSIC :: 4;
+}
+
+// Where one channel of a sound sits relative to the listener.
 Source_Direction :: enum u16 {
     MONO :: 0;
     LEFT :: 1;
@@ -32,49 +42,30 @@ Source_Direction :: enum u16 {
     EXTEND_RIGHT :: 10;
 }
 
-// A group of sounds. A stream's category sets its default flags (a `.MUSIC` stream is music).
-Sound_Category :: enum u32 {
-    GENERAL_SFX :: 0;
-    AMBIENCES :: 1;
-    FOOTSTEPS :: 2;
-    UI :: 3;
-    MUSIC :: 4;
-}
+NUM_SOURCE_DIRECTIONS :: #run enum_highest_value(Source_Direction) + 1;
 
-// One frame of audio, a float of -1 to 1 for each of up to `MAX_CHANNELS_PER_SOUND` channels.
-Audio_Sample_Base :: struct {
-    channels: [MAX_CHANNELS_PER_SOUND] float;
-}
-
-// One frame of a sound before mixing, with a sample for each of its channels.
-Audio_Source_Sample :: struct {
-    using base: Audio_Sample_Base;
-}
-
-// One frame of the mixed output, with a sample for each output channel.
-Audio_Dest_Sample :: struct {
-    using base: Audio_Sample_Base;
-}
-
-// How one input channel of a stream feeds each output channel, as gain factors from 0 to 1.
-//
-// `source_scale_for_this_output_index` is the target, `interpolated_source_scale_for_this_output_index`
-// the gain in use, and `dvolume_dsample` the most it moves toward the target each sample.
+// Gain of each output channel for one input channel: the target, the value reached so far while
+// ramping, and the per-sample step.
 Scale_Mapping :: struct {
-
     source_scale_for_this_output_index: [OUTPUT_CHANNELS_MAX] float;
     interpolated_source_scale_for_this_output_index: [OUTPUT_CHANNELS_MAX] float;
     dvolume_dsample: [OUTPUT_CHANNELS_MAX] float;
 }
 
-// A loaded sound. `loaded` says whether loading worked. `volume_scale` scales every stream of it, and
-// `buffer` holds the bytes the sound was read from. Make a `Sound_Stream` from it to play it.
-//
-// ```jai,skip_on(wasm)
-// samples: [8] s16;
-// sound := Sound_Data.{ loaded = true, type = .LINEAR_SAMPLE_ARRAY, nchannels = 1, samples = samples.data, nsamples_times_nchannels = samples.count };
-// assert(sound.sampling_rate == 44100);
-// ```
+// One frame of float samples, one per channel.
+Audio_Sample_Base :: struct {
+    channels: [MAX_CHANNELS_PER_SOUND] float;
+}
+
+Audio_Source_Sample :: struct {
+    using base: Audio_Sample_Base;
+}
+
+Audio_Dest_Sample :: struct {
+    using base: Audio_Sample_Base;
+}
+
+// A loaded sound: raw 16-bit samples, or compressed data that is decoded while it plays.
 Sound_Data :: struct {
     using resource: struct {
         name: string;
@@ -92,11 +83,13 @@ Sound_Data :: struct {
 
     type := Kind.UNINITIALIZED;
 
+    // Interleaved 16-bit samples in `samples`: frames times channels.
     nsamples_times_nchannels: s64;
 
     nchannels: u16 = 1;
     sampling_rate: u32 = 44100;
 
+    // The bytes the sound was loaded from. `samples` points into it for uncompressed audio.
     buffer: string;
     samples: *s16;
 
@@ -106,23 +99,13 @@ Sound_Data :: struct {
     filename_to_stream_from: string;
     source_directions: [MAX_CHANNELS_PER_SOUND] Source_Direction;
 
+    // ADPCM block size in bytes and samples per block.
     nBlockAlign: s32 = 0;
     wSamplesPerBlock: s32 = 0;
 }
 
-// One playing instance of a sound. `make_stream` creates it and `start_playing` hands it to the player,
-// which owns it from then on. Set `user_volume_scale`, `rate_scale`, `position` and the `user_flags` before
-// starting it, or any time while it plays.
-//
-// ```jai,no_run,skip_on(wasm)
-// sound := load_audio_file("jump.wav");
-// stream := make_stream(*sound);
-// stream.user_volume_scale = 0.5;
-// stream.rate_scale = 1.2; // a little higher in pitch
-// start_playing(stream);
-// ```
+// A sound being played. Set the public fields before `start_playing`.
 Sound_Stream :: struct {
-
     user_data_u64: u64;
     user_data_pointer: *void;
 
@@ -155,12 +138,14 @@ Sound_Stream :: struct {
 
     category: Sound_Category;
 
+    // Frames; the repeat range is [start, end), and -1 as the end means the whole sound.
     repeat_start_position: s64;
     repeat_end_position: s64 = -1;
 
     universe_volume_scale := 1.0;
     user_volume_scale := 1.0;
 
+    // Position of the read cursor in frames, with the fraction between two frames.
     play_cursor: float64 = 0;
     silent_samples_at_start_of_play: s64 = 0;
 
@@ -192,16 +177,63 @@ Sound_Stream :: struct {
     samples_needed_to_start_playing: s64;
 }
 
-// The codec a [Cached_Decoder] reads.
+// What a backend reports about the output it opened.
+Backend_Properties :: struct {
+    initted := false;
+
+    num_channels: s32;
+    channel_names: [] string;
+
+    output_sampling_rate: s32;
+}
+
+Output_Device :: struct {
+    name: string;
+    hints: [] string;
+    device_index: s64;
+}
+
+Sound_Player_Config :: struct {
+    // Mix on a thread of the player's own instead of from `update`.
+    update_from_a_thread := true;
+    audible_when_window_is_not_in_focus := false;
+    // Streams stay alive across `update` unless the caller unmarks them.
+    keep_sounds_alive_by_default := true;
+
+    seconds_to_fill_ahead := 2.4 / 60.0;
+
+    set_async_thread_priority: () -> ();
+
+    // Called once for every stream that is freed.
+    release_asset: (stream: *Sound_Stream, data: *Sound_Data);
+}
+
+// The writable parts of the output queue. A backend with one contiguous region leaves `buffer1` empty.
+Fill_Region_Result :: struct {
+    buffer0: string;
+    buffer1: string;
+}
+
+// A span of frames of a sound that can be read from `memory`.
+Buffer_Bounds :: struct {
+    start, end: s64;
+    memory: *void;
+}
+
+// A speaker pair that a sound can be panned between, with the inverse of the matrix of their directions.
+Vbap_Arc :: struct {
+    speaker1: Audio_Channel;
+    speaker2: Audio_Channel;
+
+    l_inverse: Matrix2;
+}
+
 Decoder_Type :: enum {
     OGG :: 0;
     ADPCM :: 1;
 }
 
-// A run of decoded frames of a compressed sound, as 16-bit interleaved samples in `data`.
-//
-// `start_address` and `end_address` are frame indexes (end exclusive), and `num_samples_contained` is
-// the count of frames decoded so far. The decoder that made it owns it.
+// A run of decoded frames. Addresses are frame indexes and `end_address` is exclusive.
 Cached_Decoder_Page :: struct {
     type: Decoder_Type;
     owner: *Cached_Decoder;
@@ -219,15 +251,12 @@ Cached_Decoder_Page :: struct {
     marked := false;
 }
 
-// Decodes a compressed sound page by page and keeps the pages near the play cursor.
-//
-// Lengths are in frames (one sample per channel). `issued_start_addresses` lists the first frames of the
-// pages queued and not yet decoded. With `do_not_queue` set, pages are decoded when requested instead of
-// on the decode thread. The procedure fields are set by the codec that creates the decoder.
+// Decodes a compressed sound page by page. The codec supplies the procedures.
 Cached_Decoder :: struct {
     type: Decoder_Type;
 
     pages: [..] *Cached_Decoder_Page;
+    // Start addresses of pages that were handed to the decode queue and not yet collected.
     issued_start_addresses: [..] s64;
 
     page_size_in_samples: s64 = -1;
@@ -239,6 +268,7 @@ Cached_Decoder :: struct {
     sound_data: *Sound_Data;
     stream: *Sound_Stream;
 
+    // When true, pages are decoded on the spot instead of on the decode thread.
     do_not_queue := true;
 
     deinit_proc: (decoder: *Cached_Decoder) -> ();
@@ -249,11 +279,10 @@ Cached_Decoder :: struct {
     make_page: (decoder: *Cached_Decoder) -> *Cached_Decoder_Page;
 }
 
-// A [Cached_Decoder] for Ogg Vorbis, with the open stream in `vorbis_file`.
 Cached_Ogg_Decoder :: struct {
     using base: Cached_Decoder;
 
-    vorbis_file: *stb_vorbis;
+    vorbis_file: *V.stb_vorbis;
 
     seek_base: s64;
     opus_pre_skip: s64;
@@ -266,74 +295,6 @@ Cached_Ogg_Decoder :: struct {
     bitrate_high: s64;
 }
 
-// A [Cached_Decoder] for IMA ADPCM; it needs no state beyond the base.
 Adpcm_Decoder :: struct {
     using base: Cached_Decoder;
 }
-
-// A range of frames, `start` up to `end`, and the memory holding them (16-bit interleaved samples,
-// starting at frame `start`).
-Buffer_Bounds :: struct {
-    start, end: s64;
-    memory: *void;
-}
-
-// The memory the mixer fills for the output. This backend uses only `buffer0`; `buffer1` stays empty.
-Fill_Region_Result :: struct {
-    buffer0: string;
-    buffer1: string;
-}
-
-// What the audio backend settled on: the channel count and the output sampling rate.
-Backend_Properties :: struct {
-    initted := false;
-
-    num_channels: s32;
-    channel_names: [] string;
-
-    output_sampling_rate: s32;
-}
-
-// An audio output that `get_devices` found.
-Output_Device :: struct {
-    name: string;
-    hints: [] string;
-    device_index: s64;
-}
-
-// Settings for `sound_player_init`. The default works: it mixes on its own thread and keeps sounds
-// playing when the window loses focus only if `audible_when_window_is_not_in_focus` is set.
-// `release_asset` is called when a stream ends, so the program can free what the stream used.
-//
-// ```jai,no_run,skip_on(wasm)
-// config: Sound_Player_Config;
-// config.update_from_a_thread = false; // mix inside update() instead
-// config.audible_when_window_is_not_in_focus = true;
-// assert(sound_player_init(config));
-// ```
-Sound_Player_Config :: struct {
-    update_from_a_thread := true;
-    audible_when_window_is_not_in_focus := false;
-    keep_sounds_alive_by_default := true;
-
-    seconds_to_fill_ahead := 2.4 / 60.0;
-
-    set_async_thread_priority: () -> ();
-
-    release_asset: (stream: *Sound_Stream, data: *Sound_Data);
-}
-
-// Two neighbouring speakers that sound can be panned between, and the inverse of the matrix of their
-// directions.
-Vbap_Arc :: struct {
-    speaker1: Audio_Channel;
-    speaker2: Audio_Channel;
-
-    l_inverse: Matrix2;
-}
-
-#scope_file
-#import "Math";
-V :: #import "stb_vorbis";
-
-stb_vorbis :: V.stb_vorbis;

@@ -1,37 +1,6 @@
-// Holds the app's identity and manifest settings, used to generate the project and the manifest.
-//
-// `android_manifest`, when set, replaces the generated manifest text in a generated project. The binary
-// manifest writer and the generated manifest read the other fields.
-Android_Project_Config :: struct {
-    app_name := "MyJaiApp";
-    project_path := "AndroidProject";
-    app_id := "jai.example";
-    version_code := 1;
-    version_name := "0.1";
-    min_sdk_level := 29;
-    target_sdk_level := SDK_LEVEL;
-    lib_name := "main";
-    theme := Android_Default_Theme.Theme_Black_NoTitleBar;
-    screen_orientation := Android_Screen_Orientation.UNSPECIFIED;
-    vr := false;
-    quest_enable_passthrough_splash := false;
-    android_manifest: string;
-    Meta_Data_Item :: struct {
-        name: string;
-        value: string;
-    }
-    application_meta_data: [] Meta_Data_Item;
-    permissions: [] string;
-    Feature :: struct {
-        name: string;
-        required: bool;
-    }
-    features: [] Feature;
-    android_gradle_plugin_version := "8.2.0";
-    gradle_version := "8.2";
-}
+// The description of an Android app that the project and manifest generators read.
 
-// Lists the values of the `android:screenOrientation` attribute written to the generated manifest.
+// Which way the app's screen is held; the names are those of the `android:screenOrientation` values.
 Android_Screen_Orientation :: enum {
     UNSPECIFIED;
     LANDSCAPE;
@@ -51,9 +20,7 @@ Android_Screen_Orientation :: enum {
     LOCKED;
 }
 
-// Lists the platform themes [Android_Project_Config.theme] can name; each value is the theme's resource id.
-//
-// [android_theme_to_string] gives the style name.
+// Built-in themes, by the low 16 bits of their `android.R.style` resource id.
 Android_Default_Theme :: enum u16 {
     Theme :: 0x0005;
     Theme_NoTitleBar :: 0x0006;
@@ -68,4 +35,48 @@ Android_Default_Theme :: enum u16 {
     Theme_Translucent :: 0x000f;
     Theme_Translucent_NoTitleBar :: 0x0010;
     Theme_Translucent_NoTitleBar_Fullscreen :: 0x0011;
+}
+
+Android_Project_Config :: struct {
+    app_name := "MyJaiApp";
+    project_path := "AndroidProject";
+    // The package name.
+    app_id := "jai.example";
+
+    version_code := 1;
+    version_name := "0.1";
+
+    min_sdk_level := 29;
+    target_sdk_level := SDK_LEVEL;
+
+    // The name of the native library the activity loads, without `lib` and `.so`.
+    lib_name := "main";
+
+    theme := Android_Default_Theme.Theme_Black_NoTitleBar;
+    screen_orientation := Android_Screen_Orientation.UNSPECIFIED;
+
+    vr := false;
+    quest_enable_passthrough_splash := false;
+
+    // A complete manifest to use instead of the generated one.
+    android_manifest: string;
+
+    Meta_Data_Item :: struct {
+        name: string;
+        value: string;
+    }
+
+    application_meta_data: [] Meta_Data_Item;
+
+    permissions: [] string;
+
+    Feature :: struct {
+        name: string;
+        required: bool;
+    }
+
+    features: [] Feature;
+
+    android_gradle_plugin_version := "8.2.0";
+    gradle_version := "8.2";
 }

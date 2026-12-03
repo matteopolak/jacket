@@ -1,10 +1,7 @@
-// How a pixel is stored. Plain colours (`RGBA8`), floating point formats, integer formats, block
-// compressed formats (`BC*`, `ETC_*`) and depth formats.
-//
-// ```jai
-// assert(get_image_bytes_per_texel(.RGBA8) == 4);
-// assert(get_image_bytes_per_texel(.R8) == 1);
-// ```
+// Pixel formats, CPU-side bitmaps and GPU textures.
+
+// The memory layout of one pixel. The uncompressed colour formats come first, then the float and
+// integer formats, then block-compressed formats, then depth formats.
 Texture_Format :: enum u16 {
     Unknown :: 0;
 
@@ -53,15 +50,8 @@ Texture_Format :: enum u16 {
     D32FS8;
 }
 
-// Pixels in memory, before or after they are on the graphics card. `stride` is the bytes between rows.
-// `bitmap_alloc` makes one, `bitmap_load` reads one from a file, and `deinit` frees it.
-//
-// ```jai
-// bitmap: Bitmap;
-// bitmap_alloc(*bitmap, 4, 2, .RGBA8);
-// defer deinit(*bitmap);
-// assert(bitmap.stride == 16 && bitmap.data.count == 32);
-// ```
+// A pixel buffer in main memory. `data` holds `height` rows of `stride` bytes; with mipmaps the
+// levels follow one another.
 Bitmap :: struct {
     width: s32;
     height: s32;
@@ -77,4 +67,34 @@ Bitmap :: struct {
     }
 
     format := Texture_Format.BGRA8;
+}
+
+Texture_Flags :: enum_flags u16 {
+    sRGB;
+    Cube;
+    Array;
+    Volume;
+    Buffer;
+    Render_Target;
+    Multisampled;
+    No_Skip_Mipmaps;
+    Display_Target;
+}
+
+// How a texture is sampled when drawn at a different size.
+Texture_Filter :: enum u8 {
+    NEAREST;
+    LINEAR;
+}
+
+// An image owned by the graphics API. The API's handle is in the platform-specific part.
+Texture :: struct {
+    width, height, depth: s32 = 1;
+    mipmap_count: u16 = 1;
+    array_length: u16 = 1;
+
+    format: Texture_Format;
+    flags: Texture_Flags;
+
+    using specific: Texture_Platform_Specific;
 }

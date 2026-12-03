@@ -1,4 +1,6 @@
-// The public topology arrays intentionally remain live mutable storage.
+// Speaker pairs for 5.1 and 7.1 output, in a ring around the listener. The player picks one of the two
+// for `arcs` when it opens the output; the inverse matrices are filled in when panning is set up.
+
 arcs_6ch := Vbap_Arc.[
     .{ .CENTER, .FRONT_LEFT, .{} },
     .{ .FRONT_LEFT, .REAR_LEFT, .{} },

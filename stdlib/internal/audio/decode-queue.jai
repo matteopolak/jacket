@@ -1,211 +1,198 @@
+// Moves page decoding off the mixing thread. Decoders hand pages to `add_decode_queue_item`, one
+// worker thread decodes them in order, and `get_next_completed_decode_queue_item` returns the finished
+// ones to the player's thread.
+//
+// A page is "issued" from the moment it is queued until it is collected or forgotten; its start address
+// stays in the owner's `issued_start_addresses` for that time. Decoders are never freed while any of
+// their pages is issued.
+
 decode_queue_initted := false;
 
-#if CACHED_OGG_DECODE_THREADED {
-    decode_queue: [..] *Cached_Decoder_Page;
-    decode_queue_semaphore: Semaphore;
-    decode_queue_lock: Mutex;
-    decode_queue_thread: Thread;
-}
+decode_queue: [..] *Cached_Decoder_Page;
+decode_queue_semaphore: Semaphore;
+decode_queue_lock: Mutex;
+decode_queue_thread: Thread;
 
 completed_queue: [..] *Cached_Decoder_Page;
+// Also guards every decoder's `issued_start_addresses`.
 completed_queue_lock: Mutex;
 
-// Starts the thread that decodes queued pages. Does nothing when it is already running.
-//
-// Stops the program if the thread cannot be created.
+// Starts the decode worker. Does nothing when it is already running. If the thread cannot be created
+// `decode_queue_initted` stays false and decoders decode on the spot.
 init_sound_player_decode_queue :: () {
-    push_allocator(context.default_allocator);
     if decode_queue_initted return;
 
     init(*decode_queue_lock);
     init(*completed_queue_lock);
     init(*decode_queue_semaphore);
-    init(*decode_idle);
-    decode_stopping = false;
+    worker_should_exit = false;
 
     if !thread_init(*decode_queue_thread, decode_worker, name = "audio decode") {
-        destroy(*decode_idle);
-        destroy(*decode_queue_semaphore);
-        destroy(*completed_queue_lock);
         destroy(*decode_queue_lock);
-        audio_fatal("audio decode worker creation failed");
-
+        destroy(*completed_queue_lock);
+        destroy(*decode_queue_semaphore);
         return;
     }
 
-    decode_queue_initted = true;
     thread_start(*decode_queue_thread);
+    decode_queue_initted = true;
 }
 
-// Decodes `page` in the calling thread and, when the queue is running, hands it to the completed list.
+// Decodes `page` with its owner's `recompute_page` and makes it available to
+// `get_next_completed_decode_queue_item`. Runs on the worker thread.
 process_one_page :: (page: *Cached_Decoder_Page) {
     push_allocator(context.default_allocator);
-    assert(page && page.owner && page.owner.recompute_page);
-    page.owner.recompute_page(page.owner, page);
-    if !decode_queue_initted return;
+    owner := page.owner;
 
-    lock(*decode_queue_lock);
-    remove_issued_address(page.owner, page.start_address);
+    owner.recompute_page(owner, page);
+
     lock(*completed_queue_lock);
     array_add(*completed_queue, page);
     unlock(*completed_queue_lock);
-    unlock(*decode_queue_lock);
 }
 
-// Queues `page` for decoding on the decode thread.
-//
-// Does nothing when the page is already queued, being decoded, or completed and not yet collected. Stops
-// the program if the queue is not initialized or is shutting down.
+// Queues `page` for the worker. The page's `owner` must be set.
 add_decode_queue_item :: (page: *Cached_Decoder_Page) {
     push_allocator(context.default_allocator);
-    assert(decode_queue_initted, "initialize the audio decode queue before submitting work");
-    assert(page && page.owner);
-    lock(*decode_queue_lock);
-    defer unlock(*decode_queue_lock);
-    assert(!decode_stopping, "cannot queue work during audio shutdown");
-    if decoding_page == page return;
-    for queued: decode_queue if queued == page return;
+    assert(decode_queue_initted && page.owner != null);
 
     lock(*completed_queue_lock);
-    already_completed := false;
-    for completed: completed_queue if completed == page already_completed = true;
-
-    unlock(*completed_queue_lock);
-    if already_completed return;
-
     array_add(*page.owner.issued_start_addresses, page.start_address);
+    unlock(*completed_queue_lock);
+
+    lock(*decode_queue_lock);
     array_add(*decode_queue, page);
+    unlock(*decode_queue_lock);
+
     signal(*decode_queue_semaphore);
 }
 
-// Removes and returns the oldest decoded page, or null when none is waiting or the queue is not running.
+// Returns the oldest decoded page that has not been collected, or null. After this call the page is no
+// longer issued and its data may be read.
 get_next_completed_decode_queue_item :: () -> *Cached_Decoder_Page {
     if !decode_queue_initted return null;
 
     lock(*completed_queue_lock);
     defer unlock(*completed_queue_lock);
+
     if completed_queue.count == 0 return null;
 
-    result := completed_queue[0];
+    page := completed_queue[0];
 
-    for i: 0..completed_queue.count - 2 completed_queue[i] = completed_queue[i + 1];
+    array_ordered_remove_by_index(*completed_queue, 0);
+    forget_issued_address(page.owner, page.start_address);
 
-    completed_queue.count -= 1;
-
-    return result;
+    return page;
 }
 
 #scope_module
-page_work_pending :: (page: *Cached_Decoder_Page) -> bool {
-    if !decode_queue_initted return false;
 
-    lock(*decode_queue_lock);
-    defer unlock(*decode_queue_lock);
-    if decoding_page == page return true;
-    for pending: decode_queue if pending == page return true;
+// Returns true while `page` is queued, being decoded, or decoded but not yet collected.
+page_work_pending :: (page: *Cached_Decoder_Page) -> bool {
+    if !decode_queue_initted || !page.owner return false;
+
+    lock(*completed_queue_lock);
+    defer unlock(*completed_queue_lock);
+
+    for address: page.owner.issued_start_addresses if address == page.start_address return true;
 
     return false;
 }
 
+// Waits until the worker is done with `page`, then drops the page from the completed list and from its
+// owner's issued addresses. Call it before freeing a page.
 forget_page_work :: (page: *Cached_Decoder_Page) {
-    if !decode_queue_initted return;
+    if !decode_queue_initted || !page.owner return;
 
-    lock(*decode_queue_lock);
-    defer unlock(*decode_queue_lock);
-    while decoding_page == page || page_is_queued(page) wait(*decode_idle, *decode_queue_lock);
+    while worker_holds(page) sleep_milliseconds(1);
 
     lock(*completed_queue_lock);
-    remove_page_pointer(*completed_queue, page);
-    unlock(*completed_queue_lock);
+    defer unlock(*completed_queue_lock);
+
+    for queued, index: completed_queue if queued == page {
+        array_ordered_remove_by_index(*completed_queue, index);
+        break;
+    }
+
+    forget_issued_address(page.owner, page.start_address);
 }
 
+// Lets the worker finish the queued pages, stops it and releases the queue. Pages that were decoded but
+// not collected are dropped.
 shutdown_decode_queue :: () {
-    push_allocator(context.default_allocator);
     if !decode_queue_initted return;
 
     lock(*decode_queue_lock);
-    decode_stopping = true;
+    worker_should_exit = true;
     unlock(*decode_queue_lock);
-    signal(*decode_queue_semaphore);
-    joined := thread_is_done(*decode_queue_thread, -1);
-    if !joined audio_fatal("audio decode worker join failed");
 
+    signal(*decode_queue_semaphore);
+    thread_is_done(*decode_queue_thread, -1);
     thread_deinit(*decode_queue_thread);
-    decode_queue_initted = false;
+
+    // The worker finished everything that was queued; the results are dropped.
+    for page: completed_queue forget_issued_address(page.owner, page.start_address);
+
+    destroy(*decode_queue_semaphore);
+    destroy(*decode_queue_lock);
+    destroy(*completed_queue_lock);
+
     array_free(decode_queue);
     array_free(completed_queue);
     decode_queue = type_of(decode_queue).{};
     completed_queue = type_of(completed_queue).{};
-    destroy(*decode_idle);
-    destroy(*decode_queue_semaphore);
-    destroy(*completed_queue_lock);
-    destroy(*decode_queue_lock);
+    decode_queue_initted = false;
 }
 
 #scope_file
-decode_idle: Condition_Variable;
-decode_stopping := false;
-decoding_page: *Cached_Decoder_Page;
 
-remove_page_pointer :: (queue: *[..] *Cached_Decoder_Page, page: *Cached_Decoder_Page) {
-    i: s64;
-    while i < queue.count {
-        if queue.data[i] != page {
-            i += 1;
-            continue;
-        }
-
-        for j: i..queue.count - 2 queue.data[j] = queue.data[j + 1];
-
-        queue.count -= 1;
-    }
-}
+worker_should_exit := false;
+page_in_progress: *Cached_Decoder_Page;
 
 decode_worker :: (thread: *Thread) -> s64 {
     while true {
-        waited := wait_for(*decode_queue_semaphore);
-        if waited != .SUCCESS audio_fatal("audio decode wait failed");
+        wait_for(*decode_queue_semaphore);
 
         lock(*decode_queue_lock);
 
         if decode_queue.count == 0 {
-            stopping := decode_stopping;
+            exiting := worker_should_exit;
             unlock(*decode_queue_lock);
-            if stopping return 0;
+            if exiting return 0;
             continue;
         }
 
         page := decode_queue[0];
 
-        for i: 0..decode_queue.count - 2 decode_queue[i] = decode_queue[i + 1];
-
-        decode_queue.count -= 1;
-        decoding_page = page;
+        array_ordered_remove_by_index(*decode_queue, 0);
+        page_in_progress = page;
         unlock(*decode_queue_lock);
+
         process_one_page(page);
-        lock(*decode_queue_lock);
-        decoding_page = null;
-        wake_all(*decode_idle);
-        stopping := decode_stopping && decode_queue.count == 0;
 
+        lock(*decode_queue_lock);
+        page_in_progress = null;
         unlock(*decode_queue_lock);
-        if stopping return 0;
     }
 
     return 0;
 }
 
-page_is_queued :: (page: *Cached_Decoder_Page) -> bool {
+// True while `page` waits in the queue or is being decoded.
+worker_holds :: (page: *Cached_Decoder_Page) -> bool {
+    lock(*decode_queue_lock);
+    defer unlock(*decode_queue_lock);
+
+    if page_in_progress == page return true;
     for queued: decode_queue if queued == page return true;
+
     return false;
 }
 
-remove_issued_address :: (decoder: *Cached_Decoder, address: s64) {
-    for i: 0..decoder.issued_start_addresses.count - 1 {
-        if decoder.issued_start_addresses[i] == address {
-            for j: i..decoder.issued_start_addresses.count - 2 decoder.issued_start_addresses[j] = decoder.issued_start_addresses[j + 1];
-            decoder.issued_start_addresses.count -= 1;
-            return;
-        }
+// Removes one entry for `address` from the decoder's issued list. The caller holds `completed_queue_lock`.
+forget_issued_address :: (decoder: *Cached_Decoder, address: s64) {
+    for issued, index: decoder.issued_start_addresses if issued == address {
+        array_ordered_remove_by_index(*decoder.issued_start_addresses, index);
+        return;
     }
 }

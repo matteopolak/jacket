@@ -1,72 +1,75 @@
-// Key bindings that you can load from a text file.
+// Maps keys, mouse buttons and gamepad buttons to procedures or command strings, and reads the
+// bindings from text files.
 //
-// Build a `Keymap_Set` with `add_keymap`, register the procedures a binding may name with
-// `add_proc`, load bindings with `load_from_memory` or `load_from_file`, then pass each `Event` from
-// the `Input` module to `handle_event`. It returns true when a binding took it.
+// Make a `Keymap_Set`, add keymaps with `add_keymap`, register the procedures the file may name with
+// `add_proc`, load a bindings file with `load_from_file` or `load_from_memory`, and pass every input
+// event to `handle_event`. `save_to_file` writes the bindings back; comments and the original
+// order are not kept.
 //
-// After a `[1]` version line, a binding is a key with optional `S-`, `C-` and `A-` prefixes (shift, control, alt), then
-// either a procedure name or `:` and a command string. `[name]` starts the bindings of a keymap.
-//
-// ```jai
+// ```jai,no_run
 // #import "Input";
 //
 // set: Keymap_Set;
-// map := add_keymap(*set, "editor");
-// set.default_keymap = map;
-// add_proc(map, "save", () {
-//     /* runs on C-s */
+// game := add_keymap(*set, "game");
+// set.default_keymap = game;
+// add_proc(game, "jump", () {
+//     /* ... */
 // });
-// assert(load_from_memory(*set, "[1]\n[editor]\nC-s save\n"));
+// assert(load_from_memory(*set, "[1]\nSpace jump\n"));
 //
-// event: Event;
-// event.type = .KEYBOARD;
-// event.key_code = cast(Key_Code) #char "S";
-// event.key_pressed = 1;
-// event.ctrl_pressed = true;
-// assert(handle_event(*set, event));
-// reset_keymaps(*set);
+// while true {
+//     update_window_events();
+//     for events_this_frame handle_event(*set, it);
+// }
 // ```
 
-// test: skip_on(.WASM, reason = "needs the native SDL library, which has no wasm build")
-
-// A procedure a key press runs.
+// Called when a bound key is pressed.
 Key_Press_Proc :: #type ();
-// A procedure for a key that is held: called with true when the key goes down, false when it is released.
+// Called with true when a bound key goes down and with false when it comes up.
 Key_Hold_Proc :: #type (bool);
 
-// A group of keymaps. `handle_event` tries each enabled one in turn; `default_keymap` receives
-// bindings that appear before any `[section]` line.
-Keymap_Set :: struct {
-    keymaps: Bucket_Array(Keymap, 16, true);
-    default_keymap: *Keymap;
-}
-
-// One section of bindings, plus the procedures they can name.
+// A named group of bindings and the procedures they can call.
 Keymap :: struct {
     procs: [..] Proc_Info;
     mappings: [..] Single_Key_Mapping;
+
+    // Receives the text of every `:command` binding when it fires.
     command_string_proc: (command: string);
+
+    // When true, bindings fire whatever modifier keys are held, unless they ask otherwise.
     ignore_modifier_keys := false;
+
     Proc_Info :: struct {
         name: string;
         press_proc: Key_Press_Proc;
         toggle_proc: Key_Hold_Proc;
     }
+
     section_name: string;
     enabled := true;
 }
 
-// One binding: a key, its modifiers, and the procedure or command string it runs.
+// One binding: a key, the modifiers it needs, and what it runs.
 Single_Key_Mapping :: struct {
     utf32: u32;
     respect_ignore_modifier_keys := true;
+    // True while a hold procedure has been told the key is down.
     toggled_on := false;
     modifier_flags: Modifier_Flags;
+
+    // The command text of a `:command` binding.
     command_string: string;
+    // The index in `Keymap.procs` of a named procedure, or -1 for a command.
     proc_index: s32 = -1;
 }
 
-// Why `add_mapping` refused a binding.
+// Keymaps that are tried in order; the first to handle an event wins.
+Keymap_Set :: struct {
+    keymaps: Bucket_Array(Keymap, 16, true);
+    // Where bindings go before the first `[section]` line.
+    default_keymap: *Keymap;
+}
+
 Add_Mapping_Error_Type :: enum u8 {
     NO_INFORMATION_ABOUT_THE_ERROR :: 0;
     NONSENSICAL_MODIFIERS :: 1;
@@ -78,15 +81,13 @@ Add_Mapping_Error_Type :: enum u8 {
 #load "../internal/input/keymap-text.jai";
 
 #scope_module
-#import "Bucket_Array";
 #import "Basic";
+#import "Input";
+#import "Bucket_Array";
 TH :: #import "Text_File_Handler";
-File :: #import "File";
-U :: #import "Unicode";
 Gamepad :: #import "Gamepad";
-Input :: #import "Input";
+U :: #import "Unicode";
+File :: #import "File";
 
-Modifier_Flags :: Input.Event.Modifier_Flags;
-Event :: Input.Event;
-Key_Code :: Input.Key_Code;
 Text_File_Handler :: TH.Text_File_Handler;
+Modifier_Flags :: Event.Modifier_Flags;

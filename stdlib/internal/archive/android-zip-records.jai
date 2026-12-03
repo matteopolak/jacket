@@ -1,4 +1,8 @@
-// Lists the ZIP compression methods by their numeric id; the writer here supports only `NONE` and `DEFLATE`.
+// The record layouts of a ZIP32 file as PKWARE APPNOTE.TXT describes them (sections 4.3.7, 4.3.12
+// and 4.3.16). The structs are written to files as they are in memory, so they are packed: every
+// field after an odd offset is aligned to one byte and the structs have no padding.
+
+// Compression methods from APPNOTE.TXT section 4.4.5.
 Zip_Compression_Method :: enum u16 {
     NONE :: 0;
     SHRUNK :: 1;
@@ -7,7 +11,6 @@ Zip_Compression_Method :: enum u16 {
     REDUCED_3 :: 4;
     REDUCED_4 :: 5;
     IMPLODED :: 6;
-    RESERVED :: 7;
     DEFLATE :: 8;
     DEFLATE64 :: 9;
     BZIP2 :: 12;
@@ -20,9 +23,13 @@ Zip_Compression_Method :: enum u16 {
     PPMD :: 98;
 }
 
-// Is the ZIP local file header as it is stored: little-endian, packed to 30 bytes.
+// The word for "version 2.0, MS-DOS attributes": the version a reader needs for deflate and folders.
+ZIP_VERSION_DEFAULT: u16 : 0x0014;
+
+// Precedes each file's data: 30 bytes, then the name and the extra field.
 Zip_Local_File_Header :: struct {
     SIGNATURE: u32 : 0x04034b50;
+
     signature: u32 = SIGNATURE;
     version_needed_to_extract: u16;
     general_purpose_bit_flag: u16;
@@ -36,9 +43,10 @@ Zip_Local_File_Header :: struct {
     extra_field_length: u16 #align 1;
 } #no_padding
 
-// Is the ZIP central directory file header as it is stored: little-endian, packed to 46 bytes.
+// One entry of the central directory: 46 bytes, then the name, extra field and comment.
 Zip_Central_Directory_Header :: struct {
     SIGNATURE: u32 : 0x02014b50;
+
     signature: u32 = SIGNATURE;
     version_made_by: u16;
     version_needed_to_extract: u16;
@@ -58,9 +66,10 @@ Zip_Central_Directory_Header :: struct {
     relative_offset_of_local_header: u32 #align 1;
 } #no_padding
 
-// Is the ZIP end of central directory record without its comment, as it is stored: little-endian, 22 bytes.
+// The last record of the file: 22 bytes, then the archive comment.
 Zip_End_Of_Central_Directory_Record :: struct {
     SIGNATURE :: 0x06054b50;
+
     signature: u32 = SIGNATURE;
     disk_number_this: u16;
     disk_number_start: u16;
@@ -73,8 +82,6 @@ Zip_End_Of_Central_Directory_Record :: struct {
 
 ZIP_LOCAL_HEADER_SIZE :: size_of(Zip_Local_File_Header);
 
-ZIP_VERSION_DEFAULT: u16 : 0x0014;
-
-#assert size_of(Zip_Local_File_Header) == 30;
+#assert ZIP_LOCAL_HEADER_SIZE == 30;
 #assert size_of(Zip_Central_Directory_Header) == 46;
-#assert size_of(Zip_End_Of_Central_Directory_Record) == 22;
+#assert size_of(Zip_End_Of_Central_Directory_Record) == ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE;

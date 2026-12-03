@@ -1,6 +1,35 @@
-// Public DirectSound ABI declarations from the contract.
+// The parts of DirectSound and the Windows speaker-mask definitions the Windows backend needs. Values and
+// layouts follow dsound.h, mmreg.h and ksmedia.h; only the interface methods in use are typed, the rest
+// of the vtable slots are pointers kept for their offsets.
 
-// Speaker setups DirectSound reports; see [CONFIG].
+#scope_file
+W :: #import "Windows";
+#scope_export
+
+DS_OK :: 0;
+
+// DSBUFFERDESC.dwFlags
+DSBCAPS_PRIMARYBUFFER :: 0x1;
+DSBCAPS_CTRLVOLUME :: 0x80;
+DSBCAPS_GLOBALFOCUS :: 0x08000;
+DSBCAPS_GETCURRENTPOSITION2 :: 0x10000;
+
+// IDirectSoundBuffer8.Play flags
+DSBPLAY_LOOPING :: 0x01;
+
+// IDirectSoundBuffer8.GetStatus bits
+DSBSTATUS_PLAYING :: 0x001;
+DSBSTATUS_BUFFERLOST :: 0x002;
+DSBSTATUS_LOOPING :: 0x004;
+DSBSTATUS_LOCHARDWARE :: 0x008;
+DSBSTATUS_LOCSOFTWARE :: 0x010;
+DSBSTATUS_TERMINATED :: 0x020;
+
+// A primary buffer is sized by the driver.
+PRIMARY_BUFFER_SIZE_IN_BYTES :: 0;
+
+// Speaker configurations reported by IDirectSound8.GetSpeakerConfig. The low byte is the configuration
+// and bits 16 to 23 the speaker geometry; use `CONFIG` and `GEOMETRY` to split them.
 DSSPEAKER :: enum {
     HEADPHONE :: 1;
     MONO :: 2;
@@ -15,62 +44,135 @@ DSSPEAKER :: enum {
     _7POINT1_WIDE :: _7POINT1;
 }
 
-// The DirectSound buffer capabilities record; it declares no fields.
-DSBUFFERCAPS :: struct {}
+CONFIG :: (speaker_config: s32) -> DSSPEAKER {
+    return cast(DSSPEAKER) (speaker_config & 0xff);
+}
 
-// Describes a DirectSound buffer to create: size, flags, length in bytes and sample format.
+GEOMETRY :: (speaker_config: s32) -> u8 {
+    return cast(u8) ((speaker_config >> 16) & 0xff);
+}
+
+// Speaker position bits of a channel mask.
+SPEAKER_FRONT_LEFT :: 0x1;
+SPEAKER_FRONT_RIGHT :: 0x2;
+SPEAKER_FRONT_CENTER :: 0x4;
+SPEAKER_LOW_FREQUENCY :: 0x8;
+SPEAKER_BACK_LEFT :: 0x10;
+SPEAKER_BACK_RIGHT :: 0x20;
+SPEAKER_FRONT_LEFT_OF_CENTER :: 0x40;
+SPEAKER_FRONT_RIGHT_OF_CENTER :: 0x80;
+SPEAKER_BACK_CENTER :: 0x100;
+SPEAKER_SIDE_LEFT :: 0x200;
+SPEAKER_SIDE_RIGHT :: 0x400;
+SPEAKER_TOP_CENTER :: 0x800;
+SPEAKER_TOP_FRONT_LEFT :: 0x1000;
+SPEAKER_TOP_FRONT_CENTER :: 0x2000;
+SPEAKER_TOP_FRONT_RIGHT :: 0x4000;
+SPEAKER_TOP_BACK_LEFT :: 0x8000;
+SPEAKER_TOP_BACK_CENTER :: 0x10000;
+SPEAKER_TOP_BACK_RIGHT :: 0x20000;
+
+// Channel masks for the standard layouts.
+KSAUDIO_SPEAKER_MONO :: SPEAKER_FRONT_CENTER;
+KSAUDIO_SPEAKER_STEREO :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
+KSAUDIO_SPEAKER_QUAD :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
+KSAUDIO_SPEAKER_SURROUND :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_BACK_CENTER;
+
+KSAUDIO_SPEAKER_5POINT1 ::
+    SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY
+    | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
+
+KSAUDIO_SPEAKER_5POINT1_SURROUND ::
+    SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY
+    | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
+
+KSAUDIO_SPEAKER_7POINT1 ::
+    SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY
+    | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_FRONT_LEFT_OF_CENTER | SPEAKER_FRONT_RIGHT_OF_CENTER;
+
+KSAUDIO_SPEAKER_7POINT1_SURROUND ::
+    SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY
+    | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
+
+// `WAVEFORMATEX.wFormatTag` for a format described by a WAVEFORMATEXTENSIBLE.
+WAVE_FORMAT_EXTENSIBLE :: 0xFFFE;
+
+// WAVEFORMATEX followed by the extension of mmreg.h: 40 bytes.
+WAVEFORMATEXTENSIBLE :: struct {
+    Format: Wav.Waveformatex;
+    wValidBitsPerSample: s16;
+    dwChannelMask: s32;
+    SubFormat: W.GUID;
+}
+
+// DSBUFFERDESC: 40 bytes on 64-bit targets.
 DSBUFFERDESC :: struct {
     dwSize: s32;
     dwFlags: s32;
     dwBufferBytes: s32;
     dwReserved: s32;
-    lpwfxFormat: *Waveformatex;
-    guid3DAlgorithm: GUID;
+    lpwfxFormat: *Wav.Waveformatex;
+    guid3DAlgorithm: W.GUID;
 }
 
-// A wave format with a valid-bits count, a speaker mask in `dwChannelMask` and a sub-format.
-WAVEFORMATEXTENSIBLE :: struct {
-    Format: Waveformatex;
-    wValidBitsPerSample: s16;
-    dwChannelMask: s32;
-    SubFormat: GUID;
+// DSBCAPS, filled in by IDirectSoundBuffer8.GetCaps.
+DSBUFFERCAPS :: struct {
+    dwSize: s32;
+    dwFlags: s32;
+    dwBufferBytes: s32;
+    dwUnlockTransferRate: s32;
+    dwPlayCpuOverhead: s32;
 }
 
-// What the device enumeration callback receives: the caller's context and the devices found so far.
+// Fills `format` for 16-bit PCM at the output rate with `nchannels` channels as an extensible format.
+// Set `dwChannelMask` and the sub-format separately.
+init_wave_format :: (using w: *Wav.Waveformatex, nchannels: s16) {
+    wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+    nChannels = nchannels;
+    nSamplesPerSec = OUTPUT_SAMPLING_RATE;
+    wBitsPerSample = 16;
+    nBlockAlign = nchannels * wBitsPerSample / 8;
+    nAvgBytesPerSec = nSamplesPerSec * nBlockAlign;
+    cbSize = 22;
+}
+
+// Sets `dest` to KSDATAFORMAT_SUBTYPE_PCM, {00000001-0000-0010-8000-00AA00389B71}.
+init_KSDATAFORMAT_SUBTYPE_PCM :: (dest: *W.GUID) {
+    dest.* = .{ 0x00000001, 0x0000, 0x0010, .[0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71] };
+}
+
+// State passed through the device enumeration callback.
 Enumeration_Callback_Data :: struct {
     outer_context: #Context;
     devices: [..] Output_Device;
 }
 
-// The DirectSound device interface; calls go through `vtable`.
 IDirectSound8 :: struct {
-    #as unknown: IUnknown;
-    #overlay (unknown) using vtable: *IDirectSound8Vtable;
+    #as unknown: W.IUnknown;
+    #overlay (unknown.vtable) using vtable: *IDirectSound8Vtable;
 }
 
-// The DirectSound buffer interface; calls go through `vtable`.
 IDirectSoundBuffer8 :: struct {
-    #as unknown: IUnknown;
-    #overlay (unknown) using vtable: *IDirectSoundBuffer8Vtable;
+    #as unknown: W.IUnknown;
+    #overlay (unknown.vtable) using vtable: *IDirectSoundBuffer8Vtable;
 }
 
-// Function table of [IDirectSound8]; slots this module does not call are untyped pointers.
+// Slots typed *void are not called.
 IDirectSound8Vtable :: struct {
-    #as using base: IUnknown_VTable;
+    #as using base: W.IUnknown_VTable;
     CreateSoundBuffer: (dsound: *IDirectSound8, desc: *DSBUFFERDESC, buffer: **IDirectSoundBuffer8, outer: **void = null) -> s32 #c_call;
     GetCaps: *void;
     DuplicateSoundBuffer: *void;
-    SetCooperativeLevel: (dsound: *IDirectSound8, hwnd: HWND, level: s32) -> s32 #c_call;
+    SetCooperativeLevel: (dsound: *IDirectSound8, hwnd: W.HWND, level: s32) -> s32 #c_call;
     Compact: *void;
     GetSpeakerConfig: (dsound: *IDirectSound8, config: *s32) -> s32 #c_call;
     SetSpeakerConfig: *void;
     Initialize: *void;
 }
 
-// Function table of [IDirectSoundBuffer8]; slots this module does not call are untyped pointers.
 IDirectSoundBuffer8Vtable :: struct {
-    #as using base: IUnknown_VTable;
-    GetCaps: (buffer: *IDirectSoundBuffer8, caps: *DSBUFFERCAPS) #c_call;
+    #as using base: W.IUnknown_VTable;
+    GetCaps: (buffer: *IDirectSoundBuffer8, caps: *DSBUFFERCAPS) -> s32 #c_call;
     GetCurrentPosition: (buffer: *IDirectSoundBuffer8, pdwCurrentPlayCursor: *s32, pdwCurrentWriteCursor: *s32) -> s32 #c_call;
     GetFormat: *void;
     GetVolume: *void;
@@ -81,7 +183,7 @@ IDirectSoundBuffer8Vtable :: struct {
     Lock: (buffer: *IDirectSoundBuffer8, dwOffset: s32, dwBytes: s32, pvAudioPtr1: **void, dwAudioBytes1: *s32, pvAudioPtr2: **void, dwAudioBytes2: *s32, dwFlags: s32) -> s32 #c_call;
     Play: (buffer: *IDirectSoundBuffer8, dwReserved1: s32, dwPriority: s32, dwFlags: s32) -> s32 #c_call;
     SetCurrentPosition: *void;
-    SetFormat: (buffer: *IDirectSoundBuffer8, format: *Waveformatex) -> s32 #c_call;
+    SetFormat: (buffer: *IDirectSoundBuffer8, format: *Wav.Waveformatex) -> s32 #c_call;
     SetVolume: *void;
     SetPan: *void;
     SetFrequency: *void;
@@ -92,82 +194,3 @@ IDirectSoundBuffer8Vtable :: struct {
     AcquireResources: *void;
     GetObjectInPath: *void;
 }
-
-DSBCAPS_CTRLVOLUME :: 0x80;
-DSBCAPS_GETCURRENTPOSITION2 :: 0x10000;
-DSBCAPS_GLOBALFOCUS :: 0x08000;
-DSBCAPS_PRIMARYBUFFER :: 0x1;
-DSBPLAY_LOOPING :: 0x01;
-DSBSTATUS_BUFFERLOST :: 0x002;
-DSBSTATUS_LOCHARDWARE :: 0x008;
-DSBSTATUS_LOCSOFTWARE :: 0x010;
-DSBSTATUS_LOOPING :: 0x004;
-DSBSTATUS_PLAYING :: 0x001;
-DSBSTATUS_TERMINATED :: 0x020;
-DS_OK :: 0;
-KSAUDIO_SPEAKER_5POINT1 :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
-KSAUDIO_SPEAKER_5POINT1_SURROUND :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
-KSAUDIO_SPEAKER_7POINT1 :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_FRONT_LEFT_OF_CENTER | SPEAKER_FRONT_RIGHT_OF_CENTER;
-KSAUDIO_SPEAKER_7POINT1_SURROUND :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
-// The speaker mask for mono: front centre only.
-KSAUDIO_SPEAKER_MONO :: SPEAKER_FRONT_CENTER;
-KSAUDIO_SPEAKER_QUAD :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
-KSAUDIO_SPEAKER_STEREO :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
-KSAUDIO_SPEAKER_SURROUND :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_BACK_CENTER;
-PRIMARY_BUFFER_SIZE_IN_BYTES :: 0;
-SPEAKER_BACK_CENTER :: 0x100;
-SPEAKER_BACK_LEFT :: 0x10;
-SPEAKER_BACK_RIGHT :: 0x20;
-SPEAKER_FRONT_CENTER :: 0x4;
-SPEAKER_FRONT_LEFT :: 0x1;
-SPEAKER_FRONT_LEFT_OF_CENTER :: 0x40;
-SPEAKER_FRONT_RIGHT :: 0x2;
-SPEAKER_FRONT_RIGHT_OF_CENTER :: 0x80;
-SPEAKER_LOW_FREQUENCY :: 0x8;
-SPEAKER_SIDE_LEFT :: 0x200;
-SPEAKER_SIDE_RIGHT :: 0x400;
-SPEAKER_TOP_BACK_CENTER :: 0x10000;
-SPEAKER_TOP_BACK_LEFT :: 0x8000;
-SPEAKER_TOP_BACK_RIGHT :: 0x20000;
-SPEAKER_TOP_CENTER :: 0x800;
-SPEAKER_TOP_FRONT_CENTER :: 0x2000;
-SPEAKER_TOP_FRONT_LEFT :: 0x1000;
-SPEAKER_TOP_FRONT_RIGHT :: 0x4000;
-WAVE_FORMAT_EXTENSIBLE :: 0xFFFE;
-
-// Returns the speaker setup in a speaker configuration value from DirectSound (its low byte).
-CONFIG :: (speaker_config: s32) -> DSSPEAKER {
-    return cast(DSSPEAKER) (speaker_config & 0xff);
-}
-
-// Returns the speaker geometry in a speaker configuration value (bits 16 to 23).
-GEOMETRY :: (speaker_config: s32) -> u8 {
-    return cast,trunc(u8) (speaker_config >> 16);
-}
-
-// Writes the GUID that marks a wave format as integer PCM to `dest`.
-init_KSDATAFORMAT_SUBTYPE_PCM :: (dest: *GUID) {
-    dest.* = .{ 1, 0, 0x10, .[0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71] };
-}
-
-// Fills `w` with 16-bit PCM for `nchannels` channels at `OUTPUT_SAMPLING_RATE` Hz.
-// Stops the program if `nchannels` is not 1 to `MAX_CHANNELS_PER_SOUND`.
-init_wave_format :: (using w: *Waveformatex, nchannels: s16) {
-    assert(nchannels > 0 && nchannels <= MAX_CHANNELS_PER_SOUND);
-    wFormatTag = 1;
-    nChannels = nchannels;
-    nSamplesPerSec = OUTPUT_SAMPLING_RATE;
-    wBitsPerSample = 16;
-    nBlockAlign = nchannels * 2;
-    nAvgBytesPerSec = nBlockAlign * nSamplesPerSec;
-    cbSize = 0;
-}
-
-#scope_file
-W :: #import "internal/bindings/windows-api";
-
-GUID :: W.GUID;
-HWND :: W.HWND;
-IUnknown :: W.IUnknown;
-IUnknown_VTable :: W.IUnknown_VTable;
-Waveformatex :: Wav.Waveformatex;

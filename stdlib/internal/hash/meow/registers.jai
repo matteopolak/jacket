@@ -1,30 +1,57 @@
-// Separately adapted from permitted Molly Rocket native C (zlib license).
-// Source: cmuratori/meow_hash, pinned in tools/native/native-libs.json (commit aeb07a2e6341d5e81fbaa5369a066eb63a9692f6).
-// License: LICENSE-meow_hash in this directory. This is altered source, not the original.
+// The register-level building blocks of Meow hash: one round of mixing, the final shuffle, the block
+// loop, and the readers for the 128-bit result. The state lives in the `#asm` vector registers of the
+// caller, which pass them in by name.
 
-// Reads 64-bit lane `INDEX` (0 or 1) of a hash register.
-//
+// Reads constant lane `INDEX` of the result register `hash`: 0 is the low half, 1 the high half.
 // ```jai,ignore
 // #asm { pxor hash:, hash; }
-// assert(MeowU64From(hash, 0) == 0);
+// MeowHash(MeowDefaultSeed, 0, null, hash);
+// high := MeowU64From(hash, 1);
 // ```
-MeowU64From :: (Hash: reg, $INDEX: int) -> u64 #expand {
+MeowU64From :: (hash: reg, $INDEX: s32) -> u64 #expand {
     #assert INDEX >= 0 && INDEX < 2;
     result: u64;
-    #asm { pextrq result, Hash, INDEX; }
+
+    #if INDEX == 0 {
+        #asm { movq result, hash; }
+    } else {
+        #asm { pextrq result, hash, 1; }
+    }
+
     return result;
 }
 
-// Reads 32-bit lane `INDEX` (0 to 3) of a hash register.
-MeowU32From :: (Hash: reg, $INDEX: int) -> u32 #expand {
+// Reads 32-bit lane `INDEX` (0 to 3) of the result register `hash`. `INDEX` must be a constant.
+MeowU32From :: (hash: reg, $INDEX: s32) -> u32 #expand {
     #assert INDEX >= 0 && INDEX < 4;
     result: u32;
-    #asm { pextrd result, Hash, INDEX; }
+
+    #asm { pextrd result, hash, INDEX; }
+
     return result;
 }
 
-// Applies one round of AES decryption steps and 64-bit additions to the registers `r1` to `r5`, mixing in
-// the input registers `i1` to `i4`.
+// Prints `label`, then one line per state register with its two 64-bit lanes in decimal.
+MEOW_DUMP_STATE :: (label: string, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
+    lanes: [16] u64;
+    out := lanes.data;
+
+    #asm {
+        movdqu.x [out], h0;
+        movdqu.x [out + 16], h1;
+        movdqu.x [out + 32], h2;
+        movdqu.x [out + 48], h3;
+        movdqu.x [out + 64], h4;
+        movdqu.x [out + 80], h5;
+        movdqu.x [out + 96], h6;
+        movdqu.x [out + 112], h7;
+    }
+
+    B.print("%\n", label);
+    for 0..7 B.print("%: % %\n", it, lanes[it * 2], lanes[it * 2 + 1]);
+}
+
+// One mixing step on registers: `i1` to `i4` are the four input vectors.
 MEOW_MIX_REG :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, i1: reg, i2: reg, i3: reg, i4: reg) #expand {
     #asm {
         aesdec r1, r2;
@@ -36,7 +63,26 @@ MEOW_MIX_REG :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, i1: reg, i2: reg, 
     }
 }
 
-// Applies the finalization mixing round to `r1` to `r6`: AES steps combined with 64-bit additions and xors.
+// One mixing step on the 32 bytes at `ptr + OFFSET`, read as four overlapping vectors.
+MEOW_MIX :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, ptr: *u8, $OFFSET: s64) #expand {
+    {
+        p0 := ptr + OFFSET + 15;
+        p1 := ptr + OFFSET;
+        p2 := ptr + OFFSET + 1;
+        p3 := ptr + OFFSET + 16;
+
+        #asm {
+            movdqu.x i1:, [p0];
+            movdqu.x i2:, [p1];
+            movdqu.x i3:, [p2];
+            movdqu.x i4:, [p3];
+        }
+
+        MEOW_MIX_REG(r1, r2, r3, r4, r5, i1, i2, i3, i4);
+    }
+}
+
+// The finishing round: folds six state registers into one another.
 MEOW_SHUFFLE :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg) #expand {
     #asm {
         aesdec r1, r4;
@@ -48,70 +94,40 @@ MEOW_SHUFFLE :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg) #expand {
     }
 }
 
-// Loads four overlapping 16-byte inputs from `ptr + OFFSET` and mixes them into `r1` to `r5` with
-// [MEOW_MIX_REG].
-//
-// Reads bytes `OFFSET` to `OFFSET + 31` of `ptr`.
-MEOW_MIX :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, ptr: *void, $OFFSET: s32) #expand {
-    source := cast(*u8) ptr + OFFSET;
-
-    #asm {
-        movdqu.x a:, [source + 15];
-        movdqu.x b:, [source];
-        movdqu.x c:, [source + 1];
-        movdqu.x d:, [source + 16];
-    }
-
-    MEOW_MIX_REG(r1, r2, r3, r4, r5, a, b, c, d);
-}
-
-// Loads `Seed` into the eight state registers `h0` to `h7`.
+// Loads the seed into the eight state registers.
 MeowBegin :: (Seed: [128] u8, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
-    source := Seed.data;
+    seed := Seed.data;
 
     #asm {
-        movdqu.x h0, [source];
-        movdqu.x h1, [source + 16];
-        movdqu.x h2, [source + 32];
-        movdqu.x h3, [source + 48];
-        movdqu.x h4, [source + 64];
-        movdqu.x h5, [source + 80];
-        movdqu.x h6, [source + 96];
-        movdqu.x h7, [source + 112];
+        movdqu.x h0, [seed];
+        movdqu.x h1, [seed + 16];
+        movdqu.x h2, [seed + 32];
+        movdqu.x h3, [seed + 48];
+        movdqu.x h4, [seed + 64];
+        movdqu.x h5, [seed + 80];
+        movdqu.x h6, [seed + 96];
+        movdqu.x h7, [seed + 112];
     }
 }
 
-// Mixes `BlockCount` whole 256-byte blocks from `Source` into the state registers.
-MeowAbsorbBlocks :: (BlockCount: u64, Source: *void, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
-    B.assert(BlockCount <= 0x7fffffffffffffff / 256 && (BlockCount == 0 || Source != null));
-    remaining := BlockCount;
-    source := cast(*u8) Source;
+// Mixes `Count` whole 256-byte blocks starting at `Source` into the state registers.
+MeowAbsorbBlocks :: (Count: u64, Source: *void, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
+    block := cast(*u8) Source;
+    remaining := Count;
 
     while remaining > 0 {
-        MEOW_MIX(h0, h4, h6, h1, h2, source, 0x00);
-        MEOW_MIX(h1, h5, h7, h2, h3, source, 0x20);
-        MEOW_MIX(h2, h6, h0, h3, h4, source, 0x40);
-        MEOW_MIX(h3, h7, h1, h4, h5, source, 0x60);
-        MEOW_MIX(h4, h0, h2, h5, h6, source, 0x80);
-        MEOW_MIX(h5, h1, h3, h6, h7, source, 0xa0);
-        MEOW_MIX(h6, h2, h4, h7, h0, source, 0xc0);
-        MEOW_MIX(h7, h3, h5, h0, h1, source, 0xe0);
-        source += 256;
+        MEOW_MIX(h0, h4, h6, h1, h2, block, 0x00);
+        MEOW_MIX(h1, h5, h7, h2, h3, block, 0x20);
+        MEOW_MIX(h2, h6, h0, h3, h4, block, 0x40);
+        MEOW_MIX(h3, h7, h1, h4, h5, block, 0x60);
+        MEOW_MIX(h4, h0, h2, h5, h6, block, 0x80);
+        MEOW_MIX(h5, h1, h3, h6, h7, block, 0xa0);
+        MEOW_MIX(h6, h2, h4, h7, h0, block, 0xc0);
+        MEOW_MIX(h7, h3, h5, h0, h1, block, 0xe0);
+
+        block += 256;
         remaining -= 1;
     }
-}
-
-// Prints the label `T` and the two 64-bit lanes of each register `r0` to `r7`, for debugging.
-MEOW_DUMP_STATE :: (T: string, r0: reg, r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg, r7: reg) #expand {
-    B.print("%\n", T);
-    B.print("0: % %\n", MeowU64From(r0, 0), MeowU64From(r0, 1));
-    B.print("1: % %\n", MeowU64From(r1, 0), MeowU64From(r1, 1));
-    B.print("2: % %\n", MeowU64From(r2, 0), MeowU64From(r2, 1));
-    B.print("3: % %\n", MeowU64From(r3, 0), MeowU64From(r3, 1));
-    B.print("4: % %\n", MeowU64From(r4, 0), MeowU64From(r4, 1));
-    B.print("5: % %\n", MeowU64From(r5, 0), MeowU64From(r5, 1));
-    B.print("6: % %\n", MeowU64From(r6, 0), MeowU64From(r6, 1));
-    B.print("7: % %\n", MeowU64From(r7, 0), MeowU64From(r7, 1));
 }
 
 #scope_file
