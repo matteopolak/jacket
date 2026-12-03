@@ -21,6 +21,10 @@ Module :: struct {
     system_includes: [] string;
     // The folder, within its pin, that `headers` are in.
     folder: string;
+    // Headers read before the listed ones, so that they can name the types these declare, found in `system_includes`.
+    forced_includes: [] string;
+    // The same, when the declarations are for Windows.
+    windows_forced_includes: [] string;
     // System types to bind anyway, because a listed header names them.
     system_types: [] string;
     // Passed to clang as `-D` arguments.
@@ -35,6 +39,10 @@ Module :: struct {
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
+    // The headers are in the macOS SDK, which the `sdk` pin names.
+    host_sdk: bool;
+    // Headers whose path holds one of these are bound although they are system headers, as the umbrella header's own.
+    bound_paths: [] string;
     // Enum values keep the C names and are visible in the module itself, as C programs use them.
     c_enums: bool;
     // Enums whose values share a prefix that the header's own last value (`CURL_LAST`) hides, as {enum, prefix}.
@@ -110,7 +118,7 @@ MODULES :: Module.[
         headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
         includes = .["freetype/include"],
         library = "libfreetype",
-        preamble = "libfreetype :: #library,system \"freetype\";",
+        preamble = "#import \"Math\";\nptrdiff_t :: s64;\nlibfreetype :: #library,system \"freetype\";",
     },
     .{
         name = "dxgi",
@@ -185,12 +193,37 @@ MODULES :: Module.[
         name = "X11",
         c_enums = true,
         folder = "x11/include/X11",
-        headers = .["Xlib.h", "Xutil.h", "@xorgproto/include/X11/X.h", "@xorgproto/include/X11/Xdefs.h", "@xorgproto/include/X11/Xatom.h", "@xorgproto/include/X11/keysymdef.h", "XKBlib.h", "Xresource.h", "@libglvnd/include/GL/glx.h", "@libglvnd/include/GL/glxext.h"],
+        headers = .["Xlib.h", "Xutil.h", "@xorgproto/include/X11/X.h", "@xorgproto/include/X11/Xdefs.h", "@xorgproto/include/X11/Xatom.h", "@xorgproto/include/X11/keysymdef.h", "@xorgproto/include/X11/extensions/XKB.h", "@xorgproto/include/X11/extensions/XKBstr.h", "XKBlib.h", "Xresource.h", "@libglvnd/include/GL/glx.h", "@libglvnd/include/GL/glxext.h"],
         system_types = .["GLubyte"],
+        // What glxext.h declares with the OpenGL types that the `GL` module declares.
+        omit = .["glXAllocateMemoryNV", "glXFreeMemoryNV"],
+        omit_prefixes = .["PFNGLX"],
         system_includes = .["x11/include", "xorgproto/include", "libglvnd/include", "opengl_registry/api", "egl_registry/api"],
         library = "libX11",
         prefix_libraries = .[.["glX", "glx"]],
         preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\";",
+    },
+    .{
+        name = "macOS",
+        host_sdk = true,
+        // Types of the kernel and security headers that the CoreFoundation functions take.
+        system_types = .["_malloc_zone_t", "cpu_type_t", "acl_t", "_acl"],
+        c_enums = true,
+        bound_paths = .["CoreFoundation.framework", "MacTypes.h"],
+        headers = .["@sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CoreFoundation.h", "@sdk/System/Library/Frameworks/CoreServices.framework/Frameworks/FSEvents.framework/Headers/FSEvents.h"],
+        library = "CoreServices",
+        preamble = "#import \"POSIX\";\n#import \"Math\";\n#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCoreServices :: #library,system \"CoreServices\"; @native(external)\ncorefoundation :: #library,system \"corefoundation\"; @native(external)",
+    },
+    .{
+        name = "nvidia_aftermath",
+        folder = "nsight_aftermath/include",
+        headers = .["GFSDK_Aftermath_Defines.h", "GFSDK_Aftermath.h", "GFSDK_Aftermath_GpuCrashDump.h", "GFSDK_Aftermath_GpuCrashDumpDecoding.h", "GFSDK_Aftermath_GpuCrashDumpEditing.h"],
+        // The header declares the Direct3D and Vulkan entry points only when those headers were read first.
+        system_includes = .["mingw_w64/mingw-w64-headers/include", "vulkan_headers/include"],
+        forced_includes = .["vulkan/vulkan.h"],
+        windows_forced_includes = .["d3d11.h", "d3d12.h"],
+        library = "nvidia_aftermath",
+        preamble = "#import \"Vulkan\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    #import \"d3d11\";\n    #import \"d3d12\";\n}\n#if CPU == .ARM64 {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.arm64\"; @native(external)\n} else {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.x64\"; @native(external)\n}",
     },
     .{
         name = "Vulkan",
@@ -208,7 +241,7 @@ MODULES :: Module.[
         headers = .["curl/curl.h"],
         includes = .["curl/include"],
         library = "libcurl",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
+        preamble = "#import \"Math\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    socklen_t :: u32;\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
     },
 ];
 
@@ -263,9 +296,16 @@ main :: () {
         options.auto_detect_enum_prefixes = false;
     }
 
+    for module.bound_paths array_add(*options.path_fragments_to_treat_as_non_system_paths, it);
     for module.enum_prefixes array_add(*options.strip_enum_value_prefixes, it);
     for module.unwrap array_add(*options.typedef_prefixes_to_unwrap, it);
     for module.includes array_add(*options.include_paths, pinned_path(it));
+    for module.forced_includes array_add(*options.extra_clang_arguments, "-include", it);
+
+    if BINDINGS_OS == Operating_System_Tag.WINDOWS {
+        for module.windows_forced_includes array_add(*options.extra_clang_arguments, "-include", it);
+    }
+
     for module.system_includes array_add(*options.extra_clang_arguments, tprint("-isystem%", pinned_path(it)));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
 
@@ -273,6 +313,8 @@ main :: () {
         for module.windows_headers array_add(*options.source_files, pinned_path(ifx module.folder then tprint("%/%", module.folder, it) else it));
         for module.windows_defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
     }
+
+    if module.host_sdk array_add(*options.extra_clang_arguments, "-isysroot", pinned_path("sdk/"));
 
     if module.cplusplus {
         array_add(*options.extra_clang_arguments, "-x", "c++");

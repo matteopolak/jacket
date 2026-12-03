@@ -32,6 +32,10 @@ A module that exists only on Windows, such as the Direct3D ones, gets one `decla
 
 `SDL` and `X11` set `c_enums`: their enum values keep the C names and are visible in the module itself, as C programs use them. `X11` binds its `glX` functions to the `GLX` library with `prefix_libraries`. The function-like macros that the headers define, such as `DefaultScreen`, are not generated; `stdlib/X11/helpers.jai` declares the ones the module uses, and `SDL_SysWMinfo`, whose members depend on the windowing system, is declared in `stdlib/SDL/wrappers.jai`.
 
+`macOS` and `Metal` are read from the macOS SDK that `xcrun --show-sdk-path` names, so only a Mac generates them; the other systems skip them. A module sets `host_sdk` to pass the SDK as `-isysroot` and name its headers `@sdk/...`, and `bound_paths` to bind the headers under a framework folder although they are system headers. `macOS` keeps `c_enums`, so a constant such as `kCFStringEncodingUTF8` is in the module itself.
+
+`nvidia_aftermath` is generated from the NVIDIA Nsight Aftermath SDK, which is behind an NVIDIA login. The pin `nsight_aftermath` in `tools/native_bindings/dependencies.json` records each archive's download address and sha256, but the generator never downloads it. Download one archive and pass it, or the folder it unpacks to, with `--aftermath-sdk`; the module is skipped without it. The headers are the same in every archive, so any one serves. `declarations/windows.jai` is read with the Direct3D 11, Direct3D 12 and Vulkan headers first, and `declarations.jai` with the Vulkan ones; the SDK's own headers and libraries are not committed. A module's `forced_includes` and `windows_forced_includes` name such headers.
+
 ## Adding a module
 
 1. Pin the source in one of the two manifests.

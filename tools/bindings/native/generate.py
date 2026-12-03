@@ -10,7 +10,10 @@ Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]..
 """
 
 import argparse
+import hashlib
 import json
+import tarfile
+import zipfile
 import re
 import subprocess
 import sys
@@ -45,13 +48,19 @@ MODULES = {
     'd3d12': [(SDK_HEADERS, 'mingw_w64')],
     'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
+    'macOS': [],
+    'Metal': [],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
+    'nvidia_aftermath': [(SDK_HEADERS, 'nsight_aftermath'), (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'vulkan_headers')],
     'Curl': [(SDK_HEADERS, 'curl')],
 }
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'freetype', 'Vulkan', 'Curl'}
+WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath'}
+
+# Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
+HOST_SDK = {'macOS', 'Metal'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12'}
@@ -62,7 +71,41 @@ def pins_of(manifest):
     return data['sources'] if manifest == NATIVE_LIBS else data
 
 
+def aftermath_headers(source, sdk, scratch):
+    """The folder of the Aftermath SDK's headers, from `sdk`: one of the pinned archives or the folder it unpacks to.
+
+    The SDK is behind an NVIDIA login, so it is never downloaded. An archive is checked against the pinned hash;
+    a folder must carry the name of a pinned archive.
+    """
+    archives = source['archives']
+    if sdk.is_file():
+        digest = hashlib.sha256(sdk.read_bytes()).hexdigest()
+        if digest not in {archive['sha256'] for archive in archives.values()}:
+            sys.exit(f'{sdk} is none of the archives pinned as nsight_aftermath in {SDK_HEADERS}')
+        out = scratch / 'aftermath'
+        if zipfile.is_zipfile(sdk):
+            with zipfile.ZipFile(sdk) as archive:
+                archive.extractall(out, [name for name in archive.namelist() if name.startswith('include/')])
+        else:
+            with tarfile.open(sdk) as archive:
+                archive.extractall(out, [member for member in archive.getmembers() if member.name.startswith('include/')])
+        return out
+    stems = {Path(archive['url']).stem.lower() for archive in archives.values()}
+    stems |= {Path(stem).stem.lower() for stem in stems}
+    if sdk.name.lower() not in stems or not (sdk / 'include/GFSDK_Aftermath.h').is_file():
+        sys.exit(f'{sdk} is not an unpacked archive pinned as nsight_aftermath in {SDK_HEADERS}')
+    return sdk
+
+
+def macos_sdk():
+    """The folder of the macOS SDK that `xcrun` selects."""
+    return subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True, check=True).stdout.strip()
+
+
 def header_comment(sources):
+    if not sources:
+        return ('// From the headers of the macOS SDK on the host, found with `xcrun --show-sdk-path`.\n'
+                '// Regenerate with tools/bindings/native/generate.py; do not edit.\n')
     names = ', '.join(f'{source["repository"]} {source["revision"]}' for _, source in sources)
     manifests = ' and '.join(sorted({manifest for manifest, _ in sources}))
     return (f'// From the headers of {names}, pinned in {manifests}.\n'
@@ -115,12 +158,15 @@ def driver(jaic, scratch, system):
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath):
     sources, folders = [], []
     for manifest, pin in MODULES[module]:
         source = pins_of(manifest)[pin]
         sources.append((manifest, source))
-        folders.append(f'{pin}={fetch(source, CACHE / pin)}')
+        folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
+        folders.append(f'{pin}={folder}')
+    if module in HOST_SDK:
+        folders.append('sdk=' + macos_sdk())
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
     raw = scratch / (module + '.jai')
@@ -140,6 +186,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--module', action='append', choices=sorted(MODULES))
+    parser.add_argument('--aftermath-sdk', type=Path, help='an NVIDIA Nsight Aftermath SDK archive pinned in the manifest, or the folder it unpacks to; needed to generate nvidia_aftermath')
     parser.add_argument('--check', action='store_true', help='exit 1 when a committed file differs')
     parser.add_argument('--jaic', type=Path, help='jaic to run the generator with (default: the release build)')
     parser.add_argument('--formatter', type=Path, help="jaifmt to format with (default: the checkout's own)")
@@ -151,6 +198,12 @@ def main():
     windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
+            if module == 'nvidia_aftermath' and not args.aftermath_sdk:
+                print(f'{module}: skipped, the SDK is behind a login: pass it with --aftermath-sdk')
+                continue
+            if module in HOST_SDK and sys.platform != 'darwin':
+                print(f'{module}: skipped, only a Mac can read the macOS SDK')
+                continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
             outputs = [('declarations.jai', 'OS', [])]
@@ -159,7 +212,7 @@ def main():
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS', windows))
             for name, system, clang_arguments in outputs:
-                text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments)
+                text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk)
                 out = ROOT / 'stdlib' / module / name
                 if args.check:
                     if not out.is_file() or out.read_text() != text:

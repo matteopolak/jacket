@@ -2503,6 +2503,534 @@ XA_CAP_HEIGHT :: cast(u64) 66;
 XA_WM_CLASS :: cast(u64) 67;
 XA_WM_TRANSIENT_FOR :: cast(u64) 68;
 XA_LAST_PREDEFINED :: cast(u64) 68;
+// XKB request codes, used in:
+// - xkbReqType field of all requests
+// - requestMinor field of some events
+X_kbUseExtension :: 0x0;
+X_kbSelectEvents :: 1;
+X_kbBell :: 3;
+X_kbGetState :: 4;
+X_kbLatchLockState :: 5;
+X_kbGetControls :: 6;
+X_kbSetControls :: 7;
+X_kbGetMap :: 8;
+X_kbSetMap :: 9;
+X_kbGetCompatMap :: 10;
+X_kbSetCompatMap :: 11;
+X_kbGetIndicatorState :: 12;
+X_kbGetIndicatorMap :: 13;
+X_kbSetIndicatorMap :: 14;
+X_kbGetNamedIndicator :: 15;
+X_kbSetNamedIndicator :: 16;
+X_kbGetNames :: 17;
+X_kbSetNames :: 18;
+X_kbGetGeometry :: 19;
+X_kbSetGeometry :: 20;
+X_kbPerClientFlags :: 21;
+X_kbListComponents :: 22;
+X_kbGetKbdByName :: 23;
+X_kbGetDeviceInfo :: 24;
+X_kbSetDeviceInfo :: 25;
+X_kbSetDebuggingFlags :: 101;
+// In the X sense, XKB reports only one event. The type field of all XKB events is XkbEventCode
+XkbEventCode :: 0x0;
+XkbNumberEvents :: XkbEventCode + 1;
+// XKB has a minor event code so it can use one X event code for multiple purposes.
+// - reported in the xkbType field of all XKB events.
+// - XkbSelectEventDetails: Indicates the event for which event details are being changed
+XkbNewKeyboardNotify :: 0x0;
+XkbMapNotify :: 1;
+XkbStateNotify :: 2;
+XkbControlsNotify :: 3;
+XkbIndicatorStateNotify :: 4;
+XkbIndicatorMapNotify :: 5;
+XkbNamesNotify :: 6;
+XkbCompatMapNotify :: 7;
+XkbBellNotify :: 8;
+XkbActionMessage :: 9;
+XkbAccessXNotify :: 10;
+XkbExtensionDeviceNotify :: 11;
+// Event Mask:
+// - XkbSelectEvents: Specifies event interest.
+XkbNewKeyboardNotifyMask :: 1 << 0x0;
+XkbMapNotifyMask :: 1 << 1;
+XkbStateNotifyMask :: 1 << 2;
+XkbControlsNotifyMask :: 1 << 3;
+XkbIndicatorStateNotifyMask :: 1 << 4;
+XkbIndicatorMapNotifyMask :: 1 << 5;
+XkbNamesNotifyMask :: 1 << 6;
+XkbCompatMapNotifyMask :: 1 << 7;
+XkbBellNotifyMask :: 1 << 8;
+XkbActionMessageMask :: 1 << 9;
+XkbAccessXNotifyMask :: 1 << 10;
+XkbExtensionDeviceNotifyMask :: 1 << 11;
+XkbAllEventsMask :: 0xFFF;
+// NewKeyboardNotify event details:
+XkbNKN_KeycodesMask :: 1 << 0x0;
+XkbNKN_GeometryMask :: 1 << 1;
+XkbNKN_DeviceIDMask :: 1 << 2;
+XkbAllNewKeyboardEventsMask :: 0x7;
+// AccessXNotify event types:
+// - The 'what' field of AccessXNotify events reports the reason that the event was generated.
+XkbAXN_SKPress :: 0x0;
+XkbAXN_SKAccept :: 1;
+XkbAXN_SKReject :: 2;
+XkbAXN_SKRelease :: 3;
+XkbAXN_BKAccept :: 4;
+XkbAXN_BKReject :: 5;
+XkbAXN_AXKWarning :: 6;
+// AccessXNotify details:
+// - Used as an event detail mask to limit the conditions under which AccessXNotify events are
+//   reported
+XkbAXN_SKPressMask :: 1 << 0x0;
+XkbAXN_SKAcceptMask :: 1 << 1;
+XkbAXN_SKRejectMask :: 1 << 2;
+XkbAXN_SKReleaseMask :: 1 << 3;
+XkbAXN_BKAcceptMask :: 1 << 4;
+XkbAXN_BKRejectMask :: 1 << 5;
+XkbAXN_AXKWarningMask :: 1 << 6;
+XkbAllAccessXEventsMask :: 0x7f;
+// Miscellaneous event details:
+// - event detail masks for assorted events that don't really have any details.
+XkbAllStateEventsMask :: XkbAllStateComponentsMask;
+XkbAllMapEventsMask :: XkbAllMapComponentsMask;
+XkbAllControlEventsMask :: XkbAllControlsMask;
+XkbAllIndicatorEventsMask :: XkbAllIndicatorsMask;
+XkbAllNameEventsMask :: XkbAllNamesMask;
+XkbAllCompatMapEventsMask :: XkbAllCompatMask;
+XkbAllBellEventsMask :: 1 << 0x0;
+XkbAllActionMessagesMask :: 1 << 0x0;
+// XKB reports one error: BadKeyboard A further reason for the error is encoded into to most
+// significant byte of the resourceID for the error: XkbErr_BadDevice - the device in question was
+// not found XkbErr_BadClass - the device was found but it doesn't belong to
+//                       the appropriate class.
+// XkbErr_BadId - the device was found and belongs to the right
+//                       class, but not feedback with a matching id was
+//                       found.
+// The low byte of the resourceID for this error contains the device id, class specifier or feedback
+// id that failed.
+XkbKeyboard :: 0x0;
+XkbNumberErrors :: 1;
+XkbErr_BadDevice :: 0xff;
+XkbErr_BadClass :: 0xfe;
+XkbErr_BadId :: 0xfd;
+// Keyboard Components Mask:
+// - Specifies the components that follow a GetKeyboardByNameReply
+XkbClientMapMask :: 1 << 0x0;
+XkbServerMapMask :: 1 << 1;
+XkbCompatMapMask :: 1 << 2;
+XkbIndicatorMapMask :: 1 << 3;
+XkbNamesMask :: 1 << 4;
+XkbGeometryMask :: 1 << 5;
+XkbControlsMask :: 1 << 6;
+XkbAllComponentsMask :: 0x7f;
+// State detail mask:
+// - The 'changed' field of StateNotify events reports which of the keyboard state components have
+//   changed.
+// - Used as an event detail mask to limit the conditions under which StateNotify events are
+//   reported.
+XkbModifierStateMask :: 1 << 0x0;
+XkbModifierBaseMask :: 1 << 1;
+XkbModifierLatchMask :: 1 << 2;
+XkbModifierLockMask :: 1 << 3;
+XkbGroupStateMask :: 1 << 4;
+XkbGroupBaseMask :: 1 << 5;
+XkbGroupLatchMask :: 1 << 6;
+XkbGroupLockMask :: 1 << 7;
+XkbCompatStateMask :: 1 << 8;
+XkbGrabModsMask :: 1 << 9;
+XkbCompatGrabModsMask :: 1 << 10;
+XkbLookupModsMask :: 1 << 11;
+XkbCompatLookupModsMask :: 1 << 12;
+XkbPointerButtonMask :: 1 << 13;
+XkbAllStateComponentsMask :: 0x3fff;
+// Controls detail masks: The controls specified in XkbAllControlsMask:
+// - The 'changed' field of ControlsNotify events reports which of the keyboard controls have
+//   changed.
+// - The 'changeControls' field of the SetControls request specifies the controls for which values
+//   are to be changed.
+// - Used as an event detail mask to limit the conditions under which ControlsNotify events are
+//   reported.
+//
+// The controls specified in the XkbAllBooleanCtrlsMask:
+// - The 'enabledControls' field of ControlsNotify events reports the current status of the boolean
+//   controls.
+// - The 'enabledControlsChanges' field of ControlsNotify events reports any boolean controls that
+//   have been turned on or off.
+// - The 'affectEnabledControls' and 'enabledControls' fields of the kbSetControls request change
+//   the set of enabled controls.
+// - The 'accessXTimeoutMask' and 'accessXTimeoutValues' fields of an XkbControlsRec specify the
+//   controls to be changed if the keyboard times out and the values to which they should be
+//   changed.
+// - The 'autoCtrls' and 'autoCtrlsValues' fields of the PerClientFlags request specifies the
+//   specify the controls to be reset when the client exits and the values to which they should be
+//   reset.
+// - The 'ctrls' field of an indicator map specifies the controls that drive the indicator.
+// - Specifies the boolean controls affected by the SetControls and LockControls key actions.
+XkbRepeatKeysMask :: 1 << 0x0;
+XkbSlowKeysMask :: 1 << 1;
+XkbBounceKeysMask :: 1 << 2;
+XkbStickyKeysMask :: 1 << 3;
+XkbMouseKeysMask :: 1 << 4;
+XkbMouseKeysAccelMask :: 1 << 5;
+XkbAccessXKeysMask :: 1 << 6;
+XkbAccessXTimeoutMask :: 1 << 7;
+XkbAccessXFeedbackMask :: 1 << 8;
+XkbAudibleBellMask :: 1 << 9;
+XkbOverlay1Mask :: 1 << 10;
+XkbOverlay2Mask :: 1 << 11;
+XkbIgnoreGroupLockMask :: 1 << 12;
+XkbGroupsWrapMask :: 1 << 27;
+XkbInternalModsMask :: 1 << 28;
+XkbIgnoreLockModsMask :: 1 << 29;
+XkbPerKeyRepeatMask :: 1 << 30;
+XkbControlsEnabledMask :: 1 << 31;
+XkbAccessXOptionsMask :: XkbStickyKeysMask | XkbAccessXFeedbackMask;
+XkbAllBooleanCtrlsMask :: 0x00001FFF;
+XkbAllControlsMask :: 0xF8001FFF;
+// AccessX Options Mask
+// - The 'accessXOptions' field of an XkbControlsRec specifies the AccessX options that are
+//   currently in effect.
+// - The 'accessXTimeoutOptionsMask' and 'accessXTimeoutOptionsValues' fields of an XkbControlsRec
+//   specify the Access X options to be changed if the keyboard times out and the values to which
+//   they should be changed.
+XkbAX_SKPressFBMask :: 1 << 0x0;
+XkbAX_SKAcceptFBMask :: 1 << 1;
+XkbAX_FeatureFBMask :: 1 << 2;
+XkbAX_SlowWarnFBMask :: 1 << 3;
+XkbAX_IndicatorFBMask :: 1 << 4;
+XkbAX_StickyKeysFBMask :: 1 << 5;
+XkbAX_TwoKeysMask :: 1 << 6;
+XkbAX_LatchToLockMask :: 1 << 7;
+XkbAX_SKReleaseFBMask :: 1 << 8;
+XkbAX_SKRejectFBMask :: 1 << 9;
+XkbAX_BKRejectFBMask :: 1 << 10;
+XkbAX_DumbBellFBMask :: 1 << 11;
+XkbAX_FBOptionsMask :: 0xF3F;
+XkbAX_SKOptionsMask :: 0x0C0;
+XkbAX_AllOptionsMask :: 0xFFF;
+// XkbUseCoreKbd is used to specify the core keyboard without having
+// 			to look up its X input extension identifier.
+// XkbUseCorePtr is used to specify the core pointer without having
+// 			to look up its X input extension identifier.
+// XkbDfltXIClass is used to specify "don't care" any place that the
+// 			XKB protocol is looking for an X Input Extension
+// 			device class.
+// XkbDfltXIId is used to specify "don't care" any place that the
+// 			XKB protocol is looking for an X Input Extension
+// 			feedback identifier.
+// XkbAllXIClasses is used to get information about all device indicators,
+// 			whether they're part of the indicator feedback class
+// 			or the keyboard feedback class.
+// XkbAllXIIds is used to get information about all device indicator
+// 			feedbacks without having to list them.
+// XkbXINone is used to indicate that no class or id has been specified. XkbLegalXILedClass(c) True
+// if 'c' specifies a legal class with LEDs XkbLegalXIBellClass(c) True if 'c' specifies a legal
+// class with bells XkbExplicitXIDevice(d) True if 'd' explicitly specifies a device
+// XkbExplicitXIClass(c) True if 'c' explicitly specifies a device class XkbExplicitXIId(c) True if
+// 'i' explicitly specifies a device id XkbSingleXIClass(c) True if 'c' specifies exactly one device
+// class,
+//                        including the default.
+// XkbSingleXIId(i) True if 'i' specifies exactly one device
+// 	                      identifier, including the default.
+XkbUseCoreKbd :: 0x0100;
+XkbUseCorePtr :: 0x0200;
+XkbDfltXIClass :: 0x0300;
+XkbDfltXIId :: 0x0400;
+XkbAllXIClasses :: 0x0500;
+XkbAllXIIds :: 0x0600;
+XkbXINone :: 0xff00;
+XkbNoModifier :: 0xff;
+XkbNoShiftLevel :: 0xff;
+XkbNoShape :: 0xff;
+XkbNoIndicator :: 0xff;
+XkbNoModifierMask :: 0x0;
+XkbAllModifiersMask :: 0xff;
+XkbAllVirtualModsMask :: 0xffff;
+XkbNumKbdGroups :: 4;
+XkbMaxKbdGroup :: XkbNumKbdGroups - 1;
+XkbMaxMouseKeysBtn :: 4;
+// Group Index and Mask:
+// - Indices into the kt_index array of a key type.
+// - Mask specifies types to be changed for XkbChangeTypesOfKey
+XkbGroup1Index :: 0x0;
+XkbGroup2Index :: 1;
+XkbGroup3Index :: 2;
+XkbGroup4Index :: 3;
+XkbAnyGroup :: 254;
+XkbAllGroups :: 255;
+XkbGroup1Mask :: 1 << 0x0;
+XkbGroup2Mask :: 1 << 1;
+XkbGroup3Mask :: 1 << 2;
+XkbGroup4Mask :: 1 << 3;
+XkbAnyGroupMask :: 1 << 7;
+XkbAllGroupsMask :: 0xf;
+// GroupsWrap values:
+// - The 'groupsWrap' field of an XkbControlsRec specifies the treatment of out of range groups.
+// - Bits 6 and 7 of the group info field of a key symbol map specify the interpretation of out of
+//   range groups for the corresponding key.
+XkbWrapIntoRange :: 0x00;
+XkbClampIntoRange :: 0x40;
+XkbRedirectIntoRange :: 0x80;
+// Action flags: Reported in the 'flags' field of most key actions. Interpretation depends on the
+// type of the action; not all actions accept all flags.
+//
+// Option			Used for Actions ------			---------------- ClearLocks		SetMods, LatchMods, SetGroup,
+// LatchGroup LatchToLock		SetMods, LatchMods, SetGroup, LatchGroup LockNoLock		LockMods, ISOLock,
+// LockPtrBtn, LockDeviceBtn LockNoUnlock		LockMods, ISOLock, LockPtrBtn, LockDeviceBtn
+// UseModMapMods		SetMods, LatchMods, LockMods, ISOLock GroupAbsolute		SetGroup, LatchGroup,
+// LockGroup, ISOLock UseDfltButton		PtrBtn, LockPtrBtn NoAcceleration		MovePtr
+// MoveAbsoluteX		MovePtr MoveAbsoluteY		MovePtr ISODfltIsGroup		ISOLock ISONoAffectMods		ISOLock
+// ISONoAffectGroup		ISOLock ISONoAffectPtr		ISOLock ISONoAffectCtrls		ISOLock
+// MessageOnPress		ActionMessage MessageOnRelease		ActionMessage MessageGenKeyEvent	ActionMessage
+// AffectDfltBtn		SetPtrDflt DfltBtnAbsolute		SetPtrDflt SwitchApplication	SwitchScreen
+// SwitchAbsolute		SwitchScreen
+XkbSA_ClearLocks :: 1 << 0x0;
+XkbSA_LatchToLock :: 1 << 1;
+XkbSA_LockNoLock :: 1 << 0x0;
+XkbSA_LockNoUnlock :: 1 << 1;
+XkbSA_UseModMapMods :: 1 << 2;
+XkbSA_GroupAbsolute :: 1 << 2;
+XkbSA_UseDfltButton :: 0x0;
+XkbSA_NoAcceleration :: 1 << 0x0;
+XkbSA_MoveAbsoluteX :: 1 << 1;
+XkbSA_MoveAbsoluteY :: 1 << 2;
+XkbSA_ISODfltIsGroup :: 1 << 7;
+XkbSA_ISONoAffectMods :: 1 << 6;
+XkbSA_ISONoAffectGroup :: 1 << 5;
+XkbSA_ISONoAffectPtr :: 1 << 4;
+XkbSA_ISONoAffectCtrls :: 1 << 3;
+XkbSA_ISOAffectMask :: 0x78;
+XkbSA_MessageOnPress :: 1 << 0x0;
+XkbSA_MessageOnRelease :: 1 << 1;
+XkbSA_MessageGenKeyEvent :: 1 << 2;
+XkbSA_AffectDfltBtn :: 1;
+XkbSA_DfltBtnAbsolute :: 1 << 2;
+XkbSA_SwitchApplication :: 1 << 0x0;
+XkbSA_SwitchAbsolute :: 1 << 2;
+// The following values apply to the SA_DeviceValuator action only. Valuator operations specify the
+// action to be taken. Values specified in the action are multiplied by 2^scale before they are
+// applied.
+XkbSA_IgnoreVal :: 0x00;
+XkbSA_SetValMin :: 0x10;
+XkbSA_SetValCenter :: 0x20;
+XkbSA_SetValMax :: 0x30;
+XkbSA_SetValRelative :: 0x40;
+XkbSA_SetValAbsolute :: 0x50;
+XkbSA_ValOpMask :: 0x70;
+XkbSA_ValScaleMask :: 0x07;
+// Action types: specifies the type of a key action. Reported in the type field of all key actions.
+XkbSA_NoAction :: 0x00;
+XkbSA_SetMods :: 0x01;
+XkbSA_LatchMods :: 0x02;
+XkbSA_LockMods :: 0x03;
+XkbSA_SetGroup :: 0x04;
+XkbSA_LatchGroup :: 0x05;
+XkbSA_LockGroup :: 0x06;
+XkbSA_MovePtr :: 0x07;
+XkbSA_PtrBtn :: 0x08;
+XkbSA_LockPtrBtn :: 0x09;
+XkbSA_SetPtrDflt :: 0x0a;
+XkbSA_ISOLock :: 0x0b;
+XkbSA_Terminate :: 0x0c;
+XkbSA_SwitchScreen :: 0x0d;
+XkbSA_SetControls :: 0x0e;
+XkbSA_LockControls :: 0x0f;
+XkbSA_ActionMessage :: 0x10;
+XkbSA_RedirectKey :: 0x11;
+XkbSA_DeviceBtn :: 0x12;
+XkbSA_LockDeviceBtn :: 0x13;
+XkbSA_DeviceValuator :: 0x14;
+XkbSA_LastAction :: XkbSA_DeviceValuator;
+XkbSA_NumActions :: XkbSA_LastAction + 1;
+XkbSA_XFree86Private :: 0x86;
+// Specifies the key actions that clear latched groups or modifiers.
+XkbSA_BreakLatch :: cast(s32) (1045249);
+// Key Behavior Qualifier: KB_Permanent indicates that the behavior describes an unalterable
+// characteristic of the keyboard, not an XKB software-simulation of the listed behavior. Key
+// Behavior Types: Specifies the behavior of the underlying key.
+XkbKB_Permanent :: 0x80;
+XkbKB_OpMask :: 0x7f;
+XkbKB_Default :: 0x00;
+XkbKB_Lock :: 0x01;
+XkbKB_RadioGroup :: 0x02;
+XkbKB_Overlay1 :: 0x03;
+XkbKB_Overlay2 :: 0x04;
+XkbKB_RGAllowNone :: 0x80;
+// Various macros which describe the range of legal keycodes.
+XkbMinLegalKeyCode :: 8;
+XkbMaxLegalKeyCode :: 255;
+XkbMaxKeyCount :: XkbMaxLegalKeyCode - XkbMinLegalKeyCode + 1;
+XkbPerKeyBitArraySize :: (XkbMaxLegalKeyCode + 1) / 8;
+// Assorted constants and limits.
+XkbNumModifiers :: 8;
+XkbNumVirtualMods :: 16;
+XkbNumIndicators :: 32;
+XkbAllIndicatorsMask :: 0xffffffff;
+XkbMaxRadioGroups :: 32;
+XkbAllRadioGroupsMask :: 0xffffffff;
+XkbMaxShiftLevel :: 63;
+XkbMaxSymsPerKey :: XkbMaxShiftLevel * XkbNumKbdGroups;
+XkbRGMaxMembers :: 12;
+XkbActionMessageLength :: 6;
+XkbKeyNameLength :: 4;
+XkbMaxRedirectCount :: 8;
+XkbGeomPtsPerMM :: 10;
+XkbGeomMaxColors :: 32;
+XkbGeomMaxLabelColors :: 3;
+XkbGeomMaxPriority :: 255;
+// Key Type index and mask for the four standard key types.
+XkbOneLevelIndex :: 0x0;
+XkbTwoLevelIndex :: 1;
+XkbAlphabeticIndex :: 2;
+XkbKeypadIndex :: 3;
+XkbLastRequiredType :: XkbKeypadIndex;
+XkbNumRequiredTypes :: XkbLastRequiredType + 1;
+XkbMaxKeyTypes :: 255;
+XkbOneLevelMask :: 1 << 0x0;
+XkbTwoLevelMask :: 1 << 1;
+XkbAlphabeticMask :: 1 << 2;
+XkbKeypadMask :: 1 << 3;
+XkbAllRequiredTypes :: 0xf;
+// Extension name and version information
+XkbName :: "XKEYBOARD";
+XkbMajorVersion :: 1;
+XkbMinorVersion :: 0x0;
+// Explicit map components:
+// - Used in the 'explicit' field of an XkbServerMap. Specifies the keyboard components that should
+//   _not_ be updated automatically in response to core protocol keyboard mapping requests.
+XkbExplicitKeyTypesMask :: 0x0f;
+XkbExplicitKeyType1Mask :: 1 << 0x0;
+XkbExplicitKeyType2Mask :: 1 << 1;
+XkbExplicitKeyType3Mask :: 1 << 2;
+XkbExplicitKeyType4Mask :: 1 << 3;
+XkbExplicitInterpretMask :: 1 << 4;
+XkbExplicitAutoRepeatMask :: 1 << 5;
+XkbExplicitBehaviorMask :: 1 << 6;
+XkbExplicitVModMapMask :: 1 << 7;
+XkbAllExplicitMask :: 0xff;
+// Map components masks: Those in AllMapComponentsMask:
+// - Specifies the individual fields to be loaded or changed for the GetMap and SetMap requests.
+//   Those in ClientInfoMask:
+// - Specifies the components to be allocated by XkbAllocClientMap. Those in ServerInfoMask:
+// - Specifies the components to be allocated by XkbAllocServerMap.
+XkbKeyTypesMask :: 1 << 0x0;
+XkbKeySymsMask :: 1 << 1;
+XkbModifierMapMask :: 1 << 2;
+XkbExplicitComponentsMask :: 1 << 3;
+XkbKeyActionsMask :: 1 << 4;
+XkbKeyBehaviorsMask :: 1 << 5;
+XkbVirtualModsMask :: 1 << 6;
+XkbVirtualModMapMask :: 1 << 7;
+XkbAllClientInfoMask :: XkbKeyTypesMask | XkbKeySymsMask | XkbModifierMapMask;
+XkbAllServerInfoMask :: XkbExplicitComponentsMask | XkbKeyActionsMask | XkbKeyBehaviorsMask | XkbVirtualModsMask | XkbVirtualModMapMask;
+XkbAllMapComponentsMask :: XkbAllClientInfoMask | XkbAllServerInfoMask;
+// Symbol interpretations flags:
+// - Used in the flags field of a symbol interpretation
+XkbSI_AutoRepeat :: 1 << 0x0;
+XkbSI_LockingKey :: 1 << 1;
+// Symbol interpretations match specification:
+// - Used in the match field of a symbol interpretation to specify the conditions under which an
+//   interpretation is used.
+XkbSI_LevelOneOnly :: 0x80;
+XkbSI_OpMask :: 0x7f;
+XkbSI_NoneOf :: 0x0;
+XkbSI_AnyOfOrNone :: 1;
+XkbSI_AnyOf :: 2;
+XkbSI_AllOf :: 3;
+XkbSI_Exactly :: 4;
+// Indicator map flags:
+// - Used in the flags field of an indicator map to indicate the conditions under which and
+//   indicator can be changed and the effects of changing the indicator.
+XkbIM_NoExplicit :: 1 << 7;
+XkbIM_NoAutomatic :: 1 << 6;
+XkbIM_LEDDrivesKB :: 1 << 5;
+// Indicator map component specifications:
+// - Used by the 'which_groups' and 'which_mods' fields of an indicator map to specify which
+//   keyboard components should be used to drive the indicator.
+XkbIM_UseBase :: 1 << 0x0;
+XkbIM_UseLatched :: 1 << 1;
+XkbIM_UseLocked :: 1 << 2;
+XkbIM_UseEffective :: 1 << 3;
+XkbIM_UseCompat :: 1 << 4;
+XkbIM_UseNone :: 0x0;
+XkbIM_UseAnyGroup :: cast(s64) (15);
+XkbIM_UseAnyMods :: XkbIM_UseAnyGroup | XkbIM_UseCompat;
+// Compatibility Map Components:
+// - Specifies the components to be allocated in XkbAllocCompatMap.
+XkbSymInterpMask :: 1 << 0x0;
+XkbGroupCompatMask :: 1 << 1;
+XkbAllCompatMask :: 0x3;
+// Names component mask:
+// - Specifies the names to be loaded or changed for the GetNames and SetNames requests.
+// - Specifies the names that have changed in a NamesNotify event.
+// - Specifies the names components to be allocated by XkbAllocNames.
+XkbKeycodesNameMask :: 1 << 0x0;
+XkbGeometryNameMask :: 1 << 1;
+XkbSymbolsNameMask :: 1 << 2;
+XkbPhysSymbolsNameMask :: 1 << 3;
+XkbTypesNameMask :: 1 << 4;
+XkbCompatNameMask :: 1 << 5;
+XkbKeyTypeNamesMask :: 1 << 6;
+XkbKTLevelNamesMask :: 1 << 7;
+XkbIndicatorNamesMask :: 1 << 8;
+XkbKeyNamesMask :: 1 << 9;
+XkbKeyAliasesMask :: 1 << 10;
+XkbVirtualModNamesMask :: 1 << 11;
+XkbGroupNamesMask :: 1 << 12;
+XkbRGNamesMask :: 1 << 13;
+XkbComponentNamesMask :: 0x3f;
+XkbAllNamesMask :: 0x3fff;
+// GetByName components:
+// - Specifies desired or necessary components to GetKbdByName request.
+// - Reports the components that were found in a GetKbdByNameReply
+XkbGBN_TypesMask :: 1 << 0x0;
+XkbGBN_CompatMapMask :: 1 << 1;
+XkbGBN_ClientSymbolsMask :: 1 << 2;
+XkbGBN_ServerSymbolsMask :: 1 << 3;
+XkbGBN_SymbolsMask :: XkbGBN_ClientSymbolsMask | XkbGBN_ServerSymbolsMask;
+XkbGBN_IndicatorMapMask :: 1 << 4;
+XkbGBN_KeyNamesMask :: 1 << 5;
+XkbGBN_GeometryMask :: 1 << 6;
+XkbGBN_OtherNamesMask :: 1 << 7;
+XkbGBN_AllComponentsMask :: 0xff;
+// ListComponents flags
+XkbLC_Hidden :: 1 << 0x0;
+XkbLC_Default :: 1 << 1;
+XkbLC_Partial :: 1 << 2;
+XkbLC_AlphanumericKeys :: 1 << 8;
+XkbLC_ModifierKeys :: 1 << 9;
+XkbLC_KeypadKeys :: 1 << 10;
+XkbLC_FunctionKeys :: 1 << 11;
+XkbLC_AlternateGroup :: 1 << 12;
+// X Input Extension Interactions
+// - Specifies the possible interactions between XKB and the X input extension
+// - Used to request (XkbGetDeviceInfo) or change (XKbSetDeviceInfo) XKB information about an
+//   extension device.
+// - Reports the list of supported optional features in the reply to XkbGetDeviceInfo or in an
+//   XkbExtensionDeviceNotify event. XkbXI_UnsupportedFeature is reported in
+//   XkbExtensionDeviceNotify events to indicate an attempt to use an unsupported feature.
+XkbXI_KeyboardsMask :: 1 << 0x0;
+XkbXI_ButtonActionsMask :: 1 << 1;
+XkbXI_IndicatorNamesMask :: 1 << 2;
+XkbXI_IndicatorMapsMask :: 1 << 3;
+XkbXI_IndicatorStateMask :: 1 << 4;
+XkbXI_UnsupportedFeatureMask :: 1 << 15;
+XkbXI_AllFeaturesMask :: 0x001f;
+XkbXI_AllDeviceFeaturesMask :: 0x001e;
+XkbXI_IndicatorsMask :: 0x001c;
+XkbAllExtensionDeviceEventsMask :: 0x801f;
+// Per-Client Flags:
+// - Specifies flags to be changed by the PerClientFlags request.
+XkbPCF_DetectableAutoRepeatMask :: 1 << 0x0;
+XkbPCF_GrabsUseXKBStateMask :: 1 << 1;
+XkbPCF_AutoResetControlsMask :: 1 << 2;
+XkbPCF_LookupStateWhenGrabbed :: 1 << 3;
+XkbPCF_SendEventUsesXKBState :: 1 << 4;
+XkbPCF_AllFlagsMask :: 0x1F;
+// Debugging flags and controls
+XkbDF_DisableLocks :: 1 << 0x0;
+XkbAnyActionDataSize :: 7;
 // XkbOpenDisplay error codes
 XkbOD_Success :: 0x0;
 XkbOD_BadLibraryVersion :: 1;
@@ -4618,6 +5146,601 @@ timeval :: struct {} // Native incomplete type; pointers only.
 OSTimePtr :: **timeval;
 BlockHandlerProcPtr :: #type (unknown0: *void, unknown1: OSTimePtr, unknown2: *void) -> void #c_call;
 
+// Common data structures and access macros
+_XkbStateRec :: struct {
+    group: u8 #align 2;
+    locked_group: u8;
+    base_group: u16;
+    latched_group: u16;
+    mods: u8;
+    base_mods: u8;
+    latched_mods: u8;
+    locked_mods: u8;
+    compat_state: u8;
+    grab_mods: u8;
+    compat_grab_mods: u8;
+    lookup_mods: u8;
+    compat_lookup_mods: u8;
+    ptr_buttons: u16;
+}
+
+// Common data structures and access macros
+XkbStateRec :: _XkbStateRec;
+// Common data structures and access macros
+XkbStatePtr :: *_XkbStateRec;
+
+_XkbMods :: struct {
+    mask: u8 #align 2; // effective mods
+    real_mods: u8;
+    vmods: u16;
+}
+
+XkbModsRec :: _XkbMods;
+XkbModsPtr :: *_XkbMods;
+
+_XkbKTMapEntry :: struct {
+    active: s32 #align 4;
+    level: u8;
+    mods: XkbModsRec;
+}
+
+XkbKTMapEntryRec :: _XkbKTMapEntry;
+XkbKTMapEntryPtr :: *_XkbKTMapEntry;
+
+_XkbKeyType :: struct {
+    mods: XkbModsRec #align 8;
+    num_levels: u8;
+    map_count: u8;
+    // map is an array of map_count XkbKTMapEntryRec structs
+    map: XkbKTMapEntryPtr;
+    // preserve is an array of map_count XkbModsRec structs
+    preserve: XkbModsPtr;
+    name: Atom;
+    // level_names is an array of num_levels Atoms
+    level_names: *Atom;
+}
+
+XkbKeyTypeRec :: _XkbKeyType;
+XkbKeyTypePtr :: *_XkbKeyType;
+
+// Structures and access macros used primarily by the server
+_XkbBehavior :: struct {
+    type: u8 #align 1;
+    data: u8;
+}
+
+// Structures and access macros used primarily by the server
+XkbBehavior :: _XkbBehavior;
+
+_XkbAnyAction :: struct {
+    type: u8 #align 1;
+    data: [7] u8;
+}
+
+XkbAnyAction :: _XkbAnyAction;
+
+_XkbModAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    mask: u8;
+    real_mods: u8;
+    vmods1: u8;
+    vmods2: u8;
+}
+
+XkbModAction :: _XkbModAction;
+
+_XkbGroupAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    group_XXX: u8;
+}
+
+XkbGroupAction :: _XkbGroupAction;
+
+_XkbISOAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    mask: u8;
+    real_mods: u8;
+    group_XXX: u8;
+    affect: u8;
+    vmods1: u8;
+    vmods2: u8;
+}
+
+XkbISOAction :: _XkbISOAction;
+
+_XkbPtrAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    high_XXX: u8;
+    low_XXX: u8;
+    high_YYY: u8;
+    low_YYY: u8;
+}
+
+XkbPtrAction :: _XkbPtrAction;
+
+_XkbPtrBtnAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    count: u8;
+    button: u8;
+}
+
+XkbPtrBtnAction :: _XkbPtrBtnAction;
+
+_XkbPtrDfltAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    affect: u8;
+    valueXXX: u8;
+}
+
+XkbPtrDfltAction :: _XkbPtrDfltAction;
+
+_XkbSwitchScreenAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    screenXXX: u8;
+}
+
+XkbSwitchScreenAction :: _XkbSwitchScreenAction;
+
+_XkbCtrlsAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    ctrls3: u8;
+    ctrls2: u8;
+    ctrls1: u8;
+    ctrls0: u8;
+}
+
+XkbCtrlsAction :: _XkbCtrlsAction;
+
+_XkbMessageAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    message: [6] u8;
+}
+
+XkbMessageAction :: _XkbMessageAction;
+
+_XkbRedirectKeyAction :: struct {
+    type: u8 #align 1;
+    new_key: u8;
+    mods_mask: u8;
+    mods: u8;
+    vmods_mask0: u8;
+    vmods_mask1: u8;
+    vmods0: u8;
+    vmods1: u8;
+}
+
+XkbRedirectKeyAction :: _XkbRedirectKeyAction;
+
+_XkbDeviceBtnAction :: struct {
+    type: u8 #align 1;
+    flags: u8;
+    count: u8;
+    button: u8;
+    device: u8;
+}
+
+XkbDeviceBtnAction :: _XkbDeviceBtnAction;
+
+_XkbDeviceValuatorAction :: struct {
+    type: u8 #align 1;
+    device: u8;
+    v1_what: u8;
+    v1_ndx: u8;
+    v1_value: u8;
+    v2_what: u8;
+    v2_ndx: u8;
+    v2_value: u8;
+}
+
+XkbDeviceValuatorAction :: _XkbDeviceValuatorAction;
+
+_XkbAction :: union {
+    any: XkbAnyAction #align 1;
+    mods: XkbModAction;
+    group: XkbGroupAction;
+    iso: XkbISOAction;
+    ptr: XkbPtrAction;
+    btn: XkbPtrBtnAction;
+    dflt: XkbPtrDfltAction;
+    screen: XkbSwitchScreenAction;
+    ctrls: XkbCtrlsAction;
+    msg: XkbMessageAction;
+    redirect: XkbRedirectKeyAction;
+    devbtn: XkbDeviceBtnAction;
+    devval: XkbDeviceValuatorAction;
+    type: u8;
+}
+
+XkbAction :: _XkbAction;
+
+_XkbControls :: struct {
+    mk_dflt_btn: u8 #align 4;
+    num_groups: u8;
+    groups_wrap: u8;
+    internal: XkbModsRec;
+    ignore_lock: XkbModsRec;
+    enabled_ctrls: u32;
+    repeat_delay: u16;
+    repeat_interval: u16;
+    slow_keys_delay: u16;
+    debounce_delay: u16;
+    mk_delay: u16;
+    mk_interval: u16;
+    mk_time_to_max: u16;
+    mk_max_speed: u16;
+    mk_curve: s16;
+    ax_options: u16;
+    ax_timeout: u16;
+    axt_opts_mask: u16;
+    axt_opts_values: u16;
+    axt_ctrls_mask: u32;
+    axt_ctrls_values: u32;
+    per_key_repeat: [32] u8;
+}
+
+XkbControlsRec :: _XkbControls;
+XkbControlsPtr :: *_XkbControls;
+
+_XkbServerMapRec :: struct {
+    // acts is an array of XkbActions structs, with size_acts entries
+    // 	   allocated, and num_acts entries used.
+    num_acts: u16 #align 8;
+    size_acts: u16;
+    acts: *XkbAction;
+    // behaviors, key_acts, explicit, & vmodmap are all arrays with
+    // 	   (xkb->max_key_code + 1) entries allocated for each.
+    behaviors: *XkbBehavior;
+    key_acts: *u16;
+    explicit: *u8;
+    vmods: [16] u8;
+    vmodmap: *u16;
+}
+
+XkbServerMapRec :: _XkbServerMapRec;
+XkbServerMapPtr :: *_XkbServerMapRec;
+
+// Structures and access macros used primarily by clients
+_XkbSymMapRec :: struct {
+    kt_index: [4] u8 #align 2;
+    group_info: u8;
+    width: u8;
+    offset: u16;
+}
+
+// Structures and access macros used primarily by clients
+XkbSymMapRec :: _XkbSymMapRec;
+// Structures and access macros used primarily by clients
+XkbSymMapPtr :: *_XkbSymMapRec;
+
+_XkbClientMapRec :: struct {
+    // types is an array of XkbKeyTypeRec structs, with size_types entries
+    // 	   allocated, and num_types entries used.
+    size_types: u8 #align 8;
+    num_types: u8;
+    types: XkbKeyTypePtr;
+    // syms is an array of size_syms KeySyms, in which num_syms are used
+    size_syms: u16;
+    num_syms: u16;
+    syms: *KeySym;
+    // key_sym_map is an array of (max_key_code + 1) XkbSymMapRec structs
+    key_sym_map: XkbSymMapPtr;
+    // modmap is an array of (max_key_code + 1) unsigned chars
+    modmap: *u8;
+}
+
+XkbClientMapRec :: _XkbClientMapRec;
+XkbClientMapPtr :: *_XkbClientMapRec;
+
+// Compatibility structures and access macros
+_XkbSymInterpretRec :: struct {
+    sym: KeySym #align 8;
+    flags: u8;
+    match: u8;
+    mods: u8;
+    virtual_mod: u8;
+    act: XkbAnyAction;
+}
+
+// Compatibility structures and access macros
+XkbSymInterpretRec :: _XkbSymInterpretRec;
+// Compatibility structures and access macros
+XkbSymInterpretPtr :: *_XkbSymInterpretRec;
+
+_XkbCompatMapRec :: struct {
+    // sym_interpret is an array of XkbSymInterpretRec structs,
+    // 	   in which size_si are allocated & num_si are used.
+    sym_interpret: XkbSymInterpretPtr #align 8;
+    groups: [4] XkbModsRec;
+    num_si: u16;
+    size_si: u16;
+}
+
+XkbCompatMapRec :: _XkbCompatMapRec;
+XkbCompatMapPtr :: *_XkbCompatMapRec;
+
+_XkbIndicatorMapRec :: struct {
+    flags: u8 #align 4;
+    which_groups: u8;
+    groups: u8;
+    which_mods: u8;
+    mods: XkbModsRec;
+    ctrls: u32;
+}
+
+XkbIndicatorMapRec :: _XkbIndicatorMapRec;
+XkbIndicatorMapPtr :: *_XkbIndicatorMapRec;
+
+_XkbIndicatorRec :: struct {
+    phys_indicators: u64 #align 8;
+    maps: [32] XkbIndicatorMapRec;
+}
+
+XkbIndicatorRec :: _XkbIndicatorRec;
+XkbIndicatorPtr :: *_XkbIndicatorRec;
+
+_XkbKeyNameRec :: struct {
+    name: [4] u8 #align 1;
+}
+
+XkbKeyNameRec :: _XkbKeyNameRec;
+XkbKeyNamePtr :: *_XkbKeyNameRec;
+
+_XkbKeyAliasRec :: struct {
+    real: [4] u8 #align 1;
+    alias: [4] u8;
+}
+
+XkbKeyAliasRec :: _XkbKeyAliasRec;
+XkbKeyAliasPtr :: *_XkbKeyAliasRec;
+
+// Names for everything
+_XkbNamesRec :: struct {
+    keycodes: Atom #align 8;
+    geometry: Atom;
+    symbols: Atom;
+    types: Atom;
+    compat: Atom;
+    vmods: [16] Atom;
+    indicators: [32] Atom;
+    groups: [4] Atom;
+    // keys is an array of (xkb->max_key_code + 1) XkbKeyNameRec entries
+    keys: XkbKeyNamePtr;
+    // key_aliases is an array of num_key_aliases XkbKeyAliasRec entries
+    key_aliases: XkbKeyAliasPtr;
+    // radio_groups is an array of num_rg Atoms
+    radio_groups: *Atom;
+    phys_symbols: Atom;
+    // num_keys seems to be unused in libX11
+    num_keys: u8;
+    num_key_aliases: u8;
+    num_rg: u16;
+}
+
+// Names for everything
+XkbNamesRec :: _XkbNamesRec;
+// Names for everything
+XkbNamesPtr :: *_XkbNamesRec;
+_XkbGeometry :: struct {} // Native incomplete type; pointers only.
+XkbGeometryPtr :: *_XkbGeometry;
+
+// Tie it all together into one big keyboard description
+_XkbDesc :: struct {
+    dpy: *_XDisplay #align 8;
+    flags: u16;
+    device_spec: u16;
+    min_key_code: KeyCode;
+    max_key_code: KeyCode;
+    ctrls: XkbControlsPtr;
+    server: XkbServerMapPtr;
+    map: XkbClientMapPtr;
+    indicators: XkbIndicatorPtr;
+    names: XkbNamesPtr;
+    compat: XkbCompatMapPtr;
+    geom: XkbGeometryPtr;
+}
+
+// Tie it all together into one big keyboard description
+XkbDescRec :: _XkbDesc;
+// Tie it all together into one big keyboard description
+XkbDescPtr :: *_XkbDesc;
+
+// The following structures can be used to track changes to a keyboard device
+_XkbMapChanges :: struct {
+    changed: u16 #align 2;
+    min_key_code: KeyCode;
+    max_key_code: KeyCode;
+    first_type: u8;
+    num_types: u8;
+    first_key_sym: KeyCode;
+    num_key_syms: u8;
+    first_key_act: KeyCode;
+    num_key_acts: u8;
+    first_key_behavior: KeyCode;
+    num_key_behaviors: u8;
+    first_key_explicit: KeyCode;
+    num_key_explicit: u8;
+    first_modmap_key: KeyCode;
+    num_modmap_keys: u8;
+    first_vmodmap_key: KeyCode;
+    num_vmodmap_keys: u8;
+    pad: u8;
+    vmods: u16;
+}
+
+// The following structures can be used to track changes to a keyboard device
+XkbMapChangesRec :: _XkbMapChanges;
+// The following structures can be used to track changes to a keyboard device
+XkbMapChangesPtr :: *_XkbMapChanges;
+
+_XkbControlsChanges :: struct {
+    changed_ctrls: u32 #align 4;
+    enabled_ctrls_changes: u32;
+    num_groups_changed: s32;
+}
+
+XkbControlsChangesRec :: _XkbControlsChanges;
+XkbControlsChangesPtr :: *_XkbControlsChanges;
+
+_XkbIndicatorChanges :: struct {
+    state_changes: u32 #align 4;
+    map_changes: u32;
+}
+
+XkbIndicatorChangesRec :: _XkbIndicatorChanges;
+XkbIndicatorChangesPtr :: *_XkbIndicatorChanges;
+
+_XkbNameChanges :: struct {
+    changed: u32 #align 8;
+    first_type: u8;
+    num_types: u8;
+    first_lvl: u8;
+    num_lvls: u8;
+    num_aliases: u8;
+    num_rg: u8;
+    first_key: u8;
+    num_keys: u8;
+    changed_vmods: u16;
+    changed_indicators: u64;
+    changed_groups: u8;
+}
+
+XkbNameChangesRec :: _XkbNameChanges;
+XkbNameChangesPtr :: *_XkbNameChanges;
+
+_XkbCompatChanges :: struct {
+    changed_groups: u8 #align 2;
+    first_si: u16;
+    num_si: u16;
+}
+
+XkbCompatChangesRec :: _XkbCompatChanges;
+XkbCompatChangesPtr :: *_XkbCompatChanges;
+
+_XkbChanges :: struct {
+    device_spec: u16 #align 8;
+    state_changes: u16;
+    map: XkbMapChangesRec;
+    ctrls: XkbControlsChangesRec;
+    indicators: XkbIndicatorChangesRec;
+    names: XkbNameChangesRec;
+    compat: XkbCompatChangesRec;
+}
+
+XkbChangesRec :: _XkbChanges;
+XkbChangesPtr :: *_XkbChanges;
+
+// These data structures are used to construct a keymap from a set of components or to list
+// components in the server database.
+_XkbComponentNames :: struct {
+    keymap: *u8 #align 8;
+    keycodes: *u8;
+    types: *u8;
+    compat: *u8;
+    symbols: *u8;
+    geometry: *u8;
+}
+
+// These data structures are used to construct a keymap from a set of components or to list
+// components in the server database.
+XkbComponentNamesRec :: _XkbComponentNames;
+// These data structures are used to construct a keymap from a set of components or to list
+// components in the server database.
+XkbComponentNamesPtr :: *_XkbComponentNames;
+
+_XkbComponentName :: struct {
+    flags: u16 #align 8;
+    name: *u8;
+}
+
+XkbComponentNameRec :: _XkbComponentName;
+XkbComponentNamePtr :: *_XkbComponentName;
+
+_XkbComponentList :: struct {
+    num_keymaps: s32 #align 8;
+    num_keycodes: s32;
+    num_types: s32;
+    num_compat: s32;
+    num_symbols: s32;
+    num_geometry: s32;
+    keymaps: XkbComponentNamePtr;
+    keycodes: XkbComponentNamePtr;
+    types: XkbComponentNamePtr;
+    compat: XkbComponentNamePtr;
+    symbols: XkbComponentNamePtr;
+    geometry: XkbComponentNamePtr;
+}
+
+XkbComponentListRec :: _XkbComponentList;
+XkbComponentListPtr :: *_XkbComponentList;
+
+// The following data structures describe and track changes to a non-keyboard extension device
+_XkbDeviceLedInfo :: struct {
+    led_class: u16 #align 8;
+    led_id: u16;
+    phys_indicators: u32;
+    maps_present: u32;
+    names_present: u32;
+    state: u32;
+    names: [32] Atom;
+    maps: [32] XkbIndicatorMapRec;
+}
+
+// The following data structures describe and track changes to a non-keyboard extension device
+XkbDeviceLedInfoRec :: _XkbDeviceLedInfo;
+// The following data structures describe and track changes to a non-keyboard extension device
+XkbDeviceLedInfoPtr :: *_XkbDeviceLedInfo;
+
+_XkbDeviceInfo :: struct {
+    name: *u8 #align 8;
+    type: Atom;
+    device_spec: u16;
+    has_own_state: s32;
+    supported: u16;
+    unsupported: u16;
+    // btn_acts is an array of num_btn XkbAction entries
+    num_btns: u16;
+    btn_acts: *XkbAction;
+    sz_leds: u16;
+    num_leds: u16;
+    dflt_kbd_fb: u16;
+    dflt_led_fb: u16;
+    // leds is an array of XkbDeviceLedInfoRec in which
+    // 	   sz_leds entries are allocated and num_leds entries are used
+    leds: XkbDeviceLedInfoPtr;
+}
+
+XkbDeviceInfoRec :: _XkbDeviceInfo;
+XkbDeviceInfoPtr :: *_XkbDeviceInfo;
+
+_XkbDeviceLedChanges :: struct {
+    led_class: u16 #align 8;
+    led_id: u16;
+    defined: u32; // names or maps changed
+    next: *_XkbDeviceLedChanges;
+}
+
+XkbDeviceLedChangesRec :: _XkbDeviceLedChanges;
+XkbDeviceLedChangesPtr :: *_XkbDeviceLedChanges;
+
+_XkbDeviceChanges :: struct {
+    changed: u32 #align 8;
+    first_btn: u16;
+    num_btns: u16;
+    leds: XkbDeviceLedChangesRec;
+}
+
+XkbDeviceChangesRec :: _XkbDeviceChanges;
+XkbDeviceChangesPtr :: *_XkbDeviceChanges;
+
 _XkbAnyEvent :: struct {
     type: s32 #align 8; // XkbAnyEvent
     serial: u64; // # of last req processed by server
@@ -5185,46 +6308,10 @@ glXGetCurrentReadDrawable :: () -> GLXDrawable #c_call #foreign glx;
 glXQueryContext :: (dpy: *Display, ctx: GLXContext, attribute: s32, value: *s32) -> s32 #c_call #foreign glx;
 glXSelectEvent :: (dpy: *Display, drawable: GLXDrawable, mask: u64) -> void #c_call #foreign glx;
 glXGetSelectedEvent :: (dpy: *Display, drawable: GLXDrawable, mask: *u64) -> void #c_call #foreign glx;
-// GLX 1.3 function pointer typedefs
-PFNGLXGETFBCONFIGSPROC :: #type (dpy: *Display, screen: s32, nelements: *s32) -> *GLXFBConfig #c_call;
-PFNGLXCHOOSEFBCONFIGPROC :: #type (dpy: *Display, screen: s32, attrib_list: *s32, nelements: *s32) -> *GLXFBConfig #c_call;
-PFNGLXGETFBCONFIGATTRIBPROC :: #type (dpy: *Display, config: GLXFBConfig, attribute: s32, value: *s32) -> s32 #c_call;
-PFNGLXGETVISUALFROMFBCONFIGPROC :: #type (dpy: *Display, config: GLXFBConfig) -> *XVisualInfo #c_call;
-PFNGLXCREATEWINDOWPROC :: #type (dpy: *Display, config: GLXFBConfig, win: Window, attrib_list: *s32) -> GLXWindow #c_call;
-PFNGLXDESTROYWINDOWPROC :: #type (dpy: *Display, win: GLXWindow) -> void #c_call;
-PFNGLXCREATEPIXMAPPROC :: #type (dpy: *Display, config: GLXFBConfig, pixmap: Pixmap, attrib_list: *s32) -> GLXPixmap #c_call;
-PFNGLXDESTROYPIXMAPPROC :: #type (dpy: *Display, pixmap: GLXPixmap) -> void #c_call;
-PFNGLXCREATEPBUFFERPROC :: #type (dpy: *Display, config: GLXFBConfig, attrib_list: *s32) -> GLXPbuffer #c_call;
-PFNGLXDESTROYPBUFFERPROC :: #type (dpy: *Display, pbuf: GLXPbuffer) -> void #c_call;
-PFNGLXQUERYDRAWABLEPROC :: #type (dpy: *Display, draw: GLXDrawable, attribute: s32, value: *u32) -> void #c_call;
-PFNGLXCREATENEWCONTEXTPROC :: #type (dpy: *Display, config: GLXFBConfig, render_type: s32, share_list: GLXContext, direct: s32) -> GLXContext #c_call;
-PFNGLXMAKECONTEXTCURRENTPROC :: #type (dpy: *Display, draw: GLXDrawable, read: GLXDrawable, ctx: GLXContext) -> s32 #c_call;
-PFNGLXGETCURRENTREADDRAWABLEPROC :: #type () -> GLXDrawable #c_call;
-PFNGLXGETCURRENTDISPLAYPROC :: #type () -> *Display #c_call;
-PFNGLXQUERYCONTEXTPROC :: #type (dpy: *Display, ctx: GLXContext, attribute: s32, value: *s32) -> s32 #c_call;
-PFNGLXSELECTEVENTPROC :: #type (dpy: *Display, draw: GLXDrawable, event_mask: u64) -> void #c_call;
-PFNGLXGETSELECTEDEVENTPROC :: #type (dpy: *Display, draw: GLXDrawable, event_mask: *u64) -> void #c_call;
 __GLXextFuncPtr :: #type () -> void #c_call;
 glXGetProcAddressARB :: (unknown0: *GLubyte) -> __GLXextFuncPtr #c_call #foreign glx;
 // GLX 1.4 and later
 glXGetProcAddress :: (procname: *GLubyte) -> (() -> void #c_call) #c_call #foreign glx;
-// GLX 1.4 function pointer typedefs
-PFNGLXGETPROCADDRESSPROC :: #type (procName: *GLubyte) -> __GLXextFuncPtr #c_call;
-PFNGLXCREATECONTEXTATTRIBSARBPROC :: #type (dpy: *Display, config: GLXFBConfig, share_context: GLXContext, direct: s32, attrib_list: *s32) -> GLXContext #c_call;
-PFNGLXGETGPUIDSAMDPROC :: #type (maxCount: u32, ids: *u32) -> u32 #c_call;
-PFNGLXGETGPUINFOAMDPROC :: #type (id: u32, property: s32, dataType: GLenum, size: u32, data: *void) -> s32 #c_call;
-PFNGLXGETCONTEXTGPUIDAMDPROC :: #type (ctx: GLXContext) -> u32 #c_call;
-PFNGLXCREATEASSOCIATEDCONTEXTAMDPROC :: #type (id: u32, share_list: GLXContext) -> GLXContext #c_call;
-PFNGLXCREATEASSOCIATEDCONTEXTATTRIBSAMDPROC :: #type (id: u32, share_context: GLXContext, attribList: *s32) -> GLXContext #c_call;
-PFNGLXDELETEASSOCIATEDCONTEXTAMDPROC :: #type (ctx: GLXContext) -> s32 #c_call;
-PFNGLXMAKEASSOCIATEDCONTEXTCURRENTAMDPROC :: #type (ctx: GLXContext) -> s32 #c_call;
-PFNGLXGETCURRENTASSOCIATEDCONTEXTAMDPROC :: #type () -> GLXContext #c_call;
-PFNGLXBLITCONTEXTFRAMEBUFFERAMDPROC :: #type (dstCtx: GLXContext, srcX0: GLint, srcY0: GLint, srcX1: GLint, srcY1: GLint, dstX0: GLint, dstY0: GLint, dstX1: GLint, dstY1: GLint, mask: GLbitfield, filter: GLenum) -> void #c_call;
-PFNGLXGETCURRENTDISPLAYEXTPROC :: #type () -> *Display #c_call;
-PFNGLXQUERYCONTEXTINFOEXTPROC :: #type (dpy: *Display, _context: GLXContext, attribute: s32, value: *s32) -> s32 #c_call;
-PFNGLXGETCONTEXTIDEXTPROC :: #type (_context: GLXContext) -> GLXContextID #c_call;
-PFNGLXIMPORTCONTEXTEXTPROC :: #type (dpy: *Display, contextID: GLXContextID) -> GLXContext #c_call;
-PFNGLXFREECONTEXTEXTPROC :: #type (dpy: *Display, _context: GLXContext) -> void #c_call;
 
 GLXStereoNotifyEventEXT :: struct {
     type: s32 #align 8;
@@ -5237,58 +6324,10 @@ GLXStereoNotifyEventEXT :: struct {
     stereo_tree: s32;
 }
 
-PFNGLXSWAPINTERVALEXTPROC :: #type (dpy: *Display, drawable: GLXDrawable, interval: s32) -> void #c_call;
-PFNGLXBINDTEXIMAGEEXTPROC :: #type (dpy: *Display, drawable: GLXDrawable, buffer: s32, attrib_list: *s32) -> void #c_call;
-PFNGLXRELEASETEXIMAGEEXTPROC :: #type (dpy: *Display, drawable: GLXDrawable, buffer: s32) -> void #c_call;
-PFNGLXGETAGPOFFSETMESAPROC :: #type (pointer: *void) -> u32 #c_call;
-PFNGLXCOPYSUBBUFFERMESAPROC :: #type (dpy: *Display, drawable: GLXDrawable, x: s32, y: s32, width: s32, height: s32) -> void #c_call;
-PFNGLXCREATEGLXPIXMAPMESAPROC :: #type (dpy: *Display, visual: *XVisualInfo, pixmap: Pixmap, cmap: Colormap) -> GLXPixmap #c_call;
-PFNGLXQUERYCURRENTRENDERERINTEGERMESAPROC :: #type (attribute: s32, value: *u32) -> s32 #c_call;
-PFNGLXQUERYCURRENTRENDERERSTRINGMESAPROC :: #type (attribute: s32) -> *u8 #c_call;
-PFNGLXQUERYRENDERERINTEGERMESAPROC :: #type (dpy: *Display, screen: s32, renderer: s32, attribute: s32, value: *u32) -> s32 #c_call;
-PFNGLXQUERYRENDERERSTRINGMESAPROC :: #type (dpy: *Display, screen: s32, renderer: s32, attribute: s32) -> *u8 #c_call;
-PFNGLXRELEASEBUFFERSMESAPROC :: #type (dpy: *Display, drawable: GLXDrawable) -> s32 #c_call;
-PFNGLXSET3DFXMODEMESAPROC :: #type (mode: GLint) -> GLboolean #c_call;
-PFNGLXGETSWAPINTERVALMESAPROC :: #type () -> s32 #c_call;
-PFNGLXSWAPINTERVALMESAPROC :: #type (interval: u32) -> s32 #c_call;
-PFNGLXCOPYBUFFERSUBDATANVPROC :: #type (dpy: *Display, readCtx: GLXContext, writeCtx: GLXContext, readTarget: GLenum, writeTarget: GLenum, readOffset: GLintptr, writeOffset: GLintptr, size: GLsizeiptr) -> void #c_call;
-PFNGLXNAMEDCOPYBUFFERSUBDATANVPROC :: #type (dpy: *Display, readCtx: GLXContext, writeCtx: GLXContext, readBuffer: GLuint, writeBuffer: GLuint, readOffset: GLintptr, writeOffset: GLintptr, size: GLsizeiptr) -> void #c_call;
-PFNGLXCOPYIMAGESUBDATANVPROC :: #type (dpy: *Display, srcCtx: GLXContext, srcName: GLuint, srcTarget: GLenum, srcLevel: GLint, srcX: GLint, srcY: GLint, srcZ: GLint, dstCtx: GLXContext, dstName: GLuint, dstTarget: GLenum, dstLevel: GLint, dstX: GLint, dstY: GLint, dstZ: GLint, width: GLsizei, height: GLsizei, depth: GLsizei) -> void #c_call;
-PFNGLXDELAYBEFORESWAPNVPROC :: #type (dpy: *Display, drawable: GLXDrawable, seconds: GLfloat) -> s32 #c_call;
-PFNGLXENUMERATEVIDEODEVICESNVPROC :: #type (dpy: *Display, screen: s32, nelements: *s32) -> *u32 #c_call;
-PFNGLXBINDVIDEODEVICENVPROC :: #type (dpy: *Display, video_slot: u32, video_device: u32, attrib_list: *s32) -> s32 #c_call;
-PFNGLXJOINSWAPGROUPNVPROC :: #type (dpy: *Display, drawable: GLXDrawable, group: GLuint) -> s32 #c_call;
-PFNGLXBINDSWAPBARRIERNVPROC :: #type (dpy: *Display, group: GLuint, barrier: GLuint) -> s32 #c_call;
-PFNGLXQUERYSWAPGROUPNVPROC :: #type (dpy: *Display, drawable: GLXDrawable, group: *GLuint, barrier: *GLuint) -> s32 #c_call;
-PFNGLXQUERYMAXSWAPGROUPSNVPROC :: #type (dpy: *Display, screen: s32, maxGroups: *GLuint, maxBarriers: *GLuint) -> s32 #c_call;
-PFNGLXQUERYFRAMECOUNTNVPROC :: #type (dpy: *Display, screen: s32, count: *GLuint) -> s32 #c_call;
-PFNGLXRESETFRAMECOUNTNVPROC :: #type (dpy: *Display, screen: s32) -> s32 #c_call;
 GLXVideoCaptureDeviceNV :: XID;
-PFNGLXBINDVIDEOCAPTUREDEVICENVPROC :: #type (dpy: *Display, video_capture_slot: u32, device: GLXVideoCaptureDeviceNV) -> s32 #c_call;
-PFNGLXENUMERATEVIDEOCAPTUREDEVICESNVPROC :: #type (dpy: *Display, screen: s32, nelements: *s32) -> *GLXVideoCaptureDeviceNV #c_call;
-PFNGLXLOCKVIDEOCAPTUREDEVICENVPROC :: #type (dpy: *Display, device: GLXVideoCaptureDeviceNV) -> void #c_call;
-PFNGLXQUERYVIDEOCAPTUREDEVICENVPROC :: #type (dpy: *Display, device: GLXVideoCaptureDeviceNV, attribute: s32, value: *s32) -> s32 #c_call;
-PFNGLXRELEASEVIDEOCAPTUREDEVICENVPROC :: #type (dpy: *Display, device: GLXVideoCaptureDeviceNV) -> void #c_call;
 GLXVideoDeviceNV :: u32;
-PFNGLXGETVIDEODEVICENVPROC :: #type (dpy: *Display, screen: s32, numVideoDevices: s32, pVideoDevice: *GLXVideoDeviceNV) -> s32 #c_call;
-PFNGLXRELEASEVIDEODEVICENVPROC :: #type (dpy: *Display, screen: s32, VideoDevice: GLXVideoDeviceNV) -> s32 #c_call;
-PFNGLXBINDVIDEOIMAGENVPROC :: #type (dpy: *Display, VideoDevice: GLXVideoDeviceNV, pbuf: GLXPbuffer, iVideoBuffer: s32) -> s32 #c_call;
-PFNGLXRELEASEVIDEOIMAGENVPROC :: #type (dpy: *Display, pbuf: GLXPbuffer) -> s32 #c_call;
-PFNGLXSENDPBUFFERTOVIDEONVPROC :: #type (dpy: *Display, pbuf: GLXPbuffer, iBufferType: s32, pulCounterPbuffer: *u64, bBlock: GLboolean) -> s32 #c_call;
-PFNGLXGETVIDEOINFONVPROC :: #type (dpy: *Display, screen: s32, VideoDevice: GLXVideoDeviceNV, pulCounterOutputPbuffer: *u64, pulCounterOutputVideo: *u64) -> s32 #c_call;
-PFNGLXGETSYNCVALUESOMLPROC :: #type (dpy: *Display, drawable: GLXDrawable, ust: *s64, msc: *s64, sbc: *s64) -> s32 #c_call;
-PFNGLXGETMSCRATEOMLPROC :: #type (dpy: *Display, drawable: GLXDrawable, numerator: *s32, denominator: *s32) -> s32 #c_call;
-PFNGLXSWAPBUFFERSMSCOMLPROC :: #type (dpy: *Display, drawable: GLXDrawable, target_msc: s64, divisor: s64, remainder: s64) -> s64 #c_call;
-PFNGLXWAITFORMSCOMLPROC :: #type (dpy: *Display, drawable: GLXDrawable, target_msc: s64, divisor: s64, remainder: s64, ust: *s64, msc: *s64, sbc: *s64) -> s32 #c_call;
-PFNGLXWAITFORSBCOMLPROC :: #type (dpy: *Display, drawable: GLXDrawable, target_sbc: s64, ust: *s64, msc: *s64, sbc: *s64) -> s32 #c_call;
 GLXPbufferSGIX :: XID;
 GLXFBConfigSGIX :: *__GLXFBConfigRec;
-PFNGLXGETFBCONFIGATTRIBSGIXPROC :: #type (dpy: *Display, config: GLXFBConfigSGIX, attribute: s32, value: *s32) -> s32 #c_call;
-PFNGLXCHOOSEFBCONFIGSGIXPROC :: #type (dpy: *Display, screen: s32, attrib_list: *s32, nelements: *s32) -> *GLXFBConfigSGIX #c_call;
-PFNGLXCREATEGLXPIXMAPWITHCONFIGSGIXPROC :: #type (dpy: *Display, config: GLXFBConfigSGIX, pixmap: Pixmap) -> GLXPixmap #c_call;
-PFNGLXCREATECONTEXTWITHCONFIGSGIXPROC :: #type (dpy: *Display, config: GLXFBConfigSGIX, render_type: s32, share_list: GLXContext, direct: s32) -> GLXContext #c_call;
-PFNGLXGETVISUALFROMFBCONFIGSGIXPROC :: #type (dpy: *Display, config: GLXFBConfigSGIX) -> *XVisualInfo #c_call;
-PFNGLXGETFBCONFIGFROMVISUALSGIXPROC :: #type (dpy: *Display, vis: *XVisualInfo) -> GLXFBConfigSGIX #c_call;
 
 GLXHyperpipeNetworkSGIX :: struct {
     pipeName: [80] u8 #align 4;
@@ -5322,39 +6361,7 @@ GLXPipeRectLimits :: struct {
     maxWidth: s32;
 }
 
-PFNGLXQUERYHYPERPIPENETWORKSGIXPROC :: #type (dpy: *Display, npipes: *s32) -> *GLXHyperpipeNetworkSGIX #c_call;
-PFNGLXHYPERPIPECONFIGSGIXPROC :: #type (dpy: *Display, networkId: s32, npipes: s32, cfg: *GLXHyperpipeConfigSGIX, hpId: *s32) -> s32 #c_call;
-PFNGLXQUERYHYPERPIPECONFIGSGIXPROC :: #type (dpy: *Display, hpId: s32, npipes: *s32) -> *GLXHyperpipeConfigSGIX #c_call;
-PFNGLXDESTROYHYPERPIPECONFIGSGIXPROC :: #type (dpy: *Display, hpId: s32) -> s32 #c_call;
-PFNGLXBINDHYPERPIPESGIXPROC :: #type (dpy: *Display, hpId: s32) -> s32 #c_call;
-PFNGLXQUERYHYPERPIPEBESTATTRIBSGIXPROC :: #type (dpy: *Display, timeSlice: s32, attrib: s32, size: s32, attribList: *void, returnAttribList: *void) -> s32 #c_call;
-PFNGLXHYPERPIPEATTRIBSGIXPROC :: #type (dpy: *Display, timeSlice: s32, attrib: s32, size: s32, attribList: *void) -> s32 #c_call;
-PFNGLXQUERYHYPERPIPEATTRIBSGIXPROC :: #type (dpy: *Display, timeSlice: s32, attrib: s32, size: s32, returnAttribList: *void) -> s32 #c_call;
-PFNGLXCREATEGLXPBUFFERSGIXPROC :: #type (dpy: *Display, config: GLXFBConfigSGIX, width: u32, height: u32, attrib_list: *s32) -> GLXPbufferSGIX #c_call;
-PFNGLXDESTROYGLXPBUFFERSGIXPROC :: #type (dpy: *Display, pbuf: GLXPbufferSGIX) -> void #c_call;
-PFNGLXQUERYGLXPBUFFERSGIXPROC :: #type (dpy: *Display, pbuf: GLXPbufferSGIX, attribute: s32, value: *u32) -> void #c_call;
-PFNGLXSELECTEVENTSGIXPROC :: #type (dpy: *Display, drawable: GLXDrawable, mask: u64) -> void #c_call;
-PFNGLXGETSELECTEDEVENTSGIXPROC :: #type (dpy: *Display, drawable: GLXDrawable, mask: *u64) -> void #c_call;
-PFNGLXBINDSWAPBARRIERSGIXPROC :: #type (dpy: *Display, drawable: GLXDrawable, barrier: s32) -> void #c_call;
-PFNGLXQUERYMAXSWAPBARRIERSSGIXPROC :: #type (dpy: *Display, screen: s32, max: *s32) -> s32 #c_call;
-PFNGLXJOINSWAPGROUPSGIXPROC :: #type (dpy: *Display, drawable: GLXDrawable, member: GLXDrawable) -> void #c_call;
-PFNGLXBINDCHANNELTOWINDOWSGIXPROC :: #type (display: *Display, screen: s32, channel: s32, window: Window) -> s32 #c_call;
-PFNGLXCHANNELRECTSGIXPROC :: #type (display: *Display, screen: s32, channel: s32, x: s32, y: s32, w: s32, h: s32) -> s32 #c_call;
-PFNGLXQUERYCHANNELRECTSGIXPROC :: #type (display: *Display, screen: s32, channel: s32, dx: *s32, dy: *s32, dw: *s32, dh: *s32) -> s32 #c_call;
-PFNGLXQUERYCHANNELDELTASSGIXPROC :: #type (display: *Display, screen: s32, channel: s32, x: *s32, y: *s32, w: *s32, h: *s32) -> s32 #c_call;
-PFNGLXCHANNELRECTSYNCSGIXPROC :: #type (display: *Display, screen: s32, channel: s32, synctype: GLenum) -> s32 #c_call;
 GLXVideoSourceSGIX :: XID;
-PFNGLXCUSHIONSGIPROC :: #type (dpy: *Display, window: Window, cushion: float32) -> void #c_call;
-PFNGLXMAKECURRENTREADSGIPROC :: #type (dpy: *Display, draw: GLXDrawable, read: GLXDrawable, ctx: GLXContext) -> s32 #c_call;
-PFNGLXGETCURRENTREADDRAWABLESGIPROC :: #type () -> GLXDrawable #c_call;
-PFNGLXSWAPINTERVALSGIPROC :: #type (interval: s32) -> s32 #c_call;
-PFNGLXGETVIDEOSYNCSGIPROC :: #type (count: *u32) -> s32 #c_call;
-PFNGLXWAITVIDEOSYNCSGIPROC :: #type (divisor: s32, remainder: s32, count: *u32) -> s32 #c_call;
-PFNGLXGETTRANSPARENTINDEXSUNPROC :: #type (dpy: *Display, overlay: Window, underlay: Window, pTransparentIndex: *u64) -> s32 #c_call;
-glXAllocateMemoryNV :: (size: GLsizei, readfreq: GLfloat, writefreq: GLfloat, priority: GLfloat) -> *void #c_call #foreign glx;
-glXFreeMemoryNV :: (pointer: *GLvoid) -> void #c_call #foreign glx;
-PFNGLXALLOCATEMEMORYNVPROC :: #type (size: GLsizei, readfreq: GLfloat, writefreq: GLfloat, priority: GLfloat) -> *void #c_call;
-PFNGLXFREEMEMORYNVPROC :: #type (pointer: *GLvoid) -> void #c_call;
 glXBindTexImageARB :: (dpy: *Display, pbuffer: GLXPbuffer, buffer: s32) -> s32 #c_call #foreign glx;
 glXReleaseTexImageARB :: (dpy: *Display, pbuffer: GLXPbuffer, buffer: s32) -> s32 #c_call #foreign glx;
 glXDrawableAttribARB :: (dpy: *Display, draw: GLXDrawable, attribList: *s32) -> s32 #c_call #foreign glx;
@@ -5362,10 +6369,6 @@ glXGetFrameUsageMESA :: (dpy: *Display, drawable: GLXDrawable, usage: *float32) 
 glXBeginFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable) -> s32 #c_call #foreign glx;
 glXEndFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable) -> s32 #c_call #foreign glx;
 glXQueryFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable, swapCount: *s64, missedFrames: *s64, lastMissedUsage: *float32) -> s32 #c_call #foreign glx;
-PFNGLXGETFRAMEUSAGEMESAPROC :: #type (dpy: *Display, drawable: GLXDrawable, usage: *float32) -> s32 #c_call;
-PFNGLXBEGINFRAMETRACKINGMESAPROC :: #type (dpy: *Display, drawable: GLXDrawable) -> s32 #c_call;
-PFNGLXENDFRAMETRACKINGMESAPROC :: #type (dpy: *Display, drawable: GLXDrawable) -> s32 #c_call;
-PFNGLXQUERYFRAMETRACKINGMESAPROC :: #type (dpy: *Display, drawable: GLXDrawable, swapCount: *s64, missedFrames: *s64, lastMissedUsage: *float32) -> s32 #c_call;
 
 // * Should these go here, or in another header?
 //
@@ -6308,6 +7311,388 @@ GLXEvent :: __GLXEvent;
 #assert(offset_of(XStandardColormap, "base_pixel") == 56);
 #assert(offset_of(XStandardColormap, "visualid") == 64);
 #assert(offset_of(XStandardColormap, "killid") == 72);
+#assert(size_of(_XkbStateRec) == 18);
+#assert(align_of(_XkbStateRec) == 2);
+#assert(offset_of(_XkbStateRec, "group") == 0);
+#assert(offset_of(_XkbStateRec, "locked_group") == 1);
+#assert(offset_of(_XkbStateRec, "base_group") == 2);
+#assert(offset_of(_XkbStateRec, "latched_group") == 4);
+#assert(offset_of(_XkbStateRec, "mods") == 6);
+#assert(offset_of(_XkbStateRec, "base_mods") == 7);
+#assert(offset_of(_XkbStateRec, "latched_mods") == 8);
+#assert(offset_of(_XkbStateRec, "locked_mods") == 9);
+#assert(offset_of(_XkbStateRec, "compat_state") == 10);
+#assert(offset_of(_XkbStateRec, "grab_mods") == 11);
+#assert(offset_of(_XkbStateRec, "compat_grab_mods") == 12);
+#assert(offset_of(_XkbStateRec, "lookup_mods") == 13);
+#assert(offset_of(_XkbStateRec, "compat_lookup_mods") == 14);
+#assert(offset_of(_XkbStateRec, "ptr_buttons") == 16);
+#assert(size_of(_XkbMods) == 4);
+#assert(align_of(_XkbMods) == 2);
+#assert(offset_of(_XkbMods, "mask") == 0);
+#assert(offset_of(_XkbMods, "real_mods") == 1);
+#assert(offset_of(_XkbMods, "vmods") == 2);
+#assert(size_of(_XkbKTMapEntry) == 12);
+#assert(align_of(_XkbKTMapEntry) == 4);
+#assert(offset_of(_XkbKTMapEntry, "active") == 0);
+#assert(offset_of(_XkbKTMapEntry, "level") == 4);
+#assert(offset_of(_XkbKTMapEntry, "mods") == 6);
+#assert(size_of(_XkbKeyType) == 40);
+#assert(align_of(_XkbKeyType) == 8);
+#assert(offset_of(_XkbKeyType, "mods") == 0);
+#assert(offset_of(_XkbKeyType, "num_levels") == 4);
+#assert(offset_of(_XkbKeyType, "map_count") == 5);
+#assert(offset_of(_XkbKeyType, "map") == 8);
+#assert(offset_of(_XkbKeyType, "preserve") == 16);
+#assert(offset_of(_XkbKeyType, "name") == 24);
+#assert(offset_of(_XkbKeyType, "level_names") == 32);
+#assert(size_of(_XkbBehavior) == 2);
+#assert(align_of(_XkbBehavior) == 1);
+#assert(offset_of(_XkbBehavior, "type") == 0);
+#assert(offset_of(_XkbBehavior, "data") == 1);
+#assert(size_of(_XkbAnyAction) == 8);
+#assert(align_of(_XkbAnyAction) == 1);
+#assert(offset_of(_XkbAnyAction, "type") == 0);
+#assert(offset_of(_XkbAnyAction, "data") == 1);
+#assert(size_of(_XkbModAction) == 6);
+#assert(align_of(_XkbModAction) == 1);
+#assert(offset_of(_XkbModAction, "type") == 0);
+#assert(offset_of(_XkbModAction, "flags") == 1);
+#assert(offset_of(_XkbModAction, "mask") == 2);
+#assert(offset_of(_XkbModAction, "real_mods") == 3);
+#assert(offset_of(_XkbModAction, "vmods1") == 4);
+#assert(offset_of(_XkbModAction, "vmods2") == 5);
+#assert(size_of(_XkbGroupAction) == 3);
+#assert(align_of(_XkbGroupAction) == 1);
+#assert(offset_of(_XkbGroupAction, "type") == 0);
+#assert(offset_of(_XkbGroupAction, "flags") == 1);
+#assert(offset_of(_XkbGroupAction, "group_XXX") == 2);
+#assert(size_of(_XkbISOAction) == 8);
+#assert(align_of(_XkbISOAction) == 1);
+#assert(offset_of(_XkbISOAction, "type") == 0);
+#assert(offset_of(_XkbISOAction, "flags") == 1);
+#assert(offset_of(_XkbISOAction, "mask") == 2);
+#assert(offset_of(_XkbISOAction, "real_mods") == 3);
+#assert(offset_of(_XkbISOAction, "group_XXX") == 4);
+#assert(offset_of(_XkbISOAction, "affect") == 5);
+#assert(offset_of(_XkbISOAction, "vmods1") == 6);
+#assert(offset_of(_XkbISOAction, "vmods2") == 7);
+#assert(size_of(_XkbPtrAction) == 6);
+#assert(align_of(_XkbPtrAction) == 1);
+#assert(offset_of(_XkbPtrAction, "type") == 0);
+#assert(offset_of(_XkbPtrAction, "flags") == 1);
+#assert(offset_of(_XkbPtrAction, "high_XXX") == 2);
+#assert(offset_of(_XkbPtrAction, "low_XXX") == 3);
+#assert(offset_of(_XkbPtrAction, "high_YYY") == 4);
+#assert(offset_of(_XkbPtrAction, "low_YYY") == 5);
+#assert(size_of(_XkbPtrBtnAction) == 4);
+#assert(align_of(_XkbPtrBtnAction) == 1);
+#assert(offset_of(_XkbPtrBtnAction, "type") == 0);
+#assert(offset_of(_XkbPtrBtnAction, "flags") == 1);
+#assert(offset_of(_XkbPtrBtnAction, "count") == 2);
+#assert(offset_of(_XkbPtrBtnAction, "button") == 3);
+#assert(size_of(_XkbPtrDfltAction) == 4);
+#assert(align_of(_XkbPtrDfltAction) == 1);
+#assert(offset_of(_XkbPtrDfltAction, "type") == 0);
+#assert(offset_of(_XkbPtrDfltAction, "flags") == 1);
+#assert(offset_of(_XkbPtrDfltAction, "affect") == 2);
+#assert(offset_of(_XkbPtrDfltAction, "valueXXX") == 3);
+#assert(size_of(_XkbSwitchScreenAction) == 3);
+#assert(align_of(_XkbSwitchScreenAction) == 1);
+#assert(offset_of(_XkbSwitchScreenAction, "type") == 0);
+#assert(offset_of(_XkbSwitchScreenAction, "flags") == 1);
+#assert(offset_of(_XkbSwitchScreenAction, "screenXXX") == 2);
+#assert(size_of(_XkbCtrlsAction) == 6);
+#assert(align_of(_XkbCtrlsAction) == 1);
+#assert(offset_of(_XkbCtrlsAction, "type") == 0);
+#assert(offset_of(_XkbCtrlsAction, "flags") == 1);
+#assert(offset_of(_XkbCtrlsAction, "ctrls3") == 2);
+#assert(offset_of(_XkbCtrlsAction, "ctrls2") == 3);
+#assert(offset_of(_XkbCtrlsAction, "ctrls1") == 4);
+#assert(offset_of(_XkbCtrlsAction, "ctrls0") == 5);
+#assert(size_of(_XkbMessageAction) == 8);
+#assert(align_of(_XkbMessageAction) == 1);
+#assert(offset_of(_XkbMessageAction, "type") == 0);
+#assert(offset_of(_XkbMessageAction, "flags") == 1);
+#assert(offset_of(_XkbMessageAction, "message") == 2);
+#assert(size_of(_XkbRedirectKeyAction) == 8);
+#assert(align_of(_XkbRedirectKeyAction) == 1);
+#assert(offset_of(_XkbRedirectKeyAction, "type") == 0);
+#assert(offset_of(_XkbRedirectKeyAction, "new_key") == 1);
+#assert(offset_of(_XkbRedirectKeyAction, "mods_mask") == 2);
+#assert(offset_of(_XkbRedirectKeyAction, "mods") == 3);
+#assert(offset_of(_XkbRedirectKeyAction, "vmods_mask0") == 4);
+#assert(offset_of(_XkbRedirectKeyAction, "vmods_mask1") == 5);
+#assert(offset_of(_XkbRedirectKeyAction, "vmods0") == 6);
+#assert(offset_of(_XkbRedirectKeyAction, "vmods1") == 7);
+#assert(size_of(_XkbDeviceBtnAction) == 5);
+#assert(align_of(_XkbDeviceBtnAction) == 1);
+#assert(offset_of(_XkbDeviceBtnAction, "type") == 0);
+#assert(offset_of(_XkbDeviceBtnAction, "flags") == 1);
+#assert(offset_of(_XkbDeviceBtnAction, "count") == 2);
+#assert(offset_of(_XkbDeviceBtnAction, "button") == 3);
+#assert(offset_of(_XkbDeviceBtnAction, "device") == 4);
+#assert(size_of(_XkbDeviceValuatorAction) == 8);
+#assert(align_of(_XkbDeviceValuatorAction) == 1);
+#assert(offset_of(_XkbDeviceValuatorAction, "type") == 0);
+#assert(offset_of(_XkbDeviceValuatorAction, "device") == 1);
+#assert(offset_of(_XkbDeviceValuatorAction, "v1_what") == 2);
+#assert(offset_of(_XkbDeviceValuatorAction, "v1_ndx") == 3);
+#assert(offset_of(_XkbDeviceValuatorAction, "v1_value") == 4);
+#assert(offset_of(_XkbDeviceValuatorAction, "v2_what") == 5);
+#assert(offset_of(_XkbDeviceValuatorAction, "v2_ndx") == 6);
+#assert(offset_of(_XkbDeviceValuatorAction, "v2_value") == 7);
+#assert(size_of(_XkbAction) == 8);
+#assert(align_of(_XkbAction) == 1);
+#assert(offset_of(_XkbAction, "any") == 0);
+#assert(offset_of(_XkbAction, "mods") == 0);
+#assert(offset_of(_XkbAction, "group") == 0);
+#assert(offset_of(_XkbAction, "iso") == 0);
+#assert(offset_of(_XkbAction, "ptr") == 0);
+#assert(offset_of(_XkbAction, "btn") == 0);
+#assert(offset_of(_XkbAction, "dflt") == 0);
+#assert(offset_of(_XkbAction, "screen") == 0);
+#assert(offset_of(_XkbAction, "ctrls") == 0);
+#assert(offset_of(_XkbAction, "msg") == 0);
+#assert(offset_of(_XkbAction, "redirect") == 0);
+#assert(offset_of(_XkbAction, "devbtn") == 0);
+#assert(offset_of(_XkbAction, "devval") == 0);
+#assert(offset_of(_XkbAction, "type") == 0);
+#assert(size_of(_XkbControls) == 84);
+#assert(align_of(_XkbControls) == 4);
+#assert(offset_of(_XkbControls, "mk_dflt_btn") == 0);
+#assert(offset_of(_XkbControls, "num_groups") == 1);
+#assert(offset_of(_XkbControls, "groups_wrap") == 2);
+#assert(offset_of(_XkbControls, "internal") == 4);
+#assert(offset_of(_XkbControls, "ignore_lock") == 8);
+#assert(offset_of(_XkbControls, "enabled_ctrls") == 12);
+#assert(offset_of(_XkbControls, "repeat_delay") == 16);
+#assert(offset_of(_XkbControls, "repeat_interval") == 18);
+#assert(offset_of(_XkbControls, "slow_keys_delay") == 20);
+#assert(offset_of(_XkbControls, "debounce_delay") == 22);
+#assert(offset_of(_XkbControls, "mk_delay") == 24);
+#assert(offset_of(_XkbControls, "mk_interval") == 26);
+#assert(offset_of(_XkbControls, "mk_time_to_max") == 28);
+#assert(offset_of(_XkbControls, "mk_max_speed") == 30);
+#assert(offset_of(_XkbControls, "mk_curve") == 32);
+#assert(offset_of(_XkbControls, "ax_options") == 34);
+#assert(offset_of(_XkbControls, "ax_timeout") == 36);
+#assert(offset_of(_XkbControls, "axt_opts_mask") == 38);
+#assert(offset_of(_XkbControls, "axt_opts_values") == 40);
+#assert(offset_of(_XkbControls, "axt_ctrls_mask") == 44);
+#assert(offset_of(_XkbControls, "axt_ctrls_values") == 48);
+#assert(offset_of(_XkbControls, "per_key_repeat") == 52);
+#assert(size_of(_XkbServerMapRec) == 64);
+#assert(align_of(_XkbServerMapRec) == 8);
+#assert(offset_of(_XkbServerMapRec, "num_acts") == 0);
+#assert(offset_of(_XkbServerMapRec, "size_acts") == 2);
+#assert(offset_of(_XkbServerMapRec, "acts") == 8);
+#assert(offset_of(_XkbServerMapRec, "behaviors") == 16);
+#assert(offset_of(_XkbServerMapRec, "key_acts") == 24);
+#assert(offset_of(_XkbServerMapRec, "explicit") == 32);
+#assert(offset_of(_XkbServerMapRec, "vmods") == 40);
+#assert(offset_of(_XkbServerMapRec, "vmodmap") == 56);
+#assert(size_of(_XkbSymMapRec) == 8);
+#assert(align_of(_XkbSymMapRec) == 2);
+#assert(offset_of(_XkbSymMapRec, "kt_index") == 0);
+#assert(offset_of(_XkbSymMapRec, "group_info") == 4);
+#assert(offset_of(_XkbSymMapRec, "width") == 5);
+#assert(offset_of(_XkbSymMapRec, "offset") == 6);
+#assert(size_of(_XkbClientMapRec) == 48);
+#assert(align_of(_XkbClientMapRec) == 8);
+#assert(offset_of(_XkbClientMapRec, "size_types") == 0);
+#assert(offset_of(_XkbClientMapRec, "num_types") == 1);
+#assert(offset_of(_XkbClientMapRec, "types") == 8);
+#assert(offset_of(_XkbClientMapRec, "size_syms") == 16);
+#assert(offset_of(_XkbClientMapRec, "num_syms") == 18);
+#assert(offset_of(_XkbClientMapRec, "syms") == 24);
+#assert(offset_of(_XkbClientMapRec, "key_sym_map") == 32);
+#assert(offset_of(_XkbClientMapRec, "modmap") == 40);
+#assert(size_of(_XkbSymInterpretRec) == 24);
+#assert(align_of(_XkbSymInterpretRec) == 8);
+#assert(offset_of(_XkbSymInterpretRec, "sym") == 0);
+#assert(offset_of(_XkbSymInterpretRec, "flags") == 8);
+#assert(offset_of(_XkbSymInterpretRec, "match") == 9);
+#assert(offset_of(_XkbSymInterpretRec, "mods") == 10);
+#assert(offset_of(_XkbSymInterpretRec, "virtual_mod") == 11);
+#assert(offset_of(_XkbSymInterpretRec, "act") == 12);
+#assert(size_of(_XkbCompatMapRec) == 32);
+#assert(align_of(_XkbCompatMapRec) == 8);
+#assert(offset_of(_XkbCompatMapRec, "sym_interpret") == 0);
+#assert(offset_of(_XkbCompatMapRec, "groups") == 8);
+#assert(offset_of(_XkbCompatMapRec, "num_si") == 24);
+#assert(offset_of(_XkbCompatMapRec, "size_si") == 26);
+#assert(size_of(_XkbIndicatorMapRec) == 12);
+#assert(align_of(_XkbIndicatorMapRec) == 4);
+#assert(offset_of(_XkbIndicatorMapRec, "flags") == 0);
+#assert(offset_of(_XkbIndicatorMapRec, "which_groups") == 1);
+#assert(offset_of(_XkbIndicatorMapRec, "groups") == 2);
+#assert(offset_of(_XkbIndicatorMapRec, "which_mods") == 3);
+#assert(offset_of(_XkbIndicatorMapRec, "mods") == 4);
+#assert(offset_of(_XkbIndicatorMapRec, "ctrls") == 8);
+#assert(size_of(_XkbIndicatorRec) == 392);
+#assert(align_of(_XkbIndicatorRec) == 8);
+#assert(offset_of(_XkbIndicatorRec, "phys_indicators") == 0);
+#assert(offset_of(_XkbIndicatorRec, "maps") == 8);
+#assert(size_of(_XkbKeyNameRec) == 4);
+#assert(align_of(_XkbKeyNameRec) == 1);
+#assert(offset_of(_XkbKeyNameRec, "name") == 0);
+#assert(size_of(_XkbKeyAliasRec) == 8);
+#assert(align_of(_XkbKeyAliasRec) == 1);
+#assert(offset_of(_XkbKeyAliasRec, "real") == 0);
+#assert(offset_of(_XkbKeyAliasRec, "alias") == 4);
+#assert(size_of(_XkbNamesRec) == 496);
+#assert(align_of(_XkbNamesRec) == 8);
+#assert(offset_of(_XkbNamesRec, "keycodes") == 0);
+#assert(offset_of(_XkbNamesRec, "geometry") == 8);
+#assert(offset_of(_XkbNamesRec, "symbols") == 16);
+#assert(offset_of(_XkbNamesRec, "types") == 24);
+#assert(offset_of(_XkbNamesRec, "compat") == 32);
+#assert(offset_of(_XkbNamesRec, "vmods") == 40);
+#assert(offset_of(_XkbNamesRec, "indicators") == 168);
+#assert(offset_of(_XkbNamesRec, "groups") == 424);
+#assert(offset_of(_XkbNamesRec, "keys") == 456);
+#assert(offset_of(_XkbNamesRec, "key_aliases") == 464);
+#assert(offset_of(_XkbNamesRec, "radio_groups") == 472);
+#assert(offset_of(_XkbNamesRec, "phys_symbols") == 480);
+#assert(offset_of(_XkbNamesRec, "num_keys") == 488);
+#assert(offset_of(_XkbNamesRec, "num_key_aliases") == 489);
+#assert(offset_of(_XkbNamesRec, "num_rg") == 490);
+#assert(size_of(_XkbDesc) == 72);
+#assert(align_of(_XkbDesc) == 8);
+#assert(offset_of(_XkbDesc, "dpy") == 0);
+#assert(offset_of(_XkbDesc, "flags") == 8);
+#assert(offset_of(_XkbDesc, "device_spec") == 10);
+#assert(offset_of(_XkbDesc, "min_key_code") == 12);
+#assert(offset_of(_XkbDesc, "max_key_code") == 13);
+#assert(offset_of(_XkbDesc, "ctrls") == 16);
+#assert(offset_of(_XkbDesc, "server") == 24);
+#assert(offset_of(_XkbDesc, "map") == 32);
+#assert(offset_of(_XkbDesc, "indicators") == 40);
+#assert(offset_of(_XkbDesc, "names") == 48);
+#assert(offset_of(_XkbDesc, "compat") == 56);
+#assert(offset_of(_XkbDesc, "geom") == 64);
+#assert(size_of(_XkbMapChanges) == 22);
+#assert(align_of(_XkbMapChanges) == 2);
+#assert(offset_of(_XkbMapChanges, "changed") == 0);
+#assert(offset_of(_XkbMapChanges, "min_key_code") == 2);
+#assert(offset_of(_XkbMapChanges, "max_key_code") == 3);
+#assert(offset_of(_XkbMapChanges, "first_type") == 4);
+#assert(offset_of(_XkbMapChanges, "num_types") == 5);
+#assert(offset_of(_XkbMapChanges, "first_key_sym") == 6);
+#assert(offset_of(_XkbMapChanges, "num_key_syms") == 7);
+#assert(offset_of(_XkbMapChanges, "first_key_act") == 8);
+#assert(offset_of(_XkbMapChanges, "num_key_acts") == 9);
+#assert(offset_of(_XkbMapChanges, "first_key_behavior") == 10);
+#assert(offset_of(_XkbMapChanges, "num_key_behaviors") == 11);
+#assert(offset_of(_XkbMapChanges, "first_key_explicit") == 12);
+#assert(offset_of(_XkbMapChanges, "num_key_explicit") == 13);
+#assert(offset_of(_XkbMapChanges, "first_modmap_key") == 14);
+#assert(offset_of(_XkbMapChanges, "num_modmap_keys") == 15);
+#assert(offset_of(_XkbMapChanges, "first_vmodmap_key") == 16);
+#assert(offset_of(_XkbMapChanges, "num_vmodmap_keys") == 17);
+#assert(offset_of(_XkbMapChanges, "pad") == 18);
+#assert(offset_of(_XkbMapChanges, "vmods") == 20);
+#assert(size_of(_XkbControlsChanges) == 12);
+#assert(align_of(_XkbControlsChanges) == 4);
+#assert(offset_of(_XkbControlsChanges, "changed_ctrls") == 0);
+#assert(offset_of(_XkbControlsChanges, "enabled_ctrls_changes") == 4);
+#assert(offset_of(_XkbControlsChanges, "num_groups_changed") == 8);
+#assert(size_of(_XkbIndicatorChanges) == 8);
+#assert(align_of(_XkbIndicatorChanges) == 4);
+#assert(offset_of(_XkbIndicatorChanges, "state_changes") == 0);
+#assert(offset_of(_XkbIndicatorChanges, "map_changes") == 4);
+#assert(size_of(_XkbNameChanges) == 32);
+#assert(align_of(_XkbNameChanges) == 8);
+#assert(offset_of(_XkbNameChanges, "changed") == 0);
+#assert(offset_of(_XkbNameChanges, "first_type") == 4);
+#assert(offset_of(_XkbNameChanges, "num_types") == 5);
+#assert(offset_of(_XkbNameChanges, "first_lvl") == 6);
+#assert(offset_of(_XkbNameChanges, "num_lvls") == 7);
+#assert(offset_of(_XkbNameChanges, "num_aliases") == 8);
+#assert(offset_of(_XkbNameChanges, "num_rg") == 9);
+#assert(offset_of(_XkbNameChanges, "first_key") == 10);
+#assert(offset_of(_XkbNameChanges, "num_keys") == 11);
+#assert(offset_of(_XkbNameChanges, "changed_vmods") == 12);
+#assert(offset_of(_XkbNameChanges, "changed_indicators") == 16);
+#assert(offset_of(_XkbNameChanges, "changed_groups") == 24);
+#assert(size_of(_XkbCompatChanges) == 6);
+#assert(align_of(_XkbCompatChanges) == 2);
+#assert(offset_of(_XkbCompatChanges, "changed_groups") == 0);
+#assert(offset_of(_XkbCompatChanges, "first_si") == 2);
+#assert(offset_of(_XkbCompatChanges, "num_si") == 4);
+#assert(size_of(_XkbChanges) == 88);
+#assert(align_of(_XkbChanges) == 8);
+#assert(offset_of(_XkbChanges, "device_spec") == 0);
+#assert(offset_of(_XkbChanges, "state_changes") == 2);
+#assert(offset_of(_XkbChanges, "map") == 4);
+#assert(offset_of(_XkbChanges, "ctrls") == 28);
+#assert(offset_of(_XkbChanges, "indicators") == 40);
+#assert(offset_of(_XkbChanges, "names") == 48);
+#assert(offset_of(_XkbChanges, "compat") == 80);
+#assert(size_of(_XkbComponentNames) == 48);
+#assert(align_of(_XkbComponentNames) == 8);
+#assert(offset_of(_XkbComponentNames, "keymap") == 0);
+#assert(offset_of(_XkbComponentNames, "keycodes") == 8);
+#assert(offset_of(_XkbComponentNames, "types") == 16);
+#assert(offset_of(_XkbComponentNames, "compat") == 24);
+#assert(offset_of(_XkbComponentNames, "symbols") == 32);
+#assert(offset_of(_XkbComponentNames, "geometry") == 40);
+#assert(size_of(_XkbComponentName) == 16);
+#assert(align_of(_XkbComponentName) == 8);
+#assert(offset_of(_XkbComponentName, "flags") == 0);
+#assert(offset_of(_XkbComponentName, "name") == 8);
+#assert(size_of(_XkbComponentList) == 72);
+#assert(align_of(_XkbComponentList) == 8);
+#assert(offset_of(_XkbComponentList, "num_keymaps") == 0);
+#assert(offset_of(_XkbComponentList, "num_keycodes") == 4);
+#assert(offset_of(_XkbComponentList, "num_types") == 8);
+#assert(offset_of(_XkbComponentList, "num_compat") == 12);
+#assert(offset_of(_XkbComponentList, "num_symbols") == 16);
+#assert(offset_of(_XkbComponentList, "num_geometry") == 20);
+#assert(offset_of(_XkbComponentList, "keymaps") == 24);
+#assert(offset_of(_XkbComponentList, "keycodes") == 32);
+#assert(offset_of(_XkbComponentList, "types") == 40);
+#assert(offset_of(_XkbComponentList, "compat") == 48);
+#assert(offset_of(_XkbComponentList, "symbols") == 56);
+#assert(offset_of(_XkbComponentList, "geometry") == 64);
+#assert(size_of(_XkbDeviceLedInfo) == 664);
+#assert(align_of(_XkbDeviceLedInfo) == 8);
+#assert(offset_of(_XkbDeviceLedInfo, "led_class") == 0);
+#assert(offset_of(_XkbDeviceLedInfo, "led_id") == 2);
+#assert(offset_of(_XkbDeviceLedInfo, "phys_indicators") == 4);
+#assert(offset_of(_XkbDeviceLedInfo, "maps_present") == 8);
+#assert(offset_of(_XkbDeviceLedInfo, "names_present") == 12);
+#assert(offset_of(_XkbDeviceLedInfo, "state") == 16);
+#assert(offset_of(_XkbDeviceLedInfo, "names") == 24);
+#assert(offset_of(_XkbDeviceLedInfo, "maps") == 280);
+#assert(size_of(_XkbDeviceInfo) == 56);
+#assert(align_of(_XkbDeviceInfo) == 8);
+#assert(offset_of(_XkbDeviceInfo, "name") == 0);
+#assert(offset_of(_XkbDeviceInfo, "type") == 8);
+#assert(offset_of(_XkbDeviceInfo, "device_spec") == 16);
+#assert(offset_of(_XkbDeviceInfo, "has_own_state") == 20);
+#assert(offset_of(_XkbDeviceInfo, "supported") == 24);
+#assert(offset_of(_XkbDeviceInfo, "unsupported") == 26);
+#assert(offset_of(_XkbDeviceInfo, "num_btns") == 28);
+#assert(offset_of(_XkbDeviceInfo, "btn_acts") == 32);
+#assert(offset_of(_XkbDeviceInfo, "sz_leds") == 40);
+#assert(offset_of(_XkbDeviceInfo, "num_leds") == 42);
+#assert(offset_of(_XkbDeviceInfo, "dflt_kbd_fb") == 44);
+#assert(offset_of(_XkbDeviceInfo, "dflt_led_fb") == 46);
+#assert(offset_of(_XkbDeviceInfo, "leds") == 48);
+#assert(size_of(_XkbDeviceLedChanges) == 16);
+#assert(align_of(_XkbDeviceLedChanges) == 8);
+#assert(offset_of(_XkbDeviceLedChanges, "led_class") == 0);
+#assert(offset_of(_XkbDeviceLedChanges, "led_id") == 2);
+#assert(offset_of(_XkbDeviceLedChanges, "defined") == 4);
+#assert(offset_of(_XkbDeviceLedChanges, "next") == 8);
+#assert(size_of(_XkbDeviceChanges) == 24);
+#assert(align_of(_XkbDeviceChanges) == 8);
+#assert(offset_of(_XkbDeviceChanges, "changed") == 0);
+#assert(offset_of(_XkbDeviceChanges, "first_btn") == 4);
+#assert(offset_of(_XkbDeviceChanges, "num_btns") == 6);
+#assert(offset_of(_XkbDeviceChanges, "leds") == 8);
 #assert(size_of(_XkbAnyEvent) == 48);
 #assert(align_of(_XkbAnyEvent) == 8);
 #assert(offset_of(_XkbAnyEvent, "type") == 0);

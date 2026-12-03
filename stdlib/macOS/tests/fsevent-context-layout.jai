@@ -1,6 +1,5 @@
 // test: only(.MACOS)
-// FSEventStreamContext keeps its declared member order, which differs from the SDK's (`version` first,
-// `copyDescription` last); FSEventStreamCreate passes the SDK its own layout.
+// FSEventStreamContext has the SDK's member order, `version` first and `copyDescription` last.
 #import "Basic";
 N :: #import "macOS";
 

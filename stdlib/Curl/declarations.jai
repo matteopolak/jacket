@@ -4,6 +4,8 @@
 
 #scope_file
 
+#import "Math";
+
 #if OS == .WINDOWS {
     #import "Windows";
 
@@ -18,6 +20,8 @@
     }
 } else {
     #import "POSIX";
+
+    socklen_t :: u32;
 
     fd_set :: struct {
         #if OS == .MACOS || OS == .IOS {

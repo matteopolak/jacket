@@ -252,5 +252,28 @@
       "sha256": "d0605d5883124ef5ae64c6d2b307e1417c482b362583b57491fdf37d9a99a792",
       "root": "curl-curl-8_23_0"
     }
+  },
+  "nsight_aftermath": {
+    "repository": "NVIDIA Nsight Aftermath SDK",
+    "revision": "2026.3.0.26197 (Windows), 2026.3.1.26217 (Linux)",
+    "login_required": true,
+    "archives": {
+      "windows_x64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_x64/NVIDIA_Nsight_Aftermath_SDK_2026.3.0.26197-windows_x64.zip",
+        "sha256": "e38136a60110199559b7365d3ea4ec0cb5588dc2b0f593877d864e0299659a3f"
+      },
+      "windows_arm64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_arm64/nvidia_nsight_aftermath_sdk_2026.3.0.26197-windows_arm64.zip",
+        "sha256": "5fbaac04f653d397947fb4819c548c252724606a2718c540d0e68716872f9088"
+      },
+      "linux_x64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_x64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_x64.tgz",
+        "sha256": "07b86063c680b7a2ef9b1b29d04162a9b0d50c146bd16d4d5e5abf008ca9bb99"
+      },
+      "linux_arm64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_arm64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_arm64.tgz",
+        "sha256": "d3e60643cb2fc1e4c0dd5c207e138ce65967791bc33a2999b63c0f551183370c"
+      }
+    }
   }
 }

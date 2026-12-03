@@ -134,8 +134,6 @@ macOS linux-x64: macOS/module.jai: #assert failed: macOS requires its documented
 macOS wasm: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
-nvidia_aftermath linux-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
-nvidia_aftermath linux-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath macos-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath macos-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath wasm: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform

@@ -14,7 +14,7 @@ TARGETS = (
 )
 SUPPORTED_OS = {
     "macOS": {"macos"},
-    "nvidia_aftermath": {"windows"},
+    "nvidia_aftermath": {"windows", "linux"},
 }
 
 
@@ -44,7 +44,7 @@ class ReviewedTargetGuards(unittest.TestCase):
             if target.split("-")[0] not in supported
         }
         self.assertEqual(actual, expected)
-        self.assertEqual(len(expected), 10)
+        self.assertEqual(len(expected), 8)
         for module, supported in SUPPORTED_OS.items():
             for target in TARGETS:
                 if target.split("-")[0] in supported:

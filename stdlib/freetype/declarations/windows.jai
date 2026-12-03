@@ -4,6 +4,9 @@
 
 #scope_file
 
+#import "Math";
+
+ptrdiff_t :: s64;
 libfreetype :: #library,system "freetype";
 
 #scope_export
