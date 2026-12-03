@@ -105,6 +105,26 @@ fn jaifmt() {
     replay("jaifmt", jai_fuzz_harness::jaifmt);
 }
 
+#[test]
+fn jacket_dep() {
+    replay("jacket_dep", jai_fuzz_harness::jacket_dep);
+}
+
+#[test]
+fn windows_imports() {
+    replay("windows_imports", jai_fuzz_harness::windows_imports);
+}
+
+#[test]
+fn doc_diagnostic() {
+    replay("doc_diagnostic", jai_fuzz_harness::doc_diagnostic);
+}
+
+#[test]
+fn coverage() {
+    replay("coverage", jai_fuzz_harness::coverage);
+}
+
 // END generated
 
 /// A metaprogram that answers every `FAILED_IMPORT` with a file the sandbox does not have must

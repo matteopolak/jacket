@@ -115,7 +115,14 @@ When a side is a launcher from [`tools/lockdown`](lockdown.md), `--out` must be 
 
 cargo-fuzz (libFuzzer). Every panic, abort, hang, stack overflow and runaway allocation is a bug: bad input must give a diagnostic. `jaifmt` must also not change what a program means.
 
-`fuzz/` is its own Cargo workspace. `fuzz/harness` has one function per target taking `&[u8]`, plus the grammar-based generator; `cargo test` replays inputs through it. `fuzz/targets.json` is the one list of targets (length, timeout, seed tree). `lsp_json` also checks that the framing layer gives the same messages however its input is cut into pieces (the first two input bytes choose the piece size and body limit), and hands the session the messages the decoder gives, from the framed lines and from the raw bytes read as a stream. Targets: `lexer`, `parser`, `check`, `interp`, `generated`, `lsp`, `lsp_json`, `lsp_edits`, `lsp_typing`, `lsp_workspace`, `jaifmt`, `jailint_fix`, `jacket_config`, `metaprogram`.
+`fuzz/` is its own Cargo workspace. `fuzz/harness` has one function per target taking `&[u8]`, plus the grammar-based generator; `cargo test` replays inputs through it. `fuzz/targets.json` is the one list of targets (length, timeout, seed tree). `lsp_json` also checks that the framing layer gives the same messages however its input is cut into pieces (the first two input bytes choose the piece size and body limit), and hands the session the messages the decoder gives, from the framed lines and from the raw bytes read as a stream. Targets: `lexer`, `parser`, `check`, `interp`, `generated`, `lsp`, `lsp_json`, `lsp_edits`, `lsp_typing`, `lsp_workspace`, `jaifmt`, `jailint_fix`, `jacket_config`, `metaprogram`, and these for what jacket and the interpreter read from outside:
+
+| Target | Reads | Checks |
+| --- | --- | --- |
+| `jacket_dep` | gitlinks, `.gitmodules`, `git ls-remote` output, a dependency spec and a dependency's `jacket.toml`, separated by `0xff` bytes | every submodule path and every search folder a dependency adds stays inside the project or the dependency |
+| `windows_imports` | a Windows import library (the first byte picks the CPU) | each DLL it names is a bare file name, and each import names one of them |
+| `doc_diagnostic` | a compiler message, coloured for the docs site | the output is balanced `<span>` markup whose text is the escaped input |
+| `coverage` | a `jaic -coverage` run file and `llvm-dwarfdump` line table, separated by a `0xff` byte | a test's rows are inside its block table, and each block's lines are valid |
 
 ```sh
 cargo install cargo-fuzz
