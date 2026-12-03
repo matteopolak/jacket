@@ -68,6 +68,7 @@ Fuzzing and parser fixes.
 - `Http.header_name_string` gives `""` for a value the enum does not declare.
 - The HTTP parser reports the same error offset, error kind and body bytes however the input is split.
 - `lz4`, `xxHash`, the stb modules, `meshoptimizer` and `MojoShader` are generated from the headers of the versions the release ships.
+- `lz4`, `xxHash`, the stb modules, `meshoptimizer`, `MojoShader` and `freetype` are generated from the headers the release builds.
 - `Bindings_Generator` no longer binds command-line macros, or include guards whose names do not end in `_H`.
 - `Bindings_Generator` renames a function type's parameter named like a keyword, such as `context`.
 - `Bindings_Generator` binds a pointer to a function type named by a typedef as that procedure type.

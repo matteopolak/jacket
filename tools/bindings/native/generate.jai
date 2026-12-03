@@ -1,14 +1,16 @@
 // Writes the declarations of one stdlib binding module from pinned C headers, with Bindings_Generator.
 //
-// generate MODULE OUTPUT HEADER PIN=FOLDER...
+// jaic generate.jai -interp -add "BINDINGS_OS :: OS;" -- MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]
 //
-// OUTPUT is the declarations file and HEADER a file holding the comment that leads it. Each PIN=FOLDER
-// names the folder a pinned source was fetched into. Each module's headers, defines and libraries are in
-// `MODULES` below. Run it through `generate.py`, which fetches the pins and formats the result.
+// BINDINGS_OS is the system the declarations are for. OUTPUT is the declarations file and HEADER a file
+// holding the comment that leads it. Each PIN=FOLDER names the folder a pinned source was fetched into.
+// Arguments after `--` go to clang: the target and C library headers of another system. Each module's
+// headers, defines and libraries are in `MODULES` below. Run it through `generate.py`, which fetches the
+// pins and formats the result.
 #import "Basic";
 #import "String";
 #import "File";
-B :: #import "Bindings_Generator";
+B :: #import "Bindings_Generator"(TARGET_OS = BINDINGS_OS);
 
 // How one module is generated. A path starts with the name of the pin it is in: `lz4/lib/lz4.h`.
 Module :: struct {
@@ -82,12 +84,19 @@ MODULES :: Module.[
         library = "libmojoshader",
         preamble = "libmojoshader :: #library,system \"mojoshader\";",
     },
+    .{
+        name = "freetype",
+        headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
+        includes = .["freetype/include"],
+        library = "libfreetype",
+        preamble = "libfreetype :: #library,system \"freetype\";",
+    },
 ];
 
 main :: () {
     args := get_command_line_arguments();
     if args.count < 4 {
-        print("usage: generate MODULE OUTPUT HEADER PIN=FOLDER...\n");
+        print("usage: generate MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
         exit(2);
     }
 
@@ -99,7 +108,14 @@ main :: () {
         exit(2);
     }
 
+    clang_arguments: [] string;
+
     for index: 4..args.count - 1 {
+        if args[index] == "--" {
+            clang_arguments = array_view(args, index + 1);
+            break;
+        }
+
         found, pin, folder := split_from_left(args[index], #char "=");
         if !found {
             print("expected PIN=FOLDER, got %\n", args[index]);
@@ -122,6 +138,8 @@ main :: () {
     for module.headers array_add(*options.source_files, pinned_path(it));
     for module.includes array_add(*options.include_paths, pinned_path(it));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
+
+    array_add(*options.extra_clang_arguments, ..clang_arguments);
 
     library: B.Library_Info;
     library.identifier = module.library;

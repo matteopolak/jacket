@@ -24,6 +24,8 @@ cd tools && PYTHONPATH=. python3 developer_checks/build_generator_platform.py
 
 The output is formatted with the checkout's `jaifmt` (`--formatter` picks another).
 
+`declarations.jai` is generated from the host's C headers and serves every system but Windows. A module whose types change on Windows, where `long` is 32 bits, also gets `declarations/windows.jai`, generated against the MinGW-w64 C headers; its `module.jai` loads the one for the target. Those modules are listed in `WINDOWS` in `generate.py`, and generating them needs `x86_64-w64-mingw32-gcc` on `PATH`.
+
 ## Adding a module
 
 1. Pin the source in one of the two manifests.
