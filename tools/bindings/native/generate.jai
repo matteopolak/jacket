@@ -33,10 +33,15 @@ Module :: struct {
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
+    // Enums whose values share a prefix that the header's own last value (`CURL_LAST`) hides, as {enum, prefix}.
+    enum_prefixes: [][2] string;
     // Typedefs written as the type they stand for.
     unwrap: [] string;
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
+    // More headers and defines when the declarations are for Windows.
+    windows_headers: [] string;
+    windows_defines: [] string;
 }
 
 MODULES :: Module.[
@@ -150,6 +155,24 @@ MODULES :: Module.[
         library = "d3d12",
         preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
     },
+    .{
+        name = "Vulkan",
+        folder = "vulkan_headers/include",
+        includes = .["vulkan_headers/include"],
+        headers = .["vulkan/vulkan.h"],
+        windows_defines = .["VK_USE_PLATFORM_WIN32_KHR"],
+        library = "vulkan",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\nvulkan :: #library,system \"vulkan\"; @native(external)",
+    },
+    .{
+        name = "Curl",
+        enum_prefixes = .[.["CURLcode", "CURLE_"]],
+        folder = "curl/include",
+        headers = .["curl/curl.h"],
+        includes = .["curl/include"],
+        library = "libcurl",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
+    },
 ];
 
 main :: () {
@@ -196,10 +219,16 @@ main :: () {
 
     for module.headers array_add(*options.source_files, pinned_path(ifx module.folder then tprint("%/%", module.folder, it) else it));
     for module.system_types array_add(*options.system_types_to_include, it);
+    for module.enum_prefixes array_add(*options.strip_enum_value_prefixes, it);
     for module.unwrap array_add(*options.typedef_prefixes_to_unwrap, it);
     for module.includes array_add(*options.include_paths, pinned_path(it));
     for module.system_includes array_add(*options.extra_clang_arguments, tprint("-isystem%", pinned_path(it)));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
+
+    if BINDINGS_OS == Operating_System_Tag.WINDOWS {
+        for module.windows_headers array_add(*options.source_files, pinned_path(ifx module.folder then tprint("%/%", module.folder, it) else it));
+        for module.windows_defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
+    }
 
     if module.cplusplus {
         array_add(*options.extra_clang_arguments, "-x", "c++");

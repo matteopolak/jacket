@@ -28,6 +28,8 @@ The output is formatted with the checkout's `jaifmt` (`--formatter` picks anothe
 
 A module that exists only on Windows, such as the Direct3D ones, gets one `declarations.jai` generated the same way, from the MinGW-w64 headers pinned as `mingw_w64` in `tools/native_bindings/dependencies.json`. Its headers are parsed as C++ so the COM interfaces become structs with a virtual table. Those modules are listed in `WINDOWS_ONLY` in `generate.py`. An interface's identifier is written as a constant named `<interface>_UUID`, read from the header's `__CRT_UUID_DECL`.
 
+`Vulkan` is generated from the `vulkan_headers` pin, with `VK_USE_PLATFORM_WIN32_KHR` defined for the Windows file, and `Curl` from the `curl` pin. A module's `enum_prefixes` names the prefix of an enum's values when the header's own last value, such as `CURL_LAST`, hides it.
+
 ## Adding a module
 
 1. Pin the source in one of the two manifests.

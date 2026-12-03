@@ -42,11 +42,13 @@ MODULES = {
     'dxgi': [(SDK_HEADERS, 'mingw_w64')],
     'd3d11': [(SDK_HEADERS, 'mingw_w64')],
     'd3d12': [(SDK_HEADERS, 'mingw_w64')],
+    'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
+    'Curl': [(SDK_HEADERS, 'curl')],
 }
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'freetype'}
+WINDOWS = {'freetype', 'Vulkan', 'Curl'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d11', 'd3d12'}

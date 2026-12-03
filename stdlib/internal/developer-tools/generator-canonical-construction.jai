@@ -685,6 +685,16 @@ gm_record_categories :: (record: *Struct, cur: CXCursor) {
     }
 }
 
+// C has no nested tag scopes: a tag that a record only mentions (`const struct other *p;`) is a file-scope name.
+// Definitions written inside a record stay members of it.
+gm_c_file_scope_tag :: (cur: CXCursor, parent: CXCursor) -> bool {
+    if cur.kind != .StructDecl && cur.kind != .UnionDecl && cur.kind != .EnumDecl return false;
+    if parent.kind != .StructDecl && parent.kind != .UnionDecl return false;
+    if clang_getCursorLanguage(cur) != .C || clang_isCursorDefinition(cur) != 0 return false;
+
+    return clang_Cursor_isAnonymous(cur) == 0;
+}
+
 gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, type_only := false) -> *Declaration { // jailint: allow(cognitive_complexity)
     cur := cur;
     session := gm_current_session();
@@ -723,6 +733,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
     completed := false;
 
+    c_file_scope_tag := gm_c_file_scope_tag(cur, parent);
     definition := clang_getCursorDefinition(cur);
 
     if (kind == .STRUCT || kind == .ENUM) && clang_Cursor_isNull(definition) == 0 cur = definition;
@@ -768,7 +779,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         gm_record_categories(cast(*Struct) declaration, cur);
     }
 
-    if clang_Cursor_isNull(parent) == 0 && parent.kind != .TranslationUnit {
+    if clang_Cursor_isNull(parent) == 0 && parent.kind != .TranslationUnit && !c_file_scope_tag {
         parent_canonical := clang_getCanonicalCursor(parent);
         parent_found, parent_declaration := GM_Table.table_find(*generator.declarations_by_cursor, parent_canonical);
 
@@ -987,7 +998,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
             return null;
         }
 
-        if kind == .STRUCT {
+        if kind == .STRUCT && !gm_c_file_scope_tag(child, cur) {
             st := cast(*Struct) declaration;
 
             gm_append_scope_member(session, *st.declarations, child_declaration);

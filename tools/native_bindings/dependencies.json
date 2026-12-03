@@ -212,5 +212,42 @@
     "license": [
       "COPYING"
     ]
+  },
+  "opengl_registry": {
+    "repository": "KhronosGroup/OpenGL-Registry",
+    "revision": "6af574a14089ccfee87efe230ebcdd8742859813",
+    "files": {
+      "api/GL/glcorearb.h": "65fae555a8b3b5709099837001e0c14228b3e45651e2d0fa2ad22649833921e1",
+      "api/GL/glext.h": "d7b6f15b1bb209e08bd6ada36983f8bb40429e66c24083aa2474d55205d97047",
+      "api/GL/glxext.h": "1bf92ab24793a640dd4f4072fddeb64da8730bde34fe42d2c7cf16a8bbe579a3",
+      "api/GL/wglext.h": "f6830dd670574c46dd58b119a21d857edc1dd161cba23e8644dffb6920999f68"
+    }
+  },
+  "egl_registry": {
+    "repository": "KhronosGroup/EGL-Registry",
+    "revision": "aa39a34729e6d20b0b982e279c351976a5c91075",
+    "files": {
+      "api/EGL/egl.h": "a7c24c828bf2e1a4dfe6511b4f4812b948a285eb54787074015896976d4da076",
+      "api/EGL/eglext.h": "210064270c19924a15452287a005d59a8af8b4414d22957c04b80649c1466d33",
+      "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441"
+    }
+  },
+  "vulkan_headers": {
+    "repository": "KhronosGroup/Vulkan-Headers",
+    "revision": "v1.4.363",
+    "archive": {
+      "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/v1.4.363",
+      "sha256": "cbaf687d3c59b9666fe080e7f8396b6b4f4d344a768ee6b337c59852f4526b68",
+      "root": "Vulkan-Headers-1.4.363"
+    }
+  },
+  "curl": {
+    "repository": "curl/curl",
+    "revision": "curl-8_23_0",
+    "archive": {
+      "url": "https://codeload.github.com/curl/curl/tar.gz/curl-8_23_0",
+      "sha256": "d0605d5883124ef5ae64c6d2b307e1417c482b362583b57491fdf37d9a99a792",
+      "root": "curl-curl-8_23_0"
+    }
   }
 }

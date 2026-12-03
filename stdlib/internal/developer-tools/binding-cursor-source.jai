@@ -347,7 +347,8 @@ binding_open_evaluation_probe :: (input: *GM_Sessions.Parse_Input, expression: s
 
     defer free_buffers(*source);
     append(*source, primary);
-    print_to_builder(*source, "\n#undef %\n__typeof__((%)) % = %;\n", name, expression, name, expression);
+    // The primary source may be included again by one of its own headers, which must not declare the probe twice.
+    print_to_builder(*source, "\n#ifndef %_PROBE\n#define %_PROBE\n#undef %\n__typeof__((%)) % = %;\n#endif\n", name, name, name, expression, name, expression);
     if source.failed return null, empty, false, false;
 
     contents := builder_to_string(*source);
