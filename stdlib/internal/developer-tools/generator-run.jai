@@ -136,7 +136,8 @@ gr_reach_type :: (state: *Reach_State, type: *CType) {
         for argument: type.type_of_function.arguments if argument && argument.type gr_reach_type(state, argument.type);
     }
 
-    if type.type_of_typedef gr_bind_system_declaration(state, type.type_of_typedef);
+    // A `va_list` is a compiler builtin with no declaration to bind; the module that uses it spells it.
+    if type.type_of_typedef && !gm_va_list(type) gr_bind_system_declaration(state, type.type_of_typedef);
     if type.type_of_enum gr_bind_system_declaration(state, type.type_of_enum);
 
     record := type.type_of_struct;
