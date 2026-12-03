@@ -4,7 +4,7 @@
 //
 // The caller owns the result and releases it with `CFRelease`.
 cfstring_from_string :: (str: string) -> CFStringRef {
-    return CFStringCreateWithBytes(null, str.data, str.count, cast(u32) kCFStringEncodingUTF8, 0);
+    return CFStringCreateWithBytes(null, str.data, str.count, kCFStringEncodingUTF8, 0);
 }
 
 // Returns the UTF-8 bytes of `cfstring` as a string.
@@ -15,14 +15,14 @@ to_string :: (cfstring: CFStringRef) -> string {
     length := CFStringGetLength(cfstring);
     if length == 0 return "";
 
-    capacity := CFStringGetMaximumSizeForEncoding(length, cast(u32) kCFStringEncodingUTF8);
+    capacity := CFStringGetMaximumSizeForEncoding(length, kCFStringEncodingUTF8);
     if capacity < 0 binding_abort();
 
     memory := context.allocator.proc(.ALLOCATE, capacity, 0, null, context.allocator.data);
     if !memory binding_abort();
 
     used: CFIndex;
-    converted := CFStringGetBytes(cfstring, CFRange.{ 0, length }, cast(u32) kCFStringEncodingUTF8, 0, 0,
+    converted := CFStringGetBytes(cfstring, CFRange.{ 0, length }, kCFStringEncodingUTF8, 0, 0,
                                   cast(*u8) memory, capacity, *used);
 
     if converted != length {

@@ -192,23 +192,14 @@ UniversalProcHandle :: *UniversalProcPtr;
 PRefCon :: *void;
 URefCon :: *void;
 SRefCon :: *void;
-
-using anon_enum :: enum u32 {
-    noErr :: cast(u32) (0);
-}
-
-using anon_enum_1 :: enum u32 {
-    kNilOptions :: cast(u32) (0);
-}
-
-using anon_enum_2 :: enum u32 {
-    kVariableLengthArray :: cast(u32) (1);
-}
-
-using anon_enum_3 :: enum u32 {
-    kUnknownType :: cast(u32) (1061109567);
-}
-
+anon_enum :: u32;
+noErr :: 0;
+anon_enum_1 :: u32;
+kNilOptions :: 0;
+anon_enum_2 :: u32;
+kVariableLengthArray :: 1;
+anon_enum_3 :: u32;
+kUnknownType :: 1061109567;
 UnicodeScalarValue :: u32;
 UTF32Char :: u32;
 UTF16Char :: u16;
@@ -271,18 +262,15 @@ FixedRect :: struct #no_padding {
 }
 
 CharParameter :: s16;
-
-using anon_enum_4 :: enum u32 {
-    normal :: cast(u32) (0);
-    bold :: cast(u32) (1);
-    italic :: cast(u32) (2);
-    underline :: cast(u32) (4);
-    outline :: cast(u32) (8);
-    shadow :: cast(u32) (16);
-    condense :: cast(u32) (32);
-    extend :: cast(u32) (64);
-}
-
+anon_enum_4 :: u32;
+normal :: 0;
+bold :: 1;
+italic :: 2;
+underline :: 4;
+outline :: 8;
+shadow :: 16;
+condense :: 32;
+extend :: 64;
 Style :: u8;
 StyleParameter :: s16;
 StyleField :: Style;
@@ -306,12 +294,11 @@ NumVersion :: struct {
     majorRev: u8;
 }
 
-using anon_enum_5 :: enum u32 {
-    developStage :: cast(u32) (32);
-    alphaStage :: cast(u32) (64);
-    betaStage :: cast(u32) (96);
-    finalStage :: cast(u32) (128);
-}
+anon_enum_5 :: u32;
+developStage :: 32;
+alphaStage :: 64;
+betaStage :: 96;
+finalStage :: 128;
 
 NumVersionVariant :: union {
     parts: NumVersion #align 2;
@@ -354,13 +341,10 @@ CFStringRef :: *__CFString;
 CFMutableStringRef :: *__CFString;
 CFPropertyListRef :: CFTypeRef;
 CFComparisonResult :: CFIndex;
-
-using anon_enum_6 :: enum s32 {
-    kCFCompareLessThan :: cast(s32) (-1);
-    kCFCompareEqualTo :: cast(s32) (0);
-    kCFCompareGreaterThan :: cast(s32) (1);
-}
-
+anon_enum_6 :: s32;
+kCFCompareLessThan :: -1;
+kCFCompareEqualTo :: 0;
+kCFCompareGreaterThan :: 1;
 CFComparatorFunction :: #type (val1: *void, val2: *void, _context: *void) -> CFComparisonResult #c_call;
 
 CFRange :: struct {
@@ -561,13 +545,10 @@ CFBitVectorFlipBits :: (bv: CFMutableBitVectorRef, range: CFRange) -> void #c_ca
 CFBitVectorSetBitAtIndex :: (bv: CFMutableBitVectorRef, idx: CFIndex, value: CFBit) -> void #c_call #foreign CoreServices;
 CFBitVectorSetBits :: (bv: CFMutableBitVectorRef, range: CFRange, value: CFBit) -> void #c_call #foreign CoreServices;
 CFBitVectorSetAllBits :: (bv: CFMutableBitVectorRef, value: CFBit) -> void #c_call #foreign CoreServices;
-
-using __CFByteOrder :: enum u32 {
-    CFByteOrderUnknown :: cast(u32) (0);
-    CFByteOrderLittleEndian :: cast(u32) (1);
-    CFByteOrderBigEndian :: cast(u32) (2);
-}
-
+__CFByteOrder :: u32;
+CFByteOrderUnknown :: 0;
+CFByteOrderLittleEndian :: 1;
+CFByteOrderBigEndian :: 2;
 CFByteOrder :: CFIndex;
 
 CFSwappedFloat32 :: struct {
@@ -633,14 +614,11 @@ __CFNotificationCenter :: struct {} // Native incomplete type; pointers only.
 CFNotificationCenterRef :: *__CFNotificationCenter;
 CFNotificationCallback :: #type (center: CFNotificationCenterRef, observer: *void, name: CFNotificationName, object: *void, userInfo: CFDictionaryRef) -> void #c_call;
 CFNotificationSuspensionBehavior :: CFIndex;
-
-using anon_enum_7 :: enum u32 {
-    CFNotificationSuspensionBehaviorDrop :: cast(u32) (1);
-    CFNotificationSuspensionBehaviorCoalesce :: cast(u32) (2);
-    CFNotificationSuspensionBehaviorHold :: cast(u32) (3);
-    CFNotificationSuspensionBehaviorDeliverImmediately :: cast(u32) (4);
-}
-
+anon_enum_7 :: u32;
+CFNotificationSuspensionBehaviorDrop :: 1;
+CFNotificationSuspensionBehaviorCoalesce :: 2;
+CFNotificationSuspensionBehaviorHold :: 3;
+CFNotificationSuspensionBehaviorDeliverImmediately :: 4;
 CFNotificationCenterGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFNotificationCenterGetLocalCenter :: () -> CFNotificationCenterRef #c_call #foreign CoreServices;
 CFNotificationCenterGetDistributedCenter :: () -> CFNotificationCenterRef #c_call #foreign CoreServices;
@@ -649,12 +627,9 @@ CFNotificationCenterAddObserver :: (center: CFNotificationCenterRef, observer: *
 CFNotificationCenterRemoveObserver :: (center: CFNotificationCenterRef, observer: *void, name: CFNotificationName, object: *void) -> void #c_call #foreign CoreServices;
 CFNotificationCenterRemoveEveryObserver :: (center: CFNotificationCenterRef, observer: *void) -> void #c_call #foreign CoreServices;
 CFNotificationCenterPostNotification :: (center: CFNotificationCenterRef, name: CFNotificationName, object: *void, userInfo: CFDictionaryRef, deliverImmediately: Boolean) -> void #c_call #foreign CoreServices;
-
-using anon_enum_8 :: enum u32 {
-    kCFNotificationDeliverImmediately :: cast(u32) (1);
-    kCFNotificationPostToAllSessions :: cast(u32) (2);
-}
-
+anon_enum_8 :: u32;
+kCFNotificationDeliverImmediately :: 1;
+kCFNotificationPostToAllSessions :: 2;
 CFNotificationCenterPostNotificationWithOptions :: (center: CFNotificationCenterRef, name: CFNotificationName, object: *void, userInfo: CFDictionaryRef, options: CFOptionFlags) -> void #c_call #foreign CoreServices;
 CFLocaleIdentifier :: CFStringRef;
 CFLocaleKey :: CFStringRef;
@@ -675,15 +650,12 @@ CFLocaleCreateCanonicalLocaleIdentifierFromScriptManagerCodes :: (allocator: CFA
 CFLocaleCreateLocaleIdentifierFromWindowsLocaleCode :: (allocator: CFAllocatorRef, lcid: u32) -> CFLocaleIdentifier #c_call #foreign CoreServices;
 CFLocaleGetWindowsLocaleCodeFromLocaleIdentifier :: (localeIdentifier: CFLocaleIdentifier) -> u32 #c_call #foreign CoreServices;
 CFLocaleLanguageDirection :: CFIndex;
-
-using anon_enum_9 :: enum u32 {
-    kCFLocaleLanguageDirectionUnknown :: cast(u32) (0);
-    kCFLocaleLanguageDirectionLeftToRight :: cast(u32) (1);
-    kCFLocaleLanguageDirectionRightToLeft :: cast(u32) (2);
-    kCFLocaleLanguageDirectionTopToBottom :: cast(u32) (3);
-    kCFLocaleLanguageDirectionBottomToTop :: cast(u32) (4);
-}
-
+anon_enum_9 :: u32;
+kCFLocaleLanguageDirectionUnknown :: 0;
+kCFLocaleLanguageDirectionLeftToRight :: 1;
+kCFLocaleLanguageDirectionRightToLeft :: 2;
+kCFLocaleLanguageDirectionTopToBottom :: 3;
+kCFLocaleLanguageDirectionBottomToTop :: 4;
 CFLocaleGetLanguageCharacterDirection :: (isoLangCode: CFStringRef) -> CFLocaleLanguageDirection #c_call #foreign CoreServices;
 CFLocaleGetLanguageLineDirection :: (isoLangCode: CFStringRef) -> CFLocaleLanguageDirection #c_call #foreign CoreServices;
 CFLocaleCreateComponentsFromLocaleIdentifier :: (allocator: CFAllocatorRef, localeID: CFLocaleIdentifier) -> CFDictionaryRef #c_call #foreign CoreServices;
@@ -773,17 +745,14 @@ CFGregorianUnits :: struct {
 }
 
 CFGregorianUnitFlags :: CFOptionFlags;
-
-using anon_enum_10 :: enum u32 {
-    kCFGregorianUnitsYears :: cast(u32) (1);
-    kCFGregorianUnitsMonths :: cast(u32) (2);
-    kCFGregorianUnitsDays :: cast(u32) (4);
-    kCFGregorianUnitsHours :: cast(u32) (8);
-    kCFGregorianUnitsMinutes :: cast(u32) (16);
-    kCFGregorianUnitsSeconds :: cast(u32) (32);
-    kCFGregorianAllUnits :: cast(u32) (16777215);
-}
-
+anon_enum_10 :: u32;
+kCFGregorianUnitsYears :: 1;
+kCFGregorianUnitsMonths :: 2;
+kCFGregorianUnitsDays :: 4;
+kCFGregorianUnitsHours :: 8;
+kCFGregorianUnitsMinutes :: 16;
+kCFGregorianUnitsSeconds :: 32;
+kCFGregorianAllUnits :: 16777215;
 CFGregorianDateIsValid :: (gdate: CFGregorianDate, unitFlags: CFOptionFlags) -> Boolean #c_call #foreign CoreServices;
 CFGregorianDateGetAbsoluteTime :: (gdate: CFGregorianDate, tz: CFTimeZoneRef) -> CFAbsoluteTime #c_call #foreign CoreServices;
 CFAbsoluteTimeGetGregorianDate :: (at: CFAbsoluteTime, tz: CFTimeZoneRef) -> CFGregorianDate #c_call #foreign CoreServices;
@@ -811,36 +780,30 @@ CFDataAppendBytes :: (theData: CFMutableDataRef, bytes: *u8, length: CFIndex) ->
 CFDataReplaceBytes :: (theData: CFMutableDataRef, range: CFRange, newBytes: *u8, newLength: CFIndex) -> void #c_call #foreign CoreServices;
 CFDataDeleteBytes :: (theData: CFMutableDataRef, range: CFRange) -> void #c_call #foreign CoreServices;
 CFDataSearchFlags :: CFOptionFlags;
-
-using anon_enum_11 :: enum u32 {
-    kCFDataSearchBackwards :: cast(u32) (1);
-    kCFDataSearchAnchored :: cast(u32) (2);
-}
-
+anon_enum_11 :: u32;
+kCFDataSearchBackwards :: 1;
+kCFDataSearchAnchored :: 2;
 CFDataFind :: (theData: CFDataRef, dataToFind: CFDataRef, searchRange: CFRange, compareOptions: CFDataSearchFlags) -> CFRange #c_call #foreign CoreServices;
 __CFCharacterSet :: struct {} // Native incomplete type; pointers only.
 CFCharacterSetRef :: *__CFCharacterSet;
 CFMutableCharacterSetRef :: *__CFCharacterSet;
 CFCharacterSetPredefinedSet :: CFIndex;
-
-using anon_enum_12 :: enum u32 {
-    kCFCharacterSetControl :: cast(u32) (1);
-    kCFCharacterSetWhitespace :: cast(u32) (2);
-    kCFCharacterSetWhitespaceAndNewline :: cast(u32) (3);
-    kCFCharacterSetDecimalDigit :: cast(u32) (4);
-    kCFCharacterSetLetter :: cast(u32) (5);
-    kCFCharacterSetLowercaseLetter :: cast(u32) (6);
-    kCFCharacterSetUppercaseLetter :: cast(u32) (7);
-    kCFCharacterSetNonBase :: cast(u32) (8);
-    kCFCharacterSetDecomposable :: cast(u32) (9);
-    kCFCharacterSetAlphaNumeric :: cast(u32) (10);
-    kCFCharacterSetPunctuation :: cast(u32) (11);
-    kCFCharacterSetCapitalizedLetter :: cast(u32) (13);
-    kCFCharacterSetSymbol :: cast(u32) (14);
-    kCFCharacterSetNewline :: cast(u32) (15);
-    kCFCharacterSetIllegal :: cast(u32) (12);
-}
-
+anon_enum_12 :: u32;
+kCFCharacterSetControl :: 1;
+kCFCharacterSetWhitespace :: 2;
+kCFCharacterSetWhitespaceAndNewline :: 3;
+kCFCharacterSetDecimalDigit :: 4;
+kCFCharacterSetLetter :: 5;
+kCFCharacterSetLowercaseLetter :: 6;
+kCFCharacterSetUppercaseLetter :: 7;
+kCFCharacterSetNonBase :: 8;
+kCFCharacterSetDecomposable :: 9;
+kCFCharacterSetAlphaNumeric :: 10;
+kCFCharacterSetPunctuation :: 11;
+kCFCharacterSetCapitalizedLetter :: 13;
+kCFCharacterSetSymbol :: 14;
+kCFCharacterSetNewline :: 15;
+kCFCharacterSetIllegal :: 12;
 CFCharacterSetGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFCharacterSetGetPredefined :: (theSetIdentifier: CFCharacterSetPredefinedSet) -> CFCharacterSetRef #c_call #foreign CoreServices;
 CFCharacterSetCreateWithCharactersInRange :: (alloc: CFAllocatorRef, theRange: CFRange) -> CFCharacterSetRef #c_call #foreign CoreServices;
@@ -888,24 +851,21 @@ CFErrorCopyFailureReason :: (err: CFErrorRef) -> CFStringRef #c_call #foreign Co
 CFErrorCopyRecoverySuggestion :: (err: CFErrorRef) -> CFStringRef #c_call #foreign CoreServices;
 CFStringEncoding :: u32;
 CFStringBuiltInEncodings :: CFStringEncoding;
-
-using anon_enum_13 :: enum u32 {
-    kCFStringEncodingMacRoman :: cast(u32) (0);
-    kCFStringEncodingWindowsLatin1 :: cast(u32) (1280);
-    kCFStringEncodingISOLatin1 :: cast(u32) (513);
-    kCFStringEncodingNextStepLatin :: cast(u32) (2817);
-    kCFStringEncodingASCII :: cast(u32) (1536);
-    kCFStringEncodingUnicode :: cast(u32) (256);
-    kCFStringEncodingUTF8 :: cast(u32) (134217984);
-    kCFStringEncodingNonLossyASCII :: cast(u32) (3071);
-    kCFStringEncodingUTF16 :: cast(u32) (256);
-    kCFStringEncodingUTF16BE :: cast(u32) (268435712);
-    kCFStringEncodingUTF16LE :: cast(u32) (335544576);
-    kCFStringEncodingUTF32 :: cast(u32) (201326848);
-    kCFStringEncodingUTF32BE :: cast(u32) (402653440);
-    kCFStringEncodingUTF32LE :: cast(u32) (469762304);
-}
-
+anon_enum_13 :: u32;
+kCFStringEncodingMacRoman :: 0;
+kCFStringEncodingWindowsLatin1 :: 1280;
+kCFStringEncodingISOLatin1 :: 513;
+kCFStringEncodingNextStepLatin :: 2817;
+kCFStringEncodingASCII :: 1536;
+kCFStringEncodingUnicode :: 256;
+kCFStringEncodingUTF8 :: 134217984;
+kCFStringEncodingNonLossyASCII :: 3071;
+kCFStringEncodingUTF16 :: 256;
+kCFStringEncodingUTF16BE :: 268435712;
+kCFStringEncodingUTF16LE :: 335544576;
+kCFStringEncodingUTF32 :: 201326848;
+kCFStringEncodingUTF32BE :: 402653440;
+kCFStringEncodingUTF32LE :: 469762304;
 CFStringGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFStringCreateWithPascalString :: (alloc: CFAllocatorRef, pStr: ConstStr255Param, encoding: CFStringEncoding) -> CFStringRef #c_call #foreign CoreServices;
 CFStringCreateWithCString :: (alloc: CFAllocatorRef, cStr: *u8, encoding: CFStringEncoding) -> CFStringRef #c_call #foreign CoreServices;
@@ -941,19 +901,16 @@ CFStringGetFileSystemRepresentation :: (_string: CFStringRef, buffer: *u8, maxBu
 CFStringGetMaximumSizeOfFileSystemRepresentation :: (_string: CFStringRef) -> CFIndex #c_call #foreign CoreServices;
 CFStringCreateWithFileSystemRepresentation :: (alloc: CFAllocatorRef, buffer: *u8) -> CFStringRef #c_call #foreign CoreServices;
 CFStringCompareFlags :: CFOptionFlags;
-
-using anon_enum_14 :: enum u32 {
-    kCFCompareCaseInsensitive :: cast(u32) (1);
-    kCFCompareBackwards :: cast(u32) (4);
-    kCFCompareAnchored :: cast(u32) (8);
-    kCFCompareNonliteral :: cast(u32) (16);
-    kCFCompareLocalized :: cast(u32) (32);
-    kCFCompareNumerically :: cast(u32) (64);
-    kCFCompareDiacriticInsensitive :: cast(u32) (128);
-    kCFCompareWidthInsensitive :: cast(u32) (256);
-    kCFCompareForcedOrdering :: cast(u32) (512);
-}
-
+anon_enum_14 :: u32;
+kCFCompareCaseInsensitive :: 1;
+kCFCompareBackwards :: 4;
+kCFCompareAnchored :: 8;
+kCFCompareNonliteral :: 16;
+kCFCompareLocalized :: 32;
+kCFCompareNumerically :: 64;
+kCFCompareDiacriticInsensitive :: 128;
+kCFCompareWidthInsensitive :: 256;
+kCFCompareForcedOrdering :: 512;
 CFStringCompareWithOptionsAndLocale :: (theString1: CFStringRef, theString2: CFStringRef, rangeToCompare: CFRange, compareOptions: CFStringCompareFlags, locale: CFLocaleRef) -> CFComparisonResult #c_call #foreign CoreServices;
 CFStringCompareWithOptions :: (theString1: CFStringRef, theString2: CFStringRef, rangeToCompare: CFRange, compareOptions: CFStringCompareFlags) -> CFComparisonResult #c_call #foreign CoreServices;
 CFStringCompare :: (theString1: CFStringRef, theString2: CFStringRef, compareOptions: CFStringCompareFlags) -> CFComparisonResult #c_call #foreign CoreServices;
@@ -991,14 +948,11 @@ CFStringLowercase :: (theString: CFMutableStringRef, locale: CFLocaleRef) -> voi
 CFStringUppercase :: (theString: CFMutableStringRef, locale: CFLocaleRef) -> void #c_call #foreign CoreServices;
 CFStringCapitalize :: (theString: CFMutableStringRef, locale: CFLocaleRef) -> void #c_call #foreign CoreServices;
 CFStringNormalizationForm :: CFIndex;
-
-using anon_enum_15 :: enum u32 {
-    kCFStringNormalizationFormD :: cast(u32) (0);
-    kCFStringNormalizationFormKD :: cast(u32) (1);
-    kCFStringNormalizationFormC :: cast(u32) (2);
-    kCFStringNormalizationFormKC :: cast(u32) (3);
-}
-
+anon_enum_15 :: u32;
+kCFStringNormalizationFormD :: 0;
+kCFStringNormalizationFormKD :: 1;
+kCFStringNormalizationFormC :: 2;
+kCFStringNormalizationFormKC :: 3;
 CFStringNormalize :: (theString: CFMutableStringRef, theForm: CFStringNormalizationForm) -> void #c_call #foreign CoreServices;
 CFStringFold :: (theString: CFMutableStringRef, theFlags: CFStringCompareFlags, theLocale: CFLocaleRef) -> void #c_call #foreign CoreServices;
 CFStringTransform :: (_string: CFMutableStringRef, range: *CFRange, transform: CFStringRef, reverse: Boolean) -> Boolean #c_call #foreign CoreServices;
@@ -1061,16 +1015,13 @@ CFTimeZoneIsDaylightSavingTime :: (tz: CFTimeZoneRef, at: CFAbsoluteTime) -> Boo
 CFTimeZoneGetDaylightSavingTimeOffset :: (tz: CFTimeZoneRef, at: CFAbsoluteTime) -> CFTimeInterval #c_call #foreign CoreServices;
 CFTimeZoneGetNextDaylightSavingTimeTransition :: (tz: CFTimeZoneRef, at: CFAbsoluteTime) -> CFAbsoluteTime #c_call #foreign CoreServices;
 CFTimeZoneNameStyle :: CFIndex;
-
-using anon_enum_16 :: enum u32 {
-    kCFTimeZoneNameStyleStandard :: cast(u32) (0);
-    kCFTimeZoneNameStyleShortStandard :: cast(u32) (1);
-    kCFTimeZoneNameStyleDaylightSaving :: cast(u32) (2);
-    kCFTimeZoneNameStyleShortDaylightSaving :: cast(u32) (3);
-    kCFTimeZoneNameStyleGeneric :: cast(u32) (4);
-    kCFTimeZoneNameStyleShortGeneric :: cast(u32) (5);
-}
-
+anon_enum_16 :: u32;
+kCFTimeZoneNameStyleStandard :: 0;
+kCFTimeZoneNameStyleShortStandard :: 1;
+kCFTimeZoneNameStyleDaylightSaving :: 2;
+kCFTimeZoneNameStyleShortDaylightSaving :: 3;
+kCFTimeZoneNameStyleGeneric :: 4;
+kCFTimeZoneNameStyleShortGeneric :: 5;
 CFTimeZoneCopyLocalizedName :: (tz: CFTimeZoneRef, style: CFTimeZoneNameStyle, locale: CFLocaleRef) -> CFStringRef #c_call #foreign CoreServices;
 kCFTimeZoneSystemTimeZoneDidChangeNotification: CFNotificationName #elsewhere CoreServices;
 __CFCalendar :: struct {} // Native incomplete type; pointers only.
@@ -1088,25 +1039,22 @@ CFCalendarSetFirstWeekday :: (calendar: CFCalendarRef, wkdy: CFIndex) -> void #c
 CFCalendarGetMinimumDaysInFirstWeek :: (calendar: CFCalendarRef) -> CFIndex #c_call #foreign CoreServices;
 CFCalendarSetMinimumDaysInFirstWeek :: (calendar: CFCalendarRef, mwd: CFIndex) -> void #c_call #foreign CoreServices;
 CFCalendarUnit :: CFOptionFlags;
-
-using anon_enum_17 :: enum u32 {
-    kCFCalendarUnitEra :: cast(u32) (2);
-    kCFCalendarUnitYear :: cast(u32) (4);
-    kCFCalendarUnitMonth :: cast(u32) (8);
-    kCFCalendarUnitDay :: cast(u32) (16);
-    kCFCalendarUnitHour :: cast(u32) (32);
-    kCFCalendarUnitMinute :: cast(u32) (64);
-    kCFCalendarUnitSecond :: cast(u32) (128);
-    kCFCalendarUnitWeek :: cast(u32) (256);
-    kCFCalendarUnitWeekday :: cast(u32) (512);
-    kCFCalendarUnitWeekdayOrdinal :: cast(u32) (1024);
-    kCFCalendarUnitQuarter :: cast(u32) (2048);
-    kCFCalendarUnitWeekOfMonth :: cast(u32) (4096);
-    kCFCalendarUnitWeekOfYear :: cast(u32) (8192);
-    kCFCalendarUnitYearForWeekOfYear :: cast(u32) (16384);
-    kCFCalendarUnitDayOfYear :: cast(u32) (65536);
-}
-
+anon_enum_17 :: u32;
+kCFCalendarUnitEra :: 2;
+kCFCalendarUnitYear :: 4;
+kCFCalendarUnitMonth :: 8;
+kCFCalendarUnitDay :: 16;
+kCFCalendarUnitHour :: 32;
+kCFCalendarUnitMinute :: 64;
+kCFCalendarUnitSecond :: 128;
+kCFCalendarUnitWeek :: 256;
+kCFCalendarUnitWeekday :: 512;
+kCFCalendarUnitWeekdayOrdinal :: 1024;
+kCFCalendarUnitQuarter :: 2048;
+kCFCalendarUnitWeekOfMonth :: 4096;
+kCFCalendarUnitWeekOfYear :: 8192;
+kCFCalendarUnitYearForWeekOfYear :: 16384;
+kCFCalendarUnitDayOfYear :: 65536;
 CFCalendarGetMinimumRangeOfUnit :: (calendar: CFCalendarRef, unit: CFCalendarUnit) -> CFRange #c_call #foreign CoreServices;
 CFCalendarGetMaximumRangeOfUnit :: (calendar: CFCalendarRef, unit: CFCalendarUnit) -> CFRange #c_call #foreign CoreServices;
 CFCalendarGetRangeOfUnit :: (calendar: CFCalendarRef, smallerUnit: CFCalendarUnit, biggerUnit: CFCalendarUnit, at: CFAbsoluteTime) -> CFRange #c_call #foreign CoreServices;
@@ -1114,11 +1062,8 @@ CFCalendarGetOrdinalityOfUnit :: (calendar: CFCalendarRef, smallerUnit: CFCalend
 CFCalendarGetTimeRangeOfUnit :: (calendar: CFCalendarRef, unit: CFCalendarUnit, at: CFAbsoluteTime, startp: *CFAbsoluteTime, tip: *CFTimeInterval) -> Boolean #c_call #foreign CoreServices;
 CFCalendarComposeAbsoluteTime :: (calendar: CFCalendarRef, at: *CFAbsoluteTime, componentDesc: *u8, varargs_0: ..Any) -> Boolean #c_call #foreign CoreServices;
 CFCalendarDecomposeAbsoluteTime :: (calendar: CFCalendarRef, at: CFAbsoluteTime, componentDesc: *u8, varargs_0: ..Any) -> Boolean #c_call #foreign CoreServices;
-
-using anon_enum_18 :: enum u32 {
-    kCFCalendarComponentsWrap :: cast(u32) (1);
-}
-
+anon_enum_18 :: u32;
+kCFCalendarComponentsWrap :: 1;
 CFCalendarAddComponents :: (calendar: CFCalendarRef, at: *CFAbsoluteTime, options: CFOptionFlags, componentDesc: *u8, varargs_0: ..Any) -> Boolean #c_call #foreign CoreServices;
 CFCalendarGetComponentDifference :: (calendar: CFCalendarRef, startingAT: CFAbsoluteTime, resultAT: CFAbsoluteTime, options: CFOptionFlags, componentDesc: *u8, varargs_0: ..Any) -> Boolean #c_call #foreign CoreServices;
 CGFloat :: float64;
@@ -1144,13 +1089,11 @@ CGRect :: struct {
 }
 
 CGRectEdge :: u32;
-
-using anon_enum_19 :: enum u32 {
-    CGRectMinXEdge :: cast(u32) (0);
-    CGRectMinYEdge :: cast(u32) (1);
-    CGRectMaxXEdge :: cast(u32) (2);
-    CGRectMaxYEdge :: cast(u32) (3);
-}
+anon_enum_19 :: u32;
+CGRectMinXEdge :: 0;
+CGRectMinYEdge :: 1;
+CGRectMaxXEdge :: 2;
+CGRectMaxYEdge :: 3;
 
 CGAffineTransform :: struct {
     a: CGFloat #align 8;
@@ -1174,34 +1117,28 @@ CFDateFormatterRef :: *__CFDateFormatter;
 CFDateFormatterCreateDateFormatFromTemplate :: (allocator: CFAllocatorRef, tmplate: CFStringRef, options: CFOptionFlags, locale: CFLocaleRef) -> CFStringRef #c_call #foreign CoreServices;
 CFDateFormatterGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFDateFormatterStyle :: CFIndex;
-
-using anon_enum_20 :: enum u32 {
-    kCFDateFormatterNoStyle :: cast(u32) (0);
-    kCFDateFormatterShortStyle :: cast(u32) (1);
-    kCFDateFormatterMediumStyle :: cast(u32) (2);
-    kCFDateFormatterLongStyle :: cast(u32) (3);
-    kCFDateFormatterFullStyle :: cast(u32) (4);
-}
-
+anon_enum_20 :: u32;
+kCFDateFormatterNoStyle :: 0;
+kCFDateFormatterShortStyle :: 1;
+kCFDateFormatterMediumStyle :: 2;
+kCFDateFormatterLongStyle :: 3;
+kCFDateFormatterFullStyle :: 4;
 CFISO8601DateFormatOptions :: CFOptionFlags;
-
-using anon_enum_21 :: enum u32 {
-    kCFISO8601DateFormatWithYear :: cast(u32) (1);
-    kCFISO8601DateFormatWithMonth :: cast(u32) (2);
-    kCFISO8601DateFormatWithWeekOfYear :: cast(u32) (4);
-    kCFISO8601DateFormatWithDay :: cast(u32) (16);
-    kCFISO8601DateFormatWithTime :: cast(u32) (32);
-    kCFISO8601DateFormatWithTimeZone :: cast(u32) (64);
-    kCFISO8601DateFormatWithSpaceBetweenDateAndTime :: cast(u32) (128);
-    kCFISO8601DateFormatWithDashSeparatorInDate :: cast(u32) (256);
-    kCFISO8601DateFormatWithColonSeparatorInTime :: cast(u32) (512);
-    kCFISO8601DateFormatWithColonSeparatorInTimeZone :: cast(u32) (1024);
-    kCFISO8601DateFormatWithFractionalSeconds :: cast(u32) (2048);
-    kCFISO8601DateFormatWithFullDate :: cast(u32) (275);
-    kCFISO8601DateFormatWithFullTime :: cast(u32) (1632);
-    kCFISO8601DateFormatWithInternetDateTime :: cast(u32) (1907);
-}
-
+anon_enum_21 :: u32;
+kCFISO8601DateFormatWithYear :: 1;
+kCFISO8601DateFormatWithMonth :: 2;
+kCFISO8601DateFormatWithWeekOfYear :: 4;
+kCFISO8601DateFormatWithDay :: 16;
+kCFISO8601DateFormatWithTime :: 32;
+kCFISO8601DateFormatWithTimeZone :: 64;
+kCFISO8601DateFormatWithSpaceBetweenDateAndTime :: 128;
+kCFISO8601DateFormatWithDashSeparatorInDate :: 256;
+kCFISO8601DateFormatWithColonSeparatorInTime :: 512;
+kCFISO8601DateFormatWithColonSeparatorInTimeZone :: 1024;
+kCFISO8601DateFormatWithFractionalSeconds :: 2048;
+kCFISO8601DateFormatWithFullDate :: 275;
+kCFISO8601DateFormatWithFullTime :: 1632;
+kCFISO8601DateFormatWithInternetDateTime :: 1907;
 CFDateFormatterCreateISO8601Formatter :: (allocator: CFAllocatorRef, formatOptions: CFISO8601DateFormatOptions) -> CFDateFormatterRef #c_call #foreign CoreServices;
 CFDateFormatterCreate :: (allocator: CFAllocatorRef, locale: CFLocaleRef, dateStyle: CFDateFormatterStyle, timeStyle: CFDateFormatterStyle) -> CFDateFormatterRef #c_call #foreign CoreServices;
 CFDateFormatterGetLocale :: (formatter: CFDateFormatterRef) -> CFLocaleRef #c_call #foreign CoreServices;
@@ -1251,27 +1188,24 @@ kCFBooleanFalse: CFBooleanRef #elsewhere CoreServices;
 CFBooleanGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFBooleanGetValue :: (boolean: CFBooleanRef) -> Boolean #c_call #foreign CoreServices;
 CFNumberType :: CFIndex;
-
-using anon_enum_22 :: enum u32 {
-    kCFNumberSInt8Type :: cast(u32) (1);
-    kCFNumberSInt16Type :: cast(u32) (2);
-    kCFNumberSInt32Type :: cast(u32) (3);
-    kCFNumberSInt64Type :: cast(u32) (4);
-    kCFNumberFloat32Type :: cast(u32) (5);
-    kCFNumberFloat64Type :: cast(u32) (6);
-    kCFNumberCharType :: cast(u32) (7);
-    kCFNumberShortType :: cast(u32) (8);
-    kCFNumberIntType :: cast(u32) (9);
-    kCFNumberLongType :: cast(u32) (10);
-    kCFNumberLongLongType :: cast(u32) (11);
-    kCFNumberFloatType :: cast(u32) (12);
-    kCFNumberDoubleType :: cast(u32) (13);
-    kCFNumberCFIndexType :: cast(u32) (14);
-    kCFNumberNSIntegerType :: cast(u32) (15);
-    kCFNumberCGFloatType :: cast(u32) (16);
-    kCFNumberMaxType :: cast(u32) (16);
-}
-
+anon_enum_22 :: u32;
+kCFNumberSInt8Type :: 1;
+kCFNumberSInt16Type :: 2;
+kCFNumberSInt32Type :: 3;
+kCFNumberSInt64Type :: 4;
+kCFNumberFloat32Type :: 5;
+kCFNumberFloat64Type :: 6;
+kCFNumberCharType :: 7;
+kCFNumberShortType :: 8;
+kCFNumberIntType :: 9;
+kCFNumberLongType :: 10;
+kCFNumberLongLongType :: 11;
+kCFNumberFloatType :: 12;
+kCFNumberDoubleType :: 13;
+kCFNumberCFIndexType :: 14;
+kCFNumberNSIntegerType :: 15;
+kCFNumberCGFloatType :: 16;
+kCFNumberMaxType :: 16;
 __CFNumber :: struct {} // Native incomplete type; pointers only.
 CFNumberRef :: *__CFNumber;
 kCFNumberPositiveInfinity: CFNumberRef #elsewhere CoreServices;
@@ -1289,20 +1223,17 @@ __CFNumberFormatter :: struct {} // Native incomplete type; pointers only.
 CFNumberFormatterRef :: *__CFNumberFormatter;
 CFNumberFormatterGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFNumberFormatterStyle :: CFIndex;
-
-using anon_enum_23 :: enum u32 {
-    kCFNumberFormatterNoStyle :: cast(u32) (0);
-    kCFNumberFormatterDecimalStyle :: cast(u32) (1);
-    kCFNumberFormatterCurrencyStyle :: cast(u32) (2);
-    kCFNumberFormatterPercentStyle :: cast(u32) (3);
-    kCFNumberFormatterScientificStyle :: cast(u32) (4);
-    kCFNumberFormatterSpellOutStyle :: cast(u32) (5);
-    kCFNumberFormatterOrdinalStyle :: cast(u32) (6);
-    kCFNumberFormatterCurrencyISOCodeStyle :: cast(u32) (8);
-    kCFNumberFormatterCurrencyPluralStyle :: cast(u32) (9);
-    kCFNumberFormatterCurrencyAccountingStyle :: cast(u32) (10);
-}
-
+anon_enum_23 :: u32;
+kCFNumberFormatterNoStyle :: 0;
+kCFNumberFormatterDecimalStyle :: 1;
+kCFNumberFormatterCurrencyStyle :: 2;
+kCFNumberFormatterPercentStyle :: 3;
+kCFNumberFormatterScientificStyle :: 4;
+kCFNumberFormatterSpellOutStyle :: 5;
+kCFNumberFormatterOrdinalStyle :: 6;
+kCFNumberFormatterCurrencyISOCodeStyle :: 8;
+kCFNumberFormatterCurrencyPluralStyle :: 9;
+kCFNumberFormatterCurrencyAccountingStyle :: 10;
 CFNumberFormatterCreate :: (allocator: CFAllocatorRef, locale: CFLocaleRef, style: CFNumberFormatterStyle) -> CFNumberFormatterRef #c_call #foreign CoreServices;
 CFNumberFormatterGetLocale :: (formatter: CFNumberFormatterRef) -> CFLocaleRef #c_call #foreign CoreServices;
 CFNumberFormatterGetStyle :: (formatter: CFNumberFormatterRef) -> CFNumberFormatterStyle #c_call #foreign CoreServices;
@@ -1311,11 +1242,8 @@ CFNumberFormatterSetFormat :: (formatter: CFNumberFormatterRef, formatString: CF
 CFNumberFormatterCreateStringWithNumber :: (allocator: CFAllocatorRef, formatter: CFNumberFormatterRef, number: CFNumberRef) -> CFStringRef #c_call #foreign CoreServices;
 CFNumberFormatterCreateStringWithValue :: (allocator: CFAllocatorRef, formatter: CFNumberFormatterRef, numberType: CFNumberType, valuePtr: *void) -> CFStringRef #c_call #foreign CoreServices;
 CFNumberFormatterOptionFlags :: CFOptionFlags;
-
-using anon_enum_24 :: enum u32 {
-    kCFNumberFormatterParseIntegersOnly :: cast(u32) (1);
-}
-
+anon_enum_24 :: u32;
+kCFNumberFormatterParseIntegersOnly :: 1;
 CFNumberFormatterCreateNumberFromString :: (allocator: CFAllocatorRef, formatter: CFNumberFormatterRef, _string: CFStringRef, rangep: *CFRange, options: CFOptionFlags) -> CFNumberRef #c_call #foreign CoreServices;
 CFNumberFormatterGetValueFromString :: (formatter: CFNumberFormatterRef, _string: CFStringRef, rangep: *CFRange, numberType: CFNumberType, valuePtr: *void) -> Boolean #c_call #foreign CoreServices;
 CFNumberFormatterSetProperty :: (formatter: CFNumberFormatterRef, key: CFNumberFormatterKey, value: CFTypeRef) -> void #c_call #foreign CoreServices;
@@ -1360,26 +1288,20 @@ kCFNumberFormatterMinSignificantDigits: CFNumberFormatterKey #elsewhere CoreServ
 kCFNumberFormatterMaxSignificantDigits: CFNumberFormatterKey #elsewhere CoreServices;
 kCFNumberFormatterMinGroupingDigits: CFNumberFormatterKey #elsewhere CoreServices;
 CFNumberFormatterRoundingMode :: CFIndex;
-
-using anon_enum_25 :: enum u32 {
-    kCFNumberFormatterRoundCeiling :: cast(u32) (0);
-    kCFNumberFormatterRoundFloor :: cast(u32) (1);
-    kCFNumberFormatterRoundDown :: cast(u32) (2);
-    kCFNumberFormatterRoundUp :: cast(u32) (3);
-    kCFNumberFormatterRoundHalfEven :: cast(u32) (4);
-    kCFNumberFormatterRoundHalfDown :: cast(u32) (5);
-    kCFNumberFormatterRoundHalfUp :: cast(u32) (6);
-}
-
+anon_enum_25 :: u32;
+kCFNumberFormatterRoundCeiling :: 0;
+kCFNumberFormatterRoundFloor :: 1;
+kCFNumberFormatterRoundDown :: 2;
+kCFNumberFormatterRoundUp :: 3;
+kCFNumberFormatterRoundHalfEven :: 4;
+kCFNumberFormatterRoundHalfDown :: 5;
+kCFNumberFormatterRoundHalfUp :: 6;
 CFNumberFormatterPadPosition :: CFIndex;
-
-using anon_enum_26 :: enum u32 {
-    kCFNumberFormatterPadBeforePrefix :: cast(u32) (0);
-    kCFNumberFormatterPadAfterPrefix :: cast(u32) (1);
-    kCFNumberFormatterPadBeforeSuffix :: cast(u32) (2);
-    kCFNumberFormatterPadAfterSuffix :: cast(u32) (3);
-}
-
+anon_enum_26 :: u32;
+kCFNumberFormatterPadBeforePrefix :: 0;
+kCFNumberFormatterPadAfterPrefix :: 1;
+kCFNumberFormatterPadBeforeSuffix :: 2;
+kCFNumberFormatterPadAfterSuffix :: 3;
 CFNumberFormatterGetDecimalInfoForCurrencyCode :: (currencyCode: CFStringRef, defaultFractionDigits: *s32, roundingIncrement: *float64) -> Boolean #c_call #foreign CoreServices;
 kCFPreferencesAnyApplication: CFStringRef #elsewhere CoreServices;
 kCFPreferencesCurrentApplication: CFStringRef #elsewhere CoreServices;
@@ -1403,13 +1325,10 @@ CFPreferencesCopyApplicationList :: (userName: CFStringRef, hostName: CFStringRe
 CFPreferencesCopyKeyList :: (applicationID: CFStringRef, userName: CFStringRef, hostName: CFStringRef) -> CFArrayRef #c_call #foreign CoreServices;
 CFPreferencesAppValueIsForced :: (key: CFStringRef, applicationID: CFStringRef) -> Boolean #c_call #foreign CoreServices;
 CFURLPathStyle :: CFIndex;
-
-using anon_enum_27 :: enum u32 {
-    kCFURLPOSIXPathStyle :: cast(u32) (0);
-    kCFURLHFSPathStyle :: cast(u32) (1);
-    kCFURLWindowsPathStyle :: cast(u32) (2);
-}
-
+anon_enum_27 :: u32;
+kCFURLPOSIXPathStyle :: 0;
+kCFURLHFSPathStyle :: 1;
+kCFURLWindowsPathStyle :: 2;
 __CFURL :: struct {} // Native incomplete type; pointers only.
 CFURLRef :: *__CFURL;
 CFURLGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
@@ -1448,22 +1367,19 @@ CFURLCreateCopyAppendingPathExtension :: (allocator: CFAllocatorRef, url: CFURLR
 CFURLCreateCopyDeletingPathExtension :: (allocator: CFAllocatorRef, url: CFURLRef) -> CFURLRef #c_call #foreign CoreServices;
 CFURLGetBytes :: (url: CFURLRef, buffer: *u8, bufferLength: CFIndex) -> CFIndex #c_call #foreign CoreServices;
 CFURLComponentType :: CFIndex;
-
-using anon_enum_28 :: enum u32 {
-    kCFURLComponentScheme :: cast(u32) (1);
-    kCFURLComponentNetLocation :: cast(u32) (2);
-    kCFURLComponentPath :: cast(u32) (3);
-    kCFURLComponentResourceSpecifier :: cast(u32) (4);
-    kCFURLComponentUser :: cast(u32) (5);
-    kCFURLComponentPassword :: cast(u32) (6);
-    kCFURLComponentUserInfo :: cast(u32) (7);
-    kCFURLComponentHost :: cast(u32) (8);
-    kCFURLComponentPort :: cast(u32) (9);
-    kCFURLComponentParameterString :: cast(u32) (10);
-    kCFURLComponentQuery :: cast(u32) (11);
-    kCFURLComponentFragment :: cast(u32) (12);
-}
-
+anon_enum_28 :: u32;
+kCFURLComponentScheme :: 1;
+kCFURLComponentNetLocation :: 2;
+kCFURLComponentPath :: 3;
+kCFURLComponentResourceSpecifier :: 4;
+kCFURLComponentUser :: 5;
+kCFURLComponentPassword :: 6;
+kCFURLComponentUserInfo :: 7;
+kCFURLComponentHost :: 8;
+kCFURLComponentPort :: 9;
+kCFURLComponentParameterString :: 10;
+kCFURLComponentQuery :: 11;
+kCFURLComponentFragment :: 12;
 CFURLGetByteRangeForComponent :: (url: CFURLRef, component: CFURLComponentType, rangeIncludingSeparators: *CFRange) -> CFRange #c_call #foreign CoreServices;
 CFURLCreateStringByReplacingPercentEscapes :: (allocator: CFAllocatorRef, originalString: CFStringRef, charactersToLeaveEscaped: CFStringRef) -> CFStringRef #c_call #foreign CoreServices;
 CFURLCreateStringByReplacingPercentEscapesUsingEncoding :: (allocator: CFAllocatorRef, origString: CFStringRef, charsToLeaveEscaped: CFStringRef, encoding: CFStringEncoding) -> CFStringRef #c_call #foreign CoreServices;
@@ -1616,27 +1532,21 @@ kCFURLUbiquitousItemDownloadingStatusCurrent: CFStringRef #elsewhere CoreService
 kCFURLUbiquitousItemSupportedSyncControlsKey: CFStringRef #elsewhere CoreServices;
 kCFURLUbiquitousItemIsSyncPausedKey: CFStringRef #elsewhere CoreServices;
 CFURLBookmarkCreationOptions :: CFOptionFlags;
-
-using anon_enum_29 :: enum u32 {
-    kCFURLBookmarkCreationMinimalBookmarkMask :: cast(u32) (512);
-    kCFURLBookmarkCreationSuitableForBookmarkFile :: cast(u32) (1024);
-    kCFURLBookmarkCreationWithSecurityScope :: cast(u32) (2048);
-    kCFURLBookmarkCreationSecurityScopeAllowOnlyReadAccess :: cast(u32) (4096);
-    kCFURLBookmarkCreationWithoutImplicitSecurityScope :: cast(u32) (536870912);
-    kCFURLBookmarkCreationPreferFileIDResolutionMask :: cast(u32) (256);
-}
-
+anon_enum_29 :: u32;
+kCFURLBookmarkCreationMinimalBookmarkMask :: 512;
+kCFURLBookmarkCreationSuitableForBookmarkFile :: 1024;
+kCFURLBookmarkCreationWithSecurityScope :: 2048;
+kCFURLBookmarkCreationSecurityScopeAllowOnlyReadAccess :: 4096;
+kCFURLBookmarkCreationWithoutImplicitSecurityScope :: 536870912;
+kCFURLBookmarkCreationPreferFileIDResolutionMask :: 256;
 CFURLBookmarkResolutionOptions :: CFOptionFlags;
-
-using anon_enum_30 :: enum u32 {
-    kCFURLBookmarkResolutionWithoutUIMask :: cast(u32) (256);
-    kCFURLBookmarkResolutionWithoutMountingMask :: cast(u32) (512);
-    kCFURLBookmarkResolutionWithSecurityScope :: cast(u32) (1024);
-    kCFURLBookmarkResolutionWithoutImplicitStartAccessing :: cast(u32) (32768);
-    kCFBookmarkResolutionWithoutUIMask :: cast(u32) (256);
-    kCFBookmarkResolutionWithoutMountingMask :: cast(u32) (512);
-}
-
+anon_enum_30 :: u32;
+kCFURLBookmarkResolutionWithoutUIMask :: 256;
+kCFURLBookmarkResolutionWithoutMountingMask :: 512;
+kCFURLBookmarkResolutionWithSecurityScope :: 1024;
+kCFURLBookmarkResolutionWithoutImplicitStartAccessing :: 32768;
+kCFBookmarkResolutionWithoutUIMask :: 256;
+kCFBookmarkResolutionWithoutMountingMask :: 512;
 CFURLBookmarkFileCreationOptions :: CFOptionFlags;
 CFURLCreateBookmarkData :: (allocator: CFAllocatorRef, url: CFURLRef, options: CFURLBookmarkCreationOptions, resourcePropertiesToInclude: CFArrayRef, relativeToURL: CFURLRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign CoreServices;
 CFURLCreateByResolvingBookmarkData :: (allocator: CFAllocatorRef, bookmark: CFDataRef, options: CFURLBookmarkResolutionOptions, relativeToURL: CFURLRef, resourcePropertiesToInclude: CFArrayRef, isStale: *Boolean, error: *CFErrorRef) -> CFURLRef #c_call #foreign CoreServices;
@@ -1657,26 +1567,20 @@ CFRunLoopObserverRef :: *__CFRunLoopObserver;
 __CFRunLoopTimer :: struct {} // Native incomplete type; pointers only.
 CFRunLoopTimerRef :: *__CFRunLoopTimer;
 CFRunLoopRunResult :: s32;
-
-using anon_enum_31 :: enum u32 {
-    kCFRunLoopRunFinished :: cast(u32) (1);
-    kCFRunLoopRunStopped :: cast(u32) (2);
-    kCFRunLoopRunTimedOut :: cast(u32) (3);
-    kCFRunLoopRunHandledSource :: cast(u32) (4);
-}
-
+anon_enum_31 :: u32;
+kCFRunLoopRunFinished :: 1;
+kCFRunLoopRunStopped :: 2;
+kCFRunLoopRunTimedOut :: 3;
+kCFRunLoopRunHandledSource :: 4;
 CFRunLoopActivity :: CFOptionFlags;
-
-using anon_enum_32 :: enum u32 {
-    kCFRunLoopEntry :: cast(u32) (1);
-    kCFRunLoopBeforeTimers :: cast(u32) (2);
-    kCFRunLoopBeforeSources :: cast(u32) (4);
-    kCFRunLoopBeforeWaiting :: cast(u32) (32);
-    kCFRunLoopAfterWaiting :: cast(u32) (64);
-    kCFRunLoopExit :: cast(u32) (128);
-    kCFRunLoopAllActivities :: cast(u32) (268435455);
-}
-
+anon_enum_32 :: u32;
+kCFRunLoopEntry :: 1;
+kCFRunLoopBeforeTimers :: 2;
+kCFRunLoopBeforeSources :: 4;
+kCFRunLoopBeforeWaiting :: 32;
+kCFRunLoopAfterWaiting :: 64;
+kCFRunLoopExit :: 128;
+kCFRunLoopAllActivities :: 268435455;
 kCFRunLoopDefaultMode: CFRunLoopMode #elsewhere CoreServices;
 kCFRunLoopCommonModes: CFRunLoopMode #elsewhere CoreServices;
 CFRunLoopGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
@@ -1779,12 +1683,10 @@ CFRunLoopTimerSetTolerance :: (timer: CFRunLoopTimerRef, tolerance: CFTimeInterv
 __CFSocket :: struct {} // Native incomplete type; pointers only.
 CFSocketRef :: *__CFSocket;
 CFSocketError :: CFIndex;
-
-using anon_enum_33 :: enum s32 {
-    kCFSocketSuccess :: cast(s32) (0);
-    kCFSocketError :: cast(s32) (-1);
-    kCFSocketTimeout :: cast(s32) (-2);
-}
+anon_enum_33 :: s32;
+kCFSocketSuccess :: 0;
+kCFSocketError :: -1;
+kCFSocketTimeout :: -2;
 
 CFSocketSignature :: struct {
     protocolFamily: s32 #align 8;
@@ -1794,25 +1696,20 @@ CFSocketSignature :: struct {
 }
 
 CFSocketCallBackType :: CFOptionFlags;
-
-using anon_enum_34 :: enum u32 {
-    kCFSocketNoCallBack :: cast(u32) (0);
-    kCFSocketReadCallBack :: cast(u32) (1);
-    kCFSocketAcceptCallBack :: cast(u32) (2);
-    kCFSocketDataCallBack :: cast(u32) (3);
-    kCFSocketConnectCallBack :: cast(u32) (4);
-    kCFSocketWriteCallBack :: cast(u32) (8);
-}
-
-using anon_enum_35 :: enum u32 {
-    kCFSocketAutomaticallyReenableReadCallBack :: cast(u32) (1);
-    kCFSocketAutomaticallyReenableAcceptCallBack :: cast(u32) (2);
-    kCFSocketAutomaticallyReenableDataCallBack :: cast(u32) (3);
-    kCFSocketAutomaticallyReenableWriteCallBack :: cast(u32) (8);
-    kCFSocketLeaveErrors :: cast(u32) (64);
-    kCFSocketCloseOnInvalidate :: cast(u32) (128);
-}
-
+anon_enum_34 :: u32;
+kCFSocketNoCallBack :: 0;
+kCFSocketReadCallBack :: 1;
+kCFSocketAcceptCallBack :: 2;
+kCFSocketDataCallBack :: 3;
+kCFSocketConnectCallBack :: 4;
+kCFSocketWriteCallBack :: 8;
+anon_enum_35 :: u32;
+kCFSocketAutomaticallyReenableReadCallBack :: 1;
+kCFSocketAutomaticallyReenableAcceptCallBack :: 2;
+kCFSocketAutomaticallyReenableDataCallBack :: 3;
+kCFSocketAutomaticallyReenableWriteCallBack :: 8;
+kCFSocketLeaveErrors :: 64;
+kCFSocketCloseOnInvalidate :: 128;
 CFSocketCallBack :: #type (s: CFSocketRef, type: CFSocketCallBackType, address: CFDataRef, data: *void, info: *void) -> void #c_call;
 
 CFSocketContext :: struct {
@@ -1865,28 +1762,23 @@ CFStreamError :: struct {
 
 CFStreamPropertyKey :: CFStringRef;
 CFStreamStatus :: CFIndex;
-
-using anon_enum_36 :: enum u32 {
-    kCFStreamStatusNotOpen :: cast(u32) (0);
-    kCFStreamStatusOpening :: cast(u32) (1);
-    kCFStreamStatusOpen :: cast(u32) (2);
-    kCFStreamStatusReading :: cast(u32) (3);
-    kCFStreamStatusWriting :: cast(u32) (4);
-    kCFStreamStatusAtEnd :: cast(u32) (5);
-    kCFStreamStatusClosed :: cast(u32) (6);
-    kCFStreamStatusError :: cast(u32) (7);
-}
-
+anon_enum_36 :: u32;
+kCFStreamStatusNotOpen :: 0;
+kCFStreamStatusOpening :: 1;
+kCFStreamStatusOpen :: 2;
+kCFStreamStatusReading :: 3;
+kCFStreamStatusWriting :: 4;
+kCFStreamStatusAtEnd :: 5;
+kCFStreamStatusClosed :: 6;
+kCFStreamStatusError :: 7;
 CFStreamEventType :: CFOptionFlags;
-
-using anon_enum_37 :: enum u32 {
-    kCFStreamEventNone :: cast(u32) (0);
-    kCFStreamEventOpenCompleted :: cast(u32) (1);
-    kCFStreamEventHasBytesAvailable :: cast(u32) (2);
-    kCFStreamEventCanAcceptBytes :: cast(u32) (4);
-    kCFStreamEventErrorOccurred :: cast(u32) (8);
-    kCFStreamEventEndEncountered :: cast(u32) (16);
-}
+anon_enum_37 :: u32;
+kCFStreamEventNone :: 0;
+kCFStreamEventOpenCompleted :: 1;
+kCFStreamEventHasBytesAvailable :: 2;
+kCFStreamEventCanAcceptBytes :: 4;
+kCFStreamEventErrorOccurred :: 8;
+kCFStreamEventEndEncountered :: 16;
 
 CFStreamClientContext :: struct {
     version: CFIndex #align 8;
@@ -1964,45 +1856,33 @@ CFWriteStreamSetDispatchQueue :: (stream: CFWriteStreamRef, q: dispatch_queue_t)
 CFReadStreamCopyDispatchQueue :: (stream: CFReadStreamRef) -> dispatch_queue_t #c_call #foreign CoreServices;
 CFWriteStreamCopyDispatchQueue :: (stream: CFWriteStreamRef) -> dispatch_queue_t #c_call #foreign CoreServices;
 CFStreamErrorDomain :: CFIndex;
-
-using anon_enum_38 :: enum s32 {
-    kCFStreamErrorDomainCustom :: cast(s32) (-1);
-    kCFStreamErrorDomainPOSIX :: cast(s32) (1);
-    kCFStreamErrorDomainMacOSStatus :: cast(s32) (2);
-}
-
+anon_enum_38 :: s32;
+kCFStreamErrorDomainCustom :: -1;
+kCFStreamErrorDomainPOSIX :: 1;
+kCFStreamErrorDomainMacOSStatus :: 2;
 CFReadStreamGetError :: (stream: CFReadStreamRef) -> CFStreamError #c_call #foreign CoreServices;
 CFWriteStreamGetError :: (stream: CFWriteStreamRef) -> CFStreamError #c_call #foreign CoreServices;
 CFPropertyListMutabilityOptions :: CFOptionFlags;
-
-using anon_enum_39 :: enum u32 {
-    kCFPropertyListImmutable :: cast(u32) (0);
-    kCFPropertyListMutableContainers :: cast(u32) (1);
-    kCFPropertyListMutableContainersAndLeaves :: cast(u32) (2);
-}
-
+anon_enum_39 :: u32;
+kCFPropertyListImmutable :: 0;
+kCFPropertyListMutableContainers :: 1;
+kCFPropertyListMutableContainersAndLeaves :: 2;
 CFPropertyListCreateFromXMLData :: (allocator: CFAllocatorRef, xmlData: CFDataRef, mutabilityOption: CFOptionFlags, errorString: *CFStringRef) -> CFPropertyListRef #c_call #foreign CoreServices;
 CFPropertyListCreateXMLData :: (allocator: CFAllocatorRef, propertyList: CFPropertyListRef) -> CFDataRef #c_call #foreign CoreServices;
 CFPropertyListCreateDeepCopy :: (allocator: CFAllocatorRef, propertyList: CFPropertyListRef, mutabilityOption: CFOptionFlags) -> CFPropertyListRef #c_call #foreign CoreServices;
 CFPropertyListFormat :: CFIndex;
-
-using anon_enum_40 :: enum u32 {
-    kCFPropertyListOpenStepFormat :: cast(u32) (1);
-    kCFPropertyListXMLFormat_v1_0 :: cast(u32) (100);
-    kCFPropertyListBinaryFormat_v1_0 :: cast(u32) (200);
-}
-
+anon_enum_40 :: u32;
+kCFPropertyListOpenStepFormat :: 1;
+kCFPropertyListXMLFormat_v1_0 :: 100;
+kCFPropertyListBinaryFormat_v1_0 :: 200;
 CFPropertyListIsValid :: (plist: CFPropertyListRef, format: CFPropertyListFormat) -> Boolean #c_call #foreign CoreServices;
 CFPropertyListWriteToStream :: (propertyList: CFPropertyListRef, stream: CFWriteStreamRef, format: CFPropertyListFormat, errorString: *CFStringRef) -> CFIndex #c_call #foreign CoreServices;
 CFPropertyListCreateFromStream :: (allocator: CFAllocatorRef, stream: CFReadStreamRef, streamLength: CFIndex, mutabilityOption: CFOptionFlags, format: *CFPropertyListFormat, errorString: *CFStringRef) -> CFPropertyListRef #c_call #foreign CoreServices;
-
-using anon_enum_41 :: enum u32 {
-    kCFPropertyListReadCorruptError :: cast(u32) (3840);
-    kCFPropertyListReadUnknownVersionError :: cast(u32) (3841);
-    kCFPropertyListReadStreamError :: cast(u32) (3842);
-    kCFPropertyListWriteStreamError :: cast(u32) (3851);
-}
-
+anon_enum_41 :: u32;
+kCFPropertyListReadCorruptError :: 3840;
+kCFPropertyListReadUnknownVersionError :: 3841;
+kCFPropertyListReadStreamError :: 3842;
+kCFPropertyListWriteStreamError :: 3851;
 CFPropertyListCreateWithData :: (allocator: CFAllocatorRef, data: CFDataRef, options: CFOptionFlags, format: *CFPropertyListFormat, error: *CFErrorRef) -> CFPropertyListRef #c_call #foreign CoreServices;
 CFPropertyListCreateWithStream :: (allocator: CFAllocatorRef, stream: CFReadStreamRef, streamLength: CFIndex, options: CFOptionFlags, format: *CFPropertyListFormat, error: *CFErrorRef) -> CFPropertyListRef #c_call #foreign CoreServices;
 CFPropertyListWrite :: (propertyList: CFPropertyListRef, stream: CFWriteStreamRef, format: CFPropertyListFormat, options: CFOptionFlags, error: *CFErrorRef) -> CFIndex #c_call #foreign CoreServices;
@@ -2046,139 +1926,136 @@ CFSetSetValue :: (theSet: CFMutableSetRef, value: *void) -> void #c_call #foreig
 CFSetRemoveValue :: (theSet: CFMutableSetRef, value: *void) -> void #c_call #foreign CoreServices;
 CFSetRemoveAllValues :: (theSet: CFMutableSetRef) -> void #c_call #foreign CoreServices;
 CFStringEncodings :: CFIndex;
-
-using anon_enum_42 :: enum u32 {
-    kCFStringEncodingMacJapanese :: cast(u32) (1);
-    kCFStringEncodingMacChineseTrad :: cast(u32) (2);
-    kCFStringEncodingMacKorean :: cast(u32) (3);
-    kCFStringEncodingMacArabic :: cast(u32) (4);
-    kCFStringEncodingMacHebrew :: cast(u32) (5);
-    kCFStringEncodingMacGreek :: cast(u32) (6);
-    kCFStringEncodingMacCyrillic :: cast(u32) (7);
-    kCFStringEncodingMacDevanagari :: cast(u32) (9);
-    kCFStringEncodingMacGurmukhi :: cast(u32) (10);
-    kCFStringEncodingMacGujarati :: cast(u32) (11);
-    kCFStringEncodingMacOriya :: cast(u32) (12);
-    kCFStringEncodingMacBengali :: cast(u32) (13);
-    kCFStringEncodingMacTamil :: cast(u32) (14);
-    kCFStringEncodingMacTelugu :: cast(u32) (15);
-    kCFStringEncodingMacKannada :: cast(u32) (16);
-    kCFStringEncodingMacMalayalam :: cast(u32) (17);
-    kCFStringEncodingMacSinhalese :: cast(u32) (18);
-    kCFStringEncodingMacBurmese :: cast(u32) (19);
-    kCFStringEncodingMacKhmer :: cast(u32) (20);
-    kCFStringEncodingMacThai :: cast(u32) (21);
-    kCFStringEncodingMacLaotian :: cast(u32) (22);
-    kCFStringEncodingMacGeorgian :: cast(u32) (23);
-    kCFStringEncodingMacArmenian :: cast(u32) (24);
-    kCFStringEncodingMacChineseSimp :: cast(u32) (25);
-    kCFStringEncodingMacTibetan :: cast(u32) (26);
-    kCFStringEncodingMacMongolian :: cast(u32) (27);
-    kCFStringEncodingMacEthiopic :: cast(u32) (28);
-    kCFStringEncodingMacCentralEurRoman :: cast(u32) (29);
-    kCFStringEncodingMacVietnamese :: cast(u32) (30);
-    kCFStringEncodingMacExtArabic :: cast(u32) (31);
-    kCFStringEncodingMacSymbol :: cast(u32) (33);
-    kCFStringEncodingMacDingbats :: cast(u32) (34);
-    kCFStringEncodingMacTurkish :: cast(u32) (35);
-    kCFStringEncodingMacCroatian :: cast(u32) (36);
-    kCFStringEncodingMacIcelandic :: cast(u32) (37);
-    kCFStringEncodingMacRomanian :: cast(u32) (38);
-    kCFStringEncodingMacCeltic :: cast(u32) (39);
-    kCFStringEncodingMacGaelic :: cast(u32) (40);
-    kCFStringEncodingMacFarsi :: cast(u32) (140);
-    kCFStringEncodingMacUkrainian :: cast(u32) (152);
-    kCFStringEncodingMacInuit :: cast(u32) (236);
-    kCFStringEncodingMacVT100 :: cast(u32) (252);
-    kCFStringEncodingMacHFS :: cast(u32) (255);
-    kCFStringEncodingISOLatin2 :: cast(u32) (514);
-    kCFStringEncodingISOLatin3 :: cast(u32) (515);
-    kCFStringEncodingISOLatin4 :: cast(u32) (516);
-    kCFStringEncodingISOLatinCyrillic :: cast(u32) (517);
-    kCFStringEncodingISOLatinArabic :: cast(u32) (518);
-    kCFStringEncodingISOLatinGreek :: cast(u32) (519);
-    kCFStringEncodingISOLatinHebrew :: cast(u32) (520);
-    kCFStringEncodingISOLatin5 :: cast(u32) (521);
-    kCFStringEncodingISOLatin6 :: cast(u32) (522);
-    kCFStringEncodingISOLatinThai :: cast(u32) (523);
-    kCFStringEncodingISOLatin7 :: cast(u32) (525);
-    kCFStringEncodingISOLatin8 :: cast(u32) (526);
-    kCFStringEncodingISOLatin9 :: cast(u32) (527);
-    kCFStringEncodingISOLatin10 :: cast(u32) (528);
-    kCFStringEncodingDOSLatinUS :: cast(u32) (1024);
-    kCFStringEncodingDOSGreek :: cast(u32) (1029);
-    kCFStringEncodingDOSBalticRim :: cast(u32) (1030);
-    kCFStringEncodingDOSLatin1 :: cast(u32) (1040);
-    kCFStringEncodingDOSGreek1 :: cast(u32) (1041);
-    kCFStringEncodingDOSLatin2 :: cast(u32) (1042);
-    kCFStringEncodingDOSCyrillic :: cast(u32) (1043);
-    kCFStringEncodingDOSTurkish :: cast(u32) (1044);
-    kCFStringEncodingDOSPortuguese :: cast(u32) (1045);
-    kCFStringEncodingDOSIcelandic :: cast(u32) (1046);
-    kCFStringEncodingDOSHebrew :: cast(u32) (1047);
-    kCFStringEncodingDOSCanadianFrench :: cast(u32) (1048);
-    kCFStringEncodingDOSArabic :: cast(u32) (1049);
-    kCFStringEncodingDOSNordic :: cast(u32) (1050);
-    kCFStringEncodingDOSRussian :: cast(u32) (1051);
-    kCFStringEncodingDOSGreek2 :: cast(u32) (1052);
-    kCFStringEncodingDOSThai :: cast(u32) (1053);
-    kCFStringEncodingDOSJapanese :: cast(u32) (1056);
-    kCFStringEncodingDOSChineseSimplif :: cast(u32) (1057);
-    kCFStringEncodingDOSKorean :: cast(u32) (1058);
-    kCFStringEncodingDOSChineseTrad :: cast(u32) (1059);
-    kCFStringEncodingWindowsLatin2 :: cast(u32) (1281);
-    kCFStringEncodingWindowsCyrillic :: cast(u32) (1282);
-    kCFStringEncodingWindowsGreek :: cast(u32) (1283);
-    kCFStringEncodingWindowsLatin5 :: cast(u32) (1284);
-    kCFStringEncodingWindowsHebrew :: cast(u32) (1285);
-    kCFStringEncodingWindowsArabic :: cast(u32) (1286);
-    kCFStringEncodingWindowsBalticRim :: cast(u32) (1287);
-    kCFStringEncodingWindowsVietnamese :: cast(u32) (1288);
-    kCFStringEncodingWindowsKoreanJohab :: cast(u32) (1296);
-    kCFStringEncodingANSEL :: cast(u32) (1537);
-    kCFStringEncodingJIS_X0201_76 :: cast(u32) (1568);
-    kCFStringEncodingJIS_X0208_83 :: cast(u32) (1569);
-    kCFStringEncodingJIS_X0208_90 :: cast(u32) (1570);
-    kCFStringEncodingJIS_X0212_90 :: cast(u32) (1571);
-    kCFStringEncodingJIS_C6226_78 :: cast(u32) (1572);
-    kCFStringEncodingShiftJIS_X0213 :: cast(u32) (1576);
-    kCFStringEncodingShiftJIS_X0213_MenKuTen :: cast(u32) (1577);
-    kCFStringEncodingGB_2312_80 :: cast(u32) (1584);
-    kCFStringEncodingGBK_95 :: cast(u32) (1585);
-    kCFStringEncodingGB_18030_2000 :: cast(u32) (1586);
-    kCFStringEncodingKSC_5601_87 :: cast(u32) (1600);
-    kCFStringEncodingKSC_5601_92_Johab :: cast(u32) (1601);
-    kCFStringEncodingCNS_11643_92_P1 :: cast(u32) (1617);
-    kCFStringEncodingCNS_11643_92_P2 :: cast(u32) (1618);
-    kCFStringEncodingCNS_11643_92_P3 :: cast(u32) (1619);
-    kCFStringEncodingISO_2022_JP :: cast(u32) (2080);
-    kCFStringEncodingISO_2022_JP_2 :: cast(u32) (2081);
-    kCFStringEncodingISO_2022_JP_1 :: cast(u32) (2082);
-    kCFStringEncodingISO_2022_JP_3 :: cast(u32) (2083);
-    kCFStringEncodingISO_2022_CN :: cast(u32) (2096);
-    kCFStringEncodingISO_2022_CN_EXT :: cast(u32) (2097);
-    kCFStringEncodingISO_2022_KR :: cast(u32) (2112);
-    kCFStringEncodingEUC_JP :: cast(u32) (2336);
-    kCFStringEncodingEUC_CN :: cast(u32) (2352);
-    kCFStringEncodingEUC_TW :: cast(u32) (2353);
-    kCFStringEncodingEUC_KR :: cast(u32) (2368);
-    kCFStringEncodingShiftJIS :: cast(u32) (2561);
-    kCFStringEncodingKOI8_R :: cast(u32) (2562);
-    kCFStringEncodingBig5 :: cast(u32) (2563);
-    kCFStringEncodingMacRomanLatin1 :: cast(u32) (2564);
-    kCFStringEncodingHZ_GB_2312 :: cast(u32) (2565);
-    kCFStringEncodingBig5_HKSCS_1999 :: cast(u32) (2566);
-    kCFStringEncodingVISCII :: cast(u32) (2567);
-    kCFStringEncodingKOI8_U :: cast(u32) (2568);
-    kCFStringEncodingBig5_E :: cast(u32) (2569);
-    kCFStringEncodingNextStepJapanese :: cast(u32) (2818);
-    kCFStringEncodingEBCDIC_US :: cast(u32) (3073);
-    kCFStringEncodingEBCDIC_CP037 :: cast(u32) (3074);
-    kCFStringEncodingUTF7 :: cast(u32) (67109120);
-    kCFStringEncodingUTF7_IMAP :: cast(u32) (2576);
-    kCFStringEncodingShiftJIS_X0213_00 :: cast(u32) (1576);
-}
-
+anon_enum_42 :: u32;
+kCFStringEncodingMacJapanese :: 1;
+kCFStringEncodingMacChineseTrad :: 2;
+kCFStringEncodingMacKorean :: 3;
+kCFStringEncodingMacArabic :: 4;
+kCFStringEncodingMacHebrew :: 5;
+kCFStringEncodingMacGreek :: 6;
+kCFStringEncodingMacCyrillic :: 7;
+kCFStringEncodingMacDevanagari :: 9;
+kCFStringEncodingMacGurmukhi :: 10;
+kCFStringEncodingMacGujarati :: 11;
+kCFStringEncodingMacOriya :: 12;
+kCFStringEncodingMacBengali :: 13;
+kCFStringEncodingMacTamil :: 14;
+kCFStringEncodingMacTelugu :: 15;
+kCFStringEncodingMacKannada :: 16;
+kCFStringEncodingMacMalayalam :: 17;
+kCFStringEncodingMacSinhalese :: 18;
+kCFStringEncodingMacBurmese :: 19;
+kCFStringEncodingMacKhmer :: 20;
+kCFStringEncodingMacThai :: 21;
+kCFStringEncodingMacLaotian :: 22;
+kCFStringEncodingMacGeorgian :: 23;
+kCFStringEncodingMacArmenian :: 24;
+kCFStringEncodingMacChineseSimp :: 25;
+kCFStringEncodingMacTibetan :: 26;
+kCFStringEncodingMacMongolian :: 27;
+kCFStringEncodingMacEthiopic :: 28;
+kCFStringEncodingMacCentralEurRoman :: 29;
+kCFStringEncodingMacVietnamese :: 30;
+kCFStringEncodingMacExtArabic :: 31;
+kCFStringEncodingMacSymbol :: 33;
+kCFStringEncodingMacDingbats :: 34;
+kCFStringEncodingMacTurkish :: 35;
+kCFStringEncodingMacCroatian :: 36;
+kCFStringEncodingMacIcelandic :: 37;
+kCFStringEncodingMacRomanian :: 38;
+kCFStringEncodingMacCeltic :: 39;
+kCFStringEncodingMacGaelic :: 40;
+kCFStringEncodingMacFarsi :: 140;
+kCFStringEncodingMacUkrainian :: 152;
+kCFStringEncodingMacInuit :: 236;
+kCFStringEncodingMacVT100 :: 252;
+kCFStringEncodingMacHFS :: 255;
+kCFStringEncodingISOLatin2 :: 514;
+kCFStringEncodingISOLatin3 :: 515;
+kCFStringEncodingISOLatin4 :: 516;
+kCFStringEncodingISOLatinCyrillic :: 517;
+kCFStringEncodingISOLatinArabic :: 518;
+kCFStringEncodingISOLatinGreek :: 519;
+kCFStringEncodingISOLatinHebrew :: 520;
+kCFStringEncodingISOLatin5 :: 521;
+kCFStringEncodingISOLatin6 :: 522;
+kCFStringEncodingISOLatinThai :: 523;
+kCFStringEncodingISOLatin7 :: 525;
+kCFStringEncodingISOLatin8 :: 526;
+kCFStringEncodingISOLatin9 :: 527;
+kCFStringEncodingISOLatin10 :: 528;
+kCFStringEncodingDOSLatinUS :: 1024;
+kCFStringEncodingDOSGreek :: 1029;
+kCFStringEncodingDOSBalticRim :: 1030;
+kCFStringEncodingDOSLatin1 :: 1040;
+kCFStringEncodingDOSGreek1 :: 1041;
+kCFStringEncodingDOSLatin2 :: 1042;
+kCFStringEncodingDOSCyrillic :: 1043;
+kCFStringEncodingDOSTurkish :: 1044;
+kCFStringEncodingDOSPortuguese :: 1045;
+kCFStringEncodingDOSIcelandic :: 1046;
+kCFStringEncodingDOSHebrew :: 1047;
+kCFStringEncodingDOSCanadianFrench :: 1048;
+kCFStringEncodingDOSArabic :: 1049;
+kCFStringEncodingDOSNordic :: 1050;
+kCFStringEncodingDOSRussian :: 1051;
+kCFStringEncodingDOSGreek2 :: 1052;
+kCFStringEncodingDOSThai :: 1053;
+kCFStringEncodingDOSJapanese :: 1056;
+kCFStringEncodingDOSChineseSimplif :: 1057;
+kCFStringEncodingDOSKorean :: 1058;
+kCFStringEncodingDOSChineseTrad :: 1059;
+kCFStringEncodingWindowsLatin2 :: 1281;
+kCFStringEncodingWindowsCyrillic :: 1282;
+kCFStringEncodingWindowsGreek :: 1283;
+kCFStringEncodingWindowsLatin5 :: 1284;
+kCFStringEncodingWindowsHebrew :: 1285;
+kCFStringEncodingWindowsArabic :: 1286;
+kCFStringEncodingWindowsBalticRim :: 1287;
+kCFStringEncodingWindowsVietnamese :: 1288;
+kCFStringEncodingWindowsKoreanJohab :: 1296;
+kCFStringEncodingANSEL :: 1537;
+kCFStringEncodingJIS_X0201_76 :: 1568;
+kCFStringEncodingJIS_X0208_83 :: 1569;
+kCFStringEncodingJIS_X0208_90 :: 1570;
+kCFStringEncodingJIS_X0212_90 :: 1571;
+kCFStringEncodingJIS_C6226_78 :: 1572;
+kCFStringEncodingShiftJIS_X0213 :: 1576;
+kCFStringEncodingShiftJIS_X0213_MenKuTen :: 1577;
+kCFStringEncodingGB_2312_80 :: 1584;
+kCFStringEncodingGBK_95 :: 1585;
+kCFStringEncodingGB_18030_2000 :: 1586;
+kCFStringEncodingKSC_5601_87 :: 1600;
+kCFStringEncodingKSC_5601_92_Johab :: 1601;
+kCFStringEncodingCNS_11643_92_P1 :: 1617;
+kCFStringEncodingCNS_11643_92_P2 :: 1618;
+kCFStringEncodingCNS_11643_92_P3 :: 1619;
+kCFStringEncodingISO_2022_JP :: 2080;
+kCFStringEncodingISO_2022_JP_2 :: 2081;
+kCFStringEncodingISO_2022_JP_1 :: 2082;
+kCFStringEncodingISO_2022_JP_3 :: 2083;
+kCFStringEncodingISO_2022_CN :: 2096;
+kCFStringEncodingISO_2022_CN_EXT :: 2097;
+kCFStringEncodingISO_2022_KR :: 2112;
+kCFStringEncodingEUC_JP :: 2336;
+kCFStringEncodingEUC_CN :: 2352;
+kCFStringEncodingEUC_TW :: 2353;
+kCFStringEncodingEUC_KR :: 2368;
+kCFStringEncodingShiftJIS :: 2561;
+kCFStringEncodingKOI8_R :: 2562;
+kCFStringEncodingBig5 :: 2563;
+kCFStringEncodingMacRomanLatin1 :: 2564;
+kCFStringEncodingHZ_GB_2312 :: 2565;
+kCFStringEncodingBig5_HKSCS_1999 :: 2566;
+kCFStringEncodingVISCII :: 2567;
+kCFStringEncodingKOI8_U :: 2568;
+kCFStringEncodingBig5_E :: 2569;
+kCFStringEncodingNextStepJapanese :: 2818;
+kCFStringEncodingEBCDIC_US :: 3073;
+kCFStringEncodingEBCDIC_CP037 :: 3074;
+kCFStringEncodingUTF7 :: 67109120;
+kCFStringEncodingUTF7_IMAP :: 2576;
+kCFStringEncodingShiftJIS_X0213_00 :: 1576;
 CFTreeRetainCallBack :: #type (info: *void) -> *void #c_call;
 CFTreeReleaseCallBack :: #type (info: *void) -> void #c_call;
 CFTreeCopyDescriptionCallBack :: #type (info: *void) -> CFStringRef #c_call;
@@ -2217,19 +2094,16 @@ CFURLWriteDataAndPropertiesToResource :: (url: CFURLRef, dataToWrite: CFDataRef,
 CFURLDestroyResource :: (url: CFURLRef, errorCode: *s32) -> Boolean #c_call #foreign CoreServices;
 CFURLCreatePropertyFromResource :: (alloc: CFAllocatorRef, url: CFURLRef, property: CFStringRef, errorCode: *s32) -> CFTypeRef #c_call #foreign CoreServices;
 CFURLError :: CFIndex;
-
-using anon_enum_43 :: enum s32 {
-    kCFURLUnknownError :: cast(s32) (-10);
-    kCFURLUnknownSchemeError :: cast(s32) (-11);
-    kCFURLResourceNotFoundError :: cast(s32) (-12);
-    kCFURLResourceAccessViolationError :: cast(s32) (-13);
-    kCFURLRemoteHostUnavailableError :: cast(s32) (-14);
-    kCFURLImproperArgumentsError :: cast(s32) (-15);
-    kCFURLUnknownPropertyKeyError :: cast(s32) (-16);
-    kCFURLPropertyKeyUnavailableError :: cast(s32) (-17);
-    kCFURLTimeoutError :: cast(s32) (-18);
-}
-
+anon_enum_43 :: s32;
+kCFURLUnknownError :: -10;
+kCFURLUnknownSchemeError :: -11;
+kCFURLResourceNotFoundError :: -12;
+kCFURLResourceAccessViolationError :: -13;
+kCFURLRemoteHostUnavailableError :: -14;
+kCFURLImproperArgumentsError :: -15;
+kCFURLUnknownPropertyKeyError :: -16;
+kCFURLPropertyKeyUnavailableError :: -17;
+kCFURLTimeoutError :: -18;
 kCFURLFileExists: CFStringRef #elsewhere CoreServices;
 kCFURLFileDirectoryContents: CFStringRef #elsewhere CoreServices;
 kCFURLFileLength: CFStringRef #elsewhere CoreServices;
@@ -2317,15 +2191,12 @@ CFBundleCopyInfoDictionaryForURL :: (url: CFURLRef) -> CFDictionaryRef #c_call #
 CFBundleCopyLocalizationsForURL :: (url: CFURLRef) -> CFArrayRef #c_call #foreign CoreServices;
 CFBundleCopyExecutableArchitecturesForURL :: (url: CFURLRef) -> CFArrayRef #c_call #foreign CoreServices;
 CFBundleCopyExecutableURL :: (bundle: CFBundleRef) -> CFURLRef #c_call #foreign CoreServices;
-
-using anon_enum_44 :: enum u32 {
-    kCFBundleExecutableArchitectureI386 :: cast(u32) (7);
-    kCFBundleExecutableArchitecturePPC :: cast(u32) (18);
-    kCFBundleExecutableArchitectureX86_64 :: cast(u32) (16777223);
-    kCFBundleExecutableArchitecturePPC64 :: cast(u32) (16777234);
-    kCFBundleExecutableArchitectureARM64 :: cast(u32) (16777228);
-}
-
+anon_enum_44 :: u32;
+kCFBundleExecutableArchitectureI386 :: 7;
+kCFBundleExecutableArchitecturePPC :: 18;
+kCFBundleExecutableArchitectureX86_64 :: 16777223;
+kCFBundleExecutableArchitecturePPC64 :: 16777234;
+kCFBundleExecutableArchitectureARM64 :: 16777228;
 CFBundleCopyExecutableArchitectures :: (bundle: CFBundleRef) -> CFArrayRef #c_call #foreign CoreServices;
 CFBundlePreflightExecutable :: (bundle: CFBundleRef, error: *CFErrorRef) -> Boolean #c_call #foreign CoreServices;
 CFBundleLoadExecutableAndReturnError :: (bundle: CFBundleRef, error: *CFErrorRef) -> Boolean #c_call #foreign CoreServices;
@@ -2347,15 +2218,13 @@ CFBundleOpenBundleResourceFiles :: (bundle: CFBundleRef, refNum: *CFBundleRefNum
 CFBundleCloseBundleResourceMap :: (bundle: CFBundleRef, refNum: CFBundleRefNum) -> void #c_call #foreign CoreServices;
 __CFMessagePort :: struct {} // Native incomplete type; pointers only.
 CFMessagePortRef :: *__CFMessagePort;
-
-using anon_enum_45 :: enum s32 {
-    kCFMessagePortSuccess :: cast(s32) (0);
-    kCFMessagePortSendTimeout :: cast(s32) (-1);
-    kCFMessagePortReceiveTimeout :: cast(s32) (-2);
-    kCFMessagePortIsInvalid :: cast(s32) (-3);
-    kCFMessagePortTransportError :: cast(s32) (-4);
-    kCFMessagePortBecameInvalidError :: cast(s32) (-5);
-}
+anon_enum_45 :: s32;
+kCFMessagePortSuccess :: 0;
+kCFMessagePortSendTimeout :: -1;
+kCFMessagePortReceiveTimeout :: -2;
+kCFMessagePortIsInvalid :: -3;
+kCFMessagePortTransportError :: -4;
+kCFMessagePortBecameInvalidError :: -5;
 
 CFMessagePortContext :: struct {
     version: CFIndex #align 8;
@@ -2465,29 +2334,23 @@ __CFURLEnumerator :: struct {} // Native incomplete type; pointers only.
 CFURLEnumeratorRef :: *__CFURLEnumerator;
 CFURLEnumeratorGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFURLEnumeratorOptions :: CFOptionFlags;
-
-using anon_enum_46 :: enum u32 {
-    kCFURLEnumeratorDefaultBehavior :: cast(u32) (0);
-    kCFURLEnumeratorDescendRecursively :: cast(u32) (1);
-    kCFURLEnumeratorSkipInvisibles :: cast(u32) (2);
-    kCFURLEnumeratorGenerateFileReferenceURLs :: cast(u32) (4);
-    kCFURLEnumeratorSkipPackageContents :: cast(u32) (8);
-    kCFURLEnumeratorIncludeDirectoriesPreOrder :: cast(u32) (16);
-    kCFURLEnumeratorIncludeDirectoriesPostOrder :: cast(u32) (32);
-    kCFURLEnumeratorGenerateRelativePathURLs :: cast(u32) (64);
-}
-
+anon_enum_46 :: u32;
+kCFURLEnumeratorDefaultBehavior :: 0;
+kCFURLEnumeratorDescendRecursively :: 1;
+kCFURLEnumeratorSkipInvisibles :: 2;
+kCFURLEnumeratorGenerateFileReferenceURLs :: 4;
+kCFURLEnumeratorSkipPackageContents :: 8;
+kCFURLEnumeratorIncludeDirectoriesPreOrder :: 16;
+kCFURLEnumeratorIncludeDirectoriesPostOrder :: 32;
+kCFURLEnumeratorGenerateRelativePathURLs :: 64;
 CFURLEnumeratorCreateForDirectoryURL :: (alloc: CFAllocatorRef, directoryURL: CFURLRef, option: CFURLEnumeratorOptions, propertyKeys: CFArrayRef) -> CFURLEnumeratorRef #c_call #foreign CoreServices;
 CFURLEnumeratorCreateForMountedVolumes :: (alloc: CFAllocatorRef, option: CFURLEnumeratorOptions, propertyKeys: CFArrayRef) -> CFURLEnumeratorRef #c_call #foreign CoreServices;
 CFURLEnumeratorResult :: CFIndex;
-
-using anon_enum_47 :: enum u32 {
-    kCFURLEnumeratorSuccess :: cast(u32) (1);
-    kCFURLEnumeratorEnd :: cast(u32) (2);
-    kCFURLEnumeratorError :: cast(u32) (3);
-    kCFURLEnumeratorDirectoryPostOrderSuccess :: cast(u32) (4);
-}
-
+anon_enum_47 :: u32;
+kCFURLEnumeratorSuccess :: 1;
+kCFURLEnumeratorEnd :: 2;
+kCFURLEnumeratorError :: 3;
+kCFURLEnumeratorDirectoryPostOrderSuccess :: 4;
 CFURLEnumeratorGetNextURL :: (enumerator: CFURLEnumeratorRef, url: *CFURLRef, error: *CFErrorRef) -> CFURLEnumeratorResult #c_call #foreign CoreServices;
 CFURLEnumeratorSkipDescendents :: (enumerator: CFURLEnumeratorRef) -> void #c_call #foreign CoreServices;
 CFURLEnumeratorGetDescendentLevel :: (enumerator: CFURLEnumeratorRef) -> CFIndex #c_call #foreign CoreServices;
@@ -2512,43 +2375,34 @@ CFFileSecuritySetGroup :: (fileSec: CFFileSecurityRef, group: gid_t) -> Boolean 
 CFFileSecurityGetMode :: (fileSec: CFFileSecurityRef, mode: *mode_t) -> Boolean #c_call #foreign CoreServices;
 CFFileSecuritySetMode :: (fileSec: CFFileSecurityRef, mode: mode_t) -> Boolean #c_call #foreign CoreServices;
 CFFileSecurityClearOptions :: CFOptionFlags;
-
-using anon_enum_48 :: enum u32 {
-    kCFFileSecurityClearOwner :: cast(u32) (1);
-    kCFFileSecurityClearGroup :: cast(u32) (2);
-    kCFFileSecurityClearMode :: cast(u32) (4);
-    kCFFileSecurityClearOwnerUUID :: cast(u32) (8);
-    kCFFileSecurityClearGroupUUID :: cast(u32) (16);
-    kCFFileSecurityClearAccessControlList :: cast(u32) (32);
-}
-
+anon_enum_48 :: u32;
+kCFFileSecurityClearOwner :: 1;
+kCFFileSecurityClearGroup :: 2;
+kCFFileSecurityClearMode :: 4;
+kCFFileSecurityClearOwnerUUID :: 8;
+kCFFileSecurityClearGroupUUID :: 16;
+kCFFileSecurityClearAccessControlList :: 32;
 CFFileSecurityClearProperties :: (fileSec: CFFileSecurityRef, clearPropertyMask: CFFileSecurityClearOptions) -> Boolean #c_call #foreign CoreServices;
 CFStringTokenizerCopyBestStringLanguage :: (_string: CFStringRef, range: CFRange) -> CFStringRef #c_call #foreign CoreServices;
 __CFStringTokenizer :: struct {} // Native incomplete type; pointers only.
 CFStringTokenizerRef :: *__CFStringTokenizer;
-
-using anon_enum_49 :: enum u32 {
-    kCFStringTokenizerUnitWord :: cast(u32) (0);
-    kCFStringTokenizerUnitSentence :: cast(u32) (1);
-    kCFStringTokenizerUnitParagraph :: cast(u32) (2);
-    kCFStringTokenizerUnitLineBreak :: cast(u32) (3);
-    kCFStringTokenizerUnitWordBoundary :: cast(u32) (4);
-    kCFStringTokenizerAttributeLatinTranscription :: cast(u32) (65536);
-    kCFStringTokenizerAttributeLanguage :: cast(u32) (131072);
-}
-
+anon_enum_49 :: u32;
+kCFStringTokenizerUnitWord :: 0;
+kCFStringTokenizerUnitSentence :: 1;
+kCFStringTokenizerUnitParagraph :: 2;
+kCFStringTokenizerUnitLineBreak :: 3;
+kCFStringTokenizerUnitWordBoundary :: 4;
+kCFStringTokenizerAttributeLatinTranscription :: 65536;
+kCFStringTokenizerAttributeLanguage :: 131072;
 CFStringTokenizerTokenType :: CFOptionFlags;
-
-using anon_enum_50 :: enum u32 {
-    kCFStringTokenizerTokenNone :: cast(u32) (0);
-    kCFStringTokenizerTokenNormal :: cast(u32) (1);
-    kCFStringTokenizerTokenHasSubTokensMask :: cast(u32) (2);
-    kCFStringTokenizerTokenHasDerivedSubTokensMask :: cast(u32) (4);
-    kCFStringTokenizerTokenHasHasNumbersMask :: cast(u32) (8);
-    kCFStringTokenizerTokenHasNonLettersMask :: cast(u32) (16);
-    kCFStringTokenizerTokenIsCJWordMask :: cast(u32) (32);
-}
-
+anon_enum_50 :: u32;
+kCFStringTokenizerTokenNone :: 0;
+kCFStringTokenizerTokenNormal :: 1;
+kCFStringTokenizerTokenHasSubTokensMask :: 2;
+kCFStringTokenizerTokenHasDerivedSubTokensMask :: 4;
+kCFStringTokenizerTokenHasHasNumbersMask :: 8;
+kCFStringTokenizerTokenHasNonLettersMask :: 16;
+kCFStringTokenizerTokenIsCJWordMask :: 32;
 CFStringTokenizerGetTypeID :: () -> CFTypeID #c_call #foreign CoreServices;
 CFStringTokenizerCreate :: (alloc: CFAllocatorRef, _string: CFStringRef, range: CFRange, options: CFOptionFlags, locale: CFLocaleRef) -> CFStringTokenizerRef #c_call #foreign CoreServices;
 CFStringTokenizerSetString :: (tokenizer: CFStringTokenizerRef, _string: CFStringRef, range: CFRange) -> void #c_call #foreign CoreServices;
@@ -2560,12 +2414,9 @@ CFStringTokenizerGetCurrentSubTokens :: (tokenizer: CFStringTokenizerRef, ranges
 CFFileDescriptorNativeDescriptor :: s32;
 __CFFileDescriptor :: struct {} // Native incomplete type; pointers only.
 CFFileDescriptorRef :: *__CFFileDescriptor;
-
-using anon_enum_51 :: enum u32 {
-    kCFFileDescriptorReadCallBack :: cast(u32) (1);
-    kCFFileDescriptorWriteCallBack :: cast(u32) (2);
-}
-
+anon_enum_51 :: u32;
+kCFFileDescriptorReadCallBack :: 1;
+kCFFileDescriptorWriteCallBack :: 2;
 CFFileDescriptorCallBack :: #type (f: CFFileDescriptorRef, callBackTypes: CFOptionFlags, info: *void) -> void #c_call;
 
 CFFileDescriptorContext :: struct {
@@ -2598,26 +2449,19 @@ CFUserNotificationCancel :: (userNotification: CFUserNotificationRef) -> s32 #c_
 CFUserNotificationCreateRunLoopSource :: (allocator: CFAllocatorRef, userNotification: CFUserNotificationRef, callout: CFUserNotificationCallBack, order: CFIndex) -> CFRunLoopSourceRef #c_call #foreign CoreServices;
 CFUserNotificationDisplayNotice :: (timeout: CFTimeInterval, flags: CFOptionFlags, iconURL: CFURLRef, soundURL: CFURLRef, localizationURL: CFURLRef, alertHeader: CFStringRef, alertMessage: CFStringRef, defaultButtonTitle: CFStringRef) -> s32 #c_call #foreign CoreServices;
 CFUserNotificationDisplayAlert :: (timeout: CFTimeInterval, flags: CFOptionFlags, iconURL: CFURLRef, soundURL: CFURLRef, localizationURL: CFURLRef, alertHeader: CFStringRef, alertMessage: CFStringRef, defaultButtonTitle: CFStringRef, alternateButtonTitle: CFStringRef, otherButtonTitle: CFStringRef, responseFlags: *CFOptionFlags) -> s32 #c_call #foreign CoreServices;
-
-using anon_enum_52 :: enum u32 {
-    kCFUserNotificationStopAlertLevel :: cast(u32) (0);
-    kCFUserNotificationNoteAlertLevel :: cast(u32) (1);
-    kCFUserNotificationCautionAlertLevel :: cast(u32) (2);
-    kCFUserNotificationPlainAlertLevel :: cast(u32) (3);
-}
-
-using anon_enum_53 :: enum u32 {
-    kCFUserNotificationDefaultResponse :: cast(u32) (0);
-    kCFUserNotificationAlternateResponse :: cast(u32) (1);
-    kCFUserNotificationOtherResponse :: cast(u32) (2);
-    kCFUserNotificationCancelResponse :: cast(u32) (3);
-}
-
-using anon_enum_54 :: enum u32 {
-    kCFUserNotificationNoDefaultButtonFlag :: cast(u32) (32);
-    kCFUserNotificationUseRadioButtonsFlag :: cast(u32) (64);
-}
-
+anon_enum_52 :: u32;
+kCFUserNotificationStopAlertLevel :: 0;
+kCFUserNotificationNoteAlertLevel :: 1;
+kCFUserNotificationCautionAlertLevel :: 2;
+kCFUserNotificationPlainAlertLevel :: 3;
+anon_enum_53 :: u32;
+kCFUserNotificationDefaultResponse :: 0;
+kCFUserNotificationAlternateResponse :: 1;
+kCFUserNotificationOtherResponse :: 2;
+kCFUserNotificationCancelResponse :: 3;
+anon_enum_54 :: u32;
+kCFUserNotificationNoDefaultButtonFlag :: 32;
+kCFUserNotificationUseRadioButtonsFlag :: 64;
 kCFUserNotificationIconURLKey: CFStringRef #elsewhere CoreServices;
 kCFUserNotificationSoundURLKey: CFStringRef #elsewhere CoreServices;
 kCFUserNotificationLocalizationURLKey: CFStringRef #elsewhere CoreServices;
@@ -2638,33 +2482,28 @@ kCFUserNotificationAlertAccessibilityIdentifierKey: CFStringRef #elsewhere CoreS
 kCFUserNotificationDefaultButtonAccessibilityIdentifierKey: CFStringRef #elsewhere CoreServices;
 kCFUserNotificationAlternateButtonAccessibilityIdentifierKey: CFStringRef #elsewhere CoreServices;
 kCFUserNotificationOtherButtonAccessibilityIdentifierKey: CFStringRef #elsewhere CoreServices;
-
-using anon_enum_55 :: enum u32 {
-    kCFXMLNodeCurrentVersion :: cast(u32) (1);
-}
-
+anon_enum_55 :: u32;
+kCFXMLNodeCurrentVersion :: 1;
 __CFXMLNode :: struct {} // Native incomplete type; pointers only.
 CFXMLNodeRef :: *__CFXMLNode;
 CFXMLTreeRef :: CFTreeRef;
 CFXMLNodeTypeCode :: CFIndex;
-
-using anon_enum_56 :: enum u32 {
-    kCFXMLNodeTypeDocument :: cast(u32) (1);
-    kCFXMLNodeTypeElement :: cast(u32) (2);
-    kCFXMLNodeTypeAttribute :: cast(u32) (3);
-    kCFXMLNodeTypeProcessingInstruction :: cast(u32) (4);
-    kCFXMLNodeTypeComment :: cast(u32) (5);
-    kCFXMLNodeTypeText :: cast(u32) (6);
-    kCFXMLNodeTypeCDATASection :: cast(u32) (7);
-    kCFXMLNodeTypeDocumentFragment :: cast(u32) (8);
-    kCFXMLNodeTypeEntity :: cast(u32) (9);
-    kCFXMLNodeTypeEntityReference :: cast(u32) (10);
-    kCFXMLNodeTypeDocumentType :: cast(u32) (11);
-    kCFXMLNodeTypeWhitespace :: cast(u32) (12);
-    kCFXMLNodeTypeNotation :: cast(u32) (13);
-    kCFXMLNodeTypeElementTypeDeclaration :: cast(u32) (14);
-    kCFXMLNodeTypeAttributeListDeclaration :: cast(u32) (15);
-}
+anon_enum_56 :: u32;
+kCFXMLNodeTypeDocument :: 1;
+kCFXMLNodeTypeElement :: 2;
+kCFXMLNodeTypeAttribute :: 3;
+kCFXMLNodeTypeProcessingInstruction :: 4;
+kCFXMLNodeTypeComment :: 5;
+kCFXMLNodeTypeText :: 6;
+kCFXMLNodeTypeCDATASection :: 7;
+kCFXMLNodeTypeDocumentFragment :: 8;
+kCFXMLNodeTypeEntity :: 9;
+kCFXMLNodeTypeEntityReference :: 10;
+kCFXMLNodeTypeDocumentType :: 11;
+kCFXMLNodeTypeWhitespace :: 12;
+kCFXMLNodeTypeNotation :: 13;
+kCFXMLNodeTypeElementTypeDeclaration :: 14;
+kCFXMLNodeTypeAttributeListDeclaration :: 15;
 
 CFXMLElementInfo :: struct {
     attributes: CFDictionaryRef #align 8;
@@ -2711,14 +2550,12 @@ CFXMLAttributeListDeclarationInfo :: struct {
 }
 
 CFXMLEntityTypeCode :: CFIndex;
-
-using anon_enum_57 :: enum u32 {
-    kCFXMLEntityTypeParameter :: cast(u32) (0);
-    kCFXMLEntityTypeParsedInternal :: cast(u32) (1);
-    kCFXMLEntityTypeParsedExternal :: cast(u32) (2);
-    kCFXMLEntityTypeUnparsed :: cast(u32) (3);
-    kCFXMLEntityTypeCharacter :: cast(u32) (4);
-}
+anon_enum_57 :: u32;
+kCFXMLEntityTypeParameter :: 0;
+kCFXMLEntityTypeParsedInternal :: 1;
+kCFXMLEntityTypeParsedExternal :: 2;
+kCFXMLEntityTypeUnparsed :: 3;
+kCFXMLEntityTypeCharacter :: 4;
 
 CFXMLEntityInfo :: struct {
     entityType: CFXMLEntityTypeCode #align 8;
@@ -2743,41 +2580,35 @@ CFXMLTreeGetNode :: (xmlTree: CFXMLTreeRef) -> CFXMLNodeRef #c_call #foreign Cor
 __CFXMLParser :: struct {} // Native incomplete type; pointers only.
 CFXMLParserRef :: *__CFXMLParser;
 CFXMLParserOptions :: CFOptionFlags;
-
-using anon_enum_58 :: enum u32 {
-    kCFXMLParserValidateDocument :: cast(u32) (1);
-    kCFXMLParserSkipMetaData :: cast(u32) (2);
-    kCFXMLParserReplacePhysicalEntities :: cast(u32) (4);
-    kCFXMLParserSkipWhitespace :: cast(u32) (8);
-    kCFXMLParserResolveExternalEntities :: cast(u32) (16);
-    kCFXMLParserAddImpliedAttributes :: cast(u32) (32);
-    kCFXMLParserAllOptions :: cast(u32) (16777215);
-    kCFXMLParserNoOptions :: cast(u32) (0);
-}
-
+anon_enum_58 :: u32;
+kCFXMLParserValidateDocument :: 1;
+kCFXMLParserSkipMetaData :: 2;
+kCFXMLParserReplacePhysicalEntities :: 4;
+kCFXMLParserSkipWhitespace :: 8;
+kCFXMLParserResolveExternalEntities :: 16;
+kCFXMLParserAddImpliedAttributes :: 32;
+kCFXMLParserAllOptions :: 16777215;
+kCFXMLParserNoOptions :: 0;
 CFXMLParserStatusCode :: CFIndex;
-
-using anon_enum_59 :: enum s32 {
-    kCFXMLStatusParseNotBegun :: cast(s32) (-2);
-    kCFXMLStatusParseInProgress :: cast(s32) (-1);
-    kCFXMLStatusParseSuccessful :: cast(s32) (0);
-    kCFXMLErrorUnexpectedEOF :: cast(s32) (1);
-    kCFXMLErrorUnknownEncoding :: cast(s32) (2);
-    kCFXMLErrorEncodingConversionFailure :: cast(s32) (3);
-    kCFXMLErrorMalformedProcessingInstruction :: cast(s32) (4);
-    kCFXMLErrorMalformedDTD :: cast(s32) (5);
-    kCFXMLErrorMalformedName :: cast(s32) (6);
-    kCFXMLErrorMalformedCDSect :: cast(s32) (7);
-    kCFXMLErrorMalformedCloseTag :: cast(s32) (8);
-    kCFXMLErrorMalformedStartTag :: cast(s32) (9);
-    kCFXMLErrorMalformedDocument :: cast(s32) (10);
-    kCFXMLErrorElementlessDocument :: cast(s32) (11);
-    kCFXMLErrorMalformedComment :: cast(s32) (12);
-    kCFXMLErrorMalformedCharacterReference :: cast(s32) (13);
-    kCFXMLErrorMalformedParsedCharacterData :: cast(s32) (14);
-    kCFXMLErrorNoData :: cast(s32) (15);
-}
-
+anon_enum_59 :: s32;
+kCFXMLStatusParseNotBegun :: -2;
+kCFXMLStatusParseInProgress :: -1;
+kCFXMLStatusParseSuccessful :: 0;
+kCFXMLErrorUnexpectedEOF :: 1;
+kCFXMLErrorUnknownEncoding :: 2;
+kCFXMLErrorEncodingConversionFailure :: 3;
+kCFXMLErrorMalformedProcessingInstruction :: 4;
+kCFXMLErrorMalformedDTD :: 5;
+kCFXMLErrorMalformedName :: 6;
+kCFXMLErrorMalformedCDSect :: 7;
+kCFXMLErrorMalformedCloseTag :: 8;
+kCFXMLErrorMalformedStartTag :: 9;
+kCFXMLErrorMalformedDocument :: 10;
+kCFXMLErrorElementlessDocument :: 11;
+kCFXMLErrorMalformedComment :: 12;
+kCFXMLErrorMalformedCharacterReference :: 13;
+kCFXMLErrorMalformedParsedCharacterData :: 14;
+kCFXMLErrorNoData :: 15;
 CFXMLParserCreateXMLStructureCallBack :: #type (parser: CFXMLParserRef, nodeDesc: CFXMLNodeRef, info: *void) -> *void #c_call;
 CFXMLParserAddChildCallBack :: #type (parser: CFXMLParserRef, parent: *void, child: *void, info: *void) -> void #c_call;
 CFXMLParserEndXMLStructureCallBack :: #type (parser: CFXMLParserRef, xmlType: *void, info: *void) -> void #c_call;
@@ -2833,30 +2664,26 @@ kCFXMLTreeErrorStatusCode: CFStringRef #elsewhere CoreServices;
 // Discussion: Flags that can be passed to the FSEventStreamCreate...() functions to modify the
 // behavior of the stream being created.
 FSEventStreamCreateFlags :: u32;
-
 // FSEventStreamCreateFlags
 //
 // Discussion: Flags that can be passed to the FSEventStreamCreate...() functions to modify the
 // behavior of the stream being created.
-using anon_enum_60 :: enum u32 {
-    kFSEventStreamCreateFlagNone :: cast(u32) (0);
-    kFSEventStreamCreateFlagUseCFTypes :: cast(u32) (1);
-    kFSEventStreamCreateFlagNoDefer :: cast(u32) (2);
-    kFSEventStreamCreateFlagWatchRoot :: cast(u32) (4);
-    kFSEventStreamCreateFlagIgnoreSelf :: cast(u32) (8);
-    kFSEventStreamCreateFlagFileEvents :: cast(u32) (16);
-    kFSEventStreamCreateFlagMarkSelf :: cast(u32) (32);
-    kFSEventStreamCreateFlagUseExtendedData :: cast(u32) (64);
-    kFSEventStreamCreateFlagFullHistory :: cast(u32) (128);
-    kFSEventStreamCreateWithDocID :: cast(u32) (256);
-    kFSEventStreamCreateDeviceState :: cast(u32) (512);
-}
-
+anon_enum_60 :: u32;
+kFSEventStreamCreateFlagNone :: 0;
+kFSEventStreamCreateFlagUseCFTypes :: 1;
+kFSEventStreamCreateFlagNoDefer :: 2;
+kFSEventStreamCreateFlagWatchRoot :: 4;
+kFSEventStreamCreateFlagIgnoreSelf :: 8;
+kFSEventStreamCreateFlagFileEvents :: 16;
+kFSEventStreamCreateFlagMarkSelf :: 32;
+kFSEventStreamCreateFlagUseExtendedData :: 64;
+kFSEventStreamCreateFlagFullHistory :: 128;
+kFSEventStreamCreateWithDocID :: 256;
+kFSEventStreamCreateDeviceState :: 512;
 // FSEventStreamEventFlags
 //
 // Discussion: Flags that can be passed to your FSEventStreamCallback function.
 FSEventStreamEventFlags :: u32;
-
 // FSEventStreamEventFlags
 //
 // Discussion: Flags that can be passed to your FSEventStreamCallback function.
@@ -2870,44 +2697,39 @@ FSEventStreamEventFlags :: u32;
 // The FSEvent stream simply indicates what paths changed; and clients need to reconcile what is
 // really in the file system with their internal data model - and recognize that what is actually in
 // the file system can change immediately after you check it.
-using anon_enum_61 :: enum u32 {
-    kFSEventStreamEventFlagNone :: cast(u32) (0);
-    kFSEventStreamEventFlagMustScanSubDirs :: cast(u32) (1);
-    kFSEventStreamEventFlagUserDropped :: cast(u32) (2);
-    kFSEventStreamEventFlagKernelDropped :: cast(u32) (4);
-    kFSEventStreamEventFlagEventIdsWrapped :: cast(u32) (8);
-    kFSEventStreamEventFlagHistoryDone :: cast(u32) (16);
-    kFSEventStreamEventFlagRootChanged :: cast(u32) (32);
-    kFSEventStreamEventFlagMount :: cast(u32) (64);
-    kFSEventStreamEventFlagUnmount :: cast(u32) (128);
-    kFSEventStreamEventFlagItemCreated :: cast(u32) (256);
-    kFSEventStreamEventFlagItemRemoved :: cast(u32) (512);
-    kFSEventStreamEventFlagItemInodeMetaMod :: cast(u32) (1024);
-    kFSEventStreamEventFlagItemRenamed :: cast(u32) (2048);
-    kFSEventStreamEventFlagItemModified :: cast(u32) (4096);
-    kFSEventStreamEventFlagItemFinderInfoMod :: cast(u32) (8192);
-    kFSEventStreamEventFlagItemChangeOwner :: cast(u32) (16384);
-    kFSEventStreamEventFlagItemXattrMod :: cast(u32) (32768);
-    kFSEventStreamEventFlagItemIsFile :: cast(u32) (65536);
-    kFSEventStreamEventFlagItemIsDir :: cast(u32) (131072);
-    kFSEventStreamEventFlagItemIsSymlink :: cast(u32) (262144);
-    kFSEventStreamEventFlagOwnEvent :: cast(u32) (524288);
-    kFSEventStreamEventFlagItemIsHardlink :: cast(u32) (1048576);
-    kFSEventStreamEventFlagItemIsLastHardlink :: cast(u32) (2097152);
-    kFSEventStreamEventFlagItemCloned :: cast(u32) (4194304);
-}
-
+anon_enum_61 :: u32;
+kFSEventStreamEventFlagNone :: 0;
+kFSEventStreamEventFlagMustScanSubDirs :: 1;
+kFSEventStreamEventFlagUserDropped :: 2;
+kFSEventStreamEventFlagKernelDropped :: 4;
+kFSEventStreamEventFlagEventIdsWrapped :: 8;
+kFSEventStreamEventFlagHistoryDone :: 16;
+kFSEventStreamEventFlagRootChanged :: 32;
+kFSEventStreamEventFlagMount :: 64;
+kFSEventStreamEventFlagUnmount :: 128;
+kFSEventStreamEventFlagItemCreated :: 256;
+kFSEventStreamEventFlagItemRemoved :: 512;
+kFSEventStreamEventFlagItemInodeMetaMod :: 1024;
+kFSEventStreamEventFlagItemRenamed :: 2048;
+kFSEventStreamEventFlagItemModified :: 4096;
+kFSEventStreamEventFlagItemFinderInfoMod :: 8192;
+kFSEventStreamEventFlagItemChangeOwner :: 16384;
+kFSEventStreamEventFlagItemXattrMod :: 32768;
+kFSEventStreamEventFlagItemIsFile :: 65536;
+kFSEventStreamEventFlagItemIsDir :: 131072;
+kFSEventStreamEventFlagItemIsSymlink :: 262144;
+kFSEventStreamEventFlagOwnEvent :: 524288;
+kFSEventStreamEventFlagItemIsHardlink :: 1048576;
+kFSEventStreamEventFlagItemIsLastHardlink :: 2097152;
+kFSEventStreamEventFlagItemCloned :: 4194304;
 // FSEventStreamEventId
 //
 // Discussion: Event IDs that can be passed to the FSEventStreamCreate...() functions and
 // FSEventStreamCallback(). They are monotonically increasing per system, even across reboots and
 // drives coming and going. They bear no relation to any particular clock or timebase.
 FSEventStreamEventId :: u64;
-
-using anon_enum_62 :: enum u64 {
-    kFSEventStreamEventIdSinceNow :: cast(u64) (0xffffffffffffffff);
-}
-
+anon_enum_62 :: u64;
+kFSEventStreamEventIdSinceNow :: 18446744073709551615;
 __FSEventStream :: struct {} // Native incomplete type; pointers only.
 // FSEventStreamRef
 //

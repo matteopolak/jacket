@@ -67,7 +67,9 @@ print_enum :: (builder: *String_Builder, _enum: *Enum) {
 
     if valid valid = looks_like_valid_identifier(_enum.output_name);
 
-    if valid {
+    if valid && options.c_enum_emulation && options.c_enum_integers {
+        valid = binding_enum_integers(*fragment, _enum);
+    } else if valid {
         if options.c_enum_emulation append(*fragment, "using ");
         print_to_builder(*fragment, "% :: ", _enum.output_name);
         valid = binding_enum_body(*fragment, _enum);
@@ -305,6 +307,46 @@ binding_enum_body :: (builder: *String_Builder, enumeration: *Enum) -> bool {
     for 0..generator.tab_depth - 2 append(builder, TAB_STRING);
 
     append(builder, "}");
+
+    return !builder.failed;
+}
+
+// Writes `enumeration` as C reads it: the name is its integer type, and each member is an untyped integer constant.
+binding_enum_integers :: (builder: *String_Builder, enumeration: *Enum) -> bool {
+    integer := strip_type(enumeration.type, typedefs = true, enums = true);
+    if !integer || !integer.number_flags || integer.number_flags & .FLOAT || integer.pointer_to return false;
+
+    print_to_builder(builder, "% :: ", enumeration.output_name);
+    if !jai_model_type(builder, enumeration.type, enumeration.parent, 0, 0) return false;
+
+    append(builder, ";\n");
+    hex := (enumeration.flags & .VALUES_IN_HEX) != 0;
+
+    for value: enumeration.enumerates {
+        if !value || !value.expression return false;
+        if value.decl_flags & .OMIT_FROM_OUTPUT || !value.output_name continue;
+        if !looks_like_valid_identifier(value.output_name) return false;
+
+        print_to_builder(builder, "% :: ", value.output_name);
+
+        if value.expression.kind == .LITERAL {
+            literal := cast(*Literal) value.expression;
+            if literal.literal_kind == .INTEGER {
+                if hex && literal.int_value >= 0 print_to_builder(builder, "0x%", FormatInt.{ value = literal.int_value, base = 16 });
+                else print_to_builder(builder, "%", literal.int_value);
+            } else if literal.literal_kind == .UNSIGNED_INTEGER {
+                if hex print_to_builder(builder, "0x%", FormatInt.{ value = literal.uint_value, base = 16 });
+                else print_to_builder(builder, "%", literal.uint_value);
+            } else return false;
+        } else {
+            enum_printed := false;
+            if !jai_expression_fragment(builder, value.expression, cast(*Declaration) enumeration, hex, *enum_printed, 0) return false;
+        }
+
+        append(builder, ";");
+        append_postfix_comment(builder, value.comment);
+        append(builder, "\n");
+    }
 
     return !builder.failed;
 }

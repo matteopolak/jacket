@@ -292,6 +292,7 @@ main :: () {
 
     if module.c_enums {
         options.c_enum_emulation = true;
+        options.c_enum_integers = true;
         options.strip_enum_prefixes = false;
         options.auto_detect_enum_prefixes = false;
     }

@@ -51,6 +51,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     header := "";
     footer := "";
     c_enum_emulation := false;
+    // With `c_enum_emulation`, an enum is its integer type and each member an untyped integer constant, as C treats them.
+    c_enum_integers := false;
     prepare_all_structs_for_inheritance := false;
     generate_compile_time_struct_checks := true;
     generate_printf_wrappers := true;

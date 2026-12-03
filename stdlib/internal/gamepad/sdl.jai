@@ -29,7 +29,7 @@ update_gamepad :: () {
     SDL.SDL_GameControllerUpdate();
     for *state: button_storage state.* &= .DOWN;
 
-    if controller && SDL.SDL_GameControllerGetAttached(controller) == .SDL_FALSE {
+    if controller && SDL.SDL_GameControllerGetAttached(controller) == SDL.SDL_FALSE {
         SDL.SDL_GameControllerClose(controller);
         controller = null;
     }
@@ -40,7 +40,7 @@ update_gamepad :: () {
         Basic.assert(count >= 0, "SDL2 joystick enumeration failed");
 
         for index: 0..count - 1 {
-            if SDL.SDL_IsGameController(cast(s32) index) == .SDL_FALSE continue;
+            if SDL.SDL_IsGameController(cast(s32) index) == SDL.SDL_FALSE continue;
             controller = SDL.SDL_GameControllerOpen(cast(s32) index);
             Basic.assert(controller != null, "SDL2 game-controller open failed");
             break;

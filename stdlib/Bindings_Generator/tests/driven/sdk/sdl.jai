@@ -30,7 +30,7 @@ main :: () {
     first := S.SDL_GetTicks();
 
     check(S.SDL_GetTicks() >= first);
-    check(S.SDL_SetHint("CLEANROOM_BINDING_TEST", "native") == .SDL_TRUE);
+    check(S.SDL_SetHint("CLEANROOM_BINDING_TEST", "native") == S.SDL_TRUE);
     value := S.SDL_GetHint("CLEANROOM_BINDING_TEST");
 
     check(value != null && value[0] == #char "n" && value[5] == #char "e");

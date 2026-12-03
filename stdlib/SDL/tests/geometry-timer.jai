@@ -23,11 +23,11 @@ main :: () {
     b := SDL_Rect.{ 5, 5, 10, 10 };
     far := SDL_Rect.{ 100, 100, 4, 4 };
 
-    assert(SDL_HasIntersection(*a, *b) == .SDL_TRUE, "a and b overlap");
-    assert(SDL_HasIntersection(*a, *far) == .SDL_FALSE, "a and far do not");
+    assert(SDL_HasIntersection(*a, *b) == SDL_TRUE, "a and b overlap");
+    assert(SDL_HasIntersection(*a, *far) == SDL_FALSE, "a and far do not");
     overlap: SDL_Rect;
 
-    assert(SDL_IntersectRect(*a, *b, *overlap) == .SDL_TRUE);
+    assert(SDL_IntersectRect(*a, *b, *overlap) == SDL_TRUE);
     assert(overlap.x == 5 && overlap.y == 5 && overlap.w == 5 && overlap.h == 5, "intersection %", overlap);
     united: SDL_Rect;
 
@@ -37,20 +37,20 @@ main :: () {
     points := SDL_Point.[.{ 3, 4 }, .{ 10, -2 }, .{ -5, 8 }];
     box: SDL_Rect;
 
-    assert(SDL_EnclosePoints(points.data, cast(s32) points.count, null, *box) == .SDL_TRUE, "enclose");
+    assert(SDL_EnclosePoints(points.data, cast(s32) points.count, null, *box) == SDL_TRUE, "enclose");
     assert(box.x == -5 && box.y == -2 && box.w == 16 && box.h == 11, "enclosing box %", box);
 
     // A line through the box is clipped to its edges; one beside it is rejected.
     x1, y1, x2, y2: s32 = -5, 5, 20, 5;
 
-    assert(SDL_IntersectRectAndLine(*a, *x1, *y1, *x2, *y2) == .SDL_TRUE, "line crosses the rectangle");
+    assert(SDL_IntersectRectAndLine(*a, *x1, *y1, *x2, *y2) == SDL_TRUE, "line crosses the rectangle");
     assert(x1 == 0 && x2 == 9 && y1 == 5 && y2 == 5, "clipped line (%, %) to (%, %)", x1, y1, x2, y2);
     p1, q1, p2, q2: s32 = -5, 50, 20, 50;
 
-    assert(SDL_IntersectRectAndLine(*a, *p1, *q1, *p2, *q2) == .SDL_FALSE, "line beside the rectangle");
+    assert(SDL_IntersectRectAndLine(*a, *p1, *q1, *p2, *q2) == SDL_FALSE, "line beside the rectangle");
 
     // Hints round-trip through the library's table.
-    assert(SDL_SetHint("SDL_JAI_TEST_HINT", "on") == .SDL_TRUE, "set hint");
+    assert(SDL_SetHint("SDL_JAI_TEST_HINT", "on") == SDL_TRUE, "set hint");
     assert(to_string(SDL_GetHint("SDL_JAI_TEST_HINT")) == "on", "hint reads back");
 
     // The timer subsystem needs no display. Delays and clocks agree to within scheduling noise.

@@ -6,12 +6,12 @@ SDL :: #import "SDL";
 main :: () {
     assert(SDL.SDL_InitSubSystem(SDL.SDL_INIT_EVENTS) == 0);
     event: SDL.SDL_Event;
-    event.type = cast(u32) SDL.SDL_USEREVENT;
+    event.type = SDL.SDL_USEREVENT;
     assert(SDL.SDL_PushEvent(*event) == 1);
     before := SDL.SDL_GameControllerEventState(-1);
 
     G.init_gamepad();
-    assert(SDL.SDL_HasEvent(cast(u32) SDL.SDL_USEREVENT) != .SDL_FALSE, "gamepad initialization discarded a caller event");
+    assert(SDL.SDL_HasEvent(SDL.SDL_USEREVENT) != SDL.SDL_FALSE, "gamepad initialization discarded a caller event");
     assert(SDL.SDL_GameControllerEventState(-1) == before, "gamepad initialization changed a caller event policy");
     print("ok\n");
 }

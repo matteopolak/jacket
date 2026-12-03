@@ -4353,13 +4353,12 @@ XOMCharSetList :: struct {
     charset_list: **u8;
 }
 
-using XOrientation :: enum u32 {
-    XOMOrientation_LTR_TTB :: cast(u32) (0);
-    XOMOrientation_RTL_TTB :: cast(u32) (1);
-    XOMOrientation_TTB_LTR :: cast(u32) (2);
-    XOMOrientation_TTB_RTL :: cast(u32) (3);
-    XOMOrientation_Context :: cast(u32) (4);
-}
+XOrientation :: u32;
+XOMOrientation_LTR_TTB :: 0;
+XOMOrientation_RTL_TTB :: 1;
+XOMOrientation_TTB_LTR :: 2;
+XOMOrientation_TTB_RTL :: 3;
+XOMOrientation_Context :: 4;
 
 XOMOrientation :: struct {
     num_orientation: s32 #align 8;
@@ -4435,21 +4434,19 @@ XIMStringConversionText :: _XIMStringConversionText;
 XIMStringConversionPosition :: u16;
 XIMStringConversionType :: u16;
 XIMStringConversionOperation :: u16;
-
-using XIMCaretDirection :: enum u32 {
-    XIMForwardChar :: cast(u32) (0);
-    XIMBackwardChar :: cast(u32) (1);
-    XIMForwardWord :: cast(u32) (2);
-    XIMBackwardWord :: cast(u32) (3);
-    XIMCaretUp :: cast(u32) (4);
-    XIMCaretDown :: cast(u32) (5);
-    XIMNextLine :: cast(u32) (6);
-    XIMPreviousLine :: cast(u32) (7);
-    XIMLineStart :: cast(u32) (8);
-    XIMLineEnd :: cast(u32) (9);
-    XIMAbsolutePosition :: cast(u32) (10);
-    XIMDontChange :: cast(u32) (11);
-}
+XIMCaretDirection :: u32;
+XIMForwardChar :: 0;
+XIMBackwardChar :: 1;
+XIMForwardWord :: 2;
+XIMBackwardWord :: 3;
+XIMCaretUp :: 4;
+XIMCaretDown :: 5;
+XIMNextLine :: 6;
+XIMPreviousLine :: 7;
+XIMLineStart :: 8;
+XIMLineEnd :: 9;
+XIMAbsolutePosition :: 10;
+XIMDontChange :: 11;
 
 _XIMStringConversionCallbackStruct :: struct {
     position: XIMStringConversionPosition #align 8;
@@ -4469,12 +4466,10 @@ _XIMPreeditDrawCallbackStruct :: struct {
 }
 
 XIMPreeditDrawCallbackStruct :: _XIMPreeditDrawCallbackStruct;
-
-using XIMCaretStyle :: enum u32 {
-    XIMIsInvisible :: cast(u32) (0); // Disable caret feedback
-    XIMIsPrimary :: cast(u32) (1); // UI defined caret feedback
-    XIMIsSecondary :: cast(u32) (2); // UI defined caret feedback
-}
+XIMCaretStyle :: u32;
+XIMIsInvisible :: 0; // Disable caret feedback
+XIMIsPrimary :: 1; // UI defined caret feedback
+XIMIsSecondary :: 2; // UI defined caret feedback
 
 _XIMPreeditCaretCallbackStruct :: struct {
     position: s32 #align 4; // Caret offset within pre-edit string
@@ -4483,11 +4478,9 @@ _XIMPreeditCaretCallbackStruct :: struct {
 }
 
 XIMPreeditCaretCallbackStruct :: _XIMPreeditCaretCallbackStruct;
-
-using XIMStatusDataType :: enum u32 {
-    XIMTextType :: cast(u32) (0);
-    XIMBitmapType :: cast(u32) (1);
-}
+XIMStatusDataType :: u32;
+XIMTextType :: 0;
+XIMBitmapType :: 1;
 
 _XIMStatusDrawCallbackStruct :: struct {
     type: XIMStatusDataType #align 8;
@@ -4997,13 +4990,12 @@ XTextProperty :: struct {
     nitems: u64; // number of data items in value
 }
 
-using XICCEncodingStyle :: enum u32 {
-    XStringStyle :: cast(u32) (0); // STRING
-    XCompoundTextStyle :: cast(u32) (1); // COMPOUND_TEXT
-    XTextStyle :: cast(u32) (2); // text in owner's encoding (current locale)
-    XStdICCTextStyle :: cast(u32) (3); // STRING, else COMPOUND_TEXT
-    XUTF8StringStyle :: cast(u32) (4); // UTF8_STRING
-}
+XICCEncodingStyle :: u32;
+XStringStyle :: 0; // STRING
+XCompoundTextStyle :: 1; // COMPOUND_TEXT
+XTextStyle :: 2; // text in owner's encoding (current locale)
+XStdICCTextStyle :: 3; // STRING, else COMPOUND_TEXT
+XUTF8StringStyle :: 4; // UTF8_STRING
 
 XIconSize :: struct {
     min_width: s32 #align 4;
@@ -6159,17 +6151,14 @@ XrmPermStringToQuark :: (unknown0: *u8) -> XrmQuark #c_call #foreign libX11;
 // find string for quark
 XrmQuarkToString :: (unknown0: XrmQuark) -> XrmString #c_call #foreign libX11;
 XrmUniqueQuark :: () -> XrmQuark #c_call #foreign libX11;
-
 // **************************************************************
 //
 // Conversion of Strings to Lists
 //
 // **************************************************************
-using XrmBinding :: enum u32 {
-    XrmBindTightly :: cast(u32) (0);
-    XrmBindLoosely :: cast(u32) (1);
-}
-
+XrmBinding :: u32;
+XrmBindTightly :: 0;
+XrmBindLoosely :: 1;
 // **************************************************************
 //
 // Conversion of Strings to Lists
@@ -6229,22 +6218,20 @@ XrmMergeDatabases :: (unknown0: XrmDatabase, unknown1: *XrmDatabase) -> void #c_
 XrmCombineDatabase :: (unknown0: XrmDatabase, unknown1: *XrmDatabase, unknown2: s32) -> void #c_call #foreign libX11;
 XrmEnumerateDatabase :: (unknown0: XrmDatabase, unknown1: XrmNameList, unknown2: XrmClassList, unknown3: s32, unknown4: (unknown0: *XrmDatabase, unknown1: XrmBindingList, unknown2: XrmQuarkList, unknown3: *XrmRepresentation, unknown4: *XrmValue, unknown5: XPointer) -> s32 #c_call, unknown5: XPointer) -> s32 #c_call #foreign libX11;
 XrmLocaleOfDatabase :: (unknown0: XrmDatabase) -> *u8 #c_call #foreign libX11;
-
 // **************************************************************
 //
 // Command line option mapping to resource entries
 //
 // **************************************************************
-using XrmOptionKind :: enum u32 {
-    XrmoptionNoArg :: cast(u32) (0); // Value is specified in OptionDescRec.value
-    XrmoptionIsArg :: cast(u32) (1); // Value is the option string itself
-    XrmoptionStickyArg :: cast(u32) (2); // Value is characters immediately following option
-    XrmoptionSepArg :: cast(u32) (3); // Value is next argument in argv
-    XrmoptionResArg :: cast(u32) (4); // Resource and value in next argument in argv
-    XrmoptionSkipArg :: cast(u32) (5); // Ignore this option and the next argument in argv
-    XrmoptionSkipLine :: cast(u32) (6); // Ignore this option and the rest of argv
-    XrmoptionSkipNArgs :: cast(u32) (7);
-}
+XrmOptionKind :: u32;
+XrmoptionNoArg :: 0; // Value is specified in OptionDescRec.value
+XrmoptionIsArg :: 1; // Value is the option string itself
+XrmoptionStickyArg :: 2; // Value is characters immediately following option
+XrmoptionSepArg :: 3; // Value is next argument in argv
+XrmoptionResArg :: 4; // Resource and value in next argument in argv
+XrmoptionSkipArg :: 5; // Ignore this option and the next argument in argv
+XrmoptionSkipLine :: 6; // Ignore this option and the rest of argv
+XrmoptionSkipNArgs :: 7;
 
 XrmOptionDescRec :: struct {
     option: *u8 #align 8; // Option abbreviation in argv
