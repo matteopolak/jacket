@@ -52,8 +52,9 @@ Module :: struct {
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
     // More headers and defines when the declarations are for Windows.
-    // Typedefs of a byte that the module declares as `bool`: the ABI is the same.
-    bool_typedefs: [] string;
+    // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
+    // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
+    typedef_overrides: [][2] string;
     windows_headers: [] string;
     windows_defines: [] string;
 }
@@ -233,7 +234,8 @@ MODULES :: Module.[
         bound_paths = .["glext.h", "khrplatform.h"],
         defines = .["GL_GLEXT_PROTOTYPES"],
         system_includes = .["libglvnd/include", "opengl_registry/api", "egl_registry/api"],
-        bool_typedefs = .["GLboolean"],
+        // GLsizei is `int` in C and stays `u32` because existing programs pass `u32` counts.
+        typedef_overrides = .[.["GLboolean", "bool"], .["GLsizei", "u32"]],
         library = "gl_lib",
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n    LPVOID :: *void;\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
     },
@@ -439,11 +441,19 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     if parent return .RECURSE;
 
-    if decl.kind == .TYPEDEF && array_find(state.module.bool_typedefs, decl.name) {
-        flagged := New(B.CType);
-        flagged.* = decl.type.*;
-        flagged.flags |= .BOOL;
-        decl.type = flagged;
+    if decl.kind == .TYPEDEF for state.module.typedef_overrides if it[0] == decl.name {
+        overridden := New(B.CType);
+        overridden.* = decl.type.*;
+
+        if it[1] == "bool" {
+            overridden.flags |= .BOOL;
+        } else {
+            assert(it[1].count > 1 && (it[1][0] == #char "u" || it[1][0] == #char "s"), "typedef override % is not bool or an integer type", it[1]);
+            if it[1][0] == #char "u" overridden.number_flags &= ~ .SIGNED;
+            else overridden.number_flags |= .SIGNED;
+        }
+
+        decl.type = overridden;
     }
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation

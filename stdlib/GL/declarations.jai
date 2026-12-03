@@ -31,8 +31,8 @@
 
 GL_VERSION_1_1 :: 1;
 // Boolean values
-GL_FALSE :: 0x0;
-GL_TRUE :: 1;
+GL_FALSE :: false;
+GL_TRUE :: true;
 // Data types
 GL_BYTE :: 0x1400;
 GL_UNSIGNED_BYTE :: 0x1401;
@@ -5200,7 +5200,7 @@ GLint :: s32;
 GLubyte :: u8;
 GLushort :: u16;
 GLuint :: u32;
-GLsizei :: s32;
+GLsizei :: u32;
 GLfloat :: float32;
 GLclampf :: float32;
 GLdouble :: float64;

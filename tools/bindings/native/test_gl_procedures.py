@@ -59,7 +59,7 @@ class Declarations(unittest.TestCase):
         self.assertNotIn('GL_KHR_debug :: 1;', self.text)
         self.assertIn('GL_KHR_debug: bool;', self.core)
         self.assertIn('GL_VERSION_1_2: bool;', self.core)
-        self.assertIn('GL_TRUE :: 1;', self.text)
+        self.assertIn('GL_TRUE :: true;', self.text)
 
     def test_a_procedure_with_a_type_is_loaded_and_one_without_is_linked(self):
         self.assertIn('glDrawRangeElements: (mode: GLenum) -> void #c_call;', self.core)

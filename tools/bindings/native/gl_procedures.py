@@ -31,6 +31,7 @@ GUARD = re.compile(r'^#ifndef ((?:GL|WGL|GLX)_\w+)\s*$')
 DEFINE = re.compile(r'^#define (\w+) 1\s*$')
 PROTOTYPE = re.compile(r'^(?!typedef)[A-Za-z][^#;(]*?\b((?:wgl|glX|gl)[A-Z]\w*)\s*\(')
 PROCEDURE = re.compile(r'^(\w+) :: (\(.*\)(?: -> [^#;]*?)?) #c_call #foreign \w+;$')
+BOOLEAN = re.compile(r'^GL_(TRUE|FALSE) :: \w+;$')
 VERSION = re.compile(r'^GL_VERSION_(\d+)_(\d+)$')
 
 
@@ -111,7 +112,11 @@ def declarations(raw, wgl, glx, headers):
     linked = {name for name in gl_procs if name.upper() not in pfn}
 
     def clean(lines, guards):
-        """The lines without the section flags the header defines as macros and without the `PFN` types."""
+        """The lines without the section flags the header defines as macros and without the `PFN` types.
+
+        `GL_TRUE` and `GL_FALSE` are written as booleans, since `GLboolean` is one.
+        """
+        lines = [BOOLEAN.sub(lambda m: f'GL_{m.group(1)} :: {m.group(1).lower()};', line) for line in lines]
         return [line for line in lines
                 if not re.match(r'^PFN\w+PROC :: #type', line)
                 and not (re.match(r'^\w+ :: 1;$', line) and line.split()[0] in guards)]
