@@ -1,37 +1,28 @@
-// The register-level building blocks of Meow hash: one round of mixing, the final shuffle, the block
-// loop, and the readers for the 128-bit result. The state lives in the `#asm` vector registers of the
-// caller, which pass them in by name.
+// Lane readers and the mixing steps of the Meow hash, written on `#asm` vector registers.
+//
+// Parameters `h0` to `h7` are the eight state registers.
 
-// Reads constant lane `INDEX` of the result register `hash`: 0 is the low half, 1 the high half.
+// Reads 64-bit lane `INDEX` (0 or 1) of a 128-bit register.
+//
 // ```jai,ignore
-// #asm { pxor hash:, hash; }
-// MeowHash(MeowDefaultSeed, 0, null, hash);
-// high := MeowU64From(hash, 1);
+// low := MeowU64From(hash, 0);
 // ```
-MeowU64From :: (hash: reg, $INDEX: s32) -> u64 #expand {
-    #assert INDEX >= 0 && INDEX < 2;
+MeowU64From :: (value: reg, $INDEX: s64) -> u64 #expand {
     result: u64;
-
-    #if INDEX == 0 {
-        #asm { movq result, hash; }
-    } else {
-        #asm { pextrq result, hash, 1; }
-    }
-
+    #assert INDEX >= 0 && INDEX < 2;
+    #asm { pextrq result, value, INDEX; }
     return result;
 }
 
-// Reads 32-bit lane `INDEX` (0 to 3) of the result register `hash`. `INDEX` must be a constant.
-MeowU32From :: (hash: reg, $INDEX: s32) -> u32 #expand {
-    #assert INDEX >= 0 && INDEX < 4;
+// Reads 32-bit lane `INDEX` (0 to 3) of a 128-bit register.
+MeowU32From :: (value: reg, $INDEX: s64) -> u32 #expand {
     result: u32;
-
-    #asm { pextrd result, hash, INDEX; }
-
+    #assert INDEX >= 0 && INDEX < 4;
+    #asm { pextrd result, value, INDEX; }
     return result;
 }
 
-// Prints `label`, then one line per state register with its two 64-bit lanes in decimal.
+// Writes `label` and the eight state registers as two 64-bit lanes each, one register per line.
 MEOW_DUMP_STATE :: (label: string, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
     lanes: [16] u64;
     out := lanes.data;
@@ -51,7 +42,7 @@ MEOW_DUMP_STATE :: (label: string, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, 
     for 0..7 B.print("%: % %\n", it, lanes[it * 2], lanes[it * 2 + 1]);
 }
 
-// One mixing step on registers: `i1` to `i4` are the four input vectors.
+// One mixing step on registers: `i1` to `i4` hold the input vectors.
 MEOW_MIX_REG :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, i1: reg, i2: reg, i3: reg, i4: reg) #expand {
     #asm {
         aesdec r1, r2;
@@ -63,23 +54,21 @@ MEOW_MIX_REG :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, i1: reg, i2: reg, 
     }
 }
 
-// One mixing step on the 32 bytes at `ptr + OFFSET`, read as four overlapping vectors.
-MEOW_MIX :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, ptr: *u8, $OFFSET: s64) #expand {
-    {
-        p0 := ptr + OFFSET + 15;
-        p1 := ptr + OFFSET;
-        p2 := ptr + OFFSET + 1;
-        p3 := ptr + OFFSET + 16;
+// One mixing step that reads its four input vectors from `Source + Offset`, at byte offsets 15, 0, 1 and 16.
+MEOW_MIX :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, Source: *u8, $Offset: s64) #expand {
+    base := Source + Offset;
+    p15 := base + 15;
+    p1 := base + 1;
+    p16 := base + 16;
 
-        #asm {
-            movdqu.x i1:, [p0];
-            movdqu.x i2:, [p1];
-            movdqu.x i3:, [p2];
-            movdqu.x i4:, [p3];
-        }
-
-        MEOW_MIX_REG(r1, r2, r3, r4, r5, i1, i2, i3, i4);
+    #asm {
+        movdqu.x i1:, [p15];
+        movdqu.x i2:, [base];
+        movdqu.x i3:, [p1];
+        movdqu.x i4:, [p16];
     }
+
+    MEOW_MIX_REG(r1, r2, r3, r4, r5, i1, i2, i3, i4);
 }
 
 // The finishing round: folds six state registers into one another.
@@ -114,8 +103,27 @@ MeowBegin :: (Seed: [128] u8, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: r
 MeowAbsorbBlocks :: (Count: u64, Source: *void, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
     block := cast(*u8) Source;
     remaining := Count;
+    prefetch_ahead := Count > MEOW_PREFETCH_LIMIT;
 
     while remaining > 0 {
+        remaining -= 1;
+
+        if prefetch_ahead {
+            ahead := block + MEOW_PREFETCH;
+            ahead1 := ahead + 0x40;
+            ahead2 := ahead + 0x80;
+            ahead3 := ahead + 0xc0;
+
+            #if CPU == .X64 {
+                #asm {
+                    prefetcht0 [ahead];
+                    prefetcht0 [ahead1];
+                    prefetcht0 [ahead2];
+                    prefetcht0 [ahead3];
+                }
+            }
+        }
+
         MEOW_MIX(h0, h4, h6, h1, h2, block, 0x00);
         MEOW_MIX(h1, h5, h7, h2, h3, block, 0x20);
         MEOW_MIX(h2, h6, h0, h3, h4, block, 0x40);
@@ -125,8 +133,7 @@ MeowAbsorbBlocks :: (Count: u64, Source: *void, h0: reg, h1: reg, h2: reg, h3: r
         MEOW_MIX(h6, h2, h4, h7, h0, block, 0xc0);
         MEOW_MIX(h7, h3, h5, h0, h1, block, 0xe0);
 
-        block += 256;
-        remaining -= 1;
+        block += 0x100;
     }
 }
 

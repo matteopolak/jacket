@@ -1,10 +1,5 @@
-// The public records of the file watcher. The backend-specific fields hold state that the matching
-// backend file in this folder manages.
-
-// What happened to a path. A rename can arrive as two MOVED events, one per path; MOVED_FROM and MOVED_TO
-// mark the old and the new side when the backend can tell them apart. SCAN_CHILDREN asks the caller to
-// look at the children of a directory itself.
-File_Change_Event :: enum_flags {
+// The kinds of change a watcher reports. A [File_Change] combines the kinds seen for one path.
+File_Change_Event :: enum_flags u32 {
     ADDED;
     MODIFIED;
     MOVED;
@@ -12,61 +7,55 @@ File_Change_Event :: enum_flags {
     MOVED_TO;
     ATTRIBUTES_CHANGED;
     REMOVED;
+    // The system lost track of changes below this path: look at everything under it again.
     SCAN_CHILDREN;
 
-    ALL_EVENTS :: ADDED | MODIFIED | MOVED | ATTRIBUTES_CHANGED | REMOVED;
+    ALL_EVENTS :: ADDED | MODIFIED | MOVED | MOVED_FROM | MOVED_TO | ATTRIBUTES_CHANGED | REMOVED | SCAN_CHILDREN;
 }
 
-// One path and everything that happened to it within the merge window.
+// One path that changed, handed to the callback by `process_changes`.
 File_Change :: struct {
     full_path: string;
     events: File_Change_Event;
-    // Seconds since program start (`seconds_since_init`) when the path last changed.
-    time_of_last_change := 0.0;
+    // Seconds since program start at the last change merged into this record.
+    time_of_last_change: float;
 }
 
-// The size of the buffer the operating system fills with events, in bytes.
-DEFAULT_BUFFER_SIZE :: 8000;
-
-// Linux reports changes through inotify.
-OS_HAS_INOTIFY :: OS == .LINUX || OS == .ANDROID;
-
-File_Watcher :: struct(User_Data: Type = void) {
-    File_Watcher_Callback :: #type (watcher: *File_Watcher(User_Data), change: *File_Change, user_data: *User_Data);
+// Watches folders and reports their changes through a callback. Set it up with `init`, release it with `deinit`.
+// `User_Data` is the type of the pointer passed back to the callback.
+File_Watcher :: struct(User_Data := void) {
+    File_Watcher_Callback :: #type (watcher: *File_Watcher(User_Data), change: *File_Change, data: *User_Data);
 
     callback: File_Watcher_Callback;
     user_data: *User_Data;
-
     events_to_watch: File_Change_Event;
     merge_window_seconds: float;
     watch_recursively: bool;
-    // Log every change before its callback runs.
     verbose: bool;
     buffer_size: s32;
 
-    pool: *Model_Pool.Pool;
+    // Changes found but not yet delivered.
     changes: [..] File_Change;
+    // Identifies the watcher's private state; null when it is not set up.
+    pool: *Memory_Pool.Pool;
 
-    #if OS == .WINDOWS {
-        directories: [..] *Directory_Info;
-    }
-
-    #if OS_HAS_INOTIFY {
+    #if OS == .MACOS {
+        event_streams: [..] *void;
+    } else #if OS == .LINUX {
         inotify_instance: s32 = -1;
         inotify_data: *void;
         inotify_bytes_read: s64;
         inotify_cursor: s32;
-        path_pool: *Model_Pool.Pool;
-        // The path of each watch descriptor.
-        watch_paths: Model_Tables.Table(s32, string);
-    }
-
-    #if OS == .MACOS {
-        event_streams: [..] Model_Apple.FSEventStreamRef;
+        path_pool: *Memory_Pool.Pool;
+        // Watched folder paths by inotify descriptor.
+        watch_paths: Table_Impl.Table(s32, string);
+    } else #if OS == .WINDOWS {
+        directories: [..] *Directory_Info;
     }
 }
 
+DEFAULT_BUFFER_SIZE :: 8000;
+
 #scope_file
-Model_Pool :: #import "Pool";
-#if OS_HAS_INOTIFY Model_Tables :: #import "Hash_Table";
-#if OS == .MACOS Model_Apple :: #import "macOS";
+Memory_Pool :: #import "Pool";
+Table_Impl :: #import "Hash_Table";

@@ -1,40 +1,43 @@
-// The parts of Simp's records that depend on `render_api`. Only OpenGL has any state.
-
-#if render_api == .OPENGL {
-    Texture_Platform_Specific :: struct {
-        gl_handle: GLuint;
-    }
-
-    Shader_Platform :: struct {
-        gl_handle: GLuint;
-
-        // Attribute and uniform locations; -1 means the shader does not have it.
-        position_loc: GLint = -1;
-        color_scale_loc: GLint = -1;
-        normal_loc: GLint = -1;
-        tangent_loc: GLint = -1;
-        uv_0_loc: GLint = -1;
-        uv_1_loc: GLint = -1;
-
-        diffuse_texture_loc: GLint = -1;
-
-        alpha_blend := false;
-    }
-
-    // State of an asynchronous read-back: a staging texture, a pixel buffer and two framebuffers.
-    Pixel_Read_Platform :: struct {
-        dest_size: s64;
-
-        intermediate_texture: Texture;
-        pbo: GLuint;
-        src_fbo_handle: GLuint;
-        dest_fbo_handle: GLuint;
-    }
-} else {
-    Texture_Platform_Specific :: struct {}
-    Shader_Platform :: struct {}
-    Pixel_Read_Platform :: struct {}
+// What Simp keeps for each window it draws into.
+Window_Info :: struct {
+    window: Window_Type;
+    window_width: s32;
+    window_height: s32;
+    // Device pixels per drawing unit.
+    pixel_scale: float = 1;
+    // The multisample count the window got, and the count asked for.
+    msaa: s32;
+    wanted_msaa: s32;
+    backend_initted_for_this_window: bool;
 }
 
-Backend_Platform_Specific :: struct {}
-Window_Info_Platform_Specific :: struct {}
+// Where the origin is: `RIGHT_HANDED` is the bottom left with y growing up, `LEFT_HANDED` the top left with y
+// growing down.
+Simp_Coordinate_System :: enum u32 {
+    RIGHT_HANDED;
+    LEFT_HANDED;
+}
+
+// A pending copy of a render target's pixels to the CPU, started by `pixel_read_begin`.
+Pixel_Read :: struct {
+    dest_format: Texture_Format;
+    dest_srgb: bool;
+    dest_width: s32;
+    dest_height: s32;
+    // Size of the result in bytes.
+    dest_size: s64;
+    // Reverse the row order.
+    flip: bool;
+    // The render target the read is blitted into, then read from.
+    intermediate_texture: Texture;
+    using platform: Pixel_Read_Platform;
+}
+
+// The part of a [Pixel_Read] that belongs to the graphics API: the two framebuffers and the pixel buffer.
+Pixel_Read_Platform :: struct {
+    #if render_api == .OPENGL {
+        src_fbo_handle: u32;
+        dest_fbo_handle: u32;
+        pbo: u32;
+    }
+}

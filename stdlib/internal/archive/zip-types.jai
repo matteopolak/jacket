@@ -1,13 +1,11 @@
-// One entry of a zip file's central directory. Field names are the ones of the central directory
-// record in the ZIP format.
+// One entry of a zip file's central directory. The size fields keep the central directory's names: `compressed_len`
+// is the compressed size and `chunk_len` the uncompressed size. `filename` points into the directory's
+// `memory_block`.
 Zip_Entry :: struct {
-    // A view into the directory's `memory_block`.
-    filename: string;
+    // Where this entry's central directory record starts in the file.
     position_in_file: s64;
-
     version_made_by: u16;
     version_needed_to_extract: u16;
-
     bit_flag: u16;
     crc: u32;
     compressed_len: u32;
@@ -17,19 +15,20 @@ Zip_Entry :: struct {
     file_comment_len: u16;
     internal_attributes: u16;
     external_attributes: u32;
+    // Offset of the entry's local file header.
     chunk_offset: u32;
+    filename: string;
 }
 
-// The central directory of a zip file and, when it was loaded with `close_file = false`, the open file.
+// The table of contents of a zip file, read by [load_zip_directory].
 Zip_Directory :: struct {
-    name := "";
-    entries: [..] Zip_Entry;
-
-    // The bytes the entry names point into.
-    memory_block: string;
+    // The file, still open when `load_zip_directory` was asked to keep it.
     file: File;
+    name: string;
+    entries: [..] Zip_Entry;
+    // The central directory bytes that every entry's `filename` points into.
+    memory_block: string;
 }
 
-#scope_module
-#import "Basic";
+#scope_file
 #import "File";

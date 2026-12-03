@@ -1,44 +1,46 @@
-// Maps keys, mouse buttons and gamepad buttons to procedures or command strings, and reads the
-// bindings from text files.
+// Keyboard and mouse bindings that call procedures or pass command strings to a handler.
 //
-// Make a `Keymap_Set`, add keymaps with `add_keymap`, register the procedures the file may name with
-// `add_proc`, load a bindings file with `load_from_file` or `load_from_memory`, and pass every input
-// event to `handle_event`. `save_to_file` writes the bindings back; comments and the original
-// order are not kept.
-//
-// ```jai,no_run
-// #import "Input";
-//
-// set: Keymap_Set;
-// game := add_keymap(*set, "game");
-// set.default_keymap = game;
-// add_proc(game, "jump", () {
-//     /* ... */
-// });
-// assert(load_from_memory(*set, "[1]\nSpace jump\n"));
-//
-// while true {
-//     update_window_events();
-//     for events_this_frame handle_event(*set, it);
-// }
-// ```
+// A [Keymap_Set] holds named [Keymap]s. Register procedures with [add_proc], bind keys with [add_mapping] or
+// [load_from_memory] and [load_from_file], and pass input events to [handle_event].
+
+#import "Basic";
+#import "Input";
+#import "Bucket_Array";
+Gamepad :: #import "Gamepad";
+File :: #import "File";
+TH :: #import "Text_File_Handler";
+#import "Text_File_Handler";
+U :: #import "Unicode";
 
 // Called when a bound key is pressed.
 Key_Press_Proc :: #type ();
-// Called with true when a bound key goes down and with false when it comes up.
-Key_Hold_Proc :: #type (bool);
 
-// A named group of bindings and the procedures they can call.
+// Called with `true` when a bound key goes down and `false` when it is released.
+Key_Hold_Proc :: #type (down: bool);
+
+// Why [add_mapping] refused a binding.
+Add_Mapping_Error_Type :: enum {
+    NO_ERROR;
+    NONSENSICAL_MODIFIERS;
+    UNKNOWN_COMMAND;
+}
+
+// One key with its modifiers, bound either to a registered procedure or to a command string.
+Single_Key_Mapping :: struct {
+    utf32: u32;
+    modifier_flags: Event.Modifier_Flags;
+    // False flips the keymap's `ignore_modifier_keys` for this binding.
+    respect_ignore_modifier_keys := true;
+    // Index into the keymap's `procs`, or -1 when the binding is a command string.
+    proc_index: s32 = -1;
+    command_string: string;
+    // Set while a held-key procedure is down.
+    toggled_on: bool;
+}
+
+// A list of bindings and the procedures they can call.
 Keymap :: struct {
-    procs: [..] Proc_Info;
-    mappings: [..] Single_Key_Mapping;
-
-    // Receives the text of every `:command` binding when it fires.
-    command_string_proc: (command: string);
-
-    // When true, bindings fire whatever modifier keys are held, unless they ask otherwise.
-    ignore_modifier_keys := false;
-
+    // A registered procedure: `press_proc` runs on press, `toggle_proc` on press and release.
     Proc_Info :: struct {
         name: string;
         press_proc: Key_Press_Proc;
@@ -47,47 +49,20 @@ Keymap :: struct {
 
     section_name: string;
     enabled := true;
+    // When true, bindings match whatever modifiers are held.
+    ignore_modifier_keys: bool;
+    // Receives the command string of a binding that has no procedure.
+    command_string_proc: (command: string);
+
+    mappings: [..] Single_Key_Mapping;
+    procs: [..] Proc_Info;
 }
 
-// One binding: a key, the modifiers it needs, and what it runs.
-Single_Key_Mapping :: struct {
-    utf32: u32;
-    respect_ignore_modifier_keys := true;
-    // True while a hold procedure has been told the key is down.
-    toggled_on := false;
-    modifier_flags: Modifier_Flags;
-
-    // The command text of a `:command` binding.
-    command_string: string;
-    // The index in `Keymap.procs` of a named procedure, or -1 for a command.
-    proc_index: s32 = -1;
-}
-
-// Keymaps that are tried in order; the first to handle an event wins.
+// The keymaps of a program. `default_keymap` receives binding lines that come before any `[section]`.
 Keymap_Set :: struct {
-    keymaps: Bucket_Array(Keymap, 16, true);
-    // Where bindings go before the first `[section]` line.
+    keymaps: Bucket_Array(Keymap, 8, true);
     default_keymap: *Keymap;
-}
-
-Add_Mapping_Error_Type :: enum u8 {
-    NO_INFORMATION_ABOUT_THE_ERROR :: 0;
-    NONSENSICAL_MODIFIERS :: 1;
-    UNKNOWN_COMMAND :: 2;
-    NO_ERROR :: 3;
 }
 
 #load "../internal/input/keymap-actions.jai";
 #load "../internal/input/keymap-text.jai";
-
-#scope_module
-#import "Basic";
-#import "Input";
-#import "Bucket_Array";
-TH :: #import "Text_File_Handler";
-Gamepad :: #import "Gamepad";
-U :: #import "Unicode";
-File :: #import "File";
-
-Text_File_Handler :: TH.Text_File_Handler;
-Modifier_Flags :: Event.Modifier_Flags;

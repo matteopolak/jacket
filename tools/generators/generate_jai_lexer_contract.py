@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Emit the Jai_Lexer module's declarations and its keyword and punctuation tables from the API page.
+"""Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer.
 
-The public module (types, constants, procedure re-exports) and the lexer's token tables are both read
-off docs/specs/stdlib/modules/jai-lexer.md, so the token values, keyword spellings and punctuation
-cannot drift from the page. The scanning itself is hand-written in stdlib/internal/jai-lexer.
+Sources: the punctuation table of crates/jaic-syntax/src/lexer/punct.rs and the reserved words of
+crates/jaic-syntax/src/lexicon.rs. A punctuation spelling longer than one byte gets a named
+`Token_Type`; a one-byte spelling is its own character code. Every reserved word that is not a compiler
+function gets a `KEYWORD_<NAME>` type. The two spellings `--` and `,,` exist only in this lexer.
+
+Writes the public module (declarations, token types, forwarded procedures) and the keyword and
+punctuation matcher of the implementation module.
 """
 
 import re
@@ -16,173 +20,277 @@ OUTPUTS = [
     "stdlib/internal/jai-lexer/keywords.jai",
 ]
 FORMATTED = True
+PUNCT_SOURCE = ROOT / "crates/jaic-syntax/src/lexer/punct.rs"
+LEXICON_SOURCE = ROOT / "crates/jaic-syntax/src/lexicon.rs"
 
-SPEC = ROOT / "docs/specs/stdlib/modules/jai-lexer.md"
-MODULE = ROOT / OUTPUTS[0]
-TABLES = ROOT / OUTPUTS[1]
-
-# What each multi-byte token is spelled as in source. One-byte tokens are their own byte value.
-SPELLINGS = {
-    "PLUSEQUALS": "+=", "MINUSEQUALS": "-=", "TIMESEQUALS": "*=", "DIVEQUALS": "/=", "MODEQUALS": "%=",
-    "ISEQUAL": "==", "ISNOTEQUAL": "!=", "TRIPLE_EQUALS": "===",
-    "LOGICAL_AND": "&&", "LOGICAL_OR": "||", "LESSEQUALS": "<=", "GREATEREQUALS": ">=",
-    "RIGHT_ARROW": "->", "QUICK_LAMBDA": "=>", "DOUBLE_DOT": "..", "DOUBLE_DOLLAR": "$$",
-    "SHIFT_LEFT": "<<", "SHIFT_RIGHT": ">>", "ROTATE_LEFT": "<<<", "ROTATE_RIGHT": ">>>",
-    "SHIFT_LEFT_EQUALS": "<<=", "SHIFT_RIGHT_EQUALS": ">>=",
-    "ROTATE_LEFT_EQUALS": "<<<=", "ROTATE_RIGHT_EQUALS": ">>>=",
-    "BITWISE_AND_EQUALS": "&=", "BITWISE_OR_EQUALS": "|=", "BITWISE_XOR_EQUALS": "^=",
-    "LOGICAL_AND_EQUALS": "&&=", "LOGICAL_OR_EQUALS": "||=",
-    "POSTFIX_DEREFERENCE": ".*", "DOUBLE_MINUS": "--", "TRIPLE_MINUS": "---", "DOUBLE_COMMA": ",,",
-    "BEGIN_STRUCT_LITERAL": ".{", "BEGIN_ARRAY_LITERAL": ".[",
+# Token_Type member for each multi-byte punctuation variant of the compiler's lexer.
+PUNCT_NAMES = {
+    "RotlAssign": "ROTATE_LEFT_EQUALS",
+    "RotrAssign": "ROTATE_RIGHT_EQUALS",
+    "Uninit": "TRIPLE_MINUS",
+    "AndAndAssign": "LOGICAL_AND_EQUALS",
+    "OrOrAssign": "LOGICAL_OR_EQUALS",
+    "ShlAssign": "SHIFT_LEFT_EQUALS",
+    "ShrAssign": "SHIFT_RIGHT_EQUALS",
+    "Rotl": "ROTATE_LEFT",
+    "Rotr": "ROTATE_RIGHT",
+    "ColonColon": "DOUBLE_COLON",
+    "ColonEq": "COLON_EQUALS",
+    "Arrow": "THIN_ARROW",
+    "FatArrow": "FAT_ARROW",
+    "DotDot": "DOUBLE_DOT",
+    "DotBrace": "BEGIN_STRUCT_LITERAL",
+    "DotBracket": "BEGIN_ARRAY_LITERAL",
+    "DotStar": "POSTFIX_DEREFERENCE",
+    "Shl": "SHIFT_LEFT",
+    "Shr": "SHIFT_RIGHT",
+    "Le": "LESS_EQUALS",
+    "Ge": "GREATER_EQUALS",
+    "EqEq": "IS_EQUAL",
+    "Ne": "IS_NOT_EQUAL",
+    "AndAnd": "LOGICAL_AND",
+    "OrOr": "LOGICAL_OR",
+    "AddAssign": "PLUS_EQUALS",
+    "SubAssign": "MINUS_EQUALS",
+    "MulAssign": "TIMES_EQUALS",
+    "DivAssign": "DIVIDE_EQUALS",
+    "RemAssign": "PERCENT_EQUALS",
+    "AndAssign": "AND_EQUALS",
+    "OrAssign": "OR_EQUALS",
+    "XorAssign": "XOR_EQUALS",
+    "DollarDollar": "DOUBLE_DOLLAR",
 }
+# Spellings only this lexer produces.
+EXTRA_PUNCT = [("--", "DOUBLE_MINUS"), (",,", "DOUBLE_COMMA")]
+# Token kinds that are not punctuation or keywords.
+BASE_TYPES = ["IDENT", "NUMBER", "STRING", "NOTE", "ERROR", "END_OF_INPUT"]
+FIRST_NAMED_TYPE = 256
 
-# Doc comments of the constants and types the page lists.
-DOCS = {
-    "USE_SIMD": "Whether the scanner uses vector instructions. It does not.",
-    "MAX_IDENTIFIER_LENGTH": "The longest identifier, in bytes, that lexes without an error.",
-    "MAX_CONCURRENT_TOKENS": "How many tokens a lexer holds at once; the limit of `peek_token` lookahead.",
-    "LEXER_SIMD_WIDTH": "Lane count of the vector scanner's block size.",
-    "Token_Type": "What a token is. Single-byte punctuation uses the byte value; the rest start at 256.",
-    "Note_Flags": "Properties of a `@note` token.",
-    "Table_String": "A string drawn from the lexer's atom pool, kept distinct from plain `string`.",
-    "Value_Flags": "Properties of a literal's value, set while it is scanned.",
-    "Token": "One lexed token: its type, start and end positions, and its value.",
-    "Lexer": "The state of one scan over an input string. Zero it, then call `set_input_from_string`.",
-    "Hex_Digit_Type": "Which escape a hexadecimal digit belongs to, for the error it reports.",
-}
-
-
-def parse_page():
-    """(inventory, members, token struct source) of the API page."""
-    text = SPEC.read_text()
-    inventory = re.search(r"## Public declaration inventory\n(.*?)\n## ", text, re.S).group(1)
-    declarations = re.findall(r"^- `(.+?)`$", inventory, re.M)
-    members = {}
-    for name, body in re.findall(r"^#### `(\w+)` \(\w+\)\n(.*?)(?=^#### |^## )", text, re.S | re.M):
-        members[name] = re.findall(r"^- `(.+?)`$", body, re.M)
-    struct = re.search(r"^```jai\nToken :: struct \{\n(.*?)\n\}\n```", text, re.S | re.M).group(1)
-    return declarations, members, struct
+# The procedures of the implementation module that the public module forwards.
+FORWARDED = """
+set_input_from_string set_input_from_file get_unused_token peek_token peek_next_token eat_token get_last_token
+compose_new_token parse_ident make_ident_or_keyword parse_note make_note make_one_character_token check_for_equals
+check_for_keyword make_number make_hexfloat make_string_constant parse_here_string count_herestring_lines
+cached_make_atom set_end_of_token peek_next_character eat_character unwind_one_character eat_until_newline
+eat_input_due_to_block_comment starts_identifier continues_identifier starts_number get_hex_digit get_decimal_digit
+report_parse_error report_detail has_a_big_exponent
+""".split()
 
 
-def tidy(member):
-    """A member line with its spacing normalised and the page's escaped underscores repaired."""
-    member = re.sub(r"\\\s*_?", "_", member) if "\\" in member else member
-    name, _, value = member.partition("::")
-    return f"{name.strip()} :: {' '.join(value.split())};"
-
-
-def comment(text, indent=""):
-    return "".join(f"{indent}// {line}\n" for line in text.splitlines())
-
-
-def split_declaration(declaration):
-    name, _, rest = declaration.partition(" :: ")
-    return name.strip(), rest.strip()
-
-
-def module_source(declarations, members, struct):
-    out = ["// Generated by tools/generators/generate_jai_lexer_contract.py from docs/specs/stdlib/modules/jai-lexer.md.\n"
-           "// The scanning procedures live in stdlib/internal/jai-lexer and are re-exported at the end.\n\n"]
-    procedures = []
-    for declaration in declarations:
-        name, rest = split_declaration(declaration)
-        if rest.startswith(("(", "inline (")):
-            if name not in procedures:
-                procedures.append(name)
+def punctuation():
+    """(spelling, Token_Type name) of every named punctuation token, longest first within a first byte."""
+    entries = []
+    unmapped = set(PUNCT_NAMES)
+    for text, variant in re.findall(r'\("([^"]+)",\s*P::(\w+)\)', PUNCT_SOURCE.read_text()):
+        if len(text) == 1:
             continue
-        if name in members and rest.startswith(("enum", "enum_flags")):
-            out.append(comment(DOCS[name]))
-            out.append(f"{name} :: {rest} {{\n")
-            out.extend(f"    {tidy(member)}\n" for member in members[name])
-            out.append("}\n\n")
-        elif rest.startswith("struct") and name == "Token":
-            out.append(comment(DOCS[name]))
-            out.append("Token :: struct {\n")
-            fixed = struct.replace("ident\\ _value", "ident_value").replace("string\\_value", "string_value")
-            out.append(fixed + "\n}\n\n")
-        elif rest.startswith("struct") and name == "Lexer":
-            out.append(comment(DOCS[name]))
-            out.append("Lexer :: struct {\n")
-            out.extend(f"    {member.replace(':  ', ': ').replace(': Pool', ': P.Pool').rstrip(';')};\n" for member in members[name])
-            out.append("}\n\n")
-        else:
-            out.append(comment(DOCS[name]))
-            out.append(f"{name} :: {rest};\n\n")
-    out.append("// Scanning procedures, defined in stdlib/internal/jai-lexer.\n")
-    out.extend(f"{name} :: Impl.{name};\n" for name in procedures)
-    out.append('\n#scope_file\nP :: #import "Pool";\nImpl :: #import "internal/jai-lexer";\n')
-    return "".join(out)
+        unmapped.discard(variant)
+        assert variant in PUNCT_NAMES, f"punctuation variant {variant} has no Token_Type name"
+        entries.append((text, PUNCT_NAMES[variant]))
+    assert not unmapped, f"PUNCT_NAMES entries that the lexer does not have: {sorted(unmapped)}"
+    entries += EXTRA_PUNCT
+    names = [name for _, name in entries]
+    assert len(set(names)) == len(names), "duplicate Token_Type name"
+    return sorted(entries, key=lambda entry: -len(entry[0]))
 
 
-def keyword_spelling(name):
-    return name.removeprefix("KEYWORD_").lower()
+def keywords():
+    """The reserved words that become `KEYWORD_*` token types, in table order."""
+    pattern = r'name: "(\w+)",\s*class: WordClass::(\w+),\s*reserved: true'
+    return [name for name, word_class in re.findall(pattern, LEXICON_SOURCE.read_text()) if word_class != "Intrinsic"]
 
 
-def table_source(members):
-    entries = [member.partition("::")[0].strip() for member in members["Token_Type"]]
-    values = {}
-    for member in members["Token_Type"]:
-        name, _, value = member.partition("::")
-        values[name.strip()] = value.strip()
-    first, last = values["__FIRST_KEYWORD"], values["__LAST_KEYWORD"]
-    keywords = [name for name in entries[entries.index(first):entries.index(last) + 1] if not name.startswith("__")]
-    assert all(name.startswith("KEYWORD_") for name in keywords), keywords
-    punctuation = sorted(SPELLINGS.items(), key=lambda item: -len(item[1]))
-    missing = [name for name, _ in punctuation if name not in entries]
-    assert not missing, f"punctuation without a Token_Type member: {missing}"
+def enum_members(puncts, words):
+    names = BASE_TYPES + [name for _, name in sorted(puncts, key=lambda entry: entry[1])]
+    names += ["KEYWORD_" + word.upper() for word in words]
+    return "\n".join(f"    {name} :: {FIRST_NAMED_TYPE};" if i == 0 else f"    {name};" for i, name in enumerate(names))
 
-    words = "".join(f'    .{{"{keyword_spelling(name)}", .{name}}},\n' for name in keywords)
-    shortest = min(len(keyword_spelling(name)) for name in keywords)
-    longest = max(len(keyword_spelling(name)) for name in keywords)
-    rows = "".join(f'    .{{"{text}", .{name}}},\n' for name, text in punctuation)
-    return (
-        "// Generated by tools/generators/generate_jai_lexer_contract.py from docs/specs/stdlib/modules/jai-lexer.md.\n\n"
-        "// Turns an identifier token into its keyword type when its name is a keyword. Returns the token's type.\n"
-        "//\n"
-        "// ```jai\n"
-        "// lexer: Lexer;\n"
-        '// set_input_from_string(*lexer, "while");\n'
-        "// assert(peek_next_token(*lexer).type == .KEYWORD_WHILE);\n"
-        "// ```\n"
-        "check_for_keyword :: (token: *J.Token) -> J.Token_Type {\n"
-        "    if token.type != .IDENT return token.type;\n\n"
-        "    name: string = token.ident_value.name;\n"
-        f"    if name.count < {shortest} || name.count > {longest} return token.type;\n\n"
-        "    for KEYWORDS if it.text == name {\n"
-        "        token.type = it.type;\n"
-        "        break;\n"
-        "    }\n\n"
-        "    return token.type;\n"
-        "}\n\n"
-        "#scope_module\n\n"
-        "// Reads the operator at the lexer's position, longest spelling first, without consuming it. Returns its\n"
-        "// token type and byte count. Any other byte is its own token type with a count of 1.\n"
-        "punctuation :: (lexer: *J.Lexer) -> J.Token_Type, s64 {\n"
-        "    for PUNCTUATION if matches_text(lexer, it.text) return it.type, it.text.count;\n\n"
-        "    return cast(J.Token_Type) look(lexer, 0), 1;\n"
-        "}\n\n"
-        "#scope_file\n\n"
-        "Spelling :: struct {\n"
-        "    text: string;\n"
-        "    type: J.Token_Type;\n"
-        "}\n\n"
-        "// The keywords, with the token type of each.\n"
-        "KEYWORDS :: Spelling.[\n"
-        f"{words}"
-        "];\n\n"
-        "// Every multi-byte operator, longest first so the first match is the longest.\n"
-        "PUNCTUATION :: Spelling.[\n"
-        f"{rows}"
-        "];\n\n"
-        'J :: #import "Jai_Lexer";\n'
-    )
+
+def public_module(puncts, words):
+    forwards = "\n".join(f"{name} :: Impl.{name};" for name in FORWARDED)
+    members = enum_members(puncts, words)
+    return f"""// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, with a few tokens of lookahead.
+//
+// Point a [Lexer] at text with [set_input_from_string] or [set_input_from_file], look at the next token with
+// [peek_next_token] or [peek_token], and move on with [eat_token]. A problem in the text is printed to standard error and
+// sets `reported_error`; lexing carries on.
+//
+// ```jai
+// lexer: Lexer;
+// set_input_from_string(*lexer, "count += 1;");
+// assert(peek_next_token(*lexer).ident_value.name == "count");
+// eat_token(*lexer);
+// assert(peek_next_token(*lexer).type == .PLUS_EQUALS);
+// ```
+
+// The number of tokens a lexer can hold at once, which bounds how far ahead [peek_token] can look.
+MAX_CONCURRENT_TOKENS :: 8;
+
+// The longest identifier, in bytes.
+MAX_IDENTIFIER_LENGTH :: 255;
+
+// A string that lives in a lexer's pool of identifier names, and so lasts as long as the lexer's input is kept.
+Table_String :: #type,isa string;
+
+// The kind of a token. A one-byte punctuation token such as `+` has its character code as its type
+// (`cast(Token_Type) #char "+"`); every other kind is a named member from 256 up.
+Token_Type :: enum u32 {{
+{members}
+}}
+
+// What kind of escape sequence [get_hex_digit] is reading, which selects its error message.
+Hex_Digit_Type :: enum u8 {{
+    ASCII_8_BIT :: 0;
+    UNICODE_16;
+    UNICODE_32;
+}}
+
+// Properties of a `NUMBER` or `STRING` token's value.
+Literal_Flags :: enum_flags u32 {{
+    // A string written with `#string`.
+    HERE_STRING;
+    // The token is a number.
+    NUMBER;
+    // A number written in hexadecimal.
+    HEX;
+    // A number written in binary.
+    BINARY;
+    // A number with a fraction or an exponent, or a `0h` bit pattern: `float64_value` holds it.
+    FLOAT;
+    // An integer too big for `integer_value`; the value is wrapped.
+    OVERFLOWED;
+    // A float written with enough digits that it should be a `float64` unless told otherwise.
+    DEFAULTS_TO_FLOAT64;
+    // A float that a `float32` cannot hold.
+    REQUIRES_FLOAT64;
+    // The part of `REQUIRES_FLOAT64` that is due to the number of significant digits, not the exponent.
+    REQUIRES_FLOAT64_DUE_TO_SIGNIFICANT_DIGITS;
+}}
+
+// One token, with its place in the text: `l0`, `c0` is where it starts and `l1`, `c1` just after where it ends, counted
+// from line 1 and column 1.
+Token :: struct {{
+    type: Token_Type;
+    value_flags: Literal_Flags;
+
+    l0: s32;
+    c0: s32;
+    l1: s32;
+    c1: s32;
+
+    // The name of an `IDENT` or keyword token.
+    ident_value: struct {{
+        name: Table_String;
+        hash: u32;
+    }};
+    // Whether the identifier was written with a leading backtick.
+    ident_is_backticked: bool;
+
+    // The value of a `NUMBER` token: `integer_value`, or `float64_value` when `FLOAT` is set.
+    integer_value: u64;
+    float64_value: float64;
+
+    // The text of a `STRING` token with its escapes decoded, or of a `NOTE` token without its `@`.
+    string_value: string;
+}}
+
+// The state of a lexer: the text, the position in it, and a ring of tokens already read. Make one with `lexer: Lexer;`
+// and give it text with [set_input_from_string].
+Lexer :: struct {{
+    input: string;
+    should_free_input: bool;
+    input_cursor: s64;
+
+    current_line_number: s32 = 1;
+    current_character_index: s32 = 1;
+    current_external_file_error_report_line_number: s32 = 1;
+
+    tokens: [MAX_CONCURRENT_TOKENS] Token;
+    token_array_cursor: s32;
+    num_incoming_tokens: s32;
+    eof_token: Token;
+
+    // Where identifier names are kept.
+    atom_pool: Pool.Pool;
+
+    reported_error: bool;
+
+    total_lines_processed: s64;
+    nonblank_lines_processed: s64;
+    previous_token_line_number: s32;
+}}
+
+{forwards}
+
+#scope_file
+Impl :: #import "internal/jai-lexer";
+Pool :: #import "Pool";
+"""
+
+
+def indent(text):
+    return "\n".join("    " + line if line else line for line in text.split("\n"))
+
+
+def keywords_module(puncts, words):
+    keyword_checks = "\n".join(f'    if name == "{word}" return .KEYWORD_{word.upper()};' for word in words)
+    by_first = {}
+    for text, name in puncts:
+        by_first.setdefault(text[0], []).append((text, name))
+    groups = []
+    for first in sorted(by_first):
+        lines = [f'if c == #char "{first}" {{']
+        for text, name in by_first[first]:
+            lines.append(f'    if matches_text(lexer, "{text}") return .{name}, {len(text)};')
+        lines.append("}")
+        groups.append(indent("\n".join(lines)))
+    matchers = "\n\n".join(groups)
+    shortest, longest = min(map(len, words)), max(map(len, words))
+    return f"""// Generated by tools/generators/generate_jai_lexer_contract.py from the compiler's lexer tables.
+
+// Turns an identifier token into its keyword type when its name is a keyword. Returns the token's type.
+//
+// ```jai
+// lexer: Lexer;
+// set_input_from_string(*lexer, "while");
+// assert(peek_next_token(*lexer).type == .KEYWORD_WHILE);
+// ```
+check_for_keyword :: (token: *J.Token) -> J.Token_Type {{
+    keyword := keyword_type(cast(string) token.ident_value.name);
+    if keyword != .IDENT token.type = keyword;
+
+    return token.type;
+}}
+
+#scope_module
+keyword_type :: (name: string) -> J.Token_Type {{
+    if name.count < {shortest} || name.count > {longest} return .IDENT;
+
+{keyword_checks}
+
+    return .IDENT;
+}}
+
+// The token type and byte length of the punctuation at the lexer's position: the longest spelling that matches, else
+// the single byte as its own type.
+punctuation :: (lexer: *J.Lexer) -> J.Token_Type, s64 {{
+    c := look(lexer, 0);
+
+{matchers}
+
+    return cast(J.Token_Type) c, 1;
+}}
+
+#scope_file
+J :: #import "Jai_Lexer";
+"""
 
 
 def main():
     args = generator_parser(__doc__.split("\n")[0]).parse_args()
-    declarations, members, struct = parse_page()
-    emit_generated(MODULE, module_source(declarations, members, struct), args.formatter, args.check)
-    emit_generated(TABLES, table_source(members), args.formatter, args.check)
+    puncts, words = punctuation(), keywords()
+    emit_generated(ROOT / OUTPUTS[0], public_module(puncts, words), args.formatter, args.check)
+    emit_generated(ROOT / OUTPUTS[1], keywords_module(puncts, words), args.formatter, args.check)
 
 
 if __name__ == "__main__":

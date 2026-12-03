@@ -1,55 +1,33 @@
-// Values and records for the binary AndroidManifest.xml. Enum values are the numbers Android defines for
-// the matching manifest attributes (ActivityInfo and the attribute resource enums); the binary XML
-// records follow ResourceTypes.h.
-
-USE_FULL_MODULE :: false;
-
-// `android:installLocation`.
-Android_Install_Location :: enum u32 {
-    AUTO :: 0;
-    INTERNAL_ONLY :: 1;
-    PREFER_EXTERNAL :: 2;
-}
-
-// `android:launchMode="singleTask"`.
-LAUNCH_MODE_SINGLE_TASK: u32 : 2;
-
-// `android:screenOrientation`, numbered as ActivityInfo.SCREEN_ORIENTATION_*.
-Android_Screen_Orientation_ :: enum s32 {
-    UNSET :: -2;
-    UNSPECIFIED :: -1;
-    LANDSCAPE :: 0;
-    PORTRAIT :: 1;
-    USER :: 2;
-    BEHIND :: 3;
-    SENSOR :: 4;
-    NOSENSOR :: 5;
-    SENSOR_LANDSCAPE :: 6;
-    SENSOR_PORTRAIT :: 7;
-    REVERSE_LANDSCAPE :: 8;
-    REVERSE_PORTRAIT :: 9;
-    FULL_SENSOR :: 10;
-    USER_LANDSCAPE :: 11;
-    USER_PORTRAIT :: 12;
-    FULL_USER :: 13;
-    LOCKED :: 14;
-}
-
-// The namespace of the `android:` attributes.
+// Namespace URI of the `android:` attributes in a manifest.
 ANDROID_XML_SCHEMA :: "http://schemas.android.com/apk/res/android";
 
-// The string-pool index that means "no string".
-DUMMY_U32: u32 : 0xffffffff;
+// Marks an absent string-pool reference in binary XML.
+DUMMY_U32 :: 0xffffffff;
 
-// Set to true to print why a binary manifest was rejected.
+// Value of `android:launchMode="singleTask"`.
+LAUNCH_MODE_SINGLE_TASK :: 2;
+
+// When true, reading a binary manifest prints why an input was rejected.
 __debug_manifest_reading := false;
 
-// An index into a binary XML file's string pool.
+// `Res_value.dataType` values of a binary XML attribute.
+RES_TYPE_NULL :: 0x00;
+RES_TYPE_REFERENCE :: 0x01;
+RES_TYPE_ATTRIBUTE :: 0x02;
+RES_TYPE_STRING :: 0x03;
+RES_TYPE_FLOAT :: 0x04;
+RES_TYPE_DIMENSION :: 0x05;
+RES_TYPE_FRACTION :: 0x06;
+RES_TYPE_INT_DEC :: 0x10;
+RES_TYPE_INT_HEX :: 0x11;
+RES_TYPE_INT_BOOLEAN :: 0x12;
+
+// An index into a manifest's string pool; `DUMMY_U32` means none.
 ResStringPool_ref :: struct {
     index: u32;
 }
 
-// A typed attribute value: `dataType` says how to read `data` (3 is a string-pool index).
+// A typed attribute value. `size` is always 8 and `res0` always 0.
 Res_value :: struct {
     size: u16;
     res0: u8;
@@ -57,38 +35,38 @@ Res_value :: struct {
     data: u32;
 }
 
-// An attribute of a start-element record, 20 bytes in the file.
-ResXMLTree_attribute :: struct #no_padding {
+// One attribute of an XML element in a binary manifest.
+ResXMLTree_attribute :: struct {
     ns: ResStringPool_ref;
     name: ResStringPool_ref;
     rawValue: ResStringPool_ref;
     typedValue: Res_value;
 }
 
-// A parsed binary manifest. The strings in `string_pool` and the attributes point into `raw_data`.
+// A parsed binary `AndroidManifest.xml`. `read_binary_manifest_from_memory` and the other readers fill it;
+// [deinit] frees it.
 Android_Manifest_Binary :: struct {
-    raw_data: string;
-    free_data_on_deinit := false;
-
-    string_pool: [] string;
-    resource_ids: [] u32;
-
-    Xml_Namespace :: struct {
-        prefix: string;
-        uri: string;
-    }
-
-    android_namespace: Xml_Namespace;
-
+    // One start or end tag.
     Xml_Element :: struct {
         kind: enum {
             START;
             END;
-        }
-
+        };
         name: string;
+        // Empty for an end tag.
         attributes: [] ResXMLTree_attribute;
     }
 
+    // The bytes the manifest was read from. Freed by [deinit] only when `free_data_on_deinit` is set.
+    raw_data: string;
+    free_data_on_deinit: bool;
+    string_pool: [] string;
+    // Framework resource id of each string that names an attribute, 0 for the rest.
+    resource_ids: [] u32;
+    // The `android` prefix and its namespace URI, empty when the manifest does not declare them.
+    android_namespace: struct {
+        prefix: string;
+        uri: string;
+    };
     elements: [..] Xml_Element;
 }
