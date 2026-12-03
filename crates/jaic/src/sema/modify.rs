@@ -239,7 +239,8 @@ impl Compiler {
             .collect();
         let key = (block.span, def_scope, values);
 
-        if self.ct.interp.is_closed()
+        // A type probe never runs compile-time code, but it may reuse a run that already happened.
+        if (self.ct.interp.is_closed() || self.ed.type_probe)
             && let Some(result) = self.pr.modify_results.get(&key)
         {
             return result.clone();
@@ -247,7 +248,7 @@ impl Compiler {
 
         let result = self.run_modify_block_now(def_scope, block, names, what, span);
 
-        if !self.ct.interp.is_closed() {
+        if !self.ct.interp.is_closed() && !self.ed.type_probe {
             self.pr.modify_results.insert(key, result.clone());
         }
 
