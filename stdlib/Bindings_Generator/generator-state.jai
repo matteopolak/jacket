@@ -58,6 +58,8 @@ Generator :: struct #type_info_none {
     translation_unit: CXTranslationUnit;
     tokens_to_free: [..] Token_Info;
     filenames: Table(CXFile, string);
+    // The macro each file's include guard defines, or "" for an unguarded file.
+    include_guards: Table(CXFile, string);
     counts: struct {
         ignored_system_declarations: u32;
         stripped: u32;

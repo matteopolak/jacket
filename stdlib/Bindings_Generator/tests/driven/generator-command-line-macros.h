@@ -1,0 +1,4 @@
+#define HEADER_VALUE 7
+#ifdef COMMAND_LINE_SWITCH
+#define SWITCHED_VALUE 9
+#endif

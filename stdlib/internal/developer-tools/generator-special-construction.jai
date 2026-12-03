@@ -311,12 +311,19 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     if !gm_token_unit() return null;
     if clang_Cursor_isMacroBuiltin(cur) != 0 || clang_Cursor_isMacroFunctionLike(cur) != 0 return null;
 
+    // A macro defined on the command line has no file; it configures the headers and is not part of them.
+    file: CXFile;
+
+    clang_getSpellingLocation(clang_getCursorLocation(cur), *file, null, null, null);
+    if !file return null;
+
     spelling := clang_getCursorSpelling(cur);
 
     defer clang_disposeString(spelling);
     name := to_string(clang_getCString(spelling));
     for ignored: MACROS_TO_IGNORE if name == ignored return null;
     if ends_with(name, "_H") || ends_with(name, "_H_") || ends_with(name, "_INCLUDED") return null;
+    if name == gm_include_guard(generator, file, cur) return null;
 
     canonical := clang_getCanonicalCursor(cur);
     found, existing := GM_Table.table_find(*generator.declarations_by_cursor, canonical);
@@ -347,6 +354,61 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     GM_Table.table_add(*generator.declarations_by_cursor, canonical, result);
 
     return result;
+}
+
+// The name of the macro that guards `file` against a second inclusion, or "" when nothing does. A guarded
+// file starts with `#ifndef NAME` or `#if !defined(NAME)` and defines NAME next. Each file's guard is found
+// once, from the tokens before its first macro definition, which is `cur`.
+gm_include_guard :: (generator: *Generator, file: CXFile, cur: CXCursor) -> string {
+    found, guard := GM_Table.table_find(*generator.include_guards, file);
+    if found return guard;
+
+    unit := generator.translation_unit;
+    if clang_isFileMultipleIncludeGuarded(unit, file) != 0 {
+        range := clang_getRange(clang_getLocationForOffset(unit, file, 0), clang_getCursorLocation(cur));
+        tokens: *CXToken;
+        count: u32;
+
+        clang_tokenize(unit, range, *tokens, *count);
+        defer if tokens clang_disposeTokens(unit, tokens, count);
+        spellings: [..] string;
+
+        defer {
+            for spellings free(it);
+            array_free(spellings);
+        }
+
+        for 0..cast(s64) count - 1 {
+            if clang_getTokenKind(tokens[it]) == .Comment continue;
+
+            spelling := clang_getTokenSpelling(unit, tokens[it]);
+
+            array_add(*spellings, copy_string(to_string(clang_getCString(spelling))));
+            clang_disposeString(spelling);
+        }
+
+        // The range ends at the macro's name, which may or may not come back as a token.
+        name: string;
+        if spellings.count >= 3 && spellings[1] == "ifndef" name = spellings[2];
+        if spellings.count >= 6 && spellings[1] == "if" name = ifx spellings[4] == "(" then spellings[5] else spellings[4];
+        if spellings.count && spellings[spellings.count - 1] == name spellings.count -= 1;
+
+        matches :: (spellings: [] string, expected: ..string) -> bool {
+            if spellings.count != expected.count return false;
+            for expected if spellings[it_index] != it return false;
+            return true;
+        }
+
+        if name && (matches(spellings, "#", "ifndef", name, "#", "define") ||
+                    matches(spellings, "#", "if", "!", "defined", name, "#", "define") ||
+                    matches(spellings, "#", "if", "!", "defined", "(", name, ")", "#", "define")) {
+            guard = GM_Sessions.copy_text(gm_current_session(), name);
+        }
+    }
+
+    GM_Table.table_add(*generator.include_guards, file, guard);
+
+    return guard;
 }
 
 gm_objc_parent :: (record: *Struct, type: *CType, name: string) {
