@@ -1130,6 +1130,25 @@ gm_native_literal :: (cur: CXCursor, _parent: CXCursor, report_errors := true) -
     return result;
 }
 
+// Does `cur` construct a record by giving one argument per field, as `ImVec2(0, 0)` does? Such a call is the
+// aggregate `.{0, 0}`; any other constructor may do more than store its arguments.
+gm_is_memberwise_construction :: (cur: CXCursor, arguments: s64) -> bool {
+    constructor := clang_getCursorReferenced(cur);
+    if constructor.kind != .Constructor return false;
+
+    record := clang_getTypeDeclaration(clang_getCursorType(cur));
+    if record.kind != .StructDecl && record.kind != .ClassDecl return false;
+
+    fields := 0;
+    members := native_children(record);
+
+    defer array_free(members);
+
+    for member: members if member.kind == .FieldDecl fields += 1;
+
+    return fields > 0 && fields == arguments && clang_Cursor_getNumArguments(constructor) == arguments;
+}
+
 gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     session := gm_current_session();
     if !session return null;
@@ -1147,6 +1166,7 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     if (cur.kind == .UnexposedExpr || cur.kind == .CStyleCastExpr) && expressions.count > 0 return gm_build_expression(expressions[expressions.count - 1], cur);
 
     if cur.kind == .InitListExpr return gm_aggregate_expression(cur, expressions);
+    if cur.kind == .CallExpr && gm_is_memberwise_construction(cur, expressions.count) return gm_aggregate_expression(cur, expressions);
     if cur.kind == .CXXFunctionalCastExpr && expressions.count == 1 && expressions[0].kind == .InitListExpr return gm_build_expression(expressions[0], cur);
 
     if cur.kind == .ParenExpr && expressions.count == 1 {

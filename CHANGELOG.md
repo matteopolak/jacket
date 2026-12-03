@@ -81,6 +81,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.
 - `Bindings_Generator` has `bind_referenced_system_types`: system records and typedefs that written declarations name are written too.
 - `Bindings_Generator` declares tags only a member names, and keeps a member after an anonymous union at its C offset.
+- `Bindings_Generator` writes a default argument that builds a record from one value per field as its aggregate.
 - `X11` keeps its connection state in one `x_connection` record; the `x_global_*`, `Xdnd*` and `drop_info` names are gone.
 - `macOS` is generated from the CoreFoundation and FSEvents headers of the host SDK; `FSEventStreamContext` has the SDK's member order.
 - `GL` is generated from the OpenGL headers; `GLsizei` is signed and `GLsync` a pointer, as in C.
