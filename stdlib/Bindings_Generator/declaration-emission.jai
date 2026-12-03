@@ -44,7 +44,7 @@ print_declaration_to_builder :: (builder: *String_Builder, _decl: *Declaration, 
     valid := _decl != null;
     if valid valid = binding_declaration(*fragment, _decl, current_scope, flags, align_declarations, existing_declarations, explicit_alignment);
 
-    if !valid && _decl log_error("Bindings_Generator: cannot write the declaration `%`\n", _decl.name);
+    if !valid && _decl log_error("Bindings_Generator: cannot write the % `%` (line %, inside `%`)\n", _decl.kind, _decl.name, _decl.location.line, ifx _decl.parent then _decl.parent.name else "");
 
     commit_type_fragment(builder, *fragment, valid);
 }

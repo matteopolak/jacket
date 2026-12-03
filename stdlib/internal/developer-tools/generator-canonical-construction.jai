@@ -127,6 +127,21 @@ gm_prepare_typedef :: (alias: *Typedef, cur: CXCursor) {
     if underlying.type_of_struct nominal = cast(*Declaration) underlying.type_of_struct;
     if underlying.type_of_enum nominal = cast(*Declaration) underlying.type_of_enum;
 
+    if !nominal {
+        // A record that only a pointer or array typedef names has no name of its own: it takes one from the typedef.
+        element := underlying;
+        while element && (element.pointer_to || element.array_element_type) element = gm_underlying(ifx element.pointer_to then element.pointer_to else element.array_element_type);
+
+        record: *Declaration;
+        if element && element.type_of_struct record = cast(*Declaration) element.type_of_struct;
+        if element && element.type_of_enum record = cast(*Declaration) element.type_of_enum;
+
+        if record && !record.name {
+            record.name = GM_Sessions.copy_text(gm_current_session(), tprint("_%", alias.name));
+            record.output_name = GM_Sessions.copy_text(gm_current_session(), tprint("_%", alias.output_name));
+        }
+    }
+
     if nominal {
         native := clang_getTypeDeclaration(clang_getTypedefDeclUnderlyingType(cur));
         if !nominal.name || clang_Cursor_isAnonymous(native) != 0 {
