@@ -7,8 +7,8 @@ X11 :: #import "X11";
 
 // The display Window_Creation opened its windows on.
 webgpu_x11_display :: () -> *void {
-    if !X11.x_global_display log_error("WebGPU: no X display (create the window first)");
-    return X11.x_global_display;
+    if !X11.x_connection.display log_error("WebGPU: no X display (create the window first)");
+    return X11.x_connection.display;
 }
 
 wgpu_libm :: #system_library,link_always "libm"; @native(external)

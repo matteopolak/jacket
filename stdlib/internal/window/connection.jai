@@ -1,11 +1,11 @@
 get_display :: () -> *X11.Display {
-    if !X11.x_global_display {
+    if !X11.x_connection.display {
         // Xlib requires this before the first display, including when Clipboard
         // later starts its independent selection-service connection/thread.
         initialized := X11.XInitThreads();
         if initialized == 0 return null;
 
-        X11.x_global_display = X11.XOpenDisplay(null);
+        X11.x_connection.display = X11.XOpenDisplay(null);
 
         // An X server under load, such as a shared Xvfb with many clients connecting at once,
         // sometimes refuses a connection that succeeds a moment later. Only the first attempt in
@@ -17,15 +17,15 @@ get_display :: () -> *X11.Display {
         delay: s32 = CONNECT_RETRY_FIRST_MILLISECONDS;
 
         for 1..retries {
-            if X11.x_global_display break;
+            if X11.x_connection.display break;
 
             Basic.sleep_milliseconds(delay);
             delay *= 2;
-            X11.x_global_display = X11.XOpenDisplay(null);
+            X11.x_connection.display = X11.XOpenDisplay(null);
         }
     }
 
-    return X11.x_global_display;
+    return X11.x_connection.display;
 }
 
 register_window :: (window: X11.Window, colormap: X11.Colormap) {
@@ -34,13 +34,13 @@ register_window :: (window: X11.Window, colormap: X11.Colormap) {
 
 release_window :: (window: X11.Window) {
     for resource, index: resources if resource.window == window {
-        if resource.colormap != 0 X11.XFreeColormap(X11.x_global_display, resource.colormap);
+        if resource.colormap != 0 X11.XFreeColormap(X11.x_connection.display, resource.colormap);
         Basic.array_unordered_remove_by_index(*resources, index);
         break;
     }
 
-    for item, index: X11.x_global_windows if item == window {
-        Basic.array_unordered_remove_by_index(*X11.x_global_windows, index);
+    for item, index: X11.x_connection.windows if item == window {
+        Basic.array_unordered_remove_by_index(*X11.x_connection.windows, index);
         break;
     }
 }

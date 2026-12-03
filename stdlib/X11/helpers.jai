@@ -1,22 +1,118 @@
-// The state and helpers that the X11 wrappers share, and the Xlib calls that the headers only define as macros.
+// What the X11 wrappers share, and the Xlib macros that the headers define in terms of the display's own fields.
+//
+// The macros follow Xlib.h: `DefaultScreen` reads the display record, `ScreenOfDisplay` indexes its screens, and the
+// rest read the screen. The drag and drop atoms and the protocol version come from the XDND specification
+// (freedesktop.org), the window state values from the EWMH specification.
 
 #scope_file
 libX11 :: #library,system "X11"; @native(external)
 #scope_export
 
-Drop_Info :: struct {
+Bool :: s32;
+
+Status :: s32;
+
+// `_NET_WM_STATE` client message actions, as the EWMH specification numbers them.
+NET_WM_STATE_REMOVE :: 0;
+
+NET_WM_STATE_ADD :: 1;
+
+NET_WM_STATE_TOGGLE :: 2;
+
+// The version of XDND this implementation speaks.
+XDND_PROTOCOL_VERSION :: 5;
+
+// The text and pixels that the program offers on the clipboard.
+X_Clipboard :: struct {
+    text: string;
+
+    pixels: *u8;
+    width: s32;
+    height: s32;
+    pitch: s32;
+}
+
+// The atoms looked up once per connection.
+X_Atoms :: struct {
+    protocols: Atom;
+    delete_window: Atom;
+    demands_attention: Atom;
+    wm_state: Atom;
+    fullscreen: Atom;
+
+    clipboard: Atom;
+    utf8: Atom;
+    targets: Atom;
+    multiple: Atom;
+    atom: Atom;
+    png: Atom;
+    bmp: Atom;
+    jpeg: Atom;
+
+    // An atom no message uses, for requests that need a property name to write to.
+    unrelated: Atom;
+}
+
+// The XDND atoms: the property and message names of the specification, and the three actions.
+X_Dnd_Atoms :: struct {
+    aware: Atom;
+    enter: Atom;
+    position: Atom;
+    status: Atom;
+    type_list: Atom;
+    drop: Atom;
+    leave: Atom;
+    finished: Atom;
+    selection: Atom;
+    proxy: Atom;
+
+    copy: Atom;
+    move: Atom;
+    link: Atom;
+}
+
+X_Drag_Stage :: enum {
+    DROP_IDLE :: 0;
+    DROP_CONVERTING :: 1;
+    DROP_ENTERED :: 2;
+}
+
+// One drag that is over a window of the program.
+X_Drag_Session :: struct {
+    stage := X_Drag_Stage.DROP_IDLE;
+
+    protocol_version := 0;
+    offered_types: [..] Atom;
+    source_window: Window;
+
+    wants_position := false;
+    accepts := false;
+
+    rectangle: XRectangle;
+    target_window: Window;
+    target_toplevel: Window;
+    root_window: Window;
+    agreed_action: Atom;
+    wanted_type: Atom;
+    x: s32;
+    y: s32;
+    time: Time;
+}
+
+// The data of the latest drop, and what the program accepts.
+X_Drop_Data :: struct {
     data: [..] u8;
     x: int;
     y: int;
 
-    return_type: Atom;
-    return_action: Atom;
+    reply_type: Atom;
+    reply_action: Atom;
 
-    user_typelist: [..] Atom;
-    user_actions: [..] Atom;
+    accepted_types: [..] Atom;
+    accepted_actions: [..] Atom;
 }
 
-X_Message_Box_Response :: enum {
+X_Dialog_Answer :: enum {
     ABORT;
     CANCEL;
     CONTINUE;
@@ -28,164 +124,83 @@ X_Message_Box_Response :: enum {
     YES;
 }
 
-X_Message_Box_Style :: enum {
-    ST_ABORT_RETRY_IGNORE;
-    ST_CANCEL_TRY_CONTINUE;
-    ST_OK;
-    ST_OK_CANCEL;
-    ST_RETRY_CANCEL;
-    ST_YES_NO;
-    ST_YES_NO_CANCEL;
+X_Dialog_Buttons :: enum {
+    ABORT_RETRY_IGNORE;
+    CANCEL_TRY_CONTINUE;
+    OK;
+    OK_CANCEL;
+    RETRY_CANCEL;
+    YES_NO;
+    YES_NO_CANCEL;
 }
 
-Xdnd_Context :: struct {
-    stage := Xdnd_Stage.DROP_IDLE;
+// The state of the program's connection to the X server.
+X_Connection :: struct {
+    display: *Display;
 
-    dragging_version := 0;
-    dragger_typelist: [..] Atom;
-    dragger_window: Window;
+    input_method: XIM;
+    input_context: XIC;
+    blank_cursor: Cursor;
 
-    want_position := false;
-    will_accept := false;
+    atoms: X_Atoms;
+    dnd: X_Dnd_Atoms;
 
-    rectangle: XRectangle;
-    dropper_window: Window;
-    dropper_toplevel: Window;
-    root_window: Window;
-    supported_action: Atom;
-    desired_type: Atom;
-    x: s32;
-    y: s32;
-    time: Time;
+    clipboard: X_Clipboard;
+    windows: [..] Window;
+    drag: X_Drag_Session;
+    drop: X_Drop_Data;
 }
 
-Xdnd_Stage :: enum {
-    DROP_IDLE :: 0;
-    DROP_CONVERTING :: 1;
-    DROP_ENTERED :: 2;
-}
+x_connection: X_Connection;
 
-_NET_WM_STATE_ADD :: 1;
-
-_NET_WM_STATE_REMOVE :: 0;
-
-_NET_WM_STATE_TOGGLE :: 2;
-
-Bool :: s32;
-
-Status :: s32;
-
-XDND_VERSION :: 5;
-
-x_global_display: *Display;
-
-x_global_input_method: XIM;
-
-x_global_input_context: XIC;
-
-x_global_wm_delete_window: Atom;
-
-x_global_wm_protocols: Atom;
-
-x_global_net_wm_demands_attention: Atom;
-
-x_global_net_wm_state: Atom;
-
-x_global_net_wm_state_fullscreen: Atom;
-
-x_global_xa_clipboard: Atom;
-
-x_global_xa_utf8: Atom;
-
-x_global_xa_targets: Atom;
-
-x_global_xa_multiple: Atom;
-
-x_global_xa_atom: Atom;
-
-x_global_image_png: Atom;
-
-x_global_image_bmp: Atom;
-
-x_global_image_jpeg: Atom;
-
-x_global_invisible_cursor: Cursor;
-
-x_global_non_protocol_atom: Atom;
-
-XdndEnter: Atom;
-
-XdndPosition: Atom;
-
-XdndStatus: Atom;
-
-XdndTypeList: Atom;
-
-XdndAware: Atom;
-
-XdndActionMove: Atom;
-
-XdndActionLink: Atom;
-
-XdndActionCopy: Atom;
-
-XdndDrop: Atom;
-
-XdndLeave: Atom;
-
-XdndFinished: Atom;
-
-XdndSelection: Atom;
-
-XdndProxy: Atom;
-
-x_global_clipboard_buffer: struct {
-    text_data: string;
-
-    rgb_data: *u8;
-    width: s32;
-    height: s32;
-    pitch: s32;
-}
-
-x_global_windows: [..] Window;
-
-drop_info: Drop_Info;
-
-x_global_xdnd_context: Xdnd_Context;
-
-XDestroyImage :: (img: *XImage) #foreign libX11;
-
-DefaultGC :: inline (display: *Display, scr: s32) -> GC {
-    return XDefaultGC(display, scr);
-}
-
-DefaultRootWindow :: inline (display: *Display) -> Window {
-    return XDefaultRootWindow(display);
-}
-
+// The screen of `display` that it opens by default, as the macro of Xlib.h reads it from the display record.
 DefaultScreen :: inline (display: *Display) -> s32 {
-    return XDefaultScreen(display);
+    return (cast(_XPrivDisplay) display).default_screen;
+}
+
+ScreenOfDisplay :: inline (display: *Display, screen: s32) -> *Screen {
+    return *(cast(_XPrivDisplay) display).screens[screen];
 }
 
 DefaultScreenOfDisplay :: inline (display: *Display) -> *Screen {
-    return XDefaultScreenOfDisplay(display);
+    return ScreenOfDisplay(display, DefaultScreen(display));
 }
 
-ScreenOfDisplay :: inline (display: *Display, scr: s32) -> *Screen {
-    return XScreenOfDisplay(display, scr);
+DefaultRootWindow :: inline (display: *Display) -> Window {
+    return DefaultScreenOfDisplay(display).root;
 }
 
-x_rgb_to_color :: (_r: u8, _g: u8, _b: u8) -> XColor {
+DefaultGC :: inline (display: *Display, screen: s32) -> GC {
+    return ScreenOfDisplay(display, screen).default_gc;
+}
+
+DefaultVisual :: inline (display: *Display, screen: s32) -> *Visual {
+    return ScreenOfDisplay(display, screen).root_visual;
+}
+
+BlackPixel :: inline (display: *Display, screen: s32) -> u64 {
+    return ScreenOfDisplay(display, screen).black_pixel;
+}
+
+WhitePixel :: inline (display: *Display, screen: s32) -> u64 {
+    return ScreenOfDisplay(display, screen).white_pixel;
+}
+
+// Xlib's function behind the `XDestroyImage` macro.
+XDestroyImage :: (image: *XImage) #foreign libX11;
+
+// An `XColor` for an 8-bit-per-channel color, with all three channels marked as set.
+x_color_from_rgb :: (r: u8, g: u8, b: u8) -> XColor {
     color: XColor;
-    color.red = cast(u16) _r * 257;
-    color.green = cast(u16) _g * 257;
-    color.blue = cast(u16) _b * 257;
-    color.flags = 7;
+    color.red = cast(u16) r * 257;
+    color.green = cast(u16) g * 257;
+    color.blue = cast(u16) b * 257;
+    color.flags = DoRed | DoGreen | DoBlue;
 
     return color;
 }
 
-x_textwidth :: (font: *XFontStruct, msg: string) -> s32 {
-    return XTextWidth(font, msg.data, cast(s32) msg.count);
+// The width in pixels of `text` in `font`.
+x_text_width :: (font: *XFontStruct, text: string) -> s32 {
+    return XTextWidth(font, text.data, cast(s32) text.count);
 }

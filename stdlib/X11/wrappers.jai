@@ -1,40 +1,40 @@
 // Xlib requests retain the connection's existing asynchronous error handler.
 // Integer return values of queued drawing requests are not server statuses.
 init_global_display :: () {
-    if x_global_display return;
+    if x_connection.display return;
     if XInitThreads() == 0 binding_abort();
 
     display := XOpenDisplay(null);
     if !display binding_abort();
 
-    x_global_display = display;
-    x_global_wm_delete_window = XInternAtom(display, "WM_DELETE_WINDOW", 0);
-    x_global_wm_protocols = XInternAtom(display, "WM_PROTOCOLS", 0);
-    x_global_net_wm_demands_attention = XInternAtom(display, "_NET_WM_STATE_DEMANDS_ATTENTION", 0);
-    x_global_net_wm_state = XInternAtom(display, "_NET_WM_STATE", 0);
-    x_global_net_wm_state_fullscreen = XInternAtom(display, "_NET_WM_STATE_FULLSCREEN", 0);
-    x_global_xa_clipboard = XInternAtom(display, "CLIPBOARD", 0);
-    x_global_xa_utf8 = XInternAtom(display, "UTF8_STRING", 0);
-    x_global_xa_targets = XInternAtom(display, "TARGETS", 0);
-    x_global_xa_multiple = XInternAtom(display, "MULTIPLE", 0);
-    x_global_xa_atom = XInternAtom(display, "ATOM", 0);
-    x_global_non_protocol_atom = XInternAtom(display, "JXSelectionWindowProperty", 0);
-    x_global_image_bmp = XInternAtom(display, "image/bmp", 0);
-    XdndAware = XInternAtom(display, "XdndAware", 0);
-    XdndEnter = XInternAtom(display, "XdndEnter", 0);
-    XdndPosition = XInternAtom(display, "XdndPosition", 0);
-    XdndStatus = XInternAtom(display, "XdndStatus", 0);
-    XdndTypeList = XInternAtom(display, "XdndTypeList", 0);
-    XdndActionCopy = XInternAtom(display, "XdndActionCopy", 0);
-    XdndDrop = XInternAtom(display, "XdndDrop", 0);
-    XdndLeave = XInternAtom(display, "XdndLeave", 0);
-    XdndFinished = XInternAtom(display, "XdndFinished", 0);
-    XdndSelection = XInternAtom(display, "XdndSelection", 0);
-    XdndProxy = XInternAtom(display, "XdndProxy", 0);
+    x_connection.display = display;
+    x_connection.atoms.delete_window = XInternAtom(display, "WM_DELETE_WINDOW", 0);
+    x_connection.atoms.protocols = XInternAtom(display, "WM_PROTOCOLS", 0);
+    x_connection.atoms.demands_attention = XInternAtom(display, "_NET_WM_STATE_DEMANDS_ATTENTION", 0);
+    x_connection.atoms.wm_state = XInternAtom(display, "_NET_WM_STATE", 0);
+    x_connection.atoms.fullscreen = XInternAtom(display, "_NET_WM_STATE_FULLSCREEN", 0);
+    x_connection.atoms.clipboard = XInternAtom(display, "CLIPBOARD", 0);
+    x_connection.atoms.utf8 = XInternAtom(display, "UTF8_STRING", 0);
+    x_connection.atoms.targets = XInternAtom(display, "TARGETS", 0);
+    x_connection.atoms.multiple = XInternAtom(display, "MULTIPLE", 0);
+    x_connection.atoms.atom = XInternAtom(display, "ATOM", 0);
+    x_connection.atoms.unrelated = XInternAtom(display, "JXSelectionWindowProperty", 0);
+    x_connection.atoms.bmp = XInternAtom(display, "image/bmp", 0);
+    x_connection.dnd.aware = XInternAtom(display, "x_connection.dnd.aware", 0);
+    x_connection.dnd.enter = XInternAtom(display, "x_connection.dnd.enter", 0);
+    x_connection.dnd.position = XInternAtom(display, "x_connection.dnd.position", 0);
+    x_connection.dnd.status = XInternAtom(display, "x_connection.dnd.status", 0);
+    x_connection.dnd.type_list = XInternAtom(display, "x_connection.dnd.type_list", 0);
+    x_connection.dnd.copy = XInternAtom(display, "x_connection.dnd.copy", 0);
+    x_connection.dnd.drop = XInternAtom(display, "x_connection.dnd.drop", 0);
+    x_connection.dnd.leave = XInternAtom(display, "x_connection.dnd.leave", 0);
+    x_connection.dnd.finished = XInternAtom(display, "x_connection.dnd.finished", 0);
+    x_connection.dnd.selection = XInternAtom(display, "x_connection.dnd.selection", 0);
+    x_connection.dnd.proxy = XInternAtom(display, "x_connection.dnd.proxy", 0);
     XSetLocaleModifiers("");
-    x_global_input_method = XOpenIM(display, null, null, null);
-    if x_global_input_method {
-        x_global_input_context = XCreateIC(x_global_input_method, XNInputStyle,
+    x_connection.input_method = XOpenIM(display, null, null, null);
+    if x_connection.input_method {
+        x_connection.input_context = XCreateIC(x_connection.input_method, XNInputStyle,
                                           cast(u64) (XIMPreeditNothing | XIMStatusNothing), cast(*void) null);
     }
 
@@ -45,20 +45,20 @@ init_global_display :: () {
 
     color: XColor;
 
-    x_global_invisible_cursor = XCreatePixmapCursor(display, pixmap, pixmap, *color, *color, 0, 0);
+    x_connection.blank_cursor = XCreatePixmapCursor(display, pixmap, pixmap, *color, *color, 0, 0);
     XFreePixmap(display, pixmap);
-    if x_global_invisible_cursor == 0 binding_abort();
+    if x_connection.blank_cursor == 0 binding_abort();
 
-    xdnd_context_reset(*x_global_xdnd_context);
+    xdnd_context_reset(*x_connection.drag);
 }
 
 // Makes `window` and its ancestors accept drops of the data types named in `typelist`.
 //
-// Publishes the types as the window's `XdndTypeList`, sets `XdndAware` on the window and every ancestor up
+// Publishes the types as the window's `x_connection.dnd.type_list`, sets `x_connection.dnd.aware` on the window and every ancestor up
 // to the root, and replaces the list kept by an earlier call. Aborts when [init_global_display] has not run
 // or `window` is 0.
 enable_drag_and_drop :: (window: Window, typelist: [] string) {
-    display := x_global_display;
+    display := x_connection.display;
     if !display || window == 0 || typelist.count > 0x7fff_ffff binding_abort();
 
     atoms: [..] Atom;
@@ -75,23 +75,23 @@ enable_drag_and_drop :: (window: Window, typelist: [] string) {
 
     XLockDisplay(display);
     defer XUnlockDisplay(display);
-    XChangeProperty(display, window, XdndTypeList, XA_ATOM, 32, PropModeReplace,
+    XChangeProperty(display, window, x_connection.dnd.type_list, XA_ATOM, 32, PropModeReplace,
                     cast(*u8) atoms.data, cast(s32) atoms.count);
 
-    if drop_info.user_typelist.data {
+    if x_connection.drop.accepted_types.data {
         previous_allocator := context.allocator;
         context.allocator = binding_typelist_allocator;
         defer context.allocator = previous_allocator;
-        B.array_free(drop_info.user_typelist);
+        B.array_free(x_connection.drop.accepted_types);
     }
 
     binding_typelist_allocator = context.allocator;
-    drop_info.user_typelist = atoms;
-    version: u64 = XDND_VERSION;
+    x_connection.drop.accepted_types = atoms;
+    version: u64 = XDND_PROTOCOL_VERSION;
     current := window;
 
     while current != 0 {
-        XChangeProperty(display, current, XdndAware, XA_ATOM, 32, PropModeReplace, cast(*u8) *version, 1);
+        XChangeProperty(display, current, x_connection.dnd.aware, XA_ATOM, 32, PropModeReplace, cast(*u8) *version, 1);
         root, parent: Window;
         children: *Window;
         count: u32;
@@ -112,12 +112,12 @@ x_selection_notify_predicate :: (#discard display: *Display, event: *XEvent, arg
 
 // Frees the clipboard contents this process owns. Aborts when [init_global_display] has not run.
 x_release_clipboard_data :: () {
-    display := x_global_display;
+    display := x_connection.display;
     if !display binding_abort();
 
     XLockDisplay(display);
     defer XUnlockDisplay(display);
-    ClipboardOwned.release(*x_global_clipboard_buffer);
+    ClipboardOwned.release(*x_connection.clipboard);
 }
 
 // Creates an unmapped window of `width` by `height` pixels under `parent` and returns it.
@@ -176,7 +176,7 @@ x_demand_attention :: (display: *Display, win: Window) {
     event.xclient.window = win;
     event.xclient.message_type = state;
     event.xclient.format = 32;
-    event.xclient.data.l[0] = _NET_WM_STATE_ADD;
+    event.xclient.data.l[0] = NET_WM_STATE_ADD;
     event.xclient.data.l[1] = cast(s64) attention;
     event.xclient.data.l[3] = 1; // EWMH: source is an ordinary application.
     if XSendEvent(display, attributes.root, 0,
@@ -189,8 +189,8 @@ x_demand_attention :: (display: *Display, win: Window) {
 // transient for that window. Enter or space picks the focused button; Tab and the arrow keys move the
 // focus. Closing the box or pressing Escape answers with the style's cancel choice: Abort, OK, No or
 // Cancel, whichever the style offers. Aborts on an unknown `style`.
-x_message_box :: (parent: Window, msg: string, caption: string, style: X_Message_Box_Style) -> X_Message_Box_Response {
-    display := x_global_display;
+x_message_box :: (parent: Window, msg: string, caption: string, style: X_Dialog_Buttons) -> X_Dialog_Answer {
+    display := x_connection.display;
     owns_display := !display;
 
     if owns_display display = XOpenDisplay(null);
@@ -200,33 +200,33 @@ x_message_box :: (parent: Window, msg: string, caption: string, style: X_Message
 
     choices: Binding_Message_Choices;
 
-    if style == .ST_ABORT_RETRY_IGNORE {
+    if style == .ABORT_RETRY_IGNORE {
         choices.labels = .["Abort", "Retry", "Ignore"];
         choices.responses = .[.ABORT, .RETRY, .IGNORE];
         choices.count = 3;
         choices.dismiss = .ABORT;
-    } else if style == .ST_CANCEL_TRY_CONTINUE {
+    } else if style == .CANCEL_TRY_CONTINUE {
         choices.labels = .["Cancel", "Try again", "Continue"];
         choices.responses = .[.CANCEL, .TRY_AGAIN, .CONTINUE];
         choices.count = 3;
-    } else if style == .ST_OK {
+    } else if style == .OK {
         choices.labels[0] = "OK";
         choices.responses[0] = .OK;
         choices.count = 1;
         choices.dismiss = .OK;
-    } else if style == .ST_OK_CANCEL {
+    } else if style == .OK_CANCEL {
         choices.labels = .["OK", "Cancel", ""];
         choices.responses = .[.OK, .CANCEL, .CANCEL];
         choices.count = 2;
-    } else if style == .ST_RETRY_CANCEL {
+    } else if style == .RETRY_CANCEL {
         choices.labels = .["Retry", "Cancel", ""];
         choices.responses = .[.RETRY, .CANCEL, .CANCEL];
         choices.count = 2;
-    } else if style == .ST_YES_NO || style == .ST_YES_NO_CANCEL {
+    } else if style == .YES_NO || style == .YES_NO_CANCEL {
         choices.labels = .["Yes", "No", "Cancel"];
         choices.responses = .[.YES, .NO, .CANCEL];
-        choices.count = cast(s32) ifx style == .ST_YES_NO then 2 else 3;
-        choices.dismiss = ifx style == .ST_YES_NO then .NO else .CANCEL;
+        choices.count = cast(s32) ifx style == .YES_NO then 2 else 3;
+        choices.dismiss = ifx style == .YES_NO then .NO else .CANCEL;
     } else {
         binding_abort();
     }
@@ -400,21 +400,21 @@ x_lock_window_size :: (dpy: *Display, w: Window, width: s32, height: s32) {
 //
 // Returns false for any `display` other than the global one.
 x_window_is_ours :: (display: *Display, win: Window) -> bool {
-    if display != x_global_display return false;
-    for window: x_global_windows if window == win return true;
+    if display != x_connection.display return false;
+    for window: x_connection.windows if window == win return true;
     return false;
 }
 
 // Resets `dnd` to the state of no drag in progress.
 //
-// Keeps the allocation of `dragger_typelist` and sets its count to 0.
-xdnd_context_reset :: (dnd: *Xdnd_Context) {
+// Keeps the allocation of `offered_types` and sets its count to 0.
+xdnd_context_reset :: (dnd: *X_Drag_Session) {
     // Reset the logical operation while retaining the context-owned array's
     // allocation. Its owner remains responsible for final destruction.
-    types := dnd.dragger_typelist;
-    initial: Xdnd_Context;
-    initial.dragger_typelist = types;
-    initial.dragger_typelist.count = 0;
+    types := dnd.offered_types;
+    initial: X_Drag_Session;
+    initial.offered_types = types;
+    initial.offered_types.count = 0;
     <<dnd = initial;
 }
 
@@ -434,9 +434,9 @@ binding_abort :: c_abort;
 
 Binding_Message_Choices :: struct {
     labels: [3] string;
-    responses: [3] X_Message_Box_Response;
+    responses: [3] X_Dialog_Answer;
     count: s32;
-    dismiss: X_Message_Box_Response = .CANCEL;
+    dismiss: X_Dialog_Answer = .CANCEL;
 }
 
 binding_message_event :: (#discard display: *Display, event: *XEvent, arg: XPointer) -> Bool #c_call {

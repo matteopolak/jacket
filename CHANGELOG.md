@@ -78,6 +78,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
 - `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.
+- `X11` keeps its connection state in one `x_connection` record; the `x_global_*`, `Xdnd*` and `drop_info` names are gone.
 - `macOS` is generated from the CoreFoundation and FSEvents headers of the host SDK; `FSEventStreamContext` has the SDK's member order.
 - `Bindings_Generator` matches `path_fragments_to_treat_as_non_system_paths` without regard to the case of the path.
 - `Bindings_Generator` names a record that only a pointer typedef names after the typedef.

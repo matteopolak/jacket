@@ -26,13 +26,13 @@ main :: () {
     check(X.x_selection_notify_predicate(null, *event, cast(X.XPointer) *requestor) == 0);
 
     X.init_global_display();
-    display := X.x_global_display;
+    display := X.x_connection.display;
 
     check(display != null);
     X.init_global_display();
-    check(X.x_global_display == display);
-    check(X.x_global_non_protocol_atom == X.XInternAtom(display, "JXSelectionWindowProperty", 1));
-    check(X.x_global_image_png == 0 && X.x_global_image_jpeg == 0);
+    check(X.x_connection.display == display);
+    check(X.x_connection.atoms.unrelated == X.XInternAtom(display, "JXSelectionWindowProperty", 1));
+    check(X.x_connection.atoms.png == 0 && X.x_connection.atoms.jpeg == 0);
     parent := X.XCreateSimpleWindow(display, X.XDefaultRootWindow(display), 0, 0, 32, 32, 0, 0, 0);
     child := X.XCreateSimpleWindow(display, parent, 0, 0, 16, 16, 0, 0, 0);
 
@@ -41,14 +41,14 @@ main :: () {
     types := string.["text/plain", "text/uri-list"];
 
     X.enable_drag_and_drop(child, types);
-    check(X.drop_info.user_typelist.count == 2);
+    check(X.x_connection.drop.accepted_types.count == 2);
 
     kind: X.Atom;
     bits: s32;
     count, remaining: u64;
     data: *u8;
 
-    check(X.XGetWindowProperty(display, child, X.XdndTypeList, 0, 2, 0, X.XA_ATOM,
+    check(X.XGetWindowProperty(display, child, X.x_connection.dnd.type_list, 0, 2, 0, X.XA_ATOM,
                               *kind, *bits, *count, *remaining, *data) == 0);
     check(kind == X.XA_ATOM && bits == 32 && count == 2 && remaining == 0);
     native_types := cast(*X.Atom) data;
@@ -58,16 +58,16 @@ main :: () {
     X.XFree(data);
 
     for window: X.Window.[child, parent, X.XDefaultRootWindow(display)] {
-        check(X.XGetWindowProperty(display, window, X.XdndAware, 0, 1, 0, X.XA_ATOM,
+        check(X.XGetWindowProperty(display, window, X.x_connection.dnd.aware, 0, 1, 0, X.XA_ATOM,
                                   *kind, *bits, *count, *remaining, *data) == 0);
         check(kind == X.XA_ATOM && bits == 32 && count == 1);
-        check(<<cast(*u64) data == cast(u64) X.XDND_VERSION);
+        check(<<cast(*u64) data == cast(u64) X.XDND_PROTOCOL_VERSION);
         X.XFree(data);
     }
 
     X.enable_drag_and_drop(child, string.[]);
-    check(X.drop_info.user_typelist.count == 0);
-    check(X.XGetWindowProperty(display, child, X.XdndTypeList, 0, 2, 0, X.XA_ATOM,
+    check(X.x_connection.drop.accepted_types.count == 0);
+    check(X.XGetWindowProperty(display, child, X.x_connection.dnd.type_list, 0, 2, 0, X.XA_ATOM,
                               *kind, *bits, *count, *remaining, *data) == 0);
     check(kind == X.XA_ATOM && bits == 32 && count == 0 && remaining == 0);
     if data X.XFree(data);

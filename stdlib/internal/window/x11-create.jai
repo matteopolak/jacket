@@ -86,7 +86,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
         return None;
     }
 
-    Basic.array_add(*x_global_windows, window);
+    Basic.array_add(*x_connection.windows, window);
     Connection.register_window(window, colormap);
     XMapWindow(display, window);
     XFlush(display);

@@ -7,18 +7,18 @@ main :: () {
     display := X.XOpenDisplay(null);
 
     assert(display != null);
-    X.x_global_display = display;
-    X.x_global_clipboard_buffer.text_data = alloc_string(17);
-    X.x_global_clipboard_buffer.rgb_data = cast(*u8) alloc(24);
-    X.x_global_clipboard_buffer.width = 3;
-    X.x_global_clipboard_buffer.height = 2;
-    X.x_global_clipboard_buffer.pitch = 12;
+    X.x_connection.display = display;
+    X.x_connection.clipboard.text = alloc_string(17);
+    X.x_connection.clipboard.pixels = cast(*u8) alloc(24);
+    X.x_connection.clipboard.width = 3;
+    X.x_connection.clipboard.height = 2;
+    X.x_connection.clipboard.pitch = 12;
     X.x_release_clipboard_data();
-    assert(X.x_global_clipboard_buffer.text_data.data == null);
-    assert(X.x_global_clipboard_buffer.text_data.count == 0);
-    assert(X.x_global_clipboard_buffer.rgb_data == null);
-    assert(X.x_global_clipboard_buffer.width == 0 && X.x_global_clipboard_buffer.height == 0 && X.x_global_clipboard_buffer.pitch == 0);
+    assert(X.x_connection.clipboard.text.data == null);
+    assert(X.x_connection.clipboard.text.count == 0);
+    assert(X.x_connection.clipboard.pixels == null);
+    assert(X.x_connection.clipboard.width == 0 && X.x_connection.clipboard.height == 0 && X.x_connection.clipboard.pitch == 0);
     X.x_release_clipboard_data();
-    X.x_global_display = null;
+    X.x_connection.display = null;
     X.XCloseDisplay(display);
 }

@@ -4,8 +4,8 @@
 Owned :: #import "internal/bindings/clipboard-owned-data";
 
 Buffer :: struct {
-    text_data: string;
-    rgb_data: *u8;
+    text: string;
+    pixels: *u8;
     width: s32;
     height: s32;
     pitch: s32;
@@ -38,21 +38,21 @@ main :: () {
         after: u64 = 0x918;
     };
 
-    guarded.buffer.text_data = alloc_string(17);
-    guarded.buffer.rgb_data = cast(*u8) alloc(24);
+    guarded.buffer.text = alloc_string(17);
+    guarded.buffer.pixels = cast(*u8) alloc(24);
     guarded.buffer.width = 3;
     guarded.buffer.height = 2;
     guarded.buffer.pitch = 12;
     state: Tracking;
     state.previous = context.allocator;
-    state.text = guarded.buffer.text_data.data;
-    state.pixels = guarded.buffer.rgb_data;
+    state.text = guarded.buffer.text.data;
+    state.pixels = guarded.buffer.pixels;
     context.allocator = .{ track, *state };
     defer context.allocator = state.previous;
     Owned.release(*guarded.buffer);
     assert(state.text_frees == 1 && state.pixel_frees == 1);
-    assert(guarded.buffer.text_data.data == null && guarded.buffer.text_data.count == 0);
-    assert(guarded.buffer.rgb_data == null);
+    assert(guarded.buffer.text.data == null && guarded.buffer.text.count == 0);
+    assert(guarded.buffer.pixels == null);
     assert(guarded.buffer.width == 0 && guarded.buffer.height == 0 && guarded.buffer.pitch == 0);
     assert(guarded.before == 0x716 && guarded.after == 0x918);
     Owned.release(*guarded.buffer);

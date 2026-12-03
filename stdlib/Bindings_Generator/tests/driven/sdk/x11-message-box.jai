@@ -76,19 +76,19 @@ main :: () {
 
     check(display != null);
     defer X.XCloseDisplay(display);
-    X.x_global_display = display;
-    defer X.x_global_display = null;
+    X.x_connection.display = display;
+    defer X.x_connection.display = null;
     other := X.x_toolkit_create_simple_window(display, 0, 32, 32, "Other event owner");
 
     check(other != 0);
     defer X.XDestroyWindow(display, other);
 
-    styles: [7] X.X_Message_Box_Style = .[
-        .ST_ABORT_RETRY_IGNORE, .ST_CANCEL_TRY_CONTINUE, .ST_OK, .ST_OK_CANCEL,
-        .ST_RETRY_CANCEL, .ST_YES_NO, .ST_YES_NO_CANCEL
+    styles: [7] X.X_Dialog_Buttons = .[
+        .ABORT_RETRY_IGNORE, .CANCEL_TRY_CONTINUE, .OK, .OK_CANCEL,
+        .RETRY_CANCEL, .YES_NO, .YES_NO_CANCEL
     ];
     buttons: [7] s32 = .[2, 1, 0, 1, 0, 1, 2];
-    expected: [7] X.X_Message_Box_Response = .[.IGNORE, .TRY_AGAIN, .OK, .CANCEL, .RETRY, .NO, .CANCEL];
+    expected: [7] X.X_Dialog_Answer = .[.IGNORE, .TRY_AGAIN, .OK, .CANCEL, .RETRY, .NO, .CANCEL];
 
     for i: 0..styles.count - 1 {
         unrelated: X.XEvent;

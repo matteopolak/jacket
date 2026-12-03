@@ -323,7 +323,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
 
         // Explicit behavior: this void wrapper does not check or
         // expose glXMakeCurrent's result. Native lifetime remains caller-owned.
-        X.glXMakeCurrent(X.x_global_display, win, created);
+        X.glXMakeCurrent(X.x_connection.display, win, created);
     } else #if OS == .MACOS {
         if !win {
             binding_context_failure();
@@ -362,7 +362,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
     // Doesn't make it current.
     glx_create_context :: (window: Window_Type, major_version: s32 = 0, minor_version: s32 = 0,
                           compatibility := false, debug := false) -> GLXContext, GLXFBConfig, chosen_msaa: s32 {
-        display := X.x_global_display;
+        display := X.x_connection.display;
         if !display || window == 0 || major_version < 0 || minor_version < 0 return null, null, 0;
 
         server_major, server_minor: s32;
